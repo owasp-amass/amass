@@ -14,6 +14,7 @@ import (
 	"log/slog"
 	"net"
 	"strconv"
+	"time"
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
@@ -120,12 +121,14 @@ func (bp *bannerProbing) probe(e *et.Event, entity *dbt.Entity, ip *network.IPAd
 	to := amassnet.ActiveTimeout(e.Session.Ctx(), base)
 	dial := amassnet.NewActiveDialContext(base)
 	addr := net.JoinHostPort(ip.Address.String(), strconv.Itoa(port))
+	start := time.Now()
 	line, certs, err := readGreeting(e.Session.Ctx(), func(ctx context.Context, network, address string) (net.Conn, error) {
 		e.Session.NetSem().Acquire()
 		defer e.Session.NetSem().Release()
 
 		return dial(ctx, network, address)
 	}, addr, bp.cat.tlsPort(port), to)
+	support.RecordProbe(e, addr, err, time.Since(start))
 	if err != nil {
 		return nil
 	}

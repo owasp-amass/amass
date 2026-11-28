@@ -105,8 +105,10 @@ func (hp *httpProbing) query(e *et.Event, entity *dbt.Entity, target string, por
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), amassnet.ActiveTimeout(e.Session.Ctx(), 15*time.Second))
 	defer cancel()
 
+	start := time.Now()
 	resp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().Probe, &amasshttp.Request{URL: target})
 	e.Session.NetSem().Release()
+	support.RecordProbe(e, target, err, time.Since(start))
 
 	if err == nil && resp != nil {
 		findings = append(findings, hp.store(e, resp, entity, port, hp.faviconHash(e, target))...)

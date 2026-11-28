@@ -7,6 +7,7 @@ package pacer
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -250,4 +251,41 @@ func TestRetryAfterDate(t *testing.T) {
 	if d := retryAfter(resp, now); d != maxRetryAfter {
 		t.Errorf("capped Retry-After = %v", d)
 	}
+}
+
+// A refused or failed request is logged with its host, path and status,
+// never its query; a 404 and an answer are not logged.
+func TestFailedRequestsAreLogged(t *testing.T) {
+	p, _ := newPacer()
+	var buf strings.Builder
+	var mu sync.Mutex
+	p.SetLogger(slog.New(slog.NewTextHandler(&lockedWriter{w: &buf, mu: &mu}, nil)))
+	srv, _ := server(t, []int{503, 404}, nil)
+	client := &http.Client{Transport: p.Transport(nil)}
+
+	_, _ = get(t, client, srv.URL+"/search?q=example&key=SECRETKEY")
+	_, _ = get(t, client, srv.URL+"/missing")
+	_, _ = get(t, client, srv.URL+"/fine")
+
+	mu.Lock()
+	out := buf.String()
+	mu.Unlock()
+	if strings.Count(out, "data source request failed") != 1 || !strings.Contains(out, "status=503") ||
+		!strings.Contains(out, "path=/search") {
+		t.Errorf("log = %s", out)
+	}
+	if strings.Contains(out, "SECRETKEY") {
+		t.Errorf("the query was logged: %s", out)
+	}
+}
+
+type lockedWriter struct {
+	w  *strings.Builder
+	mu *sync.Mutex
+}
+
+func (l *lockedWriter) Write(b []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.w.Write(b)
 }

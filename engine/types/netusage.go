@@ -14,13 +14,16 @@ import (
 
 // NetUsage counts one session's use of the capacity every session of the
 // engine shares: DNS queries through the shared resolver pool, and time
-// spent waiting on the data sources' rate limits. Comparing sessions shows
+// spent waiting on the data sources' rate limits, and the outcomes of its
+// active probes. Comparing sessions shows
 // whether each gets its share. The counters are carried in the session's
 // context, so the code that queries needs no session.
 type NetUsage struct {
 	mu    sync.Mutex
 	dns   DNSUsage
 	waits map[string]*WaitUsage
+	// probes counts active probes by source (probeusage.go)
+	probes map[string]*ProbeUsage
 	// maxWaits bounds the rate limits counted; zero is maxWaitSources.
 	maxWaits int
 }
@@ -184,4 +187,5 @@ func (u *NetUsage) Log(l *slog.Logger, msg string) {
 			"took", w.Took.Round(time.Millisecond).String(),
 			"mean", (w.Took / time.Duration(w.Waits)).Round(time.Millisecond).String())
 	}
+	u.logProbes(l, msg)
 }

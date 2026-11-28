@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"net"
 	"strconv"
+	"time"
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
@@ -127,12 +128,14 @@ func (sp *sshProbing) probe(e *et.Event, entity *dbt.Entity, ip *network.IPAddre
 	to := amassnet.ActiveTimeout(e.Session.Ctx(), base)
 	dial := amassnet.NewActiveDialContext(base)
 	addr := net.JoinHostPort(ip.Address.String(), strconv.Itoa(port))
+	start := time.Now()
 	banner, keys, err := hostKeys(e.Session.Ctx(), func(ctx context.Context, network, address string) (net.Conn, error) {
 		e.Session.NetSem().Acquire()
 		defer e.Session.NetSem().Release()
 
 		return dial(ctx, network, address)
 	}, addr, to)
+	support.RecordProbe(e, addr, err, time.Since(start))
 	if err != nil || len(keys) == 0 {
 		return nil, probeOutcome(banner, err)
 	}

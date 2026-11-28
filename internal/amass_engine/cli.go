@@ -304,6 +304,11 @@ func selectLogger(dir string) (*slog.Logger, error) {
 		return tools.NewFileLogger(dir, filename)
 	}
 	if l, err := tools.NewSyslogLogger(); err == nil && l != nil {
+		// In a container, standard error is what "docker logs" shows; keep
+		// the records there too unless AMASS_LOG_STDERR is false.
+		if v, _ := strconv.ParseBool(os.Getenv("AMASS_LOG_STDERR")); v || os.Getenv("AMASS_LOG_STDERR") == "" {
+			return tools.Tee(l.Handler(), slog.NewJSONHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo})), nil
+		}
 		return l, nil
 	}
 

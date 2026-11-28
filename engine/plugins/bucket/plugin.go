@@ -128,9 +128,11 @@ func (p *bucketProbe) probe(e *et.Event, host *dbt.Entity, name string, prov sem
 
 	e.Session.NetSem().Acquire()
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 15*time.Second)
+	start := time.Now()
 	resp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().Probe, &amasshttp.Request{URL: url, Method: method})
 	cancel()
 	e.Session.NetSem().Release()
+	support.RecordProbe(e, name, err, time.Since(start))
 	if err != nil || resp == nil {
 		return
 	}

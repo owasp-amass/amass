@@ -81,7 +81,8 @@ func New() *Pacer {
 // Default is the process-wide Pacer the session clients share.
 var Default = New()
 
-// SetLogger sets where state changes are logged; nil leaves them unlogged.
+// SetLogger sets where state changes and failed requests are logged; nil
+// leaves them unlogged.
 func (p *Pacer) SetLogger(l *slog.Logger) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -150,7 +151,9 @@ func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
 		}
 	}
 
+	start := t.p.now()
 	resp, err := t.base.RoundTrip(req)
+	t.p.logFailure(req, resp, err, t.p.now().Sub(start))
 	switch {
 	case err != nil && req.Context().Err() != nil:
 		// the caller gave up; that says nothing about the host
@@ -243,6 +246,29 @@ func (p *Pacer) answer(host string, s *state) {
 	if l := p.logger(); l != nil && closed {
 		l.Info("data source answering again; resuming it", "host", host)
 	}
+}
+
+// logFailure logs a data source request that failed, timed out or got an
+// error status, so a run's missing results can be traced to the source. A
+// 404 or 410 is an answer (nothing there), and a request its caller gave up
+// on says nothing about the source; neither is logged. Only the host and
+// path are logged: a query can carry an API key.
+func (p *Pacer) logFailure(req *http.Request, resp *http.Response, err error, took time.Duration) {
+	l := p.logger()
+	if l == nil || (err != nil && req.Context().Err() != nil) {
+		return
+	}
+	attrs := []any{"host", req.URL.Host, "path", req.URL.Path, "took", took.Round(time.Millisecond).String()}
+	switch {
+	case err != nil:
+		attrs = append(attrs, "error", err.Error())
+	case resp != nil && resp.StatusCode >= 400 && resp.StatusCode != http.StatusNotFound &&
+		resp.StatusCode != http.StatusGone:
+		attrs = append(attrs, "status", resp.StatusCode)
+	default:
+		return
+	}
+	l.Info("data source request failed", attrs...)
 }
 
 // refused reports whether a round trip was the host refusing for load: a
