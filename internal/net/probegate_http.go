@@ -15,18 +15,24 @@ import (
 // GateTransport wraps the round tripper of the client that probes targets'
 // hosts, so every HTTP probe passes the engine's probe gate. A request waits
 // for its slots first; then it gets the whole time it had left when it
-// arrived, so waiting does not use up the probe's timeout. Its slots are held
-// until the response body is closed or that time runs out.
-func GateTransport(base http.RoundTripper) http.RoundTripper {
+// arrived, at most limit, so waiting does not use up the probe's timeout.
+// limit takes the place of the client's own Timeout, which would count the
+// wait, so the client must not set one. Its slots are held until the
+// response body is closed or that time runs out.
+func GateTransport(base http.RoundTripper, limit time.Duration) http.RoundTripper {
 	if base == nil {
 		base = http.DefaultTransport
 	}
-	return &gateTransport{base: base}
+	return &gateTransport{base: base, limit: limit}
 }
 
 type gateTransport struct {
-	base http.RoundTripper
+	base  http.RoundTripper
+	limit time.Duration
 }
+
+// Limit returns the most time a request is given once its slots are held.
+func (t *gateTransport) Limit() time.Duration { return t.limit }
 
 func (t *gateTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	ref := probeGateFrom(req.Context())
@@ -43,10 +49,14 @@ func (t *gateTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		return nil, err
 	}
 
+	budget := t.limit
+	if timed && (budget <= 0 || deadline.Sub(arrived) < budget) {
+		budget = deadline.Sub(arrived)
+	}
 	ctx, cancel := context.WithCancel(detached)
-	if timed {
+	if timed || budget > 0 {
 		cancel()
-		ctx, cancel = context.WithTimeout(detached, deadline.Sub(arrived))
+		ctx, cancel = context.WithTimeout(detached, budget)
 	}
 	stopSession := func() bool { return false }
 	if ref.session != nil {

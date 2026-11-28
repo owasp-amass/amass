@@ -86,9 +86,10 @@ func TestProbeClientTakesTheActiveRoute(t *testing.T) {
 	if c.probTr.Proxy != nil {
 		t.Error("the Probe client uses an environment proxy besides the active route")
 	}
-	if c.probTr.ResponseHeaderTimeout != 24*time.Second || c.Probe.Timeout != 90*time.Second {
-		t.Errorf("Probe timeouts = %v, %v; want them three times as long", c.probTr.ResponseHeaderTimeout,
-			c.Probe.Timeout)
+	limit := c.Probe.Transport.(interface{ Limit() time.Duration }).Limit()
+	if c.probTr.ResponseHeaderTimeout != 24*time.Second || limit != 90*time.Second || c.Probe.Timeout != 0 {
+		t.Errorf("Probe timeouts = %v, %v, client %v; want them three times as long, in the gate",
+			c.probTr.ResponseHeaderTimeout, limit, c.Probe.Timeout)
 	}
 	if c.genTr.Proxy == nil {
 		t.Error("the General client lost the environment proxy")

@@ -147,7 +147,7 @@ func TestGateTransportWaitKeepsTheProbeTime(t *testing.T) {
 	session, end := context.WithCancel(context.Background())
 	t.Cleanup(end)
 	ctx := WithProbeGate(session, NewProbeGate(ProbeLimits{PerName: 1}, nil, nil), nil)
-	client := &http.Client{Transport: GateTransport(nil)}
+	client := &http.Client{Transport: GateTransport(nil, time.Second)}
 
 	var wg sync.WaitGroup
 	errs := make(chan error, 2)
@@ -172,5 +172,44 @@ func TestGateTransportWaitKeepsTheProbeTime(t *testing.T) {
 		if err != nil {
 			t.Errorf("a probe that waited for its slot failed: %v", err)
 		}
+	}
+}
+
+// The transport's limit, which replaces the client's Timeout, starts once a
+// request may go: three probes of one name, one place, each answered in
+// 250ms, with a 400ms limit, all succeed.
+func TestGateTransportLimitStartsAfterTheWait(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		time.Sleep(250 * time.Millisecond)
+		_, _ = io.WriteString(w, "ok")
+	}))
+	t.Cleanup(srv.Close)
+
+	session, end := context.WithCancel(context.Background())
+	t.Cleanup(end)
+	ctx := WithProbeGate(session, NewProbeGate(ProbeLimits{PerName: 1}, nil, nil), nil)
+	client := &http.Client{Transport: GateTransport(nil, 400*time.Millisecond)}
+
+	var wg sync.WaitGroup
+	var failed atomic.Int32
+	for range 3 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL, nil)
+			resp, err := client.Do(req)
+			if err == nil {
+				_, err = io.ReadAll(resp.Body)
+				_ = resp.Body.Close()
+			}
+			if err != nil {
+				failed.Add(1)
+				t.Log(err)
+			}
+		}()
+	}
+	wg.Wait()
+	if failed.Load() != 0 {
+		t.Errorf("%d probes that waited for their slot failed", failed.Load())
 	}
 }

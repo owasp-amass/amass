@@ -84,10 +84,11 @@ func NewClients(perHost int, local amassnet.LocalAddrs, active amassnet.Route) (
 			Timeout:   1 * time.Minute,
 			Jar:       gjar,
 		},
-		// every HTTP probe passes the engine's probe gate
+		// every HTTP probe passes the engine's probe gate, which gives each
+		// request its time once it may go; a client Timeout would count the
+		// wait for the gate
 		Probe: &http.Client{
-			Transport: amassnet.GateTransport(probTr),
-			Timeout:   activeTimeout(active, 30*time.Second),
+			Transport: amassnet.GateTransport(probTr, activeTimeout(active, 30*time.Second)),
 		},
 		Crawl: &http.Client{
 			Transport: pacer.Default.Transport(crwlTr),
