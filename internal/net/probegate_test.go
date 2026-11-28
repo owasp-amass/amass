@@ -265,3 +265,42 @@ func TestGateTransportFindsASilentAddress(t *testing.T) {
 		t.Error("the address that never answered is not silent")
 	}
 }
+
+// A redirect's next request goes through the gate again after the probe's
+// own deadline was spent waiting: it still gets the transport's limit.
+func TestGateTransportRedirectAfterAWait(t *testing.T) {
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/" {
+			http.Redirect(w, r, srv.URL+"/home", http.StatusMovedPermanently)
+			return
+		}
+		_, _ = io.WriteString(w, "ok")
+	}))
+	t.Cleanup(srv.Close)
+
+	session, end := context.WithCancel(context.Background())
+	t.Cleanup(end)
+	g := NewProbeGate(ProbeLimits{PerName: 1}, nil, nil)
+	ctx := WithProbeGate(session, g, nil)
+	client := &http.Client{Transport: GateTransport(nil, time.Second)}
+
+	// another probe of the name holds the only place past the request's deadline
+	hold, _, err := probeGateFrom(ctx).acquire(ctx, srv.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.AfterFunc(300*time.Millisecond, hold)
+
+	rctx, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(rctx, http.MethodGet, srv.URL+"/", nil)
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("a probe redirected after its wait failed: %v", err)
+	}
+	_ = resp.Body.Close()
+	if resp.Request.URL.Path != "/home" {
+		t.Errorf("the redirect was not followed: %s", resp.Request.URL)
+	}
+}

@@ -51,16 +51,19 @@ func (t *gateTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		return nil, err
 	}
 
+	// the probe's own deadline counts when it is still ahead; a redirect's
+	// next request arrives with the deadline the first one spent waiting for
+	// the gate, and gets the transport's limit instead
 	budget := t.limit
-	if timed && (budget <= 0 || deadline.Sub(arrived) < budget) {
-		budget = deadline.Sub(arrived)
+	if remaining := deadline.Sub(arrived); timed && remaining > 0 && (budget <= 0 || remaining < budget) {
+		budget = remaining
 	}
 	// an address that accepts connections and never answers gets short waits
 	if ref.engine.Silent(addr) && (budget <= 0 || budget > silentBudget) {
 		budget = silentBudget
 	}
 	ctx, cancel := context.WithCancel(detached)
-	if timed || budget > 0 {
+	if budget > 0 {
 		cancel()
 		ctx, cancel = context.WithTimeout(detached, budget)
 	}
