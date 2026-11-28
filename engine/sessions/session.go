@@ -182,6 +182,8 @@ func createSession(mgr *manager, reg et.Registry, cfg *config.Config, job string
 	}
 	ctx = et.WithProbePacer(ctx, probePacer(cfg))
 	ctx, cancel := context.WithCancel(ctx)
+	engineGate := engineProbeGate()
+	ctx = amassnet.WithProbeGate(ctx, engineGate, sessionProbeGate(cfg, engineGate.Limits()))
 	// Create a new session object
 	s := &Session{
 		netUsage:     usage,

@@ -178,3 +178,14 @@ func TestWorkerSessions(t *testing.T) {
 		}
 	}
 }
+
+// The engine's probe limits: a flag over the environment over the default.
+func TestEngineProbeLimits(t *testing.T) {
+	var args Args
+	args.Options.ProbePerDomain, args.Options.ProbePerName, args.Options.ProbePerAddress = -1, 3, -1
+	env := map[string]string{sessions.ProbePerAddressEnv: "6", sessions.ProbePerNameEnv: "5"}
+	l := engineProbeLimits(args, func(k string) (string, bool) { v, ok := env[k]; return v, ok })
+	if l != (amassnet.ProbeLimits{PerDomain: 16, PerName: 3, PerAddress: 6}) {
+		t.Errorf("limits = %+v", l)
+	}
+}

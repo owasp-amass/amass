@@ -66,6 +66,12 @@ type Args struct {
 		Worker         bool
 		WorkerSessions int
 		Egress         string
+		// ProbePerDomain, ProbePerName and ProbePerAddress are the engine's
+		// probe limits; -1 leaves each to the environment, the -config file
+		// or the default
+		ProbePerDomain  int
+		ProbePerName    int
+		ProbePerAddress int
 	}
 	Filepaths struct {
 		LogDir     string
@@ -100,6 +106,15 @@ func NewFlagset(args *Args, errorHandling flag.ErrorHandling) *flag.FlagSet {
 	fs.StringVar(&args.Options.Egress, "egress", "", fmt.Sprintf("The engine's public IP address, which keeps a "+
 		"second engine on the same address from working with the same database (default: asked of OpenDNS's "+
 		"name servers at startup, or $%s)", amassnet.EgressEnv))
+	fs.IntVar(&args.Options.ProbePerDomain, "probe-per-domain", -1, fmt.Sprintf("Active probes in flight at "+
+		"once to one registered domain, across all enumerations; 0 for no limit (default %d, or $%s)",
+		amassnet.DefaultProbeLimits.PerDomain, sessions.ProbePerDomainEnv))
+	fs.IntVar(&args.Options.ProbePerName, "probe-per-name", -1, fmt.Sprintf("Active probes in flight at once "+
+		"to one host name; 0 for no limit (default %d, or $%s)", amassnet.DefaultProbeLimits.PerName,
+		sessions.ProbePerNameEnv))
+	fs.IntVar(&args.Options.ProbePerAddress, "probe-per-address", -1, fmt.Sprintf("Active probes in flight at "+
+		"once to one IP address, such as a CDN's edge; 0 for no limit (default %d, or $%s)",
+		amassnet.DefaultProbeLimits.PerAddress, sessions.ProbePerAddressEnv))
 	fs.StringVar(&args.Filepaths.ConfigFile, "config", "", "Path to the YAML configuration file a pool worker "+
 		"takes its database and data source credentials from")
 	fs.StringVar(&args.Filepaths.Dir, "dir", "", "Path to the directory containing the output files")
@@ -149,6 +164,7 @@ func CLIWorkflow(cmdName string, clArgs []string) {
 		os.Exit(1)
 	}
 	amassdns.SetResolverQPS(qps)
+	sessions.SetProbeLimits(engineProbeLimits(args, os.LookupEnv))
 
 	local, err := engineInterface(args.Options.Interface, os.LookupEnv)
 	if err != nil {
@@ -226,6 +242,27 @@ func resolverQPS(flagValue int, lookup func(string) (string, bool)) (int, error)
 		return qps, nil
 	}
 	return amassdns.DefaultResolverQPS, nil
+}
+
+// engineProbeLimits returns the engine's probe limits: each flag's when
+// given, else the environment's, else the probe_per_* options of the
+// configuration file the engine is started with (-config), else the default.
+func engineProbeLimits(args Args, lookup func(string) (string, bool)) amassnet.ProbeLimits {
+	l := amassnet.DefaultProbeLimits
+	if args.Filepaths.ConfigFile != "" {
+		cfg := config.NewConfig()
+		if err := config.AcquireConfig(args.Filepaths.Dir, args.Filepaths.ConfigFile, cfg); err == nil {
+			l = sessions.ProbeLimitsFromConfig(cfg, l)
+		}
+	}
+	l = sessions.ProbeLimitsFromEnv(l, lookup)
+	for _, f := range []struct{ flag, field *int }{{&args.Options.ProbePerDomain, &l.PerDomain},
+		{&args.Options.ProbePerName, &l.PerName}, {&args.Options.ProbePerAddress, &l.PerAddress}} {
+		if *f.flag >= 0 {
+			*f.field = *f.flag
+		}
+	}
+	return l
 }
 
 // engineInterface returns the local addresses of the engine's network

@@ -27,16 +27,25 @@ func WaitLimit(ctx context.Context, lim *rate.Limiter) error {
 
 // limitCaller names the plugin function that waited: the first caller
 // outside this package under engine/plugins, such as
-// "api.(*securityTrails).query".
+// "api.(*securityTrails).query", or "plugins.(*jarmPlugin).query" for one
+// in the plugins package itself.
 func limitCaller() string {
 	pcs := make([]uintptr, 16)
 	n := runtime.Callers(3, pcs)
 	frames := runtime.CallersFrames(pcs[:n])
 	for {
 		f, more := frames.Next()
-		if i := strings.Index(f.Function, "/engine/plugins/"); i >= 0 &&
-			!strings.Contains(f.Function, "/engine/plugins/support.") {
+		if strings.Contains(f.Function, "/engine/plugins/support.") {
+			if !more {
+				return "unknown"
+			}
+			continue
+		}
+		if i := strings.Index(f.Function, "/engine/plugins/"); i >= 0 {
 			return f.Function[i+len("/engine/plugins/"):]
+		}
+		if i := strings.Index(f.Function, "/engine/plugins."); i >= 0 {
+			return "plugins" + f.Function[i+len("/engine/plugins"):]
 		}
 		if !more {
 			return "unknown"

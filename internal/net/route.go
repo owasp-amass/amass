@@ -231,7 +231,18 @@ func ActiveTimeout(ctx context.Context, d time.Duration) time.Duration {
 // ActiveTimeout). A failure of the route itself wraps ErrRouteRefused.
 func NewActiveDialContext(timeout time.Duration) DialContext {
 	return func(ctx context.Context, network, address string) (net.Conn, error) {
-		return ActiveRouteFrom(ctx).dial(ctx, timeout, network, address)
+		// every active probe that dials passes the engine's probe gate first;
+		// the wait is not part of the dial timeout
+		release, err := AcquireProbe(ctx, address)
+		if err != nil {
+			return nil, err
+		}
+		conn, err := ActiveRouteFrom(ctx).dial(ctx, timeout, network, address)
+		if err != nil {
+			release()
+			return nil, err
+		}
+		return &gatedConn{Conn: conn, release: release}, nil
 	}
 }
 

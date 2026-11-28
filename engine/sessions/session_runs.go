@@ -124,8 +124,9 @@ func probePacer(cfg *config.Config) *et.ProbePacer {
 	return et.NewProbePacer(time.Duration(pace)*time.Millisecond, time.Duration(jitter)*time.Millisecond)
 }
 
-// optionMS reads a non-negative millisecond option, falling back to def when
-// it is absent or not a non-negative number.
+// optionMS reads a non-negative number option, such as a duration in
+// milliseconds or a limit, falling back to def when it is absent or not a
+// non-negative number.
 func optionMS(cfg *config.Config, name string, def int) int {
 	if cfg == nil || cfg.Options == nil {
 		return def
