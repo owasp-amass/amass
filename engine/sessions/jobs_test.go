@@ -270,7 +270,8 @@ func TestJoiningSizesClientsForTheJobsPorts(t *testing.T) {
 	start(t, jobSession(t, repo, jobCfg), "")
 
 	joiner := jobSession(t, repo, jobConfigFor("example.com", "k2"))
-	c, err := NewClients(len(joiner.cfg.Scope.Ports), amassnet.LocalAddrs{}, amassnet.Route{})
+	c, err := NewClients(len(joiner.cfg.Scope.Ports), joiner.cfg.ProbeTimeout(), amassnet.LocalAddrs{},
+		amassnet.Route{})
 	if err != nil {
 		t.Fatal(err)
 	}

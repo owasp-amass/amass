@@ -117,7 +117,7 @@ func (bp *bannerProbing) check(e *et.Event) error {
 // announces, with the certificate it presented on a TLS port.
 func (bp *bannerProbing) probe(e *et.Event, entity *dbt.Entity, ip *network.IPAddress, port int) []*support.Finding {
 	// the probe takes the session's active route, with longer waits through a proxy
-	base := support.ProbeDialTimeout(e.Session.Config())
+	base := e.Session.Config().ProbeTimeout()
 	to := amassnet.ActiveTimeout(e.Session.Ctx(), base)
 	dial := amassnet.NewActiveDialContext(base)
 	addr := net.JoinHostPort(ip.Address.String(), strconv.Itoa(port))

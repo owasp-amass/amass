@@ -290,7 +290,7 @@ func (s *Session) resizeClients(cfg *config.Config) {
 	if s.clients == nil || s.cfg.Scope == nil || n == len(s.cfg.Scope.Ports) {
 		return
 	}
-	c, err := NewClients(n, amassnet.LocalAddrsFrom(s.ctx), amassnet.ActiveRouteFrom(s.ctx))
+	c, err := NewClients(n, cfg.ProbeTimeout(), amassnet.LocalAddrsFrom(s.ctx), amassnet.ActiveRouteFrom(s.ctx))
 	if err != nil {
 		s.log.Warn("the HTTP clients were not sized for the job's ports", slog.String("error", err.Error()))
 		return

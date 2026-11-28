@@ -124,7 +124,7 @@ func (sp *sshProbing) check(e *et.Event) error {
 // and returns what happened for the session summary.
 func (sp *sshProbing) probe(e *et.Event, entity *dbt.Entity, ip *network.IPAddress, port int) (*support.Finding, outcome) {
 	// the probe takes the session's active route, with longer waits through a proxy
-	base := support.ProbeDialTimeout(e.Session.Config())
+	base := e.Session.Config().ProbeTimeout()
 	to := amassnet.ActiveTimeout(e.Session.Ctx(), base)
 	dial := amassnet.NewActiveDialContext(base)
 	addr := net.JoinHostPort(ip.Address.String(), strconv.Itoa(port))

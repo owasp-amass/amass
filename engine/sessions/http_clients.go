@@ -58,9 +58,10 @@ const (
 // zero LocalAddrs, from the engine's (see amassnet.LocalAddrsFrom). The Probe
 // client reaches the target's hosts, so it takes the active route, with its
 // timeouts lengthened through a proxy; the zero Route sends it like the rest.
-func NewClients(perHost int, local amassnet.LocalAddrs, active amassnet.Route) (*Clients, error) {
+func NewClients(perHost int, probeConnect time.Duration, local amassnet.LocalAddrs,
+	active amassnet.Route) (*Clients, error) {
 	genTr := newGeneralTransport(local)
-	probTr := newProbeTransport(perHost, local, active)
+	probTr := newProbeTransport(perHost, probeConnect, local, active)
 	crwlTr := newCrawlTransport(local)
 	bulkTr := newGeneralTransport(local)
 	bulkTr.ResponseHeaderTimeout = bulkHeaderTimeout
@@ -145,13 +146,20 @@ func activeTimeout(active amassnet.Route, d time.Duration) time.Duration {
 	return amassnet.ActiveTimeout(amassnet.WithActiveRoute(context.Background(), active), d)
 }
 
-func newProbeTransport(perHost int, local amassnet.LocalAddrs, active amassnet.Route) *http.Transport {
-	proxy, dial := http.ProxyFromEnvironment, boundDial(5*time.Second, local)
+// newProbeTransport returns the Probe client's transport, which connects
+// within connect (the configuration's probe_timeout_ms, like the other
+// probes), longer through a proxy route.
+func newProbeTransport(perHost int, connect time.Duration, local amassnet.LocalAddrs,
+	active amassnet.Route) *http.Transport {
+	if connect <= 0 {
+		connect = 5 * time.Second
+	}
+	proxy, dial := http.ProxyFromEnvironment, boundDial(connect, local)
 	if !active.IsZero() {
 		// the active route replaces any proxy from the environment, and its
 		// own proxy is reached from the session's addresses
 		proxy = nil
-		routed := active.DialContext(5 * time.Second)
+		routed := active.DialContext(connect)
 		dial = func(ctx context.Context, network, addr string) (net.Conn, error) {
 			return routed(amassnet.WithLocalAddrs(ctx, local), network, addr)
 		}

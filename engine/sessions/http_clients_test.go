@@ -17,7 +17,7 @@ import (
 // The Bulk client waits minutes for a slow index to start answering, where the
 // General client gives up after seconds; both are paced.
 func TestBulkClientWaitsForSlowIndexes(t *testing.T) {
-	c, err := NewClients(4, amassnet.LocalAddrs{}, amassnet.Route{})
+	c, err := NewClients(4, 2*time.Second, amassnet.LocalAddrs{}, amassnet.Route{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestProbeClientTakesTheActiveRoute(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	c, err := NewClients(4, amassnet.LocalAddrs{}, route)
+	c, err := NewClients(4, 2*time.Second, amassnet.LocalAddrs{}, route)
 	if err != nil {
 		t.Fatal(err)
 	}

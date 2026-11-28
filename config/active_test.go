@@ -7,6 +7,7 @@ package config
 import (
 	"reflect"
 	"testing"
+	"time"
 
 	"gopkg.in/yaml.v3"
 )
@@ -94,4 +95,18 @@ func TestActive(t *testing.T) {
 			t.Errorf("Expected error, got nil")
 		}
 	})
+}
+
+func TestProbeTimeout(t *testing.T) {
+	var none *Config
+	if none.ProbeTimeout() != 2*time.Second {
+		t.Errorf("default = %v", none.ProbeTimeout())
+	}
+	for v, want := range map[interface{}]time.Duration{750: 750 * time.Millisecond, 1500.0: 1500 * time.Millisecond,
+		0: 2 * time.Second, -5: 2 * time.Second, "fast": 2 * time.Second} {
+		c := &Config{Options: map[string]interface{}{"probe_timeout_ms": v}}
+		if got := c.ProbeTimeout(); got != want {
+			t.Errorf("probe_timeout_ms %v: %v, want %v", v, got, want)
+		}
+	}
 }
