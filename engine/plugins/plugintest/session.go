@@ -102,6 +102,10 @@ func (s *Session) Ctx() context.Context { return s.ctx }
 
 func (s *Session) Log() *slog.Logger { return s.log }
 
+// SetLog replaces the session's logger, so a test can read what a plugin
+// logged.
+func (s *Session) SetLog(l *slog.Logger) { s.log = l }
+
 func (s *Session) Config() *config.Config { return s.cfg }
 
 func (s *Session) DB() repository.Repository { return s.db }
