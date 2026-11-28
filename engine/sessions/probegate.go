@@ -7,6 +7,7 @@ package sessions
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/netip"
 	"os"
 	"strconv"
@@ -59,8 +60,9 @@ func SetProbeLimits(l amassnet.ProbeLimits) {
 // engineProbeGate returns the gate every session of the engine shares: the
 // limits are on the probes leaving the engine's public address, whichever
 // enumeration sends them. Its limits are SetProbeLimits's, else the
-// environment's, else the defaults.
-func engineProbeGate() *amassnet.ProbeGate {
+// environment's, else the defaults. An address that starts to count as
+// silent is logged to log.
+func engineProbeGate(log *slog.Logger) *amassnet.ProbeGate {
 	probeGateMu.Lock()
 	defer probeGateMu.Unlock()
 	if probeGate == nil {
@@ -69,6 +71,13 @@ func engineProbeGate() *amassnet.ProbeGate {
 			limits = *probeGateLimits
 		}
 		probeGate = amassnet.NewProbeGate(limits, resolveProbeTarget, countProbeWait)
+		if log != nil {
+			l := log.WithGroup("plugin").With("name", "probe-gate")
+			probeGate.OnSilent(func(addr string) {
+				l.Info("address accepts connections but does not answer; its probes get short waits",
+					"address", addr)
+			})
+		}
 	}
 	return probeGate
 }

@@ -8,7 +8,9 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/http/httptrace"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -44,7 +46,7 @@ func (t *gateTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	deadline, timed := req.Context().Deadline()
 	// the wait ends with the session, not with the probe's own deadline
 	detached := context.WithoutCancel(req.Context())
-	release, err := ref.acquire(detached, req.URL.Host)
+	release, addr, err := ref.acquire(detached, req.URL.Host)
 	if err != nil {
 		return nil, err
 	}
@@ -52,6 +54,10 @@ func (t *gateTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	budget := t.limit
 	if timed && (budget <= 0 || deadline.Sub(arrived) < budget) {
 		budget = deadline.Sub(arrived)
+	}
+	// an address that accepts connections and never answers gets short waits
+	if ref.engine.Silent(addr) && (budget <= 0 || budget > silentBudget) {
+		budget = silentBudget
 	}
 	ctx, cancel := context.WithCancel(detached)
 	if timed || budget > 0 {
@@ -73,7 +79,19 @@ func (t *gateTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	// a body nobody closes still gives its slots back when the time is up
 	stopTimer := context.AfterFunc(ctx, done)
 
-	resp, err := t.base.RoundTrip(req.WithContext(ctx))
+	// connected: the TCP connection was made (a TLS handshake that then
+	// hangs still counts), or a kept connection was reused
+	var connected atomic.Bool
+	traced := httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
+		ConnectDone: func(_, _ string, err error) {
+			if err == nil {
+				connected.Store(true)
+			}
+		},
+		GotConn: func(httptrace.GotConnInfo) { connected.Store(true) },
+	})
+	resp, err := t.base.RoundTrip(req.WithContext(traced))
+	ref.engine.noteProbe(addr, connected.Load(), err == nil, IsTimeout(err))
 	if err != nil {
 		stopTimer()
 		done()

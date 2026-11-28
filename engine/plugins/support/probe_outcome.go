@@ -5,16 +5,14 @@
 package support
 
 import (
-	"context"
 	"errors"
 	"net"
 	"net/url"
-	"os"
-	"strings"
 	"syscall"
 	"time"
 
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassnet "github.com/owasp-amass/amass/v5/internal/net"
 )
 
 // ProbeOutcome classifies an active probe's error (et.ProbeAnswered when
@@ -32,7 +30,7 @@ func ProbeOutcome(err error) int {
 
 	var op *net.OpError
 	dialing := errors.As(err, &op) && op.Op == "dial"
-	if isTimeout(err) {
+	if amassnet.IsTimeout(err) {
 		if dialing {
 			return et.ProbeNoAnswer
 		}
@@ -43,19 +41,6 @@ func ProbeOutcome(err error) int {
 		return et.ProbeNoAnswer
 	}
 	return et.ProbeFailed
-}
-
-func isTimeout(err error) bool {
-	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, os.ErrDeadlineExceeded) {
-		return true
-	}
-	var ne net.Error
-	if errors.As(err, &ne) && ne.Timeout() {
-		return true
-	}
-	// net/http reports these without a typed error
-	msg := err.Error()
-	return strings.Contains(msg, "TLS handshake timeout") || strings.Contains(msg, "timeout awaiting response headers")
 }
 
 // RecordProbe counts an active probe in the session's network use, by the

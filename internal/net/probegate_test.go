@@ -38,7 +38,7 @@ func inFlightRef(t *testing.T, ref probeGateRef, hosts []string) int {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			release, err := ref.acquire(context.Background(), h)
+			release, _, err := ref.acquire(context.Background(), h)
 			if err != nil {
 				t.Error(err)
 				return
@@ -106,7 +106,7 @@ func TestProbeGateKeys(t *testing.T) {
 // A wait ends with the session and holds nothing.
 func TestProbeGateWaitEndsWithTheSession(t *testing.T) {
 	g := newTestGate(ProbeLimits{PerAddress: 1})
-	hold, err := probeGateRef{engine: g}.acquire(context.Background(), "a.example.com")
+	hold, _, err := probeGateRef{engine: g}.acquire(context.Background(), "a.example.com")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestProbeGateWaitEndsWithTheSession(t *testing.T) {
 		end()
 	}()
 	ref := probeGateFrom(WithProbeGate(session, g, nil))
-	if _, err := ref.acquire(context.Background(), "b.example.com"); err == nil {
+	if _, _, err := ref.acquire(context.Background(), "b.example.com"); err == nil {
 		t.Fatal("the wait outlived the session")
 	}
 	hold()
@@ -211,5 +211,57 @@ func TestGateTransportLimitStartsAfterTheWait(t *testing.T) {
 	wg.Wait()
 	if failed.Load() != 0 {
 		t.Errorf("%d probes that waited for their slot failed", failed.Load())
+	}
+}
+
+// An address whose probes connect and go unanswered three times in a row
+// counts as silent until one of its probes gets an answer.
+func TestProbeGateSilentAddress(t *testing.T) {
+	var told []string
+	g := NewProbeGate(DefaultProbeLimits, nil, nil)
+	g.OnSilent(func(addr string) { told = append(told, addr) })
+
+	g.noteProbe("192.0.2.7", false, false, true) // never connected: a filtered port
+	g.noteProbe("192.0.2.7", true, false, true)
+	g.noteProbe("192.0.2.7", true, false, true)
+	if g.Silent("192.0.2.7") {
+		t.Fatal("silent after two unanswered probes")
+	}
+	g.noteProbe("192.0.2.7", true, false, true)
+	if !g.Silent("192.0.2.7") || len(told) != 1 {
+		t.Fatalf("not silent after three: %v", told)
+	}
+	g.noteProbe("192.0.2.7", true, false, true)
+	if len(told) != 1 {
+		t.Errorf("told again: %v", told)
+	}
+	g.noteProbe("192.0.2.7", true, true, false)
+	if g.Silent("192.0.2.7") {
+		t.Error("still silent after an answer")
+	}
+}
+
+// Through the transport: a server that accepts and never answers becomes
+// silent after three probes.
+func TestGateTransportFindsASilentAddress(t *testing.T) {
+	block := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-block }))
+	t.Cleanup(func() { close(block); srv.Close() })
+
+	session, end := context.WithCancel(context.Background())
+	t.Cleanup(end)
+	g := NewProbeGate(DefaultProbeLimits, nil, nil)
+	ctx := WithProbeGate(session, g, nil)
+	client := &http.Client{Transport: GateTransport(nil, 200*time.Millisecond)}
+
+	for range 3 {
+		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL, nil)
+		if resp, err := client.Do(req); err == nil {
+			_ = resp.Body.Close()
+			t.Fatal("a server that never answers answered")
+		}
+	}
+	if !g.Silent("127.0.0.1") {
+		t.Error("the address that never answered is not silent")
 	}
 }

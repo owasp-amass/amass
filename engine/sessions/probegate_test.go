@@ -15,13 +15,13 @@ func TestProbeLimitsFromConfigAndEnv(t *testing.T) {
 	cfg := config.NewConfig()
 	cfg.Options = map[string]interface{}{"probe_per_address": 8, "probe_per_name": -1}
 	l := ProbeLimitsFromConfig(cfg, amassnet.DefaultProbeLimits)
-	if l != (amassnet.ProbeLimits{PerDomain: 16, PerName: 2, PerAddress: 8}) {
+	if l != (amassnet.ProbeLimits{PerDomain: 16, PerName: 4, PerAddress: 8}) {
 		t.Errorf("from the configuration: %+v", l)
 	}
 
 	env := map[string]string{ProbePerAddressEnv: "0", ProbePerNameEnv: "three"}
 	l = ProbeLimitsFromEnv(l, func(k string) (string, bool) { v, ok := env[k]; return v, ok })
-	if l != (amassnet.ProbeLimits{PerDomain: 16, PerName: 2, PerAddress: 0}) {
+	if l != (amassnet.ProbeLimits{PerDomain: 16, PerName: 4, PerAddress: 0}) {
 		t.Errorf("from the environment: %+v", l)
 	}
 }

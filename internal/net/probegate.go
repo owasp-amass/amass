@@ -26,7 +26,7 @@ type ProbeLimits struct {
 }
 
 // DefaultProbeLimits are the engine's limits unless set otherwise.
-var DefaultProbeLimits = ProbeLimits{PerDomain: 16, PerName: 2, PerAddress: 4}
+var DefaultProbeLimits = ProbeLimits{PerDomain: 16, PerName: 4, PerAddress: 8}
 
 // IsZero reports whether no level is limited.
 func (l ProbeLimits) IsZero() bool { return l.PerDomain <= 0 && l.PerName <= 0 && l.PerAddress <= 0 }
@@ -61,11 +61,33 @@ type ProbeGate struct {
 	lookup func(ctx context.Context, name string) ([]netip.Addr, error)
 	onWait func(ctx context.Context, level string, d time.Duration)
 
-	mu    sync.Mutex
-	slots map[string]chan struct{} // "<level> <key>" -> its slots
-	users map[string]int           // probes holding or waiting on each
-	addrs map[string]cachedAddr    // host name -> its address
+	// onSilent, when set, is told when an address starts to count as silent
+	onSilent func(addr string)
+
+	mu     sync.Mutex
+	slots  map[string]chan struct{} // "<level> <key>" -> its slots
+	users  map[string]int           // probes holding or waiting on each
+	addrs  map[string]cachedAddr    // host name -> its address
+	silent map[string]*silence      // address -> its probes that connected and got no answer
 }
+
+// silence counts an address's probes in a row that connected but got no
+// answer in time. Some hosts, or the firewall in front of them, accept a
+// connection on every port and never answer; each probe there waits out its
+// whole timeout, which holds the gate for everything behind it. After
+// silentStrikes such probes the address's probes get silentBudget; a probe
+// that gets an answer clears the count.
+type silence struct {
+	strikes int
+	seen    time.Time
+}
+
+const (
+	silentStrikes = 3
+	silentBudget  = 4 * time.Second
+	silentTTL     = 30 * time.Minute
+	maxSilent     = 8192
+)
 
 type cachedAddr struct {
 	addr    string
@@ -93,8 +115,70 @@ const (
 // with the waiting probe's context.
 func NewProbeGate(limits ProbeLimits, lookup func(ctx context.Context, name string) ([]netip.Addr, error),
 	onWait func(ctx context.Context, level string, d time.Duration)) *ProbeGate {
-	return &ProbeGate{limits: limits, lookup: lookup, onWait: onWait,
-		slots: map[string]chan struct{}{}, users: map[string]int{}, addrs: map[string]cachedAddr{}}
+	return &ProbeGate{limits: limits, lookup: lookup, onWait: onWait, slots: map[string]chan struct{}{},
+		users: map[string]int{}, addrs: map[string]cachedAddr{}, silent: map[string]*silence{}}
+}
+
+// OnSilent sets the function told when an address starts to count as silent.
+func (g *ProbeGate) OnSilent(f func(addr string)) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.onSilent = f
+}
+
+// Silent reports whether an address's probes have connected and gone
+// unanswered silentStrikes times in a row lately.
+func (g *ProbeGate) Silent(addr string) bool {
+	if g == nil || addr == "" {
+		return false
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	s, ok := g.silent[addr]
+	return ok && s.strikes >= silentStrikes && time.Since(s.seen) < silentTTL
+}
+
+// noteProbe records how a probe to addr ended: answered clears the address's
+// count; a probe that connected and then timed out adds to it.
+func (g *ProbeGate) noteProbe(addr string, connected, answered, timedOut bool) {
+	if g == nil || addr == "" {
+		return
+	}
+	g.mu.Lock()
+	if answered {
+		delete(g.silent, addr)
+		g.mu.Unlock()
+		return
+	}
+	if !connected || !timedOut {
+		g.mu.Unlock()
+		return
+	}
+	now := time.Now()
+	s, ok := g.silent[addr]
+	if !ok || now.Sub(s.seen) >= silentTTL {
+		if len(g.silent) >= maxSilent {
+			for a, old := range g.silent {
+				if now.Sub(old.seen) >= silentTTL {
+					delete(g.silent, a)
+				}
+			}
+			if len(g.silent) >= maxSilent {
+				g.silent = map[string]*silence{}
+			}
+		}
+		s = &silence{}
+		g.silent[addr] = s
+	}
+	s.strikes++
+	s.seen = now
+	became := s.strikes == silentStrikes
+	notify := g.onSilent
+	g.mu.Unlock()
+
+	if became && notify != nil {
+		notify(addr)
+	}
 }
 
 // Limits returns the gate's limits.
@@ -136,19 +220,27 @@ func probeGateFrom(ctx context.Context) probeGateRef {
 // and returns the function that releases it. Without a gate it returns at
 // once. The wait ends with ctx or the session, whichever comes first.
 func AcquireProbe(ctx context.Context, host string) (func(), error) {
-	return probeGateFrom(ctx).acquire(ctx, host)
+	release, _, err := probeGateFrom(ctx).acquire(ctx, host)
+	return release, err
 }
 
-// acquire takes the probe's slots in the session's gate, then the engine's.
-func (r probeGateRef) acquire(ctx context.Context, host string) (func(), error) {
+// acquire takes the probe's slots in the session's gate, then the engine's,
+// and returns the address the probe reaches ("" when unknown).
+func (r probeGateRef) acquire(ctx context.Context, host string) (func(), string, error) {
 	if r.engine == nil {
-		return func() {}, nil
+		return func() {}, "", nil
 	}
 	var done <-chan struct{}
 	if r.session != nil {
 		done = r.session.Done()
 	}
 	keys := r.engine.keys(ctx, host)
+	var addr string
+	for _, k := range keys {
+		if k.level == gateAddress {
+			addr = k.key
+		}
+	}
 
 	var held []func()
 	release := func() {
@@ -163,13 +255,13 @@ func (r probeGateRef) acquire(ctx context.Context, host string) (func(), error) 
 		rel, err := g.hold(ctx, done, keys)
 		if err != nil {
 			release()
-			return func() {}, err
+			return func() {}, "", err
 		}
 		held = append(held, rel)
 	}
 
 	var once sync.Once
-	return func() { once.Do(release) }, nil
+	return func() { once.Do(release) }, addr, nil
 }
 
 type gateKey struct {
