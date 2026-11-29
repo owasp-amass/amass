@@ -61,22 +61,25 @@ type ProbeGate struct {
 	lookup func(ctx context.Context, name string) ([]netip.Addr, error)
 	onWait func(ctx context.Context, level string, d time.Duration)
 
-	// onSilent, when set, is told when an address starts to count as silent
+	// onSilent, when set, is told the first time one of an address's ports
+	// counts as silent
 	onSilent func(addr string)
 
 	mu     sync.Mutex
 	slots  map[string]chan struct{} // "<level> <key>" -> its slots
 	users  map[string]int           // probes holding or waiting on each
 	addrs  map[string]cachedAddr    // host name -> its address
-	silent map[string]*silence      // address -> its probes that connected and got no answer
+	silent map[string]*silence      // "address:port" -> its probes that connected and got no answer
+	told   map[string]bool          // addresses onSilent was told of
 }
 
-// silence counts an address's probes in a row that connected but got no
-// answer in time. Some hosts, or the firewall in front of them, accept a
-// connection on every port and never answer; each probe there waits out its
+// silence counts the probes in a row to one port of an address that
+// connected but got no answer in time. Some hosts, or the firewall or CDN
+// edge in front of them, accept a connection on every port and never answer,
+// often while answering on the web ports; each probe there waits out its
 // whole timeout, which holds the gate for everything behind it. After
-// silentStrikes such probes the address's probes get silentBudget; a probe
-// that gets an answer clears the count.
+// silentStrikes such probes, probes to that port of the address get
+// silentBudget; a probe to it that gets an answer clears the count.
 type silence struct {
 	strikes int
 	seen    time.Time
@@ -116,37 +119,40 @@ const (
 func NewProbeGate(limits ProbeLimits, lookup func(ctx context.Context, name string) ([]netip.Addr, error),
 	onWait func(ctx context.Context, level string, d time.Duration)) *ProbeGate {
 	return &ProbeGate{limits: limits, lookup: lookup, onWait: onWait, slots: map[string]chan struct{}{},
-		users: map[string]int{}, addrs: map[string]cachedAddr{}, silent: map[string]*silence{}}
+		users: map[string]int{}, addrs: map[string]cachedAddr{}, silent: map[string]*silence{},
+		told: map[string]bool{}}
 }
 
-// OnSilent sets the function told when an address starts to count as silent.
+// OnSilent sets the function told the first time one of an address's ports
+// counts as silent.
 func (g *ProbeGate) OnSilent(f func(addr string)) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.onSilent = f
 }
 
-// Silent reports whether an address's probes have connected and gone
-// unanswered silentStrikes times in a row lately.
-func (g *ProbeGate) Silent(addr string) bool {
+// Silent reports whether the probes to a port of an address have connected
+// and gone unanswered silentStrikes times in a row lately.
+func (g *ProbeGate) Silent(addr, port string) bool {
 	if g == nil || addr == "" {
 		return false
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	s, ok := g.silent[addr]
+	s, ok := g.silent[net.JoinHostPort(addr, port)]
 	return ok && s.strikes >= silentStrikes && time.Since(s.seen) < silentTTL
 }
 
-// noteProbe records how a probe to addr ended: answered clears the address's
+// noteProbe records how a probe to a port of addr ended: answered clears the
 // count; a probe that connected and then timed out adds to it.
-func (g *ProbeGate) noteProbe(addr string, connected, answered, timedOut bool) {
+func (g *ProbeGate) noteProbe(addr, port string, connected, answered, timedOut bool) {
 	if g == nil || addr == "" {
 		return
 	}
+	key := net.JoinHostPort(addr, port)
 	g.mu.Lock()
 	if answered {
-		delete(g.silent, addr)
+		delete(g.silent, key)
 		g.mu.Unlock()
 		return
 	}
@@ -155,7 +161,7 @@ func (g *ProbeGate) noteProbe(addr string, connected, answered, timedOut bool) {
 		return
 	}
 	now := time.Now()
-	s, ok := g.silent[addr]
+	s, ok := g.silent[key]
 	if !ok || now.Sub(s.seen) >= silentTTL {
 		if len(g.silent) >= maxSilent {
 			for a, old := range g.silent {
@@ -168,11 +174,17 @@ func (g *ProbeGate) noteProbe(addr string, connected, answered, timedOut bool) {
 			}
 		}
 		s = &silence{}
-		g.silent[addr] = s
+		g.silent[key] = s
 	}
 	s.strikes++
 	s.seen = now
-	became := s.strikes == silentStrikes
+	became := s.strikes == silentStrikes && !g.told[addr]
+	if became {
+		if len(g.told) >= maxSilent {
+			g.told = map[string]bool{}
+		}
+		g.told[addr] = true
+	}
 	notify := g.onSilent
 	g.mu.Unlock()
 

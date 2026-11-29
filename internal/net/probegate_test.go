@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"net/url"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -214,29 +215,33 @@ func TestGateTransportLimitStartsAfterTheWait(t *testing.T) {
 	}
 }
 
-// An address whose probes connect and go unanswered three times in a row
-// counts as silent until one of its probes gets an answer.
+// A port of an address whose probes connect and go unanswered three times in
+// a row counts as silent until one of them gets an answer; an answer on
+// another port does not clear it, and the address is told of once.
 func TestProbeGateSilentAddress(t *testing.T) {
 	var told []string
 	g := NewProbeGate(DefaultProbeLimits, nil, nil)
 	g.OnSilent(func(addr string) { told = append(told, addr) })
 
-	g.noteProbe("192.0.2.7", false, false, true) // never connected: a filtered port
-	g.noteProbe("192.0.2.7", true, false, true)
-	g.noteProbe("192.0.2.7", true, false, true)
-	if g.Silent("192.0.2.7") {
+	g.noteProbe("192.0.2.7", "8443", false, false, true) // never connected: a filtered port
+	g.noteProbe("192.0.2.7", "8443", true, false, true)
+	g.noteProbe("192.0.2.7", "8443", true, false, true)
+	if g.Silent("192.0.2.7", "8443") {
 		t.Fatal("silent after two unanswered probes")
 	}
-	g.noteProbe("192.0.2.7", true, false, true)
-	if !g.Silent("192.0.2.7") || len(told) != 1 {
-		t.Fatalf("not silent after three: %v", told)
+	g.noteProbe("192.0.2.7", "443", true, true, false) // the web port answers
+	g.noteProbe("192.0.2.7", "8443", true, false, true)
+	if !g.Silent("192.0.2.7", "8443") || g.Silent("192.0.2.7", "443") || len(told) != 1 {
+		t.Fatalf("8443 should be silent and 443 not: told %v", told)
 	}
-	g.noteProbe("192.0.2.7", true, false, true)
-	if len(told) != 1 {
-		t.Errorf("told again: %v", told)
+	for range 3 {
+		g.noteProbe("192.0.2.7", "9443", true, false, true)
 	}
-	g.noteProbe("192.0.2.7", true, true, false)
-	if g.Silent("192.0.2.7") {
+	if !g.Silent("192.0.2.7", "9443") || len(told) != 1 {
+		t.Errorf("a second silent port told again: %v", told)
+	}
+	g.noteProbe("192.0.2.7", "8443", true, true, false)
+	if g.Silent("192.0.2.7", "8443") {
 		t.Error("still silent after an answer")
 	}
 }
@@ -261,7 +266,8 @@ func TestGateTransportFindsASilentAddress(t *testing.T) {
 			t.Fatal("a server that never answers answered")
 		}
 	}
-	if !g.Silent("127.0.0.1") {
+	u, _ := url.Parse(srv.URL)
+	if !g.Silent("127.0.0.1", u.Port()) {
 		t.Error("the address that never answered is not silent")
 	}
 }

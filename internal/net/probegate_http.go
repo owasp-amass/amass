@@ -58,8 +58,10 @@ func (t *gateTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if remaining := deadline.Sub(arrived); timed && remaining > 0 && (budget <= 0 || remaining < budget) {
 		budget = remaining
 	}
-	// an address that accepts connections and never answers gets short waits
-	if ref.engine.Silent(addr) && (budget <= 0 || budget > silentBudget) {
+	// a port of an address that accepts connections and never answers gets
+	// short waits
+	port := requestPort(req)
+	if ref.engine.Silent(addr, port) && (budget <= 0 || budget > silentBudget) {
 		budget = silentBudget
 	}
 	ctx, cancel := context.WithCancel(detached)
@@ -94,7 +96,7 @@ func (t *gateTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		GotConn: func(httptrace.GotConnInfo) { connected.Store(true) },
 	})
 	resp, err := t.base.RoundTrip(req.WithContext(traced))
-	ref.engine.noteProbe(addr, connected.Load(), err == nil, IsTimeout(err))
+	ref.engine.noteProbe(addr, port, connected.Load(), err == nil, IsTimeout(err))
 	if err != nil {
 		stopTimer()
 		done()
@@ -102,6 +104,18 @@ func (t *gateTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	resp.Body = &gatedBody{ReadCloser: resp.Body, done: func() { stopTimer(); done() }}
 	return resp, nil
+}
+
+// requestPort returns the port a request goes to, its scheme's when the URL
+// names none.
+func requestPort(req *http.Request) string {
+	if p := req.URL.Port(); p != "" {
+		return p
+	}
+	if req.URL.Scheme == "https" {
+		return "443"
+	}
+	return "80"
 }
 
 // gatedBody gives its request's slots back when it is closed.
