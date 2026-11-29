@@ -61,6 +61,8 @@ type Session struct {
 	// nameKinds decides the names that may be a person's or an
 	// organization's (setupMainModel), or is nil
 	nameKinds et.NameKindDecider
+	// accounts judges username leads (setupMainModel)
+	accounts et.AccountRelevanceDecider
 	// breaker stops the main model's deciders asking a failing model, and
 	// counts their requests (setupMainModel), or is nil
 	breaker *ai.ModelBreaker

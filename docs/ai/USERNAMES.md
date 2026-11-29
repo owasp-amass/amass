@@ -141,6 +141,36 @@ as `verified_confidence`.
   accounts. Their `username_seed` points to the profile that links them. They are
   not asked about further. An unverified profile's links are ignored.
 
+**Judging leads (`relevance.go`).** A lead is handed to the session's judge
+(`et.AccountRelevanceDecider`; `ai.AccountRelevanceModel` when a main model is
+configured and attribution isn't `off`, set in `setupMainModel`):
+- **Rule gate (`inCommon`):** the lead is asked about only when what it says of
+  itself (`support.ProfileParts`, and its off-platform links' hosts) shares a
+  word of four letters or more with the scope's anchors: the subject's name,
+  the organization's own addresses (`legal_address`, `hq_address`,
+  `location`) and up to five footprint domains. The handle itself and
+  `commonWords` don't count. Otherwise it gets `relevance: unrelated` and
+  `relevance_by: rule: nothing in common with the scope`, and isn't asked.
+- **Budget:** at most `max_relevance_questions` leads a session
+  (`account_platforms.json`), shared by every platform's plugin, asked one at a
+  time on the `account relevance` background lane. The model shares the
+  session's `ModelBreaker`.
+- **The question:** how the handle was taken, what the profile says of itself,
+  its off-platform links and the anchors, numbered. An answer of `relevant` or
+  `unrelated` must cite at least one fact, or it is refused.
+- **Applying:** a `relevant` answer for an organization's handle, under
+  attribution `auto`, at or above the attribution bar (`support.AttributionBar`
+  for the plugin), sets `verified: true`, `verified_by` (the model) and
+  `verified_confidence`, and links the organization to the account. Its links
+  to other platforms aren't followed. Every other answer, and every answer on
+  a person's handle, is advice.
+- **Recorded:** `relevance`, `relevance_by`, `relevance_confidence`,
+  `relevance_reason` and `relevance_cites` (the cited facts) on the account.
+  The accounts lens shows the judgment on each lead it leaves a lead.
+- Not yet: review proposals for leads, and an `account_relevance` classifier
+  kind trained on people's decisions, with the model's stored answers as the
+  first data.
+
 **Adding a platform.** Add an entry or a `check` block to
 `account_platforms.json`, citing the platform's documentation for the address
 asked. A platform that can't be asked without signing in gets no check; the

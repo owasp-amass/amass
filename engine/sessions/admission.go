@@ -22,7 +22,10 @@ import (
 //     answers are applied or kept as advice by the attribution mode. A
 //     name-kind classifier trained on the review journal (amass ai train),
 //     kept in the database or beside the journal's file, answers them
-//     first, and is enough on its own without a model.
+//     first, and is enough on its own without a model;
+//   - the username leads, profiles that share a handle with the footprint
+//     and have something in common with the scope, whose answers are
+//     applied at the attribution bar or kept as advice by the same mode.
 //
 // The main model is never the document model: each is configured on its own.
 func (s *Session) setupMainModel() {
@@ -67,6 +70,12 @@ func (s *Session) setupMainModel() {
 			"classifier", names.Classifier != nil, "classifier_applies", names.Applies)
 	}
 
+	if ok {
+		s.accounts = &ai.AccountRelevanceModel{Model: m, ModelID: id, Breaker: breaker}
+		s.log.Info("username leads with something in common with the scope are judged by the main model",
+			"model", id)
+	}
+
 	if sc, isScope := s.scope.(*scope.Scope); isScope && ok && mode == config.AttributionAuto {
 		sc.SetAdmissionDeciders(&ai.AdmissionModel{Model: m, ModelID: id, Breaker: breaker})
 		s.log.Info("admissions the evidence leaves open are decided by the main model", "model", id)
@@ -77,4 +86,10 @@ func (s *Session) setupMainModel() {
 // person's or an organization's, or nil when there is none.
 func (s *Session) NameKinds() et.NameKindDecider {
 	return s.nameKinds
+}
+
+// AccountRelevance implements et.Session: the judge of username leads, or
+// nil when there is none.
+func (s *Session) AccountRelevance() et.AccountRelevanceDecider {
+	return s.accounts
 }

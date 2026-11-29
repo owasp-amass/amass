@@ -43,6 +43,9 @@ type accountPlatformCatalog struct {
 	// people's handles asked in a session.
 	GenericHandles []string `json:"generic_handles"`
 	MaxPersonSeeds int      `json:"max_person_seeds"`
+	// MaxRelevanceQuestions bounds the leads the main model is asked to
+	// judge in a session.
+	MaxRelevanceQuestions int `json:"max_relevance_questions"`
 	// ProfileFields are the JSON keys, by part of a profile summary, whose
 	// values a profile summary keeps; MaxProfileSummary bounds it.
 	ProfileFields     map[string][]string `json:"profile_fields"`
@@ -93,8 +96,10 @@ var loadAccountCatalog = sync.OnceValue(func() accountPlatformCatalog {
 			}
 		}
 	}
-	if c.MaxPersonSeeds <= 0 || c.MaxProfileSummary <= 0 || len(c.ProfileFields) == 0 {
-		panic("account_platforms.json: max_person_seeds, max_profile_summary and profile_fields are required")
+	if c.MaxPersonSeeds <= 0 || c.MaxProfileSummary <= 0 || c.MaxRelevanceQuestions <= 0 ||
+		len(c.ProfileFields) == 0 {
+		panic("account_platforms.json: max_person_seeds, max_relevance_questions, max_profile_summary and " +
+			"profile_fields are required")
 	}
 	for part := range c.ProfileFields {
 		if !slices.Contains(ProfileSummaryParts, part) {

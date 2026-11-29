@@ -61,6 +61,9 @@ type Session interface {
 	// NameKinds is the decider of names that may be a person's or an
 	// organization's, or nil when the session has none.
 	NameKinds() NameKindDecider
+	// AccountRelevance is the decider of username leads, or nil when the
+	// session has none.
+	AccountRelevance() AccountRelevanceDecider
 	Done() bool
 	Kill()
 }

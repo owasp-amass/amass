@@ -28,6 +28,9 @@ func TestAccountChecksLoad(t *testing.T) {
 		}
 		plugins[p.Check.Plugin] = true
 	}
+	if MaxRelevanceQuestions() <= 0 {
+		t.Error("max_relevance_questions is not positive")
+	}
 	if MaxPersonSeeds() <= 0 {
 		t.Error("max_person_seeds is not positive")
 	}

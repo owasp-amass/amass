@@ -24,8 +24,9 @@ const maxLinked = 20
 
 // store records a profile as an Account: its profile page, the asset its
 // handle came from, whether it is verified and, when it is, the owner, the
-// footprint website it names and the other platforms' profiles it links.
-func (u *usernames) store(e *et.Event, s seed, h hit) {
+// footprint website it names and the other platforms' profiles it links. A
+// lead is handed to the session's judge (judge).
+func (u *usernames) store(e *et.Event, f support.Footprint, s seed, h hit) {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), time.Minute)
 	defer cancel()
 
@@ -47,6 +48,7 @@ func (u *usernames) store(e *et.Event, s seed, h hit) {
 		"seed", s.kind, "verified_by", h.verifiedBy, slog.Group("plugin", "name", u.name, "handler",
 			u.name+"-Handler"))
 	if !verified {
+		u.judge(e, f, s, h, acct)
 		return
 	}
 	support.AddProperty(ctx, e.Session, acct, "verified_by", h.verifiedBy)

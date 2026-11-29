@@ -57,6 +57,8 @@ type Session struct {
 
 	// nameKinds decides uncertain names (SetNameKinds)
 	nameKinds et.NameKindDecider
+	// accounts judges username leads (SetAccountRelevance)
+	accounts et.AccountRelevanceDecider
 }
 
 // NewSession returns a session over a new SQLite database, closed when the
@@ -125,6 +127,12 @@ func (s *Session) NameKinds() et.NameKindDecider { return s.nameKinds }
 
 // SetNameKinds gives the session a decider of uncertain names.
 func (s *Session) SetNameKinds(d et.NameKindDecider) { s.nameKinds = d }
+
+// AccountRelevance is the decider SetAccountRelevance gave the session, or nil.
+func (s *Session) AccountRelevance() et.AccountRelevanceDecider { return s.accounts }
+
+// SetAccountRelevance gives the session a judge of username leads.
+func (s *Session) SetAccountRelevance(d et.AccountRelevanceDecider) { s.accounts = d }
 
 // NetSem never makes a test wait.
 func (s *Session) NetSem() et.SessionSemaphone { return noSem{} }

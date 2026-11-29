@@ -53,6 +53,10 @@ type AccountEntry struct {
 	Status     string `json:"status,omitempty"`
 	VerifiedBy string `json:"verified_by,omitempty"`
 	Seed       string `json:"seed,omitempty"`
+	// Relevance is what the main model judged of a lead (relevant,
+	// unrelated or unclear), with its confidence and reason, when it was
+	// asked and left it a lead.
+	Relevance string `json:"relevance,omitempty"`
 }
 
 // AccountsReport is the result of the accounts lens.
@@ -224,6 +228,9 @@ func accountNote(a AccountEntry) string {
 	}
 	if a.VerifiedBy != "" {
 		parts = append(parts, "verified by "+a.VerifiedBy)
+	}
+	if a.Relevance != "" {
+		parts = append(parts, "judged "+a.Relevance)
 	}
 	if len(parts) == 0 {
 		return ""

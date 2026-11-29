@@ -47,7 +47,7 @@ func (u *usernames) run(e *et.Event, f support.Footprint, seeds []seed) {
 		h, a, why := u.ask(e, handle, f, s)
 		switch a {
 		case semantics.Found:
-			u.store(e, s, *h)
+			u.store(e, f, s, *h)
 		case semantics.Unknown:
 			e.Session.Log().Info("username check unknown", "handle", handle, "seed", s.kind, "why", why,
 				slog.Group("plugin", "name", u.name, "handler", u.name+"-Handler"))

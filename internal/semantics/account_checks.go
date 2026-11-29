@@ -216,6 +216,10 @@ func GenericHandle(handle string) bool {
 // MaxPersonSeeds bounds the people's handles asked about in a session.
 func MaxPersonSeeds() int { return loadAccountCatalog().MaxPersonSeeds }
 
+// MaxRelevanceQuestions bounds the username leads the main model is asked to
+// judge in a session.
+func MaxRelevanceQuestions() int { return loadAccountCatalog().MaxRelevanceQuestions }
+
 // ProfileSummaryParts are the parts of a profile summary in the order they
 // are written, and ProfileFieldPart the part a JSON key's value fills ("" for
 // none).
