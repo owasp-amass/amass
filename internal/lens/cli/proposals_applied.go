@@ -14,23 +14,34 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/review"
 )
 
-// AppliedSummary counts, by kind, the graph changes the AI classifier applied
-// automatically (a reviewer beginning "amass-ai"), so what the classifier did
-// without a human in the loop can be surfaced. It is the applied-decision
-// counterpart of PendingSummary.
-type AppliedSummary struct {
+// AIDecisionCounts counts, by kind, decisions the AI made on its own (a
+// reviewer beginning "amass-ai").
+type AIDecisionCounts struct {
 	Ownership       int `json:"ownership"`
 	Merges          int `json:"merges"`
 	Identities      int `json:"identities"`
 	NameKinds       int `json:"name_kinds"`
+	Accounts        int `json:"accounts"`
 	ScopeExpansions int `json:"scope_expansions"`
 	DocumentLeads   int `json:"document_leads"`
 	Total           int `json:"total"`
 }
 
-// AppliedByAISummary counts the decisions the AI applied to the graph on its
-// own, by kind, whose latest outcome is applied by an automatic reviewer.
-// When since is non-zero only decisions applied at or after it are counted,
+// AppliedSummary counts, by kind, the graph changes the AI applied
+// automatically, and in Rejected the proposals it rejected automatically,
+// so what it did without a human in the loop can be surfaced and undone.
+// It is the counterpart of PendingSummary.
+type AppliedSummary struct {
+	AIDecisionCounts
+	Rejected *AIDecisionCounts `json:"rejected,omitempty"`
+}
+
+// Empty reports whether the AI decided nothing on its own.
+func (s AppliedSummary) Empty() bool { return s.Total == 0 && s.Rejected == nil }
+
+// AppliedByAISummary counts the decisions the AI made on its own, by kind,
+// whose latest outcome is applied, or rejected, by an automatic reviewer.
+// When since is non-zero only decisions made at or after it are counted,
 // so a caller can report just the current run. It reads the same journal
 // that "amass review" reads.
 func AppliedByAISummary(j *review.Journal, since time.Time) (AppliedSummary, error) {
@@ -39,69 +50,92 @@ func AppliedByAISummary(j *review.Journal, since time.Time) (AppliedSummary, err
 		return s, errors.New("-journal required")
 	}
 
+	var rejected AIDecisionCounts
 	for _, k := range proposalKinds {
-		if k.applied[0] == "" {
+		if k.applied[0] == "" && k.rejected[0] == "" {
 			continue
 		}
 		recs, err := k.read(j)
 		if err != nil {
 			return s, err
 		}
-		n := s.counter(k.key)
 		for _, r := range recs.records() {
-			if r.appliedByAI(since) {
-				*n++
-				s.Total++
+			switch {
+			case k.applied[0] != "" && r.appliedByAI(since):
+				s.add(k.key)
+			case k.rejected[0] != "" && r.rejectedByAI(since):
+				rejected.add(k.key)
 			}
 		}
+	}
+	if rejected.Total > 0 {
+		s.Rejected = &rejected
 	}
 	return s, nil
 }
 
-// counter is the summary's count for a kind's key.
-func (s *AppliedSummary) counter(key string) *int {
+// add counts one decision of the kind key.
+func (c *AIDecisionCounts) add(key string) {
+	*c.counter(key)++
+	c.Total++
+}
+
+// counter is the count for a kind's key.
+func (c *AIDecisionCounts) counter(key string) *int {
 	switch key {
 	case "ownership":
-		return &s.Ownership
+		return &c.Ownership
 	case "merges":
-		return &s.Merges
+		return &c.Merges
 	case "identities":
-		return &s.Identities
+		return &c.Identities
 	case "name_kinds":
-		return &s.NameKinds
+		return &c.NameKinds
+	case "accounts":
+		return &c.Accounts
 	case "scope_expansions":
-		return &s.ScopeExpansions
+		return &c.ScopeExpansions
 	case "document_leads":
-		return &s.DocumentLeads
+		return &c.DocumentLeads
 	}
-	panic("no applied count for " + key)
+	panic("no AI decision count for " + key)
 }
 
-// Line renders the applied summary as one sentence naming the counts by kind and
-// pointing at the review command, or "" when the classifier applied nothing (so
-// a caller prints it only when there is something to say).
-func (s AppliedSummary) Line() string {
-	if s.Total == 0 {
-		return ""
-	}
-
+// phrase names c's counts by kind, with the nouns nouns picks for a kind.
+func (c *AIDecisionCounts) phrase(nouns func(proposalKind) [2]string) string {
 	var parts []string
 	for _, k := range proposalKinds {
-		if k.applied[0] == "" {
-			continue
-		}
-		if part := kindSummary(*s.counter(k.key), k.applied); part != "" {
-			parts = append(parts, part)
+		if n := nouns(k); n[0] != "" {
+			if part := kindSummary(*c.counter(k.key), n); part != "" {
+				parts = append(parts, part)
+			}
 		}
 	}
-	return fmt.Sprintf("%d change(s) the AI made automatically: %s — review with 'amass review applied'",
-		s.Total, strings.Join(parts, ", "))
+	return strings.Join(parts, ", ")
 }
 
-// listApplied reports the changes the AI classifier applied to the graph
-// (amass review applied), the applied-decision counterpart of the pending
-// proposals listing. A detailed per-item view with evidence is surfaced through
-// the MCP list and the end-of-run summary; this prints the by-kind counts.
+// Line renders the summary as one sentence naming the counts by kind and
+// pointing at the review command, or "" when the AI decided nothing (so a
+// caller prints it only when there is something to say).
+func (s AppliedSummary) Line() string {
+	var parts []string
+	if s.Total > 0 {
+		parts = append(parts, fmt.Sprintf("%d change(s) the AI made automatically: %s", s.Total,
+			s.phrase(func(k proposalKind) [2]string { return k.applied })))
+	}
+	if r := s.Rejected; r != nil {
+		parts = append(parts, fmt.Sprintf("%d proposal(s) it rejected automatically: %s", r.Total,
+			r.phrase(func(k proposalKind) [2]string { return k.rejected })))
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return strings.Join(parts, "; ") + " — review with 'amass review applied'"
+}
+
+// listApplied reports the decisions the AI made on its own (amass review
+// applied): the counts by kind, then each decision with its ID and the same
+// detail the proposal listings show, so it can be undone.
 func listApplied(j *review.Journal, format string, out io.Writer) error {
 	if j == nil {
 		return errors.New("-journal required")
@@ -117,22 +151,27 @@ func listApplied(j *review.Journal, format string, out io.Writer) error {
 
 	line := s.Line()
 	if line == "" {
-		line = "the AI classifier has applied no changes"
+		_, err = fmt.Fprintln(out, "The AI has made no decisions on its own.")
+		return err
 	}
-	_, err = fmt.Fprintln(out, line)
+	text, err := AppliedProposalsText(j)
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(out, "%s\n\n%s", line, text)
 	return err
 }
 
-// AppliedProposalsText lists, for the MCP list, each change the AI classifier
-// applied to the graph on its own, with the same detail "amass review" shows —
-// the applied counterpart of PendingProposalsText. (enumeration_status gives
-// the counts; this gives the items.)
+// AppliedProposalsText lists, for the MCP list, each change the AI applied
+// to the graph, and each proposal it rejected, on its own, with the same
+// detail "amass review" shows — the counterpart of PendingProposalsText.
+// (enumeration_status gives the counts; this gives the items.)
 func AppliedProposalsText(j *review.Journal) (string, error) {
 	return AppliedProposalsTextLive(j, nil)
 }
 
-// AppliedProposalsTextLive is AppliedProposalsText, leaving out the changes
-// whose entities exists says are gone.
+// AppliedProposalsTextLive is AppliedProposalsText, leaving out the
+// decisions whose entities exists says are gone.
 func AppliedProposalsTextLive(j *review.Journal, exists EntityExists) (string, error) {
 	items, err := DecisionItems(j)
 	if err != nil {
@@ -142,16 +181,17 @@ func AppliedProposalsTextLive(j *review.Journal, exists EntityExists) (string, e
 	var b strings.Builder
 	n := 0
 	for _, d := range items {
-		if d.Status != DecisionApplied || !live(exists, d.EntityIDs...) {
+		if (d.Status != DecisionApplied && d.Status != DecisionRejected) || !live(exists, d.EntityIDs...) {
 			continue
 		}
 
 		n++
-		fmt.Fprintf(&b, "\n%s %s (applied by %s)\n%s\n", d.Kind, d.ID, d.Reviewer, d.Summary)
+		fmt.Fprintf(&b, "\n%s %s (%s by %s)\n%s\n", d.Kind, d.ID, d.Status, d.Reviewer, d.Summary)
 	}
 	if n == 0 {
-		return "The AI classifier has applied no changes.", nil
+		return "The AI has made no decisions on its own.", nil
 	}
 
-	return fmt.Sprintf("%d change(s) the AI classifier applied automatically:\n", n) + b.String(), nil
+	return fmt.Sprintf("%d decision(s) the AI made automatically; retract an applied one, or approve or "+
+		"retract a rejected one, to undo it:\n", n) + b.String(), nil
 }

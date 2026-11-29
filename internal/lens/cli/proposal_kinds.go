@@ -22,12 +22,12 @@ type proposalKind struct {
 	// heading introduces the kind's proposals in the listings; empty for a
 	// kind that is never listed (a document lead is only ever applied).
 	heading string
-	// pending and applied are the summary nouns, singular and plural; empty
-	// pending for a kind that is never pending (a contribution is applied
-	// when the user approves it), empty applied for a kind the AI never
-	// applies on its own.
-	pending, applied [2]string
-	read             func(j *review.Journal) (kindRecords, error)
+	// pending, applied and rejected are the summary nouns, singular and
+	// plural; empty pending for a kind that is never pending (a
+	// contribution is applied when the user approves it), empty applied or
+	// rejected for a kind the AI never applies or rejects on its own.
+	pending, applied, rejected [2]string
+	read                       func(j *review.Journal) (kindRecords, error)
 }
 
 // record is what the listings need of one review record.
@@ -43,8 +43,18 @@ type record struct {
 func (r record) isPending() bool { return r.status == review.ProposalPending }
 
 func (r record) appliedByAI(since time.Time) bool {
-	return r.status == review.ProposalApplied && review.IsAIReviewer(r.reviewer) &&
-		(since.IsZero() || !r.decided.Before(since))
+	return r.decidedByAI(review.ProposalApplied, since)
+}
+
+func (r record) rejectedByAI(since time.Time) bool {
+	return r.decidedByAI(review.ProposalRejected, since)
+}
+
+// decidedByAI reports whether the record's latest decision is status, made
+// by a model, a classifier or the rules on their own, at or after since
+// when it is set.
+func (r record) decidedByAI(status string, since time.Time) bool {
+	return r.status == status && review.IsAIReviewer(r.reviewer) && (since.IsZero() || !r.decided.Before(since))
 }
 
 // kindRecords are one kind's records, kept in the review package's own
@@ -106,8 +116,9 @@ func readRecords[E any](load func() ([]E, error), describe func(E) record,
 // proposalKinds are the kinds of review record, in the order they are listed.
 var proposalKinds = []proposalKind{
 	{name: "ownership", key: "ownership", heading: "Ownership relationships",
-		pending: [2]string{"ownership relationship", "ownership relationships"},
-		applied: [2]string{"ownership relationship", "ownership relationships"},
+		pending:  [2]string{"ownership relationship", "ownership relationships"},
+		applied:  [2]string{"ownership relationship", "ownership relationships"},
+		rejected: [2]string{"ownership relationship", "ownership relationships"},
 		read: func(j *review.Journal) (kindRecords, error) {
 			return readRecords(j.OwnershipEntries, func(e review.OwnershipEntry) record {
 				r := record{id: e.Proposal.ID, status: e.Status, created: e.Proposal.CreatedAt,
@@ -202,7 +213,9 @@ var proposalKinds = []proposalKind{
 			}, review.FormatNameKindEntries)
 		}},
 	{name: "account", key: "accounts", heading: "Platform accounts",
-		pending: [2]string{"platform account", "platform accounts"},
+		pending:  [2]string{"platform account", "platform accounts"},
+		applied:  [2]string{"platform account", "platform accounts"},
+		rejected: [2]string{"platform account", "platform accounts"},
 		read: func(j *review.Journal) (kindRecords, error) {
 			return readRecords(j.AccountEntries, func(e review.AccountEntry) record {
 				r := record{id: e.Proposal.ID, status: e.Status, created: e.Proposal.CreatedAt,
@@ -214,8 +227,9 @@ var proposalKinds = []proposalKind{
 			}, review.FormatAccountEntries)
 		}},
 	{name: "scope_expansion", key: "scope_expansions", heading: "Scope expansions",
-		pending: [2]string{"scope expansion", "scope expansions"},
-		applied: [2]string{"scope expansion", "scope expansions"},
+		pending:  [2]string{"scope expansion", "scope expansions"},
+		applied:  [2]string{"scope expansion", "scope expansions"},
+		rejected: [2]string{"scope expansion", "scope expansions"},
 		read: func(j *review.Journal) (kindRecords, error) {
 			return readRecords(j.ScopeExpansions, func(e review.ScopeExpansion) record {
 				return record{id: e.ID, status: e.Status, reviewer: e.Reviewer, created: e.At, decided: e.At,

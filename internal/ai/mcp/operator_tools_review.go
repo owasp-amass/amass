@@ -34,7 +34,7 @@ func (t *operatorTools) reviewTools() {
 			"pending": map[string]any{"type": "boolean",
 				"description": "List only proposals that are still awaiting a decision."},
 			"applied": map[string]any{"type": "boolean",
-				"description": "List instead the changes the AI classifier applied automatically."},
+				"description": "List instead the changes the AI applied, and the proposals it rejected, automatically."},
 			"lead": map[string]any{"type": "string",
 				"description": "Show one document lead (doclead:<run>:<entity>, as applied lists them) instead: " +
 					"its document, how it settled and, when confirmed, each asset it led to."},
@@ -85,8 +85,8 @@ func (t *operatorTools) reviewTools() {
 
 	t.add(ToolWatchDecisions, "Watch Amass decisions",
 		"Wait for new review items while an enumeration runs: proposals that now await the user's decision and "+
-			"changes the AI classifier applied on its own (ownership edges, organization merges, identity "+
-			"corrections, scope expansions, document leads). Call it first without a cursor to start from now; then pass the "+
+			"changes the AI applied on its own (ownership edges, organization merges, identity corrections, names, "+
+			"platform accounts, scope expansions, document leads) and proposals it rejected on its own. Call it first without a cursor to start from now; then pass the "+
 			"cursor it returns. Each call returns as soon as new items are written, or after wait_seconds with "+
 			"none, with the cursor for the next call. Reads the review journal only; it changes nothing.",
 		obj(nil, map[string]any{

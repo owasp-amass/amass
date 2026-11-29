@@ -5,10 +5,12 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
 	"github.com/owasp-amass/amass/v5/internal/review"
@@ -106,5 +108,61 @@ func TestDecidePendingScopeExpansion(t *testing.T) {
 	}
 	if text, _ = PendingProposalsText(path); !strings.Contains(text, "No proposals are awaiting review") {
 		t.Errorf("still pending:\n%s", text)
+	}
+}
+
+// The AI's automatic rejections are counted, listed and announced with what
+// it applied, so they can be undone.
+func TestAutomaticRejectionsAreReported(t *testing.T) {
+	j := &review.Journal{Path: filepath.Join(t.TempDir(), "review.jsonl")}
+	start, err := DecisionsSince(j, "0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range []review.ScopeExpansion{
+		{OrgID: "org-1", Org: "Acme", Asset: "acme-arts.org", Status: review.ProposalRejected,
+			Reviewer: "amass-ai (model ollama/qwen3:30b)", DecidedConfidence: 93},
+		{OrgID: "org-1", Org: "Acme", Asset: "acme-shop.com", Status: review.ProposalApplied,
+			Reviewer: "amass-ai (classifier h-1)", DecidedConfidence: 91},
+		{OrgID: "org-1", Org: "Acme", Asset: "acme.net", Status: review.ProposalRejected, Reviewer: "jeff"},
+	} {
+		if err := j.RecordScopeExpansion(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	arts := review.ScopeExpansionID("org-1", "", "acme-arts.org")
+
+	s, err := AppliedByAISummary(j, time.Time{})
+	if err != nil || s.ScopeExpansions != 1 || s.Rejected == nil || s.Rejected.ScopeExpansions != 1 ||
+		s.Rejected.Total != 1 || s.Empty() {
+		t.Fatalf("summary = %+v, %v", s, err)
+	}
+	if line := s.Line(); !strings.Contains(line, "1 change(s) the AI made automatically: 1 scope expansion") ||
+		!strings.Contains(line, "1 proposal(s) it rejected automatically: 1 scope expansion") {
+		t.Errorf("line = %q", line)
+	}
+
+	var out bytes.Buffer
+	if err := listApplied(j, "text", &out); err != nil || !strings.Contains(out.String(), arts) ||
+		!strings.Contains(out.String(), "rejected by amass-ai (model ollama/qwen3:30b)") ||
+		strings.Contains(out.String(), "acme.net") {
+		t.Errorf("listing = %q, %v", out.String(), err)
+	}
+
+	ch, err := DecisionsSince(j, start.Cursor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rejected int
+	for _, d := range ch.Items {
+		if d.Status == DecisionRejected {
+			rejected++
+			if d.ID != arts {
+				t.Errorf("announced %s as rejected", d.ID)
+			}
+		}
+	}
+	if rejected != 1 {
+		t.Errorf("items = %+v", ch.Items)
 	}
 }

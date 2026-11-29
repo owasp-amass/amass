@@ -227,10 +227,10 @@ func (t *operatorTools) collectionTools() {
 				if s, err := lenscli.PendingProposalsSince(op.Journal, run.StartedAt); err == nil && s.Total > 0 {
 					out["pending_proposals"] = s
 				}
-				// Surface what the classifier applied automatically during this
-				// run, so the assistant can tell the user what the AI decided on
-				// its own, not only what awaits review.
-				if a, err := lenscli.AppliedByAISummary(op.Journal, run.StartedAt); err == nil && a.Total > 0 {
+				// Surface what the AI applied, and rejected, automatically
+				// during this run, so the assistant can tell the user what it
+				// decided on its own, not only what awaits review.
+				if a, err := lenscli.AppliedByAISummary(op.Journal, run.StartedAt); err == nil && !a.Empty() {
 					out["applied_by_ai"] = a
 				}
 			}

@@ -15,17 +15,18 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/review"
 )
 
-// Decision item statuses: a proposal awaiting the user's decision, or a change
-// the AI classifier already applied on its own.
+// Decision item statuses: a proposal awaiting the user's decision, a change
+// the AI already applied on its own, or a proposal it rejected on its own.
 const (
-	DecisionPending = "pending"
-	DecisionApplied = "applied"
+	DecisionPending  = "pending"
+	DecisionApplied  = "applied"
+	DecisionRejected = "rejected"
 )
 
 // DecisionItem is one thing a watcher should tell the user about: a proposal
-// that now awaits a decision, or a change the AI classifier applied to the
-// graph without a human (an "amass-ai" reviewer). Summary is the same text
-// "amass review" shows for it.
+// that now awaits a decision, or a change the AI applied to the graph, or a
+// proposal it rejected, without a human (an "amass-ai" reviewer). Summary
+// is the same text "amass review" shows for it.
 type DecisionItem struct {
 	Kind     string `json:"kind"`
 	ID       string `json:"id"`
@@ -119,9 +120,9 @@ func DecisionsSince(j *review.Journal, cursor string) (DecisionChanges, error) {
 }
 
 // DecisionItems lists the journal's proposals awaiting a decision and the
-// changes the AI applied automatically, by kind: the same proposals
-// PendingProposalsSummary counts and the same changes AppliedByAISummary
-// counts.
+// changes the AI applied, and the proposals it rejected, automatically, by
+// kind: the same proposals PendingProposalsSummary counts and the same
+// decisions AppliedByAISummary counts.
 func DecisionItems(j *review.Journal) ([]DecisionItem, error) {
 	var out []DecisionItem
 	for _, k := range proposalKinds {
@@ -136,6 +137,8 @@ func DecisionItems(j *review.Journal) ([]DecisionItem, error) {
 				item.Status = DecisionPending
 			case k.applied[0] != "" && r.appliedByAI(time.Time{}):
 				item.Status, item.Reviewer = DecisionApplied, r.reviewer
+			case k.rejected[0] != "" && r.rejectedByAI(time.Time{}):
+				item.Status, item.Reviewer = DecisionRejected, r.reviewer
 			default:
 				return
 			}

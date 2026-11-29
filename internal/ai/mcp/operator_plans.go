@@ -252,10 +252,10 @@ const (
 // a check that finds nothing appended costs one stat.
 var decisionPoll = time.Second
 
-// watchDecisions waits until the review journal records a new pending proposal
-// or an AI-applied change after cursor, or until wait passes, and returns the
-// new items and the next cursor. Without a cursor it returns at once with the
-// cursor for the journal's end.
+// watchDecisions waits until the review journal records a new pending
+// proposal, an AI-applied change or an automatic rejection after cursor, or
+// until wait passes, and returns the new items and the next cursor. Without
+// a cursor it returns at once with the cursor for the journal's end.
 func watchDecisions(ctx context.Context, journal *review.Journal, cursor string, wait time.Duration,
 	exists lenscli.EntityExists) (*mcp.CallToolResult, error) {
 	deadline := time.Now().Add(wait)
