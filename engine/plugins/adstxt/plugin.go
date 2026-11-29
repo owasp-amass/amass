@@ -124,20 +124,9 @@ func (a *adsTxt) check(e *et.Event) error {
 func (a *adsTxt) store(e *et.Event, apex, raw string, f adsFile) {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), time.Minute)
 	defer cancel()
-	sess := e.Session
-	db := sess.DB()
-
-	u := support.RawURLToOAM(raw)
-	if u == nil {
+	urlEnt := support.StoreHostFile(ctx, e.Session, raw, apex, a.source)
+	if urlEnt == nil {
 		return
-	}
-	urlEnt, err := db.CreateAsset(ctx, u)
-	if err != nil || urlEnt == nil {
-		return
-	}
-	support.AddSource(ctx, sess, urlEnt, a.source)
-	if dom, err := db.CreateAsset(ctx, &oamdns.FQDN{Name: apex}); err == nil && dom != nil {
-		support.Link(ctx, sess, urlEnt, "domain", dom, a.source)
 	}
 	a.storeContact(ctx, e, urlEnt, raw, f)
 

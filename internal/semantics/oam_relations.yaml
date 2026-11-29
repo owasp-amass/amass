@@ -515,3 +515,15 @@ relations:
   - {source: URL, label: fingerprint, relation_type: SimpleRelation, destination: Identifier,
      attribution: attribute, purpose: web, reviewed: true,
      note: "A fingerprint of the page at this URL (for example an analytics identifier), as a shared Identifier whose id_type names the kind and whose id is the value; see the Service fingerprint relation. Descriptive of the page, so ownership does not pass through."}
+  - {source: URL, label: sitemap, relation_type: SimpleRelation, destination: URL,
+     attribution: shared, purpose: web,
+     note: "A sitemap the robots.txt at this URL names, or one the sitemap index at this URL lists; usually on the same site, sometimes on a CDN or sitemap host."}
+  - {source: URL, label: page, relation_type: SimpleRelation, destination: URL,
+     attribution: shared, purpose: web,
+     note: "A page the sitemap at this URL lists; usually the site's own, sometimes a sister site's."}
+  - {source: URL, label: disallowed, relation_type: SimpleRelation, destination: URL,
+     attribution: same_subject, purpose: web,
+     note: "A path the robots.txt at this URL asks crawlers not to visit, as a URL on the same origin; stored, never fetched."}
+  - {source: URL, label: allowed_origin, relation_type: SimpleRelation, destination: FQDN,
+     attribution: shared, purpose: web,
+     note: "A domain the cross-domain policy file at this URL (crossdomain.xml, clientaccesspolicy.xml) lets load the site's content; often a sibling site, sometimes a partner."}

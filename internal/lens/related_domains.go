@@ -307,6 +307,7 @@ func FindRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 	packagePivot(ctx, g, ownApexes, ownDomains, add)
 	profilePivot(ctx, g, orgID, ownDomains, add)
 	adsSellerPivot(ctx, g, ownApexes, ownDomains, skips, add)
+	webFilePivot(ctx, g, ownApexes, skips, add)
 	identityPivot(ctx, g, ownApexes, ownDomains, skips, add)
 	soaMailboxPivot(ctx, g, ownApexes, signalHub(ctx, g, relatedHub(SigSharedSOAMailbox), edgeSource("soa_rname",
 		"in"), "soa_rname", skips), add)

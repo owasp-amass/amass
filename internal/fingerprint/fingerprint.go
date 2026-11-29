@@ -39,6 +39,17 @@ const (
 	// app-ads.txt lists as DIRECT, as "<ad system domain>:<account id>"
 	// (google.com:pub-1234567890123456).
 	AdsSeller = "ads_seller"
+	// AndroidApp is the package name of an Android app a domain's
+	// assetlinks.json declares (com.example.app); AndroidCert the SHA-256
+	// fingerprint of the app's signing certificate it names, as uppercase
+	// colon-separated hex.
+	AndroidApp  = "android_app"
+	AndroidCert = "android_cert"
+	// AppleApp is the app ID of an Apple app a domain's
+	// apple-app-site-association file declares, as "<team ID>.<bundle ID>";
+	// AppleTeam the developer team ID that prefixes it.
+	AppleApp  = "apple_app"
+	AppleTeam = "apple_team"
 )
 
 // Bounds.

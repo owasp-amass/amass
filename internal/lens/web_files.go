@@ -1,0 +1,119 @@
+// Copyright © by Jeff Foley 2017-2026. All rights reserved.
+// Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
+// SPDX-License-Identifier: Apache-2.0
+
+package lens
+
+import (
+	"context"
+	"slices"
+	"time"
+
+	"github.com/owasp-amass/amass/v5/internal/fingerprint"
+	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v5/internal/semantics"
+)
+
+// Web files (engine package webfiles): a host's app-association files carry
+// the apps they declare as fingerprint Identifiers (android_app, android_cert,
+// apple_app, apple_team), and its cross-domain policy files name the domains
+// they let load the site's content (URL --allowed_origin--> FQDN). Each file
+// is a URL joined to its host (URL --domain--> FQDN).
+
+// appSignalFor maps an app-association fingerprint id_type to the
+// related-domain signal it supports.
+func appSignalFor(idType string) (signalID, label string, ok bool) {
+	switch idType {
+	case fingerprint.AndroidApp, fingerprint.AppleApp:
+		return SigSharedApp, "declares the same app", true
+	case fingerprint.AndroidCert, fingerprint.AppleTeam:
+		return SigSharedAppPublisher, "declares an app from the same developer account", true
+	}
+	return "", "", false
+}
+
+// webFilePivot reads the app-association and cross-domain policy files
+// stored for the organization's own hosts: another domain declaring the same
+// app or an app from the same developer account (within the shared-value
+// cap), and the domains a policy file lets load the site's content.
+func webFilePivot(ctx context.Context, g graph.Graph, ownApexes []string, skips *hubSkips,
+	add func(string, string, string, ...graph.WitnessEdge)) {
+	c := semantics.WebFilesCatalog()
+	appPaths := append(slices.Clone(c.AppAssociation.AndroidPaths), c.AppAssociation.ApplePaths...)
+	seen := map[string]bool{}
+	for _, apexID := range ownApexes {
+		for _, hostID := range apexHosts(ctx, g, apexID) {
+			host, err := g.GetAsset(ctx, hostID)
+			if err != nil {
+				continue
+			}
+			for _, file := range hostFiles(ctx, g, host, c.CrossDomain.Paths) {
+				policyOrigins(ctx, g, host, file, add)
+			}
+			for _, file := range hostFiles(ctx, g, host, appPaths) {
+				declaredApps(ctx, g, file, seen, skips, add)
+			}
+		}
+	}
+}
+
+// policyOrigins adds the registered domain of each domain a cross-domain
+// policy file names.
+func policyOrigins(ctx context.Context, g graph.Graph, host, file graph.Asset,
+	add func(string, string, string, ...graph.WitnessEdge)) {
+	var hostW graph.WitnessEdge
+	for _, h := range carrierHosts(ctx, g, file.ID) {
+		if h.host.ID == host.ID {
+			hostW = h.witness(graph.FQDNName(host))
+		}
+	}
+	if hostW.EdgeID == "" {
+		return
+	}
+	origins, err := g.Edges(ctx, file.ID, "out", "allowed_origin", time.Time{})
+	if err != nil {
+		return
+	}
+	for _, oe := range origins {
+		o, err := g.GetAsset(ctx, oe.ToID)
+		if err != nil {
+			continue
+		}
+		name := graph.FQDNName(o)
+		apex := graph.RegisteredDomain(name)
+		if apex == "" {
+			continue
+		}
+		originW := graph.WitnessEdge{EdgeID: oe.ID, Label: "allowed_origin", RelationType: oe.Type,
+			FromID: file.ID, FromType: "URL", ToID: oe.ToID, ToType: "FQDN", To: name}
+		add(apex, SigAllowedOrigin, "allowed by the cross-domain policy file", hostW, originW)
+	}
+}
+
+// declaredApps adds the domains whose app-association files declare the same
+// app, or an app from the same developer account, as one file of the
+// organization's.
+func declaredApps(ctx context.Context, g graph.Graph, file graph.Asset, seen map[string]bool, skips *hubSkips,
+	add func(string, string, string, ...graph.WitnessEdge)) {
+	fps, err := g.Edges(ctx, file.ID, "out", "fingerprint", time.Time{})
+	if err != nil {
+		return
+	}
+	for _, fe := range fps {
+		ident, err := g.GetAsset(ctx, fe.ToID)
+		if err != nil || seen[ident.ID] {
+			continue
+		}
+		idType := graph.ContentString(ident, "id_type")
+		signalID, label, ok := appSignalFor(idType)
+		if !ok {
+			continue
+		}
+		seen[ident.ID] = true
+		value := graph.ContentString(ident, "id")
+		ownW := graph.WitnessEdge{EdgeID: fe.ID, Label: "fingerprint", RelationType: fe.Type, FromID: file.ID,
+			FromType: "URL", ToID: ident.ID, ToType: "Identifier", To: idType + ":" + value}
+		fingerprintSiblings(ctx, g, file.ID, ident.ID, signalID, label+" "+value, ownW,
+			signalHub(ctx, g, relatedHub(signalID), fingerprintSource(idType), "fingerprint "+idType, skips), add)
+	}
+}

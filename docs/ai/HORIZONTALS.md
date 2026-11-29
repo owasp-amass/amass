@@ -22,6 +22,8 @@ Horizontal correlation associates more registered (apex) domains with a target o
 | [Shared certificate subject organization](#cert-subject-org) | strong | identity | 0.75 |
 | [Shared name server](#shared-name-server) | supporting | infrastructure | 0.65 |
 | [Allowed cross-origin by the organization's site](#allowed-origin) | supporting | web | 0.55 |
+| [Declares the same mobile app](#shared-app-association) | strong | identity | 0.70 |
+| [Declares an app from the same developer account](#shared-app-publisher) | supporting | identity | 0.50 |
 | [Shared DIRECT ad seller account](#shared-ads-seller) | strong | identity | 0.70 |
 | [Domain an ad system gives for the organization's seller account](#ads-seller-domain) | supporting | identity | 0.50 |
 | [Owner domain named in the organization's ads.txt](#ads-owner-domain) | supporting | declaration | 0.50 |
@@ -250,20 +252,63 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 `allowed-origin`: supporting web signal, weight 0.55 (confidence 55).
 
-**Finds:** Another registered domain that a web service on one of the organization's own hosts names in its CORS Access-Control-Allow-Origin or CSP frame-ancestors header, letting that domain call or embed it.
+**Finds:** Another registered domain that a web service on one of the organization's own hosts names in its CORS Access-Control-Allow-Origin or CSP frame-ancestors header, letting that domain call or embed it, or that the host's cross-domain policy file (crossdomain.xml, clientaccesspolicy.xml) lets load its content.
 
 **Why it counts:** Sites usually let their own sister sites (an application portal, a student system, a regional site) call their APIs or frame their pages, and they name them one by one. It is supporting rather than strong because partners and vendors are allowed the same way.
 
 **Guards:**
 
 - Only services on the organization's own hosts are read.
-- Only named origins count: a wildcard (*) or 'null' names no domain.
+- Only named origins count: a wildcard (*) or 'null' names no domain, and a policy file's leading *. is dropped.
 - Never expands scope on its own.
 
 **Can still mislead when:**
 
 - A partner, payment provider or embedding vendor is allowed exactly like a sister site.
 - Some frameworks echo back whatever origin asked, so the header names the prober's origin rather than a chosen one; Amass's probes send no Origin header.
+- A cross-domain policy file is often left from a retired Flash or Silverlight application and names domains the organization no longer uses.
+
+<a id="shared-app-association"></a>
+## Declares the same mobile app
+
+`shared-app-association`: strong identity signal, weight 0.70 (confidence 70).
+
+**Finds:** Another registered domain whose Digital Asset Links file (/.well-known/assetlinks.json) or apple-app-site-association file declares the same mobile app (an Android package name or an Apple app ID) as one of the organization's own hosts.
+
+**Why it counts:** A site declares an app so that the app may open its links or use its saved sign-ins, and the platform only honors the declaration when the app declares the site back, so a site lists only apps its owner publishes. Two domains declaring the same app serve one publisher.
+
+**Guards:**
+
+- Only the files of the organization's own hosts are read, and only from their default HTTPS origin.
+- An app declared by more than 25 registered domains is treated as a platform's, not an owner's, and skipped.
+
+**Can still mislead when:**
+
+- A site can declare a partner's app that is allowed to open its links, such as a booking or payment app.
+- A file copied from another site can keep that site's apps.
+
+**Hub limit:** 25 until the database holds enough values of this kind to derive its own (internal/semantics/hubs.json; `options.hubs.derive`).
+
+<a id="shared-app-publisher"></a>
+## Declares an app from the same developer account
+
+`shared-app-publisher`: supporting identity signal, weight 0.50 (confidence 50).
+
+**Finds:** Another registered domain whose app-association files declare an app signed with the same Android signing certificate, or published under the same Apple developer team ID, as an app one of the organization's own hosts declares, even when the apps differ.
+
+**Why it counts:** The signing certificate and the team ID belong to the developer account that publishes the apps, so domains declaring different apps from one account usually belong to the same publisher. It is supporting because an agency can publish its clients' apps from its own account.
+
+**Guards:**
+
+- Only the files of the organization's own hosts are read, and only from their default HTTPS origin.
+- A certificate or team ID declared by more than 25 registered domains is skipped.
+
+**Can still mislead when:**
+
+- A development agency or app-building platform can sign many clients' apps with one certificate or publish them under one team.
+- An app sold to another company can keep its original signing certificate.
+
+**Hub limit:** 25 until the database holds enough values of this kind to derive its own (internal/semantics/hubs.json; `options.hubs.derive`).
 
 <a id="shared-ads-seller"></a>
 ## Shared DIRECT ad seller account

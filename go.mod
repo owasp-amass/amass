@@ -26,7 +26,7 @@ require (
 	github.com/nyaruka/phonenumbers v1.8.1
 	github.com/openrdap/rdap v0.10.2
 	github.com/owasp-amass/asset-db v0.24.6-0.20261128060431-01bcd7c1dbe8
-	github.com/owasp-amass/open-asset-model v0.15.2-0.20261129192340-00af0bdcbe83
+	github.com/owasp-amass/open-asset-model v0.15.2-0.20261129201050-50de786b2aa3
 	github.com/owasp-amass/resolve v0.10.2-0.20261123040118-169cbd251db8
 	github.com/pioz/countries v0.2.2
 	github.com/samber/slog-common v0.22.0

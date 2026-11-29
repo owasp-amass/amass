@@ -1,0 +1,27 @@
+// Copyright © by Jeff Foley 2017-2026. All rights reserved.
+// Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
+// SPDX-License-Identifier: Apache-2.0
+
+package semantics
+
+import "testing"
+
+func TestWebFilesCatalog(t *testing.T) {
+	c := WebFilesCatalog()
+	if c.Robots.Path != "/robots.txt" || c.Sitemaps.DefaultPath != "/sitemap.xml" {
+		t.Errorf("robots and sitemap paths = %q, %q", c.Robots.Path, c.Sitemaps.DefaultPath)
+	}
+	apple := c.AppAssociation.ApplePaths
+	if len(apple) == 0 || apple[0] != "/.well-known/apple-app-site-association" {
+		t.Errorf("the well-known apple-app-site-association path is not read first: %v", apple)
+	}
+	if len(c.CrossDomain.Paths) != len(c.CrossDomain.Sources) {
+		t.Errorf("each cross-domain policy file needs its source: %v, %v", c.CrossDomain.Paths, c.CrossDomain.Sources)
+	}
+
+	bad := c
+	bad.Sitemaps.MaxPages = 0
+	if bad.validate() == "" {
+		t.Error("a sitemap catalog without a page cap passed validation")
+	}
+}

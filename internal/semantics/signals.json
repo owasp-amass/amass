@@ -1285,16 +1285,73 @@
           "strength": "supporting",
           "weight": 0.55,
           "matcher": "allowed_origin",
-          "finds": "Another registered domain that a web service on one of the organization's own hosts names in its CORS Access-Control-Allow-Origin or CSP frame-ancestors header, letting that domain call or embed it.",
+          "finds": "Another registered domain that a web service on one of the organization's own hosts names in its CORS Access-Control-Allow-Origin or CSP frame-ancestors header, letting that domain call or embed it, or that the host's cross-domain policy file (crossdomain.xml, clientaccesspolicy.xml) lets load its content.",
           "rationale": "Sites usually let their own sister sites (an application portal, a student system, a regional site) call their APIs or frame their pages, and they name them one by one. It is supporting rather than strong because partners and vendors are allowed the same way.",
           "guards": [
             "Only services on the organization's own hosts are read.",
-            "Only named origins count: a wildcard (*) or 'null' names no domain.",
+            "Only named origins count: a wildcard (*) or 'null' names no domain, and a policy file's leading *. is dropped.",
             "Never expands scope on its own."
           ],
           "counter_indications": [
             "A partner, payment provider or embedding vendor is allowed exactly like a sister site.",
-            "Some frameworks echo back whatever origin asked, so the header names the prober's origin rather than a chosen one; Amass's probes send no Origin header."
+            "Some frameworks echo back whatever origin asked, so the header names the prober's origin rather than a chosen one; Amass's probes send no Origin header.",
+            "A cross-domain policy file is often left from a retired Flash or Silverlight application and names domains the organization no longer uses."
+          ]
+        }
+      }
+    },
+    {
+      "id": "shared-app-association",
+      "title": "Declares the same mobile app",
+      "uses": {
+        "related-domain": {
+          "kind": "identity",
+          "strength": "strong",
+          "weight": 0.7,
+          "matcher": "shared_app",
+          "params": {
+            "hub": {
+              "limit": 25,
+              "derived": true
+            }
+          },
+          "finds": "Another registered domain whose Digital Asset Links file (/.well-known/assetlinks.json) or apple-app-site-association file declares the same mobile app (an Android package name or an Apple app ID) as one of the organization's own hosts.",
+          "rationale": "A site declares an app so that the app may open its links or use its saved sign-ins, and the platform only honors the declaration when the app declares the site back, so a site lists only apps its owner publishes. Two domains declaring the same app serve one publisher.",
+          "guards": [
+            "Only the files of the organization's own hosts are read, and only from their default HTTPS origin.",
+            "An app declared by more than 25 registered domains is treated as a platform's, not an owner's, and skipped."
+          ],
+          "counter_indications": [
+            "A site can declare a partner's app that is allowed to open its links, such as a booking or payment app.",
+            "A file copied from another site can keep that site's apps."
+          ]
+        }
+      }
+    },
+    {
+      "id": "shared-app-publisher",
+      "title": "Declares an app from the same developer account",
+      "uses": {
+        "related-domain": {
+          "kind": "identity",
+          "strength": "supporting",
+          "weight": 0.5,
+          "matcher": "shared_app_publisher",
+          "params": {
+            "hub": {
+              "limit": 25,
+              "derived": true
+            }
+          },
+          "finds": "Another registered domain whose app-association files declare an app signed with the same Android signing certificate, or published under the same Apple developer team ID, as an app one of the organization's own hosts declares, even when the apps differ.",
+          "rationale": "The signing certificate and the team ID belong to the developer account that publishes the apps, so domains declaring different apps from one account usually belong to the same publisher. It is supporting because an agency can publish its clients' apps from its own account.",
+          "guards": [
+            "Only the files of the organization's own hosts are read, and only from their default HTTPS origin.",
+            "A certificate or team ID declared by more than 25 registered domains is skipped."
+          ],
+          "counter_indications": [
+            "A development agency or app-building platform can sign many clients' apps with one certificate or publish them under one team.",
+            "An app sold to another company can keep its original signing certificate."
           ]
         }
       }

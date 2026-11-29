@@ -1,0 +1,78 @@
+# Web files (robots.txt, sitemaps, app association, cross-domain policy)
+
+Package `engine/plugins/webfiles` reads the files a live web host in scope
+publishes for crawlers, apps and browser plugins. Each kind is its own plugin
+(`Robots-Sitemaps`, `App-Association`, `Cross-Domain-Policy`), all on Service
+events at position 41 (the Probe phase); the catalog is
+`internal/semantics/web_files.json` (`semantics.WebFilesCatalog`).
+
+- **Trigger (`support.WebHostToProbe`):** active mode only; a Service whose ID
+  (`support.ServiceAddress`, `<address>:tcp:443-<hash>`) names a host name,
+  not an address, on port 443, whose standing is in scope or admitted
+  (`support.HostInScope`). Each plugin marks the Service checked under its
+  own source (TTL Service → URL, Identifier or FQDN).
+- **Requests (`support.ProbeBody`):** the probe client, paced per host with
+  `support.PaceProbe`, under the session's network semaphore, counted by
+  `support.RecordProbe`; only 200 answers within the section's `max_bytes`.
+- **Files (`support.StoreHostFile`):** each file read is a URL joined to its
+  host (`URL --domain--> FQDN`); the ads.txt and security.txt plugins use the
+  same helper.
+
+## Robots-Sitemaps
+
+- `parseRobots`: Sitemap lines (absolute http(s) URLs, at most
+  `max_sitemaps`) and Disallow paths cut at the first `*` or `$`, skipping an
+  empty path or a bare `/` (at most `max_disallowed`).
+- Disallowed paths: `robots.txt URL --disallowed--> URL` on the same origin,
+  never fetched.
+- Sitemaps: those robots.txt names, else `default_path`, each stored and
+  linked `--sitemap-->` from the robots.txt URL (or from the index listing
+  it). Only sitemaps on in-scope hosts are read. `parseSitemap` takes an XML
+  sitemap index or URL set, or a text list, gzip-compressed or not. An index
+  is followed one level, to at most `max_children` sitemaps.
+- Pages: `sitemap URL --page--> URL`, at most `max_pages` per host. A page on
+  another in-scope host is also joined to that host (`--domain--> FQDN`) and
+  the host is dispatched (`support.ProcessFQDNsWithSource`).
+
+## App-Association
+
+- Android (`android_paths`, `parseAssetLinks`): each `android_app` target's
+  package name (`fingerprint.AndroidApp`, `android_app`) and signing
+  certificate SHA-256 fingerprints (`fingerprint.AndroidCert`,
+  `android_cert`, uppercase colon hex). `web` targets are not read.
+- Apple (`apple_paths`, the well-known location first, then the root copy;
+  `parseAppleAssociation`): the app IDs in `applinks.details` (`appID`,
+  `appIDs`), `webcredentials`, `appclips` and `activitycontinuation`
+  (`fingerprint.AppleApp`, `apple_app`, `<team ID>.<bundle ID>`) and each
+  team ID (`fingerprint.AppleTeam`, `apple_team`). A signed (CMS) file is not
+  read.
+- Each value is a fingerprint Identifier on the file's URL
+  (`support.StoreFingerprint`), at most `max_apps` apps per file; a
+  certificate or team is kept only with an app under the cap.
+
+## Cross-Domain-Policy
+
+- `parseCrossDomain`: the `domain` attribute of Flash
+  `allow-access-from` and `allow-http-request-headers-from` elements and the
+  host of Silverlight `domain uri` attributes (`policyDomain`): scheme, path
+  and port dropped, a leading `*.` dropped, a bare `*`, other wildcards and
+  addresses skipped, at most `max_domains`.
+- Each domain is `policy URL --allowed_origin--> FQDN`; in-scope names are
+  dispatched.
+
+## Evidence (`lens.webFilePivot`, from `FindRelatedDomains`)
+
+For each own apex and the hosts beneath it (`apexHosts`, shared with
+`allowedOriginPivot`), the stored files are resolved by URL (`hostFiles`):
+
+- `shared-app-association` (strong 0.7, hub 25): another domain whose
+  app-association file carries the same `android_app` or `apple_app`
+  Identifier, through `fingerprintSiblings`;
+- `shared-app-publisher` (supporting 0.5, hub 25): the same for
+  `android_cert` and `apple_team`;
+- `allowed-origin` (supporting 0.55): each domain a cross-domain policy file
+  names (`policyOrigins`), the same signal the CORS and frame-ancestors
+  headers give.
+
+Sitemaps and disallowed paths give no related-domain evidence; their value is
+host discovery and the record of what a site hides from crawlers.

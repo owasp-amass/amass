@@ -1,0 +1,35 @@
+{
+  "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
+  "_about": "The files Amass reads from the default HTTPS origin (port 443) of a live web host in scope, in active mode only, each from its own plugin and paced like the other probes to that host. robots: the crawler rules file (RFC 9309); its Sitemap lines are read and its Disallow paths stored as URLs on the same origin (URL --disallowed--> URL), never fetched, at most max_disallowed of them; a wildcard path is cut at its first * or $, and a path that is then only / is skipped. sitemaps: the sitemaps robots.txt names, or default_path when it names none (sitemaps.org protocol); a sitemap index is followed one level, to at most max_children sitemaps, and at most max_pages page URLs are stored for a host (URL --page--> URL). Only sitemaps on hosts in scope are fetched; one on another host is stored and not read. A page on an in-scope host not yet known is dispatched like any other finding. app_association: the Digital Asset Links file (android_paths) and the apple-app-site-association file (apple_paths, the well-known location first), whose declared apps are stored as fingerprint Identifiers on the file's URL (android_app, android_cert, apple_app, apple_team), so domains declaring the same app are one hop apart. cross_domain: the Flash cross-domain policy file and the Silverlight client access policy file, whose named domains are stored as the file's allowed_origin FQDNs; a bare * names no domain, and a leading *. is dropped. Each file is read only up to max_bytes; larger ones are skipped.",
+  "robots": {
+    "path": "/robots.txt",
+    "max_bytes": 524288,
+    "max_disallowed": 100,
+    "source": "https://www.rfc-editor.org/rfc/rfc9309.html"
+  },
+  "sitemaps": {
+    "default_path": "/sitemap.xml",
+    "max_bytes": 10485760,
+    "max_sitemaps": 10,
+    "max_children": 10,
+    "max_pages": 200,
+    "source": "https://www.sitemaps.org/protocol.html"
+  },
+  "app_association": {
+    "android_paths": ["/.well-known/assetlinks.json"],
+    "apple_paths": ["/.well-known/apple-app-site-association", "/apple-app-site-association"],
+    "max_bytes": 131072,
+    "max_apps": 50,
+    "android_source": "https://developers.google.com/digital-asset-links/v1/getting-started",
+    "apple_source": "https://developer.apple.com/documentation/xcode/supporting-associated-domains"
+  },
+  "cross_domain": {
+    "paths": ["/crossdomain.xml", "/clientaccesspolicy.xml"],
+    "max_bytes": 131072,
+    "max_domains": 100,
+    "sources": [
+      "https://www.adobe.com/devnet-docs/acrobatetk/tools/AppSec/CrossDomain_PolicyFile_Specification.pdf",
+      "https://learn.microsoft.com/en-us/previous-versions/windows/silverlight/dotnet-windows-silverlight/cc197955(v=vs.95)"
+    ]
+  }
+}

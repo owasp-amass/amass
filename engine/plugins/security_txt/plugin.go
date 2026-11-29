@@ -190,16 +190,10 @@ func (p *securityTxt) store(e *et.Event, apex *dbt.Entity, raw string, file *Sec
 	sess := e.Session
 	db := sess.DB()
 
-	u := support.RawURLToOAM(raw)
-	if u == nil {
+	urlEnt := support.StoreHostFile(ctx, sess, raw, apex.Asset.Key(), p.source)
+	if urlEnt == nil {
 		return nil
 	}
-	urlEnt, err := db.CreateAsset(ctx, u)
-	if err != nil || urlEnt == nil {
-		return nil
-	}
-	support.AddSource(ctx, sess, urlEnt, p.source)
-	support.Link(ctx, sess, urlEnt, "domain", apex, p.source)
 
 	cr := support.LinkContactRecord(ctx, sess, urlEnt, "contact", raw, p.source)
 	if cr == nil {

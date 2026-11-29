@@ -179,13 +179,7 @@ func carrierHosts(ctx context.Context, g graph.Graph, carrierID string) []carrie
 func allowedOriginPivot(ctx context.Context, g graph.Graph, ownApexes []string,
 	add func(string, string, string, ...graph.WitnessEdge)) {
 	for _, apexID := range ownApexes {
-		hosts := []string{apexID}
-		if nodes, err := g.Edges(ctx, apexID, "out", "node", time.Time{}); err == nil {
-			for _, n := range nodes {
-				hosts = append(hosts, n.ToID)
-			}
-		}
-		for _, hostID := range hosts {
+		for _, hostID := range apexHosts(ctx, g, apexID) {
 			ports, err := g.Edges(ctx, hostID, "out", "port", time.Time{})
 			if err != nil {
 				continue
@@ -213,4 +207,16 @@ func allowedOriginPivot(ctx context.Context, g graph.Graph, ownApexes []string,
 			}
 		}
 	}
+}
+
+// apexHosts returns an apex and the host names stored beneath it (FQDN
+// --node--> FQDN).
+func apexHosts(ctx context.Context, g graph.Graph, apexID string) []string {
+	hosts := []string{apexID}
+	if nodes, err := g.Edges(ctx, apexID, "out", "node", time.Time{}); err == nil {
+		for _, n := range nodes {
+			hosts = append(hosts, n.ToID)
+		}
+	}
+	return hosts
 }

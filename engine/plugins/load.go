@@ -54,6 +54,7 @@ import (
 	hp "github.com/owasp-amass/amass/v5/engine/plugins/service_discovery/http_probes"
 	sshp "github.com/owasp-amass/amass/v5/engine/plugins/service_discovery/ssh_probes"
 	"github.com/owasp-amass/amass/v5/engine/plugins/usernames"
+	"github.com/owasp-amass/amass/v5/engine/plugins/webfiles"
 	"github.com/owasp-amass/amass/v5/engine/plugins/whois"
 	"github.com/owasp-amass/amass/v5/engine/plugins/whois/bgptools"
 	et "github.com/owasp-amass/amass/v5/engine/types"
@@ -118,6 +119,9 @@ var pluginNewFuncs = []func() et.Plugin{
 	securitytxt.NewSecurityTxt,
 	bimi.NewBIMI,
 	adstxt.NewAdsTxt,
+	webfiles.NewRobots,
+	webfiles.NewAppAssociation,
+	webfiles.NewCrossDomain,
 	bounty.NewBountyScopes,
 	packages.NewMavenCentral,
 	packages.NewNPM,
