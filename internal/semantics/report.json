@@ -199,6 +199,12 @@
     },
     {
       "lens": "certificates",
+      "kind": "name_mismatch",
+      "title": "Certificates presented for names they do not cover",
+      "priority": 3
+    },
+    {
+      "lens": "certificates",
       "kind": "expired",
       "title": "Expired certificates",
       "priority": 3
@@ -279,6 +285,24 @@
       "lens": "certificates",
       "kind": "expiring",
       "title": "Certificates expiring soon",
+      "priority": 4
+    },
+    {
+      "lens": "certificates",
+      "kind": "weak_key",
+      "title": "Certificates with weak keys",
+      "priority": 4
+    },
+    {
+      "lens": "headers",
+      "kind": "no_hsts",
+      "title": "HTTPS sites without HSTS",
+      "priority": 4
+    },
+    {
+      "lens": "headers",
+      "kind": "insecure_cookie",
+      "title": "Cookies without the Secure or HttpOnly flag",
       "priority": 4
     },
     {

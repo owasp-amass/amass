@@ -31,7 +31,7 @@ evidence does and nothing is left behind to clean up.
 | `amass lens affiliation -d <domain>` or `-org <name>` | Other organizations tied to it by a shared phone, person, funder or address, scored by confidence |
 | `amass lens dangling -d <domain>` or `-org <name>` | DNS records that may point at something it no longer holds: confirmed and possible subdomain takeovers, lapsed domains, stale addresses |
 | `amass lens changes -d <domain>` or `-org <name>` `[-since 2026-11-01\|7d]` | What appeared since a time, and what later enumerations stopped seeing |
-| `amass lens certificates -d <domain>` or `-org <name>` | Its certificates: expired, expiring, weak, self-issued or overlong ones, wildcards, and the authorities it relies on |
+| `amass lens certificates -d <domain>` or `-org <name>` | Its certificates: expired, expiring, mismatched, weak, self-issued or overlong ones, wildcards, and the authorities it relies on |
 | `amass lens domains -d <domain>` or `-org <name>` | Its registered domains: registrar, expiry, transfer lock, DNSSEC and DNS providers |
 | `amass lens email -d <domain>` or `-org <name>` | Its mail providers and SPF, DMARC and DKIM records, and which domains can be spoofed |
 | `amass lens disclosure -d <domain>` or `-org <name>` | How it invites vulnerability reports: security.txt contacts, policy and encryption links, and which files have expired |
@@ -530,7 +530,11 @@ amass lens certificates -d owasp.org
 Lists the certificates presented by the services, or covering the names,
 of what the domain or organization controls, and the authorities that
 issued them. It reports first those that expired or expire within 30 days,
-then those signed with a weak algorithm (SHA-1, MD5), issued by their own
+then those a service presents for a name they do not cover (by subject,
+alternative name or a one-label wildcard), those signed with a weak
+algorithm (SHA-1, MD5), those whose key is smaller than the Baseline
+Requirements ask (2048-bit RSA, a P-256 curve; read from the
+`public_key_bits` the collectors store, so older records have none), issued by their own
 subject, valid longer than the CA/Browser Forum allowed on the day they
 were issued (398 days from September 2020, 200 from March 2026, then 100
 and 47), wildcards and the hosts they cover, and certificates that also

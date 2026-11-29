@@ -5,6 +5,10 @@
 package support
 
 import (
+	"crypto/ecdsa"
+	"crypto/ed25519"
+	"crypto/elliptic"
+	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/asn1"
@@ -58,5 +62,21 @@ func TestX509ToOAMTLSCertificateMarksBIMIUsage(t *testing.T) {
 	})
 	if c == nil || !slices.Contains(c.ExtKeyUsage, oamcert.ExtKeyUsageBIMI) || len(c.ExtKeyUsage) != 1 {
 		t.Fatalf("ExtKeyUsage = %v, want only the BIMI usage", c.ExtKeyUsage)
+	}
+}
+
+func TestPublicKeyBits(t *testing.T) {
+	for _, c := range []struct {
+		key  any
+		want int
+	}{
+		{&rsa.PublicKey{N: new(big.Int).Lsh(big.NewInt(1), 1023), E: 65537}, 1024},
+		{&ecdsa.PublicKey{Curve: elliptic.P256()}, 256},
+		{ed25519.PublicKey(make([]byte, ed25519.PublicKeySize)), 255},
+		{nil, 0},
+	} {
+		if got := publicKeyBits(&x509.Certificate{PublicKey: c.key}); got != c.want {
+			t.Errorf("%T: %d bits, want %d", c.key, got, c.want)
+		}
 	}
 }

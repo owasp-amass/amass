@@ -77,6 +77,19 @@ func TestFindCertificates(t *testing.T) {
 	certificateNow = func() time.Time { return time.Date(2026, 11, 14, 0, 0, 0, 0, time.UTC) }
 
 	g := postureFixture()
+	// The www certificate is presented for www, which it names, and for the
+	// apex, which it does not; the old one has a 1024-bit key.
+	old := g.Assets["cert-old"]
+	old.Content.(map[string]any)["public_key_algorithm"] = "RSA"
+	old.Content.(map[string]any)["public_key_bits"] = 1024
+	for _, host := range []string{"www.owasp.org", "owasp.org"} {
+		svc := "svc-" + host
+		g.Assets[svc] = graph.Asset{ID: svc, Type: "Service", Key: svc,
+			Content: map[string]any{"unique_id": svc, "service_type": "web-service"}}
+		g.Links = append(g.Links, graph.Relation{ID: host + "-port", FromID: host, ToID: svc, Label: "port",
+			Type: "PortRelation", Content: map[string]any{"port_number": 443, "protocol": "TCP"}},
+			graph.Relation{ID: svc + "-cert", FromID: svc, ToID: "cert", Label: "certificate", Type: "SimpleRelation"})
+	}
 	r, err := FindCertificates(context.Background(), g, postureCatalog(), g.Assets["owasp.org"], LensLimits{})
 	if err != nil {
 		t.Fatal(err)
@@ -91,7 +104,8 @@ func TestFindCertificates(t *testing.T) {
 	}
 	for _, want := range []string{CertExpiring + " www.owasp.org", CertExpired + " portal.owasp.org",
 		CertWeak + " portal.owasp.org", CertSelfIssued + " *.owasp.org", CertOverlong + " *.owasp.org",
-		CertWildcard + " *.owasp.org", CertShared + " *.owasp.org"} {
+		CertWildcard + " *.owasp.org", CertShared + " *.owasp.org", CertMismatch + " www.owasp.org",
+		CertWeakKey + " portal.owasp.org"} {
 		if !got[want] {
 			t.Errorf("missing %s in %+v", want, r.Findings)
 		}
@@ -104,7 +118,14 @@ func TestFindCertificates(t *testing.T) {
 	}
 
 	text := r.Text()
+	for _, f := range r.Findings {
+		if f.Kind == CertMismatch && (!strings.Contains(f.Detail, "presented for owasp.org,") ||
+			strings.Contains(f.Detail, "www.owasp.org")) {
+			t.Errorf("name mismatch = %+v", f)
+		}
+	}
 	for _, w := range []string{"Issued by:", "DigiCert", "Expiring soon (1)", "signed with SHA1-RSA",
+		"a 1024-bit RSA key",
 		"also covers names of partner-co.com"} {
 		if !strings.Contains(text, w) {
 			t.Errorf("report lacks %q:\n%s", w, text)

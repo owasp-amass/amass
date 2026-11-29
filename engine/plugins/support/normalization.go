@@ -5,6 +5,9 @@
 package support
 
 import (
+	"crypto/ecdsa"
+	"crypto/ed25519"
+	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/asn1"
@@ -250,6 +253,20 @@ func publicKeySHA256(cert *x509.Certificate) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// publicKeyBits is the size of a certificate's public key in bits, 0 for a
+// key type it does not know.
+func publicKeyBits(cert *x509.Certificate) int {
+	switch k := cert.PublicKey.(type) {
+	case *rsa.PublicKey:
+		return k.N.BitLen()
+	case *ecdsa.PublicKey:
+		return k.Curve.Params().BitSize
+	case ed25519.PublicKey:
+		return 255
+	}
+	return 0
+}
+
 // OIDBIMIKeyUsage is the extended key usage of a mark certificate for Brand
 // Indicators for Message Identification (the BIMI Group's Verified Mark
 // Certificate Requirements, section 7.1.2.3).
@@ -281,6 +298,7 @@ func X509ToOAMTLSCertificate(cert *x509.Certificate) *oamcert.TLSCertificate {
 		SubjectKeyID:          KeyIDString(cert.SubjectKeyId),
 		AuthorityKeyID:        KeyIDString(cert.AuthorityKeyId),
 		PublicKeySHA256:       publicKeySHA256(cert),
+		PublicKeyBits:         publicKeyBits(cert),
 	}
 
 	if cert.KeyUsage&x509.KeyUsageDigitalSignature > 0 {

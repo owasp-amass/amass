@@ -160,6 +160,7 @@ func (s *scope) certificate(cert graph.Asset, rules certificateRules) ([]Certifi
 	subject := graph.ContentString(cert, rules.Fields["subject"])
 	issuer := graph.ContentString(cert, rules.Fields["issuer"])
 	var names, outside []string
+	var servers []graph.Asset
 	services := 0
 	issuerParty := ""
 	for _, st := range steps {
@@ -172,6 +173,7 @@ func (s *scope) certificate(cert graph.Asset, rules certificateRules) ([]Certifi
 			}
 		case !st.forward && slices.Contains(rules.ServiceTypes, st.other.Type):
 			services++
+			servers = append(servers, st.other)
 		case st.forward && st.attr == graph.AttrThirdParty && st.purpose == rules.CertificatePurpose &&
 			issuerParty == "" && st.vendor:
 			if p, _, _, err := s.party(st.other); err == nil && p != "" {
@@ -215,9 +217,20 @@ func (s *scope) certificate(cert graph.Asset, rules certificateRules) ([]Certifi
 	case okAfter && notAfter.Before(now.AddDate(0, 0, rules.ExpiryWarningDays)):
 		finding(CertExpiring, fmt.Sprintf("expires %s", notAfter.Format("2006-01-02")))
 	}
+	unnamed, err := s.unnamedHosts(servers, subject, names)
+	if err != nil {
+		return nil, "", err
+	}
+	if len(unnamed) > 0 {
+		finding(CertMismatch, "presented for "+strings.Join(unnamed[:min(3, len(unnamed))], ", ")+
+			", which it does not name, so browsers reject it there")
+	}
 	if alg := graph.ContentString(cert, rules.Fields["signature_algorithm"]); slices.ContainsFunc(rules.WeakSignatures,
 		func(w string) bool { return strings.EqualFold(w, alg) }) {
 		finding(CertWeak, "signed with "+alg)
+	}
+	if detail, weak := weakKey(cert, rules); weak {
+		finding(CertWeakKey, detail)
 	}
 	if subject != "" && strings.EqualFold(subject, issuer) {
 		finding(CertSelfIssued, "issued by its own subject, so no browser trusts it")
@@ -241,6 +254,61 @@ func (s *scope) certificate(cert graph.Asset, rules certificateRules) ([]Certifi
 	}
 
 	return out, issuerParty, nil
+}
+
+// unnamedHosts are the names that services present a certificate for that
+// it does not cover (by its subject or alternative names, a wildcard
+// covering one label).
+func (s *scope) unnamedHosts(servers []graph.Asset, subject string, names []string) ([]string, error) {
+	var out []string
+	for _, svc := range servers {
+		steps, err := s.w.steps(svc)
+		if err != nil {
+			return nil, err
+		}
+		for _, st := range steps {
+			if st.forward || st.other.Type != "FQDN" {
+				continue
+			}
+			host := graph.FQDNName(st.other)
+			if host != "" && !certNames(host, append([]string{subject}, names...)) {
+				graph.AddUnique(&out, host)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+// certNames reports whether one of a certificate's names covers host: the
+// same name, or a wildcard one label above it.
+func certNames(host string, names []string) bool {
+	host = strings.ToLower(strings.TrimSuffix(host, "."))
+	for _, n := range names {
+		n = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(n), "."))
+		if n == host {
+			return true
+		}
+		if rest, ok := strings.CutPrefix(n, "*."); ok {
+			if label, parent, found := strings.Cut(host, "."); found && label != "" && parent == rest {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// weakKey reports a certificate whose public key is smaller than the
+// rules' minimum for its algorithm.
+func weakKey(cert graph.Asset, rules certificateRules) (string, bool) {
+	alg := graph.ContentString(cert, rules.Fields["public_key_algorithm"])
+	bits := contentInt(cert, rules.Fields["public_key_bits"])
+	least, ok := rules.MinKeyBits[alg]
+	if !ok || bits <= 0 || bits >= least {
+		return "", false
+	}
+	return fmt.Sprintf("a %d-bit %s key, below the %d bits required (%s)", bits, alg, least,
+		rules.MinKeyBitsSource), true
 }
 
 // markCertificate reads what a mark certificate's subject ContactRecord says
@@ -348,4 +416,13 @@ func contentField(a graph.Asset, field string, v any) bool {
 func contentBool(a graph.Asset, field string) bool {
 	var b bool
 	return contentField(a, field, &b) && b
+}
+
+// contentInt reads a whole-number content field, 0 when absent.
+func contentInt(a graph.Asset, field string) int {
+	var n int
+	if !contentField(a, field, &n) {
+		return 0
+	}
+	return n
 }

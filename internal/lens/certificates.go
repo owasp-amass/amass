@@ -38,7 +38,9 @@ var certificatesLens = SubjectLens{
 const (
 	CertExpired    = "expired"
 	CertExpiring   = "expiring"
+	CertMismatch   = "name_mismatch"
 	CertWeak       = "weak_signature"
+	CertWeakKey    = "weak_key"
 	CertSelfIssued = "self_issued"
 	CertOverlong   = "overlong_validity"
 	CertWildcard   = "wildcard"
@@ -46,7 +48,7 @@ const (
 	CertNoCAA      = "no_caa"
 )
 
-var certOrder = []string{CertExpired, CertExpiring, CertWeak, CertSelfIssued, CertOverlong, CertWildcard, CertShared, CertNoCAA}
+var certOrder = []string{CertExpired, CertExpiring, CertMismatch, CertWeak, CertWeakKey, CertSelfIssued, CertOverlong, CertWildcard, CertShared, CertNoCAA}
 
 // CertificateFinding is one certificate that stands out.
 type CertificateFinding struct {
@@ -113,6 +115,8 @@ type certificateRules struct {
 	Fields             map[string]string `json:"fields"`
 	ExpiryWarningDays  int               `json:"expiry_warning_days"`
 	WeakSignatures     []string          `json:"weak_signature_algorithms"`
+	MinKeyBits         map[string]int    `json:"min_key_bits"`
+	MinKeyBitsSource   string            `json:"min_key_bits_source"`
 	MaxValidity        []struct {
 		IssuedFrom string `json:"issued_from"`
 		Days       int    `json:"days"`
@@ -326,7 +330,8 @@ func (r CertificatesReport) Text() string {
 	}
 
 	titles := map[string]string{CertExpired: "Expired", CertExpiring: "Expiring soon",
-		CertWeak: "Weak signature algorithm", CertSelfIssued: "Self-issued", CertOverlong: "Longer than allowed",
+		CertMismatch: "Presented for names they do not cover", CertWeak: "Weak signature algorithm",
+		CertWeakKey: "Weak keys", CertSelfIssued: "Self-issued", CertOverlong: "Longer than allowed",
 		CertWildcard: "Wildcards", CertShared: "Covering other domains", CertNoCAA: "No CAA policy"}
 	for _, kind := range certOrder {
 		var lines []string
