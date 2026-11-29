@@ -8,6 +8,8 @@ import (
 	"bytes"
 	_ "embed"
 	"encoding/json"
+	"path"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -42,7 +44,17 @@ type SitemapFiles struct {
 	MaxSitemaps int    `json:"max_sitemaps"`
 	MaxChildren int    `json:"max_children"`
 	MaxPages    int    `json:"max_pages"`
-	Source      string `json:"source"`
+	// SkipExtensions are the lowercase path extensions of sitemap entries
+	// that are not pages.
+	SkipExtensions []string `json:"skip_extensions"`
+	Source         string   `json:"source"`
+}
+
+// SkipsPage reports whether a sitemap entry's URL path names a static file
+// (SkipExtensions) rather than a page.
+func (s SitemapFiles) SkipsPage(urlPath string) bool {
+	ext := strings.ToLower(path.Ext(urlPath))
+	return ext != "" && slices.Contains(s.SkipExtensions, ext)
 }
 
 // AppAssociationFiles is the app_association section of web_files.json.
@@ -82,8 +94,8 @@ func (c WebFiles) validate() string {
 	case !webPath(r.Path) || r.MaxBytes <= 0 || r.MaxDisallowed <= 0 || !webSource(r.Source):
 		return "robots needs a path, max_bytes, max_disallowed and an https source"
 	case !webPath(s.DefaultPath) || s.MaxBytes <= 0 || s.MaxSitemaps <= 0 || s.MaxChildren <= 0 ||
-		s.MaxPages <= 0 || !webSource(s.Source):
-		return "sitemaps needs a default_path, positive caps and an https source"
+		s.MaxPages <= 0 || !webSource(s.Source) || !webExtensions(s.SkipExtensions):
+		return "sitemaps needs a default_path, positive caps, lowercase skip_extensions and an https source"
 	case !webPaths(a.AndroidPaths) || !webPaths(a.ApplePaths) || a.MaxBytes <= 0 || a.MaxApps <= 0 ||
 		!webSource(a.AndroidSource) || !webSource(a.AppleSource):
 		return "app_association needs android_paths, apple_paths, positive caps and https sources"
@@ -110,6 +122,15 @@ func webPaths(ps []string) bool {
 }
 
 func webSource(s string) bool { return strings.HasPrefix(s, "https://") }
+
+func webExtensions(exts []string) bool {
+	for _, e := range exts {
+		if !strings.HasPrefix(e, ".") || e != strings.ToLower(e) {
+			return false
+		}
+	}
+	return true
+}
 
 // WebFilesCatalog returns the web file catalog.
 func WebFilesCatalog() WebFiles { return loadWebFiles() }

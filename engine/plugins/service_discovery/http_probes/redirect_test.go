@@ -7,12 +7,14 @@ package http_probes
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v5/internal/fingerprint"
 	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	oamurl "github.com/owasp-amass/open-asset-model/url"
@@ -83,5 +85,63 @@ func TestProbeStoresTheRedirect(t *testing.T) {
 	}
 	if got := d.Names(); len(got) != 1 || got[0] != "www.example.com" {
 		t.Errorf("dispatched = %v", got)
+	}
+}
+
+// A redirect within the same origin is followed, so the page it leads to is
+// the service's own and is fingerprinted; a later redirect to another site is
+// stored, resolved against the last page asked for.
+func TestProbeFollowsSameOriginRedirects(t *testing.T) {
+	hp, sess := newProbing(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/":
+			http.Redirect(w, r, "/console", http.StatusFound)
+		case "/console":
+			_, _ = w.Write([]byte(page))
+		case "/away":
+			http.Redirect(w, r, "/away/next", http.StatusFound)
+		case "/away/next":
+			w.Header().Set("Location", "https://www.example.net/")
+			w.WriteHeader(http.StatusMovedPermanently)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+
+	host := sess.Asset(t, &oamdns.FQDN{Name: "www.example.com"})
+	e := &et.Event{Entity: host, Session: sess, Dispatcher: &plugintest.Dispatcher{}}
+	findings := hp.query(e, host, srv.URL, 8080)
+	if len(findings) != 1 {
+		t.Fatalf("got %d findings, want the service", len(findings))
+	}
+	if edges, _ := sess.DB().OutgoingEdges(sess.Ctx(), findings[0].To, time.Time{}, "redirects_to"); len(edges) != 0 {
+		t.Errorf("a same-origin redirect was stored as leaving: %v", edges)
+	}
+	if fps := fingerprints(t, sess, findings[0].To); fps[fingerprint.Title] != "Example Portal" {
+		t.Errorf("the page behind the redirect was not fingerprinted: %v", fps)
+	}
+
+	client, last := sameOriginClient(sess.Clients().Probe, srv.URL+"/away")
+	resp, err := amasshttp.RequestWebPage(sess.Ctx(), client, &amasshttp.Request{URL: srv.URL + "/away"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if last() != srv.URL+"/away/next" || redirectLocation(last(), resp) != "https://www.example.net/" {
+		t.Errorf("last request %q, redirect %q", last(), redirectLocation(last(), resp))
+	}
+}
+
+func TestOriginOf(t *testing.T) {
+	for raw, want := range map[string]string{
+		"https://WWW.example.com/x": "https://www.example.com:443",
+		"http://example.com:8080/":  "http://example.com:8080",
+		"http://example.com/":       "http://example.com:80",
+	} {
+		u, err := url.Parse(raw)
+		if err != nil || originOf(u) != want {
+			t.Errorf("originOf(%q) = %q, want %q", raw, originOf(u), want)
+		}
 	}
 }

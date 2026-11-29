@@ -165,11 +165,12 @@ func (w *sitemapWalk) read(parent *dbt.Entity, loc string, depth int) {
 	}
 }
 
-// page records a page a sitemap lists. A page on another host is joined to
-// that host when it is in scope, so the host is found through it.
+// page records a page a sitemap lists, skipping static files. A page on
+// another host is joined to that host when it is in scope, so the host is
+// found through it.
 func (w *sitemapWalk) page(sitemap *dbt.Entity, sitemapHost, raw string) {
 	u := support.RawURLToOAM(raw)
-	if u == nil {
+	if u == nil || w.r.catalog.Sitemaps.SkipsPage(u.Path) {
 		return
 	}
 	sess := w.e.Session

@@ -101,6 +101,8 @@ func TestRobotsAndSitemaps(t *testing.T) {
 		`<sitemapindex><sitemap><loc>https://www.example.com/pages.xml</loc></sitemap></sitemapindex>`)
 	web.Reply("GET www.example.com/pages.xml", http.StatusOK, `<urlset>
 	  <url><loc>https://www.example.com/about</loc></url>
+	  <url><loc>https://www.example.com/images/thumb/Thumbs.db</loc></url>
+	  <url><loc>https://www.example.com/images/logo.png</loc></url>
 	  <url><loc>https://careers.example.com/jobs</loc></url>
 	  <url><loc>https://partner.example.org/offer</loc></url></urlset>`)
 
@@ -124,6 +126,7 @@ func TestRobotsAndSitemaps(t *testing.T) {
 	if got := out(t, sess, index, "sitemap"); len(got) != 1 {
 		t.Errorf("the index's sitemaps = %v", got)
 	}
+	// the static files are not pages
 	if got := urlsOf(out(t, sess, pages, "page")); len(got) != 3 {
 		t.Errorf("pages = %v", got)
 	}

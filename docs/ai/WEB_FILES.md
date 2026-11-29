@@ -30,7 +30,9 @@ events at position 41 (the Probe phase); the catalog is
   it). Only sitemaps on in-scope hosts are read. `parseSitemap` takes an XML
   sitemap index or URL set, or a text list, gzip-compressed or not. An index
   is followed one level, to at most `max_children` sitemaps.
-- Pages: `sitemap URL --page--> URL`, at most `max_pages` per host. A page on
+- Pages: `sitemap URL --page--> URL`, at most `max_pages` per host. An entry
+  whose path ends in one of `skip_extensions` (images, scripts, fonts,
+  archives, media, Thumbs.db; `SitemapFiles.SkipsPage`) is skipped. A page on
   another in-scope host is also joined to that host (`--domain--> FQDN`) and
   the host is dispatched (`support.ProcessFQDNsWithSource`).
 

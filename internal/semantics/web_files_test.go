@@ -19,6 +19,13 @@ func TestWebFilesCatalog(t *testing.T) {
 		t.Errorf("each cross-domain policy file needs its source: %v, %v", c.CrossDomain.Paths, c.CrossDomain.Sources)
 	}
 
+	for p, want := range map[string]bool{"/75/images/thumb/Thumbs.db": true, "/a/photo.JPG": true,
+		"/about/": false, "/news/item.php": false, "/catalog.pdf": false, "/": false} {
+		if c.Sitemaps.SkipsPage(p) != want {
+			t.Errorf("SkipsPage(%q) = %v", p, !want)
+		}
+	}
+
 	bad := c
 	bad.Sitemaps.MaxPages = 0
 	if bad.validate() == "" {

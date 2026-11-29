@@ -106,7 +106,8 @@ func (hp *httpProbing) query(e *et.Event, entity *dbt.Entity, target string, por
 	defer cancel()
 
 	start := time.Now()
-	resp, err := amasshttp.RequestWebPage(ctx, noRedirects(e.Session.Clients().Probe), &amasshttp.Request{URL: target})
+	client, last := sameOriginClient(e.Session.Clients().Probe, target)
+	resp, err := amasshttp.RequestWebPage(ctx, client, &amasshttp.Request{URL: target})
 	e.Session.NetSem().Release()
 	support.RecordProbe(e, target, err, time.Since(start))
 
@@ -114,7 +115,7 @@ func (hp *httpProbing) query(e *et.Event, entity *dbt.Entity, target string, por
 		// a redirect answer describes no page, so it has no favicon or
 		// fingerprints of its own
 		var favicon string
-		loc := redirectLocation(target, resp)
+		loc := redirectLocation(last(), resp)
 		if loc == "" {
 			favicon = hp.faviconHash(e, target)
 		}

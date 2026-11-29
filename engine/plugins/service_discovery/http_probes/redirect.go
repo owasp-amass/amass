@@ -19,17 +19,41 @@ import (
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 )
 
-// noRedirects returns a copy of client that answers with a redirect instead
-// of following it, so a service is stored as it answered: a host that sends
-// clients elsewhere does not take on the other site's page and fingerprints.
-func noRedirects(client *http.Client) *http.Client {
+// maxSameOriginHops bounds the redirects followed within one origin.
+const maxSameOriginHops = 5
+
+// sameOriginClient returns a copy of client that follows a redirect only
+// while it stays on the origin (scheme, host and port) of target, at most
+// maxSameOriginHops times, and answers with any other redirect instead of
+// following it. A page reached on the same origin is the service's own; a host
+// that sends clients to another site does not take on that site's page and
+// fingerprints. The returned func gives the URL of the last request sent.
+func sameOriginClient(client *http.Client, target string) (*http.Client, func() string) {
+	last := target
 	c := *client
-	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	return &c
+	c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if len(via) > maxSameOriginHops || originOf(req.URL) != originOf(via[0].URL) {
+			return http.ErrUseLastResponse
+		}
+		last = req.URL.String()
+		return nil
+	}
+	return &c, func() string { return last }
+}
+
+// originOf returns a URL's scheme, lowercase host and port, with the
+// scheme's default port when none is given.
+func originOf(u *url.URL) string {
+	port := u.Port()
+	if port == "" {
+		port = map[string]string{"http": "80", "https": "443"}[u.Scheme]
+	}
+	return u.Scheme + "://" + strings.ToLower(u.Hostname()) + ":" + port
 }
 
 // redirectLocation returns the absolute http(s) URL a 3xx answer's Location
-// header sends the client to, resolved against the probed URL, or "".
+// header sends the client to, resolved against the URL that was asked for,
+// or "".
 func redirectLocation(target string, resp *amasshttp.Response) string {
 	if resp == nil || resp.StatusCode < 300 || resp.StatusCode > 399 {
 		return ""
