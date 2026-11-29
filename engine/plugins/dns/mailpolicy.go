@@ -34,22 +34,17 @@ const (
 
 // storeSPFEdges queries the apex's own TXT records, and for an SPF record
 // records a spf_authorizes edge from the apex to each domain its include: or
-// redirect= mechanisms name.
+// redirect= mechanisms name and each address range it authorizes, then
+// follows the include tree (spfWalk).
 func (d *dnsSubs) storeSPFEdges(e *et.Event, apex *dbt.Entity, subdomain string) {
 	rr, err := support.PerformQuery(e.Session.Ctx(), subdomain, dns.TypeTXT)
 	if err != nil {
 		return
 	}
+	w := &spfWalk{d: d, e: e, seen: map[string]bool{strings.ToLower(subdomain): true}, budget: spfTreeMaxNodes}
 	for _, r := range rr {
-		t, ok := r.(*dns.TXT)
-		if !ok {
-			continue
-		}
-		for _, domain := range spfAuthorizedDomains(txtData(t)) {
-			d.storeMailPolicyEdge(e, apex, domain, relSPFAuthorizes)
-		}
-		for _, p := range spfAuthorizedRanges(txtData(t)) {
-			d.storeSPFRange(e, apex, p)
+		if t, ok := r.(*dns.TXT); ok {
+			w.record(apex, txtData(t), 0)
 		}
 	}
 }
@@ -144,13 +139,15 @@ func (d *dnsSubs) storeDMARCEdges(e *et.Event, apex *dbt.Entity, rr []dns.RR) {
 }
 
 // storeMailPolicyEdge creates the target FQDN and the labeled edge from the
-// publisher apex to it, with the plugin's source, skipping a self-reference.
-func (d *dnsSubs) storeMailPolicyEdge(e *et.Event, from *dbt.Entity, domain, label string) {
+// publisher to it, with the plugin's source, skipping a self-reference. It
+// returns the target, and whether the plugin had not already read it within
+// the TTL, then marks it read.
+func (d *dnsSubs) storeMailPolicyEdge(e *et.Event, from *dbt.Entity, domain, label string) (*dbt.Entity, bool) {
 	if from == nil || domain == "" {
-		return
+		return nil, false
 	}
 	if fq, ok := from.Asset.(*oamdns.FQDN); ok && fq != nil && strings.EqualFold(fq.Name, domain) {
-		return
+		return nil, false
 	}
 
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 5*time.Second)
@@ -158,13 +155,18 @@ func (d *dnsSubs) storeMailPolicyEdge(e *et.Event, from *dbt.Entity, domain, lab
 
 	to, err := e.Session.DB().CreateAsset(ctx, &oamdns.FQDN{Name: domain})
 	if err != nil || to == nil {
-		return
+		return nil, false
 	}
 
 	if _, err := support.Relate(ctx, e.Session, from, &general.SimpleRelation{Name: label}, to, d.plugin.source); err != nil {
-		return
+		return nil, false
+	}
+	fresh := true
+	if since, err := support.TTLStartTime(e.Session.Config(), "FQDN", "FQDN", d.plugin.name); err == nil {
+		fresh = !support.AssetMonitoredWithinTTL(e.Session, to, d.plugin.source, since)
 	}
 	support.MarkAssetMonitored(e.Session, to, d.plugin.source)
+	return to, fresh
 }
 
 // spfAuthorizedDomains returns the lowercased domains an SPF record delegates

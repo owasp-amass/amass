@@ -107,16 +107,7 @@ func (d *dnsTXT) store(e *et.Event, fqdn *dbt.Entity, rr []dns.RR) {
 		}
 
 		txtValue := txtData(record.(*dns.TXT))
-		_, err := e.Session.DB().CreateEntityProperty(ctx, fqdn, &oamdns.DNSRecordProperty{
-			PropertyName: "dns_record",
-			Header: oamdns.RRHeader{
-				RRType: int(dns.TypeTXT),
-				Class:  int(record.Header().Class),
-				TTL:    int(record.Header().Ttl),
-			},
-			Data: txtValue,
-		})
-		if err != nil {
+		if err := storeRecordProperty(ctx, e.Session, fqdn, record, txtValue); err != nil {
 			msg := fmt.Sprintf("failed to create entity property for %s: %s", txtValue, err)
 			e.Session.Log().Error(msg, "error", err.Error(),
 				slog.Group("plugin", "name", d.plugin.name, "handler", d.name))

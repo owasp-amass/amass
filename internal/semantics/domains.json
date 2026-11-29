@@ -1,6 +1,6 @@
 {
   "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
-  "_about": "How the domains lens reads a footprint's registered domains. Each registered domain of a controlled name is looked up as a name and its registration record read: an asset of record_types reached by a relation whose purpose is registration_purpose. registrar_labels are the record's relations to its registrar, and name_server_labels to its name servers. fields names the record's content fields. A domain is reported when its registration expired or expires within expiry_warning_days, when no registration is stored for it, when its status lacks every one of transfer_lock_statuses (compared without case, spaces or underscores; EPP and RDAP status codes as ICANN documents them), and, for review, when its record says it is not signed with DNSSEC (a record that does not say is reported as not stated, not as unsigned: OAM omits a false value and RDAP records are stored without it). Add values here, not in Go code.",
+  "_about": "How the domains lens reads a footprint's registered domains. Each registered domain of a controlled name is looked up as a name and its registration record read: an asset of record_types reached by a relation whose purpose is registration_purpose. registrar_labels are the record's relations to its registrar, and name_server_labels to its name servers. fields names the record's content fields. A domain is reported when its registration expired or expires within expiry_warning_days, when no registration is stored for it, when its status lacks every one of transfer_lock_statuses (compared without case, spaces or underscores; EPP and RDAP status codes as ICANN documents them), and, for review, when it is not signed with DNSSEC. Whether a domain is signed is read first from what DNS answered (the apex's dnssec_delegation property, signed or unsigned, stored when its parent was asked for DS records) and else from its registration record (a record that does not say is reported as not stated, not as unsigned: OAM omits a false value and RDAP records are stored without it). For a signed domain, dnssec names the algorithms and DS digest types RFC 8624 says must not or should not be used for signing (source): a domain whose stored DS records all use weak_algorithms, or all use weak_digests, is reported. Add values here, not in Go code.",
   "registration_purpose": "registration",
   "record_types": ["DomainRecord"],
   "registrar_labels": ["registrar_contact"],
@@ -14,5 +14,20 @@
   },
   "expiry_warning_days": 60,
   "transfer_lock_statuses": ["clientTransferProhibited", "serverTransferProhibited"],
-  "status_source": "https://www.icann.org/resources/pages/epp-status-codes-2014-06-16-en"
+  "status_source": "https://www.icann.org/resources/pages/epp-status-codes-2014-06-16-en",
+  "dnssec": {
+    "weak_algorithms": [
+      {"number": 1, "name": "RSAMD5"},
+      {"number": 3, "name": "DSA"},
+      {"number": 5, "name": "RSASHA1"},
+      {"number": 6, "name": "DSA-NSEC3-SHA1"},
+      {"number": 7, "name": "RSASHA1-NSEC3-SHA1"},
+      {"number": 12, "name": "ECC-GOST"}
+    ],
+    "weak_digests": [
+      {"number": 1, "name": "SHA-1"},
+      {"number": 3, "name": "GOST R 34.11-94"}
+    ],
+    "source": "https://www.rfc-editor.org/rfc/rfc8624#section-3"
+  }
 }

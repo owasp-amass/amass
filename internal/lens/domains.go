@@ -6,7 +6,6 @@ package lens
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"sort"
@@ -46,7 +45,7 @@ const (
 )
 
 var domainOrder = []string{DomainZoneTransfer, DomainExpired, DomainExpiring, DomainUnlocked, DomainNoRecord,
-	DomainNoDNSSEC}
+	DomainDNSSECWeak, DomainDSSHA1, DomainNoDNSSEC}
 
 // DomainEntry is one registered domain of the subject.
 type DomainEntry struct {
@@ -57,9 +56,13 @@ type DomainEntry struct {
 	Created    string   `json:"created,omitempty"`
 	Expires    string   `json:"expires,omitempty"`
 	Status     []string `json:"status,omitempty"`
-	// DNSSEC is nil when the record does not say: OAM omits a false value,
-	// and RDAP records are stored without it.
-	DNSSEC      *bool    `json:"dnssec,omitempty"`
+	// DNSSEC is what DNS answered for the apex's delegation, else what the
+	// registration record says; nil when neither says: OAM omits a false
+	// value, and RDAP records are stored without it.
+	DNSSEC *bool `json:"dnssec,omitempty"`
+	// DS are the apex's stored DS records, each
+	// `<key tag> <algorithm> <digest type> <digest>`.
+	DS          []string `json:"ds,omitempty"`
 	NameServers []string `json:"name_servers,omitempty"`
 	// ZoneTransfer names the authoritative nameservers that answered a zone
 	// transfer (AXFR) for the domain, exposing its entire zone.
@@ -95,6 +98,7 @@ type domainRules struct {
 	ExpiryWarningDays   int               `json:"expiry_warning_days"`
 	TransferLocks       []string          `json:"transfer_lock_statuses"`
 	StatusSource        string            `json:"status_source"`
+	DNSSEC              dnssecRules       `json:"dnssec"`
 }
 
 var loadDomainRules = sync.OnceValue(func() domainRules {
@@ -109,6 +113,9 @@ var loadDomainRules = sync.OnceValue(func() domainRules {
 	}
 	if r.RegistrationPurpose == "" || len(r.RecordTypes) == 0 {
 		panic("domains.json: registration_purpose and record_types are required")
+	}
+	if !r.DNSSEC.valid() {
+		panic("domains.json: dnssec needs weak_algorithms, weak_digests and an https source")
 	}
 
 	return r
@@ -189,7 +196,7 @@ func FindDomains(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog,
 			}
 		}
 		if n, ok := names[d]; ok && n.ID != "" {
-			e.ZoneTransfer = s.zoneTransferServers(n.ID)
+			s.readApexDNS(e, n.ID)
 		}
 		if e.Registrar != "" {
 			registrars.add("registrars", e.Registrar, d)
@@ -212,35 +219,6 @@ func FindDomains(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog,
 	out.Registrars, out.DNS = registrars.list("registrars"), registrars.list("dns")
 	out.Findings = findings
 	return out, nil
-}
-
-// zoneTransferServers returns the authoritative nameservers recorded as
-// having answered a zone transfer for the apex, read from its zone_transfer
-// properties.
-func (s *scope) zoneTransferServers(id string) []string {
-	evidence, err := s.w.graph.Evidence(s.w.ctx, id, 100)
-	if err != nil {
-		return nil
-	}
-
-	seen := map[string]bool{}
-	var out []string
-	for _, ev := range evidence {
-		data, err := json.Marshal(ev.Property)
-		if err != nil {
-			continue
-		}
-		var p struct {
-			Name  string `json:"property_name"`
-			Value string `json:"property_value"`
-		}
-		if json.Unmarshal(data, &p) == nil && p.Name == "zone_transfer" && p.Value != "" && !seen[p.Value] {
-			seen[p.Value] = true
-			out = append(out, p.Value)
-		}
-	}
-	sort.Strings(out)
-	return out
 }
 
 // registrationOf finds the registration record of a registered domain,
@@ -342,6 +320,7 @@ func domainFindings(e DomainEntry, rules domainRules) []DomainFinding {
 			Detail: "an authoritative nameserver answered a zone transfer (AXFR), exposing the entire zone: " +
 				strings.Join(e.ZoneTransfer, ", ")})
 	}
+	out = append(out, dnssecFindings(e, rules.DNSSEC)...)
 	if !e.Registered {
 		return append(out, DomainFinding{Kind: DomainNoRecord, Domain: e.Domain,
 			Detail: "no registration record is stored; its expiry and registrar are unknown"})
@@ -365,9 +344,6 @@ func domainFindings(e DomainEntry, rules domainRules) []DomainFinding {
 			Detail: fmt.Sprintf("no transfer lock among its statuses (%s; %s)", strings.Join(e.Status, ", "),
 				rules.StatusSource)})
 	}
-	if e.DNSSEC != nil && !*e.DNSSEC {
-		out = append(out, DomainFinding{Kind: DomainNoDNSSEC, Domain: e.Domain, Detail: "not signed with DNSSEC"})
-	}
 
 	return out
 }
@@ -385,7 +361,8 @@ func (r DomainsReport) Text() string {
 
 	titles := map[string]string{DomainZoneTransfer: "Zone transfer exposed", DomainExpired: "Expired",
 		DomainExpiring: "Expiring soon", DomainUnlocked: "No transfer lock",
-		DomainNoRecord: "No registration stored", DomainNoDNSSEC: "Not signed (DNSSEC)"}
+		DomainNoRecord: "No registration stored", DomainNoDNSSEC: "Not signed (DNSSEC)",
+		DomainDNSSECWeak: "Weak DNSSEC algorithm", DomainDSSHA1: "Weak DS digest"}
 	for _, kind := range domainOrder {
 		var lines []string
 		for _, f := range r.Findings {
@@ -415,7 +392,7 @@ func (r DomainsReport) Text() string {
 			if len(d.NameServers) > 0 {
 				fmt.Fprintf(&b, ", DNS by %s", strings.Join(d.NameServers, ", "))
 			}
-			if d.Registered {
+			if d.Registered || d.DNSSEC != nil {
 				fmt.Fprintf(&b, ", DNSSEC %s", dnssecLabel(d.DNSSEC))
 			}
 
@@ -436,11 +413,11 @@ func (r DomainsReport) Text() string {
 		}
 	}
 
-	b.WriteString("\nThese are stored registration records, not a live lookup." + r.partialNote() + "\n")
+	b.WriteString("\nThese are stored registration and DNS records, not a live lookup." + r.partialNote() + "\n")
 	return b.String()
 }
 
-// dnssecLabel says what a registration record states about DNSSEC.
+// dnssecLabel says what DNS or the registration record states about DNSSEC.
 func dnssecLabel(signed *bool) string {
 	switch {
 	case signed == nil:

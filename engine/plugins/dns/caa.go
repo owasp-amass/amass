@@ -14,7 +14,6 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	dbt "github.com/owasp-amass/asset-db/types"
-	oamdns "github.com/owasp-amass/open-asset-model/dns"
 )
 
 // queryCAA asks for the apex's CAA records and stores each as a DNS record
@@ -43,15 +42,7 @@ func (d *dnsSubs) storeCAA(e *et.Event, apex *dbt.Entity, name string, rr []dns.
 			continue
 		}
 
-		if _, err := e.Session.DB().CreateEntityProperty(ctx, apex, &oamdns.DNSRecordProperty{
-			PropertyName: "dns_record",
-			Header: oamdns.RRHeader{
-				RRType: int(dns.TypeCAA),
-				Class:  int(record.Header().Class),
-				TTL:    int(record.Header().Ttl),
-			},
-			Data: caaData(caa),
-		}); err != nil {
+		if err := storeRecordProperty(ctx, e.Session, apex, record, caaData(caa)); err != nil {
 			e.Session.Log().Error("failed to store the CAA record", "fqdn", name, "error", err.Error(),
 				slog.Group("plugin", "name", d.plugin.name, "handler", d.name))
 		} else {

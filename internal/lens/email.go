@@ -71,6 +71,9 @@ type MailDomain struct {
 	// or none), read from the mta-sts.<domain> service, or "" when none is
 	// stored.
 	MTASTSMode string `json:"mta_sts_mode,omitempty"`
+	// SPFLookups is the number of DNS-lookup terms a receiver evaluates for
+	// the SPF record, through the include tree as far as it is stored.
+	SPFLookups int `json:"spf_lookups,omitempty"`
 }
 
 // EmailFinding is one domain that stands out.
@@ -341,6 +344,9 @@ func (s *scope) mailDomain(domain string, apex graph.Asset, rules emailRules) (M
 			m.SPF = t
 		}
 	}
+	if m.SPF != "" {
+		m.SPFLookups = s.spfTreeLookups(m.SPF, rules.SPFPrefix, map[string]bool{domain: true})
+	}
 
 	if dm, ok := s.lookupName(rules.DMARCLabel + "." + domain); ok {
 		txt, err := graph.TXTValues(s.w.ctx, s.w.graph, dm.ID)
@@ -439,9 +445,10 @@ func emailFindings(m MailDomain, rules emailRules) []EmailFinding {
 		add(EmailSPFSoftfail, "its SPF record ends in "+all+", which marks forged mail but does not reject it", "spf")
 	}
 
-	if n := spfLookupCount(m.SPF); n > spfDNSLookupMechanisms {
-		add(EmailSPFManyLookups, fmt.Sprintf("its SPF record already uses %d DNS-lookup mechanisms, over the limit "+
-			"of %d, so receivers return permerror and ignore it", n, spfDNSLookupMechanisms), "spf")
+	if n := m.SPFLookups; n > spfDNSLookupMechanisms {
+		add(EmailSPFManyLookups, fmt.Sprintf("its SPF record and the records it includes use %d DNS-lookup "+
+			"mechanisms, over the limit of %d, so receivers return permerror and ignore it", n,
+			spfDNSLookupMechanisms), "spf")
 	}
 
 	switch {
@@ -477,32 +484,6 @@ func emailFindings(m MailDomain, rules emailRules) []EmailFinding {
 	}
 
 	return out
-}
-
-// spfDNSLookupMechanisms is the RFC 7208 limit on the DNS-lookup mechanisms an
-// SPF record may evaluate; beyond it a receiver returns permerror and SPF stops
-// protecting the domain.
-const spfDNSLookupMechanisms = 10
-
-// spfLookupCount counts the DNS-lookup mechanisms in an SPF record's own terms
-// (include, a, mx, ptr, exists and redirect). It does not follow includes, so
-// it undercounts the cumulative total; a count already over the limit from the
-// record's own terms is a definite permerror, with no false positives.
-func spfLookupCount(record string) int {
-	n := 0
-	for _, term := range strings.Fields(strings.ToLower(record)) {
-		t := strings.TrimLeft(term, "+-~?")
-		switch {
-		case t == "a" || strings.HasPrefix(t, "a:") || strings.HasPrefix(t, "a/"),
-			t == "mx" || strings.HasPrefix(t, "mx:") || strings.HasPrefix(t, "mx/"),
-			t == "ptr" || strings.HasPrefix(t, "ptr:"),
-			strings.HasPrefix(t, "include:"),
-			strings.HasPrefix(t, "exists:"),
-			strings.HasPrefix(t, "redirect="):
-			n++
-		}
-	}
-	return n
 }
 
 // dkimKeyHealth classifies a DKIM TXT record's public key: "revoked" when the

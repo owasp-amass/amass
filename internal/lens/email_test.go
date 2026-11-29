@@ -172,6 +172,45 @@ func TestFindEmailSecurityFlagsSPFLookupLimit(t *testing.T) {
 	}
 }
 
+// The lookups of the records an SPF record includes count toward its limit,
+// as far as the include tree is stored.
+func TestFindEmailSecurityCountsTheSPFIncludeTree(t *testing.T) {
+	g := graphtest.VendorFixture()
+	if g.EvidenceByID == nil {
+		g.EvidenceByID = map[string][]graph.Evidence{}
+	}
+	g.EvidenceByID["owasp.org"] = []graph.Evidence{
+		graphtest.TXTRecord("v=spf1 include:_spf.example.com include:mail.example.net ~all")}
+	for name, spf := range map[string]string{
+		"_spf.example.com": "v=spf1 a mx include:_s1.example.com include:_s2.example.com ~all",
+		"mail.example.net": "v=spf1 a mx exists:%{i}.example.net include:_spf.example.com include:x.example.org ~all",
+		"_s1.example.com":  "v=spf1 ip4:192.0.2.0/24 ~all",
+	} {
+		g.Assets[name] = graph.Asset{ID: name, Type: "FQDN", Key: name, Content: map[string]any{"name": name}}
+		g.EvidenceByID[name] = []graph.Evidence{graphtest.TXTRecord(spf)}
+	}
+
+	r, err := FindEmailSecurity(context.Background(), g,
+		graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}, g.Assets["owasp.org"], LensLimits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lookups int
+	for _, d := range r.Domains {
+		if d.Domain == "owasp.org" {
+			lookups = d.SPFLookups
+		}
+	}
+	// 2 own, 4 in _spf.example.com (its includes: one stored with none, one
+	// not stored), 5 in mail.example.net (its _spf.example.com already read)
+	if lookups != 11 {
+		t.Errorf("SPF lookups = %d, want 11", lookups)
+	}
+	if !slices.ContainsFunc(r.Findings, func(f EmailFinding) bool { return f.Kind == EmailSPFManyLookups }) {
+		t.Errorf("findings = %v, want spf_too_many_lookups", r.Findings)
+	}
+}
+
 func TestFindEmailSecurityFlagsMTASTSTesting(t *testing.T) {
 	g := graphtest.VendorFixture()
 	if g.EvidenceByID == nil {
