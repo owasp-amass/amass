@@ -241,6 +241,12 @@
     },
     {
       "lens": "lookalikes",
+      "kind": "handle_held_by_other",
+      "title": "Profiles under its handles held by others",
+      "priority": 4
+    },
+    {
+      "lens": "lookalikes",
       "kind": "lookalike_other",
       "title": "Lookalike domains not tied to it",
       "priority": 4

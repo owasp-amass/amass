@@ -61,3 +61,42 @@ func TestFindLookalikes(t *testing.T) {
 		t.Errorf("facts:\n%s", facts)
 	}
 }
+
+// Profiles under the organization's own handles that someone else holds
+// are listed with the lookalikes; a lead judged its own, or a person's
+// handle, is not.
+func TestLookalikeHandles(t *testing.T) {
+	g := graphtest.VendorFixture()
+	g.EvidenceByID = map[string][]graph.Evidence{}
+	lead := func(id, uid, user, seed string, props map[string]string) {
+		g.Assets[id] = graph.Asset{ID: id, Type: "Account", Key: uid,
+			Content: map[string]any{"unique_id": uid, "account_type": "platform_profile", "username": user}}
+		props["verified"], props["seed_kind"] = "false", seed
+		for name, value := range props {
+			g.EvidenceByID[id] = append(g.EvidenceByID[id], graph.Evidence{ID: id + name, SubjectID: id,
+				Kind: "property", Property: map[string]any{"property_name": name, "property_value": value}})
+		}
+		g.Links = append(g.Links, graph.Relation{ID: id + "-seed", FromID: id, ToID: "owasp.org",
+			Label: "username_seed", Type: "SimpleRelation"})
+	}
+	lead("a-md", "mastodon.social:owasp", "owasp", "organization",
+		map[string]string{"relevance": "unrelated", "relevance_by": "rule: nothing in common with the scope"})
+	lead("a-tg", "telegram:owasp", "owasp", "organization",
+		map[string]string{"relevance": "relevant", "relevance_by": "model test", "relevance_confidence": "70"})
+	lead("a-jd", "mastodon.social:jdoe", "jdoe", "person", map[string]string{"relevance": "unrelated"})
+
+	r, err := FindLookalikes(context.Background(), g, postureCatalog(), g.Assets["owasp.org"], LensLimits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Handles) != 1 || r.Handles[0].Handle != "owasp" || r.Handles[0].Platform != "Mastodon" {
+		t.Fatalf("handles = %+v", r.Handles)
+	}
+	if text := r.Text(); !strings.Contains(text, "Profiles under its handles held by others (1)") ||
+		!strings.Contains(text, "nothing in common with the scope") {
+		t.Errorf("report:\n%s", text)
+	}
+	if facts := strings.Join(r.Facts(), "\n"); !strings.Contains(facts, "handle_held_by_other Mastodon:owasp") {
+		t.Errorf("facts:\n%s", facts)
+	}
+}

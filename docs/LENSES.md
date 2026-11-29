@@ -639,6 +639,12 @@ the lens has them to report. The typo models, keyboard, suffixes and limits
 are in `internal/semantics/lookalikes.json`. A lookalike is not necessarily
 hostile.
 
+It also lists the platform profiles under the organization's own handles that
+someone else holds: the accounts lens's leads from organization seeds whose
+stored `relevance` is `unrelated`, whether the rules left them (nothing in
+common with the scope) or the judge answered. They are the same imitation on
+platforms; many are only another holder of the same name.
+
 ## Email security
 
 ```bash

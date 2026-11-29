@@ -12,7 +12,13 @@ import (
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/lookalike"
+	"github.com/owasp-amass/amass/v5/internal/semantics"
 )
+
+// AccountJudgedUnrelated is the judgment stored on a lead that is someone
+// else's (the account-relevance answer et.AccountUnrelated), whether the
+// rules left it a lead or the judge answered.
+const AccountJudgedUnrelated = "unrelated"
 
 // LensLookalikes asks for registered domains that look like a domain's or
 // organization's.
@@ -21,9 +27,11 @@ const LensLookalikes = "lookalike_domains"
 var lookalikesLens = SubjectLens{
 	Name:    LensLookalikes,
 	Command: "lookalikes",
-	Description: "List stored registered domains one typing mistake from a domain's or organization's, or under " +
-		"another suffix, and whether each looks like its own or another party's. Read-only",
+	Description: "List stored domains one typo from a domain's or organization's, or under another suffix, " +
+		"whether each looks like its own or another party's, and profiles under its handles that others hold. " +
+		"Read-only",
 	Examples: []string{"Are there lookalike domains of <domain>?",
+		"Is anyone holding <organization>'s handle on social platforms?",
 		"Has anyone registered typosquatting domains of <organization>?",
 		"Which domains imitating <domain> can receive mail?"},
 	Find: func(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
@@ -61,6 +69,10 @@ type LookalikeReport struct {
 	Checked    int         `json:"checked"`
 	Lookalikes []Lookalike `json:"lookalikes"`
 	Sources    []string    `json:"sources"`
+	// Handles are the platform profiles under the subject's own handles
+	// that are someone else's (the accounts lens's leads judged unrelated):
+	// the same imitation on platforms that domains are on the web.
+	Handles []AccountEntry `json:"handles,omitempty"`
 }
 
 // FindLookalikes computes the lookalikes of root's registered domains, as
@@ -113,6 +125,17 @@ func FindLookalikes(ctx context.Context, g graph.Graph, schema graph.SchemaCatal
 			}
 
 			out.Lookalikes = append(out.Lookalikes, l)
+		}
+	}
+
+	accounts, err := FindAccounts(ctx, g, schema, root, limits)
+	if err != nil {
+		return out, err
+	}
+	for _, a := range accounts.Accounts {
+		if a.Status == AccountLead && a.RelevanceAnswer == AccountJudgedUnrelated &&
+			(a.Seed == "" || a.Seed == semantics.SeedOrganization) {
+			out.Handles = append(out.Handles, a)
 		}
 	}
 
@@ -243,6 +266,15 @@ func (r LookalikeReport) Text() string {
 		}
 	}
 
+	if len(r.Handles) > 0 {
+		fmt.Fprintf(&b, "\nProfiles under its handles held by others (%d):\n", len(r.Handles))
+		for _, h := range r.Handles {
+			fmt.Fprintf(&b, "  %s %q (%s): %s\n", h.Platform, h.Handle, h.URL, h.Relevance)
+		}
+		b.WriteString("Someone else holds these handles: squatting or impersonation, or another holder of " +
+			"the same name.\n")
+	}
+
 	b.WriteString("\nOne insertion, deletion, adjacent-key substitution or transposition away, or another suffix " +
 		"(Moore and Edelman's typo models). A lookalike is not necessarily hostile: many are defensive " +
 		"registrations or unrelated names." + r.partialNote() + "\n")
@@ -269,6 +301,9 @@ func (r LookalikeReport) Facts() []string {
 		}
 
 		out = append(out, kind+" "+l.Domain)
+	}
+	for _, h := range r.Handles {
+		out = append(out, "handle_held_by_other "+h.Platform+":"+h.Handle)
 	}
 
 	return out
