@@ -12,13 +12,16 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/sessions/scope"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	dbt "github.com/owasp-amass/asset-db/types"
+	oamacct "github.com/owasp-amass/open-asset-model/account"
 	oamcon "github.com/owasp-amass/open-asset-model/contact"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
+	oamfile "github.com/owasp-amass/open-asset-model/file"
 	oamgen "github.com/owasp-amass/open-asset-model/general"
 	oamnet "github.com/owasp-amass/open-asset-model/network"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
 	oamplat "github.com/owasp-amass/open-asset-model/platform"
 	oamreg "github.com/owasp-amass/open-asset-model/registration"
+	oamurl "github.com/owasp-amass/open-asset-model/url"
 )
 
 func port() *oamgen.PortRelation {
@@ -172,7 +175,7 @@ func TestContactsTakeTheirHoldersStanding(t *testing.T) {
 		rel("record", "registrar_contact", "registrar")
 		rel("registrar", "street_address", "desk")
 
-		a["phone"] = sess.Asset(t, &oamcon.Phone{Raw: "+1 (607) 274-3011", E164: "+16072743011"})
+		a["phone"] = sess.Asset(t, &oamcon.Phone{Raw: "+1 (607) 555-0111", E164: "+16075550111"})
 		return sess, a
 	}
 
@@ -187,10 +190,36 @@ func TestContactsTakeTheirHoldersStanding(t *testing.T) {
 
 	// the address of an organization in scope, and a seed phone
 	sess, a = setup(true)
-	sess.Config().AddPhone("+1 607 274 3011")
+	sess.Config().AddPhone("+1 607 555 0111")
 	for _, name := range []string{"away", "phone"} {
 		if got := sess.Scope().StandingOf(a[name]); got != et.InScope {
 			t.Errorf("%s: %s, want in scope", name, got)
 		}
+	}
+}
+
+// A directory account named in a document's metadata takes the standing of
+// the document, and so of the site that published it: the username plugins
+// run on the accounts of the target's own documents only.
+func TestDirectoryAccountsTakeTheirDocumentsStanding(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	sess.Scope().AddDomain("owasp.org")
+	sc := sess.Scope()
+
+	account := func(host string) *dbt.Entity {
+		u := sess.Asset(t, &oamurl.URL{Raw: "https://" + host + "/report.pdf", Scheme: "https", Host: host,
+			Path: "/report.pdf"})
+		f := sess.Asset(t, &oamfile.File{URL: "https://" + host + "/report.pdf", Type: "application/pdf"})
+		a := sess.Asset(t, &oamacct.Account{ID: "directory:" + host + ":jsmith", Type: "directory", Username: "jsmith"})
+		sess.Edge(t, u, &oamgen.SimpleRelation{Name: "file"}, f)
+		sess.Edge(t, f, &oamgen.SimpleRelation{Name: "contains"}, a)
+		return a
+	}
+
+	if got := sc.StandingOf(account("www.owasp.org")); got != et.InScope {
+		t.Errorf("an account in the target's document: %s", got)
+	}
+	if got := sc.StandingOf(account("www.example.org")); got != et.Unconsidered {
+		t.Errorf("an account in another site's document: %s", got)
 	}
 }

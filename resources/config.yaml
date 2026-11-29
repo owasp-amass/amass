@@ -195,8 +195,10 @@ options:
 # without FROM->TO: the values every transformation takes when it sets none.
 # This file sets the recommended footprint policy. Ready-made policies are in the examples
 # directory beside this file: policy-strict, policy-footprint (recommended),
-# policy-horizontal-discovery, policy-third-party-mapping and
-# policy-broad-passive.
+# policy-horizontal-discovery, policy-third-party-mapping,
+# policy-broad-passive and policy-accounts-and-people; and for runs that start
+# from something other than a domain, seed-organization, seed-phone and
+# seed-street-address.
 # ─────────────────────────────────────────────────────────────────────────
 transformations:
   default:

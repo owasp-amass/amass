@@ -100,11 +100,11 @@ func TestReachValidation(t *testing.T) {
 	}
 }
 
-// The example policies in resources/examples load and validate.
+// The example policies and seeds in resources/examples load and validate.
 func TestExamplePolicies(t *testing.T) {
-	files, err := filepath.Glob(filepath.Join("..", "resources", "examples", "policy-*.yaml"))
-	if err != nil || len(files) == 0 {
-		t.Fatalf("no example policies: %v", err)
+	files, err := filepath.Glob(filepath.Join("..", "resources", "examples", "*.yaml"))
+	if err != nil || len(files) < 9 {
+		t.Fatalf("example policies and seeds: %v, %v", files, err)
 	}
 	for _, f := range files {
 		data, err := os.ReadFile(f)

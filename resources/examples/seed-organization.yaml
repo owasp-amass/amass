@@ -1,0 +1,50 @@
+# Seed: an organization
+#
+# Start from a company's name: Amass identifies it (GLEIF, Wikidata, SEC
+# EDGAR and the other organization sources), then follows what it holds: the
+# domains it registered or names as its website, the netblocks and
+# autonomous systems registered to it. The organization is in scope, so
+# every organization source runs on it under the default policy.
+#
+# A name alone is ambiguous: unrelated companies share names, and the
+# sources match names loosely. Add a domain you know is the organization's
+# when you have one; it anchors the evidence.
+#
+# Merge this file into your config.yaml: its transformations replace entries
+# of yours with the same key, default included.
+
+seed:
+  organizations:
+    - "OWASP Foundation"
+  # domains:
+  #   - owasp.org
+
+transformations:
+  default:
+    reach: footprint
+    confidence: 80
+  # The bar for a domain, netblock or autonomous system to join the scope
+  # through horizontal discovery from the organization (its registrant
+  # records, certificates, name and mail servers). Raise it to widen only on
+  # the strongest ties.
+  FQDN->Horizontals:
+    confidence: 85
+  Netblock->Horizontals:
+    confidence: 85
+  AutonomousSystem->Horizontals:
+    confidence: 85
+  # Identify every organization the run meets, including its vendors, but
+  # collect more only for the target's own.
+  Organization->GLEIF:
+    reach: any
+  FQDN->DNS:
+    reach: connected
+    hops: 1
+  Netblock->RDAP:
+    reach: any
+  AutonomousSystem->RDAP:
+    reach: any
+  IPNetRecord->RDAP:
+    reach: any
+  AutnumRecord->RDAP:
+    reach: any

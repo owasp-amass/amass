@@ -1,0 +1,58 @@
+# Seed: a phone number
+#
+# Start from a phone number when it is all you know about the target. A
+# number is a pivot, not a boundary: Amass finds the organizations tied to it
+# (OpenStreetMap features that carry it, and contact records already in the
+# database that list it), then their domains, and enumerates those. Nothing is probed because of
+# the number itself.
+#
+# The usual way is the -phone flag, which does this in two runs:
+#
+#   amass enum -phone "+1 315 555 0100"   # first run: a passive pass that
+#                                          # finds the organizations and
+#                                          # their domains
+#   amass enum -phone "+1 315 555 0100"   # again: lists what it found and
+#                                          # enumerates those domains
+#
+# The second run stops, without enumerating, when nothing tied to the number
+# has a domain yet.
+#
+# This file makes the first run useful. Merge it into your config.yaml: its
+# transformations replace entries of yours with the same key, default
+# included. The seed section is for running from the configuration (amass
+# enum with no -phone); with -phone, leave it out.
+
+seed:
+  phones:
+    - "+1 315 555 0100"     # any format; Amass compares the E.164 form
+
+transformations:
+  default:
+    reach: footprint        # the seed and what is admitted into scope
+    confidence: 80          # evidence needed before an asset is admitted
+  # The organizations tied to the number are two relations from it
+  # (Phone <- ContactRecord -> Organization). They aren't in scope: a number
+  # can be a call center's, a building's or a registrar's. Look them up
+  # anyway, so their official websites are stored for the second run, without
+  # running every organization source on them.
+  Organization->Wikidata:
+    reach: connected
+    hops: 2
+  # Identify every organization the run meets (its name, LEI, jurisdiction).
+  Organization->GLEIF:
+    reach: any
+  # Resolve a name one relation from the footprint: its addresses may tie it
+  # back to the target.
+  FQDN->DNS:
+    reach: connected
+    hops: 1
+  # Look up every network's registration, so the target's own netblocks and
+  # autonomous systems can be attributed to it.
+  Netblock->RDAP:
+    reach: any
+  AutonomousSystem->RDAP:
+    reach: any
+  IPNetRecord->RDAP:
+    reach: any
+  AutnumRecord->RDAP:
+    reach: any

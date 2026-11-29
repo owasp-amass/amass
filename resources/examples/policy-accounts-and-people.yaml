@@ -1,0 +1,69 @@
+# Expansion policy: accounts and people
+#
+# Find the organization's accounts on public platforms (GitHub, GitLab,
+# Docker Hub, Codeberg, Keybase, DEV, Mastodon, Bluesky, Telegram and
+# Linktree), and its people's, without guessing beyond the footprint. Each
+# platform is its own data source, named in `amass enum -list-sources`.
+#
+# Where the handles come from, and the transformation that decides each:
+#   FQDN-><platform>        the organization's handles, taken when an
+#                           in-scope registered domain is checked: its first
+#                           label, the handles its stored profile URLs name,
+#                           and (Bluesky) the domain itself
+#   Identifier-><platform>  people's handles: the local parts of in-scope
+#                           email addresses that belong to a person
+#   Account-><platform>     people's handles: usernames found in the
+#                           metadata of the organization's own documents
+#
+# A profile that names the footprint (a website or email address at an
+# in-scope domain, an in-scope phone number, the organization's exact name)
+# is verified; any other is a lead. A verified profile is linked to its
+# owner only when its tie's confidence meets the transformation's:
+#   95  the platform proved the domain as the handle (Bluesky)
+#   90  a URL or email address at a footprint domain
+#   85  a footprint host name, or an in-scope phone number
+#   80  an in-scope organization's exact name
+# Leads are stored and listed apart by `amass lens accounts`, and never
+# linked. Above 100, nothing is linked.
+#
+# Merge this file into your config.yaml: its transformations replace entries
+# of yours with the same key, default included.
+
+transformations:
+  default:
+    reach: footprint
+    confidence: 80
+  # The organization's handles take the default's 80: a profile is linked on
+  # any tie above. Set FQDN-><platform> to change one platform's bar.
+  # People's handles: link a profile to a person only when it names a
+  # website or email address at the organization's domains (90 or more).
+  # This is also the confidence other Identifier sources use.
+  # Leave Telegram out for people: a channel name is rarely a person's.
+  Identifier->ALL:
+    confidence: 90
+    exclude:
+      - Telegram
+  Account->ALL:
+    ttl: 10800              # 7 days
+    confidence: 90
+  # Opt-in: ask XposedOrNot whether in-scope email addresses appear in known
+  # breaches. It runs only when a transformation names it, as here.
+  # HaveIBeenPwned runs once it has a key:
+  #   amass secrets set HaveIBeenPwned apikey
+  Identifier->XposedOrNot:
+    ttl: 10080              # 7 days
+  # The rest of the footprint policy, so the domains, addresses and people
+  # are found in the first place.
+  Organization->GLEIF:
+    reach: any
+  FQDN->DNS:
+    reach: connected
+    hops: 1
+  Netblock->RDAP:
+    reach: any
+  AutonomousSystem->RDAP:
+    reach: any
+  IPNetRecord->RDAP:
+    reach: any
+  AutnumRecord->RDAP:
+    reach: any

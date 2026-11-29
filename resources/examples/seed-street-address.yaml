@@ -1,0 +1,49 @@
+# Seed: a street address
+#
+# Start from a street address: the organizations at it, then their domains.
+# Amass looks the address up in OpenStreetMap and in GLEIF's register of
+# legal entities. GLEIF matches only to the city, so a record is kept only
+# when its street (and house number, when known) is the seed's.
+#
+# Each organization a contact record at the address names is scored, with
+# its domains and networks, and admitted into scope when the score meets the
+# confidence below. A registered-agent or shared-building
+# address is held by many unrelated organizations, so keep the bar high.
+#
+#   amass enum -address "1 Main St, Anytown, CA 94000"
+#
+# runs the same way as -phone: a passive first pass, then a second run that
+# lists the organizations and domains it found and enumerates them. It
+# reports a shared address (one held by more than ten organizations) and
+# stops, without enumerating it.
+#
+# Merge this file into your config.yaml: its transformations replace entries
+# of yours with the same key, default included. With -address, leave the seed
+# section out.
+
+seed:
+  street_addresses:
+    - "1 Main St, Anytown, CA 94000"
+
+transformations:
+  default:
+    reach: footprint
+    confidence: 80
+  # The bar for admitting an organization tied to the address through
+  # horizontal discovery. 90 keeps a neighbour that merely shares the
+  # building out of scope; it's still stored, and waits for review.
+  Organization->Horizontals:
+    confidence: 90
+  Organization->GLEIF:
+    reach: any
+  FQDN->DNS:
+    reach: connected
+    hops: 1
+  Netblock->RDAP:
+    reach: any
+  AutonomousSystem->RDAP:
+    reach: any
+  IPNetRecord->RDAP:
+    reach: any
+  AutnumRecord->RDAP:
+    reach: any
