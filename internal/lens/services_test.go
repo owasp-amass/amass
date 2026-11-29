@@ -150,6 +150,11 @@ func TestIdentifyProducts(t *testing.T) {
 		// A console is named by the page title its stored page gives.
 		{svc("web-service", "<html><head><title>Sign in [Jenkins]</title></head></html>", nil), "Jenkins"},
 		{svc("web-service", "<title>How we monitor with dashboards</title>", nil), ""},
+		// The page itself, and the cookies a service set.
+		{svc("web-service", `<html><head><meta name="generator" content="WordPress 6.4.2" /></head></html>`, nil),
+			"WordPress 6.4.2"},
+		{svc("web-service", "", map[string]any{"Set-Cookie": []any{"PHPSESSID=abc; path=/",
+			"BIGipServerpool_web=1677787402.36895.0000; path=/"}}), "BIG-IP,PHP"},
 	} {
 		var got []string
 		for _, p := range identifyProducts(c.svc) {
@@ -161,6 +166,23 @@ func TestIdentifyProducts(t *testing.T) {
 		if strings.Join(got, ",") != c.want {
 			t.Errorf("identified %q, want %q", strings.Join(got, ","), c.want)
 		}
+	}
+}
+
+// A BIG-IP's persistence cookie alone is a load-balanced site, not a
+// console; with the management page's title it is a network device, though
+// the cookie named it first.
+func TestIdentifiedConsoleKeepsItsExposure(t *testing.T) {
+	svc := func(output string) graph.Asset {
+		return graph.Asset{ID: "s", Type: "Service", Content: map[string]any{"service_type": "web-service",
+			"output": output, "attributes": map[string]any{"Set-Cookie": []any{"BIGipServerweb=1.2.0000"}}}}
+	}
+	if ids := identifyProducts(svc("")); len(ids) != 1 || ids[0].Product != "BIG-IP" || ids[0].Exposure != "" {
+		t.Errorf("cookie only = %+v", ids)
+	}
+	ids := identifyProducts(svc("<title>BIG-IP Configuration Utility</title>"))
+	if len(ids) != 1 || ids[0].Exposure != "network_gateways" {
+		t.Errorf("cookie and title = %+v", ids)
 	}
 }
 

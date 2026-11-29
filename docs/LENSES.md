@@ -210,14 +210,16 @@ organization controls (the same footprint the vendors lens walks): where each
 listens, its type, the software its response headers name (such as
 `server: nginx/1.18.0`), the certificates it presented and any products stored
 for it. It also identifies the software a service runs from its stored
-headers and banners (`nginx 1.24.0`, `OpenSSH 9.6p1`, `Exim 4.97`), and
+headers and banners (`nginx 1.24.0`, `OpenSSH 9.6p1`, `Exim 4.97`),
 consoles from the page title of a web service's stored page (`Jenkins`,
-`Grafana`, `GlobalProtect`), by the fingerprints in
+`Grafana`, `GlobalProtect`), the page itself (a WordPress generator tag gives
+its release) and the names of the cookies it set (`PHPSESSID`, `JSESSIONID`,
+`grafana_session`, F5's `BIGipServer` persistence cookie), by the fingerprints in
 `internal/semantics/product_fingerprints.json`, each citing the
 documentation that describes what the software sends or names its web
 interface, and counts the services per product and version. Identification
-is computed when asked and never written: the header, banner or title is the
-evidence, and software can hide or fake
+is computed when asked and never written: the header, banner, title, matched
+part of the page or cookie name is the evidence, and software can hide or fake
 it. It reports first what stands out: services on ports their type does not
 usually use, and certificates that have expired, expire within 30 days or were
 issued by their own subject. Services are what the HTTP, SSH and banner probes

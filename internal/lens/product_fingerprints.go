@@ -25,6 +25,8 @@ type productFingerprint struct {
 	Header       string   `json:"header,omitempty"`
 	Banner       bool     `json:"banner,omitempty"`
 	Title        bool     `json:"title,omitempty"`
+	Body         bool     `json:"body,omitempty"`
+	Cookie       bool     `json:"cookie,omitempty"`
 	ServiceTypes []string `json:"service_types,omitempty"`
 	Pattern      string   `json:"pattern"`
 	Version      int      `json:"version"`
@@ -47,7 +49,7 @@ func (c productFingerprints) validate() error {
 		case f.Product == "" || !strings.HasPrefix(f.Source, "https://"):
 			return fmt.Errorf("fingerprint %d: product and a documentation source are required", i)
 		case matchers(f) != 1:
-			return fmt.Errorf("fingerprint %s: set exactly one of header, banner or title", f.Product)
+			return fmt.Errorf("fingerprint %s: set exactly one of header, banner, title, body or cookie", f.Product)
 		case f.Banner && len(f.ServiceTypes) == 0:
 			return fmt.Errorf("fingerprint %s: a banner fingerprint names its service_types", f.Product)
 		}
@@ -67,11 +69,11 @@ func (c productFingerprints) validate() error {
 	return nil
 }
 
-// matchers counts what a fingerprint matches: a header, the banner or the
-// page title.
+// matchers counts what a fingerprint matches: a header, the banner, the
+// page title, the page body or a cookie's name.
 func matchers(f productFingerprint) int {
 	n := 0
-	for _, set := range []bool{f.Header != "", f.Banner, f.Title} {
+	for _, set := range []bool{f.Header != "", f.Banner, f.Title, f.Body, f.Cookie} {
 		if set {
 			n++
 		}
@@ -148,6 +150,12 @@ func identifyProducts(svc graph.Asset) []IdentifiedProduct {
 
 	banner := strings.TrimSpace(strings.SplitN(f.Output, "\n", 2)[0])
 	title := fingerprint.PageTitle(f.Output)
+	var cookies []string
+	for _, c := range headers["set-cookie"] {
+		if name, _, ok := strings.Cut(c, "="); ok && strings.TrimSpace(name) != "" {
+			cookies = append(cookies, strings.TrimSpace(name))
+		}
+	}
 
 	var out []IdentifiedProduct
 	seen := map[string]bool{}
@@ -172,6 +180,7 @@ func identifyProducts(svc graph.Asset) []IdentifiedProduct {
 
 		key := p.Product + "|" + p.Version
 		if seen[key] {
+			keepExposure(out, p)
 			return
 		}
 		// A versioned match replaces an unversioned one of the same product.
@@ -181,6 +190,7 @@ func identifyProducts(svc graph.Asset) []IdentifiedProduct {
 				break
 			}
 			if o.Product == p.Product && p.Version == "" {
+				keepExposure(out, p)
 				return
 			}
 		}
@@ -199,8 +209,28 @@ func identifyProducts(svc graph.Asset) []IdentifiedProduct {
 			add(fp, banner)
 		case fp.Title && title != "":
 			add(fp, title)
+		case fp.Body:
+			// the evidence is the part of the page that matched
+			if m := fp.re.FindString(f.Output); m != "" {
+				add(fp, m)
+			}
+		case fp.Cookie:
+			for _, name := range cookies {
+				add(fp, name)
+			}
 		}
 	}
 
 	return out
+}
+
+// keepExposure gives the product already identified the exposure class of
+// another fingerprint of it, so a console a cookie named first still lands
+// in its class when its title names it too.
+func keepExposure(out []IdentifiedProduct, p IdentifiedProduct) {
+	for i := range out {
+		if out[i].Product == p.Product && out[i].Exposure == "" {
+			out[i].Exposure = p.Exposure
+		}
+	}
 }

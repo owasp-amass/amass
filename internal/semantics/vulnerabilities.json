@@ -302,7 +302,7 @@
     },
     {
       "product": "Express",
-      "reason": "its header carries no version"
+      "reason": "neither its header nor its session cookie carries a version"
     },
     {
       "product": "Drupal",
@@ -390,7 +390,7 @@
     },
     {
       "product": "Grafana",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title or its session cookie, neither of which gives a version"
     },
     {
       "product": "Kibana",
@@ -450,11 +450,11 @@
     },
     {
       "product": "BIG-IP",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title or its persistence cookie, neither of which gives a version"
     },
     {
       "product": "Roundcube",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title or its session cookie, neither of which gives a version"
     },
     {
       "product": "Zimbra",
@@ -487,6 +487,14 @@
     {
       "product": "ISPConfig",
       "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "Jakarta Servlet container",
+      "reason": "its session cookie name is shared by every servlet container and names no product release"
+    },
+    {
+      "product": "Django",
+      "reason": "it is identified by its CSRF cookie, which gives no version"
     }
   ]
 }
