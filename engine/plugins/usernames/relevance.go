@@ -136,7 +136,9 @@ func (u *usernames) answer(ctx context.Context, e *et.Event, s seed, h hit, acct
 			cites = append(cites, q.Evidence[c-1])
 		}
 	}
-	support.AddProperty(ctx, sess, acct, "relevance", a.Relevance)
+	// "relevance" is written last, once the answer is recorded and applied,
+	// so a reader that sees it sees the whole answer
+	defer support.AddProperty(ctx, sess, acct, "relevance", a.Relevance)
 	support.AddProperty(ctx, sess, acct, "relevance_by", by)
 	support.AddProperty(ctx, sess, acct, "relevance_confidence", strconv.Itoa(a.Confidence))
 	support.AddProperty(ctx, sess, acct, "relevance_reason", a.Reason)

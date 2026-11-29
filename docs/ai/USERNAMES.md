@@ -43,7 +43,9 @@ platforms only and never the target's own hosts.
     (`admissions`, `wellnesscenter`), and a live run showed their handles find
     only strangers;
   - the username of a `directory` Account (from document metadata) whose realm is
-    in the footprint (`directory`). The Account takes the standing of the File
+    in the footprint (`directory`), on the same evidence as a mailbox: a Person
+    the account names as its `user`, or a username that reads as a name.
+    Documents also name workstations and shared logins (`lab-pc-a524`). The Account takes the standing of the File
     that `contains` it (`standing.json`), so `Account-><plugin>` runs under the
     footprint policy on the accounts of the target's own documents;
   - at most `max_person_seeds` of these per session.

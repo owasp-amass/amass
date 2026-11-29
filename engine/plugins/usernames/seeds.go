@@ -109,7 +109,7 @@ func (u *usernames) email(e *et.Event) error {
 }
 
 // directory asks about the username of a directory account whose realm is
-// in the footprint.
+// in the footprint, when it is a person's.
 func (u *usernames) directory(e *et.Event) error {
 	a, ok := e.Entity.Asset.(*account.Account)
 	if !ok || a.Type != documents.DirectoryAccount || a.Username == "" {
@@ -121,7 +121,14 @@ func (u *usernames) directory(e *et.Event) error {
 		return nil
 	}
 
+	// A directory username is a person's only on the same evidence as a
+	// mailbox: a Person the account names as its user, or a username that
+	// reads as a name. Documents also name workstations and shared logins
+	// (dkw-pblic-a524), whose handles find only strangers.
 	owner := linkedPerson(e, e.Entity, false, "user")
+	if owner == nil && !readsAsName(strings.ToLower(a.Username)) {
+		return nil
+	}
 	u.runPerson(e, f, seed{handle: a.Username, kind: semantics.SeedPerson, from: e.Entity, owner: owner})
 	return nil
 }

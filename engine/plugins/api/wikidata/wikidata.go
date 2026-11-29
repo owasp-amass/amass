@@ -104,6 +104,10 @@ func queryByDomain(ctx context.Context, client *http.Client, rl interface {
 	if err != nil || resp == nil || resp.Body == "" {
 		return nil, fmt.Errorf("wikidata query for %s failed: %v", domain, err)
 	}
+	// a refusal (429) or an outage answers with a page, not results
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("wikidata query for %s answered %d", domain, resp.StatusCode)
+	}
 	return parseSPARQL([]byte(resp.Body))
 }
 

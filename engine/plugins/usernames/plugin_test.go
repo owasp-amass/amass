@@ -265,8 +265,13 @@ func TestDirectoryHandle(t *testing.T) {
 	web.Reply("GET hub.docker.com/v2/users/jsmith/", http.StatusOK, `{"username":"jsmith"}`)
 
 	in := sess.Asset(t, &account.Account{ID: "directory:example.com:jsmith", Type: "directory", Username: "jsmith"})
+	person := sess.Asset(t, &people.Person{ID: "Jane Smith", FullName: "Jane Smith"})
+	sess.Edge(t, in, &general.SimpleRelation{Name: "user"}, person)
 	out := sess.Asset(t, &account.Account{ID: "directory:example.org:adoe", Type: "directory", Username: "adoe"})
-	for _, ent := range []*dbt.Entity{in, out} {
+	// a workstation's login is not a person's handle
+	machine := sess.Asset(t, &account.Account{ID: "directory:example.com:lab-pc-a524", Type: "directory",
+		Username: "lab-pc-a524"})
+	for _, ent := range []*dbt.Entity{in, out, machine} {
 		if err := u.directory(event(sess, ent)); err != nil {
 			t.Fatal(err)
 		}
@@ -282,6 +287,9 @@ func TestDirectoryHandle(t *testing.T) {
 	for _, r := range web.Requests() {
 		if strings.Contains(r, "adoe") {
 			t.Errorf("asked about an out-of-footprint directory account: %s", r)
+		}
+		if strings.Contains(r, "lab-pc-a524") {
+			t.Errorf("asked about a workstation's login: %s", r)
 		}
 	}
 }
