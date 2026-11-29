@@ -66,14 +66,16 @@ func (u *usernames) store(e *et.Event, s seed, f support.Footprint, h hit) {
 	}
 }
 
-// linked stores the other platforms' profiles a verified profile links, and
-// returns how many.
+// linked stores the profiles on other platforms a verified profile links,
+// and returns how many.
 func (u *usernames) linked(ctx context.Context, e *et.Event, s seed, from *dbt.Entity, h hit) int {
 	n := 0
 	has := map[string]bool{}
 	for _, l := range links(h.body) {
+		// A platform's own links on a profile page are its navigation and
+		// featured profiles, not the profile's links.
 		p, handle, ok := semantics.AccountHandle(l)
-		if !ok || (p.Platform == h.platform.Platform && strings.EqualFold(handle, h.handle)) {
+		if !ok || p.Platform == h.platform.Platform {
 			continue
 		}
 		key := p.Platform + ":" + strings.ToLower(handle)

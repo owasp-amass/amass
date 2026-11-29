@@ -47,6 +47,9 @@ type accountPlatformCatalog struct {
 	// values a profile summary keeps; MaxProfileSummary bounds it.
 	ProfileFields     map[string][]string `json:"profile_fields"`
 	MaxProfileSummary int                 `json:"max_profile_summary"`
+	// SummaryIgnoredHosts are hosts whose links a profile summary leaves out:
+	// markup namespaces, image hosts and page scripts.
+	SummaryIgnoredHosts []string `json:"summary_ignored_hosts"`
 }
 
 var loadAccountPlatforms = sync.OnceValue(func() []AccountPlatform { return loadAccountCatalog().Platforms })

@@ -63,7 +63,7 @@ func summary(p semantics.AccountPlatform, body string) string {
 	}
 	var ls []string
 	for _, l := range links(body) {
-		if host := linkHost(l); host == "" || p.OwnsHost(host) || len(ls) >= maxSummaryLinks {
+		if !offPlatformLink(p, l) || len(ls) >= maxSummaryLinks {
 			continue
 		}
 		if !slices.Contains(ls, l) {
@@ -110,6 +110,30 @@ func truncate(s string, n int) string {
 		return strings.TrimSpace(string(r[:n])) + "…"
 	}
 	return s
+}
+
+// pageResources are the extensions of a page's scripts, styles, images and
+// fonts, which a profile summary leaves out.
+var pageResources = []string{".js", ".css", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".ico", ".woff",
+	".woff2", ".ttf", ".json", ".xml"}
+
+// offPlatformLink reports whether a link in a platform's answer points off
+// the platform, and is not a page resource or an ignored host.
+func offPlatformLink(p semantics.AccountPlatform, raw string) bool {
+	host := linkHost(raw)
+	if host == "" || p.OwnsHost(host) || semantics.SummaryIgnoredHost(host) {
+		return false
+	}
+	path := strings.ToLower(raw)
+	if i := strings.IndexAny(path, "?#"); i >= 0 {
+		path = path[:i]
+	}
+	for _, ext := range pageResources {
+		if strings.HasSuffix(path, ext) {
+			return false
+		}
+	}
+	return true
 }
 
 func linkHost(raw string) string {

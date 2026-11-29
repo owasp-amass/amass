@@ -178,7 +178,8 @@ func TestLinkedProfiles(t *testing.T) {
 	u, sess := newTestPlugin(t)
 	web := sess.Web()
 	web.Reply("GET codeberg.org/api/v1/users/jsmith", http.StatusOK,
-		`{"login":"jsmith","website":"https://example.com","description":"Also https://x.com/jsmithwrites"}`)
+		`{"login":"jsmith","website":"https://example.com","description":"Also https://x.com/jsmithwrites",`+
+			`"featured":"https://codeberg.org/someoneelse"}`)
 
 	email := sess.Asset(t, support.EmailIdentifier("jsmith@example.com"))
 	if err := u.email(event(sess, email)); err != nil {
@@ -195,6 +196,9 @@ func TestLinkedProfiles(t *testing.T) {
 	}
 	if pages := targets(sess, x, "profile_page"); len(pages) != 1 {
 		t.Errorf("linked account's profile page = %v", pages)
+	}
+	if findAccount(t, sess, "codeberg:someoneelse") != nil {
+		t.Error("a link to the profile's own platform was stored as one of its accounts")
 	}
 }
 
@@ -279,6 +283,12 @@ func TestSummary(t *testing.T) {
 	}
 	if strings.Contains(got, "mastodon.social") {
 		t.Errorf("mastodon summary keeps the platform's own link: %q", got)
+	}
+
+	got = summary(platform("Linktree"), `<script src="https://cdn.example.net/app.js"></script>`+
+		`<a href="https://schema.org/ProfilePage">x</a><a href="https://www.example.com/news">news</a>`)
+	if got != "links: https://www.example.com/news" {
+		t.Errorf("linktree summary = %q", got)
 	}
 
 	got = summary(platform("Telegram"), `<meta property="og:title" content="Example Project">`+

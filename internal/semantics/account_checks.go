@@ -228,6 +228,12 @@ func ProfileFieldPart(key string) string {
 	return ""
 }
 
+// SummaryIgnoredHost reports whether a profile summary leaves out links to a
+// host (summary_ignored_hosts).
+func SummaryIgnoredHost(host string) bool {
+	return hostUnder(host, loadAccountCatalog().SummaryIgnoredHosts)
+}
+
 // MaxProfileSummary bounds a stored profile summary, in characters.
 func MaxProfileSummary() int { return loadAccountCatalog().MaxProfileSummary }
 
