@@ -95,7 +95,14 @@ func (u *usernames) email(e *et.Event) error {
 		return nil
 	}
 
+	// A mailbox is a person's only on evidence: a Person who has it, or a
+	// local part that reads as a name (jane.smith, j_smith). Offices and
+	// departments (admissions, wellnesscenter) have mailboxes too, and their
+	// handles find only strangers.
 	owner := linkedPerson(e, e.Entity, true, "id")
+	if owner == nil && !readsAsName(local) {
+		return nil
+	}
 	u.runPerson(e, f, seed{handle: local, kind: semantics.SeedPerson, from: e.Entity, owner: owner})
 	return nil
 }
@@ -169,4 +176,26 @@ func linkedPerson(e *et.Event, ent *dbt.Entity, incoming bool, label string) *db
 		}
 	}
 	return nil
+}
+
+// readsAsName reports whether an email local part reads as a person's name:
+// two or more parts of letters split by dots, underscores or hyphens, the
+// last a family name of two letters or more, and no part a generic handle
+// (jane.smith, j_smith, mary-ann.jones, but not career.services).
+func readsAsName(local string) bool {
+	parts := strings.FieldsFunc(local, func(r rune) bool { return r == '.' || r == '_' || r == '-' })
+	if len(parts) < 2 {
+		return false
+	}
+	for _, p := range parts {
+		if semantics.GenericHandle(p) {
+			return false
+		}
+		for _, r := range p {
+			if r < 'a' || r > 'z' {
+				return false
+			}
+		}
+	}
+	return len(parts[len(parts)-1]) >= 2
 }

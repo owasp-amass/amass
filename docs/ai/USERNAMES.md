@@ -20,7 +20,11 @@ only and never the target's own hosts.
     hit is verified.
 - People's handles:
   - the local part of an email Identifier whose domain is in the footprint
-    (`email`);
+    (`email`), when the mailbox is a person's: a Person has it (`id`), or the
+    local part reads as a name (`readsAsName`: `jane.smith`, `j_smith`, no part a
+    generic handle). Offices and departments have mailboxes too
+    (`admissions`, `wellnesscenter`), and a live run showed their handles find
+    only strangers;
   - the username of a `directory` Account (from document metadata) whose realm is
     in the footprint (`directory`);
   - at most `max_person_seeds` of these per session.
@@ -44,7 +48,9 @@ asked once per session. `AccountCheck.Judge` reads the answer:
   and stores nothing.
 
 The plugin logs `username checks` for each seed with its found, verified, missing
-and unknown counts. A check that stops working shows up there as unknowns, or as
+and unknown counts, and `unknown_why`: for each platform whose answer was
+unknown, why (`budget` when no GitHub requests were left, `error` when there was
+no answer, or the HTTP status). A check that stops working shows up there as unknowns, or as
 nothing ever found.
 
 **Verified or a lead (`ties`).** A profile is verified when its answer names the

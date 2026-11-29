@@ -8,6 +8,8 @@ import (
 	"context"
 	"log/slog"
 	"regexp"
+	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -38,11 +40,18 @@ type hit struct {
 type tally struct {
 	mu                                sync.Mutex
 	found, verified, missing, unknown int
+	// why says, for each platform whose answer was unknown, why: "budget"
+	// (no GitHub requests left), "error" (no answer) or the status.
+	why []string
 }
 
-func (t *tally) add(a semantics.Answer, verified bool) {
+func (t *tally) add(platform string, a semantics.Answer, verified bool, why string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+
+	if a == semantics.Unknown {
+		t.why = append(t.why, platform+":"+why)
+	}
 
 	switch a {
 	case semantics.Found:
@@ -72,8 +81,8 @@ func (u *usernames) run(e *et.Event, f support.Footprint, seeds []seed) {
 			wg.Add(1)
 			go func(p semantics.AccountPlatform) {
 				defer wg.Done()
-				h, a := u.ask(e, p, handle, f, s)
-				t.add(a, h != nil && h.verifiedBy != "")
+				h, a, why := u.ask(e, p, handle, f, s)
+				t.add(p.Platform, a, h != nil && h.verifiedBy != "", why)
 				if h != nil {
 					u.store(e, s, f, *h)
 				}
@@ -82,8 +91,10 @@ func (u *usernames) run(e *et.Event, f support.Footprint, seeds []seed) {
 		wg.Wait()
 
 		if t.found+t.missing+t.unknown > 0 {
+			sort.Strings(t.why)
 			e.Session.Log().Info("username checks", "handle", s.handle, "seed", s.kind, "found", t.found,
 				"verified", t.verified, "missing", t.missing, "unknown", t.unknown,
+				"unknown_why", strings.Join(t.why, " "),
 				slog.Group("plugin", "name", u.name, "handler", u.name+"-Handler"))
 		}
 	}
@@ -118,12 +129,12 @@ func (u *usernames) first(e *et.Event, platform, handle string) bool {
 }
 
 // ask puts the check to the platform, and returns the profile when it has
-// one.
+// one; for an unknown answer, it says why.
 func (u *usernames) ask(e *et.Event, p semantics.AccountPlatform, handle string, f support.Footprint,
-	s seed) (*hit, semantics.Answer) {
+	s seed) (*hit, semantics.Answer, string) {
 	c := p.Check
 	if c.Budget == "github" && !u.budget() {
-		return nil, semantics.Unknown
+		return nil, semantics.Unknown, "budget"
 	}
 	_ = support.WaitLimit(e.Session.Ctx(), u.limiters(c.ID, c.RequestsPerMinute))
 
@@ -131,7 +142,7 @@ func (u *usernames) ask(e *et.Event, p semantics.AccountPlatform, handle string,
 	defer cancel()
 	resp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().General, &amasshttp.Request{URL: c.URLFor(handle)})
 	if err != nil || resp == nil {
-		return nil, semantics.Unknown
+		return nil, semantics.Unknown, "error"
 	}
 	body := resp.Body
 	if len(body) > maxBody {
@@ -140,7 +151,7 @@ func (u *usernames) ask(e *et.Event, p semantics.AccountPlatform, handle string,
 
 	answer, kind := c.Judge(resp.StatusCode, body)
 	if answer != semantics.Found {
-		return nil, answer
+		return nil, answer, strconv.Itoa(resp.StatusCode)
 	}
 	h := &hit{platform: p, handle: handle, kind: kind, body: body}
 	if s.domain {
@@ -150,7 +161,7 @@ func (u *usernames) ask(e *et.Event, p semantics.AccountPlatform, handle string,
 	} else {
 		h.verifiedBy, h.website = ties(f, body)
 	}
-	return h, answer
+	return h, answer, ""
 }
 
 var (

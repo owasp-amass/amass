@@ -182,6 +182,8 @@ func TestLinkedProfiles(t *testing.T) {
 			`"featured":"https://codeberg.org/someoneelse"}`)
 
 	email := sess.Asset(t, support.EmailIdentifier("jsmith@example.com"))
+	person := sess.Asset(t, &people.Person{ID: "Jane Smith", FullName: "Jane Smith"})
+	sess.Edge(t, person, &general.SimpleRelation{Name: "id"}, email)
 	if err := u.email(event(sess, email)); err != nil {
 		t.Fatal(err)
 	}
@@ -202,12 +204,15 @@ func TestLinkedProfiles(t *testing.T) {
 	}
 }
 
-// Generic and out-of-footprint addresses are not asked about.
+// Generic, departmental and out-of-footprint addresses are not asked about:
+// a mailbox no Person has, whose local part does not read as a name, is not
+// a person's.
 func TestSkippedHandles(t *testing.T) {
 	u, sess := newTestPlugin(t)
 	web := sess.Web()
 
-	for _, addr := range []string{"info@example.com", "webmaster@example.com", "jsmith@example.org"} {
+	for _, addr := range []string{"info@example.com", "webmaster@example.com", "jsmith@example.org",
+		"wellnesscenter@example.com", "a@example.com"} {
 		email := sess.Asset(t, support.EmailIdentifier(addr))
 		if err := u.email(event(sess, email)); err != nil {
 			t.Fatal(err)
@@ -300,5 +305,14 @@ func TestSummary(t *testing.T) {
 	long := summary(platform("DEV"), `{"summary":"`+strings.Repeat("word ", 400)+`"}`)
 	if n := len([]rune(long)); n > semantics.MaxProfileSummary()+1 {
 		t.Errorf("summary is %d characters", n)
+	}
+}
+
+func TestReadsAsName(t *testing.T) {
+	for local, want := range map[string]bool{"jane.smith": true, "j_smith": true, "mary-ann.jones": true,
+		"jsmith": false, "wellnesscenter": false, "career.services": false, "j.s": false, "jane.smith2": false} {
+		if got := readsAsName(local); got != want {
+			t.Errorf("readsAsName(%q) = %v, want %v", local, got, want)
+		}
 	}
 }
