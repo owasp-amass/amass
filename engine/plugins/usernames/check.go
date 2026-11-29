@@ -154,7 +154,7 @@ func (u *usernames) ask(e *et.Event, p semantics.AccountPlatform, handle string,
 }
 
 var (
-	urlRE   = regexp.MustCompile(`(?i)https?:\\?/\\?/[^\s"'<>\\()]+`)
+	urlRE   = regexp.MustCompile(`(?i)https?:\\?/\\?/(?:\\/|[^\s"'<>\\()])+`)
 	hostRE  = regexp.MustCompile(`(?i)\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\b`)
 	emailRE = regexp.MustCompile(`(?i)\b[a-z0-9._%+-]+@((?:[a-z0-9-]+\.)+[a-z]{2,63})\b`)
 )

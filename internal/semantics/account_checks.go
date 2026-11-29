@@ -212,6 +212,25 @@ func GenericHandle(handle string) bool {
 // MaxPersonSeeds bounds the people's handles asked about in a session.
 func MaxPersonSeeds() int { return loadAccountCatalog().MaxPersonSeeds }
 
+// ProfileSummaryParts are the parts of a profile summary in the order they
+// are written, and ProfileFieldPart the part a JSON key's value fills ("" for
+// none).
+var ProfileSummaryParts = []string{"name", "organization", "location", "website", "bio"}
+
+func ProfileFieldPart(key string) string {
+	for part, keys := range loadAccountCatalog().ProfileFields {
+		for _, k := range keys {
+			if k == key {
+				return part
+			}
+		}
+	}
+	return ""
+}
+
+// MaxProfileSummary bounds a stored profile summary, in characters.
+func MaxProfileSummary() int { return loadAccountCatalog().MaxProfileSummary }
+
 // CheckedPlatforms returns the platforms that can be asked about a handle.
 func CheckedPlatforms() []AccountPlatform {
 	var out []AccountPlatform

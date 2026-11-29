@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -42,6 +43,10 @@ type accountPlatformCatalog struct {
 	// people's handles asked in a session.
 	GenericHandles []string `json:"generic_handles"`
 	MaxPersonSeeds int      `json:"max_person_seeds"`
+	// ProfileFields are the JSON keys, by part of a profile summary, whose
+	// values a profile summary keeps; MaxProfileSummary bounds it.
+	ProfileFields     map[string][]string `json:"profile_fields"`
+	MaxProfileSummary int                 `json:"max_profile_summary"`
 }
 
 var loadAccountPlatforms = sync.OnceValue(func() []AccountPlatform { return loadAccountCatalog().Platforms })
@@ -85,8 +90,13 @@ var loadAccountCatalog = sync.OnceValue(func() accountPlatformCatalog {
 			}
 		}
 	}
-	if c.MaxPersonSeeds <= 0 {
-		panic("account_platforms.json: max_person_seeds must be positive")
+	if c.MaxPersonSeeds <= 0 || c.MaxProfileSummary <= 0 || len(c.ProfileFields) == 0 {
+		panic("account_platforms.json: max_person_seeds, max_profile_summary and profile_fields are required")
+	}
+	for part := range c.ProfileFields {
+		if !slices.Contains(ProfileSummaryParts, part) {
+			panic("account_platforms.json: profile_fields has an unknown part " + part)
+		}
 	}
 	return c
 })

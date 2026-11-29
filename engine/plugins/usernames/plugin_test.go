@@ -16,6 +16,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	"github.com/owasp-amass/open-asset-model/account"
@@ -111,6 +112,9 @@ func TestDomainHandles(t *testing.T) {
 	}
 	if sites := targets(sess, kb, "website"); len(sites) != 1 {
 		t.Errorf("keybase website = %v", sites)
+	}
+	if s := property(sess, kb, "profile_summary"); !strings.Contains(s, "https://www.example.com/about") {
+		t.Errorf("keybase profile summary = %q", s)
 	}
 
 	if m := findAccount(t, sess, "mastodon.social:example"); m == nil || property(sess, m, "verified") != "false" {
@@ -250,5 +254,41 @@ func TestTies(t *testing.T) {
 		if got, _ := ties(f, body); got != want {
 			t.Errorf("ties(%q) = %q, want %q", body, got, want)
 		}
+	}
+}
+
+func TestSummary(t *testing.T) {
+	platform := func(name string) semantics.AccountPlatform {
+		for _, p := range semantics.CheckedPlatforms() {
+			if p.Platform == name {
+				return p
+			}
+		}
+		t.Fatalf("no platform %s", name)
+		return semantics.AccountPlatform{}
+	}
+
+	got := summary(platform("Mastodon"), `{"id":"109","display_name":"Example Project",`+
+		`"note":"<p>Security &amp; privacy at <a href=\"https://www.example.com\">example.com</a></p>",`+
+		`"url":"https://mastodon.social/@example"}`)
+	for _, want := range []string{"name: Example Project", "bio: Security & privacy at example.com",
+		"links: https://www.example.com"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("mastodon summary %q lacks %q", got, want)
+		}
+	}
+	if strings.Contains(got, "mastodon.social") {
+		t.Errorf("mastodon summary keeps the platform's own link: %q", got)
+	}
+
+	got = summary(platform("Telegram"), `<meta property="og:title" content="Example Project">`+
+		`<meta property="og:description" content="News from example.com">`)
+	if got != "name: Example Project; bio: News from example.com" {
+		t.Errorf("telegram summary = %q", got)
+	}
+
+	long := summary(platform("DEV"), `{"summary":"`+strings.Repeat("word ", 400)+`"}`)
+	if n := len([]rune(long)); n > semantics.MaxProfileSummary()+1 {
+		t.Errorf("summary is %d characters", n)
 	}
 }

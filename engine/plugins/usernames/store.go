@@ -41,6 +41,7 @@ func (u *usernames) store(e *et.Event, s seed, f support.Footprint, h hit) {
 	support.Link(ctx, e.Session, acct, "username_seed", s.from, src)
 	support.AddProperty(ctx, e.Session, acct, "verified", boolText(verified))
 	support.AddProperty(ctx, e.Session, acct, "seed_kind", s.kind)
+	support.AddProperty(ctx, e.Session, acct, "profile_summary", summary(h.platform, h.body))
 	if !verified {
 		return
 	}

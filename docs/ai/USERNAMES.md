@@ -60,7 +60,11 @@ hold one handle, so any other profile is a lead.
 - `profile_page` points to the profile URL, and `username_seed` to the seed
   asset.
 - The property `verified` is `true` or `false`, `verified_by` says what tied
-  it, and `seed_kind` is `organization` or `person`.
+  it, `seed_kind` is `organization` or `person`, and `profile_summary` (`summary.go`)
+  is what the profile says (name, organization, location, website, bio and links
+  off the platform, from `profile_fields` or a page's `og:` tags, at most
+  `max_profile_summary` characters), so a lead can be judged later without
+  asking again.
 - The accounts lens (`internal/lens/accounts_stored.go`) lists these with the
   accounts it derives from profile URLs. It shows leads apart, keeps them out of
   the platform counts, and proposes neither leads nor stored accounts for review.
