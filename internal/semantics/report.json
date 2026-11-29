@@ -73,6 +73,12 @@
     },
     {
       "lens": "dangling",
+      "kind": "confirmed_takeover",
+      "title": "Confirmed subdomain takeover",
+      "priority": 1
+    },
+    {
+      "lens": "dangling",
       "kind": "claimable_alias",
       "title": "Possible subdomain takeover",
       "priority": 2

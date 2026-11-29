@@ -29,7 +29,7 @@ evidence does and nothing is left behind to clean up.
 | `amass lens group-funding -org <name>` or `-d <domain>` | Funding across a whole corporate group — each parent, subsidiary and unit — merged, with which one received each round |
 | `amass lens contacts -d <domain>` or `-org <name>` | Its contact details: phone numbers, email addresses, contact people and postal addresses |
 | `amass lens affiliation -d <domain>` or `-org <name>` | Other organizations tied to it by a shared phone, person, funder or address, scored by confidence |
-| `amass lens dangling -d <domain>` or `-org <name>` | DNS records that may point at something it no longer holds: possible subdomain takeovers, lapsed domains, stale addresses |
+| `amass lens dangling -d <domain>` or `-org <name>` | DNS records that may point at something it no longer holds: confirmed and possible subdomain takeovers, lapsed domains, stale addresses |
 | `amass lens changes -d <domain>` or `-org <name>` `[-since 2026-11-01\|7d]` | What appeared since a time, and what later enumerations stopped seeing |
 | `amass lens certificates -d <domain>` or `-org <name>` | Its certificates: expired, expiring, weak, self-issued or overlong ones, wildcards, and the authorities it relies on |
 | `amass lens domains -d <domain>` or `-org <name>` | Its registered domains: registrar, expiry, transfer lock, DNSSEC and DNS providers |
@@ -462,10 +462,18 @@ amass lens dangling -org "OWASP Foundation"
 Checks the DNS records of every name the domain or organization controls
 for ones that may point at something it no longer holds, most severe first:
 
+- **Confirmed takeovers:** an alias to a claimable service name that the
+  service says no resource holds, even though the name still resolves: the
+  response body the HTTP probes stored for the subject's own name matches one
+  of the service's `unclaimed_pages` (Heroku's "No such app", Fastly's
+  "unknown domain", an S3 or Cloud Storage "NoSuchBucket", the GitHub Pages
+  404), or a probe found the bucket behind it missing. Each page pattern
+  cites the vendor's page that shows it; one with basis `observed` is shown
+  only by the product, and the finding says so. These need active mode.
 - **Claimable aliases:** an alias (CNAME) to a name on a hosted service where
   anyone can claim a deleted resource's name, such as Azure App Service, an
   S3 bucket or GitHub Pages, with no address stored for it. This is the
-  classic subdomain takeover.
+  classic subdomain takeover, possible until confirmed.
 - **Expired and expiring domains:** an alias target or a name server (an NS
   record or a registration's name servers) in another domain whose stored
   registration has expired, or expires within 30 days. Anyone may register

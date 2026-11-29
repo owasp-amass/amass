@@ -97,6 +97,26 @@ func danglingFixture() graphtest.VendorGraph {
 	g.Links = append(g.Links, graph.Relation{ID: "owasp-assets-bucket", FromID: "owasp-assets.s3.amazonaws.com",
 		ToID: "sb-owasp-assets", Label: "bucket", Type: "SimpleRelation"})
 
+	// Aliases that resolve, with the page the HTTP probes stored for each
+	// name: the GitHub Pages one is the service's page for a name no site
+	// holds; the Heroku one is a working site.
+	served := func(n, target, addr, body string) {
+		name(n)
+		name(target)
+		link("owasp.org", "node", n)
+		record(n, target, 5)
+		ip("ip-"+n, addr)
+		record(target, "ip-"+n, 1)
+		g.Assets["svc-"+n] = graph.Asset{ID: "svc-" + n, Type: "Service", Key: "svc-" + n,
+			Content: map[string]any{"unique_id": "svc-" + n, "service_type": "web-service", "output": body}}
+		g.Links = append(g.Links, graph.Relation{ID: n + "-port", FromID: n, ToID: "svc-" + n, Label: "port",
+			Type: "PortRelation", Content: map[string]any{"port_number": 443, "protocol": "TCP"}})
+	}
+	served("docs.owasp.org", "owasp-docs.github.io", "192.0.2.53",
+		"<html><title>Site not found</title><h1>404</h1><p>There isn't a GitHub Pages site here.</p></html>")
+	served("app.owasp.org", "owasp-app-1a2b3c.herokuapp.com", "198.51.100.20",
+		"<html><title>OWASP App</title><p>Welcome</p></html>")
+
 	return g
 }
 
@@ -118,7 +138,8 @@ func TestFindDanglingDNS(t *testing.T) {
 	want := []string{
 		DanglingClaimable + " shop.owasp.org",
 		DanglingClaimable + " promo2.owasp.org",
-		DanglingClaimable + " cdn.owasp.org",
+		DanglingConfirmed + " cdn.owasp.org",
+		DanglingConfirmed + " docs.owasp.org",
 		DanglingExpired + " promo.owasp.org",
 		DanglingExpiring + " owasp.org",
 		DanglingUnresolved + " old.owasp.org",
@@ -137,24 +158,31 @@ func TestFindDanglingDNS(t *testing.T) {
 		f.Source == "" {
 		t.Errorf("GCS claimable finding = %+v", f)
 	}
-	if f := got[DanglingClaimable+" cdn.owasp.org"]; !strings.Contains(f.Detail, "does not exist") ||
+	if f := got[DanglingConfirmed+" cdn.owasp.org"]; !strings.Contains(f.Detail, "does not exist") ||
 		f.Source == "" {
 		t.Errorf("confirmed bucket-takeover finding = %+v", f)
 	}
+	if f := got[DanglingConfirmed+" docs.owasp.org"]; f.Service != "GitHub Pages" ||
+		!strings.Contains(f.Detail, "There isn't a GitHub Pages site here") || !strings.Contains(f.Detail, "observed") {
+		t.Errorf("confirmed page-takeover finding = %+v", f)
+	}
+	if _, ok := got[DanglingClaimable+" cdn.owasp.org"]; ok {
+		t.Error("a confirmed takeover is also reported as possible")
+	}
 	for _, f := range r.Findings {
-		if f.Name == "ok.owasp.org" {
+		if f.Name == "ok.owasp.org" || f.Name == "app.owasp.org" {
 			t.Errorf("an alias with a stored address was reported: %+v", f)
 		}
 		if f.Name == "selector1._domainkey.owasp.org" {
 			t.Errorf("an underscored (DKIM) name with no address was reported as dangling: %+v", f)
 		}
 	}
-	if r.Findings[0].Kind != DanglingClaimable {
+	if r.Findings[0].Kind != DanglingConfirmed {
 		t.Errorf("findings are not ordered by severity: %+v", r.Findings)
 	}
 
 	text := FormatDanglingReport(r)
-	for _, w := range []string{"possible subdomain takeover", "owasp.azurewebsites.net",
+	for _, w := range []string{"confirmed subdomain takeover", "possible subdomain takeover", "owasp.azurewebsites.net",
 		"lapsed-agency.com, whose stored registration expired 2026-01-15", "expires 2026-11-24",
 		"not a live lookup"} {
 		if !strings.Contains(text, w) {
@@ -167,6 +195,16 @@ func TestClaimableServicesCiteSources(t *testing.T) {
 	for _, s := range loadDanglingRules().ClaimableServices {
 		if !strings.HasPrefix(s.Source, "https://") {
 			t.Errorf("%s cites no source", s.Service)
+		}
+		for _, p := range s.UnclaimedPages {
+			if !strings.HasPrefix(p.Source, "https://") {
+				t.Errorf("%s: the page %q cites no source", s.Service, p.Pattern)
+			}
+		}
+	}
+	for _, target := range []string{"example-app-1a2b3c.herokuapp.com", "example.global.ssl.fastly.net"} {
+		if _, ok := claimable(target); !ok {
+			t.Errorf("%s is not claimable", target)
 		}
 	}
 	if _, ok := claimable("bucket.s3-website-us-east-1.amazonaws.com"); !ok {

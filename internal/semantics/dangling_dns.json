@@ -1,6 +1,6 @@
 {
   "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
-  "_about": "How the dangling DNS lens reads stored records for ones that point at something the subject may no longer hold. A name's alias chain is followed as dns.json says. claimable_services are hosted services whose resource names anyone can claim once the owner deletes the resource, so an alias to a name on one with no stored address is the classic subdomain takeover: each has the patterns (regular expressions over the alias target) that name its resources and a source documenting the risk. delegation_labels are the relations that delegate a domain to name servers besides NS records (a registration record's name servers). A domain whose stored registration record has an expiry field from expiry_fields in the past can be registered by anyone; within expiry_warning_days it is reported as expiring. An address record not seen again within stale_record_days of the last time its name was seen may point at an address since released. Findings are leads to verify with a live lookup, not proof. Add values here, not in Go code.",
+  "_about": "How the dangling DNS lens reads stored records for ones that point at something the subject may no longer hold. A name's alias chain is followed as dns.json says. claimable_services are hosted services whose resource names anyone can claim once the owner deletes the resource, so an alias to a name on one with no stored address is the classic subdomain takeover: each has the patterns (regular expressions over the alias target) that name its resources and a source documenting the risk. unclaimed_pages are the pages the service serves for a name no resource holds (regular expressions over the stored response body of the subject's own name, as the HTTP probes store it), each with the source that shows it and its basis: documented when that source gives the page text, observed when only the product shows it (each observed one has the project's sign-off). A match confirms the takeover. delegation_labels are the relations that delegate a domain to name servers besides NS records (a registration record's name servers). A domain whose stored registration record has an expiry field from expiry_fields in the past can be registered by anyone; within expiry_warning_days it is reported as expiring. An address record not seen again within stale_record_days of the last time its name was seen may point at an address since released. Findings are leads to verify with a live lookup, not proof. Add values here, not in Go code.",
   "registration_purpose": "registration",
   "expiry_fields": ["expiration_date"],
   "expiry_warning_days": 30,
@@ -50,12 +50,18 @@
     {
       "service": "Amazon S3 (global bucket namespace)",
       "patterns": ["\\.s3[.-]([a-z0-9-]+\\.)?amazonaws\\.com$", "\\.s3-website[.-][a-z0-9-]+\\.amazonaws\\.com$"],
-      "source": "https://aws.amazon.com/blogs/security/threat-tactic-spotlight-subdomain-takeover/"
+      "source": "https://aws.amazon.com/blogs/security/threat-tactic-spotlight-subdomain-takeover/",
+      "unclaimed_pages": [
+        {"pattern": "NoSuchBucket", "basis": "documented", "source": "https://docs.aws.amazon.com/AmazonS3/latest/API/ErrorResponses.html"}
+      ]
     },
     {
       "service": "Google Cloud Storage (global bucket namespace)",
       "patterns": ["\\.storage\\.googleapis\\.com$", "\\.storage\\.cloud\\.google\\.com$"],
-      "source": "https://cloud.google.com/storage/docs/request-endpoints"
+      "source": "https://cloud.google.com/storage/docs/request-endpoints",
+      "unclaimed_pages": [
+        {"pattern": "NoSuchBucket", "basis": "documented", "source": "https://cloud.google.com/storage/docs/xml-api/get-bucket"}
+      ]
     },
     {
       "service": "AWS Elastic Beanstalk",
@@ -65,7 +71,26 @@
     {
       "service": "GitHub Pages",
       "patterns": ["\\.github\\.io$"],
-      "source": "https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/verifying-your-custom-domain-for-github-pages"
+      "source": "https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/verifying-your-custom-domain-for-github-pages",
+      "unclaimed_pages": [
+        {"pattern": "There isn't a GitHub Pages site here", "basis": "observed", "source": "https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/verifying-your-custom-domain-for-github-pages"}
+      ]
+    },
+    {
+      "service": "Heroku",
+      "patterns": ["\\.herokuapp\\.com$", "\\.herokudns\\.com$", "\\.herokussl\\.com$"],
+      "source": "https://devcenter.heroku.com/articles/custom-domains",
+      "unclaimed_pages": [
+        {"pattern": "No such app", "basis": "documented", "source": "https://devcenter.heroku.com/articles/app-archiving"}
+      ]
+    },
+    {
+      "service": "Fastly",
+      "patterns": ["\\.fastly\\.net$"],
+      "source": "https://docs.fastly.com/en/guides/working-with-domains",
+      "unclaimed_pages": [
+        {"pattern": "(?i)unknown domain", "basis": "documented", "source": "https://www.fastly.com/documentation/guides/getting-started/domains/working-with-domains/working-with-cname-records-and-your-dns-provider/"}
+      ]
     }
   ]
 }

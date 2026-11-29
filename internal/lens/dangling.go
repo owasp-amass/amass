@@ -27,8 +27,13 @@ const LensDangling = "dangling_dns"
 
 // Dangling DNS finding kinds, most severe first.
 const (
+	// DanglingConfirmed is an alias to a claimable service name that the
+	// service itself says no resource holds: the page stored for the name is
+	// the service's page for an unclaimed name, or a probe found its bucket
+	// missing.
+	DanglingConfirmed = "confirmed_takeover"
 	// DanglingClaimable is an alias to a name on a service where anyone can
-	// claim it, with no stored address: the classic subdomain takeover.
+	// claim it, with no stored address: a possible subdomain takeover.
 	DanglingClaimable = "claimable_alias"
 	// DanglingExpired is an alias target or name server in a domain whose
 	// registration has expired.
@@ -45,7 +50,7 @@ const (
 	DanglingStale = "stale_address"
 )
 
-var danglingOrder = []string{DanglingClaimable, DanglingExpired, DanglingExpiring, DanglingUnresolved, DanglingLoop,
+var danglingOrder = []string{DanglingConfirmed, DanglingClaimable, DanglingExpired, DanglingExpiring, DanglingUnresolved, DanglingLoop,
 	DanglingStale}
 
 // DanglingFinding is one record that may point at something the subject no
@@ -79,10 +84,11 @@ type DanglingReport struct {
 var danglingJSON = semantics.File("dangling_dns.json")
 
 type claimableService struct {
-	Service  string   `json:"service"`
-	Patterns []string `json:"patterns"`
-	Source   string   `json:"source"`
-	res      []*regexp.Regexp
+	Service        string          `json:"service"`
+	Patterns       []string        `json:"patterns"`
+	Source         string          `json:"source"`
+	UnclaimedPages []unclaimedPage `json:"unclaimed_pages,omitempty"`
+	res            []*regexp.Regexp
 }
 
 type danglingRules struct {
@@ -111,6 +117,11 @@ var loadDanglingRules = sync.OnceValue(func() danglingRules {
 		}
 		for _, p := range s.Patterns {
 			s.res = append(s.res, regexp.MustCompile(p))
+		}
+		for j := range s.UnclaimedPages {
+			if err := s.UnclaimedPages[j].compile(); err != nil {
+				panic("dangling_dns.json: " + s.Service + ": " + err.Error())
+			}
 		}
 	}
 
@@ -281,23 +292,17 @@ func (s *danglingScan) name(a graph.Asset) error {
 	}
 	target := graph.FQDNName(res.Target(a))
 
-	// Confirmed bucket takeover: a CNAME to an object-storage bucket host whose
-	// stored bucket a probe found missing (NoSuchBucket) is claimable even when
-	// the host still resolves to the provider's endpoint, which the
-	// no-address check below misses. Reads the StorageBucket on the target's
-	// "bucket" relation.
+	// A confirmed takeover holds even when the target still resolves to the
+	// provider, which the no-address check below misses.
+	var confirmed bool
 	if res.Aliased() && !underscoredName(name) && !s.ownDomains[graph.RegisteredDomain(target)] {
-		if prov, _, ok := semantics.MatchBucketHost(target); ok {
-			sb, found, err := storedBucket(s.w, res.Target(a))
-			if err != nil {
-				return err
-			}
-			if found && !bucketExists(sb) {
-				s.add(DanglingFinding{Kind: DanglingClaimable, Name: name, NameID: a.ID, Target: target, Via: via,
-					Service: prov.Organization + " bucket", Source: prov.Source,
-					Detail: fmt.Sprintf("alias to the %s bucket %q, which a probe found does not exist "+
-						"(NoSuchBucket); anyone can create it and serve content as %s", prov.Organization, target, name)})
-			}
+		f, ok, err := s.confirmedTakeover(a, res.Target(a), via)
+		if err != nil {
+			return err
+		}
+		if ok {
+			s.add(f)
+			confirmed = true
 		}
 	}
 
@@ -305,6 +310,7 @@ func (s *danglingScan) name(a graph.Asset) error {
 	case res.Loop || res.Deep:
 		s.add(DanglingFinding{Kind: DanglingLoop, Name: name, NameID: a.ID, Target: target, Via: via,
 			Detail: "the alias chain returns to a name already in it or exceeds the resolver depth limit"})
+	case confirmed:
 	case res.Aliased() && len(res.Addresses) == 0 && !s.ownDomains[graph.RegisteredDomain(target)] &&
 		!underscoredName(name):
 		if svc, ok := claimable(target); ok {
@@ -480,6 +486,7 @@ func FormatDanglingReport(r DanglingReport) string {
 		b.WriteString("No stored record points at something it may no longer hold.\n")
 	}
 	titles := map[string]string{
+		DanglingConfirmed:  "Aliases to service names the service says no one holds (confirmed subdomain takeover)",
 		DanglingClaimable:  "Aliases to claimable service names with no stored address (possible subdomain takeover)",
 		DanglingExpired:    "Aliases and name servers in domains whose registration expired",
 		DanglingExpiring:   "Aliases and name servers in domains whose registration expires soon",
