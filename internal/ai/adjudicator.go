@@ -91,7 +91,28 @@ func decidedByMainModel(reviewer string) bool {
 
 // AdjudicatorKinds are the questions an adjudicator can be trained for.
 func AdjudicatorKinds() []*AdjudicatorKind {
-	return []*AdjudicatorKind{OwnershipKind, HorizontalKind, NameKindKind}
+	return []*AdjudicatorKind{OwnershipKind, HorizontalKind, NameKindKind, AccountRelevanceKind}
+}
+
+// twoSidedClass is a two-sided kind's model m's answer for features: the
+// positive class when its probability clears ReviewThreshold, the negative
+// class when the negative class's clears SkipThreshold, with the confidence
+// (0..100); ok is false when m is unsure or missing.
+func twoSidedClass(m *classify.LinearModel, features map[string]float64) (positive bool, confidence int, ok bool) {
+	if m == nil {
+		return false, 0, false
+	}
+	p, err := adjudicatorProbability(m, features)
+	if err != nil {
+		return false, 0, false
+	}
+	switch {
+	case p >= m.ReviewThreshold:
+		return true, int(p * 100), true
+	case 1-p >= m.SkipThreshold:
+		return false, int((1 - p) * 100), true
+	}
+	return false, 0, false
 }
 
 // LookupAdjudicatorKind returns the kind named name.

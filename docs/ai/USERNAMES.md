@@ -170,9 +170,17 @@ configured and attribution isn't `off`, set in `setupMainModel`):
   `relevance_reason` and `relevance_cites` (the cited facts) on the account.
   The accounts lens shows the judgment on each lead it leaves a lead.
 - An organization's leads become review proposals through `amass review
-  accounts` (`docs/LENSES.md`), with this judgment as their advice. Not yet: an
-  `account_relevance` classifier kind trained on people's decisions on them,
-  with the model's stored answers as the first data.
+  accounts` (`docs/LENSES.md`), with this judgment as their advice. The
+  `account_relevance` classifier kind (`internal/ai/account_relevance_adjudicator.go`)
+  learns from people's decisions on them (approved is positive, rejected or
+  retracted negative) and from the main model's judgments of 90 or more on
+  leads still waiting. Its features (`ai.AccountRelevanceFeatures`) are stored
+  on the account as `relevance_features` when the lead is asked about, and
+  carried by the proposal: the platform, the seed's kind, the profile parts
+  given, the off-platform links and which anchor kinds (name, address,
+  domain) share a word. `ai.AccountRelevanceDecider` asks a trained classifier
+  first, as advice unless `classifier_applies`, and the main model when the
+  classifier is unsure or may only advise.
 
 **Adding a platform.** Add an entry or a `check` block to
 `account_platforms.json`, citing the platform's documentation for the address

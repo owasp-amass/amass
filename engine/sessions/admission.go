@@ -70,10 +70,17 @@ func (s *Session) setupMainModel() {
 			"classifier", names.Classifier != nil, "classifier_applies", names.Applies)
 	}
 
+	accounts := &ai.AccountRelevanceDecider{Applies: settings.ClassifierApplies}
 	if ok {
-		s.accounts = &ai.AccountRelevanceModel{Model: m, ModelID: id, Breaker: breaker}
-		s.log.Info("username leads with something in common with the scope are judged by the main model",
-			"model", id)
+		accounts.Model = &ai.AccountRelevanceModel{Model: m, ModelID: id, Breaker: breaker}
+	}
+	if accounts.Classifier, err = ai.AccountRelevanceKind.LoadFor(review.OpenJournal(journal, s.db)); err != nil {
+		s.log.Warn("account-relevance classifier: " + err.Error())
+	}
+	if accounts.Model != nil || accounts.Classifier != nil {
+		s.accounts = accounts
+		s.log.Info("username leads with something in common with the scope are judged by "+accounts.Name(),
+			"classifier", accounts.Classifier != nil, "classifier_applies", accounts.Applies)
 	}
 
 	if sc, isScope := s.scope.(*scope.Scope); isScope && ok && mode == config.AttributionAuto {

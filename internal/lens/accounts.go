@@ -55,8 +55,15 @@ type AccountEntry struct {
 	Seed       string `json:"seed,omitempty"`
 	// Relevance is what the main model judged of a lead (relevant,
 	// unrelated or unclear), with its confidence and reason, when it was
-	// asked and left it a lead.
-	Relevance string `json:"relevance,omitempty"`
+	// asked and left it a lead. RelevanceAnswer, RelevanceBy and
+	// RelevanceConfidence are its parts, and RelevanceFeatures what the lead
+	// was judged on (ai.AccountRelevanceFeatures), which a review proposal
+	// keeps for the account-relevance classifier.
+	Relevance           string             `json:"relevance,omitempty"`
+	RelevanceAnswer     string             `json:"relevance_answer,omitempty"`
+	RelevanceBy         string             `json:"relevance_by,omitempty"`
+	RelevanceConfidence int                `json:"relevance_confidence,omitempty"`
+	RelevanceFeatures   map[string]float64 `json:"relevance_features,omitempty"`
 }
 
 // AccountsReport is the result of the accounts lens.

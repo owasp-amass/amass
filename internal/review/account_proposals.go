@@ -49,6 +49,13 @@ type AccountProposal struct {
 	// model judged of it, when it was asked (lens.AccountEntry.Relevance).
 	AccountID string `json:"account_id,omitempty"`
 	Advice    string `json:"advice,omitempty"`
+	// ModelRelevance, ModelBy and ModelConfidence are that judgment's
+	// parts, and Features what the lead was judged on, the labels' features
+	// for the account-relevance classifier.
+	ModelRelevance  string             `json:"model_relevance,omitempty"`
+	ModelBy         string             `json:"model_by,omitempty"`
+	ModelConfidence int                `json:"model_confidence,omitempty"`
+	Features        map[string]float64 `json:"features,omitempty"`
 }
 
 // AccountOutcome records a reviewer's decision on an account proposal, and the
@@ -124,7 +131,8 @@ func leadProposal(r lens.AccountsReport, a lens.AccountEntry, now time.Time) (Ac
 	return AccountProposal{ID: AccountProposalID(r.OwnerID, a.Platform, a.Handle), Owner: r.Owner,
 		OwnerID: r.OwnerID, Platform: a.Platform, AccountType: a.Type, Handle: a.Handle, EvidenceURL: a.URL,
 		EvidenceID: a.URLID, Confidence: 90, Status: ProposalPending, CreatedAt: now, AccountID: a.AccountID,
-		Advice: a.Relevance}, true
+		Advice: a.Relevance, ModelRelevance: a.RelevanceAnswer, ModelBy: a.RelevanceBy,
+		ModelConfidence: a.RelevanceConfidence, Features: a.RelevanceFeatures}, true
 }
 
 // LeadLeftByRule begins the judgment of a lead the rules left a lead without

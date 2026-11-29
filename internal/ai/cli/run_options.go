@@ -125,7 +125,7 @@ func newRunFlags(group string, errout io.Writer) (*flag.FlagSet, *runOptions) {
 		"Where train writes the -kind model file (default: the Asset Database when the journal is kept "+
 			"there, otherwise the kind's file beside the journal)")
 	fs.StringVar(&o.adjudicatorKind, "kind", "",
-		"Adjudicator kind for train and status: ownership, horizontal or name_kind (default: every kind)")
+		"Adjudicator kind for train and status: ownership, horizontal, name_kind or account_relevance (default: every kind)")
 	fs.StringVar(&o.candidatePath, "candidate", "", "JSON file with Candidate input for inference")
 	fs.StringVar(&o.aliasesPath, "organization-aliases", "",
 		"Optional JSON file with explicitly sourced organization alias mappings (read-only)")

@@ -99,6 +99,12 @@ func TestRelevantLeadIsLinked(t *testing.T) {
 	if property(sess, acct, "relevance_cites") == "" {
 		t.Error("the cited evidence was not kept")
 	}
+	if f := judge.asked[0].Features; f["shared:name"] != 1 || f["seed:organization"] != 1 {
+		t.Errorf("the lead's features = %v", f)
+	}
+	if property(sess, acct, "relevance_features") == "" {
+		t.Error("the lead's features were not kept for review")
+	}
 }
 
 // A lead with nothing in common with the scope is not asked about, and a

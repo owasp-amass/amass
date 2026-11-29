@@ -30,6 +30,9 @@ type AccountRelevanceQuestion struct {
 	// subject's names, domains and places). An answer cites the facts it
 	// rests on by number, from 1.
 	Evidence []string
+	// Features describe the lead for a trained classifier
+	// (ai.AccountRelevanceFeatures).
+	Features map[string]float64
 }
 
 // AccountRelevanceAnswer is a decider's answer: relevant, unrelated or
@@ -40,6 +43,11 @@ type AccountRelevanceAnswer struct {
 	Confidence int
 	Reason     string
 	Cites      []int
+	// DecidedBy names what answered (a classifier or a model) when it is
+	// not the decider itself; AdviceOnly keeps a confident answer from
+	// being applied, so it is kept as advice.
+	DecidedBy  string
+	AdviceOnly bool
 }
 
 // AccountRelevanceDecider judges username leads. The engine asks it in the

@@ -314,21 +314,14 @@ func (d *NameKindDecider) classify(q *et.NameKindQuestion) (et.NameKindAnswer, b
 // probability clears that class's threshold; ok is false when m is unsure.
 func NameKindClassified(m *classify.LinearModel, features map[string]float64) (kind string, confidence int,
 	ok bool) {
-	if m == nil {
-		return "", 0, false
-	}
-	p, err := adjudicatorProbability(m, features)
-	if err != nil {
-		return "", 0, false
-	}
-
+	positive, confidence, ok := twoSidedClass(m, features)
 	switch {
-	case p >= m.ReviewThreshold:
-		return et.NameKindOrganization, int(p * 100), true
-	case 1-p >= m.SkipThreshold:
-		return et.NameKindPerson, int((1 - p) * 100), true
+	case !ok:
+		return "", 0, false
+	case positive:
+		return et.NameKindOrganization, confidence, true
 	}
-	return "", 0, false
+	return et.NameKindPerson, confidence, true
 }
 
 // OrgNamedFeatures describes a person stored under an organization's name

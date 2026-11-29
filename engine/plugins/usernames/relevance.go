@@ -6,9 +6,11 @@ package usernames
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -18,6 +20,7 @@ import (
 	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v5/internal/ai"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oamcon "github.com/owasp-amass/open-asset-model/contact"
@@ -62,13 +65,18 @@ func (u *usernames) judge(e *et.Event, f support.Footprint, s seed, h hit, acct 
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
 	q, anchors := u.relevanceQuestion(ctx, e, f, s, h)
 	cancel()
-	if common := inCommon(anchors, h); common == "" {
+	shared := inCommon(anchors, h)
+	if len(shared) == 0 {
 		support.AddProperty(e.Session.Ctx(), e.Session, acct, "relevance", et.AccountUnrelated)
 		support.AddProperty(e.Session.Ctx(), e.Session, acct, "relevance_by", "rule: nothing in common with the scope")
 		return
 	}
 	if !takeRelevanceQuestion(e.Session.ID().String()) {
 		return
+	}
+	q.Features = leadFeatures(h, s, shared)
+	if raw, err := json.Marshal(q.Features); err == nil {
+		support.AddProperty(e.Session.Ctx(), e.Session, acct, "relevance_features", string(raw))
 	}
 
 	relevanceDecisions.Enqueue(e.Session, "ar|"+acct.ID, u.name, h.handle, func(ctx context.Context) {
@@ -78,8 +86,30 @@ func (u *usernames) judge(e *et.Event, f support.Footprint, s seed, h hit, acct 
 				"handle", h.handle, slog.Group("plugin", "name", u.name))
 			return
 		}
-		u.answer(ctx, e, s, h, acct, q, a, d.Name())
+		by := a.DecidedBy
+		if by == "" {
+			by = d.Name()
+		}
+		u.answer(ctx, e, s, h, acct, q, a, by)
 	})
+}
+
+// leadFeatures describes the lead for the account-relevance classifier
+// (ai.AccountRelevanceFeatures).
+func leadFeatures(h hit, s seed, shared []string) map[string]float64 {
+	var parts []string
+	for part, vals := range support.ProfileParts(h.body) {
+		if len(vals) > 0 {
+			parts = append(parts, part)
+		}
+	}
+	links := 0
+	for _, l := range support.ProfileLinks(h.body) {
+		if offPlatformLink(h.platform, l) {
+			links++
+		}
+	}
+	return ai.AccountRelevanceFeatures(h.platform.Platform, s.kind, parts, links, shared)
 }
 
 // takeRelevanceQuestion reports whether the session has a question left,
@@ -115,7 +145,8 @@ func (u *usernames) answer(ctx context.Context, e *et.Event, s seed, h hit, acct
 	}
 
 	mode, _, _ := sess.Config().AIAttribution(os.LookupEnv)
-	if mode != config.AttributionAuto || a.Relevance != et.AccountRelevant || s.kind != semantics.SeedOrganization ||
+	if mode != config.AttributionAuto || a.AdviceOnly || a.Relevance != et.AccountRelevant ||
+		s.kind != semantics.SeedOrganization ||
 		s.owner == nil || a.Confidence < u.bar(e, s) {
 		sess.Log().Info("username lead judged "+a.Relevance+" ("+by+"), kept as advice", "platform",
 			h.platform.Platform, "handle", h.handle, "confidence", a.Confidence, "reason", a.Reason,
@@ -132,11 +163,16 @@ func (u *usernames) answer(ctx context.Context, e *et.Event, s seed, h hit, acct
 		"handle", h.handle, "confidence", a.Confidence, "reason", a.Reason, slog.Group("plugin", "name", u.name))
 }
 
+// anchor is one of the scope's anchors a lead may share words with: the
+// subject's name, one of its addresses or one of its domains
+// (ai.AnchorName, AnchorAddress, AnchorDomain).
+type anchor struct{ kind, text string }
+
 // relevanceQuestion gathers what is known: how the handle was taken, what
 // the profile says of itself, and the scope's anchors (the subject's name,
 // its domains and its addresses), which it also returns.
 func (u *usernames) relevanceQuestion(ctx context.Context, e *et.Event, f support.Footprint, s seed,
-	h hit) (*et.AccountRelevanceQuestion, []string) {
+	h hit) (*et.AccountRelevanceQuestion, []anchor) {
 	q := &et.AccountRelevanceQuestion{Platform: h.platform.Platform, Handle: h.handle,
 		Profile: h.platform.Check.ProfileFor(h.handle), Subject: s.from.Asset.Key()}
 	add := func(format string, args ...any) {
@@ -161,16 +197,16 @@ func (u *usernames) relevanceQuestion(ctx context.Context, e *et.Event, f suppor
 		}
 	}
 
-	var anchors []string
+	var anchors []anchor
 	if s.owner != nil {
 		if name := subjectName(s.owner); name != "" {
 			q.Subject = name
 			add("the subject's name is %q", name)
-			anchors = append(anchors, name)
+			anchors = append(anchors, anchor{ai.AnchorName, name})
 		}
 		for _, addr := range subjectAddresses(ctx, e.Session, s.owner) {
 			add("the subject is at %q", addr)
-			anchors = append(anchors, addr)
+			anchors = append(anchors, anchor{ai.AnchorAddress, addr})
 		}
 	}
 	for i, d := range f {
@@ -178,7 +214,7 @@ func (u *usernames) relevanceQuestion(ctx context.Context, e *et.Event, f suppor
 			break
 		}
 		add("the subject's domains include %s", d)
-		anchors = append(anchors, d)
+		anchors = append(anchors, anchor{ai.AnchorDomain, d})
 	}
 	return q, anchors
 }
@@ -220,11 +256,11 @@ func subjectAddresses(ctx context.Context, sess et.Session, ent *dbt.Entity) []s
 	return out
 }
 
-// inCommon returns a word of four or more letters that the anchors and what
-// the profile says of itself share, other than the handle itself and the
-// words of a domain's suffix, or "". A lead that shares nothing with the
-// scope is someone else's as far as anyone can tell.
-func inCommon(anchors []string, h hit) string {
+// inCommon returns the kinds of anchor that share a word of four or more
+// letters with what the profile says of itself, other than the handle itself
+// and common words, or none. A lead that shares nothing with the scope is
+// someone else's as far as anyone can tell.
+func inCommon(anchors []anchor, h hit) []string {
 	handle := strings.ToLower(h.handle)
 	said := map[string]bool{}
 	parts := support.ProfileParts(h.body)
@@ -243,14 +279,18 @@ func inCommon(anchors []string, h hit) string {
 		}
 	}
 
+	var kinds []string
 	for _, a := range anchors {
-		for _, w := range words(a) {
+		for _, w := range words(a.text) {
 			if w != handle && !commonWords[w] && said[w] {
-				return w
+				if !slices.Contains(kinds, a.kind) {
+					kinds = append(kinds, a.kind)
+				}
+				break
 			}
 		}
 	}
-	return ""
+	return kinds
 }
 
 // words are the words of s, in lower case, of four letters or more.
