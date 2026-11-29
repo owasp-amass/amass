@@ -69,12 +69,18 @@ func TestWebFilePivot(t *testing.T) {
 	link("vanity-aasa", "fingerprint", "platform-app")
 	link("customer-aasa", "fingerprint", "platform-app")
 
+	// a vendor's app the organization's own host also declares
+	file("school-aasa", "portal.school.example", "/.well-known/apple-app-site-association")
+	ident("vendor-app", fingerprint.AppleApp, "VENDOR0001.com.vendor.portal")
+	link("own-aasa", "fingerprint", "vendor-app")
+	link("school-aasa", "fingerprint", "vendor-app")
+
 	file("policy", "acme.com", "/crossdomain.xml")
 	host("acme-media.org")
 	link("policy", "allowed_origin", "acme-media.org")
 
 	got := map[string]string{}
-	webFilePivot(context.Background(), g, []string{"acme.com"}, nil,
+	webFilePivot(context.Background(), g, []string{"acme.com"}, []string{"acme.com"}, nil,
 		func(apex, sig, _ string, _ ...graph.WitnessEdge) {
 			if got[apex] == "" || sig == SigSharedApp {
 				got[apex] = sig
@@ -82,7 +88,7 @@ func TestWebFilePivot(t *testing.T) {
 		})
 
 	want := map[string]string{"acme-shop.net": SigSharedApp, "acme-labs.io": SigSharedAppPublisher,
-		"acme-media.org": SigAllowedOrigin}
+		"acme-media.org": SigAllowedOrigin, "school.example": SigSharedVendorApp}
 	if len(got) != len(want) {
 		t.Fatalf("pivot = %v, want %v", got, want)
 	}
@@ -93,5 +99,19 @@ func TestWebFilePivot(t *testing.T) {
 	}
 	if _, strong := HorizontalScore([]string{SigSharedAppPublisher}, nil); strong {
 		t.Error("a shared developer account alone scored as strong")
+	}
+}
+
+func TestAppNamespace(t *testing.T) {
+	for _, tc := range []struct{ idType, value, want string }{
+		{fingerprint.AndroidApp, "com.example.mobile", "example.com"},
+		{fingerprint.AndroidApp, "edu.example.mobile", "example.edu"},
+		{fingerprint.AndroidApp, "uk.co.acme.app", "acme.co.uk"},
+		{fingerprint.AppleApp, "ABCDE12345.com.acme.app", "acme.com"},
+		{fingerprint.AppleApp, "ABCDE12345.app", ""},
+	} {
+		if got := appNamespace(tc.idType, tc.value); got != tc.want {
+			t.Errorf("appNamespace(%s) = %q, want %q", tc.value, got, tc.want)
+		}
 	}
 }

@@ -61,10 +61,12 @@ const (
 	// organization's domains as its owner's.
 	SigAdsOwnedBy = "ads-owned-by"
 	// SigSharedApp is another apex whose app-association files declare one
-	// of the apps the organization's own hosts declare; SigSharedAppPublisher
-	// one declaring an app from the same developer account (Android signing
-	// certificate or Apple team ID).
+	// of the apps in the organization's own namespace that its hosts
+	// declare; SigSharedVendorApp one declaring another such app, such as a
+	// SaaS vendor's; SigSharedAppPublisher one declaring an app from the same
+	// developer account (Android signing certificate or Apple team ID).
 	SigSharedApp          = "shared-app-association"
+	SigSharedVendorApp    = "shared-vendor-app"
 	SigSharedAppPublisher = "shared-app-publisher"
 	// The strong tiers of the shared-host and SPF signals: a name server or
 	// mail exchanger inside the organization's own domains, and a domain
@@ -117,6 +119,7 @@ const (
 	matchHorAdsOwnerDom   = "ads_owner_domain"
 	matchHorAdsOwnedBy    = "ads_owned_by"
 	matchHorSharedApp     = "shared_app"
+	matchHorVendorApp     = "shared_vendor_app"
 	matchHorAppPublisher  = "shared_app_publisher"
 	matchHorTenant        = "shared_identity_tenant"
 	matchHorFederated     = "federated_sibling"
@@ -131,7 +134,7 @@ var horizontalMatchers = map[string]bool{matchHorRegistrantOrg: true, matchHorCe
 	matchHorPackageSite: true, matchHorAdsSeller: true, matchHorAdsSellerDom: true,
 	matchHorAdsOwnerDom: true, matchHorAdsOwnedBy: true, matchHorTenant: true, matchHorFederated: true,
 	matchHorSigningCert: true, matchHorCodeHostSite: true, matchHorProfileSite: true, matchHorSharedApp: true,
-	matchHorAppPublisher: true}
+	matchHorAppPublisher: true, matchHorVendorApp: true}
 
 var loadHorizontalCatalog = sync.OnceValues(func() (signalCatalog, error) {
 	c, err := signalView(UseRelatedDomain)
@@ -187,7 +190,7 @@ func HorizontalSignals() []OwnershipSignal {
 var horizontalHubMatchers = map[string]bool{matchHorCertOrg: true, matchHorNameServer: true, matchHorMX: true,
 	matchHorDMARC: true, matchHorSPF: true, matchHorFingerprint: true, matchHorSOAShared: true,
 	matchHorAdsSeller: true, matchHorTenant: true, matchHorSigningCert: true, matchHorSharedApp: true,
-	matchHorAppPublisher: true}
+	matchHorAppPublisher: true, matchHorVendorApp: true}
 
 // relatedHub is the hub limit of the related-domain signal with id.
 func relatedHub(id string) SignalHub {

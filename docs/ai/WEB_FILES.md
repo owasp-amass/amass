@@ -72,7 +72,11 @@ by every customer, and is skipped:
 
 - `shared-app-association` (strong 0.7, hub 25): another domain whose
   app-association file carries the same `android_app` or `apple_app`
-  Identifier, through `fingerprintSiblings`;
+  Identifier, through `fingerprintSiblings`, when the app ID is in one of the
+  organization's namespaces (`appNamespace`: the reverse-DNS prefix names one
+  of its registered domains);
+- `shared-vendor-app` (supporting 0.3, hub 25): the same for an app in
+  another namespace, such as a SaaS vendor's that every customer declares;
 - `shared-app-publisher` (supporting 0.5, hub 25): the same for
   `android_cert` and `apple_team`;
 - `allowed-origin` (supporting 0.55): each domain a cross-domain policy file

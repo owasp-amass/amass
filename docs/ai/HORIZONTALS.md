@@ -22,7 +22,8 @@ Horizontal correlation associates more registered (apex) domains with a target o
 | [Shared certificate subject organization](#cert-subject-org) | strong | identity | 0.75 |
 | [Shared name server](#shared-name-server) | supporting | infrastructure | 0.65 |
 | [Allowed cross-origin by the organization's site](#allowed-origin) | supporting | web | 0.55 |
-| [Declares the same mobile app](#shared-app-association) | strong | identity | 0.70 |
+| [Declares the same app from the organization's namespace](#shared-app-association) | strong | identity | 0.70 |
+| [Declares the same app from another namespace](#shared-vendor-app) | supporting | identity | 0.30 |
 | [Declares an app from the same developer account](#shared-app-publisher) | supporting | identity | 0.50 |
 | [Shared DIRECT ad seller account](#shared-ads-seller) | strong | identity | 0.70 |
 | [Domain an ad system gives for the organization's seller account](#ads-seller-domain) | supporting | identity | 0.50 |
@@ -269,24 +270,48 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 - A cross-domain policy file is often left from a retired Flash or Silverlight application and names domains the organization no longer uses.
 
 <a id="shared-app-association"></a>
-## Declares the same mobile app
+## Declares the same app from the organization's namespace
 
 `shared-app-association`: strong identity signal, weight 0.70 (confidence 70).
 
-**Finds:** Another registered domain whose Digital Asset Links file (/.well-known/assetlinks.json) or apple-app-site-association file declares the same mobile app (an Android package name or an Apple app ID) as one of the organization's own hosts.
+**Finds:** Another registered domain whose Digital Asset Links file (/.well-known/assetlinks.json) or apple-app-site-association file declares the same mobile app as one of the organization's own hosts, when the app's ID is in one of the organization's own namespaces: its reverse-DNS prefix names one of the organization's registered domains (edu.example.app for example.edu).
 
-**Why it counts:** A site declares an app so that the app may open its links or use its saved sign-ins, and the platform only honors the declaration when the app declares the site back, so a site lists only apps its owner publishes. Two domains declaring the same app serve one publisher.
+**Why it counts:** A site declares an app so that the app may open its links or use its saved sign-ins, and the platform only honors the declaration when the app declares the site back. An app named in the organization's own namespace is the organization's, so two domains declaring it serve one publisher.
 
 **Guards:**
 
 - Only the files of the organization's own hosts are read, and only from their default HTTPS origin.
 - A host that is an alias (CNAME) into another registered domain, such as a SaaS platform's vanity name, serves the platform's file, not the organization's, and is skipped.
+- An app in another namespace, such as a SaaS vendor's app every customer declares, counts only as shared-vendor-app.
 - An app declared by more than 25 registered domains is treated as a platform's, not an owner's, and skipped.
 
 **Can still mislead when:**
 
-- A site can declare a partner's app that is allowed to open its links, such as a booking or payment app.
 - A file copied from another site can keep that site's apps.
+- An organization can let a partner's site open its app.
+
+**Hub limit:** 25 until the database holds enough values of this kind to derive its own (internal/semantics/hubs.json; `options.hubs.derive`).
+
+<a id="shared-vendor-app"></a>
+## Declares the same app from another namespace
+
+`shared-vendor-app`: supporting identity signal, weight 0.30 (confidence 30).
+
+**Finds:** Another registered domain whose app-association files declare the same mobile app as one of the organization's own hosts, when the app's ID is not in one of the organization's namespaces, such as a SaaS vendor's app (a learning platform's or a portal's).
+
+**Why it counts:** A white-label app built for one customer (a vendor's namespace with the customer's name) can still tie two of that customer's domains together, but most apps in another namespace are a vendor's, declared by every customer of the platform.
+
+**Guards:**
+
+- Only the files of the organization's own hosts are read, and only from their default HTTPS origin.
+- A host that is an alias (CNAME) into another registered domain, such as a SaaS platform's vanity name, serves the platform's file, not the organization's, and is skipped.
+- An app declared by more than 25 registered domains is treated as a platform's and skipped.
+- Never expands scope on its own.
+
+**Can still mislead when:**
+
+- Every customer of a SaaS platform declares the platform's apps, so two customers share them by using the same vendor.
+- The organization's own reverse proxy can pass a vendor's file through under its name.
 
 **Hub limit:** 25 until the database holds enough values of this kind to derive its own (internal/semantics/hubs.json; `options.hubs.derive`).
 
