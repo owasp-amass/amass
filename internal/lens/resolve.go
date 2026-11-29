@@ -5,6 +5,7 @@
 package lens
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"regexp"
@@ -12,6 +13,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
@@ -287,4 +289,25 @@ func mailRR(e graph.Relation) bool {
 // delegationRR reports whether a relation is a delegation record (NS).
 func delegationRR(e graph.Relation) bool {
 	return slices.Contains(loadDNSRules().DelegationRRTypes, relationRRType(e))
+}
+
+// aliasTarget returns the name a host name is an alias of (a CNAME, dns.json
+// alias_rr_types) when that name is in another registered domain, such as a
+// SaaS platform's, or "".
+func aliasTarget(ctx context.Context, g graph.Graph, host graph.Asset) string {
+	edges, err := g.Edges(ctx, host.ID, "out", "dns_record", time.Time{})
+	if err != nil {
+		return ""
+	}
+	own := graph.RegisteredDomain(graph.FQDNName(host))
+	for _, e := range edges {
+		if !slices.Contains(loadDNSRules().AliasRRTypes, relationRRType(e)) {
+			continue
+		}
+		target, err := g.GetAsset(ctx, e.ToID)
+		if name := graph.FQDNName(target); err == nil && name != "" && graph.RegisteredDomain(name) != own {
+			return name
+		}
+	}
+	return ""
 }

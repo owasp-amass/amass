@@ -25,5 +25,8 @@ follow redirects, since there the file, not the answer, is what is stored.
 certificate (HTTPS) and redirect target. A redirect answer serves no page, so
 `evaluateHeaders` judges only its HSTS and cookies. `redirectGaps` reports
 `no_https_redirect` for a plain-HTTP service that serves its page, and
-`redirects_off_site` for a redirect whose target's registered domain is not
-one of the footprint's (`scope.ownDomains`).
+`redirects_off_site` for a redirect whose target's registered domain is not one
+of the footprint's (`scope.ownDomains`). A host that is an alias of a name in
+another registered domain (`aliasTarget`, a SaaS platform's) is reported under
+that platform: its services and findings carry `platform`, and the text shows
+the platform's names and gaps once.

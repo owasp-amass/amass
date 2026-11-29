@@ -56,6 +56,19 @@ func TestWebFilePivot(t *testing.T) {
 	link("team-aasa", "fingerprint", "other-app")
 	link("team-aasa", "fingerprint", "team")
 
+	// a vanity name of a SaaS platform serves the platform's app, shared by
+	// every customer: not evidence
+	link("acme.com", "node", "events.acme.com")
+	file("vanity-aasa", "events.acme.com", "/.well-known/apple-app-site-association")
+	host("vanity.platform.example")
+	g.Links = append(g.Links, graph.Relation{ID: "events-cname", FromID: "events.acme.com",
+		ToID: "vanity.platform.example", Label: "dns_record", Type: "BasicDNSRelation",
+		Content: map[string]any{"header": map[string]any{"rr_type": 5}}})
+	file("customer-aasa", "involved.customer.example", "/.well-known/apple-app-site-association")
+	ident("platform-app", fingerprint.AppleApp, "PLATFORM01.com.platform.events")
+	link("vanity-aasa", "fingerprint", "platform-app")
+	link("customer-aasa", "fingerprint", "platform-app")
+
 	file("policy", "acme.com", "/crossdomain.xml")
 	host("acme-media.org")
 	link("policy", "allowed_origin", "acme-media.org")

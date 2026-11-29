@@ -65,7 +65,10 @@ events at position 41 (the Probe phase); the catalog is
 ## Evidence (`lens.webFilePivot`, from `FindRelatedDomains`)
 
 For each own apex and the hosts beneath it (`apexHosts`, shared with
-`allowedOriginPivot`), the stored files are resolved by URL (`hostFiles`):
+`allowedOriginPivot`), the stored files are resolved by URL (`hostFiles`).
+A host that is an alias into another registered domain (`aliasTarget`, a
+CNAME to a SaaS platform's vanity name) serves the platform's files, shared
+by every customer, and is skipped:
 
 - `shared-app-association` (strong 0.7, hub 25): another domain whose
   app-association file carries the same `android_app` or `apple_app`

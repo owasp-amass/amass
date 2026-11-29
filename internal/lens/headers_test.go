@@ -134,24 +134,51 @@ func TestFindHeadersRedirects(t *testing.T) {
 	link("svc-away", "certificate", "cert-away", "SimpleRelation")
 	link("svc-away", "redirects_to", "url-away", "SimpleRelation")
 
+	// two language names that are aliases of a translation platform
+	add("tr.platform.example", "FQDN", map[string]any{"name": "tr.platform.example"})
+	for _, lang := range []string{"es", "fr"} {
+		name := lang + ".owasp.org"
+		add(name, "FQDN", map[string]any{"name": name})
+		link("owasp.org", "node", name, "SimpleRelation")
+		g.Links = append(g.Links, graph.Relation{ID: name + "-cname", FromID: name, ToID: "tr.platform.example",
+			Label: "dns_record", Type: "BasicDNSRelation", Content: map[string]any{"header": map[string]any{"rr_type": 5}}})
+		add("svc-"+lang, "Service", map[string]any{"service_type": "web-service", "attributes": headers})
+		link(name, "port", "svc-"+lang, "PortRelation")
+	}
+
 	r, err := FindHeaders(context.Background(), g,
 		graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}, g.Assets["owasp.org"], LensLimits{})
 	if err != nil {
 		t.Fatal(err)
+	}
+	// the platform's names are reported once, as the platform's
+	if text := r.Text(); !strings.Contains(text, "2 name(s) served by tr.platform.example: missing") ||
+		strings.Contains(text, "es.owasp.org") {
+		t.Errorf("report:\n%s", text)
+	}
+	var onPlatform int
+	for _, f := range r.Findings {
+		if f.Platform == "tr.platform.example" {
+			onPlatform++
+		}
+	}
+	if onPlatform == 0 {
+		t.Errorf("the platform's findings are not marked: %+v", r.Findings)
 	}
 
 	got := map[string][]string{}
 	for _, f := range r.Findings {
 		got[f.Kind] = append(got[f.Kind], f.Host)
 	}
-	if !slices.Equal(got[HeaderNoHTTPSRedirect], []string{"owasp.org"}) {
+	slices.Sort(got[HeaderNoHTTPSRedirect])
+	if !slices.Equal(got[HeaderNoHTTPSRedirect], []string{"es.owasp.org", "fr.owasp.org", "owasp.org"}) {
 		t.Errorf("no_https_redirect = %v; findings %+v", got[HeaderNoHTTPSRedirect], r.Findings)
 	}
 	if !slices.Equal(got[HeaderOffSiteRedirect], []string{"www.owasp.org"}) {
 		t.Errorf("redirects_off_site = %v", got[HeaderOffSiteRedirect])
 	}
 	// the redirect answers name no missing page headers; the HTTPS one lacks HSTS
-	if len(got[HeaderNoCSP]) != 1 || !slices.Equal(got[HeaderNoHSTS], []string{"www.owasp.org"}) {
+	if len(got[HeaderNoCSP]) != 3 || !slices.Equal(got[HeaderNoHSTS], []string{"www.owasp.org"}) {
 		t.Errorf("CSP %v, HSTS %v", got[HeaderNoCSP], got[HeaderNoHSTS])
 	}
 	if !strings.Contains(r.Text(), "redirects to https://owasp.org/") {

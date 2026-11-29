@@ -258,7 +258,7 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Guards:**
 
-- Only services on the organization's own hosts are read.
+- Only services on the organization's own hosts are read; a cross-domain policy file served by a host that is an alias into another registered domain (a SaaS platform's) is skipped.
 - Only named origins count: a wildcard (*) or 'null' names no domain, and a policy file's leading *. is dropped.
 - Never expands scope on its own.
 
@@ -280,6 +280,7 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 **Guards:**
 
 - Only the files of the organization's own hosts are read, and only from their default HTTPS origin.
+- A host that is an alias (CNAME) into another registered domain, such as a SaaS platform's vanity name, serves the platform's file, not the organization's, and is skipped.
 - An app declared by more than 25 registered domains is treated as a platform's, not an owner's, and skipped.
 
 **Can still mislead when:**
@@ -301,6 +302,7 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 **Guards:**
 
 - Only the files of the organization's own hosts are read, and only from their default HTTPS origin.
+- A host that is an alias (CNAME) into another registered domain, such as a SaaS platform's vanity name, serves the platform's file, not the organization's, and is skipped.
 - A certificate or team ID declared by more than 25 registered domains is skipped.
 
 **Can still mislead when:**

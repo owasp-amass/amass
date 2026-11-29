@@ -57,13 +57,17 @@ type ServiceHeaders struct {
 	// RedirectsTo is the URL the service redirects to, when it answered with
 	// a redirect instead of a page.
 	RedirectsTo string `json:"redirects_to,omitempty"`
+	// Platform is the name in another registered domain the host is an
+	// alias of (a SaaS platform's), whose server answered.
+	Platform string `json:"platform,omitempty"`
 }
 
 // HeadersFinding is a hardening gap on one service.
 type HeadersFinding struct {
-	Kind   string `json:"kind"`
-	Host   string `json:"host"`
-	Detail string `json:"detail"`
+	Kind     string `json:"kind"`
+	Host     string `json:"host"`
+	Detail   string `json:"detail"`
+	Platform string `json:"platform,omitempty"`
 }
 
 // FindHeaders reports the HTTP security headers of the web services a domain
@@ -112,7 +116,7 @@ func FindHeaders(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog,
 			}
 
 			sh := ServiceHeaders{Host: graph.FQDNName(host), HTTPS: https,
-				RedirectsTo: graph.ContentString(redirect, "url")}
+				RedirectsTo: graph.ContentString(redirect, "url"), Platform: aliasTarget(ctx, g, host)}
 			gaps := evaluateHeaders(headers, cookies, https, redirect.ID != "")
 			gaps = append(gaps, redirectGaps(https, redirect, s.ownDomains)...)
 			for _, f := range gaps {
@@ -121,7 +125,8 @@ func FindHeaders(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog,
 				if f.header != "" {
 					sh.Missing = append(sh.Missing, f.header)
 				}
-				out.Findings = append(out.Findings, HeadersFinding{Kind: f.kind, Host: sh.Host, Detail: f.detail})
+				out.Findings = append(out.Findings, HeadersFinding{Kind: f.kind, Host: sh.Host, Detail: f.detail,
+					Platform: sh.Platform})
 			}
 			sort.Strings(sh.Missing)
 			out.Services = append(out.Services, sh)
@@ -265,7 +270,22 @@ func (r HeadersReport) Text() string {
 		return b.String()
 	}
 
+	platforms := map[string]*platformHeaders{}
+	var order []string
 	for _, s := range r.Services {
+		if s.Platform != "" {
+			p := platforms[s.Platform]
+			if p == nil {
+				p = &platformHeaders{hosts: map[string]bool{}, missing: map[string]bool{}}
+				platforms[s.Platform] = p
+				order = append(order, s.Platform)
+			}
+			p.hosts[s.Host] = true
+			for _, m := range s.Missing {
+				p.missing[m] = true
+			}
+			continue
+		}
 		if s.RedirectsTo != "" {
 			fmt.Fprintf(&b, "\n%s: redirects to %s", s.Host, s.RedirectsTo)
 			if len(s.Missing) > 0 {
@@ -281,8 +301,25 @@ func (r HeadersReport) Text() string {
 		fmt.Fprintf(&b, "\n%s: missing %s\n", s.Host, strings.Join(s.Missing, ", "))
 	}
 
+	sort.Strings(order)
+	for _, name := range order {
+		p := platforms[name]
+		fmt.Fprintf(&b, "\n%d name(s) served by %s", len(p.hosts), name)
+		if len(p.missing) > 0 {
+			fmt.Fprintf(&b, ": missing %s", strings.Join(sortedKeys(p.missing), ", "))
+		}
+		b.WriteString("\n")
+	}
+
 	b.WriteString(r.partialNote() + "\n")
 	return b.String()
+}
+
+// platformHeaders gathers the services of the hosts that are aliases of one
+// SaaS platform's name, so the report shows the platform's gaps once.
+type platformHeaders struct {
+	hosts   map[string]bool
+	missing map[string]bool
 }
 
 func (r HeadersReport) Facts() []string {

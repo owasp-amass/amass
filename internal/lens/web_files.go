@@ -35,7 +35,10 @@ func appSignalFor(idType string) (signalID, label string, ok bool) {
 // webFilePivot reads the app-association and cross-domain policy files
 // stored for the organization's own hosts: another domain declaring the same
 // app or an app from the same developer account (within the shared-value
-// cap), and the domains a policy file lets load the site's content.
+// cap), and the domains a policy file lets load the site's content. A host
+// that is an alias into another registered domain, such as a SaaS platform's
+// vanity name, serves the platform's files, not the organization's, and is
+// skipped.
 func webFilePivot(ctx context.Context, g graph.Graph, ownApexes []string, skips *hubSkips,
 	add func(string, string, string, ...graph.WitnessEdge)) {
 	c := semantics.WebFilesCatalog()
@@ -44,7 +47,7 @@ func webFilePivot(ctx context.Context, g graph.Graph, ownApexes []string, skips 
 	for _, apexID := range ownApexes {
 		for _, hostID := range apexHosts(ctx, g, apexID) {
 			host, err := g.GetAsset(ctx, hostID)
-			if err != nil {
+			if err != nil || aliasTarget(ctx, g, host) != "" {
 				continue
 			}
 			for _, file := range hostFiles(ctx, g, host, c.CrossDomain.Paths) {

@@ -1288,7 +1288,7 @@
           "finds": "Another registered domain that a web service on one of the organization's own hosts names in its CORS Access-Control-Allow-Origin or CSP frame-ancestors header, letting that domain call or embed it, or that the host's cross-domain policy file (crossdomain.xml, clientaccesspolicy.xml) lets load its content.",
           "rationale": "Sites usually let their own sister sites (an application portal, a student system, a regional site) call their APIs or frame their pages, and they name them one by one. It is supporting rather than strong because partners and vendors are allowed the same way.",
           "guards": [
-            "Only services on the organization's own hosts are read.",
+            "Only services on the organization's own hosts are read; a cross-domain policy file served by a host that is an alias into another registered domain (a SaaS platform's) is skipped.",
             "Only named origins count: a wildcard (*) or 'null' names no domain, and a policy file's leading *. is dropped.",
             "Never expands scope on its own."
           ],
@@ -1319,6 +1319,7 @@
           "rationale": "A site declares an app so that the app may open its links or use its saved sign-ins, and the platform only honors the declaration when the app declares the site back, so a site lists only apps its owner publishes. Two domains declaring the same app serve one publisher.",
           "guards": [
             "Only the files of the organization's own hosts are read, and only from their default HTTPS origin.",
+            "A host that is an alias (CNAME) into another registered domain, such as a SaaS platform's vanity name, serves the platform's file, not the organization's, and is skipped.",
             "An app declared by more than 25 registered domains is treated as a platform's, not an owner's, and skipped."
           ],
           "counter_indications": [
@@ -1347,6 +1348,7 @@
           "rationale": "The signing certificate and the team ID belong to the developer account that publishes the apps, so domains declaring different apps from one account usually belong to the same publisher. It is supporting because an agency can publish its clients' apps from its own account.",
           "guards": [
             "Only the files of the organization's own hosts are read, and only from their default HTTPS origin.",
+            "A host that is an alias (CNAME) into another registered domain, such as a SaaS platform's vanity name, serves the platform's file, not the organization's, and is skipped.",
             "A certificate or team ID declared by more than 25 registered domains is skipped."
           ],
           "counter_indications": [
