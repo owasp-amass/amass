@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/owasp-amass/amass/v5/internal/fingerprint"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 )
@@ -23,11 +24,15 @@ type productFingerprint struct {
 	Vendor       string   `json:"vendor"`
 	Header       string   `json:"header,omitempty"`
 	Banner       bool     `json:"banner,omitempty"`
+	Title        bool     `json:"title,omitempty"`
 	ServiceTypes []string `json:"service_types,omitempty"`
 	Pattern      string   `json:"pattern"`
 	Version      int      `json:"version"`
-	Source       string   `json:"source"`
-	re           *regexp.Regexp
+	// Exposure is the exposure.json class the product's web interface
+	// falls in, when it is a console.
+	Exposure string `json:"exposure,omitempty"`
+	Source   string `json:"source"`
+	re       *regexp.Regexp
 }
 
 type productFingerprints struct {
@@ -41,8 +46,8 @@ func (c productFingerprints) validate() error {
 		switch {
 		case f.Product == "" || !strings.HasPrefix(f.Source, "https://"):
 			return fmt.Errorf("fingerprint %d: product and a documentation source are required", i)
-		case (f.Header == "") == !f.Banner:
-			return fmt.Errorf("fingerprint %s: set exactly one of header or banner", f.Product)
+		case matchers(f) != 1:
+			return fmt.Errorf("fingerprint %s: set exactly one of header, banner or title", f.Product)
 		case f.Banner && len(f.ServiceTypes) == 0:
 			return fmt.Errorf("fingerprint %s: a banner fingerprint names its service_types", f.Product)
 		}
@@ -60,6 +65,18 @@ func (c productFingerprints) validate() error {
 	}
 
 	return nil
+}
+
+// matchers counts what a fingerprint matches: a header, the banner or the
+// page title.
+func matchers(f productFingerprint) int {
+	n := 0
+	for _, set := range []bool{f.Header != "", f.Banner, f.Title} {
+		if set {
+			n++
+		}
+	}
+	return n
 }
 
 var loadProductFingerprints = sync.OnceValue(func() productFingerprints {
@@ -84,6 +101,8 @@ type IdentifiedProduct struct {
 	// Source is the documentation the fingerprint cites.
 	Evidence string `json:"evidence"`
 	Source   string `json:"source"`
+	// Exposure is the exposure class of the product's web interface.
+	Exposure string `json:"exposure,omitempty"`
 	// Distribution is the Linux distribution the same header or banner
 	// names, whose data Family applies, and Package the distribution's
 	// package version when the banner gives its revision.
@@ -128,6 +147,7 @@ func identifyProducts(svc graph.Asset) []IdentifiedProduct {
 	}
 
 	banner := strings.TrimSpace(strings.SplitN(f.Output, "\n", 2)[0])
+	title := fingerprint.PageTitle(f.Output)
 
 	var out []IdentifiedProduct
 	seen := map[string]bool{}
@@ -137,7 +157,8 @@ func identifyProducts(svc graph.Asset) []IdentifiedProduct {
 			return
 		}
 
-		p := IdentifiedProduct{Product: fp.Product, Vendor: fp.Vendor, Evidence: value, Source: fp.Source}
+		p := IdentifiedProduct{Product: fp.Product, Vendor: fp.Vendor, Evidence: value, Source: fp.Source,
+			Exposure: fp.Exposure}
 		if fp.Version > 0 {
 			p.Version = m[fp.Version]
 		}
@@ -176,6 +197,8 @@ func identifyProducts(svc graph.Asset) []IdentifiedProduct {
 			}
 		case fp.Banner && banner != "" && slices.Contains(fp.ServiceTypes, f.Type):
 			add(fp, banner)
+		case fp.Title && title != "":
+			add(fp, title)
 		}
 	}
 

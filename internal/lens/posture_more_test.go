@@ -44,6 +44,12 @@ func TestFindExposure(t *testing.T) {
 	content["output"] = "<html><head><title>Sign in to your account</title></head><body>Please sign in.</body></html>"
 	svcWeb.Content = content
 	g.Assets["svc-web"] = svcWeb
+	// A web service whose stored page is a monitoring console.
+	g.Assets["svc-grafana"] = graph.Asset{ID: "svc-grafana", Type: "Service", Key: "svc-grafana",
+		Content: map[string]any{"unique_id": "svc-grafana", "service_type": "web-service",
+			"output": "<html><head><title>Grafana</title></head><body></body></html>"}}
+	g.Links = append(g.Links, graph.Relation{ID: "portal-grafana", FromID: "portal.owasp.org", ToID: "svc-grafana",
+		Label: "port", Type: "PortRelation", Content: map[string]any{"port_number": 443, "protocol": "TCP"}})
 	g.EvidenceByID["portal.owasp.org"] = append(g.EvidenceByID["portal.owasp.org"],
 		graphtest.TXTRecord("heritage=external-dns,external-dns/owner=prod,external-dns/resource=ingress/hr/portal"))
 	secret := "https://ops:hunter2@files.owasp.org/share"
@@ -116,6 +122,9 @@ func TestFindExposure(t *testing.T) {
 				`"Sign in to your account"`)
 		}) {
 		t.Errorf("login pages = %+v (want the URL and the titled service)", c)
+	}
+	if c := classes["monitoring"]; c.Count != 1 || !strings.Contains(c.Examples[0], `Grafana: "Grafana"`) {
+		t.Errorf("monitoring consoles = %+v", c)
 	}
 	if c := classes["url_credentials"]; c.Count != 1 || strings.Contains(r.Text(), "hunter2") ||
 		!strings.Contains(c.Examples[0], "ops:xxxxx@files.owasp.org") {

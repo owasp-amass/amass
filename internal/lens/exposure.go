@@ -166,7 +166,12 @@ func FindExposure(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 	}
 	for _, svc := range services.Services {
 		label := serviceLabel(svc)
-		i := classOfService(rules, svc)
+		i, product := classOfProduct(rules, svc)
+		if i >= 0 {
+			label += " (" + product + ")"
+		} else {
+			i = classOfService(rules, svc)
+		}
 		if i < 0 {
 			var title string
 			i, title = s.classOfTitle(rules, svc.Service)
@@ -294,6 +299,21 @@ func reputationListed(ctx context.Context, g graph.Graph, owned map[string]graph
 		}
 	}
 	return nil
+}
+
+// classOfProduct returns the index of the class of the first product
+// identified on a service whose web interface has an exposure class, with
+// the product and what identified it, or -1.
+func classOfProduct(rules exposureRules, svc ExposedService) (int, string) {
+	for _, p := range svc.Identified {
+		if p.Exposure == "" {
+			continue
+		}
+		if i := slices.IndexFunc(rules.Classes, func(c exposureClassRule) bool { return c.Name == p.Exposure }); i >= 0 {
+			return i, fmt.Sprintf("%s: %q", p.Product, p.Evidence)
+		}
+	}
+	return -1, ""
 }
 
 // classOfService returns the index of the first class a service falls in,

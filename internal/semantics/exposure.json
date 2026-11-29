@@ -1,6 +1,6 @@
 {
   "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
-  "_about": "How the exposure lens groups what a footprint exposes to the internet. It reads the services the services lens finds and the URLs of the footprint, and puts each in the first class whose ports (the port numbers the IANA registry assigns the protocol), service_types, title_patterns (regular expressions over the page title the lens extracts from the page body the probe stored for the service), url_fields (URL content fields that are not empty, such as a password written into the URL), url_patterns (regular expressions over the URL) or txt_patterns (regular expressions over the DNS TXT records stored for a controlled name, read only when a class has them) match. A URL is always shown with any password in it masked. Each class says why reaching it from the internet matters. Services on unusual ports, certificates that expired or were self-issued, and software in release lines its maker no longer supports (software_lifecycle.json) are reported from the services lens as well. Add classes and values here, not in Go code.",
+  "_about": "How the exposure lens groups what a footprint exposes to the internet. It reads the services the services lens finds and the URLs of the footprint, and puts each in the first class whose ports (the port numbers the IANA registry assigns the protocol), service_types, title_patterns (regular expressions over the page title the lens extracts from the page body the probe stored for the service), url_fields (URL content fields that are not empty, such as a password written into the URL), url_patterns (regular expressions over the URL) or txt_patterns (regular expressions over the DNS TXT records stored for a controlled name, read only when a class has them) match. A service whose software product_fingerprints.json identifies with an exposure class is put in that class first, named by the product, so a known console is reported where it belongs; title_patterns catch the rest. A URL is always shown with any password in it masked. Each class says why reaching it from the internet matters. Services on unusual ports, certificates that expired or were self-issued, and software in release lines its maker no longer supports (software_lifecycle.json) are reported from the services lens as well. Add classes and values here, not in Go code.",
   "port_source": "https://www.iana.org/assignments/service-names-port-numbers",
   "url_types": ["URL"],
   "url_field": "url",
@@ -47,12 +47,36 @@
       "source": "https://kubernetes-sigs.github.io/external-dns/latest/docs/registry/txt/"
     },
     {
+      "name": "ci_cd",
+      "title": "Build and deployment systems",
+      "rationale": "build and deployment systems hold source code, secrets and the keys to production, so a reachable one is a direct path into both"
+    },
+    {
+      "name": "monitoring",
+      "title": "Monitoring and logging consoles",
+      "rationale": "dashboards and log consoles disclose hosts, internal names and data, and often run queries against the systems they watch"
+    },
+    {
+      "name": "network_gateways",
+      "title": "Network devices and VPN gateways",
+      "rationale": "firewall, router and VPN logins and management pages are among the most attacked systems on the internet; keep management off the internet and patch them promptly"
+    },
+    {
+      "name": "webmail",
+      "title": "Webmail",
+      "rationale": "webmail logins are targeted by password spraying and phishing, and give access to the mailboxes behind them"
+    },
+    {
+      "name": "hosting_panels",
+      "title": "Hosting control panels",
+      "rationale": "server and hosting control panels give control of the sites, databases and accounts on the server behind them"
+    },
+    {
       "name": "login_pages",
       "title": "Login and administration pages",
       "url_patterns": ["(?i)/(admin|administrator|wp-admin|wp-login\\.php|phpmyadmin|login|signin|sso|manager/html|console|jenkins|webmail|owa)(/|\\?|$)"],
       "title_patterns": [
-        "(?i)\\b(sign[ -]?in|log[ -]?in|log[ -]?on|single sign[ -]?on|sso|authentication|admin|administration|administrator|control panel|management console|webmail|outlook web app|remote desktop|vpn)\\b",
-        "(?i)\\b(phpmyadmin|jenkins|grafana|kibana|globalprotect|citrix gateway|netscaler gateway|pulse secure|fortigate|cpanel|plesk|webmin|roundcube|zimbra)\\b"
+        "(?i)\\b(sign[ -]?in|log[ -]?in|log[ -]?on|single sign[ -]?on|sso|authentication|admin|administration|administrator|control panel|management console|webmail|outlook web app|remote desktop|vpn)\\b"
       ],
       "rationale": "login and administration pages, found by their path or page title, are targeted by credential stuffing and are often left unprotected by mistake"
     }

@@ -311,6 +311,182 @@
     {
       "product": "Next.js",
       "reason": "its header carries no version"
+    },
+    {
+      "product": "phpMyAdmin",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "Adminer",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "pgAdmin",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "RabbitMQ management UI",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "Apache Solr",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "Portainer",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "Kubernetes Dashboard",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "Rancher",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "Proxmox Virtual Environment",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "Traefik",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "MinIO Console",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "Keycloak",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "Jenkins",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "GitLab",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "TeamCity",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "Argo CD",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "GoCD",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "SonarQube",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "Gitea",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "Grafana",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "Kibana",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "Zabbix",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "Nagios",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "Netdata",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "Graylog",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "FortiGate",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "GlobalProtect",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "NetScaler Gateway",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "Ivanti Connect Secure",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "SonicWall",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "pfSense",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "OPNsense",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "RouterOS",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "UniFi",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "BIG-IP",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "Roundcube",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "Zimbra",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "Outlook on the web",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "SquirrelMail",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "cPanel",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "Plesk",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "Webmin",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "DirectAdmin",
+      "reason": "it is identified by its page title, which gives no version"
+    },
+    {
+      "product": "ISPConfig",
+      "reason": "it is identified by its page title, which gives no version"
     }
   ]
 }

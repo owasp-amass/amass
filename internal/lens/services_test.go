@@ -147,6 +147,9 @@ func TestIdentifyProducts(t *testing.T) {
 		// A banner fingerprint reads only its service types.
 		{svc("web-service", "SSH-2.0-OpenSSH_9.6p1", nil), ""},
 		{svc("web-service", "", map[string]any{"Server": []any{"cloudflare"}}), ""},
+		// A console is named by the page title its stored page gives.
+		{svc("web-service", "<html><head><title>Sign in [Jenkins]</title></head></html>", nil), "Jenkins"},
+		{svc("web-service", "<title>How we monitor with dashboards</title>", nil), ""},
 	} {
 		var got []string
 		for _, p := range identifyProducts(c.svc) {
@@ -169,6 +172,21 @@ func TestProductFingerprintCatalog(t *testing.T) {
 	}
 	if len(loadProductFingerprints().Fingerprints) == 0 {
 		t.Error("the catalog is empty")
+	}
+	both := productFingerprints{Fingerprints: []productFingerprint{{Product: "x", Header: "server", Title: true,
+		Pattern: "x", Source: "https://example.com"}}}
+	if err := both.validate(); err == nil {
+		t.Error("a fingerprint matching a header and the title was accepted")
+	}
+	// every console's exposure is a class the exposure lens has
+	classes := map[string]bool{}
+	for _, c := range loadExposureRules().Classes {
+		classes[c.Name] = true
+	}
+	for _, f := range loadProductFingerprints().Fingerprints {
+		if f.Exposure != "" && !classes[f.Exposure] {
+			t.Errorf("%s names the exposure class %q, which exposure.json lacks", f.Product, f.Exposure)
+		}
 	}
 }
 

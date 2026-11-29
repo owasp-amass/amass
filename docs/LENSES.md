@@ -210,11 +210,14 @@ organization controls (the same footprint the vendors lens walks): where each
 listens, its type, the software its response headers name (such as
 `server: nginx/1.18.0`), the certificates it presented and any products stored
 for it. It also identifies the software a service runs from its stored
-headers and banners (`nginx 1.24.0`, `OpenSSH 9.6p1`, `Exim 4.97`) by the fingerprints in
+headers and banners (`nginx 1.24.0`, `OpenSSH 9.6p1`, `Exim 4.97`), and
+consoles from the page title of a web service's stored page (`Jenkins`,
+`Grafana`, `GlobalProtect`), by the fingerprints in
 `internal/semantics/product_fingerprints.json`, each citing the
-documentation that describes what the software sends, and counts the services
-per product and version. Identification is computed when asked and never
-written: the header or banner is the evidence, and software can hide or fake
+documentation that describes what the software sends or names its web
+interface, and counts the services per product and version. Identification
+is computed when asked and never written: the header, banner or title is the
+evidence, and software can hide or fake
 it. It reports first what stands out: services on ports their type does not
 usually use, and certificates that have expired, expire within 30 days or were
 issued by their own subject. Services are what the HTTP, SSH and banner probes
@@ -666,8 +669,10 @@ amass lens exposure -d owasp.org
 ```
 
 Groups what the domain or organization exposes into classes that deserve
-attention: remote access and shells (SSH, RDP, Telnet, VNC), databases,
-file sharing, infrastructure management interfaces, URLs with a password
+attention: remote access and shells (SSH, RDP, Telnet, VNC), databases and
+their web consoles, file sharing, infrastructure management interfaces,
+build and deployment systems, monitoring and logging consoles, network
+devices and VPN gateways, webmail, hosting control panels, URLs with a password
 written into them (shown masked), login and administration pages (found by
 URL path or by the page title a probe stored for a web service), TXT
 records that disclose internal details (Kubernetes ExternalDNS ownership
@@ -675,8 +680,11 @@ records), services on unusual ports, services with expired or self-issued
 certificates, and software in a release line its maker no longer supports
 (`internal/semantics/software_lifecycle.json`, each line citing the maker's
 lifecycle page).
-Each class says why it matters and lists examples. The classes, ports, URL,
-title and TXT patterns are in `internal/semantics/exposure.json`.
+Each class says why it matters and lists examples. A console the services
+lens identifies (a fingerprint with an `exposure` class) goes in that class
+first, named by the product and the title that identified it; the generic
+login title patterns catch the rest. The classes, ports, URL, title and TXT
+patterns are in `internal/semantics/exposure.json`.
 
 ## Attack surface report
 

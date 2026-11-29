@@ -127,6 +127,36 @@
     },
     {
       "lens": "exposure",
+      "kind": "ci_cd",
+      "title": "Build and deployment systems reachable from the internet",
+      "priority": 2
+    },
+    {
+      "lens": "exposure",
+      "kind": "network_gateways",
+      "title": "Network devices and VPN gateways",
+      "priority": 2
+    },
+    {
+      "lens": "exposure",
+      "kind": "hosting_panels",
+      "title": "Hosting control panels",
+      "priority": 3
+    },
+    {
+      "lens": "exposure",
+      "kind": "monitoring",
+      "title": "Monitoring and logging consoles",
+      "priority": 3
+    },
+    {
+      "lens": "exposure",
+      "kind": "webmail",
+      "title": "Webmail",
+      "priority": 3
+    },
+    {
+      "lens": "exposure",
       "kind": "management",
       "title": "Infrastructure management interfaces",
       "priority": 3
