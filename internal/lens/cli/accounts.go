@@ -65,17 +65,32 @@ func approveAccount(ctx context.Context, repo review.AccountApplier, j *review.J
 		return err
 	}
 
-	edgeID, err := review.ApplyAccount(ctx, repo, p)
+	o, err := review.ApplyAccount(ctx, repo, p)
 	if err != nil {
 		return err
 	}
-	if err := j.RecordAccount(review.AccountOutcome{ProposalID: id, Status: review.ProposalApplied,
-		Reviewer: reviewer, EdgeID: edgeID}); err != nil {
-		return fmt.Errorf("account %s was written but the journal was not updated: %w", edgeID, err)
+	o.ProposalID, o.Status, o.Reviewer = id, review.ProposalApplied, reviewer
+	if err := j.RecordAccount(o); err != nil {
+		return fmt.Errorf("account %s was written but the journal was not updated: %w", o.EdgeID, err)
 	}
 
 	_, err = fmt.Fprintf(out, "Recorded %s account %q for %s as edge %s. Undo with "+
-		"`amass review retract -proposal %s`.\n", p.Platform, p.Handle, p.Owner, edgeID, id)
+		"`amass review retract -proposal %s`.\n", p.Platform, p.Handle, p.Owner, o.EdgeID, id)
+	return err
+}
+
+// rejectAccount records a reviewer's rejection of an account proposal;
+// nothing is written to the Asset Database, and a rejected lead stays a lead.
+func rejectAccount(j *review.Journal, id, reviewer string, out io.Writer) error {
+	p, err := j.PendingAccount(id)
+	if err != nil {
+		return err
+	}
+	if err := j.RecordAccount(review.AccountOutcome{ProposalID: id, Status: review.ProposalRejected,
+		Reviewer: reviewer}); err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(out, "Rejected the %s account %q for %s.\n", p.Platform, p.Handle, p.Owner)
 	return err
 }
 
@@ -87,13 +102,20 @@ func retractAccount(ctx context.Context, d review.AccountDeleter, j *review.Jour
 		return errors.New("-journal required")
 	}
 
-	p, edgeID, err := j.AppliedAccount(id)
+	p, applied, err := j.AppliedAccount(id)
 	if err != nil {
 		return err
 	}
+	edgeID := applied.EdgeID
 	if edgeID != "" {
 		if err := d.DeleteEdge(ctx, edgeID); err != nil {
 			return fmt.Errorf("delete edge %s: %w", edgeID, err)
+		}
+	}
+	// a lead approved is a lead again
+	for _, tag := range applied.TagIDs {
+		if err := d.DeleteEntityTag(ctx, tag); err != nil {
+			return fmt.Errorf("delete property %s: %w", tag, err)
 		}
 	}
 	if err := j.RecordAccount(review.AccountOutcome{ProposalID: id, Status: review.ProposalRetracted,

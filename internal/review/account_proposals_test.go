@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/owasp-amass/amass/v5/internal/lens"
@@ -118,8 +119,9 @@ func (f *fakeApplier) CreateEdge(_ context.Context, e *dbt.Edge) (*dbt.Edge, err
 	return e, nil
 }
 
-func (f *fakeApplier) CreateEntityProperty(_ context.Context, _ *dbt.Entity, _ oam.Property) (*dbt.EntityTag, error) {
-	return &dbt.EntityTag{}, nil
+func (f *fakeApplier) CreateEntityProperty(_ context.Context, _ *dbt.Entity, p oam.Property) (*dbt.EntityTag, error) {
+	f.n++
+	return &dbt.EntityTag{ID: fmt.Sprintf("tag-%d", f.n), Property: p}, nil
 }
 
 func (f *fakeApplier) CreateEdgeProperty(_ context.Context, _ *dbt.Edge, _ oam.Property) (*dbt.EdgeTag, error) {
@@ -131,16 +133,21 @@ func (f *fakeApplier) DeleteEdge(_ context.Context, id string) error {
 	return nil
 }
 
+func (f *fakeApplier) DeleteEntityTag(_ context.Context, id string) error {
+	f.deleted[id] = true
+	return nil
+}
+
 func TestApplyAccount(t *testing.T) {
 	w := newFakeApplier()
 	p := AccountProposal{ID: "acct-1", Owner: "OWASP Foundation", OwnerID: "org-1", Platform: "GitHub",
 		AccountType: "code", Handle: "owasp", EvidenceURL: "https://github.com/owasp", Confidence: 90}
 
-	edgeID, err := ApplyAccount(context.Background(), w, p)
+	o, err := ApplyAccount(context.Background(), w, p)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if edgeID == "" || len(w.assets) != 1 || len(w.edges) != 1 {
+	if o.EdgeID == "" || len(o.TagIDs) != 0 || len(w.assets) != 1 || len(w.edges) != 1 {
 		t.Fatalf("apply did not create the account and edge: assets=%d edges=%d", len(w.assets), len(w.edges))
 	}
 	var acct *oamacct.Account
@@ -172,9 +179,9 @@ func TestAccountLifecycle(t *testing.T) {
 	if _, err := j.PendingAccount(p.ID); err == nil {
 		t.Error("an applied proposal should not be pending")
 	}
-	ap, edge, err := j.AppliedAccount(p.ID)
-	if err != nil || edge != "edge-9" || ap.Platform != "GitHub" {
-		t.Errorf("applied = %+v edge=%q err=%v", ap, edge, err)
+	ap, applied, err := j.AppliedAccount(p.ID)
+	if err != nil || applied.EdgeID != "edge-9" || ap.Platform != "GitHub" {
+		t.Errorf("applied = %+v outcome=%+v err=%v", ap, applied, err)
 	}
 
 	// Retraction is recorded and clears the applied state.
@@ -186,13 +193,62 @@ func TestAccountLifecycle(t *testing.T) {
 	}
 }
 
-// Accounts a collector stored, leads included, are not proposed.
-func TestAccountProposalsSkipStored(t *testing.T) {
+// Accounts a collector verified are not proposed; an organization's lead
+// is, with the main model's judgment as advice, unless the rules left it a
+// lead. People's leads are not the organization's.
+func TestAccountProposalsOfStoredAccounts(t *testing.T) {
 	r := sampleAccountsReport()
 	r.Accounts = append(r.Accounts,
 		lens.AccountEntry{Platform: "Keybase", Type: "social", Handle: "owasp", AccountID: "a1", Status: lens.AccountVerified},
-		lens.AccountEntry{Platform: "Mastodon", Type: "social", Handle: "owasp", AccountID: "a2", Status: lens.AccountLead})
-	if ps := AccountProposals(r); len(ps) != 2 {
-		t.Errorf("proposals = %+v", ps)
+		lens.AccountEntry{Platform: "Mastodon", Type: "social", Handle: "owasp", AccountID: "a2", Status: lens.AccountLead,
+			Seed: "organization", Relevance: "unclear by model test at 60: the bio names no place"},
+		lens.AccountEntry{Platform: "Telegram", Type: "social", Handle: "owasp", AccountID: "a3", Status: lens.AccountLead,
+			Seed: "organization", Relevance: LeadLeftByRule + ": nothing in common with the scope"},
+		lens.AccountEntry{Platform: "DEV", Type: "social", Handle: "jsmith", AccountID: "a4", Status: lens.AccountLead,
+			Seed: "person"})
+	ps := AccountProposals(r)
+	if len(ps) != 3 {
+		t.Fatalf("proposals = %+v", ps)
+	}
+	if lead := ps[2]; lead.AccountID != "a2" || !strings.Contains(lead.Advice, "unclear") {
+		t.Errorf("the lead's proposal = %+v", lead)
+	}
+}
+
+// Approving a lead links its stored Account and verifies it; the outcome
+// keeps what it added, so a retraction makes it a lead again.
+func TestApplyLeadAccount(t *testing.T) {
+	w := newFakeApplier()
+	p := AccountProposal{ID: "acct-2", Owner: "OWASP Foundation", OwnerID: "org-1", Platform: "Mastodon",
+		Handle: "owasp", AccountID: "a2", Confidence: 90}
+	o, err := ApplyAccount(context.Background(), w, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.EdgeID == "" || len(o.TagIDs) != 2 || len(w.assets) != 0 {
+		t.Errorf("outcome = %+v, assets created %d", o, len(w.assets))
+	}
+	if e := w.edges[o.EdgeID]; e == nil || e.ToEntity.ID != "a2" {
+		t.Errorf("the edge = %+v", e)
+	}
+}
+
+// Account proposals are listed and can be rejected.
+func TestAccountEntries(t *testing.T) {
+	j := &Journal{Path: filepath.Join(t.TempDir(), "review.jsonl")}
+	ps := AccountProposals(sampleAccountsReport())
+	if _, err := j.SubmitAccounts(ps); err != nil {
+		t.Fatal(err)
+	}
+	if err := j.RecordAccount(AccountOutcome{ProposalID: ps[1].ID, Status: ProposalRejected, Reviewer: "jeff"}); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := j.AccountEntries()
+	if err != nil || len(entries) != 2 {
+		t.Fatalf("entries = %+v, %v", entries, err)
+	}
+	text := FormatAccountEntries(entries)
+	if !strings.Contains(text, "REJECTED") || !strings.Contains(text, strings.ToUpper(ProposalPending)) {
+		t.Errorf("listing = %s", text)
 	}
 }

@@ -184,6 +184,9 @@ func rejectProposal(j *review.Journal, id, reviewer string, out io.Writer) error
 	if review.IsNameKindProposal(id) {
 		return rejectNameKind(j, id, reviewer, false, out)
 	}
+	if isAccountProposal(id) {
+		return rejectAccount(j, id, reviewer, out)
+	}
 
 	if _, err := pendingProposal(j, id, reviewer); err != nil {
 		return err

@@ -201,6 +201,18 @@ var proposalKinds = []proposalKind{
 				return r
 			}, review.FormatNameKindEntries)
 		}},
+	{name: "account", key: "accounts", heading: "Platform accounts",
+		pending: [2]string{"platform account", "platform accounts"},
+		read: func(j *review.Journal) (kindRecords, error) {
+			return readRecords(j.AccountEntries, func(e review.AccountEntry) record {
+				r := record{id: e.Proposal.ID, status: e.Status, created: e.Proposal.CreatedAt,
+					entities: []string{e.Proposal.OwnerID, e.Proposal.AccountID}}
+				if e.Outcome != nil {
+					r.reviewer, r.decided = e.Outcome.Reviewer, e.Outcome.At
+				}
+				return r
+			}, review.FormatAccountEntries)
+		}},
 	{name: "scope_expansion", key: "scope_expansions", heading: "Scope expansions",
 		pending: [2]string{"scope expansion", "scope expansions"},
 		applied: [2]string{"scope expansion", "scope expansions"},

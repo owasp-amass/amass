@@ -129,7 +129,9 @@ as `verified_confidence`.
   asking again.
 - The accounts lens (`internal/lens/accounts_stored.go`) lists these with the
   accounts it derives from profile URLs. It shows leads apart, keeps them out of
-  the platform counts, and proposes neither leads nor stored accounts for review.
+  the platform counts. Run through `amass review accounts`, it proposes the
+  organization's leads for review, with the model's judgment as advice
+  (`docs/LENSES.md`); verified accounts and people's leads aren't proposed.
 - The source's confidence is 80 for a verified profile and 30 for a lead.
 - A verified profile is linked from its owner with `account`:
   - organization seeds: the organization that controls the domain;
@@ -167,9 +169,10 @@ configured and attribution isn't `off`, set in `setupMainModel`):
 - **Recorded:** `relevance`, `relevance_by`, `relevance_confidence`,
   `relevance_reason` and `relevance_cites` (the cited facts) on the account.
   The accounts lens shows the judgment on each lead it leaves a lead.
-- Not yet: review proposals for leads, and an `account_relevance` classifier
-  kind trained on people's decisions, with the model's stored answers as the
-  first data.
+- An organization's leads become review proposals through `amass review
+  accounts` (`docs/LENSES.md`), with this judgment as their advice. Not yet: an
+  `account_relevance` classifier kind trained on people's decisions on them,
+  with the model's stored answers as the first data.
 
 **Adding a platform.** Add an entry or a `check` block to
 `account_platforms.json`, citing the platform's documentation for the address

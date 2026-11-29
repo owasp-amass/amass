@@ -377,6 +377,19 @@ Account`), tagged `amass-ai` and reversible with `amass review retract`. So a
 computed conclusion becomes a stored observation only after a human accepts
 it (the compute → review → store path), never as a silent write.
 
+The same run proposes the organization's leads: profiles the username
+collector stored under one of its handles that nothing ties to the scope by
+rule (`review.leadProposal`). The proposal carries the stored Account
+(`account_id`) and what the main model judged of it (`advice`). Approving
+links the Account from the organization and adds `verified: true` and
+`verified_by: review`; the outcome keeps those tags' IDs (`tag_ids`), and a
+retraction removes the edge and the tags, so the account is a lead again.
+People's leads, verified accounts and leads the rules left without asking
+the model (`review.LeadLeftByRule`) aren't proposed. Account proposals are
+listed under "Platform accounts" in `amass review proposals` and can be
+rejected; a rejected lead stays a lead. People's decisions on leads are the
+labels a future `account_relevance` classifier kind will learn from.
+
 ## Funding
 
 ```bash

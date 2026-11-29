@@ -12,10 +12,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"sort"
 	"strings"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/internal/lens"
+	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamacct "github.com/owasp-amass/open-asset-model/account"
@@ -23,11 +25,12 @@ import (
 )
 
 // AccountProposal is a reviewed-before-written proposal to record a platform
-// account an organization controls, computed by the accounts lens from a
-// stored profile URL (the evidence). It is the bridge from a computed
-// conclusion to a stored observation: the account becomes an Account asset
-// only when a reviewer accepts the proposal (ai-design-principles.md,
-// principle 9).
+// account an organization controls: one the accounts lens computed from a
+// stored profile URL (the evidence), which becomes an Account asset only
+// when a reviewer accepts the proposal (ai-design-principles.md, principle
+// 9), or a lead the username collector stored (AccountID), a profile that
+// only shares a handle from the organization's footprint, which accepting
+// verifies and links to the organization.
 type AccountProposal struct {
 	ID          string `json:"id"`
 	Owner       string `json:"owner"`
@@ -42,16 +45,23 @@ type AccountProposal struct {
 	Confidence  int       `json:"confidence"`
 	Status      string    `json:"status"`
 	CreatedAt   time.Time `json:"created_at"`
+	// AccountID is the stored Account of a lead; Advice is what the main
+	// model judged of it, when it was asked (lens.AccountEntry.Relevance).
+	AccountID string `json:"account_id,omitempty"`
+	Advice    string `json:"advice,omitempty"`
 }
 
 // AccountOutcome records a reviewer's decision on an account proposal, and the
 // stored edge it created when applied.
 type AccountOutcome struct {
-	ProposalID string    `json:"proposal_id"`
-	Status     string    `json:"status"`
-	Reviewer   string    `json:"reviewer"`
-	EdgeID     string    `json:"edge_id,omitempty"`
-	At         time.Time `json:"at"`
+	ProposalID string `json:"proposal_id"`
+	Status     string `json:"status"`
+	Reviewer   string `json:"reviewer"`
+	EdgeID     string `json:"edge_id,omitempty"`
+	// TagIDs are the properties applying a lead added to its Account
+	// (verified by review), which a retraction removes.
+	TagIDs []string  `json:"tag_ids,omitempty"`
+	At     time.Time `json:"at"`
 }
 
 // AccountProposalID is a stable identifier for an organization's account on a
@@ -61,11 +71,14 @@ func AccountProposalID(ownerID, platform, handle string) string {
 	return "acct-" + hex.EncodeToString(sum[:8])
 }
 
-// AccountProposals turns an accounts-lens report into proposals: one per
-// account recognized from a catalogued platform URL, attributed to the
-// subject's owning organization. Accounts a collector already stored are
-// observations, not conclusions to review, and leads and people's accounts
-// are not the organization's, so none of those is proposed.
+// AccountProposals turns an accounts-lens report into proposals, attributed
+// to the subject's owning organization: one per account recognized from a
+// catalogued platform URL, and one per lead the username collector stored
+// under one of the organization's handles, with what the main model judged
+// of it as advice. Accounts a collector verified are observations, not
+// conclusions to review; people's accounts and leads are not the
+// organization's; and a lead with nothing in common with the scope is left
+// by rule, so none of those is proposed.
 func AccountProposals(r lens.AccountsReport) []AccountProposal {
 	if r.OwnerID == "" {
 		return nil
@@ -74,7 +87,13 @@ func AccountProposals(r lens.AccountsReport) []AccountProposal {
 	var out []AccountProposal
 	now := time.Now().UTC()
 	for _, a := range r.Accounts {
-		if a.Platform == "" || a.Handle == "" || a.AccountID != "" {
+		if a.Platform == "" || a.Handle == "" {
+			continue
+		}
+		if a.AccountID != "" {
+			if p, ok := leadProposal(r, a, now); ok {
+				out = append(out, p)
+			}
 			continue
 		}
 		out = append(out, AccountProposal{
@@ -94,6 +113,23 @@ func AccountProposals(r lens.AccountsReport) []AccountProposal {
 
 	return out
 }
+
+// leadProposal proposes a stored lead under one of the organization's
+// handles that something may tie to the scope.
+func leadProposal(r lens.AccountsReport, a lens.AccountEntry, now time.Time) (AccountProposal, bool) {
+	if a.Status != lens.AccountLead || (a.Seed != "" && a.Seed != semantics.SeedOrganization) ||
+		strings.HasPrefix(a.Relevance, LeadLeftByRule) {
+		return AccountProposal{}, false
+	}
+	return AccountProposal{ID: AccountProposalID(r.OwnerID, a.Platform, a.Handle), Owner: r.Owner,
+		OwnerID: r.OwnerID, Platform: a.Platform, AccountType: a.Type, Handle: a.Handle, EvidenceURL: a.URL,
+		EvidenceID: a.URLID, Confidence: 90, Status: ProposalPending, CreatedAt: now, AccountID: a.AccountID,
+		Advice: a.Relevance}, true
+}
+
+// LeadLeftByRule begins the judgment of a lead the rules left a lead without
+// asking the main model: nothing in it has anything in common with the scope.
+const LeadLeftByRule = "unrelated by rule"
 
 // accountProposalIDs returns the IDs of the account proposals already in the
 // journal, so SubmitAccounts does not record a duplicate.
@@ -162,17 +198,20 @@ func (j *Journal) RecordAccount(o AccountOutcome) error {
 	return j.append("account_outcome", o)
 }
 
-// accountRecords returns the account proposals in the journal and the latest
-// status of each (proposed, applied, rejected or retracted).
-func (j *Journal) accountRecords() (map[string]AccountProposal, map[string]string, error) {
+// accountRecords returns the account proposals in the journal, the latest
+// status of each (proposed, applied, rejected or retracted) and the latest
+// decision on each.
+func (j *Journal) accountRecords() (map[string]AccountProposal, map[string]string, map[string]AccountOutcome,
+	error) {
 	proposals := map[string]AccountProposal{}
 	status := map[string]string{}
+	outcomes := map[string]AccountOutcome{}
 	hist, err := j.History()
 	if errors.Is(err, os.ErrNotExist) {
-		return proposals, status, nil
+		return proposals, status, outcomes, nil
 	}
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 
 	for _, raw := range hist {
@@ -194,6 +233,7 @@ func (j *Journal) accountRecords() (map[string]AccountProposal, map[string]strin
 			var o AccountOutcome
 			if json.Unmarshal(head.Data, &o) == nil && o.ProposalID != "" {
 				status[o.ProposalID] = o.Status
+				outcomes[o.ProposalID] = o
 			}
 		}
 	}
@@ -211,13 +251,74 @@ func (j *Journal) accountRecords() (map[string]AccountProposal, map[string]strin
 			created: p.CreatedAt, moved: moved})
 	}
 	markSuperseded(items, func(id, _ string, _ time.Time) { status[id] = ProposalSuperseded })
-	return proposals, status, nil
+	return proposals, status, outcomes, nil
+}
+
+// AccountEntry is an account proposal with its status and latest decision.
+type AccountEntry struct {
+	Proposal AccountProposal `json:"proposal"`
+	Status   string          `json:"status"`
+	Outcome  *AccountOutcome `json:"outcome,omitempty"`
+}
+
+// AccountEntries returns every account proposal in the journal, oldest
+// first, with its status and latest decision.
+func (j *Journal) AccountEntries() ([]AccountEntry, error) {
+	proposals, status, outcomes, err := j.accountRecords()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]AccountEntry, 0, len(proposals))
+	for id, p := range proposals {
+		e := AccountEntry{Proposal: p, Status: status[id]}
+		if o, ok := outcomes[id]; ok {
+			e.Outcome = &o
+		}
+		out = append(out, e)
+	}
+	sort.Slice(out, func(a, b int) bool {
+		if !out[a].Proposal.CreatedAt.Equal(out[b].Proposal.CreatedAt) {
+			return out[a].Proposal.CreatedAt.Before(out[b].Proposal.CreatedAt)
+		}
+		return out[a].Proposal.ID < out[b].Proposal.ID
+	})
+	return out, nil
+}
+
+// FormatAccountEntries describes account proposals for a reviewer.
+func FormatAccountEntries(entries []AccountEntry) string {
+	if len(entries) == 0 {
+		return "No account proposals in the journal.\n"
+	}
+
+	var b strings.Builder
+	for i, e := range entries {
+		if i > 0 {
+			b.WriteString("\n")
+		}
+		p := e.Proposal
+		fmt.Fprintf(&b, "%s  %s\n", p.ID, strings.ToUpper(e.Status))
+		if p.AccountID != "" {
+			fmt.Fprintf(&b, "  %s [%s]: the %s profile %q (%s) shares one of its handles; approving links it "+
+				"as the organization's\n", p.Owner, p.OwnerID, p.Platform, p.Handle, p.EvidenceURL)
+		} else {
+			fmt.Fprintf(&b, "  %s [%s]: record the %s account %q, from %s\n", p.Owner, p.OwnerID, p.Platform,
+				p.Handle, p.EvidenceURL)
+		}
+		if p.Advice != "" {
+			fmt.Fprintf(&b, "  - judged %s\n", p.Advice)
+		}
+		if o := e.Outcome; o != nil {
+			fmt.Fprintf(&b, "  %s by %s at %s\n", o.Status, o.Reviewer, o.At.Format(time.RFC3339))
+		}
+	}
+	return b.String()
 }
 
 // PendingAccount returns an account proposal that is recorded and still
 // awaiting a decision.
 func (j *Journal) PendingAccount(id string) (AccountProposal, error) {
-	proposals, status, err := j.accountRecords()
+	proposals, status, _, err := j.accountRecords()
 	if err != nil {
 		return AccountProposal{}, err
 	}
@@ -231,33 +332,18 @@ func (j *Journal) PendingAccount(id string) (AccountProposal, error) {
 	return p, nil
 }
 
-// AppliedAccount returns an applied account proposal and the edge it created.
-func (j *Journal) AppliedAccount(id string) (AccountProposal, string, error) {
-	proposals, status, err := j.accountRecords()
+// AppliedAccount returns an applied account proposal and the decision that
+// applied it, with the edge and properties it created.
+func (j *Journal) AppliedAccount(id string) (AccountProposal, AccountOutcome, error) {
+	proposals, status, outcomes, err := j.accountRecords()
 	if err != nil {
-		return AccountProposal{}, "", err
+		return AccountProposal{}, AccountOutcome{}, err
 	}
 	p, ok := proposals[id]
 	if !ok || status[id] != ProposalApplied {
-		return AccountProposal{}, "", fmt.Errorf("account proposal %s is not applied", id)
+		return AccountProposal{}, AccountOutcome{}, fmt.Errorf("account proposal %s is not applied", id)
 	}
-	// Find the edge id from the applying outcome.
-	hist, _ := j.History()
-	var edgeID string
-	for _, raw := range hist {
-		var head struct {
-			Kind string          `json:"kind"`
-			Data json.RawMessage `json:"data"`
-		}
-		if json.Unmarshal(raw, &head) != nil || head.Kind != "account_outcome" {
-			continue
-		}
-		var o AccountOutcome
-		if json.Unmarshal(head.Data, &o) == nil && o.ProposalID == id && o.Status == ProposalApplied {
-			edgeID = o.EdgeID
-		}
-	}
-	return p, edgeID, nil
+	return p, outcomes[id], nil
 }
 
 // AccountApplier writes the assets and relationships an accepted account
@@ -270,9 +356,11 @@ type AccountApplier interface {
 	CreateEdgeProperty(ctx context.Context, e *dbt.Edge, p oam.Property) (*dbt.EdgeTag, error)
 }
 
-// AccountDeleter removes the edge an applied account proposal created.
+// AccountDeleter removes the edge and properties an applied account proposal
+// created.
 type AccountDeleter interface {
 	DeleteEdge(ctx context.Context, id string) error
+	DeleteEntityTag(ctx context.Context, id string) error
 }
 
 // accountUniqueID is the stable key of a platform account, so the same
@@ -283,20 +371,37 @@ func accountUniqueID(p AccountProposal) string {
 
 // ApplyAccount records an accepted account proposal as an Account asset the
 // owning organization controls: Account plus an Organization -> account ->
-// Account relationship, both tagged amass-ai. It returns the relationship's
-// edge id.
-func ApplyAccount(ctx context.Context, w AccountApplier, p AccountProposal) (string, error) {
+// Account relationship, both tagged amass-ai. A lead's stored Account is
+// used, and marked verified by review. It returns the decision's record of
+// what it created: the relationship's edge and the properties it added.
+func ApplyAccount(ctx context.Context, w AccountApplier, p AccountProposal) (AccountOutcome, error) {
+	var o AccountOutcome
 	if p.OwnerID == "" || p.Handle == "" {
-		return "", errors.New("account proposal needs an owner and handle")
+		return o, errors.New("account proposal needs an owner and handle")
 	}
 	org, err := w.FindEntityById(ctx, p.OwnerID)
 	if err != nil || org == nil {
-		return "", fmt.Errorf("owner %s not found: %w", p.OwnerID, err)
+		return o, fmt.Errorf("owner %s not found: %w", p.OwnerID, err)
 	}
 
-	acct, err := w.CreateAsset(ctx, &oamacct.Account{ID: accountUniqueID(p), Type: p.AccountType, Username: p.Handle})
-	if err != nil || acct == nil {
-		return "", fmt.Errorf("create account %s: %w", accountUniqueID(p), err)
+	var acct *dbt.Entity
+	if p.AccountID != "" {
+		acct, err = w.FindEntityById(ctx, p.AccountID)
+		if err != nil || acct == nil {
+			return o, fmt.Errorf("account %s not found: %w", p.AccountID, err)
+		}
+		for name, value := range map[string]string{"verified": "true", "verified_by": "review"} {
+			if tag, err := w.CreateEntityProperty(ctx, acct, &oamgen.SimpleProperty{PropertyName: name,
+				PropertyValue: value}); err == nil && tag != nil {
+				o.TagIDs = append(o.TagIDs, tag.ID)
+			}
+		}
+	} else {
+		acct, err = w.CreateAsset(ctx, &oamacct.Account{ID: accountUniqueID(p), Type: p.AccountType,
+			Username: p.Handle})
+		if err != nil || acct == nil {
+			return o, fmt.Errorf("create account %s: %w", accountUniqueID(p), err)
+		}
 	}
 	_, _ = w.CreateEntityProperty(ctx, acct, &oamgen.SourceProperty{Source: InferenceSource, Confidence: p.Confidence})
 
@@ -306,9 +411,10 @@ func ApplyAccount(ctx context.Context, w AccountApplier, p AccountProposal) (str
 		ToEntity:   acct,
 	})
 	if err != nil || edge == nil {
-		return "", fmt.Errorf("link %s to account: %w", p.Owner, err)
+		return o, fmt.Errorf("link %s to account: %w", p.Owner, err)
 	}
 	_, _ = w.CreateEdgeProperty(ctx, edge, &oamgen.SourceProperty{Source: InferenceSource, Confidence: p.Confidence})
 
-	return edge.ID, nil
+	o.EdgeID = edge.ID
+	return o, nil
 }

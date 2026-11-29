@@ -26,6 +26,7 @@ type PendingSummary struct {
 	OrgNamed    int `json:"org_named"`
 	Relations   int `json:"relations"`
 	NameKinds   int `json:"name_kinds"`
+	Accounts    int `json:"accounts"`
 	Expansions  int `json:"scope_expansions"`
 	Total       int `json:"total"`
 }
@@ -83,6 +84,8 @@ func (s *PendingSummary) counter(key string) *int {
 		return &s.Relations
 	case "name_kinds":
 		return &s.NameKinds
+	case "accounts":
+		return &s.Accounts
 	case "scope_expansions":
 		return &s.Expansions
 	}
