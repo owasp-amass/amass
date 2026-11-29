@@ -30,6 +30,8 @@ const usage = "usage: amass secrets <set|list|delete|rotate|found|new-key> [flag
 	"  set <source> <field>     store a credential read from standard input (fields: apikey, secret, username, password)\n" +
 	"  list                     list the stored credentials, never their values\n" +
 	"  delete <source> [field]  delete a source's credential, or all of them without a field\n" +
+	"                           (set and delete act on the -set credential set, shared by default; list shows every\n" +
+	"                           set unless -set names one)\n" +
 	"  rotate                   re-encrypt every credential under a new key read from standard input\n" +
 	"  found <kind>:<hash>      print the value of a credential found exposed (an exposed_secret Identifier)\n" +
 	"  new-key                  print a new key for " + secrets.KeyEnv
@@ -52,8 +54,8 @@ var OpenStore = func(dir, configPath string, key *secrets.Key) (*secrets.Store, 
 	if store == nil {
 		_ = repo.Close()
 		return nil, nil, errors.New("this database keeps no secrets: the encrypted store needs a PostgreSQL or " +
-			"SQLite Asset Database; with Neo4j, give credentials in the data sources file or in " +
-			"AMASS_SECRET_<SOURCE>_<FIELD> environment variables")
+			"SQLite Asset Database; with Neo4j, give credentials in AMASS_SECRET_<SOURCE>_<FIELD> " +
+			"environment variables")
 	}
 
 	return store, func() { _ = repo.Close() }, nil
@@ -71,8 +73,10 @@ func CLIWorkflow(_ string, args []string) {
 func Run(in io.Reader, out, errout io.Writer, args []string, lookup func(string) (string, bool)) error {
 	fs := flag.NewFlagSet("secrets", flag.ContinueOnError)
 	fs.SetOutput(errout)
-	var dir, configPath, format string
+	var dir, configPath, format, set string
 	fs.StringVar(&dir, "dir", "", "Amass data directory")
+	fs.StringVar(&set, "set", "", "Credential set: set and delete use "+config.DefaultCredentialSet+
+		" without one, and list shows every set")
 	fs.StringVar(&configPath, "config", "", "Amass configuration file")
 	fs.StringVar(&format, "format", "text", "Output format of list: text or json")
 	// flags may come before the command, after it, or both
@@ -95,6 +99,13 @@ func Run(in io.Reader, out, errout io.Writer, args []string, lookup func(string)
 		}
 		_, err = fmt.Fprintln(out, k)
 		return err
+	}
+
+	if set != "" && !config.ValidCredentialSet(set) {
+		return fmt.Errorf("%q is not a credential set name (lower-case letters, digits, '-' and '_')", set)
+	}
+	if set != "" && (cmd == "rotate" || cmd == "found") {
+		return fmt.Errorf("amass secrets %s takes no -set: it acts on every set", cmd)
 	}
 
 	switch cmd {
@@ -150,13 +161,13 @@ func Run(in io.Reader, out, errout io.Writer, args []string, lookup func(string)
 		if value == "" {
 			return errors.New("no value on standard input")
 		}
-		if err := store.Put(rest[0], rest[1], value, actor); err != nil {
+		if err := store.Put(set, rest[0], rest[1], value, actor); err != nil {
 			return err
 		}
-		_, err = fmt.Fprintf(out, "Stored %s\n", secrets.Name(rest[0], rest[1]))
+		_, err = fmt.Fprintf(out, "Stored %s\n", secrets.Name(set, rest[0], rest[1]))
 		return err
 	case "delete":
-		return remove(store, out, rest, actor)
+		return remove(store, out, set, rest, actor)
 	case "rotate":
 		return rotate(store, in, out, actor)
 	case "found":
@@ -168,7 +179,7 @@ func Run(in io.Reader, out, errout io.Writer, args []string, lookup func(string)
 		_, err = fmt.Fprintln(out, value)
 		return err
 	}
-	return list(store, out, format)
+	return list(store, out, set, format)
 }
 
 // readLine reads the first line of in, without its line ending.
@@ -180,11 +191,18 @@ func readLine(in io.Reader) (string, error) {
 	return strings.TrimRight(line, "\r\n"), nil
 }
 
-// list prints the stored credentials without their values.
-func list(store *secrets.Store, out io.Writer, format string) error {
-	entries, err := store.List()
+// list prints the stored credentials without their values: those of one
+// credential set, or of every set when set is empty.
+func list(store *secrets.Store, out io.Writer, set, format string) error {
+	all, err := store.List()
 	if err != nil {
 		return err
+	}
+	entries := all[:0]
+	for _, e := range all {
+		if set == "" || e.Set == set {
+			entries = append(entries, e)
+		}
 	}
 
 	switch format {
@@ -202,16 +220,20 @@ func list(store *secrets.Store, out io.Writer, format string) error {
 		return err
 	}
 	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-	_, _ = fmt.Fprintln(tw, "SOURCE\tFIELD\tKEY\tUPDATED\tBY")
+	_, _ = fmt.Fprintln(tw, "SET\tSOURCE\tFIELD\tKEY\tUPDATED\tBY")
 	for _, e := range entries {
-		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", e.Source, e.Field, e.KeyID,
+		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", e.Set, e.Source, e.Field, e.KeyID,
 			e.UpdatedAt.Local().Format(time.RFC3339), e.UpdatedBy)
 	}
 	return tw.Flush()
 }
 
-// remove deletes one credential, or every credential of a source.
-func remove(store *secrets.Store, out io.Writer, args []string, actor string) error {
+// remove deletes one credential, or every credential of a source, in a
+// credential set.
+func remove(store *secrets.Store, out io.Writer, set string, args []string, actor string) error {
+	if set == "" {
+		set = config.DefaultCredentialSet
+	}
 	var fields []string
 	if len(args) == 2 {
 		fields = []string{args[1]}
@@ -221,20 +243,20 @@ func remove(store *secrets.Store, out io.Writer, args []string, actor string) er
 			return err
 		}
 		for _, e := range entries {
-			if strings.EqualFold(e.Source, args[0]) {
+			if e.Set == set && strings.EqualFold(e.Source, args[0]) {
 				fields = append(fields, e.Field)
 			}
 		}
 		if len(fields) == 0 {
-			return fmt.Errorf("no credentials are stored for %s", args[0])
+			return fmt.Errorf("no credentials are stored for %s in the %s set", args[0], set)
 		}
 	}
 
 	for _, f := range fields {
-		if err := store.Delete(args[0], f, actor); err != nil {
+		if err := store.Delete(set, args[0], f, actor); err != nil {
 			return err
 		}
-		if _, err := fmt.Fprintf(out, "Deleted %s\n", secrets.Name(args[0], f)); err != nil {
+		if _, err := fmt.Fprintf(out, "Deleted %s\n", secrets.Name(set, args[0], f)); err != nil {
 			return err
 		}
 	}

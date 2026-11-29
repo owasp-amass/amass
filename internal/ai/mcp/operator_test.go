@@ -464,7 +464,7 @@ func TestDataSourceKeyLink(t *testing.T) {
 		t.Fatalf("post = %d %s", resp.StatusCode, body)
 	}
 
-	if values, _, _ := fx.store.Values(); values["Shodan"]["apikey"] != "sk-test-123" {
+	if values, _, _ := fx.store.Values(); values["shared"]["Shodan"]["apikey"] != "sk-test-123" {
 		t.Errorf("key not stored: %v", values)
 	}
 

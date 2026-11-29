@@ -124,9 +124,6 @@ type Config struct {
 		Sources []string `yaml:"-" json:"-"`
 	} `yaml:"-" json:"-"`
 
-	// The minimum number of minutes that data source responses will be reused
-	MinimumTTL int `yaml:"-" json:"minimum_ttl,omitempty"`
-
 	// Type of DNS records to query for
 	RecordTypes []string `yaml:"-" json:"record_types,omitempty"`
 
@@ -286,7 +283,6 @@ func NewConfig() *Config {
 		MinForWordFlip:      2,
 		EditDistance:        1,
 		Recursive:           true,
-		MinimumTTL:          1440,
 		DataSrcConfigs:      &DataSourceConfig{},
 		Transformations:     make(map[string]*Transformation),
 		DefaultTransformations: &Transformation{
@@ -378,6 +374,7 @@ func (c *Config) LoadSettings(path string) error {
 		c.loadBackgroundSettings,
 		c.loadJobSettings,
 		c.loadHubSettings,
+		c.loadSecretsSettings,
 		c.loadDispatchSettings,
 		c.refuseRemovedSettings,
 	}

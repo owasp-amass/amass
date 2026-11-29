@@ -58,7 +58,7 @@ func printDataSources(w io.Writer, environ []string) {
 		switch {
 		case !ok:
 			_, _ = fmt.Fprintln(w, name)
-		case fromEnv[secrets.SourceKey(name)] != "":
+		case len(fromEnv[secrets.SourceKey(name)]) > 0:
 			_, _ = fmt.Fprintf(w, "%-30s %s\n", name, afmt.G.Sprint("credentials in the environment"))
 		default:
 			needs++

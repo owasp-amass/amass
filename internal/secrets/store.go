@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/internal/coord"
 	"github.com/owasp-amass/asset-db/repository"
 	dbt "github.com/owasp-amass/asset-db/types"
@@ -41,6 +42,7 @@ type Store struct {
 
 // Entry describes a stored secret without its value.
 type Entry struct {
+	Set       string    `json:"set"`
 	Source    string    `json:"source"`
 	Field     string    `json:"field"`
 	KeyID     string    `json:"key_id"`
@@ -61,19 +63,36 @@ func Open(repo repository.Repository, key *Key) *Store {
 	return &Store{DB: db, Key: key, Audit: coord.Open(repo, "secrets")}
 }
 
-// Name is the secret's name for a data source's field: "<source>/<field>",
-// the source as given and the field in lower case.
-func Name(source, field string) string {
-	return strings.TrimSpace(source) + "/" + strings.ToLower(strings.TrimSpace(field))
+// Name is the secret's name for a data source's field in a credential set:
+// "<source>/<field>" in the shared set (config.DefaultCredentialSet, or no
+// set named) and "<set>/<source>/<field>" in another, the source as given
+// and the field in lower case.
+func Name(set, source, field string) string {
+	name := strings.TrimSpace(source) + "/" + strings.ToLower(strings.TrimSpace(field))
+	if set = setOrShared(set); set != config.DefaultCredentialSet {
+		name = set + "/" + name
+	}
+	return name
+}
+
+// setOrShared is the set named, or the shared set when none is.
+func setOrShared(set string) string {
+	if set = strings.TrimSpace(set); set == "" {
+		return config.DefaultCredentialSet
+	}
+	return set
 }
 
 // splitName parses a secret's name.
-func splitName(name string) (source, field string, ok bool) {
-	i := strings.LastIndexByte(name, '/')
-	if i <= 0 || i == len(name)-1 {
-		return "", "", false
+func splitName(name string) (set, source, field string, ok bool) {
+	parts := strings.Split(name, "/")
+	if len(parts) == 2 {
+		parts = append([]string{config.DefaultCredentialSet}, parts...)
 	}
-	return name[:i], name[i+1:], true
+	if len(parts) != 3 || parts[0] == "" || parts[1] == "" || parts[2] == "" {
+		return "", "", "", false
+	}
+	return parts[0], parts[1], parts[2], true
 }
 
 func validField(field string) bool {
@@ -85,10 +104,13 @@ func validField(field string) bool {
 	return false
 }
 
-// Put stores a data source field's value, encrypted, replacing an earlier
-// one; actor names who set it.
-func (s *Store) Put(source, field, value, actor string) error {
+// Put stores a data source field's value in a credential set ("" for the
+// shared set), encrypted, replacing an earlier one; actor names who set it.
+func (s *Store) Put(set, source, field, value, actor string) error {
 	field = strings.ToLower(strings.TrimSpace(field))
+	if set = setOrShared(set); !config.ValidCredentialSet(set) {
+		return fmt.Errorf("%q is not a credential set name (lower-case letters, digits, '-' and '_')", set)
+	}
 	if strings.TrimSpace(source) == "" || strings.ContainsAny(source, "/\n\r") {
 		return errors.New("invalid data source name")
 	}
@@ -99,7 +121,7 @@ func (s *Store) Put(source, field, value, actor string) error {
 		return errors.New("no value to store")
 	}
 
-	return s.put(Name(source, field), value, actor)
+	return s.put(Name(set, source, field), value, actor)
 }
 
 // put seals value under name, replacing an earlier one.
@@ -118,9 +140,9 @@ func (s *Store) put(name, value, actor string) error {
 	return nil
 }
 
-// Delete removes a data source field's value.
-func (s *Store) Delete(source, field, actor string) error {
-	name := Name(source, field)
+// Delete removes a data source field's value from a credential set.
+func (s *Store) Delete(set, source, field, actor string) error {
+	name := Name(set, source, field)
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	if err := s.DB.DeleteSecret(ctx, name); err != nil {
@@ -130,7 +152,7 @@ func (s *Store) Delete(source, field, actor string) error {
 	return nil
 }
 
-// List describes the stored secrets, by source and field, never their
+// List describes the stored secrets, by set, source and field, never their
 // values.
 func (s *Store) List() ([]Entry, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
@@ -145,12 +167,15 @@ func (s *Store) List() ([]Entry, error) {
 		if isFound(sec.Name) {
 			continue
 		}
-		if source, field, ok := splitName(sec.Name); ok {
-			out = append(out, Entry{Source: source, Field: field, KeyID: sec.KeyID, UpdatedAt: sec.UpdatedAt,
+		if set, source, field, ok := splitName(sec.Name); ok {
+			out = append(out, Entry{Set: set, Source: source, Field: field, KeyID: sec.KeyID, UpdatedAt: sec.UpdatedAt,
 				UpdatedBy: sec.UpdatedBy})
 		}
 	}
 	sort.Slice(out, func(i, j int) bool {
+		if out[i].Set != out[j].Set {
+			return out[i].Set < out[j].Set
+		}
 		if !strings.EqualFold(out[i].Source, out[j].Source) {
 			return strings.ToLower(out[i].Source) < strings.ToLower(out[j].Source)
 		}
@@ -159,10 +184,10 @@ func (s *Store) List() ([]Entry, error) {
 	return out, nil
 }
 
-// Values decrypts every secret the key opens, by source and field. A
-// secret under another key, or that does not open, is left out and
+// Values decrypts every secret the key opens, by credential set, source and
+// field. A secret under another key, or that does not open, is left out and
 // counted in skipped.
-func (s *Store) Values() (values map[string]map[string]string, skipped int, err error) {
+func (s *Store) Values() (values map[string]map[string]map[string]string, skipped int, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	all, err := s.DB.ListSecrets(ctx)
@@ -170,12 +195,12 @@ func (s *Store) Values() (values map[string]map[string]string, skipped int, err 
 		return nil, 0, err
 	}
 
-	values = map[string]map[string]string{}
+	values = map[string]map[string]map[string]string{}
 	for _, sec := range all {
 		if isFound(sec.Name) {
 			continue
 		}
-		source, field, ok := splitName(sec.Name)
+		set, source, field, ok := splitName(sec.Name)
 		if !ok || sec.KeyID != s.Key.ID() {
 			skipped++
 			continue
@@ -185,10 +210,13 @@ func (s *Store) Values() (values map[string]map[string]string, skipped int, err 
 			skipped++
 			continue
 		}
-		if values[source] == nil {
-			values[source] = map[string]string{}
+		if values[set] == nil {
+			values[set] = map[string]map[string]string{}
 		}
-		values[source][field] = string(plain)
+		if values[set][source] == nil {
+			values[set][source] = map[string]string{}
+		}
+		values[set][source][field] = string(plain)
 	}
 	return values, skipped, nil
 }
@@ -202,12 +230,14 @@ func (s *Store) Rotate(next *Key, actor string) (rotated, skipped int, err error
 		return 0, skipped, err
 	}
 	to := &Store{DB: s.DB, Key: next, Audit: s.Audit}
-	for source, fields := range values {
-		for field, value := range fields {
-			if err := to.Put(source, field, value, actor); err != nil {
-				return rotated, skipped, err
+	for set, sources := range values {
+		for source, fields := range sources {
+			for field, value := range fields {
+				if err := to.Put(set, source, field, value, actor); err != nil {
+					return rotated, skipped, err
+				}
+				rotated++
 			}
-			rotated++
 		}
 	}
 

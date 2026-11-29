@@ -73,6 +73,28 @@ func TestSecretsCommands(t *testing.T) {
 		t.Fatalf("set after flags = %q, %v", out, err)
 	}
 
+	// credential sets
+	if out, err = run("a\n", "set", "-set", "acme", "Shodan", "apikey"); err != nil ||
+		!strings.Contains(out, "acme/Shodan/apikey") {
+		t.Fatalf("set in a set = %q, %v", out, err)
+	}
+	if out, err = run("", "list", "-set", "acme"); err != nil || !strings.Contains(out, "acme") ||
+		strings.Contains(out, "Netlas") {
+		t.Fatalf("list -set acme = %q, %v", out, err)
+	}
+	if _, err := run("a\n", "set", "-set", "Acme", "Shodan", "apikey"); err == nil {
+		t.Fatal("a set name in capitals was accepted")
+	}
+	if _, err := run(next+"\n", "rotate", "-set", "acme"); err == nil {
+		t.Fatal("rotate took a set")
+	}
+	if out, err = run("", "delete", "-set", "acme", "Shodan"); err != nil || !strings.Contains(out, "acme/Shodan/apikey") {
+		t.Fatalf("delete -set acme = %q, %v", out, err)
+	}
+	if out, err = run("", "list"); err != nil || !strings.Contains(out, "shared") || strings.Contains(out, "acme") {
+		t.Fatalf("list after deleting the set = %q, %v", out, err)
+	}
+
 	delete(env, secrets.KeyEnv)
 	if _, err := run("", "list"); err == nil || !strings.Contains(err.Error(), secrets.KeyEnv) {
 		t.Fatalf("list without a key = %v", err)

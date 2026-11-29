@@ -30,7 +30,6 @@ func TestConfigReachesTheEngineOverJSON(t *testing.T) {
 	c.RecordTypes = []string{"A", "AAAA", "CNAME"}
 	c.ProvidedNames = []string{"known.example.com"}
 	c.Mode = "active"
-	c.MinimumTTL = 720
 	c.Options["probe_pace_ms"] = 250
 	c.Options["probe_jitter_ms"] = 750
 
@@ -61,8 +60,8 @@ func TestConfigReachesTheEngineOverJSON(t *testing.T) {
 	if len(got.ProvidedNames) != 1 || got.ProvidedNames[0] != "known.example.com" {
 		t.Errorf("provided names were lost: %v", got.ProvidedNames)
 	}
-	if got.Mode != "active" || got.MinimumTTL != 720 {
-		t.Errorf("mode or TTL were lost: mode=%q ttl=%d", got.Mode, got.MinimumTTL)
+	if got.Mode != "active" {
+		t.Errorf("the mode was lost: %q", got.Mode)
 	}
 
 	// Options carry behavioral knobs such as the probe pacing; numbers return

@@ -12,18 +12,46 @@ processes.
 credentials from the first provider that has any:
 
 1. Credentials the session already carries, such as a shared job's.
-2. The environment: `AMASS_SECRET_<SOURCE>_<FIELD>`, the source's name in
+2. The credential set `options.secrets.sources` names for the source.
+3. The credential set `options.secrets.set` names.
+4. The environment: `AMASS_SECRET_<SOURCE>_<FIELD>`, the source's name in
    capitals with anything but letters and digits as `_`, such as
    `AMASS_SECRET_SHODAN_APIKEY` or `AMASS_SECRET_HAVEIBEENPWNED_APIKEY`.
    Fields are `apikey`, `secret`, `username` and `password`.
-3. The database store, when the process has the master key.
+5. The fallback set, `options.secrets.fallback`: `shared` unless the
+   configuration names another.
+
+`fallback: none` keeps a session to the sets it names: steps 4 and 5 are
+skipped, so one client's run never uses the environment's or another set's
+keys. Without `options.secrets`, a session reads the environment, then the
+`shared` set, as before sets existed. `config.CredentialSets.For` gives the
+order, and `config.loadSecretsSettings` refuses unknown keys and bad set names
+(lower-case letters, digits, `-` and `_`, at most 64; `none` is reserved).
+
+```yaml
+options:
+  secrets:
+    set: acme          # this client's keys first
+    fallback: none     # and nothing else
+    sources:
+      Shodan: acme-trial
+```
+
+The session logs each filled source with where its credentials came from
+(`Shodan (acme), Censys (environment)`), and `Store.RecordUse` appends a
+`use` record to the journal's `secrets` topic, keyed by the session ID, with
+the same map and the key ID, never a value.
 
 There is no credentials file: `datasources.yaml` and `options.datasources`
 are gone, and a data source's TTL is its transformation's
 (`FQDN->Shodan: {ttl: 10080}`). Filled credentials are kept under the account
-`shared`. A data source's name matches without regard to case or punctuation
-(`config.GetDataSourceConfig`), so `AMASS_SECRET_DOCKER_HUB_USERS_APIKEY` is
-`Docker-Hub-Users`'s.
+`shared` in the session's configuration. A data source's name matches without
+regard to case or punctuation (`config.GetDataSourceConfig`), so
+`AMASS_SECRET_DOCKER_HUB_USERS_APIKEY` is `Docker-Hub-Users`'s.
+
+Roles, which will decide which principals (the CLI, MCP tokens, the AI agent)
+may name which sets, are not built yet: today any configuration may name any
+set.
 
 ## Which sources need credentials
 
@@ -46,8 +74,10 @@ asset-db's `repository.SecretStore` (PostgreSQL and SQLite) keeps
 `secret` rows: name, ciphertext, nonce, key ID, time and who set it.
 `internal/secrets.Store` encrypts with AES-256-GCM:
 
-- The secret's name is `<source>/<field>`, and it's the additional
-  authenticated data, so a ciphertext copied to another name doesn't open.
+- The secret's name is `<source>/<field>` in the `shared` set and
+  `<set>/<source>/<field>` in another (`secrets.Name`), and it's the
+  additional authenticated data, so a ciphertext copied to another name or
+  set doesn't open. Secrets stored before sets existed are in `shared`.
 - The master key is 32 random bytes, base64, in `AMASS_SECRETS_KEY` or the
   file `AMASS_SECRETS_KEY_FILE` names. Its ID is the first 8 bytes of its
   SHA-256, in hex.
@@ -57,8 +87,8 @@ asset-db's `repository.SecretStore` (PostgreSQL and SQLite) keeps
   actor and key ID, never the value.
 
 Without the master key, or on a database without the store (Neo4j),
-`secrets.Open` returns nil and the other providers still work. There,
-`amass secrets` says to use the data sources file or the environment.
+`secrets.Open` returns nil and the environment still works. There,
+`amass secrets` says to use the environment.
 
 ## Tools
 
@@ -67,14 +97,18 @@ Without the master key, or on a database without the store (Neo4j),
 - `new-key` prints a new master key.
 - `set <source> <field>` stores the value on standard input, never a flag,
   so it stays out of the process list.
-- `list` shows source, field, key ID, time and actor, without values.
+- `list` shows set, source, field, key ID, time and actor, without values.
 - `delete <source> [field]` removes one field, or all of a source's.
-- `rotate` re-encrypts every secret the current key opens under the key on
-  standard input. Give every engine and tool the new key afterwards.
+- `set`, `delete` and `list` take `-set <name>`: `set` and `delete` act on
+  `shared` without it, and `list` shows every set unless it names one.
+- `rotate` re-encrypts every secret the current key opens, in every set,
+  under the key on standard input. Give every engine and tool the new key
+  afterwards.
 
 The MCP server's `data_source_key_link` page writes to the store when the
-server has the master key, and `data_sources` reports each source's
-provider (`credentials_from`; sources not listed there use the file).
+server has the master key, into `shared` or the `set` the tool names, and the
+page says which. `data_sources` reports, for each source, the providers that
+have its credentials (`credentials_from`: `environment`, then set names).
 
 ## Compose
 

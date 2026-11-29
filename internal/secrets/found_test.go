@@ -10,7 +10,7 @@ import "testing"
 // data source credentials, and rotated with them.
 func TestFoundCredentials(t *testing.T) {
 	s := &Store{DB: &FakeDB{}, Key: newKey(t)}
-	if err := s.Put("Shodan", "apikey", "source-key", "test"); err != nil {
+	if err := s.Put("", "Shodan", "apikey", "source-key", "test"); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.PutFound("github_token", "abc123", "found-value", "Exposed-Secrets"); err != nil {
@@ -24,7 +24,7 @@ func TestFoundCredentials(t *testing.T) {
 		t.Fatalf("Found = %q, %v", v, err)
 	}
 	values, skipped, err := s.Values()
-	if err != nil || skipped != 0 || len(values) != 1 || values["Shodan"]["apikey"] != "source-key" {
+	if err != nil || skipped != 0 || len(values) != 1 || values["shared"]["Shodan"]["apikey"] != "source-key" {
 		t.Errorf("data source values = %v, skipped %d, %v", values, skipped, err)
 	}
 	if entries, _ := s.List(); len(entries) != 1 {

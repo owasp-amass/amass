@@ -73,6 +73,18 @@ options:
   # the environment (AMASS_SECRET_<SOURCE>_<FIELD>) and from the Asset
   # Database's encrypted store ('amass secrets set'). A data source's TTL is
   # its transformation's (FQDN->Shodan: {ttl: 10080}).
+  #
+  # The store keeps credentials in named credential sets, such as one
+  # client's ('amass secrets set -set acme Shodan apikey'); keys stored
+  # without -set are in the shared set. A session takes each source's
+  # credentials from its own set under sources, then set, then the
+  # environment, then fallback. fallback: none keeps the session to the sets
+  # it names, so it never uses the environment's or the shared set's keys.
+  # secrets:
+  #   set: acme
+  #   fallback: shared
+  #   sources:
+  #     Shodan: acme-trial
   # engine: "http://127.0.0.1:4000"
   # database: "bolt://neo4j:amass4OWASP@neo4j:7687/neo4j"
   # database: "postgres://amass:amass4OWASP@assetdb:5432/assetdb"

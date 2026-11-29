@@ -90,8 +90,8 @@ func (t *operatorTools) dataSourceTools() {
 	op := t.op
 
 	t.add(ToolDataSources, "Amass data sources",
-		"List the data sources that need credentials, whether each has them (from the environment or the "+
-			"database's encrypted store) and the fields each needs. Never shows the credentials.",
+		"List the data sources that need credentials, where each has them (the environment and the credential "+
+			"sets in the database's encrypted store) and the fields each needs. Never shows the credentials.",
 		obj(nil, map[string]any{}), readOnly(),
 		func(context.Context, *mcp.CallToolRequest, json.RawMessage) (*mcp.CallToolResult, error) {
 			return dataSourceStatus(op)
@@ -101,10 +101,12 @@ func (t *operatorTools) dataSourceTools() {
 		"Create a one-time local link where the user enters credentials for one data source. The credentials go "+
 			"straight from the user's browser to the database's encrypted store, never through this conversation.",
 		obj([]string{"source"}, map[string]any{"source": map[string]any{"type": "string",
-			"description": "The data source name as data_sources lists it"}}),
+			"description": "The data source name as data_sources lists it"},
+			"set": map[string]any{"type": "string", "description": "The credential set to store them in, such as " +
+				"one client's (lower-case letters, digits, '-' and '_'); shared when not given"}}),
 		&mcp.ToolAnnotations{OpenWorldHint: boolPtr(false)},
 		func(_ context.Context, _ *mcp.CallToolRequest, raw json.RawMessage) (*mcp.CallToolResult, error) {
-			var a struct{ Source string }
+			var a struct{ Source, Set string }
 			if err := json.Unmarshal(raw, &a); err != nil {
 				return nil, err
 			}
@@ -114,7 +116,7 @@ func (t *operatorTools) dataSourceTools() {
 					"'amass secrets new-key' makes one). The operator can also add the key with 'amass secrets set'")
 			}
 
-			link, expires, err := op.KeyLinks.New(a.Source)
+			link, expires, err := op.KeyLinks.New(a.Source, a.Set)
 			if err != nil {
 				return nil, err
 			}
@@ -125,15 +127,15 @@ func (t *operatorTools) dataSourceTools() {
 }
 
 // dataSourceStatus lists the data sources that need credentials: those with
-// them and where they come from (the environment or the secrets store), and
-// those without them with the fields each needs.
+// them and where they are (the environment and the credential sets in the
+// secrets store), and those without them with the fields each needs.
 func dataSourceStatus(op *Operator) (*mcp.CallToolResult, error) {
 	from, err := secrets.Sources(op.Secrets, os.Environ())
 	if err != nil {
 		return nil, err
 	}
 
-	credFrom := map[string]string{}
+	credFrom := map[string][]string{}
 	needs := map[string][]string{}
 	var with, without []string
 	for name, fields := range op.Keyed {
@@ -150,5 +152,7 @@ func dataSourceStatus(op *Operator) (*mcp.CallToolResult, error) {
 
 	return jsonResult(map[string]any{"configured": with, "credentials_from": credFrom,
 		"without_credentials": without, "fields_needed": needs,
-		"note": "Sources without credentials are skipped. Use data_source_key_link to let the user add a key."}), nil
+		"note": "Sources without credentials are skipped. Use data_source_key_link to let the user add a key. A " +
+			"session takes a source's credentials from the sets its configuration names (options.secrets), then " +
+			"the environment, then the shared set."}), nil
 }
