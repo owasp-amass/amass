@@ -82,6 +82,34 @@ func packagePivot(ctx context.Context, g graph.Graph, ownApexes, ownDomains []st
 	}
 }
 
+// profilePivot finds the other registered domains the organization's
+// verified platform profiles link (Organization --account--> Account
+// --website--> URL): a profile is linked to the organization only once
+// something ties it there, and the sites it links are usually the
+// organization's own.
+func profilePivot(ctx context.Context, g graph.Graph, orgID string, ownDomains []string,
+	add func(string, string, string, ...graph.WitnessEdge)) {
+	accounts, err := g.Edges(ctx, orgID, "out", "account", time.Time{})
+	if err != nil {
+		return
+	}
+	for _, ae := range accounts {
+		// code-host organizations and registry namespaces are read by
+		// packagePivot, from the domain they are tied to
+		if acct, err := g.GetAsset(ctx, ae.ToID); err != nil || acct.Type != "Account" ||
+			graph.ContentString(acct, "account_type") == codeHostAccountType ||
+			graph.ContentString(acct, "account_type") == packageAccountType {
+			continue
+		}
+		acctW := graph.WitnessEdge{EdgeID: ae.ID, Label: "account", RelationType: ae.Type, FromID: ae.FromID,
+			FromType: "Organization", ToID: ae.ToID, ToType: "Account"}
+		for _, site := range publisherSites(ctx, g, ae.ToID, ownDomains) {
+			add(site.apex, SigProfileWebsite, "named by the organization's verified platform profile", acctW,
+				witnessOf(site.edge, "Account", "URL"))
+		}
+	}
+}
+
 // packageURLs adds the registered domains of the URLs one package names.
 func packageURLs(ctx context.Context, g graph.Graph, er graph.EdgeEvidenceReader, productID string, maven bool,
 	ownDomains []string, add func(string, string, string, ...graph.WitnessEdge),

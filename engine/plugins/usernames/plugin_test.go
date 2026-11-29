@@ -207,13 +207,14 @@ func TestEmailHandle(t *testing.T) {
 }
 
 // A verified profile's links to other platforms' profiles are stored as the
-// subject's accounts, seeded by the verified profile.
+// subject's accounts, seeded by the verified profile, and its links to other
+// sites as its websites.
 func TestLinkedProfiles(t *testing.T) {
 	u, sess := newTestPlugin(t)
 	web := sess.Web()
 	web.Reply("GET codeberg.org/api/v1/users/jsmith", http.StatusOK,
-		`{"login":"jsmith","website":"https://example.com","description":"Also https://x.com/jsmithwrites",`+
-			`"featured":"https://codeberg.org/someoneelse"}`)
+		`{"login":"jsmith","website":"https://example.com","description":"Also https://x.com/jsmithwrites `+
+			`and https://blog.example.net/jsmith","featured":"https://codeberg.org/someoneelse"}`)
 
 	email := sess.Asset(t, support.EmailIdentifier("jsmith@example.com"))
 	person := sess.Asset(t, &people.Person{ID: "Jane Smith", FullName: "Jane Smith"})
@@ -235,6 +236,18 @@ func TestLinkedProfiles(t *testing.T) {
 	}
 	if findAccount(t, sess, "codeberg:someoneelse") != nil {
 		t.Error("a link to the profile's own platform was stored as one of its accounts")
+	}
+	var blog bool
+	for _, site := range targets(sess, cb, "website") {
+		if strings.Contains(site.Asset.Key(), "blog.example.net") {
+			blog = true
+		}
+		if strings.Contains(site.Asset.Key(), "x.com") {
+			t.Errorf("another platform's profile was stored as a website: %s", site.Asset.Key())
+		}
+	}
+	if !blog {
+		t.Error("the profile's link to another site was not stored")
 	}
 }
 

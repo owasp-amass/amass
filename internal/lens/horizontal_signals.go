@@ -46,6 +46,9 @@ const (
 	// one of the organization's domains names as its or a repository's
 	// website.
 	SigCodeHostWebsite = "code-host-website"
+	// SigProfileWebsite is another apex a verified platform profile linked
+	// to the organization names among its links.
+	SigProfileWebsite = "profile-website"
 	// SigSharedAdsSeller is another apex whose ads.txt lists one of the
 	// organization's DIRECT ad seller accounts; SigAdsSellerDomain the domain
 	// an ad system's sellers.json gives for such an account.
@@ -102,6 +105,7 @@ const (
 	matchHorPackageOrg    = "package_publisher_site"
 	matchHorPackageSite   = "package_website"
 	matchHorCodeHostSite  = "code_host_website"
+	matchHorProfileSite   = "profile_website"
 	matchHorAdsSeller     = "shared_ads_seller"
 	matchHorAdsSellerDom  = "ads_seller_domain"
 	matchHorAdsOwnerDom   = "ads_owner_domain"
@@ -118,7 +122,7 @@ var horizontalMatchers = map[string]bool{matchHorRegistrantOrg: true, matchHorCe
 	matchHorNSOwn: true, matchHorMXOwn: true, matchHorSPFExclusive: true, matchHorPackageOrg: true,
 	matchHorPackageSite: true, matchHorAdsSeller: true, matchHorAdsSellerDom: true,
 	matchHorAdsOwnerDom: true, matchHorAdsOwnedBy: true, matchHorTenant: true, matchHorFederated: true,
-	matchHorSigningCert: true, matchHorCodeHostSite: true}
+	matchHorSigningCert: true, matchHorCodeHostSite: true, matchHorProfileSite: true}
 
 var loadHorizontalCatalog = sync.OnceValues(func() (signalCatalog, error) {
 	c, err := signalView(UseRelatedDomain)

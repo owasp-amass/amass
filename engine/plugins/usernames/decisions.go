@@ -64,6 +64,7 @@ func (u *usernames) decide(ctx context.Context, e *et.Event, s seed, h hit, acct
 		if edge := support.Link(ctx, sess, s.owner, "account", acct, u.source); edge != nil {
 			edgeID = edge.ID
 		}
+		u.siteLinks(ctx, sess, acct, h, u.source)
 		sess.Log().Info("username lead judged relevant ("+by+") and linked", "platform", h.platform.Platform,
 			"handle", h.handle, "confidence", a.Confidence, "reason", a.Reason,
 			slog.Group("plugin", "name", u.name))

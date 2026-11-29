@@ -64,6 +64,7 @@ func (u *usernames) store(e *et.Event, f support.Footprint, s seed, h hit) {
 			_ = e.Dispatcher.DispatchEvent(&et.Event{Name: site.Raw, Entity: ent, Session: e.Session})
 		}
 	}
+	u.siteLinks(ctx, e.Session, acct, h, src)
 
 	if !attributed {
 		s.owner = nil // the profiles it links are not attributed either
@@ -72,6 +73,35 @@ func (u *usernames) store(e *et.Event, f support.Footprint, s seed, h hit) {
 	if n > 0 {
 		e.Session.Log().Info("linked platform accounts", "platform", h.platform.Platform, "handle", h.handle,
 			"accounts", n, slog.Group("plugin", "name", u.name, "handler", u.name+"-Handler"))
+	}
+}
+
+// siteLinks stores the websites a verified profile links that are not the
+// footprint site it names nor another platform's profile (linked stores
+// those), as its website relations: the related-domains lens reads them for
+// the organization's other domains. They are stored, not enumerated.
+func (u *usernames) siteLinks(ctx context.Context, sess et.Session, acct *dbt.Entity, h hit, src *et.Source) {
+	n := 0
+	for _, l := range support.ProfileLinks(h.body) {
+		if l == h.website || !offPlatformLink(h.platform, l) {
+			continue
+		}
+		if _, _, ok := semantics.AccountHandle(l); ok {
+			continue
+		}
+		site := support.RawURLToOAM(l)
+		if site == nil {
+			continue
+		}
+		ent, err := sess.DB().CreateAsset(ctx, site)
+		if err != nil || ent == nil {
+			continue
+		}
+		support.AddSource(ctx, sess, ent, src)
+		support.Link(ctx, sess, acct, "website", ent, src)
+		if n++; n == maxLinked {
+			return
+		}
 	}
 }
 

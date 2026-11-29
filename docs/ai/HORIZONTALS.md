@@ -39,6 +39,7 @@ Horizontal correlation associates more registered (apex) domains with a target o
 | [Shared identity tenant](#shared-identity-tenant) | strong | identity | 0.75 |
 | [Federated sibling domain](#federated-sibling) | strong | identity | 0.75 |
 | [Shared federation signing certificate](#shared-signing-certificate) | strong | identity | 0.70 |
+| [Linked from the organization's verified platform profile](#profile-website) | supporting | declaration | 0.40 |
 | [Named by the organization's code-host organization](#code-host-website) | supporting | declaration | 0.50 |
 
 <a id="bug-bounty-scope"></a>
@@ -605,6 +606,27 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 - An outsourced identity service can sign several customers' tokens with one certificate.
 
 **Hub limit:** 10, fixed.
+
+<a id="profile-website"></a>
+## Linked from the organization's verified platform profile
+
+`profile-website`: supporting declaration signal, weight 0.40 (confidence 40).
+
+**Finds:** Another registered domain that a platform profile linked to the organization (a social media profile, a link page) names among its links (Account --website--> URL).
+
+**Why it counts:** A profile is linked to an organization only once something ties it there, such as a handle that proves one of its domains, and the sites it links are usually the organization's own. It is supporting because a profile also links partners, events, campaigns and the services it uses.
+
+**Guards:**
+
+- Only profiles linked to the organization count, so a lead someone else may hold never does.
+- Other platforms' profiles, registries, documentation and code hosts, and cloud providers' hosting domains are never counted.
+- Code-host organizations and registry namespaces are read by their own signals instead.
+- Never expands scope on its own.
+
+**Can still mislead when:**
+
+- A link page can point at a fundraiser, a ticketing site or a partner's shop.
+- A profile run by an agency can link the agency's own site.
 
 <a id="code-host-website"></a>
 ## Named by the organization's code-host organization

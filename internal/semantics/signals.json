@@ -1714,6 +1714,30 @@
       }
     },
     {
+      "id": "profile-website",
+      "title": "Linked from the organization's verified platform profile",
+      "uses": {
+        "related-domain": {
+          "kind": "declaration",
+          "strength": "supporting",
+          "weight": 0.4,
+          "matcher": "profile_website",
+          "finds": "Another registered domain that a platform profile linked to the organization (a social media profile, a link page) names among its links (Account --website--> URL).",
+          "rationale": "A profile is linked to an organization only once something ties it there, such as a handle that proves one of its domains, and the sites it links are usually the organization's own. It is supporting because a profile also links partners, events, campaigns and the services it uses.",
+          "guards": [
+            "Only profiles linked to the organization count, so a lead someone else may hold never does.",
+            "Other platforms' profiles, registries, documentation and code hosts, and cloud providers' hosting domains are never counted.",
+            "Code-host organizations and registry namespaces are read by their own signals instead.",
+            "Never expands scope on its own."
+          ],
+          "counter_indications": [
+            "A link page can point at a fundraiser, a ticketing site or a partner's shop.",
+            "A profile run by an agency can link the agency's own site."
+          ]
+        }
+      }
+    },
+    {
       "id": "code-host-website",
       "title": "Named by the organization's code-host organization",
       "uses": {

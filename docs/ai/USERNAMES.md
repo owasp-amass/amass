@@ -145,6 +145,11 @@ as `verified_confidence`.
   (`semantics.AccountHandle` on the URLs in its answer) are stored as verified
   accounts. Their `username_seed` points to the profile that links them. They are
   not asked about further. An unverified profile's links are ignored.
+- Up to 20 of its links to other sites (`siteLinks`: off-platform, not a
+  platform profile, not the footprint website) are stored as its `website`
+  URLs, without being enumerated. The related-domains lens reads them for the
+  `profile-website` signal once the profile is linked to the organization; a
+  lead the judge links stores them too.
 
 **Judging leads (`relevance.go`).** A lead is handed to the session's judge
 (`et.AccountRelevanceDecider`; `ai.AccountRelevanceModel` when a main model is
