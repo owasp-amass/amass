@@ -1,0 +1,254 @@
+// Copyright © by Jeff Foley 2017-2026. All rights reserved.
+// Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
+// SPDX-License-Identifier: Apache-2.0
+
+package usernames
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
+	"github.com/owasp-amass/amass/v5/engine/plugins/support"
+	et "github.com/owasp-amass/amass/v5/engine/types"
+	dbt "github.com/owasp-amass/asset-db/types"
+	oam "github.com/owasp-amass/open-asset-model"
+	"github.com/owasp-amass/open-asset-model/account"
+	oamdns "github.com/owasp-amass/open-asset-model/dns"
+	"github.com/owasp-amass/open-asset-model/general"
+	"github.com/owasp-amass/open-asset-model/people"
+	"golang.org/x/time/rate"
+)
+
+func newTestPlugin(t *testing.T) (*usernames, *plugintest.Session) {
+	t.Helper()
+	sess := plugintest.NewSession(t)
+	sess.TTL(60)
+	sess.Scope().AddDomain("example.com")
+	u := NewUsernames().(*usernames)
+	u.limiters = func(string, int) *rate.Limiter { return rate.NewLimiter(rate.Inf, 1) }
+	u.budget = func() bool { return true }
+	u.log = slog.New(slog.NewTextHandler(io.Discard, nil))
+	return u, sess
+}
+
+func event(sess *plugintest.Session, ent *dbt.Entity) *et.Event {
+	return &et.Event{Entity: ent, Session: sess, Dispatcher: &plugintest.Dispatcher{}}
+}
+
+func findAccount(t *testing.T, sess *plugintest.Session, id string) *dbt.Entity {
+	t.Helper()
+
+	ents, err := sess.DB().FindEntitiesByContent(context.Background(), oam.Account, time.Time{}, 1,
+		dbt.ContentFilters{"unique_id": id})
+	if err != nil || len(ents) != 1 {
+		return nil
+	}
+	return ents[0]
+}
+
+func targets(sess *plugintest.Session, from *dbt.Entity, label string) []*dbt.Entity {
+	ctx := context.Background()
+	edges, err := sess.DB().OutgoingEdges(ctx, from, time.Time{}, label)
+	if err != nil {
+		return nil
+	}
+	var out []*dbt.Entity
+	for _, edge := range edges {
+		if a, err := sess.DB().FindEntityById(ctx, edge.ToEntity.ID); err == nil {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+func property(sess *plugintest.Session, ent *dbt.Entity, name string) string {
+	tags, err := sess.DB().FindEntityTags(context.Background(), ent, time.Time{}, name)
+	if err != nil || len(tags) == 0 {
+		return ""
+	}
+	return tags[0].Property.Value()
+}
+
+// The domain's first label is asked on the platforms that take
+// organizations' handles: a profile naming the footprint is verified, one
+// naming nothing is a lead, and the domain itself is asked where the
+// platform proves domain handles. GitHub, read by the code-host collector,
+// is not asked.
+func TestDomainHandles(t *testing.T) {
+	u, sess := newTestPlugin(t)
+	web := sess.Web()
+	web.Reply("GET keybase.io/_/api/1.0/user/lookup.json", http.StatusOK,
+		`{"them":[{"basics":{"username":"example"},"profile":{"bio":"See https:\/\/www.example.com\/about"}}]}`)
+	web.Reply("GET mastodon.social/api/v1/accounts/lookup", http.StatusOK, `{"id":"109","note":"Hobby account"}`)
+	web.Handle("GET public.api.bsky.app/xrpc/app.bsky.actor.getProfile", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("actor") == "example.com" {
+			_, _ = io.WriteString(w, `{"did":"did:plc:abc","handle":"example.com"}`)
+			return
+		}
+		w.WriteHeader(http.StatusBadRequest)
+	})
+
+	apex := sess.Asset(t, &oamdns.FQDN{Name: "example.com"})
+	if err := u.domain(event(sess, apex)); err != nil {
+		t.Fatal(err)
+	}
+
+	kb := findAccount(t, sess, "keybase:example")
+	if kb == nil || property(sess, kb, "verified") != "true" || property(sess, kb, "verified_by") != "example.com" {
+		t.Fatalf("keybase account = %v; requests %v", kb, web.Requests())
+	}
+	if pages := targets(sess, kb, "profile_page"); len(pages) != 1 {
+		t.Errorf("keybase profile page = %v", pages)
+	}
+	if seeds := targets(sess, kb, "username_seed"); len(seeds) != 1 || seeds[0].ID != apex.ID {
+		t.Errorf("keybase seed = %v", seeds)
+	}
+	if sites := targets(sess, kb, "website"); len(sites) != 1 {
+		t.Errorf("keybase website = %v", sites)
+	}
+
+	if m := findAccount(t, sess, "mastodon.social:example"); m == nil || property(sess, m, "verified") != "false" {
+		t.Errorf("mastodon lead = %v", m)
+	}
+	if b := findAccount(t, sess, "bluesky:example.com"); b == nil || property(sess, b, "verified") != "true" {
+		t.Errorf("bluesky domain handle = %v", b)
+	}
+	if findAccount(t, sess, "bluesky:example.bsky.social") != nil {
+		t.Error("a missing bluesky handle was stored")
+	}
+	for _, r := range web.Requests() {
+		if strings.Contains(r, "api.github.com") || strings.Contains(r, "gitlab.com") {
+			t.Errorf("asked a code host about an organization's handle: %s", r)
+		}
+	}
+}
+
+// An in-scope address's local part is asked about; a verified profile is
+// linked to the person who has the address, and the profiles it links are
+// stored too.
+func TestEmailHandle(t *testing.T) {
+	u, sess := newTestPlugin(t)
+	web := sess.Web()
+	web.Reply("GET api.github.com/users/jsmith", http.StatusOK,
+		`{"login":"jsmith","type":"User","blog":"https://jsmith.example.com","twitter_username":"jsmith"}`)
+	web.Reply("GET dev.to/api/users/by_username", http.StatusOK,
+		`{"username":"jsmith","summary":"Writing at https://x.com/jsmithwrites and https://github.com/jsmith"}`)
+
+	email := sess.Asset(t, support.EmailIdentifier("jsmith@example.com"))
+	person := sess.Asset(t, &people.Person{ID: "Jane Smith", FullName: "Jane Smith"})
+	sess.Edge(t, person, &general.SimpleRelation{Name: "id"}, email)
+
+	if err := u.email(event(sess, email)); err != nil {
+		t.Fatal(err)
+	}
+
+	gh := findAccount(t, sess, "github:jsmith")
+	if gh == nil || property(sess, gh, "verified") != "true" {
+		t.Fatalf("github account = %v; requests %v", gh, web.Requests())
+	}
+	if a := gh.Asset.(*account.Account); a.Type != account.CodeHostUser {
+		t.Errorf("github account type = %q", a.Type)
+	}
+	if accts := targets(sess, person, "account"); len(accts) != 1 || accts[0].ID != gh.ID {
+		t.Errorf("person's accounts = %v", accts)
+	}
+
+	dev := findAccount(t, sess, "dev:jsmith")
+	if dev == nil || property(sess, dev, "verified") != "false" {
+		t.Fatalf("dev lead = %v", dev)
+	}
+	if findAccount(t, sess, "x:jsmithwrites") != nil {
+		t.Error("an unverified profile's links were stored")
+	}
+}
+
+// A verified profile's links to other platforms' profiles are stored as the
+// subject's accounts, seeded by the verified profile.
+func TestLinkedProfiles(t *testing.T) {
+	u, sess := newTestPlugin(t)
+	web := sess.Web()
+	web.Reply("GET codeberg.org/api/v1/users/jsmith", http.StatusOK,
+		`{"login":"jsmith","website":"https://example.com","description":"Also https://x.com/jsmithwrites"}`)
+
+	email := sess.Asset(t, support.EmailIdentifier("jsmith@example.com"))
+	if err := u.email(event(sess, email)); err != nil {
+		t.Fatal(err)
+	}
+
+	cb := findAccount(t, sess, "codeberg:jsmith")
+	x := findAccount(t, sess, "x:jsmithwrites")
+	if cb == nil || x == nil {
+		t.Fatalf("accounts = %v, %v", cb, x)
+	}
+	if seeds := targets(sess, x, "username_seed"); len(seeds) != 1 || seeds[0].ID != cb.ID {
+		t.Errorf("linked account's seed = %v", seeds)
+	}
+	if pages := targets(sess, x, "profile_page"); len(pages) != 1 {
+		t.Errorf("linked account's profile page = %v", pages)
+	}
+}
+
+// Generic and out-of-footprint addresses are not asked about.
+func TestSkippedHandles(t *testing.T) {
+	u, sess := newTestPlugin(t)
+	web := sess.Web()
+
+	for _, addr := range []string{"info@example.com", "webmaster@example.com", "jsmith@example.org"} {
+		email := sess.Asset(t, support.EmailIdentifier(addr))
+		if err := u.email(event(sess, email)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if reqs := web.Requests(); len(reqs) != 0 {
+		t.Errorf("requests = %v", reqs)
+	}
+}
+
+// A directory account's username is asked about when its realm is in the
+// footprint.
+func TestDirectoryHandle(t *testing.T) {
+	u, sess := newTestPlugin(t)
+	web := sess.Web()
+	web.Reply("GET hub.docker.com/v2/users/jsmith/", http.StatusOK, `{"username":"jsmith"}`)
+
+	in := sess.Asset(t, &account.Account{ID: "directory:example.com:jsmith", Type: "directory", Username: "jsmith"})
+	out := sess.Asset(t, &account.Account{ID: "directory:example.org:adoe", Type: "directory", Username: "adoe"})
+	for _, ent := range []*dbt.Entity{in, out} {
+		if err := u.directory(event(sess, ent)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	d := findAccount(t, sess, "dockerhub:jsmith")
+	if d == nil {
+		t.Fatalf("docker hub account missing; requests %v", web.Requests())
+	}
+	if seeds := targets(sess, d, "username_seed"); len(seeds) != 1 || seeds[0].ID != in.ID {
+		t.Errorf("seed = %v", seeds)
+	}
+	for _, r := range web.Requests() {
+		if strings.Contains(r, "adoe") {
+			t.Errorf("asked about an out-of-footprint directory account: %s", r)
+		}
+	}
+}
+
+func TestTies(t *testing.T) {
+	f := support.Footprint{"example.com"}
+	for body, want := range map[string]string{
+		`{"blog":"https:\/\/docs.example.com\/x"}`: "example.com",
+		`mail me at jane@example.com`:              "jane@example.com",
+		`I work at example.com`:                    "example.com",
+		`nothing at example.org`:                   "",
+	} {
+		if got, _ := ties(f, body); got != want {
+			t.Errorf("ties(%q) = %q, want %q", body, got, want)
+		}
+	}
+}

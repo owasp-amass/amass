@@ -56,6 +56,18 @@ relations:
   - {source: Account, label: member, relation_type: SimpleRelation, destination: Account,
      attribution: attribute, purpose: identity,
      note: "A user a code-host organization publicly lists as its member. A user chooses to show the membership; it describes the user, not something the organization owns."}
+  - {source: Account, label: profile_page, relation_type: SimpleRelation, destination: URL,
+     attribution: controls, purpose: web,
+     note: "A platform account's public profile page. The account holder controls the page, but the platform's domain is shared by every account, so control does not pass to the host (lens.SharedPlatformHost)."}
+  - {source: Account, label: username_seed, relation_type: SimpleRelation, destination: Account,
+     attribution: shared, purpose: identity,
+     note: "The directory or code-host account whose handle a platform account shares, or a verified profile that names it. Two people can hold one handle, so the account's verified property, not this edge, says whether it belongs to the same subject."}
+  - {source: Account, label: username_seed, relation_type: SimpleRelation, destination: FQDN,
+     attribution: shared, purpose: identity,
+     note: "The registered domain whose first label (or whole name, where a platform proves domain handles) a platform account's handle was taken from. A shared handle is a lead; the account's verified property says whether its profile names the footprint."}
+  - {source: Account, label: username_seed, relation_type: SimpleRelation, destination: Identifier,
+     attribution: shared, purpose: identity,
+     note: "The in-scope email address whose local part a platform account's handle matches. A shared handle is a lead; the account's verified property says whether its profile names the footprint."}
   - {source: Account, label: in_scope, relation_type: SimpleRelation, destination: FQDN,
      attribution: shared, purpose: corporate,
      note: "A name a bug-bounty program lists as in scope. Programs normally list their own assets, but some list a vendor-hosted tenant or a partner's system, so the listing alone confers no ownership; the ownership-gap lens weighs it only when the program is tied to an organization."}

@@ -19,8 +19,20 @@ type Footprint []string
 // FootprintOf is the footprint of a search for apex in e's session.
 func FootprintOf(e *et.Event, apex string) Footprint {
 	f := Footprint{apex}
+	for _, d := range SessionFootprint(e) {
+		if d != apex {
+			f = append(f, d)
+		}
+	}
+	return f
+}
+
+// SessionFootprint is the footprint of e's session: the domains in its
+// scope.
+func SessionFootprint(e *et.Event) Footprint {
+	var f Footprint
 	for _, d := range e.Session.Scope().Domains() {
-		if d = strings.TrimSuffix(strings.ToLower(d), "."); d != "" && d != apex {
+		if d = strings.TrimSuffix(strings.ToLower(d), "."); d != "" {
 			f = append(f, d)
 		}
 	}

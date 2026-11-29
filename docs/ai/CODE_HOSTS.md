@@ -17,8 +17,9 @@ scope); otherwise nothing past its profile is read. A GitLab group names no
 website, so only a named group is read.
 
 **GitHub budget:** GitHub answers 60 unauthenticated requests an hour, so the
-engine shares one budget of `github.requests_per_hour` (`githubBudget`), first
-come first served. A request with no budget left is not made. A tied
+engine shares one budget of `github.requests_per_hour`
+(`support.GitHubRequestAllowed`, which the `Usernames` plugin also draws on),
+first come first served. A request with no budget left is not made. A tied
 organization costs three requests: its profile, its public repositories and
 its public members.
 

@@ -33,12 +33,6 @@ import (
 // maxBody bounds a code host's answer.
 const maxBody = 4 << 20
 
-// githubBudget is the engine's shared hourly budget of GitHub requests.
-var githubBudget = sync.OnceValue(func() *rate.Limiter {
-	n := semantics.CodeHostCatalog().GitHub.RequestsPerHour
-	return rate.NewLimiter(rate.Every(time.Hour/time.Duration(n)), n)
-})
-
 type codeHosts struct {
 	name    string
 	log     *slog.Logger
@@ -56,7 +50,7 @@ func NewCodeHosts() et.Plugin {
 		name:    "Code-Hosts",
 		source:  &et.Source{Name: "Code-Hosts", Confidence: 90},
 		rlimit:  rate.NewLimiter(rate.Every(time.Second), 1),
-		budget:  func() bool { return githubBudget().Allow() },
+		budget:  support.GitHubRequestAllowed,
 		catalog: semantics.CodeHostCatalog(),
 		seen:    make(map[string]bool),
 	}

@@ -27,17 +27,26 @@ type AccountPlatform struct {
 	HandlePatterns []string `json:"handle_patterns"`
 	Reserved       []string `json:"reserved"`
 	Source         string   `json:"source"`
-	patterns       []*regexp.Regexp
-	reserved       map[string]bool
+	// Check, when set, says how to ask the platform whether a handle has a
+	// profile there without signing in (see account_checks.go).
+	Check    *AccountCheck `json:"check,omitempty"`
+	patterns []*regexp.Regexp
+	reserved map[string]bool
 }
 
 type accountPlatformCatalog struct {
 	License   string            `json:"_license"`
 	About     string            `json:"_about"`
 	Platforms []AccountPlatform `json:"platforms"`
+	// GenericHandles are never asked about; MaxPersonSeeds bounds the
+	// people's handles asked in a session.
+	GenericHandles []string `json:"generic_handles"`
+	MaxPersonSeeds int      `json:"max_person_seeds"`
 }
 
-var loadAccountPlatforms = sync.OnceValue(func() []AccountPlatform {
+var loadAccountPlatforms = sync.OnceValue(func() []AccountPlatform { return loadAccountCatalog().Platforms })
+
+var loadAccountCatalog = sync.OnceValue(func() accountPlatformCatalog {
 	var c accountPlatformCatalog
 	dec := json.NewDecoder(bytes.NewReader(accountPlatformsJSON))
 	dec.DisallowUnknownFields()
@@ -45,7 +54,7 @@ var loadAccountPlatforms = sync.OnceValue(func() []AccountPlatform {
 		panic("account_platforms.json: " + err.Error())
 	}
 
-	byHost := map[string]bool{}
+	byHost, checkIDs := map[string]bool{}, map[string]bool{}
 	for i := range c.Platforms {
 		p := &c.Platforms[i]
 		if p.Platform == "" || p.AccountType == "" || len(p.Hosts) == 0 || len(p.HandlePatterns) == 0 ||
@@ -70,8 +79,16 @@ var loadAccountPlatforms = sync.OnceValue(func() []AccountPlatform {
 		for _, name := range p.Reserved {
 			p.reserved[strings.ToLower(name)] = true
 		}
+		if p.Check != nil {
+			if err := p.Check.compile(checkIDs); err != nil {
+				panic("account_platforms.json: " + p.Platform + " check: " + err.Error())
+			}
+		}
 	}
-	return c.Platforms
+	if c.MaxPersonSeeds <= 0 {
+		panic("account_platforms.json: max_person_seeds must be positive")
+	}
+	return c
 })
 
 // AccountPlatforms returns the account platform catalog.

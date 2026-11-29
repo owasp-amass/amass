@@ -75,6 +75,10 @@ var loadNameKinds = sync.OnceValue(func() nameKindWords {
 	return nameKindWords{titles: set(c.PersonTitles), surnameForms: set(c.SurnameForms), roles: set(c.RoleWords)}
 })
 
+// RoleWord reports whether a word is a role (name_kinds.json role_words),
+// such as webmaster or support.
+func RoleWord(word string) bool { return loadNameKinds().roles[strings.ToLower(word)] }
+
 // NameKindOf decides what a raw name found in a person's field names, and
 // gives the reasons (name_kinds.json). A role word makes it a role. Clear
 // organization evidence (a legal form, an institution word, a governance
