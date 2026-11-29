@@ -54,6 +54,9 @@ type InfrastructureAsset struct {
 	// on what assistants contributed; they score as supporting
 	// (contributionJudge).
 	ContributedSignals []string `json:"contributed_signals,omitempty"`
+	// Listed names the feeds of hijacked or rogue address space that list
+	// the netblock: whatever its signals, it is only proposed for review.
+	Listed []string `json:"listed,omitempty"`
 }
 
 // RelatedInfrastructureReport is the result of an infrastructure-correlation
@@ -233,6 +236,16 @@ func FindRelatedInfrastructure(ctx context.Context, g graph.Graph, orgID string)
 	for key, a := range acc {
 		a.ContributedSignals = witnesses.contributed(judge, key, a.SignalIDs, LookupInfrastructureSignal)
 		a.Confidence, _ = InfrastructureScore(a.SignalIDs, a.ContributedSignals)
+		if a.AssetType == "Netblock" {
+			if a.Listed, err = hijackListings(ctx, g, witnessNetblocks(ctx, g, a.Witness)...); err != nil {
+				return report, err
+			}
+			if len(a.Listed) > 0 {
+				// shown wherever the signals are, so a reviewer sees why
+				a.Signals = append(a.Signals, "listed as hijacked or rogue address space by "+
+					strings.Join(a.Listed, ", ")+": review only")
+			}
+		}
 		report.Assets = append(report.Assets, *a)
 	}
 	sort.Slice(report.Assets, func(i, j int) bool {
@@ -249,7 +262,7 @@ func FindRelatedInfrastructure(ctx context.Context, g graph.Graph, orgID string)
 // only ones that need review, the same decision as HorizontalExpansion.
 func InfrastructureExpansion(r RelatedInfrastructureReport) (expand, needsReview []InfrastructureAsset) {
 	for _, a := range r.Assets {
-		if _, strong := InfrastructureScore(a.SignalIDs, a.ContributedSignals); strong {
+		if _, strong := InfrastructureScore(a.SignalIDs, a.ContributedSignals); strong && len(a.Listed) == 0 {
 			expand = append(expand, a)
 		} else {
 			needsReview = append(needsReview, a)
@@ -278,4 +291,32 @@ func FormatRelatedInfrastructureReport(r RelatedInfrastructureReport) string {
 	}
 
 	return b.String()
+}
+
+// witnessNetblocks are the Netblock assets a witness chain passes through,
+// and those that register the network records it passes through.
+func witnessNetblocks(ctx context.Context, g graph.Graph, witness []graph.WitnessEdge) []string {
+	var out, records []string
+	note := func(typ, id string) {
+		switch typ {
+		case "Netblock":
+			graph.AddUnique(&out, id)
+		case "IPNetRecord":
+			graph.AddUnique(&records, id)
+		}
+	}
+	for _, w := range witness {
+		note(w.FromType, w.FromID)
+		note(w.ToType, w.ToID)
+	}
+	for _, id := range records {
+		regs, err := g.Edges(ctx, id, "in", "registration", time.Time{})
+		if err != nil {
+			continue
+		}
+		for _, r := range regs {
+			graph.AddUnique(&out, r.FromID)
+		}
+	}
+	return out
 }

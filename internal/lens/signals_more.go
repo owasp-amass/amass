@@ -269,8 +269,19 @@ func (g *gapSearch) nameserverSignals(dr graph.Asset) error {
 
 // contextSignals adds the signals judged from a candidate other evidence
 // already found: a distinctive word of the owner's name in the candidate's
-// name, and a parked or for-sale page against it.
+// name, and against it, a listing as hijacked address space or a parked or
+// for-sale page.
 func (g *gapSearch) contextSignals(a graph.Asset, c *GapCandidate) error {
+	if def, ok := firstSignal(matchReputationListed); ok {
+		feeds, err := hijackListings(g.w.ctx, g.w.graph, listedIDs(g.w, a)...)
+		if err != nil {
+			return err
+		}
+		for _, f := range feeds {
+			g.add(a, def.ID, "listed by "+f, []graph.WitnessEdge{matched(a, a, "reputation_listing", f)})
+		}
+	}
+
 	if def, ok := firstSignal(matchNameToken); ok {
 		label := strings.ToLower(c.Asset)
 		for _, tok := range nameTokens(graph.AssetLabel(g.owner), def.Params) {

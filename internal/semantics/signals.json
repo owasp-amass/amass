@@ -710,6 +710,30 @@
       }
     },
     {
+      "id": "hijacked-address-space",
+      "title": "Listed as hijacked or rogue address space",
+      "uses": {
+        "owned-asset": {
+          "kind": "negative",
+          "strength": "negative",
+          "weight": 0.3,
+          "matcher": "reputation_listed",
+          "params": {
+            "feeds": ["spamhaus-drop"]
+          },
+          "finds": "A candidate address or netblock, or the netblock a candidate network registration registers, that a feed of hijacked or rogue address space lists (the reputation_listing property the reputation plugins store).",
+          "rationale": "Spamhaus DROP lists ranges hijacked from their registrants or leased to criminal operations. A listing means whoever the registration names is not, or is no longer, who uses the range, so registration evidence for it cannot be trusted. It counts against ownership.",
+          "guards": [
+            "A candidate with this signal is never proposed for an automatic write; at most it waits for review.",
+            "A netblock the infrastructure signals would add to an enumeration's scope is only proposed for review while it is listed."
+          ],
+          "counter_indications": [
+            "A range recovered by its rightful holder can stay listed until the feed is next updated."
+          ]
+        }
+      }
+    },
+    {
       "id": "parked-for-sale",
       "title": "Parked or for sale",
       "uses": {

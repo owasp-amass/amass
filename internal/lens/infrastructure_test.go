@@ -125,3 +125,45 @@ func TestFindRelatedInfrastructureSkipsPrivacyProxy(t *testing.T) {
 		t.Errorf("a privacy-proxy organization must not be correlated on, got %+v", r.Assets)
 	}
 }
+
+// A netblock on a feed of hijacked address space is only proposed for
+// review, however strong its registration; the ownership signal counts
+// against it.
+func TestHijackedNetblockIsReviewOnly(t *testing.T) {
+	g := relatedInfraGraph()
+	g.Assets["nb0"] = graph.Asset{ID: "nb0", Type: "Netblock", Key: "192.0.2.0/24",
+		Content: map[string]any{"cidr": "192.0.2.0/24"}}
+	g.Links = append(g.Links, graph.Relation{ID: "reg-nb0", FromID: "nb0", ToID: "ipr1", Label: "registration",
+		Type: "SimpleRelation"})
+	g.EvidenceByID = map[string][]graph.Evidence{"nb0": {{Kind: "property",
+		Property: map[string]any{"property_name": "reputation_listing", "property_value": "spamhaus-drop"}}}}
+
+	r, err := FindRelatedInfrastructure(context.Background(), g, "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	expand, review := InfrastructureExpansion(r)
+	for _, a := range expand {
+		if a.Asset == "192.0.2.0/24" {
+			t.Fatalf("a hijacked netblock was expanded: %+v", a)
+		}
+	}
+	var listed bool
+	for _, a := range review {
+		if a.Asset == "192.0.2.0/24" && len(a.Listed) == 1 && a.Listed[0] == "Spamhaus DROP" {
+			listed = true
+		}
+	}
+	if !listed {
+		t.Errorf("review = %+v", review)
+	}
+
+	def, ok := firstSignal(matchReputationListed)
+	if !ok || def.Strength != StrengthNegative {
+		t.Fatalf("the hijacked-space signal = %+v", def)
+	}
+	if score, decision := ScoreGap([]GapSignal{{Signal: "shared-registrant-details"},
+		{Signal: "shared-registrant-details"}, {Signal: def.ID}}, true); decision == GapPropose {
+		t.Errorf("a listed candidate was proposed (score %.2f)", score)
+	}
+}

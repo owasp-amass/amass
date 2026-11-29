@@ -38,6 +38,7 @@ const (
 	matchFingerprint           = "service_fingerprint"
 	matchNameToken             = "name_token"
 	matchParkedPage            = "parked_page"
+	matchReputationListed      = "reputation_listed"
 	matchEmailDomain           = "registrant_email_domain"
 	matchDKIMKey               = "dkim_key"
 	matchSecurityTxtRef        = "security_txt_reference"
@@ -53,7 +54,7 @@ const (
 var signalMatchers = map[string]bool{matchSharedAttribute: true, matchInfrastructure: true, matchColisting: true,
 	matchTXTToken: true, matchCertificateField: true, matchDNSIntoFootprint: true, matchTXTReference: true,
 	matchHTTPRedirect: true, matchReverseDNS: true, matchNameserverSet: true, matchFingerprint: true,
-	matchNameToken: true, matchParkedPage: true, matchEmailDomain: true, matchDKIMKey: true,
+	matchNameToken: true, matchParkedPage: true, matchReputationListed: true, matchEmailDomain: true, matchDKIMKey: true,
 	matchSecurityTxtRef: true, matchDocumentStatement: true, matchProviderNameserverSet: true,
 	matchBountyScope: true, matchRPKIOwnASN: true, matchCAAAccount: true, matchPrivateAddress: true,
 	matchMarkCertificate: true, matchSecurityTxtKey: true, matchPageOrganization: true, matchPageBucket: true}
@@ -74,8 +75,11 @@ type SignalParams struct {
 	MinLength     int      `json:"min_length,omitempty"`
 	StopWords     []string `json:"stop_words,omitempty"`
 	Phrases       []string `json:"phrases,omitempty"`
-	AssetTypes    []string `json:"asset_types,omitempty"`
-	IgnoreValues  []string `json:"ignore_values,omitempty"`
+	// Feeds names the reputation feeds (reputation_feeds.json) whose
+	// listing of an address or netblock counts against ownership.
+	Feeds        []string `json:"feeds,omitempty"`
+	AssetTypes   []string `json:"asset_types,omitempty"`
+	IgnoreValues []string `json:"ignore_values,omitempty"`
 	// FreeMail lists the webmail domains the registrant email-domain signal
 	// never pivots on, since many unrelated parties register with them.
 	FreeMail []string `json:"free_mail,omitempty"`
@@ -203,12 +207,14 @@ func validateSignals(signals []OwnershipSignal) error {
 			return fmt.Errorf("signal %s: min_length must be at least 3", s.ID)
 		case s.Matcher == matchParkedPage && len(s.Params.Phrases) == 0:
 			return fmt.Errorf("signal %s: phrases required", s.ID)
+		case s.Matcher == matchReputationListed && len(s.Params.Feeds) == 0:
+			return fmt.Errorf("signal %s: feeds required", s.ID)
 		case s.Matcher == matchPrivateAddress && s.Params.MinShared < 2:
 			return fmt.Errorf("signal %s: min_shared must be at least 2", s.ID)
 		case s.Matcher == matchPageOrganization && s.Params.MinLength < 3:
 			return fmt.Errorf("signal %s: min_length must be at least 3", s.ID)
-		case (s.Strength == StrengthNegative) != (s.Matcher == matchParkedPage):
-			return fmt.Errorf("signal %s: only the parked_page matcher is negative", s.ID)
+		case (s.Strength == StrengthNegative) != (s.Matcher == matchParkedPage || s.Matcher == matchReputationListed):
+			return fmt.Errorf("signal %s: only the parked_page and reputation_listed matchers are negative", s.ID)
 		}
 
 		for _, r := range s.Params.IgnoreRanges {

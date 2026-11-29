@@ -36,6 +36,7 @@ Amass proposes that an organization owns an asset it has not been attributed to 
 | [Same TLS server fingerprint](#tls-fingerprint-match) | supporting (tiebreaker) | fingerprint | 0.10 |
 | [Organization name in the asset's name](#name-token) | supporting (tiebreaker) | lexical | 0.10 |
 | [A document states the organization operates it](#document-operator) | supporting | document | 0.25 |
+| [Listed as hijacked or rogue address space](#hijacked-address-space) | negative | negative | 0.30 |
 | [Parked or for sale](#parked-for-sale) | negative | negative | 0.30 |
 | [Shared analytics or tag identifier](#shared-analytics-id) | supporting | fingerprint | 0.30 |
 | [Shared favicon](#shared-favicon) | supporting | fingerprint | 0.15 |
@@ -486,6 +487,24 @@ The same evidence also ties other domains to the organization: see [Same DNS pro
 
 - A document can name a service a vendor runs for the organization.
 - Old documents name systems since retired or handed to someone else.
+
+<a id="hijacked-address-space"></a>
+## Listed as hijacked or rogue address space
+
+`hijacked-address-space`: negative negative signal, weight 0.30.
+
+**Finds:** A candidate address or netblock, or the netblock a candidate network registration registers, that a feed of hijacked or rogue address space lists (the reputation_listing property the reputation plugins store).
+
+**Why it counts:** Spamhaus DROP lists ranges hijacked from their registrants or leased to criminal operations. A listing means whoever the registration names is not, or is no longer, who uses the range, so registration evidence for it cannot be trusted. It counts against ownership.
+
+**Guards:**
+
+- A candidate with this signal is never proposed for an automatic write; at most it waits for review.
+- A netblock the infrastructure signals would add to an enumeration's scope is only proposed for review while it is listed.
+
+**Can still mislead when:**
+
+- A range recovered by its rightful holder can stay listed until the feed is next updated.
 
 <a id="parked-for-sale"></a>
 ## Parked or for sale
