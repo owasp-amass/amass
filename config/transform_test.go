@@ -5,6 +5,7 @@
 package config
 
 import (
+	"encoding/json"
 	"reflect"
 	"testing"
 
@@ -600,5 +601,49 @@ func TestNamedTransformationsInheritFromALL(t *testing.T) {
 		if got := conf.Transformations["IPAddress->FQDN"].TTL; got != 1440 {
 			t.Fatalf("IPAddress->FQDN ttl = %d, want the default 1440", got)
 		}
+	}
+}
+
+// SetConfidence is the confidence the file sets itself: on FROM->TO, then on
+// FROM->ALL, and never one the defaults filled in.
+func TestSetConfidence(t *testing.T) {
+	c, err := prepareConfig([]byte("transformations:\n  default:\n    confidence: 50\n  FQDN->ALL:\n" +
+		"  FQDN->Keybase:\n  Identifier->ALL:\n    confidence: 90\n  Identifier->Keybase:\n" +
+		"  Account->Keybase:\n    confidence: 70\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		from, to string
+		want     int
+	}{
+		{"FQDN", "Keybase", 0},
+		{"Identifier", "Keybase", 90},
+		{"Identifier", "Bluesky", 90},
+		{"Account", "Keybase", 70},
+		{"Account", "Bluesky", 0},
+	} {
+		if got := c.SetConfidence(tc.from, tc.to); got != tc.want {
+			t.Errorf("%s->%s: %d, want %d", tc.from, tc.to, got, tc.want)
+		}
+	}
+	if m, _ := c.CheckTransformations("FQDN", "Keybase"); m == nil || m.Confidence("Keybase") != 50 {
+		t.Error("an inherited confidence still applies to the transformation")
+	}
+
+	// it survives the trip to the engine
+	raw, err := json.Marshal(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var engine Config
+	if err := json.Unmarshal(raw, &engine); err != nil {
+		t.Fatal(err)
+	}
+	for k, tr := range engine.Transformations {
+		_ = tr.Split(k)
+	}
+	if got := engine.SetConfidence("FQDN", "Keybase"); got != 0 {
+		t.Errorf("the engine reads an inherited confidence as set: %d", got)
 	}
 }

@@ -94,13 +94,19 @@ it stays a lead for the model or a person. Two people can hold one handle, so
 any other profile is a lead.
 
 **Attribution follows policy (`bar`).** A verified profile is linked to its owner
-only when its tie's confidence meets the confidence of the platform plugin's
-transformation:
+only when its tie's confidence meets the confidence the configuration sets
+(`config.SetConfidence`) for the platform plugin's transformation:
 - `FQDN-><plugin>` for organization handles (`FQDN->Keybase`);
 - `Identifier-><plugin>` for email local parts;
 - `Account-><plugin>` for directory accounts;
-- the type's `->ALL` transformation when none of these is set, and 80 when nothing
-  sets one.
+- the type's `->ALL` transformation when none of these sets one.
+
+A confidence that only `transformations.default` filled in (the default
+configuration's 50) is not a bar: without one set, the bar is 80, or the
+defaults' confidence when that is higher. The defaults can raise the bar, so
+the strict policy's 101 attributes nothing, but never lower it.
+`Transformation.InheritedConfidence` marks a filled-in confidence, and travels
+with the configuration to the engine.
 
 Above 100 (the strict policy), profiles are still stored and verified, but none is
 attributed, and neither are the profiles they link. The tie's confidence is kept

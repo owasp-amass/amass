@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
@@ -412,5 +413,43 @@ func TestPluginsPerPlatform(t *testing.T) {
 	}
 	if len(names) != len(semantics.CheckedPlatforms()) {
 		t.Errorf("plugins = %v", names)
+	}
+}
+
+// The bar is what the configuration sets for the plugin's transformation or
+// its ->ALL; a confidence only the defaults gave is not a bar below 80, and
+// defaults above 80 raise it.
+func TestAttributionBarDefaults(t *testing.T) {
+	ps, sess := newTestPlugin(t)
+	var cb *usernames
+	for _, u := range ps {
+		if u.name == "Codeberg-Users" {
+			cb = u
+		}
+	}
+	if cb == nil {
+		t.Fatal("no Codeberg-Users plugin")
+	}
+	email := sess.Asset(t, support.EmailIdentifier("jsmith@example.com"))
+	s := seed{handle: "jsmith", kind: semantics.SeedPerson, from: email}
+	all := sess.Config().Transformations["identifier->all"]
+
+	all.Confidence, all.InheritedConfidence = 50, true
+	if got := cb.bar(event(sess, email), s); got != defaultBar {
+		t.Errorf("with the defaults' 50, the bar is %d, want %d", got, defaultBar)
+	}
+	sess.Config().DefaultTransformations.Confidence = 101
+	if got := cb.bar(event(sess, email), s); got != 101 {
+		t.Errorf("with the strict defaults, the bar is %d, want 101", got)
+	}
+	sess.Config().Transformations["identifier->codeberg-users"] = &config.Transformation{From: "identifier",
+		To: "codeberg-users", Confidence: 60}
+	if got := cb.bar(event(sess, email), s); got != 60 {
+		t.Errorf("with Identifier->Codeberg-Users at 60, the bar is %d", got)
+	}
+	all.Confidence, all.InheritedConfidence = 90, false
+	delete(sess.Config().Transformations, "identifier->codeberg-users")
+	if got := cb.bar(event(sess, email), s); got != 90 {
+		t.Errorf("with Identifier->ALL at 90, the bar is %d", got)
 	}
 }

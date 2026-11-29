@@ -25,6 +25,10 @@ type Transformation struct {
 	// where an asset must stand for the transformation to run on it.
 	Reach string `yaml:"reach,omitempty" json:"reach,omitempty"`
 	Hops  int    `yaml:"hops,omitempty" json:"hops,omitempty"`
+	// InheritedConfidence is true when the configuration set no confidence
+	// for this transformation itself, and Confidence came from its ->ALL or
+	// the defaults (SetConfidence).
+	InheritedConfidence bool `yaml:"-" json:"inherited_confidence,omitempty"`
 }
 
 // Matches represents a collection of transform matches.
@@ -95,8 +99,9 @@ func (t *Transformation) fill(from *Transformation) {
 	if from == nil {
 		return
 	}
-	if t.Confidence == 0 {
+	if t.Confidence == 0 && from.Confidence != 0 {
 		t.Confidence = from.Confidence
+		t.InheritedConfidence = true
 	}
 	if t.TTL == 0 {
 		t.TTL = from.TTL
@@ -270,6 +275,29 @@ func (c *Config) CheckTransformations(from string, tos ...string) (*Matches, err
 		return nil, fmt.Errorf("zero transformation matches in the session config")
 	}
 	return results, nil
+}
+
+// SetConfidence is the confidence the configuration sets itself for the
+// transformation from an asset type to a plugin (FQDN->Keybase), or, when it
+// sets none there, for the type's ->ALL; 0 when only the defaults give one.
+func (c *Config) SetConfidence(from, to string) int {
+	from, to = strings.ToLower(from), strings.ToLower(to)
+	var all *Transformation
+	for _, t := range c.Transformations {
+		if t == nil || t.From != from {
+			continue
+		}
+		if t.To == to && t.Confidence > 0 && !t.InheritedConfidence {
+			return t.Confidence
+		}
+		if t.To == "all" {
+			all = t
+		}
+	}
+	if all != nil && !all.InheritedConfidence {
+		return all.Confidence
+	}
+	return 0
 }
 
 // NamesTransformation reports whether the configuration sets a

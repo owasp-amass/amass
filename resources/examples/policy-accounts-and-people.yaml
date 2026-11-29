@@ -33,8 +33,10 @@ transformations:
   default:
     reach: footprint
     confidence: 80
-  # The organization's handles take the default's 80: a profile is linked on
-  # any tie above. Set FQDN-><platform> to change one platform's bar.
+  # The organization's handles: a profile is linked on a tie of 80 or more
+  # unless FQDN-><platform> or FQDN->ALL sets a confidence. A confidence the
+  # defaults fill in never lowers this bar below 80, but one above 80 raises
+  # it.
   # People's handles: link a profile to a person only when it names a
   # website or email address at the organization's domains (90 or more).
   # This is also the confidence other Identifier sources use.

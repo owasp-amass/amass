@@ -136,20 +136,24 @@ func linkedKind(p semantics.AccountPlatform) string {
 }
 
 // bar is the confidence a profile's tie needs before the account is linked
-// to its owner: the confidence of the plugin's transformation from the
-// seed's type (FQDN->Keybase, Identifier->Keybase, Account->Keybase), or its
-// ->ALL transformation's, or defaultBar. Above 100, nothing is attributed.
+// to its owner: the confidence the configuration sets for the plugin's
+// transformation from the seed's type (FQDN->Keybase, Identifier->Keybase,
+// Account->Keybase), or for its ->ALL. Without one, it is defaultBar, or
+// transformations.default's confidence when that is higher, so the defaults
+// can raise the bar (the strict policy's 101 attributes nothing) but never
+// lower it. Above 100, nothing is attributed.
 func (u *usernames) bar(e *et.Event, s seed) int {
-	from := string(s.from.Asset.AssetType())
-	if m, err := e.Session.Config().CheckTransformations(from, u.name); err == nil && m != nil {
-		if c := m.Confidence(u.name); c > 0 {
-			return c
-		}
+	cfg := e.Session.Config()
+	if c := cfg.SetConfidence(string(s.from.Asset.AssetType()), u.name); c > 0 {
+		return c
+	}
+	if d := cfg.DefaultTransformations; d != nil && d.Confidence > defaultBar {
+		return d.Confidence
 	}
 	return defaultBar
 }
 
-// defaultBar is the attribution bar when no transformation sets one.
+// defaultBar is the attribution bar when the configuration sets none.
 const defaultBar = 80
 
 func boolText(b bool) string {
