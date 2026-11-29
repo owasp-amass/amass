@@ -132,6 +132,7 @@ var oamSemantics = map[string]graph.RelationMeaning{
 	"Service|provider|SimpleRelation|Organization":                     {Attribution: "third_party", Purpose: "network", Vendor: true},
 	"Service|terms_of_service|SimpleRelation|File":                     {Attribution: "attribute", Purpose: "web", Vendor: true},
 	"Service|terms_of_service|SimpleRelation|URL":                      {Attribution: "attribute", Purpose: "web", Vendor: true},
+	"Service|redirects_to|SimpleRelation|URL":                          {Attribution: "shared", Purpose: "web", Vendor: true},
 	"TLSCertificate|common_name|SimpleRelation|FQDN":                   {Attribution: "same_subject", Purpose: "certificate", Vendor: true},
 	"TLSCertificate|issuer_contact|SimpleRelation|ContactRecord":       {Attribution: "third_party", Purpose: "certificate", Vendor: true},
 	"TLSCertificate|issuing_certificate_url|SimpleRelation|URL":        {Attribution: "third_party", Purpose: "certificate", Vendor: false},

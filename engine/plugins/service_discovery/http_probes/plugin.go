@@ -106,12 +106,19 @@ func (hp *httpProbing) query(e *et.Event, entity *dbt.Entity, target string, por
 	defer cancel()
 
 	start := time.Now()
-	resp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().Probe, &amasshttp.Request{URL: target})
+	resp, err := amasshttp.RequestWebPage(ctx, noRedirects(e.Session.Clients().Probe), &amasshttp.Request{URL: target})
 	e.Session.NetSem().Release()
 	support.RecordProbe(e, target, err, time.Since(start))
 
 	if err == nil && resp != nil {
-		findings = append(findings, hp.store(e, resp, entity, port, hp.faviconHash(e, target))...)
+		// a redirect answer describes no page, so it has no favicon or
+		// fingerprints of its own
+		var favicon string
+		loc := redirectLocation(target, resp)
+		if loc == "" {
+			favicon = hp.faviconHash(e, target)
+		}
+		findings = append(findings, hp.store(e, resp, entity, port, favicon, loc)...)
 	}
 	return findings
 }
@@ -141,7 +148,8 @@ func (hp *httpProbing) faviconHash(e *et.Event, target string) string {
 	return fingerprint.FaviconHash([]byte(resp.Body))
 }
 
-func (hp *httpProbing) store(e *et.Event, resp *amasshttp.Response, entity *dbt.Entity, port int, favicon string) []*support.Finding {
+func (hp *httpProbing) store(e *et.Event, resp *amasshttp.Response, entity *dbt.Entity, port int, favicon,
+	redirect string) []*support.Finding {
 	addr := entity.Asset.Key()
 	serv := support.ServiceWithIdentifier(addr, "tcp", port)
 
@@ -176,7 +184,11 @@ func (hp *httpProbing) store(e *et.Event, resp *amasshttp.Response, entity *dbt.
 		return findings
 	}
 
-	hp.storeFingerprints(e, s, resp, favicon)
+	if redirect != "" {
+		hp.storeRedirect(e, s, redirect)
+	} else {
+		hp.storeFingerprints(e, s, resp, favicon)
+	}
 
 	// for adding the source information
 	findings = append(findings, &support.Finding{

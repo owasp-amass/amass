@@ -123,7 +123,12 @@ func TestOneWorkerAsksTheModel(t *testing.T) {
 
 	da.later <- et.Admitted
 	waitFor(t, "a's decision", func() bool { return a.Decision(ad.ID).Outcome == et.Admitted })
-	applyAll(t, b, topic)
+	// a records its decision before it appends it to the topic, so b reads
+	// the topic until the record is there (Apply takes records seen before)
+	waitFor(t, "b's copy of the decision", func() bool {
+		applyAll(t, b, topic)
+		return b.Decision(bd.ID).Outcome != et.Pending
+	})
 	if d := b.Decision(bd.ID); d.Outcome != et.Admitted || d.DecidedBy != "model test" {
 		t.Errorf("b has %+v", d)
 	}

@@ -455,6 +455,9 @@ relations:
   - {source: Service, label: report_endpoint, relation_type: SimpleRelation, destination: URL,
      attribution: third_party, purpose: web,
      note: "Endpoint the service sends browser reports to (CSP report-uri, Report-To, Reporting-Endpoints, NEL)."}
+  - {source: Service, label: redirects_to, relation_type: SimpleRelation, destination: URL,
+     attribution: shared, purpose: web,
+     note: "Where the service sends clients instead of answering (its 3xx Location); usually the organization's own site, sometimes a parked page, a shortener or another company's site."}
   - {source: StorageBucket, label: provider, relation_type: SimpleRelation, destination: Organization,
      attribution: third_party, purpose: network,
      note: "The cloud provider that operates the bucket's global namespace (Amazon Web Services, Google Cloud, Microsoft Azure). It hosts the bucket but does not own the customer's data."}

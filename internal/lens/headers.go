@@ -22,7 +22,7 @@ var headersLens = SubjectLens{
 	Name:    LensHeaders,
 	Command: "headers",
 	Description: "Show the HTTP security headers of a domain or organization's web services: HSTS, CSP, " +
-		"clickjacking and MIME-sniffing protection, and cookie flags, and which are missing or weak. Read-only",
+		"clickjacking and MIME-sniffing protection, cookie flags and redirects, and which are missing. Read-only",
 	Examples: []string{"Does <domain> set HSTS and a content security policy?",
 		"Which of <organization>'s sites set insecure cookies?"},
 	Find: func(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
@@ -33,11 +33,13 @@ var headersLens = SubjectLens{
 
 // Header finding kinds, most severe first.
 const (
-	HeaderInsecureCookie = "insecure_cookie"
-	HeaderNoHSTS         = "no_hsts"
-	HeaderNoCSP          = "no_content_security_policy"
-	HeaderNoFrameGuard   = "no_clickjacking_protection"
-	HeaderNoSniffGuard   = "no_content_type_options"
+	HeaderInsecureCookie  = "insecure_cookie"
+	HeaderNoHTTPSRedirect = "no_https_redirect"
+	HeaderNoHSTS          = "no_hsts"
+	HeaderNoCSP           = "no_content_security_policy"
+	HeaderNoFrameGuard    = "no_clickjacking_protection"
+	HeaderNoSniffGuard    = "no_content_type_options"
+	HeaderOffSiteRedirect = "redirects_off_site"
 )
 
 // HeadersReport is the result of the headers lens.
@@ -52,6 +54,9 @@ type ServiceHeaders struct {
 	Host    string   `json:"host"`
 	HTTPS   bool     `json:"https"`
 	Missing []string `json:"missing,omitempty"`
+	// RedirectsTo is the URL the service redirects to, when it answered with
+	// a redirect instead of a page.
+	RedirectsTo string `json:"redirects_to,omitempty"`
 }
 
 // HeadersFinding is a hardening gap on one service.
@@ -101,13 +106,16 @@ func FindHeaders(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog,
 			}
 			seen[st.other.ID] = true
 
-			https, err := s.w.servesTLS(st.other)
+			https, redirect, err := s.w.webServiceAnswer(st.other)
 			if err != nil {
 				return out, err
 			}
 
-			sh := ServiceHeaders{Host: graph.FQDNName(host), HTTPS: https}
-			for _, f := range evaluateHeaders(headers, cookies, https) {
+			sh := ServiceHeaders{Host: graph.FQDNName(host), HTTPS: https,
+				RedirectsTo: graph.ContentString(redirect, "url")}
+			gaps := evaluateHeaders(headers, cookies, https, redirect.ID != "")
+			gaps = append(gaps, redirectGaps(https, redirect, s.ownDomains)...)
+			for _, f := range gaps {
 				// Only a missing hardening header names a header; other gaps
 				// (an insecure cookie) are reported as findings alone.
 				if f.header != "" {
@@ -125,19 +133,46 @@ func FindHeaders(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog,
 	return out, nil
 }
 
-// servesTLS reports whether a service presents a TLS certificate, which marks
-// it as HTTPS (so an absent HSTS header counts).
-func (w *lensWalker) servesTLS(service graph.Asset) (bool, error) {
+// webServiceAnswer reports whether a service presents a TLS certificate,
+// which marks it as HTTPS (so an absent HSTS header counts), and the URL it
+// redirects to when it answered with a redirect (Service --redirects_to-->
+// URL), or the zero Asset.
+func (w *lensWalker) webServiceAnswer(service graph.Asset) (bool, graph.Asset, error) {
 	steps, err := w.steps(service)
 	if err != nil {
-		return false, err
+		return false, graph.Asset{}, err
 	}
+	var https bool
+	var redirect graph.Asset
 	for _, s := range steps {
-		if s.forward && s.edge.Label == "certificate" {
-			return true, nil
+		switch {
+		case !s.forward:
+		case s.edge.Label == "certificate":
+			https = true
+		case s.edge.Label == "redirects_to" && s.other.Type == "URL":
+			redirect = s.other
 		}
 	}
-	return false, nil
+	return https, redirect, nil
+}
+
+// redirectGaps reports a plain-HTTP service that serves its page instead of
+// redirecting to HTTPS, and a redirect that leaves the organization's
+// registered domains.
+func redirectGaps(https bool, redirect graph.Asset, ownDomains map[string]bool) []headerGap {
+	if redirect.ID == "" {
+		if https {
+			return nil
+		}
+		return []headerGap{{HeaderNoHTTPSRedirect, "",
+			"serves its page over plain HTTP instead of redirecting to HTTPS"}}
+	}
+	target := strings.ToLower(graph.ContentString(redirect, "host"))
+	if dom := graph.RegisteredDomain(target); dom != "" && !ownDomains[dom] {
+		return []headerGap{{HeaderOffSiteRedirect, "",
+			"redirects outside the organization's domains, to " + graph.ContentString(redirect, "url")}}
+	}
+	return nil
 }
 
 // serviceHeaders returns a service's stored response headers, lowercased and
@@ -175,19 +210,20 @@ type headerGap struct {
 }
 
 // evaluateHeaders returns the hardening gaps in a service's response headers.
-func evaluateHeaders(h map[string]string, cookies []string, https bool) []headerGap {
+// A redirect answer serves no page, so only its HSTS and cookies are judged.
+func evaluateHeaders(h map[string]string, cookies []string, https, redirect bool) []headerGap {
 	var out []headerGap
 	csp := h["content-security-policy"]
 
-	if csp == "" {
+	if !redirect && csp == "" {
 		out = append(out, headerGap{HeaderNoCSP, "Content-Security-Policy",
 			"no Content-Security-Policy, so the browser applies no script or content restrictions"})
 	}
-	if h["x-content-type-options"] == "" {
+	if !redirect && h["x-content-type-options"] == "" {
 		out = append(out, headerGap{HeaderNoSniffGuard, "X-Content-Type-Options",
 			"no X-Content-Type-Options: nosniff, so the browser may MIME-sniff responses"})
 	}
-	if h["x-frame-options"] == "" && !strings.Contains(csp, "frame-ancestors") {
+	if !redirect && h["x-frame-options"] == "" && !strings.Contains(csp, "frame-ancestors") {
 		out = append(out, headerGap{HeaderNoFrameGuard, "X-Frame-Options",
 			"no X-Frame-Options and no CSP frame-ancestors, so the page can be framed for clickjacking"})
 	}
@@ -230,6 +266,14 @@ func (r HeadersReport) Text() string {
 	}
 
 	for _, s := range r.Services {
+		if s.RedirectsTo != "" {
+			fmt.Fprintf(&b, "\n%s: redirects to %s", s.Host, s.RedirectsTo)
+			if len(s.Missing) > 0 {
+				fmt.Fprintf(&b, "; missing %s", strings.Join(s.Missing, ", "))
+			}
+			b.WriteString("\n")
+			continue
+		}
 		if len(s.Missing) == 0 {
 			fmt.Fprintf(&b, "\n%s: all checked hardening headers present\n", s.Host)
 			continue

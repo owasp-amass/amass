@@ -7,6 +7,7 @@ package lens
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
@@ -24,7 +25,7 @@ func TestEvaluateHeaders(t *testing.T) {
 	}
 
 	// A bare HTTPS response is missing every hardening header.
-	bare := kinds(evaluateHeaders(map[string]string{"server": "nginx"}, nil, true))
+	bare := kinds(evaluateHeaders(map[string]string{"server": "nginx"}, nil, true, false))
 	for _, want := range []string{HeaderNoHSTS, HeaderNoCSP, HeaderNoFrameGuard, HeaderNoSniffGuard} {
 		if !slices.Contains(bare, want) {
 			t.Errorf("bare HTTPS gaps = %v, want %s", bare, want)
@@ -38,22 +39,22 @@ func TestEvaluateHeaders(t *testing.T) {
 		"x-frame-options":           "deny",
 		"x-content-type-options":    "nosniff",
 	}
-	if g := evaluateHeaders(hardened, []string{"id=x; Path=/; Secure; HttpOnly"}, true); len(g) != 0 {
+	if g := evaluateHeaders(hardened, []string{"id=x; Path=/; Secure; HttpOnly"}, true, false); len(g) != 0 {
 		t.Errorf("hardened gaps = %+v, want none", g)
 	}
 
 	// A CSP with frame-ancestors substitutes for X-Frame-Options.
-	if g := kinds(evaluateHeaders(hardened, nil, true)); slices.Contains(g, HeaderNoFrameGuard) {
+	if g := kinds(evaluateHeaders(hardened, nil, true, false)); slices.Contains(g, HeaderNoFrameGuard) {
 		t.Errorf("frame-ancestors should satisfy clickjacking protection: %v", g)
 	}
 
 	// HSTS is not expected on a plain-HTTP service.
-	if g := kinds(evaluateHeaders(map[string]string{"server": "nginx"}, nil, false)); slices.Contains(g, HeaderNoHSTS) {
+	if g := kinds(evaluateHeaders(map[string]string{"server": "nginx"}, nil, false, false)); slices.Contains(g, HeaderNoHSTS) {
 		t.Errorf("HSTS flagged on non-HTTPS service: %v", g)
 	}
 
 	// A cookie without Secure or HttpOnly is insecure.
-	if g := kinds(evaluateHeaders(hardened, []string{"s=1; Path=/"}, true)); !slices.Contains(g, HeaderInsecureCookie) {
+	if g := kinds(evaluateHeaders(hardened, []string{"s=1; Path=/"}, true, false)); !slices.Contains(g, HeaderInsecureCookie) {
 		t.Errorf("insecure cookie not flagged: %v", g)
 	}
 }
@@ -97,5 +98,63 @@ func TestFindHeaders(t *testing.T) {
 		if !kinds[want] {
 			t.Errorf("findings = %v, want %s", r.Findings, want)
 		}
+	}
+}
+
+// A plain-HTTP page that does not redirect to HTTPS is reported; a redirect
+// answer is judged only by its HSTS and cookies, and one that leaves the
+// organization's domains is reported.
+func TestFindHeadersRedirects(t *testing.T) {
+	g := graphtest.VendorFixture()
+	add := func(id, typ string, content map[string]any) {
+		g.Assets[id] = graph.Asset{ID: id, Type: typ, Key: id, Content: content}
+	}
+	link := func(from, label, to, rt string) {
+		g.Links = append(g.Links, graph.Relation{ID: from + "-" + label + "-" + to, FromID: from, ToID: to,
+			Label: label, Type: rt})
+	}
+	headers := map[string]any{"Server": []any{"nginx"}}
+
+	// port 80 serves the page itself
+	add("svc-plain", "Service", map[string]any{"service_type": "web-service", "attributes": headers})
+	link("owasp.org", "port", "svc-plain", "PortRelation")
+	// www's port 80 redirects to HTTPS on the organization's own site
+	add("svc-up", "Service", map[string]any{"service_type": "web-service",
+		"attributes": map[string]any{"Location": []any{"https://owasp.org/"}}})
+	add("url-own", "URL", map[string]any{"url": "https://owasp.org/", "host": "owasp.org", "scheme": "https"})
+	link("www.owasp.org", "port", "svc-up", "PortRelation")
+	link("svc-up", "redirects_to", "url-own", "SimpleRelation")
+	// an HTTPS service that redirects to another company's site
+	add("svc-away", "Service", map[string]any{"service_type": "web-service",
+		"attributes": map[string]any{"Location": []any{"https://www.example.net/"}}})
+	add("cert-away", "TLSCertificate", map[string]any{"serial_number": "2"})
+	add("url-away", "URL", map[string]any{"url": "https://www.example.net/", "host": "www.example.net",
+		"scheme": "https"})
+	link("www.owasp.org", "port", "svc-away", "PortRelation")
+	link("svc-away", "certificate", "cert-away", "SimpleRelation")
+	link("svc-away", "redirects_to", "url-away", "SimpleRelation")
+
+	r, err := FindHeaders(context.Background(), g,
+		graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}, g.Assets["owasp.org"], LensLimits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := map[string][]string{}
+	for _, f := range r.Findings {
+		got[f.Kind] = append(got[f.Kind], f.Host)
+	}
+	if !slices.Equal(got[HeaderNoHTTPSRedirect], []string{"owasp.org"}) {
+		t.Errorf("no_https_redirect = %v; findings %+v", got[HeaderNoHTTPSRedirect], r.Findings)
+	}
+	if !slices.Equal(got[HeaderOffSiteRedirect], []string{"www.owasp.org"}) {
+		t.Errorf("redirects_off_site = %v", got[HeaderOffSiteRedirect])
+	}
+	// the redirect answers name no missing page headers; the HTTPS one lacks HSTS
+	if len(got[HeaderNoCSP]) != 1 || !slices.Equal(got[HeaderNoHSTS], []string{"www.owasp.org"}) {
+		t.Errorf("CSP %v, HSTS %v", got[HeaderNoCSP], got[HeaderNoHSTS])
+	}
+	if !strings.Contains(r.Text(), "redirects to https://owasp.org/") {
+		t.Errorf("report:\n%s", r.Text())
 	}
 }
