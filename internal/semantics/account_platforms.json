@@ -100,7 +100,7 @@
         "handle": "^[A-Za-z0-9._]{2,30}$", "status": 200, "missing": [404], "requests_per_minute": 20,
         "source": "https://help.linktr.ee/en/articles/5434130-getting-started-with-linktree"}}
   ],
-  "generic_handles": ["admin", "administrator", "root", "test", "testing", "user", "users", "info", "contact", "contactus",
+  "generic_handles": ["dept", "department", "engineering", "mirror", "mirrors", "spam", "nospam", "username", "lab", "labs", "radio", "club", "faculty", "students", "webmaster", "postmaster", "hostmaster", "noc", "helpdesk", "list", "lists", "registrar", "ops", "ftp", "admin", "administrator", "root", "test", "testing", "user", "users", "info", "contact", "contactus",
     "hello", "hi", "help", "support", "sales", "marketing", "office", "team", "staff", "mail", "email", "web", "www",
     "news", "press", "media", "events", "jobs", "careers", "hr", "noreply", "no-reply", "donotreply", "service",
     "services", "general", "inquiries", "enquiries", "feedback", "accounts", "billing", "security", "it", "library",

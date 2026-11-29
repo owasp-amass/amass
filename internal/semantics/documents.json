@@ -5,7 +5,7 @@
   "max_per_run": 250,
   "max_url_leads": 20,
   "placeholder_authors": ["microsoft office user", "windows user", "user", "owner", "admin", "administrator",
-    "author", "unknown", "default", "guest", "valued customer", "authorised user", "authorized user"],
+    "author", "unknown", "default", "guest", "valued customer", "authorised user", "authorized user", "technician", "student", "staff"],
   "placeholder_companies": ["hp", "hp inc.", "hewlett-packard", "hewlett-packard company", "hewlett packard",
     "dell", "dell inc.", "dell computer corporation", "lenovo", "toshiba", "acer", "asus", "gateway",
     "home", "personal", "private", "company", "your company name", "your company", "organization",

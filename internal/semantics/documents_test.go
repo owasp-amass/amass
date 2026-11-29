@@ -29,7 +29,7 @@ func TestDocumentRules(t *testing.T) {
 // Default author values name no one and are told apart without case.
 func TestPlaceholderAuthors(t *testing.T) {
 	r := Documents()
-	for _, a := range []string{"Microsoft Office User", " windows user ", "Administrator"} {
+	for _, a := range []string{"Microsoft Office User", " windows user ", "Administrator", "Technician"} {
 		if !r.IsPlaceholderAuthor(a) {
 			t.Errorf("%q is a placeholder author", a)
 		}

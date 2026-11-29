@@ -338,8 +338,9 @@ func TestSummary(t *testing.T) {
 
 func TestReadsAsName(t *testing.T) {
 	for local, want := range map[string]bool{"jane.smith": true, "j_smith": true, "mary-ann.jones": true,
-		"jsmith": false, "wellnesscenter": false, "career_services": false, "j.s": false, "jane.smith2": false} {
-		if got := readsAsName(local); got != want {
+		"jsmith": false, "wellnesscenter": false, "career_services": false, "j.s": false, "jane.smith2": false,
+		"cs-dept": false, "radio-engineering": false, "mirrors-nospam": false, "example_events": false} {
+		if got := readsAsName(local, "example"); got != want {
 			t.Errorf("readsAsName(%q) = %v, want %v", local, got, want)
 		}
 	}

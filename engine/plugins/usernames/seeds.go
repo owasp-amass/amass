@@ -101,7 +101,7 @@ func (u *usernames) email(e *et.Event) error {
 	// departments (admissions, wellnesscenter) have mailboxes too, and their
 	// handles find only strangers.
 	owner := linkedPerson(e, e.Entity, true, "id")
-	if owner == nil && !readsAsName(local) {
+	if owner == nil && !readsAsName(local, orgLabel(f.DomainOf(domain))) {
 		return nil
 	}
 	u.runPerson(e, f, seed{handle: local, kind: semantics.SeedPerson, from: e.Entity, owner: owner})
@@ -126,7 +126,7 @@ func (u *usernames) directory(e *et.Event) error {
 	// reads as a name. Documents also name workstations and shared logins
 	// (dkw-pblic-a524), whose handles find only strangers.
 	owner := linkedPerson(e, e.Entity, false, "user")
-	if owner == nil && !readsAsName(strings.ToLower(a.Username)) {
+	if owner == nil && !readsAsName(strings.ToLower(a.Username), orgLabel(f.DomainOf(parts[1]))) {
 		return nil
 	}
 	u.runPerson(e, f, seed{handle: a.Username, kind: semantics.SeedPerson, from: e.Entity, owner: owner})
@@ -202,15 +202,16 @@ func linkedPerson(e *et.Event, ent *dbt.Entity, incoming bool, label string) *db
 
 // readsAsName reports whether an email local part reads as a person's name:
 // two or more parts of letters split by dots, underscores or hyphens, the
-// last a family name of two letters or more, and no part a generic handle
-// (jane.smith, j_smith, mary-ann.jones, but not career.services).
-func readsAsName(local string) bool {
+// last a family name of two letters or more, no part a generic handle and
+// no part the organization's own name, org (jane.smith, j_smith,
+// mary-ann.jones, but not career.services, cs-dept or acme_events at acme).
+func readsAsName(local, org string) bool {
 	parts := strings.FieldsFunc(local, func(r rune) bool { return r == '.' || r == '_' || r == '-' })
 	if len(parts) < 2 {
 		return false
 	}
 	for _, p := range parts {
-		if semantics.GenericHandle(p) {
+		if semantics.GenericHandle(p) || (org != "" && p == org) {
 			return false
 		}
 		for _, r := range p {
@@ -220,4 +221,11 @@ func readsAsName(local string) bool {
 		}
 	}
 	return len(parts[len(parts)-1]) >= 2
+}
+
+// orgLabel is a registered domain's first label, the organization's own
+// name as its handles write it (acme for acme.edu), or "".
+func orgLabel(domain string) string {
+	label, _, _ := strings.Cut(strings.ToLower(domain), ".")
+	return label
 }
