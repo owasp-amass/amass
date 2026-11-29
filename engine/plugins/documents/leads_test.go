@@ -191,12 +191,12 @@ func TestIPAddressesSkipsSpecialPurpose(t *testing.T) {
 }
 
 func TestPhoneNumbers(t *testing.T) {
-	got := phoneNumbers("Call (202) 456-1111 or +44 20 7946 0958; ref 2024-01-02, id 12345678901", "US")
+	got := phoneNumbers("Call (202) 555-0111 or +44 20 7946 0958; ref 2024-01-02, id 12345678901", "US")
 	var e164 []string
 	for _, p := range got {
 		e164 = append(e164, p.E164)
 	}
-	if !slices.Contains(e164, "+12024561111") || !slices.Contains(e164, "+442079460958") || len(e164) != 2 {
+	if !slices.Contains(e164, "+12025550111") || !slices.Contains(e164, "+442079460958") || len(e164) != 2 {
 		t.Errorf("phones %v", e164)
 	}
 }

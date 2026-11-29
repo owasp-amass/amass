@@ -396,8 +396,8 @@ func scopeOf(target graph.AssetSelector, mode Mode) (string, string, string) {
 }
 
 // NormalizePhone returns raw as an E.164 number when it parses as a valid
-// number, so a phone seed a user types in any format ("+1 315-228-1000",
-// "+13152281000") matches the stored Phone, whose key is its E.164 form. A
+// number, so a phone seed a user types in any format ("+1 315-555-0100",
+// "+13155550100") matches the stored Phone, whose key is its E.164 form. A
 // number that cannot be parsed to E.164 — for example a bare national number
 // with no country code — is returned trimmed and unchanged, so an exact stored
 // value can still match.

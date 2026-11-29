@@ -51,7 +51,68 @@ func TestFixturesNameNoRealOrganizations(t *testing.T) {
 	shipped := shippedDomains(t, root)
 	found := map[string][]string{}
 
-	err = filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
+	walkRepository(t, root, func(rel string, data []byte) {
+		if !fixture(rel) {
+			return
+		}
+		for _, m := range hostPattern.FindAllStringSubmatch(text(rel, data), -1) {
+			reg := registered(m[1])
+			if reg == "" || allowed[reg] || shipped[reg] || matchesAny(reg, patterns) {
+				continue
+			}
+			if !slices.Contains(found[reg], rel) {
+				found[reg] = append(found[reg], rel)
+			}
+		}
+	})
+
+	var names []string
+	for reg := range found {
+		names = append(names, reg)
+	}
+	sort.Strings(names)
+	for _, reg := range names {
+		t.Errorf("%s in %s: use owasp.org, utica.edu, sunyit.edu or a reserved name (example.com, *.example), "+
+			"or add a provider or made-up name to internal/testpolicy/testdata/allowed_domains.txt",
+			reg, strings.Join(found[reg], ", "))
+	}
+}
+
+// phonePattern finds North American phone numbers written as phone numbers:
+// +1 with ten digits, or a parenthesized area code, with the usual
+// separators. Its groups are the area code and the exchange.
+var phonePattern = regexp.MustCompile(`(?:\+1[ .-]?\(?([2-9]\d{2})\)?[ .-]?(\d{3})[ .-]?\d{4}|\(([2-9]\d{2})\) ?(\d{3})[ .-]\d{4})(?:$|\D)`)
+
+// Tests and code comments never carry a real phone number: a number seen in
+// a live run is a real organization's, as its domains are. A North American
+// number uses 555 as its area code or exchange (555-0100 to 555-0199 are
+// reserved for fiction); numbers elsewhere use their regulator's drama
+// ranges, such as +44 20 7946 0xxx.
+func TestFixturesCarryNoRealPhoneNumbers(t *testing.T) {
+	root, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	walkRepository(t, root, func(rel string, data []byte) {
+		if !fixture(rel) && !strings.HasSuffix(rel, ".go") {
+			return
+		}
+		for _, m := range phonePattern.FindAllStringSubmatch(text(rel, data), -1) {
+			area, exchange := m[1]+m[3], m[2]+m[4]
+			if area != "555" && exchange != "555" {
+				t.Errorf("%s names %s: use a 555 number, such as +1 315 555 0100", rel, strings.TrimSpace(m[0]))
+			}
+		}
+	})
+}
+
+// walkRepository calls fn with each file of the repository but those of
+// internal/testpolicy, version control and vendored code, by its path
+// relative to root.
+func walkRepository(t *testing.T, root string, fn func(rel string, data []byte)) {
+	t.Helper()
+	err := filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -63,7 +124,7 @@ func TestFixturesNameNoRealOrganizations(t *testing.T) {
 			}
 			return nil
 		}
-		if !fixture(rel) || strings.HasPrefix(filepath.ToSlash(rel), "internal/testpolicy/") {
+		if strings.HasPrefix(filepath.ToSlash(rel), "internal/testpolicy/") {
 			return nil
 		}
 
@@ -71,30 +132,11 @@ func TestFixturesNameNoRealOrganizations(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		for _, m := range hostPattern.FindAllStringSubmatch(text(rel, data), -1) {
-			reg := registered(m[1])
-			if reg == "" || allowed[reg] || shipped[reg] || matchesAny(reg, patterns) {
-				continue
-			}
-			if !slices.Contains(found[reg], rel) {
-				found[reg] = append(found[reg], rel)
-			}
-		}
+		fn(rel, data)
 		return nil
 	})
 	if err != nil {
 		t.Fatal(err)
-	}
-
-	var names []string
-	for reg := range found {
-		names = append(names, reg)
-	}
-	sort.Strings(names)
-	for _, reg := range names {
-		t.Errorf("%s in %s: use owasp.org, utica.edu, sunyit.edu or a reserved name (example.com, *.example), "+
-			"or add a provider or made-up name to internal/testpolicy/testdata/allowed_domains.txt",
-			reg, strings.Join(found[reg], ", "))
 	}
 }
 

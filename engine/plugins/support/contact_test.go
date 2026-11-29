@@ -53,8 +53,8 @@ func TestStoreContact(t *testing.T) {
 
 	StoreContact(ctx, sess, cr, Contact{
 		Email:   " NOC@Example.NET ",
-		Phone:   "+1 315 228 1000",
-		Fax:     "+1 315 228 1001",
+		Phone:   "+1 315 555 0100",
+		Fax:     "+1 315 555 0101",
 		Country: "US",
 		URL:     "https://example.net/contact",
 	}, src, m)
@@ -75,7 +75,7 @@ func TestStoreContact(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	StoreContact(ctx, sess, other, Contact{Email: "a@example.net", Phone: "+1 315 228 1000"}, src, m)
+	StoreContact(ctx, sess, other, Contact{Email: "a@example.net", Phone: "+1 315 555 0100"}, src, m)
 	if got := linked(t, sess, other, "phone"); len(got) != 0 {
 		t.Errorf("phones stored without the Phone transformation: %v", got)
 	}

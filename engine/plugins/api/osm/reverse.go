@@ -207,8 +207,8 @@ func phoneQuery(e164 string) string {
 		");out tags center 50;"
 }
 
-// phoneRegex joins the number's digits with a separator class, so "+13152281000"
-// matches "+1-315-228-1000", "+1 315 228 1000" and "(1) 315 228 1000" alike.
+// phoneRegex joins the number's digits with a separator class, so "+13155550100"
+// matches "+1-315-555-0100", "+1 315 555 0100" and "(1) 315 555 0100" alike.
 func phoneRegex(e164 string) string {
 	digits := digitsOnly(e164)
 	if digits == "" {

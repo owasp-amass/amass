@@ -162,7 +162,7 @@ func TestLeadFor(t *testing.T) {
 		{"Identifier", "Jane.Doe@Example.edu", "email:jane.doe@example.edu"},
 		{"URL", "https://portal.example.edu/login", "https://portal.example.edu/login"},
 		{"Phone", "+1 315-555-0300", "+13155550300"},
-		{"Phone", "(315) 792-5400", "+13157925400"},
+		{"Phone", "(315) 555-0154", "+13155550154"},
 		{"StreetAddress", "100 Seymour Rd, Utica, NY 13502", "100 Seymour Rd, Utica, NY 13502"},
 		{"Organization", "SUNY Poly Foundation", "SUNY Poly Foundation"},
 	} {

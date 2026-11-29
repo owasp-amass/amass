@@ -113,7 +113,7 @@ func TestLeadConfirmedNeedsATie(t *testing.T) {
 	g.link("cr", "college")
 
 	// a phone on the college's contact record: phone, record, college, URL, domain
-	g.add("phone", &oamcontact.Phone{Raw: "+16074314000"})
+	g.add("phone", &oamcontact.Phone{Raw: "+16075550140"})
 	g.link("cr", "phone")
 
 	// an organization named in passing that collected only its own funding:
@@ -176,7 +176,7 @@ func TestNewLeadTargets(t *testing.T) {
 		oamnet.IPAddress{Address: netip.MustParseAddr("192.0.2.10")},
 		oamnet.Netblock{CIDR: netip.MustParsePrefix("72.237.4.7/24")},
 		oamnet.AutonomousSystem{Number: 26808},
-		oamcontact.Phone{E164: "+16074314000"},
+		oamcontact.Phone{E164: "+16075550140"},
 	})
 	if len(got.Domains) != 1 || got.Domains[0] != "utica.edu" ||
 		len(got.Prefixes) != 2 || got.Prefixes[0] != netip.MustParsePrefix("192.0.2.10/32") ||

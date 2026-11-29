@@ -12,8 +12,8 @@ import (
 )
 
 func TestDigitsOnly(t *testing.T) {
-	if got := digitsOnly("+1 (315) 228-1000"); got != "13152281000" {
-		t.Errorf("digitsOnly = %q, want 13152281000", got)
+	if got := digitsOnly("+1 (315) 555-0100"); got != "13155550100" {
+		t.Errorf("digitsOnly = %q, want 13155550100", got)
 	}
 	if got := digitsOnly("no digits"); got != "" {
 		t.Errorf("digitsOnly = %q, want empty", got)
@@ -21,7 +21,7 @@ func TestDigitsOnly(t *testing.T) {
 }
 
 func TestPhoneRegexMatchesAnySeparators(t *testing.T) {
-	re := phoneRegex("+13152281000")
+	re := phoneRegex("+13155550100")
 	// Every digit in order, separated by a non-digit class.
 	if !strings.HasPrefix(re, "1[^0-9]*3[^0-9]*1[^0-9]*5") {
 		t.Errorf("regex = %q", re)
@@ -32,12 +32,12 @@ func TestPhoneRegexMatchesAnySeparators(t *testing.T) {
 }
 
 func TestFeatureHasPhoneConfirmsOnDigits(t *testing.T) {
-	el := &element{Tags: map[string]string{"contact:phone": "+1-315-228-1000; +1 315 228 7000"}}
+	el := &element{Tags: map[string]string{"contact:phone": "+1-315-555-0100; +1 315 555 0170"}}
 
-	if !featureHasPhone(el, "13152281000") {
+	if !featureHasPhone(el, "13155550100") {
 		t.Error("an exact number, differently formatted, was not matched")
 	}
-	if !featureHasPhone(el, "13152287000") {
+	if !featureHasPhone(el, "13155550170") {
 		t.Error("the second listed number was not matched")
 	}
 	if featureHasPhone(el, "13152289999") {

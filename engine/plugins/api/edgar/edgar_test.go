@@ -40,7 +40,7 @@ func TestParseTickers(t *testing.T) {
 
 func TestParseSubmissions(t *testing.T) {
 	body := []byte(`{
-      "cik": "320193", "name": "Apple Inc.", "phone": "(408) 996-1010",
+      "cik": "320193", "name": "Apple Inc.", "phone": "(408) 555-0110",
       "addresses": {"business": {"street1": "ONE APPLE PARK WAY", "city": "CUPERTINO",
         "stateOrCountry": "CA", "zipCode": "95014"}},
       "filings": {"recent": {
@@ -55,7 +55,7 @@ func TestParseSubmissions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sub.Phone != "(408) 996-1010" {
+	if sub.Phone != "(408) 555-0110" {
 		t.Errorf("phone = %q", sub.Phone)
 	}
 	if sub.Addresses.Business.City != "CUPERTINO" || sub.Addresses.Business.StateOrCountry != "CA" {

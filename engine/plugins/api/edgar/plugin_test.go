@@ -23,7 +23,7 @@ import (
 	"golang.org/x/time/rate"
 )
 
-const exampleSubmissions = `{"cik":"0000320193","name":"Example Corp","phone":"(408) 996-1010",
+const exampleSubmissions = `{"cik":"0000320193","name":"Example Corp","phone":"(408) 555-0110",
   "addresses":{"business":{"street1":"1 Infinite Loop","city":"Cupertino","stateOrCountry":"CA","zipCode":"95014"}},
   "filings":{"recent":{
     "accessionNumber":["0000320193-24-000010","0000320193-24-000005","0000320193-23-000106"],
