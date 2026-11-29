@@ -9,8 +9,8 @@ import "testing"
 func TestPhasedDispatch(t *testing.T) {
 	var none *Config
 	c := &Config{Options: map[string]interface{}{}}
-	if none.PhasedDispatch() || c.PhasedDispatch() || c.loadDispatchSettings(c) != nil {
-		t.Fatal("the position pipelines are not the default")
+	if !none.PhasedDispatch() || !c.PhasedDispatch() || c.loadDispatchSettings(c) != nil {
+		t.Fatal("phased dispatch is not the default")
 	}
 
 	c.Options[DispatchOption] = "Phased"

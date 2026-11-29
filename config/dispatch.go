@@ -10,9 +10,10 @@ import (
 )
 
 // DispatchOption is the option that chooses how the engine runs an asset's
-// handlers: "positions" (the default) passes each event through every
-// handler position in order; "phased" runs the resolve positions in order,
-// then gives the event to every plugin of each later phase at once.
+// handlers: "phased" (the default) runs the resolve positions in order, then
+// gives the event to every plugin of each later phase at once, with the
+// engine's probe gate holding the probes to their limits; "positions" passes
+// each event through every handler position in order.
 const DispatchOption = "dispatch"
 
 // The values options.dispatch accepts.
@@ -21,13 +22,14 @@ const (
 	DispatchPhased    = "phased"
 )
 
-// PhasedDispatch reports whether options.dispatch is "phased".
+// PhasedDispatch reports whether events are dispatched by phase: unless
+// options.dispatch is "positions".
 func (c *Config) PhasedDispatch() bool {
 	if c == nil || c.Options == nil {
-		return false
+		return true
 	}
 	v, _ := c.Options[DispatchOption].(string)
-	return strings.EqualFold(strings.TrimSpace(v), DispatchPhased)
+	return !strings.EqualFold(strings.TrimSpace(v), DispatchPositions)
 }
 
 // loadDispatchSettings checks options.dispatch: positions or phased.
