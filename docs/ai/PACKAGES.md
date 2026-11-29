@@ -54,7 +54,13 @@ by text for the domain.
 **Storage (`store`):**
 - `Account{unique_id: <registry>:<namespace>, account_type: package_namespace}`;
   `namespace_domain` → `pkg.domain`: the apex FQDN for a Maven group (named for
-  it), or the footprint domain that kept the package. Maintainers' and
+  it), or the footprint domain that kept the package. The namespace's
+  `verified_confidence` is the tie: 95 for a Maven group (Maven Central
+  verifies the publisher holds the domain), 90 for a footprint URL or address
+  (`support.TieURL`, `TieEmail`). `namespace_domain` is linked only when the
+  tie meets the attribution bar (`support.AttributionBar` from
+  `FQDN-><plugin>`, then `FQDN->ALL`; 80 when neither sets one); above 100
+  (the strict policy) the package is stored but not joined to the domain. Maintainers' and
   authors' addresses in the footprint are the
   namespace's `ContactRecord` (`Account --contact--> ContactRecord --id-->`
   email `Identifier`), keyed by the registry's namespace page

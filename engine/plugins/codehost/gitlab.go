@@ -69,5 +69,5 @@ func (c *codeHosts) gitlab(e *et.Event, owner *dbt.Entity, apex string, cand can
 	if data, err := support.FetchBody(e, u, c.rlimit, maxBody); err == nil {
 		repos = parseGitLabProjects(data, limit)
 	}
-	c.store(e, owner, apex, p, repos, nil)
+	c.store(e, owner, apex, p, profileTie(e, nil, cand, ""), repos, nil)
 }

@@ -75,7 +75,8 @@ neither: `budget` when no GitHub requests were left, `error` when there was no
 answer, or the HTTP status. A check that stops working shows up as unknowns, or
 as nothing ever found.
 
-**Verified or a lead (`tie`).** A profile is verified when it ties to the
+**Verified or a lead (`support.ProfileTie`, shared with the code-host
+plugins).** A profile is verified when it ties to the
 session's scope. The ties are tried in this order, each with its confidence:
 
 | Tie | Confidence |
@@ -93,7 +94,8 @@ too. A near-match name doesn't tie, because unrelated organizations share names;
 it stays a lead for the model or a person. Two people can hold one handle, so
 any other profile is a lead.
 
-**Attribution follows policy (`bar`).** A verified profile is linked to its owner
+**Attribution follows policy (`support.AttributionBar`, shared with the
+code-host and package plugins).** A verified profile is linked to its owner
 only when its tie's confidence meets the confidence the configuration sets
 (`config.SetConfidence`) for the platform plugin's transformation:
 - `FQDN-><plugin>` for organization handles (`FQDN->Keybase`);

@@ -15,6 +15,7 @@ package codehost
 import (
 	"context"
 	"log/slog"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -179,11 +180,39 @@ type profile struct {
 	verified           bool
 }
 
+// scopeTie is what ties a code-host organization to the scope, and how
+// strongly (support.ProfileTie's confidences).
+type scopeTie struct {
+	by         string
+	confidence int
+}
+
+// namedTie is what ties an organization the owner's own stored website or
+// social-media profile URLs name: as strong as a footprint URL.
+const namedTie = "named by the organization's stored profile links"
+
+// profileTie ties a code-host organization's profile to the scope: what its
+// answer says (a footprint website, email or host name, an in-scope phone
+// number or organization's exact name), or, for one the owner's stored URLs
+// name, at least that.
+func profileTie(e *et.Event, f support.Footprint, cand candidate, body string) scopeTie {
+	var t scopeTie
+	if body != "" {
+		t.by, _, t.confidence = support.ProfileTie(e.Session.Scope(), f, body)
+	}
+	if cand.named && t.confidence < support.TieURL {
+		t = scopeTie{by: namedTie, confidence: support.TieURL}
+	}
+	return t
+}
+
 // store records a code-host organization as an Account: its profile as a
-// ContactRecord, the domain it is tied to, the organization that has it,
-// its repositories and the websites they name (dispatched), and its members.
-func (c *codeHosts) store(e *et.Event, owner *dbt.Entity, domain string, p profile, repos []repository,
-	members []string) {
+// ContactRecord, the domain it is tied to, what tied it, the organization
+// that has it when the tie meets the attribution bar
+// (support.AttributionBar, from FQDN-><plugin>), its repositories and the
+// websites they name (dispatched), and its members.
+func (c *codeHosts) store(e *et.Event, owner *dbt.Entity, domain string, p profile, t scopeTie,
+	repos []repository, members []string) {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 2*time.Minute)
 	defer cancel()
 	sess := e.Session
@@ -198,7 +227,10 @@ func (c *codeHosts) store(e *et.Event, owner *dbt.Entity, domain string, p profi
 	if p.verified {
 		support.AddProperty(ctx, sess, acct, "verified_domain", "true")
 	}
-	if owner != nil {
+	support.AddProperty(ctx, sess, acct, "verified_by", t.by)
+	support.AddProperty(ctx, sess, acct, "verified_confidence", strconv.Itoa(t.confidence))
+	attributed := owner != nil && t.confidence >= support.AttributionBar(sess.Config(), string(oam.FQDN), c.name)
+	if attributed {
 		support.Link(ctx, sess, owner, "account", acct, c.source)
 	}
 	if dom, err := db.CreateAsset(ctx, &oamdns.FQDN{Name: domain}); err == nil && dom != nil {
@@ -232,7 +264,7 @@ func (c *codeHosts) store(e *et.Event, owner *dbt.Entity, domain string, p profi
 		support.Link(ctx, sess, acct, "member", ent, c.source)
 	}
 	sess.Log().Info("code-host organization found", "account", p.host+":"+p.handle, "domain", domain,
-		"repositories", len(repos), "members", len(members), slog.Group("plugin", "name", c.name,
+		"verified_by", t.by, "attributed", attributed, "repositories", len(repos), "members", len(members), slog.Group("plugin", "name", c.name,
 			"handler", c.name+"-Handler"))
 }
 
@@ -271,9 +303,9 @@ func webURL(raw string) *oamurl.URL {
 	return support.RawURLToOAM(raw)
 }
 
-// tie returns the footprint domain a profile's website or email is in, or
-// "".
-func tie(f support.Footprint, p profile) string {
+// tiedDomain returns the footprint domain a profile's website or email is
+// in, or "".
+func tiedDomain(f support.Footprint, p profile) string {
 	if u := webURL(p.website); u != nil {
 		if d := f.Host(u.Raw); d != "" {
 			return d

@@ -94,14 +94,16 @@ func (c *codeHosts) githubGet(e *et.Event, path string) []byte {
 // profile's website or email is in the footprint.
 func (c *codeHosts) github(e *et.Event, owner *dbt.Entity, apex string, f support.Footprint, cand candidate) {
 	handle := url.PathEscape(cand.handle)
-	p, ok := parseGitHubOrg(c.githubGet(e, "/orgs/"+handle), c.catalog.GitHub.Page)
+	body := c.githubGet(e, "/orgs/"+handle)
+	p, ok := parseGitHubOrg(body, c.catalog.GitHub.Page)
 	if !ok {
 		return
 	}
-	domain := tie(f, p)
-	if domain == "" && !cand.named {
-		return
+	t := profileTie(e, f, cand, string(body))
+	if t.confidence == 0 {
+		return // a guessed organization nothing ties to the scope
 	}
+	domain := tiedDomain(f, p)
 	if domain == "" {
 		domain = apex
 	}
@@ -114,5 +116,5 @@ func (c *codeHosts) github(e *et.Event, owner *dbt.Entity, apex string, f suppor
 		members = parseGitHubMembers(c.githubGet(e, fmt.Sprintf("/orgs/%s/public_members?per_page=%d", handle,
 			min(n, 100))), n)
 	}
-	c.store(e, owner, domain, p, repos, members)
+	c.store(e, owner, domain, p, t, repos, members)
 }

@@ -20,6 +20,7 @@ import (
 	"log/slog"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -175,15 +176,24 @@ func (p *packagesPlugin) check(e *et.Event) error {
 	case "packagist":
 		pkgs = p.packagist(e, apex, f)
 	}
+	// A package is kept only on a footprint URL or a maintainer's address at
+	// a footprint domain, both as strong as a profile's (support.TieURL,
+	// TieEmail); a Maven group is named for the domain, which Maven Central
+	// verifies its publisher holds.
+	tie := support.TieURL
+	if p.registry == "maven" {
+		tie = support.TieDomainHandle
+	}
+	attributed := tie >= support.AttributionBar(e.Session.Config(), string(oam.FQDN), p.name)
 	for _, k := range pkgs {
-		p.store(e, apex, k)
+		p.store(e, apex, k, tie, attributed)
 	}
 	return nil
 }
 
 // store records a package as a Product, its namespace as an Account, and the
 // URLs it names, and hands the URLs to the engine.
-func (p *packagesPlugin) store(e *et.Event, apex string, k pkg) {
+func (p *packagesPlugin) store(e *et.Event, apex string, k pkg, tie int, attributed bool) {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), time.Minute)
 	defer cancel()
 	sess := e.Session
@@ -196,7 +206,7 @@ func (p *packagesPlugin) store(e *et.Event, apex string, k pkg) {
 	}
 	support.AddSource(ctx, sess, prod, p.source)
 	if k.namespace != "" {
-		p.storeNamespace(ctx, sess, prod, k)
+		p.storeNamespace(ctx, sess, prod, k, tie, attributed)
 	}
 	if id, err := db.CreateAsset(ctx, &general.Identifier{UniqueID: general.PackageURL + ":" + k.purl,
 		ID: k.purl, Type: general.PackageURL}); err == nil && id != nil {
@@ -231,10 +241,13 @@ func (p *packagesPlugin) store(e *et.Event, apex string, k pkg) {
 }
 
 // storeNamespace records the package's registry namespace as an Account
-// that publishes it, joined to the domain the package is tied to, with the
-// maintainers' addresses that kept it as its ContactRecord (Account
-// --contact--> ContactRecord --id--> Identifier).
-func (p *packagesPlugin) storeNamespace(ctx context.Context, sess et.Session, prod *dbt.Entity, k pkg) {
+// that publishes it, with how strongly it ties to the scope, joined to the
+// domain the package is tied to when the tie meets the attribution bar
+// (support.AttributionBar, from FQDN-><plugin>), with the maintainers'
+// addresses that kept it as its ContactRecord (Account --contact-->
+// ContactRecord --id--> Identifier).
+func (p *packagesPlugin) storeNamespace(ctx context.Context, sess et.Session, prod *dbt.Entity, k pkg, tie int,
+	attributed bool) {
 	db := sess.DB()
 	acct, err := db.CreateAsset(ctx, &account.Account{ID: k.registry + ":" + k.namespace,
 		Type: account.PackageNamespace, Username: k.namespace})
@@ -243,7 +256,8 @@ func (p *packagesPlugin) storeNamespace(ctx context.Context, sess et.Session, pr
 	}
 	support.AddSource(ctx, sess, acct, p.source)
 	support.Link(ctx, sess, acct, "package", prod, p.source)
-	if k.domain != "" {
+	support.AddProperty(ctx, sess, acct, "verified_confidence", strconv.Itoa(tie))
+	if k.domain != "" && attributed {
 		if dom, err := db.CreateAsset(ctx, &oamdns.FQDN{Name: k.domain}); err == nil && dom != nil {
 			support.Link(ctx, sess, acct, "namespace_domain", dom, p.source)
 		}

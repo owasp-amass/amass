@@ -12,11 +12,22 @@ organization's stored `website` and `social_media_profile` URLs name
 GitHub organization named for the domain's first label (`owasp.org` is
 `github.com/owasp`). Each is read once per session.
 
-**Tie:** a named account is the organization's own. A guessed GitHub
-organization is kept only when its profile's website or email is in the
-footprint (`support.Footprint`: the domain searched for and every domain in
-scope); otherwise nothing past its profile is read. A GitLab group names no
-website, so only a named group is read.
+**Tie (`profileTie`):** a guessed GitHub organization ties to the scope the way
+the username plugins' profiles do (`support.ProfileTie`): a footprint website
+(90), email (90) or host name (85) in its profile (`support.Footprint`: the
+domain searched for and every domain in scope), or an in-scope phone number
+(85) or organization's exact name (80) in what it says of itself. One nothing
+ties is someone else's, and nothing past its profile is read. A named account
+is the organization's own, at least as strong as a footprint URL (90). A
+GitLab group names no website, so only a named group is read.
+
+**Attribution follows policy:** the account is linked from the domain's
+organization only when its tie meets the attribution bar
+(`support.AttributionBar` from `FQDN->GitHub-Organizations` or
+`FQDN->GitLab-Groups`, then `FQDN->ALL`; 80 when the configuration sets
+neither, or the defaults' confidence when higher). Above 100 (the strict
+policy) it is stored but not linked. `verified_by` and `verified_confidence`
+record the tie.
 
 **GitHub budget:** GitHub answers 60 unauthenticated requests an hour, so the
 engine shares one budget of `github.requests_per_hour`
@@ -27,8 +38,8 @@ its public members.
 
 **Storage (`store`):**
 - `Account{unique_id: <host>:<handle>, account_type: code_host_organization}`,
-  `Organization --account--> Account` when the domain's organization is known,
-  and `namespace_domain` → the footprint domain that tied it (the domain
+  `Organization --account--> Account` when the domain's organization is known
+  and the tie meets the bar, and `namespace_domain` → the footprint domain that tied it (the domain
   searched for when it was named).
 - The profile as the account's `ContactRecord`, keyed by its page: the website
   URL, the email Identifier and the organization it names.

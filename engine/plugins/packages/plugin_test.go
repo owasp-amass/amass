@@ -5,10 +5,19 @@
 package packages
 
 import (
+	"context"
 	"reflect"
 	"testing"
+	"time"
 
+	"github.com/owasp-amass/amass/v5/config"
+	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
+	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v5/internal/semantics"
+	dbt "github.com/owasp-amass/asset-db/types"
+	oam "github.com/owasp-amass/open-asset-model"
+	oamdns "github.com/owasp-amass/open-asset-model/dns"
 )
 
 func TestMavenGroup(t *testing.T) {
@@ -128,6 +137,39 @@ func TestNamespacePage(t *testing.T) {
 	} {
 		if got := (pkg{registry: c.registry, namespace: c.namespace}).namespacePage(); got != c.want {
 			t.Errorf("%s %s: %q, want %q", c.registry, c.namespace, got, c.want)
+		}
+	}
+}
+
+// A package's namespace is joined to its domain only when its tie meets the
+// attribution bar: above 100 (the strict policy), it's stored but not joined.
+func TestNamespaceDomainFollowsTheBar(t *testing.T) {
+	for _, tc := range []struct {
+		bar  int
+		want int
+	}{{0, 1}, {101, 0}} {
+		sess := plugintest.NewSession(t)
+		if tc.bar > 0 {
+			sess.Config().Transformations["fqdn->all"] = &config.Transformation{From: "fqdn", To: "all",
+				Confidence: tc.bar}
+		}
+		p := NewNPM().(*packagesPlugin)
+		p.catalog = semantics.PackageRegistryCatalog()
+		apex := sess.Asset(t, &oamdns.FQDN{Name: "example.com"})
+		e := &et.Event{Entity: apex, Session: sess, Dispatcher: &plugintest.Dispatcher{}}
+		attributed := support.TieURL >= support.AttributionBar(sess.Config(), "FQDN", p.name)
+		p.store(e, "example.com", pkg{registry: "npm", namespace: "@example", name: "widgets",
+			title: "@example/widgets", purl: "pkg:npm/%40example/widgets", domain: "example.com"},
+			support.TieURL, attributed)
+
+		accts, err := sess.DB().FindEntitiesByContent(context.Background(), oam.Account, time.Time{}, 1,
+			dbt.ContentFilters{"unique_id": "npm:@example"})
+		if err != nil || len(accts) != 1 {
+			t.Fatalf("bar %d: the namespace = %v, %v", tc.bar, accts, err)
+		}
+		edges, _ := sess.DB().OutgoingEdges(context.Background(), accts[0], time.Time{}, "namespace_domain")
+		if len(edges) != tc.want {
+			t.Errorf("bar %d: %d namespace domains, want %d", tc.bar, len(edges), tc.want)
 		}
 	}
 }

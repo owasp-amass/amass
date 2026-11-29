@@ -23,7 +23,6 @@ import (
 	"github.com/owasp-amass/open-asset-model/account"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	"github.com/owasp-amass/open-asset-model/general"
-	oamorg "github.com/owasp-amass/open-asset-model/org"
 	"github.com/owasp-amass/open-asset-model/people"
 	"golang.org/x/time/rate"
 )
@@ -287,20 +286,6 @@ func TestDirectoryHandle(t *testing.T) {
 	}
 }
 
-func TestTieFootprint(t *testing.T) {
-	f := support.Footprint{"example.com"}
-	for body, want := range map[string]string{
-		`{"blog":"https:\/\/docs.example.com\/x"}`: "example.com",
-		`mail me at jane@example.com`:              "jane@example.com",
-		`I work at example.com`:                    "example.com",
-		`nothing at example.org`:                   "",
-	} {
-		if got, _, _ := tie(nil, f, body); got != want {
-			t.Errorf("tie(%q) = %q, want %q", body, got, want)
-		}
-	}
-}
-
 func TestSummary(t *testing.T) {
 	platform := func(name string) semantics.AccountPlatform {
 		for _, p := range semantics.CheckedPlatforms() {
@@ -348,29 +333,6 @@ func TestReadsAsName(t *testing.T) {
 		"jsmith": false, "wellnesscenter": false, "career_services": false, "j.s": false, "jane.smith2": false} {
 		if got := readsAsName(local); got != want {
 			t.Errorf("readsAsName(%q) = %v, want %v", local, got, want)
-		}
-	}
-}
-
-// What a profile says of itself ties it to the scope too: an in-scope phone
-// number, or an in-scope organization's exact name. A near name does not.
-func TestTieScope(t *testing.T) {
-	_, sess := newTestPlugin(t)
-	sess.Config().Scope.Phones = append(sess.Config().Scope.Phones, "+44 20 7946 0123")
-	sess.Scope().Add(&oamorg.Organization{Name: "Utica Products"})
-	f := support.Footprint{"example.com"}
-
-	for body, want := range map[string]struct {
-		by   string
-		conf int
-	}{
-		`{"bio":"Call us at +44 20 7946 0123"}`:          {"+442079460123", phoneConfidence},
-		`{"company":"Utica Products"}`:                   {"Utica Products", orgNameConfidence},
-		`{"company":"Utica Products Overseas Holdings"}`: {"", 0},
-		`{"bio":"https://www.example.com"}`:              {"example.com", urlConfidence},
-	} {
-		if by, _, conf := tie(sess.Scope(), f, body); by != want.by || conf != want.conf {
-			t.Errorf("tie(%s) = %q, %d, want %q, %d", body, by, conf, want.by, want.conf)
 		}
 	}
 }
@@ -435,8 +397,8 @@ func TestAttributionBarDefaults(t *testing.T) {
 	all := sess.Config().Transformations["identifier->all"]
 
 	all.Confidence, all.InheritedConfidence = 50, true
-	if got := cb.bar(event(sess, email), s); got != defaultBar {
-		t.Errorf("with the defaults' 50, the bar is %d, want %d", got, defaultBar)
+	if got := cb.bar(event(sess, email), s); got != support.DefaultAttributionBar {
+		t.Errorf("with the defaults' 50, the bar is %d, want %d", got, support.DefaultAttributionBar)
 	}
 	sess.Config().DefaultTransformations.Confidence = 101
 	if got := cb.bar(event(sess, email), s); got != 101 {

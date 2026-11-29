@@ -9,15 +9,18 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"testing"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
+	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	"github.com/owasp-amass/open-asset-model/account"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
+	oamorg "github.com/owasp-amass/open-asset-model/org"
 	"golang.org/x/time/rate"
 )
 
@@ -113,6 +116,32 @@ func TestGuessedOrganizationElsewhere(t *testing.T) {
 	}
 	if reqs := web.Requests(); len(reqs) != 1 {
 		t.Errorf("requests = %v", reqs)
+	}
+}
+
+// A guessed organization whose profile gives an in-scope organization's
+// exact name ties to the scope as the username plugins' profiles do, and
+// records what tied it.
+func TestGuessedOrganizationByName(t *testing.T) {
+	c, sess := newTestPlugin(t)
+	sess.Scope().AddDomain("example.com")
+	sess.Scope().Add(&oamorg.Organization{Name: "Utica Products"})
+	web := sess.Web()
+	web.Reply("GET api.github.com/orgs/example", http.StatusOK, `{"login":"example","type":"Organization",`+
+		`"name":"Utica Products","blog":"https://example.net"}`)
+
+	apex := sess.Asset(t, &oamdns.FQDN{Name: "example.com"})
+	if err := c.check(&et.Event{Entity: apex, Session: sess, Dispatcher: &plugintest.Dispatcher{}}); err != nil {
+		t.Fatal(err)
+	}
+	accts, err := sess.DB().FindEntitiesByContent(context.Background(), oam.Account, time.Time{}, 1,
+		dbt.ContentFilters{"unique_id": "github:example"})
+	if err != nil || len(accts) != 1 {
+		t.Fatalf("the organization account = %v, %v", accts, err)
+	}
+	tags, _ := sess.DB().FindEntityTags(context.Background(), accts[0], time.Time{}, "verified_confidence")
+	if len(tags) != 1 || tags[0].Property.Value() != strconv.Itoa(support.TieOrgName) {
+		t.Errorf("verified_confidence = %v", tags)
 	}
 }
 

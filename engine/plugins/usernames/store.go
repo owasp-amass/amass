@@ -78,7 +78,7 @@ func (u *usernames) store(e *et.Event, s seed, h hit) {
 func (u *usernames) linked(ctx context.Context, e *et.Event, s seed, from *dbt.Entity, h hit) int {
 	n := 0
 	has := map[string]bool{}
-	for _, l := range links(h.body) {
+	for _, l := range support.ProfileLinks(h.body) {
 		// A platform's own links on a profile page are its navigation and
 		// featured profiles, not the profile's links.
 		p, handle, ok := semantics.AccountHandle(l)
@@ -136,25 +136,11 @@ func linkedKind(p semantics.AccountPlatform) string {
 }
 
 // bar is the confidence a profile's tie needs before the account is linked
-// to its owner: the confidence the configuration sets for the plugin's
-// transformation from the seed's type (FQDN->Keybase, Identifier->Keybase,
-// Account->Keybase), or for its ->ALL. Without one, it is defaultBar, or
-// transformations.default's confidence when that is higher, so the defaults
-// can raise the bar (the strict policy's 101 attributes nothing) but never
-// lower it. Above 100, nothing is attributed.
+// to its owner (support.AttributionBar), from the seed's type: FQDN->Keybase,
+// Identifier->Keybase or Account->Keybase.
 func (u *usernames) bar(e *et.Event, s seed) int {
-	cfg := e.Session.Config()
-	if c := cfg.SetConfidence(string(s.from.Asset.AssetType()), u.name); c > 0 {
-		return c
-	}
-	if d := cfg.DefaultTransformations; d != nil && d.Confidence > defaultBar {
-		return d.Confidence
-	}
-	return defaultBar
+	return support.AttributionBar(e.Session.Config(), string(s.from.Asset.AssetType()), u.name)
 }
-
-// defaultBar is the attribution bar when the configuration sets none.
-const defaultBar = 80
 
 func boolText(b bool) string {
 	if b {
