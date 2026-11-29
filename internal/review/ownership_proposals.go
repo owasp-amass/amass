@@ -43,6 +43,20 @@ const ProposalKindOrgUnit = "org_unit"
 // an enumeration without a person's review.
 const AutomaticReviewer = "amass-ai (automatic)"
 
+// DeciderReviewer is the reviewer recorded for a decision a model or
+// classifier made on its own: by is its name ("model <provider/model>",
+// "classifier <id>").
+func DeciderReviewer(by string) string {
+	if strings.HasPrefix(by, InferenceSource) {
+		return by
+	}
+	return InferenceSource + " (" + by + ")"
+}
+
+// ClassifierReviewer is the reviewer recorded for a decision the trained
+// classifier model made on its own.
+func ClassifierReviewer(model string) string { return DeciderReviewer("classifier " + model) }
+
 // OwnershipProposal is a reviewed-before-written proposal to record an
 // organization as an asset's owner with one OAM relationship.
 type OwnershipProposal struct {
@@ -162,7 +176,9 @@ func (j *Journal) RecordOwnership(o OwnershipOutcome) error {
 	if o.ProposalID == "" || o.Reviewer == "" {
 		return errors.New("proposal ID and reviewer required")
 	}
-	if o.Status != ProposalRejected && o.Status != ProposalApplied && o.Status != ProposalRetracted {
+	if o.Status != ProposalRejected && o.Status != ProposalApplied && o.Status != ProposalRetracted &&
+		(o.Status != ProposalPending || IsAIReviewer(o.Reviewer)) {
+		// pending is a person taking a model's rejection back for review
 		return fmt.Errorf("invalid ownership status %q", o.Status)
 	}
 	if o.Status == ProposalApplied && o.EdgeID == "" {

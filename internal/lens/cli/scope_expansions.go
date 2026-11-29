@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"time"
 
 	"github.com/owasp-amass/amass/v5/internal/review"
 )
@@ -30,6 +31,17 @@ func retractScopeExpansion(j *review.Journal, id, reviewer string, out io.Writer
 	for _, e := range all {
 		if e.ID != id {
 			continue
+		}
+		if e.Status == review.ProposalRejected && review.IsAIReviewer(e.Reviewer) {
+			// undoing the main model's rejection leaves the candidate for a
+			// person, with the model's answer as advice
+			e.Status, e.Reviewer, e.DecidedConfidence, e.At = review.ProposalPending, reviewer, 0, time.Time{}
+			if err := j.RecordScopeExpansion(e); err != nil {
+				return err
+			}
+			_, err = fmt.Fprintf(out, "Retracted the automatic rejection of %s %s for %s: it waits for review "+
+				"again. Approve it with `amass review approve -proposal %s`.\n", e.Kind(), e.Asset, e.Org, e.ID)
+			return err
 		}
 		if e.Status != review.ProposalApplied {
 			return fmt.Errorf("scope expansion %s is %s, not applied", id, e.Status)

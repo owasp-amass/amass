@@ -6,6 +6,7 @@ package usernames
 
 import (
 	"context"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -14,6 +15,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v5/internal/review"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
@@ -104,6 +106,57 @@ func TestRelevantLeadIsLinked(t *testing.T) {
 	}
 	if property(sess, acct, "relevance_features") == "" {
 		t.Error("the lead's features were not kept for review")
+	}
+	// an automatic decision a person can retract
+	entries, err := support.ReviewJournal(sess, os.LookupEnv).AccountEntries()
+	if err != nil || len(entries) != 1 || entries[0].Status != review.ProposalApplied ||
+		entries[0].Outcome.Reviewer != "amass-ai (model test)" || entries[0].Outcome.EdgeID == "" ||
+		len(entries[0].Outcome.TagIDs) != 3 || len(entries[0].Proposal.Features) == 0 {
+		t.Errorf("journal = %+v, %v", entries, err)
+	}
+}
+
+// A confident unrelated answer on an organization's lead is journaled as
+// the judge's rejection; once a person takes it back for review, no later
+// answer decides the lead.
+func TestUnrelatedLeadIsRejected(t *testing.T) {
+	ps, sess := newTestPlugin(t)
+	judge := &fakeJudge{answer: et.AccountRelevanceAnswer{Relevance: et.AccountUnrelated, Confidence: 92,
+		Reason: "a widget shop in another country"}}
+	sess.SetAccountRelevance(judge)
+	u := mastodon(t, ps)
+
+	owner := sess.Asset(t, &oamorg.Organization{ID: "utica-products", Name: "Utica Products"})
+	apex := sess.Asset(t, &oamdns.FQDN{Name: "example.com"})
+	s := seed{handle: "example", kind: semantics.SeedOrganization, from: apex, owner: owner}
+	h := hit{platform: u.platform, handle: "example", kind: semantics.PlatformProfileKind,
+		body: `{"display_name":"Utica Products Midwest","note":"Widgets since 1990"}`}
+	u.store(event(sess, apex), support.Footprint{"example.com"}, s, h)
+
+	acct := findAccount(t, sess, "mastodon.social:example")
+	if acct == nil || waitProperty(t, sess, acct, "relevance") != et.AccountUnrelated {
+		t.Fatalf("the lead = %v", acct)
+	}
+	j := support.ReviewJournal(sess, os.LookupEnv)
+	entries, err := j.AccountEntries()
+	if err != nil || len(entries) != 1 || entries[0].Status != review.ProposalRejected ||
+		entries[0].Outcome.Reviewer != "amass-ai (model test)" {
+		t.Fatalf("journal = %+v, %v", entries, err)
+	}
+	id := entries[0].Proposal.ID
+
+	if err := j.RecordAccount(review.AccountOutcome{ProposalID: id, Status: review.ProposalPending,
+		Reviewer: "jeff"}); err != nil {
+		t.Fatal(err)
+	}
+	// a later answer, given as the lane gives it
+	u.answer(context.Background(), event(sess, apex), s, h, acct, &et.AccountRelevanceQuestion{},
+		et.AccountRelevanceAnswer{Relevance: et.AccountRelevant, Confidence: 95, Reason: "same city"}, "model test")
+	if status, by, _ := j.AccountDecision(id); status != review.ProposalPending || by != "jeff" {
+		t.Errorf("the lead a person holds is %s by %s", status, by)
+	}
+	if accts := targets(sess, owner, "account"); len(accts) != 0 {
+		t.Errorf("a lead held for review was linked: %v", accts)
 	}
 }
 

@@ -115,6 +115,65 @@ func TestRetractRemovesAppliedEdgeAndBlocksRewrites(t *testing.T) {
 	}
 }
 
+// A trained model's rejection can be approved by a person, or retracted to
+// put the proposal back for review; a person's rejection is final.
+func TestModelRejectionIsUndone(t *testing.T) {
+	path, p := journalWithProposal(t)
+	if err := path.RecordOwnership(review.OwnershipOutcome{ProposalID: p.ID, Status: review.ProposalRejected,
+		Reviewer: review.ClassifierReviewer("own-1")}); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := retractProposal(context.Background(), &fakeRetractor{}, path, p.ID, "jeff", &out); err != nil ||
+		!strings.Contains(out.String(), "waits for review again") {
+		t.Fatalf("retract = %q, %v", out.String(), err)
+	}
+	state, _ := path.OwnershipState()
+	if e := state[p.ID]; e.Status != review.ProposalPending || e.Outcome.Reviewer != "jeff" || review.Redecidable(e) {
+		t.Fatalf("entry = %+v", e)
+	}
+
+	if err := path.RecordOwnership(review.OwnershipOutcome{ProposalID: p.ID, Status: review.ProposalRejected,
+		Reviewer: review.ClassifierReviewer("own-1")}); err != nil {
+		t.Fatal(err)
+	}
+	w := &fakeOwnershipWriter{}
+	if err := approveProposal(context.Background(), w, path, p.ID, "jeff", &out); err != nil || len(w.writes) != 1 {
+		t.Fatalf("approving the model's rejection: %v, writes %v", err, w.writes)
+	}
+
+	path2, p2 := journalWithProposal(t)
+	if err := rejectProposal(path2, p2.ID, "jeff", &out); err != nil {
+		t.Fatal(err)
+	}
+	if err := approveProposal(context.Background(), w, path2, p2.ID, "jeff", &out); err == nil {
+		t.Error("a person's rejection was approved")
+	}
+}
+
+// Retracting a judge's rejection of a username lead puts it back for
+// review.
+func TestAccountRejectionIsRetracted(t *testing.T) {
+	j := &review.Journal{Path: filepath.Join(t.TempDir(), "review.jsonl")}
+	p := review.AccountProposal{ID: review.AccountProposalID("org-1", "Mastodon", "owasp"), Owner: "OWASP",
+		OwnerID: "org-1", Platform: "Mastodon", Handle: "owasp", AccountID: "acct-9", Status: review.ProposalPending}
+	if _, err := j.SubmitAccounts([]review.AccountProposal{p}); err != nil {
+		t.Fatal(err)
+	}
+	if err := j.RecordAccount(review.AccountOutcome{ProposalID: p.ID, Status: review.ProposalRejected,
+		Reviewer: review.DeciderReviewer("model test")}); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := retractAccount(context.Background(), nil, j, p.ID, "jeff", &out); err != nil ||
+		!strings.Contains(out.String(), "waits for review again") {
+		t.Fatalf("retract = %q, %v", out.String(), err)
+	}
+	if status, by, _ := j.AccountDecision(p.ID); status != review.ProposalPending || by != "jeff" {
+		t.Errorf("decision = %q by %q", status, by)
+	}
+}
+
 func TestPendingProposalsListsOnlyAwaitingDecision(t *testing.T) {
 	path, p := journalWithProposal(t)
 

@@ -381,6 +381,10 @@ func (t *tracker) pass(orgs []*dbt.Entity) {
 
 			t.widenScope(ctx, a.Gains)
 		}
+		for _, p := range res.Rejected {
+			t.sess.Log().Info(fmt.Sprintf("AI attribution rejected %s %s as owned by %s (model %s, %.2f, proposal %s)",
+				p.AssetType, p.Asset, p.Owner, p.ModelID, p.ModelScore, p.ID))
+		}
 		if len(res.Queued) > 0 {
 			why := ""
 			if res.Partial {

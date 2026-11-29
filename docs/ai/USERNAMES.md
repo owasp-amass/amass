@@ -39,9 +39,10 @@ platforms only and never the target's own hosts.
   - the local part of an email Identifier whose domain is in the footprint
     (`email`), when the mailbox is a person's: a Person has it (`id`), or the
     local part reads as a name (`readsAsName`: `jane.smith`, `j_smith`, no part a
-    generic handle). Offices and departments have mailboxes too
-    (`admissions`, `wellnesscenter`), and a live run showed their handles find
-    only strangers;
+    generic handle, and no part the organization's own name, the registered
+    domain's first label). Offices, departments and groups have mailboxes too
+    (`admissions`, `wellnesscenter`, `cs-dept`, `acme_events`), and live runs
+    showed their handles find only strangers;
   - the username of a `directory` Account (from document metadata) whose realm is
     in the footprint (`directory`), on the same evidence as a mailbox: a Person
     the account names as its `user`, or a username that reads as a name.
@@ -162,12 +163,19 @@ configured and attribution isn't `off`, set in `setupMainModel`):
 - **The question:** how the handle was taken, what the profile says of itself,
   its off-platform links and the anchors, numbered. An answer of `relevant` or
   `unrelated` must cite at least one fact, or it is refused.
-- **Applying:** a `relevant` answer for an organization's handle, under
+- **Deciding (`decisions.go`):** an answer for an organization's handle, under
   attribution `auto`, at or above the attribution bar (`support.AttributionBar`
-  for the plugin), sets `verified: true`, `verified_by` (the model) and
-  `verified_confidence`, and links the organization to the account. Its links
-  to other platforms aren't followed. Every other answer, and every answer on
-  a person's handle, is advice.
+  for the plugin), is an automatic decision. `relevant` sets `verified: true`,
+  `verified_by` (the judge) and `verified_confidence`, and links the
+  organization to the account; its links to other platforms aren't followed.
+  `unrelated` rejects the lead. Either is journaled as the lead's account
+  proposal (`review.LeadProposal`) with an outcome by
+  `review.DeciderReviewer(by)`: applied, with the edge and the three
+  properties so a retraction removes them, or rejected, which a person can
+  approve or retract (`amass review retract` puts it back to pending under
+  their name). A lead a person decided or holds for review, or one the judge
+  already linked, isn't decided again; a judge's rejection can become a link.
+  Every other answer, and every answer on a person's handle, is advice.
 - **Recorded:** `relevance`, `relevance_by`, `relevance_confidence`,
   `relevance_reason` and `relevance_cites` (the cited facts) on the account.
   The accounts lens shows the judgment on each lead it leaves a lead.
@@ -176,7 +184,7 @@ configured and attribution isn't `off`, set in `setupMainModel`):
   `account_relevance` classifier kind (`internal/ai/account_relevance_adjudicator.go`)
   learns from people's decisions on them (approved is positive, rejected or
   retracted negative) and from the main model's judgments of 90 or more on
-  leads still waiting. Its features (`ai.AccountRelevanceFeatures`) are stored
+  leads no person decided (waiting, or linked or rejected by the model). Its features (`ai.AccountRelevanceFeatures`) are stored
   on the account as `relevance_features` when the lead is asked about, and
   carried by the proposal: the platform, the seed's kind, the profile parts
   given, the off-platform links and which anchor kinds (name, address,

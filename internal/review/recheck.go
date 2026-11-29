@@ -167,9 +167,16 @@ func findEdge(ctx context.Context, g graph.Graph, from, label, to string) (bool,
 }
 
 // Redecidable reports whether a proposal's latest outcome still lets
-// automatic attribution act on it: pending, or retracted by a re-check.
+// automatic attribution act on it: pending (unless a person put it back for
+// their own review), retracted by a re-check, or rejected by a trained model.
 func Redecidable(e *OwnershipEntry) bool {
-	return e.Status == ProposalPending ||
-		(e.Status == ProposalRetracted && e.Outcome != nil &&
-			(e.Outcome.Reviewer == RecheckReviewer || e.Outcome.Reviewer == SupersededReviewer))
+	switch {
+	case e.Status == ProposalPending:
+		return e.Outcome == nil || IsAIReviewer(e.Outcome.Reviewer)
+	case e.Outcome == nil:
+		return false
+	case e.Status == ProposalRetracted:
+		return e.Outcome.Reviewer == RecheckReviewer || e.Outcome.Reviewer == SupersededReviewer
+	}
+	return e.Status == ProposalRejected && IsAIReviewer(e.Outcome.Reviewer)
 }

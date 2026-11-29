@@ -95,11 +95,23 @@ func rejectAccount(j *review.Journal, id, reviewer string, out io.Writer) error 
 }
 
 // retractAccount removes the relationship an applied account proposal created
-// and records the retraction.
+// and records the retraction; retracting a model's or classifier's
+// rejection leaves the proposal for a person instead.
 func retractAccount(ctx context.Context, d review.AccountDeleter, j *review.Journal, id, reviewer string,
 	out io.Writer) error {
 	if j == nil {
 		return errors.New("-journal required")
+	}
+	if status, by, err := j.AccountDecision(id); err != nil {
+		return err
+	} else if status == review.ProposalRejected && review.IsAIReviewer(by) {
+		if err := j.RecordAccount(review.AccountOutcome{ProposalID: id, Status: review.ProposalPending,
+			Reviewer: reviewer}); err != nil {
+			return err
+		}
+		_, err = fmt.Fprintf(out, "Retracted the automatic rejection of %s: it waits for review again. Approve "+
+			"it with `amass review approve -proposal %s`.\n", id, id)
+		return err
 	}
 
 	p, applied, err := j.AppliedAccount(id)

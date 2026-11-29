@@ -98,6 +98,22 @@ func (s *scope) storedAccounts() []AccountEntry {
 	return out
 }
 
+// RelevanceText describes a judgment of a lead: its answer, then who gave
+// it, at what confidence and why, each when known.
+func RelevanceText(answer, by string, confidence int, reason string) string {
+	text := answer
+	if by != "" {
+		text += " by " + by
+	}
+	if confidence > 0 {
+		text += " at " + strconv.Itoa(confidence)
+	}
+	if reason != "" {
+		text += ": " + reason
+	}
+	return text
+}
+
 // storedEntry describes a stored platform account: its platform, handle,
 // profile page and whether it is verified.
 func (s *scope) storedEntry(a graph.Asset) (AccountEntry, bool) {
@@ -133,18 +149,18 @@ func (s *scope) storedEntry(a graph.Asset) (AccountEntry, bool) {
 		// what the main model judged of a lead it left a lead, or the rule
 		// that left it one without asking
 		if v := propertyValues(ev, "relevance"); e.Status == AccountLead && len(v) > 0 {
-			e.Relevance, e.RelevanceAnswer = v[0], v[0]
+			e.RelevanceAnswer = v[0]
 			if by := propertyValues(ev, "relevance_by"); len(by) > 0 {
 				e.RelevanceBy = by[0]
-				e.Relevance += " by " + by[0]
 			}
 			if c := propertyValues(ev, "relevance_confidence"); len(c) > 0 {
 				e.RelevanceConfidence, _ = strconv.Atoi(c[0])
-				e.Relevance += " at " + c[0]
 			}
+			var reason string
 			if r := propertyValues(ev, "relevance_reason"); len(r) > 0 {
-				e.Relevance += ": " + r[0]
+				reason = r[0]
 			}
+			e.Relevance = RelevanceText(e.RelevanceAnswer, e.RelevanceBy, e.RelevanceConfidence, reason)
 		}
 		if f := propertyValues(ev, "relevance_features"); e.Status == AccountLead && len(f) > 0 {
 			_ = json.Unmarshal([]byte(f[0]), &e.RelevanceFeatures)

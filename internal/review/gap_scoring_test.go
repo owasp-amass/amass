@@ -14,11 +14,18 @@ import (
 type fakeScorer struct {
 	probs     map[string]float64
 	threshold float64
+	reject    float64
 }
 
 func (f fakeScorer) ModelName() string                                { return "test-model" }
 func (f fakeScorer) Threshold() float64                               { return f.threshold }
 func (f fakeScorer) Probability(p OwnershipProposal) (float64, error) { return f.probs[p.AssetID], nil }
+func (f fakeScorer) RejectsAt(prob float64) (int, bool) {
+	if f.reject == 0 || 1-prob < f.reject {
+		return 0, false
+	}
+	return int((1 - prob) * 100), true
+}
 
 func edgeTo(id string) *lens.ProposedEdge {
 	return &lens.ProposedEdge{FromID: "c-" + id, FromType: "ContactRecord", Label: "organization",

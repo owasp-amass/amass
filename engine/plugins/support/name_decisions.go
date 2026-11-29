@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/config"
@@ -119,10 +118,7 @@ func nameKindAnswer(ctx context.Context, sess et.Session, j *review.Journal, d e
 // is confident enough, and otherwise keeps it on p as advice.
 func answerNameKind(ctx context.Context, sess et.Session, j *review.Journal, p review.NameKindProposal,
 	a nameKindAnswered, plugin string) {
-	by := a.Model
-	if !strings.HasPrefix(by, review.InferenceSource) {
-		by = review.InferenceSource + " (" + by + ")"
-	}
+	by := review.DeciderReviewer(a.Model)
 
 	mode, _, _ := sess.Config().AIAttribution(os.LookupEnv)
 	if mode == config.AttributionAuto && !a.adviceOnly && a.Kind != et.NameKindUnclear &&

@@ -47,6 +47,19 @@ type LinearModel struct {
 	Classes         []LinearClass `json:"classes"`
 	SkipThreshold   float64       `json:"skip_threshold"`
 	ReviewThreshold float64       `json:"review_threshold"`
+	// Rejects marks a model of a question it would otherwise only approve
+	// (an owner, a domain in scope) that also learned to reject: its
+	// SkipThreshold was then tested on people's rejections (RejectsAt).
+	Rejects bool `json:"rejects,omitempty"`
+}
+
+// RejectsAt reports whether a model that learned to reject (Rejects) does
+// at p, the positive class's probability, with its confidence (0..100).
+func (m *LinearModel) RejectsAt(p float64) (int, bool) {
+	if m == nil || !m.Rejects || 1-p < m.SkipThreshold {
+		return 0, false
+	}
+	return int((1 - p) * 100), true
 }
 
 func Load(r io.Reader) (*LinearModel, error) {

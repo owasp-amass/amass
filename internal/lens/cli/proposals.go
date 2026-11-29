@@ -137,7 +137,8 @@ func pendingProposalsLive(j *review.Journal, exists EntityExists, out io.Writer)
 	return staleNote()
 }
 
-// pendingProposal finds a proposal that has not been reviewed.
+// pendingProposal finds a proposal no person has decided: one still
+// pending, or one the trained model rejected on its own.
 func pendingProposal(j *review.Journal, id, reviewer string) (review.OwnershipProposal, error) {
 	if id == "" || reviewer == "" {
 		return review.OwnershipProposal{}, errors.New("-proposal and -reviewer required")
@@ -152,7 +153,11 @@ func pendingProposal(j *review.Journal, id, reviewer string) (review.OwnershipPr
 	if !ok {
 		return review.OwnershipProposal{}, fmt.Errorf("no ownership proposal %s in the journal", id)
 	}
-	if e.Status != review.ProposalPending {
+	var by string
+	if e.Outcome != nil {
+		by = e.Outcome.Reviewer
+	}
+	if !review.PersonDecidable(e.Status, by) {
 		return review.OwnershipProposal{}, fmt.Errorf("proposal %s is already %s", id, e.Status)
 	}
 
@@ -255,6 +260,16 @@ func retractProposal(ctx context.Context, r ownershipRetractor, j *review.Journa
 	e, ok := state[id]
 	if !ok {
 		return fmt.Errorf("no ownership proposal %s in the journal", id)
+	}
+	if e.Status == review.ProposalRejected && e.Outcome != nil && review.IsAIReviewer(e.Outcome.Reviewer) {
+		// undoing the model's rejection leaves the proposal for a person
+		if err := j.RecordOwnership(review.OwnershipOutcome{ProposalID: id, Status: review.ProposalPending,
+			Reviewer: reviewer}); err != nil {
+			return err
+		}
+		_, err = fmt.Fprintf(out, "Retracted the automatic rejection of %s: it waits for review again, and no "+
+			"model decides it. Approve it with `amass review approve -proposal %s`.\n", id, id)
+		return err
 	}
 	if e.Status != review.ProposalApplied || e.Outcome == nil || e.Outcome.EdgeID == "" {
 		return fmt.Errorf("proposal %s is %s, not applied", id, e.Status)

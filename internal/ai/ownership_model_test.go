@@ -131,6 +131,56 @@ func TestAttributeOwnershipDecidesWithTheModel(t *testing.T) {
 	}
 }
 
+// rejectingScorer is a trained model sure that nothing is owned.
+type rejectingScorer struct{}
+
+func (rejectingScorer) ModelName() string                                     { return "reject-model" }
+func (rejectingScorer) Probability(review.OwnershipProposal) (float64, error) { return 0.05, nil }
+func (rejectingScorer) Threshold() float64                                    { return 0.7 }
+func (rejectingScorer) RejectsAt(p float64) (int, bool)                       { return int((1 - p) * 100), 1-p >= 0.9 }
+
+// A trained model that learned to reject records its rejection as an
+// automatic decision once; a person who takes it back for review holds it
+// from automatic attribution, the rules included.
+func TestAttributeOwnershipRecordsTheModelsRejection(t *testing.T) {
+	j := &review.Journal{Path: filepath.Join(t.TempDir(), "review.jsonl")}
+	w := &recordingWriter{}
+	policy := review.AttributionPolicy{Mode: "auto", Model: rejectingScorer{}}
+	res := attributeWith(t, w, j, policy)
+	if len(res.Rejected) != 1 || len(res.Applied) != 0 || len(w.writes) != 0 {
+		t.Fatalf("rejected %d, applied %d, writes %d", len(res.Rejected), len(res.Applied), len(w.writes))
+	}
+	id := res.Rejected[0].ID
+	state, err := j.OwnershipState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := state[id]
+	if e.Status != review.ProposalRejected || e.Outcome.Reviewer != "amass-ai (classifier reject-model)" ||
+		!review.Redecidable(e) {
+		t.Fatalf("entry = %+v", e)
+	}
+	if _, ok := OwnershipLabel(*e); ok {
+		t.Error("the model's rejection became a training label")
+	}
+	if res := attributeWith(t, w, j, policy); len(res.Rejected) != 0 {
+		t.Errorf("the rejection was recorded again: %+v", res.Rejected)
+	}
+
+	if err := j.RecordOwnership(review.OwnershipOutcome{ProposalID: id, Status: review.ProposalPending,
+		Reviewer: "jeff"}); err != nil {
+		t.Fatal(err)
+	}
+	if res := attributeWith(t, w, j, review.AttributionPolicy{Mode: "auto"}); len(res.Applied) != 0 ||
+		len(w.writes) != 0 {
+		t.Errorf("a proposal held for review was applied: %+v", res.Applied)
+	}
+	if err := j.RecordOwnership(review.OwnershipOutcome{ProposalID: id, Status: review.ProposalPending,
+		Reviewer: review.AutomaticReviewer}); err == nil {
+		t.Error("an automatic reviewer put a proposal back for review")
+	}
+}
+
 func TestOwnershipModelRefusesIndistinctReviews(t *testing.T) {
 	entries := reviewedJournal(90)
 	for i := range entries {

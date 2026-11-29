@@ -112,8 +112,9 @@ func accountRelevanceExamples(j *review.Journal) ([]classify.LabeledExample, []s
 	return rows, featureNames(rows), nil
 }
 
-// accountRelevanceModelExamples are the main model's confident judgments on
-// leads still waiting for a person (modelLabelConfidence or above). The
+// accountRelevanceModelExamples are the main model's confident judgments
+// (modelLabelConfidence or above) on leads no person decided: those still
+// waiting for one, and those the model linked or rejected on its own. The
 // classifier's own answers are never among them, and a person's decision
 // replaces the model's.
 func accountRelevanceModelExamples(j *review.Journal) ([]classify.LabeledExample, error) {
@@ -124,9 +125,12 @@ func accountRelevanceModelExamples(j *review.Journal) ([]classify.LabeledExample
 
 	var rows []classify.LabeledExample
 	for _, e := range entries {
-		p := e.Proposal
-		if e.Status != review.ProposalPending || p.AccountID == "" || len(p.Features) == 0 ||
-			!isMainModel(p.ModelBy) || p.ModelConfidence < modelLabelConfidence {
+		p, o := e.Proposal, e.Outcome
+		standing := (e.Status == review.ProposalPending && o == nil) ||
+			((e.Status == review.ProposalApplied || e.Status == review.ProposalRejected) && o != nil &&
+				decidedByMainModel(o.Reviewer))
+		if !standing || p.AccountID == "" || len(p.Features) == 0 || !isMainModel(p.ModelBy) ||
+			p.ModelConfidence < modelLabelConfidence {
 			continue
 		}
 		var label string

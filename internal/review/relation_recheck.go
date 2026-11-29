@@ -98,7 +98,7 @@ func recheckRelations(ctx context.Context, w RelationDeleter, j *Journal, kind s
 			continue
 		}
 
-		if isAIReviewer(reviewer) {
+		if IsAIReviewer(reviewer) {
 			if edgeID != "" {
 				if err := w.DeleteEdge(ctx, edgeID); err != nil {
 					return res, fmt.Errorf("retract %s: %w", id, err)
@@ -120,10 +120,17 @@ func recheckRelations(ctx context.Context, w RelationDeleter, j *Journal, kind s
 	return res, nil
 }
 
-// isAIReviewer reports whether a reviewer is one of amass's automatic ones
+// IsAIReviewer reports whether a reviewer is one of amass's automatic ones
 // (automatic attribution or a re-check), as opposed to a person.
-func isAIReviewer(reviewer string) bool {
+func IsAIReviewer(reviewer string) bool {
 	return strings.HasPrefix(reviewer, "amass-ai")
+}
+
+// PersonDecidable reports whether a person can approve or reject a
+// proposal in the status a reviewer left it: one still pending, or one a
+// model or classifier rejected on its own.
+func PersonDecidable(status, reviewer string) bool {
+	return status == ProposalPending || (status == ProposalRejected && IsAIReviewer(reviewer))
 }
 
 // RelationRedecidable reports whether a relation proposal can be acted on again

@@ -43,7 +43,7 @@ type record struct {
 func (r record) isPending() bool { return r.status == review.ProposalPending }
 
 func (r record) appliedByAI(since time.Time) bool {
-	return r.status == review.ProposalApplied && isAIReviewer(r.reviewer) &&
+	return r.status == review.ProposalApplied && review.IsAIReviewer(r.reviewer) &&
 		(since.IsZero() || !r.decided.Before(since))
 }
 

@@ -168,6 +168,51 @@ func TestDecideScopeExpansion(t *testing.T) {
 	}
 }
 
+// A person can approve or reject an expansion the main model rejected on
+// its own, and one they put back for review is held from the models.
+func TestDecideAIRejectedScopeExpansion(t *testing.T) {
+	j := &Journal{Path: filepath.Join(t.TempDir(), "review.jsonl")}
+	advice := &ScopeAdvice{Model: "model test", Decision: ScopeAdviceReject, Confidence: 93, Reason: "shared host"}
+	for _, e := range []ScopeExpansion{
+		{OrgID: "org-1", Org: "Acme", Asset: "acme.org", Status: ProposalRejected,
+			Reviewer: "amass-ai (model test)", DecidedConfidence: 93, Advice: advice},
+		{OrgID: "org-1", Org: "Acme", Asset: "acme.io", Status: ProposalRejected,
+			Reviewer: "amass-ai (model test)", DecidedConfidence: 93, Advice: advice},
+		{OrgID: "org-1", Org: "Acme", Asset: "acme.net", Status: ProposalPending, Reviewer: "jeff", Advice: advice},
+	} {
+		if err := j.RecordScopeExpansion(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	orgID := ScopeExpansionID("org-1", "", "acme.org")
+	ioID := ScopeExpansionID("org-1", "", "acme.io")
+	netID := ScopeExpansionID("org-1", "", "acme.net")
+
+	if declined, _ := j.DeclinedScopeExpansions(); len(declined) != 0 {
+		t.Errorf("an automatic rejection blocks later runs: %v", declined)
+	}
+	if held, _ := j.HeldScopeExpansions(); !held[netID] || len(held) != 1 {
+		t.Errorf("held = %v", held)
+	}
+	all, _ := j.ScopeExpansions()
+	if text := FormatScopeExpansions(all); !strings.Contains(text, "shared host") {
+		t.Errorf("the model's reason is not listed:\n%s", text)
+	}
+
+	if e, err := DecideScopeExpansion(j, orgID, ProposalApplied, "jeff"); err != nil || e.Status != ProposalApplied {
+		t.Fatalf("approve = %+v, %v", e, err)
+	}
+	if _, err := DecideScopeExpansion(j, ioID, ProposalRejected, "jeff"); err != nil {
+		t.Fatal(err)
+	}
+	if declined, _ := j.DeclinedScopeExpansions(); !declined[ioID] || len(declined) != 1 {
+		t.Errorf("declined = %v", declined)
+	}
+	if _, err := DecideScopeExpansion(j, ioID, ProposalApplied, "jeff"); err == nil {
+		t.Error("a person's rejection was decided again")
+	}
+}
+
 // A model's answer on a pending expansion is kept when a later run proposes
 // it again on the same signals without asking the model, and dropped when
 // the signals change or a person decides.

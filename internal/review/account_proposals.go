@@ -128,11 +128,17 @@ func leadProposal(r lens.AccountsReport, a lens.AccountEntry, now time.Time) (Ac
 		strings.HasPrefix(a.Relevance, LeadLeftByRule) {
 		return AccountProposal{}, false
 	}
-	return AccountProposal{ID: AccountProposalID(r.OwnerID, a.Platform, a.Handle), Owner: r.Owner,
-		OwnerID: r.OwnerID, Platform: a.Platform, AccountType: a.Type, Handle: a.Handle, EvidenceURL: a.URL,
+	return LeadProposal(r.Owner, r.OwnerID, a, now), true
+}
+
+// LeadProposal is the account proposal for a lead stored under one of an
+// organization's handles, with what was judged of it.
+func LeadProposal(owner, ownerID string, a lens.AccountEntry, now time.Time) AccountProposal {
+	return AccountProposal{ID: AccountProposalID(ownerID, a.Platform, a.Handle), Owner: owner,
+		OwnerID: ownerID, Platform: a.Platform, AccountType: a.Type, Handle: a.Handle, EvidenceURL: a.URL,
 		EvidenceID: a.URLID, Confidence: 90, Status: ProposalPending, CreatedAt: now, AccountID: a.AccountID,
 		Advice: a.Relevance, ModelRelevance: a.RelevanceAnswer, ModelBy: a.RelevanceBy,
-		ModelConfidence: a.RelevanceConfidence, Features: a.RelevanceFeatures}, true
+		ModelConfidence: a.RelevanceConfidence, Features: a.RelevanceFeatures}
 }
 
 // LeadLeftByRule begins the judgment of a lead the rules left a lead without
@@ -197,7 +203,9 @@ func (j *Journal) RecordAccount(o AccountOutcome) error {
 	if o.ProposalID == "" || o.Reviewer == "" {
 		return errors.New("proposal ID and reviewer required")
 	}
-	if o.Status != ProposalApplied && o.Status != ProposalRejected && o.Status != ProposalRetracted {
+	if o.Status != ProposalApplied && o.Status != ProposalRejected && o.Status != ProposalRetracted &&
+		(o.Status != ProposalPending || IsAIReviewer(o.Reviewer)) {
+		// pending is a person taking a model's rejection back for review
 		return fmt.Errorf("invalid account outcome status %q", o.Status)
 	}
 	if o.At.IsZero() {
@@ -323,10 +331,11 @@ func FormatAccountEntries(entries []AccountEntry) string {
 	return b.String()
 }
 
-// PendingAccount returns an account proposal that is recorded and still
-// awaiting a decision.
+// PendingAccount returns an account proposal that is recorded and no person
+// has decided: still awaiting a decision, or rejected by a model or
+// classifier on its own.
 func (j *Journal) PendingAccount(id string) (AccountProposal, error) {
-	proposals, status, _, err := j.accountRecords()
+	proposals, status, outcomes, err := j.accountRecords()
 	if err != nil {
 		return AccountProposal{}, err
 	}
@@ -334,10 +343,20 @@ func (j *Journal) PendingAccount(id string) (AccountProposal, error) {
 	if !ok {
 		return AccountProposal{}, fmt.Errorf("no account proposal %s", id)
 	}
-	if status[id] != ProposalPending {
+	if !PersonDecidable(status[id], outcomes[id].Reviewer) {
 		return AccountProposal{}, fmt.Errorf("account proposal %s is already %s", id, status[id])
 	}
 	return p, nil
+}
+
+// AccountDecision returns an account proposal's latest status and who left
+// it so, or "" for both when it is not in the journal.
+func (j *Journal) AccountDecision(id string) (status, reviewer string, err error) {
+	_, st, outcomes, err := j.accountRecords()
+	if err != nil {
+		return "", "", err
+	}
+	return st[id], outcomes[id].Reviewer, nil
 }
 
 // AppliedAccount returns an applied account proposal and the decision that

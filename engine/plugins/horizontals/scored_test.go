@@ -162,6 +162,10 @@ func TestHorizontalScorerLoads(t *testing.T) {
 	if h.horizontalScorer(sess) != s {
 		t.Error("the scorer should be cached, not reloaded")
 	}
+	// a model trained before models learned to reject never rejects
+	if _, ok := s.RejectsAt(0.01); ok {
+		t.Error("a model without a tested reject bar rejected")
+	}
 
 	// A different session with attribution off gets no scorer.
 	off := plugintest.NewSession(t)

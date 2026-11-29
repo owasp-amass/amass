@@ -24,7 +24,25 @@ func (j *Journal) DeclinedScopeExpansions() (map[string]bool, error) {
 
 	out := map[string]bool{}
 	for _, e := range all {
-		if (e.Status == ProposalRetracted || e.Status == ProposalRejected) && !isAIReviewer(e.Reviewer) {
+		if (e.Status == ProposalRetracted || e.Status == ProposalRejected) && !IsAIReviewer(e.Reviewer) {
+			out[e.ID] = true
+		}
+	}
+	return out, nil
+}
+
+// HeldScopeExpansions returns the expansions a person put back for review
+// by retracting the main model's automatic rejection, by ID, so no model or
+// classifier decides them again before the person does.
+func (j *Journal) HeldScopeExpansions() (map[string]bool, error) {
+	all, err := j.ScopeExpansions()
+	if err != nil {
+		return nil, err
+	}
+
+	out := map[string]bool{}
+	for _, e := range all {
+		if e.Status == ProposalPending && e.Reviewer != "" && !IsAIReviewer(e.Reviewer) {
 			out[e.ID] = true
 		}
 	}
@@ -42,7 +60,7 @@ func (j *Journal) ApprovedScopeExpansions() (map[string]ScopeExpansion, error) {
 
 	out := map[string]ScopeExpansion{}
 	for _, e := range all {
-		if e.Status == ProposalApplied && e.Reviewer != "" && !isAIReviewer(e.Reviewer) {
+		if e.Status == ProposalApplied && e.Reviewer != "" && !IsAIReviewer(e.Reviewer) {
 			out[e.ID] = e
 		}
 	}
@@ -65,14 +83,15 @@ func (j *Journal) PendingScopeExpansions() ([]ScopeExpansion, error) {
 	return out, nil
 }
 
-// DecideScopeExpansion records a person's decision on a pending expansion:
-// ProposalApplied approves it (the next enumeration that finds the candidate
-// admits it), ProposalRejected turns it down for good.
+// DecideScopeExpansion records a person's decision on a pending expansion,
+// or on one the main model rejected on its own: ProposalApplied approves it
+// (the next enumeration that finds the candidate admits it),
+// ProposalRejected turns it down for good.
 func DecideScopeExpansion(j *Journal, id, status, reviewer string) (ScopeExpansion, error) {
 	if status != ProposalApplied && status != ProposalRejected {
 		return ScopeExpansion{}, fmt.Errorf("a scope expansion is approved or rejected, not %q", status)
 	}
-	if reviewer == "" || isAIReviewer(reviewer) {
+	if reviewer == "" || IsAIReviewer(reviewer) {
 		return ScopeExpansion{}, errors.New("a person's name is required as the reviewer")
 	}
 
@@ -84,7 +103,7 @@ func DecideScopeExpansion(j *Journal, id, status, reviewer string) (ScopeExpansi
 		if e.ID != id {
 			continue
 		}
-		if e.Status != ProposalPending {
+		if !PersonDecidable(e.Status, e.Reviewer) {
 			return ScopeExpansion{}, fmt.Errorf("scope expansion %s is %s, not pending", id, e.Status)
 		}
 
@@ -114,7 +133,7 @@ func FormatScopeExpansions(entries []ScopeExpansion) string {
 		if len(e.Signals) > 0 {
 			fmt.Fprintf(&b, "  evidence: %s\n", strings.Join(e.Signals, "; "))
 		}
-		if a := e.Advice; a != nil && e.Status == ProposalPending {
+		if a := e.Advice; a != nil && (e.Status == ProposalPending || IsAIReviewer(e.Reviewer)) {
 			fmt.Fprintf(&b, "  advice: %s would %s (confidence %d)", a.Model, a.Decision, a.Confidence)
 			if a.Reason != "" {
 				fmt.Fprintf(&b, ": %s", a.Reason)

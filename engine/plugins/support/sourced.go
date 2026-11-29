@@ -28,13 +28,18 @@ func AddSource(ctx context.Context, sess et.Session, ent *dbt.Entity, src *et.So
 	})
 }
 
-// AddProperty stores a simple property on an entity.
-func AddProperty(ctx context.Context, sess et.Session, ent *dbt.Entity, name, value string) {
+// AddProperty stores a simple property on an entity, and returns its stored
+// tag's ID ("" when it was not stored).
+func AddProperty(ctx context.Context, sess et.Session, ent *dbt.Entity, name, value string) string {
 	if ent == nil || name == "" || value == "" {
-		return
+		return ""
 	}
-	_, _ = sess.DB().CreateEntityProperty(ctx, ent, &general.SimpleProperty{PropertyName: name,
+	tag, err := sess.DB().CreateEntityProperty(ctx, ent, &general.SimpleProperty{PropertyName: name,
 		PropertyValue: value})
+	if err != nil || tag == nil {
+		return ""
+	}
+	return tag.ID
 }
 
 // AddEdgeProperty stores a simple property on an edge, such as the role or

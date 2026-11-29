@@ -64,7 +64,7 @@ func recheckScopeExpansions(ctx context.Context, j *Journal, check witnessChecke
 			continue
 		}
 
-		if isAIReviewer(e.Reviewer) {
+		if IsAIReviewer(e.Reviewer) {
 			if err := j.RecordScopeExpansion(ScopeExpansion{ID: e.ID, OrgID: e.OrgID, Org: e.Org,
 				AssetType: e.AssetType, Asset: e.Asset, Status: ProposalRetracted,
 				Reviewer: RecheckReviewer}); err != nil {

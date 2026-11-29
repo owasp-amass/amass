@@ -32,10 +32,12 @@ import (
 // with nothing in it that ties it to the scope by rule, is asked of the
 // session's judge (et.AccountRelevanceDecider) when it has a word in common
 // with the scope's anchors; one with nothing in common is left a lead by
-// rule. A relevant answer at the attribution bar, for an organization's
-// handle, under attribution auto, verifies the profile and links it to the
-// organization. Every other answer, and every answer about a person's
-// handle, is kept on the account as advice.
+// rule. Under attribution auto, an answer at the attribution bar about an
+// organization's handle is an automatic decision, journaled as an account
+// proposal a person can undo (decisions.go): relevant verifies the profile
+// and links it to the organization, unrelated rejects it. Every other
+// answer, every answer about a person's handle, and any answer on a lead a
+// person decided, is kept on the account as advice.
 
 // relevanceBudget bounds the judging of one lead.
 const relevanceBudget = 3 * time.Minute
@@ -124,9 +126,9 @@ func takeRelevanceQuestion(session string) bool {
 	return true
 }
 
-// answer applies a relevant answer at the attribution bar, for an
-// organization's handle under attribution auto, and keeps any other on the
-// account as advice.
+// answer records the judge's answer on the account, and acts on a
+// confident one about an organization's handle under attribution auto
+// (decide); any other is kept as advice.
 func (u *usernames) answer(ctx context.Context, e *et.Event, s seed, h hit, acct *dbt.Entity,
 	q *et.AccountRelevanceQuestion, a et.AccountRelevanceAnswer, by string) {
 	sess := e.Session
@@ -147,22 +149,13 @@ func (u *usernames) answer(ctx context.Context, e *et.Event, s seed, h hit, acct
 	}
 
 	mode, _, _ := sess.Config().AIAttribution(os.LookupEnv)
-	if mode != config.AttributionAuto || a.AdviceOnly || a.Relevance != et.AccountRelevant ||
-		s.kind != semantics.SeedOrganization ||
-		s.owner == nil || a.Confidence < u.bar(e, s) {
-		sess.Log().Info("username lead judged "+a.Relevance+" ("+by+"), kept as advice", "platform",
-			h.platform.Platform, "handle", h.handle, "confidence", a.Confidence, "reason", a.Reason,
-			slog.Group("plugin", "name", u.name))
+	if mode == config.AttributionAuto && !a.AdviceOnly && s.kind == semantics.SeedOrganization &&
+		s.owner != nil && a.Confidence >= u.bar(e, s) && u.decide(ctx, e, s, h, acct, q, a, by) {
 		return
 	}
-
-	support.AddProperty(ctx, sess, acct, "verified", "true")
-	support.AddProperty(ctx, sess, acct, "verified_by", by)
-	support.AddProperty(ctx, sess, acct, "verified_confidence", strconv.Itoa(a.Confidence))
-	support.AddSource(ctx, sess, acct, u.source)
-	support.Link(ctx, sess, s.owner, "account", acct, u.source)
-	sess.Log().Info("username lead judged relevant ("+by+") and linked", "platform", h.platform.Platform,
-		"handle", h.handle, "confidence", a.Confidence, "reason", a.Reason, slog.Group("plugin", "name", u.name))
+	sess.Log().Info("username lead judged "+a.Relevance+" ("+by+"), kept as advice", "platform",
+		h.platform.Platform, "handle", h.handle, "confidence", a.Confidence, "reason", a.Reason,
+		slog.Group("plugin", "name", u.name))
 }
 
 // anchor is one of the scope's anchors a lead may share words with: the

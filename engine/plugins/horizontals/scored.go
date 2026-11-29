@@ -63,7 +63,7 @@ func (h *horizPlugin) expandRelatedDomains(e *et.Event, orgEnt *dbt.Entity) {
 
 	expand, needsReview := lens.HorizontalExpansion(report)
 	j := h.journalFor(sess)
-	approved, declined := personScopeDecisions(j)
+	approved, declined, held := personScopeDecisions(j)
 	for _, d := range expand {
 		id := review.ScopeExpansionID(orgEnt.ID, "", d.Domain)
 		if declined[id] {
@@ -89,6 +89,10 @@ func (h *horizPlugin) expandRelatedDomains(e *et.Event, orgEnt *dbt.Entity) {
 		if declined[id] {
 			continue
 		}
+		if held[id] {
+			// a person undid the model's rejection: it waits for them
+			continue
+		}
 		if e, ok := approved[id]; ok {
 			if h.widenScopeToDomain(ctx, sess, d.Domain, d.Confidence,
 				append(signalEvidence(d.SignalIDs, et.StrengthSupporting), reviewApproval(e))...) {
@@ -98,7 +102,16 @@ func (h *horizPlugin) expandRelatedDomains(e *et.Event, orgEnt *dbt.Entity) {
 			continue
 		}
 		if scorer != nil {
-			if prob, perr := scorer.Probability(d.SignalIDs, d.Confidence); perr == nil && prob >= scorer.Threshold() {
+			prob, perr := scorer.Probability(d.SignalIDs, d.Confidence)
+			if conf, rejects := scorer.RejectsAt(prob); perr == nil && rejects {
+				sess.Log().Info("horizontal correlation rejected (model)", "domain", d.Domain, "org", report.Org,
+					"probability", prob, slog.Group("plugin", "name", h.name))
+				// an automatic decision, as the main model's rejections are
+				h.recordExpansion(j, orgEnt.ID, report.Org, d, review.ProposalRejected,
+					review.ClassifierReviewer(scorer.ModelName()), conf, nil)
+				continue
+			}
+			if perr == nil && prob >= scorer.Threshold() {
 				ev := append(signalEvidence(d.SignalIDs, et.StrengthSupporting), et.AdmissionEvidence{
 					Signal: "horizontal-model", Strength: et.StrengthStrong,
 					Detail: fmt.Sprintf("model %s: probability %.2f", scorer.ModelName(), prob)})
@@ -110,7 +123,7 @@ func (h *horizPlugin) expandRelatedDomains(e *et.Event, orgEnt *dbt.Entity) {
 					// decision, so the reevaluation sweep can reconsider it;
 					// "classifier" keeps it apart from the main model's.
 					h.recordExpansion(j, orgEnt.ID, report.Org, d, review.ProposalApplied,
-						fmt.Sprintf("amass-ai (classifier %s)", scorer.ModelName()), int(prob*100), nil)
+						review.ClassifierReviewer(scorer.ModelName()), int(prob*100), nil)
 				}
 				continue
 			}
@@ -123,9 +136,11 @@ func (h *horizPlugin) expandRelatedDomains(e *et.Event, orgEnt *dbt.Entity) {
 
 // decideOpenCandidate sends a candidate with only supporting evidence to the
 // scope for the organization. When the main model decides admissions, it
-// decides this one on its own, and an admission is recorded as an automatic
-// decision the user is told of and can undo; otherwise the candidate waits in
-// the journal for a person.
+// decides this one on its own: an admission, or a rejection at
+// ai.DefaultAdmissionConfidence or above, is recorded as an automatic
+// decision the user is told of and can undo; a less certain answer is kept
+// as advice on the candidate, which waits in the journal for a person, as
+// it does when no model decides.
 func (h *horizPlugin) decideOpenCandidate(ctx context.Context, sess et.Session, j *review.Journal,
 	orgEnt *dbt.Entity, org string, d lens.HorizontalDomain) {
 	pending := func() { h.recordExpansion(j, orgEnt.ID, org, d, review.ProposalPending, "", 0, nil) }
@@ -146,7 +161,19 @@ func (h *horizPlugin) decideOpenCandidate(ctx context.Context, sess et.Session, 
 			if dec.Outcome != et.Admitted {
 				// a model's answer goes with it, for the person and the
 				// horizontal classifier
-				h.recordExpansion(j, orgEnt.ID, org, d, review.ProposalPending, "", 0, scopeAdvice(dec))
+				advice := scopeAdvice(dec)
+				if advice != nil && advice.Decision == review.ScopeAdviceReject &&
+					dec.Confidence >= ai.DefaultAdmissionConfidence {
+					sess.Log().Info("horizontal correlation rejected ("+dec.DecidedBy+")", "domain", d.Domain,
+						"org", org, "confidence", dec.Confidence, "reason", dec.Rationale,
+						slog.Group("plugin", "name", h.name))
+					// an automatic decision: a person can approve it instead,
+					// or retract it to leave the candidate for review
+					h.recordExpansion(j, orgEnt.ID, org, d, review.ProposalRejected, review.DeciderReviewer(dec.DecidedBy),
+						dec.Confidence, advice)
+					return
+				}
+				h.recordExpansion(j, orgEnt.ID, org, d, review.ProposalPending, "", 0, advice)
 				return
 			}
 			sess.Log().Info("horizontal correlation widened scope ("+dec.DecidedBy+")", "domain", d.Domain,
@@ -154,7 +181,7 @@ func (h *horizPlugin) decideOpenCandidate(ctx context.Context, sess et.Session, 
 				slog.Group("plugin", "name", h.name))
 			// An amass-ai-prefixed reviewer marks this an automatic decision,
 			// so the reevaluation sweep can reconsider it.
-			h.recordExpansion(j, orgEnt.ID, org, d, review.ProposalApplied, "amass-ai ("+dec.DecidedBy+")",
+			h.recordExpansion(j, orgEnt.ID, org, d, review.ProposalApplied, review.DeciderReviewer(dec.DecidedBy),
 				dec.Confidence, nil)
 		}}
 	if _, err := sess.Scope().Admit(req); err != nil {
@@ -226,16 +253,18 @@ func scopeAdvice(dec *et.AdmissionDecision) *review.ScopeAdvice {
 }
 
 // personScopeDecisions are the scope expansions a person approved, which a
-// run that finds the candidate again admits on that approval, and those a
+// run that finds the candidate again admits on that approval, those a
 // person rejected or retracted, which no enumeration widens its scope to
-// again.
-func personScopeDecisions(j *review.Journal) (map[string]review.ScopeExpansion, map[string]bool) {
+// again, and those a person held for review by retracting the model's
+// automatic rejection, which no model decides again.
+func personScopeDecisions(j *review.Journal) (map[string]review.ScopeExpansion, map[string]bool, map[string]bool) {
 	if j == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	approved, _ := j.ApprovedScopeExpansions()
 	declined, _ := j.DeclinedScopeExpansions()
-	return approved, declined
+	held, _ := j.HeldScopeExpansions()
+	return approved, declined, held
 }
 
 // reviewApproval is the evidence a person's approval of an expansion gives.
@@ -316,7 +345,7 @@ func (h *horizPlugin) expandRelatedInfrastructure(e *et.Event, orgEnt *dbt.Entit
 
 	expand, needsReview := lens.InfrastructureExpansion(report)
 	j := h.journalFor(sess)
-	approved, declined := personScopeDecisions(j)
+	approved, declined, _ := personScopeDecisions(j)
 	for _, a := range expand {
 		id := review.ScopeExpansionID(orgEnt.ID, a.AssetType, a.Asset)
 		if declined[id] {

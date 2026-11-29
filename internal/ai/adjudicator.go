@@ -58,7 +58,8 @@ type AdjudicatorKind struct {
 	// TwoSided kinds decide both classes (a name is an organization's or a
 	// person's): the negative class has its own threshold (the model's
 	// SkipThreshold, on the negative class's probability). Other kinds
-	// decide only the positive class.
+	// decide the positive class, and reject too when people's held-out
+	// rejections show the model can (classify.LinearModel.Rejects).
 	TwoSided bool
 	// Positive and Negative name a two-sided kind's classes, for output.
 	Positive, Negative string
@@ -282,8 +283,12 @@ func (k *AdjudicatorKind) TrainWith(people, model []classify.LabeledExample, fea
 	}
 
 	m.ReviewThreshold = positive
-	if k.TwoSided {
+	switch {
+	case k.TwoSided:
 		m.SkipThreshold = negative
+	case neg >= k.MinPrecision && negative <= 0.99:
+		// it rejects too, at a bar above every approval people made
+		m.SkipThreshold, m.Rejects = negative, true
 	}
 	return m, metrics, m.Validate()
 }
@@ -372,6 +377,10 @@ func (k *AdjudicatorKind) Save(m *classify.LinearModel, path string) error {
 func (k *AdjudicatorKind) Thresholds(m *classify.LinearModel) string {
 	if k.TwoSided {
 		return fmt.Sprintf("%s at a probability of %.2f, %s at %.2f", k.Positive, m.ReviewThreshold, k.Negative,
+			m.SkipThreshold)
+	}
+	if m.Rejects {
+		return fmt.Sprintf("at a probability of %.2f, rejecting at %.2f the other way", m.ReviewThreshold,
 			m.SkipThreshold)
 	}
 	return fmt.Sprintf("at a probability of %.2f", m.ReviewThreshold)

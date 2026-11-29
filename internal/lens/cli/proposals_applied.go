@@ -28,12 +28,6 @@ type AppliedSummary struct {
 	Total           int `json:"total"`
 }
 
-// isAIReviewer reports whether a journal reviewer is the automatic classifier
-// (the automatic attribution reviewer or a named model), not a human.
-func isAIReviewer(reviewer string) bool {
-	return strings.HasPrefix(reviewer, "amass-ai")
-}
-
 // AppliedByAISummary counts the decisions the AI applied to the graph on its
 // own, by kind, whose latest outcome is applied by an automatic reviewer.
 // When since is non-zero only decisions applied at or after it are counted,

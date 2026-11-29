@@ -86,8 +86,9 @@ func horizontalExamples(j *review.Journal) ([]classify.LabeledExample, []string,
 // horizontalModelExamples are the main model's confident answers on
 // domains no person decided: expansions it applied at modelLabelConfidence
 // or above that stand (a person's retraction or the re-check replaces
-// them) are positive, and its rejections at that confidence, kept as advice
-// on the pending expansion, are negative. A person's decision replaces the
+// them) are positive, and its rejections at that confidence, recorded as
+// automatic rejections (or, in older journals, kept as advice on the
+// pending expansion), are negative. A person's decision replaces the
 // model's.
 func horizontalModelExamples(j *review.Journal) ([]classify.LabeledExample, error) {
 	all, err := j.ScopeExpansions()
@@ -105,7 +106,10 @@ func horizontalModelExamples(j *review.Journal) ([]classify.LabeledExample, erro
 		case e.Status == review.ProposalApplied && decidedByMainModel(e.Reviewer) &&
 			e.DecidedConfidence >= modelLabelConfidence:
 			label = labelPositive
-		case e.Status == review.ProposalPending && a != nil && isMainModel(a.Model) &&
+		case e.Status == review.ProposalRejected && decidedByMainModel(e.Reviewer) &&
+			e.DecidedConfidence >= modelLabelConfidence:
+			label = labelNegative
+		case e.Status == review.ProposalPending && e.Reviewer == "" && a != nil && isMainModel(a.Model) &&
 			a.Decision == review.ScopeAdviceReject && a.Confidence >= modelLabelConfidence:
 			label = labelNegative
 		default:

@@ -106,12 +106,20 @@ func TestHorizontalKindTrains(t *testing.T) {
 	if hit < s.Threshold() || miss >= s.Threshold() || s.Threshold() < HorizontalKind.MinThreshold {
 		t.Errorf("approved %.2f, rejected %.2f, threshold %.2f", hit, miss, s.Threshold())
 	}
+	// people's rejections are told apart well enough that it rejects too,
+	// and never what they approved
+	if _, ok := s.RejectsAt(miss); !s.Rejects || !ok {
+		t.Errorf("rejects %v, at %.2f with a bar of %.2f", s.Rejects, miss, s.SkipThreshold)
+	}
+	if _, ok := s.RejectsAt(hit); ok {
+		t.Errorf("rejects an approved domain at %.2f", hit)
+	}
 }
 
 // The main model's confident admissions of domains, and its confident
-// rejections kept as advice on pending ones, teach the horizontal
-// classifier; the classifier's, the rules', weak, retracted or
-// person-decided ones do not.
+// rejections (automatic ones, or advice on pending ones in older journals),
+// teach the horizontal classifier; the classifier's, the rules', weak,
+// retracted or person-decided ones do not.
 func TestHorizontalModelExamples(t *testing.T) {
 	j := &review.Journal{Path: filepath.Join(t.TempDir(), "review.jsonl")}
 	for _, e := range []review.ScopeExpansion{
@@ -136,6 +144,15 @@ func TestHorizontalModelExamples(t *testing.T) {
 		{OrgID: "o", Asset: "j.example", Status: review.ProposalPending,
 			Advice: &review.ScopeAdvice{Model: "model anthropic/test", Decision: review.ScopeAdviceReject, Confidence: 95}},
 		{OrgID: "o", Asset: "j.example", Status: review.ProposalApplied, Reviewer: "jeff"},
+		{OrgID: "o", Asset: "k.example", SignalIDs: []string{lens.SigDNSDelegationSet}, Status: review.ProposalRejected,
+			Reviewer: "amass-ai (model anthropic/test)", DecidedConfidence: 93,
+			Advice: &review.ScopeAdvice{Model: "model anthropic/test", Decision: review.ScopeAdviceReject, Confidence: 93}},
+		{OrgID: "o", Asset: "l.example", Status: review.ProposalRejected, Reviewer: "amass-ai (model anthropic/test)",
+			DecidedConfidence: 85},
+		{OrgID: "o", Asset: "m.example", Status: review.ProposalRejected, Reviewer: "amass-ai (model anthropic/test)",
+			DecidedConfidence: 95, Advice: &review.ScopeAdvice{Model: "model anthropic/test", Decision: review.ScopeAdviceReject, Confidence: 95}},
+		{OrgID: "o", Asset: "m.example", Status: review.ProposalPending, Reviewer: "jeff",
+			Advice: &review.ScopeAdvice{Model: "model anthropic/test", Decision: review.ScopeAdviceReject, Confidence: 95}},
 	} {
 		if err := j.RecordScopeExpansion(e); err != nil {
 			t.Fatal(err)
@@ -153,12 +170,14 @@ func TestHorizontalModelExamples(t *testing.T) {
 			labels["a"] = r.Label
 		case r.Features["signal:"+lens.SigSharedNameServer] == 1:
 			labels["f"] = r.Label
+		case r.Features["signal:"+lens.SigDNSDelegationSet] == 1:
+			labels["k"] = r.Label
 		}
 	}
-	if len(rows) != 2 || labels["a"] != labelPositive || labels["f"] != labelNegative {
+	if len(rows) != 3 || labels["a"] != labelPositive || labels["f"] != labelNegative || labels["k"] != labelNegative {
 		t.Errorf("rows %+v", rows)
 	}
-	if p, n, m, err := HorizontalKind.LabelCounts(j); err != nil || p != 1 || n != 1 || m != 2 {
+	if p, n, m, err := HorizontalKind.LabelCounts(j); err != nil || p != 1 || n != 1 || m != 3 {
 		t.Errorf("label counts %d/%d/%d, %v", p, n, m, err)
 	}
 }

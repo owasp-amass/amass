@@ -227,6 +227,18 @@ With a model, it decides which attachable proposals are written, its
 probability becomes the written confidence, and the journal records the
 model ID and score. Without one, the rules above decide.
 
+A model also learns to reject when, on the held-out decisions, its
+predictions of rejection reach the same precision
+(`classify.LinearModel.Rejects`; the reject bar, `SkipThreshold`, is set just
+above one minus the lowest score any approved proposal received, never below
+0.7). Models trained before this have no `rejects` and never reject. In
+`auto` mode a proposal it rejects (`RejectsAt`) is recorded as rejected by
+`review.ClassifierReviewer(model)`, once. `review.Redecidable` keeps such a
+rejection open to automatic attribution, so a later model can still write
+it; a person can approve it, or retract it, which records it pending under
+their name. A proposal a person put back for review is never decided
+automatically, by a model or the rules.
+
 ## Model advice
 
 ```bash

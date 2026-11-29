@@ -39,6 +39,34 @@ func TestRetractScopeExpansion(t *testing.T) {
 	}
 }
 
+// Retracting the main model's automatic rejection puts the expansion back
+// for review, where a person can approve it.
+func TestRetractAutomaticScopeRejection(t *testing.T) {
+	j := &review.Journal{Path: filepath.Join(t.TempDir(), "review.jsonl")}
+	if err := j.RecordScopeExpansion(review.ScopeExpansion{OrgID: "org-1", Org: "Acme", Asset: "acme-arts.org",
+		Status: review.ProposalRejected, Reviewer: "amass-ai (model ollama/qwen3:30b)", DecidedConfidence: 93,
+		Advice: &review.ScopeAdvice{Model: "model ollama/qwen3:30b", Decision: review.ScopeAdviceReject,
+			Confidence: 93}}); err != nil {
+		t.Fatal(err)
+	}
+	id := review.ScopeExpansionID("org-1", "", "acme-arts.org")
+
+	text, err := Decide(context.Background(), oamrepo.Adapter{}, j, DecisionRetract, id, "", "jeff", false)
+	if err != nil || !strings.Contains(text, "waits for review") {
+		t.Fatalf("Decide = %q, %v", text, err)
+	}
+	if held, _ := j.HeldScopeExpansions(); !held[id] {
+		t.Error("the expansion is not held for review")
+	}
+	if pending, _ := j.PendingScopeExpansions(); len(pending) != 1 || pending[0].Advice == nil {
+		t.Errorf("pending = %+v", pending)
+	}
+	if text, err = Decide(context.Background(), oamrepo.Adapter{}, j, DecisionApprove, id, "", "jeff", false); err != nil ||
+		!strings.Contains(text, "Approved") {
+		t.Fatalf("approve = %q, %v", text, err)
+	}
+}
+
 // A person approves or rejects a pending scope expansion, and pending ones are
 // listed for review.
 func TestDecidePendingScopeExpansion(t *testing.T) {

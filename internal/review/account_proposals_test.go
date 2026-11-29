@@ -193,6 +193,42 @@ func TestAccountLifecycle(t *testing.T) {
 	}
 }
 
+// A judge's rejection of a lead is one a person can still decide, or take
+// back for review; only a person can put a proposal back.
+func TestAutomaticAccountRejection(t *testing.T) {
+	j := &Journal{Path: filepath.Join(t.TempDir(), "review.jsonl")}
+	p := AccountProposals(sampleAccountsReport())[0]
+	if _, err := j.SubmitAccounts([]AccountProposal{p}); err != nil {
+		t.Fatal(err)
+	}
+	if status, by, err := j.AccountDecision(p.ID); err != nil || status != ProposalPending || by != "" {
+		t.Fatalf("decision = %q by %q, %v", status, by, err)
+	}
+	if err := j.RecordAccount(AccountOutcome{ProposalID: p.ID, Status: ProposalRejected,
+		Reviewer: DeciderReviewer("model test")}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := j.PendingAccount(p.ID); err != nil {
+		t.Errorf("the judge's rejection cannot be decided: %v", err)
+	}
+	if err := j.RecordAccount(AccountOutcome{ProposalID: p.ID, Status: ProposalPending,
+		Reviewer: DeciderReviewer("model test")}); err == nil {
+		t.Error("the judge put a proposal back for review")
+	}
+	if err := j.RecordAccount(AccountOutcome{ProposalID: p.ID, Status: ProposalPending, Reviewer: "jeff"}); err != nil {
+		t.Fatal(err)
+	}
+	if status, by, _ := j.AccountDecision(p.ID); status != ProposalPending || by != "jeff" {
+		t.Errorf("decision = %q by %q", status, by)
+	}
+	if err := j.RecordAccount(AccountOutcome{ProposalID: p.ID, Status: ProposalRejected, Reviewer: "jeff"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := j.PendingAccount(p.ID); err == nil {
+		t.Error("a person's rejection can be decided again")
+	}
+}
+
 // Accounts a collector verified are not proposed; an organization's lead
 // is, with the main model's judgment as advice, unless the rules left it a
 // lead. People's leads are not the organization's.

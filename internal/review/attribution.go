@@ -43,6 +43,9 @@ type OwnershipScorer interface {
 	Probability(p OwnershipProposal) (float64, error)
 	// Threshold is the probability at which a proposal qualifies.
 	Threshold() float64
+	// RejectsAt reports whether a model that learned to reject does at a
+	// probability, with its confidence (classify.LinearModel.RejectsAt).
+	RejectsAt(prob float64) (int, bool)
 }
 
 // AttributionPolicy is how automatic attribution decides.
@@ -70,6 +73,9 @@ type AttributionResult struct {
 	Applied []AppliedOwnership
 	// Queued are proposals left in the journal for review.
 	Queued []OwnershipProposal
+	// Rejected are proposals the trained model rejected in this pass, which
+	// a person can still approve.
+	Rejected []OwnershipProposal
 	// Unanchored reports an organization whose footprint holds none of the
 	// policy's anchor domains; nothing was proposed for it.
 	Unanchored bool
@@ -94,10 +100,12 @@ type AppliedOwnership struct {
 
 // AttributeOwnership finds the ownership gaps of org and acts on them without
 // a person's review: in auto mode, proposals that qualify under policy are
-// written with w; everything else attachable, and everything in journal
-// mode, is left in the journal for review. A proposal with a recorded decision is never
-// acted on again, so a rejected or retracted proposal is not rewritten; one
-// still pending is written once its evidence reaches propose.
+// written with w, and those a trained model that learned to reject rejects
+// are recorded as its rejection; everything else attachable, and
+// everything in journal mode, is left in the journal for review. A proposal
+// with a person's decision is never acted on again, so a rejected or
+// retracted proposal is not rewritten; one still pending, or rejected by the
+// model, is written once it qualifies.
 // Every write is recorded in the journal with AutomaticReviewer.
 func AttributeOwnership(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, org graph.Asset, w OwnershipWriter,
 	j *Journal, policy AttributionPolicy) (AttributionResult, error) {
@@ -176,7 +184,7 @@ func AttributeOwnership(ctx context.Context, g graph.Graph, schema graph.SchemaC
 		if p.AutoDecision != "" {
 			decision = p.AutoDecision
 		}
-		qualifies := decision == lens.GapPropose
+		qualifies, rejects := decision == lens.GapPropose, false
 		if policy.Model != nil {
 			prob, err := policy.Model.Probability(withoutDocumentEvidence(p))
 			if err != nil {
@@ -185,11 +193,25 @@ func AttributeOwnership(ctx context.Context, g graph.Graph, schema graph.SchemaC
 
 			p.ModelID, p.ModelScore = policy.Model.ModelName(), prob
 			qualifies = prob >= policy.Model.Threshold()
+			_, rejects = policy.Model.RejectsAt(prob)
 		}
 		if !known {
 			if _, err := j.SubmitOwnership([]OwnershipProposal{p}); err != nil {
 				return res, err
 			}
+		}
+		if mode == "auto" && rejects && !res.Partial {
+			// an automatic decision a person can approve instead, or retract
+			// to take the proposal back for review; one the model already
+			// rejected is not recorded again
+			if !known || e.Status != ProposalRejected {
+				if err := j.RecordOwnership(OwnershipOutcome{ProposalID: p.ID, Status: ProposalRejected,
+					Reviewer: ClassifierReviewer(policy.Model.ModelName())}); err != nil {
+					return res, err
+				}
+				res.Rejected = append(res.Rejected, p)
+			}
+			continue
 		}
 		if mode != "auto" || !qualifies || res.Partial {
 			if !known {
