@@ -29,6 +29,10 @@ type orgProfile struct {
 	jurisdiction string
 	registration string
 	contacts     map[string]bool
+	// accounts are the platform accounts linked to the organization, and
+	// accountEdges the edges that link each.
+	accounts     map[string]bool
+	accountEdges map[string][]string
 	locations    map[string]bool
 	// addresses are the locations' normalized street addresses.
 	addresses map[string]bool

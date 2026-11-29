@@ -18,6 +18,7 @@ Sources record one company several times: a certificate, an RDAP lookup and GLEI
 | [Same jurisdiction and registration number](#shared_registration) | strong | identity | 0.50 |
 | [Same internet registry handle](#shared_network_handle) | strong | identity | 0.50 |
 | [Named by the same contact record](#shared_contact_record) | strong | identity | 0.45 |
+| [Same platform account](#shared_platform_account) | supporting | identity | 0.25 |
 | [Same name](#same_brand_name) | supporting | name | 0.20 |
 | [Same address](#shared_location) | supporting | location | 0.15 |
 | [Name is the other's abbreviation](#name_abbreviation) | supporting (tiebreaker) | name | 0.10 |
@@ -98,6 +99,24 @@ Sources record one company several times: a certificate, an RDAP lookup and GLEI
 **Can still mislead when:**
 
 - A record that names a registrant and a separate administrative organization.
+
+<a id="shared_platform_account"></a>
+## Same platform account
+
+`shared_platform_account`: supporting identity signal, weight 0.25.
+
+**Finds:** Two organizations both linked to the same platform account, such as a social media profile or a code-hosting organization.
+
+**Why it counts:** An account is linked to an organization only when something ties the profile to it: a handle that proves one of its domains, a website or email the profile names, or a person's review. Two organizations holding the same account were often recorded twice for one company. It is supporting rather than strong because an agency, a parent company or a shared brand can run one account for several organizations.
+
+**Guards:**
+
+- On its own, or with only a shared address, a pair waits for review; it is never merged automatically on accounts.
+- A parent and subsidiary linked in the graph are never merged automatically (see parent_or_subsidiary).
+
+**Can still mislead when:**
+
+- A marketing agency's or a parent's account can be linked to every organization it runs it for.
 
 <a id="same_brand_name"></a>
 ## Same name

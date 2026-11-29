@@ -39,6 +39,22 @@ func OrgsSharingName(sess et.Session, names []string) []*dbt.Entity {
 // is read-only and bounded by how many identifiers orgent holds; orgent itself
 // is never returned.
 func OrgsSharingIdentifier(sess et.Session, orgent *dbt.Entity) []*dbt.Entity {
+	return orgsSharing(sess, orgent, "id")
+}
+
+// OrgsSharingAccount returns the other organizations linked to one of the
+// same platform accounts as orgent (Organization --account--> Account and
+// back). An account is linked to an organization only once something ties
+// it to the organization, so two holding one may be one company. Read-only;
+// orgent is never returned.
+func OrgsSharingAccount(sess et.Session, orgent *dbt.Entity) []*dbt.Entity {
+	return orgsSharing(sess, orgent, "account")
+}
+
+// orgsSharing walks orgent's label edges to the entities they reach, which
+// the graph de-duplicates by value, and back along their incoming label edges
+// to the other organizations.
+func orgsSharing(sess et.Session, orgent *dbt.Entity, label string) []*dbt.Entity {
 	if orgent == nil {
 		return nil
 	}
@@ -51,7 +67,7 @@ func OrgsSharingIdentifier(sess et.Session, orgent *dbt.Entity) []*dbt.Entity {
 	seen.Insert(orgent.ID)
 
 	var out []*dbt.Entity
-	ids, err := sess.DB().OutgoingEdges(ctx, orgent, time.Time{}, "id")
+	ids, err := sess.DB().OutgoingEdges(ctx, orgent, time.Time{}, label)
 	if err != nil {
 		return nil
 	}
@@ -62,8 +78,9 @@ func OrgsSharingIdentifier(sess et.Session, orgent *dbt.Entity) []*dbt.Entity {
 			continue
 		}
 
-		// other assets reach the identifier by "id"; keep only organizations
-		holders, err := sess.DB().IncomingEdges(ctx, ident, time.Time{}, "id")
+		// other assets reach the entity by the same label; keep only
+		// organizations
+		holders, err := sess.DB().IncomingEdges(ctx, ident, time.Time{}, label)
 		if err != nil {
 			continue
 		}

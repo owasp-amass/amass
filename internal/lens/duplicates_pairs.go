@@ -66,6 +66,9 @@ func (s *dupSearch) pairs() [][2]string {
 		for cr := range p.contacts {
 			add("cr:"+cr, id)
 		}
+		for acct := range p.accounts {
+			add("acct:"+acct, id)
+		}
 	}
 
 	seen := map[[2]string]bool{}
@@ -179,6 +182,15 @@ func pairSignals(a, b *orgProfile) []GapSignal {
 						{edges: b.contactEdges[cr]}})
 				}
 				addSupported(def, "contact record "+shared[0], support)
+			}
+		case matchSharedAccount:
+			if shared := sharedKeys(a.accounts, b.accounts); len(shared) > 0 {
+				var support signalSupport
+				for _, acct := range shared {
+					support = append(support, []evidenceLink{{edges: a.accountEdges[acct]},
+						{edges: b.accountEdges[acct]}})
+				}
+				addSupported(def, "account "+shared[0], support)
 			}
 		case matchSameBrand:
 			if sharedBrand != "" {

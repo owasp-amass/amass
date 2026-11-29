@@ -126,6 +126,12 @@ func TestFindDuplicateOrganizations(t *testing.T) {
 	g.Ident("4111", "sec cik", "0000012345")
 	g.Ident("4111", "org_name", "Acme Holdings")
 
+	// Two records of one company linked to the same platform account.
+	g.Org("8001", "utica products", "utica products", "", "")
+	g.Org("8002", "utica products", "utica products llc", "", "")
+	g.Link("8001", "acct-utica-products", "account")
+	g.Link("8002", "acct-utica-products", "account")
+
 	// Privacy placeholders are never organizations to merge.
 	g.Org("4585", "registration private", "", "", "")
 	g.Org("4586", "registration private", "", "", "")
@@ -160,6 +166,8 @@ func TestFindDuplicateOrganizations(t *testing.T) {
 			has: []string{"shared_network_handle"}},
 		{name: "same SEC CIK and name", a: "4110", b: "4111", decision: GapPropose,
 			has: []string{"shared_registry_identifier", "same_brand_name"}, survivor: "4111"},
+		{name: "one platform account and the same name", a: "8001", b: "8002", decision: GapReview,
+			has: []string{"shared_platform_account", "same_brand_name"}},
 	}
 	for _, c := range cases {
 		got := findPair(r, c.a, c.b)

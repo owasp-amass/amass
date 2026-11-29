@@ -82,7 +82,8 @@ func (s *dupSearch) asset(id string) (graph.Asset, error) {
 // addresses and corporate links.
 func (s *dupSearch) profile(o graph.Asset) (*orgProfile, error) {
 	p := &orgProfile{asset: o, brands: map[string]bool{}, ids: map[string]map[string]bool{},
-		contacts: map[string]bool{}, locations: map[string]bool{}, addresses: map[string]bool{},
+		contacts: map[string]bool{}, accounts: map[string]bool{}, accountEdges: map[string][]string{},
+		locations: map[string]bool{}, addresses: map[string]bool{},
 		related: map[string]bool{}, parents: map[string]bool{}, idEdges: map[string][]string{},
 		contactEdges: map[string][]string{}}
 	p.addName(graph.ContentString(o, "name"))
@@ -105,6 +106,17 @@ func (s *dupSearch) profile(o graph.Asset) (*orgProfile, error) {
 
 		if t, v, ok := p.addIdentifier(graph.ContentString(a, "id_type"), graph.ContentString(a, "id")); ok {
 			p.idEdges[t+"\x00"+v] = append(p.idEdges[t+"\x00"+v], e.ID)
+		}
+	}
+
+	if len(signalsOf(matchSharedAccount)) > 0 {
+		accts, err := s.edges(o.ID, "out", "account")
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range accts {
+			p.accounts[e.ToID] = true
+			p.accountEdges[e.ToID] = append(p.accountEdges[e.ToID], e.ID)
 		}
 	}
 

@@ -255,8 +255,8 @@ func (t *tracker) duplicateReport(ctx context.Context, adapter oamrepo.Adapter) 
 }
 
 // duplicateReportFor compares the given organizations against one another and
-// against the others that share a name, identifier, phone or address with one
-// of them, and returns the duplicate candidates. It is the bounded core the
+// against the others that share a name, identifier, platform account, phone or
+// address with one of them, and returns the duplicate candidates. It is the bounded core the
 // at-drain pass (over every touched organization) and the incremental pass
 // (over the organizations touched since the last pass) both drive.
 func (t *tracker) duplicateReportFor(ctx context.Context, adapter oamrepo.Adapter,
@@ -281,6 +281,7 @@ func (t *tracker) duplicateReportFor(ctx context.Context, adapter oamrepo.Adapte
 		lookups := [][]*dbt.Entity{
 			orgsupport.OrgsSharingName(t.sess, names),
 			orgsupport.OrgsSharingIdentifier(t.sess, o),
+			orgsupport.OrgsSharingAccount(t.sess, o),
 			orgsupport.OrgsSharingPhone(t.sess, o),
 			orgsupport.OrgsSharingAddress(t.sess, o),
 		}
