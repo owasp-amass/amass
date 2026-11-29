@@ -42,7 +42,7 @@ func newTestPlugin(t *testing.T) (*codeHosts, *plugintest.Session) {
 	t.Helper()
 	sess := plugintest.NewSession(t)
 	sess.TTL(60)
-	c := NewCodeHosts().(*codeHosts)
+	c := NewGitHubOrganizations().(*codeHosts)
 	c.rlimit = rate.NewLimiter(rate.Inf, 1)
 	c.budget = func() bool { return true }
 	c.log = slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -139,5 +139,28 @@ func TestWebURL(t *testing.T) {
 		if got != want {
 			t.Errorf("webURL(%q) = %q, want %q", raw, got, want)
 		}
+	}
+}
+
+// Each code host is its own plugin: the GitLab plugin never asks GitHub
+// about the domain's label.
+func TestEachCodeHostItsOwnPlugin(t *testing.T) {
+	_, sess := newTestPlugin(t)
+	sess.Scope().AddDomain("example.com")
+	web := sess.Web()
+
+	c := NewGitLabGroups().(*codeHosts)
+	c.rlimit = rate.NewLimiter(rate.Inf, 1)
+	c.log = slog.New(slog.NewTextHandler(io.Discard, nil))
+	if c.Name() != "GitLab-Groups" || NewGitHubOrganizations().Name() != "GitHub-Organizations" {
+		t.Errorf("plugin names = %s, %s", c.Name(), NewGitHubOrganizations().Name())
+	}
+
+	apex := sess.Asset(t, &oamdns.FQDN{Name: "example.com"})
+	if err := c.check(&et.Event{Entity: apex, Session: sess, Dispatcher: &plugintest.Dispatcher{}}); err != nil {
+		t.Fatal(err)
+	}
+	if reqs := web.Requests(); len(reqs) != 0 {
+		t.Errorf("requests = %v", reqs)
 	}
 }

@@ -86,12 +86,11 @@ var pluginNewFuncs = []func() et.Plugin{
 	attribution.NewAttribution,
 	aviato.NewAviato,
 	bgptools.NewBGPTools,
-	breach.NewBreachExposure,
 	bucket.NewBucketProbe,
 	brute.NewFQDNAlterations,
 	cloud.NewCloudRanges,
-	codehost.NewCodeHosts,
-	usernames.NewUsernames,
+	codehost.NewGitHubOrganizations,
+	codehost.NewGitLabGroups,
 	dns.NewDNS,
 	edgar.NewEDGAR,
 	dnssd.NewDNSPlugin,
@@ -107,6 +106,8 @@ var pluginNewFuncs = []func() et.Plugin{
 	horizontals.NewHorizontals,
 	hp.NewHTTPProbing,
 	identity.NewIdentity,
+	identity.NewMicrosoftIdentity,
+	identity.NewOkta,
 	leaks.NewLeaks,
 	lookalike.NewLookalikes,
 	mtasts.NewMTASTS,
@@ -118,12 +119,17 @@ var pluginNewFuncs = []func() et.Plugin{
 	bimi.NewBIMI,
 	adstxt.NewAdsTxt,
 	bounty.NewBountyScopes,
-	packages.NewPackages,
-	reputation.NewReputation,
+	packages.NewMavenCentral,
+	packages.NewNPM,
+	packages.NewNuGet,
+	packages.NewCratesIO,
+	packages.NewRubyGems,
+	packages.NewPackagist,
 	sshp.NewSSHProbing,
 	bannerp.NewBannerProbing,
 	rdap.NewRDAP,
-	routing.NewRoutingRecords,
+	routing.NewRIPEstat,
+	routing.NewRADb,
 	wikidata.NewWikidata,
 	schemaorg.NewSchemaOrg,
 	shodan.NewShodan,
@@ -145,6 +151,15 @@ var pluginNewFuncs = []func() et.Plugin{
 	NewIPNetblock,
 	NewJARMFingerprints,
 	NewKnownFQDN,
+}
+
+// Each data source a catalog lists is its own plugin: the platforms the
+// username checks ask, the breach-exposure sources and the reputation feed
+// publishers.
+func init() {
+	pluginNewFuncs = append(pluginNewFuncs, usernames.Plugins()...)
+	pluginNewFuncs = append(pluginNewFuncs, breach.Plugins()...)
+	pluginNewFuncs = append(pluginNewFuncs, reputation.Plugins()...)
 }
 
 // PluginNames returns the names of the engine's plugins, which include its

@@ -5,10 +5,11 @@
 // Package routing reads the routing security records of the netblocks in
 // scope: the routing registry (IRR) route objects that name each netblock's
 // maintainer, and the RPKI Route Origin Authorizations (ROAs) that say which
-// autonomous systems may announce it. Both come from RIPEstat with no key.
-// For each operator maintainer it also asks a routing registry for every
-// other route object that maintainer keeps, which finds the operator's other
-// netblocks.
+// autonomous systems may announce it. Each data source is its own plugin:
+// RIPEstat (no key) reads a netblock's route objects and ROAs, and stores and
+// dispatches each operator maintainer it names; RADb, a routing registry's
+// whois service, reads every other route object that maintainer keeps, which
+// finds the operator's other netblocks.
 //
 // Everything is an observation: a Netblock --irr_maintainer--> Identifier, a
 // Netblock --rpki_origin--> AutonomousSystem, and the netblock's rpki_status.
@@ -61,6 +62,7 @@ const (
 
 type routingRecords struct {
 	name    string
+	radb    bool // the RADb plugin, which reads maintainers; otherwise RIPEstat
 	log     *slog.Logger
 	source  *et.Source
 	rlimit  *rate.Limiter
@@ -70,10 +72,17 @@ type routingRecords struct {
 	asked map[string]time.Time
 }
 
-func NewRoutingRecords() et.Plugin {
+// NewRIPEstat reads netblocks' route objects and ROAs from RIPEstat.
+func NewRIPEstat() et.Plugin { return newRouting("RIPEstat", false) }
+
+// NewRADb reads the route objects a maintainer keeps from RADb's whois.
+func NewRADb() et.Plugin { return newRouting("RADb", true) }
+
+func newRouting(name string, radb bool) *routingRecords {
 	return &routingRecords{
-		name:   "RPKI-IRR",
-		source: &et.Source{Name: "RPKI-IRR", Confidence: 90},
+		name:   name,
+		radb:   radb,
+		source: &et.Source{Name: name, Confidence: 90},
 		rlimit: rate.NewLimiter(rate.Every(time.Second), 1),
 		asked:  map[string]time.Time{},
 	}
@@ -85,15 +94,20 @@ func (r *routingRecords) Start(reg et.Registry) error {
 	r.log = reg.Log().WithGroup("plugin").With("name", r.name)
 	r.catalog = semantics.RoutingRegistryCatalog()
 
-	if err := reg.RegisterHandler(&et.Handler{
+	h := &et.Handler{
 		Plugin:       r,
 		Name:         r.name + "-Handler",
 		Position:     30,
 		MaxInstances: support.MinHandlerInstances,
-		Transforms:   []string{string(oam.Identifier), string(oam.AutonomousSystem), string(oam.Netblock)},
+		Transforms:   []string{string(oam.Identifier), string(oam.AutonomousSystem)},
 		EventType:    oam.Netblock,
 		Callback:     r.check,
-	}); err != nil {
+	}
+	if r.radb {
+		h.Transforms = []string{string(oam.Netblock), string(oam.AutonomousSystem)}
+		h.EventType, h.Callback = oam.Identifier, r.maintainer
+	}
+	if err := reg.RegisterHandler(h); err != nil {
 		return err
 	}
 
@@ -121,13 +135,38 @@ func (r *routingRecords) check(e *et.Event) error {
 	prefix := nb.CIDR.Masked()
 	if objs, err := r.statWhois(e, prefix); err == nil {
 		for _, m := range r.maintainers(objs, prefix) {
-			id := r.storeMaintainer(e, e.Entity, m)
-			if id != nil {
-				r.expand(e, id, m)
+			if id := r.storeMaintainer(e, e.Entity, m); id != nil {
+				// RADb reads the maintainer's other route objects.
+				_ = e.Dispatcher.DispatchEvent(&et.Event{Name: m.id(), Entity: id, Session: e.Session})
 			}
 		}
 	}
 	r.rpki(e, e.Entity, prefix)
+	return nil
+}
+
+// maintainer reads, from RADb, the other route objects of an operator
+// maintainer RIPEstat stored.
+func (r *routingRecords) maintainer(e *et.Event) error {
+	id, ok := e.Entity.Asset.(*general.Identifier)
+	if !ok || id.Type != general.IRRMaintainer {
+		return nil
+	}
+	source, handle, ok := strings.Cut(id.ID, ":")
+	if !ok || source == "" || handle == "" {
+		return nil
+	}
+
+	since, err := support.TTLStartTime(e.Session.Config(), string(oam.Identifier), string(oam.Netblock), r.name)
+	if err != nil {
+		return err
+	}
+	if support.AssetMonitoredWithinTTL(e.Session, e.Entity, r.source, since) {
+		return nil
+	}
+	support.MarkAssetMonitored(e.Session, e.Entity, r.source)
+
+	r.expand(e, e.Entity, maintainer{source: source, handle: handle})
 	return nil
 }
 

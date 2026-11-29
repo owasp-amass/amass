@@ -18,6 +18,11 @@
 // publishes one (Okta); the organization's own federation server gives the
 // certificates that sign its tokens.
 //
+// Each data source is its own plugin: Microsoft-Identity asks Microsoft
+// (the tenant, realm and federation), Identity asks the organization's own
+// hosts (discovery documents and federation metadata), and Okta asks Okta
+// for a tenant's organization identifier.
+//
 // The active pre-auth user-enumeration oracle is deliberately excluded — it
 // is credential-attack preparation, not evidence collection.
 package identity
@@ -43,19 +48,43 @@ import (
 	"golang.org/x/time/rate"
 )
 
+// identity is one of the identity plugins, by the data source it asks.
 type identity struct {
 	name   string
+	kind   string // microsoft, discovery or okta
 	log    *slog.Logger
 	rlimit *rate.Limiter
 	source *et.Source
 	asked  askedHosts
 }
 
-func NewIdentity() et.Plugin {
+// The identity plugins' kinds.
+const (
+	kindMicrosoft = "microsoft"
+	kindDiscovery = "discovery"
+	kindOkta      = "okta"
+)
+
+// NewMicrosoftIdentity asks Microsoft about each in-scope registered domain:
+// its Entra tenant, its realm (managed or federated, the brand and the host
+// its users sign in at) and the domains that share its tenant.
+func NewMicrosoftIdentity() et.Plugin { return newIdentity("Microsoft-Identity", kindMicrosoft) }
+
+// NewIdentity asks the organization's own hosts: each in-scope registered
+// domain's and sign-in name's OpenID Connect discovery document, and the
+// federation metadata of the organization's own sign-in hosts.
+func NewIdentity() et.Plugin { return newIdentity("Identity", kindDiscovery) }
+
+// NewOkta asks Okta for the organization identifier of an Okta tenant the
+// organization signs in at.
+func NewOkta() et.Plugin { return newIdentity("Okta", kindOkta) }
+
+func newIdentity(name, kind string) *identity {
 	return &identity{
-		name:   "Identity",
+		name:   name,
+		kind:   kind,
 		rlimit: rate.NewLimiter(rate.Every(2*time.Second), 1),
-		source: &et.Source{Name: "Identity", Confidence: 100},
+		source: &et.Source{Name: name, Confidence: 100},
 	}
 }
 
@@ -64,7 +93,10 @@ func (p *identity) Name() string { return p.name }
 func (p *identity) Start(r et.Registry) error {
 	p.log = r.Log().WithGroup("plugin").With("name", p.name)
 
-	if err := r.RegisterHandler(&et.Handler{
+	// Microsoft and the discovery documents run with the probes; the
+	// provider hosts they record are read afterwards (federation metadata,
+	// Okta's tenant), in the derive phase.
+	handlers := []*et.Handler{{
 		Plugin:       p,
 		Name:         p.name + "-Handler",
 		Position:     41,
@@ -72,8 +104,25 @@ func (p *identity) Start(r et.Registry) error {
 		Transforms:   []string{string(oam.Identifier), string(oam.FQDN)},
 		EventType:    oam.FQDN,
 		Callback:     p.check,
-	}); err != nil {
-		return err
+	}}
+	switch p.kind {
+	case kindOkta:
+		handlers[0].Position, handlers[0].Callback = 50, p.providers
+	case kindDiscovery:
+		handlers = append(handlers, &et.Handler{
+			Plugin:       p,
+			Name:         p.name + "-Provider-Handler",
+			Position:     50,
+			MaxInstances: support.MinHandlerInstances,
+			Transforms:   []string{string(oam.TLSCertificate)},
+			EventType:    oam.FQDN,
+			Callback:     p.providers,
+		})
+	}
+	for _, h := range handlers {
+		if err := r.RegisterHandler(h); err != nil {
+			return err
+		}
 	}
 
 	p.log.Info("Plugin started")
@@ -82,18 +131,28 @@ func (p *identity) Start(r et.Registry) error {
 
 func (p *identity) Stop() { p.log.Info("Plugin stopped") }
 
-func (p *identity) check(e *et.Event) error {
-	fqdn, ok := e.Entity.Asset.(*oamdns.FQDN)
-	if !ok {
-		return nil
+// identityHost returns an FQDN event's host and registered domain when the
+// host is the registered domain or one of its sign-in names (login, sso…),
+// the names identity is asked about.
+func identityHost(e *et.Event) (host, apex string, ok bool) {
+	fqdn, isFQDN := e.Entity.Asset.(*oamdns.FQDN)
+	if !isFQDN {
+		return "", "", false
 	}
+	host = strings.ToLower(fqdn.Name)
+	apex, err := publicsuffix.EffectiveTLDPlusOne(host)
+	if err != nil || (apex != host && !semantics.IsLoginLabel(strings.SplitN(host, ".", 2)[0])) {
+		return "", "", false
+	}
+	return host, apex, true
+}
 
+func (p *identity) check(e *et.Event) error {
 	// The identity tenant and federation trust belong to the registered
 	// domain, not to each subdomain, so Microsoft is asked once per apex; the
 	// apex and its sign-in names are asked for their discovery document.
-	host := strings.ToLower(fqdn.Name)
-	apex, err := publicsuffix.EffectiveTLDPlusOne(host)
-	if err != nil || (apex != host && !semantics.IsLoginLabel(strings.SplitN(host, ".", 2)[0])) {
+	host, apex, ok := identityHost(e)
+	if !ok || (p.kind == kindMicrosoft && apex != host) {
 		return nil
 	}
 
@@ -106,10 +165,10 @@ func (p *identity) check(e *et.Event) error {
 	}
 	support.MarkAssetMonitored(e.Session, e.Entity, p.source)
 
-	if apex == host {
+	switch {
+	case p.kind == kindMicrosoft:
 		p.microsoft(e, host)
-	}
-	if p.asked.take(e.Session.ID().String(), apex) {
+	case p.asked.take(e.Session.ID().String(), apex):
 		p.discover(e, host)
 	}
 	return nil

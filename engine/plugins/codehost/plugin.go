@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package codehost reads an organization's public code-host organizations,
-// from each in-scope registered domain: the GitHub and GitLab accounts its
+// from each in-scope registered domain, one plugin per code host
+// (GitHub-Organizations, GitLab-Groups): the GitHub and GitLab accounts its
 // stored website and social-media profile URLs name, and the GitHub
 // organization named for the domain when that organization's profile names
 // a website or email in the footprint (semantics code_hosts.json). Each is
@@ -35,6 +36,7 @@ const maxBody = 4 << 20
 
 type codeHosts struct {
 	name    string
+	host    string // the platform this plugin reads: GitHub or GitLab
 	log     *slog.Logger
 	source  *et.Source
 	rlimit  *rate.Limiter // pacing of every request
@@ -45,10 +47,17 @@ type codeHosts struct {
 	seen map[string]bool // session|host:handle already read
 }
 
-func NewCodeHosts() et.Plugin {
+// NewGitHubOrganizations reads an organization's GitHub organizations.
+func NewGitHubOrganizations() et.Plugin { return newCodeHost("GitHub-Organizations", "GitHub") }
+
+// NewGitLabGroups reads an organization's GitLab groups.
+func NewGitLabGroups() et.Plugin { return newCodeHost("GitLab-Groups", "GitLab") }
+
+func newCodeHost(name, host string) *codeHosts {
 	return &codeHosts{
-		name:    "Code-Hosts",
-		source:  &et.Source{Name: "Code-Hosts", Confidence: 90},
+		name:    name,
+		host:    host,
+		source:  &et.Source{Name: name, Confidence: 90},
 		rlimit:  rate.NewLimiter(rate.Every(time.Second), 1),
 		budget:  support.GitHubRequestAllowed,
 		catalog: semantics.CodeHostCatalog(),
@@ -97,7 +106,7 @@ func (c *codeHosts) check(e *et.Event) error {
 	owner := org.OrgForControlledDomain(e.Session, apex)
 	f := support.FootprintOf(e, apex)
 	for _, cand := range candidates(e, owner, apex) {
-		if !c.first(e, cand) {
+		if cand.platform != c.host || !c.first(e, cand) {
 			continue
 		}
 		switch cand.platform {

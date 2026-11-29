@@ -7,6 +7,7 @@ package usernames
 import (
 	"context"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/documents"
@@ -136,17 +137,31 @@ func (u *usernames) firstAsk(e *et.Event, from oam.AssetType) bool {
 	return true
 }
 
+// personSeeds are the people's handles asked about in each session, shared
+// by every platform's plugin so the bound is the session's, not each
+// plugin's.
+var personSeeds = struct {
+	sync.Mutex
+	asked map[string]map[string]bool // session -> seed asset IDs
+}{asked: map[string]map[string]bool{}}
+
 // runPerson asks about a person's handle while the session has people's
-// handles left (semantics.MaxPersonSeeds).
+// handles left (semantics.MaxPersonSeeds). A seed another platform's plugin
+// already took is asked here too.
 func (u *usernames) runPerson(e *et.Event, f support.Footprint, s seed) {
-	u.mu.Lock()
+	personSeeds.Lock()
 	key := e.Session.ID().String()
-	if u.persons[key] >= semantics.MaxPersonSeeds() {
-		u.mu.Unlock()
+	asked := personSeeds.asked[key]
+	if asked == nil {
+		asked = map[string]bool{}
+		personSeeds.asked[key] = asked
+	}
+	if !asked[s.from.ID] && len(asked) >= semantics.MaxPersonSeeds() {
+		personSeeds.Unlock()
 		return
 	}
-	u.persons[key]++
-	u.mu.Unlock()
+	asked[s.from.ID] = true
+	personSeeds.Unlock()
 
 	u.run(e, f, []seed{s})
 }

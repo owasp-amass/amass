@@ -64,7 +64,10 @@ func TestFederationRequest(t *testing.T) {
 		!strings.Contains(req, fedInfoAction) {
 		t.Errorf("request = %s", req)
 	}
-	if NewIdentity().Name() != "Identity" {
-		t.Error("the plugin is not named Identity")
+	for p, want := range map[string]string{NewIdentity().Name(): "Identity",
+		NewMicrosoftIdentity().Name(): "Microsoft-Identity", NewOkta().Name(): "Okta"} {
+		if p != want {
+			t.Errorf("plugin named %q, want %q", p, want)
+		}
 	}
 }

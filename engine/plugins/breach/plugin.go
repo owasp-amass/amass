@@ -4,8 +4,8 @@
 
 // Package breach records, for an in-scope email identifier, which known data
 // breaches it appears in — the breach name, date and the categories of data
-// exposed — from defensive breach-exposure sources (XposedOrNot by default,
-// Have I Been Pwned with a key). This is a genuine observation from an outside
+// exposed — from defensive breach-exposure sources, one plugin per source
+// (XposedOrNot, and HaveIBeenPwned with a key; semantics breach_sources.json). This is a genuine observation from an outside
 // authority, so it is stored (ai-design-principles.md, principle 10), as
 // breach properties on the email Identifier.
 //
@@ -40,18 +40,31 @@ type fetcher func(ctx context.Context, sess et.Session, reqURL, apiKey string) (
 
 type plugin struct {
 	name   string
+	src    breachsources.Source
 	log    *slog.Logger
 	source *et.Source
 	rlimit *rate.Limiter
 	fetch  fetcher
 }
 
-// NewBreachExposure returns the breach-exposure plugin.
-func NewBreachExposure() et.Plugin {
+// Plugins returns a constructor for each breach-exposure source that reads
+// email addresses, for the engine's plugin list.
+func Plugins() []func() et.Plugin {
+	var out []func() et.Plugin
+	for _, src := range breachsources.Sources() {
+		if src.EmailFormat != "" {
+			out = append(out, func() et.Plugin { return newSource(src) })
+		}
+	}
+	return out
+}
+
+func newSource(src breachsources.Source) *plugin {
 	p := &plugin{
-		name:   "Breach-Exposure",
+		name:   src.Plugin,
+		src:    src,
 		rlimit: rate.NewLimiter(rate.Every(2*time.Second), 1),
-		source: &et.Source{Name: "Breach-Exposure", Confidence: 90},
+		source: &et.Source{Name: src.Plugin, Confidence: 90},
 	}
 	p.fetch = p.httpFetch
 	return p
@@ -113,35 +126,32 @@ func (p *plugin) check(e *et.Event) error {
 	return p.record(e, records)
 }
 
-// lookup queries every enabled source for an email's breach exposure and
-// returns the breaches found, one per breach name.
+// lookup queries the plugin's source, when enabled, for an email's breach
+// exposure and returns the breaches found, one per breach name.
 func (p *plugin) lookup(sess et.Session, email string) []graph.BreachInfo {
+	key, ok := p.credential(sess, p.src)
+	if !ok {
+		return nil
+	}
+
 	var out []graph.BreachInfo
 	seen := map[string]bool{}
-	for _, src := range breachsources.Sources() {
-		if src.EmailFormat == "" {
+	for _, r := range p.querySource(sess, p.src, email, key) {
+		if r.Breach == "" || seen[r.Breach] {
 			continue
 		}
-		key, ok := p.credential(sess, src)
-		if !ok {
-			continue
-		}
-		for _, r := range p.querySource(sess, src, email, key) {
-			if r.Breach == "" || seen[r.Breach] {
-				continue
-			}
-			seen[r.Breach] = true
-			out = append(out, r)
-		}
+		seen[r.Breach] = true
+		out = append(out, r)
 	}
 	return out
 }
 
 // credential reports whether a source is enabled and returns its API key. A
 // source is enabled only when the operator has added it to the data-source
-// configuration (opt-in); a keyed source additionally needs a key.
+// configuration under its plugin name (opt-in); a keyed source additionally
+// needs a key.
 func (p *plugin) credential(sess et.Session, src breachsources.Source) (string, bool) {
-	ds := sess.Config().GetDataSourceConfig(src.Name)
+	ds := sess.Config().GetDataSourceConfig(src.Plugin)
 	if ds == nil {
 		return "", false
 	}

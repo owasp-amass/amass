@@ -30,7 +30,8 @@
     "Identifier": [
       {"labels": ["id"], "from": ["ContactRecord", "Organization", "Person", "Account"]},
       {"labels": ["fingerprint"], "from": ["Service", "URL"]},
-      {"labels": ["soa_rname", "identity_tenant"], "from": ["FQDN"]}
+      {"labels": ["soa_rname", "identity_tenant"], "from": ["FQDN"]},
+      {"labels": ["irr_maintainer"], "from": ["Netblock"]}
     ],
     "Person": [
       {"labels": ["person"], "from": ["ContactRecord"]},

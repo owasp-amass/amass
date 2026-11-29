@@ -64,9 +64,9 @@ func newTestLeaks(t *testing.T) (*leaks, *secrets.Store) {
 func TestURLDisclosures(t *testing.T) {
 	sess := plugintest.NewSession(t)
 	l, vault := newTestLeaks(t)
-	raw := "https://files.example.com/a.zip?X-Amz-Credential=ASIAY34FZKBOKMUTVV7A%2F20261128%2Fus-east-1&token=" +
+	raw := "https://files.example.com/a.bin?X-Amz-Credential=ASIAY34FZKBOKMUTVV7A%2F20261128%2Fus-east-1&token=" +
 		fakeToken
-	u := sess.Asset(t, &oamurl.URL{Raw: raw, Scheme: "https", Host: "files.example.com", Path: "/a.zip"})
+	u := sess.Asset(t, &oamurl.URL{Raw: raw, Scheme: "https", Host: "files.example.com", Path: "/a.bin"})
 	if err := l.checkURL(&et.Event{Entity: u, Session: sess, Dispatcher: &plugintest.Dispatcher{}}); err != nil {
 		t.Fatal(err)
 	}

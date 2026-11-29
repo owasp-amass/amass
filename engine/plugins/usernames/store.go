@@ -7,6 +7,7 @@ package usernames
 import (
 	"context"
 	"log/slog"
+	"strconv"
 	"strings"
 	"time"
 
@@ -24,7 +25,7 @@ const maxLinked = 20
 // store records a profile as an Account: its profile page, the asset its
 // handle came from, whether it is verified and, when it is, the owner, the
 // footprint website it names and the other platforms' profiles it links.
-func (u *usernames) store(e *et.Event, s seed, f support.Footprint, h hit) {
+func (u *usernames) store(e *et.Event, s seed, h hit) {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), time.Minute)
 	defer cancel()
 
@@ -42,11 +43,16 @@ func (u *usernames) store(e *et.Event, s seed, f support.Footprint, h hit) {
 	support.AddProperty(ctx, e.Session, acct, "verified", boolText(verified))
 	support.AddProperty(ctx, e.Session, acct, "seed_kind", s.kind)
 	support.AddProperty(ctx, e.Session, acct, "profile_summary", summary(h.platform, h.body))
+	e.Session.Log().Info("platform account found", "platform", h.platform.Platform, "handle", h.handle,
+		"seed", s.kind, "verified_by", h.verifiedBy, slog.Group("plugin", "name", u.name, "handler",
+			u.name+"-Handler"))
 	if !verified {
 		return
 	}
 	support.AddProperty(ctx, e.Session, acct, "verified_by", h.verifiedBy)
-	if s.owner != nil {
+	support.AddProperty(ctx, e.Session, acct, "verified_confidence", strconv.Itoa(h.confidence))
+	attributed := s.owner != nil && h.confidence >= u.bar(e, s)
+	if attributed {
 		support.Link(ctx, e.Session, s.owner, "account", acct, u.source)
 	}
 	if site := support.RawURLToOAM(h.website); site != nil {
@@ -56,9 +62,10 @@ func (u *usernames) store(e *et.Event, s seed, f support.Footprint, h hit) {
 			_ = e.Dispatcher.DispatchEvent(&et.Event{Name: site.Raw, Entity: ent, Session: e.Session})
 		}
 	}
-	e.Session.Log().Info("platform account found", "platform", h.platform.Platform, "handle", h.handle,
-		"verified_by", h.verifiedBy, slog.Group("plugin", "name", u.name, "handler", u.name+"-Handler"))
 
+	if !attributed {
+		s.owner = nil // the profiles it links are not attributed either
+	}
 	n := u.linked(ctx, e, s, acct, h)
 	if n > 0 {
 		e.Session.Log().Info("linked platform accounts", "platform", h.platform.Platform, "handle", h.handle,
@@ -127,6 +134,23 @@ func linkedKind(p semantics.AccountPlatform) string {
 	}
 	return semantics.PlatformProfileKind
 }
+
+// bar is the confidence a profile's tie needs before the account is linked
+// to its owner: the confidence of the plugin's transformation from the
+// seed's type (FQDN->Keybase, Identifier->Keybase, Account->Keybase), or its
+// ->ALL transformation's, or defaultBar. Above 100, nothing is attributed.
+func (u *usernames) bar(e *et.Event, s seed) int {
+	from := string(s.from.Asset.AssetType())
+	if m, err := e.Session.Config().CheckTransformations(from, u.name); err == nil && m != nil {
+		if c := m.Confidence(u.name); c > 0 {
+			return c
+		}
+	}
+	return defaultBar
+}
+
+// defaultBar is the attribution bar when no transformation sets one.
+const defaultBar = 80
 
 func boolText(b bool) string {
 	if b {

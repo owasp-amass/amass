@@ -28,6 +28,35 @@ var (
 // profile_fields, or a page's og:title and og:description), and the links it
 // names off the platform. A person or a model judges a lead from it.
 func summary(p semantics.AccountPlatform, body string) string {
+	parts := profileParts(body)
+
+	var out []string
+	for _, part := range semantics.ProfileSummaryParts {
+		if vals := parts[part]; len(vals) > 0 {
+			out = append(out, part+": "+strings.Join(vals, " / "))
+		}
+	}
+	var ls []string
+	for _, l := range links(body) {
+		if !offPlatformLink(p, l) || len(ls) >= maxSummaryLinks {
+			continue
+		}
+		if !slices.Contains(ls, l) {
+			ls = append(ls, l)
+		}
+	}
+	if len(ls) > 0 {
+		out = append(out, "links: "+strings.Join(ls, " "))
+	}
+
+	return truncate(strings.Join(out, "; "), semantics.MaxProfileSummary())
+}
+
+// profileParts are what a profile says of itself, by part (name,
+// organization, location, website, bio): the values its JSON answer gives
+// under the profile_fields keys, or its page's og:title and og:description.
+// Each part keeps at most two values, as plain text.
+func profileParts(body string) map[string][]string {
 	parts := map[string][]string{}
 	put := func(part, value string) {
 		value = clean(value)
@@ -54,27 +83,7 @@ func summary(p semantics.AccountPlatform, body string) string {
 			}
 		}
 	}
-
-	var out []string
-	for _, part := range semantics.ProfileSummaryParts {
-		if vals := parts[part]; len(vals) > 0 {
-			out = append(out, part+": "+strings.Join(vals, " / "))
-		}
-	}
-	var ls []string
-	for _, l := range links(body) {
-		if !offPlatformLink(p, l) || len(ls) >= maxSummaryLinks {
-			continue
-		}
-		if !slices.Contains(ls, l) {
-			ls = append(ls, l)
-		}
-	}
-	if len(ls) > 0 {
-		out = append(out, "links: "+strings.Join(ls, " "))
-	}
-
-	return truncate(strings.Join(out, "; "), semantics.MaxProfileSummary())
+	return parts
 }
 
 // walkFields hands every string value under a profile field key, at any

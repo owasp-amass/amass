@@ -27,6 +27,7 @@ const PlatformProfileKind = "platform_profile"
 // handle has a profile there. Loaded from account_platforms.json; see that
 // file's _about.
 type AccountCheck struct {
+	Plugin            string   `json:"plugin"`
 	ID                string   `json:"id"`
 	URL               string   `json:"url"`
 	Profile           string   `json:"profile"`
@@ -60,6 +61,8 @@ const (
 
 func (c *AccountCheck) compile(ids map[string]bool) error {
 	switch {
+	case c.Plugin == "" || strings.ContainsAny(c.Plugin, " \t") || ids["plugin:"+strings.ToLower(c.Plugin)]:
+		return errors.New("needs a plugin name, without spaces, that no other check uses")
 	case c.ID == "" || ids[c.ID]:
 		return errors.New("needs an id no other check uses")
 	case !strings.HasPrefix(c.URL, "https://") || !strings.Contains(c.URL, "{handle}"):
@@ -90,6 +93,7 @@ func (c *AccountCheck) compile(ids map[string]bool) error {
 	}
 	c.handle = re
 	ids[c.ID] = true
+	ids["plugin:"+strings.ToLower(c.Plugin)] = true
 	return nil
 }
 

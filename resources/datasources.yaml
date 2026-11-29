@@ -105,6 +105,10 @@ datasources:
 #    creds:
 #      account: 
 #        apikey: null
+#  - name: HaveIBeenPwned # breach exposure of in-scope email addresses (metadata only)
+#    creds:
+#      account: 
+#        apikey: null
 #  - name: Hunter
 #    creds:
 #      account: 
@@ -168,6 +172,7 @@ datasources:
 #    creds:
 #      account: 
 #        apikey: null
+#  - name: XposedOrNot # breach exposure of in-scope email addresses (keyless, metadata only)
 #  - name: Yandex
 #    ttl: 1440
 #    creds:

@@ -90,18 +90,23 @@ func TestCheckRecordsTheRoutingRecords(t *testing.T) {
 		"route:      203.0.113.0/24\norigin:     AS64501\nmnt-by:     MAINT-ACME\nsource:     RIPE\n\n"+
 		"route:      198.18.0.0/15\norigin:     AS64502\nmnt-by:     MAINT-ACME\nsource:     RADB\n")
 
-	r := NewRoutingRecords().(*routingRecords)
-	r.rlimit = rate.NewLimiter(rate.Inf, 1)
-	r.log = slog.New(slog.NewTextHandler(io.Discard, nil))
-	r.catalog = semantics.RoutingRegistryCatalog()
-	r.catalog.IRRWhois = addr
+	newPlugin := func(p et.Plugin) *routingRecords {
+		r := p.(*routingRecords)
+		r.rlimit = rate.NewLimiter(rate.Inf, 1)
+		r.log = slog.New(slog.NewTextHandler(io.Discard, nil))
+		r.catalog = semantics.RoutingRegistryCatalog()
+		r.catalog.IRRWhois = addr
+		return r
+	}
+	ripestat, radb := newPlugin(NewRIPEstat()), newPlugin(NewRADb())
 
 	nb := sess.Asset(t, &oamnet.Netblock{CIDR: netip.MustParsePrefix("192.0.2.0/24"), Type: "IPv4"})
 	as := sess.Asset(t, &oamnet.AutonomousSystem{Number: 64500})
 	sess.Edge(t, as, &general.SimpleRelation{Name: "announces"}, nb)
 
-	e := &et.Event{Entity: nb, Session: sess, Dispatcher: &plugintest.Dispatcher{}}
-	if err := r.check(e); err != nil {
+	d := &plugintest.Dispatcher{}
+	e := &et.Event{Entity: nb, Session: sess, Dispatcher: d}
+	if err := ripestat.check(e); err != nil {
 		t.Fatal(err)
 	}
 
@@ -109,6 +114,13 @@ func TestCheckRecordsTheRoutingRecords(t *testing.T) {
 	mnts := linkedTo(t, sess, nb, "irr_maintainer")
 	if len(mnts) != 1 || mnts[0].Asset.(*general.Identifier).ID != "RIPE:MAINT-ACME" {
 		t.Fatalf("maintainers = %v; requests %v", mnts, sess.Web().Requests())
+	}
+	// RIPEstat asks no routing registry: it hands the maintainer to RADb.
+	if q := queries(); len(q) != 0 {
+		t.Errorf("RIPEstat queried a routing registry: %v", q)
+	}
+	if err := radb.maintainer(&et.Event{Entity: mnts[0], Session: sess, Dispatcher: d}); err != nil {
+		t.Fatal(err)
 	}
 	if q := queries(); len(q) != 1 || q[0] != "-s RIPE -i mnt-by MAINT-ACME" {
 		t.Errorf("registry queries = %v", q)
@@ -135,7 +147,10 @@ func TestCheckRecordsTheRoutingRecords(t *testing.T) {
 
 	// Within the TTL nothing is asked again.
 	sent := len(sess.Web().Requests())
-	if err := r.check(e); err != nil {
+	if err := ripestat.check(e); err != nil {
+		t.Fatal(err)
+	}
+	if err := radb.maintainer(&et.Event{Entity: mnts[0], Session: sess, Dispatcher: d}); err != nil {
 		t.Fatal(err)
 	}
 	if len(sess.Web().Requests()) != sent || len(queries()) != 1 {

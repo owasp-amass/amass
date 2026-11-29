@@ -8,16 +8,16 @@ import (
 	"context"
 	"log/slog"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
+	oamcon "github.com/owasp-amass/open-asset-model/contact"
+	oamorg "github.com/owasp-amass/open-asset-model/org"
 )
 
 // maxBody bounds the part of a platform's answer that is read for ties and
@@ -29,72 +29,40 @@ type hit struct {
 	platform semantics.AccountPlatform
 	handle   string // the platform handle asked about
 	kind     string // the account type
-	// verifiedBy is the footprint domain or address the profile names, or
-	// the registered domain a platform proved as the handle; "" for a lead.
+	// verifiedBy is what ties the profile to the scope (see tie), and
+	// confidence how strongly; "" and 0 for a lead.
 	verifiedBy string
+	confidence int
 	website    string // a footprint URL the profile names
 	body       string
 }
 
-// tally counts the platforms' answers for one seed.
-type tally struct {
-	mu                                sync.Mutex
-	found, verified, missing, unknown int
-	// why says, for each platform whose answer was unknown, why: "budget"
-	// (no GitHub requests left), "error" (no answer) or the status.
-	why []string
-}
+// Confidence of each tie between a profile and the scope.
+const (
+	domainHandleConfidence = 95 // the platform proved the domain as the handle
+	urlConfidence          = 90 // a URL on a footprint domain
+	emailConfidence        = 90 // an address at a footprint domain
+	hostConfidence         = 85 // a bare footprint host name
+	phoneConfidence        = 85 // an in-scope phone number
+	orgNameConfidence      = 80 // an in-scope organization's exact name
+)
 
-func (t *tally) add(platform string, a semantics.Answer, verified bool, why string) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-
-	if a == semantics.Unknown {
-		t.why = append(t.why, platform+":"+why)
-	}
-
-	switch a {
-	case semantics.Found:
-		t.found++
-		if verified {
-			t.verified++
-		}
-	case semantics.Missing:
-		t.missing++
-	default:
-		t.unknown++
-	}
-}
-
-// run asks every platform that takes the seeds' kinds about each seed, the
-// platforms at once (each is paced on its own), and stores each profile
-// found.
+// run asks the platform about each seed, and stores each profile found.
+// A profile found, or an answer that says neither found nor missing, is
+// logged; a missing profile is not.
 func (u *usernames) run(e *et.Event, f support.Footprint, seeds []seed) {
 	for _, s := range seeds {
-		var t tally
-		var wg sync.WaitGroup
-		for _, p := range semantics.CheckedPlatforms() {
-			handle := platformHandle(p.Check, s)
-			if handle == "" || !u.first(e, p.Check.ID, handle) {
-				continue
-			}
-			wg.Add(1)
-			go func(p semantics.AccountPlatform) {
-				defer wg.Done()
-				h, a, why := u.ask(e, p, handle, f, s)
-				t.add(p.Platform, a, h != nil && h.verifiedBy != "", why)
-				if h != nil {
-					u.store(e, s, f, *h)
-				}
-			}(p)
+		handle := platformHandle(u.platform.Check, s)
+		if handle == "" || !u.first(e, handle) {
+			continue
 		}
-		wg.Wait()
 
-		if t.found+t.missing+t.unknown > 0 {
-			sort.Strings(t.why)
-			e.Session.Log().Info("username checks", "handle", s.handle, "seed", s.kind, "found", t.found,
-				"verified", t.verified, "missing", t.missing, "unknown", t.unknown,
-				"unknown_why", strings.Join(t.why, " "),
+		h, a, why := u.ask(e, handle, f, s)
+		switch a {
+		case semantics.Found:
+			u.store(e, s, *h)
+		case semantics.Unknown:
+			e.Session.Log().Info("username check unknown", "handle", handle, "seed", s.kind, "why", why,
 				slog.Group("plugin", "name", u.name, "handler", u.name+"-Handler"))
 		}
 	}
@@ -114,13 +82,13 @@ func platformHandle(c *semantics.AccountCheck, s seed) string {
 	return c.PlatformHandle(s.handle)
 }
 
-// first reports whether the session has not asked a platform about a handle
-// yet, and marks it asked.
-func (u *usernames) first(e *et.Event, platform, handle string) bool {
+// first reports whether the session has not asked the platform about a
+// handle yet, and marks it asked.
+func (u *usernames) first(e *et.Event, handle string) bool {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 
-	key := e.Session.ID().String() + "|" + platform + ":" + strings.ToLower(handle)
+	key := e.Session.ID().String() + "|" + strings.ToLower(handle)
 	if u.seen[key] {
 		return false
 	}
@@ -130,13 +98,13 @@ func (u *usernames) first(e *et.Event, platform, handle string) bool {
 
 // ask puts the check to the platform, and returns the profile when it has
 // one; for an unknown answer, it says why.
-func (u *usernames) ask(e *et.Event, p semantics.AccountPlatform, handle string, f support.Footprint,
-	s seed) (*hit, semantics.Answer, string) {
-	c := p.Check
+func (u *usernames) ask(e *et.Event, handle string, f support.Footprint, s seed) (*hit, semantics.Answer,
+	string) {
+	p, c := u.platform, u.platform.Check
 	if c.Budget == "github" && !u.budget() {
 		return nil, semantics.Unknown, "budget"
 	}
-	_ = support.WaitLimit(e.Session.Ctx(), u.limiters(c.ID, c.RequestsPerMinute))
+	_ = support.WaitLimit(e.Session.Ctx(), u.rlimit)
 
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
 	defer cancel()
@@ -157,9 +125,9 @@ func (u *usernames) ask(e *et.Event, p semantics.AccountPlatform, handle string,
 	if s.domain {
 		// The platform resolved the domain as a handle, which only the
 		// domain's holder can set up.
-		h.verifiedBy = handle
+		h.verifiedBy, h.confidence = handle, domainHandleConfidence
 	} else {
-		h.verifiedBy, h.website = ties(f, body)
+		h.verifiedBy, h.website, h.confidence = tie(e.Session.Scope(), f, body)
 	}
 	return h, answer, ""
 }
@@ -180,23 +148,62 @@ func links(body string) []string {
 	return out
 }
 
-// ties returns what a profile names in the footprint: a URL's host, an email
-// address or a bare host name, and the first footprint URL it names.
-func ties(f support.Footprint, body string) (by, website string) {
+// tie returns what ties a profile to the scope, the first footprint URL it
+// names, and how strongly it ties: a URL on a footprint domain, an address
+// at one, a bare footprint host name, then, from what the profile says of
+// itself (profileParts), an in-scope phone number or the exact name of an
+// in-scope organization. A near-match name does not tie: unrelated
+// organizations share names, so it stays a lead.
+func tie(sc et.Scope, f support.Footprint, body string) (by, website string, confidence int) {
 	for _, l := range links(body) {
-		if f.Host(l) != "" {
-			return f.Host(l), l
+		if d := f.Host(l); d != "" {
+			return d, l, urlConfidence
 		}
 	}
 	for _, m := range emailRE.FindAllStringSubmatch(body, -1) {
 		if f.DomainOf(m[1]) != "" {
-			return strings.ToLower(m[0]), ""
+			return strings.ToLower(m[0]), "", emailConfidence
 		}
 	}
 	for _, h := range hostRE.FindAllString(body, -1) {
 		if d := f.DomainOf(h); d != "" {
-			return d, ""
+			return d, "", hostConfidence
 		}
 	}
-	return "", ""
+	if sc == nil {
+		return "", "", 0
+	}
+
+	parts := profileParts(body)
+	for _, part := range semantics.ProfileSummaryParts {
+		for _, v := range parts[part] {
+			for _, raw := range phoneRE.FindAllString(v, -1) {
+				if ph := profilePhone(raw); ph != nil {
+					if _, acc := sc.IsAssetInScope(ph, 0); acc > 0 {
+						return ph.E164, "", phoneConfidence
+					}
+				}
+			}
+		}
+	}
+	for _, part := range []string{"organization", "name"} {
+		for _, v := range parts[part] {
+			if _, acc := sc.IsAssetInScope(&oamorg.Organization{Name: v}, 100); acc >= 100 {
+				return v, "", orgNameConfidence
+			}
+		}
+	}
+	return "", "", 0
+}
+
+// phoneRE finds phone-number-like text in what a profile says of itself.
+var phoneRE = regexp.MustCompile(`\+?\d[\d\s().-]{7,}\d`)
+
+// profilePhone reads a phone number a profile gives: international form
+// first, then as a North American number.
+func profilePhone(raw string) *oamcon.Phone {
+	if ph := support.PhoneToOAMPhone(raw, "", ""); ph != nil {
+		return ph
+	}
+	return support.PhoneToOAMPhone(raw, "", "US")
 }

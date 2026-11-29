@@ -31,7 +31,8 @@ const xonFixture = `{
 }`
 
 func testPlugin() *plugin {
-	p := NewBreachExposure().(*plugin)
+	src, _ := breachsources.SourceByKey("xposedornot")
+	p := newSource(src)
 	p.log = slog.New(slog.NewTextHandler(io.Discard, nil))
 	return p
 }
@@ -114,8 +115,8 @@ func TestCredentialOptIn(t *testing.T) {
 	// Operator enables the free source and the keyed one, the keyed one
 	// without a key.
 	sess.Config().DataSrcConfigs = &config.DataSourceConfig{Datasources: []*config.DataSource{
-		{Name: free.Name},
-		{Name: keyed.Name},
+		{Name: free.Plugin},
+		{Name: keyed.Plugin},
 	}}
 	if _, ok := p.credential(sess, free); !ok {
 		t.Error("an enabled free source should run")
@@ -131,4 +132,16 @@ func TestCredentialOptIn(t *testing.T) {
 	if key, ok := p.credential(sess, keyed); !ok || key != "secret" {
 		t.Errorf("a keyed source with a key should run: key=%q ok=%v", key, ok)
 	}
+}
+
+// Each source is its own plugin, named for the data source it is enabled
+// under.
+func TestPluginsPerSource(t *testing.T) {
+	names := map[string]bool{}
+	for _, newPlugin := range Plugins() {
+		names[newPlugin().Name()] = true
+	}
+	assert.True(t, names["XposedOrNot"])
+	assert.True(t, names["HaveIBeenPwned"])
+	assert.Len(t, names, 2)
 }

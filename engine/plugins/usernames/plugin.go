@@ -3,15 +3,17 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package usernames asks public platforms, without signing in, whether
-// handles taken from the footprint have profiles there (semantics
-// account_platforms.json, the platforms with a check). The handles are the
-// organization's: those its stored profile URLs name, each in-scope
-// registered domain's first label and, where a platform proves domain
-// handles, the domain itself; and people's: the local parts of in-scope
-// email addresses and the usernames of in-scope directory accounts. Every
-// profile found is stored as an Account with its profile page and the asset
-// its handle came from (username_seed). A profile is verified when it names
-// a website or email address in the footprint; an unverified one is a lead
+// handles taken from the footprint have profiles there. Each platform with a
+// check in semantics account_platforms.json is its own plugin, named by the
+// check's plugin field (Keybase, Mastodon-Social, Bluesky…), so each data
+// source has its own transformations (FQDN->Keybase), TTL and pacing. The
+// handles are the organization's: those its stored profile URLs name, each
+// in-scope registered domain's first label and, where a platform proves
+// domain handles, the domain itself; and people's: the local parts of
+// in-scope email addresses that are a person's, and the usernames of
+// in-scope directory accounts. Every profile found is stored as an Account
+// with its profile page and the asset its handle came from (username_seed).
+// A profile that ties to the scope is verified; an unverified one is a lead
 // (two people can hold one handle) and is stored with low confidence. A
 // verified profile's links to other platforms' profiles are stored too.
 package usernames
@@ -23,6 +25,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v5/internal/semantics"
 	oam "github.com/owasp-amass/open-asset-model"
 	"golang.org/x/time/rate"
 )
@@ -33,39 +36,40 @@ const (
 	leadConfidence     = 30
 )
 
+// usernames is one platform's plugin.
 type usernames struct {
 	name     string
+	platform semantics.AccountPlatform
 	log      *slog.Logger
 	source   *et.Source // verified profiles and the profiles they link
-	lead     *et.Source // profiles nothing ties to the footprint
+	lead     *et.Source // profiles nothing ties to the scope
+	rlimit   *rate.Limiter
 	budget   func() bool
-	limiters func(id string, perMinute int) *rate.Limiter
 
-	mu      sync.Mutex
-	seen    map[string]bool // session|platform:handle already asked
-	persons map[string]int  // people's handles asked in each session
+	mu   sync.Mutex
+	seen map[string]bool // session|handle already asked
 }
 
-func NewUsernames() et.Plugin {
-	var lmu sync.Mutex
-	lims := map[string]*rate.Limiter{}
+// Plugins returns a constructor for each platform with a check, for the
+// engine's plugin list.
+func Plugins() []func() et.Plugin {
+	var out []func() et.Plugin
+	for _, p := range semantics.CheckedPlatforms() {
+		out = append(out, func() et.Plugin { return newPlatform(p) })
+	}
+	return out
+}
+
+func newPlatform(p semantics.AccountPlatform) *usernames {
+	c := p.Check
 	return &usernames{
-		name:   "Usernames",
-		source: &et.Source{Name: "Usernames", Confidence: verifiedConfidence},
-		lead:   &et.Source{Name: "Usernames", Confidence: leadConfidence},
-		budget: support.GitHubRequestAllowed,
-		limiters: func(id string, perMinute int) *rate.Limiter {
-			lmu.Lock()
-			defer lmu.Unlock()
-			if l, ok := lims[id]; ok {
-				return l
-			}
-			l := rate.NewLimiter(rate.Every(time.Minute/time.Duration(perMinute)), 1)
-			lims[id] = l
-			return l
-		},
-		seen:    make(map[string]bool),
-		persons: make(map[string]int),
+		name:     c.Plugin,
+		platform: p,
+		source:   &et.Source{Name: c.Plugin, Confidence: verifiedConfidence},
+		lead:     &et.Source{Name: c.Plugin, Confidence: leadConfidence},
+		rlimit:   rate.NewLimiter(rate.Every(time.Minute/time.Duration(c.RequestsPerMinute)), 1),
+		budget:   support.GitHubRequestAllowed,
+		seen:     make(map[string]bool),
 	}
 }
 

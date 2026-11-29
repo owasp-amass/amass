@@ -29,7 +29,10 @@ import (
 
 // Source is one breach-exposure source from the catalog.
 type Source struct {
-	Key          string `json:"key"`
+	Key string `json:"key"`
+	// Plugin is the source's plugin and data-source name (no spaces);
+	// Name is how reports name the source.
+	Plugin       string `json:"plugin"`
 	Name         string `json:"name"`
 	Free         bool   `json:"free"`
 	RequiresKey  bool   `json:"requires_key"`
@@ -62,13 +65,14 @@ var loadCatalog = sync.OnceValue(func() []Source {
 	}
 	seen := map[string]bool{}
 	for _, s := range c.Sources {
-		if s.Key == "" || s.Name == "" || s.EmailURL == "" || s.Source == "" {
-			panic("breach_sources.json: each source needs a key, name, email_url and source")
+		if s.Key == "" || s.Name == "" || s.EmailURL == "" || s.Source == "" || s.Plugin == "" ||
+			strings.ContainsAny(s.Plugin, " \t") {
+			panic("breach_sources.json: each source needs a key, a plugin name without spaces, name, email_url and source")
 		}
-		if seen[s.Key] {
-			panic("breach_sources.json: duplicate source key " + s.Key)
+		if seen[s.Key] || seen["plugin:"+strings.ToLower(s.Plugin)] {
+			panic("breach_sources.json: duplicate source key or plugin " + s.Key)
 		}
-		seen[s.Key] = true
+		seen[s.Key], seen["plugin:"+strings.ToLower(s.Plugin)] = true, true
 		// A named format must have a parser; an empty format is a deferred
 		// endpoint wired during integration.
 		if s.EmailFormat != "" && parsers[s.EmailFormat] == nil {

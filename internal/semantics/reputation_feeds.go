@@ -27,6 +27,8 @@ const (
 
 // ReputationFeed is one keyless reputation feed.
 type ReputationFeed struct {
+	// Plugin is the publisher's plugin and data-source name.
+	Plugin       string `json:"plugin"`
 	Name         string `json:"name"`
 	Title        string `json:"title"`
 	URL          string `json:"url"`
@@ -55,9 +57,9 @@ var loadReputationFeeds = sync.OnceValue(func() ReputationFeeds {
 		panic("reputation_feeds.json: feeds and max_bytes are required")
 	}
 	for _, f := range c.Feeds {
-		if f.Name == "" || f.Title == "" || !strings.HasPrefix(f.URL, "https://") || f.RefreshHours <= 0 ||
+		if f.Plugin == "" || strings.ContainsAny(f.Plugin, " \t") || f.Name == "" || f.Title == "" || !strings.HasPrefix(f.URL, "https://") || f.RefreshHours <= 0 ||
 			f.Source == "" || (f.Format != FeedNDJSONCIDR && f.Format != FeedLines) {
-			panic("reputation_feeds.json: feed " + f.Name + " needs a name, title, https url, refresh_hours, " +
+			panic("reputation_feeds.json: feed " + f.Name + " needs a plugin name without spaces, a name, title, https url, refresh_hours, " +
 				"source and a known format")
 		}
 	}

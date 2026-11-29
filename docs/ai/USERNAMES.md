@@ -1,11 +1,28 @@
 # Platform usernames
 
-The `Usernames` plugin (`engine/plugins/usernames`) asks public platforms, without
-signing in, whether handles taken from the footprint have profiles there. The
-platforms and their checks are the entries with a `check` block in
-`internal/semantics/account_platforms.json` (`semantics.CheckedPlatforms`,
-`account_checks.go`). It runs in passive mode, because it contacts the platforms
-only and never the target's own hosts.
+The username checks (`engine/plugins/usernames`) ask public platforms, without
+signing in, whether handles taken from the footprint have profiles there. Each
+platform with a `check` block in `internal/semantics/account_platforms.json`
+(`semantics.CheckedPlatforms`, `account_checks.go`) is its own plugin, named by
+the check's `plugin` field:
+
+| Plugin | Platform |
+| --- | --- |
+| `GitHub-Users` | GitHub |
+| `GitLab-Users` | GitLab |
+| `Docker-Hub-Users` | Docker Hub |
+| `Codeberg-Users` | Codeberg |
+| `Keybase` | Keybase |
+| `DEV-Community` | DEV |
+| `Mastodon-Social` | Mastodon (mastodon.social) |
+| `Bluesky` | Bluesky |
+| `Telegram` | Telegram |
+| `Linktree` | Linktree |
+
+`usernames.Plugins()` builds one per platform for the engine's plugin list, so
+each data source has its own transformations (`FQDN->Keybase`), TTL, pacing, log
+lines and source name. They run in passive mode, because they contact the
+platforms only and never the target's own hosts.
 
 **Seeds (`seeds.go`).** Every seed comes from the footprint (`support.Footprint`,
 `support.SessionFootprint`). Nothing outside the footprint is guessed.
@@ -33,36 +50,65 @@ only and never the target's own hosts.
     `name_kinds.json`);
   - handles a platform's `handle` expression rejects.
 
+People's handles are bounded per session across all the plugins
+(`personSeeds`): a seed one plugin took is asked by the others too.
+
 A check's `seeds` can limit it to one kind. GitHub and GitLab are asked about
-people's handles only, because the `Code-Hosts` plugin reads organizations there.
+people's handles only, because the code-host plugins (`GitHub-Organizations`,
+`GitLab-Groups`) read organizations there.
 GitHub requests come out of the engine's shared hourly budget
 (`support.GitHubRequestAllowed`).
 
-**Asking (`check.go`).** Each seed is put to the platforms at once. Each platform
-is paced engine-wide at its `requests_per_minute`, and each platform and handle is
-asked once per session. `AccountCheck.Judge` reads the answer:
+**Asking (`check.go`).** Each plugin is paced engine-wide at its platform's
+`requests_per_minute`, and asks about each handle once per session. `AccountCheck.Judge` reads the answer:
 - the `status` that means found, confirmed by a non-empty `json` path or by the
   `contains` text;
 - a `missing` status means no such profile;
 - anything else (a rate limit, an outage, an answer that won't parse) is unknown
   and stores nothing.
 
-The plugin logs `username checks` for each seed with its found, verified, missing
-and unknown counts, and `unknown_why`: for each platform whose answer was
-unknown, why (`budget` when no GitHub requests were left, `error` when there was
-no answer, or the HTTP status). A check that stops working shows up there as unknowns, or as
-nothing ever found.
+Each plugin logs `platform account found` for every profile it stores (verified
+or a lead), and `username check unknown` with `why` for an answer that was
+neither: `budget` when no GitHub requests were left, `error` when there was no
+answer, or the HTTP status. A check that stops working shows up as unknowns, or
+as nothing ever found.
 
-**Verified or a lead (`ties`).** A profile is verified when its answer names the
-footprint: first a URL whose host is in it, then an email address, then a bare
-host name. The first footprint URL becomes the account's `website`. Two people can
-hold one handle, so any other profile is a lead.
+**Verified or a lead (`tie`).** A profile is verified when it ties to the
+session's scope. The ties are tried in this order, each with its confidence:
+
+| Tie | Confidence |
+| --- | --- |
+| The platform proved the registered domain as the handle (Bluesky) | 95 |
+| A URL on a footprint domain (it becomes the account's `website`) | 90 |
+| An email address at a footprint domain | 90 |
+| A bare footprint host name | 85 |
+| An in-scope phone number in what the profile says of itself | 85 |
+| An in-scope organization's exact name (its `company` or display name) | 80 |
+
+The phone and the name are judged by the session's scope (`IsAssetInScope`), so
+an enumeration seeded by a phone number or an organization can verify profiles
+too. A near-match name doesn't tie, because unrelated organizations share names;
+it stays a lead for the model or a person. Two people can hold one handle, so
+any other profile is a lead.
+
+**Attribution follows policy (`bar`).** A verified profile is linked to its owner
+only when its tie's confidence meets the confidence of the platform plugin's
+transformation:
+- `FQDN-><plugin>` for organization handles (`FQDN->Keybase`);
+- `Identifier-><plugin>` for email local parts;
+- `Account-><plugin>` for directory accounts;
+- the type's `->ALL` transformation when none of these is set, and 80 when nothing
+  sets one.
+
+Above 100 (the strict policy), profiles are still stored and verified, but none is
+attributed, and neither are the profiles they link. The tie's confidence is kept
+as `verified_confidence`.
 
 **Storage (`store.go`).**
 - `Account{unique_id: <check id>:<handle>}`. Its account type is the check's
   `kind` (default `platform_profile`). GitHub and GitLab use `code_host_user`, or
   `code_host_organization` when GitHub says the handle is an organization, so they
-  share IDs with the `Code-Hosts` plugin.
+  share IDs with the code-host plugins.
 - `profile_page` points to the profile URL, and `username_seed` to the seed
   asset.
 - The property `verified` is `true` or `false`, `verified_by` says what tied

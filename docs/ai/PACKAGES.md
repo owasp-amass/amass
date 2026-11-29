@@ -1,8 +1,19 @@
 # Package registry namespaces
 
-The `Package-Registries` plugin (`engine/plugins/packages`) reads each in-scope
-registered domain's published packages; the catalog is
-`internal/semantics/package_registries.json`.
+The package registry plugins (`engine/plugins/packages`) read each in-scope
+registered domain's published packages, one plugin per registry:
+
+| Plugin | Registry |
+| --- | --- |
+| `Maven-Central` | Maven Central |
+| `npm-Registry` | npm |
+| `NuGet` | NuGet |
+| `crates.io` | crates.io |
+| `RubyGems` | RubyGems |
+| `Packagist` | Packagist |
+
+Each has its own transformations (`FQDN->NuGet`), TTL, pacing and logs. The
+catalog is `internal/semantics/package_registries.json`.
 
 **Maven Central:** the groupId is the domain reversed (`mavenGroup`). The
 search API is queried with `g:<group>` and `g:<group>.*`; only artifacts in the

@@ -4,7 +4,8 @@
 
 // Package reputation matches the IP addresses and netblocks an enumeration
 // reaches against keyless reputation feeds (semantics
-// reputation_feeds.json) and records each listing as the asset's
+// reputation_feeds.json), one plugin per publisher (Spamhaus-DROP,
+// Tor-Exit-List, FireHOL), and records each listing as the asset's
 // reputation_listing property. A listing describes the address, not who
 // runs it, so it is never ownership evidence.
 package reputation
@@ -58,22 +59,40 @@ type reputation struct {
 	feeds []*feed
 }
 
-func NewReputation() et.Plugin {
+// Plugins returns a constructor for each feed publisher in the catalog, for
+// the engine's plugin list.
+func Plugins() []func() et.Plugin {
+	var out []func() et.Plugin
+	seen := map[string]bool{}
+	for _, f := range semantics.ReputationFeedCatalog().Feeds {
+		if !seen[f.Plugin] {
+			seen[f.Plugin] = true
+			out = append(out, func() et.Plugin { return newPublisher(f.Plugin) })
+		}
+	}
+	return out
+}
+
+func newPublisher(name string) *reputation {
 	c := semantics.ReputationFeedCatalog()
 	dir := filepath.Join(os.TempDir(), "amass-reputation")
 	return &reputation{
-		name:    "Reputation-Feeds",
-		source:  &et.Source{Name: "Reputation-Feeds", Confidence: 80},
+		name:    name,
+		source:  &et.Source{Name: name, Confidence: 80},
 		catalog: c,
 		dir:     dir,
-		feeds:   newFeeds(c, dir),
+		feeds:   newFeeds(c, name, dir),
 	}
 }
 
-// newFeeds are the catalog's feeds, each kept in its own file under dir.
-func newFeeds(c semantics.ReputationFeeds, dir string) []*feed {
+// newFeeds are a publisher's feeds in the catalog, each kept in its own file
+// under dir.
+func newFeeds(c semantics.ReputationFeeds, plugin, dir string) []*feed {
 	var out []*feed
 	for _, f := range c.Feeds {
+		if f.Plugin != plugin {
+			continue
+		}
 		sum := sha256.Sum256([]byte(f.URL))
 		out = append(out, &feed{ReputationFeed: f, path: filepath.Join(dir, hex.EncodeToString(sum[:8]))})
 	}

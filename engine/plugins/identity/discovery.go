@@ -80,27 +80,64 @@ func (p *identity) discover(e *et.Event, host string) {
 	}
 }
 
-// signsInAt records idp as the host from's users sign in at, then reads what
-// the host says about its identity system: a provider tenant's organization
-// identifier, or the signing certificates of the organization's own
-// federation server. Each provider host is read once per session.
+// signsInAt records idp as the host from's users sign in at. What the host
+// says about its identity system is read in the derive phase (providers).
 func (p *identity) signsInAt(e *et.Event, from *dbt.Entity, idp string) {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 10*time.Second)
-	ent := support.LinkAsset(ctx, e.Session, from, "identity_provider", &oamdns.FQDN{Name: idp}, p.source)
-	cancel()
-	if ent == nil || !p.asked.first(e.Session.ID().String(), idp) {
+	defer cancel()
+	if ent := support.LinkAsset(ctx, e.Session, from, "identity_provider", &oamdns.FQDN{Name: idp},
+		p.source); ent == nil {
 		return
 	}
 
-	prov, hosted := semantics.IdentityProviderFor(idp)
+	prov, _ := semantics.IdentityProviderFor(idp)
 	e.Session.Log().Info("identity provider found", "from", from.Asset.Key(), "host", idp,
 		"provider", prov.Name, slog.Group("plugin", "name", p.name, "handler", p.name+"-Handler"))
-	switch {
-	case hosted && prov.TenantPath != "":
-		p.tenantOf(e, from, prov, idp)
-	case !hosted:
-		p.signingCerts(e, ent, idp)
+}
+
+// providers reads, once per session and provider host, what the hosts an
+// identity host's users sign in at (identity_provider, recorded by
+// Microsoft-Identity and Identity) say about its identity system: the
+// Identity plugin reads the signing certificates of the organization's own
+// federation servers, and the Okta plugin an Okta tenant's organization
+// identifier.
+func (p *identity) providers(e *et.Event) error {
+	if _, _, ok := identityHost(e); !ok {
+		return nil
 	}
+
+	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 10*time.Second)
+	edges, err := e.Session.DB().OutgoingEdges(ctx, e.Entity, time.Time{}, "identity_provider")
+	cancel()
+	if err != nil {
+		return nil
+	}
+	for _, edge := range edges {
+		ctx, cancel := context.WithTimeout(e.Session.Ctx(), 10*time.Second)
+		ent, err := e.Session.DB().FindEntityById(ctx, edge.ToEntity.ID)
+		cancel()
+		if err != nil {
+			continue
+		}
+		fqdn, ok := ent.Asset.(*oamdns.FQDN)
+		if !ok {
+			continue
+		}
+		idp := strings.ToLower(fqdn.Name)
+
+		prov, hosted := semantics.IdentityProviderFor(idp)
+		switch {
+		case p.kind == kindOkta && hosted && prov.Name == "Okta" && prov.TenantPath != "":
+			if p.asked.first(e.Session.ID().String(), idp) {
+				p.tenantOf(e, e.Entity, prov, idp)
+			}
+		case p.kind == kindDiscovery && !hosted:
+			if p.asked.first(e.Session.ID().String(), idp) {
+				p.signingCerts(e, ent, idp)
+			}
+		}
+	}
+	return nil
 }
 
 // tenantOf asks a provider's tenant host for its organization identifier

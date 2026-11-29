@@ -153,3 +153,11 @@ sentry.io
 ultradns.net
 usaspending.gov
 wikidata.org
+
+# Made-up names a test needs for its shape.
+notokta.com
+
+# Not names at all, though they read as one: a provider's API method
+# namespace (app.bsky.actor.getProfile) and a log record's group key.
+bsky.actor
+plugin.name

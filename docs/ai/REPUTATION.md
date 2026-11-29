@@ -1,8 +1,11 @@
 # Reputation feeds
 
-The `Reputation-Feeds` plugin (`engine/plugins/reputation`) matches the IP
-addresses and netblocks an enumeration reaches against keyless reputation
-feeds; the catalog is `internal/semantics/reputation_feeds.json`.
+The reputation plugins (`engine/plugins/reputation`) match the IP addresses and
+netblocks an enumeration reaches against keyless reputation feeds, one plugin per
+publisher: `Spamhaus-DROP`, `Tor-Exit-List` and `FireHOL`. The catalog is
+`internal/semantics/reputation_feeds.json`; each feed's `plugin` names its
+publisher, and `reputation.Plugins()` builds one plugin per publisher. Each has
+its own transformations (`IPAddress->Spamhaus-DROP`), TTL and logs.
 
 **Feeds:** Spamhaus DROP (IPv4 and IPv6, `ndjson_cidr`), the Tor exit list
 and FireHOL level 1 (`lines`). Each is downloaded at most once per its

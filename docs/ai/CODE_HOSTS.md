@@ -1,8 +1,10 @@
 # Code-host organizations
 
-The `Code-Hosts` plugin (`engine/plugins/codehost`) reads an organization's
-public GitHub and GitLab organizations from each in-scope registered domain;
-the catalog is `internal/semantics/code_hosts.json`.
+The code-host plugins (`engine/plugins/codehost`) read an organization's
+public code-host organizations from each in-scope registered domain, one plugin
+per code host: `GitHub-Organizations` (GitHub organizations) and `GitLab-Groups`
+(GitLab groups). Each has its own transformations (`FQDN->GitHub-Organizations`),
+TTL and logs. The catalog is `internal/semantics/code_hosts.json`.
 
 **Candidates (`candidates`):** the GitHub and GitLab accounts the
 organization's stored `website` and `social_media_profile` URLs name
@@ -18,7 +20,7 @@ website, so only a named group is read.
 
 **GitHub budget:** GitHub answers 60 unauthenticated requests an hour, so the
 engine shares one budget of `github.requests_per_hour`
-(`support.GitHubRequestAllowed`, which the `Usernames` plugin also draws on),
+(`support.GitHubRequestAllowed`, which the `GitHub-Users` username plugin also draws on),
 first come first served. A request with no budget left is not made. A tied
 organization costs three requests: its profile, its public repositories and
 its public members.

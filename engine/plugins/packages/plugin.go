@@ -57,19 +57,30 @@ const (
 // maxPackageBody bounds a registry answer or a POM.
 const maxPackageBody = 2 << 20
 
+// packagesPlugin is one package registry's plugin.
 type packagesPlugin struct {
-	name    string
-	log     *slog.Logger
-	source  *et.Source
-	rlimit  *rate.Limiter
-	catalog semantics.PackageRegistries
+	name     string
+	registry string // maven, npm, nuget, crates, rubygems or packagist
+	log      *slog.Logger
+	source   *et.Source
+	rlimit   *rate.Limiter
+	catalog  semantics.PackageRegistries
 }
 
-func NewPackages() et.Plugin {
+// Each registry is its own plugin (data source).
+func NewMavenCentral() et.Plugin { return newRegistry("Maven-Central", "maven") }
+func NewNPM() et.Plugin          { return newRegistry("npm-Registry", "npm") }
+func NewNuGet() et.Plugin        { return newRegistry("NuGet", "nuget") }
+func NewCratesIO() et.Plugin     { return newRegistry("crates.io", "crates") }
+func NewRubyGems() et.Plugin     { return newRegistry("RubyGems", "rubygems") }
+func NewPackagist() et.Plugin    { return newRegistry("Packagist", "packagist") }
+
+func newRegistry(name, registry string) *packagesPlugin {
 	return &packagesPlugin{
-		name:   "Package-Registries",
-		source: &et.Source{Name: "Package-Registries", Confidence: 90},
-		rlimit: rate.NewLimiter(rate.Every(time.Second), 1),
+		name:     name,
+		registry: registry,
+		source:   &et.Source{Name: name, Confidence: 90},
+		rlimit:   rate.NewLimiter(rate.Every(time.Second), 1),
 	}
 }
 
@@ -149,12 +160,21 @@ func (p *packagesPlugin) check(e *et.Event) error {
 	}
 
 	f := support.FootprintOf(e, apex)
-	pkgs := p.maven(e, apex)
-	pkgs = append(pkgs, p.npm(e, apex, f)...)
-	pkgs = append(pkgs, p.nuget(e, apex, f)...)
-	pkgs = append(pkgs, p.crates(e, apex, f)...)
-	pkgs = append(pkgs, p.rubygems(e, apex, f)...)
-	pkgs = append(pkgs, p.packagist(e, apex, f)...)
+	var pkgs []pkg
+	switch p.registry {
+	case "maven":
+		pkgs = p.maven(e, apex)
+	case "npm":
+		pkgs = p.npm(e, apex, f)
+	case "nuget":
+		pkgs = p.nuget(e, apex, f)
+	case "crates":
+		pkgs = p.crates(e, apex, f)
+	case "rubygems":
+		pkgs = p.rubygems(e, apex, f)
+	case "packagist":
+		pkgs = p.packagist(e, apex, f)
+	}
 	for _, k := range pkgs {
 		p.store(e, apex, k)
 	}

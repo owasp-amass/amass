@@ -49,14 +49,27 @@ func TestFeedsMatchAddressesAndNetblocks(t *testing.T) {
 	web.Reply("GET raw.githubusercontent.com/firehol/blocklist-ipsets/master/firehol_level1.netset", http.StatusOK,
 		"# FireHOL level 1\n10.0.0.0/8\n192.0.2.0/24\n198.51.100.128/25\n")
 
-	r := NewReputation().(*reputation)
-	r.log = slog.New(slog.NewTextHandler(io.Discard, nil))
-	r.dir = t.TempDir()
-	r.feeds = newFeeds(semantics.ReputationFeedCatalog(), r.dir)
+	// every publisher's plugin, as the engine runs them
+	dir := t.TempDir()
+	var rs []*reputation
+	for _, newPlugin := range Plugins() {
+		r := newPlugin().(*reputation)
+		r.log = slog.New(slog.NewTextHandler(io.Discard, nil))
+		r.dir = dir
+		r.feeds = newFeeds(semantics.ReputationFeedCatalog(), r.name, dir)
+		rs = append(rs, r)
+	}
+	if len(rs) != 3 {
+		t.Fatalf("publishers = %d", len(rs))
+	}
+	address := func(r *reputation) func(*et.Event) error { return r.checkAddress }
+	netblock := func(r *reputation) func(*et.Event) error { return r.checkNetblock }
 
-	check := func(ent *dbt.Entity, fn func(*et.Event) error) []string {
-		if err := fn(&et.Event{Entity: ent, Session: sess, Dispatcher: &plugintest.Dispatcher{}}); err != nil {
-			t.Fatal(err)
+	check := func(ent *dbt.Entity, fn func(*reputation) func(*et.Event) error) []string {
+		for _, r := range rs {
+			if err := fn(r)(&et.Event{Entity: ent, Session: sess, Dispatcher: &plugintest.Dispatcher{}}); err != nil {
+				t.Fatal(err)
+			}
 		}
 		return listings(t, sess, ent)
 	}
@@ -67,30 +80,30 @@ func TestFeedsMatchAddressesAndNetblocks(t *testing.T) {
 		return sess.Asset(t, &oamnet.Netblock{CIDR: netip.MustParsePrefix(s), Type: "IPv4"})
 	}
 
-	if got := check(ip("198.51.100.200"), r.checkAddress); !slices.Equal(got, []string{"firehol-level1",
+	if got := check(ip("198.51.100.200"), address); !slices.Equal(got, []string{"firehol-level1",
 		"spamhaus-drop"}) {
 		t.Errorf("an address on two feeds: %v", got)
 	}
-	if got := check(ip("203.0.113.7"), r.checkAddress); !slices.Equal(got, []string{"tor-exit"}) {
+	if got := check(ip("203.0.113.7"), address); !slices.Equal(got, []string{"tor-exit"}) {
 		t.Errorf("a Tor exit: %v", got)
 	}
-	if got := check(ip("10.1.2.3"), r.checkAddress); len(got) != 0 {
+	if got := check(ip("10.1.2.3"), address); len(got) != 0 {
 		t.Errorf("private space was flagged: %v", got)
 	}
-	if got := check(nb("198.51.100.0/23"), r.checkNetblock); !slices.Equal(got, []string{"firehol-level1",
+	if got := check(nb("198.51.100.0/23"), netblock); !slices.Equal(got, []string{"firehol-level1",
 		"spamhaus-drop"}) {
 		t.Errorf("a netblock holding listed ranges: %v", got)
 	}
-	if got := check(nb("198.51.100.0/26"), r.checkNetblock); !slices.Equal(got, []string{"spamhaus-drop"}) {
+	if got := check(nb("198.51.100.0/26"), netblock); !slices.Equal(got, []string{"spamhaus-drop"}) {
 		t.Errorf("a netblock inside a listed range: %v", got)
 	}
-	if got := check(nb("203.0.113.0/25"), r.checkNetblock); !slices.Equal(got, []string{"tor-exit"}) {
+	if got := check(nb("203.0.113.0/25"), netblock); !slices.Equal(got, []string{"tor-exit"}) {
 		t.Errorf("a netblock holding a Tor exit: %v", got)
 	}
 
 	// within the refresh period the feeds are not downloaded again
 	before := len(web.Requests())
-	_ = check(ip("198.51.100.1"), r.checkAddress)
+	_ = check(ip("198.51.100.1"), address)
 	if len(web.Requests()) != before {
 		t.Errorf("downloaded again: %v", web.Requests()[before:])
 	}
@@ -116,4 +129,16 @@ func TestListedRange(t *testing.T) {
 func mustNet(s string) *net.IPNet {
 	_, n, _ := net.ParseCIDR(s)
 	return n
+}
+
+// Each publisher is its own plugin, reading only its own feeds.
+func TestPluginsPerPublisher(t *testing.T) {
+	feeds := map[string]int{}
+	for _, newPlugin := range Plugins() {
+		r := newPlugin().(*reputation)
+		feeds[r.Name()] = len(r.feeds)
+	}
+	if feeds["Spamhaus-DROP"] != 2 || feeds["Tor-Exit-List"] != 1 || feeds["FireHOL"] != 1 || len(feeds) != 3 {
+		t.Errorf("publishers' feeds = %v", feeds)
+	}
 }

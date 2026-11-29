@@ -22,20 +22,54 @@ import (
 	"github.com/owasp-amass/open-asset-model/account"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	"github.com/owasp-amass/open-asset-model/general"
+	oamorg "github.com/owasp-amass/open-asset-model/org"
 	"github.com/owasp-amass/open-asset-model/people"
 	"golang.org/x/time/rate"
 )
 
-func newTestPlugin(t *testing.T) (*usernames, *plugintest.Session) {
+// platforms are every platform's plugin, as the engine runs them.
+type platforms []*usernames
+
+func (ps platforms) each(e *et.Event, cb func(*usernames, *et.Event) error) error {
+	for _, u := range ps {
+		if err := cb(u, e); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (ps platforms) domain(e *et.Event) error {
+	return ps.each(e, (*usernames).domain)
+}
+
+func (ps platforms) email(e *et.Event) error {
+	return ps.each(e, (*usernames).email)
+}
+
+func (ps platforms) directory(e *et.Event) error {
+	return ps.each(e, (*usernames).directory)
+}
+
+func newTestPlugin(t *testing.T) (platforms, *plugintest.Session) {
 	t.Helper()
 	sess := plugintest.NewSession(t)
 	sess.TTL(60)
+	// The footprint policy's attribution bar (policy-footprint.yaml).
+	for _, tr := range sess.Config().Transformations {
+		tr.Confidence = 80
+	}
 	sess.Scope().AddDomain("example.com")
-	u := NewUsernames().(*usernames)
-	u.limiters = func(string, int) *rate.Limiter { return rate.NewLimiter(rate.Inf, 1) }
-	u.budget = func() bool { return true }
-	u.log = slog.New(slog.NewTextHandler(io.Discard, nil))
-	return u, sess
+
+	var ps platforms
+	for _, newPlugin := range Plugins() {
+		u := newPlugin().(*usernames)
+		u.rlimit = rate.NewLimiter(rate.Inf, 1)
+		u.budget = func() bool { return true }
+		u.log = slog.New(slog.NewTextHandler(io.Discard, nil))
+		ps = append(ps, u)
+	}
+	return ps, sess
 }
 
 func event(sess *plugintest.Session, ent *dbt.Entity) *et.Event {
@@ -252,7 +286,7 @@ func TestDirectoryHandle(t *testing.T) {
 	}
 }
 
-func TestTies(t *testing.T) {
+func TestTieFootprint(t *testing.T) {
 	f := support.Footprint{"example.com"}
 	for body, want := range map[string]string{
 		`{"blog":"https:\/\/docs.example.com\/x"}`: "example.com",
@@ -260,8 +294,8 @@ func TestTies(t *testing.T) {
 		`I work at example.com`:                    "example.com",
 		`nothing at example.org`:                   "",
 	} {
-		if got, _ := ties(f, body); got != want {
-			t.Errorf("ties(%q) = %q, want %q", body, got, want)
+		if got, _, _ := tie(nil, f, body); got != want {
+			t.Errorf("tie(%q) = %q, want %q", body, got, want)
 		}
 	}
 }
@@ -310,9 +344,73 @@ func TestSummary(t *testing.T) {
 
 func TestReadsAsName(t *testing.T) {
 	for local, want := range map[string]bool{"jane.smith": true, "j_smith": true, "mary-ann.jones": true,
-		"jsmith": false, "wellnesscenter": false, "career.services": false, "j.s": false, "jane.smith2": false} {
+		"jsmith": false, "wellnesscenter": false, "career_services": false, "j.s": false, "jane.smith2": false} {
 		if got := readsAsName(local); got != want {
 			t.Errorf("readsAsName(%q) = %v, want %v", local, got, want)
 		}
+	}
+}
+
+// What a profile says of itself ties it to the scope too: an in-scope phone
+// number, or an in-scope organization's exact name. A near name does not.
+func TestTieScope(t *testing.T) {
+	_, sess := newTestPlugin(t)
+	sess.Config().Scope.Phones = append(sess.Config().Scope.Phones, "+44 20 7946 0123")
+	sess.Scope().Add(&oamorg.Organization{Name: "Utica Products"})
+	f := support.Footprint{"example.com"}
+
+	for body, want := range map[string]struct {
+		by   string
+		conf int
+	}{
+		`{"bio":"Call us at +44 20 7946 0123"}`:          {"+442079460123", phoneConfidence},
+		`{"company":"Utica Products"}`:                   {"Utica Products", orgNameConfidence},
+		`{"company":"Utica Products Overseas Holdings"}`: {"", 0},
+		`{"bio":"https://www.example.com"}`:              {"example.com", urlConfidence},
+	} {
+		if by, _, conf := tie(sess.Scope(), f, body); by != want.by || conf != want.conf {
+			t.Errorf("tie(%s) = %q, %d, want %q, %d", body, by, conf, want.by, want.conf)
+		}
+	}
+}
+
+// A verified profile is linked to its owner only when its tie meets the
+// policy's bar: above 100, nothing is attributed.
+func TestAttributionBar(t *testing.T) {
+	u, sess := newTestPlugin(t)
+	sess.Config().Transformations["identifier->all"].Confidence = 101
+	web := sess.Web()
+	web.Reply("GET codeberg.org/api/v1/users/jsmith", http.StatusOK,
+		`{"login":"jsmith","website":"https://example.com"}`)
+
+	email := sess.Asset(t, support.EmailIdentifier("jsmith@example.com"))
+	person := sess.Asset(t, &people.Person{ID: "Jane Smith", FullName: "Jane Smith"})
+	sess.Edge(t, person, &general.SimpleRelation{Name: "id"}, email)
+	if err := u.email(event(sess, email)); err != nil {
+		t.Fatal(err)
+	}
+
+	cb := findAccount(t, sess, "codeberg:jsmith")
+	if cb == nil || property(sess, cb, "verified") != "true" {
+		t.Fatalf("codeberg account = %v", cb)
+	}
+	if accts := targets(sess, person, "account"); len(accts) != 0 {
+		t.Errorf("attributed above the bar: %v", accts)
+	}
+}
+
+// Each platform is its own plugin, named for its data source.
+func TestPluginsPerPlatform(t *testing.T) {
+	names := map[string]bool{}
+	for _, newPlugin := range Plugins() {
+		names[newPlugin().Name()] = true
+	}
+	for _, want := range []string{"Keybase", "Bluesky", "GitHub-Users", "Linktree"} {
+		if !names[want] {
+			t.Errorf("no %s plugin in %v", want, names)
+		}
+	}
+	if len(names) != len(semantics.CheckedPlatforms()) {
+		t.Errorf("plugins = %v", names)
 	}
 }

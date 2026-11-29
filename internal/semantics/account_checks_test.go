@@ -21,6 +21,13 @@ func TestAccountChecksLoad(t *testing.T) {
 	if n := len(CheckedPlatforms()); n < 10 {
 		t.Errorf("checked platforms = %d", n)
 	}
+	plugins := map[string]bool{}
+	for _, p := range CheckedPlatforms() {
+		if plugins[p.Check.Plugin] {
+			t.Errorf("plugin %s is named twice", p.Check.Plugin)
+		}
+		plugins[p.Check.Plugin] = true
+	}
 	if MaxPersonSeeds() <= 0 {
 		t.Error("max_person_seeds is not positive")
 	}
