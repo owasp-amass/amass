@@ -25,7 +25,8 @@ var accountsLens = SubjectLens{
 	Name:    LensAccounts,
 	Command: "accounts",
 	Description: "List the platform accounts (code hosts, social media and the like) a domain or organization " +
-		"has, computed from the profile URLs stored for it. Read-only",
+		"has: those computed from the profile URLs stored for it, and the profiles the collectors stored, " +
+		"verified or leads. Read-only",
 	Examples: []string{"What accounts does <organization> have?",
 		"Is <organization> on GitHub, and under what handle?",
 		"Which social-media accounts are tied to <domain>?"},
@@ -44,6 +45,14 @@ type AccountEntry struct {
 	// URLID is the stored URL asset the account was derived from — the
 	// evidence a review proposal cites.
 	URLID string `json:"url_id,omitempty"`
+	// AccountID is the stored Account, when a collector stored the account
+	// (then URL is its profile page). Status is AccountVerified or
+	// AccountLead, VerifiedBy what tied it to the footprint, and Seed whether
+	// its handle was the organization's or a person's.
+	AccountID  string `json:"account_id,omitempty"`
+	Status     string `json:"status,omitempty"`
+	VerifiedBy string `json:"verified_by,omitempty"`
+	Seed       string `json:"seed,omitempty"`
 }
 
 // AccountsReport is the result of the accounts lens.
@@ -82,29 +91,38 @@ func FindAccounts(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 	byPlatform := map[string]*ChangeGroup{}
 	var order []string
 	seen := map[string]bool{}
-
-	for _, u := range urls {
-		platform, entry, ok := matchAccount(urlRaw(u))
-		if !ok {
-			continue
-		}
+	add := func(entry AccountEntry) {
 		key := entry.Platform + "\x00" + strings.ToLower(entry.Handle)
 		if seen[key] {
-			continue
+			return
 		}
 		seen[key] = true
-		entry.URLID = u.ID
 		out.Accounts = append(out.Accounts, entry)
+		if entry.Status == AccountLead {
+			return
+		}
 
-		g, ok := byPlatform[platform]
+		g, ok := byPlatform[entry.Platform]
 		if !ok {
-			g = &ChangeGroup{Key: platform}
-			byPlatform[platform] = g
-			order = append(order, platform)
+			g = &ChangeGroup{Key: entry.Platform}
+			byPlatform[entry.Platform] = g
+			order = append(order, entry.Platform)
 		}
 		g.Count++
 		if len(g.Examples) < subdomainsExamples {
 			graph.AddUnique(&g.Examples, entry.Handle)
+		}
+	}
+
+	// Stored accounts first, so a profile URL naming the same account adds
+	// nothing.
+	for _, entry := range s.storedAccounts() {
+		add(entry)
+	}
+	for _, u := range urls {
+		if _, entry, ok := matchAccount(urlRaw(u)); ok {
+			entry.URLID = u.ID
+			add(entry)
 		}
 	}
 
@@ -146,20 +164,38 @@ func (r AccountsReport) Text() string {
 		subject += " and " + strings.Join(r.Owners, ", ")
 	}
 
-	fmt.Fprintf(&b, "Platform accounts of %s: %d account(s) on %d platform(s) (%d reads).\n",
-		subject, len(r.Accounts), len(r.ByPlatform), r.Reads)
+	var held, leads []AccountEntry
+	for _, a := range r.Accounts {
+		if a.Status == AccountLead {
+			leads = append(leads, a)
+		} else {
+			held = append(held, a)
+		}
+	}
+	fmt.Fprintf(&b, "Platform accounts of %s: %d account(s) on %d platform(s), %d lead(s) (%d reads).\n",
+		subject, len(held), len(r.ByPlatform), len(leads), r.Reads)
 
 	if len(r.Accounts) == 0 {
-		b.WriteString("\nNo platform account is recognizable from the stored URLs.\n")
+		b.WriteString("\nNo platform account is recognizable from the stored URLs or stored profiles.\n")
 		return b.String()
 	}
 
-	b.WriteString("\n")
-	for _, a := range r.Accounts {
-		fmt.Fprintf(&b, "  %s: %s (%s)\n", a.Platform, a.Handle, a.URL)
+	if len(held) > 0 {
+		b.WriteString("\n")
+	}
+	for _, a := range held {
+		fmt.Fprintf(&b, "  %s: %s (%s)%s\n", a.Platform, a.Handle, a.URL, accountNote(a))
+	}
+	if len(leads) > 0 {
+		b.WriteString("\nLeads: a profile under a handle taken from the footprint that names nothing in it. " +
+			"Two people can hold one handle, so these are not attributed:\n")
+		for _, a := range leads {
+			fmt.Fprintf(&b, "  %s: %s (%s)%s\n", a.Platform, a.Handle, a.URL, accountNote(a))
+		}
 	}
 
-	b.WriteString("\nThese are accounts derived from stored profile URLs, not a live lookup." + r.partialNote() + "\n")
+	b.WriteString("\nThese come from stored profile URLs and the profiles the collectors stored, not a live lookup." +
+		r.partialNote() + "\n")
 	return b.String()
 }
 
@@ -167,7 +203,30 @@ func (r AccountsReport) Text() string {
 func (r AccountsReport) Facts() []string {
 	out := make([]string, 0, len(r.Accounts))
 	for _, a := range r.Accounts {
-		out = append(out, a.Platform+" account "+a.Handle)
+		switch {
+		case a.Status == AccountLead:
+			out = append(out, "unverified "+a.Platform+" profile "+a.Handle+" (shares a handle from the footprint)")
+		case a.Seed == semantics.SeedPerson:
+			out = append(out, a.Platform+" account "+a.Handle+" of a person in the footprint")
+		default:
+			out = append(out, a.Platform+" account "+a.Handle)
+		}
 	}
 	return out
+}
+
+// accountNote says what tied a stored account, and whether it is a
+// person's.
+func accountNote(a AccountEntry) string {
+	var parts []string
+	if a.Seed == semantics.SeedPerson {
+		parts = append(parts, "a person's")
+	}
+	if a.VerifiedBy != "" {
+		parts = append(parts, "verified by "+a.VerifiedBy)
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return " - " + strings.Join(parts, "; ")
 }

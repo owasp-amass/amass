@@ -106,6 +106,29 @@ func AccountPlatformHost(host string) bool {
 	return false
 }
 
+// IDPrefix is the first part of the unique ID (<prefix>:<handle>) of the
+// platform's stored accounts: its check's id, or the first label of its first
+// host (x, linkedin).
+func (p *AccountPlatform) IDPrefix() string {
+	if p.Check != nil {
+		return p.Check.ID
+	}
+	prefix, _, _ := strings.Cut(p.Hosts[0], ".")
+	return strings.ToLower(prefix)
+}
+
+// AccountPlatformByIDPrefix returns the platform whose stored accounts' unique
+// IDs start with prefix.
+func AccountPlatformByIDPrefix(prefix string) (AccountPlatform, bool) {
+	ps := loadAccountPlatforms()
+	for i := range ps {
+		if ps[i].IDPrefix() == strings.ToLower(prefix) {
+			return ps[i], true
+		}
+	}
+	return AccountPlatform{}, false
+}
+
 // OwnsHost reports whether a host is the platform's, or under one of its
 // hosts.
 func (p *AccountPlatform) OwnsHost(host string) bool { return hostUnder(host, p.Hosts) }

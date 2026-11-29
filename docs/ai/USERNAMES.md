@@ -59,8 +59,11 @@ hold one handle, so any other profile is a lead.
   share IDs with the `Code-Hosts` plugin.
 - `profile_page` points to the profile URL, and `username_seed` to the seed
   asset.
-- The property `verified` is `true` or `false`, and `verified_by` says what tied
-  it.
+- The property `verified` is `true` or `false`, `verified_by` says what tied
+  it, and `seed_kind` is `organization` or `person`.
+- The accounts lens (`internal/lens/accounts_stored.go`) lists these with the
+  accounts it derives from profile URLs. It shows leads apart, keeps them out of
+  the platform counts, and proposes neither leads nor stored accounts for review.
 - The source's confidence is 80 for a verified profile and 30 for a lead.
 - A verified profile is linked from its owner with `account`:
   - organization seeds: the organization that controls the domain;

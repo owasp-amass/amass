@@ -185,3 +185,14 @@ func TestAccountLifecycle(t *testing.T) {
 		t.Error("a retracted proposal should not be applied")
 	}
 }
+
+// Accounts a collector stored, leads included, are not proposed.
+func TestAccountProposalsSkipStored(t *testing.T) {
+	r := sampleAccountsReport()
+	r.Accounts = append(r.Accounts,
+		lens.AccountEntry{Platform: "Keybase", Type: "social", Handle: "owasp", AccountID: "a1", Status: lens.AccountVerified},
+		lens.AccountEntry{Platform: "Mastodon", Type: "social", Handle: "owasp", AccountID: "a2", Status: lens.AccountLead})
+	if ps := AccountProposals(r); len(ps) != 2 {
+		t.Errorf("proposals = %+v", ps)
+	}
+}

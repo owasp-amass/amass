@@ -62,9 +62,10 @@ func AccountProposalID(ownerID, platform, handle string) string {
 }
 
 // AccountProposals turns an accounts-lens report into proposals: one per
-// recognized account, attributed to the subject's owning organization. The
-// lens only reports accounts it recognized from a catalogued platform URL, so
-// these are the high-confidence derivations.
+// account recognized from a catalogued platform URL, attributed to the
+// subject's owning organization. Accounts a collector already stored are
+// observations, not conclusions to review, and leads and people's accounts
+// are not the organization's, so none of those is proposed.
 func AccountProposals(r lens.AccountsReport) []AccountProposal {
 	if r.OwnerID == "" {
 		return nil
@@ -73,7 +74,7 @@ func AccountProposals(r lens.AccountsReport) []AccountProposal {
 	var out []AccountProposal
 	now := time.Now().UTC()
 	for _, a := range r.Accounts {
-		if a.Platform == "" || a.Handle == "" {
+		if a.Platform == "" || a.Handle == "" || a.AccountID != "" {
 			continue
 		}
 		out = append(out, AccountProposal{

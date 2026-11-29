@@ -33,13 +33,14 @@ func (u *usernames) store(e *et.Event, s seed, f support.Footprint, h hit) {
 	if verified {
 		src = u.source
 	}
-	id := h.platform.Check.ID + ":" + strings.ToLower(h.handle)
+	id := h.platform.IDPrefix() + ":" + strings.ToLower(h.handle)
 	acct := u.account(ctx, e, id, h.handle, h.kind, h.platform.Check.ProfileFor(h.handle), src)
 	if acct == nil {
 		return
 	}
 	support.Link(ctx, e.Session, acct, "username_seed", s.from, src)
 	support.AddProperty(ctx, e.Session, acct, "verified", boolText(verified))
+	support.AddProperty(ctx, e.Session, acct, "seed_kind", s.kind)
 	if !verified {
 		return
 	}
@@ -80,12 +81,13 @@ func (u *usernames) linked(ctx context.Context, e *et.Event, s seed, from *dbt.E
 		}
 		has[key] = true
 
-		acct := u.account(ctx, e, linkedID(p, handle), handle, linkedKind(p), l, u.source)
+		acct := u.account(ctx, e, p.IDPrefix()+":"+strings.ToLower(handle), handle, linkedKind(p), l, u.source)
 		if acct == nil {
 			continue
 		}
 		support.Link(ctx, e.Session, acct, "username_seed", from, u.source)
 		support.AddProperty(ctx, e.Session, acct, "verified", "true")
+		support.AddProperty(ctx, e.Session, acct, "seed_kind", s.kind)
 		support.AddProperty(ctx, e.Session, acct, "verified_by", h.platform.Platform+" profile "+h.handle)
 		if s.owner != nil {
 			support.Link(ctx, e.Session, s.owner, "account", acct, u.source)
@@ -113,17 +115,6 @@ func (u *usernames) account(ctx context.Context, e *et.Event, id, handle, kind, 
 		}
 	}
 	return ent
-}
-
-// linkedID is the unique ID of a platform's account a profile links: the
-// check's id, or the first label of the platform's first host (x, linkedin),
-// with the handle.
-func linkedID(p semantics.AccountPlatform, handle string) string {
-	prefix, _, _ := strings.Cut(p.Hosts[0], ".")
-	if p.Check != nil {
-		prefix = p.Check.ID
-	}
-	return strings.ToLower(prefix) + ":" + strings.ToLower(handle)
 }
 
 // linkedKind is the account type of a platform's account a profile links.

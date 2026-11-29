@@ -95,3 +95,82 @@ func TestMatchAccount(t *testing.T) {
 		}
 	}
 }
+
+// Stored platform accounts are listed with what tied them: verified profiles
+// and the profiles they link with the organization's accounts, leads apart
+// and out of the platform counts, and a stored account a profile URL also
+// names only once.
+func TestFindAccountsStored(t *testing.T) {
+	g := graphtest.VendorFixture()
+	if g.EvidenceByID == nil {
+		g.EvidenceByID = map[string][]graph.Evidence{}
+	}
+	account := func(id, uid, kind, user string, props map[string]string) {
+		g.Assets[id] = graph.Asset{ID: id, Type: "Account", Key: uid,
+			Content: map[string]any{"unique_id": uid, "account_type": kind, "username": user}}
+		for name, value := range props {
+			g.EvidenceByID[id] = append(g.EvidenceByID[id], graph.Evidence{ID: id + name, SubjectID: id,
+				Kind: "property", Property: map[string]any{"property_name": name, "property_value": value}})
+		}
+	}
+	link := func(from, label, to string) {
+		g.Links = append(g.Links, graph.Relation{ID: from + "-" + label + "-" + to, FromID: from, ToID: to,
+			Label: label, Type: "SimpleRelation"})
+	}
+	page := "https://keybase.io/owasp"
+	g.Assets["u-kb"] = graph.Asset{ID: "u-kb", Type: "URL", Key: page, Content: map[string]any{"url": page}}
+	gh := "https://github.com/owasp"
+	g.Assets["u-gh"] = graph.Asset{ID: "u-gh", Type: "URL", Key: gh, Content: map[string]any{"url": gh}}
+
+	account("a-kb", "keybase:owasp", "platform_profile", "owasp",
+		map[string]string{"verified": "true", "verified_by": "owasp.org", "seed_kind": "organization"})
+	link("a-kb", "profile_page", "u-kb")
+	link("a-kb", "username_seed", "owasp.org")
+	account("a-md", "mastodon.social:owasp", "platform_profile", "owasp",
+		map[string]string{"verified": "false", "seed_kind": "organization"})
+	link("a-md", "username_seed", "owasp.org")
+	account("a-x", "x:owaspfdn", "platform_profile", "owaspfdn",
+		map[string]string{"verified": "true", "verified_by": "Keybase profile owasp"})
+	link("a-x", "username_seed", "a-kb")
+	account("a-gh", "github:owasp", "code_host_organization", "owasp", nil)
+	link("owasp", "account", "a-gh")
+	link("owasp", "social_media_profile", "u-gh")
+
+	r, err := FindAccounts(context.Background(), g, graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog},
+		g.Assets["owasp.org"], LensLimits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := map[string]AccountEntry{}
+	for _, a := range r.Accounts {
+		got[a.Platform+":"+a.Handle] = a
+	}
+	if len(r.Accounts) != 4 {
+		t.Fatalf("accounts = %+v", r.Accounts)
+	}
+	if kb := got["Keybase:owasp"]; kb.Status != AccountVerified || kb.VerifiedBy != "owasp.org" || kb.URL != page ||
+		kb.AccountID != "a-kb" {
+		t.Errorf("keybase = %+v", kb)
+	}
+	if md := got["Mastodon:owasp"]; md.Status != AccountLead {
+		t.Errorf("mastodon = %+v", md)
+	}
+	if x := got["X:owaspfdn"]; x.Status != AccountVerified {
+		t.Errorf("linked x = %+v", x)
+	}
+	if g := got["GitHub:owasp"]; g.AccountID != "a-gh" || g.Status != AccountVerified {
+		t.Errorf("github = %+v", g)
+	}
+	for _, p := range r.ByPlatform {
+		if p.Key == "Mastodon" {
+			t.Errorf("a lead counts toward the platforms: %+v", r.ByPlatform)
+		}
+	}
+
+	text := r.Text()
+	lead := strings.Index(text, "Leads:")
+	if lead < 0 || strings.Index(text, "Mastodon: owasp") < lead || strings.Index(text, "Keybase: owasp") > lead {
+		t.Errorf("leads are not apart:\n%s", text)
+	}
+}
