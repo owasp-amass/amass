@@ -22,3 +22,24 @@ func TestLoadAndStartPlugins(t *testing.T) {
 		t.Fatalf("plugins failed to load and register cleanly: %v", err)
 	}
 }
+
+// The keyed data sources declare the credential fields they read, so the
+// tools can ask for exactly those.
+func TestKeyedSources(t *testing.T) {
+	keyed := KeyedSources()
+	for name, want := range map[string]string{"Shodan": "apikey", "Censys": "secret", "SecurityTrails": "apikey",
+		"HaveIBeenPwned": "apikey", "PassiveTotal": "username"} {
+		found := false
+		for _, f := range keyed[name] {
+			found = found || f == want
+		}
+		if !found {
+			t.Errorf("%s declares %v, want %s among them", name, keyed[name], want)
+		}
+	}
+	for _, keyless := range []string{"XposedOrNot", "Keybase", "crt.sh"} {
+		if _, ok := keyed[keyless]; ok {
+			t.Errorf("the keyless %s declares credentials", keyless)
+		}
+	}
+}

@@ -37,6 +37,9 @@ type OriginSource struct {
 	Request func(query string, cred *config.Credentials) *amasshttp.Request
 	// Parse reads the source's answer into origin hits.
 	Parse func(data []byte) ([]reversesearch.Hit, error)
+	// Credentials are the credential fields the source needs (apikey,
+	// secret, username, password).
+	Credentials []string
 }
 
 type originSearch struct {
@@ -61,6 +64,9 @@ func NewOriginSearch(src OriginSource) et.Plugin {
 }
 
 func (o *originSearch) Name() string { return o.src.Name }
+
+// CredentialFields names the credentials the data source needs.
+func (o *originSearch) CredentialFields() []string { return o.src.Credentials }
 
 func (o *originSearch) Start(r et.Registry) error {
 	o.log = r.Log().WithGroup("plugin").With("name", o.src.Name)

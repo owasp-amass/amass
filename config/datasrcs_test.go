@@ -6,17 +6,13 @@ package config
 
 import (
 	"testing"
-
-	"gopkg.in/yaml.v3"
 )
 
 func TestGetDataSourceConfig(t *testing.T) {
 	c := NewConfig()
 
 	// Scenario 1: Empty DataSourceConfig
-	c.DataSrcConfigs = &DataSourceConfig{
-		GlobalOptions: make(map[string]int),
-	}
+	c.DataSrcConfigs = &DataSourceConfig{}
 	if dsc := c.GetDataSourceConfig("nonexistent"); dsc != nil {
 		t.Errorf("GetDataSourceConfig returned a non-nil value when provided an nonexistent argument")
 	}
@@ -111,44 +107,35 @@ func TestGetCredentials(t *testing.T) {
 	}
 }
 
-func TestLoadDataSourceSettings(t *testing.T) {
+// A transformation names an opt-in data source only by its own key.
+func TestNamesTransformation(t *testing.T) {
 	c := NewConfig()
-	ymlData := `
-datasources:
-  - name: AlienVault
-    ttl: 4320
-    creds:
-      account1:
-        username: avuser
-        password: avpass
-  - name: BinaryEdge
-    creds:
-      account2:
-        username: beuser
-        password: bepass
-global_options:
-  minimum_ttl: 1440
-`
-	var dsConfig DataSourceConfig
-	err := yaml.Unmarshal([]byte(ymlData), &dsConfig)
-	if err != nil {
-		t.Errorf("Failed to parse the data source settings: %v", err)
+	c.Transformations = map[string]*Transformation{
+		"Identifier->XposedOrNot": {},
+		"FQDN->ALL":               {},
 	}
-
-	// Assign the unmarshalled DataSourceConfig to the Config struct
-	c.DataSrcConfigs = &dsConfig
-
-	dsc := c.GetDataSourceConfig("AlienVault")
-	if dsc == nil {
-		t.Errorf("Failed to load data source settings")
+	for key, tr := range c.Transformations {
+		if err := tr.Split(key); err != nil {
+			t.Fatal(err)
+		}
 	}
-
-	// Pass the name of the data source when calling GetCredentials
-	if creds := c.DataSrcConfigs.GetCredentials("AlienVault"); creds == nil || creds.Username != "avuser" {
-		t.Errorf("Failed to load data source credentials")
+	if !c.NamesTransformation("Identifier", "XposedOrNot") {
+		t.Error("the named transformation was not found")
 	}
+	if c.NamesTransformation("FQDN", "XposedOrNot") {
+		t.Error("an ->ALL transformation named a data source")
+	}
+}
 
-	if c.DataSrcConfigs.GlobalOptions["minimum_ttl"] != 1440 {
-		t.Errorf("Failed to load global options")
+// A data source's name matches without regard to case or punctuation, as an
+// environment variable spells it.
+func TestGetDataSourceConfigByKey(t *testing.T) {
+	c := NewConfig()
+	c.DataSrcConfigs = &DataSourceConfig{Datasources: []*DataSource{{Name: "docker_hub_users"}}}
+	if ds := c.GetDataSourceConfig("Docker-Hub-Users"); ds == nil {
+		t.Error("the environment's spelling of the name did not match")
+	}
+	if ds := c.GetDataSourceConfig("Docker-Hub"); ds != nil {
+		t.Error("a different name matched")
 	}
 }

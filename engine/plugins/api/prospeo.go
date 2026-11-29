@@ -51,6 +51,9 @@ func (p *Prospeo) Name() string {
 	return p.name
 }
 
+// CredentialFields names the credentials the data source needs.
+func (p *Prospeo) CredentialFields() []string { return []string{"apikey"} }
+
 func (p *Prospeo) Start(r et.Registry) error {
 	p.log = r.Log().WithGroup("plugin").With("name", p.name)
 

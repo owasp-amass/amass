@@ -12,7 +12,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -30,6 +29,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/lens"
 	lenscli "github.com/owasp-amass/amass/v5/internal/lens/cli"
 	"github.com/owasp-amass/amass/v5/internal/review"
+	"github.com/owasp-amass/amass/v5/internal/secrets"
 	oam "github.com/owasp-amass/open-asset-model"
 )
 
@@ -86,26 +86,26 @@ const (
 )
 
 type operatorFixture struct {
-	url     string
-	engine  *fakeEngine
-	sources string
-	op      *Operator
+	url    string
+	engine *fakeEngine
+	store  *secrets.Store
+	op     *Operator
 }
 
 func newOperatorFixture(t *testing.T) *operatorFixture {
 	t.Helper()
 	dir := t.TempDir()
-	sources := filepath.Join(dir, "datasources.yaml")
-	if err := os.WriteFile(sources, []byte("datasources:\n#  - name: Shodan\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	enc, _ := secrets.NewKey()
+	key, _ := secrets.ParseKey(enc)
+	store := secrets.Open(&secrets.FakeDB{}, key)
+	keyed := map[string][]string{"Shodan": {"apikey"}, "Censys": {"username", "secret"}}
 
 	f := &fakeEngine{sessions: map[uuid.UUID]bool{}}
 	m := &collect.Manager{Engine: f, Config: func() (*config.Config, error) { return config.NewConfig(), nil },
 		PollInterval: time.Hour}
 	t.Cleanup(m.Close)
-	op := &Operator{Collect: m, Journal: &review.Journal{Path: filepath.Join(dir, "review.jsonl")}, DataSources: sources,
-		KeyLinks: &KeyLinks{Path: sources}}
+	op := &Operator{Collect: m, Journal: &review.Journal{Path: filepath.Join(dir, "review.jsonl")}, Keyed: keyed,
+		Secrets: store, KeyLinks: &KeyLinks{Store: store, Keyed: keyed}}
 	svc := NewHTTPServer(ai.ToolRunner{Limits: graph.DefaultLimits()}, readerToken)
 	svc.OperatorToken, svc.Operator = operatorToken, op
 	// The mux is built per request so a test can add pages after start.
@@ -114,7 +114,7 @@ func newOperatorFixture(t *testing.T) *operatorFixture {
 	}))
 	t.Cleanup(server.Close)
 	op.KeyLinks.BaseURL = server.URL
-	return &operatorFixture{url: server.URL, engine: f, sources: sources, op: op}
+	return &operatorFixture{url: server.URL, engine: f, store: store, op: op}
 }
 
 type bearer struct {
@@ -464,9 +464,8 @@ func TestDataSourceKeyLink(t *testing.T) {
 		t.Fatalf("post = %d %s", resp.StatusCode, body)
 	}
 
-	data, _ := os.ReadFile(fx.sources)
-	if !strings.Contains(string(data), "sk-test-123") {
-		t.Errorf("key not stored:\n%s", data)
+	if values, _, _ := fx.store.Values(); values["Shodan"]["apikey"] != "sk-test-123" {
+		t.Errorf("key not stored: %v", values)
 	}
 
 	// The link works once.

@@ -69,7 +69,10 @@ scope:
 #  blacklist: # subdomains that will never be investigated
 #    - internal.owasp.org
 options:
-  datasources: "./datasources.yaml"
+  # Data source credentials are not configured here: Amass reads them from
+  # the environment (AMASS_SECRET_<SOURCE>_<FIELD>) and from the Asset
+  # Database's encrypted store ('amass secrets set'). A data source's TTL is
+  # its transformation's (FQDN->Shodan: {ttl: 10080}).
   # engine: "http://127.0.0.1:4000"
   # database: "bolt://neo4j:amass4OWASP@neo4j:7687/neo4j"
   # database: "postgres://amass:amass4OWASP@assetdb:5432/assetdb"

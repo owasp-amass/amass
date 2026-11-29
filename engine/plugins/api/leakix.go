@@ -46,6 +46,9 @@ func (ix *leakix) Name() string {
 	return ix.name
 }
 
+// CredentialFields names the credentials the data source needs.
+func (ix *leakix) CredentialFields() []string { return []string{"apikey"} }
+
 func (ix *leakix) Start(r et.Registry) error {
 	ix.log = r.Log().WithGroup("plugin").With("name", ix.name)
 

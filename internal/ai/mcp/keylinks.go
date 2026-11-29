@@ -13,24 +13,22 @@ import (
 	"sync"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/config"
-	"github.com/owasp-amass/amass/v5/internal/collect"
 	"github.com/owasp-amass/amass/v5/internal/secrets"
 )
 
 // KeyLinks issues one-time pages where a user enters a data source's
 // credentials in a browser. The credentials go from the form to the
-// database's encrypted store, or to the datasources file without one, and
-// never reach the assistant: the assistant only sees the link. A link works
-// once and expires after TTL.
+// database's encrypted store and never reach the assistant: the assistant
+// only sees the link. A link works once and expires after TTL.
 type KeyLinks struct {
 	// BaseURL is how the user's browser reaches this server, such as
 	// http://127.0.0.1:18090.
 	BaseURL string
-	// Path is the datasources file credentials are written to, unless
-	// Store is set: then they go to the database's encrypted store.
-	Path  string
+	// Store is the database's encrypted store the credentials go to.
 	Store *secrets.Store
+	// Keyed are the data sources that need credentials, with the fields each
+	// reads; a link is issued only for one of them, and asks for its fields.
+	Keyed map[string][]string
 	TTL   time.Duration
 	Now   func() time.Time
 
@@ -40,6 +38,7 @@ type KeyLinks struct {
 
 type keyLink struct {
 	source  string
+	fields  []string
 	expires time.Time
 }
 
@@ -62,6 +61,14 @@ func (k *KeyLinks) New(source string) (string, time.Time, error) {
 	source = strings.TrimSpace(source)
 	if source == "" || strings.ContainsAny(source, "\n\r:#/?") || len(source) > 64 {
 		return "", time.Time{}, errors.New("invalid data source name")
+	}
+	name, fields, ok := k.keyed(source)
+	if !ok {
+		return "", time.Time{}, fmt.Errorf("%s is not a data source that needs credentials; data_sources lists them",
+			source)
+	}
+	if k.Store == nil {
+		return "", time.Time{}, errors.New("the server has no secrets key to store credentials with")
 	}
 	if k.BaseURL == "" {
 		return "", time.Time{}, errors.New("the server does not know its public URL (AMASS_MCP_PUBLIC_URL)")
@@ -92,8 +99,19 @@ func (k *KeyLinks) New(source string) (string, time.Time, error) {
 		return "", time.Time{}, errors.New("too many open key links; wait for them to expire")
 	}
 
-	k.links[id] = keyLink{source: source, expires: expires}
+	k.links[id] = keyLink{source: name, fields: fields, expires: expires}
 	return strings.TrimSuffix(k.BaseURL, "/") + keyLinkPrefix + id, expires, nil
+}
+
+// keyed returns a data source that needs credentials, by its name in any
+// case, and its fields.
+func (k *KeyLinks) keyed(source string) (string, []string, bool) {
+	for name, fields := range k.Keyed {
+		if strings.EqualFold(name, source) {
+			return name, fields, true
+		}
+	}
+	return "", nil, false
 }
 
 // peek returns a live link without using it.
@@ -131,32 +149,46 @@ button{margin-top:1.2rem;padding:.6rem 1.2rem;font:inherit}.note{color:#555;font
 <body>{{if .Done}}<h1>Saved</h1><p>The credentials for <b>{{.Source}}</b> were stored. New enumerations use them.
 You can close this page.</p>{{else if .Error}}<h1>Not saved</h1><p>{{.Error}}</p>{{else}}
 <h1>{{.Source}} credentials</h1>
-<p class="note">{{if .Encrypted}}These are stored encrypted in the Amass database, where every engine on it
-uses them, and are not sent to your assistant.{{else}}These go straight to the Amass datasources file, not to
-your assistant.{{end}} Fill in what {{.Source}} gives you; most sources need only an API key.</p>
+<p class="note">These are stored encrypted in the Amass database, where every engine on it uses them, and are not
+sent to your assistant.</p>
 <form method="post" autocomplete="off">
-<label for="apikey">API key</label><input id="apikey" name="apikey" type="password">
-<label for="secret">Secret (if the source has one)</label><input id="secret" name="secret" type="password">
-<label for="username">Username (if needed)</label><input id="username" name="username">
-<label for="password">Password (if needed)</label><input id="password" name="password" type="password">
-{{if not .Encrypted}}<label for="account">Account label</label><input id="account" name="account" value="account">
+{{range .Fields}}<label for="{{.Name}}">{{.Label}}</label><input id="{{.Name}}" name="{{.Name}}" type="{{.Type}}">
 {{end}}<button type="submit">Save</button></form>{{end}}</body></html>`))
 
-// ServeHTTP serves the key form and stores what it posts.
-// store keeps credentials entered on a key page: in the database's store
-// when there is one, otherwise in the datasources file.
-func (k *KeyLinks) store(source, account string, cred config.Credentials) error {
-	if k.Store == nil {
-		return collect.SetDataSourceCredentials(k.Path, source, account, cred)
-	}
+// keyField is one credential field on a key page.
+type keyField struct{ Name, Label, Type string }
 
+// keyFieldLabels are how a key page names each credential field.
+var keyFieldLabels = map[string]keyField{
+	"apikey":   {"apikey", "API key", "password"},
+	"secret":   {"secret", "Secret", "password"},
+	"username": {"username", "Username or account ID", "text"},
+	"password": {"password", "Password", "password"},
+}
+
+// pageFields are the form fields of a source's credentials.
+func pageFields(fields []string) []keyField {
+	var out []keyField
+	for _, f := range fields {
+		if kf, ok := keyFieldLabels[f]; ok {
+			out = append(out, kf)
+		}
+	}
+	return out
+}
+
+// store keeps the credentials entered on a key page in the database's store.
+func (k *KeyLinks) store(l keyLink, form map[string]string) error {
+	if k.Store == nil {
+		return errors.New("the server has no secrets key")
+	}
 	stored := 0
-	for field, value := range map[string]string{"apikey": cred.Apikey, "secret": cred.Secret,
-		"username": cred.Username, "password": cred.Password} {
+	for _, field := range l.fields {
+		value := form[field]
 		if value == "" {
 			continue
 		}
-		if err := k.Store.Put(source, field, value, "key link"); err != nil {
+		if err := k.Store.Put(l.source, field, value, "key link"); err != nil {
 			return err
 		}
 		stored++
@@ -167,6 +199,7 @@ func (k *KeyLinks) store(source, account string, cred config.Credentials) error 
 	return nil
 }
 
+// ServeHTTP serves the key form and stores what it posts.
 func (k *KeyLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -179,9 +212,10 @@ func (k *KeyLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	id := strings.TrimPrefix(r.URL.Path, keyLinkPrefix)
 	page := struct {
-		Source, Error   string
-		Done, Encrypted bool
-	}{Encrypted: k.Store != nil}
+		Source, Error string
+		Done          bool
+		Fields        []keyField
+	}{}
 	switch r.Method {
 	case http.MethodGet:
 		l, ok := k.peek(id)
@@ -190,7 +224,7 @@ func (k *KeyLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			page.Error = "This link has expired or was already used. Ask your assistant for a new one."
 		}
 
-		page.Source = l.source
+		page.Source, page.Fields = l.source, pageFields(l.fields)
 	case http.MethodPost:
 		r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
 		if err := r.ParseForm(); err != nil {
@@ -206,10 +240,10 @@ func (k *KeyLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 
 		page.Source = l.source
-		cred := config.Credentials{Apikey: strings.TrimSpace(r.PostForm.Get("apikey")),
-			Secret: strings.TrimSpace(r.PostForm.Get("secret")), Username: strings.TrimSpace(r.PostForm.Get("username")),
-			Password: r.PostForm.Get("password")}
-		if err := k.store(l.source, r.PostForm.Get("account"), cred); err != nil {
+		form := map[string]string{"apikey": strings.TrimSpace(r.PostForm.Get("apikey")),
+			"secret": strings.TrimSpace(r.PostForm.Get("secret")), "username": strings.TrimSpace(r.PostForm.Get("username")),
+			"password": r.PostForm.Get("password")}
+		if err := k.store(l, form); err != nil {
 			w.WriteHeader(http.StatusBadRequest)
 			page.Error = fmt.Sprintf("The credentials were not stored: %v. Ask your assistant for a new link.", err)
 			break

@@ -47,6 +47,9 @@ func (vt *virusTotal) Name() string {
 	return vt.name
 }
 
+// CredentialFields names the credentials the data source needs.
+func (vt *virusTotal) CredentialFields() []string { return []string{"apikey"} }
+
 func (vt *virusTotal) Start(r et.Registry) error {
 	vt.log = r.Log().WithGroup("plugin").With("name", vt.name)
 

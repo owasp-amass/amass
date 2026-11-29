@@ -10,8 +10,9 @@
 // breach properties on the email Identifier.
 //
 // Metadata only: it records that an address was exposed, never the leaked
-// secret. It is opt-in — a source runs only when the operator has enabled it
-// in the data-source configuration (and a keyed source only with a key) — and
+// secret. It is opt-in — a keyless source runs only when the configuration
+// names its transformation (Identifier->XposedOrNot), a keyed one only with a
+// key — and
 // it never expands scope.
 package breach
 
@@ -71,6 +72,15 @@ func newSource(src breachsources.Source) *plugin {
 }
 
 func (p *plugin) Name() string { return p.name }
+
+// CredentialFields names the credentials a keyed source needs; a keyless one
+// needs none.
+func (p *plugin) CredentialFields() []string {
+	if p.src.RequiresKey {
+		return []string{"apikey"}
+	}
+	return nil
+}
 
 func (p *plugin) Start(r et.Registry) error {
 	p.log = r.Log().WithGroup("plugin").With("name", p.name)
@@ -146,17 +156,18 @@ func (p *plugin) lookup(sess et.Session, email string) []graph.BreachInfo {
 	return out
 }
 
-// credential reports whether a source is enabled and returns its API key. A
-// source is enabled only when the operator has added it to the data-source
-// configuration under its plugin name (opt-in); a keyed source additionally
-// needs a key.
+// credential reports whether a source is enabled and returns its API key.
+// Looking up breach exposure sends in-scope email addresses to the source, so
+// it is opt-in: a keyless source runs only when the configuration names its
+// transformation (Identifier->XposedOrNot), and a keyed source when it has a
+// key.
 func (p *plugin) credential(sess et.Session, src breachsources.Source) (string, bool) {
+	if !src.RequiresKey {
+		return "", sess.Config().NamesTransformation(string(oam.Identifier), src.Plugin)
+	}
 	ds := sess.Config().GetDataSourceConfig(src.Plugin)
 	if ds == nil {
 		return "", false
-	}
-	if !src.RequiresKey {
-		return "", true
 	}
 	for _, cr := range ds.Creds {
 		if cr != nil && cr.Apikey != "" {

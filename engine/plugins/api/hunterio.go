@@ -53,6 +53,9 @@ func (h *hunterIO) Name() string {
 	return h.name
 }
 
+// CredentialFields names the credentials the data source needs.
+func (h *hunterIO) CredentialFields() []string { return []string{"apikey"} }
+
 func (h *hunterIO) Start(r et.Registry) error {
 	h.log = r.Log().WithGroup("plugin").With("name", h.name)
 

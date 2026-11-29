@@ -113,24 +113,6 @@ transformations:
     exclude: [RIRORG,FQDN]
 `)
 
-// this data source info is here to test accuracy of considering data source ttl in the transformation
-var validDataSrcYAML = []byte(`
-datasources:
-  - name: AlienVault
-    ttl: 4320
-    creds:
-      account1:
-        username: avuser
-        password: avpass
-  - name: BinaryEdge
-    creds:
-      account2:
-        username: beuser
-        password: bepass
-global_options:
-  minimum_ttl: 1300
-`)
-
 var validttlYAML = []byte(`
 options:
   confidence: 50 # default confidence level for all transformations unless otherwise specified
@@ -146,6 +128,9 @@ transformations:
     ttl: 770
   FQDN->DomainRecord:
     priority: 2
+  # a data source's own TTL is its transformation's
+  FQDN->AlienVault:
+    ttl: 4320
   FQDN->ALL: 
     exclude: [TLS,FQDN]
   IPAddress->FQDN:
@@ -508,9 +493,7 @@ func TestCheckTransformations(t *testing.T) {
 func TestMatches(t *testing.T) {
 	conf := NewConfig()
 	_ = yaml.Unmarshal(validttlYAML, conf)
-	_ = yaml.Unmarshal(validDataSrcYAML, conf.DataSrcConfigs)
 	_ = conf.loadTransformSettings(conf)
-	conf.DataSrcConfigs.ttlCheck()
 
 	t.Run("Matching transformation", func(t *testing.T) {
 		m, err := conf.CheckTransformations("FQDN", "IPAddress", "Netblock", "AlienVault", "BinaryEdge")
@@ -526,8 +509,8 @@ func TestMatches(t *testing.T) {
 		if m.TTL("AlienVault") != 4320 {
 			t.Errorf("Expected TTL of 4320, got %d", m.TTL("BinaryEdge"))
 		}
-		if m.TTL("BinaryEdge") != 1300 {
-			t.Errorf("Expected TTL of 1300, got %d", m.TTL("BinaryEdge"))
+		if m.TTL("BinaryEdge") != 69 {
+			t.Errorf("Expected TTL of 69, got %d", m.TTL("BinaryEdge"))
 		}
 		if m.TTL("Netblock") != 69 {
 			t.Errorf("Expected TTL of 69, got %d", m.TTL("Netblock"))
@@ -558,8 +541,6 @@ func TestMatches(t *testing.T) {
 		if err := yaml.Unmarshal(validttlNoDefaultYAML, conf); err != nil {
 			t.Fatalf("Unexpected error: %v", err)
 		}
-		_ = yaml.Unmarshal(validDataSrcYAML, conf.DataSrcConfigs)
-		conf.DataSrcConfigs.ttlCheck()
 		_ = conf.loadTransformSettings(conf)
 
 		m, err := conf.CheckTransformations("FQDN", "IPAddress", "Netblock", "AlienVault", "BinaryEdge")

@@ -10,13 +10,12 @@ import (
 	"io/fs"
 )
 
-//go:embed alterations.txt config.yaml datasources.yaml namelist.txt
+//go:embed alterations.txt config.yaml namelist.txt
 var resourceFS embed.FS
 
 var DefaultFilesList = []string{
 	"alterations.txt",
 	"config.yaml",
-	"datasources.yaml",
 	"namelist.txt",
 }
 

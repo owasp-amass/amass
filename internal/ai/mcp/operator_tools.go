@@ -10,12 +10,10 @@ import (
 	"errors"
 	"os"
 	"sort"
-	"strings"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/owasp-amass/amass/v5/internal/ai"
-	"github.com/owasp-amass/amass/v5/internal/collect"
 	"github.com/owasp-amass/amass/v5/internal/secrets"
 )
 
@@ -92,8 +90,8 @@ func (t *operatorTools) dataSourceTools() {
 	op := t.op
 
 	t.add(ToolDataSources, "Amass data sources",
-		"List the data sources the enumeration engine can use and whether each has credentials configured, "+
-			"in the datasources file, the environment or the database's encrypted store. Never shows the credentials.",
+		"List the data sources that need credentials, whether each has them (from the environment or the "+
+			"database's encrypted store) and the fields each needs. Never shows the credentials.",
 		obj(nil, map[string]any{}), readOnly(),
 		func(context.Context, *mcp.CallToolRequest, json.RawMessage) (*mcp.CallToolResult, error) {
 			return dataSourceStatus(op)
@@ -101,8 +99,7 @@ func (t *operatorTools) dataSourceTools() {
 
 	t.add(ToolDataSourceKey, "Link to add a data source key",
 		"Create a one-time local link where the user enters credentials for one data source. The credentials go "+
-			"straight from the user's browser to the database's encrypted store (or the datasources file without one), "+
-			"never through this conversation.",
+			"straight from the user's browser to the database's encrypted store, never through this conversation.",
 		obj([]string{"source"}, map[string]any{"source": map[string]any{"type": "string",
 			"description": "The data source name as data_sources lists it"}}),
 		&mcp.ToolAnnotations{OpenWorldHint: boolPtr(false)},
@@ -112,8 +109,9 @@ func (t *operatorTools) dataSourceTools() {
 				return nil, err
 			}
 			if op.KeyLinks == nil {
-				return nil, errors.New("this connection cannot serve key links; add the key with " +
-					"'amass secrets set' or to the datasources file (config/datasources.yaml in the Compose stack)")
+				return nil, errors.New("this server cannot serve key links: it needs a public URL " +
+					"(AMASS_MCP_PUBLIC_URL) and the secrets key (AMASS_SECRETS_KEY_FILE or AMASS_SECRETS_KEY; " +
+					"'amass secrets new-key' makes one). The operator can also add the key with 'amass secrets set'")
 			}
 
 			link, expires, err := op.KeyLinks.New(a.Source)
@@ -126,48 +124,31 @@ func (t *operatorTools) dataSourceTools() {
 		})
 }
 
-// dataSourceStatus lists the data sources with and without credentials,
-// from the datasources file, the environment and the secrets store.
+// dataSourceStatus lists the data sources that need credentials: those with
+// them and where they come from (the environment or the secrets store), and
+// those without them with the fields each needs.
 func dataSourceStatus(op *Operator) (*mcp.CallToolResult, error) {
-	others, err := secrets.Sources(op.Secrets, os.Environ())
+	from, err := secrets.Sources(op.Secrets, os.Environ())
 	if err != nil {
 		return nil, err
 	}
-	if op.DataSources == "" && len(others) == 0 {
-		return nil, errors.New("no datasources file is configured and no credentials are stored")
-	}
 
-	var st []collect.SourceStatus
-	if op.DataSources != "" {
-		if st, err = collect.DataSourceStatus(op.DataSources); err != nil {
-			return nil, err
-		}
-	}
-
-	from := map[string]string{}
+	credFrom := map[string]string{}
+	needs := map[string][]string{}
 	var with, without []string
-	for _, s := range st {
-		key := secrets.SourceKey(s.Name)
-		switch p, ok := others[key]; {
-		case s.Configured:
-		case ok:
-			from[s.Name] = p
-		default:
-			without = append(without, s.Name)
+	for name, fields := range op.Keyed {
+		if p, ok := from[secrets.SourceKey(name)]; ok {
+			with = append(with, name)
+			credFrom[name] = p
 			continue
 		}
-		with = append(with, s.Name)
-		delete(others, key)
-	}
-	// sources only the environment or the store has credentials for
-	for key, p := range others {
-		name := strings.ToLower(key)
-		with = append(with, name)
-		from[name] = p
+		without = append(without, name)
+		needs[name] = fields
 	}
 	sort.Strings(with)
+	sort.Strings(without)
 
-	return jsonResult(map[string]any{"configured": with, "without_credentials": without, "credentials_from": from,
-		"note": "Sources without credentials are skipped. Sources not in credentials_from use the datasources " +
-			"file. Use data_source_key_link to let the user add a key."}), nil
+	return jsonResult(map[string]any{"configured": with, "credentials_from": credFrom,
+		"without_credentials": without, "fields_needed": needs,
+		"note": "Sources without credentials are skipped. Use data_source_key_link to let the user add a key."}), nil
 }

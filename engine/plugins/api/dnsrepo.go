@@ -46,6 +46,9 @@ func (d *dnsrepo) Name() string {
 	return d.name
 }
 
+// CredentialFields names the credentials the data source needs.
+func (d *dnsrepo) CredentialFields() []string { return []string{"apikey"} }
+
 func (d *dnsrepo) Start(r et.Registry) error {
 	d.log = r.Log().WithGroup("plugin").With("name", d.name)
 

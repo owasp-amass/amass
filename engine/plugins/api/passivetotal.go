@@ -46,6 +46,9 @@ func (pt *passiveTotal) Name() string {
 	return pt.name
 }
 
+// CredentialFields names the credentials the data source needs.
+func (pt *passiveTotal) CredentialFields() []string { return []string{"username", "apikey"} }
+
 func (pt *passiveTotal) Start(r et.Registry) error {
 	pt.log = r.Log().WithGroup("plugin").With("name", pt.name)
 

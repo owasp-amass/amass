@@ -46,6 +46,9 @@ func (st *securityTrails) Name() string {
 	return st.name
 }
 
+// CredentialFields names the credentials the data source needs.
+func (st *securityTrails) CredentialFields() []string { return []string{"apikey"} }
+
 func (st *securityTrails) Start(r et.Registry) error {
 	st.log = r.Log().WithGroup("plugin").With("name", st.name)
 

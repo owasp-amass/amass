@@ -11,19 +11,34 @@ processes.
 (`engine/sessions/credentials.go`). A data source takes all of its
 credentials from the first provider that has any:
 
-1. The datasources file (`options.datasources`), as before.
+1. Credentials the session already carries, such as a shared job's.
 2. The environment: `AMASS_SECRET_<SOURCE>_<FIELD>`, the source's name in
    capitals with anything but letters and digits as `_`, such as
-   `AMASS_SECRET_SHODAN_APIKEY`. Fields are `apikey`, `secret`, `username`
-   and `password`.
+   `AMASS_SECRET_SHODAN_APIKEY` or `AMASS_SECRET_HAVEIBEENPWNED_APIKEY`.
+   Fields are `apikey`, `secret`, `username` and `password`.
 3. The database store, when the process has the master key.
 
-A source the file doesn't list is added with the file's `minimum_ttl`.
-Filled credentials are kept under the account `shared`. A source whose name
-has punctuation is matched to the file and the store through
-`secrets.SourceKey`. A source that only the environment names gets the
-key's name in lower case, so give such a source a file entry or use the
-store, which keeps the exact name.
+There is no credentials file: `datasources.yaml` and `options.datasources`
+are gone, and a data source's TTL is its transformation's
+(`FQDN->Shodan: {ttl: 10080}`). Filled credentials are kept under the account
+`shared`. A data source's name matches without regard to case or punctuation
+(`config.GetDataSourceConfig`), so `AMASS_SECRET_DOCKER_HUB_USERS_APIKEY` is
+`Docker-Hub-Users`'s.
+
+## Which sources need credentials
+
+Each data source that needs credentials implements `et.CredentialedPlugin`:
+`CredentialFields()` names the fields it reads. `plugins.KeyedSources()`
+collects them from the engine's plugin list, and the tools use it:
+- `amass enum -list-sources` marks each keyed source with the fields it needs,
+  or says the environment gives them;
+- the MCP `data_sources` tool lists the keyed sources with and without
+  credentials, and the fields each needs;
+- `data_source_key_link` issues a link only for a keyed source, and its page
+  asks for that source's fields alone. Key pages need the server's secrets key;
+  without it, the tool says how to make one.
+
+A new keyed source declares its fields, and every tool lists it.
 
 ## The store
 

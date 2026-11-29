@@ -23,10 +23,11 @@ const searchURL = "https://api.zoomeye.org/host/search"
 
 // Source is the ZoomEye reverse search: an API key in the API-KEY header.
 var Source = support.OriginSource{
-	Name:    "ZoomEye",
-	Query:   reversesearch.ZoomEyeQuery,
-	Request: request,
-	Parse:   reversesearch.ParseZoomEye,
+	Name:        "ZoomEye",
+	Query:       reversesearch.ZoomEyeQuery,
+	Request:     request,
+	Credentials: []string{"apikey"},
+	Parse:       reversesearch.ParseZoomEye,
 }
 
 // NewZoomEye returns the ZoomEye reverse-search plugin.

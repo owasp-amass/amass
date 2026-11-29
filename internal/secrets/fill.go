@@ -57,8 +57,9 @@ func envCredentials(environ []string) map[string]map[string]string {
 }
 
 // Fill gives each data source the configuration has no credentials for
-// (the datasources file comes first) those of the next provider that has
-// them: the environment (EnvPrefix), then the store, when there is one. A
+// (credentials a session already carries, such as a job's, come first) those
+// of the next provider that has them: the environment (EnvPrefix), then the
+// store, when there is one. A
 // source takes all of its credentials from one provider. It returns the
 // sources filled.
 func Fill(cfg *config.Config, store *Store, environ []string) ([]string, error) {
@@ -109,9 +110,6 @@ func Fill(cfg *config.Config, store *Store, environ []string) ([]string, error) 
 		}
 		if ds == nil {
 			ds = &config.DataSource{Name: c.name}
-			if minTTL, ok := dsc.GlobalOptions["minimum_ttl"]; ok {
-				ds.TTL = minTTL
-			}
 			dsc.Datasources = append(dsc.Datasources, ds)
 		}
 		_ = ds.AddCredentials(account, &config.Credentials{Name: ds.Name, Apikey: c.fields["apikey"],
@@ -129,8 +127,7 @@ const (
 )
 
 // Sources reports, by SourceKey, the provider that has credentials for each
-// data source outside the datasources file: the environment before the
-// store. The store's secrets are listed, not opened.
+// data source: the environment before the store. The store's secrets are listed, not opened.
 func Sources(store *Store, environ []string) (map[string]string, error) {
 	out := map[string]string{}
 	if store != nil {

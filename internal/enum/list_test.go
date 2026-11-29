@@ -19,7 +19,8 @@ func TestNeedsEngine(t *testing.T) {
 	}{
 		"no arguments":  {nil, false},
 		"list":          {[]string{"-list"}, false},
-		"list with dir": {[]string{"-dir", "/tmp/x", "-list"}, false},
+		"list sources":  {[]string{"-list-sources"}, false},
+		"list with dir": {[]string{"-dir", "/tmp/x", "-list-sources"}, false},
 		"help":          {[]string{"-h"}, false},
 		"bad flag":      {[]string{"-nosuchflag"}, false},
 		"domain":        {[]string{"-d", "example.com"}, true},
@@ -33,14 +34,8 @@ func TestNeedsEngine(t *testing.T) {
 }
 
 func TestPrintDataSources(t *testing.T) {
-	cfg := config.NewConfig()
-	cfg.DataSrcConfigs = &config.DataSourceConfig{Datasources: []*config.DataSource{
-		{Name: "Shodan", Creds: map[string]*config.Credentials{"account": {Apikey: "k"}}},
-		{Name: "Censys", Creds: map[string]*config.Credentials{"account": {}}},
-	}}
-
 	var out bytes.Buffer
-	printDataSources(cfg, &out)
+	printDataSources(&out, []string{"AMASS_SECRET_SHODAN_APIKEY=k"})
 
 	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
 	if len(lines) < 10 {
@@ -52,14 +47,25 @@ func TestPrintDataSources(t *testing.T) {
 		f := strings.Fields(l)
 		switch f[0] {
 		case "Shodan":
-			shodan = strings.Contains(l, "credentials configured")
+			shodan = strings.Contains(l, "credentials in the environment")
 		case "Censys":
-			censys = !strings.Contains(l, "credentials configured")
+			censys = strings.Contains(l, "needs username, secret")
 		case "BIMI":
-			bimi = true
+			bimi = len(f) == 1
 		}
 	}
 	if !shodan || !censys || !bimi {
-		t.Fatalf("shodan keyed %v, censys unkeyed %v, BIMI listed %v:\n%s", shodan, censys, bimi, out.String())
+		t.Fatalf("shodan from the environment %v, censys needs keys %v, BIMI listed %v:\n%s", shodan, censys, bimi,
+			out.String())
+	}
+}
+
+// With no engine answering, listing its enumerations says so.
+func TestPrintSessionsWithoutAnEngine(t *testing.T) {
+	cfg := config.NewConfig()
+	cfg.EngineAPI = &config.EngAPI{URL: "http://127.0.0.1:1"}
+	var out bytes.Buffer
+	if err := printSessions(cfg, &out); err == nil || !strings.Contains(err.Error(), "127.0.0.1:1") {
+		t.Errorf("printSessions = %v", err)
 	}
 }

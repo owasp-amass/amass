@@ -59,7 +59,7 @@ type Config struct {
 	// Scope struct that contains ASN, CIDR, Domain, IP, and ports in scope
 	Scope *Scope `yaml:"scope,omitempty" json:"scope,omitempty"`
 
-	// Defines options like datasources config path and stuff like that
+	// Options: the database, engine, resolvers, AI settings and the like
 	Options map[string]interface{} `yaml:"options,omitempty" json:"options,omitempty"`
 
 	// Optional inference and classifier configuration, read from options.ai;
@@ -287,10 +287,8 @@ func NewConfig() *Config {
 		EditDistance:        1,
 		Recursive:           true,
 		MinimumTTL:          1440,
-		DataSrcConfigs: &DataSourceConfig{
-			GlobalOptions: make(map[string]int),
-		},
-		Transformations: make(map[string]*Transformation),
+		DataSrcConfigs:      &DataSourceConfig{},
+		Transformations:     make(map[string]*Transformation),
 		DefaultTransformations: &Transformation{
 			TTL:        1440,
 			Confidence: 50,
@@ -372,7 +370,6 @@ func (c *Config) LoadSettings(path string) error {
 		c.loadAlterationSettings,
 		c.loadBruteForceSettings,
 		c.loadDatabaseSettings,
-		c.loadDataSourceSettings,
 		c.loadResolverSettings,
 		c.loadNetworkSettings,
 		c.loadTransformSettings,

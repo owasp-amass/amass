@@ -12,6 +12,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/config"
 	client "github.com/owasp-amass/amass/v5/engine/api/client/v1"
+	"github.com/owasp-amass/amass/v5/engine/plugins"
 	"github.com/owasp-amass/amass/v5/internal/ai"
 	"github.com/owasp-amass/amass/v5/internal/collect"
 	"github.com/owasp-amass/amass/v5/internal/coord"
@@ -45,7 +46,7 @@ type OperatorOptions struct {
 
 // NewOperator builds the operator tools' dependencies from a loaded
 // configuration: an engine client, a supervising enumeration manager that
-// resumes earlier runs, the review journal and the datasources file. The
+// resumes earlier runs, the review journal and the credential store. The
 // returned function releases them.
 func NewOperator(cfg *config.Config, g oamrepo.Adapter, opts OperatorOptions) (*Operator, func(), error) {
 	c, err := client.NewClient(collect.EngineURL(cfg))
@@ -145,11 +146,9 @@ func NewOperator(cfg *config.Config, g oamrepo.Adapter, opts OperatorOptions) (*
 	// credentials go to the store in the database when this server has the
 	// secrets key, so every engine on the database uses them
 	op.Secrets = secrets.Open(g.Repo, key)
-	if path, err := collect.DataSourcesPath(cfg); err == nil {
-		op.DataSources = path
-	}
-	if opts.PublicURL != "" && (op.DataSources != "" || op.Secrets != nil) {
-		op.KeyLinks = &KeyLinks{BaseURL: opts.PublicURL, Path: op.DataSources, Store: op.Secrets}
+	op.Keyed = plugins.KeyedSources()
+	if opts.PublicURL != "" && op.Secrets != nil {
+		op.KeyLinks = &KeyLinks{BaseURL: opts.PublicURL, Store: op.Secrets, Keyed: op.Keyed}
 	}
 
 	return op, func() { stopWatches(); m.Close(); c.Close() }, nil

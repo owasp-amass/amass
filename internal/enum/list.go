@@ -5,21 +5,29 @@
 package enum
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"io"
+	"sort"
 	"strings"
+	"time"
 
 	"github.com/fatih/color"
 	"github.com/owasp-amass/amass/v5/config"
+	client "github.com/owasp-amass/amass/v5/engine/api/client/v1"
 	"github.com/owasp-amass/amass/v5/engine/plugins"
 	"github.com/owasp-amass/amass/v5/internal/afmt"
+	"github.com/owasp-amass/amass/v5/internal/secrets"
+	oam "github.com/owasp-amass/open-asset-model"
+	oamdns "github.com/owasp-amass/open-asset-model/dns"
 )
 
 // NeedsEngine reports whether the enum arguments start an enumeration, which
 // needs the engine running. Printing the usage or the data sources does not,
-// and neither do arguments that fail to parse, since the command only reports
-// the error.
+// listing the engine's enumerations asks the engine that is running, and
+// arguments that fail to parse need none, since the command only reports the
+// error.
 func NeedsEngine(clArgs []string) bool {
 	if len(clArgs) == 0 {
 		return false
@@ -32,40 +40,91 @@ func NeedsEngine(clArgs []string) bool {
 		return false
 	}
 
-	return !args.Help && !args.Options.ListSources
+	return !args.Help && !args.Options.ListSources && !args.Options.ListSessions
 }
 
 // printDataSources writes the engine's data sources and other plugins, one
-// per line, marking those with credentials in the datasources file.
-func printDataSources(cfg *config.Config, w io.Writer) {
+// per line. A data source that needs credentials shows the fields it reads,
+// and whether the environment gives them; credentials in the database's
+// encrypted store are listed by 'amass secrets list'.
+func printDataSources(w io.Writer, environ []string) {
 	names := plugins.PluginNames()
+	keyed := plugins.KeyedSources()
+	fromEnv, _ := secrets.Sources(nil, environ)
 
-	var keyed int
+	var needs int
 	for _, name := range names {
-		if hasCredentials(cfg, name) {
-			keyed++
-			_, _ = fmt.Fprintf(w, "%-30s %s\n", name, afmt.G.Sprint("credentials configured"))
-			continue
+		fields, ok := keyed[name]
+		switch {
+		case !ok:
+			_, _ = fmt.Fprintln(w, name)
+		case fromEnv[secrets.SourceKey(name)] != "":
+			_, _ = fmt.Fprintf(w, "%-30s %s\n", name, afmt.G.Sprint("credentials in the environment"))
+		default:
+			needs++
+			_, _ = fmt.Fprintf(w, "%-30s %s\n", name, afmt.Y.Sprint("needs "+strings.Join(fields, ", ")))
 		}
-		_, _ = fmt.Fprintln(w, name)
 	}
 
-	_, _ = afmt.Y.Fprintf(color.Error, "\n%d plugins and data sources, %d with credentials configured\n",
-		len(names), keyed)
+	_, _ = afmt.Y.Fprintf(color.Error, "\n%d plugins and data sources, %d needing credentials the environment does "+
+		"not give ('amass secrets list' shows those in the database)\n", len(names), needs)
 }
 
-// hasCredentials reports whether the datasources file gives the named data
-// source at least one account with credentials.
-func hasCredentials(cfg *config.Config, name string) bool {
-	ds := cfg.GetDataSourceConfig(name)
-	if ds == nil {
-		return false
+// engineURL is the engine the client talks to: the -engine flag or the
+// configuration's engine_api, or the default.
+func engineURL(cfg *config.Config) string {
+	if cfg != nil && cfg.EngineAPI != nil && cfg.EngineAPI.URL != "" {
+		return cfg.EngineAPI.URL
+	}
+	return "http://127.0.0.1:4000"
+}
+
+// printSessions writes the enumerations running on the engine: each
+// session's token, the registered domains in its scope and its progress.
+func printSessions(cfg *config.Config, w io.Writer) error {
+	url := engineURL(cfg)
+	c, err := client.NewClient(url)
+	if err != nil {
+		return err
+	}
+	defer c.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	if !c.HealthCheck(ctx) {
+		return fmt.Errorf("no engine answers at %s", url)
+	}
+	tokens, err := c.ListSessions(ctx)
+	if err != nil {
+		return err
+	}
+	if len(tokens) == 0 {
+		_, _ = fmt.Fprintf(w, "No enumerations are running on the engine at %s\n", url)
+		return nil
 	}
 
-	for _, c := range ds.Creds {
-		if c != nil && strings.TrimSpace(c.Apikey+c.Secret+c.Username+c.Password) != "" {
-			return true
+	for _, token := range tokens {
+		line := token.String()
+		if assets, err := c.SessionScope(ctx, token, oam.FQDN); err == nil {
+			var domains []string
+			for _, a := range assets {
+				if fqdn, ok := a.(*oamdns.FQDN); ok {
+					domains = append(domains, fqdn.Name)
+				}
+			}
+			sort.Strings(domains)
+			if len(domains) > 3 {
+				domains = append(domains[:3], fmt.Sprintf("and %d more", len(domains)-3))
+			}
+			if len(domains) > 0 {
+				line += "  " + strings.Join(domains, ", ")
+			}
 		}
+		if st, err := c.SessionStats(ctx, token); err == nil && st != nil {
+			line += fmt.Sprintf("  (%d of %d work items done)", st.WorkItemsCompleted, st.WorkItemsTotal)
+		}
+		_, _ = fmt.Fprintln(w, line)
 	}
-	return false
+	_, _ = afmt.Y.Fprintf(color.Error, "\n%d enumeration(s) on the engine at %s\n", len(tokens), url)
+	return nil
 }

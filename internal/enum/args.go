@@ -109,7 +109,14 @@ func argsAndConfig(cmdName string, clArgs []string) (*config.Config, *Args) {
 		os.Exit(1)
 	}
 	if args.Options.ListSources {
-		printDataSources(cfg, color.Output)
+		printDataSources(color.Output, os.Environ())
+		return nil, &args
+	}
+	if args.Options.ListSessions {
+		if err := printSessions(cfg, color.Output); err != nil {
+			_, _ = afmt.R.Fprintf(color.Error, "Failed to list the engine's enumerations: %v\n", err)
+			os.Exit(1)
+		}
 		return nil, &args
 	}
 	if !cfg.HasSeed() {

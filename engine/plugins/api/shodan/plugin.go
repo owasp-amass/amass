@@ -26,10 +26,11 @@ const searchURL = "https://api.shodan.io/shodan/host/search"
 
 // Source is the Shodan reverse search: an API key in the query string.
 var Source = support.OriginSource{
-	Name:    "Shodan",
-	Query:   reversesearch.ShodanQuery,
-	Request: request,
-	Parse:   reversesearch.ParseShodan,
+	Name:        "Shodan",
+	Query:       reversesearch.ShodanQuery,
+	Request:     request,
+	Credentials: []string{"apikey"},
+	Parse:       reversesearch.ParseShodan,
 }
 
 // NewShodan returns the Shodan reverse-search plugin.

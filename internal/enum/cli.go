@@ -64,6 +64,7 @@ type Args struct {
 		Alterations  bool
 		BruteForcing bool
 		ListSources  bool
+		ListSessions bool
 		NoColor      bool
 		NoJoin       bool
 		NoRecursive  bool
@@ -128,7 +129,10 @@ func defineOptionFlags(fs *flag.FlagSet, args *Args) {
 	fs.BoolVar(&args.Help, "help", false, "Show the program usage message")
 	fs.BoolVar(&args.Options.Active, "active", false, "Attempt zone transfers and certificate name grabs")
 	fs.BoolVar(&args.Options.BruteForcing, "brute", false, "Execute brute forcing after searches")
-	fs.BoolVar(&args.Options.ListSources, "list", false, "Print the names of all available data sources")
+	fs.BoolVar(&args.Options.ListSessions, "list", false, "List the enumerations running on the engine (-engine, or "+
+		"the configuration's engine_api)")
+	fs.BoolVar(&args.Options.ListSources, "list-sources", false, "Print the names of all available data sources, "+
+		"and the credentials those that need them read")
 	fs.BoolVar(&args.Options.Alterations, "alts", false, "Enable generation of altered names")
 	fs.BoolVar(&args.Options.NoColor, "nocolor", false, "Disable colorized output")
 	fs.BoolVar(&args.Options.NoJoin, "no-join", false, "Start a new enumeration even when other engines on the "+
@@ -187,12 +191,7 @@ func CLIWorkflow(cmdName string, clArgs []string) {
 	}
 
 	// Create the client that will provide a connection to the engine
-	url := "http://127.0.0.1:4000"
-	if cfg.EngineAPI != nil && cfg.EngineAPI.URL != "" {
-		url = cfg.EngineAPI.URL
-	}
-
-	c, err := client.NewClient(url)
+	c, err := client.NewClient(engineURL(cfg))
 	if err != nil {
 		_, _ = afmt.R.Fprintf(color.Error, "Failed to create an Amass engine API client: %v\n", err)
 		os.Exit(1)

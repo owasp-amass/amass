@@ -51,9 +51,6 @@ func TestCatalogCoversTheConfig(t *testing.T) {
 		has("transformations." + name)
 	}
 	has("transformations." + config.DefaultTransformationKey)
-	for _, name := range yamlFields(reflect.TypeOf(config.DataSource{})) {
-		has("datasources." + name)
-	}
 	for _, name := range yamlFields(reflect.TypeOf(config.AISettings{})) {
 		if name != "documents" && name != "contributions" {
 			has("options.ai." + name)
@@ -68,8 +65,8 @@ func TestCatalogCoversTheConfig(t *testing.T) {
 
 	// Options are parsed from a map, not struct fields, so the documented
 	// keys are checked explicitly.
-	for _, key := range []string{"datasources", "database", "engine", "resolvers", "trusted_resolvers", "interface",
-		"active_route", "active_udp_route", "bruteforce", "alterations", "minimum_ttl",
+	for _, key := range []string{"database", "engine", "resolvers", "trusted_resolvers", "interface",
+		"active_route", "active_udp_route", "bruteforce", "alterations",
 		"probe_pace_ms", "probe_jitter_ms", "background_hold"} {
 		has("options." + key)
 	}
@@ -91,7 +88,7 @@ func TestCatalogLookupsAndSections(t *testing.T) {
 		t.Error("an unknown path should not resolve")
 	}
 
-	for _, want := range []string{"seed", "scope", "options", "transformations", "datasources", "ai"} {
+	for _, want := range []string{"seed", "scope", "options", "transformations", "ai"} {
 		if _, ok := c.Sections[want]; !ok {
 			t.Errorf("the catalog is missing the %q section", want)
 		}

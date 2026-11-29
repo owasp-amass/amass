@@ -47,6 +47,9 @@ func (be *binaryEdge) Name() string {
 	return be.name
 }
 
+// CredentialFields names the credentials the data source needs.
+func (be *binaryEdge) CredentialFields() []string { return []string{"apikey"} }
+
 func (be *binaryEdge) Start(r et.Registry) error {
 	be.log = r.Log().WithGroup("plugin").With("name", be.name)
 

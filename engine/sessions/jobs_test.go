@@ -31,7 +31,7 @@ func jobConfigFor(domain, apikey string) *config.Config {
 	cfg.Resolvers = []string{"192.0.2.53"}
 	cfg.GraphDBs = []*config.Database{{Primary: true, System: "postgres", Password: "db-secret"}}
 	cfg.DataSrcConfigs = &config.DataSourceConfig{Datasources: []*config.DataSource{
-		{Name: "Shodan", TTL: 1440, Creds: map[string]*config.Credentials{"a": {Apikey: apikey}}}}}
+		{Name: "Shodan", Creds: map[string]*config.Credentials{"a": {Apikey: apikey}}}}}
 	return cfg
 }
 
@@ -100,7 +100,7 @@ func TestJobConfigLeavesOutWhatEachWorkerBrings(t *testing.T) {
 		cfg.GraphDBs[0].Password != "db-secret" {
 		t.Errorf("merged: domains %v, resolvers %v", cfg.Scope.Domains, cfg.Resolvers)
 	}
-	if ds := cfg.GetDataSourceConfig("Shodan"); ds == nil || ds.TTL != 1440 || ds.Creds["a"].Apikey != "local-key" {
+	if ds := cfg.GetDataSourceConfig("Shodan"); ds == nil || ds.Creds["a"].Apikey != "local-key" {
 		t.Errorf("the merged data source: %+v", ds)
 	}
 	if scopeFingerprint(cfg) != scopeFingerprint(jobConfigFor("EXAMPLE.com", "")) ||

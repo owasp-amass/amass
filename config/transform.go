@@ -251,10 +251,10 @@ func (c *Config) CheckTransformations(from string, tos ...string) (*Matches, err
 	for _, v := range tos {
 		to := strings.ToLower(v)
 		if t, ok := named[to]; ok {
-			m := match{ttl: t.checkTTL(to, c), confidence: t.Confidence}
+			m := match{ttl: t.TTL, confidence: t.Confidence}
 			if all != nil {
 				if m.ttl == 0 {
-					m.ttl = all.checkTTL(to, c)
+					m.ttl = all.TTL
 				}
 				if m.confidence == 0 {
 					m.confidence = all.Confidence
@@ -262,7 +262,7 @@ func (c *Config) CheckTransformations(from string, tos ...string) (*Matches, err
 			}
 			results.to[to] = m
 		} else if all != nil && !excludes[to] {
-			results.to[to] = match{ttl: all.checkTTL(to, c), confidence: all.Confidence}
+			results.to[to] = match{ttl: all.TTL, confidence: all.Confidence}
 		}
 	}
 
@@ -272,19 +272,18 @@ func (c *Config) CheckTransformations(from string, tos ...string) (*Matches, err
 	return results, nil
 }
 
-// checkTTl checks the TTL value for the given 'To' type in the given Config.
-// if the 'To' is a data source, it will return the TTL value from the data source config.
-// otherwise, it will return the default TTL value from the transformation config.
-func (t *Transformation) checkTTL(to string, c *Config) int {
-	if c != nil {
-		if c.DataSrcConfigs != nil {
-			ds := c.GetDataSourceConfig(to)
-			if ds != nil && ds.TTL > 0 {
-				return ds.TTL
-			}
+// NamesTransformation reports whether the configuration sets a
+// transformation from an asset type to a plugin by its own key (FQDN->Shodan),
+// not only through the type's ->ALL. An opt-in data source runs only when the
+// configuration names it so.
+func (c *Config) NamesTransformation(from, to string) bool {
+	from, to = strings.ToLower(from), strings.ToLower(to)
+	for _, t := range c.Transformations {
+		if t != nil && t.From == from && t.To == to {
+			return true
 		}
 	}
-	return t.TTL
+	return false
 }
 
 // IsMatch checks if a valid transformation to the given 'To' type is present.

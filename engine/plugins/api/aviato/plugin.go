@@ -34,6 +34,9 @@ func (a *aviato) Name() string {
 	return a.name
 }
 
+// CredentialFields names the credentials the data source needs.
+func (a *aviato) CredentialFields() []string { return []string{"apikey"} }
+
 func (a *aviato) Start(r et.Registry) error {
 	a.log = r.Log().WithGroup("plugin").With("name", a.name)
 

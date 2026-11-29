@@ -21,7 +21,7 @@ import (
 // Field describes one configuration setting.
 type Field struct {
 	// Section is the catalog section the field belongs to (seed, scope,
-	// options, transformations, datasources or ai).
+	// options, transformations or ai).
 	Section string `json:"section"`
 	// Type is a short, human description of the value's shape.
 	Type string `json:"type"`

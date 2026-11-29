@@ -5,8 +5,8 @@
 // Package secrets keeps the credentials the tools sharing an Asset Database
 // use, such as data source API keys, encrypted in the database under a
 // master key every engine and tool is given, and resolves a session's
-// credentials through a chain of providers: the datasources file, the
-// environment, then the database.
+// credentials through a chain of providers: the environment, then the
+// database.
 package secrets
 
 import (

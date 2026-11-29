@@ -98,8 +98,8 @@ func TestRecordWritesBreachProperties(t *testing.T) {
 	assert.Contains(t, breaches["LinkedIn"].DataClasses, "Passwords")
 }
 
-// TestCredentialOptIn checks a source is skipped unless the operator enabled
-// it, and a keyed source needs a key.
+// TestCredentialOptIn checks a keyless source is skipped unless the
+// configuration names its transformation, and a keyed source needs a key.
 func TestCredentialOptIn(t *testing.T) {
 	sess := plugintest.NewSession(t)
 	p := testPlugin()
@@ -107,20 +107,25 @@ func TestCredentialOptIn(t *testing.T) {
 	free, _ := breachsources.SourceByKey("xposedornot")
 	keyed, _ := breachsources.SourceByKey("hibp")
 
-	// Nothing configured: the free source is skipped.
+	// Nothing configured, or only ->ALL: the free source is skipped.
+	sess.TTL(60)
 	if _, ok := p.credential(sess, free); ok {
-		t.Error("a source with no data-source config should be skipped")
+		t.Error("a keyless source the configuration does not name should be skipped")
 	}
 
-	// Operator enables the free source and the keyed one, the keyed one
-	// without a key.
+	// The configuration names the free source's transformation.
+	tr := &config.Transformation{}
+	_ = tr.Split("Identifier->" + free.Plugin)
+	sess.Config().Transformations["Identifier->"+free.Plugin] = tr
+	if _, ok := p.credential(sess, free); !ok {
+		t.Error("a named keyless source should run")
+	}
+
+	// The keyed source without a key is skipped.
 	sess.Config().DataSrcConfigs = &config.DataSourceConfig{Datasources: []*config.DataSource{
 		{Name: free.Plugin},
 		{Name: keyed.Plugin},
 	}}
-	if _, ok := p.credential(sess, free); !ok {
-		t.Error("an enabled free source should run")
-	}
 	if _, ok := p.credential(sess, keyed); ok {
 		t.Error("a keyed source without a key should be skipped")
 	}

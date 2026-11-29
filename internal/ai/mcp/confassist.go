@@ -52,8 +52,8 @@ func describeConfigCapability(configFile string) capability {
 				"credentials masked) and a commented template to start a new file from. Pass section to narrow it.",
 			InputSchema: map[string]any{"type": "object", "additionalProperties": false,
 				"properties": map[string]any{"section": map[string]any{"type": "string",
-					"description": "Limit the fields to one section: seed, scope, options, transformations, " +
-						"datasources or ai"}}},
+					"description": "Limit the fields to one section: seed, scope, options, transformations " +
+						"or ai"}}},
 			Annotations: &mcp.ToolAnnotations{Title: "Describe the Amass configuration", ReadOnlyHint: true,
 				IdempotentHint: true, OpenWorldHint: boolPtr(false)}},
 		handle: func(_ context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {

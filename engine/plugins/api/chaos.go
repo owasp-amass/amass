@@ -46,6 +46,9 @@ func (c *chaos) Name() string {
 	return c.name
 }
 
+// CredentialFields names the credentials the data source needs.
+func (c *chaos) CredentialFields() []string { return []string{"apikey"} }
+
 func (c *chaos) Start(r et.Registry) error {
 	c.log = r.Log().WithGroup("plugin").With("name", c.name)
 

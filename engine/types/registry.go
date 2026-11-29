@@ -20,6 +20,16 @@ type Plugin interface {
 	Stop()
 }
 
+// CredentialedPlugin is a plugin whose data source needs credentials. It
+// names the credential fields it reads (apikey, secret, username, password),
+// so the engine's tools can list the sources that need keys and ask for
+// exactly those fields. The credentials come from the environment and the
+// Asset Database's encrypted store, never from a configuration file.
+type CredentialedPlugin interface {
+	Plugin
+	CredentialFields() []string
+}
+
 type Handler struct {
 	Plugin       Plugin
 	Name         string

@@ -346,8 +346,9 @@ For an email identifier, the lens also reports the known data **breaches** it
 appears in — the breach names, with a count of exposed identifiers — when the
 breach-exposure collector has recorded them. That collector queries defensive
 breach-notification sources, one plugin per source (`XposedOrNot`, free and
-keyless; `HaveIBeenPwned`, with a key), is opt-in per source through the
-data-source configuration (a `datasources.yaml` entry under the plugin's name), and records **metadata only** — which breach, when, and the
+keyless; `HaveIBeenPwned`, with a key), is opt-in per source (`XposedOrNot`
+runs only when a transformation names it, `Identifier->XposedOrNot`, and
+`HaveIBeenPwned` only with its key), and records **metadata only** — which breach, when, and the
 categories of data exposed — never a leaked secret.
 
 ## Accounts

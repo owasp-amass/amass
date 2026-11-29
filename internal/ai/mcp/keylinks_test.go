@@ -9,7 +9,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"os"
 	"strings"
 	"testing"
 
@@ -18,10 +17,7 @@ import (
 
 func TestDataSourceKeyLinkToTheStore(t *testing.T) {
 	fx := newOperatorFixture(t)
-	enc, _ := secrets.NewKey()
-	key, _ := secrets.ParseKey(enc)
-	store := secrets.Open(&secrets.FakeDB{}, key)
-	fx.op.Secrets, fx.op.KeyLinks.Store = store, store
+	store := fx.store
 	cs := connect(t, fx.url, operatorToken, nil)
 
 	text, isErr := call(t, cs, ToolDataSourceKey, map[string]any{"source": "Shodan"})
@@ -40,8 +36,8 @@ func TestDataSourceKeyLinkToTheStore(t *testing.T) {
 	form, _ := io.ReadAll(page.Body)
 	_ = page.Body.Close()
 	if !strings.Contains(string(form), "stored encrypted in the Amass database") ||
-		strings.Contains(string(form), "Account label") {
-		t.Errorf("the form does not say the key goes to the database:\n%s", form)
+		!strings.Contains(string(form), `name="apikey"`) || strings.Contains(string(form), `name="secret"`) {
+		t.Errorf("the form does not ask for Shodan's API key alone, stored in the database:\n%s", form)
 	}
 
 	resp, err := http.PostForm(link.URL, url.Values{"apikey": {"sk-test-123"}, "account": {"account"}})
@@ -54,12 +50,9 @@ func TestDataSourceKeyLinkToTheStore(t *testing.T) {
 		t.Fatalf("post = %d %s", resp.StatusCode, body)
 	}
 
-	// the key went to the store, not the datasources file
+	// the key went to the store
 	if values, _, _ := store.Values(); values["Shodan"]["apikey"] != "sk-test-123" {
 		t.Fatalf("store = %v", values)
-	}
-	if data, _ := os.ReadFile(fx.sources); strings.Contains(string(data), "sk-test-123") {
-		t.Fatalf("the key was written to the datasources file:\n%s", data)
 	}
 
 	text, _ = call(t, cs, ToolDataSources, map[string]any{})
@@ -70,5 +63,17 @@ func TestDataSourceKeyLinkToTheStore(t *testing.T) {
 	if err := json.Unmarshal([]byte(text), &st); err != nil || len(st.Configured) != 1 ||
 		st.From["Shodan"] != secrets.FromDatabase {
 		t.Fatalf("data sources = %s", text)
+	}
+}
+
+// A link is issued only for a data source that needs credentials, and only
+// with the secrets store.
+func TestKeyLinkRefusals(t *testing.T) {
+	k := &KeyLinks{BaseURL: "http://127.0.0.1:1", Keyed: map[string][]string{"Shodan": {"apikey"}}}
+	if _, _, err := k.New("Keybase"); err == nil {
+		t.Error("a link was issued for a keyless source")
+	}
+	if _, _, err := k.New("shodan"); err == nil {
+		t.Error("a link was issued without a secrets store")
 	}
 }

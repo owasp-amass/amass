@@ -162,6 +162,19 @@ func init() {
 	pluginNewFuncs = append(pluginNewFuncs, reputation.Plugins()...)
 }
 
+// KeyedSources returns the data sources that need credentials, by plugin
+// name, with the credential fields each reads (et.CredentialedPlugin). The
+// plugins are created but not started.
+func KeyedSources() map[string][]string {
+	out := map[string][]string{}
+	for _, f := range pluginNewFuncs {
+		if p, ok := f().(et.CredentialedPlugin); ok && len(p.CredentialFields()) > 0 {
+			out[p.Name()] = p.CredentialFields()
+		}
+	}
+	return out
+}
+
 // PluginNames returns the names of the engine's plugins, which include its
 // data sources, sorted without regard to case. The plugins are created but
 // not started.

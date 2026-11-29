@@ -47,6 +47,9 @@ func (z *zetalytics) Name() string {
 	return z.name
 }
 
+// CredentialFields names the credentials the data source needs.
+func (z *zetalytics) CredentialFields() []string { return []string{"apikey"} }
+
 func (z *zetalytics) Start(r et.Registry) error {
 	z.log = r.Log().WithGroup("plugin").With("name", z.name)
 

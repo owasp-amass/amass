@@ -338,8 +338,9 @@ func (s *Session) TTL(minutes int) {
 // wrapper that counts calls.
 func (s *Session) WrapDB(wrap func(repository.Repository) repository.Repository) { s.db = wrap(s.db) }
 
-// APIKeys configures the data source with the API keys, as an operator's
-// datasources file would, so plugin code that reads its keys finds them.
+// APIKeys gives the data source the API keys, as the environment or the
+// secrets store would when a session starts, so plugin code that reads its
+// keys finds them.
 func (s *Session) APIKeys(source string, keys ...string) {
 	creds := map[string]*config.Credentials{}
 	for i, k := range keys {

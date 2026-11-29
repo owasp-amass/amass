@@ -148,9 +148,9 @@ func TestFillPrecedence(t *testing.T) {
 	_ = s.Put("VirusTotal", "apikey", "from-store", "tester")
 
 	cfg := config.NewConfig()
-	cfg.DataSrcConfigs = &config.DataSourceConfig{GlobalOptions: map[string]int{"minimum_ttl": 1440},
+	cfg.DataSrcConfigs = &config.DataSourceConfig{
 		Datasources: []*config.DataSource{
-			{Name: "Shodan", Creds: map[string]*config.Credentials{"mine": {Apikey: "from-file"}}},
+			{Name: "Shodan", Creds: map[string]*config.Credentials{"mine": {Apikey: "from-config"}}},
 			{Name: "Censys"},
 		}}
 	environ := []string{"AMASS_SECRET_CENSYS_APIKEY=from-env", "AMASS_SECRET_CENSYS_TOKEN=ignored",
@@ -165,8 +165,8 @@ func TestFillPrecedence(t *testing.T) {
 	}
 
 	get := func(name string) *config.Credentials { return cfg.DataSrcConfigs.GetCredentials(name) }
-	if c := get("Shodan"); c.Apikey != "from-file" {
-		t.Fatalf("the file lost to %q", c.Apikey)
+	if c := get("Shodan"); c.Apikey != "from-config" {
+		t.Fatalf("the session's own credentials lost to %q", c.Apikey)
 	}
 	if c := get("Censys"); c.Apikey != "from-env" {
 		t.Fatalf("Censys has %q, want the environment's", c.Apikey)
@@ -174,7 +174,7 @@ func TestFillPrecedence(t *testing.T) {
 	if c := get("VirusTotal"); c == nil || c.Apikey != "from-store" {
 		t.Fatalf("VirusTotal has %+v, want the store's", c)
 	}
-	if ds := cfg.GetDataSourceConfig("netlas"); ds == nil || ds.TTL != 1440 || ds.Creds[account].Apikey != "from-env" {
+	if ds := cfg.GetDataSourceConfig("netlas"); ds == nil || ds.Creds[account].Apikey != "from-env" {
 		t.Fatalf("netlas = %+v", ds)
 	}
 

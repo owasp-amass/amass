@@ -24,10 +24,11 @@ const searchURL = "https://fofa.info/api/v1/search/all"
 // Source is the FOFA reverse search: an account email (the username) and an
 // API key in the query string, with the query base-64 encoded.
 var Source = support.OriginSource{
-	Name:    "FOFA",
-	Query:   reversesearch.FofaQueryBase64,
-	Request: request,
-	Parse:   reversesearch.ParseFofa,
+	Name:        "FOFA",
+	Query:       reversesearch.FofaQueryBase64,
+	Request:     request,
+	Credentials: []string{"username", "apikey"},
+	Parse:       reversesearch.ParseFofa,
 }
 
 // NewFOFA returns the FOFA reverse-search plugin.

@@ -26,10 +26,11 @@ const searchURL = "https://search.censys.io/api/v2/hosts/search"
 // Source is the Censys reverse search: an API ID (the username) and secret,
 // sent as basic authentication.
 var Source = support.OriginSource{
-	Name:    "Censys",
-	Query:   reversesearch.CensysQuery,
-	Request: request,
-	Parse:   reversesearch.ParseCensys,
+	Name:        "Censys",
+	Query:       reversesearch.CensysQuery,
+	Request:     request,
+	Credentials: []string{"username", "secret"},
+	Parse:       reversesearch.ParseCensys,
 }
 
 // NewCensys returns the Censys reverse-search plugin.

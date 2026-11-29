@@ -6,16 +6,16 @@ package config
 
 import (
 	"fmt"
-	"os"
 	"strings"
-
-	"gopkg.in/yaml.v3"
+	"unicode"
 )
 
-// DataSource contains the configurations specific to a data source.
+// DataSource holds a data source's credentials for a session. They are not
+// read from any file: the engine fills them from the environment and the
+// Asset Database's encrypted store (internal/secrets) when a session starts.
+// A data source's TTL is its transformation's (FQDN->Shodan: {ttl: …}).
 type DataSource struct {
 	Name  string                  `yaml:"name,omitempty" json:"name,omitempty"`
-	TTL   int                     `yaml:"ttl,omitempty" json:"ttl,omitempty"`
 	Creds map[string]*Credentials `yaml:"creds,omitempty" json:"creds,omitempty"`
 }
 
@@ -28,30 +28,38 @@ type Credentials struct {
 	Secret   string `yaml:"secret,omitempty" json:"secret,omitempty"`
 }
 
-// DataSourceConfig contains the configuration for multiple data sources.
+// DataSourceConfig holds the credentials of the session's data sources.
 type DataSourceConfig struct {
-	Datasources   []*DataSource  `yaml:"datasources,omitempty" json:"datasources,omitempty"`
-	GlobalOptions map[string]int `yaml:"global_options,omitempty" json:"global_options,omitempty"`
+	Datasources []*DataSource `yaml:"datasources,omitempty" json:"datasources,omitempty"`
 }
 
-// GetDataSourceConfig returns the DataSourceConfig associated with the data source name argument.
+// GetDataSourceConfig returns the credentials of the named data source.
+// Names match without regard to case or punctuation, as the environment
+// spells them (Docker-Hub-Users is AMASS_SECRET_DOCKER_HUB_USERS_…).
 func (c *Config) GetDataSourceConfig(source string) *DataSource {
 	c.Lock()
 	defer c.Unlock()
 
-	key := strings.ToLower(strings.TrimSpace(source))
+	key := sourceKey(source)
 	if key == "" || c.DataSrcConfigs == nil {
 		return nil
 	}
-
-	var dsc *DataSource
 	for _, src := range c.DataSrcConfigs.Datasources {
-		if strings.ToLower(src.Name) == key {
-			dsc = src
-			break
+		if src != nil && sourceKey(src.Name) == key {
+			return src
 		}
 	}
-	return dsc
+	return nil
+}
+
+// sourceKey is a data source's name in lower case, letters and digits only.
+func sourceKey(name string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			return unicode.ToLower(r)
+		}
+		return -1
+	}, name)
 }
 
 // AddCredentials adds the Credentials provided to the configuration.
@@ -82,71 +90,4 @@ func (dsc *DataSourceConfig) GetCredentials(dsName string) *Credentials {
 		}
 	}
 	return nil
-}
-
-func (c *Config) loadDataSourceSettings(cfg *Config) error {
-	// Retrieve the datasources file path from the options
-	pathInterface, ok := c.Options["datasources"]
-	if !ok {
-		// "datasources" not found in options, so nothing to do here.
-		return nil
-	}
-
-	path, ok := pathInterface.(string)
-	if !ok {
-		return fmt.Errorf("datasources option is not a string")
-	}
-	// Construct the absolute path by joining the current working directory and the relative path
-	absPath, err := c.AbsPathFromConfigDir(path)
-	if err != nil {
-		return fmt.Errorf("failed to get absolute path: %v", err)
-	}
-	// Load the datasources YAML file
-	data, err := os.ReadFile(absPath)
-	if err != nil {
-		return fmt.Errorf("error reading datasources file: %v", err)
-	}
-	// Unmarshal the YAML data into a DataSourceConfig
-	var dsConfig DataSourceConfig
-	err = yaml.Unmarshal(data, &dsConfig)
-	if err != nil {
-		return fmt.Errorf("error unmarshalling datasources YAML: %v", err)
-	}
-
-	dsConfig.MapNames()
-	// Assign the unmarshalled DataSourceConfig to the Config struct
-	c.DataSrcConfigs = &dsConfig
-	c.DataSrcConfigs.ttlCheck()
-	return nil
-}
-
-func (dsc *DataSourceConfig) ttlCheck() {
-	// The global minimum TTL is already loaded during the YAML unmarshalling process
-	for _, ds := range dsc.Datasources {
-		// Ensure the TTL is not less than the global minimum
-		if dsc.GlobalOptions != nil {
-			if minTTL, ok := dsc.GlobalOptions["minimum_ttl"]; ok && minTTL > ds.TTL {
-				ds.TTL = dsc.GlobalOptions["minimum_ttl"]
-			}
-		} else {
-			break
-		}
-	}
-}
-
-// MapNames assigns the name of the DataSource to each associated Credential's Name field.
-// This is especially useful after unmarshalling data where the relationship between a DataSource and its
-// credentials may not have been explicitly set in the source data.
-func (dsc *DataSourceConfig) MapNames() {
-	// Assign the DataSource name to each Credential's Name field in the Datasource
-	for _, src := range dsc.Datasources {
-		if src.Creds == nil {
-			src.Creds = make(map[string]*Credentials)
-		}
-
-		for accountName, creds := range src.Creds {
-			creds.Name = src.Name
-			src.Creds[accountName] = creds
-		}
-	}
 }
