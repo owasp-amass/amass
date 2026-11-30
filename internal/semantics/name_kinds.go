@@ -24,7 +24,8 @@ const (
 	// NameKindUncertain: the evidence does not settle it; only the raw name
 	// is kept until a model or a person decides.
 	NameKindUncertain NameKind = "uncertain"
-	// NameKindRole: a job or a mailbox ("Domain Administrator"), not anyone.
+	// NameKindRole: a job or a mailbox ("Domain Administrator"), or text that
+	// is not a name at all (garbled metadata): not anyone.
 	NameKindRole NameKind = "role"
 )
 
@@ -80,7 +81,8 @@ var loadNameKinds = sync.OnceValue(func() nameKindWords {
 func RoleWord(word string) bool { return loadNameKinds().roles[strings.ToLower(word)] }
 
 // NameKindOf decides what a raw name found in a person's field names, and
-// gives the reasons (name_kinds.json). A role word makes it a role. Clear
+// gives the reasons (name_kinds.json). A role word, or text that is not
+// readable as a name (readableName), makes it a role. Clear
 // organization evidence (a legal form, an institution word, a governance
 // prefix, the record's own organization naming it, an organization stored
 // under it) makes it an organization, unless there is also clear person
@@ -92,6 +94,9 @@ func NameKindOf(raw string, c NameClues) (NameKind, []string) {
 	words := nameWords(raw)
 	if len(words) == 0 {
 		return NameKindUncertain, []string{"no name"}
+	}
+	if !readableName(raw) {
+		return NameKindRole, []string{"it is not readable text"}
 	}
 
 	w := loadNameKinds()
@@ -211,6 +216,24 @@ func SpellsName(handle, first, last string) bool {
 		return true
 	}
 	return false
+}
+
+// readableName reports whether raw can be a name: no control or replacement
+// characters, and letters for at least half of what is not a space. Metadata
+// read with the wrong encoding, or encrypted, gives neither ("o{të…").
+func readableName(raw string) bool {
+	var letters, others int
+	for _, r := range raw {
+		switch {
+		case unicode.IsControl(r) || r == unicode.ReplacementChar:
+			return false
+		case unicode.IsLetter(r):
+			letters++
+		case !unicode.IsSpace(r):
+			others++
+		}
+	}
+	return letters >= others
 }
 
 func lettersOnly(s string) string {

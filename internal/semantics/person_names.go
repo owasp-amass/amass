@@ -5,6 +5,7 @@
 package semantics
 
 import (
+	"regexp"
 	"strings"
 
 	fnparser "github.com/caffix/fullname_parser"
@@ -19,8 +20,11 @@ type PersonName struct {
 // ParsePersonName splits a raw name as a person's, and reports false when
 // it does not split into a given name and a family name (a single word, or
 // what the parser cannot place). The full name is written title, given,
-// middle and family name, then the suffix after a comma.
+// middle and family name, then the suffix after a comma. A family name
+// written first with no space after its comma ("Doe,Jane", as directories
+// export it) is read as "Doe, Jane".
 func ParsePersonName(raw string) (PersonName, bool) {
+	raw = tightCommaRe.ReplaceAllString(strings.TrimSpace(raw), ", $1")
 	if raw == "" || len(strings.Split(raw, " ")) == 1 {
 		return PersonName{}, false
 	}
@@ -45,3 +49,6 @@ func ParsePersonName(raw string) (PersonName, bool) {
 
 	return PersonName{Full: full, First: name.First, Middle: name.Middle, Last: name.Last}, true
 }
+
+// tightCommaRe finds a comma with no space after it.
+var tightCommaRe = regexp.MustCompile(`,(\S)`)

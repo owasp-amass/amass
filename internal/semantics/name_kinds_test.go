@@ -58,3 +58,24 @@ func TestSpellsName(t *testing.T) {
 		t.Error("an initial is a letter, not a byte")
 	}
 }
+
+func TestUnreadableNamesAreNoOne(t *testing.T) {
+	for _, raw := range []string{"o{\u0085të\u0080âÅ\u008bÆ\u0089Ú", "íx¢nª¸\u0098\u0098+Òbbc", "#$%& 12!"} {
+		if kind, _ := NameKindOf(raw, NameClues{}); kind != NameKindRole {
+			t.Errorf("%q is %s, want role (no one)", raw, kind)
+		}
+	}
+	if kind, _ := NameKindOf("José Núñez", NameClues{First: "José", Last: "Núñez"}); kind != NameKindPerson {
+		t.Errorf("an accented name is %s", kind)
+	}
+}
+
+func TestParsePersonNameTightComma(t *testing.T) {
+	name, ok := ParsePersonName("Doe,Jane")
+	if !ok || name.First != "Jane" || name.Last != "Doe" {
+		t.Errorf("Doe,Jane parsed as %+v (%v)", name, ok)
+	}
+	if _, ok := ParsePersonName("Doe"); ok {
+		t.Error("a single word parsed as a name")
+	}
+}
