@@ -14,7 +14,9 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/support/org"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
+	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
+	oamgen "github.com/owasp-amass/open-asset-model/general"
 )
 
 // grant is one award normalized across the three APIs before it is stored.
@@ -67,4 +69,29 @@ func (h *source) store(e *et.Event, orgent *dbt.Entity, g *grant) *dbt.Entity {
 		org.DispatchTransfers(e, fundent)
 	}
 	return fundent
+}
+
+// storeMatched stores the grants whose recipient is the organization's name,
+// once each, and records the recipient's identifiers when the matched grants
+// agree on them (org.StoreMajorityIdentifier). A Unique Entity ID stored is
+// dispatched, so awards made under it are searched by the ID: a campus's
+// awards can be registered under a university system's legal name, and its
+// own name reaches only sources that list it by that name.
+func (h *source) storeMatched(e *et.Event, orgent *dbt.Entity, name string, grants []grant) {
+	var ueis, duns []string
+	seen := map[string]bool{}
+	for i := range grants {
+		g := &grants[i]
+		if !semantics.SameOrgName(name, g.recipient) || seen[g.id] {
+			continue
+		}
+		seen[g.id] = true
+		ueis, duns = append(ueis, g.uei), append(duns, g.duns)
+		h.store(e, orgent, g)
+	}
+
+	if ident := org.StoreMajorityIdentifier(e.Session, orgent, org.UEIIdentifier, ueis, h.src); ident != nil {
+		org.DispatchIdentifier(e, ident)
+	}
+	org.StoreMajorityIdentifier(e.Session, orgent, oamgen.DUNSNumer, duns, h.src)
 }

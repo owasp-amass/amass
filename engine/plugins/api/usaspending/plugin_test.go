@@ -117,6 +117,9 @@ func TestAwardsStoresTheOrganizationsAwards(t *testing.T) {
 	ctx := context.Background()
 	for _, ev := range d.Events() {
 		f := ev.Entity
+		if _, ok := f.Asset.(*oamfin.FundsTransfer); !ok {
+			continue
+		}
 		if recv, err := sess.DB().OutgoingEdges(ctx, f, time.Time{}, "recipient"); err != nil || len(recv) != 1 {
 			t.Errorf("recipient edges of %v = %v, %v", f.Asset, recv, err)
 		}
@@ -195,5 +198,31 @@ func TestAwardsStoreTheRecipientsUEI(t *testing.T) {
 	}
 	if !slices.Equal(ueis, []string{"ACMEUEI12345"}) {
 		t.Errorf("UEIs = %v, want ACMEUEI12345", ueis)
+	}
+}
+
+// The UEI the name search stored is dispatched, and its own search waits a
+// TTL, since its awards were just read.
+func TestAwardsDispatchTheStoredUEI(t *testing.T) {
+	u, sess := newTestUSASpending(t)
+	u.ueis = &ueiAwards{name: u.ueiSource().Name, plugin: u}
+	orgent := sess.Asset(t, &oamorg.Organization{ID: "acme:test", Name: semantics.OrgNameKey("Acme Widgets, Inc.")})
+	sess.Scope().Add(orgent.Asset)
+
+	d := &plugintest.Dispatcher{}
+	if err := u.awards.check(&et.Event{Entity: orgent, Session: sess, Dispatcher: d}); err != nil {
+		t.Fatal(err)
+	}
+	idents := identifierEvents(d)
+	if len(idents) != 1 || idents[0].Asset.(*oamgen.Identifier).ID != "ACMEUEI12345" {
+		t.Fatalf("dispatched identifiers = %v", idents)
+	}
+
+	sent := len(sess.Web().Requests())
+	if err := u.ueis.check(&et.Event{Entity: idents[0], Session: sess, Dispatcher: &plugintest.Dispatcher{}}); err != nil {
+		t.Fatal(err)
+	}
+	if len(sess.Web().Requests()) != sent {
+		t.Error("the UEI was searched again right after the name search read its awards")
 	}
 }

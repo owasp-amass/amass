@@ -10,7 +10,9 @@
 // The source is keyless and runs by default, no setup required. A run against a
 // non-US organization — which USAspending cannot match — simply stores nothing,
 // as does a US organization with no federal awards; requests are rate-limited
-// and follow the TTL cadence. This is one regional funder source among many;
+// and follow the TTL cadence. Awards are also searched by any Unique Entity ID
+// an organization holds, since a campus can receive awards under a university
+// system's legal name. This is one regional funder source among many;
 // others write the same FundsTransfer shape (see
 // claude/government-funding-sources-spec.md).
 package usaspending
@@ -32,9 +34,15 @@ type usaspending struct {
 	source *et.Source
 	log    *slog.Logger
 	awards *awards
+	ueis   *ueiAwards
 }
 
 type awards struct {
+	name   string
+	plugin *usaspending
+}
+
+type ueiAwards struct {
 	name   string
 	plugin *usaspending
 }
@@ -77,8 +85,32 @@ func (u *usaspending) Start(r et.Registry) error {
 		return err
 	}
 
+	u.ueis = &ueiAwards{name: u.ueiSource().Name, plugin: u}
+	if err := r.RegisterHandler(&et.Handler{
+		Plugin:       u,
+		Name:         u.ueis.name,
+		Position:     42,
+		Exclusive:    false,
+		MaxInstances: support.MinHandlerInstances,
+		Transforms: []string{
+			string(oam.FundsTransfer),
+			string(oam.Account),
+			string(oam.Organization),
+		},
+		EventType: oam.Identifier,
+		Callback:  u.ueis.check,
+	}); err != nil {
+		return err
+	}
+
 	u.log.Info("Plugin started")
 	return nil
 }
 
 func (u *usaspending) Stop() { u.log.Info("Plugin stopped") }
+
+// ueiSource is the source the search by Unique Entity ID marks an Identifier
+// monitored with.
+func (u *usaspending) ueiSource() *et.Source {
+	return &et.Source{Name: u.name + "-UEI-Handler", Confidence: u.source.Confidence}
+}

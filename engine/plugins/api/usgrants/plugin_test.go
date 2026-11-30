@@ -13,8 +13,10 @@ import (
 	"time"
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
+	"github.com/owasp-amass/amass/v5/engine/plugins/support/org"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	oamfin "github.com/owasp-amass/open-asset-model/financial"
+	oamgen "github.com/owasp-amass/open-asset-model/general"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
 	"golang.org/x/time/rate"
 )
@@ -107,6 +109,54 @@ func TestGrantSourcesStoreTheOrganizationsGrants(t *testing.T) {
 			}
 			if reqs := sess.Web().Requests(); len(reqs) != 1 {
 				t.Errorf("requests = %v", reqs)
+			}
+		})
+	}
+}
+
+// The UEI a grant database lists for the organization's own name is stored
+// as the organization's identifier, when the matched grants agree on it, and
+// dispatched, so the awards made under it are searched by it: a campus's own
+// name reaches the grant databases, though its federal awards carry its
+// university system's legal name.
+func TestGrantSourcesStoreTheRecipientsUEI(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	sess.TTL(60)
+	sess.Web().Reply("POST api.reporter.nih.gov/v2/projects/search", http.StatusOK, `{"results":[
+	  {"project_num":"R01-1","award_amount":1000,"organization":{"org_name":"EXAMPLE STATE COLLEGE",
+	   "primary_uei":"campusuei001","primary_duns":"000000001"},"fiscal_year":2023},
+	  {"project_num":"R01-2","award_amount":2000,"organization":{"org_name":"EXAMPLE STATE COLLEGE",
+	   "primary_uei":"CAMPUSUEI001","primary_duns":"000000001"},"fiscal_year":2024},
+	  {"project_num":"R01-3","award_amount":3000,"organization":{"org_name":"EXAMPLE STATE UNIVERSITY",
+	   "primary_uei":"OTHERUEI0001"},"fiscal_year":2024}
+	]}`)
+	sess.Web().Reply("GET api.nsf.gov/services/v1/awards.json", http.StatusOK, `{"response":{"award":[
+	  {"id":"9","awardee":"EXAMPLE STATE RESEARCH FOUNDATION","awardeeName":"Example State College",
+	   "ueiNumber":"CAMPUSUEI001","fundsObligatedAmt":"500","date":"03/01/2023"}
+	]}}`)
+
+	for _, h := range []*source{NewNIH().(*source), NewNSF().(*source)} {
+		t.Run(h.name, func(t *testing.T) {
+			h.rlimit = rate.NewLimiter(rate.Inf, 1)
+			orgent := sess.Asset(t, &oamorg.Organization{ID: "campus:" + h.name, Name: "example state college"})
+			sess.Scope().Add(orgent.Asset)
+			d := &plugintest.Dispatcher{}
+			if err := h.check(&et.Event{Entity: orgent, Session: sess, Dispatcher: d}); err != nil {
+				t.Fatal(err)
+			}
+
+			ueis := org.OrgIdentifiers(sess, orgent, org.UEIIdentifier)
+			if len(ueis) != 1 || ueis[0].Asset.(*oamgen.Identifier).ID != "CAMPUSUEI001" {
+				t.Fatalf("UEIs = %v", ueis)
+			}
+			var dispatched bool
+			for _, ev := range d.Events() {
+				if ev.Entity.ID == ueis[0].ID {
+					dispatched = true
+				}
+			}
+			if !dispatched {
+				t.Errorf("the UEI was not dispatched: %v", d.Names())
 			}
 		})
 	}

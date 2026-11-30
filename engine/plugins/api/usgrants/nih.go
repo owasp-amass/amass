@@ -12,7 +12,6 @@ import (
 	"strconv"
 
 	et "github.com/owasp-amass/amass/v5/engine/types"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
 )
 
@@ -28,7 +27,9 @@ type nihResponse struct {
 			TotalCost float64 `json:"total_cost"`
 		} `json:"agency_ic_fundings"`
 		Organization struct {
-			OrgName string `json:"org_name"`
+			OrgName     string `json:"org_name"`
+			PrimaryUEI  string `json:"primary_uei"`
+			PrimaryDUNS string `json:"primary_duns"`
 		} `json:"organization"`
 		AgencyIcAdmin struct {
 			Name string `json:"name"`
@@ -67,6 +68,8 @@ func parseNIH(body []byte) ([]grant, error) {
 			date:      date,
 			agency:    cmp.Or(p.AgencyIcAdmin.Name, "National Institutes of Health"),
 			recipient: p.Organization.OrgName,
+			uei:       p.Organization.PrimaryUEI,
+			duns:      p.Organization.PrimaryDUNS,
 		})
 	}
 	return out, nil
@@ -100,13 +103,5 @@ func queryNIH(h *source, e *et.Event, orgent *dbt.Entity, name string) {
 		return
 	}
 
-	seen := map[string]bool{}
-	for i := range grants {
-		g := &grants[i]
-		if !semantics.SameOrgName(name, g.recipient) || seen[g.id] {
-			continue
-		}
-		seen[g.id] = true
-		h.store(e, orgent, g)
-	}
+	h.storeMatched(e, orgent, name, grants)
 }

@@ -13,7 +13,6 @@ import (
 	"strings"
 
 	et "github.com/owasp-amass/amass/v5/engine/types"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
 )
 
@@ -24,6 +23,7 @@ type nsfResponse struct {
 		Award []struct {
 			ID                string `json:"id"`
 			AwardeeName       string `json:"awardeeName"`
+			UEI               string `json:"ueiNumber"`
 			FundsObligatedAmt string `json:"fundsObligatedAmt"`
 			Agency            string `json:"agency"`
 			Date              string `json:"date"`
@@ -46,14 +46,15 @@ func parseNSF(body []byte) ([]grant, error) {
 			date:      a.Date,
 			agency:    "National Science Foundation",
 			recipient: a.AwardeeName,
+			uei:       a.UEI,
 		})
 	}
 	return out, nil
 }
 
 func queryNSF(h *source, e *et.Event, orgent *dbt.Entity, name string) {
-	u := "https://api.nsf.gov/services/v1/awards.json?printFields=id,awardeeName,fundsObligatedAmt,agency,date&awardeeName=" +
-		url.QueryEscape(`"`+name+`"`)
+	u := "https://api.nsf.gov/services/v1/awards.json" +
+		"?printFields=id,awardeeName,ueiNumber,fundsObligatedAmt,agency,date&awardeeName=" + url.QueryEscape(`"`+name+`"`)
 
 	body, err := h.get(e, u)
 	if err != nil {
@@ -68,13 +69,5 @@ func queryNSF(h *source, e *et.Event, orgent *dbt.Entity, name string) {
 		return
 	}
 
-	seen := map[string]bool{}
-	for i := range grants {
-		g := &grants[i]
-		if !semantics.SameOrgName(name, g.recipient) || seen[g.id] {
-			continue
-		}
-		seen[g.id] = true
-		h.store(e, orgent, g)
-	}
+	h.storeMatched(e, orgent, name, grants)
 }

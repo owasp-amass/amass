@@ -20,6 +20,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
+	oamgen "github.com/owasp-amass/open-asset-model/general"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
 )
 
@@ -117,48 +118,72 @@ func (h *awards) check(e *et.Event) error {
 	return nil
 }
 
+// query searches the awards made to the organization by its name. An
+// organization with a known Unique Entity ID receives only the awards made
+// under it, whatever recipient name they carry; otherwise a row must carry
+// the organization's name, and the UEI the matched rows agree on is stored
+// and dispatched, with the recipient's parent.
 func (h *awards) query(e *et.Event, orgent *dbt.Entity, name string) []*dbt.Entity {
-	var fundents []*dbt.Entity
-	var ueis []string
+	known := map[string]bool{}
+	for _, ident := range org.OrgIdentifiers(e.Session, orgent, org.UEIIdentifier) {
+		if id, ok := ident.Asset.(*oamgen.Identifier); ok {
+			known[normUEI(id.ID)] = true
+		}
+	}
+
+	keep := func(a *award) bool { return semantics.SameOrgName(name, a.RecipientName) }
+	if len(known) > 0 {
+		keep = func(a *award) bool { return known[normUEI(a.RecipientUEI)] }
+	}
+	fundents, ueis, recipients := h.storeRows(e, orgent, h.fetch(e, name, keep))
+	if len(known) > 0 {
+		return fundents
+	}
+
+	// the recipient's Unique Entity ID identifies it for duplicate detection,
+	// when the matched awards agree on one; its parent is read with it
+	ident := org.StoreMajorityIdentifier(e.Session, orgent, org.UEIIdentifier, ueis, h.plugin.source)
+	if ident == nil {
+		return fundents
+	}
+	// the awards under the UEI were just read, so its own search waits a TTL
+	support.MarkAssetMonitored(e.Session, ident, h.plugin.ueiSource())
+	org.DispatchIdentifier(e, ident)
+	if id, ok := ident.Asset.(*oamgen.Identifier); ok {
+		if uei := normUEI(id.ID); recipients[uei] != "" {
+			h.storeParent(e, orgent, uei, recipients[uei])
+		}
+	}
+	return fundents
+}
+
+// fetch reads the awards a search for text finds, in every award-type group
+// up to awardsMaxPage pages, and returns those keep accepts, once each.
+func (h *awards) fetch(e *et.Event, text string, keep func(*award) bool) []award {
+	var out []award
 	seen := map[string]bool{}
-	// a recipient ID for each UEI, to read the recipient's parent
-	recipients := map[string]string{}
 
 	for _, group := range awardTypeGroups {
 		for page := 1; page <= awardsMaxPage; page++ {
-			body, err := h.requestPage(e, name, group, page)
+			body, err := h.requestPage(e, text, group, page)
 			if err != nil {
-				msg := fmt.Sprintf("failed to obtain awards for %s: %s", name, err)
+				msg := fmt.Sprintf("failed to obtain awards for %s: %s", text, err)
 				e.Session.Log().Error(msg, slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
 				break
 			}
 
 			rows, hasNext, err := parseAwards([]byte(body))
 			if err != nil {
-				msg := fmt.Sprintf("failed to parse awards for %s: %s", name, err)
+				msg := fmt.Sprintf("failed to parse awards for %s: %s", text, err)
 				e.Session.Log().Error(msg, slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
 				break
 			}
 
 			for i := range rows {
 				a := &rows[i]
-				// Guard against same-name recipients that are not this org.
-				if !semantics.SameOrgName(name, a.RecipientName) {
-					continue
-				}
-				id := a.transferID()
-				if id == "" || seen[id] {
-					continue
-				}
-				seen[id] = true
-				ueis = append(ueis, a.RecipientUEI)
-				if uei := strings.ToUpper(strings.TrimSpace(a.RecipientUEI)); uei != "" && a.RecipientID != "" {
-					if _, ok := recipients[uei]; !ok {
-						recipients[uei] = a.RecipientID
-					}
-				}
-				if ent := h.store(e, orgent, a, id); ent != nil {
-					fundents = append(fundents, ent)
+				if id := a.transferID(); id != "" && !seen[id] && keep(a) {
+					seen[id] = true
+					out = append(out, *a)
 				}
 			}
 
@@ -167,16 +192,35 @@ func (h *awards) query(e *et.Event, orgent *dbt.Entity, name string) []*dbt.Enti
 			}
 		}
 	}
+	return out
+}
 
-	// the recipient's Unique Entity ID identifies it for duplicate detection,
-	// when the matched awards agree on one; its parent is read with it
-	if uei := org.StoreMajorityIdentifier(e.Session, orgent, org.UEIIdentifier, ueis, h.plugin.source); uei != "" {
-		if id := recipients[uei]; id != "" {
-			h.storeParent(e, orgent, uei, id)
+// storeRows stores each award as received by the organization and returns
+// the transfers stored, every row's UEI, and a recipient ID for each UEI (to
+// read the recipient's parent).
+func (h *awards) storeRows(e *et.Event, orgent *dbt.Entity, rows []award) ([]*dbt.Entity, []string,
+	map[string]string) {
+	var fundents []*dbt.Entity
+	var ueis []string
+	recipients := map[string]string{}
+
+	for i := range rows {
+		a := &rows[i]
+		ueis = append(ueis, a.RecipientUEI)
+		if uei := normUEI(a.RecipientUEI); uei != "" && a.RecipientID != "" {
+			if _, ok := recipients[uei]; !ok {
+				recipients[uei] = a.RecipientID
+			}
+		}
+		if ent := h.store(e, orgent, a, a.transferID()); ent != nil {
+			fundents = append(fundents, ent)
 		}
 	}
-	return fundents
+	return fundents, ueis, recipients
 }
+
+// normUEI is a Unique Entity ID as it is compared and stored.
+func normUEI(uei string) string { return strings.ToUpper(strings.TrimSpace(uei)) }
 
 // requestPage posts one page of a spending_by_award query for an award-type
 // group and returns the response body.

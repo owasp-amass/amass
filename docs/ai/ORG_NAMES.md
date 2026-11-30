@@ -52,6 +52,12 @@ real enumerations there when tuning the catalog.
   contract collectors (USAspending, US grants, OCDS, TED, ProPublica) decide a
   record's recipient, supplier or winner is the organization, and EDGAR keys
   its company index by `OrgNameKey`, leaving out a key two companies share.
+  USAspending skips the name test for an organization with a known UEI: it
+  keeps only rows with one of the organization's UEIs, and it also searches by
+  each UEI an organization holds (the `-UEI-Handler`, on UEI Identifier
+  events), since a campus's awards can carry its university system's legal
+  name. NIH, NSF and SBIR store the UEI their matched grants agree on and
+  dispatch it.
 - The session scope (`engine/sessions/scope`): scope organizations are kept
   by key, an exact match has accuracy 100 and a near one 90, and a
   certificate's subject domain is named for an organization when

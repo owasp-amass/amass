@@ -22,17 +22,8 @@ import (
 )
 
 func (g *gleif) orgEntityToLEI(e *et.Event, orgent *dbt.Entity) *dbt.Entity {
-	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
-	defer cancel()
-
-	if edges, err := e.Session.DB().OutgoingEdges(ctx, orgent, time.Time{}, "id"); err == nil {
-		for _, edge := range edges {
-			if a, err := e.Session.DB().FindEntityById(ctx, edge.ToEntity.ID); err == nil && a != nil {
-				if id, ok := a.Asset.(*oamgen.Identifier); ok && id.Type == oamgen.LEICode {
-					return a
-				}
-			}
-		}
+	if leis := org.OrgIdentifiers(e.Session, orgent, oamgen.LEICode); len(leis) > 0 {
+		return leis[0]
 	}
 	return nil
 }

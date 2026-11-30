@@ -5,14 +5,13 @@
 package aviato
 
 import (
-	"context"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
+	"github.com/owasp-amass/amass/v5/engine/plugins/support/org"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
-	oamorg "github.com/owasp-amass/open-asset-model/org"
 	"golang.org/x/time/rate"
 )
 
@@ -126,17 +125,8 @@ func (a *aviato) Stop() {
 
 // identOrg returns the organization that links to the Aviato identifier.
 func (a *aviato) identOrg(e *et.Event, ident *dbt.Entity) *dbt.Entity {
-	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
-	defer cancel()
-
-	if edges, err := e.Session.DB().IncomingEdges(ctx, ident, time.Time{}, "id"); err == nil {
-		for _, edge := range edges {
-			if ent, err := e.Session.DB().FindEntityById(ctx, edge.FromEntity.ID); err == nil && ent != nil {
-				if _, ok := ent.Asset.(*oamorg.Organization); ok {
-					return ent
-				}
-			}
-		}
+	if orgs := org.IdentifierHolders(e.Session, ident); len(orgs) > 0 {
+		return orgs[0]
 	}
 	return nil
 }

@@ -37,9 +37,9 @@ type recipientProfile struct {
 // that UEI is reused, and one that is the organization itself is skipped.
 func (h *awards) storeParent(e *et.Event, orgent *dbt.Entity, uei, recipientID string) {
 	p, ok := h.profile(e, recipientID)
-	parentUEI := strings.ToUpper(strings.TrimSpace(p.ParentUEI))
+	parentUEI := normUEI(p.ParentUEI)
 	name := strings.TrimSpace(p.ParentName)
-	if !ok || !strings.EqualFold(strings.TrimSpace(p.UEI), uei) || parentUEI == "" || parentUEI == uei || name == "" {
+	if !ok || normUEI(p.UEI) != uei || parentUEI == "" || parentUEI == uei || name == "" {
 		return
 	}
 

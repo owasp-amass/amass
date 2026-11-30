@@ -18,11 +18,9 @@ import (
 	"time"
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
-	"github.com/owasp-amass/amass/v5/engine/plugins/support/org"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
-	oamgen "github.com/owasp-amass/open-asset-model/general"
 )
 
 // SBIR.gov's award API refuses every request while it is under maintenance,
@@ -165,19 +163,5 @@ func querySBIR(h *source, e *et.Event, orgent *dbt.Entity, name string) {
 		return
 	}
 
-	var ueis, duns []string
-	seen := map[string]bool{}
-	for i := range grants {
-		g := &grants[i]
-		if !semantics.SameOrgName(name, g.recipient) || seen[g.id] {
-			continue
-		}
-		seen[g.id] = true
-		ueis, duns = append(ueis, g.uei), append(duns, g.duns)
-		h.store(e, orgent, g)
-	}
-
-	// the recipient's identifiers, when the matched awards agree on them
-	org.StoreMajorityIdentifier(e.Session, orgent, org.UEIIdentifier, ueis, h.src)
-	org.StoreMajorityIdentifier(e.Session, orgent, oamgen.DUNSNumer, duns, h.src)
+	h.storeMatched(e, orgent, name, grants)
 }
