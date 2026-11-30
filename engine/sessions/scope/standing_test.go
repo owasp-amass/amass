@@ -5,6 +5,7 @@
 package scope_test
 
 import (
+	"context"
 	"fmt"
 	"net/netip"
 	"testing"
@@ -242,5 +243,77 @@ func TestDirectoryAccountsTakeTheirDocumentsStanding(t *testing.T) {
 	}
 	if got := sc.StandingOf(account("www.example.org")); got != et.Unconsidered {
 		t.Errorf("an account in another site's document: %s", got)
+	}
+}
+
+// A walk keeps what it found for the assets between the root and what they
+// hang off, so the next asset that shares one stops there: with the name's
+// relation gone, the address still stands as the service's walk found it
+// until the scope changes.
+func TestParentsStandingsAreKept(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	sess.Scope().AddDomain("example.com")
+	sc := sess.Scope()
+
+	www := sess.Asset(t, &oamdns.FQDN{Name: "www.example.com"})
+	ip := sess.Asset(t, &oamnet.IPAddress{Address: netip.MustParseAddr("198.51.100.9"), Type: "IPv4"})
+	svc := sess.Asset(t, &oamplat.Service{ID: "svc-4", Type: "HTTP"})
+	rr := sess.Edge(t, www, dnsRecord(1), ip)
+	sess.Edge(t, ip, port(), svc)
+	if got := sc.StandingOf(svc); got != et.InScope {
+		t.Fatalf("a service on an in-scope name's address: %s", got)
+	}
+
+	if err := sess.DB().DeleteEdge(context.Background(), rr.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := sc.StandingOf(ip); got != et.InScope {
+		t.Errorf("the address the service's walk passed through: %s", got)
+	}
+}
+
+// An asset a walk reached but did not finish reading, because the root was
+// found in scope another way first, is not kept as standing outside it.
+func TestUnfinishedParentsAreNotKept(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	sess.Scope().AddDomain("example.com")
+	sc := sess.Scope()
+
+	www := sess.Asset(t, &oamdns.FQDN{Name: "www.example.com"})
+	mail := sess.Asset(t, &oamdns.FQDN{Name: "mail.example.com"})
+	ip := sess.Asset(t, &oamnet.IPAddress{Address: netip.MustParseAddr("198.51.100.10"), Type: "IPv4"})
+	svc := sess.Asset(t, &oamplat.Service{ID: "svc-5", Type: "HTTP"})
+	sess.Edge(t, mail, dnsRecord(1), ip)
+	sess.Edge(t, www, port(), svc)
+	sess.Edge(t, ip, port(), svc)
+	if got := sc.StandingOf(svc); got != et.InScope {
+		t.Fatalf("a service on an in-scope name: %s", got)
+	}
+	if got := sc.StandingOf(ip); got != et.InScope {
+		t.Errorf("an address an in-scope name resolves to: %s", got)
+	}
+}
+
+// Held assets are judged together: enough of them that a level reads their
+// relations in one step read.
+func TestManyHeldAssetsAreReleasedTogether(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	sc := sess.Scope().(*scope.Scope)
+	sc.SetAdmissionDeciders(&decider{outcome: et.Admitted})
+
+	www := sess.Asset(t, &oamdns.FQDN{Name: "www.related.org"})
+	var held []*dbt.Entity
+	for i := range 20 {
+		svc := sess.Asset(t, &oamplat.Service{ID: fmt.Sprintf("svc-held-%d", i), Type: "HTTP"})
+		sess.Edge(t, www, port(), svc)
+		sc.Hold(svc)
+		held = append(held, svc)
+	}
+
+	if d, _ := sc.Admit(request(t, sess, "related.org", "shared-registrant-org")); d.Outcome != et.Admitted {
+		t.Fatalf("admission = %+v", d)
+	}
+	for _, svc := range held {
+		waitFor(t, func() bool { return sess.Backlog().Has(svc) })
 	}
 }
