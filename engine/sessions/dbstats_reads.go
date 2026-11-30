@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"time"
 
+	"github.com/owasp-amass/asset-db/repository"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 )
@@ -155,4 +156,22 @@ func (r *countingRepository) FindRuns(ctx context.Context, since time.Time, limi
 	tools ...string) ([]*dbt.CollectionRun, error) {
 	defer r.stats.record("FindRuns", time.Now())
 	return r.sql().FindRuns(ctx, since, limit, tools...)
+}
+
+// CreateEdgeWithProperty counts and passes the write on when the repository
+// has it (repository.EdgePropertyWriter), and otherwise writes the edge and
+// then its property.
+func (r *countingRepository) CreateEdgeWithProperty(ctx context.Context, e *dbt.Edge,
+	p oam.Property) (*dbt.Edge, *dbt.EdgeTag, error) {
+	if w, ok := r.Repository.(repository.EdgePropertyWriter); ok {
+		defer r.stats.record("CreateEdgeWithProperty", time.Now())
+		return w.CreateEdgeWithProperty(ctx, e, p)
+	}
+
+	edge, err := r.CreateEdge(ctx, e)
+	if err != nil || edge == nil {
+		return edge, nil, err
+	}
+	tag, err := r.CreateEdgeProperty(ctx, edge, p)
+	return edge, tag, err
 }

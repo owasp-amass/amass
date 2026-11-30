@@ -129,8 +129,18 @@ func readMonitored(session et.Session, k monitoredKey, asset *dbt.Entity) map[st
 	return last
 }
 
+// MarkAssetMonitored records that src monitored the asset now. A mark the
+// session made within writtenFor is not written again: the database would
+// store nothing new.
 func MarkAssetMonitored(session et.Session, asset *dbt.Entity, src *et.Source) {
 	if asset == nil || src == nil {
+		return
+	}
+
+	k := monitoredKey{session: session.ID(), entity: asset.ID}
+	wkey := "mon|" + asset.ID + "|" + src.Name
+	if w, ok := recentWrite(session.ID(), wkey); ok {
+		monitoredMark(k, src.Name, w.seen)
 		return
 	}
 
@@ -150,7 +160,8 @@ func MarkAssetMonitored(session et.Session, asset *dbt.Entity, src *et.Source) {
 		at = tag.LastSeen
 	}
 
-	monitoredMark(monitoredKey{session: session.ID(), entity: asset.ID}, src.Name, at)
+	noteWrite(session.ID(), wkey, nil, at)
+	monitoredMark(k, src.Name, at)
 }
 
 // AssetMonitoredWithinTTL reports whether src marked the asset monitored

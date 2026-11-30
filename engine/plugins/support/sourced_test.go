@@ -88,3 +88,39 @@ func TestStoredFindings(t *testing.T) {
 		t.Errorf("findings for an unmatched type = %+v", got)
 	}
 }
+
+// A relation and source the session wrote within writtenFor are not written
+// again; after it they are.
+func TestRepeatWritesSkipped(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	src := &et.Source{Name: "SourceA", Confidence: 90}
+	now := time.Now()
+	writtenNow = func() time.Time { return now }
+	defer func() { writtenNow = time.Now }()
+
+	ctx := context.Background()
+	from := sess.Asset(t, &oamdns.FQDN{Name: "example.com"})
+	to := sess.Asset(t, &oamdns.FQDN{Name: "www.example.com"})
+	first := Link(ctx, sess, from, "node", to, src)
+	if first == nil {
+		t.Fatal("the edge was not created")
+	}
+
+	// the stored source goes away; a repeat within the window does not write it back
+	tags, _ := sess.DB().FindEdgeTags(ctx, first, time.Time{}, src.Name)
+	for _, tag := range tags {
+		_ = sess.DB().DeleteEdgeTag(ctx, tag.ID)
+	}
+	if again := Link(ctx, sess, from, "node", to, src); again == nil || again.ID != first.ID {
+		t.Fatalf("the repeat returned %v", again)
+	}
+	if Sourced(ctx, sess, first, time.Time{}, src) {
+		t.Fatal("the repeat within the window was written")
+	}
+
+	now = now.Add(writtenFor + time.Second)
+	Link(ctx, sess, from, "node", to, src)
+	if !Sourced(ctx, sess, first, time.Time{}, src) {
+		t.Error("the write after the window was skipped")
+	}
+}

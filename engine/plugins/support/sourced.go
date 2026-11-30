@@ -7,25 +7,44 @@ package support
 import (
 	"context"
 	"errors"
+	"strconv"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/config"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	amassdb "github.com/owasp-amass/amass/v5/internal/db"
+	"github.com/owasp-amass/asset-db/repository"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	"github.com/owasp-amass/open-asset-model/general"
 )
 
-// AddSource records src as a source of an entity.
+// AddSource records src as a source of an entity. The same source written on
+// the entity by the session within writtenFor is not written again: the
+// database would store nothing new.
 func AddSource(ctx context.Context, sess et.Session, ent *dbt.Entity, src *et.Source) {
 	if ent == nil || src == nil {
 		return
 	}
-	_, _ = sess.DB().CreateEntityProperty(ctx, ent, &general.SourceProperty{
+
+	key := "src|" + ent.ID + "|" + sourceKey(src)
+	if _, ok := recentWrite(sess.ID(), key); ok {
+		return
+	}
+	if _, err := sess.DB().CreateEntityProperty(ctx, ent, &general.SourceProperty{
 		Source:     src.Name,
 		Confidence: src.Confidence,
-	})
+	}); err == nil {
+		noteWrite(sess.ID(), key, nil, time.Time{})
+	}
+}
+
+// sourceKey names a source and its confidence in the session's write cache.
+func sourceKey(src *et.Source) string {
+	if src == nil {
+		return ""
+	}
+	return src.Name + "|" + strconv.Itoa(src.Confidence)
 }
 
 // AddProperty stores a simple property on an entity, and returns its stored
@@ -54,29 +73,61 @@ func AddEdgeProperty(ctx context.Context, sess et.Session, edge *dbt.Edge, name,
 
 // Relate creates the relation from one entity to another with src as its
 // source, and returns the edge. An edge that already exists is returned with
-// src added as one of its sources.
+// src added as one of its sources. The edge and its source are one write
+// when the repository can (repository.EdgePropertyWriter), and the same
+// relation with the same source written by the session within writtenFor
+// returns the edge that write returned, without writing again: the database
+// would store nothing new.
 func Relate(ctx context.Context, sess et.Session, from *dbt.Entity, rel oam.Relation, to *dbt.Entity,
 	src *et.Source) (*dbt.Edge, error) {
 	if from == nil || to == nil || rel == nil {
 		return nil, errors.New("the relation is missing an entity")
 	}
 
-	edge, err := sess.DB().CreateEdge(ctx, &dbt.Edge{Relation: rel, FromEntity: from, ToEntity: to})
-	if err != nil {
-		return nil, err
-	} else if edge == nil {
-		return nil, errors.New("failed to create the edge")
-	}
-
-	if src != nil {
-		if _, err := sess.DB().CreateEdgeProperty(ctx, edge, &general.SourceProperty{
-			Source:     src.Name,
-			Confidence: src.Confidence,
-		}); err != nil {
-			return edge, err
+	var key string
+	if content, err := rel.JSON(); err == nil {
+		key = "rel|" + from.ID + "|" + to.ID + "|" + string(content) + "|" + sourceKey(src)
+		if w, ok := recentWrite(sess.ID(), key); ok && w.edge != nil {
+			return w.edge, nil
 		}
 	}
-	return edge, nil
+
+	edge, err := writeEdge(ctx, sess, &dbt.Edge{Relation: rel, FromEntity: from, ToEntity: to}, src)
+	if err == nil && key != "" {
+		noteWrite(sess.ID(), key, edge, edge.LastSeen)
+	}
+	return edge, err
+}
+
+// writeEdge writes the edge and, with src, src as its source: in one write
+// when the repository can. An edge written whose source was not is returned
+// with the error.
+func writeEdge(ctx context.Context, sess et.Session, e *dbt.Edge, src *et.Source) (*dbt.Edge, error) {
+	if src != nil {
+		prop := &general.SourceProperty{Source: src.Name, Confidence: src.Confidence}
+		if w, ok := sess.DB().(repository.EdgePropertyWriter); ok {
+			edge, _, err := w.CreateEdgeWithProperty(ctx, e, prop)
+			if edge == nil && err == nil {
+				err = errors.New("failed to create the edge")
+			}
+			return edge, err
+		}
+
+		edge, err := sess.DB().CreateEdge(ctx, e)
+		if err != nil {
+			return nil, err
+		} else if edge == nil {
+			return nil, errors.New("failed to create the edge")
+		}
+		_, err = sess.DB().CreateEdgeProperty(ctx, edge, prop)
+		return edge, err
+	}
+
+	edge, err := sess.DB().CreateEdge(ctx, e)
+	if err == nil && edge == nil {
+		err = errors.New("failed to create the edge")
+	}
+	return edge, err
 }
 
 // Link creates a simple relation labeled label from one entity to another
