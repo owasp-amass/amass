@@ -19,6 +19,7 @@ Infrastructure correlation associates more netblocks and autonomous systems with
 | [Shared routing registry maintainer](#shared-irr-maintainer) | supporting | infrastructure | 0.50 |
 | [Mail sender declared in the organization's SPF record](#spf-declared-range) | supporting | infrastructure | 0.50 |
 | [Netblock announced by the organization's small AS](#small-asn-announced-netblock) | strong | infrastructure | 0.70 |
+| [Network named for the organization's domain](#ipnet-name-own-domain) | strong | identity | 0.70 |
 
 <a id="ipnet-registrant-org"></a>
 ## Shared netblock registrant organization
@@ -193,3 +194,23 @@ Infrastructure correlation associates more netblocks and autonomous systems with
 
 - A small AS can announce a customer's or affiliate's prefix, such as a university announcing a hospital's space.
 - Route leaks and hijacks announce prefixes the AS has no claim to.
+
+<a id="ipnet-name-own-domain"></a>
+## Network named for the organization's domain
+
+`ipnet-name-own-domain`: strong identity signal, weight 0.70 (confidence 70).
+
+**Finds:** A netblock that holds an address one of the organization's own names resolves to, whose registration's net name carries the first label of that name's registered domain as a whole word (EXISP-UTICA-01 for utica.edu); and the other networks the registry's name search finds named like it (EXISP-UTICA-*) that carry the label too.
+
+**Why it counts:** An ISP names the networks it reassigns to a customer after the customer, and ARIN lets it hide the customer as 'Private Customer - <ISP>', so the net name is often the only part of the registration that names the organization. The organization's own name resolving into the network ties the name to it, and the ISP's other networks named the same way are its other assignments to that customer.
+
+**Guards:**
+
+- A net name alone never counts: the first network must hold an address one of the organization's own names resolves to.
+- The label must be a whole word of the net name (split at anything but letters and digits), at least 4 characters long, and not a generic word such as net, cloud, host or customer (network_names.json).
+- Networks named alike come only from the registry's search for the anchored network's name prefix, and must carry the label themselves.
+
+**Can still mislead when:**
+
+- Two organizations can share an acronym, and an ISP serving both can name their networks alike; the address in the first network decides which organization it is.
+- A network named for the organization can outlive the assignment after the customer leaves the ISP.

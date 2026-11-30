@@ -118,6 +118,9 @@ func FindRelatedInfrastructure(ctx context.Context, g graph.Graph, orgID string)
 	ownAS := map[string]graph.WitnessEdge{}
 	ownASNumbers := map[string]bool{}
 	ownNetblocks := map[string]bool{}
+	// the organization's registered domains, whose names' networks may be
+	// named for them
+	var ownApexes []string
 
 	ipnetSig := "shared netblock registrant organization: " + name
 	asnSig := "shared AS registrant organization: " + name
@@ -186,6 +189,7 @@ func FindRelatedInfrastructure(ctx context.Context, g graph.Graph, orgID string)
 					continue
 				}
 				for _, ae := range apexes {
+					ownApexes = append(ownApexes, ae.FromID)
 					spfRanges(ctx, g, ae.FromID, name, add)
 				}
 			case "AutnumRecord":
@@ -230,6 +234,7 @@ func FindRelatedInfrastructure(ctx context.Context, g graph.Graph, orgID string)
 	}
 
 	routingSecurity(ctx, g, name, ownAS, ownASNumbers, ownNetblocks, add)
+	netNameNetworks(ctx, g, ownApexes, add)
 
 	report.Assets = make([]InfrastructureAsset, 0, len(acc))
 	judge := newContributionJudge(ctx, g)

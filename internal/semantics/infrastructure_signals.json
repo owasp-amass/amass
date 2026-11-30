@@ -166,6 +166,25 @@
         "A small AS can announce a customer's or affiliate's prefix, such as a university announcing a hospital's space.",
         "Route leaks and hijacks announce prefixes the AS has no claim to."
       ]
+    },
+    {
+      "id": "ipnet-name-own-domain",
+      "title": "Network named for the organization's domain",
+      "kind": "identity",
+      "strength": "strong",
+      "weight": 0.7,
+      "matcher": "ipnet_name_own_domain",
+      "finds": "A netblock that holds an address one of the organization's own names resolves to, whose registration's net name carries the first label of that name's registered domain as a whole word (EXISP-UTICA-01 for utica.edu); and the other networks the registry's name search finds named like it (EXISP-UTICA-*) that carry the label too.",
+      "rationale": "An ISP names the networks it reassigns to a customer after the customer, and ARIN lets it hide the customer as 'Private Customer - <ISP>', so the net name is often the only part of the registration that names the organization. The organization's own name resolving into the network ties the name to it, and the ISP's other networks named the same way are its other assignments to that customer.",
+      "guards": [
+        "A net name alone never counts: the first network must hold an address one of the organization's own names resolves to.",
+        "The label must be a whole word of the net name (split at anything but letters and digits), at least 4 characters long, and not a generic word such as net, cloud, host or customer (network_names.json).",
+        "Networks named alike come only from the registry's search for the anchored network's name prefix, and must carry the label themselves."
+      ],
+      "counter_indications": [
+        "Two organizations can share an acronym, and an ISP serving both can name their networks alike; the address in the first network decides which organization it is.",
+        "A network named for the organization can outlive the assignment after the customer leaves the ISP."
+      ]
     }
   ]
 }

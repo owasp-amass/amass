@@ -45,6 +45,11 @@ const (
 	// record belongs to a PeeringDB organization that names the
 	// organization.
 	SigASNPeeringDBOrg = "asn-peeringdb-org"
+	// SigIPNetNameOwnDomain is a netblock holding an address one of the
+	// organization's names resolves to whose net name carries the label of
+	// its domain (EXISP-UTICA-01 for utica.edu), or one a registry search found
+	// named like it.
+	SigIPNetNameOwnDomain = "ipnet-name-own-domain"
 )
 
 // Infrastructure signal matchers: how each signal is found in the graph.
@@ -58,11 +63,12 @@ const (
 	matchInfraSPFRange    = "spf_range"
 	matchInfraSmallASN    = "small_asn_announced_netblock"
 	matchInfraPeeringDB   = "asn_peeringdb_org"
+	matchInfraNetName     = "ipnet_name_own_domain"
 )
 
 var infrastructureMatchers = map[string]bool{matchInfraIPNetReg: true, matchInfraASNReg: true,
 	matchInfraASNAnnounce: true, matchInfraROA: true, matchInfraIRROwn: true, matchInfraIRRShared: true,
-	matchInfraSPFRange: true, matchInfraSmallASN: true, matchInfraPeeringDB: true}
+	matchInfraSPFRange: true, matchInfraSmallASN: true, matchInfraPeeringDB: true, matchInfraNetName: true}
 
 var loadInfrastructureCatalog = sync.OnceValues(func() (signalCatalog, error) {
 	var c signalCatalog

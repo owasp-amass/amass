@@ -42,6 +42,7 @@ type rdapPlugin struct {
 	autnum   *recordDetail
 	netblock *netblock
 	ipnet    *recordDetail
+	netnames *netNames
 	domain   *domain
 	domrec   *recordDetail
 	source   *et.Source
@@ -155,6 +156,21 @@ func (rd *rdapPlugin) Start(r et.Registry) error {
 		Transforms:   rd.ipnet.transforms,
 		EventType:    oam.IPNetRecord,
 		Callback:     rd.ipnet.check,
+	}); err != nil {
+		return err
+	}
+
+	// networks named like a record that names a domain in scope, which the
+	// registry's search finds
+	rd.netnames = newNetNames(rd)
+	if err := r.RegisterHandler(&et.Handler{
+		Plugin:       rd,
+		Name:         rd.netnames.name,
+		Position:     40,
+		MaxInstances: support.MinHandlerInstances,
+		Transforms:   []string{string(oam.Netblock), string(oam.IPNetRecord)},
+		EventType:    oam.IPNetRecord,
+		Callback:     rd.netnames.check,
 	}); err != nil {
 		return err
 	}

@@ -1,0 +1,20 @@
+{
+  "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
+  "_about": "Network names that name an organization. An ISP names the networks it reassigns to a customer after the customer (EXISP-UTICA-01 for utica.edu), even when the registration hides the customer as 'Private Customer - <ISP>' (placeholder_organizations.json). A net name carries an organization's label when one of its words (split at anything but letters and digits, compared without case) is the first label of one of the organization's registered domains. Labels shorter than min_label characters, and generic_labels, which name no one, are never compared. search: when an IP network record from the registry this names (whois_server) carries the label of a domain in scope, the registry is asked once per run for the networks whose names start like it (url, the RDAP RIR search ips?name=<pattern>, RFC 9910): the record's name without a trailing serial number (EXISP-UTICA-), followed by *, only when that prefix is at least min_prefix characters long. At most max_results networks are stored, each a Netblock with its IPNetRecord, and the record that was searched for and each one found carry the search pattern as the property net_name_search. The related-infrastructure lens reads them (infrastructure_signals.json ipnet-name-own-domain).",
+  "min_label": 4,
+  "generic_labels": [
+    "net", "network", "networks", "cloud", "host", "hosts", "hosting", "server", "servers", "web", "mail",
+    "data", "online", "internet", "link", "tech", "info", "group", "global", "service", "services",
+    "system", "systems", "static", "dynamic", "pool", "block", "range", "subnet", "customer", "customers",
+    "private", "residential", "business", "core", "edge", "colo", "center", "centre", "telecom",
+    "broadband", "fiber", "fibre", "cable", "wireless", "wifi", "office", "main", "corp", "public",
+    "infra", "reserved", "legacy", "assignment", "allocation"
+  ],
+  "search": {
+    "whois_server": "whois.arin.net",
+    "url": "https://rdap.arin.net/registry/ips?name=",
+    "min_prefix": 6,
+    "max_results": 25,
+    "source": "https://www.rfc-editor.org/rfc/rfc9910"
+  }
+}
