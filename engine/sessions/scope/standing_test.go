@@ -5,6 +5,7 @@
 package scope_test
 
 import (
+	"fmt"
 	"net/netip"
 	"testing"
 
@@ -130,6 +131,26 @@ func TestAliasesPassStandingToAddresses(t *testing.T) {
 	}
 	if got := sc.StandingOf(edge); got != et.Unconsidered {
 		t.Errorf("the provider's name between them: %s", got)
+	}
+}
+
+// A shared address takes the standing of every name resolving to it, not
+// only the first few read: the rounds read all of an asset's relations.
+func TestEveryParentIsRead(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	sess.Scope().AddDomain("example.com")
+	sc := sess.Scope()
+
+	// the in-scope name first, so the newest relations are the outside ones
+	ip := sess.Asset(t, &oamnet.IPAddress{Address: netip.MustParseAddr("198.51.100.8"), Type: "IPv4"})
+	www := sess.Asset(t, &oamdns.FQDN{Name: "shared.example.com"})
+	sess.Edge(t, www, dnsRecord(1), ip)
+	for i := range 30 {
+		name := sess.Asset(t, &oamdns.FQDN{Name: fmt.Sprintf("host%d.example.org", i)})
+		sess.Edge(t, name, dnsRecord(1), ip)
+	}
+	if got := sc.StandingOf(ip); got != et.InScope {
+		t.Errorf("an address an in-scope name resolves to, among 30 others: %s", got)
 	}
 }
 
