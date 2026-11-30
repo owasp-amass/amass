@@ -28,6 +28,13 @@ func TestNameKindOf(t *testing.T) {
 		{"Morgan Stanley", NameClues{First: "Morgan", Last: "Stanley", StoredOrg: true,
 			Emails: []string{"morgan.stanley@example.com"}}, NameKindUncertain},
 		{"Dr. Morgan Stanley", NameClues{First: "Morgan", Last: "Stanley", StoredOrg: true}, NameKindUncertain},
+		// offices and services, even when a mailbox spells them, and text with digits
+		{"Writing Center", NameClues{First: "Writing", Last: "Center", Emails: []string{"wcenter@example.edu"}},
+			NameKindRole},
+		{"Computer User Services", NameClues{First: "Computer", Middle: "User", Last: "Services"}, NameKindRole},
+		{"Social Science and Management", NameClues{First: "Social", Last: "Management"}, NameKindRole},
+		{"1st April 2009 Edition", NameClues{First: "1st", Middle: "April 2009", Last: "Edition"}, NameKindRole},
+		{"Jane Doe", NameClues{First: "Jane", Last: "Doe", Emails: []string{"jdoe@example.edu"}}, NameKindPerson},
 		{"Microsoft", NameClues{}, NameKindUncertain},
 		{"", NameClues{}, NameKindUncertain},
 	} {

@@ -81,8 +81,9 @@ var loadNameKinds = sync.OnceValue(func() nameKindWords {
 func RoleWord(word string) bool { return loadNameKinds().roles[strings.ToLower(word)] }
 
 // NameKindOf decides what a raw name found in a person's field names, and
-// gives the reasons (name_kinds.json). A role word, or text that is not
-// readable as a name (readableName), makes it a role. Clear
+// gives the reasons (name_kinds.json). A role word, a word with digits, a
+// name made only of office and service words (GenericOrganizationName) or
+// text that is not readable as a name (readableName) makes it a role. Clear
 // organization evidence (a legal form, an institution word, a governance
 // prefix, the record's own organization naming it, an organization stored
 // under it) makes it an organization, unless there is also clear person
@@ -104,6 +105,13 @@ func NameKindOf(raw string, c NameClues) (NameKind, []string) {
 		if w.roles[word] {
 			return NameKindRole, []string{"the role word " + word}
 		}
+		if strings.ContainsFunc(word, unicode.IsDigit) {
+			return NameKindRole, []string{"the word " + word + " has digits"}
+		}
+	}
+	// an office or service ("Writing Center"), even when a mailbox spells it
+	if GenericOrganizationName(raw) {
+		return NameKindRole, []string{"every word names an office or service"}
 	}
 
 	var org, person, weak []string

@@ -146,7 +146,8 @@ func (c contactSet) domainMailboxes(s *scope, fqdn graph.Asset) error {
 }
 
 // documentContacts adds what the subject's documents contain: the phones,
-// email addresses and postal addresses (URL --file--> File --contains-->).
+// email addresses and postal addresses (URL --file--> File --contains-->),
+// and the people they list with their own contact details.
 func (c contactSet) documentContacts(s *scope) error {
 	urls, err := s.ownedURLs()
 	if err != nil {
@@ -169,13 +170,42 @@ func (c contactSet) documentContacts(s *scope) error {
 				return err
 			}
 			for _, ct := range contents {
-				if ct.forward && ct.edge.Label == "contains" && ct.other.Type != "Person" {
-					c.detail(ct.other, contactFromDocument)
+				if !ct.forward || ct.edge.Label != "contains" {
+					continue
 				}
+				if ct.other.Type == "Person" {
+					listed, err := listedWithContact(s, ct.other)
+					if err != nil {
+						return err
+					}
+					if !listed {
+						continue
+					}
+				}
+				c.detail(ct.other, contactFromDocument)
 			}
 		}
 	}
 	return nil
+}
+
+// listedWithContact reports whether a person a document contains was listed
+// with their own email address or phone (Person --id--> an email, Person
+// --phone-->), and so is one of its contacts, not only a name it mentions.
+func listedWithContact(s *scope, person graph.Asset) (bool, error) {
+	steps, err := s.w.steps(person)
+	if err != nil {
+		return false, err
+	}
+	for _, st := range steps {
+		if !st.forward {
+			continue
+		}
+		if _, ok := emailValue(st.other); (ok && st.edge.Label == "id") || st.edge.Label == "phone" {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // FindContacts gathers the contact details tied to a domain or organization,

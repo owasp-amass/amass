@@ -431,8 +431,11 @@ technical contacts), the organization's members, and the person records tied to
 it — reached by destination type, not by relationship label, so any contact
 record contributes. Phone numbers come from several collectors (RDAP and WHOIS
 registration contacts, and the OpenStreetMap collector worldwide); emails are the
-`email` identifiers; addresses are the stored locations. These are stored
-records, not a live lookup.
+`email` identifiers; addresses are the stored locations. The subject's
+documents add the phones, emails and addresses they contain, and the people
+they list with their own email address or phone (File `contains` Person,
+Person `id` or `phone`); a person a document only names is not a contact.
+These are stored records, not a live lookup.
 
 ## Affiliation
 

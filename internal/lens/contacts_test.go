@@ -132,6 +132,13 @@ func TestFindContactsMailboxesAndDocuments(t *testing.T) {
 	add("ph-report", "Phone", map[string]any{"e164": "+13155557333", "raw": "+13155557333"})
 	link("f-report", "contains", "em-safety")
 	link("f-report", "contains", "ph-report")
+	// A person the document lists beside their own mailbox, and one it only
+	// names.
+	add("p-listed", "Person", map[string]any{"full_name": "Jane Doe"})
+	add("p-named", "Person", map[string]any{"full_name": "John Roe"})
+	link("f-report", "contains", "p-listed")
+	link("f-report", "contains", "p-named")
+	link("p-listed", "id", "em-safety")
 
 	r, err := FindContacts(context.Background(), g, graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog},
 		g.Assets["owasp.org"], LensLimits{})
@@ -158,6 +165,10 @@ func TestFindContactsMailboxesAndDocuments(t *testing.T) {
 	}
 	if got := strings.Join(r.Sources["dean@owasp.org"], ","); got != contactFromDomain {
 		t.Errorf("dean sources = %q", got)
+	}
+	people := strings.Join(r.People, ",")
+	if !strings.Contains(people, "Jane Doe") || strings.Contains(people, "John Roe") {
+		t.Errorf("people = %+v, want the listed person only", r.People)
 	}
 	if !strings.Contains(r.Text(), "cusafety@owasp.org ("+contactFromDocument+")") {
 		t.Errorf("text lacks the source:\n%s", r.Text())
