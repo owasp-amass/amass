@@ -21,6 +21,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
+	"os/exec"
 	"path"
 	"slices"
 	"strings"
@@ -80,6 +81,9 @@ type documents struct {
 	// secrets records the credentials a document's text discloses, read as
 	// the document is, since the text is not kept
 	secrets *leaks.Recorder
+	// tesseract returns the path of the Tesseract program, which reads the
+	// text of scanned PDFs, or "" when it is not installed
+	tesseract func() string
 
 	mu   sync.Mutex
 	runs map[string]*runState
@@ -94,6 +98,7 @@ func NewDocuments() et.Plugin {
 		direct:     rate.NewLimiter(rate.Every(time.Second), 1),
 		source:     source,
 		secrets:    leaks.NewRecorder("Documents", source),
+		tesseract:  sync.OnceValue(func() string { p, _ := exec.LookPath("tesseract"); return p }),
 	}
 }
 

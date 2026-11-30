@@ -126,7 +126,7 @@ func fetchDocument(ctx context.Context, f HTTPFetcher, src lens.DocumentSource) 
 		return out, &documentError{kind: FailureExtract, err: fmt.Errorf("extract text: %w", err)}
 	}
 	text := content.Text
-	if f.Pages != nil && scanned(dt.Format, text) {
+	if f.Pages != nil && docmeta.Scanned(dt.Format, text) {
 		if pages, _ := docmeta.PageImages(dt.Format, data); len(pages) > 0 {
 			read, err := f.Pages.ReadPages(ctx, pages)
 			if err != nil && !errors.Is(err, ErrNoPageReader) {

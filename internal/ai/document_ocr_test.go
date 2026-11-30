@@ -65,10 +65,3 @@ func TestPageReaders(t *testing.T) {
 		t.Errorf("tesseract: %q, %v", text, err)
 	}
 }
-
-func TestScanned(t *testing.T) {
-	if !scanned(docmeta.FormatPDF, " 3 ") || scanned(docmeta.FormatPDF, strings.Repeat("words ", 50)) ||
-		scanned(docmeta.FormatOOXML, "") {
-		t.Error("scanned")
-	}
-}

@@ -184,6 +184,9 @@ func (d *documents) contentLeads(e *et.Event, fent *dbt.Entity, u *oamurl.URL, d
 	if err != nil {
 		return nil
 	}
+	if read := d.scannedText(e, u, dt.Format, data, content.Text); read != "" {
+		content.Text += "\n" + read
+	}
 	// the text is read once, here, so the credentials it discloses are
 	// recorded now: linked from the File, the value sealed, never kept
 	d.secrets.Record(e, fent, content.Text)

@@ -5,14 +5,12 @@
 package ai
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"os/exec"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/internal/ai/llm"
@@ -29,17 +27,8 @@ type PageReader interface {
 // model can see pictures nor Tesseract is installed.
 var ErrNoPageReader = errors.New("scanned pages need a document model that reads pictures or Tesseract")
 
-// The bounds on reading scanned pages.
-const (
-	// maxScannedPages bounds the pages of one document read.
-	maxScannedPages = 64
-	// pageTimeout bounds Tesseract's reading of one page.
-	pageTimeout = 2 * time.Minute
-	// minDocumentText is the least text a PDF gives without its pages being
-	// read as pictures: a scan carries none, or only a stamp or a page
-	// number.
-	minDocumentText = 200
-)
+// maxScannedPages bounds the pages of one document read.
+const maxScannedPages = 64
 
 // transcribePrompt asks a model that sees a page to write out its text.
 const transcribePrompt = "This is a picture of one page of a scanned document. Write out all of the text on " +
@@ -81,7 +70,7 @@ func (p *pageReader) ReadPages(ctx context.Context, pages []docmeta.PageImage) (
 	case p.vision:
 		return transcribe(ctx, p.model, pages)
 	case p.ocr != "":
-		return tesseract(ctx, p.ocr, pages)
+		return docmeta.OCRPages(ctx, p.ocr, pages)
 	}
 	return "", ErrNoPageReader
 }
@@ -123,44 +112,7 @@ func transcribe(ctx context.Context, model llm.Model, pages []docmeta.PageImage)
 		if err != nil {
 			return b.String(), fmt.Errorf("page %d of %d: %w", i+1, len(pages), err)
 		}
-		writePage(&b, resp.Text)
+		docmeta.AppendPage(&b, resp.Text)
 	}
 	return b.String(), nil
-}
-
-// tesseract reads each page's text with the Tesseract program at path.
-func tesseract(ctx context.Context, path string, pages []docmeta.PageImage) (string, error) {
-	var b strings.Builder
-	for i, page := range pages {
-		pctx, cancel := context.WithTimeout(ctx, pageTimeout)
-		cmd := exec.CommandContext(pctx, path, "stdin", "stdout", "--psm", "1")
-		cmd.Stdin = bytes.NewReader(page.Data)
-		var out, errOut bytes.Buffer
-		cmd.Stdout, cmd.Stderr = &out, &errOut
-		err := cmd.Run()
-		cancel()
-		if err != nil {
-			return b.String(), fmt.Errorf("page %d of %d: tesseract: %w: %s", i+1, len(pages), err,
-				strings.TrimSpace(errOut.String()))
-		}
-		writePage(&b, out.String())
-	}
-	return b.String(), nil
-}
-
-// writePage adds one page's text, separated from the page before.
-func writePage(b *strings.Builder, text string) {
-	if text = strings.TrimSpace(text); text == "" {
-		return
-	}
-	if b.Len() > 0 {
-		b.WriteString("\n\n")
-	}
-	b.WriteString(text)
-}
-
-// scanned reports whether a PDF's text is too little to be its content, so
-// its pages are pictures of text.
-func scanned(format, text string) bool {
-	return format == docmeta.FormatPDF && len(strings.TrimSpace(text)) < minDocumentText
 }

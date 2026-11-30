@@ -75,7 +75,8 @@ the others count the version as remaining.
 
 ## Reading
 
-- **Scanned PDFs:** a PDF with under 200 characters of text (`scanned`) has
+- **Scanned PDFs:** a PDF with under 200 characters of text
+  (`docmeta.Scanned`) has
   its page pictures read instead: `docmeta.PageImages` returns its image
   streams of at least 600 pixels a side, in order: JPEG, and CCITT fax (group
   3 or 4, what office scanners write for black-and-white pages) wrapped as a
@@ -90,6 +91,13 @@ the others count the version as remaining.
     Compose images have it); without it such a page is skipped;
   - without either, the document has no text, as before
     (`ErrNoPageReader`).
+
+  Tesseract's reading is `docmeta.OCRPages` (2 minutes a page,
+  `docmeta.PageTimeout`), shared with the engine: the Documents plugin
+  (`scannedText`, `engine/plugins/documents/scanned.go`) reads the first
+  `ocr_max_pages` (documents.json, 16) page pictures of a scan when Tesseract
+  is installed and uses the text for content leads and the secret scanner,
+  with no model.
 
   The transcription is then read like any text, so quotes are checked
   against it.
