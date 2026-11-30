@@ -45,6 +45,9 @@ type Table struct {
 
 	mu    sync.Mutex
 	known map[string]Threshold
+	// degree holds, by direction, the labels of the edge sources asked
+	// for, so a refresh counts them in one read (computeDegrees)
+	degree map[string]map[string]bool
 }
 
 // tables holds each database's table, by repository.
@@ -89,9 +92,25 @@ func (t *Table) Threshold(ctx context.Context, src Source) Threshold {
 		return th
 	}
 
+	if src.edgeOnly() {
+		if t.degree == nil {
+			t.degree = map[string]map[string]bool{}
+		}
+		if t.degree[src.Direction] == nil {
+			t.degree[src.Direction] = map[string]bool{}
+		}
+		t.degree[src.Direction][strings.ToLower(strings.TrimSpace(src.Label))] = true
+	}
+
 	th := t.compute(ctx, key, src)
 	t.known[key] = th
 	return th
+}
+
+// edgeOnly reports whether the source counts holders by one label alone,
+// with no filter on the holder: those share one read per direction.
+func (s Source) edgeOnly() bool {
+	return s.Label != "" && s.Value == ""
 }
 
 // counts reports whether the database can count the source's holders.
@@ -139,6 +158,12 @@ func (t *Table) compute(ctx context.Context, key string, src Source) Threshold {
 	}
 	defer t.leases.Release(lease)
 
+	if src.edgeOnly() {
+		if th, ok := t.computeDegrees(ctx, key, src); ok {
+			return th
+		}
+		return retry()
+	}
 	h, err := t.histogram(ctx, src)
 	if err != nil {
 		return retry()
@@ -148,6 +173,53 @@ func (t *Table) compute(ctx context.Context, key string, src Source) Threshold {
 		_, _ = t.topic.Append(thresholdKind, key, th)
 	}
 	return th
+}
+
+// computeDegrees computes the edge source's threshold together with those of
+// the other labels of its direction this table was asked for and that are
+// due, in one degree read, and records each. The caller holds the source's
+// lease; another label is counted only when its lease is free and no process
+// recorded it within the refresh period.
+func (t *Table) computeDegrees(ctx context.Context, key string, src Source) (Threshold, bool) {
+	labels := []string{strings.ToLower(strings.TrimSpace(src.Label))}
+	keys := []string{key}
+	for label := range t.degree[src.Direction] {
+		other := Source{Label: label, Direction: src.Direction}
+		okey := other.Key()
+		if okey == key {
+			continue
+		}
+		if th, ok := t.known[okey]; ok && time.Since(th.At) < refreshEvery() {
+			continue
+		}
+		if rec, ok := t.recorded(okey); ok && time.Since(rec.At) < refreshEvery() {
+			t.known[okey] = rec
+			continue
+		}
+		if !t.leases.Try("hubs:"+okey, computeLease) {
+			continue
+		}
+		defer t.leases.Release("hubs:" + okey)
+		labels, keys = append(labels, label), append(keys, okey)
+	}
+
+	hs, err := t.degrees.DegreeHistograms(ctx, src.Direction, labels)
+	if err != nil {
+		return Threshold{}, false
+	}
+	var out Threshold
+	for i, label := range labels {
+		th := Derive(keys[i], hs[label])
+		if t.topic != nil {
+			_, _ = t.topic.Append(thresholdKind, keys[i], th)
+		}
+		if i == 0 {
+			out = th
+			continue
+		}
+		t.known[keys[i]] = th
+	}
+	return out, true
 }
 
 // recorded returns the newest threshold recorded for key.

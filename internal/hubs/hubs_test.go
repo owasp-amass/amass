@@ -9,6 +9,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/owasp-amass/amass/v5/internal/coord"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
@@ -47,19 +48,25 @@ func TestDerive(t *testing.T) {
 
 // fakeDegrees answers degree reads from a histogram, counting them.
 type fakeDegrees struct {
-	h     dbt.DegreeHistogram
-	err   error
-	reads int
-	where []string
+	h      dbt.DegreeHistogram
+	err    error
+	reads  int
+	where  []string
+	labels [][]string
 }
 
 func (f *fakeDegrees) DegreeHistograms(_ context.Context, _ string, labels []string) (map[string]dbt.DegreeHistogram,
 	error) {
 	f.reads++
+	f.labels = append(f.labels, labels)
 	if f.err != nil {
 		return nil, f.err
 	}
-	return map[string]dbt.DegreeHistogram{labels[0]: f.h}, nil
+	out := map[string]dbt.DegreeHistogram{}
+	for _, l := range labels {
+		out[l] = f.h
+	}
+	return out, nil
 }
 
 func (f *fakeDegrees) DegreeHistogramWhere(_ context.Context, _, label string, atype oam.AssetType, key,
@@ -166,5 +173,36 @@ func TestValueSources(t *testing.T) {
 	degreesOnly := &Table{degrees: &fakeDegrees{}, known: map[string]Threshold{}}
 	if n := degreesOnly.Limit(ctx, token, 50); n != 50 {
 		t.Errorf("a database without value histograms gave %d, not the fallback", n)
+	}
+}
+
+// A refresh counts every edge label of a direction the table was asked for
+// in one read, and the others are then known without reading again.
+func TestDegreesShareARead(t *testing.T) {
+	ctx := context.Background()
+	degrees := &fakeDegrees{h: dbt.DegreeHistogram{1: 400, 2: 300, 4: 200, 8: 100, 16: 40, 1000: 1}}
+	table := &Table{degrees: degrees, known: map[string]Threshold{}}
+	phone := Source{Label: "phone", Direction: "in"}
+	ns := Source{Label: "name_server", Direction: "in"}
+	san := Source{Label: "san_dns_name", Direction: "out"}
+	table.Limit(ctx, phone, 50)
+	table.Limit(ctx, ns, 50)
+	table.Limit(ctx, san, 50)
+	if degrees.reads != 3 {
+		t.Fatalf("first asks: %d reads", degrees.reads)
+	}
+
+	// a refresh: every threshold is due again
+	for k, th := range table.known {
+		th.At = time.Now().Add(-2 * refreshEvery())
+		table.known[k] = th
+	}
+	table.Limit(ctx, phone, 50)
+	if degrees.reads != 4 || len(degrees.labels[3]) != 2 {
+		t.Fatalf("the refresh read %v in %d reads", degrees.labels, degrees.reads)
+	}
+	table.Limit(ctx, ns, 50)
+	if degrees.reads != 4 {
+		t.Errorf("name_server was read again after the shared read (%d reads)", degrees.reads)
 	}
 }
