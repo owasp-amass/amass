@@ -49,10 +49,11 @@ type nameKindCatalog struct {
 	PersonTitles []string `json:"person_titles"`
 	SurnameForms []string `json:"surname_forms"`
 	RoleWords    []string `json:"role_words"`
+	Placeholders []string `json:"placeholder_words"`
 }
 
 type nameKindWords struct {
-	titles, surnameForms, roles map[string]bool
+	titles, surnameForms, roles, placeholders map[string]bool
 }
 
 var loadNameKinds = sync.OnceValue(func() nameKindWords {
@@ -73,7 +74,8 @@ var loadNameKinds = sync.OnceValue(func() nameKindWords {
 		}
 		return m
 	}
-	return nameKindWords{titles: set(c.PersonTitles), surnameForms: set(c.SurnameForms), roles: set(c.RoleWords)}
+	return nameKindWords{titles: set(c.PersonTitles), surnameForms: set(c.SurnameForms), roles: set(c.RoleWords),
+		placeholders: set(c.Placeholders)}
 })
 
 // RoleWord reports whether a word is a role (name_kinds.json role_words),
@@ -81,9 +83,10 @@ var loadNameKinds = sync.OnceValue(func() nameKindWords {
 func RoleWord(word string) bool { return loadNameKinds().roles[strings.ToLower(word)] }
 
 // NameKindOf decides what a raw name found in a person's field names, and
-// gives the reasons (name_kinds.json). A role word, a word with digits, a
-// name made only of office and service words (GenericOrganizationName) or
-// text that is not readable as a name (readableName) makes it a role. Clear
+// gives the reasons (name_kinds.json). A role or placeholder word, a word
+// with digits, a name made only of office and service words
+// (GenericOrganizationName) or text that is not readable as a name
+// (readableName) makes it a role. Clear
 // organization evidence (a legal form, an institution word, a governance
 // prefix, the record's own organization naming it, an organization stored
 // under it) makes it an organization, unless there is also clear person
@@ -104,6 +107,9 @@ func NameKindOf(raw string, c NameClues) (NameKind, []string) {
 	for _, word := range words {
 		if w.roles[word] {
 			return NameKindRole, []string{"the role word " + word}
+		}
+		if w.placeholders[word] {
+			return NameKindRole, []string{"the placeholder word " + word}
 		}
 		if strings.ContainsFunc(word, unicode.IsDigit) {
 			return NameKindRole, []string{"the word " + word + " has digits"}

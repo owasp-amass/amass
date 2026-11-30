@@ -34,6 +34,11 @@ func TestNameKindOf(t *testing.T) {
 		{"Computer User Services", NameClues{First: "Computer", Middle: "User", Last: "Services"}, NameKindRole},
 		{"Social Science and Management", NameClues{First: "Social", Last: "Management"}, NameKindRole},
 		{"1st April 2009 Edition", NameClues{First: "1st", Middle: "April 2009", Last: "Edition"}, NameKindRole},
+		// what software fills in when no one is named, and pieces of web addresses
+		{"Microsoft account", NameClues{First: "Microsoft", Last: "account"}, NameKindRole},
+		{"Windows User", NameClues{First: "Windows", Last: "User"}, NameKindRole},
+		{"Valued Customer", NameClues{First: "Valued", Last: "Customer"}, NameKindRole},
+		{"Example,com", NameClues{First: "com", Last: "Example"}, NameKindRole},
 		{"Jane Doe", NameClues{First: "Jane", Last: "Doe", Emails: []string{"jdoe@example.edu"}}, NameKindPerson},
 		{"Microsoft", NameClues{}, NameKindUncertain},
 		{"", NameClues{}, NameKindUncertain},
