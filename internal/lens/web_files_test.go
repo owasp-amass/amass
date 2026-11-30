@@ -15,7 +15,8 @@ import (
 
 // A domain declaring the same app as one of the organization's hosts is
 // strong evidence, one declaring another app of the same developer team is
-// supporting, and a domain the host's cross-domain policy names is an
+// supporting, a site the host's asset links file shares its saved sign-ins
+// with is strong, and a domain the host's cross-domain policy names is an
 // allowed origin.
 func TestWebFilePivot(t *testing.T) {
 	g := graphtest.PlannedGraph{FakeGraph: graphtest.FakeGraph{Assets: map[string]graph.Asset{},
@@ -79,6 +80,15 @@ func TestWebFilePivot(t *testing.T) {
 	host("acme-media.org")
 	link("policy", "allowed_origin", "acme-media.org")
 
+	// sign-ins shared from the organization's host count; from the platform
+	// host behind an alias they do not
+	file("own-links", "www.acme.com", "/.well-known/assetlinks.json")
+	host("login.acme-id.net")
+	link("own-links", "shares_credentials", "login.acme-id.net")
+	file("vanity-links", "events.acme.com", "/.well-known/assetlinks.json")
+	host("www.platform-partner.example")
+	link("vanity-links", "shares_credentials", "www.platform-partner.example")
+
 	got := map[string]string{}
 	webFilePivot(context.Background(), g, []string{"acme.com"}, []string{"acme.com"}, nil,
 		func(apex, sig, _ string, _ ...graph.WitnessEdge) {
@@ -88,7 +98,8 @@ func TestWebFilePivot(t *testing.T) {
 		})
 
 	want := map[string]string{"acme-shop.net": SigSharedApp, "acme-labs.io": SigSharedAppPublisher,
-		"acme-media.org": SigAllowedOrigin, "school.example": SigSharedVendorApp}
+		"acme-media.org": SigAllowedOrigin, "school.example": SigSharedVendorApp,
+		"acme-id.net": SigSharedSignIn}
 	if len(got) != len(want) {
 		t.Fatalf("pivot = %v, want %v", got, want)
 	}
@@ -96,6 +107,9 @@ func TestWebFilePivot(t *testing.T) {
 		if got[apex] != sig {
 			t.Errorf("%s: %q, want %q", apex, got[apex], sig)
 		}
+	}
+	if _, strong := HorizontalScore([]string{SigSharedSignIn}, nil); !strong {
+		t.Error("a shared sign-in should be strong")
 	}
 	if _, strong := HorizontalScore([]string{SigSharedAppPublisher}, nil); strong {
 		t.Error("a shared developer account alone scored as strong")

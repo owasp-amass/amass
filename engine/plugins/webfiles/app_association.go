@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -23,7 +24,9 @@ import (
 // Asset Links file and its apple-app-site-association file, each app (and
 // its Android signing certificate or Apple team ID) as a fingerprint
 // Identifier on the file's URL, so domains declaring the same app, or apps of
-// the same developer account, are one hop apart.
+// the same developer account, are one hop apart. The sites a Digital Asset
+// Links file lets share the host's saved sign-ins are joined to its URL
+// (URL --shares_credentials--> FQDN).
 type appAssociation struct {
 	name    string
 	log     *slog.Logger
@@ -50,7 +53,7 @@ func (a *appAssociation) Start(r et.Registry) error {
 		Name:         a.name + "-Handler",
 		Position:     41,
 		MaxInstances: support.MinHandlerInstances,
-		Transforms:   []string{string(oam.URL), string(oam.Identifier)},
+		Transforms:   []string{string(oam.URL), string(oam.Identifier), string(oam.FQDN)},
 		EventType:    oam.Service,
 		Callback:     a.check,
 	}); err != nil {
@@ -74,31 +77,39 @@ func (a *appAssociation) check(e *et.Event) error {
 	return nil
 }
 
-// read stores the apps the first of paths that declares any declares.
-func (a *appAssociation) read(e *et.Event, host string, paths []string,
-	parse func([]byte, int) []fingerprint.Fingerprint) {
+// appFile is what an app-association file declares: its apps, as
+// fingerprints, and the sites it lets share the host's saved sign-ins.
+type appFile struct {
+	fps   []fingerprint.Fingerprint
+	sites []string
+}
+
+// read stores what the first of paths that declares anything declares.
+func (a *appAssociation) read(e *et.Event, host string, paths []string, parse func([]byte, int) appFile) {
 	for _, p := range paths {
 		raw := "https://" + host + p
 		body, err := support.ProbeBody(e, host, raw, a.catalog.MaxBytes)
 		if err != nil {
 			continue
 		}
-		fps := parse(body, a.catalog.MaxApps)
-		if len(fps) == 0 {
+		f := parse(body, a.catalog.MaxApps)
+		f.sites = slices.DeleteFunc(f.sites, func(s string) bool { return s == host })
+		if len(f.fps) == 0 && len(f.sites) == 0 {
 			continue
 		}
 
 		ctx, cancel := context.WithTimeout(e.Session.Ctx(), time.Minute)
+		defer cancel()
 		ent := support.StoreHostFile(ctx, e.Session, raw, host, a.source)
-		cancel()
 		if ent == nil {
 			return
 		}
-		for _, fp := range fps {
+		for _, fp := range f.fps {
 			support.StoreFingerprint(e, ent, a.source, fp.Name, fp.Value)
 		}
-		e.Session.Log().Info("app association stored", "url", raw, "fingerprints", len(fps),
-			slog.Group("plugin", "name", a.name, "handler", a.name+"-Handler"))
+		linkHosts(ctx, e, ent, "shares_credentials", f.sites, a.source)
+		e.Session.Log().Info("app association stored", "url", raw, "fingerprints", len(f.fps),
+			"sign_in_sites", len(f.sites), slog.Group("plugin", "name", a.name, "handler", a.name+"-Handler"))
 		return
 	}
 }
@@ -109,9 +120,15 @@ var (
 	appleAppID     = regexp.MustCompile(`^([A-Z0-9]{10})\.[A-Za-z0-9][A-Za-z0-9.\-]*$`)
 )
 
+// getLoginCreds is the Digital Asset Links relation that lets the target
+// use the source's saved sign-in credentials.
+const getLoginCreds = "delegate_permission/common.get_login_creds"
+
 type assetStatement struct {
-	Target struct {
+	Relation []string `json:"relation"`
+	Target   struct {
 		Namespace   string   `json:"namespace"`
+		Site        string   `json:"site"`
 		PackageName string   `json:"package_name"`
 		Certs       []string `json:"sha256_cert_fingerprints"`
 	} `json:"target"`
@@ -119,15 +136,24 @@ type assetStatement struct {
 
 // parseAssetLinks reads a Digital Asset Links file: a JSON list of
 // statements whose android_app targets name a package and the SHA-256
-// fingerprints of its signing certificates.
-func parseAssetLinks(body []byte, maxApps int) []fingerprint.Fingerprint {
+// fingerprints of its signing certificates, and whose web targets granted
+// get_login_creds name a site ("https://host[:port]") that may use the
+// host's saved sign-ins. Sites are capped like apps.
+func parseAssetLinks(body []byte, maxApps int) appFile {
 	var stmts []assetStatement
 	if err := json.Unmarshal(body, &stmts); err != nil {
-		return nil
+		return appFile{}
 	}
+	var sites []string
 	fs := &fpSet{max: maxApps, seen: map[string]bool{}}
 	for _, s := range stmts {
 		t := s.Target
+		if t.Namespace == "web" && slices.Contains(s.Relation, getLoginCreds) {
+			if h := policyDomain(t.Site); h != "" && !slices.Contains(sites, h) && len(sites) < maxApps {
+				sites = append(sites, h)
+			}
+			continue
+		}
 		pkg := strings.TrimSpace(t.PackageName)
 		if t.Namespace != "android_app" || !androidPackage.MatchString(pkg) {
 			continue
@@ -141,7 +167,7 @@ func parseAssetLinks(body []byte, maxApps int) []fingerprint.Fingerprint {
 			}
 		}
 	}
-	return fs.out
+	return appFile{fps: fs.out, sites: sites}
 }
 
 type appleDetail struct {
@@ -165,10 +191,10 @@ type appleAssociation struct {
 // parseAppleAssociation reads an apple-app-site-association file: the app
 // IDs ("<team ID>.<bundle ID>") its applinks details, webcredentials,
 // appclips and activitycontinuation sections name.
-func parseAppleAssociation(body []byte, maxApps int) []fingerprint.Fingerprint {
+func parseAppleAssociation(body []byte, maxApps int) appFile {
 	var f appleAssociation
 	if err := json.Unmarshal(body, &f); err != nil {
-		return nil
+		return appFile{}
 	}
 	var ids []string
 	if f.Applinks != nil {
@@ -193,7 +219,7 @@ func parseAppleAssociation(body []byte, maxApps int) []fingerprint.Fingerprint {
 			fs.add(fingerprint.AppleTeam, m[1])
 		}
 	}
-	return fs.out
+	return appFile{fps: fs.out}
 }
 
 // fpSet collects fingerprints once each, up to max apps. add reports whether

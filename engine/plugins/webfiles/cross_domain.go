@@ -90,18 +90,22 @@ func (c *crossDomain) store(e *et.Event, host, raw string, domains []string) {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), time.Minute)
 	defer cancel()
 
-	ent := support.StoreHostFile(ctx, e.Session, raw, host, c.source)
-	if ent == nil {
-		return
+	if ent := support.StoreHostFile(ctx, e.Session, raw, host, c.source); ent != nil {
+		linkHosts(ctx, e, ent, "allowed_origin", domains, c.source)
 	}
+}
+
+// linkHosts joins a web file's URL to each host it names under label and
+// dispatches the hosts in scope.
+func linkHosts(ctx context.Context, e *et.Event, ent *dbt.Entity, label string, hosts []string, src *et.Source) {
 	var dispatch []*dbt.Entity
-	for _, d := range domains {
-		fq := support.LinkAsset(ctx, e.Session, ent, "allowed_origin", &oamdns.FQDN{Name: d}, c.source)
-		if fq != nil && support.HostInScope(e, d) {
+	for _, h := range hosts {
+		fq := support.LinkAsset(ctx, e.Session, ent, label, &oamdns.FQDN{Name: h}, src)
+		if fq != nil && support.HostInScope(e, h) {
 			dispatch = append(dispatch, fq)
 		}
 	}
-	support.ProcessFQDNsWithSource(e, dispatch, c.source)
+	support.ProcessFQDNsWithSource(e, dispatch, src)
 }
 
 // parseCrossDomain returns the domains a cross-domain policy file names, once

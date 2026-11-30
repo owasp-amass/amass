@@ -73,14 +73,26 @@ func TestParseAssetLinks(t *testing.T) {
 	  "sha256_cert_fingerprints":["` + cert + `","not-a-cert"]}},
 	 {"relation":["delegate_permission/common.get_login_creds"],
 	  "target":{"namespace":"web","site":"https://www.example.net"}},
+	 {"relation":["delegate_permission/common.get_login_creds"],
+	  "target":{"namespace":"web","site":"https://login.example.org:8443"}},
+	 {"relation":["delegate_permission/common.handle_all_urls"],
+	  "target":{"namespace":"web","site":"https://links.example.org"}},
+	 {"relation":["delegate_permission/common.get_login_creds"],
+	  "target":{"namespace":"web","site":"https://192.0.2.10"}},
 	 {"target":{"namespace":"android_app","package_name":"not a package"}}]`
 	got := parseAssetLinks([]byte(body), 10)
 	want := []fingerprint.Fingerprint{{Name: fingerprint.AndroidApp, Value: "com.example.app"},
 		{Name: fingerprint.AndroidCert, Value: cert}}
-	if !slices.Equal(got, want) {
-		t.Errorf("assetlinks = %v", got)
+	if !slices.Equal(got.fps, want) {
+		t.Errorf("assetlinks = %v", got.fps)
 	}
-	if got := parseAssetLinks([]byte("{}"), 10); len(got) != 0 {
+	if !slices.Equal(got.sites, []string{"www.example.net", "login.example.org"}) {
+		t.Errorf("sign-in sites = %v", got.sites)
+	}
+	if got := parseAssetLinks([]byte(body), 1); len(got.sites) != 1 {
+		t.Errorf("sign-in sites over the cap = %v", got.sites)
+	}
+	if got := parseAssetLinks([]byte("{}"), 10); len(got.fps)+len(got.sites) != 0 {
 		t.Errorf("an object gave %v", got)
 	}
 }
@@ -92,11 +104,11 @@ func TestParseAppleAssociation(t *testing.T) {
 	got := parseAppleAssociation([]byte(body), 1)
 	want := []fingerprint.Fingerprint{{Name: fingerprint.AppleApp, Value: "ABCDE12345.com.example.app"},
 		{Name: fingerprint.AppleTeam, Value: "ABCDE12345"}}
-	if !slices.Equal(got, want) {
-		t.Errorf("apple-app-site-association (one app) = %v", got)
+	if !slices.Equal(got.fps, want) {
+		t.Errorf("apple-app-site-association (one app) = %v", got.fps)
 	}
-	if got := parseAppleAssociation([]byte(body), 10); len(got) != 4 {
-		t.Errorf("apple-app-site-association = %v", got)
+	if got := parseAppleAssociation([]byte(body), 10); len(got.fps) != 4 {
+		t.Errorf("apple-app-site-association = %v", got.fps)
 	}
 }
 

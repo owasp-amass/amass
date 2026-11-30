@@ -208,10 +208,16 @@ func TestWebFilesNeedActiveModeAndAnInScopeHost(t *testing.T) {
 }
 
 func TestAppAssociation(t *testing.T) {
-	sess, _, e := webEvent(t, "www.example.com")
+	sess, d, e := webEvent(t, "www.example.com")
 	web := sess.Web()
 	web.Reply("GET www.example.com/.well-known/assetlinks.json", http.StatusOK,
-		`[{"target":{"namespace":"android_app","package_name":"com.example.app"}}]`)
+		`[{"target":{"namespace":"android_app","package_name":"com.example.app"}},
+		  {"relation":["delegate_permission/common.get_login_creds"],
+		   "target":{"namespace":"web","site":"https://login.example.com"}},
+		  {"relation":["delegate_permission/common.get_login_creds"],
+		   "target":{"namespace":"web","site":"https://www.example.net"}},
+		  {"relation":["delegate_permission/common.get_login_creds"],
+		   "target":{"namespace":"web","site":"https://www.example.com"}}]`)
 	web.Reply("GET www.example.com/apple-app-site-association", http.StatusOK,
 		`{"webcredentials":{"apps":["ABCDE12345.com.example.app"]}}`)
 
@@ -243,6 +249,23 @@ func TestAppAssociation(t *testing.T) {
 		if got[k] != v {
 			t.Errorf("%s = %q, want %q", k, got[k], v)
 		}
+	}
+
+	// the sites that share the host's sign-ins, but not the host itself;
+	// those in scope are dispatched
+	f := hostFile(t, sess, "https://www.example.com/.well-known/assetlinks.json")
+	var sites []string
+	for _, ent := range out(t, sess, f, "shares_credentials") {
+		if fq, ok := ent.Asset.(*oamdns.FQDN); ok {
+			sites = append(sites, fq.Name)
+		}
+	}
+	sort.Strings(sites)
+	if !slices.Equal(sites, []string{"login.example.com", "www.example.net"}) {
+		t.Errorf("sign-in sites = %v", sites)
+	}
+	if got := d.Names(); !slices.Equal(got, []string{"login.example.com"}) {
+		t.Errorf("dispatched = %v", got)
 	}
 }
 

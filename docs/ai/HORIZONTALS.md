@@ -25,6 +25,7 @@ Horizontal correlation associates more registered (apex) domains with a target o
 | [Declares the same app from the organization's namespace](#shared-app-association) | strong | identity | 0.70 |
 | [Declares the same app from another namespace](#shared-vendor-app) | supporting | identity | 0.30 |
 | [Declares an app from the same developer account](#shared-app-publisher) | supporting | identity | 0.50 |
+| [Shares saved sign-ins with the organization's site](#shared-sign-in) | strong | identity | 0.70 |
 | [Shared DIRECT ad seller account](#shared-ads-seller) | strong | identity | 0.70 |
 | [Domain an ad system gives for the organization's seller account](#ads-seller-domain) | supporting | identity | 0.50 |
 | [Owner domain named in the organization's ads.txt](#ads-owner-domain) | supporting | declaration | 0.50 |
@@ -336,6 +337,26 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 - An app sold to another company can keep its original signing certificate.
 
 **Hub limit:** 25 until the database holds enough values of this kind to derive its own (internal/semantics/hubs.json; `options.hubs.derive`).
+
+<a id="shared-sign-in"></a>
+## Shares saved sign-ins with the organization's site
+
+`shared-sign-in`: strong identity signal, weight 0.70 (confidence 70).
+
+**Finds:** Another registered domain whose site the Digital Asset Links file (/.well-known/assetlinks.json) on one of the organization's own hosts grants delegate_permission/common.get_login_creds, letting password managers offer the credentials saved for one site on the other.
+
+**Why it counts:** A site grants this permission only to sites that sign in with the same accounts, which in practice means the sites its owner runs under other domain names (a country domain, a renamed brand, a separate sign-in domain). Sharing a user's passwords with a site run by someone else would hand that party the user's credentials.
+
+**Guards:**
+
+- Only the files of the organization's own hosts are read, and only from their default HTTPS origin.
+- A host that is an alias (CNAME) into another registered domain, such as a SaaS platform's vanity name, serves the platform's file, not the organization's, and is skipped.
+- Only web targets granted get_login_creds count; a site granted only link handling (handle_all_urls) is not read.
+
+**Can still mislead when:**
+
+- A file copied from another site can keep that site's statements.
+- A brand sold to another company can stay in the file until someone removes it.
 
 <a id="shared-ads-seller"></a>
 ## Shared DIRECT ad seller account

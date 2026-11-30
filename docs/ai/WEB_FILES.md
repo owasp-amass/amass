@@ -42,7 +42,12 @@ Service events at position 41 (the Probe phase); the catalog is
 - Android (`android_paths`, `parseAssetLinks`): each `android_app` target's
   package name (`fingerprint.AndroidApp`, `android_app`) and signing
   certificate SHA-256 fingerprints (`fingerprint.AndroidCert`,
-  `android_cert`, uppercase colon hex). `web` targets are not read.
+  `android_cert`, uppercase colon hex). A `web` target granted
+  `delegate_permission/common.get_login_creds` names a site that may use the
+  host's saved sign-ins: its host (`policyDomain`) is joined to the file's
+  URL (`URL --shares_credentials--> FQDN`, `linkHosts`) and dispatched when
+  in scope, at most `max_apps` sites, the host itself excepted. Other `web`
+  targets are not read.
 - Apple (`apple_paths`, the well-known location first, then the root copy;
   `parseAppleAssociation`): the app IDs in `applinks.details` (`appID`,
   `appIDs`), `webcredentials`, `appclips` and `activitycontinuation`
@@ -104,9 +109,11 @@ by every customer, and is skipped:
   another namespace, such as a SaaS vendor's that every customer declares;
 - `shared-app-publisher` (supporting 0.5, hub 25): the same for
   `android_cert` and `apple_team`;
+- `shared-sign-in` (strong 0.7): each site an asset links file shares the
+  host's saved sign-ins with (`namedHosts` over `shares_credentials`);
 - `allowed-origin` (supporting 0.55): each domain a cross-domain policy file
-  names (`policyOrigins`), the same signal the CORS and frame-ancestors
-  headers give.
+  names (`namedHosts` over `allowed_origin`), the same signal the CORS and
+  frame-ancestors headers give.
 
 Sitemaps and disallowed paths give no related-domain evidence; their value is
 host discovery and the record of what a site hides from crawlers.

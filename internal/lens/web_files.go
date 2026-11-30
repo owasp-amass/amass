@@ -17,9 +17,11 @@ import (
 
 // Web files (engine package webfiles): a host's app-association files carry
 // the apps they declare as fingerprint Identifiers (android_app, android_cert,
-// apple_app, apple_team), and its cross-domain policy files name the domains
-// they let load the site's content (URL --allowed_origin--> FQDN). Each file
-// is a URL joined to its host (URL --domain--> FQDN).
+// apple_app, apple_team) and the sites a Digital Asset Links file lets share
+// the host's saved sign-ins (URL --shares_credentials--> FQDN), and its
+// cross-domain policy files name the domains they let load the site's
+// content (URL --allowed_origin--> FQDN). Each file is a URL joined to its
+// host (URL --domain--> FQDN).
 
 // appSignalFor maps an app-association fingerprint to the related-domain
 // signal it supports. An app whose ID is in one of the organization's own
@@ -57,7 +59,8 @@ func appNamespace(idType, value string) string {
 // webFilePivot reads the app-association and cross-domain policy files
 // stored for the organization's own hosts: another domain declaring the same
 // app or an app from the same developer account (within the shared-value
-// cap), and the domains a policy file lets load the site's content. A host
+// cap), the sites an asset links file lets share the host's saved sign-ins,
+// and the domains a policy file lets load the site's content. A host
 // that is an alias into another registered domain, such as a SaaS platform's
 // vanity name, serves the platform's files, not the organization's, and is
 // skipped.
@@ -73,7 +76,12 @@ func webFilePivot(ctx context.Context, g graph.Graph, ownApexes, ownDomains []st
 				continue
 			}
 			for _, file := range hostFiles(ctx, g, host, c.CrossDomain.Paths) {
-				policyOrigins(ctx, g, host, file, add)
+				namedHosts(ctx, g, host, file, "allowed_origin", SigAllowedOrigin,
+					"allowed by the cross-domain policy file", add)
+			}
+			for _, file := range hostFiles(ctx, g, host, c.AppAssociation.AndroidPaths) {
+				namedHosts(ctx, g, host, file, "shares_credentials", SigSharedSignIn,
+					"shares saved sign-ins with the organization's site", add)
 			}
 			for _, file := range hostFiles(ctx, g, host, appPaths) {
 				declaredApps(ctx, g, file, ownDomains, seen, skips, add)
@@ -82,9 +90,11 @@ func webFilePivot(ctx context.Context, g graph.Graph, ownApexes, ownDomains []st
 	}
 }
 
-// policyOrigins adds the registered domain of each domain a cross-domain
-// policy file names.
-func policyOrigins(ctx context.Context, g graph.Graph, host, file graph.Asset,
+// namedHosts adds, as signalID, the registered domain of each host a web file
+// of host names under label: the domains a cross-domain policy file lets
+// load the site's content, or the sites an asset links file lets share its
+// saved sign-ins.
+func namedHosts(ctx context.Context, g graph.Graph, host, file graph.Asset, label, signalID, text string,
 	add func(string, string, string, ...graph.WitnessEdge)) {
 	var hostW graph.WitnessEdge
 	for _, h := range carrierHosts(ctx, g, file.ID) {
@@ -95,11 +105,11 @@ func policyOrigins(ctx context.Context, g graph.Graph, host, file graph.Asset,
 	if hostW.EdgeID == "" {
 		return
 	}
-	origins, err := g.Edges(ctx, file.ID, "out", "allowed_origin", time.Time{})
+	named, err := g.Edges(ctx, file.ID, "out", label, time.Time{})
 	if err != nil {
 		return
 	}
-	for _, oe := range origins {
+	for _, oe := range named {
 		o, err := g.GetAsset(ctx, oe.ToID)
 		if err != nil {
 			continue
@@ -109,9 +119,9 @@ func policyOrigins(ctx context.Context, g graph.Graph, host, file graph.Asset,
 		if apex == "" {
 			continue
 		}
-		originW := graph.WitnessEdge{EdgeID: oe.ID, Label: "allowed_origin", RelationType: oe.Type,
+		namedW := graph.WitnessEdge{EdgeID: oe.ID, Label: label, RelationType: oe.Type,
 			FromID: file.ID, FromType: "URL", ToID: oe.ToID, ToType: "FQDN", To: name}
-		add(apex, SigAllowedOrigin, "allowed by the cross-domain policy file", hostW, originW)
+		add(apex, signalID, text, hostW, namedW)
 	}
 }
 

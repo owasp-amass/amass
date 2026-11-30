@@ -68,6 +68,9 @@ const (
 	SigSharedApp          = "shared-app-association"
 	SigSharedVendorApp    = "shared-vendor-app"
 	SigSharedAppPublisher = "shared-app-publisher"
+	// SigSharedSignIn is another apex the Digital Asset Links file on one of
+	// the organization's own hosts lets use the host's saved sign-ins.
+	SigSharedSignIn = "shared-sign-in"
 	// The strong tiers of the shared-host and SPF signals: a name server or
 	// mail exchanger inside the organization's own domains, and a domain
 	// that sends all its mail through the organization.
@@ -121,6 +124,7 @@ const (
 	matchHorSharedApp     = "shared_app"
 	matchHorVendorApp     = "shared_vendor_app"
 	matchHorAppPublisher  = "shared_app_publisher"
+	matchHorSharedSignIn  = "shared_sign_in"
 	matchHorTenant        = "shared_identity_tenant"
 	matchHorFederated     = "federated_sibling"
 	matchHorSigningCert   = "shared_signing_certificate"
@@ -134,7 +138,7 @@ var horizontalMatchers = map[string]bool{matchHorRegistrantOrg: true, matchHorCe
 	matchHorPackageSite: true, matchHorAdsSeller: true, matchHorAdsSellerDom: true,
 	matchHorAdsOwnerDom: true, matchHorAdsOwnedBy: true, matchHorTenant: true, matchHorFederated: true,
 	matchHorSigningCert: true, matchHorCodeHostSite: true, matchHorProfileSite: true, matchHorSharedApp: true,
-	matchHorAppPublisher: true, matchHorVendorApp: true}
+	matchHorAppPublisher: true, matchHorVendorApp: true, matchHorSharedSignIn: true}
 
 var loadHorizontalCatalog = sync.OnceValues(func() (signalCatalog, error) {
 	c, err := signalView(UseRelatedDomain)

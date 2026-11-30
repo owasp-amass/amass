@@ -1390,6 +1390,29 @@
       }
     },
     {
+      "id": "shared-sign-in",
+      "title": "Shares saved sign-ins with the organization's site",
+      "uses": {
+        "related-domain": {
+          "kind": "identity",
+          "strength": "strong",
+          "weight": 0.7,
+          "matcher": "shared_sign_in",
+          "finds": "Another registered domain whose site the Digital Asset Links file (/.well-known/assetlinks.json) on one of the organization's own hosts grants delegate_permission/common.get_login_creds, letting password managers offer the credentials saved for one site on the other.",
+          "rationale": "A site grants this permission only to sites that sign in with the same accounts, which in practice means the sites its owner runs under other domain names (a country domain, a renamed brand, a separate sign-in domain). Sharing a user's passwords with a site run by someone else would hand that party the user's credentials.",
+          "guards": [
+            "Only the files of the organization's own hosts are read, and only from their default HTTPS origin.",
+            "A host that is an alias (CNAME) into another registered domain, such as a SaaS platform's vanity name, serves the platform's file, not the organization's, and is skipped.",
+            "Only web targets granted get_login_creds count; a site granted only link handling (handle_all_urls) is not read."
+          ],
+          "counter_indications": [
+            "A file copied from another site can keep that site's statements.",
+            "A brand sold to another company can stay in the file until someone removes it."
+          ]
+        }
+      }
+    },
+    {
       "id": "shared-ads-seller",
       "title": "Shared DIRECT ad seller account",
       "uses": {

@@ -16,9 +16,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
-	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
-	oamdns "github.com/owasp-amass/open-asset-model/dns"
 )
 
 // matrix records the Matrix homeserver a host's well-known Matrix files
@@ -88,13 +86,8 @@ func (m *matrix) store(e *et.Event, host, raw, delegate string) {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), time.Minute)
 	defer cancel()
 
-	ent := support.StoreHostFile(ctx, e.Session, raw, host, m.source)
-	if ent == nil {
-		return
-	}
-	fq := support.LinkAsset(ctx, e.Session, ent, "delegate", &oamdns.FQDN{Name: delegate}, m.source)
-	if fq != nil && support.HostInScope(e, delegate) {
-		support.ProcessFQDNsWithSource(e, []*dbt.Entity{fq}, m.source)
+	if ent := support.StoreHostFile(ctx, e.Session, raw, host, m.source); ent != nil {
+		linkHosts(ctx, e, ent, "delegate", []string{delegate}, m.source)
 	}
 }
 
