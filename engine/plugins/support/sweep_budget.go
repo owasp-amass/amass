@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/google/uuid"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
@@ -86,6 +87,14 @@ type SweepBudget struct {
 	// watching is set while the watcher that removes the dead addresses
 	// left at the end of the session runs (watch)
 	watching bool
+}
+
+// sessionID is the budget's session's ID, or the nil UUID without one.
+func (b *SweepBudget) sessionID() uuid.UUID {
+	if b.sess == nil {
+		return uuid.Nil
+	}
+	return b.sess.ID()
 }
 
 // sweepBudgets holds every live session's budget, keyed by session ID string.
@@ -209,7 +218,7 @@ func (b *SweepBudget) recheck(ctx context.Context, db SweepDB, cidr string, sinc
 		if ctx.Err() != nil {
 			break
 		}
-		if pruneDead(ctx, db, addr, since, now.Add(-sweepPruneQuiet)) {
+		if pruneDead(ctx, db, b.sessionID(), addr, since, now.Add(-sweepPruneQuiet)) {
 			removed = append(removed, addr)
 		}
 	}

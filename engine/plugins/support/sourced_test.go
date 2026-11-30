@@ -124,3 +124,36 @@ func TestRepeatWritesSkipped(t *testing.T) {
 		t.Error("the write after the window was skipped")
 	}
 }
+
+// A relation to an entity the session deleted is written again, and fails,
+// instead of being answered with the edge the cache still holds.
+func TestDeletedEntitiesAreNotAnsweredFromTheCache(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	src := &et.Source{Name: "SourceA", Confidence: 90}
+	ctx := context.Background()
+
+	from := sess.Asset(t, &oamdns.FQDN{Name: "example.com"})
+	to := sess.Asset(t, &oamdns.FQDN{Name: "old.example.com"})
+	rel := &oamgen.SimpleRelation{Name: "node"}
+	first, err := Relate(ctx, sess, from, rel, to, src)
+	if err != nil || first == nil {
+		t.Fatalf("the relation was not created: %v", err)
+	}
+	if again, err := Relate(ctx, sess, from, rel, to, src); err != nil || again == nil || again.ID != first.ID {
+		t.Fatalf("the repeat returned %v, %v", again, err)
+	}
+
+	if err := DeleteEntity(ctx, sess, to.ID); err != nil {
+		t.Fatal(err)
+	}
+	if edge, err := Relate(ctx, sess, from, rel, to, src); err == nil {
+		t.Errorf("a relation to a deleted entity returned %v", edge)
+	}
+
+	written.Lock()
+	_, kept := written.involving[writtenKey{session: sess.ID(), key: to.ID}]
+	written.Unlock()
+	if kept {
+		t.Error("the deleted entity's writes are still indexed")
+	}
+}

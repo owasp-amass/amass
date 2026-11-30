@@ -8,6 +8,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/google/uuid"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 )
@@ -23,8 +24,9 @@ const sweepPruneQuiet = 5 * time.Minute
 // was stored for and a geolocation, and no property was added to it since
 // quietSince. Every asset is stored before it is investigated; this
 // takes back the ones the sweep stored that turned out to be nothing. It
-// reports whether the address was removed.
-func pruneDead(ctx context.Context, db SweepDB, addr string, since, quietSince time.Time) bool {
+// reports whether the address was removed. The session's cached writes that
+// involve what it removes are forgotten.
+func pruneDead(ctx context.Context, db SweepDB, session uuid.UUID, addr string, since, quietSince time.Time) bool {
 	ents, err := db.FindEntitiesByContent(ctx, oam.IPAddress, time.Time{}, 1, dbt.ContentFilters{"address": addr})
 	if err != nil || len(ents) == 0 {
 		return false
@@ -62,11 +64,15 @@ func pruneDead(ctx context.Context, db SweepDB, addr string, since, quietSince t
 	}
 
 	for _, id := range aliases {
-		if db.DeleteEntity(ctx, id) != nil {
+		err := db.DeleteEntity(ctx, id)
+		forgetEntity(session, id)
+		if err != nil {
 			return false
 		}
 	}
-	return db.DeleteEntity(ctx, ip.ID) == nil
+	err = db.DeleteEntity(ctx, ip.ID)
+	forgetEntity(session, ip.ID)
+	return err == nil
 }
 
 // unansweredAlias reports whether a reverse DNS alias was stored by the

@@ -186,7 +186,7 @@ func (ce *companyEnrich) store(e *et.Event, orgent *dbt.Entity, data *companyEnr
 		if err != nil {
 			msg := fmt.Sprintf("failed to create the relation for %s: %s", o.LegalName, err)
 			e.Session.Log().Error(msg, slog.Group("plugin", "name", ce.plugin.name, "handler", ce.name))
-			_ = e.Session.DB().DeleteEntity(ctx, ident.ID)
+			_ = support.DeleteEntity(ctx, e.Session, ident.ID)
 			return
 		}
 	}

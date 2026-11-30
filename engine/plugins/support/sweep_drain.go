@@ -104,7 +104,7 @@ func (b *SweepBudget) finish(ctx context.Context, db SweepDB, since, now time.Ti
 			if sweepAddrConfirmed(ctx, db, addr) {
 				continue
 			}
-			removed := pruneDead(ctx, db, addr, since, now)
+			removed := pruneDead(ctx, db, b.sessionID(), addr, since, now)
 
 			b.mu.Lock()
 			if e, ok := b.nb[cidr]; ok {

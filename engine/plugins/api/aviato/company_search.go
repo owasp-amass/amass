@@ -183,7 +183,7 @@ func (cs *companySearch) store(e *et.Event, orgent *dbt.Entity, companyID string
 		oamgen.SimpleRelation{Name: "id"}, ident, cs.plugin.source); err != nil {
 		msg := fmt.Sprintf("failed to create the identifier relation for %s: %s", companyID, err)
 		e.Session.Log().Error(msg, slog.Group("plugin", "name", cs.plugin.name, "handler", cs.name))
-		_ = e.Session.DB().DeleteEntity(ctx, ident.ID)
+		_ = support.DeleteEntity(ctx, e.Session, ident.ID)
 		return nil
 	}
 	return ident

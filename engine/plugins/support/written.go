@@ -5,10 +5,13 @@
 package support
 
 import (
+	"context"
+	"slices"
 	"sync"
 	"time"
 
 	"github.com/google/uuid"
+	et "github.com/owasp-amass/amass/v5/engine/types"
 	dbt "github.com/owasp-amass/asset-db/types"
 )
 
@@ -37,11 +40,14 @@ type writtenEntry struct {
 }
 
 // written holds the session's recent writes, per session: sessions can use
-// different databases.
+// different databases. involving lists, for a session and an entity ID, the
+// keys of the writes that involve the entity, so they are forgotten when the
+// session deletes it (forgetEntity).
 var written = struct {
 	sync.Mutex
-	entries map[writtenKey]writtenEntry
-}{entries: map[writtenKey]writtenEntry{}}
+	entries   map[writtenKey]writtenEntry
+	involving map[writtenKey][]string
+}{entries: map[writtenKey]writtenEntry{}, involving: map[writtenKey][]string{}}
 
 // writtenNow is the clock the cache uses; tests replace it.
 var writtenNow = time.Now
@@ -60,8 +66,9 @@ func recentWrite(session uuid.UUID, key string) (writtenEntry, bool) {
 }
 
 // noteWrite records the session's write under key, with the edge it
-// returned, if any, and the stored row's last-seen time.
-func noteWrite(session uuid.UUID, key string, edge *dbt.Edge, seen time.Time) {
+// returned, if any, the stored row's last-seen time, and the IDs of the
+// entities it involves.
+func noteWrite(session uuid.UUID, key string, edge *dbt.Edge, seen time.Time, ids ...string) {
 	written.Lock()
 	defer written.Unlock()
 
@@ -75,6 +82,48 @@ func noteWrite(session uuid.UUID, key string, edge *dbt.Edge, seen time.Time) {
 		if len(written.entries) >= maxWrittenEntries {
 			written.entries = map[writtenKey]writtenEntry{}
 		}
+		// keep only the keys still cached
+		for k, keys := range written.involving {
+			keys = slices.DeleteFunc(keys, func(key string) bool {
+				_, ok := written.entries[writtenKey{session: k.session, key: key}]
+				return !ok
+			})
+			if len(keys) == 0 {
+				delete(written.involving, k)
+			} else {
+				written.involving[k] = keys
+			}
+		}
 	}
-	written.entries[writtenKey{session: session, key: key}] = writtenEntry{at: now, edge: edge, seen: seen}
+
+	wk := writtenKey{session: session, key: key}
+	if _, ok := written.entries[wk]; !ok {
+		for _, id := range ids {
+			ik := writtenKey{session: session, key: id}
+			written.involving[ik] = append(written.involving[ik], key)
+		}
+	}
+	written.entries[wk] = writtenEntry{at: now, edge: edge, seen: seen}
+}
+
+// forgetEntity drops the session's cached writes that involve the entity, so
+// a write involving it after the session deleted it is sent to the database
+// and fails there, not answered from the cache.
+func forgetEntity(session uuid.UUID, id string) {
+	written.Lock()
+	defer written.Unlock()
+
+	ik := writtenKey{session: session, key: id}
+	for _, key := range written.involving[ik] {
+		delete(written.entries, writtenKey{session: session, key: key})
+	}
+	delete(written.involving, ik)
+}
+
+// DeleteEntity deletes an entity through the session's database and forgets
+// the session's cached writes that involve it.
+func DeleteEntity(ctx context.Context, sess et.Session, id string) error {
+	err := sess.DB().DeleteEntity(ctx, id)
+	forgetEntity(sess.ID(), id)
+	return err
 }

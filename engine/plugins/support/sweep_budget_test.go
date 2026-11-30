@@ -194,10 +194,10 @@ func TestPruneDead(t *testing.T) {
 	}
 
 	dead, deadAlias := swept("7")
-	if pruneDead(ctx, sess.DB(), "198.51.100.7", time.Now().Add(time.Hour), later) {
+	if pruneDead(ctx, sess.DB(), sess.ID(), "198.51.100.7", time.Now().Add(time.Hour), later) {
 		t.Error("an address stored before the session was removed")
 	}
-	if !pruneDead(ctx, sess.DB(), "198.51.100.7", since, later) {
+	if !pruneDead(ctx, sess.DB(), sess.ID(), "198.51.100.7", since, later) {
 		t.Fatal("the dead address was kept")
 	}
 	for _, id := range []string{dead.ID, deadAlias.ID} {
@@ -212,7 +212,7 @@ func TestPruneDead(t *testing.T) {
 	_, answered := swept("8")
 	host := sess.Asset(t, &oamdns.FQDN{Name: "host.owasp.org"})
 	sess.Edge(t, answered, &oamdns.BasicDNSRelation{Name: "dns_record", Header: oamdns.RRHeader{RRType: 12}}, host)
-	if pruneDead(ctx, sess.DB(), "198.51.100.8", since, later) {
+	if pruneDead(ctx, sess.DB(), sess.ID(), "198.51.100.8", since, later) {
 		t.Error("an address with a PTR answer was removed")
 	}
 }

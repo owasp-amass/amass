@@ -35,7 +35,7 @@ func AddSource(ctx context.Context, sess et.Session, ent *dbt.Entity, src *et.So
 		Source:     src.Name,
 		Confidence: src.Confidence,
 	}); err == nil {
-		noteWrite(sess.ID(), key, nil, time.Time{})
+		noteWrite(sess.ID(), key, nil, time.Time{}, ent.ID)
 	}
 }
 
@@ -94,7 +94,7 @@ func Relate(ctx context.Context, sess et.Session, from *dbt.Entity, rel oam.Rela
 
 	edge, err := writeEdge(ctx, sess, &dbt.Edge{Relation: rel, FromEntity: from, ToEntity: to}, src)
 	if err == nil && key != "" {
-		noteWrite(sess.ID(), key, edge, edge.LastSeen)
+		noteWrite(sess.ID(), key, edge, edge.LastSeen, from.ID, to.ID)
 	}
 	return edge, err
 }
