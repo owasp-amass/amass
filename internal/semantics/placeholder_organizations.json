@@ -1,10 +1,11 @@
 {
   "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
-  "_about": "Organization names that identify no one: registration redaction placeholders, template text from WHOIS, RDAP and certificate records, and the default subject organizations of certificate tools (mod_ssl's SomeOrganization, OpenSSL's Internet Widgits Pty Ltd, Red Hat's Default Company Ltd, Go's Acme Co). Amass does not create an Organization from such a name, and never compares one for duplicates. A name matches when, ignoring case, surrounding punctuation and repeated spaces, it equals one of names or contains one of phrases. Phrases must not occur in a real company's name; use names for anything shorter or more general. Add values here, not in Go code.",
+  "_about": "Organization names that identify no one: registration redaction placeholders, template text from WHOIS, RDAP and certificate records, and the default subject organizations of certificate tools (mod_ssl's SomeOrganization, OpenSSL's Internet Widgits Pty Ltd, Red Hat's Default Company Ltd, Go's Acme Co), and the name ARIN shows for a reassignment under its residential customer privacy policy, 'Private Customer - <ISP name>' (NRPM 4.2.3.7.3.2, https://www.arin.net/participate/policy/nrpm/), which names the ISP, not the customer. Amass does not create an Organization from such a name, and never compares one for duplicates. A name matches when, ignoring case, surrounding punctuation and repeated spaces, it equals one of names or contains one of phrases. Phrases must not occur in a real company's name; use names for anything shorter or more general. Add values here, not in Go code.",
   "names": [
     "registration private",
     "private registration",
     "private",
+    "private customer",
     "privacy",
     "redacted",
     "redacted for privacy",
@@ -54,6 +55,7 @@
     "data protected, not disclosed",
     "gdpr masked",
     "please query the rdds",
-    "please query the whois"
+    "please query the whois",
+    "private customer -"
   ]
 }
