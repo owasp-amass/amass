@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -17,6 +18,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
+	oamurl "github.com/owasp-amass/open-asset-model/url"
 	"golang.org/x/time/rate"
 )
 
@@ -32,6 +34,10 @@ type ccServer struct {
 	listHits, indexHits atomic.Int32
 	indexStatus         int
 	query               atomic.Value
+	// docPage answers the documents query (a filtered one); without it the
+	// index has no document captures (404)
+	docPage  string
+	docQuery atomic.Value
 }
 
 func newCommonCrawl(t *testing.T, indexStatus int) (*commonCrawl, *plugintest.Session, *plugintest.Dispatcher,
@@ -47,6 +53,15 @@ func newCommonCrawl(t *testing.T, indexStatus int) (*commonCrawl, *plugintest.Se
 			_, _ = fmt.Fprintf(w, `[{"id":"CC-MAIN-2026-44","cdx-api":"%[1]s/CC-MAIN-2026-44-index"},
 				{"id":"CC-MAIN-2026-40","cdx-api":"%[1]s/CC-MAIN-2026-40-index"}]`, srv.URL)
 		case "/CC-MAIN-2026-44-index":
+			if r.URL.Query().Get("filter") != "" {
+				s.docQuery.Store(r.URL.RawQuery)
+				if s.docPage == "" {
+					http.NotFound(w, r)
+					return
+				}
+				_, _ = fmt.Fprint(w, s.docPage)
+				return
+			}
 			s.indexHits.Add(1)
 			s.query.Store(r.URL.RawQuery)
 			w.WriteHeader(s.indexStatus)
@@ -148,5 +163,32 @@ func TestCommonCrawlRefusal(t *testing.T) {
 
 	if len(disp.Events()) != 0 || s.indexHits.Load() != 2 {
 		t.Errorf("refused: %d events, index asked %d times (want 2)", len(disp.Events()), s.indexHits.Load())
+	}
+}
+
+// The domain's documents are asked for with a pywb regex filter and handed to
+// the pipeline before the full listing is read.
+func TestCommonCrawlDocumentsFirst(t *testing.T) {
+	const doc = "https://www.example.com/files/report.pdf"
+	c, _, disp, e, s := newCommonCrawl(t, http.StatusOK)
+	s.docPage = `{"url":"` + doc + `","timestamp":"20250102030405"}` + "\n"
+	if err := c.check(e); err != nil {
+		t.Fatal(err)
+	}
+
+	raw, _ := s.docQuery.Load().(string)
+	q, err := url.ParseQuery(raw)
+	if err != nil || q.Get("filter") != "~url:"+documentPattern() || q.Get("matchType") != "domain" {
+		t.Errorf("documents query = %q", raw)
+	}
+
+	var urls []string
+	for _, ev := range disp.Events() {
+		if u, ok := ev.Entity.Asset.(*oamurl.URL); ok {
+			urls = append(urls, u.Raw)
+		}
+	}
+	if len(urls) < 2 || urls[0] != doc {
+		t.Errorf("dispatched URLs %v, want the document first", urls)
 	}
 }

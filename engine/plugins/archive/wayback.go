@@ -114,25 +114,10 @@ func (w *wayback) check(e *et.Event) error {
 // budget for it, and reports whether the archive answered.
 func (w *wayback) read(ctx context.Context, e *et.Event) bool {
 	fqdn := e.Entity.Asset.(*oamdns.FQDN)
-	rows, answered := w.query(ctx, e, fqdn.Name)
-	if !answered {
-		// a refusal is not an answer: the domain is asked again later
+	if !collect(e, w.source, w.name, fqdn.Name,
+		func() ([]archiveRow, bool) { return w.documents(ctx, e, fqdn.Name) },
+		func() ([]archiveRow, bool) { return w.query(ctx, e, fqdn.Name) }) {
 		return false
-	}
-	// a domain with more captures than are read may hold documents past
-	// them: ask for its documents on their own
-	if len(rows) >= 5*semantics.ArchiveURLs().MaxURLsPerDomain {
-		rows = append(rows, w.documents(ctx, e, fqdn.Name)...)
-	}
-	support.MarkAssetMonitored(e.Session, e.Entity, w.source)
-
-	names, urls := harvest(e, w.source, w.name, rows)
-	logAnswer(e, w.name, fqdn.Name, len(rows), len(names), len(urls))
-	if len(names) > 0 {
-		support.ProcessFQDNsWithSource(e, names, w.source)
-	}
-	if len(urls) > 0 {
-		storeURLs(e, w.source, w.name, urls)
 	}
 	// only the registered domain's homepage is read; a subdomain asked about
 	// because the domain is out of scope may not be the organization's site
@@ -208,32 +193,36 @@ func (w *wayback) page(ctx context.Context, e *et.Event, name, key string) ([]ar
 }
 
 // documents asks for one page of the domain's captures of document types
-// (PDF and Office files, semantics/documents.json), which a domain with many
-// captures may hold past the pages read. A refusal gives none.
-func (w *wayback) documents(ctx context.Context, e *et.Event, name string) []archiveRow {
+// (PDF and Office files, semantics/documents.json): a small query the CDX
+// server answers quickly, which also finds documents a domain with many
+// captures holds past the pages read. It reports whether the archive
+// answered.
+func (w *wayback) documents(ctx context.Context, e *et.Event, name string) ([]archiveRow, bool) {
 	u := fmt.Sprintf("%s%s&limit=%d&filter=%s", w.URL, url.QueryEscape(name), waybackPageRows,
 		url.QueryEscape("original:"+documentPattern()))
 	resp, err := request(ctx, e, w.rlimit, w.backoff, waybackPageTimeout, u)
 	if err != nil || resp == nil || resp.StatusCode != http.StatusOK {
 		logRefusal(e, w.name, name, resp, err)
-		return nil
+		return nil, false
 	}
 
 	var raw [][]string
 	if err := json.Unmarshal([]byte(resp.Body), &raw); err != nil {
 		logRefusal(e, w.name, name, resp, err)
-		return nil
+		return nil, false
 	}
 	rows, _ := waybackRows(raw)
 	// the header row ("original", "timestamp") is not a capture
 	if len(rows) > 0 && rows[0].raw == "original" {
 		rows = rows[1:]
 	}
-	return rows
+	return rows, true
 }
 
 // documentPattern is the CDX filter regex matching URLs of the document types
-// Amass reads, with or without a query string.
+// Amass reads, with or without a query string. Both archives' CDX servers
+// take it: the Wayback Machine's as original:<regex>, Common Crawl's (pywb)
+// as ~url:<regex>, matched from the start of the URL.
 func documentPattern() string {
 	var exts []string
 	for _, t := range semantics.Documents().Types {

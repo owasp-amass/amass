@@ -198,6 +198,11 @@ func CLIWorkflow(cmdName string, clArgs []string) {
 	}
 	defer c.Close()
 
+	if !waitForEngine(c, engineURL(cfg), engineWait, color.Error) {
+		_, _ = afmt.R.Fprintf(color.Error, "No Amass engine answered at %s\n", engineURL(cfg))
+		os.Exit(1)
+	}
+
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 

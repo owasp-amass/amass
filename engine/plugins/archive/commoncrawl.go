@@ -123,21 +123,10 @@ func (c *commonCrawl) read(ctx context.Context, e *et.Event) bool {
 		return false
 	}
 
-	rows, answered := c.query(ctx, e, api, fqdn.Name)
-	if !answered {
-		return false
-	}
-	support.MarkAssetMonitored(e.Session, e.Entity, c.source)
-
-	names, urls := harvest(e, c.source, c.name, rows)
-	logAnswer(e, c.name, fqdn.Name, len(rows), len(names), len(urls))
-	if len(names) > 0 {
-		support.ProcessFQDNsWithSource(e, names, c.source)
-	}
-	if len(urls) > 0 {
-		storeURLs(e, c.source, c.name, urls)
-	}
-	return true
+	keep := semantics.ArchiveURLs().MaxURLsPerDomain
+	return collect(e, c.source, c.name, fqdn.Name,
+		func() ([]archiveRow, bool) { return c.query(ctx, e, api, fqdn.Name, "~url:"+documentPattern(), keep) },
+		func() ([]archiveRow, bool) { return c.query(ctx, e, api, fqdn.Name, "", 5*keep) })
 }
 
 // latestIndex returns the CDX API endpoint of the most recent crawl, reading
@@ -173,17 +162,21 @@ func (c *commonCrawl) latestIndex(ctx context.Context, e *et.Event) string {
 	return c.api
 }
 
-// query returns the captures the crawl's index holds under the domain, and
-// whether the index answered. "No captures" (404) is an answer with none;
-// a refusal or failure is no answer, so the domain is asked again later.
-func (c *commonCrawl) query(ctx context.Context, e *et.Event, api, name string) ([]archiveRow, bool) {
-	limit := 5 * semantics.ArchiveURLs().MaxURLsPerDomain
+// query returns at most limit captures the crawl's index holds under the
+// domain, those filter (a pywb CDX filter) passes when it is set, and whether
+// the index answered. "No captures" (404) is an answer with none; a refusal
+// or failure is no answer, so the domain is asked again later.
+func (c *commonCrawl) query(ctx context.Context, e *et.Event, api, name, filter string,
+	limit int) ([]archiveRow, bool) {
 	q := url.Values{}
 	q.Set("url", name)
 	q.Set("matchType", "domain")
 	q.Set("output", "json")
 	q.Set("fl", "url,timestamp")
 	q.Set("limit", strconv.Itoa(limit))
+	if filter != "" {
+		q.Set("filter", filter)
+	}
 
 	body, status := c.fetch(ctx, e, api+"?"+q.Encode())
 	switch {

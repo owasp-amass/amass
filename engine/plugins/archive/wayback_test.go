@@ -33,6 +33,12 @@ func newWayback(t *testing.T, code int, page string) (*wayback, *plugintest.Sess
 
 	var hits atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// the documents query finds none here (see TestWaybackDocumentsFirst)
+		if r.URL.Query().Get("filter") != "" {
+			w.WriteHeader(code)
+			_, _ = fmt.Fprint(w, `[["original","timestamp"]]`)
+			return
+		}
 		// archived homepages are counted apart from the index (see
 		// wayback_analytics_test.go)
 		if !strings.HasPrefix(r.URL.Path, "/web/") {
@@ -187,6 +193,10 @@ func TestWaybackRefusal(t *testing.T) {
 func TestWaybackRetriesOverload(t *testing.T) {
 	var hits atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("filter") != "" {
+			_, _ = fmt.Fprint(w, `[["original","timestamp"]]`)
+			return
+		}
 		if hits.Add(1) == 1 {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
@@ -283,9 +293,9 @@ func TestWaybackDocumentsQuery(t *testing.T) {
 
 	w, _, _, e, _ := newWayback(t, http.StatusOK, archivePage)
 	w.URL = srv.URL + "/cdx?url="
-	rows := w.documents(e.Session.Ctx(), e, "example.com")
-	if len(rows) != 1 || rows[0].raw != "https://www.example.com/a.pdf" {
-		t.Fatalf("rows %+v", rows)
+	rows, ok := w.documents(e.Session.Ctx(), e, "example.com")
+	if !ok || len(rows) != 1 || rows[0].raw != "https://www.example.com/a.pdf" {
+		t.Fatalf("rows %+v, answered %v", rows, ok)
 	}
 	if filter != "original:"+documentPattern() {
 		t.Errorf("filter %q", filter)
@@ -302,5 +312,40 @@ func TestWaybackDocumentsQuery(t *testing.T) {
 		if re.MatchString(u) {
 			t.Errorf("pattern matches %s", u)
 		}
+	}
+}
+
+// The domain's documents are asked for and handed to the pipeline before its
+// full listing is read, so the documents collector starts on them at once,
+// and a document the listing also holds is handed over only once.
+func TestWaybackDocumentsFirst(t *testing.T) {
+	const doc = "https://www.example.com/a.pdf"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("filter") != "" {
+			_, _ = fmt.Fprintf(w, `[["original","timestamp"],[%q,"20200101000000"]]`, doc)
+			return
+		}
+		_, _ = fmt.Fprint(w, strings.Replace(archivePage, `["bad"`,
+			fmt.Sprintf(`[%q,"20220101000000"],["bad"`, doc), 1))
+	}))
+	t.Cleanup(srv.Close)
+
+	w, _, disp, e, _ := newWayback(t, http.StatusOK, archivePage)
+	w.URL = srv.URL + "/cdx?url="
+	if err := w.check(e); err != nil {
+		t.Fatal(err)
+	}
+
+	var urls []string
+	for _, ev := range disp.Events() {
+		if u, ok := ev.Entity.Asset.(*oamurl.URL); ok {
+			urls = append(urls, u.Raw)
+		}
+	}
+	if len(urls) < 2 || urls[0] != doc {
+		t.Fatalf("dispatched URLs %v, want the document first", urls)
+	}
+	if slices.Contains(urls[1:], doc) {
+		t.Errorf("the document was handed over twice: %v", urls)
 	}
 }

@@ -79,6 +79,37 @@ func engineURL(cfg *config.Config) string {
 	return "http://127.0.0.1:4000"
 }
 
+// engineWait is how long a client waits for the engine to answer before it
+// gives up. In Docker Compose the client does not depend on the engine's
+// container, so starting a client never recreates a running engine (which
+// would end every enumeration on it); a client started with the stack waits
+// here for the engine instead.
+const engineWait = 2 * time.Minute
+
+// engineRetry is the time between a waiting client's health checks.
+var engineRetry = 2 * time.Second
+
+// waitForEngine reports whether the engine at url answers within wait,
+// telling w once that the client is waiting.
+func waitForEngine(c *client.Client, url string, wait time.Duration, w io.Writer) bool {
+	deadline := time.Now().Add(wait)
+	for told := false; ; told = true {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		ok := c.HealthCheck(ctx)
+		cancel()
+		if ok {
+			return true
+		}
+		if time.Now().After(deadline) {
+			return false
+		}
+		if !told {
+			_, _ = fmt.Fprintf(w, "Waiting for the engine at %s to answer\n", url)
+		}
+		time.Sleep(engineRetry)
+	}
+}
+
 // printSessions writes the enumerations running on the engine: each
 // session's token, the registered domains in its scope and its progress.
 func printSessions(cfg *config.Config, w io.Writer) error {

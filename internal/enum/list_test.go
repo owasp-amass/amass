@@ -6,10 +6,15 @@ package enum
 
 import (
 	"bytes"
+	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/owasp-amass/amass/v5/config"
+	client "github.com/owasp-amass/amass/v5/engine/api/client/v1"
 )
 
 func TestNeedsEngine(t *testing.T) {
@@ -67,5 +72,39 @@ func TestPrintSessionsWithoutAnEngine(t *testing.T) {
 	var out bytes.Buffer
 	if err := printSessions(cfg, &out); err == nil || !strings.Contains(err.Error(), "127.0.0.1:1") {
 		t.Errorf("printSessions = %v", err)
+	}
+}
+
+// A client waits for an engine that is still starting, says so once, and
+// gives up on one that never answers.
+func TestWaitForEngine(t *testing.T) {
+	old := engineRetry
+	engineRetry = 10 * time.Millisecond
+	t.Cleanup(func() { engineRetry = old })
+
+	var asked atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if asked.Add(1) < 3 {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(srv.Close)
+
+	c, _ := client.NewClient(srv.URL)
+	defer c.Close()
+	var out bytes.Buffer
+	if !waitForEngine(c, srv.URL, time.Minute, &out) || asked.Load() != 3 {
+		t.Fatalf("waited %d checks, want the third to answer", asked.Load())
+	}
+	if n := strings.Count(out.String(), "Waiting for the engine"); n != 1 {
+		t.Errorf("told %d times that it waits, want once: %q", n, out.String())
+	}
+
+	none, _ := client.NewClient("http://127.0.0.1:1")
+	defer none.Close()
+	if waitForEngine(none, "http://127.0.0.1:1", 30*time.Millisecond, &out) {
+		t.Error("an engine that never answers was reported ready")
 	}
 }

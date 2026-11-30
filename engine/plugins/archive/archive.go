@@ -16,6 +16,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -120,6 +121,42 @@ func harvest(e *et.Event, src *et.Source, pname string, rows []archiveRow) ([]*d
 
 	names := support.StoreFQDNsWithSource(e.Session, subs.Slice(), src, pname, pname+"-Handler")
 	return names, keepURLs(urls, rules.MaxURLsPerDomain)
+}
+
+// collect stores what an archive holds under a domain. The domain's
+// documents come first, from one small query (docs) that answers in seconds,
+// so the documents collector starts on them while the full listing (all),
+// which can take minutes for a large domain, is read; then the names the
+// listing holds and its other URLs. It reports whether the listing answered:
+// a refusal is not an answer, so the domain is asked again later.
+func collect(e *et.Event, src *et.Source, pname, domain string, docs, all func() ([]archiveRow, bool)) bool {
+	first := map[string]bool{}
+	if rows, ok := docs(); ok && len(rows) > 0 {
+		_, urls := harvest(e, src, pname, rows)
+		for _, u := range urls {
+			first[u.url.Raw] = true
+		}
+		if len(urls) > 0 {
+			storeURLs(e, src, pname, urls)
+		}
+	}
+
+	rows, answered := all()
+	if !answered {
+		return false
+	}
+	support.MarkAssetMonitored(e.Session, e.Entity, src)
+
+	names, urls := harvest(e, src, pname, rows)
+	urls = slices.DeleteFunc(urls, func(u archivedURL) bool { return first[u.url.Raw] })
+	logAnswer(e, pname, domain, len(rows), len(names), len(first)+len(urls))
+	if len(names) > 0 {
+		support.ProcessFQDNsWithSource(e, names, src)
+	}
+	if len(urls) > 0 {
+		storeURLs(e, src, pname, urls)
+	}
+	return true
 }
 
 // keepURLs caps the archived URLs at limit, preferring documents (PDF and
