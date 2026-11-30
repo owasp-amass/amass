@@ -86,7 +86,7 @@ Amass proposes that an organization owns an asset it has not been attributed to 
 **Guards:**
 
 - Webmail and free-email domains never count (this signal's free_mail).
-- A mail domain carried by more than 50 registration contacts never counts: a provider, registrar or free service, not one owner.
+- A mail domain carried by more registration contacts than the hub limit (50 until the database holds enough mail domains to derive its own) never counts: a provider, registrar or free service, not one owner.
 - Redaction and privacy-service placeholders never count (the contacts are reached through stored identifiers, which the placeholder guards exclude).
 
 **Can still mislead when:**
@@ -94,7 +94,7 @@ Amass proposes that an organization owns an asset it has not been attributed to 
 - A parent company or shared-services provider may register domains for several affiliates from one mailbox domain.
 - Resellers and agencies sometimes register client domains using their own email domain.
 
-**Hub limit:** 50, fixed.
+**Hub limit:** 50 until the database holds enough values of this kind to derive its own (internal/semantics/hubs.json; `options.hubs.derive`).
 
 <a id="dkim-key-reuse"></a>
 ## DKIM signing key reuse
@@ -108,14 +108,14 @@ Amass proposes that an organization owns an asset it has not been attributed to 
 **Guards:**
 
 - Only DKIM records (v=DKIM1) with a non-empty public key count; a revoked key (empty p=) never counts.
-- A key published by more than 50 domains never counts: a mail provider's shared or CNAME-delegated key, not one owner's.
+- A key published by more domains than the hub limit (50 until the database holds enough DKIM keys to derive its own) never counts: a mail provider's shared or CNAME-delegated key, not one owner's.
 - Only the DKIM selectors the collector probes are seen, so a shared key under an unprobed selector is missed, not miscounted.
 
 **Can still mislead when:**
 
 - A mail provider or marketing platform may publish one DKIM key, through CNAME delegation, across many customers' domains (the 50-domain limit catches large ones).
 
-**Hub limit:** 50, fixed.
+**Hub limit:** 50 until the database holds enough values of this kind to derive its own (internal/semantics/hubs.json; `options.hubs.derive`).
 
 <a id="txt-verification-token"></a>
 ## Shared DNS verification token
@@ -651,13 +651,13 @@ The same evidence also ties other domains to the organization: see [Shared page 
 **Guards:**
 
 - The account URI must match exactly.
-- An account URI published by more than 50 domains never counts: a hosting provider's shared account.
+- An account URI published by more domains than the hub limit (50 until the database holds enough CAA accounts to derive its own) never counts: a hosting provider's shared account.
 
 **Can still mislead when:**
 
 - A managed hosting or certificate service may bind all its customers' domains to its own account.
 
-**Hub limit:** 50, fixed.
+**Hub limit:** 50 until the database holds enough values of this kind to derive its own (internal/semantics/hubs.json; `options.hubs.derive`).
 
 <a id="shared-private-addresses"></a>
 ## Same internal addresses in public DNS

@@ -68,6 +68,27 @@ func TestCAAAccountBinding(t *testing.T) {
 	}
 }
 
+// With the account URIs stored as normalized values, the exact value finds a
+// domain whose record writes the parameter with spaces, which a text search
+// for accounturi=<URI> misses.
+func TestCAAAccountBindingNormalized(t *testing.T) {
+	g := newEvidenceGraph()
+	uri := "https://acme-v02.api.letsencrypt.org/acme/acct/111"
+	g.EvidenceByID["owasp.org"] = append(g.EvidenceByID["owasp.org"],
+		graphtest.CAARecord(`0 issue "letsencrypt.org; accounturi=`+uri+`"`),
+		graphtest.SimpleProp(graph.CAAAccountProperty, uri))
+
+	g.registered("owasp-mail.net")
+	g.EvidenceByID["owasp-mail.net"] = []graph.Evidence{
+		graphtest.CAARecord(`0 issue "letsencrypt.org; accounturi = ` + uri + `"`),
+		graphtest.SimpleProp(graph.CAAAccountProperty, uri)}
+
+	r := signalsReport(t, g)
+	if !hasSignal(r, "owasp-mail.net", "caa-account-binding") {
+		t.Errorf("owasp-mail.net = %+v", candidateByID(r, "owasp-mail.net"))
+	}
+}
+
 func TestSharedPrivateAddresses(t *testing.T) {
 	g := newEvidenceGraph()
 	ip := func(id, addr string) { g.add(id, "IPAddress", addr, map[string]any{"address": addr}) }

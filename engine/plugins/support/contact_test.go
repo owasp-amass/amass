@@ -126,3 +126,30 @@ func TestRelateAddsASourceToAnExistingEdge(t *testing.T) {
 		t.Error("a relation with no entity was created")
 	}
 }
+
+// An email Identifier linked or stored carries its address's registered
+// domain, for exact value searches.
+func TestEmailDomainTagged(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	ctx := context.Background()
+	cr := sess.Asset(t, &contact.ContactRecord{DiscoveredAt: "https://www.example.com/contact"})
+	src := &et.Source{Name: "Test", Confidence: 90}
+
+	linkedEmail := LinkEmail(ctx, sess, cr, "id", "Help@Mail.Example.com", src)
+	stored := StoreEmailsWithSource(sess, []string{"it@example.org"}, src, "Test", "Test-Handler")
+	if linkedEmail == nil || len(stored) != 1 {
+		t.Fatalf("linked %v, stored %v", linkedEmail, stored)
+	}
+	for ent, want := range map[*dbt.Entity]string{linkedEmail: "example.com", stored[0]: "example.org"} {
+		var got []string
+		tags, _ := sess.DB().FindEntityTags(ctx, ent, time.Time{})
+		for _, tag := range tags {
+			if p, ok := tag.Property.(*general.SimpleProperty); ok && p.PropertyName == "email_domain" {
+				got = append(got, p.PropertyValue)
+			}
+		}
+		if len(got) != 1 || got[0] != want {
+			t.Errorf("%s: email_domain %v, want %s", ent.Asset.Key(), got, want)
+		}
+	}
+}

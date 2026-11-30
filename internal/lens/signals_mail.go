@@ -68,10 +68,14 @@ func (g *gapSearch) emailDomainSignals(rec graph.Asset) error {
 			return nil
 		}
 
-		// every identifier containing the domain, since the search matches it
-		// as part of the text; the other contact records holding a mailbox at
-		// the domain are counted
-		ids, _, err := g.values.FindByAttribute(g.w.ctx, "Identifier", "id", dom, true, 0)
+		// the email identifiers at the domain (before normalized values, every
+		// identifier containing it, since that search matches part of the
+		// text); the other contact records holding a mailbox at the domain are
+		// counted
+		ids, _, hub, err := g.normalizedSearch(def, "Identifier", graph.EmailDomainProperty, dom,
+			"registrant mail domain", false, func(int) ([]graph.Asset, bool, error) {
+				return g.values.FindByAttribute(g.w.ctx, "Identifier", "id", dom, true, 0)
+			})
 		if err != nil {
 			return err
 		}
@@ -102,7 +106,7 @@ func (g *gapSearch) emailDomainSignals(rec graph.Asset) error {
 		contacts = g.outsideAssets(contacts)
 		// A mail domain carried by many other registrants is a provider or a
 		// free service, not one owner's.
-		if g.fixed(def, "registrant mail domain").over(dom, len(contacts), false) {
+		if hub.over(dom, len(contacts), false) {
 			continue
 		}
 		for _, cr := range contacts {
@@ -146,15 +150,16 @@ func (g *gapSearch) dkimSignals(apex graph.Asset) error {
 			return err
 		}
 		for _, txt := range txts {
-			key := dkimPublicKey(txt)
-			if len(key) < 40 {
+			key := graph.DKIMPublicKey(txt)
+			if len(key) < graph.MinDKIMKey {
 				// Too short to be a real public key, or a revoked empty key.
 				continue
 			}
 
-			hub := g.fixed(def, "DKIM public key")
-			others, more, err := g.values.FindByTagValue(g.w.ctx, "FQDN", graph.DNSRecordProperty, key, true,
-				g.searchBound(hub.rule.Limit, "FQDN"))
+			others, more, hub, err := g.normalizedSearch(def, "FQDN", graph.DKIMKeyProperty,
+				graph.DKIMKeyDigest(key), "DKIM public key", true, func(limit int) ([]graph.Asset, bool, error) {
+					return g.values.FindByTagValue(g.w.ctx, "FQDN", graph.DNSRecordProperty, key, true, limit)
+				})
 			if err != nil {
 				return err
 			}
@@ -203,20 +208,6 @@ func (g *gapSearch) apexOfDKIM(child graph.Asset) (graph.Asset, bool) {
 		}
 	}
 	return graph.Asset{}, false
-}
-
-// dkimPublicKey returns the base64 public key of a DKIM TXT record (the p=
-// tag), or empty when the record is not DKIM or the key is revoked.
-func dkimPublicKey(txt string) string {
-	if !hasPrefixFold(strings.TrimSpace(txt), "v=DKIM1") {
-		return ""
-	}
-	for _, part := range strings.Split(txt, ";") {
-		if v, ok := strings.CutPrefix(strings.TrimSpace(part), "p="); ok {
-			return strings.TrimSpace(v)
-		}
-	}
-	return ""
 }
 
 // securityTxtRefSignals finds names the organization does not yet own whose

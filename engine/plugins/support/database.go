@@ -66,6 +66,7 @@ func StoreEmailsWithSource(session et.Session, emails []string, src *et.Source, 
 		}); err == nil && a != nil {
 			results = append(results, a)
 			AddSource(ctx, session, a, src)
+			TagEmailDomain(ctx, session, a)
 		} else {
 			session.Log().Error(err.Error(), slog.Group("plugin", "name", plugin, "handler", handler))
 		}

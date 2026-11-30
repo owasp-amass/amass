@@ -10,21 +10,6 @@ import (
 	"testing"
 )
 
-func TestCAAAccountURI(t *testing.T) {
-	for in, want := range map[string]string{
-		`0 issue "letsencrypt.org; accounturi=https://acme-v02.api.letsencrypt.org/acme/acct/111"`: "https://acme-v02.api.letsencrypt.org/acme/acct/111",
-		`0 issuewild "pki.goog; accounturi=urn:x:1; validationmethods=dns-01"`:                     "urn:x:1",
-		`0 issue "letsencrypt.org"`:                      "",
-		`0 iodef "mailto:security@owasp.org"`:            "",
-		`0 issue "letsencrypt.org; validationmethods=a"`: "",
-		`garbage`: "",
-	} {
-		if got := caaAccountURI(in); got != want {
-			t.Errorf("caaAccountURI(%q) = %q, want %q", in, got, want)
-		}
-	}
-}
-
 func TestCommonPrivateAddress(t *testing.T) {
 	ignore := []netip.Prefix{netip.MustParsePrefix("192.168.0.0/23")}
 	for in, want := range map[string]bool{

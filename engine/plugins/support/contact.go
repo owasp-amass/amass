@@ -11,6 +11,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/config"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v5/internal/graph"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	"github.com/owasp-amass/open-asset-model/contact"
@@ -88,7 +89,21 @@ func LinkEmail(ctx context.Context, sess et.Session, from *dbt.Entity, label, em
 	if id == nil {
 		return nil
 	}
-	return LinkAsset(ctx, sess, from, label, id, src)
+	ent := LinkAsset(ctx, sess, from, label, id, src)
+	TagEmailDomain(ctx, sess, ent)
+	return ent
+}
+
+// TagEmailDomain stores the registered domain of an email Identifier's
+// address on it (graph.EmailDomainProperty), so the lenses find the mailboxes
+// of a domain with an exact value search.
+func TagEmailDomain(ctx context.Context, sess et.Session, ent *dbt.Entity) {
+	if ent == nil {
+		return
+	}
+	if id, ok := ent.Asset.(*general.Identifier); ok && id.Type == general.EmailAddress {
+		AddProperty(ctx, sess, ent, graph.EmailDomainProperty, graph.EmailDomain(id.ID))
+	}
 }
 
 func linkPhone(ctx context.Context, sess et.Session, cr *dbt.Entity, value string, src *et.Source) *dbt.Entity {

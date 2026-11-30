@@ -56,3 +56,29 @@ func (g *gapSearch) outsideSteps(steps []step) []step {
 	}
 	return out
 }
+
+// normalizedSearch finds the assets of assetType whose normalized value,
+// stored as property (graph.CAAAccountProperty and the like), equals value,
+// with the hub check the database's value histogram gives those values. A
+// bounded search reads at most searchBound matches, otherwise every one.
+// Data collected before normalized values were stored has none, so when the
+// exact search finds nothing, legacy searches the records' text as before,
+// with the signal's fixed limit; it is given the bound to read.
+func (g *gapSearch) normalizedSearch(def OwnershipSignal, assetType, property, value, kind string, bounded bool,
+	legacy func(limit int) ([]graph.Asset, bool, error)) ([]graph.Asset, bool, hubCheck, error) {
+	bound := func(h hubCheck) int {
+		if !bounded {
+			return 0
+		}
+		return g.searchBound(h.rule.Limit, assetType)
+	}
+
+	hub := g.value(def, graph.HubSource{AssetType: assetType, Property: property}, kind)
+	found, more, err := g.values.FindByTagValue(g.w.ctx, assetType, property, value, false, bound(hub))
+	if err != nil || len(found) > 0 {
+		return found, more, hub, err
+	}
+	hub = g.fixed(def, kind)
+	found, more, err = legacy(bound(hub))
+	return found, more, hub, err
+}

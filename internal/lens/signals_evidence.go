@@ -31,15 +31,16 @@ func (g *gapSearch) caaAccountSignals(apex graph.Asset) error {
 
 	seen := map[string]bool{}
 	for _, rec := range records {
-		uri := caaAccountURI(rec)
+		uri := graph.CAAAccountURI(rec)
 		if uri == "" || seen[uri] || !g.read() {
 			continue
 		}
 		seen[uri] = true
 
-		hub := g.fixed(def, "CAA account URI")
-		others, more, err := g.values.FindByTagValue(g.w.ctx, "FQDN", graph.DNSRecordProperty, "accounturi="+uri, true,
-			g.searchBound(hub.rule.Limit, "FQDN"))
+		others, more, hub, err := g.normalizedSearch(def, "FQDN", graph.CAAAccountProperty, uri, "CAA account URI",
+			true, func(limit int) ([]graph.Asset, bool, error) {
+				return g.values.FindByTagValue(g.w.ctx, "FQDN", graph.DNSRecordProperty, "accounturi="+uri, true, limit)
+			})
 		if err != nil {
 			return err
 		}
@@ -55,7 +56,7 @@ func (g *gapSearch) caaAccountSignals(apex graph.Asset) error {
 				continue
 			}
 
-			// the search matches a prefix of the URI, so the account is confirmed
+			// a text search matches a prefix of the URI, so the account is confirmed
 			theirs, err := graph.CAAValues(g.w.ctx, g.w.graph, o.ID)
 			if err != nil {
 				return err
@@ -72,32 +73,10 @@ func (g *gapSearch) caaAccountSignals(apex graph.Asset) error {
 	return nil
 }
 
-// caaAccountURI returns the accounturi parameter of an issue or issuewild CAA
-// record rendered as `<flags> <tag> "<value>"`, or "".
-func caaAccountURI(rec string) string {
-	fields := strings.SplitN(strings.TrimSpace(rec), " ", 3)
-	if len(fields) != 3 {
-		return ""
-	}
-	if tag := strings.ToLower(fields[1]); tag != "issue" && tag != "issuewild" {
-		return ""
-	}
-
-	value := strings.Trim(strings.TrimSpace(fields[2]), `"`)
-	params := strings.Split(value, ";")
-	for _, p := range params[1:] {
-		k, v, ok := strings.Cut(strings.TrimSpace(p), "=")
-		if ok && strings.EqualFold(strings.TrimSpace(k), "accounturi") {
-			return strings.TrimSpace(v)
-		}
-	}
-	return ""
-}
-
 // caaHasAccount reports whether one of the CAA records binds the account.
 func caaHasAccount(records []string, uri string) bool {
 	for _, rec := range records {
-		if caaAccountURI(rec) == uri {
+		if graph.CAAAccountURI(rec) == uri {
 			return true
 		}
 	}

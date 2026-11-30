@@ -8,7 +8,9 @@ import (
 	"context"
 
 	"github.com/miekg/dns"
+	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v5/internal/graph"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 )
@@ -25,5 +27,23 @@ func storeRecordProperty(ctx context.Context, sess et.Session, ent *dbt.Entity, 
 		},
 		Data: data,
 	})
-	return err
+	if err != nil {
+		return err
+	}
+	storeNormalized(ctx, sess, ent, record.Header().Rrtype, data)
+	return nil
+}
+
+// storeNormalized stores beside a record the part of it the lenses compare
+// by exact value: a CAA record's account URI and the digest of a DKIM key
+// (graph.CAAAccountProperty, graph.DKIMKeyProperty).
+func storeNormalized(ctx context.Context, sess et.Session, ent *dbt.Entity, rrType uint16, data string) {
+	switch rrType {
+	case dns.TypeCAA:
+		support.AddProperty(ctx, sess, ent, graph.CAAAccountProperty, graph.CAAAccountURI(data))
+	case dns.TypeTXT:
+		if key := graph.DKIMPublicKey(data); len(key) >= graph.MinDKIMKey {
+			support.AddProperty(ctx, sess, ent, graph.DKIMKeyProperty, graph.DKIMKeyDigest(key))
+		}
+	}
 }
