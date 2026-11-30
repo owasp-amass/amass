@@ -26,6 +26,10 @@ type WebFiles struct {
 	Robots         RobotsFile          `json:"robots"`
 	Sitemaps       SitemapFiles        `json:"sitemaps"`
 	AppAssociation AppAssociationFiles `json:"app_association"`
+	Manifest       ManifestFiles       `json:"manifest"`
+	Matrix         MatrixFiles         `json:"matrix"`
+	NodeInfo       NodeInfoFiles       `json:"nodeinfo"`
+	Humans         HumansFiles         `json:"humans"`
 	CrossDomain    CrossDomainFiles    `json:"cross_domain"`
 }
 
@@ -67,6 +71,37 @@ type AppAssociationFiles struct {
 	AppleSource   string   `json:"apple_source"`
 }
 
+// ManifestFiles is the manifest section of web_files.json.
+type ManifestFiles struct {
+	Paths    []string `json:"paths"`
+	MaxBytes int      `json:"max_bytes"`
+	MaxApps  int      `json:"max_apps"`
+	Source   string   `json:"source"`
+}
+
+// MatrixFiles is the matrix section of web_files.json.
+type MatrixFiles struct {
+	ServerPath string   `json:"server_path"`
+	ClientPath string   `json:"client_path"`
+	MaxBytes   int      `json:"max_bytes"`
+	Sources    []string `json:"sources"`
+}
+
+// NodeInfoFiles is the nodeinfo section of web_files.json.
+type NodeInfoFiles struct {
+	Path     string `json:"path"`
+	MaxBytes int    `json:"max_bytes"`
+	Source   string `json:"source"`
+}
+
+// HumansFiles is the humans section of web_files.json.
+type HumansFiles struct {
+	Path      string `json:"path"`
+	MaxBytes  int    `json:"max_bytes"`
+	MaxPeople int    `json:"max_people"`
+	Source    string `json:"source"`
+}
+
 // CrossDomainFiles is the cross_domain section of web_files.json.
 type CrossDomainFiles struct {
 	Paths      []string `json:"paths"`
@@ -99,13 +134,19 @@ func (c WebFiles) validate() string {
 	case !webPaths(a.AndroidPaths) || !webPaths(a.ApplePaths) || a.MaxBytes <= 0 || a.MaxApps <= 0 ||
 		!webSource(a.AndroidSource) || !webSource(a.AppleSource):
 		return "app_association needs android_paths, apple_paths, positive caps and https sources"
-	case !webPaths(x.Paths) || x.MaxBytes <= 0 || x.MaxDomains <= 0 || len(x.Sources) == 0:
-		return "cross_domain needs paths, positive caps and sources"
+	case !webPaths(x.Paths) || x.MaxBytes <= 0 || x.MaxDomains <= 0 || !webSources(x.Sources):
+		return "cross_domain needs paths, positive caps and https sources"
 	}
-	for _, src := range x.Sources {
-		if !webSource(src) {
-			return "cross_domain sources must be https"
-		}
+	m, mx, n, h := c.Manifest, c.Matrix, c.NodeInfo, c.Humans
+	switch {
+	case !webPaths(m.Paths) || m.MaxBytes <= 0 || m.MaxApps <= 0 || !webSource(m.Source):
+		return "manifest needs paths, positive caps and an https source"
+	case !webPath(mx.ServerPath) || !webPath(mx.ClientPath) || mx.MaxBytes <= 0 || !webSources(mx.Sources):
+		return "matrix needs server_path, client_path, max_bytes and https sources"
+	case !webPath(n.Path) || n.MaxBytes <= 0 || !webSource(n.Source):
+		return "nodeinfo needs a path, max_bytes and an https source"
+	case !webPath(h.Path) || h.MaxBytes <= 0 || h.MaxPeople <= 0 || !webSource(h.Source):
+		return "humans needs a path, positive caps and an https source"
 	}
 	return ""
 }
@@ -122,6 +163,15 @@ func webPaths(ps []string) bool {
 }
 
 func webSource(s string) bool { return strings.HasPrefix(s, "https://") }
+
+func webSources(ss []string) bool {
+	for _, s := range ss {
+		if !webSource(s) {
+			return false
+		}
+	}
+	return len(ss) > 0
+}
 
 func webExtensions(exts []string) bool {
 	for _, e := range exts {

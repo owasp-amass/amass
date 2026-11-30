@@ -64,7 +64,7 @@ func appNamespace(idType, value string) string {
 func webFilePivot(ctx context.Context, g graph.Graph, ownApexes, ownDomains []string, skips *hubSkips,
 	add func(string, string, string, ...graph.WitnessEdge)) {
 	c := semantics.WebFilesCatalog()
-	appPaths := append(slices.Clone(c.AppAssociation.AndroidPaths), c.AppAssociation.ApplePaths...)
+	appPaths := slices.Concat(c.AppAssociation.AndroidPaths, c.AppAssociation.ApplePaths, c.Manifest.Paths)
 	seen := map[string]bool{}
 	for _, apexID := range ownApexes {
 		for _, hostID := range apexHosts(ctx, g, apexID) {

@@ -50,6 +50,9 @@ const (
 	// AppleTeam the developer team ID that prefixes it.
 	AppleApp  = "apple_app"
 	AppleTeam = "apple_team"
+	// NodeInfoSoftware is the server software a service's NodeInfo document
+	// names, as "<name>/<version>" (mastodon/4.2.1), or the name alone.
+	NodeInfoSoftware = "nodeinfo_software"
 )
 
 // Bounds.

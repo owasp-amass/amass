@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/owasp-amass/amass/v5/internal/fingerprint"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 )
@@ -66,8 +67,10 @@ type ExposedService struct {
 	ServiceType string      `json:"service_type,omitempty"`
 	Endpoints   []string    `json:"endpoints"`
 	Ports       []string    `json:"ports"`
-	Software    []string    `json:"software,omitempty"`
-	Products    []string    `json:"products,omitempty"`
+	// Software is the software the stored response headers name ("header:
+	// value") and its NodeInfo document names ("nodeinfo: name/version").
+	Software []string `json:"software,omitempty"`
+	Products []string `json:"products,omitempty"`
 	// Identified is software the stored headers or banner name, matched by
 	// the fingerprint catalog; Products are the products stored for it.
 	Identified   []IdentifiedProduct  `json:"identified,omitempty"`
@@ -300,11 +303,15 @@ func describeService(w *lensWalker, svc graph.Asset, rules serviceRules) (*Expos
 		if !s.forward {
 			continue
 		}
-		switch s.purpose {
-		case rules.CertificatePurpose:
+		switch {
+		case s.purpose == rules.CertificatePurpose:
 			out.Certificates = append(out.Certificates, certificateOf(s.other, rules.CertWarningDays))
-		case rules.ProductPurpose:
+		case s.purpose == rules.ProductPurpose:
 			graph.AddUnique(&out.Products, graph.AssetLabel(s.other))
+		case s.edge.Label == "fingerprint" &&
+			graph.ContentString(s.other, "id_type") == fingerprint.NodeInfoSoftware:
+			// the server software its NodeInfo document names
+			graph.AddUnique(&out.Software, "nodeinfo: "+graph.ContentString(s.other, "id"))
 		}
 	}
 

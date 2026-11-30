@@ -1,9 +1,10 @@
-# Web files (robots.txt, sitemaps, app association, cross-domain policy)
+# Web files read from live web hosts
 
 Package `engine/plugins/webfiles` reads the files a live web host in scope
-publishes for crawlers, apps and browser plugins. Each kind is its own plugin
-(`Robots-Sitemaps`, `App-Association`, `Cross-Domain-Policy`), all on Service
-events at position 41 (the Probe phase); the catalog is
+publishes for crawlers, apps, browser plugins and people. Each kind is its own
+plugin (`Robots-Sitemaps`, `App-Association`, `Cross-Domain-Policy`,
+`Web-App-Manifest`, `Matrix-Delegation`, `NodeInfo`, `Humans-Txt`), all on
+Service events at position 41 (the Probe phase); the catalog is
 `internal/semantics/web_files.json` (`semantics.WebFilesCatalog`).
 
 - **Trigger (`support.WebHostToProbe`):** active mode only; a Service whose ID
@@ -51,6 +52,30 @@ events at position 41 (the Probe phase); the catalog is
 - Each value is a fingerprint Identifier on the file's URL
   (`support.StoreFingerprint`), at most `max_apps` apps per file; a
   certificate or team is kept only with an app under the cap.
+
+## Web-App-Manifest, Matrix-Delegation, NodeInfo, Humans-Txt
+
+- **Web-App-Manifest** (`manifest.go`): the manifest the service's stored
+  home page links (`manifestLink`, same origin only), else the first of
+  `manifest.paths` that answers (`parseManifest`: a JSON object naming the
+  app or how it starts). The name is kept on the file's URL
+  (`manifest_name`); each `related_applications` entry on `play` is an
+  `android_app` fingerprint, so `webFilePivot` reads it with the
+  app-association files. A manifest at a path not in `manifest.paths` is
+  stored but not read by that pivot.
+- **Matrix-Delegation** (`matrix.go`): `/.well-known/matrix/server`
+  (`m.server`) and `/client` (`m.homeserver.base_url`), the homeserver host
+  stored as `URL --delegate--> FQDN` and dispatched when in scope.
+- **NodeInfo** (`nodeinfo.go`): the discovery document's last schema link on
+  the same origin, whose `software` is a `nodeinfo_software` fingerprint
+  (`name/version`) on the Service; the services lens lists it as
+  `nodeinfo: name/version` among the service's software.
+- **Humans-Txt** (`humans.go`): `parseHumans` keeps email addresses anywhere
+  and, in the TEAM and THANKS sections, links and the values of role fields
+  that read as two to four capitalized words. Each name goes through
+  `support.NameKind`: a person is linked from the file's ContactRecord
+  (`LinkContactPerson`), an uncertain name is kept for review
+  (`KeepUncertainName`), an organization's is dropped.
 
 ## Cross-Domain-Policy
 

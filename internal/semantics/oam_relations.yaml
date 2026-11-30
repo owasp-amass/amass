@@ -527,6 +527,9 @@ relations:
   - {source: URL, label: disallowed, relation_type: SimpleRelation, destination: URL,
      attribution: same_subject, purpose: web,
      note: "A path the robots.txt at this URL asks crawlers not to visit, as a URL on the same origin; stored, never fetched."}
+  - {source: URL, label: delegate, relation_type: SimpleRelation, destination: FQDN,
+     attribution: shared, purpose: web,
+     note: "A host the well-known file at this URL delegates a service to, such as the Matrix homeserver a domain's /.well-known/matrix files name; often the organization's own host, sometimes a hosting provider's."}
   - {source: URL, label: allowed_origin, relation_type: SimpleRelation, destination: FQDN,
      attribution: shared, purpose: web,
      note: "A domain the cross-domain policy file at this URL (crossdomain.xml, clientaccesspolicy.xml) lets load the site's content; often a sibling site, sometimes a partner."}

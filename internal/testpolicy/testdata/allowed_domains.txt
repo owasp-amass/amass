@@ -153,6 +153,8 @@ sentry.io
 ultradns.net
 usaspending.gov
 wikidata.org
+# The NodeInfo protocol's schema namespace (nodeinfo.diaspora.software).
+diaspora.software
 
 # Made-up names a test needs for its shape.
 notokta.com
