@@ -260,9 +260,13 @@ func (d *documents) contentLeads(e *et.Event, fent *dbt.Entity, u *oamurl.URL, d
 			hosts[strings.ToLower(domain)] = true
 		}
 	}
+	emailEnts := map[string]*dbt.Entity{}
 	if ents := support.StoreEmailsWithSource(e.Session, emails, d.source, d.name, d.name+"-Handler"); len(ents) > 0 {
 		for _, ent := range ents {
 			d.contains(e, fent, ent)
+			if id, ok := ent.Asset.(*oamgen.Identifier); ok {
+				emailEnts[strings.ToLower(id.ID)] = ent
+			}
 		}
 		n.emails += len(ents)
 		// dispatches only the addresses the scope accepts
@@ -307,13 +311,16 @@ func (d *documents) contentLeads(e *et.Event, fent *dbt.Entity, u *oamurl.URL, d
 		}
 	}
 
+	phoneEnts := map[string]*dbt.Entity{}
 	for _, ph := range phoneNumbers(body, regionOf(u.Host)) {
 		if ent := d.linkAsset(e, fent, ph); ent != nil {
 			n.phones++
+			phoneEnts[ph.E164] = ent
 			d.dispatch(e, ent, ph.E164)
 		}
 	}
 
+	d.contactLeads(e, fent, content.Text, emailEnts, phoneEnts, regionOf(u.Host), n)
 	return docmeta.Usernames(content.Text)
 }
 

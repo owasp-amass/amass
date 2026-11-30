@@ -171,26 +171,46 @@ func nameWords(s string) []string {
 	return out
 }
 
-// mailboxSpelling returns the first email whose mailbox spells the name:
-// the given and family names joined, or the given name's initial and the
-// family name ("jsmith", "john.smith", "smith_john").
+// mailboxSpelling returns the first email whose mailbox spells the name
+// (SpellsName).
 func mailboxSpelling(first, last string, emails []string) string {
-	f, l := lettersOnly(first), lettersOnly(last)
-	if f == "" || l == "" {
-		return ""
-	}
-	fi, li := string([]rune(f)[:1]), string([]rune(l)[:1])
 	for _, e := range emails {
-		box, _, ok := strings.Cut(strings.ToLower(strings.TrimSpace(e)), "@")
-		if !ok {
-			continue
-		}
-		switch lettersOnly(box) {
-		case f + l, l + f, fi + l, l + fi, f + li:
+		if box, _, ok := strings.Cut(strings.TrimSpace(e), "@"); ok && SpellsName(box, first, last) {
 			return e
 		}
 	}
 	return ""
+}
+
+// SpellsName reports whether a mailbox or username is how a directory
+// commonly writes the person first last: the given name or its initial
+// joined with the family name in either order, or the given name and the
+// family name's initial, plainly or with a dot, underscore or hyphen
+// ("jsmith", "john.smith", "smith_j", "johns"). A bare given or family name
+// is not taken, nor one with digits or other characters ("jsmith2"): too
+// many people share those.
+func SpellsName(handle, first, last string) bool {
+	f, l := lettersOnly(first), lettersOnly(last)
+	if f == "" || l == "" {
+		return false
+	}
+	var b strings.Builder
+	for _, r := range strings.TrimSpace(handle) {
+		switch {
+		case unicode.IsLetter(r):
+			b.WriteRune(unicode.ToLower(r))
+		case r == '.' || r == '_' || r == '-':
+		default:
+			return false
+		}
+	}
+
+	fi, li := string([]rune(f)[:1]), string([]rune(l)[:1])
+	switch b.String() {
+	case f + l, l + f, fi + l, l + fi, f + li:
+		return true
+	}
+	return false
 }
 
 func lettersOnly(s string) string {

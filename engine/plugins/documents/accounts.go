@@ -8,10 +8,10 @@ import (
 	"context"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamacct "github.com/owasp-amass/open-asset-model/account"
@@ -37,8 +37,7 @@ func directoryAccountID(realm, username string) string {
 // contains and dispatched as a lead. An account is tied to what was observed
 // about it, and nothing is guessed:
 //   - Account --user--> Person when the document names an author whose name
-//     the username spells under a common convention (jsmith, john.smith,
-//     smithj for John Smith);
+//     the username spells under a common convention (semantics.SpellsName);
 //   - Account --id--> Identifier when the email address username@realm has
 //     been observed.
 func (d *documents) accountLeads(e *et.Event, fent *dbt.Entity, u *oamurl.URL, usernames []string,
@@ -64,7 +63,7 @@ func (d *documents) accountLeads(e *et.Event, fent *dbt.Entity, u *oamurl.URL, u
 		n.accounts++
 
 		for _, a := range authors {
-			if usernameSpells(name, a.first, a.last) {
+			if semantics.SpellsName(name, a.first, a.last) {
 				d.edge(e, aent, "user", a.ent)
 			}
 		}
@@ -74,38 +73,6 @@ func (d *documents) accountLeads(e *et.Event, fent *dbt.Entity, u *oamurl.URL, u
 
 		d.dispatch(e, aent, acct.ID)
 	}
-}
-
-// usernameSpells reports whether username is how a directory commonly writes
-// the person first last: the full first name or its initial joined with the
-// family name in either order, plainly or with a dot, underscore or hyphen.
-// A bare first or family name is not taken; too many people share one.
-func usernameSpells(username, first, last string) bool {
-	f, l := letters(first), letters(last)
-	if f == "" || l == "" {
-		return false
-	}
-	user := strings.ToLower(username)
-	fi := f[:1]
-
-	for _, sep := range []string{"", ".", "_", "-"} {
-		for _, form := range []string{f + sep + l, fi + sep + l, l + sep + f, l + sep + fi} {
-			if user == form {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// letters lowercases s and keeps only its letters.
-func letters(s string) string {
-	return strings.Map(func(r rune) rune {
-		if unicode.IsLetter(r) {
-			return unicode.ToLower(r)
-		}
-		return -1
-	}, s)
 }
 
 // observedEmail returns the stored email Identifier for addr, if one was

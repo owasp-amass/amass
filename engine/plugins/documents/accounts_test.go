@@ -68,22 +68,3 @@ func TestAccountLeads(t *testing.T) {
 		t.Errorf("account not dispatched: %v", f.disp.Names())
 	}
 }
-
-func TestUsernameSpells(t *testing.T) {
-	for _, u := range []string{"jsmith", "JSmith", "john.smith", "smith_j", "smithjohn", "j-smith"} {
-		if !usernameSpells(u, "John", "Smith") {
-			t.Errorf("%q spells John Smith", u)
-		}
-	}
-	for _, u := range []string{"smith", "john", "jsmith2", "jdoe", "admin"} {
-		if usernameSpells(u, "John", "Smith") {
-			t.Errorf("%q does not spell John Smith", u)
-		}
-	}
-	if usernameSpells("o.brien", "Mary", "") {
-		t.Error("no family name, no match")
-	}
-	if !usernameSpells("mobrien", "Mary", "O'Brien") {
-		t.Error("punctuation in a name is dropped")
-	}
-}

@@ -36,3 +36,25 @@ func TestNameKindOf(t *testing.T) {
 		}
 	}
 }
+
+func TestSpellsName(t *testing.T) {
+	for _, u := range []string{"jsmith", "JSmith", "john.smith", "smith_j", "smithjohn", "j-smith", "johns"} {
+		if !SpellsName(u, "John", "Smith") {
+			t.Errorf("%q spells John Smith", u)
+		}
+	}
+	for _, u := range []string{"smith", "john", "jsmith2", "jdoe", "admin", "j+smith"} {
+		if SpellsName(u, "John", "Smith") {
+			t.Errorf("%q does not spell John Smith", u)
+		}
+	}
+	if SpellsName("o.brien", "Mary", "") {
+		t.Error("no family name, no match")
+	}
+	if !SpellsName("mobrien", "Mary", "O'Brien") {
+		t.Error("punctuation in a name is dropped")
+	}
+	if !SpellsName("élópez", "Élodie", "López") {
+		t.Error("an initial is a letter, not a byte")
+	}
+}
