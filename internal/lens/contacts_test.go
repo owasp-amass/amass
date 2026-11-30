@@ -139,6 +139,14 @@ func TestFindContactsMailboxesAndDocuments(t *testing.T) {
 	link("f-report", "contains", "p-listed")
 	link("f-report", "contains", "p-named")
 	link("p-listed", "id", "em-safety")
+	// An author whose own mailbox the document gives, and one with none.
+	add("em-author", "Identifier", map[string]any{"id": "rsmith@owasp.org", "id_type": "email"})
+	add("p-author", "Person", map[string]any{"full_name": "Richard Smith"})
+	add("p-author-only", "Person", map[string]any{"full_name": "Mary Major"})
+	link("f-report", "contains", "em-author")
+	link("f-report", "author", "p-author")
+	link("f-report", "author", "p-author-only")
+	link("p-author", "id", "em-author")
 
 	r, err := FindContacts(context.Background(), g, graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog},
 		g.Assets["owasp.org"], LensLimits{})
@@ -169,6 +177,9 @@ func TestFindContactsMailboxesAndDocuments(t *testing.T) {
 	people := strings.Join(r.People, ",")
 	if !strings.Contains(people, "Jane Doe") || strings.Contains(people, "John Roe") {
 		t.Errorf("people = %+v, want the listed person only", r.People)
+	}
+	if !strings.Contains(people, "Richard Smith") || strings.Contains(people, "Mary Major") {
+		t.Errorf("people = %+v, want the author with a mailbox only", r.People)
 	}
 	if !strings.Contains(r.Text(), "cusafety@owasp.org ("+contactFromDocument+")") {
 		t.Errorf("text lacks the source:\n%s", r.Text())

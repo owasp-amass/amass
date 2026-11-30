@@ -99,3 +99,31 @@ func spelledName(line, mailbox string) string {
 	}
 	return ""
 }
+
+// authorMailboxes ties each author the document's metadata names to the
+// email address in its text whose mailbox spells the author's name
+// (semantics.SpellsName: apack for Adam Pack): Person --id--> the email. The
+// one document names the author and gives the address, as contactLeads
+// pairs a name with the address beside it. A mailbox that spells more than
+// one author's name is left unpaired. emails are the addresses stored from
+// the text, by lower-cased address.
+func (d *documents) authorMailboxes(e *et.Event, authors []author, emails map[string]*dbt.Entity) {
+	for addr, eent := range emails {
+		box, _, _ := strings.Cut(addr, "@")
+
+		var match *author
+		for i, a := range authors {
+			if !semantics.SpellsName(box, a.first, a.last) {
+				continue
+			}
+			if match != nil {
+				match = nil
+				break
+			}
+			match = &authors[i]
+		}
+		if match != nil {
+			d.edge(e, match.ent, "id", eent)
+		}
+	}
+}

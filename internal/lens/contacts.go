@@ -147,7 +147,8 @@ func (c contactSet) domainMailboxes(s *scope, fqdn graph.Asset) error {
 
 // documentContacts adds what the subject's documents contain: the phones,
 // email addresses and postal addresses (URL --file--> File --contains-->),
-// and the people they list with their own contact details.
+// and the people they list or that wrote them (File --author--> Person) with
+// their own contact details.
 func (c contactSet) documentContacts(s *scope) error {
 	urls, err := s.ownedURLs()
 	if err != nil {
@@ -170,10 +171,13 @@ func (c contactSet) documentContacts(s *scope) error {
 				return err
 			}
 			for _, ct := range contents {
-				if !ct.forward || ct.edge.Label != "contains" {
+				person := ct.other.Type == "Person"
+				// an author counts like a person the document lists, when the
+				// document also gives their own mailbox or phone
+				if !ct.forward || (ct.edge.Label != "contains" && !(person && ct.edge.Label == "author")) {
 					continue
 				}
-				if ct.other.Type == "Person" {
+				if person {
 					listed, err := listedWithContact(s, ct.other)
 					if err != nil {
 						return err

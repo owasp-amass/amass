@@ -433,8 +433,9 @@ record contributes. Phone numbers come from several collectors (RDAP and WHOIS
 registration contacts, and the OpenStreetMap collector worldwide); emails are the
 `email` identifiers; addresses are the stored locations. The subject's
 documents add the phones, emails and addresses they contain, and the people
-they list with their own email address or phone (File `contains` Person,
-Person `id` or `phone`); a person a document only names is not a contact.
+they list or that wrote them with their own email address or phone (File
+`contains` or `author` Person, Person `id` or `phone`); a person a document
+only names is not a contact.
 These are stored records, not a live lookup.
 
 ## Affiliation
@@ -1037,6 +1038,9 @@ do not always say which. `semantics.NameKindOf` (`name_kinds.json`) and
 what the graph already stores decide most names; one they leave uncertain is
 kept on the record that gave it as the `uncertain_name` property, and a name
 proposal (`nk-`) is recorded in the review journal with the evidence weighed.
+A name holding a placeholder word (what software fills in when no one is
+named, such as "Windows User", or a piece of a web address) names no one and
+is not stored.
 The proposal ID is stable for a record, its field and the name, so a name
 seen again is not proposed twice, and a merge of the record moves the
 proposal to the record that holds it.

@@ -406,7 +406,7 @@ func (d *documents) store(e *et.Event, urlent *dbt.Entity, u *oamurl.URL, dt sem
 	authors, logins := d.metadataLeads(e, fent, meta, &n)
 	// content first, so an email address the document itself holds is
 	// observed before a username is compared with it
-	usernames := d.contentLeads(e, fent, u, dt, data, &n)
+	usernames := d.contentLeads(e, fent, u, dt, data, authors, &n)
 	accounts := append(append(slices.Clone(meta.Usernames), logins...), usernames...)
 	d.accountLeads(e, fent, u, accounts, authors, &n)
 	d.imageLeads(e, fent, dt, data, &n)

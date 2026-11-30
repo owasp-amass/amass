@@ -179,7 +179,7 @@ func companyNamesAuthor(rules semantics.DocumentRules, company string, vendors [
 // document by fetching it again (internal/ai), so no copy of its content is
 // kept in the Asset Database.
 func (d *documents) contentLeads(e *et.Event, fent *dbt.Entity, u *oamurl.URL, dt semantics.DocumentType,
-	data []byte, n *leads) (usernames []string) {
+	data []byte, authors []author, n *leads) (usernames []string) {
 	content, err := docmeta.ExtractContent(dt.Format, data)
 	if err != nil {
 		return nil
@@ -321,6 +321,7 @@ func (d *documents) contentLeads(e *et.Event, fent *dbt.Entity, u *oamurl.URL, d
 	}
 
 	d.contactLeads(e, fent, content.Text, emailEnts, phoneEnts, regionOf(u.Host), n)
+	d.authorMailboxes(e, authors, emailEnts)
 	return docmeta.Usernames(content.Text)
 }
 
