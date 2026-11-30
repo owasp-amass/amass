@@ -6,6 +6,8 @@ package support
 
 import (
 	"context"
+	"slices"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -68,5 +70,48 @@ func TestBackgroundLaneEnqueueAfter(t *testing.T) {
 			t.Fatalf("ran %d times, %d background units left", runs.Load(), sess.Stats().Background())
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// Sessions sharing a lane take turns: a job queued by another session runs
+// before the second job of the session the lane just served.
+func TestBackgroundLaneTakesTurns(t *testing.T) {
+	hold := 20 * time.Minute
+	a, b := plugintest.NewSession(t), plugintest.NewSession(t)
+	a.Config().BackgroundHold = &hold
+	b.Config().BackgroundHold = &hold
+
+	var mu sync.Mutex
+	var order []string
+	started, release := make(chan struct{}), make(chan struct{})
+	job := func(name string) func(context.Context) {
+		return func(context.Context) {
+			mu.Lock()
+			order = append(order, name)
+			mu.Unlock()
+			if name == "a1" {
+				close(started)
+				<-release
+			}
+		}
+	}
+
+	l := NewBackgroundLane("test", time.Minute)
+	l.Enqueue(a, "a1", "Test", "a1", job("a1"))
+	<-started
+	l.Enqueue(a, "a2", "Test", "a2", job("a2"))
+	l.Enqueue(b, "b1", "Test", "b1", job("b1"))
+	close(release)
+
+	for deadline := time.Now().Add(5 * time.Second); a.Stats().Background()+b.Stats().Background() != 0; {
+		if time.Now().After(deadline) {
+			t.Fatal("the lane did not finish its jobs")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if want := []string{"a1", "b1", "a2"}; !slices.Equal(order, want) {
+		t.Errorf("order %v, want %v", order, want)
 	}
 }

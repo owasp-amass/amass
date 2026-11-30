@@ -7,6 +7,7 @@ package support
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -20,7 +21,9 @@ import (
 // queues the job. A queued job counts as the session's background work, so
 // the run neither finishes before the lane is done with it nor looks idle
 // while it works. Each lane has its own worker, so a slow lane never holds
-// up another.
+// up another. The sessions sharing a lane take turns: the next job is the
+// oldest one of the session the lane served least recently, so one run's
+// slow archive listing does not hold another run's work behind all of its own.
 type BackgroundLane struct {
 	name   string
 	budget time.Duration
@@ -28,7 +31,8 @@ type BackgroundLane struct {
 	wake   chan struct{}
 	mu     sync.Mutex
 	queue  []backgroundJob
-	queued map[string]bool // session and key -> queued or being worked
+	queued map[string]bool      // session and key -> queued or being worked
+	served map[string]time.Time // session -> when the lane last started one of its jobs
 }
 
 type backgroundJob struct {
@@ -42,7 +46,8 @@ type backgroundJob struct {
 // NewBackgroundLane returns a lane named for its log entries whose jobs each
 // get at most budget.
 func NewBackgroundLane(name string, budget time.Duration) *BackgroundLane {
-	return &BackgroundLane{name: name, budget: budget, wake: make(chan struct{}, 1), queued: map[string]bool{}}
+	return &BackgroundLane{name: name, budget: budget, wake: make(chan struct{}, 1), queued: map[string]bool{},
+		served: map[string]time.Time{}}
 }
 
 // Enqueue queues work for the session, unless work under the same key is
@@ -107,12 +112,40 @@ func (l *BackgroundLane) run() {
 			<-l.wake
 			continue
 		}
-		j := l.queue[0]
-		l.queue = l.queue[1:]
+		j := l.next()
 		l.mu.Unlock()
 
 		l.do(j)
 	}
+}
+
+// servedTTL is how long the lane remembers when it last served a session
+// with nothing queued.
+const servedTTL = time.Hour
+
+// next takes the oldest queued job of the session the lane served least
+// recently; a session not yet served comes first. The caller holds mu and
+// the queue is not empty.
+func (l *BackgroundLane) next() backgroundJob {
+	best := 0
+	for i := 1; i < len(l.queue); i++ {
+		if l.served[l.queue[i].sess.ID().String()].Before(l.served[l.queue[best].sess.ID().String()]) {
+			best = i
+		}
+	}
+	j := l.queue[best]
+	l.queue = slices.Delete(l.queue, best, best+1)
+
+	now := time.Now()
+	l.served[j.sess.ID().String()] = now
+	for id, at := range l.served {
+		if now.Sub(at) > servedTTL && !slices.ContainsFunc(l.queue, func(q backgroundJob) bool {
+			return q.sess.ID().String() == id
+		}) {
+			delete(l.served, id)
+		}
+	}
+	return j
 }
 
 func (l *BackgroundLane) do(j backgroundJob) {
