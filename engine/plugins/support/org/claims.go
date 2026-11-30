@@ -100,8 +100,10 @@ func CreateOrgIdentifier(sess et.Session, orgent *dbt.Entity, idType, value stri
 // of them, or at least two thirds of three or more. A name match can join the
 // records of several entities with the same name, such as a research
 // foundation beside its university, so a value held by a clear majority is
-// the organization's, and without one nothing is stored.
-func StoreMajorityIdentifier(sess et.Session, orgent *dbt.Entity, idType string, values []string, src *et.Source) {
+// the organization's, and without one nothing is stored. It returns the value
+// stored, or "".
+func StoreMajorityIdentifier(sess et.Session, orgent *dbt.Entity, idType string, values []string,
+	src *et.Source) string {
 	counts := map[string]int{}
 	total := 0
 	for _, v := range values {
@@ -114,9 +116,16 @@ func StoreMajorityIdentifier(sess et.Session, orgent *dbt.Entity, idType string,
 	for value, n := range counts {
 		if n == total || (total >= 3 && 3*n >= 2*total) {
 			_, _ = createIDClaim(sess, orgent, idType, value, src)
-			return
+			return value
 		}
 	}
+	return ""
+}
+
+// FindOrgByUEI returns the organization src recorded the Unique Entity ID
+// uei for.
+func FindOrgByUEI(sess et.Session, uei string, src *et.Source) (*dbt.Entity, error) {
+	return findOrgByIDClaim(sess, UEIIdentifier, strings.ToUpper(strings.TrimSpace(uei)), src)
 }
 
 // createIDClaim links the organization to the Identifier of idType and

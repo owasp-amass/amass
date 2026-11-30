@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
@@ -56,6 +57,9 @@ type award struct {
 	Agency        string  `json:"Awarding Agency"`
 	StartDate     string  `json:"Start Date"`
 	GeneratedID   string  `json:"generated_internal_id"`
+	// RecipientID is the recipient's USAspending ID (a hash and its level,
+	// -C for a child, -P for a parent, -R for a recipient with neither)
+	RecipientID string `json:"recipient_id"`
 }
 
 type awardsPage struct {
@@ -117,6 +121,8 @@ func (h *awards) query(e *et.Event, orgent *dbt.Entity, name string) []*dbt.Enti
 	var fundents []*dbt.Entity
 	var ueis []string
 	seen := map[string]bool{}
+	// a recipient ID for each UEI, to read the recipient's parent
+	recipients := map[string]string{}
 
 	for _, group := range awardTypeGroups {
 		for page := 1; page <= awardsMaxPage; page++ {
@@ -146,6 +152,11 @@ func (h *awards) query(e *et.Event, orgent *dbt.Entity, name string) []*dbt.Enti
 				}
 				seen[id] = true
 				ueis = append(ueis, a.RecipientUEI)
+				if uei := strings.ToUpper(strings.TrimSpace(a.RecipientUEI)); uei != "" && a.RecipientID != "" {
+					if _, ok := recipients[uei]; !ok {
+						recipients[uei] = a.RecipientID
+					}
+				}
 				if ent := h.store(e, orgent, a, id); ent != nil {
 					fundents = append(fundents, ent)
 				}
@@ -158,8 +169,12 @@ func (h *awards) query(e *et.Event, orgent *dbt.Entity, name string) []*dbt.Enti
 	}
 
 	// the recipient's Unique Entity ID identifies it for duplicate detection,
-	// when the matched awards agree on one
-	org.StoreMajorityIdentifier(e.Session, orgent, org.UEIIdentifier, ueis, h.plugin.source)
+	// when the matched awards agree on one; its parent is read with it
+	if uei := org.StoreMajorityIdentifier(e.Session, orgent, org.UEIIdentifier, ueis, h.plugin.source); uei != "" {
+		if id := recipients[uei]; id != "" {
+			h.storeParent(e, orgent, uei, id)
+		}
+	}
 	return fundents
 }
 
@@ -170,7 +185,7 @@ func (h *awards) requestPage(e *et.Event, name string, group awardGroup, page in
 		RecipientSearchText []string `json:"recipient_search_text"`
 		AwardTypeCodes      []string `json:"award_type_codes"`
 	}
-	fields := []string{"Award ID", "Recipient Name", "Recipient UEI", group.amount, "Awarding Agency"}
+	fields := []string{"Award ID", "Recipient Name", "Recipient UEI", "recipient_id", group.amount, "Awarding Agency"}
 	if group.date != "" {
 		fields = append(fields, group.date)
 	}
