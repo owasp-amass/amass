@@ -210,6 +210,25 @@ func (c *Client) SessionWorkers(ctx context.Context, token uuid.UUID) ([]et.Work
 	return out.Workers, nil
 }
 
+// SessionStanding explains where the stored asset with the ID stands with
+// the session's scope.
+func (c *Client) SessionStanding(ctx context.Context, token uuid.UUID, entityID string) (*et.StandingReport, error) {
+	u := c.base + "/sessions/" + token.String() + "/standing/" + url.PathEscape(entityID)
+	resp, err := amasshttp.RequestWebPage(ctx, c.httpClient, &amasshttp.Request{URL: u})
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, statusError(token.String()+"/standing", resp)
+	}
+
+	var out et.StandingReport
+	if err := json.Unmarshal([]byte(resp.Body), &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // Retrieves scope for the session associated with the provided token.
 func (c *Client) SessionScope(ctx context.Context, token uuid.UUID, atype oam.AssetType) ([]oam.Asset, error) {
 	sessionID := token.String()

@@ -204,3 +204,39 @@ type PendingError struct {
 func (e *PendingError) Error() string {
 	return fmt.Sprintf("waiting for admission decision %s", e.DecisionID)
 }
+
+// StandingReport explains where a stored asset stands with a session's
+// scope, for an operator asking why a handler ran on it or was kept from it.
+type StandingReport struct {
+	// Standing is what the expansion policy's gate sees (StandingOf).
+	Standing Standing `json:"standing"`
+	// Own is the asset's standing by itself (Standing), before the assets
+	// it hangs off are read.
+	Own Standing `json:"own"`
+	// Match is the scope entry the asset matches exactly. NearMatch is one
+	// it matches only as a near name or address, with NearAccuracy below
+	// 100, which the gate does not count as in scope.
+	Match        string `json:"match,omitempty"`
+	NearMatch    string `json:"near_match,omitempty"`
+	NearAccuracy int    `json:"near_accuracy,omitempty"`
+	// Admission is the admission decision made about the asset, if any.
+	Admission *AdmissionSummary `json:"admission,omitempty"`
+	// Held reports that the gate kept a handler from the asset, which is
+	// queued again only when an admission grows the scope to take it in.
+	Held bool `json:"held"`
+}
+
+// AdmissionSummary is an admission decision without its request.
+type AdmissionSummary struct {
+	Outcome    AdmissionOutcome `json:"outcome"`
+	Confidence int              `json:"confidence"`
+	Via        string           `json:"via,omitempty"`
+	DecidedBy  string           `json:"decided_by,omitempty"`
+	Rationale  string           `json:"rationale,omitempty"`
+	At         time.Time        `json:"at"`
+}
+
+// StandingExplainer is a scope that can explain an asset's standing.
+type StandingExplainer interface {
+	Explain(e *dbt.Entity) StandingReport
+}

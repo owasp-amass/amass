@@ -72,6 +72,7 @@ const (
 	ToolStartEnumeration  = "start_enumeration"
 	ToolEnumerationStatus = "enumeration_status"
 	ToolStopEnumeration   = "stop_enumeration"
+	ToolScopeView         = "scope_view"
 	ToolListProposals     = "list_proposals"
 	ToolWatchDecisions    = "watch_decisions"
 	ToolReviewProposal    = "review_proposal"

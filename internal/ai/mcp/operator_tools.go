@@ -33,6 +33,7 @@ type operatorTools struct {
 func operatorCapabilities(op *Operator, runner ai.ToolRunner) []capability {
 	t := &operatorTools{op: op, runner: runner}
 	t.collectionTools()
+	t.scopeTools()
 	t.documentTools()
 	t.reviewTools()
 	t.contributeTools()

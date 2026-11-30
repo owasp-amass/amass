@@ -157,6 +157,7 @@ func (s *Server) routes(r *mux.Router) {
 
 	scope := sub(session, "/scope")
 	scope.HandleFunc("/{asset_type:"+assetTypeRE+"}", s.apiV1.GetScopeHandler).Methods(http.MethodGet)
+	session.HandleFunc("/standing/{entity_id:[^/]{1,64}}", s.apiV1.GetStandingHandler).Methods(http.MethodGet)
 
 	assets := sub(session, "/assets")
 	// Single add: type in path (since OAM payload does not include it)

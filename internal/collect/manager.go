@@ -30,6 +30,10 @@ type Engine interface {
 	SessionStats(ctx context.Context, token uuid.UUID) (*et.SessionStats, error)
 	// SessionWorkers lists the engine sessions working on the session's job.
 	SessionWorkers(ctx context.Context, token uuid.UUID) ([]et.WorkerStats, error)
+	// SessionScope lists the session's scope entries of an asset type, and
+	// SessionStanding explains where a stored asset stands with its scope.
+	SessionScope(ctx context.Context, token uuid.UUID, atype oam.AssetType) ([]oam.Asset, error)
+	SessionStanding(ctx context.Context, token uuid.UUID, entityID string) (*et.StandingReport, error)
 	TerminateSession(ctx context.Context, token uuid.UUID) error
 	ListSessions(ctx context.Context) ([]uuid.UUID, error)
 }
@@ -524,18 +528,52 @@ func (m *Manager) Get(id string) (Run, bool) {
 // Workers lists the engine sessions working on a running run's job, with
 // the items each holds and did, or nil for a run that has ended.
 func (m *Manager) Workers(ctx context.Context, id string) ([]et.WorkerStats, error) {
-	r, ok := m.Get(id)
-	if !ok {
-		return nil, fmt.Errorf("no enumeration run %s", id)
-	}
-	if r.Finished() {
-		return nil, nil
-	}
-	token, err := uuid.Parse(r.ID)
-	if err != nil {
+	token, live, err := m.liveToken(id)
+	if err != nil || !live {
 		return nil, err
 	}
 	return m.Engine.SessionWorkers(ctx, token)
+}
+
+// Scope lists a running run's scope entries of an asset type.
+func (m *Manager) Scope(ctx context.Context, id string, atype oam.AssetType) ([]oam.Asset, error) {
+	token, live, err := m.liveToken(id)
+	if err != nil {
+		return nil, err
+	}
+	if !live {
+		return nil, fmt.Errorf("enumeration run %s has ended", id)
+	}
+	return m.Engine.SessionScope(ctx, token, atype)
+}
+
+// Standing explains where a stored asset stands with a running run's scope.
+func (m *Manager) Standing(ctx context.Context, id, entityID string) (*et.StandingReport, error) {
+	token, live, err := m.liveToken(id)
+	if err != nil {
+		return nil, err
+	}
+	if !live {
+		return nil, fmt.Errorf("enumeration run %s has ended", id)
+	}
+	return m.Engine.SessionStanding(ctx, token, entityID)
+}
+
+// liveToken returns a run's engine session token and whether the run is
+// still going.
+func (m *Manager) liveToken(id string) (uuid.UUID, bool, error) {
+	r, ok := m.Get(id)
+	if !ok {
+		return uuid.Nil, false, fmt.Errorf("no enumeration run %s", id)
+	}
+	if r.Finished() {
+		return uuid.Nil, false, nil
+	}
+	token, err := uuid.Parse(r.ID)
+	if err != nil {
+		return uuid.Nil, false, err
+	}
+	return token, true, nil
 }
 
 // Runs lists the runs, the most recently started first.

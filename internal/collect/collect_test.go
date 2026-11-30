@@ -195,6 +195,14 @@ func (f *fakeEngine) SessionWorkers(_ context.Context, token uuid.UUID) ([]et.Wo
 	return []et.WorkerStats{{Worker: token.String(), Live: true, Leased: 2, Done: 5}}, nil
 }
 
+func (f *fakeEngine) SessionScope(context.Context, uuid.UUID, oam.AssetType) ([]oam.Asset, error) {
+	return nil, nil
+}
+
+func (f *fakeEngine) SessionStanding(context.Context, uuid.UUID, string) (*et.StandingReport, error) {
+	return &et.StandingReport{Standing: et.InScope, Own: et.InScope}, nil
+}
+
 func (f *fakeEngine) CreateAsset(_ context.Context, _ uuid.UUID, a oam.Asset) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

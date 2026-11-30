@@ -8,6 +8,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -31,6 +32,8 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/review"
 	"github.com/owasp-amass/amass/v5/internal/secrets"
 	oam "github.com/owasp-amass/open-asset-model"
+	oamdns "github.com/owasp-amass/open-asset-model/dns"
+	oamorg "github.com/owasp-amass/open-asset-model/org"
 )
 
 type fakeEngine struct {
@@ -52,6 +55,27 @@ func (f *fakeEngine) NewSession(_ context.Context, cfg *config.Config) (*client.
 func (f *fakeEngine) SessionWorkers(_ context.Context, token uuid.UUID) ([]et.WorkerStats, error) {
 	return []et.WorkerStats{{Worker: token.String(), Live: true, Leased: 1, Done: 2, ModelCalls: 3},
 		{Worker: "gone", Done: 1, ModelCalls: 4}}, nil
+}
+
+// SessionScope answers one scope organization and one FQDN.
+func (f *fakeEngine) SessionScope(_ context.Context, _ uuid.UUID, atype oam.AssetType) ([]oam.Asset, error) {
+	switch atype {
+	case oam.Organization:
+		return []oam.Asset{&oamorg.Organization{ID: "owasp foundation", Name: "owasp foundation"}}, nil
+	case oam.FQDN:
+		return []oam.Asset{&oamdns.FQDN{Name: "owasp.org"}}, nil
+	}
+	return nil, errors.New("session scope not found for the selected asset type")
+}
+
+// SessionStanding answers an organization the gate holds, which matches a
+// scope organization only nearly.
+func (f *fakeEngine) SessionStanding(_ context.Context, _ uuid.UUID, id string) (*et.StandingReport, error) {
+	if id != "42" {
+		return nil, errors.New("asset not found")
+	}
+	return &et.StandingReport{Standing: et.Unconsidered, Own: et.Unconsidered,
+		NearMatch: "Organization owasp foundation", NearAccuracy: 90, Held: true}, nil
 }
 
 func (f *fakeEngine) CreateAsset(_ context.Context, _ uuid.UUID, a oam.Asset) (string, error) {
@@ -207,7 +231,7 @@ func TestOperatorToolsNeedTheOperatorToken(t *testing.T) {
 	operator := toolNames(t, connect(t, fx.url, operatorToken, nil))
 	for _, name := range []string{ToolPlanEnumeration, ToolStartEnumeration, ToolEnumerationStatus,
 		ToolStopEnumeration, ToolListProposals, ToolWatchDecisions, ToolReviewProposal, ToolDataSources,
-		ToolDataSourceKey, ToolContribute, "walk_relations"} {
+		ToolDataSourceKey, ToolContribute, ToolScopeView, "walk_relations"} {
 		if !operator[name] {
 			t.Errorf("operator tools lack %s", name)
 		}
@@ -286,9 +310,26 @@ func TestStartEnumerationAsksTheUser(t *testing.T) {
 		!strings.Contains(one, `"model_calls": 7`) {
 		t.Errorf("a running run's status lacks its workers or the job's model calls: %s", one)
 	}
+
+	// The running run's scope, and why an asset the gate holds stands where it does.
+	scope, isErr := call(t, cs, ToolScopeView, map[string]any{"run_id": started.Run.ID, "asset_id": "42"})
+	if isErr || !strings.Contains(scope, `"owasp foundation"`) || !strings.Contains(scope, `"FQDN": 1`) ||
+		!strings.Contains(scope, `"Netblock": 0`) || !strings.Contains(scope, `"near_accuracy": 90`) ||
+		!strings.Contains(scope, `"held": true`) {
+		t.Errorf("scope view = %s", scope)
+	}
+	if text, isErr := call(t, cs, ToolScopeView, map[string]any{"run_id": started.Run.ID, "asset_id": "7"}); !isErr ||
+		!strings.Contains(text, "asset not found") {
+		t.Errorf("an unknown asset's standing = %s", text)
+	}
+
 	if text, isErr := call(t, cs, ToolStopEnumeration, map[string]any{"run_id": started.Run.ID}); isErr ||
 		!strings.Contains(text, collect.StateStopped) {
 		t.Errorf("stop: %s", text)
+	}
+	if text, isErr := call(t, cs, ToolScopeView, map[string]any{"run_id": started.Run.ID}); !isErr ||
+		!strings.Contains(text, "has ended") {
+		t.Errorf("a stopped run's scope view = %s", text)
 	}
 }
 
