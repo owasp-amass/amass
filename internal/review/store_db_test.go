@@ -95,6 +95,41 @@ func TestImportJournal(t *testing.T) {
 	}
 }
 
+// A database's journal exported to a file is read back into a fresh
+// database's journal, without the record of the import it came from.
+func TestExportJournal(t *testing.T) {
+	dir := t.TempDir()
+	file := &Journal{Path: filepath.Join(dir, "review.jsonl")}
+	for _, asset := range []string{"a.example", "b.example"} {
+		if err := file.RecordScopeExpansion(ScopeExpansion{OrgID: "o", Asset: asset, Status: ProposalPending}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old := OpenJournal(file.Path, &coord.FakeStore{})
+	if _, _, err := old.ImportJournal(file.Path); err != nil {
+		t.Fatal(err)
+	}
+
+	export := filepath.Join(dir, "export.jsonl")
+	if n, err := old.ExportJournal(export); err != nil || n != 2 {
+		t.Fatalf("export = %d, %v", n, err)
+	}
+	if info, err := os.Stat(export); err != nil || info.Mode().Perm() != 0o600 {
+		t.Errorf("export file %v, %v", info, err)
+	}
+
+	fresh := OpenJournal(export, &coord.FakeStore{})
+	if n, done, err := fresh.ImportJournal(export); err != nil || done || n != 2 {
+		t.Fatalf("import of the export = %d, %v, %v", n, done, err)
+	}
+	if all, err := fresh.ScopeExpansions(); err != nil || len(all) != 2 || all[1].Asset != "b.example" {
+		t.Errorf("read back = %+v, %v", all, err)
+	}
+	if _, err := old.ExportJournal(""); err == nil {
+		t.Error("an export with no file was written")
+	}
+}
+
 // A file journal's last line still being written is read next time; a
 // read-only journal of records reads them and takes no writes.
 func TestJournalPartialLineAndReadOnly(t *testing.T) {

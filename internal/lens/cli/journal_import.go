@@ -38,3 +38,23 @@ func importJournal(j *review.Journal, path string, out io.Writer) error {
 		"longer read and can be kept as a backup.\n", n, path)
 	return err
 }
+
+// exportJournal writes the review journal to the file at path (amass review
+// export-journal -output <file>), so its decisions can be imported into
+// another database's journal with import-journal and the adjudicators
+// trained on them again.
+func exportJournal(j *review.Journal, path string, out io.Writer) error {
+	if j == nil {
+		return errors.New("no review journal is configured")
+	}
+	if path == "" {
+		return errors.New("-output required: the file to write the journal to")
+	}
+	n, err := j.ExportJournal(path)
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(out, "Exported %d records from %s to %s; import them into another database's journal "+
+		"with: amass review import-journal -journal %s\n", n, j.Name(), path, path)
+	return err
+}

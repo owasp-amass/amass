@@ -72,7 +72,9 @@ func init() {
 // reviewOps are the amass review commands. Only approve and retract change
 // the Asset Database for a proposal a reviewer names; keep-merged-names
 // gives merges applied before merges kept every name the names they dropped;
-// import-journal moves a file journal into the database's journal.
+// import-journal moves a file journal into the database's journal, and
+// export-journal writes the database's journal to a file it can be imported
+// from.
 var reviewOps = map[string]string{
 	"proposals":              "proposals",
 	"approve":                "approve",
@@ -87,6 +89,7 @@ var reviewOps = map[string]string{
 	"migrate-signals":        "migrate-signals",
 	"keep-merged-names":      "keep-merged-names",
 	"import-journal":         "import-journal",
+	"export-journal":         "export-journal",
 	"lead":                   "lead",
 }
 
@@ -215,7 +218,7 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string) error 
 	var withDomain, withOrg string
 	var lensAssets, lensReads, ownerSteps, ownerDepth int
 	var readStats, fixedHubs bool
-	var vulnData string
+	var vulnData, output string
 	var timeout time.Duration
 	fs.StringVar(&dir, "dir", "", "Amass data directory")
 	fs.StringVar(&configPath, "config", "", "Amass configuration file")
@@ -244,6 +247,7 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string) error 
 		"(default: %d)", lens.DefaultOwnerDepth))
 	fs.StringVar(&vulnData, "vuln-data", "", "Vulnerability data file the vulnerable lens reads "+
 		"(default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)")
+	fs.StringVar(&output, "output", "", "File export-journal writes the review journal to")
 	fs.BoolVar(&readStats, "read-stats", false,
 		"Print the database reads the run made and their time to standard error")
 	fs.BoolVar(&fixedHubs, "fixed-hubs", false, "Use the fixed hub limits in signals.json, not the limits the "+
@@ -338,6 +342,8 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string) error 
 		return migrateSignals(j, out)
 	case "import-journal":
 		return importJournal(j, journalPath, out)
+	case "export-journal":
+		return exportJournal(j, output, out)
 	case "reject":
 		if only {
 			text, err := Decide(ctx, g, j, operation, proposalID, "", reviewer, true)

@@ -46,6 +46,17 @@ own database's journal.
 - **Incomplete lines:** a file journal reads only complete lines, so a line
   still being written is read the next time.
 
+## Exporting the journal
+
+`amass review export-journal -output <file>` (`Journal.ExportJournal`)
+writes every record of the database journal, in order, to a file journal
+(mode 0600, written whole through a temporary file), leaving out
+`journal_import` markers, which name files of this database's history. The
+file is imported into another database's journal like any file journal, so
+the decisions the adjudicators are trained on outlive a fresh database. The
+models, kept in their own topic (`ModelTopic`), are not exported; `amass ai
+train` builds them again from the imported decisions.
+
 ## Moving a file journal in
 
 `amass review import-journal -journal <file>`:

@@ -5,11 +5,13 @@
 package review
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"os"
+	"path/filepath"
 )
 
 // journalImport marks a file journal imported into a shared journal, by the
@@ -100,4 +102,54 @@ func (j *Journal) ImportJournal(path string) (n int, done bool, err error) {
 		n++
 	}
 	return n, false, j.append("journal_import", journalImport{SHA256: key, Path: path, Records: n})
+}
+
+// ExportJournal writes the journal's records to a file journal at path, in
+// order, and reports how many: every proposal, decision and piece of advice,
+// so the review history the adjudicators are trained on outlives the
+// database it was kept in (the models themselves, in their own topic, are
+// trained again from it). ImportJournal reads the file back into
+// another database's journal. The records of earlier imports are left out:
+// they name files of this database's history. The file is written whole, or
+// not at all.
+func (j *Journal) ExportJournal(path string) (int, error) {
+	if path == "" {
+		return 0, errors.New("no file to export the journal to")
+	}
+	hist, err := j.History()
+	if err != nil {
+		return 0, err
+	}
+
+	var buf bytes.Buffer
+	n := 0
+	for _, raw := range hist {
+		var rec struct {
+			Kind string `json:"kind"`
+		}
+		if json.Unmarshal(raw, &rec) == nil && rec.Kind == "journal_import" {
+			continue
+		}
+		buf.Write(raw)
+		buf.WriteByte('\n')
+		n++
+	}
+
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".journal-export-*")
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = os.Remove(tmp.Name()) }()
+	if err := tmp.Chmod(0o600); err != nil {
+		_ = tmp.Close()
+		return 0, err
+	}
+	if _, err := tmp.Write(buf.Bytes()); err != nil {
+		_ = tmp.Close()
+		return 0, err
+	}
+	if err := tmp.Close(); err != nil {
+		return 0, err
+	}
+	return n, os.Rename(tmp.Name(), path)
 }
