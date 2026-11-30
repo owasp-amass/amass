@@ -148,6 +148,9 @@ func FindExposure(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 	listed := ExposureClass{Name: ExposureReputation, Title: "Addresses on reputation feeds",
 		Rationale: "an address or netblock a blocklist names is often refused by mail servers and firewalls, and " +
 			"can mean a host was compromised, a range was hijacked or a Tor exit runs there"}
+	files := ExposureClass{Name: ExposureFiles, Title: "Exposed files and server internals",
+		Rationale: "source control, environment files, status pages, metrics and error logs served to anyone " +
+			"reveal code, credentials and internals an attacker would otherwise have to guess"}
 	leaked := ExposureClass{Name: ExposureLeaked, Title: "Leaked credentials",
 		Rationale: "a key or token the footprint serves or publishes can be used by anyone who finds it; " +
 			"rotate it, then find out how it was published (amass secrets found <reference> shows the value)"}
@@ -250,6 +253,9 @@ func FindExposure(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 	if err := leakedCredentials(ctx, g, s.owned, func(example string) { note(&leaked, example) }); err != nil {
 		return out, err
 	}
+	if err := exposedFiles(ctx, g, s.owned, func(example string) { note(&files, example) }); err != nil {
+		return out, err
+	}
 
 	out.lensBase = s.base()
 	if services.Truncated {
@@ -257,7 +263,7 @@ func FindExposure(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 	}
 
 	out.Services = len(services.Services)
-	for _, c := range append(append([]ExposureClass{leaked}, classes...), unsupported, unusual, certs,
+	for _, c := range append(append([]ExposureClass{leaked, files}, classes...), unsupported, unusual, certs,
 		publicBucket, listed) {
 		if c.Count > 0 {
 			out.Classes = append(out.Classes, c)

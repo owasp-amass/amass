@@ -1,0 +1,22 @@
+{
+  "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
+  "_about": "The exposure checks: well-known paths that, when a web server answers them, expose source control, environment files or server internals. They run only in active mode with options.exposure_checks set, on the default HTTPS origin of each live web host in scope, one GET per path, paced like the other probes, and nothing past that first answer is fetched. A path counts as exposed only when the 200 answer's body matches the check's pattern (a Go regular expression), so a site that answers every path with the same page is not reported. An exposed path is stored as its URL, joined to its host, with the exposure property naming the check's kind; the body is read by the secret scanner, so a credential in it is stored only as its kind and hash, its value sealed in the secrets store, never in plain text. Only bodies up to max_bytes are read. Each check cites the documentation of the file or page it finds.",
+  "max_bytes": 262144,
+  "checks": [
+    {"kind": "git_repository", "title": "Git repository", "path": "/.git/HEAD", "pattern": "\\A(?:ref: refs/|[0-9a-f]{40}\\s*\\z)", "source": "https://git-scm.com/docs/gitrepository-layout"},
+    {"kind": "svn_working_copy", "title": "Subversion working copy", "path": "/.svn/entries", "pattern": "\\A(?:8|9|10|12)\\r?\\n", "source": "https://svn.apache.org/repos/asf/subversion/trunk/subversion/libsvn_wc/README"},
+    {"kind": "env_file", "title": "Environment file", "path": "/.env", "pattern": "\\A(?:\\s*(?:#[^\\n]*)?\\n)*\\s*(?:export\\s+)?[A-Za-z_][A-Za-z0-9_]*\\s*=", "source": "https://github.com/motdotla/dotenv#readme"},
+    {"kind": "ds_store", "title": "Finder .DS_Store file", "path": "/.DS_Store", "pattern": "\\A\\x00\\x00\\x00\\x01Bud1", "source": "https://metacpan.org/dist/Mac-Finder-DSStore/view/DSStoreFormat.pod"},
+    {"kind": "apache_server_status", "title": "Apache server status", "path": "/server-status", "pattern": "Apache Server Status for", "source": "https://httpd.apache.org/docs/2.4/mod/mod_status.html"},
+    {"kind": "apache_server_info", "title": "Apache server information", "path": "/server-info", "pattern": "Apache Server Information", "source": "https://httpd.apache.org/docs/2.4/mod/mod_info.html"},
+    {"kind": "nginx_status", "title": "nginx status page", "path": "/nginx_status", "pattern": "\\AActive connections: \\d+", "source": "https://nginx.org/en/docs/http/ngx_http_stub_status_module.html"},
+    {"kind": "spring_actuator", "title": "Spring Boot Actuator index", "path": "/actuator", "pattern": "(?s)\"_links\"\\s*:\\s*\\{.*/actuator", "source": "https://docs.spring.io/spring-boot/reference/actuator/endpoints.html"},
+    {"kind": "openapi_document", "title": "OpenAPI document", "path": "/openapi.json", "pattern": "\"openapi\"\\s*:\\s*\"3\\.", "source": "https://spec.openapis.org/oas/latest.html"},
+    {"kind": "openapi_document", "title": "OpenAPI document", "path": "/v3/api-docs", "pattern": "\"openapi\"\\s*:\\s*\"3\\.", "source": "https://spec.openapis.org/oas/latest.html"},
+    {"kind": "swagger_document", "title": "Swagger document", "path": "/swagger.json", "pattern": "\"swagger\"\\s*:\\s*\"2\\.0\"", "source": "https://swagger.io/specification/v2/"},
+    {"kind": "prometheus_metrics", "title": "Prometheus metrics", "path": "/metrics", "pattern": "(?m)^# (?:HELP|TYPE) [a-zA-Z_:][a-zA-Z0-9_:]* ", "source": "https://prometheus.io/docs/instrumenting/exposition_formats/"},
+    {"kind": "go_expvar", "title": "Go expvar variables", "path": "/debug/vars", "pattern": "(?s)\"cmdline\"\\s*:\\s*\\[.*\"memstats\"\\s*:", "source": "https://pkg.go.dev/expvar"},
+    {"kind": "elmah_log", "title": "ELMAH error log", "path": "/elmah.axd", "pattern": "Error Log for", "source": "https://elmah.github.io/"},
+    {"kind": "aspnet_trace", "title": "ASP.NET trace viewer", "path": "/trace.axd", "pattern": "Application Trace", "source": "https://learn.microsoft.com/en-us/previous-versions/aspnet/bb386420(v=vs.100)"}
+  ]
+}
