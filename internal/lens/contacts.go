@@ -174,7 +174,7 @@ func (c contactSet) documentContacts(s *scope) error {
 				person := ct.other.Type == "Person"
 				// an author counts like a person the document lists, when the
 				// document also gives their own mailbox or phone
-				if !ct.forward || (ct.edge.Label != "contains" && !(person && ct.edge.Label == "author")) {
+				if !ct.forward || (ct.edge.Label != "contains" && (!person || ct.edge.Label != "author")) {
 					continue
 				}
 				if person {
