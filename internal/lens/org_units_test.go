@@ -118,3 +118,50 @@ func TestFindOrgUnitsFromDocuments(t *testing.T) {
 		t.Errorf("candidates %+v, want sys->campus and alpha->beta on the document", r.Candidates)
 	}
 }
+
+// A name hierarchy with no shared address or identifier is proposed, at the
+// lower confidence, when a host of the parent's domain names a host of the
+// unit's (a CNAME here); a unit whose domain the parent's hosts never name is
+// not.
+func TestFindOrgUnitsFromDomainLinks(t *testing.T) {
+	g := graphtest.FakeGraph{Assets: map[string]graph.Asset{}}
+	asset := func(id, typ string, content map[string]any) {
+		g.Assets[id] = graph.Asset{ID: id, Type: typ, Key: id, Content: content}
+	}
+	link := func(from, to, label string) {
+		g.Links = append(g.Links, graph.Relation{ID: label + from + to, FromID: from, ToID: to,
+			Label: label, Type: "SimpleRelation"})
+	}
+	// org registers domain: org <-organization- contact <-registrant_contact-
+	// record <-registration- apex
+	registers := func(org, name, domain string) {
+		asset(org, "Organization", map[string]any{"name": name})
+		asset("cr-"+org, "ContactRecord", map[string]any{})
+		asset("dr-"+org, "DomainRecord", map[string]any{"domain": domain})
+		asset(domain, "FQDN", map[string]any{"name": domain})
+		link("cr-"+org, org, "organization")
+		link("dr-"+org, "cr-"+org, "registrant_contact")
+		link(domain, "dr-"+org, "registration")
+	}
+	registers("acme", "Acme", "acme.example")
+	registers("robotics", "Acme Robotics", "acmerobotics.example")
+	registers("foods", "Acme Foods", "acmefoods.example")
+
+	asset("www.acme.example", "FQDN", map[string]any{"name": "www.acme.example"})
+	asset("robots.acmerobotics.example", "FQDN", map[string]any{"name": "robots.acmerobotics.example"})
+	link("acme.example", "www.acme.example", "node")
+	link("www.acme.example", "robots.acmerobotics.example", "dns_record")
+
+	r, err := FindOrgUnits(context.Background(), g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Candidates) != 1 {
+		t.Fatalf("candidates = %+v", r.Candidates)
+	}
+	c := r.Candidates[0]
+	if c.FromID != "acme" || c.ToID != "robotics" || c.Confidence != orgUnitDomainConfidence ||
+		len(c.Witness) != 1 || !strings.Contains(strings.Join(c.Signals, "; "), "robots.acmerobotics.example") {
+		t.Errorf("candidate = %+v", c)
+	}
+}

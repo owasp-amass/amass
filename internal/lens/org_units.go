@@ -90,7 +90,8 @@ func orgUnitCohort(ctx context.Context, g graph.Graph) ([]graph.Asset, error) {
 
 // FindOrgUnits compares the stored organizations and returns review-gated
 // org_unit proposals: a parent organization and a unit of it, linked by a
-// name-hierarchy signal and a strong shared link. Read-only.
+// name-hierarchy signal and a strong shared link, or, at a lower confidence,
+// by a domain link (org_units_domains.go). Read-only.
 func FindOrgUnits(ctx context.Context, g graph.Graph) (RelationReport, error) {
 	report := RelationReport{Kind: orgUnitKind}
 
@@ -160,6 +161,13 @@ func FindOrgUnits(ctx context.Context, g graph.Graph) (RelationReport, error) {
 			}
 		}
 	}
+
+	// a name hierarchy a domain link supports, among every organization
+	linked, err := domainLinkedUnits(ctx, g, seen, docs, newOrgUnitDomains(ctx, g))
+	if err != nil {
+		return report, err
+	}
+	report.Candidates = append(report.Candidates, linked...)
 
 	sort.Slice(report.Candidates, func(i, j int) bool {
 		ci, cj := report.Candidates[i], report.Candidates[j]
