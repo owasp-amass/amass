@@ -158,7 +158,9 @@ func normalize(u *url.URL) string {
 	out := *u
 	out.Scheme, out.Fragment, out.RawFragment, out.User = scheme, "", "", nil
 	host := strings.ToLower(u.Hostname())
-	if port := u.Port(); port != "" && !(scheme == "https" && port == "443") && !(scheme == "http" && port == "80") {
+	port := u.Port()
+	defaultPort := (scheme == "https" && port == "443") || (scheme == "http" && port == "80")
+	if port != "" && !defaultPort {
 		host += ":" + port
 	}
 	out.Host = host
