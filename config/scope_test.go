@@ -364,3 +364,33 @@ scope:
 		})
 	}
 }
+
+func TestParseIPsRejectsMalformedRangeSegments(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		wantErr bool
+	}{
+		{name: "valid full range", input: "10.0.0.1-10.0.0.5"},
+		{name: "valid shorthand range", input: "10.0.0.1-5"},
+		{name: "single IP", input: "10.0.0.1"},
+		{name: "three segments", input: "10.0.0.1-5-6", wantErr: true},
+		{name: "four segments", input: "10.0.0.1-2-3-4", wantErr: true},
+		{name: "letters with extra dash", input: "a-b-c", wantErr: true},
+		{name: "trailing dash", input: "10.0.0.1-", wantErr: true},
+		{name: "leading dash", input: "-10.0.0.1", wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var p ParseIPs
+			err := p.Set(tt.input)
+			if tt.wantErr && err == nil {
+				t.Errorf("Set(%q) accepted input, parsed %d IPs, expected an error", tt.input, len(p))
+			}
+			if !tt.wantErr && err != nil {
+				t.Errorf("Set(%q) rejected valid input: %v", tt.input, err)
+			}
+		})
+	}
+}
