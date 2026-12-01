@@ -1,0 +1,124 @@
+// Copyright © by Jeff Foley 2017-2026. All rights reserved.
+// Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
+// SPDX-License-Identifier: Apache-2.0
+
+package lens
+
+import (
+	"context"
+	"net/url"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v5/internal/semantics"
+)
+
+// webScriptExamples bounds the example script URLs kept per source.
+const webScriptExamples = 5
+
+// WebScriptSource is one outside registered domain the subject's pages load
+// scripts from: code that runs in the subject's pages but that another party
+// serves, and can change.
+type WebScriptSource struct {
+	Domain string `json:"domain"`
+	// Hosts are the names the scripts are served from; Scripts are example
+	// script URLs.
+	Hosts   []string `json:"hosts"`
+	Scripts []string `json:"scripts"`
+	// Pages counts the subject's crawled pages that load one; Sites are the
+	// subject's hosts those pages are on.
+	Pages int      `json:"pages"`
+	Sites []string `json:"sites"`
+	// Plaintext reports a script loaded over plain HTTP, which anyone on the
+	// network path can replace.
+	Plaintext bool `json:"plaintext,omitempty"`
+}
+
+// thirdPartyScripts reads the scripts the crawled pages of the subject's own
+// hosts load (URL --file--> File --contains--> File of the crawler's script
+// type) and groups those served from outside registered domains by domain,
+// most pages first. A host that is an alias of a SaaS platform's name serves
+// the platform's pages and is skipped. It makes no requests, and brings no
+// script host into the footprint.
+func thirdPartyScripts(ctx context.Context, g graph.Graph, s *scope) []WebScriptSource {
+	scriptType := semantics.Crawler().ScriptType
+	sources := map[string]*WebScriptSource{}
+	pages := map[string]map[string]bool{}
+
+	for _, id := range s.order {
+		host := s.owned[id]
+		if host.Type != "FQDN" || aliasTarget(ctx, g, host) != "" {
+			continue
+		}
+		site := graph.FQDNName(host)
+		urls, err := g.Edges(ctx, host.ID, "in", "domain", time.Time{})
+		if err != nil {
+			continue
+		}
+		for i, ue := range urls {
+			if i >= crawledPagesPerHost {
+				break
+			}
+			files, err := g.Edges(ctx, ue.FromID, "out", "file", time.Time{})
+			if err != nil {
+				continue
+			}
+			for _, fe := range files {
+				items, err := g.Edges(ctx, fe.ToID, "out", "contains", time.Time{})
+				if err != nil {
+					continue
+				}
+				for _, ie := range items {
+					f, err := g.GetAsset(ctx, ie.ToID)
+					if err != nil || f.Type != "File" || graph.ContentString(f, "type") != scriptType {
+						continue
+					}
+					raw := graph.ContentString(f, "url")
+					u, err := url.Parse(raw)
+					if err != nil {
+						continue
+					}
+					name := strings.ToLower(u.Hostname())
+					dom := graph.RegisteredDomain(name)
+					if dom == "" || s.ownDomains[dom] {
+						continue
+					}
+
+					src := sources[dom]
+					if src == nil {
+						src = &WebScriptSource{Domain: dom}
+						sources[dom] = src
+						pages[dom] = map[string]bool{}
+					}
+					graph.AddUnique(&src.Hosts, name)
+					graph.AddUnique(&src.Sites, site)
+					if len(src.Scripts) < webScriptExamples {
+						graph.AddUnique(&src.Scripts, raw)
+					}
+					if strings.EqualFold(u.Scheme, "http") {
+						src.Plaintext = true
+					}
+					pages[dom][fe.ToID] = true
+				}
+			}
+		}
+	}
+
+	out := make([]WebScriptSource, 0, len(sources))
+	for dom, src := range sources {
+		src.Pages = len(pages[dom])
+		sort.Strings(src.Hosts)
+		sort.Strings(src.Sites)
+		sort.Strings(src.Scripts)
+		out = append(out, *src)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Pages != out[j].Pages {
+			return out[i].Pages > out[j].Pages
+		}
+		return out[i].Domain < out[j].Domain
+	})
+	return out
+}

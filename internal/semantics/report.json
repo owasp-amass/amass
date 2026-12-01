@@ -312,6 +312,12 @@
       "priority": 4
     },
     {
+      "lens": "headers",
+      "kind": "login_page_unhardened",
+      "title": "Sign-in pages without HSTS, a CSP or clickjacking protection",
+      "priority": 3
+    },
+    {
       "lens": "certificates",
       "kind": "weak_signature",
       "title": "Certificates with weak signatures",

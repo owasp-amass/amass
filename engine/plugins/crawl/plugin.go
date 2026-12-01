@@ -122,10 +122,26 @@ func (c *plugin) crawl(e *et.Event, host string) []string {
 		return u.Scheme == "https" && u.Host == host && robots.allows(u.RequestURI())
 	}
 
-	var crawler Crawler = &builtin{fetch: c.fetcher(e, host), reads: c.rules.ReadsPage, skips: skips,
+	if answer == "rules" && !robots.allows("/") {
+		answer += "; home page disallowed"
+	}
+	// fetches that got no answer, counted for the log
+	var failed int
+	var lastErr error
+	fetch := c.fetcher(e, host)
+	counted := func(fctx context.Context, u string, maxBytes int64) (*Response, error) {
+		resp, err := fetch(fctx, u, maxBytes)
+		if err != nil {
+			failed, lastErr = failed+1, err
+		}
+		return resp, err
+	}
+
+	var crawler Crawler = &builtin{fetch: counted, reads: c.rules.ReadsPage, skips: skips,
 		maxLinks: c.rules.MaxPageLinks}
+	sitemap := c.sitemapSeeds(ctx, e, host)
 	err := crawler.Crawl(ctx, Request{
-		Seeds:    []string{origin + "/"},
+		Seeds:    append([]string{origin + "/"}, sitemap...),
 		Follow:   follow,
 		MaxPages: c.rules.MaxPages,
 		MaxDepth: c.rules.MaxDepth,
@@ -134,7 +150,11 @@ func (c *plugin) crawl(e *et.Event, host string) []string {
 	}, func(p Page) error { s.page(ctx, p); return nil })
 	s.dispatch()
 
-	attrs := []any{"host", host, "robots", answer, "pages", s.pages, "links", s.links}
+	attrs := []any{"host", host, "robots", answer, "pages", s.pages, "links", s.links, "scripts", s.scripts,
+		"sitemap_seeds", len(sitemap)}
+	if failed > 0 {
+		attrs = append(attrs, "failed", failed, "last_error", lastErr.Error())
+	}
 	if err != nil {
 		attrs = append(attrs, "stopped", err.Error())
 	}

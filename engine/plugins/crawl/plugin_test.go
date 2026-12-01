@@ -48,6 +48,7 @@ func site(sess *plugintest.Session, robotsStatus int) {
 <a href="/about">About</a> <a href="/private/notes">Notes</a> <link rel="stylesheet" href="/style.css">
 <a href="/files/plan.pdf">Plan</a> <a href="https://shop.example.com/">Shop</a>
 <a href="https://partner.example.org/">Partner</a>
+<script src="https://cdn.example.net/lib.js"></script>
 <form action="/login" method="post"><input type="password" name="p"></form>`)
 	})
 	w.Handle("GET www.example.com/about", func(rw http.ResponseWriter, r *http.Request) {
@@ -146,9 +147,19 @@ func TestCrawlerStoresPagesAndLinks(t *testing.T) {
 	if f := files[0].Asset.(*oamfile.File); f.Type != "text/html" {
 		t.Errorf("file = %+v", f)
 	}
-	var linked []string
+	var linked, scripts []string
 	for _, ent := range related(t, sess, files[0], "contains") {
-		linked = append(linked, ent.Asset.(*oamurl.URL).Raw)
+		switch a := ent.Asset.(type) {
+		case *oamurl.URL:
+			linked = append(linked, a.Raw)
+		case *oamfile.File:
+			scripts = append(scripts, a.Type+" "+a.URL)
+		}
+	}
+	// the script the page loads is a File of the script type, not a link
+	if !slices.Equal(scripts, []string{"text/javascript https://cdn.example.net/lib.js"}) ||
+		slices.Contains(linked, "https://cdn.example.net/lib.js") {
+		t.Errorf("scripts %v, links %v", scripts, linked)
 	}
 	for _, l := range []string{"https://www.example.com/about", "https://www.example.com/private/notes",
 		"https://www.example.com/files/plan.pdf", "https://partner.example.org/"} {
@@ -329,5 +340,38 @@ func TestCrawlerSkipsTheLinksOfTruncatedPages(t *testing.T) {
 		func(p Page) error { got = append(got, p); return nil })
 	if err != nil || len(got) != 1 || len(got[0].Links) != 0 {
 		t.Errorf("pages = %+v, %v", got, err)
+	}
+}
+
+// The pages the origin's stored sitemaps list are crawled though no page
+// links them; a page on another host is not.
+func TestCrawlerSeedsFromSitemaps(t *testing.T) {
+	c := newTestCrawler(t)
+	c.rules.MaxFollowedHosts = 0
+	sess, _, e := webEvent(t)
+	site(sess, http.StatusOK)
+	sess.Web().Handle("GET www.example.com/hidden", func(rw http.ResponseWriter, _ *http.Request) {
+		rw.Header().Set("Content-Type", "text/html")
+		_, _ = io.WriteString(rw, `<title>Hidden</title>`)
+	})
+
+	// as the Robots-Sitemaps plugin stores them
+	ctx := context.Background()
+	src := &et.Source{Name: "Robots-Sitemaps", Confidence: 90}
+	robots := urlEntity(t, sess, "https://www.example.com/robots.txt")
+	sm := support.LinkAsset(ctx, sess, robots, "sitemap", support.RawURLToOAM("https://www.example.com/sitemap.xml"), src)
+	for _, p := range []string{"https://www.example.com/hidden", "https://shop.example.com/sale"} {
+		support.LinkAsset(ctx, sess, sm, "page", support.RawURLToOAM(p), src)
+	}
+
+	if err := c.check(e); err != nil {
+		t.Fatal(err)
+	}
+	reqs := sess.Web().Requests()
+	if !slices.Contains(reqs, "GET www.example.com/hidden") || slices.Contains(reqs, "GET shop.example.com/sale") {
+		t.Errorf("requests = %v", reqs)
+	}
+	if len(related(t, sess, urlEntity(t, sess, "https://www.example.com/hidden"), "file")) != 1 {
+		t.Error("the sitemap's page was not stored as a page")
 	}
 }

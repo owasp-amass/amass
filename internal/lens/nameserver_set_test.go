@@ -63,7 +63,7 @@ func TestNameServerSetSignals(t *testing.T) {
 		g := emptyValueGraph{graphtest.VendorFixture()}
 		var links []graph.Relation
 		for _, l := range g.Links {
-			if !(l.FromID == "dr" && l.Label == "name_server") {
+			if l.FromID != "dr" || l.Label != "name_server" {
 				links = append(links, l)
 			}
 		}

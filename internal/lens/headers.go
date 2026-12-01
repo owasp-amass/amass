@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"sort"
 	"strings"
 
@@ -21,8 +22,9 @@ const LensHeaders = "headers"
 var headersLens = SubjectLens{
 	Name:    LensHeaders,
 	Command: "headers",
-	Description: "Show the HTTP security headers of a domain or organization's web services: HSTS, CSP, " +
-		"clickjacking and MIME-sniffing protection, cookie flags and redirects, and which are missing. Read-only",
+	Description: "Show the HTTP security headers of a domain or organization's sites and crawled pages: HSTS, " +
+		"CSP, clickjacking and sniffing protection, cookie flags, redirects, unhardened sign-in pages and the " +
+		"software named. Read-only",
 	Examples: []string{"Does <domain> set HSTS and a content security policy?",
 		"Which of <organization>'s sites set insecure cookies?"},
 	Find: func(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
@@ -34,6 +36,7 @@ var headersLens = SubjectLens{
 // Header finding kinds, most severe first.
 const (
 	HeaderInsecureCookie  = "insecure_cookie"
+	HeaderLoginUnhardened = "login_page_unhardened"
 	HeaderNoHTTPSRedirect = "no_https_redirect"
 	HeaderNoHSTS          = "no_hsts"
 	HeaderNoCSP           = "no_content_security_policy"
@@ -46,7 +49,33 @@ const (
 type HeadersReport struct {
 	lensBase
 	Services []ServiceHeaders `json:"services"`
+	// Sites are what the crawler's stored answers show of each host's site.
+	Sites    []CrawledSite    `json:"sites,omitempty"`
 	Findings []HeadersFinding `json:"findings,omitempty"`
+}
+
+// CrawledSite is what the stored answers of one host's crawled URLs show.
+type CrawledSite struct {
+	Host string `json:"host"`
+	// Answers counts the URLs read with a stored answer; Partial reports
+	// URLs left unread.
+	Answers int  `json:"answers"`
+	Partial bool `json:"partial,omitempty"`
+	// InsecureCookies are the paths whose answers set a cookie without the
+	// Secure or HttpOnly flag.
+	InsecureCookies []string `json:"insecure_cookies,omitempty"`
+	// LoginPages are the sign-in pages missing hardening headers.
+	LoginPages []LoginPage `json:"login_pages,omitempty"`
+	// Products are the software the answers' headers name, by the
+	// fingerprint catalog.
+	Products []string `json:"products,omitempty"`
+}
+
+// LoginPage is a page with a password form and the hardening headers its
+// answer lacks.
+type LoginPage struct {
+	Path    string   `json:"path"`
+	Missing []string `json:"missing"`
 }
 
 // ServiceHeaders is one web service's hardening posture.
@@ -60,6 +89,9 @@ type ServiceHeaders struct {
 	// Platform is the name in another registered domain the host is an
 	// alias of (a SaaS platform's), whose server answered.
 	Platform string `json:"platform,omitempty"`
+	// FromCrawl reports a posture read from the crawler's stored answer of
+	// the host's home page, for a host with no web service headers stored.
+	FromCrawl bool `json:"from_crawl,omitempty"`
 }
 
 // HeadersFinding is a hardening gap on one service.
@@ -95,6 +127,9 @@ func FindHeaders(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog,
 		if err != nil {
 			return out, err
 		}
+		platform := aliasTarget(ctx, g, host)
+		kinds := map[string]bool{} // the host's finding kinds
+		judged := false
 		for _, st := range steps {
 			if !st.forward || st.other.Type != "Service" || seen[st.other.ID] {
 				continue
@@ -109,6 +144,7 @@ func FindHeaders(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog,
 				continue
 			}
 			seen[st.other.ID] = true
+			judged = true
 
 			https, redirect, err := s.w.webServiceAnswer(st.other)
 			if err != nil {
@@ -116,7 +152,7 @@ func FindHeaders(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog,
 			}
 
 			sh := ServiceHeaders{Host: graph.FQDNName(host), HTTPS: https,
-				RedirectsTo: graph.ContentString(redirect, "url"), Platform: aliasTarget(ctx, g, host)}
+				RedirectsTo: graph.ContentString(redirect, "url"), Platform: platform}
 			gaps := evaluateHeaders(headers, cookies, https, redirect.ID != "")
 			gaps = append(gaps, redirectGaps(https, redirect, s.ownDomains)...)
 			for _, f := range gaps {
@@ -127,13 +163,42 @@ func FindHeaders(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog,
 				}
 				out.Findings = append(out.Findings, HeadersFinding{Kind: f.kind, Host: sh.Host, Detail: f.detail,
 					Platform: sh.Platform})
+				kinds[f.kind] = true
 			}
 			sort.Strings(sh.Missing)
 			out.Services = append(out.Services, sh)
 		}
+
+		// A platform's name serves the platform's pages, not the
+		// organization's.
+		if platform != "" {
+			continue
+		}
+		pages, partial := hostResponses(ctx, g, host)
+		if len(pages) == 0 {
+			continue
+		}
+		name := graph.FQDNName(host)
+		if !judged {
+			if sh, gaps, ok := crawledHome(name, pages, s.ownDomains); ok {
+				for _, f := range gaps {
+					out.Findings = append(out.Findings, HeadersFinding{Kind: f.kind, Host: name, Detail: f.detail})
+					kinds[f.kind] = true
+				}
+				out.Services = append(out.Services, sh)
+			}
+		}
+		site, gaps := crawledSite(name, pages, partial)
+		for _, f := range gaps {
+			if !kinds[f.kind] {
+				out.Findings = append(out.Findings, HeadersFinding{Kind: f.kind, Host: name, Detail: f.detail})
+			}
+		}
+		out.Sites = append(out.Sites, site)
 	}
 
 	sort.Slice(out.Services, func(i, j int) bool { return out.Services[i].Host < out.Services[j].Host })
+	sort.Slice(out.Sites, func(i, j int) bool { return out.Sites[i].Host < out.Sites[j].Host })
 	out.lensBase = s.base()
 	return out, nil
 }
@@ -236,6 +301,16 @@ func evaluateHeaders(h map[string]string, cookies []string, https, redirect bool
 		out = append(out, headerGap{HeaderNoHSTS, "Strict-Transport-Security",
 			"no HSTS on an HTTPS service, so a browser can be downgraded to plaintext"})
 	}
+	if insecureCookie(cookies) {
+		out = append(out, headerGap{HeaderInsecureCookie, "",
+			"a Set-Cookie is missing the Secure or HttpOnly flag"})
+	}
+	return out
+}
+
+// insecureCookie reports whether a Set-Cookie lacks the Secure or HttpOnly
+// flag.
+func insecureCookie(cookies []string) bool {
 	for _, c := range cookies {
 		secure, httpOnly := false, false
 		for _, part := range strings.Split(c, ";") {
@@ -247,12 +322,103 @@ func evaluateHeaders(h map[string]string, cookies []string, https, redirect bool
 			}
 		}
 		if !secure || !httpOnly {
-			out = append(out, headerGap{HeaderInsecureCookie, "",
-				"a Set-Cookie is missing the Secure or HttpOnly flag"})
-			break
+			return true
 		}
 	}
-	return out
+	return false
+}
+
+// crawledHome judges a host's posture from the crawler's stored answer of
+// its HTTPS home page, as a web service's would be judged, for a host with
+// no web service headers stored. It reports false when no such answer is
+// stored.
+func crawledHome(host string, pages []crawledResponse, ownDomains map[string]bool) (ServiceHeaders, []headerGap, bool) {
+	for _, r := range pages {
+		if r.Path != "/" || !strings.HasPrefix(r.URL, "https://") {
+			continue
+		}
+		h, cookies := r.joined()
+		var redirect graph.Asset
+		if r.Status >= 300 && r.Status < 400 {
+			var loc string
+			if l := r.Header["location"]; len(l) > 0 {
+				loc = l[0]
+			}
+			if to := absoluteURL(r.URL, loc); to != "" {
+				u, _ := url.Parse(to)
+				redirect = graph.Asset{ID: to, Type: "URL",
+					Content: map[string]any{"url": to, "host": strings.ToLower(u.Hostname())}}
+			}
+		}
+		sh := ServiceHeaders{Host: host, HTTPS: true, RedirectsTo: graph.ContentString(redirect, "url"),
+			FromCrawl: true}
+		gaps := evaluateHeaders(h, cookies, true, redirect.ID != "")
+		gaps = append(gaps, redirectGaps(true, redirect, ownDomains)...)
+		for _, f := range gaps {
+			if f.header != "" {
+				sh.Missing = append(sh.Missing, f.header)
+			}
+		}
+		sort.Strings(sh.Missing)
+		return sh, gaps, true
+	}
+	return ServiceHeaders{}, nil, false
+}
+
+// crawledSite reads what a host's crawled answers show: the paths that set a
+// cookie without its flags, the sign-in pages missing HSTS, a CSP or
+// clickjacking protection, and the software the headers name.
+func crawledSite(host string, pages []crawledResponse, partial bool) (CrawledSite, []headerGap) {
+	site := CrawledSite{Host: host, Answers: len(pages), Partial: partial}
+	products := map[string]bool{}
+	for _, r := range pages {
+		h, cookies := r.joined()
+		if insecureCookie(cookies) {
+			site.InsecureCookies = append(site.InsecureCookies, r.Path)
+		}
+		if r.Login && r.Status == 200 {
+			var missing []string
+			for _, f := range evaluateHeaders(h, nil, strings.HasPrefix(r.URL, "https://"), false) {
+				switch f.kind {
+				case HeaderNoHSTS, HeaderNoCSP, HeaderNoFrameGuard:
+					missing = append(missing, f.header)
+				}
+			}
+			if len(missing) > 0 {
+				sort.Strings(missing)
+				site.LoginPages = append(site.LoginPages, LoginPage{Path: r.Path, Missing: missing})
+			}
+		}
+		for _, p := range identifyProductsIn("", "", r.Header) {
+			products[p.Label()] = true
+		}
+	}
+	site.Products = sortedKeys(products)
+
+	var gaps []headerGap
+	if n := len(site.InsecureCookies); n > 0 {
+		gaps = append(gaps, headerGap{HeaderInsecureCookie, "", fmt.Sprintf(
+			"a Set-Cookie on %d crawled page(s), such as %s, is missing the Secure or HttpOnly flag",
+			n, site.InsecureCookies[0])})
+	}
+	for _, lp := range site.LoginPages {
+		gaps = append(gaps, headerGap{HeaderLoginUnhardened, "", fmt.Sprintf("the sign-in page %s lacks %s",
+			lp.Path, strings.Join(lp.Missing, ", "))})
+	}
+	return site, gaps
+}
+
+// absoluteURL resolves a Location against the URL that answered with it.
+func absoluteURL(base, ref string) string {
+	b, err := url.Parse(base)
+	if err != nil || strings.TrimSpace(ref) == "" {
+		return ""
+	}
+	u, err := b.Parse(strings.TrimSpace(ref))
+	if err != nil || u.Hostname() == "" {
+		return ""
+	}
+	return u.String()
 }
 
 func (r HeadersReport) Text() string {
@@ -265,7 +431,7 @@ func (r HeadersReport) Text() string {
 	fmt.Fprintf(&b, "HTTP security headers of %s, from %d controlled asset(s) (%d reads).\n",
 		subject, r.Footprint, r.Reads)
 	b.WriteString(r.summarizedNote())
-	if len(r.Services) == 0 {
+	if len(r.Services) == 0 && len(r.Sites) == 0 {
 		b.WriteString("\nNo web service with stored response headers.\n")
 		return b.String()
 	}
@@ -294,11 +460,15 @@ func (r HeadersReport) Text() string {
 			b.WriteString("\n")
 			continue
 		}
+		from := ""
+		if s.FromCrawl {
+			from = " (home page, from the crawl)"
+		}
 		if len(s.Missing) == 0 {
-			fmt.Fprintf(&b, "\n%s: all checked hardening headers present\n", s.Host)
+			fmt.Fprintf(&b, "\n%s%s: all checked hardening headers present\n", s.Host, from)
 			continue
 		}
-		fmt.Fprintf(&b, "\n%s: missing %s\n", s.Host, strings.Join(s.Missing, ", "))
+		fmt.Fprintf(&b, "\n%s%s: missing %s\n", s.Host, from, strings.Join(s.Missing, ", "))
 	}
 
 	sort.Strings(order)
@@ -311,8 +481,37 @@ func (r HeadersReport) Text() string {
 		b.WriteString("\n")
 	}
 
+	r.writeSites(&b)
 	b.WriteString(r.partialNote() + "\n")
 	return b.String()
+}
+
+// writeSites writes what the crawled pages of each host showed.
+func (r HeadersReport) writeSites(b *strings.Builder) {
+	if len(r.Sites) == 0 {
+		return
+	}
+	b.WriteString("\nCrawled pages:\n")
+	for _, s := range r.Sites {
+		fmt.Fprintf(b, "%s: %d answer(s)", s.Host, s.Answers)
+		if s.Partial {
+			fmt.Fprintf(b, " (only the first %d URLs read)", crawledPagesPerHost)
+		}
+		if len(s.Products) > 0 {
+			fmt.Fprintf(b, "; software %s", strings.Join(s.Products, ", "))
+		}
+		if n := len(s.InsecureCookies); n > 0 {
+			shown := s.InsecureCookies[:min(n, 3)]
+			fmt.Fprintf(b, "; cookies without Secure or HttpOnly on %s", strings.Join(shown, ", "))
+			if n > len(shown) {
+				fmt.Fprintf(b, " and %d more", n-len(shown))
+			}
+		}
+		for _, lp := range s.LoginPages {
+			fmt.Fprintf(b, "; sign-in page %s lacks %s", lp.Path, strings.Join(lp.Missing, ", "))
+		}
+		b.WriteString("\n")
+	}
 }
 
 // platformHeaders gathers the services of the hosts that are aliases of one

@@ -185,3 +185,72 @@ func TestFindHeadersRedirects(t *testing.T) {
 		t.Errorf("report:\n%s", r.Text())
 	}
 }
+
+// A host with no web service headers is judged from the crawler's stored
+// answer of its home page, and its crawled pages show cookies set without
+// their flags, an unhardened sign-in page and the software they name.
+func TestFindHeadersCrawled(t *testing.T) {
+	g := graphtest.VendorFixture()
+	if g.EvidenceByID == nil {
+		g.EvidenceByID = map[string][]graph.Evidence{}
+	}
+	page := func(id, raw, path string, headers map[string]any, login bool) {
+		g.Assets[id] = graph.Asset{ID: id, Type: "URL", Key: raw,
+			Content: map[string]any{"url": raw, "host": "owasp.org", "path": path, "scheme": "https"}}
+		g.Links = append(g.Links, graph.Relation{ID: id + "-domain", FromID: id, ToID: "owasp.org",
+			Label: "domain", Type: "SimpleRelation"})
+		ev := []graph.Evidence{{Kind: httpResponseKind, Property: map[string]any{"status": 200, "headers": headers}}}
+		if login {
+			ev = append(ev, graphtest.SimpleProp("login_form", raw))
+		}
+		g.EvidenceByID[id] = ev
+	}
+	page("url-home", "https://owasp.org/", "/", map[string]any{
+		"Strict-Transport-Security": []any{"max-age=63072000"},
+		"Content-Security-Policy":   []any{"default-src 'self'"},
+		"X-Frame-Options":           []any{"DENY"},
+		"X-Content-Type-Options":    []any{"nosniff"},
+	}, false)
+	page("url-login", "https://owasp.org/login", "/login", map[string]any{
+		"Set-Cookie":   []any{"PHPSESSID; Path=/"},
+		"X-Powered-By": []any{"PHP/7.4.3"},
+	}, true)
+
+	r, err := FindHeaders(context.Background(), g,
+		graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}, g.Assets["owasp.org"], LensLimits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var home *ServiceHeaders
+	for i := range r.Services {
+		if r.Services[i].Host == "owasp.org" {
+			home = &r.Services[i]
+		}
+	}
+	if home == nil || !home.FromCrawl || len(home.Missing) != 0 {
+		t.Fatalf("services = %+v", r.Services)
+	}
+	if len(r.Sites) != 1 {
+		t.Fatalf("sites = %+v", r.Sites)
+	}
+	site := r.Sites[0]
+	if site.Answers != 2 || !slices.Equal(site.InsecureCookies, []string{"/login"}) ||
+		len(site.LoginPages) != 1 || site.LoginPages[0].Path != "/login" ||
+		!slices.Equal(site.LoginPages[0].Missing,
+			[]string{"Content-Security-Policy", "Strict-Transport-Security", "X-Frame-Options"}) ||
+		!slices.Contains(site.Products, "PHP 7.4.3") {
+		t.Errorf("site = %+v", site)
+	}
+	kinds := map[string]int{}
+	for _, f := range r.Findings {
+		kinds[f.Kind]++
+	}
+	if kinds[HeaderInsecureCookie] != 1 || kinds[HeaderLoginUnhardened] != 1 {
+		t.Errorf("findings = %+v", r.Findings)
+	}
+	if text := r.Text(); !strings.Contains(text, "owasp.org (home page, from the crawl)") ||
+		!strings.Contains(text, "sign-in page /login lacks") {
+		t.Errorf("report:\n%s", text)
+	}
+}

@@ -37,9 +37,15 @@ type CrawlerRules struct {
 	// MaxFollowedHosts is how many hosts in scope a crawl found linked are
 	// crawled after it, one hop only.
 	MaxFollowedHosts int `json:"max_followed_hosts"`
+	// MaxSitemapSeeds is how many of the pages the origin's stored sitemaps
+	// list are added to the crawl's seeds.
+	MaxSitemapSeeds int `json:"max_sitemap_seeds"`
 	// RobotsRedirects is how many redirects from a robots.txt are followed.
-	RobotsRedirects int      `json:"robots_redirects"`
-	PageTypes       []string `json:"page_types"`
+	RobotsRedirects int `json:"robots_redirects"`
+	// ScriptType is the media type of the Files a page's scripts are
+	// stored as.
+	ScriptType string   `json:"script_type"`
+	PageTypes  []string `json:"page_types"`
 	// VolatileHeaders are the response headers, in lower case, left out of
 	// a stored response because their values change with every answer.
 	VolatileHeaders []string `json:"volatile_headers"`
@@ -79,7 +85,7 @@ var loadCrawlerRules = sync.OnceValue(func() CrawlerRules {
 		panic("crawler.json: " + err.Error())
 	}
 	if r.MaxPages <= 0 || r.MaxDepth <= 0 || r.MaxSeconds <= 0 || r.MaxBytes <= 0 || r.MaxLinks <= 0 ||
-		r.MaxPageLinks < r.MaxLinks || r.MaxFollowedHosts < 0 || r.RobotsRedirects < 0 || len(r.PageTypes) == 0 || len(r.Sources) == 0 {
+		r.MaxPageLinks < r.MaxLinks || r.MaxFollowedHosts < 0 || r.MaxSitemapSeeds < 0 || r.RobotsRedirects < 0 || r.ScriptType == "" || len(r.PageTypes) == 0 || len(r.Sources) == 0 {
 		panic("crawler.json: positive limits (max_page_links at least max_links), page_types and sources are required")
 	}
 	for _, h := range r.VolatileHeaders {

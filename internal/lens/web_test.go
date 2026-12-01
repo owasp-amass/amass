@@ -6,6 +6,7 @@ package lens
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -165,5 +166,54 @@ func TestFindWebMarksArchivedAndHistoricalEndpoints(t *testing.T) {
 		if !strings.Contains(text, want) {
 			t.Errorf("report lacks %q:\n%s", want, text)
 		}
+	}
+}
+
+// The scripts the subject's crawled pages load from other organizations'
+// domains are grouped by domain; its own scripts are not listed.
+func TestFindWebThirdPartyScripts(t *testing.T) {
+	g := graphtest.VendorFixture()
+	add := func(id, typ string, content map[string]any) {
+		g.Assets[id] = graph.Asset{ID: id, Type: typ, Key: id, Content: content}
+	}
+	link := func(from, label, to string) {
+		g.Links = append(g.Links, graph.Relation{ID: from + "-" + label + "-" + to, FromID: from, ToID: to,
+			Label: label, Type: "SimpleRelation"})
+	}
+	script := func(id, raw string) {
+		add(id, "File", map[string]any{"url": raw, "type": "text/javascript"})
+	}
+	for _, p := range []string{"home", "about"} {
+		raw := "https://owasp.org/" + p
+		add("u-"+p, "URL", map[string]any{"url": raw, "host": "owasp.org", "scheme": "https"})
+		add("f-"+p, "File", map[string]any{"url": raw, "type": "text/html"})
+		link("u-"+p, "domain", "owasp.org")
+		link("u-"+p, "file", "f-"+p)
+	}
+	script("s-cdn", "https://cdn.vendorcdn.net/lib.js")
+	script("s-tag", "http://tags.vendorcdn.net/t.js")
+	script("s-own", "https://owasp.org/app.js")
+	link("f-home", "contains", "s-cdn")
+	link("f-home", "contains", "s-own")
+	link("f-about", "contains", "s-cdn")
+	link("f-about", "contains", "s-tag")
+
+	r, err := FindWeb(context.Background(), g, graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog},
+		g.Assets["owasp.org"], LensLimits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Scripts) != 1 {
+		t.Fatalf("scripts = %+v", r.Scripts)
+	}
+	s := r.Scripts[0]
+	if s.Domain != "vendorcdn.net" || s.Pages != 2 || !s.Plaintext ||
+		!slices.Equal(s.Hosts, []string{"cdn.vendorcdn.net", "tags.vendorcdn.net"}) ||
+		!slices.Equal(s.Sites, []string{"owasp.org"}) {
+		t.Errorf("source = %+v", s)
+	}
+	if text := r.Text(); !strings.Contains(text, "vendorcdn.net: 2 page(s) on owasp.org") ||
+		!strings.Contains(text, "loaded over plain HTTP") {
+		t.Errorf("report:\n%s", text)
 	}
 }

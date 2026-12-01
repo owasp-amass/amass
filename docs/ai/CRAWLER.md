@@ -21,6 +21,11 @@ the same interface.
 - Triggered like the web files: a Service on port 443 of an in-scope host name
   (`support.WebHostToProbe`), TTL Service->File. The host's FQDN is also marked
   crawled, so each host is crawled once within the TTL.
+- Seeds: the home page, then up to `max_sitemap_seeds` pages on the origin that
+  its sitemaps list, as Robots-Sitemaps (Position 41, same Service event)
+  stored them: `robots.txt --sitemap--> sitemap`, an index's `--sitemap-->`
+  one level, the default sitemap path, and `sitemap --page--> URL`
+  (`sitemap.go`). The robots rules still decide what is fetched.
 - After its own crawl, up to `max_followed_hosts` of the in-scope hosts the
   crawl found linked are crawled too, one hop only. This reads an origin whose
   Service was stored before the crawler ran and so sends no new event (a
@@ -31,8 +36,11 @@ the same interface.
   an in-scope host; a redirect out of scope, or too many, means no rules (the
   file is unavailable, RFC 9309 2.3.1.2). Each robots.txt answer is stored as an
   `http_response` on its URL, and the outcome (`rules`, `none: 404`,
-  `unreadable: <error or status>`, `unavailable: ...`) is the `robots` attribute
-  of the "site crawled" log line. Not shared with the web files' parser, which keeps every
+  `unreadable: <error or status>`, `unavailable: ...`, with `; home page
+  disallowed` when the rules keep the crawler off `/`) is the `robots`
+  attribute of the "site crawled" log line, which also gives `pages`, `links`,
+  `scripts`, `sitemap_seeds`, and `failed` with `last_error` when fetches got
+  no answer. Not shared with the web files' parser, which keeps every
   group's Disallow paths as evidence and drops a bare `/`.
 - Fetches use the probe client without following redirects (a redirect on the
   origin is followed as a link), `support.PaceProbe`, the session's NetSem and
@@ -51,6 +59,10 @@ the same interface.
   `max_links` of them are stored, the first link to each other host first,
   then the origin's own, then the rest (`pickLinks`), so navigation cannot
   crowd out the hosts a page names.
+- Each script a page loads: `File --contains--> File{url, name, type:
+  script_type}` (text/javascript, RFC 9239), not fetched, so a lens can tell a
+  page's dependencies from its links. A script on a new in-scope host links
+  that host as `File --contains--> FQDN` and dispatches it.
   `contains` is a mention, so no ownership passes.
 - A form with a password input: `login_form` (the form's action) on the page's
   URL.
@@ -76,3 +88,16 @@ the same interface.
 - A supporting related-domains signal for a link to an unattributed domain
   (never enough alone).
 - Sitemap pages as seeds; endpoints named in scripts.
+
+## Lenses that read the crawl
+
+- headers (`internal/lens/headers.go`, `crawled.go`): a host with no web
+  service headers is judged from its crawled home page's `http_response`
+  (`from_crawl`); every crawled answer is read for cookies without Secure or
+  HttpOnly, sign-in pages (`login_form`) missing HSTS, a CSP or clickjacking
+  protection (`login_page_unhardened`), and the software the headers name
+  (product_fingerprints.json).
+- web (`internal/lens/web_scripts.go`): the outside registered domains the
+  crawled pages load scripts from, by pages, with the script hosts and
+  whether any is loaded over plain HTTP. Script hosts never enter the
+  footprint.

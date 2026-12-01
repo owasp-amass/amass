@@ -163,7 +163,7 @@ func FindReport(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, 
 				continue
 			}
 			for _, fr := range rules.Findings {
-				if fr.Lens != sec.Lens || (words[0] != fr.Kind && !(fr.AnyWord && slices.Contains(words, fr.Kind))) {
+				if fr.Lens != sec.Lens || (words[0] != fr.Kind && (!fr.AnyWord || !slices.Contains(words, fr.Kind))) {
 					continue
 				}
 

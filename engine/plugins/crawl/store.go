@@ -23,17 +23,19 @@ import (
 )
 
 // store records one host's crawl: each page read as a File linked from its
-// URL, the URLs the page links to (File --contains--> URL), its login forms,
-// and, at the end, the in-scope hosts and documents it found.
+// URL, the URLs the page links to (File --contains--> URL), the scripts it
+// loads (File --contains--> File), its login forms, and, at the end, the
+// in-scope hosts and documents it found.
 type store struct {
-	e      *et.Event
-	p      *plugin
-	host   string
-	pages  int
-	links  int
-	hosts  map[string]*dbt.Entity // in-scope hosts found, to dispatch
-	docs   map[string]*dbt.Entity // document URLs on hosts in scope, to dispatch
-	inHost map[string]bool        // whether a host is in scope, asked once
+	e       *et.Event
+	p       *plugin
+	host    string
+	pages   int
+	links   int
+	scripts int
+	hosts   map[string]*dbt.Entity // in-scope hosts found, to dispatch
+	docs    map[string]*dbt.Entity // document URLs on hosts in scope, to dispatch
+	inHost  map[string]bool        // whether a host is in scope, asked once
 }
 
 func newStore(e *et.Event, p *plugin, host string) *store {
@@ -79,9 +81,38 @@ func (s *store) page(ctx context.Context, pg Page) {
 		}
 	}
 
-	for _, l := range pickLinks(s.host, append(append([]string{}, pg.Links...), pg.Scripts...), s.p.rules.MaxLinks) {
+	for _, l := range pickLinks(s.host, pg.Links, s.p.rules.MaxLinks) {
 		s.link(ctx, fent, l)
 	}
+	for i, l := range pg.Scripts {
+		if i >= s.p.rules.MaxLinks {
+			break
+		}
+		s.script(ctx, fent, l)
+	}
+}
+
+// script records a script the page loads as a File of the script media type
+// (File --contains--> File), so a page's dependencies are told apart from its
+// links. A host in scope it is served from, found for the first time, is
+// linked as a host the page names (File --contains--> FQDN) and dispatched.
+func (s *store) script(ctx context.Context, fent *dbt.Entity, raw string) {
+	u := support.RawURLToOAM(raw)
+	if u == nil {
+		return
+	}
+	sess, src := s.e.Session, s.p.source
+	f := &oamfile.File{URL: u.Raw, Name: path.Base(u.Path), Type: s.p.rules.ScriptType}
+	if support.LinkAsset(ctx, sess, fent, "contains", f, src) == nil {
+		return
+	}
+	s.scripts++
+
+	host := strings.ToLower(u.Host)
+	if _, known := s.hosts[host]; known || host == s.host || !s.inScope(host) {
+		return
+	}
+	s.hosts[host] = support.LinkAsset(ctx, sess, fent, "contains", &oamdns.FQDN{Name: host}, src)
 }
 
 // response stores an answer's status and kept headers on its URL, linked to

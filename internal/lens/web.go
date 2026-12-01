@@ -27,10 +27,12 @@ var webLens = SubjectLens{
 	Name:    LensWeb,
 	Command: "web",
 	Description: "List the web presence of a domain or organization: its website URLs and endpoints, the host " +
-		"and address each reaches, and the web applications recognized on them. Read-only",
+		"and address each reaches, the web applications recognized on them, and the outside domains its " +
+		"crawled pages load scripts from. Read-only",
 	Examples: []string{"What web endpoints does <domain> expose?",
 		"Which web applications run on <organization>'s sites?",
-		"What are <domain>'s websites and where do they point?"},
+		"What are <domain>'s websites and where do they point?",
+		"Which third parties serve scripts on <organization>'s sites?"},
 	Find: func(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
 		opts Options) (Report, error) {
 		return FindWeb(ctx, g, schema, root, opts.Limits)
@@ -74,6 +76,9 @@ type WebReport struct {
 	// address.
 	Archived   int           `json:"archived,omitempty"`
 	Historical []WebEndpoint `json:"historical,omitempty"`
+	// Scripts are the outside registered domains the subject's crawled
+	// pages load scripts from, most pages first.
+	Scripts []WebScriptSource `json:"scripts,omitempty"`
 }
 
 // FindWeb lists the URLs a domain or organization controls, where each
@@ -117,6 +122,7 @@ func FindWeb(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, roo
 	}
 
 	out.Applications = identifyWebApplications(ordered)
+	out.Scripts = thirdPartyScripts(ctx, g, s)
 	sortEndpoints(out.Endpoints)
 	sortEndpoints(out.External)
 	sortEndpoints(out.Historical)
@@ -285,7 +291,7 @@ func (r WebReport) Text() string {
 		fmt.Fprintf(&b, "%d of them were captured by web archives (Wayback Machine, Common Crawl).\n", r.Archived)
 	}
 
-	if r.Total == 0 {
+	if r.Total == 0 && len(r.Scripts) == 0 {
 		b.WriteString("\nNo stored URL is controlled by the subject.\n")
 		return b.String()
 	}
@@ -329,6 +335,19 @@ func (r WebReport) Text() string {
 		}
 	}
 
+	if len(r.Scripts) > 0 {
+		b.WriteString("\nScripts its crawled pages load from other organizations' domains (code they serve " +
+			"runs in its pages):\n")
+		for _, s := range r.Scripts {
+			fmt.Fprintf(&b, "  %s: %d page(s) on %s, from %s", s.Domain, s.Pages, strings.Join(s.Sites, ", "),
+				strings.Join(s.Hosts, ", "))
+			if s.Plaintext {
+				b.WriteString("; loaded over plain HTTP")
+			}
+			b.WriteString("\n")
+		}
+	}
+
 	b.WriteString("\nThese are stored URLs, not a live crawl." + r.partialNote() + "\n")
 	return b.String()
 }
@@ -359,6 +378,9 @@ func (r WebReport) Facts() []string {
 	}
 	for _, e := range r.Historical {
 		out = append(out, "historical endpoint "+e.URL)
+	}
+	for _, s := range r.Scripts {
+		out = append(out, "scripts from "+s.Domain)
 	}
 	return out
 }

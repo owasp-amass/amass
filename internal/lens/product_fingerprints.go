@@ -147,13 +147,23 @@ func identifyProducts(svc graph.Asset) []IdentifiedProduct {
 	for k, v := range f.Attributes {
 		headers[strings.ToLower(k)] = append(headers[strings.ToLower(k)], v...)
 	}
+	return identifyProductsIn(f.Type, f.Output, headers)
+}
 
-	banner := strings.TrimSpace(strings.SplitN(f.Output, "\n", 2)[0])
-	title := fingerprint.PageTitle(f.Output)
+// identifyProductsIn matches response headers (names in lower case) and a
+// service's banner output against the fingerprint catalog. A crawled answer
+// has headers and no output.
+func identifyProductsIn(serviceType, output string, headers map[string][]string) []IdentifiedProduct {
+	banner := strings.TrimSpace(strings.SplitN(output, "\n", 2)[0])
+	title := fingerprint.PageTitle(output)
 	var cookies []string
 	for _, c := range headers["set-cookie"] {
-		if name, _, ok := strings.Cut(c, "="); ok && strings.TrimSpace(name) != "" {
-			cookies = append(cookies, strings.TrimSpace(name))
+		// a crawled answer keeps a cookie's name without its value
+		// ("sid; Path=/"), a probed one with it ("sid=abc; Path=/")
+		name, _, _ := strings.Cut(c, ";")
+		name, _, _ = strings.Cut(name, "=")
+		if name = strings.TrimSpace(name); name != "" {
+			cookies = append(cookies, name)
 		}
 	}
 
@@ -205,13 +215,13 @@ func identifyProducts(svc graph.Asset) []IdentifiedProduct {
 			for _, v := range headers[fp.Header] {
 				add(fp, strings.TrimSpace(v))
 			}
-		case fp.Banner && banner != "" && slices.Contains(fp.ServiceTypes, f.Type):
+		case fp.Banner && banner != "" && slices.Contains(fp.ServiceTypes, serviceType):
 			add(fp, banner)
 		case fp.Title && title != "":
 			add(fp, title)
 		case fp.Body:
 			// the evidence is the part of the page that matched
-			if m := fp.re.FindString(f.Output); m != "" {
+			if m := fp.re.FindString(output); m != "" {
 				add(fp, m)
 			}
 		case fp.Cookie:
