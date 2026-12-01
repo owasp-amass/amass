@@ -215,6 +215,10 @@ func TestFindHeadersCrawled(t *testing.T) {
 		"Set-Cookie":   []any{"PHPSESSID; Path=/"},
 		"X-Powered-By": []any{"PHP/7.4.3"},
 	}, true)
+	// the same sign-in page, crawled with a query string
+	page("url-login-next", "https://owasp.org/login?next=/a", "/login", map[string]any{
+		"Set-Cookie": []any{"PHPSESSID; Path=/"},
+	}, true)
 
 	r, err := FindHeaders(context.Background(), g,
 		graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}, g.Assets["owasp.org"], LensLimits{})
@@ -235,7 +239,7 @@ func TestFindHeadersCrawled(t *testing.T) {
 		t.Fatalf("sites = %+v", r.Sites)
 	}
 	site := r.Sites[0]
-	if site.Answers != 2 || !slices.Equal(site.InsecureCookies, []string{"/login"}) ||
+	if site.Answers != 3 || !slices.Equal(site.InsecureCookies, []string{"/login"}) ||
 		len(site.LoginPages) != 1 || site.LoginPages[0].Path != "/login" ||
 		!slices.Equal(site.LoginPages[0].Missing,
 			[]string{"Content-Security-Policy", "Strict-Transport-Security", "X-Frame-Options"}) ||

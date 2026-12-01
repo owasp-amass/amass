@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 
@@ -371,12 +372,16 @@ func crawledHome(host string, pages []crawledResponse, ownDomains map[string]boo
 func crawledSite(host string, pages []crawledResponse, partial bool) (CrawledSite, []headerGap) {
 	site := CrawledSite{Host: host, Answers: len(pages), Partial: partial}
 	products := map[string]bool{}
+	logins := map[string]bool{}
 	for _, r := range pages {
 		h, cookies := r.joined()
-		if insecureCookie(cookies) {
+		// a path is reported once, however many query strings it was
+		// crawled with
+		if insecureCookie(cookies) && !slices.Contains(site.InsecureCookies, r.Path) {
 			site.InsecureCookies = append(site.InsecureCookies, r.Path)
 		}
-		if r.Login && r.Status == 200 {
+		if r.Login && r.Status == 200 && !logins[r.Path] {
+			logins[r.Path] = true
 			var missing []string
 			for _, f := range evaluateHeaders(h, nil, strings.HasPrefix(r.URL, "https://"), false) {
 				switch f.kind {

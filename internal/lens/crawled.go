@@ -16,8 +16,10 @@ import (
 )
 
 // crawledPagesPerHost bounds how many of a host's URLs are read for their
-// stored answers.
-const crawledPagesPerHost = 200
+// stored answers. A host's URLs include the links and sitemap pages stored
+// for it, not only the pages the crawler fetched (at most its max_pages), so
+// the bound is well above max_pages.
+const crawledPagesPerHost = 1000
 
 // httpResponseKind is the evidence kind of a stored HTTPResponseProperty:
 // the status and kept headers of one answer the crawler had from a URL.
