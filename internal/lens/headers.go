@@ -175,7 +175,7 @@ func FindHeaders(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog,
 		if platform != "" {
 			continue
 		}
-		pages, partial := hostResponses(ctx, g, host)
+		pages, partial := hostResponses(ctx, g, host, crawledPagesPerHost)
 		if len(pages) == 0 {
 			continue
 		}

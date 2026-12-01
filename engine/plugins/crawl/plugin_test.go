@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -507,5 +508,46 @@ func TestCrawlerSkipsACatchAllHost(t *testing.T) {
 		time.Time{}, semantics.SameSiteProperty)
 	if len(tags) != 1 || tags[0].Property.(*oamgen.SimpleProperty).PropertyValue != "https://www.example.com/" {
 		t.Errorf("same_site_as tags = %v", tags)
+	}
+}
+
+// A site that answers the same way, but with the values that change on every
+// answer (dates, ETags, cookie values, CSP nonces), keeps one stored response
+// per URL however often it is crawled.
+func TestCrawlerKeepsOneResponseForAnUnchangedSite(t *testing.T) {
+	c := newTestCrawler(t)
+	c.rules.MaxFollowedHosts = 0
+	sess, _, e := webEvent(t)
+	n := 0
+	sess.Web().Handle("GET www.example.com/{$}", func(rw http.ResponseWriter, _ *http.Request) {
+		n++
+		v := strconv.Itoa(n)
+		rw.Header().Set("Content-Type", "text/html")
+		rw.Header().Set("Date", "Mon, 30 Nov 2026 22:00:0"+v+" GMT")
+		rw.Header().Set("ETag", `"`+v+`"`)
+		rw.Header().Set("Set-Cookie", "sid=s"+v+"; Path=/; Secure; HttpOnly")
+		rw.Header().Set("Content-Security-Policy", "script-src 'nonce-n"+v+"'")
+		rw.Header().Set("Server", "nginx")
+		_, _ = io.WriteString(rw, `<title>Home</title><a href="/about">About</a>`)
+	})
+	sess.Web().Handle("GET www.example.com/about", func(rw http.ResponseWriter, _ *http.Request) {
+		rw.Header().Set("Content-Type", "text/html")
+		rw.Header().Set("Date", "Mon, 30 Nov 2026 22:00:0"+strconv.Itoa(n)+" GMT")
+		_, _ = io.WriteString(rw, `<title>About</title>`)
+	})
+
+	for i := 0; i < 3; i++ {
+		if ok, _ := c.crawl(e, "www.example.com"); !ok {
+			t.Fatal("the site did not answer")
+		}
+	}
+	if n != 3 {
+		t.Fatalf("the home page was fetched %d times, want 3", n)
+	}
+	for _, raw := range []string{"https://www.example.com/", "https://www.example.com/about",
+		"https://www.example.com/robots.txt"} {
+		if got := responses(t, sess, urlEntity(t, sess, raw)); len(got) != 1 {
+			t.Errorf("%s: %d stored responses, want 1: %+v", raw, len(got), got)
+		}
 	}
 }

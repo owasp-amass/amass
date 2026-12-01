@@ -7,6 +7,7 @@ package lens
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -51,10 +52,15 @@ func (r crawledResponse) joined() (map[string]string, []string) {
 	return h, cookies
 }
 
+// crawledProductPages bounds how many of a host's URLs are read for the
+// software their answers name: a site's servers name themselves on nearly
+// every answer, so a sample finds them.
+const crawledProductPages = 100
+
 // hostResponses returns the latest stored answer of each URL on host (URL
 // --domain--> FQDN with an http_response), in path order, and whether URLs
-// were left unread past crawledPagesPerHost. It makes no requests.
-func hostResponses(ctx context.Context, g graph.Graph, host graph.Asset) ([]crawledResponse, bool) {
+// were left unread past limit. It makes no requests.
+func hostResponses(ctx context.Context, g graph.Graph, host graph.Asset, limit int) ([]crawledResponse, bool) {
 	edges, err := g.Edges(ctx, host.ID, "in", "domain", time.Time{})
 	if err != nil {
 		return nil, false
@@ -63,7 +69,7 @@ func hostResponses(ctx context.Context, g graph.Graph, host graph.Asset) ([]craw
 	var out []crawledResponse
 	read := 0
 	for _, e := range edges {
-		if read >= crawledPagesPerHost {
+		if read >= limit {
 			return sortedResponses(out), true
 		}
 		u, err := g.GetAsset(ctx, e.FromID)
@@ -133,4 +139,85 @@ func urlResponse(ctx context.Context, g graph.Graph, u graph.Asset) (crawledResp
 		}
 	}
 	return r, found
+}
+
+// CrawledSoftware is the software the stored answers of one host's crawled
+// pages name in their headers, by the fingerprint catalog: servers and
+// frameworks a page names that the service probes of its host may not
+// have seen (another path's application server, a CMS's generator header).
+type CrawledSoftware struct {
+	Host string `json:"host"`
+	// Answers counts the answers read, at most crawledProductPages.
+	Answers    int                 `json:"answers"`
+	Identified []IdentifiedProduct `json:"identified"`
+	// Unsupported are identified products in release lines their makers
+	// no longer support (software_lifecycle.json).
+	Unsupported []UnsupportedRelease `json:"unsupported,omitempty"`
+}
+
+// crawledSoftware returns the software a host's crawled answers name, one
+// entry per product and version, and false when none is named.
+func crawledSoftware(ctx context.Context, g graph.Graph, host graph.Asset) (CrawledSoftware, bool) {
+	pages, _ := hostResponses(ctx, g, host, crawledProductPages)
+	out := CrawledSoftware{Host: graph.FQDNName(host), Answers: len(pages)}
+	seen := map[string]bool{}
+	for _, r := range pages {
+		for _, p := range identifyProductsIn("", "", r.Header) {
+			if k := p.Product + "|" + p.Version; !seen[k] {
+				seen[k] = true
+				out.Identified = append(out.Identified, p)
+			}
+		}
+	}
+	// a versioned product makes the same product unversioned redundant
+	out.Identified = slices.DeleteFunc(out.Identified, func(p IdentifiedProduct) bool {
+		return p.Version == "" && slices.ContainsFunc(out.Identified, func(o IdentifiedProduct) bool {
+			return o.Product == p.Product && o.Version != ""
+		})
+	})
+	for _, p := range out.Identified {
+		if u, ok := unsupportedRelease(p); ok {
+			out.Unsupported = append(out.Unsupported, u)
+		}
+	}
+	return out, len(out.Identified) > 0
+}
+
+// exposureLoginPages is the exposure.json class of login and administration
+// pages, which crawled pages with a password form join.
+const exposureLoginPages = "login_pages"
+
+// crawledLogin is a crawled page with a password form and the software its
+// answer names.
+type crawledLogin struct {
+	URL      string
+	Products []string
+}
+
+func (l crawledLogin) label() string {
+	out := maskURL(l.URL) + " (password form"
+	if len(l.Products) > 0 {
+		out += "; " + strings.Join(l.Products, ", ")
+	}
+	return out + ")"
+}
+
+// crawledLogins returns host's crawled pages answered 200 with a password
+// form (the crawler's login_form property), one per path.
+func crawledLogins(ctx context.Context, g graph.Graph, host graph.Asset) []crawledLogin {
+	pages, _ := hostResponses(ctx, g, host, crawledPagesPerHost)
+	var out []crawledLogin
+	paths := map[string]bool{}
+	for _, r := range pages {
+		if !r.Login || r.Status != 200 || paths[r.Path] {
+			continue
+		}
+		paths[r.Path] = true
+		l := crawledLogin{URL: r.URL}
+		for _, p := range identifyProductsIn("", "", r.Header) {
+			graph.AddUnique(&l.Products, p.Label())
+		}
+		out = append(out, l)
+	}
+	return out
 }

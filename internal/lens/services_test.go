@@ -236,3 +236,45 @@ func TestCertificateOfDatesWithoutZone(t *testing.T) {
 		}
 	}
 }
+
+// The software the crawled pages' answers name is listed by host, and an
+// unversioned name is dropped when the same product is named with a version.
+func TestFindServicesCrawledSoftware(t *testing.T) {
+	g := graphtest.VendorFixture()
+	if g.EvidenceByID == nil {
+		g.EvidenceByID = map[string][]graph.Evidence{}
+	}
+	for i, h := range []map[string]any{
+		{"Server": []any{"nginx"}, "X-Powered-By": []any{"PHP/8.3.8"}},
+		{"Server": []any{"nginx/1.20.1"}},
+	} {
+		id := "url-crawled-" + string(rune('a'+i))
+		raw := "https://owasp.org/p" + string(rune('a'+i))
+		g.Assets[id] = graph.Asset{ID: id, Type: "URL", Key: raw,
+			Content: map[string]any{"url": raw, "host": "owasp.org", "path": "/p" + string(rune('a'+i))}}
+		g.Links = append(g.Links, graph.Relation{ID: id + "-domain", FromID: id, ToID: "owasp.org",
+			Label: "domain", Type: "SimpleRelation"})
+		g.EvidenceByID[id] = []graph.Evidence{{Kind: httpResponseKind,
+			Property: map[string]any{"status": 200, "headers": h}}}
+	}
+
+	r, err := FindServices(context.Background(), g,
+		graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}, g.Assets["owasp.org"], LensLimits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Crawled) != 1 || r.Crawled[0].Host != "owasp.org" || r.Crawled[0].Answers != 2 {
+		t.Fatalf("crawled = %+v", r.Crawled)
+	}
+	var labels []string
+	for _, p := range r.Crawled[0].Identified {
+		labels = append(labels, p.Label())
+	}
+	slices.Sort(labels)
+	if !slices.Equal(labels, []string{"PHP 8.3.8", "nginx 1.20.1"}) {
+		t.Errorf("identified = %v", labels)
+	}
+	if !strings.Contains(r.Text(), "owasp.org: ") || !strings.Contains(r.Text(), "crawled pages name") {
+		t.Errorf("report:\n%s", r.Text())
+	}
+}

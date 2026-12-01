@@ -114,6 +114,13 @@ the same interface.
   HttpOnly, sign-in pages (`login_form`) missing HSTS, a CSP or clickjacking
   protection (`login_page_unhardened`), and the software the headers name
   (product_fingerprints.json).
+- services (`crawledSoftware`): the software each host's crawled answers
+  name in their headers (`crawled`), read from up to 100 of its URLs, with
+  unsupported release lines; vulnerable_software checks those versions too,
+  at the host's site (`https://host/`).
+- exposure: a crawled page answered 200 with a password form (`login_form`)
+  is a login page, labeled with the software its answer names, one per path,
+  counted once with the URL-pattern matches.
 - web (`internal/lens/web_scripts.go`): the outside registered domains the
   crawled pages load scripts from, by pages, with the script hosts and
   whether any is loaded over plain HTTP. Script hosts never enter the

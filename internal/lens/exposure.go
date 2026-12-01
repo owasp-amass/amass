@@ -201,6 +201,8 @@ func FindExposure(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 		}
 	}
 
+	loginClass := slices.IndexFunc(classes, func(c ExposureClass) bool { return c.Name == exposureLoginPages })
+	loginSeen := map[string]bool{} // the login URLs noted, so a crawled one is not counted twice
 	readTXT := slices.ContainsFunc(rules.Classes, func(c exposureClassRule) bool { return len(c.txts) > 0 })
 	for _, id := range s.order {
 		a := s.owned[id]
@@ -241,7 +243,28 @@ func FindExposure(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 			if slices.ContainsFunc(c.URLFields, func(f string) bool { return graph.ContentString(a, f) != "" }) ||
 				slices.ContainsFunc(c.res, func(re *regexp.Regexp) bool { return re.MatchString(u) }) {
 				note(&classes[i], maskURL(u))
+				if i == loginClass {
+					loginSeen[u] = true
+				}
 				break
+			}
+		}
+	}
+
+	// the crawled pages with a password form, labeled with the software
+	// their answers name
+	if loginClass >= 0 {
+		for _, id := range s.order {
+			a := s.owned[id]
+			if a.Type != "FQDN" || ctx.Err() != nil {
+				continue
+			}
+			for _, lp := range crawledLogins(ctx, g, a) {
+				if loginSeen[lp.URL] {
+					continue
+				}
+				loginSeen[lp.URL] = true
+				note(&classes[loginClass], lp.label())
 			}
 		}
 	}

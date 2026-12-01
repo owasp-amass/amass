@@ -172,6 +172,20 @@ func FindVulnerable(ctx context.Context, g graph.Graph, schema graph.SchemaCatal
 		}
 	}
 
+	// the software crawled pages name, at each host's site
+	for _, c := range services.Crawled {
+		for _, p := range c.Identified {
+			k := key{p.Product, p.Version, p.Distribution, p.Family, p.Package}
+			if _, ok := endpoints[k]; !ok {
+				order = append(order, k)
+			}
+
+			list := endpoints[k]
+			graph.AddUnique(&list, "https://"+c.Host+"/")
+			endpoints[k] = list
+		}
+	}
+
 	for _, k := range order {
 		matches, status, reason := data.Check(k.product, k.version)
 		if status != vuln.Checked {

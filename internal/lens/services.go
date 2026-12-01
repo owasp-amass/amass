@@ -103,9 +103,12 @@ type ServicesReport struct {
 	// Applications are the web applications recognized from the stored
 	// URLs (web_applications.json).
 	Applications []WebApplication `json:"applications,omitempty"`
-	Reads        int              `json:"reads"`
-	Truncated    bool             `json:"truncated"`
-	Reason       string           `json:"reason,omitempty"`
+	// Crawled is the software the crawled pages of each host name in their
+	// answers' headers.
+	Crawled   []CrawledSoftware `json:"crawled,omitempty"`
+	Reads     int               `json:"reads"`
+	Truncated bool              `json:"truncated"`
+	Reason    string            `json:"reason,omitempty"`
 }
 
 // LensServices asks for the services stored for what a domain or
@@ -238,6 +241,20 @@ func FindServices(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 		}
 	}
 	out.Buckets = buckets.list()
+
+	// The software the crawled pages' answers name, by host: what a page
+	// says it runs that the service probes may not have seen.
+	for _, id := range order {
+		if ctx.Err() != nil {
+			break
+		}
+		if a := owned[id]; a.Type == "FQDN" {
+			if cs, ok := crawledSoftware(ctx, g, a); ok {
+				out.Crawled = append(out.Crawled, cs)
+			}
+		}
+	}
+	sort.Slice(out.Crawled, func(i, j int) bool { return out.Crawled[i].Host < out.Crawled[j].Host })
 
 	for _, id := range ids {
 		svc := services[id]
@@ -415,6 +432,7 @@ func FormatServicesReport(r ServicesReport) string {
 			"SSH probes during an active enumeration.\n")
 		writeBuckets(&b, r.Buckets)
 		writeWebApplications(&b, r.Applications)
+		writeCrawledSoftware(&b, r.Crawled)
 		return b.String()
 	}
 
@@ -513,6 +531,7 @@ func FormatServicesReport(r ServicesReport) string {
 
 	writeBuckets(&b, r.Buckets)
 	writeWebApplications(&b, r.Applications)
+	writeCrawledSoftware(&b, r.Crawled)
 	b.WriteString("These are services stored by past probes, not a live scan. Identified software is read from " +
 		"stored headers and banners, which software can hide or fake.")
 	if r.Truncated {
@@ -521,4 +540,23 @@ func FormatServicesReport(r ServicesReport) string {
 
 	b.WriteString("\n")
 	return b.String()
+}
+
+// writeCrawledSoftware writes the software each host's crawled pages name.
+func writeCrawledSoftware(b *strings.Builder, crawled []CrawledSoftware) {
+	if len(crawled) == 0 {
+		return
+	}
+	b.WriteString("\nSoftware the crawled pages name in their headers:\n")
+	for _, c := range crawled {
+		labels := make([]string, 0, len(c.Identified))
+		for _, p := range c.Identified {
+			labels = append(labels, p.Label())
+		}
+		fmt.Fprintf(b, "  %s: %s (from %d answer(s))", c.Host, strings.Join(labels, ", "), c.Answers)
+		for _, u := range c.Unsupported {
+			fmt.Fprintf(b, "; %s is no longer supported", strings.TrimSpace(u.Product+" "+u.Version))
+		}
+		b.WriteString("\n")
+	}
 }

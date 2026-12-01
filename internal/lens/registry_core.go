@@ -91,6 +91,11 @@ func (r ServicesReport) Facts() []string {
 	for _, a := range r.Applications {
 		out = append(out, "web application "+a.String()+" on "+a.Site)
 	}
+	for _, c := range r.Crawled {
+		for _, p := range c.Identified {
+			out = append(out, strings.TrimSpace("runs "+p.Product+" "+p.Version)+" on "+c.Host+" (crawled pages)")
+		}
+	}
 
 	return out
 }
