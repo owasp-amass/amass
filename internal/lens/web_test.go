@@ -190,16 +190,16 @@ func TestFindWebThirdPartyScripts(t *testing.T) {
 		link("u-"+p, "domain", "owasp.org")
 		link("u-"+p, "file", "f-"+p)
 	}
-	script("s-cdn", "https://cdn.vendorcdn.net/lib.js")
-	script("s-tag", "http://tags.vendorcdn.net/t.js")
+	script("s-cdn", "https://cdn.example.net/lib.js")
+	script("s-tag", "http://tags.example.net/t.js")
 	script("s-own", "https://owasp.org/app.js")
 	link("f-home", "contains", "s-cdn")
 	link("f-home", "contains", "s-own")
 	link("f-about", "contains", "s-cdn")
 	link("f-about", "contains", "s-tag")
 	// www is an alias into a CDN's name; its pages are still read
-	add("edge.cdnfront.net", "FQDN", map[string]any{"name": "edge.cdnfront.net"})
-	g.Links = append(g.Links, graph.Relation{ID: "www-cname", FromID: "www.owasp.org", ToID: "edge.cdnfront.net",
+	add("edge.cdn.example.org", "FQDN", map[string]any{"name": "edge.cdn.example.org"})
+	g.Links = append(g.Links, graph.Relation{ID: "www-cname", FromID: "www.owasp.org", ToID: "edge.cdn.example.org",
 		Label: "dns_record", Type: "BasicDNSRelation", Content: map[string]any{"header": map[string]any{"rr_type": 5}}})
 	add("u-www-page", "URL", map[string]any{"url": "https://www.owasp.org/", "host": "www.owasp.org", "scheme": "https"})
 	add("f-www-page", "File", map[string]any{"url": "https://www.owasp.org/", "type": "text/html"})
@@ -216,12 +216,12 @@ func TestFindWebThirdPartyScripts(t *testing.T) {
 		t.Fatalf("scripts = %+v", r.Scripts)
 	}
 	s := r.Scripts[0]
-	if s.Domain != "vendorcdn.net" || s.Pages != 3 || !s.Plaintext ||
-		!slices.Equal(s.Hosts, []string{"cdn.vendorcdn.net", "tags.vendorcdn.net"}) ||
+	if s.Domain != "example.net" || s.Pages != 3 || !s.Plaintext ||
+		!slices.Equal(s.Hosts, []string{"cdn.example.net", "tags.example.net"}) ||
 		!slices.Equal(s.Sites, []string{"owasp.org", "www.owasp.org"}) {
 		t.Errorf("source = %+v", s)
 	}
-	if text := r.Text(); !strings.Contains(text, "vendorcdn.net: 3 page(s) on owasp.org, www.owasp.org") ||
+	if text := r.Text(); !strings.Contains(text, "example.net: 3 page(s) on owasp.org, www.owasp.org") ||
 		!strings.Contains(text, "loaded over plain HTTP") {
 		t.Errorf("report:\n%s", text)
 	}

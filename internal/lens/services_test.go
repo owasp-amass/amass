@@ -245,8 +245,8 @@ func TestFindServicesCrawledSoftware(t *testing.T) {
 		g.EvidenceByID = map[string][]graph.Evidence{}
 	}
 	for i, h := range []map[string]any{
-		{"Server": []any{"nginx"}, "X-Powered-By": []any{"PHP/8.3.8"}},
-		{"Server": []any{"nginx/1.20.1"}},
+		{"Server": []any{"nginx"}, "X-Powered-By": []any{"PHP/8.2.12"}},
+		{"Server": []any{"nginx/1.24.0"}},
 	} {
 		id := "url-crawled-" + string(rune('a'+i))
 		raw := "https://owasp.org/p" + string(rune('a'+i))
@@ -271,7 +271,7 @@ func TestFindServicesCrawledSoftware(t *testing.T) {
 		labels = append(labels, p.Label())
 	}
 	slices.Sort(labels)
-	if !slices.Equal(labels, []string{"PHP 8.3.8", "nginx 1.20.1"}) {
+	if !slices.Equal(labels, []string{"PHP 8.2.12", "nginx 1.24.0"}) {
 		t.Errorf("identified = %v", labels)
 	}
 	if !strings.Contains(r.Text(), "owasp.org: ") || !strings.Contains(r.Text(), "crawled pages name") {

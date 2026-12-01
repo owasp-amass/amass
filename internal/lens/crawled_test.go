@@ -31,7 +31,7 @@ func TestFindExposureCrawledLogins(t *testing.T) {
 			Label: "domain", Type: "SimpleRelation"})
 		g.EvidenceByID[p.id] = []graph.Evidence{
 			{Kind: httpResponseKind, Property: map[string]any{"status": 200,
-				"headers": map[string]any{"X-Powered-By": []any{"PHP/8.3.8"}}}},
+				"headers": map[string]any{"X-Powered-By": []any{"PHP/8.2.12"}}}},
 			graphtest.SimpleProp("login_form", p.raw),
 		}
 	}
@@ -50,7 +50,7 @@ func TestFindExposureCrawledLogins(t *testing.T) {
 			crawled = append(crawled, ex)
 		}
 	}
-	if !slices.Equal(crawled, []string{"https://owasp.org/portal (password form; PHP 8.3.8)"}) {
+	if !slices.Equal(crawled, []string{"https://owasp.org/portal (password form; PHP 8.2.12)"}) {
 		t.Errorf("login examples = %v", r.Classes[i].Examples)
 	}
 }
