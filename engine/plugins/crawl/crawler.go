@@ -20,11 +20,15 @@ import (
 type Request struct {
 	// Seeds are the URLs the crawl starts from.
 	Seeds []string
+	// Fresh, when set, reports the stored links of a page read within its
+	// TTL, which is then walked through its stored links instead of fetched.
+	Fresh func(ctx context.Context, u string) ([]string, bool)
 	// Follow reports whether a URL may be fetched: on the crawled origin and
 	// allowed by its robots.txt.
 	Follow func(u *url.URL) bool
-	// MaxPages, MaxDepth and MaxBytes bound the pages fetched, how many links
-	// away from a seed they may be and how much of each answer is read.
+	// MaxPages, MaxDepth and MaxBytes bound the pages fetched or walked, how
+	// many links away from a seed they may be and how much of each answer is
+	// read.
 	MaxPages int
 	MaxDepth int
 	MaxBytes int64
@@ -52,6 +56,9 @@ type Page struct {
 	Links   []string
 	Scripts []string
 	Forms   []Form
+	// Canonical is the URL the page declares its own (link rel=canonical,
+	// or else its og:url), resolved, or "".
+	Canonical string
 	// Headers are the response's headers as received; Body the answer read
 	// (at most the request's MaxBytes), for the caller to fingerprint and
 	// not keep.

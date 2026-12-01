@@ -536,8 +536,9 @@ func TestCrawlerKeepsOneResponseForAnUnchangedSite(t *testing.T) {
 		_, _ = io.WriteString(rw, `<title>About</title>`)
 	})
 
+	// each crawl reads every URL again: nothing was read since now
 	for i := 0; i < 3; i++ {
-		if ok, _ := c.crawl(e, "www.example.com"); !ok {
+		if ok, _, _ := c.crawl(e, "www.example.com", time.Now()); !ok {
 			t.Fatal("the site did not answer")
 		}
 	}
@@ -549,5 +550,119 @@ func TestCrawlerKeepsOneResponseForAnUnchangedSite(t *testing.T) {
 		if got := responses(t, sess, urlEntity(t, sess, raw)); len(got) != 1 {
 			t.Errorf("%s: %d stored responses, want 1: %+v", raw, len(got), got)
 		}
+	}
+}
+
+// A catch-all host whose home page redirects to the site's page is caught at
+// that page.
+func TestCrawlerSkipsACatchAllHostBehindARedirect(t *testing.T) {
+	c := newTestCrawler(t)
+	c.rules.MaxFollowedHosts = 0
+	sess, d, e := webEvent(t)
+	for _, host := range []string{"www.example.com", "alias.example.com"} {
+		sess.Web().Handle("GET "+host+"/{$}", func(rw http.ResponseWriter, r *http.Request) {
+			http.Redirect(rw, r, "/welcome", http.StatusFound)
+		})
+		sess.Web().Handle("GET "+host+"/welcome", func(rw http.ResponseWriter, _ *http.Request) {
+			rw.Header().Set("Content-Type", "text/html")
+			_, _ = io.WriteString(rw, `<title>Welcome</title><a href="/apply">Apply</a>`)
+		})
+		sess.Web().Handle("GET "+host+"/apply", func(rw http.ResponseWriter, _ *http.Request) {
+			rw.Header().Set("Content-Type", "text/html")
+			_, _ = io.WriteString(rw, `<title>Apply</title>`)
+		})
+	}
+	if err := c.check(e); err != nil {
+		t.Fatal(err)
+	}
+	alias := support.ServiceWithIdentifier("alias.example.com", "tcp", 443)
+	alias.Type = "web-service"
+	if err := c.check(&et.Event{Entity: sess.Asset(t, alias), Session: sess, Dispatcher: d}); err != nil {
+		t.Fatal(err)
+	}
+	reqs := sess.Web().Requests()
+	if !slices.Contains(reqs, "GET alias.example.com/welcome") || slices.Contains(reqs, "GET alias.example.com/apply") {
+		t.Errorf("requests = %v", reqs)
+	}
+	tags, _ := sess.DB().FindEntityTags(context.Background(), urlEntity(t, sess, "https://alias.example.com/"),
+		time.Time{}, semantics.SameSiteProperty)
+	if len(tags) != 1 {
+		t.Errorf("same_site_as tags = %v", tags)
+	}
+}
+
+// A page read within its TTL is not fetched again: the crawl walks it through
+// its stored links, and a redirect through its stored Location.
+func TestCrawlerWalksPagesReadWithinTheTTL(t *testing.T) {
+	c := newTestCrawler(t)
+	c.rules.MaxFollowedHosts = 0
+	sess, _, e := webEvent(t)
+	site(sess, http.StatusOK)
+	since := time.Now().Add(-time.Hour)
+
+	if ok, _, _ := c.crawl(e, "www.example.com", since); !ok {
+		t.Fatal("the site did not answer")
+	}
+	sent := len(sess.Web().Requests())
+	if ok, _, _ := c.crawl(e, "www.example.com", since); !ok {
+		t.Fatal("the site did not answer")
+	}
+	again := sess.Web().Requests()[sent:]
+	if !slices.Equal(again, []string{"GET www.example.com/robots.txt"}) {
+		t.Errorf("fetched again within the TTL: %v", again)
+	}
+}
+
+// A host whose home page was found to repeat another host's site is not
+// walked again while that observation is within the TTL.
+func TestCrawlerSkipsAKnownCatchAllHost(t *testing.T) {
+	c := newTestCrawler(t)
+	sess, _, e := webEvent(t)
+	site(sess, http.StatusOK)
+	home := urlEntity(t, sess, "https://www.example.com/")
+	if _, err := sess.DB().CreateEntityProperty(context.Background(), home, &oamgen.SimpleProperty{
+		PropertyName: semantics.SameSiteProperty, PropertyValue: "https://alias.example.com/"}); err != nil {
+		t.Fatal(err)
+	}
+	if ok, _, _ := c.crawl(e, "www.example.com", time.Now().Add(-time.Hour)); !ok {
+		t.Fatal("a known catch-all host was not reported as answered")
+	}
+	if reqs := sess.Web().Requests(); len(reqs) != 0 {
+		t.Errorf("requests = %v", reqs)
+	}
+}
+
+// A host whose first page names another host in scope as its canonical site
+// is read no further, and the canonical site is walked instead.
+func TestCrawlerFollowsTheCanonicalSite(t *testing.T) {
+	c := newTestCrawler(t)
+	c.rules.MaxFollowedHosts = 0
+	sess, _, e := webEvent(t)
+	html := func(body string) http.HandlerFunc {
+		return func(rw http.ResponseWriter, _ *http.Request) {
+			rw.Header().Set("Content-Type", "text/html")
+			_, _ = io.WriteString(rw, body)
+		}
+	}
+	sess.Web().Handle("GET www.example.com/{$}", html(`<title>Home</title>
+<link rel="canonical" href="https://apply.example.com/"><a href="/next">Next</a>`))
+	sess.Web().Handle("GET www.example.com/next", html(`<title>Next</title>`))
+	sess.Web().Handle("GET apply.example.com/{$}", html(`<title>Apply</title><a href="/form">Form</a>`))
+	sess.Web().Handle("GET apply.example.com/form", html(`<title>Form</title>`))
+
+	if err := c.check(e); err != nil {
+		t.Fatal(err)
+	}
+	reqs := sess.Web().Requests()
+	if slices.Contains(reqs, "GET www.example.com/next") || !slices.Contains(reqs, "GET apply.example.com/form") {
+		t.Errorf("requests = %v", reqs)
+	}
+	ctx := context.Background()
+	www := urlEntity(t, sess, "https://www.example.com/")
+	same, _ := sess.DB().FindEntityTags(ctx, www, time.Time{}, semantics.SameSiteProperty)
+	canon, _ := sess.DB().FindEntityTags(ctx, www, time.Time{}, semantics.CanonicalProperty)
+	if len(same) != 1 || same[0].Property.Value() != "https://apply.example.com/" ||
+		len(canon) != 1 || canon[0].Property.Value() != "https://apply.example.com/" {
+		t.Errorf("same_site_as %v, canonical_url %v", same, canon)
 	}
 }

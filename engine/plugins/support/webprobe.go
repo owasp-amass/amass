@@ -76,16 +76,8 @@ func WebHostToProbe(e *et.Event, toType oam.AssetType, src *et.Source, plugin st
 // the Service checked (MarkAssetMonitored) only once the host answered, so a
 // host that could not be reached is tried again before the TTL ends.
 func WebHostToCheck(e *et.Event, toType oam.AssetType, src *et.Source, plugin string) (string, error) {
-	serv, ok := e.Entity.Asset.(*oamplat.Service)
-	if !ok || !e.Session.Config().Active {
-		return "", nil
-	}
-	addr, proto, port, ok := ServiceAddress(serv)
-	if !ok || proto != "tcp" || port != webFilePort || net.ParseIP(addr) != nil {
-		return "", nil
-	}
-	host := strings.ToLower(addr)
-	if !HostInScope(e, host) {
+	host := WebHost(e)
+	if host == "" {
 		return "", nil
 	}
 
@@ -97,6 +89,27 @@ func WebHostToCheck(e *et.Event, toType oam.AssetType, src *et.Source, plugin st
 		return "", nil
 	}
 	return host, nil
+}
+
+// WebHost returns the host name of a Service event whose default HTTPS
+// origin an active probe may read: in active mode only, a web service on port
+// 443 of a host name (not an address) that is in scope or admitted. It
+// returns "" for any other event, and checks no TTL: a plugin that keeps the
+// TTL of each URL it reads, not of the Service, starts here.
+func WebHost(e *et.Event) string {
+	serv, ok := e.Entity.Asset.(*oamplat.Service)
+	if !ok || !e.Session.Config().Active {
+		return ""
+	}
+	addr, proto, port, ok := ServiceAddress(serv)
+	if !ok || proto != "tcp" || port != webFilePort || net.ParseIP(addr) != nil {
+		return ""
+	}
+	host := strings.ToLower(addr)
+	if !HostInScope(e, host) {
+		return ""
+	}
+	return host
 }
 
 // HostInScope reports whether a host name is in the session's scope or was

@@ -26,6 +26,10 @@ const LoginFormProperty = "login_form"
 // virtual host serving that host's site, which is read no further.
 const SameSiteProperty = "same_site_as"
 
+// CanonicalProperty on a crawled page's URL holds the URL the page declares
+// its own (link rel=canonical, or else og:url), when that is another URL.
+const CanonicalProperty = "canonical_url"
+
 // CrawlerRules are the built-in web crawler's limits. Loaded from
 // crawler.json; see that file's _about.
 type CrawlerRules struct {

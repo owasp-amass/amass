@@ -35,6 +35,10 @@ type crawledResponse struct {
 	Header map[string][]string
 	// Login reports a form asking for a password on the page.
 	Login bool
+	// SameAs is the home page URL of the host whose site this host's home
+	// page repeats (a catch-all virtual host), from the crawler's
+	// same_site_as property.
+	SameAs string
 }
 
 // joined returns the answer's headers lowercased and joined, as
@@ -115,6 +119,7 @@ func urlResponse(ctx context.Context, g graph.Graph, u graph.Asset) (crawledResp
 		}
 		var p struct {
 			Name    string              `json:"property_name"`
+			Value   string              `json:"property_value"`
 			Status  int                 `json:"status"`
 			Headers map[string][]string `json:"headers"`
 		}
@@ -136,6 +141,8 @@ func urlResponse(ctx context.Context, g graph.Graph, u graph.Asset) (crawledResp
 			}
 		case p.Name == semantics.LoginFormProperty:
 			r.Login = true
+		case p.Name == semantics.SameSiteProperty && p.Value != "":
+			r.SameAs = p.Value
 		}
 	}
 	return r, found

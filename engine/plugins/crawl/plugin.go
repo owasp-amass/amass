@@ -28,6 +28,7 @@ import (
 	oam "github.com/owasp-amass/open-asset-model"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	oamplat "github.com/owasp-amass/open-asset-model/platform"
+	oamurl "github.com/owasp-amass/open-asset-model/url"
 )
 
 // plugin crawls each live web host in scope in active mode, from the
@@ -41,8 +42,8 @@ type plugin struct {
 	volatile map[string]bool // response headers not stored, in lower case
 
 	mu     sync.Mutex
-	active map[string]bool   // the hosts being crawled, by session
-	sites  map[string]string // the first host whose home page had a fingerprint, by session
+	walked map[string]bool   // the hosts walked or being walked, by session
+	sites  map[string]string // the first host whose first page had a fingerprint, by session
 }
 
 // errSameSite stops a crawl whose home page is a site already crawled.
@@ -51,7 +52,7 @@ var errSameSite = errors.New("the home page is a site already crawled")
 // NewCrawler returns the web crawler plugin.
 func NewCrawler() et.Plugin {
 	return &plugin{name: "Crawler", source: &et.Source{Name: "Crawler", Confidence: 90},
-		active: map[string]bool{}, sites: map[string]string{}}
+		walked: map[string]bool{}, sites: map[string]string{}}
 }
 
 func (c *plugin) Name() string { return c.name }
@@ -79,70 +80,76 @@ func (c *plugin) Start(r et.Registry) error {
 
 func (c *plugin) Stop() { c.log.Info("Plugin stopped") }
 
-// check crawls the host of a web Service event, then hosts it links to. A
-// host is marked crawled (its Service and FQDN) only once it answered, so one
-// that could not be reached is tried again by a later event or run instead
-// of waiting out the TTL.
+// check walks the site of a web Service event's host, then the hosts its
+// pages link to. A site is walked once a session; each URL keeps its own TTL
+// (URL->File), so a page read within it is walked through its stored links
+// instead of fetched, and a host that could not be reached is tried again.
 func (c *plugin) check(e *et.Event) error {
-	host, err := support.WebHostToCheck(e, oam.File, c.source, c.name)
-	if err != nil || host == "" {
-		return err
+	host := support.WebHost(e)
+	if host == "" {
+		return nil
 	}
-	since, err := support.TTLStartTime(e.Session.Config(), string(oam.Service), string(oam.File), c.name)
+	since, err := support.TTLStartTime(e.Session.Config(), string(oam.URL), string(oam.File), c.name)
 	if err != nil {
 		return err
 	}
-	fq := c.due(e, host, since)
-	if fq == nil || !c.begin(e, host) {
-		return nil
+	c.walk(e, host, since, true)
+	return nil
+}
+
+// walk walks host's site once in the session, and reports whether it did.
+// A host whose first page declares another host in scope its canonical site
+// is left for that site, which is walked instead. With follow, the hosts in
+// scope the pages link to are walked too, one hop, so an origin whose web
+// service was found before the crawler ran is read.
+func (c *plugin) walk(e *et.Event, host string, since time.Time, follow bool) bool {
+	if !c.begin(e, host) {
+		return false
 	}
-	answered, found := c.crawl(e, host)
-	c.end(e, host)
-	if answered {
-		support.MarkAssetMonitored(e.Session, e.Entity, c.source)
-		support.MarkAssetMonitored(e.Session, fq, c.source)
+	answered, found, canonical := c.crawl(e, host, since)
+	c.end(e, host, answered)
+	if canonical != "" {
+		c.walk(e, canonical, since, false)
+	}
+	if !follow {
+		return true
 	}
 
-	// the hosts in scope the crawl found linked, one hop, so an origin
-	// whose web service was found before the crawler ran is read too
 	followed := 0
 	for _, h := range found {
 		if followed >= c.rules.MaxFollowedHosts || e.Session.Ctx().Err() != nil {
 			break
 		}
-		if !c.webFilesRead(e, h) {
-			continue
-		}
-		if hfq := c.due(e, h, since); hfq != nil && c.begin(e, h) {
-			if ok, _ := c.crawl(e, h); ok {
-				support.MarkAssetMonitored(e.Session, hfq, c.source)
-			}
-			c.end(e, h)
+		if c.webFilesRead(e, h) && c.walk(e, h, since, false) {
 			followed++
 		}
 	}
-	return nil
+	return true
 }
 
-// begin claims host for one crawl at a time in the session, reporting false
-// when it is already being crawled; end releases it.
+// begin claims host for the session, reporting false when it was walked or
+// is being walked; end releases the claim of a host that answered nothing,
+// so a later event of the session may try it again.
 func (c *plugin) begin(e *et.Event, host string) bool {
 	key := e.Session.ID().String() + "|" + host
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	if c.active[key] {
+	if c.walked[key] {
 		return false
 	}
-	c.active[key] = true
+	c.walked[key] = true
 	return true
 }
 
-func (c *plugin) end(e *et.Event, host string) {
+func (c *plugin) end(e *et.Event, host string, answered bool) {
+	if answered {
+		return
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	delete(c.active, e.Session.ID().String()+"|"+host)
+	delete(c.walked, e.Session.ID().String()+"|"+host)
 }
 
 // webFilesSource is the web files' Robots-Sitemaps plugin, which reads a
@@ -187,13 +194,20 @@ func (c *plugin) webFilesRead(e *et.Event, host string) bool {
 // httpsPort is the port of a host's default HTTPS origin.
 const httpsPort = 443
 
-// sameSite returns the host crawled earlier in the session whose home page
-// had the same body as host's, with each host's own name left out (so links
-// to itself do not tell two copies of a site apart), or "" after recording
-// host's as the first.
-func (c *plugin) sameSite(e *et.Event, host string, body []byte) string {
-	sum := sha256.Sum256(bytes.ReplaceAll(bytes.ToLower(body), []byte(strings.ToLower(host)), nil))
-	key := e.Session.ID().String() + "|" + hex.EncodeToString(sum[:])
+// sameSite returns the host crawled earlier in the session whose first page
+// answered 200 had the same path and body as host's, with each host's own
+// name left out (so links to itself do not tell two copies of a site apart),
+// or "" after recording host's as the first.
+func (c *plugin) sameSite(e *et.Event, host, page string, body []byte) string {
+	var path string
+	if u, err := url.Parse(page); err == nil {
+		path = u.RequestURI()
+	}
+	h := sha256.New()
+	_, _ = h.Write([]byte(path + "\n"))
+	_, _ = h.Write(bytes.ReplaceAll(bytes.ToLower(body), []byte(strings.ToLower(host)), nil))
+	sum := h.Sum(nil)
+	key := e.Session.ID().String() + "|" + hex.EncodeToString(sum)
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -205,26 +219,25 @@ func (c *plugin) sameSite(e *et.Event, host string, body []byte) string {
 	return ""
 }
 
-// due returns host's FQDN when the host was not crawled within the TTL, by
-// its Service's event or as a host another crawl found, or nil.
-func (c *plugin) due(e *et.Event, host string, since time.Time) *dbt.Entity {
-	ent, err := e.Session.DB().CreateAsset(e.Session.Ctx(), &oamdns.FQDN{Name: host})
-	if err != nil || ent == nil || support.AssetMonitoredWithinTTL(e.Session, ent, c.source, since) {
-		return nil
-	}
-	return ent
-}
-
-// crawl crawls host's default HTTPS origin and returns whether the host
-// answered anything (robots.txt or a page) and the other hosts in scope its
-// pages link to, in name order.
-func (c *plugin) crawl(e *et.Event, host string) (bool, []string) {
+// crawl crawls host's default HTTPS origin, fetching only the URLs not read
+// since (their URL->File TTL) and walking the others through their stored
+// links. It returns whether the host answered anything (robots.txt or a
+// page), the other hosts in scope its pages link to, in name order, and the
+// host in scope its first page declares its canonical site, when that is not
+// host. A host whose home page was found to repeat another host's site
+// since then is not walked.
+func (c *plugin) crawl(e *et.Event, host string, since time.Time) (bool, []string, string) {
 	budget := time.Duration(c.rules.MaxSeconds) * time.Second
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), budget+time.Minute)
 	defer cancel()
 
 	s := newStore(e, c, host)
 	origin := "https://" + host
+	if first := c.knownSameSite(ctx, e, origin+"/", since); first != "" {
+		e.Session.Log().Info("site skipped", "host", host, "same_site_as", first,
+			slog.Group("plugin", "name", c.name, "handler", c.name+"-Handler"))
+		return true, nil, ""
+	}
 	robots, answer := c.robots(ctx, s, origin)
 	follow := func(u *url.URL) bool {
 		return u.Scheme == "https" && u.Host == host && robots.allows(u.RequestURI())
@@ -248,9 +261,11 @@ func (c *plugin) crawl(e *et.Event, host string) (bool, []string) {
 	var crawler Crawler = &builtin{fetch: counted, reads: c.rules.ReadsPage, skips: skips,
 		maxLinks: c.rules.MaxPageLinks}
 	sitemap := c.sitemapSeeds(ctx, e, host)
-	var sameAs string
+	var sameAs, canonical string
+	fingerprinted := false
 	err := crawler.Crawl(ctx, Request{
 		Seeds:    append([]string{origin + "/"}, sitemap...),
+		Fresh:    func(fctx context.Context, u string) ([]string, bool) { return c.fresh(fctx, e, s, u, since) },
 		Follow:   follow,
 		MaxPages: c.rules.MaxPages,
 		MaxDepth: c.rules.MaxDepth,
@@ -259,11 +274,19 @@ func (c *plugin) crawl(e *et.Event, host string) (bool, []string) {
 	}, func(p Page) error {
 		s.page(ctx, p)
 		// a host that serves a site already crawled in the session (a
-		// catch-all virtual host) is read no further than its home page
-		if p.URL == origin+"/" && p.Status == http.StatusOK && len(p.Body) > 0 {
-			if first := c.sameSite(e, host, p.Body); first != "" {
+		// catch-all virtual host) is read no further than the first page it
+		// answered, its home page or where its home page redirects
+		if !fingerprinted && p.Status == http.StatusOK && len(p.Body) > 0 {
+			fingerprinted = true
+			// the page names another host in scope as its canonical site
+			if ch := canonicalHost(p.Canonical); ch != "" && ch != host && s.inScope(ch) {
+				sameAs, canonical = ch, ch
+				s.sameSite(ctx, origin+"/", "https://"+ch+"/")
+				return errSameSite
+			}
+			if first := c.sameSite(e, host, p.URL, p.Body); first != "" {
 				sameAs = first
-				s.sameSite(ctx, p.URL, "https://"+first+"/")
+				s.sameSite(ctx, origin+"/", "https://"+first+"/")
 				return errSameSite
 			}
 		}
@@ -275,8 +298,8 @@ func (c *plugin) crawl(e *et.Event, host string) (bool, []string) {
 	s.dispatch()
 
 	answered := s.answers > 0
-	attrs := []any{"host", host, "robots", answer, "pages", s.pages, "links", s.links, "scripts", s.scripts,
-		"sitemap_seeds", len(sitemap), "answered", answered}
+	attrs := []any{"host", host, "robots", answer, "pages", s.pages, "walked", s.walked, "links", s.links,
+		"scripts", s.scripts, "sitemap_seeds", len(sitemap), "answered", answered}
 	if sameAs != "" {
 		attrs = append(attrs, "same_site_as", sameAs)
 	}
@@ -288,7 +311,78 @@ func (c *plugin) crawl(e *et.Event, host string) (bool, []string) {
 	}
 	attrs = append(attrs, slog.Group("plugin", "name", c.name, "handler", c.name+"-Handler"))
 	e.Session.Log().Info("site crawled", attrs...)
-	return answered, s.found()
+	return answered, s.found(), canonical
+}
+
+// fresh reports the stored links of a page read since (its URL->File TTL):
+// the URLs its stored File holds, or the URL its stored redirect names. The
+// crawl walks such a page instead of fetching it.
+func (c *plugin) fresh(ctx context.Context, e *et.Event, s *store, raw string, since time.Time) ([]string, bool) {
+	ent := c.urlEntity(ctx, e, raw)
+	if ent == nil || !support.AssetMonitoredWithinTTL(e.Session, ent, c.source, since) {
+		return nil, false
+	}
+
+	var links []string
+	for _, f := range c.targets(ctx, e, ent, "file") {
+		for _, l := range c.targets(ctx, e, f, "contains") {
+			if u, ok := l.Asset.(*oamurl.URL); ok {
+				links = append(links, u.Raw)
+			}
+		}
+	}
+	if len(links) == 0 {
+		if loc := c.storedRedirect(ctx, e, ent, raw); loc != "" {
+			links = append(links, loc)
+		}
+	}
+	s.walked++
+	return links, true
+}
+
+// storedRedirect returns the URL the latest stored answer of a URL redirects
+// to, resolved against it, or "".
+func (c *plugin) storedRedirect(ctx context.Context, e *et.Event, ent *dbt.Entity, raw string) string {
+	tags, err := e.Session.DB().FindEntityTags(ctx, ent, time.Time{}, "http_response")
+	if err != nil {
+		return ""
+	}
+	var latest time.Time
+	var loc string
+	for _, t := range tags {
+		r, ok := t.Property.(*oamurl.HTTPResponseProperty)
+		if !ok || r.Status < 300 || r.Status >= 400 || len(r.Headers["Location"]) == 0 || t.LastSeen.Before(latest) {
+			continue
+		}
+		latest, loc = t.LastSeen, r.Headers["Location"][0]
+	}
+	if base, err := url.Parse(raw); err == nil && loc != "" {
+		return resolve(base, loc)
+	}
+	return ""
+}
+
+// knownSameSite returns the home page URL a host's home page (at home) was
+// found to repeat since, from its same_site_as property, or "".
+func (c *plugin) knownSameSite(ctx context.Context, e *et.Event, home string, since time.Time) string {
+	ent := c.urlEntity(ctx, e, home)
+	if ent == nil {
+		return ""
+	}
+	tags, err := e.Session.DB().FindEntityTags(ctx, ent, since, semantics.SameSiteProperty)
+	if err != nil || len(tags) == 0 {
+		return ""
+	}
+	return tags[0].Property.Value()
+}
+
+// canonicalHost returns the host name of a page's canonical URL, or "".
+func canonicalHost(canonical string) string {
+	u, err := url.Parse(canonical)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") {
+		return ""
+	}
+	return strings.ToLower(u.Hostname())
 }
 
 // skips reports whether a path is not fetched as a page: a static file (the

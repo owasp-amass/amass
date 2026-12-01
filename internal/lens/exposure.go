@@ -203,6 +203,12 @@ func FindExposure(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 
 	loginClass := slices.IndexFunc(classes, func(c ExposureClass) bool { return c.Name == exposureLoginPages })
 	loginSeen := map[string]bool{} // the login URLs noted, so a crawled one is not counted twice
+	// unsupported releases the crawled pages name, at each host's site
+	for _, c := range services.Crawled {
+		for _, u := range c.Unsupported {
+			note(&unsupported, fmt.Sprintf("https://%s/: %s", c.Host, u))
+		}
+	}
 	readTXT := slices.ContainsFunc(rules.Classes, func(c exposureClassRule) bool { return len(c.txts) > 0 })
 	for _, id := range s.order {
 		a := s.owned[id]

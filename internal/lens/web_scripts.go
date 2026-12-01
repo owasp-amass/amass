@@ -124,3 +124,42 @@ func thirdPartyScripts(ctx context.Context, g graph.Graph, s *scope) []WebScript
 	})
 	return out
 }
+
+// WebSameSite is a site that other names of the subject serve too: catch-all
+// virtual hosts whose home page the crawler found to repeat the site's, and
+// read no further.
+type WebSameSite struct {
+	Site  string   `json:"site"`
+	Hosts []string `json:"hosts"`
+}
+
+// sameSites groups the subject's hosts whose crawled home page repeats
+// another host's site (the crawler's same_site_as property) by that site.
+func sameSites(ctx context.Context, g graph.Graph, s *scope) []WebSameSite {
+	by := map[string][]string{}
+	for _, id := range s.order {
+		host := s.owned[id]
+		if host.Type != "FQDN" || ctx.Err() != nil {
+			continue
+		}
+		for _, u := range hostFiles(ctx, g, host, []string{"/"}) {
+			if r, ok := urlResponse(ctx, g, u); ok && r.SameAs != "" {
+				hosts := by[r.SameAs]
+				graph.AddUnique(&hosts, graph.FQDNName(host))
+				by[r.SameAs] = hosts
+			}
+		}
+	}
+	out := make([]WebSameSite, 0, len(by))
+	for site, hosts := range by {
+		sort.Strings(hosts)
+		out = append(out, WebSameSite{Site: site, Hosts: hosts})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if len(out[i].Hosts) != len(out[j].Hosts) {
+			return len(out[i].Hosts) > len(out[j].Hosts)
+		}
+		return out[i].Site < out[j].Site
+	})
+	return out
+}

@@ -39,6 +39,12 @@ func parsePage(pageURL string, body []byte, maxLinks int, p *Page) {
 	}
 
 	var form *Form
+	var ogURL string
+	defer func() {
+		if p.Canonical == "" {
+			p.Canonical = ogURL
+		}
+	}()
 	inTitle := false
 	z := html.NewTokenizer(bytes.NewReader(body))
 	for {
@@ -81,6 +87,9 @@ func parsePage(pageURL string, body []byte, maxLinks int, p *Page) {
 				if strings.EqualFold(attrs["http-equiv"], "refresh") {
 					add(&p.Links, refreshURL(attrs["content"]))
 				}
+				if strings.EqualFold(attrs["property"], "og:url") && ogURL == "" {
+					ogURL = resolve(base, attrs["content"])
+				}
 			case "form":
 				if form != nil {
 					p.Forms = append(p.Forms, *form)
@@ -98,6 +107,9 @@ func parsePage(pageURL string, body []byte, maxLinks int, p *Page) {
 					form.Password = true
 				}
 			default:
+				if tag == "link" && hasToken(attrs["rel"], "canonical") && p.Canonical == "" {
+					p.Canonical = resolve(base, attrs["href"])
+				}
 				if attr, ok := linkAttrs[tag]; ok && attrs[attr] != "" {
 					add(&p.Links, attrs[attr])
 				}
@@ -168,4 +180,15 @@ func normalize(u *url.URL) string {
 		out.Path = "/"
 	}
 	return out.String()
+}
+
+// hasToken reports whether a space-separated attribute value, such as a
+// link's rel, holds token, case ignored.
+func hasToken(value, token string) bool {
+	for _, f := range strings.Fields(value) {
+		if strings.EqualFold(f, token) {
+			return true
+		}
+	}
+	return false
 }

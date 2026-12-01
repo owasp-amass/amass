@@ -18,12 +18,16 @@ the same interface.
 
 ## Rules
 
-- Triggered like the web files: a Service on port 443 of an in-scope host name
-  (`support.WebHostToCheck`), TTL Service->File. The Service and the host's
-  FQDN are marked crawled only once the host answered something (robots.txt
-  or a page; `answered` in the log), so each host is crawled once within the
-  TTL, and one that could not be reached is tried again by the next event or
-  run. An in-memory claim per session keeps one crawl of a host at a time.
+- Triggered by a Service on port 443 of an in-scope host name
+  (`support.WebHost`, no Service TTL). A site is walked once per session (an
+  in-memory claim, released when the host answered nothing, so a later event
+  tries it again).
+- Each URL keeps its own TTL, URL->File: every URL the crawler reads is marked
+  (`MarkAssetMonitored`), and a URL marked within the TTL is not fetched but
+  walked (`fresh`): its stored File's `contains` URLs, or its stored
+  redirect's Location, are queued as if read. A later crawl fetches only what
+  is new or stale (`walked` in the log counts the pages walked). robots.txt is
+  read on every walk.
 - Seeds: the home page, then up to `max_sitemap_seeds` pages on the origin that
   its sitemaps list, as Robots-Sitemaps (Position 41, same Service event)
   stored them: `robots.txt --sitemap--> sitemap`, an index's `--sitemap-->`
@@ -61,9 +65,14 @@ the same interface.
   (documents.json types) are not fetched; documents are left to the Documents
   plugin.
 
-- Catch-all virtual hosts: a host whose home page body, with its own name
-  left out, hashes the same as a host already crawled in the session stops
-  after its home page (`sameSite`; `same_site_as` in the log).
+- Catch-all virtual hosts, at the first page a crawl answers 200 (its home
+  page, or where its home page redirects): a page whose canonical URL
+  (`link rel=canonical`, or else `og:url`) is on another in-scope host stops
+  the crawl and that host is walked instead; otherwise a page whose path and
+  body, the host's own name left out, hash the same as a host's already
+  crawled in the session stops it (`sameSite`). Either way the home page URL
+  gets `same_site_as`, and while that is within the TTL the host is not
+  walked (`knownSameSite`, "site skipped" in the log).
 
 ## What is stored
 
@@ -71,6 +80,8 @@ the same interface.
   type, size}` and a `title` property on the File.
 - A catch-all host's home page URL: a `same_site_as` property naming the first
   host's home page URL.
+- A page whose canonical URL is another URL: a `canonical_url` property on its
+  URL.
 - Each link and script: `File --contains--> URL`. A page's first
   `max_page_links` links and scripts are read and all followed on the origin;
   `max_links` of them are stored, the first link to each other host first,
@@ -125,3 +136,5 @@ the same interface.
   crawled pages load scripts from, by pages, with the script hosts and
   whether any is loaded over plain HTTP. Script hosts never enter the
   footprint.
+- web (`sameSites`): the hosts whose home page URL carries `same_site_as`,
+  grouped by the site they repeat.

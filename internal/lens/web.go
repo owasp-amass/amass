@@ -79,6 +79,9 @@ type WebReport struct {
 	// Scripts are the outside registered domains the subject's crawled
 	// pages load scripts from, most pages first.
 	Scripts []WebScriptSource `json:"scripts,omitempty"`
+	// SameSites are the sites other names of the subject serve too
+	// (catch-all virtual hosts), most names first.
+	SameSites []WebSameSite `json:"same_sites,omitempty"`
 }
 
 // FindWeb lists the URLs a domain or organization controls, where each
@@ -123,6 +126,7 @@ func FindWeb(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, roo
 
 	out.Applications = identifyWebApplications(ordered)
 	out.Scripts = thirdPartyScripts(ctx, g, s)
+	out.SameSites = sameSites(ctx, g, s)
 	sortEndpoints(out.Endpoints)
 	sortEndpoints(out.External)
 	sortEndpoints(out.Historical)
@@ -291,7 +295,7 @@ func (r WebReport) Text() string {
 		fmt.Fprintf(&b, "%d of them were captured by web archives (Wayback Machine, Common Crawl).\n", r.Archived)
 	}
 
-	if r.Total == 0 && len(r.Scripts) == 0 {
+	if r.Total == 0 && len(r.Scripts) == 0 && len(r.SameSites) == 0 {
 		b.WriteString("\nNo stored URL is controlled by the subject.\n")
 		return b.String()
 	}
@@ -335,6 +339,10 @@ func (r WebReport) Text() string {
 		}
 	}
 
+	for _, ss := range r.SameSites {
+		fmt.Fprintf(&b, "\n%d name(s) serve the same site as %s (catch-all virtual hosts, read no further than "+
+			"their home page): %s\n", len(ss.Hosts), ss.Site, strings.Join(ss.Hosts, ", "))
+	}
 	if len(r.Scripts) > 0 {
 		b.WriteString("\nScripts its crawled pages load from other organizations' domains (code they serve " +
 			"runs in its pages):\n")
@@ -381,6 +389,9 @@ func (r WebReport) Facts() []string {
 	}
 	for _, s := range r.Scripts {
 		out = append(out, "scripts from "+s.Domain)
+	}
+	for _, ss := range r.SameSites {
+		out = append(out, "same site as "+ss.Site+": "+strings.Join(ss.Hosts, ", "))
 	}
 	return out
 }

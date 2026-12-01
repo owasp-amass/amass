@@ -62,3 +62,19 @@ func TestParsePageBase(t *testing.T) {
 		t.Errorf("links = %v", p.Links)
 	}
 }
+
+// A page's canonical URL is its link rel=canonical, or else its og:url.
+func TestParsePageCanonical(t *testing.T) {
+	for _, tc := range []struct{ body, want string }{
+		{`<link rel="Canonical" href="/home"><meta property="og:url" content="https://og.example.com/">`,
+			"https://www.example.com/home"},
+		{`<meta property="og:url" content="https://og.example.com/x">`, "https://og.example.com/x"},
+		{`<link rel="stylesheet" href="/s.css">`, ""},
+	} {
+		var p Page
+		parsePage("https://www.example.com/", []byte(tc.body), 10, &p)
+		if p.Canonical != tc.want {
+			t.Errorf("%s: canonical = %q, want %q", tc.body, p.Canonical, tc.want)
+		}
+	}
+}

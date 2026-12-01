@@ -226,3 +226,33 @@ func TestFindWebThirdPartyScripts(t *testing.T) {
 		t.Errorf("report:\n%s", text)
 	}
 }
+
+// Names whose crawled home page repeats another host's site are grouped by
+// that site.
+func TestFindWebSameSites(t *testing.T) {
+	g := graphtest.VendorFixture()
+	if g.EvidenceByID == nil {
+		g.EvidenceByID = map[string][]graph.Evidence{}
+	}
+	g.Assets["u-www-home"] = graph.Asset{ID: "u-www-home", Type: "URL", Key: "https://www.owasp.org/",
+		Content: map[string]any{"url": "https://www.owasp.org/", "host": "www.owasp.org", "path": "/"}}
+	g.Links = append(g.Links, graph.Relation{ID: "u-www-home-domain", FromID: "u-www-home", ToID: "www.owasp.org",
+		Label: "domain", Type: "SimpleRelation"})
+	g.EvidenceByID["u-www-home"] = []graph.Evidence{
+		{Kind: httpResponseKind, Property: map[string]any{"status": 200}},
+		graphtest.SimpleProp("same_site_as", "https://owasp.org/"),
+	}
+
+	r, err := FindWeb(context.Background(), g, graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog},
+		g.Assets["owasp.org"], LensLimits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.SameSites) != 1 || r.SameSites[0].Site != "https://owasp.org/" ||
+		!slices.Equal(r.SameSites[0].Hosts, []string{"www.owasp.org"}) {
+		t.Fatalf("same sites = %+v", r.SameSites)
+	}
+	if !strings.Contains(r.Text(), "1 name(s) serve the same site as https://owasp.org/") {
+		t.Errorf("report:\n%s", r.Text())
+	}
+}

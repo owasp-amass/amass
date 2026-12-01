@@ -82,6 +82,18 @@ func (b *builtin) Crawl(ctx context.Context, req Request, out func(Page) error) 
 		it := queue[0]
 		queue = queue[1:]
 
+		// a page read within its TTL is walked through its stored links
+		if req.Fresh != nil {
+			if links, ok := req.Fresh(ctx, it.u); ok {
+				if it.depth < req.MaxDepth {
+					for _, l := range links {
+						add(l, it.depth+1)
+					}
+				}
+				continue
+			}
+		}
+
 		resp, err := b.fetch(ctx, it.u, req.MaxBytes)
 		if err != nil {
 			continue

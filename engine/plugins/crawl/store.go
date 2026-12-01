@@ -34,6 +34,7 @@ type store struct {
 	links   int
 	scripts int
 	answers int                    // answers stored, robots.txt's included
+	walked  int                    // pages read within their TTL, walked through their stored links
 	hosts   map[string]*dbt.Entity // in-scope hosts found, to dispatch
 	docs    map[string]*dbt.Entity // document URLs on hosts in scope, to dispatch
 	inHost  map[string]bool        // whether a host is in scope, asked once
@@ -67,6 +68,10 @@ func (s *store) page(ctx context.Context, pg Page) {
 	if pg.Title != "" {
 		_, _ = sess.DB().CreateEntityProperty(ctx, fent, &oamgen.SimpleProperty{PropertyName: "title",
 			PropertyValue: pg.Title})
+	}
+	if pg.Canonical != "" && pg.Canonical != pg.URL {
+		_, _ = sess.DB().CreateEntityProperty(ctx, urlent, &oamgen.SimpleProperty{
+			PropertyName: semantics.CanonicalProperty, PropertyValue: pg.Canonical})
 	}
 	for _, f := range pg.Forms {
 		if f.Password && f.Action != "" {
@@ -134,6 +139,8 @@ func (s *store) response(ctx context.Context, raw, host string, status int, head
 	if urlent != nil {
 		_, _ = s.e.Session.DB().CreateEntityProperty(ctx, urlent, &oamurl.HTTPResponseProperty{Status: status,
 			Headers: keptHeaders(header, s.p.volatile)})
+		// the URL was read now: within its TTL, a crawl walks it instead
+		support.MarkAssetMonitored(s.e.Session, urlent, s.p.source)
 	}
 	return urlent
 }
