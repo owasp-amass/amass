@@ -128,7 +128,7 @@ func (s *Scope) AddBlacklist(name string) {
 	s.blLock.Lock()
 	defer s.blLock.Unlock()
 
-	key := strings.ToLower(strings.TrimSpace(name))
+	key := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(name)), ".")
 	if key != "" {
 		s.blacklist[key] = true
 	}
