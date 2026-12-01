@@ -19,8 +19,11 @@ the same interface.
 ## Rules
 
 - Triggered like the web files: a Service on port 443 of an in-scope host name
-  (`support.WebHostToProbe`), TTL Service->File. The host's FQDN is also marked
-  crawled, so each host is crawled once within the TTL.
+  (`support.WebHostToCheck`), TTL Service->File. The Service and the host's
+  FQDN are marked crawled only once the host answered something (robots.txt
+  or a page; `answered` in the log), so each host is crawled once within the
+  TTL, and one that could not be reached is tried again by the next event or
+  run. An in-memory claim per session keeps one crawl of a host at a time.
 - Seeds: the home page, then up to `max_sitemap_seeds` pages on the origin that
   its sitemaps list, as Robots-Sitemaps (Position 41, same Service event)
   stored them: `robots.txt --sitemap--> sitemap`, an index's `--sitemap-->`

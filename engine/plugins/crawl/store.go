@@ -33,6 +33,7 @@ type store struct {
 	pages   int
 	links   int
 	scripts int
+	answers int                    // answers stored, robots.txt's included
 	hosts   map[string]*dbt.Entity // in-scope hosts found, to dispatch
 	docs    map[string]*dbt.Entity // document URLs on hosts in scope, to dispatch
 	inHost  map[string]bool        // whether a host is in scope, asked once
@@ -118,6 +119,7 @@ func (s *store) script(ctx context.Context, fent *dbt.Entity, raw string) {
 // response stores an answer's status and kept headers on its URL, linked to
 // host, and returns the URL's entity, or nil when it was not stored.
 func (s *store) response(ctx context.Context, raw, host string, status int, header map[string][]string) *dbt.Entity {
+	s.answers++
 	urlent := support.StoreHostFile(ctx, s.e.Session, raw, host, s.p.source)
 	if urlent != nil {
 		_, _ = s.e.Session.DB().CreateEntityProperty(ctx, urlent, &oamurl.HTTPResponseProperty{Status: status,

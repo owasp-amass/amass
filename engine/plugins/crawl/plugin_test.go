@@ -441,3 +441,33 @@ func TestCrawlerWaitsForTheWebFiles(t *testing.T) {
 		}
 	}
 }
+
+// A host that does not answer is not marked crawled, so the next event tries
+// it again; one that answered is not crawled again within the TTL.
+func TestCrawlerRetriesAHostThatDidNotAnswer(t *testing.T) {
+	c := newTestCrawler(t)
+	c.rules.MaxFollowedHosts = 0
+	sess, _, e := webEvent(t)
+	site(sess, http.StatusOK)
+
+	sess.Web().Down("www.example.com")
+	if err := c.check(e); err != nil {
+		t.Fatal(err)
+	}
+	if reqs := sess.Web().Requests(); !slices.Equal(reqs, []string{"GET www.example.com/robots.txt"}) {
+		t.Fatalf("requests = %v", reqs)
+	}
+
+	sess.Web().Up("www.example.com")
+	if err := c.check(e); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(sess.Web().Requests(), "GET www.example.com/") {
+		t.Fatalf("the host was not tried again: %v", sess.Web().Requests())
+	}
+
+	sent := len(sess.Web().Requests())
+	if err := c.check(e); err != nil || len(sess.Web().Requests()) != sent {
+		t.Errorf("crawled again within the TTL: %v", err)
+	}
+}

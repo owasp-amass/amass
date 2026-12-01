@@ -165,6 +165,27 @@ type Web struct {
 	mu       sync.Mutex
 	mux      *http.ServeMux
 	requests []string
+	down     map[string]bool // hosts that do not answer
+}
+
+// Down makes every request to host fail as a connection that timed out,
+// still recorded, as a host that does not answer.
+func (w *Web) Down(host string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	if w.down == nil {
+		w.down = map[string]bool{}
+	}
+	w.down[host] = true
+}
+
+// Up makes host answer again after Down.
+func (w *Web) Up(host string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	delete(w.down, host)
 }
 
 // Handle registers a handler for a pattern that names the host, such as
@@ -209,7 +230,11 @@ func (w *Web) RoundTrip(req *http.Request) (*http.Response, error) {
 		line += "?" + r.URL.RawQuery
 	}
 	w.requests = append(w.requests, line)
+	down := w.down[r.URL.Hostname()]
 	w.mu.Unlock()
+	if down {
+		return nil, fmt.Errorf("dial tcp %s:443: i/o timeout", r.URL.Hostname())
+	}
 
 	rec := httptest.NewRecorder()
 	w.mux.ServeHTTP(rec, r)

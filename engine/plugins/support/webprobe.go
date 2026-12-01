@@ -63,6 +63,18 @@ func cutLast(s, sep string) (string, string, bool) {
 // from Service to toType. It marks the Service checked. It returns "" for any
 // other event.
 func WebHostToProbe(e *et.Event, toType oam.AssetType, src *et.Source, plugin string) (string, error) {
+	host, err := WebHostToCheck(e, toType, src, plugin)
+	if err != nil || host == "" {
+		return host, err
+	}
+	MarkAssetMonitored(e.Session, e.Entity, src)
+	return host, nil
+}
+
+// WebHostToCheck is WebHostToProbe without the mark, for a plugin that marks
+// the Service checked (MarkAssetMonitored) only once the host answered, so a
+// host that could not be reached is tried again before the TTL ends.
+func WebHostToCheck(e *et.Event, toType oam.AssetType, src *et.Source, plugin string) (string, error) {
 	serv, ok := e.Entity.Asset.(*oamplat.Service)
 	if !ok || !e.Session.Config().Active {
 		return "", nil
@@ -83,7 +95,6 @@ func WebHostToProbe(e *et.Event, toType oam.AssetType, src *et.Source, plugin st
 	if AssetMonitoredWithinTTL(e.Session, e.Entity, src, since) {
 		return "", nil
 	}
-	MarkAssetMonitored(e.Session, e.Entity, src)
 	return host, nil
 }
 

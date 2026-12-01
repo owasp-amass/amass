@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
@@ -34,11 +35,15 @@ type plugin struct {
 	source   *et.Source
 	rules    semantics.CrawlerRules
 	volatile map[string]bool // response headers not stored, in lower case
+
+	mu     sync.Mutex
+	active map[string]bool // the hosts being crawled, by session
 }
 
 // NewCrawler returns the web crawler plugin.
 func NewCrawler() et.Plugin {
-	return &plugin{name: "Crawler", source: &et.Source{Name: "Crawler", Confidence: 90}}
+	return &plugin{name: "Crawler", source: &et.Source{Name: "Crawler", Confidence: 90},
+		active: map[string]bool{}}
 }
 
 func (c *plugin) Name() string { return c.name }
@@ -66,8 +71,12 @@ func (c *plugin) Start(r et.Registry) error {
 
 func (c *plugin) Stop() { c.log.Info("Plugin stopped") }
 
+// check crawls the host of a web Service event, then hosts it links to. A
+// host is marked crawled (its Service and FQDN) only once it answered, so one
+// that could not be reached is tried again by a later event or run instead
+// of waiting out the TTL.
 func (c *plugin) check(e *et.Event) error {
-	host, err := support.WebHostToProbe(e, oam.File, c.source, c.name)
+	host, err := support.WebHostToCheck(e, oam.File, c.source, c.name)
 	if err != nil || host == "" {
 		return err
 	}
@@ -75,24 +84,57 @@ func (c *plugin) check(e *et.Event) error {
 	if err != nil {
 		return err
 	}
-	if !c.claim(e, host, since) {
+	fq := c.due(e, host, since)
+	if fq == nil || !c.begin(e, host) {
 		return nil
+	}
+	answered, found := c.crawl(e, host)
+	c.end(e, host)
+	if answered {
+		support.MarkAssetMonitored(e.Session, e.Entity, c.source)
+		support.MarkAssetMonitored(e.Session, fq, c.source)
 	}
 
 	// the hosts in scope the crawl found linked, one hop, so an origin
 	// whose web service was found before the crawler ran is read too
-	found := c.crawl(e, host)
 	followed := 0
 	for _, h := range found {
 		if followed >= c.rules.MaxFollowedHosts || e.Session.Ctx().Err() != nil {
 			break
 		}
-		if c.webFilesRead(e, h) && c.claim(e, h, since) {
-			c.crawl(e, h)
+		if !c.webFilesRead(e, h) {
+			continue
+		}
+		if hfq := c.due(e, h, since); hfq != nil && c.begin(e, h) {
+			if ok, _ := c.crawl(e, h); ok {
+				support.MarkAssetMonitored(e.Session, hfq, c.source)
+			}
+			c.end(e, h)
 			followed++
 		}
 	}
 	return nil
+}
+
+// begin claims host for one crawl at a time in the session, reporting false
+// when it is already being crawled; end releases it.
+func (c *plugin) begin(e *et.Event, host string) bool {
+	key := e.Session.ID().String() + "|" + host
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if c.active[key] {
+		return false
+	}
+	c.active[key] = true
+	return true
+}
+
+func (c *plugin) end(e *et.Event, host string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	delete(c.active, e.Session.ID().String()+"|"+host)
 }
 
 // webFilesSource is the web files' Robots-Sitemaps plugin, which reads a
@@ -137,24 +179,20 @@ func (c *plugin) webFilesRead(e *et.Event, host string) bool {
 // httpsPort is the port of a host's default HTTPS origin.
 const httpsPort = 443
 
-// claim reports whether host may be crawled now: it was not crawled within
-// the TTL, by its Service's event or as a host another crawl found. It marks
-// the host's FQDN crawled.
-func (c *plugin) claim(e *et.Event, host string, since time.Time) bool {
+// due returns host's FQDN when the host was not crawled within the TTL, by
+// its Service's event or as a host another crawl found, or nil.
+func (c *plugin) due(e *et.Event, host string, since time.Time) *dbt.Entity {
 	ent, err := e.Session.DB().CreateAsset(e.Session.Ctx(), &oamdns.FQDN{Name: host})
-	if err != nil || ent == nil {
-		return false
+	if err != nil || ent == nil || support.AssetMonitoredWithinTTL(e.Session, ent, c.source, since) {
+		return nil
 	}
-	if support.AssetMonitoredWithinTTL(e.Session, ent, c.source, since) {
-		return false
-	}
-	support.MarkAssetMonitored(e.Session, ent, c.source)
-	return true
+	return ent
 }
 
-// crawl crawls host's default HTTPS origin and returns the other hosts in
-// scope its pages link to, in name order.
-func (c *plugin) crawl(e *et.Event, host string) []string {
+// crawl crawls host's default HTTPS origin and returns whether the host
+// answered anything (robots.txt or a page) and the other hosts in scope its
+// pages link to, in name order.
+func (c *plugin) crawl(e *et.Event, host string) (bool, []string) {
 	budget := time.Duration(c.rules.MaxSeconds) * time.Second
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), budget+time.Minute)
 	defer cancel()
@@ -194,8 +232,9 @@ func (c *plugin) crawl(e *et.Event, host string) []string {
 	}, func(p Page) error { s.page(ctx, p); return nil })
 	s.dispatch()
 
+	answered := s.answers > 0
 	attrs := []any{"host", host, "robots", answer, "pages", s.pages, "links", s.links, "scripts", s.scripts,
-		"sitemap_seeds", len(sitemap)}
+		"sitemap_seeds", len(sitemap), "answered", answered}
 	if failed > 0 {
 		attrs = append(attrs, "failed", failed, "last_error", lastErr.Error())
 	}
@@ -204,7 +243,7 @@ func (c *plugin) crawl(e *et.Event, host string) []string {
 	}
 	attrs = append(attrs, slog.Group("plugin", "name", c.name, "handler", c.name+"-Handler"))
 	e.Session.Log().Info("site crawled", attrs...)
-	return s.found()
+	return answered, s.found()
 }
 
 // skips reports whether a path is not fetched as a page: a static file (the
