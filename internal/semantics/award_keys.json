@@ -1,0 +1,18 @@
+{
+  "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
+  "_about": "How the funding lens recognizes one award stored by several sources. Each pattern matches a FundsTransfer's unique_id and captures the award number (the key group), which is compared in upper case with everything but letters and digits removed. USAspending's IDs carry the award's FAIN (assistance) or PIID (contracts); NSF's the award number, which is the FAIN; NIH's the full project number, whose core (activity code, institute code and serial number, without the application type digit before it or the budget year and supplement after it) is the FAIN; SBIR's the contract number, the PIID. Records whose keys match are one award. A pattern marked whole is a record of the whole award (USAspending's obligation total): when one is present, the others are listed as its parts and not added to the total. Without one, the matching records are separate obligations (NIH's budget years) and are all counted.",
+  "patterns": [
+    {"source": "USAspending assistance", "pattern": "^ASST_(?:NON|AGG)_(?P<key>.+)_[0-9]{3}$", "whole": true},
+    {"source": "USAspending contracts", "pattern": "^CONT_(?:AWD|IDV)_(?P<key>[^_]+)_", "whole": true},
+    {"source": "USAspending by award ID", "pattern": "^usaspending:(?P<key>.+)$", "whole": true},
+    {"source": "NSF", "pattern": "^nsf:(?P<key>[0-9]+)$"},
+    {"source": "NIH RePORTER", "pattern": "^nih:[0-9]?(?P<key>[A-Z][A-Z0-9]{2}[A-Z]{2}[0-9]{6})"},
+    {"source": "SBIR", "pattern": "^sbir:(?P<key>[A-Za-z0-9-]{6,})$"}
+  ],
+  "sources": [
+    "https://api.usaspending.gov/docs/endpoints",
+    "https://www.usaspending.gov/data/Federal-Spending-Guide.pdf",
+    "https://www.era.nih.gov/files/Deciphering_NIH_Application.pdf",
+    "https://www.research.gov/common/webapi/awardapisearch-v1.htm"
+  ]
+}

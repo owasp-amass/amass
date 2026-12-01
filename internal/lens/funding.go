@@ -42,6 +42,9 @@ type FundingRound struct {
 	Currency  string   `json:"currency,omitempty"`
 	Date      string   `json:"date,omitempty"`
 	Investors []string `json:"investors,omitempty"`
+	// Parts are other sources' records of the same award (mergeAwards),
+	// not counted again.
+	Parts []string `json:"parts,omitempty"`
 }
 
 // FundingReport is the result of the funding lens.
@@ -95,6 +98,7 @@ func FindFunding(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog,
 		out.Investors = append(out.Investors, name)
 	}
 	sort.Strings(out.Investors)
+	out.Rounds = mergeAwards(out.Rounds)
 	sort.Slice(out.Rounds, func(i, j int) bool {
 		if out.Rounds[i].Date != out.Rounds[j].Date {
 			return out.Rounds[i].Date > out.Rounds[j].Date // most recent first
@@ -265,6 +269,9 @@ func (r FundingReport) Text() string {
 		}
 		if len(rd.Investors) > 0 {
 			fmt.Fprintf(&b, " — investors: %s", strings.Join(rd.Investors, ", "))
+		}
+		if len(rd.Parts) > 0 {
+			fmt.Fprintf(&b, " (also stored as %s)", strings.Join(rd.Parts, ", "))
 		}
 		b.WriteString("\n")
 	}
