@@ -70,10 +70,12 @@ func (r *robots) Start(reg et.Registry) error {
 func (r *robots) Stop() { r.log.Info("Plugin stopped") }
 
 func (r *robots) check(e *et.Event) error {
-	host, err := support.WebHostToProbe(e, oam.URL, r.source, r.name)
+	host, err := support.WebHostToCheck(e, oam.URL, r.source, r.name)
 	if err != nil || host == "" {
 		return err
 	}
+	ck := support.NewWebCheck(e, r.source)
+	defer ck.Done()
 
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 5*time.Minute)
 	defer cancel()
@@ -81,8 +83,9 @@ func (r *robots) check(e *et.Event) error {
 	origin := "https://" + host
 	var parent *dbt.Entity
 	var maps []string
-	if body, err := support.ProbeBody(e, host, origin+r.catalog.Robots.Path,
-		r.catalog.Robots.MaxBytes); err == nil {
+	body, err := support.ProbeBody(e, host, origin+r.catalog.Robots.Path, r.catalog.Robots.MaxBytes)
+	ck.Saw(err)
+	if err == nil {
 		f := parseRobots(string(body), r.catalog.Robots.MaxDisallowed, r.catalog.Sitemaps.MaxSitemaps)
 		parent = r.storeRobots(ctx, e, host, origin, f)
 		maps = f.sitemaps
@@ -91,7 +94,8 @@ func (r *robots) check(e *et.Event) error {
 		maps = []string{origin + r.catalog.Sitemaps.DefaultPath}
 	}
 
-	w := &sitemapWalk{r: r, e: e, ctx: ctx, budget: r.catalog.Sitemaps.MaxPages, hosts: map[string]*dbt.Entity{}}
+	w := &sitemapWalk{r: r, e: e, ck: ck, ctx: ctx, budget: r.catalog.Sitemaps.MaxPages,
+		hosts: map[string]*dbt.Entity{}}
 	for _, loc := range maps {
 		w.read(parent, loc, 0)
 	}
@@ -118,6 +122,7 @@ func (r *robots) storeRobots(ctx context.Context, e *et.Event, host, origin stri
 type sitemapWalk struct {
 	r      *robots
 	e      *et.Event
+	ck     *support.WebCheck
 	ctx    context.Context
 	budget int
 	hosts  map[string]*dbt.Entity // in-scope page hosts to dispatch
@@ -145,6 +150,7 @@ func (w *sitemapWalk) read(parent *dbt.Entity, loc string, depth int) {
 
 	c := w.r.catalog.Sitemaps
 	body, err := support.ProbeBody(w.e, host, loc, c.MaxBytes)
+	w.ck.Saw(err)
 	if err != nil {
 		return
 	}

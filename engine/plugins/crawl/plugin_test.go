@@ -471,3 +471,41 @@ func TestCrawlerRetriesAHostThatDidNotAnswer(t *testing.T) {
 		t.Errorf("crawled again within the TTL: %v", err)
 	}
 }
+
+// A host whose home page is a site already crawled in the session (a
+// catch-all virtual host) is read no further, and its home page names the
+// first host's.
+func TestCrawlerSkipsACatchAllHost(t *testing.T) {
+	c := newTestCrawler(t)
+	c.rules.MaxFollowedHosts = 0
+	sess, d, e := webEvent(t)
+	for _, host := range []string{"www.example.com", "alias.example.com"} {
+		sess.Web().Handle("GET "+host+"/{$}", func(rw http.ResponseWriter, _ *http.Request) {
+			rw.Header().Set("Content-Type", "text/html")
+			_, _ = io.WriteString(rw, `<title>Admissions</title><a href="https://`+host+`/apply">Apply</a>`)
+		})
+		sess.Web().Handle("GET "+host+"/apply", func(rw http.ResponseWriter, _ *http.Request) {
+			rw.Header().Set("Content-Type", "text/html")
+			_, _ = io.WriteString(rw, `<title>Apply</title>`)
+		})
+	}
+	if err := c.check(e); err != nil {
+		t.Fatal(err)
+	}
+
+	alias := support.ServiceWithIdentifier("alias.example.com", "tcp", 443)
+	alias.Type = "web-service"
+	if err := c.check(&et.Event{Entity: sess.Asset(t, alias), Session: sess, Dispatcher: d}); err != nil {
+		t.Fatal(err)
+	}
+	reqs := sess.Web().Requests()
+	if !slices.Contains(reqs, "GET www.example.com/apply") || !slices.Contains(reqs, "GET alias.example.com/") ||
+		slices.Contains(reqs, "GET alias.example.com/apply") {
+		t.Errorf("requests = %v", reqs)
+	}
+	tags, _ := sess.DB().FindEntityTags(context.Background(), urlEntity(t, sess, "https://alias.example.com/"),
+		time.Time{}, semantics.SameSiteProperty)
+	if len(tags) != 1 || tags[0].Property.(*oamgen.SimpleProperty).PropertyValue != "https://www.example.com/" {
+		t.Errorf("same_site_as tags = %v", tags)
+	}
+}

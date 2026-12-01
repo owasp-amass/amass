@@ -67,13 +67,15 @@ func (a *appAssociation) Start(r et.Registry) error {
 func (a *appAssociation) Stop() { a.log.Info("Plugin stopped") }
 
 func (a *appAssociation) check(e *et.Event) error {
-	host, err := support.WebHostToProbe(e, oam.Identifier, a.source, a.name)
+	host, err := support.WebHostToCheck(e, oam.Identifier, a.source, a.name)
 	if err != nil || host == "" {
 		return err
 	}
+	ck := support.NewWebCheck(e, a.source)
+	defer ck.Done()
 
-	a.read(e, host, a.catalog.AndroidPaths, parseAssetLinks)
-	a.read(e, host, a.catalog.ApplePaths, parseAppleAssociation)
+	a.read(e, ck, host, a.catalog.AndroidPaths, parseAssetLinks)
+	a.read(e, ck, host, a.catalog.ApplePaths, parseAppleAssociation)
 	return nil
 }
 
@@ -85,10 +87,12 @@ type appFile struct {
 }
 
 // read stores what the first of paths that declares anything declares.
-func (a *appAssociation) read(e *et.Event, host string, paths []string, parse func([]byte, int) appFile) {
+func (a *appAssociation) read(e *et.Event, ck *support.WebCheck, host string, paths []string,
+	parse func([]byte, int) appFile) {
 	for _, p := range paths {
 		raw := "https://" + host + p
 		body, err := support.ProbeBody(e, host, raw, a.catalog.MaxBytes)
+		ck.Saw(err)
 		if err != nil {
 			continue
 		}

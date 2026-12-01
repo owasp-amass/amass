@@ -68,10 +68,12 @@ func (m *manifest) Start(r et.Registry) error {
 func (m *manifest) Stop() { m.log.Info("Plugin stopped") }
 
 func (m *manifest) check(e *et.Event) error {
-	host, err := support.WebHostToProbe(e, oam.URL, m.source, m.name)
+	host, err := support.WebHostToCheck(e, oam.URL, m.source, m.name)
 	if err != nil || host == "" {
 		return err
 	}
+	ck := support.NewWebCheck(e, m.source)
+	defer ck.Done()
 
 	origin := "https://" + host
 	var candidates []string
@@ -88,6 +90,7 @@ func (m *manifest) check(e *et.Event) error {
 
 	for _, raw := range candidates {
 		body, err := support.ProbeBody(e, host, raw, m.catalog.MaxBytes)
+		ck.Saw(err)
 		if err != nil {
 			continue
 		}

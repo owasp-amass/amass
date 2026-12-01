@@ -61,10 +61,16 @@ the same interface.
   (documents.json types) are not fetched; documents are left to the Documents
   plugin.
 
+- Catch-all virtual hosts: a host whose home page body, with its own name
+  left out, hashes the same as a host already crawled in the session stops
+  after its home page (`sameSite`; `same_site_as` in the log).
+
 ## What is stored
 
 - A page answered 200: `URL --domain--> FQDN`, `URL --file--> File{url, name,
   type, size}` and a `title` property on the File.
+- A catch-all host's home page URL: a `same_site_as` property naming the first
+  host's home page URL.
 - Each link and script: `File --contains--> URL`. A page's first
   `max_page_links` links and scripts are read and all followed on the origin;
   `max_links` of them are stored, the first link to each other host first,

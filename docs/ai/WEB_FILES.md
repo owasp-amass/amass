@@ -7,11 +7,15 @@ plugin (`Robots-Sitemaps`, `App-Association`, `Cross-Domain-Policy`,
 Service events at position 41 (the Probe phase); the catalog is
 `internal/semantics/web_files.json` (`semantics.WebFilesCatalog`).
 
-- **Trigger (`support.WebHostToProbe`):** active mode only; a Service whose ID
+- **Trigger (`support.WebHostToCheck`):** active mode only; a Service whose ID
   (`support.ServiceAddress`, `<address>:tcp:443-<hash>`) names a host name,
   not an address, on port 443, whose standing is in scope or admitted
   (`support.HostInScope`). Each plugin marks the Service checked under its
-  own source (TTL Service → URL, Identifier or FQDN).
+  own source (TTL Service → URL, Identifier or FQDN) when it returns, and only
+  once one of its requests got an answer, a 200 or not (`support.WebCheck`,
+  `support.Answered`); a host that could not be reached is read again by the
+  next event or run. Robots-Sitemaps' mark therefore means its sitemaps are
+  stored.
 - **Requests (`support.ProbeBody`):** the probe client, paced per host with
   `support.PaceProbe`, under the session's network semaphore, counted by
   `support.RecordProbe`; only 200 answers within the section's `max_bytes`.

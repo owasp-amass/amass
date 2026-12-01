@@ -197,6 +197,15 @@ func TestFindWebThirdPartyScripts(t *testing.T) {
 	link("f-home", "contains", "s-own")
 	link("f-about", "contains", "s-cdn")
 	link("f-about", "contains", "s-tag")
+	// www is an alias into a CDN's name; its pages are still read
+	add("edge.cdnfront.net", "FQDN", map[string]any{"name": "edge.cdnfront.net"})
+	g.Links = append(g.Links, graph.Relation{ID: "www-cname", FromID: "www.owasp.org", ToID: "edge.cdnfront.net",
+		Label: "dns_record", Type: "BasicDNSRelation", Content: map[string]any{"header": map[string]any{"rr_type": 5}}})
+	add("u-www-page", "URL", map[string]any{"url": "https://www.owasp.org/", "host": "www.owasp.org", "scheme": "https"})
+	add("f-www-page", "File", map[string]any{"url": "https://www.owasp.org/", "type": "text/html"})
+	link("u-www-page", "domain", "www.owasp.org")
+	link("u-www-page", "file", "f-www-page")
+	link("f-www-page", "contains", "s-cdn")
 
 	r, err := FindWeb(context.Background(), g, graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog},
 		g.Assets["owasp.org"], LensLimits{})
@@ -207,12 +216,12 @@ func TestFindWebThirdPartyScripts(t *testing.T) {
 		t.Fatalf("scripts = %+v", r.Scripts)
 	}
 	s := r.Scripts[0]
-	if s.Domain != "vendorcdn.net" || s.Pages != 2 || !s.Plaintext ||
+	if s.Domain != "vendorcdn.net" || s.Pages != 3 || !s.Plaintext ||
 		!slices.Equal(s.Hosts, []string{"cdn.vendorcdn.net", "tags.vendorcdn.net"}) ||
-		!slices.Equal(s.Sites, []string{"owasp.org"}) {
+		!slices.Equal(s.Sites, []string{"owasp.org", "www.owasp.org"}) {
 		t.Errorf("source = %+v", s)
 	}
-	if text := r.Text(); !strings.Contains(text, "vendorcdn.net: 2 page(s) on owasp.org") ||
+	if text := r.Text(); !strings.Contains(text, "vendorcdn.net: 3 page(s) on owasp.org, www.owasp.org") ||
 		!strings.Contains(text, "loaded over plain HTTP") {
 		t.Errorf("report:\n%s", text)
 	}

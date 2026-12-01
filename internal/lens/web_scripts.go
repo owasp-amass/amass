@@ -39,9 +39,11 @@ type WebScriptSource struct {
 // thirdPartyScripts reads the scripts the crawled pages of the subject's own
 // hosts load (URL --file--> File --contains--> File of the crawler's script
 // type) and groups those served from outside registered domains by domain,
-// most pages first. A host that is an alias of a SaaS platform's name serves
-// the platform's pages and is skipped. It makes no requests, and brings no
-// script host into the footprint.
+// most pages first. A host that is an alias into another registered domain
+// (a CDN or web firewall in front of the site, such as www CNAMEd to the
+// CDN's name) is read like any other: the scripts its pages load are the
+// site's dependencies whoever serves them. It makes no requests, and brings
+// no script host into the footprint.
 func thirdPartyScripts(ctx context.Context, g graph.Graph, s *scope) []WebScriptSource {
 	scriptType := semantics.Crawler().ScriptType
 	sources := map[string]*WebScriptSource{}
@@ -49,7 +51,7 @@ func thirdPartyScripts(ctx context.Context, g graph.Graph, s *scope) []WebScript
 
 	for _, id := range s.order {
 		host := s.owned[id]
-		if host.Type != "FQDN" || aliasTarget(ctx, g, host) != "" {
+		if host.Type != "FQDN" {
 			continue
 		}
 		site := graph.FQDNName(host)

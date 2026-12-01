@@ -68,14 +68,17 @@ func (x *exposureChecks) check(e *et.Event) error {
 	if !e.Session.Config().ExposureChecks() {
 		return nil
 	}
-	host, err := support.WebHostToProbe(e, oam.URL, x.source, x.name)
+	host, err := support.WebHostToCheck(e, oam.URL, x.source, x.name)
 	if err != nil || host == "" {
 		return err
 	}
+	ck := support.NewWebCheck(e, x.source)
+	defer ck.Done()
 
 	for _, ch := range x.catalog.Checks {
 		raw := "https://" + host + ch.Path
 		body, err := support.ProbeBody(e, host, raw, x.catalog.MaxBytes)
+		ck.Saw(err)
 		if err != nil || !ch.Matches(body) {
 			continue
 		}

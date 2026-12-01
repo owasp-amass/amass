@@ -63,13 +63,16 @@ func (h *humans) Start(r et.Registry) error {
 func (h *humans) Stop() { h.log.Info("Plugin stopped") }
 
 func (h *humans) check(e *et.Event) error {
-	host, err := support.WebHostToProbe(e, oam.ContactRecord, h.source, h.name)
+	host, err := support.WebHostToCheck(e, oam.ContactRecord, h.source, h.name)
 	if err != nil || host == "" {
 		return err
 	}
+	ck := support.NewWebCheck(e, h.source)
+	defer ck.Done()
 
 	raw := "https://" + host + h.catalog.Path
 	body, err := support.ProbeBody(e, host, raw, h.catalog.MaxBytes)
+	ck.Saw(err)
 	if err != nil {
 		return nil
 	}

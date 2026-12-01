@@ -62,14 +62,17 @@ func (m *matrix) Start(r et.Registry) error {
 func (m *matrix) Stop() { m.log.Info("Plugin stopped") }
 
 func (m *matrix) check(e *et.Event) error {
-	host, err := support.WebHostToProbe(e, oam.FQDN, m.source, m.name)
+	host, err := support.WebHostToCheck(e, oam.FQDN, m.source, m.name)
 	if err != nil || host == "" {
 		return err
 	}
+	ck := support.NewWebCheck(e, m.source)
+	defer ck.Done()
 
 	for _, p := range []string{m.catalog.ServerPath, m.catalog.ClientPath} {
 		raw := "https://" + host + p
 		body, err := support.ProbeBody(e, host, raw, m.catalog.MaxBytes)
+		ck.Saw(err)
 		if err != nil {
 			continue
 		}

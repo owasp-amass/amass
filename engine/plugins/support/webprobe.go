@@ -6,6 +6,7 @@ package support
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -124,12 +125,47 @@ func ProbeBody(e *et.Event, host, u string, maxBytes int) ([]byte, error) {
 		return nil, err
 	}
 	if resp == nil || resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%s: unexpected answer", u)
+		return nil, fmt.Errorf("%s: unexpected answer: %w", u, ErrProbeAnswered)
 	}
 	if maxBytes > 0 && len(resp.Body) > maxBytes {
-		return nil, fmt.Errorf("%s: answer larger than %d bytes", u, maxBytes)
+		return nil, fmt.Errorf("%s: answer larger than %d bytes: %w", u, maxBytes, ErrProbeAnswered)
 	}
 	return []byte(resp.Body), nil
+}
+
+// ErrProbeAnswered is wrapped in a ProbeBody error when the host answered,
+// but not with the file (a status other than 200, or an answer too large).
+var ErrProbeAnswered = errors.New("the host answered")
+
+// Answered reports whether a ProbeBody call got an answer from the host,
+// the file or not.
+func Answered(err error) bool { return err == nil || errors.Is(err, ErrProbeAnswered) }
+
+// WebCheck marks a web Service checked (MarkAssetMonitored) when Done is
+// called, but only once a probe of its host answered (Saw), so a host that
+// could not be reached is checked again before the TTL ends. It pairs with
+// WebHostToCheck.
+type WebCheck struct {
+	e        *et.Event
+	src      *et.Source
+	answered bool
+}
+
+// NewWebCheck returns the check of the Service of e by src.
+func NewWebCheck(e *et.Event, src *et.Source) *WebCheck { return &WebCheck{e: e, src: src} }
+
+// Saw records a ProbeBody result.
+func (c *WebCheck) Saw(err error) {
+	if Answered(err) {
+		c.answered = true
+	}
+}
+
+// Done marks the Service checked when a probe answered.
+func (c *WebCheck) Done() {
+	if c.answered {
+		MarkAssetMonitored(c.e.Session, c.e.Entity, c.src)
+	}
 }
 
 // StoreHostFile records the URL of a file read from a host, linked to the

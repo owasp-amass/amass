@@ -66,14 +66,17 @@ func (c *crossDomain) Start(r et.Registry) error {
 func (c *crossDomain) Stop() { c.log.Info("Plugin stopped") }
 
 func (c *crossDomain) check(e *et.Event) error {
-	host, err := support.WebHostToProbe(e, oam.FQDN, c.source, c.name)
+	host, err := support.WebHostToCheck(e, oam.FQDN, c.source, c.name)
 	if err != nil || host == "" {
 		return err
 	}
+	ck := support.NewWebCheck(e, c.source)
+	defer ck.Done()
 
 	for _, p := range c.catalog.Paths {
 		raw := "https://" + host + p
 		body, err := support.ProbeBody(e, host, raw, c.catalog.MaxBytes)
+		ck.Saw(err)
 		if err != nil {
 			continue
 		}

@@ -5,7 +5,11 @@
 package crawl
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -37,13 +41,17 @@ type plugin struct {
 	volatile map[string]bool // response headers not stored, in lower case
 
 	mu     sync.Mutex
-	active map[string]bool // the hosts being crawled, by session
+	active map[string]bool   // the hosts being crawled, by session
+	sites  map[string]string // the first host whose home page had a fingerprint, by session
 }
+
+// errSameSite stops a crawl whose home page is a site already crawled.
+var errSameSite = errors.New("the home page is a site already crawled")
 
 // NewCrawler returns the web crawler plugin.
 func NewCrawler() et.Plugin {
 	return &plugin{name: "Crawler", source: &et.Source{Name: "Crawler", Confidence: 90},
-		active: map[string]bool{}}
+		active: map[string]bool{}, sites: map[string]string{}}
 }
 
 func (c *plugin) Name() string { return c.name }
@@ -179,6 +187,24 @@ func (c *plugin) webFilesRead(e *et.Event, host string) bool {
 // httpsPort is the port of a host's default HTTPS origin.
 const httpsPort = 443
 
+// sameSite returns the host crawled earlier in the session whose home page
+// had the same body as host's, with each host's own name left out (so links
+// to itself do not tell two copies of a site apart), or "" after recording
+// host's as the first.
+func (c *plugin) sameSite(e *et.Event, host string, body []byte) string {
+	sum := sha256.Sum256(bytes.ReplaceAll(bytes.ToLower(body), []byte(strings.ToLower(host)), nil))
+	key := e.Session.ID().String() + "|" + hex.EncodeToString(sum[:])
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if first, ok := c.sites[key]; ok && first != host {
+		return first
+	}
+	c.sites[key] = host
+	return ""
+}
+
 // due returns host's FQDN when the host was not crawled within the TTL, by
 // its Service's event or as a host another crawl found, or nil.
 func (c *plugin) due(e *et.Event, host string, since time.Time) *dbt.Entity {
@@ -222,6 +248,7 @@ func (c *plugin) crawl(e *et.Event, host string) (bool, []string) {
 	var crawler Crawler = &builtin{fetch: counted, reads: c.rules.ReadsPage, skips: skips,
 		maxLinks: c.rules.MaxPageLinks}
 	sitemap := c.sitemapSeeds(ctx, e, host)
+	var sameAs string
 	err := crawler.Crawl(ctx, Request{
 		Seeds:    append([]string{origin + "/"}, sitemap...),
 		Follow:   follow,
@@ -229,12 +256,30 @@ func (c *plugin) crawl(e *et.Event, host string) (bool, []string) {
 		MaxDepth: c.rules.MaxDepth,
 		MaxBytes: c.rules.MaxBytes,
 		Deadline: time.Now().Add(budget),
-	}, func(p Page) error { s.page(ctx, p); return nil })
+	}, func(p Page) error {
+		s.page(ctx, p)
+		// a host that serves a site already crawled in the session (a
+		// catch-all virtual host) is read no further than its home page
+		if p.URL == origin+"/" && p.Status == http.StatusOK && len(p.Body) > 0 {
+			if first := c.sameSite(e, host, p.Body); first != "" {
+				sameAs = first
+				s.sameSite(ctx, p.URL, "https://"+first+"/")
+				return errSameSite
+			}
+		}
+		return nil
+	})
+	if errors.Is(err, errSameSite) {
+		err = nil
+	}
 	s.dispatch()
 
 	answered := s.answers > 0
 	attrs := []any{"host", host, "robots", answer, "pages", s.pages, "links", s.links, "scripts", s.scripts,
 		"sitemap_seeds", len(sitemap), "answered", answered}
+	if sameAs != "" {
+		attrs = append(attrs, "same_site_as", sameAs)
+	}
 	if failed > 0 {
 		attrs = append(attrs, "failed", failed, "last_error", lastErr.Error())
 	}

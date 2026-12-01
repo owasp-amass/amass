@@ -62,13 +62,16 @@ func (n *nodeInfo) Start(r et.Registry) error {
 func (n *nodeInfo) Stop() { n.log.Info("Plugin stopped") }
 
 func (n *nodeInfo) check(e *et.Event) error {
-	host, err := support.WebHostToProbe(e, oam.Identifier, n.source, n.name)
+	host, err := support.WebHostToCheck(e, oam.Identifier, n.source, n.name)
 	if err != nil || host == "" {
 		return err
 	}
+	ck := support.NewWebCheck(e, n.source)
+	defer ck.Done()
 
 	origin := "https://" + host
 	body, err := support.ProbeBody(e, host, origin+n.catalog.Path, n.catalog.MaxBytes)
+	ck.Saw(err)
 	if err != nil {
 		return nil
 	}
@@ -77,6 +80,7 @@ func (n *nodeInfo) check(e *et.Event) error {
 		return nil
 	}
 	body, err = support.ProbeBody(e, host, doc, n.catalog.MaxBytes)
+	ck.Saw(err)
 	if err != nil {
 		return nil
 	}

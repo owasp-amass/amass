@@ -21,6 +21,11 @@ var crawlerJSON []byte
 // that asks for a password.
 const LoginFormProperty = "login_form"
 
+// SameSiteProperty on a crawled home page's URL holds the home page URL of
+// the host crawled earlier whose home page had the same body: a catch-all
+// virtual host serving that host's site, which is read no further.
+const SameSiteProperty = "same_site_as"
+
 // CrawlerRules are the built-in web crawler's limits. Loaded from
 // crawler.json; see that file's _about.
 type CrawlerRules struct {

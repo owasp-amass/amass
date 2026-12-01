@@ -116,6 +116,16 @@ func (s *store) script(ctx context.Context, fent *dbt.Entity, raw string) {
 	s.hosts[host] = support.LinkAsset(ctx, sess, fent, "contains", &oamdns.FQDN{Name: host}, src)
 }
 
+// sameSite records that the page at raw is the same site as the page at
+// first (a catch-all virtual host serving another host's site), as a
+// same_site_as property on raw's URL.
+func (s *store) sameSite(ctx context.Context, raw, first string) {
+	if ent := support.StoreHostFile(ctx, s.e.Session, raw, s.host, s.p.source); ent != nil {
+		_, _ = s.e.Session.DB().CreateEntityProperty(ctx, ent, &oamgen.SimpleProperty{
+			PropertyName: semantics.SameSiteProperty, PropertyValue: first})
+	}
+}
+
 // response stores an answer's status and kept headers on its URL, linked to
 // host, and returns the URL's entity, or nil when it was not stored.
 func (s *store) response(ctx context.Context, raw, host string, status int, header map[string][]string) *dbt.Entity {

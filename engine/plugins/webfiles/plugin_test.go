@@ -296,3 +296,30 @@ func TestCrossDomain(t *testing.T) {
 		t.Errorf("dispatched = %v", got)
 	}
 }
+
+// A host that does not answer is not marked checked, so the next event reads
+// its files; one that answered is not read again within the TTL.
+func TestWebFilesRetryAHostThatDidNotAnswer(t *testing.T) {
+	sess, _, e := webEvent(t, "www.example.com")
+	r := NewRobots().(*robots)
+	r.log, r.catalog = quiet, semantics.WebFilesCatalog()
+
+	sess.Web().Down("www.example.com")
+	if err := r.check(e); err != nil {
+		t.Fatal(err)
+	}
+	sent := len(sess.Web().Requests())
+
+	sess.Web().Up("www.example.com")
+	if err := r.check(e); err != nil {
+		t.Fatal(err)
+	}
+	if len(sess.Web().Requests()) == sent {
+		t.Fatal("the host was not read again after it did not answer")
+	}
+
+	sent = len(sess.Web().Requests())
+	if err := r.check(e); err != nil || len(sess.Web().Requests()) != sent {
+		t.Errorf("read again within the TTL: %v", err)
+	}
+}
