@@ -201,6 +201,34 @@ func TestConfigBlacklistSubdomain(t *testing.T) {
 	}
 }
 
+func TestConvertPortRangeToSlice(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		want    []int
+		wantErr bool
+	}{
+		{name: "valid range", input: "80-82", want: []int{80, 81, 82}},
+		{name: "single port range", input: "443-443", want: []int{443}},
+		{name: "reversed range", input: "90-80", wantErr: true},
+		{name: "port above 65535", input: "65530-70000", wantErr: true},
+		{name: "port zero", input: "0-10", wantErr: true},
+		{name: "not numbers", input: "a-b", wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := convertPortRangeToSlice(tt.input)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("convertPortRangeToSlice(%q) error = %v, wantErr %v", tt.input, err, tt.wantErr)
+			}
+			if !tt.wantErr && !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("convertPortRangeToSlice(%q) = %v, want %v", tt.input, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestLoadScopeSettings(t *testing.T) {
 	type args struct {
 		cfg []byte

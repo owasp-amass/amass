@@ -145,6 +145,13 @@ func convertPortRangeToSlice(portRange string) ([]int, error) {
 		return nil, fmt.Errorf("invalid end port: %v", err)
 	}
 
+	if start < 1 || end > 65535 {
+		return nil, fmt.Errorf("port range %d-%d is outside 1-65535", start, end)
+	}
+	if start > end {
+		return nil, fmt.Errorf("port range %d-%d starts after it ends", start, end)
+	}
+
 	for i := start; i <= end; i++ {
 		ports = append(ports, i)
 	}
