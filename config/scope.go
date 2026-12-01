@@ -102,6 +102,9 @@ func (s *Scope) parsePorts() error {
 	for _, port := range s.PortsRaw {
 		switch p := port.(type) {
 		case int: // If it's an integer, just append
+			if err := checkPortRange(p); err != nil {
+				return err
+			}
 			s.Ports = append(s.Ports, p)
 		case string: // If it's a string, check if it's a range or a single port
 			if strings.Contains(p, "-") {
@@ -117,6 +120,9 @@ func (s *Scope) parsePorts() error {
 				if err != nil {
 					return fmt.Errorf("invalid port string: %v", err)
 				}
+				if err := checkPortRange(portNum); err != nil {
+					return err
+				}
 				s.Ports = append(s.Ports, portNum)
 			}
 		default:
@@ -124,6 +130,13 @@ func (s *Scope) parsePorts() error {
 		}
 	}
 
+	return nil
+}
+
+func checkPortRange(port int) error {
+	if port < 1 || port > 65535 {
+		return fmt.Errorf("port %d is outside 1-65535", port)
+	}
 	return nil
 }
 
