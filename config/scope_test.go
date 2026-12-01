@@ -364,3 +364,47 @@ scope:
 		})
 	}
 }
+
+func TestParsePortsRejectsOutOfRangeSinglePorts(t *testing.T) {
+	tests := []struct {
+		name  string
+		ports []interface{}
+		want  []int
+	}{
+		{name: "valid int ports", ports: []interface{}{80, 443, 1, 65535}, want: []int{80, 443, 1, 65535}},
+		{name: "valid string ports", ports: []interface{}{"80", "443"}, want: []int{80, 443}},
+		{name: "int port above 65535", ports: []interface{}{65536}, want: nil},
+		{name: "int port zero", ports: []interface{}{0}, want: nil},
+		{name: "int port negative", ports: []interface{}{-5}, want: nil},
+		{name: "int port 99999", ports: []interface{}{99999}, want: nil},
+		{name: "string port above 65535", ports: []interface{}{"99999"}, want: nil},
+		{name: "string port zero", ports: []interface{}{"0"}, want: nil},
+		{name: "string port not a number", ports: []interface{}{"abc"}, want: nil},
+		{name: "valid ports before invalid one", ports: []interface{}{80, "443", 70000}, want: nil},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := &Scope{PortsRaw: tt.ports}
+			err := s.parsePorts()
+			if tt.want == nil {
+				if err == nil {
+					t.Errorf("parsePorts() accepted %v as %v, expected an error", tt.ports, s.Ports)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("parsePorts() rejected valid ports %v: %v", tt.ports, err)
+			}
+			if len(s.Ports) != len(tt.want) {
+				t.Fatalf("parsePorts() got %v, wanted %v", s.Ports, tt.want)
+			}
+			for i, p := range tt.want {
+				if s.Ports[i] != p {
+					t.Errorf("parsePorts() got %v, wanted %v", s.Ports, tt.want)
+					break
+				}
+			}
+		})
+	}
+}
