@@ -378,6 +378,10 @@ func (p *ParseIPs) parseRange(s string) error {
 		}
 		return p.appendIPs([]net.IP{ip})
 	}
+
+	if len(twoIPs) != 2 {
+		return fmt.Errorf("%s is not a valid IP range", s)
+	}
 	start := net.ParseIP(twoIPs[0])
 	end := net.ParseIP(twoIPs[1])
 	if end == nil {
