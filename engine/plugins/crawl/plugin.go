@@ -6,6 +6,7 @@ package crawl
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -19,6 +20,7 @@ import (
 	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 	oam "github.com/owasp-amass/open-asset-model"
+	oamdns "github.com/owasp-amass/open-asset-model/dns"
 )
 
 // plugin crawls each live web host in scope in active mode, from the
@@ -67,21 +69,62 @@ func (c *plugin) check(e *et.Event) error {
 	if err != nil || host == "" {
 		return err
 	}
+	since, err := support.TTLStartTime(e.Session.Config(), string(oam.Service), string(oam.File), c.name)
+	if err != nil {
+		return err
+	}
+	if !c.claim(e, host, since) {
+		return nil
+	}
 
+	// the hosts in scope the crawl found linked, one hop, so an origin
+	// whose web service was found before the crawler ran is read too
+	found := c.crawl(e, host)
+	followed := 0
+	for _, h := range found {
+		if followed >= c.rules.MaxFollowedHosts || e.Session.Ctx().Err() != nil {
+			break
+		}
+		if c.claim(e, h, since) {
+			c.crawl(e, h)
+			followed++
+		}
+	}
+	return nil
+}
+
+// claim reports whether host may be crawled now: it was not crawled within
+// the TTL, by its Service's event or as a host another crawl found. It marks
+// the host's FQDN crawled.
+func (c *plugin) claim(e *et.Event, host string, since time.Time) bool {
+	ent, err := e.Session.DB().CreateAsset(e.Session.Ctx(), &oamdns.FQDN{Name: host})
+	if err != nil || ent == nil {
+		return false
+	}
+	if support.AssetMonitoredWithinTTL(e.Session, ent, c.source, since) {
+		return false
+	}
+	support.MarkAssetMonitored(e.Session, ent, c.source)
+	return true
+}
+
+// crawl crawls host's default HTTPS origin and returns the other hosts in
+// scope its pages link to, in name order.
+func (c *plugin) crawl(e *et.Event, host string) []string {
 	budget := time.Duration(c.rules.MaxSeconds) * time.Second
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), budget+time.Minute)
 	defer cancel()
 
+	s := newStore(e, c, host)
 	origin := "https://" + host
-	fetch := c.fetcher(e, host)
-	robots := c.robots(ctx, fetch, origin)
+	robots, answer := c.robots(ctx, s, origin)
 	follow := func(u *url.URL) bool {
 		return u.Scheme == "https" && u.Host == host && robots.allows(u.RequestURI())
 	}
 
-	s := newStore(e, c, host)
-	var crawler Crawler = &builtin{fetch: fetch, reads: c.rules.ReadsPage, skips: skips, maxLinks: c.rules.MaxLinks}
-	err = crawler.Crawl(ctx, Request{
+	var crawler Crawler = &builtin{fetch: c.fetcher(e, host), reads: c.rules.ReadsPage, skips: skips,
+		maxLinks: c.rules.MaxPageLinks}
+	err := crawler.Crawl(ctx, Request{
 		Seeds:    []string{origin + "/"},
 		Follow:   follow,
 		MaxPages: c.rules.MaxPages,
@@ -90,11 +133,14 @@ func (c *plugin) check(e *et.Event) error {
 		Deadline: time.Now().Add(budget),
 	}, func(p Page) error { s.page(ctx, p); return nil })
 	s.dispatch()
-	if err == nil {
-		e.Session.Log().Info("site crawled", "host", host, "pages", s.pages, "links", s.links,
-			slog.Group("plugin", "name", c.name, "handler", c.name+"-Handler"))
+
+	attrs := []any{"host", host, "robots", answer, "pages", s.pages, "links", s.links}
+	if err != nil {
+		attrs = append(attrs, "stopped", err.Error())
 	}
-	return nil
+	attrs = append(attrs, slog.Group("plugin", "name", c.name, "handler", c.name+"-Handler"))
+	e.Session.Log().Info("site crawled", attrs...)
+	return s.found()
 }
 
 // skips reports whether a path is not fetched as a page: a static file (the
@@ -108,19 +154,48 @@ func skips(p string) bool {
 	return doc
 }
 
-// robots reads the origin's robots.txt: its rules for every crawler, none
-// when it answers 4xx, and nothing allowed when it cannot be read.
-func (c *plugin) robots(ctx context.Context, fetch Fetcher, origin string) robotsRules {
-	resp, err := fetch(ctx, origin+"/robots.txt", c.rules.MaxBytes)
-	switch {
-	case err != nil:
-		return disallowAll
-	case resp.Status == http.StatusOK:
-		return parseRobotsRules(string(resp.Body))
-	case resp.Status >= 400 && resp.Status < 500:
-		return robotsRules{}
+// robots reads the origin's robots.txt as RFC 9309 says, storing each answer:
+// its rules for every crawler when it answers 200; none when it answers 4xx,
+// redirects to a host out of scope, or redirects more than robots_redirects
+// times; and nothing allowed when it cannot be read (5xx, no answer). A
+// redirect to a host in scope is followed. It also returns the outcome, for
+// the log.
+func (c *plugin) robots(ctx context.Context, s *store, origin string) (robotsRules, string) {
+	raw := origin + "/robots.txt"
+	for hop := 0; ; hop++ {
+		u, err := url.Parse(raw)
+		if err != nil {
+			return robotsRules{}, "unavailable: bad redirect"
+		}
+		host := strings.ToLower(u.Hostname())
+		resp, err := c.fetcher(s.e, host)(ctx, raw, c.rules.MaxBytes)
+		if err != nil {
+			return disallowAll, "unreadable: " + err.Error()
+		}
+		s.response(ctx, raw, host, resp.Status, resp.Header)
+
+		switch {
+		case resp.Status == http.StatusOK:
+			return parseRobotsRules(string(resp.Body)), "rules"
+		case resp.Status >= 300 && resp.Status < 400:
+			next := resolve(u, resp.Location)
+			nu, err := url.Parse(next)
+			switch {
+			case next == "" || err != nil:
+				return robotsRules{}, fmt.Sprintf("unavailable: %d without a location", resp.Status)
+			case hop >= c.rules.RobotsRedirects:
+				return robotsRules{}, "unavailable: too many redirects"
+			case (nu.Scheme != "https" && nu.Scheme != "http") || nu.Port() != "" ||
+				!s.inScope(strings.ToLower(nu.Hostname())):
+				return robotsRules{}, "unavailable: redirects out of scope to " + next
+			}
+			raw = next
+		case resp.Status >= 400 && resp.Status < 500:
+			return robotsRules{}, fmt.Sprintf("none: %d", resp.Status)
+		default:
+			return disallowAll, fmt.Sprintf("unreadable: %d", resp.Status)
+		}
 	}
-	return disallowAll
 }
 
 // fetcher GETs URLs on host with the session's probe client, paced like the

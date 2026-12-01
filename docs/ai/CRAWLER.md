@@ -19,10 +19,20 @@ the same interface.
 ## Rules
 
 - Triggered like the web files: a Service on port 443 of an in-scope host name
-  (`support.WebHostToProbe`), TTL Service->File.
+  (`support.WebHostToProbe`), TTL Service->File. The host's FQDN is also marked
+  crawled, so each host is crawled once within the TTL.
+- After its own crawl, up to `max_followed_hosts` of the in-scope hosts the
+  crawl found linked are crawled too, one hop only. This reads an origin whose
+  Service was stored before the crawler ran and so sends no new event (a
+  www page linking to the apex, say).
 - robots.txt (`robots.go`): the `User-agent: *` groups, longest match wins,
   Allow wins a tie, `*` and `$` (RFC 9309). 4xx: no rules. 5xx or no answer:
-  nothing is fetched. Not shared with the web files' parser, which keeps every
+  nothing is fetched. A redirect is followed up to `robots_redirects` times to
+  an in-scope host; a redirect out of scope, or too many, means no rules (the
+  file is unavailable, RFC 9309 2.3.1.2). Each robots.txt answer is stored as an
+  `http_response` on its URL, and the outcome (`rules`, `none: 404`,
+  `unreadable: <error or status>`, `unavailable: ...`) is the `robots` attribute
+  of the "site crawled" log line. Not shared with the web files' parser, which keeps every
   group's Disallow paths as evidence and drops a bare `/`.
 - Fetches use the probe client without following redirects (a redirect on the
   origin is followed as a link), `support.PaceProbe`, the session's NetSem and
@@ -36,7 +46,11 @@ the same interface.
 
 - A page answered 200: `URL --domain--> FQDN`, `URL --file--> File{url, name,
   type, size}` and a `title` property on the File.
-- Each link and script: `File --contains--> URL` (at most `max_links` a page).
+- Each link and script: `File --contains--> URL`. A page's first
+  `max_page_links` links and scripts are read and all followed on the origin;
+  `max_links` of them are stored, the first link to each other host first,
+  then the origin's own, then the rest (`pickLinks`), so navigation cannot
+  crowd out the hosts a page names.
   `contains` is a mention, so no ownership passes.
 - A form with a password input: `login_form` (the form's action) on the page's
   URL.

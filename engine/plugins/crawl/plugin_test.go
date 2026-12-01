@@ -130,10 +130,11 @@ func TestCrawlerStoresPagesAndLinks(t *testing.T) {
 
 	reqs := sess.Web().Requests()
 	sort.Strings(reqs)
-	want := []string{"GET www.example.com/", "GET www.example.com/about", "GET www.example.com/about/",
-		"GET www.example.com/robots.txt"}
+	want := []string{"GET shop.example.com/", "GET shop.example.com/robots.txt", "GET www.example.com/",
+		"GET www.example.com/about", "GET www.example.com/about/", "GET www.example.com/robots.txt"}
 	if !slices.Equal(reqs, want) {
-		t.Fatalf("requests = %v, want %v (nothing disallowed, no stylesheet, no other host)", reqs, want)
+		t.Fatalf("requests = %v, want %v (nothing disallowed, no stylesheet, the other host in scope "+
+			"followed, not the partner)", reqs, want)
 	}
 
 	// the home page is a File holding its links and its title
@@ -207,10 +208,84 @@ func TestCrawlerStoresPagesAndLinks(t *testing.T) {
 		t.Errorf("dispatched %v", names)
 	}
 
-	// the service is monitored: no second crawl within the TTL
+	// the service is monitored: no second crawl within the TTL, and the
+	// followed host is not crawled again by its own service's event
 	sent := len(sess.Web().Requests())
 	if err := c.check(e); err != nil || len(sess.Web().Requests()) != sent {
 		t.Errorf("crawled again within the TTL: %v", err)
+	}
+	shop := support.ServiceWithIdentifier("shop.example.com", "tcp", 443)
+	shop.Type = "web-service"
+	se := &et.Event{Entity: sess.Asset(t, shop), Session: sess, Dispatcher: d}
+	if err := c.check(se); err != nil || len(sess.Web().Requests()) != sent {
+		t.Errorf("the followed host was crawled again within the TTL: %v", err)
+	}
+
+	// the robots.txt answer is stored like a page's
+	if r := responses(t, sess, urlEntity(t, sess, "https://www.example.com/robots.txt")); len(r) != 1 || r[0].Status != 200 {
+		t.Errorf("robots.txt responses = %+v", r)
+	}
+}
+
+// A robots.txt redirect is followed to a host in scope; one out of scope sets
+// no rules.
+func TestCrawlerFollowsRobotsRedirects(t *testing.T) {
+	for _, tc := range []struct {
+		name, to string
+		private  bool // whether /private is fetched
+		reqs     []string
+	}{
+		{"in scope", "https://static.example.com/robots.txt", false,
+			[]string{"GET static.example.com/robots.txt", "GET www.example.com/robots.txt"}},
+		{"out of scope", "https://sso.example.org/login", true,
+			[]string{"GET www.example.com/robots.txt"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := newTestCrawler(t)
+			c.rules.MaxFollowedHosts = 0
+			sess, _, e := webEvent(t)
+			w := sess.Web()
+			w.Handle("GET www.example.com/robots.txt", func(rw http.ResponseWriter, r *http.Request) {
+				http.Redirect(rw, r, tc.to, http.StatusFound)
+			})
+			w.Reply("GET static.example.com/robots.txt", http.StatusOK, "User-agent: *\nDisallow: /private\n")
+			w.Handle("GET www.example.com/{$}", func(rw http.ResponseWriter, _ *http.Request) {
+				rw.Header().Set("Content-Type", "text/html")
+				_, _ = io.WriteString(rw, `<a href="/private/x">x</a>`)
+			})
+
+			if err := c.check(e); err != nil {
+				t.Fatal(err)
+			}
+			var robots []string
+			fetched := false
+			for _, r := range w.Requests() {
+				if strings.HasSuffix(r, "/robots.txt") {
+					robots = append(robots, r)
+				}
+				fetched = fetched || r == "GET www.example.com/private/x"
+			}
+			sort.Strings(robots)
+			if !slices.Equal(robots, tc.reqs) || fetched != tc.private {
+				t.Errorf("requests = %v", w.Requests())
+			}
+			if r := responses(t, sess, urlEntity(t, sess, "https://www.example.com/robots.txt")); len(r) != 1 ||
+				r[0].Status != http.StatusFound {
+				t.Errorf("the redirect's responses = %+v", r)
+			}
+		})
+	}
+}
+
+// A page's links are stored one per other host first, then its own.
+func TestPickLinks(t *testing.T) {
+	links := []string{"https://www.example.com/a", "https://www.example.com/b", "https://cdn.example.net/x.js",
+		"https://cdn.example.net/y.js", "https://www.example.com/c", "http://example.com/"}
+	got := pickLinks("www.example.com", links, 4)
+	want := []string{"https://cdn.example.net/x.js", "http://example.com/", "https://www.example.com/a",
+		"https://www.example.com/b"}
+	if !slices.Equal(got, want) {
+		t.Errorf("pickLinks = %v, want %v", got, want)
 	}
 }
 

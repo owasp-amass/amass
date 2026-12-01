@@ -6,7 +6,9 @@ package crawl
 
 import (
 	"context"
+	"net/url"
 	"path"
+	"sort"
 	"strings"
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
@@ -43,13 +45,8 @@ func newStore(e *et.Event, p *plugin, host string) *store {
 // URL, and, for a page answered 200, the page as a File with its links.
 func (s *store) page(ctx context.Context, pg Page) {
 	sess, src := s.e.Session, s.p.source
-	urlent := support.StoreHostFile(ctx, sess, pg.URL, s.host, src)
-	if urlent == nil {
-		return
-	}
-	_, _ = sess.DB().CreateEntityProperty(ctx, urlent, &oamurl.HTTPResponseProperty{Status: pg.Status,
-		Headers: keptHeaders(pg.Headers, s.p.volatile)})
-	if pg.Status != 200 {
+	urlent := s.response(ctx, pg.URL, s.host, pg.Status, pg.Headers)
+	if urlent == nil || pg.Status != 200 {
 		return
 	}
 	u := support.RawURLToOAM(pg.URL)
@@ -82,9 +79,61 @@ func (s *store) page(ctx context.Context, pg Page) {
 		}
 	}
 
-	for _, l := range append(append([]string{}, pg.Links...), pg.Scripts...) {
+	for _, l := range pickLinks(s.host, append(append([]string{}, pg.Links...), pg.Scripts...), s.p.rules.MaxLinks) {
 		s.link(ctx, fent, l)
 	}
+}
+
+// response stores an answer's status and kept headers on its URL, linked to
+// host, and returns the URL's entity, or nil when it was not stored.
+func (s *store) response(ctx context.Context, raw, host string, status int, header map[string][]string) *dbt.Entity {
+	urlent := support.StoreHostFile(ctx, s.e.Session, raw, host, s.p.source)
+	if urlent != nil {
+		_, _ = s.e.Session.DB().CreateEntityProperty(ctx, urlent, &oamurl.HTTPResponseProperty{Status: status,
+			Headers: keptHeaders(header, s.p.volatile)})
+	}
+	return urlent
+}
+
+// pickLinks returns at most limit of a page's links: the first link to each
+// host other than the page's own, then the page's host's links, then the
+// rest, each in page order, so a page's own navigation crowds out no host.
+func pickLinks(host string, links []string, limit int) []string {
+	hostOf := func(raw string) string {
+		if u, err := url.Parse(raw); err == nil {
+			return strings.ToLower(u.Hostname())
+		}
+		return ""
+	}
+	var first, own, rest []string
+	named := map[string]bool{host: true}
+	for _, l := range links {
+		switch h := hostOf(l); {
+		case h == host:
+			own = append(own, l)
+		case !named[h]:
+			named[h] = true
+			first = append(first, l)
+		default:
+			rest = append(rest, l)
+		}
+	}
+	out := make([]string, 0, len(links))
+	out = append(append(append(out, first...), own...), rest...)
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	return out
+}
+
+// found returns the other hosts in scope the crawl found, in name order.
+func (s *store) found() []string {
+	out := make([]string, 0, len(s.hosts))
+	for h := range s.hosts {
+		out = append(out, h)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // link records a URL the page names. A document on a host in scope is

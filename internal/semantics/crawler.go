@@ -24,14 +24,22 @@ const LoginFormProperty = "login_form"
 // CrawlerRules are the built-in web crawler's limits. Loaded from
 // crawler.json; see that file's _about.
 type CrawlerRules struct {
-	License    string   `json:"_license"`
-	About      string   `json:"_about"`
-	MaxPages   int      `json:"max_pages"`
-	MaxDepth   int      `json:"max_depth"`
-	MaxSeconds int      `json:"max_seconds"`
-	MaxBytes   int64    `json:"max_bytes"`
-	MaxLinks   int      `json:"max_links"`
-	PageTypes  []string `json:"page_types"`
+	License    string `json:"_license"`
+	About      string `json:"_about"`
+	MaxPages   int    `json:"max_pages"`
+	MaxDepth   int    `json:"max_depth"`
+	MaxSeconds int    `json:"max_seconds"`
+	MaxBytes   int64  `json:"max_bytes"`
+	MaxLinks   int    `json:"max_links"`
+	// MaxPageLinks is how many of a page's links and scripts are read, all
+	// followed on the origin; MaxLinks of them are stored.
+	MaxPageLinks int `json:"max_page_links"`
+	// MaxFollowedHosts is how many hosts in scope a crawl found linked are
+	// crawled after it, one hop only.
+	MaxFollowedHosts int `json:"max_followed_hosts"`
+	// RobotsRedirects is how many redirects from a robots.txt are followed.
+	RobotsRedirects int      `json:"robots_redirects"`
+	PageTypes       []string `json:"page_types"`
 	// VolatileHeaders are the response headers, in lower case, left out of
 	// a stored response because their values change with every answer.
 	VolatileHeaders []string `json:"volatile_headers"`
@@ -71,8 +79,8 @@ var loadCrawlerRules = sync.OnceValue(func() CrawlerRules {
 		panic("crawler.json: " + err.Error())
 	}
 	if r.MaxPages <= 0 || r.MaxDepth <= 0 || r.MaxSeconds <= 0 || r.MaxBytes <= 0 || r.MaxLinks <= 0 ||
-		len(r.PageTypes) == 0 || len(r.Sources) == 0 {
-		panic("crawler.json: positive limits, page_types and sources are required")
+		r.MaxPageLinks < r.MaxLinks || r.MaxFollowedHosts < 0 || r.RobotsRedirects < 0 || len(r.PageTypes) == 0 || len(r.Sources) == 0 {
+		panic("crawler.json: positive limits (max_page_links at least max_links), page_types and sources are required")
 	}
 	for _, h := range r.VolatileHeaders {
 		if h == "" || h != strings.ToLower(h) {
