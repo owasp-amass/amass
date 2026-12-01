@@ -294,6 +294,17 @@ func TestParseASNs(t *testing.T) {
 		}, {
 			label: "Extraneous_Comma",
 			input: "AS1234,",
+		}, {
+			label: "Negative_ASN",
+			input: "AS-5",
+		}, {
+			label: "ASN_Larger_Than_32_Bits",
+			input: "4294967296",
+		}, {
+			label:    "Largest_32_Bit_ASN",
+			input:    "AS4294967295",
+			ok:       true,
+			expected: "4294967295",
 		},
 	}
 

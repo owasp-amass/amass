@@ -198,11 +198,11 @@ func (p *ParseASNs) Set(s string) error {
 
 	asns := strings.Split(s, ",")
 	for _, asn := range asns {
-		i, err := strconv.Atoi(strings.TrimPrefix(strings.TrimSpace(asn), "AS"))
+		i, err := strconv.ParseUint(strings.TrimPrefix(strings.TrimSpace(asn), "AS"), 10, 32)
 		if err != nil {
 			return err
 		}
-		*p = append(*p, i)
+		*p = append(*p, int(i))
 	}
 	return nil
 }
