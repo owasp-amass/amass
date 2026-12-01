@@ -328,13 +328,16 @@ func (c *Config) AbsPathFromConfigDir(path string) (string, error) {
 	}
 	return absPath, nil
 }
-func (s *Scope) toCIDRs(strings []string) []*net.IPNet {
-	cidrs := make([]*net.IPNet, len(strings))
-	for i, str := range strings {
-		_, cidr, _ := net.ParseCIDR(str)
+func (s *Scope) toCIDRs(cidrStrings []string) ([]*net.IPNet, error) {
+	cidrs := make([]*net.IPNet, len(cidrStrings))
+	for i, str := range cidrStrings {
+		_, cidr, err := net.ParseCIDR(str)
+		if err != nil {
+			return nil, fmt.Errorf("failed to parse %s as a CIDR: %v", str, err)
+		}
 		cidrs[i] = cidr
 	}
-	return cidrs
+	return cidrs, nil
 }
 
 // AcquireConfig populates the Config struct provided by the Config argument.
