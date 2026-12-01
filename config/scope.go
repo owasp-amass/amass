@@ -251,7 +251,7 @@ func (c *Config) WhichDomain(name string) string {
 	n := strings.ToLower(strings.TrimSpace(name))
 
 	for _, d := range c.Domains() {
-		if hasPathSuffix(n, d) {
+		if hasPathSuffix(n, strings.ToLower(d)) {
 			return d
 		}
 	}
@@ -315,7 +315,7 @@ func (c *Config) Blacklisted(name string) bool {
 	n := strings.ToLower(strings.TrimSpace(name))
 
 	for _, bl := range c.Scope.Blacklist {
-		if hasPathSuffix(n, bl) {
+		if hasPathSuffix(n, strings.ToLower(strings.TrimSpace(bl))) {
 			return true
 		}
 	}

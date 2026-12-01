@@ -201,6 +201,25 @@ func TestConfigBlacklistSubdomain(t *testing.T) {
 	}
 }
 
+func TestScopeMatchingIgnoresConfiguredCase(t *testing.T) {
+	cfg := NewConfig()
+	cfg.Scope.Domains = []string{"Example.COM"}
+	cfg.Scope.Blacklist = []string{"Dev.Example.com"}
+
+	if got := cfg.WhichDomain("www.example.com"); got != "Example.COM" {
+		t.Errorf("WhichDomain() got %q, wanted %q", got, "Example.COM")
+	}
+	if !cfg.IsDomainInScope("WWW.EXAMPLE.COM") {
+		t.Error("IsDomainInScope() wanted true for a mixed-case name")
+	}
+	if !cfg.Blacklisted("api.dev.example.com") {
+		t.Error("Blacklisted() wanted true for a blacklist entry configured with capitals")
+	}
+	if cfg.Blacklisted("www.example.com") {
+		t.Error("Blacklisted() wanted false for a name outside the blacklisted subdomain")
+	}
+}
+
 func TestLoadScopeSettings(t *testing.T) {
 	type args struct {
 		cfg []byte
