@@ -74,7 +74,11 @@ func (s *Scope) isScopeEmpty(scopeSwitch bool) bool {
 
 func (s *Scope) populate() error {
 	// Convert string CIDRs to net.IP and net.IPNet
-	s.CIDRs = s.toCIDRs(s.CIDRStrings)
+	cidrs, err := s.toCIDRs(s.CIDRStrings)
+	if err != nil {
+		return err
+	}
+	s.CIDRs = cidrs
 
 	// Convert PortsRaw to Ports
 	if err := s.parsePorts(); err != nil {

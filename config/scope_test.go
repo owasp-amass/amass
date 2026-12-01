@@ -364,3 +364,43 @@ scope:
 		})
 	}
 }
+
+func TestScopePopulateRejectsInvalidCIDRs(t *testing.T) {
+	tests := []struct {
+		name    string
+		cidrs   []string
+		wantErr bool
+	}{
+		{name: "valid CIDRs", cidrs: []string{"10.0.0.0/8", "192.168.0.0/16"}},
+		{name: "valid IPv6 CIDR", cidrs: []string{"2001:db8::/32"}},
+		{name: "single invalid CIDR", cidrs: []string{"bogus"}, wantErr: true},
+		{name: "valid then invalid", cidrs: []string{"10.0.0.0/8", "bogus"}, wantErr: true},
+		{name: "missing prefix length", cidrs: []string{"10.0.0.0"}, wantErr: true},
+		{name: "prefix length too large", cidrs: []string{"10.0.0.0/40"}, wantErr: true},
+		{name: "empty string", cidrs: []string{""}, wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := &Scope{CIDRStrings: tt.cidrs}
+			err := s.populate()
+			if tt.wantErr {
+				if err == nil {
+					t.Errorf("populate() accepted CIDRs %v, expected an error", tt.cidrs)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("populate() rejected valid CIDRs %v: %v", tt.cidrs, err)
+			}
+			if len(s.CIDRs) != len(tt.cidrs) {
+				t.Fatalf("populate() got %d CIDRs, wanted %d", len(s.CIDRs), len(tt.cidrs))
+			}
+			for i, cidr := range s.CIDRs {
+				if cidr == nil {
+					t.Errorf("populate() left a nil CIDR at index %d", i)
+				}
+			}
+		})
+	}
+}
