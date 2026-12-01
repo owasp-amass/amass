@@ -143,7 +143,10 @@ func TestCrawlerStoresPagesAndLinks(t *testing.T) {
 	c := newTestCrawler(t)
 	sess, d, e := webEvent(t)
 	site(sess, http.StatusOK)
+	// an earlier session read shop's web files
 	webFilesDone(t, sess, "shop.example.com")
+	time.Sleep(2 * time.Millisecond)
+	sess.SetStartTime(time.Now())
 
 	if err := c.check(e); err != nil {
 		t.Fatal(err)
@@ -416,19 +419,25 @@ func TestCrawlerUpgradesSameHostHTTPLinks(t *testing.T) {
 	}
 }
 
-// A linked host whose web service the Robots-Sitemaps plugin has not read is
+// A linked host whose web service the Robots-Sitemaps plugin has not read,
+// or is reading in this session (its sitemaps may not be stored yet), is
 // left to its own Service event.
 func TestCrawlerWaitsForTheWebFiles(t *testing.T) {
-	c := newTestCrawler(t)
-	sess, _, e := webEvent(t)
-	site(sess, http.StatusOK)
-	if err := c.check(e); err != nil {
-		t.Fatal(err)
-	}
-	for _, r := range sess.Web().Requests() {
-		if strings.HasPrefix(r, "GET shop.example.com/") {
-			t.Errorf("crawled a host whose web files were not read: %v", sess.Web().Requests())
-			break
+	for _, read := range []bool{false, true} {
+		c := newTestCrawler(t)
+		sess, _, e := webEvent(t)
+		site(sess, http.StatusOK)
+		if read {
+			webFilesDone(t, sess, "shop.example.com")
+		}
+		if err := c.check(e); err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range sess.Web().Requests() {
+			if strings.HasPrefix(r, "GET shop.example.com/") {
+				t.Errorf("read in this session %v: crawled the host: %v", read, sess.Web().Requests())
+				break
+			}
 		}
 	}
 }

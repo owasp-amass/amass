@@ -100,6 +100,10 @@ func (s *Session) ID() uuid.UUID { return s.id }
 
 func (s *Session) StartTime() time.Time { return s.start }
 
+// SetStartTime sets when the session began, so a test can store what an
+// earlier session left before this one.
+func (s *Session) SetStartTime(t time.Time) { s.start = t }
+
 func (s *Session) Ctx() context.Context { return s.ctx }
 
 func (s *Session) Log() *slog.Logger { return s.log }

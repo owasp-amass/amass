@@ -28,10 +28,11 @@ the same interface.
   (`sitemap.go`). The robots rules still decide what is fetched.
 - After its own crawl, up to `max_followed_hosts` of the in-scope hosts the
   crawl found linked are crawled too, one hop only, and only those whose web
-  service (port 443) Robots-Sitemaps marked read within its TTL
-  (`webFilesRead`). A host whose Service event is still on its way is left to
-  that event, so it is never crawled before its sitemaps are stored, and a
-  host serving no web is not tried. This reads an origin whose
+  service (port 443) Robots-Sitemaps marked read within its TTL and before
+  this session began (`webFilesRead`). Robots-Sitemaps marks a service when it
+  starts reading it, so a mark made during the session does not mean the
+  sitemaps are stored; such a host has its own Service event in this session,
+  which reaches the crawler after them. A host serving no web is not tried. This reads an origin whose
   Service was stored before the crawler ran and so sends no new event (a
   www page linking to the apex, say).
 - robots.txt (`robots.go`): the `User-agent: *` groups, longest match wins,

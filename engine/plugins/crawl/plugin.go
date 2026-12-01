@@ -101,10 +101,13 @@ func (c *plugin) check(e *et.Event) error {
 const webFilesSource = "Robots-Sitemaps"
 
 // webFilesRead reports whether the Robots-Sitemaps plugin read host's web
-// service (port 443) within its TTL: the host serves the web, and its
-// sitemaps are stored for the crawl's seeds. A linked host whose Service
-// event is still on its way is left to that event, so it is not crawled
-// before its sitemaps are read, and a host that serves no web is not
+// service (port 443) within its TTL, and before this session began: the host
+// serves the web, its sitemaps are stored for the crawl's seeds, and no
+// Service event of this session will bring the crawler to it. A host the
+// plugin reads during this session has its own Service event, which reaches
+// the crawler after the plugin has stored its sitemaps; the plugin marks a
+// service when it starts reading it, so a mark made during the session does
+// not say its sitemaps are stored yet. A host that serves no web is not
 // tried.
 func (c *plugin) webFilesRead(e *et.Event, host string) bool {
 	ctx, db := e.Session.Ctx(), e.Session.DB()
@@ -123,7 +126,8 @@ func (c *plugin) webFilesRead(e *et.Event, host string) bool {
 			continue
 		}
 		if _, proto, port, ok := support.ServiceAddress(serv); ok && proto == "tcp" && port == httpsPort &&
-			support.AssetMonitoredWithinTTL(e.Session, svc, src, since) {
+			support.AssetMonitoredWithinTTL(e.Session, svc, src, since) &&
+			!support.AssetMonitoredWithinTTL(e.Session, svc, src, e.Session.StartTime()) {
 			return true
 		}
 	}
