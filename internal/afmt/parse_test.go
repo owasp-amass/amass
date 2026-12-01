@@ -6,6 +6,7 @@ package afmt
 
 import (
 	"fmt"
+	"strconv"
 	"testing"
 )
 
@@ -294,6 +295,12 @@ func TestParseASNs(t *testing.T) {
 		}, {
 			label: "Extraneous_Comma",
 			input: "AS1234,",
+		}, {
+			label: "Negative_ASN",
+			input: "AS-5",
+		}, {
+			label: "ASN_Larger_Than_32_Bits",
+			input: "4294967296",
 		},
 	}
 
@@ -313,6 +320,25 @@ func TestParseASNs(t *testing.T) {
 		}
 
 		t.Run(c.label, f)
+	}
+}
+
+func TestParseASNsLargestValue(t *testing.T) {
+	var asns ParseASNs
+	err := asns.Set("AS4294967295")
+
+	if strconv.IntSize == 32 {
+		// The value does not fit in an int here; it must be rejected, not wrapped to -1.
+		if err == nil {
+			t.Errorf("Got: %v; Expected an error on a 32-bit build", asns)
+		}
+		return
+	}
+	if err != nil {
+		t.Fatalf("Got: %v; Expected: <nil>", err)
+	}
+	if got := asns.String(); got != "4294967295" {
+		t.Errorf("Got: %q; Expected: %q", got, "4294967295")
 	}
 }
 

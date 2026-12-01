@@ -26,6 +26,10 @@ type ParseIPs []net.IP
 // ParseCIDRs implements the flag.Value interface.
 type ParseCIDRs []*net.IPNet
 
+// asnBitSize is the width used to parse an AS number into an int. An AS number
+// is 32 bits wide, but values above the largest int would wrap on 32-bit builds.
+var asnBitSize = min(32, strconv.IntSize-1)
+
 // ParseASNs implements the flag.Value interface.
 type ParseASNs []int
 
@@ -198,11 +202,11 @@ func (p *ParseASNs) Set(s string) error {
 
 	asns := strings.Split(s, ",")
 	for _, asn := range asns {
-		i, err := strconv.Atoi(strings.TrimPrefix(strings.TrimSpace(asn), "AS"))
+		i, err := strconv.ParseUint(strings.TrimPrefix(strings.TrimSpace(asn), "AS"), 10, asnBitSize)
 		if err != nil {
 			return err
 		}
-		*p = append(*p, i)
+		*p = append(*p, int(i))
 	}
 	return nil
 }
