@@ -120,10 +120,30 @@ func urlEntity(t *testing.T, sess *plugintest.Session, raw string) *dbt.Entity {
 	return ent
 }
 
+// webFilesDone stores host's web service as the Robots-Sitemaps plugin
+// leaves it once it has read the host's robots.txt and sitemaps.
+func webFilesDone(t *testing.T, sess *plugintest.Session, host string) {
+	t.Helper()
+	ctx := context.Background()
+	fq, err := sess.DB().CreateAsset(ctx, &oamdns.FQDN{Name: host})
+	if err != nil {
+		t.Fatal(err)
+	}
+	serv := support.ServiceWithIdentifier(host, "tcp", 443)
+	serv.Type = "web-service"
+	svc := sess.Asset(t, serv)
+	if _, err := sess.DB().CreateEdge(ctx, &dbt.Edge{Relation: &oamgen.PortRelation{Name: "port", PortNumber: 443,
+		Protocol: "tcp"}, FromEntity: fq, ToEntity: svc}); err != nil {
+		t.Fatal(err)
+	}
+	support.MarkAssetMonitored(sess, svc, &et.Source{Name: webFilesSource})
+}
+
 func TestCrawlerStoresPagesAndLinks(t *testing.T) {
 	c := newTestCrawler(t)
 	sess, d, e := webEvent(t)
 	site(sess, http.StatusOK)
+	webFilesDone(t, sess, "shop.example.com")
 
 	if err := c.check(e); err != nil {
 		t.Fatal(err)
@@ -373,5 +393,42 @@ func TestCrawlerSeedsFromSitemaps(t *testing.T) {
 	}
 	if len(related(t, sess, urlEntity(t, sess, "https://www.example.com/hidden"), "file")) != 1 {
 		t.Error("the sitemap's page was not stored as a page")
+	}
+}
+
+// A plain-HTTP link to the crawled host is read over HTTPS; one to another
+// host is not followed.
+func TestCrawlerUpgradesSameHostHTTPLinks(t *testing.T) {
+	b := &builtin{
+		fetch: func(_ context.Context, _ string, _ int64) (*Response, error) {
+			body := `<a href="http://www.example.com/news">n</a> <a href="http://other.example.com/x">o</a>`
+			return &Response{Status: 200, ContentType: "text/html", Body: []byte(body)}, nil
+		},
+		reads: semantics.Crawler().ReadsPage, skips: func(string) bool { return false }, maxLinks: 10,
+	}
+	var got []string
+	err := b.Crawl(context.Background(), Request{Seeds: []string{"https://www.example.com/"},
+		Follow:   func(u *url.URL) bool { return u.Scheme == "https" && u.Host == "www.example.com" },
+		MaxPages: 5, MaxDepth: 2, MaxBytes: 1 << 20},
+		func(p Page) error { got = append(got, p.URL); return nil })
+	if err != nil || !slices.Equal(got, []string{"https://www.example.com/", "https://www.example.com/news"}) {
+		t.Errorf("pages = %v, %v", got, err)
+	}
+}
+
+// A linked host whose web service the Robots-Sitemaps plugin has not read is
+// left to its own Service event.
+func TestCrawlerWaitsForTheWebFiles(t *testing.T) {
+	c := newTestCrawler(t)
+	sess, _, e := webEvent(t)
+	site(sess, http.StatusOK)
+	if err := c.check(e); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range sess.Web().Requests() {
+		if strings.HasPrefix(r, "GET shop.example.com/") {
+			t.Errorf("crawled a host whose web files were not read: %v", sess.Web().Requests())
+			break
+		}
 	}
 }

@@ -52,7 +52,22 @@ func (b *builtin) Crawl(ctx context.Context, req Request, out func(Page) error) 
 			return
 		}
 		seen[n] = true
-		if nu, err := url.Parse(n); err == nil && req.Follow(nu) && !b.skips(nu.Path) {
+		nu, err := url.Parse(n)
+		if err != nil {
+			return
+		}
+		// a plain-HTTP link to the origin's host is read over HTTPS, as a
+		// browser upgrading it would: sites often write absolute http://
+		// links that redirect to the HTTPS page
+		if nu.Scheme == "http" && nu.Port() == "" {
+			up := *nu
+			up.Scheme = "https"
+			if hs := up.String(); !seen[hs] && req.Follow(&up) {
+				seen[hs] = true
+				n, nu = hs, &up
+			}
+		}
+		if req.Follow(nu) && !b.skips(nu.Path) {
 			queue = append(queue, item{u: n, depth: depth})
 		}
 	}

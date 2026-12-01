@@ -27,7 +27,11 @@ the same interface.
   one level, the default sitemap path, and `sitemap --page--> URL`
   (`sitemap.go`). The robots rules still decide what is fetched.
 - After its own crawl, up to `max_followed_hosts` of the in-scope hosts the
-  crawl found linked are crawled too, one hop only. This reads an origin whose
+  crawl found linked are crawled too, one hop only, and only those whose web
+  service (port 443) Robots-Sitemaps marked read within its TTL
+  (`webFilesRead`). A host whose Service event is still on its way is left to
+  that event, so it is never crawled before its sitemaps are stored, and a
+  host serving no web is not tried. This reads an origin whose
   Service was stored before the crawler ran and so sends no new event (a
   www page linking to the apex, say).
 - robots.txt (`robots.go`): the `User-agent: *` groups, longest match wins,
@@ -42,6 +46,9 @@ the same interface.
   `scripts`, `sitemap_seeds`, and `failed` with `last_error` when fetches got
   no answer. Not shared with the web files' parser, which keeps every
   group's Disallow paths as evidence and drops a bare `/`.
+- A plain-HTTP link to the crawled host is followed as its HTTPS URL (sites
+  often write absolute `http://` links that redirect); the link is stored as
+  written.
 - Fetches use the probe client without following redirects (a redirect on the
   origin is followed as a link), `support.PaceProbe`, the session's NetSem and
   `support.RecordProbe`, and read at most `max_bytes` (a larger page is stored

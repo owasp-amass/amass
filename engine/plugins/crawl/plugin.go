@@ -19,8 +19,10 @@ import (
 	amassnet "github.com/owasp-amass/amass/v5/internal/net"
 	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
+	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
+	oamplat "github.com/owasp-amass/open-asset-model/platform"
 )
 
 // plugin crawls each live web host in scope in active mode, from the
@@ -85,13 +87,51 @@ func (c *plugin) check(e *et.Event) error {
 		if followed >= c.rules.MaxFollowedHosts || e.Session.Ctx().Err() != nil {
 			break
 		}
-		if c.claim(e, h, since) {
+		if c.webFilesRead(e, h) && c.claim(e, h, since) {
 			c.crawl(e, h)
 			followed++
 		}
 	}
 	return nil
 }
+
+// webFilesSource is the web files' Robots-Sitemaps plugin, which reads a
+// host's robots.txt and sitemaps from the same Service event, earlier in the
+// pipeline.
+const webFilesSource = "Robots-Sitemaps"
+
+// webFilesRead reports whether the Robots-Sitemaps plugin read host's web
+// service (port 443) within its TTL: the host serves the web, and its
+// sitemaps are stored for the crawl's seeds. A linked host whose Service
+// event is still on its way is left to that event, so it is not crawled
+// before its sitemaps are read, and a host that serves no web is not
+// tried.
+func (c *plugin) webFilesRead(e *et.Event, host string) bool {
+	ctx, db := e.Session.Ctx(), e.Session.DB()
+	fqs, err := db.FindEntitiesByContent(ctx, oam.FQDN, time.Time{}, 1, dbt.ContentFilters{"name": host})
+	if err != nil || len(fqs) == 0 {
+		return false
+	}
+	since, err := support.TTLStartTime(e.Session.Config(), string(oam.Service), string(oam.URL), webFilesSource)
+	if err != nil {
+		return false
+	}
+	src := &et.Source{Name: webFilesSource}
+	for _, svc := range c.targets(ctx, e, fqs[0], "port") {
+		serv, ok := svc.Asset.(*oamplat.Service)
+		if !ok {
+			continue
+		}
+		if _, proto, port, ok := support.ServiceAddress(serv); ok && proto == "tcp" && port == httpsPort &&
+			support.AssetMonitoredWithinTTL(e.Session, svc, src, since) {
+			return true
+		}
+	}
+	return false
+}
+
+// httpsPort is the port of a host's default HTTPS origin.
+const httpsPort = 443
 
 // claim reports whether host may be crawled now: it was not crawled within
 // the TTL, by its Service's event or as a host another crawl found. It marks
