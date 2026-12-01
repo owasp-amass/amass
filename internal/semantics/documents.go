@@ -97,6 +97,22 @@ func (r DocumentRules) DocumentFor(p string) (DocumentType, bool) {
 	return t, ok
 }
 
+// IsDocumentType reports whether a File's media type is one of the
+// document types, so a crawled web page (a File too) is not listed as a
+// document. A File with no type is counted as a document, as every document
+// is stored with its type.
+func (r DocumentRules) IsDocumentType(mediaType string) bool {
+	if mediaType == "" {
+		return true
+	}
+	for _, t := range r.Types {
+		if strings.EqualFold(t.MediaType, mediaType) {
+			return true
+		}
+	}
+	return false
+}
+
 // IsPlaceholderAuthor reports whether an author value is one office software
 // writes by default ("Microsoft Office User"), which names no person.
 func (r DocumentRules) IsPlaceholderAuthor(author string) bool {

@@ -1,0 +1,258 @@
+// Copyright © by Jeff Foley 2017-2026. All rights reserved.
+// Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
+// SPDX-License-Identifier: Apache-2.0
+
+package crawl
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"slices"
+	"sort"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
+	"github.com/owasp-amass/amass/v5/engine/plugins/support"
+	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v5/internal/fingerprint"
+	"github.com/owasp-amass/amass/v5/internal/semantics"
+	dbt "github.com/owasp-amass/asset-db/types"
+	oamdns "github.com/owasp-amass/open-asset-model/dns"
+	oamfile "github.com/owasp-amass/open-asset-model/file"
+	oamgen "github.com/owasp-amass/open-asset-model/general"
+	oamurl "github.com/owasp-amass/open-asset-model/url"
+)
+
+// site serves www.example.com: robots.txt keeps crawlers out of /private,
+// the home page links a page that redirects, a private page, a stylesheet, a
+// document, another host in scope and one outside it, and has a login form.
+func site(sess *plugintest.Session, robotsStatus int) {
+	html := http.Header{"Content-Type": []string{"text/html; charset=utf-8"}}
+	w := sess.Web()
+	w.Handle("GET www.example.com/robots.txt", func(rw http.ResponseWriter, _ *http.Request) {
+		rw.WriteHeader(robotsStatus)
+		_, _ = io.WriteString(rw, "User-agent: *\nDisallow: /private\n")
+	})
+	w.Handle("GET www.example.com/{$}", func(rw http.ResponseWriter, _ *http.Request) {
+		for k, v := range html {
+			rw.Header()[k] = v
+		}
+		rw.Header().Set("Date", "Mon, 30 Nov 2026 22:00:00 GMT")
+		rw.Header().Add("Set-Cookie", "sid=a1b2c3; Path=/; Secure; HttpOnly")
+		_, _ = io.WriteString(rw, `<title>Home</title>
+<a href="/about">About</a> <a href="/private/notes">Notes</a> <link rel="stylesheet" href="/style.css">
+<a href="/files/plan.pdf">Plan</a> <a href="https://shop.example.com/">Shop</a>
+<a href="https://partner.example.org/">Partner</a>
+<form action="/login" method="post"><input type="password" name="p"></form>`)
+	})
+	w.Handle("GET www.example.com/about", func(rw http.ResponseWriter, r *http.Request) {
+		http.Redirect(rw, r, "/about/", http.StatusMovedPermanently)
+	})
+	w.Handle("GET www.example.com/about/", func(rw http.ResponseWriter, _ *http.Request) {
+		rw.Header().Set("Content-Type", "text/html")
+		_, _ = io.WriteString(rw, `<title>About</title><a href="/">Home</a>`)
+	})
+}
+
+func newTestCrawler(t *testing.T) *plugin {
+	t.Helper()
+	c := NewCrawler().(*plugin)
+	c.log = slog.New(slog.NewTextHandler(io.Discard, nil))
+	c.rules = semantics.Crawler()
+	c.volatile = c.rules.VolatileHeaderSet()
+	return c
+}
+
+// webEvent returns an active session scoped to example.com and the event for
+// the web service on port 443 of www.example.com.
+func webEvent(t *testing.T) (*plugintest.Session, *plugintest.Dispatcher, *et.Event) {
+	t.Helper()
+	sess := plugintest.NewSession(t)
+	sess.TTL(60)
+	sess.Config().Active = true
+	sess.Scope().AddDomain("example.com")
+	d := &plugintest.Dispatcher{}
+	serv := support.ServiceWithIdentifier("www.example.com", "tcp", 443)
+	serv.Type = "web-service"
+	return sess, d, &et.Event{Entity: sess.Asset(t, serv), Session: sess, Dispatcher: d}
+}
+
+func related(t *testing.T, sess *plugintest.Session, from *dbt.Entity, label string) []*dbt.Entity {
+	t.Helper()
+	ctx := context.Background()
+	edges, _ := sess.DB().OutgoingEdges(ctx, from, time.Time{}, label)
+	var out []*dbt.Entity
+	for _, e := range edges {
+		if a, err := sess.DB().FindEntityById(ctx, e.ToEntity.ID); err == nil {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+func responses(t *testing.T, sess *plugintest.Session, ent *dbt.Entity) []*oamurl.HTTPResponseProperty {
+	t.Helper()
+	tags, err := sess.DB().FindEntityTags(context.Background(), ent, time.Time{}, "http_response")
+	if err != nil {
+		return nil
+	}
+	var out []*oamurl.HTTPResponseProperty
+	for _, tag := range tags {
+		if p, ok := tag.Property.(*oamurl.HTTPResponseProperty); ok {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func urlEntity(t *testing.T, sess *plugintest.Session, raw string) *dbt.Entity {
+	t.Helper()
+	ent, err := sess.DB().CreateAsset(context.Background(), support.RawURLToOAM(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ent
+}
+
+func TestCrawlerStoresPagesAndLinks(t *testing.T) {
+	c := newTestCrawler(t)
+	sess, d, e := webEvent(t)
+	site(sess, http.StatusOK)
+
+	if err := c.check(e); err != nil {
+		t.Fatal(err)
+	}
+
+	reqs := sess.Web().Requests()
+	sort.Strings(reqs)
+	want := []string{"GET www.example.com/", "GET www.example.com/about", "GET www.example.com/about/",
+		"GET www.example.com/robots.txt"}
+	if !slices.Equal(reqs, want) {
+		t.Fatalf("requests = %v, want %v (nothing disallowed, no stylesheet, no other host)", reqs, want)
+	}
+
+	// the home page is a File holding its links and its title
+	home := urlEntity(t, sess, "https://www.example.com/")
+	files := related(t, sess, home, "file")
+	if len(files) != 1 {
+		t.Fatalf("files of the home page = %v", files)
+	}
+	if f := files[0].Asset.(*oamfile.File); f.Type != "text/html" {
+		t.Errorf("file = %+v", f)
+	}
+	var linked []string
+	for _, ent := range related(t, sess, files[0], "contains") {
+		linked = append(linked, ent.Asset.(*oamurl.URL).Raw)
+	}
+	for _, l := range []string{"https://www.example.com/about", "https://www.example.com/private/notes",
+		"https://www.example.com/files/plan.pdf", "https://partner.example.org/"} {
+		if !slices.Contains(linked, l) {
+			t.Errorf("the home page's links %v lack %s", linked, l)
+		}
+	}
+
+	// the login form is a property of the page's URL
+	tags, _ := sess.DB().FindEntityTags(context.Background(), home, time.Time{}, semantics.LoginFormProperty)
+	if len(tags) != 1 || tags[0].Property.(*oamgen.SimpleProperty).PropertyValue != "https://www.example.com/login" {
+		t.Errorf("login form tags = %v", tags)
+	}
+
+	// every answer's status and headers are on its URL, kept without what
+	// changes with every answer
+	homeResp := responses(t, sess, home)
+	if len(homeResp) != 1 || homeResp[0].Status != 200 || homeResp[0].Headers["Date"] != nil ||
+		!slices.Equal(homeResp[0].Headers["Set-Cookie"], []string{"sid; Path=/; Secure; HttpOnly"}) {
+		t.Errorf("the home page's responses = %+v", homeResp)
+	}
+	moved := responses(t, sess, urlEntity(t, sess, "https://www.example.com/about"))
+	if len(moved) != 1 || moved[0].Status != http.StatusMovedPermanently ||
+		!slices.Equal(moved[0].Headers["Location"], []string{"/about/"}) {
+		t.Errorf("the redirect's responses = %+v", moved)
+	}
+
+	// the page's title is a fingerprint on its URL
+	var titles []string
+	for _, ent := range related(t, sess, home, "fingerprint") {
+		if id, ok := ent.Asset.(*oamgen.Identifier); ok && id.Type == fingerprint.Title {
+			titles = append(titles, id.ID)
+		}
+	}
+	if !slices.Equal(titles, []string{"Home"}) {
+		t.Errorf("title fingerprints = %v", titles)
+	}
+
+	// the redirect target was read too; the redirect itself is no File
+	if len(related(t, sess, urlEntity(t, sess, "https://www.example.com/about/"), "file")) != 1 ||
+		len(related(t, sess, urlEntity(t, sess, "https://www.example.com/about"), "file")) != 0 {
+		t.Error("the redirect was stored as a page, or its target was not")
+	}
+
+	// the other host in scope and the document are dispatched; the partner is not
+	var names []string
+	for _, ev := range d.Events() {
+		switch a := ev.Entity.Asset.(type) {
+		case *oamdns.FQDN:
+			names = append(names, a.Name)
+		case *oamurl.URL:
+			names = append(names, a.Raw)
+		}
+	}
+	sort.Strings(names)
+	if !slices.Equal(names, []string{"https://www.example.com/files/plan.pdf", "shop.example.com"}) {
+		t.Errorf("dispatched %v", names)
+	}
+
+	// the service is monitored: no second crawl within the TTL
+	sent := len(sess.Web().Requests())
+	if err := c.check(e); err != nil || len(sess.Web().Requests()) != sent {
+		t.Errorf("crawled again within the TTL: %v", err)
+	}
+}
+
+// A robots.txt that cannot be read keeps the crawler out.
+func TestCrawlerStopsWhenRobotsCannotBeRead(t *testing.T) {
+	c := newTestCrawler(t)
+	sess, _, e := webEvent(t)
+	site(sess, http.StatusServiceUnavailable)
+
+	if err := c.check(e); err != nil {
+		t.Fatal(err)
+	}
+	if reqs := sess.Web().Requests(); !slices.Equal(reqs, []string{"GET www.example.com/robots.txt"}) {
+		t.Errorf("requests = %v", reqs)
+	}
+}
+
+// Passive mode crawls nothing.
+func TestCrawlerPassive(t *testing.T) {
+	c := newTestCrawler(t)
+	sess, _, e := webEvent(t)
+	site(sess, http.StatusOK)
+	sess.Config().Active = false
+	if err := c.check(e); err != nil || len(sess.Web().Requests()) != 0 {
+		t.Errorf("crawled in passive mode: %v %v", err, sess.Web().Requests())
+	}
+}
+
+// A page larger than max_bytes is stored without its links.
+func TestCrawlerSkipsTheLinksOfTruncatedPages(t *testing.T) {
+	b := &builtin{
+		fetch: func(_ context.Context, u string, _ int64) (*Response, error) {
+			return &Response{Status: 200, ContentType: "text/html", Body: []byte(`<a href="/next">n</a>`),
+				Truncated: strings.HasSuffix(u, "/")}, nil
+		},
+		reads: semantics.Crawler().ReadsPage, skips: func(string) bool { return false }, maxLinks: 10,
+	}
+	var got []Page
+	err := b.Crawl(context.Background(), Request{Seeds: []string{"https://www.example.com/"},
+		Follow: func(_ *url.URL) bool { return true }, MaxPages: 5, MaxDepth: 2, MaxBytes: 10},
+		func(p Page) error { got = append(got, p); return nil })
+	if err != nil || len(got) != 1 || len(got[0].Links) != 0 {
+		t.Errorf("pages = %+v, %v", got, err)
+	}
+}

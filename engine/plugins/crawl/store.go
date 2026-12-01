@@ -1,0 +1,147 @@
+// Copyright © by Jeff Foley 2017-2026. All rights reserved.
+// Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
+// SPDX-License-Identifier: Apache-2.0
+
+package crawl
+
+import (
+	"context"
+	"path"
+	"strings"
+
+	"github.com/owasp-amass/amass/v5/engine/plugins/support"
+	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v5/internal/fingerprint"
+	"github.com/owasp-amass/amass/v5/internal/semantics"
+	dbt "github.com/owasp-amass/asset-db/types"
+	oamdns "github.com/owasp-amass/open-asset-model/dns"
+	oamfile "github.com/owasp-amass/open-asset-model/file"
+	oamgen "github.com/owasp-amass/open-asset-model/general"
+	oamurl "github.com/owasp-amass/open-asset-model/url"
+)
+
+// store records one host's crawl: each page read as a File linked from its
+// URL, the URLs the page links to (File --contains--> URL), its login forms,
+// and, at the end, the in-scope hosts and documents it found.
+type store struct {
+	e      *et.Event
+	p      *plugin
+	host   string
+	pages  int
+	links  int
+	hosts  map[string]*dbt.Entity // in-scope hosts found, to dispatch
+	docs   map[string]*dbt.Entity // document URLs on hosts in scope, to dispatch
+	inHost map[string]bool        // whether a host is in scope, asked once
+}
+
+func newStore(e *et.Event, p *plugin, host string) *store {
+	return &store{e: e, p: p, host: host, hosts: map[string]*dbt.Entity{}, docs: map[string]*dbt.Entity{},
+		inHost: map[string]bool{host: true}}
+}
+
+// page stores what the crawl fetched: the answer's status and headers on the
+// URL, and, for a page answered 200, the page as a File with its links.
+func (s *store) page(ctx context.Context, pg Page) {
+	sess, src := s.e.Session, s.p.source
+	urlent := support.StoreHostFile(ctx, sess, pg.URL, s.host, src)
+	if urlent == nil {
+		return
+	}
+	_, _ = sess.DB().CreateEntityProperty(ctx, urlent, &oamurl.HTTPResponseProperty{Status: pg.Status,
+		Headers: keptHeaders(pg.Headers, s.p.volatile)})
+	if pg.Status != 200 {
+		return
+	}
+	u := support.RawURLToOAM(pg.URL)
+	if u == nil {
+		return
+	}
+
+	file := &oamfile.File{URL: u.Raw, Name: path.Base(u.Path), Type: semantics.MediaType(pg.ContentType),
+		Size: pg.Size}
+	fent := support.LinkAsset(ctx, sess, urlent, "file", file, src)
+	if fent == nil {
+		return
+	}
+	s.pages++
+	if pg.Title != "" {
+		_, _ = sess.DB().CreateEntityProperty(ctx, fent, &oamgen.SimpleProperty{PropertyName: "title",
+			PropertyValue: pg.Title})
+	}
+	for _, f := range pg.Forms {
+		if f.Password && f.Action != "" {
+			_, _ = sess.DB().CreateEntityProperty(ctx, urlent, &oamgen.SimpleProperty{
+				PropertyName: semantics.LoginFormProperty, PropertyValue: f.Action})
+		}
+	}
+	// the page's fingerprints, as the HTTP probe stores a service's; its
+	// content hash is left out, since a dynamic page's changes every crawl
+	for _, fp := range fingerprint.FromHTTP(pg.Headers, string(pg.Body)) {
+		if fp.Name != fingerprint.BodySHA256 {
+			support.StoreFingerprint(s.e, urlent, src, fp.Name, fp.Value)
+		}
+	}
+
+	for _, l := range append(append([]string{}, pg.Links...), pg.Scripts...) {
+		s.link(ctx, fent, l)
+	}
+}
+
+// link records a URL the page names. A document on a host in scope is
+// handed to the document collector, and a host in scope found for the
+// first time is dispatched.
+func (s *store) link(ctx context.Context, fent *dbt.Entity, raw string) {
+	u := support.RawURLToOAM(raw)
+	if u == nil {
+		return
+	}
+	sess, src := s.e.Session, s.p.source
+	ent := support.LinkAsset(ctx, sess, fent, "contains", u, src)
+	if ent == nil {
+		return
+	}
+	s.links++
+
+	host := strings.ToLower(u.Host)
+	if !s.inScope(host) {
+		return
+	}
+	_, doc := semantics.Documents().DocumentFor(u.Path)
+	_, known := s.hosts[host]
+	newHost := host != s.host && !known
+	if !doc && !newHost {
+		return
+	}
+	fq := support.LinkAsset(ctx, sess, ent, "domain", &oamdns.FQDN{Name: host}, src)
+	if doc {
+		s.docs[u.Raw] = ent
+	}
+	if newHost {
+		s.hosts[host] = fq
+	}
+}
+
+// inScope reports whether a host is in scope or admitted, asking once.
+func (s *store) inScope(host string) bool {
+	in, ok := s.inHost[host]
+	if !ok {
+		in = support.HostInScope(s.e, host)
+		s.inHost[host] = in
+	}
+	return in
+}
+
+// dispatch sends the in-scope hosts and the documents found on as findings.
+func (s *store) dispatch() {
+	var fqdns []*dbt.Entity
+	for _, ent := range s.hosts {
+		if ent != nil {
+			fqdns = append(fqdns, ent)
+		}
+	}
+	support.ProcessFQDNsWithSource(s.e, fqdns, s.p.source)
+
+	for raw, ent := range s.docs {
+		_ = s.e.Dispatcher.DispatchEvent(&et.Event{Name: raw, Entity: ent, Session: s.e.Session})
+	}
+}

@@ -1,0 +1,64 @@
+# Web crawler
+
+The `Crawler` plugin (`engine/plugins/crawl`) crawls each live web host in
+scope in active mode, from its default HTTPS origin. Its limits are data in
+`internal/semantics/crawler.json`. `Service->Crawler: active: false` in the
+transformations turns it off (`config.Transformation.Active`, checked by the
+pipeline's `pluginInactive`).
+
+## Interface
+
+`crawl.Crawler` is what every crawling backend implements:
+`Crawl(ctx, Request, out func(Page) error)`. A `Request` carries the seeds, a
+`Follow` test (the origin, and its robots.txt), and page, depth, byte and time
+limits. A `Page` carries the URL, status, content type, size, depth, title,
+links, scripts and forms. The built-in crawler (`builtin.go`) reads breadth
+first with a `Fetcher` the plugin gives it; a CROWler backend will implement
+the same interface.
+
+## Rules
+
+- Triggered like the web files: a Service on port 443 of an in-scope host name
+  (`support.WebHostToProbe`), TTL Service->File.
+- robots.txt (`robots.go`): the `User-agent: *` groups, longest match wins,
+  Allow wins a tie, `*` and `$` (RFC 9309). 4xx: no rules. 5xx or no answer:
+  nothing is fetched. Not shared with the web files' parser, which keeps every
+  group's Disallow paths as evidence and drops a bare `/`.
+- Fetches use the probe client without following redirects (a redirect on the
+  origin is followed as a link), `support.PaceProbe`, the session's NetSem and
+  `support.RecordProbe`, and read at most `max_bytes` (a larger page is stored
+  without its links).
+- Static files (web_files.json sitemaps `skip_extensions`) and documents
+  (documents.json types) are not fetched; documents are left to the Documents
+  plugin.
+
+## What is stored
+
+- A page answered 200: `URL --domain--> FQDN`, `URL --file--> File{url, name,
+  type, size}` and a `title` property on the File.
+- Each link and script: `File --contains--> URL` (at most `max_links` a page).
+  `contains` is a mention, so no ownership passes.
+- A form with a password input: `login_form` (the form's action) on the page's
+  URL.
+- Every answer (pages, redirects, errors): an OAM `HTTPResponseProperty`
+  (status and headers) on its URL. `keptHeaders` drops crawler.json's
+  `volatile_headers`, keeps a `Set-Cookie` as its name and attributes without
+  its value or `Expires` (`cookieShape`), and writes a CSP nonce as `'nonce'`.
+  The property's value is the status and a digest of the headers, so the same
+  answer is one tag and a changed one a new tag (no stale headers from the
+  SQLite deep merge).
+- A page read: `fingerprint.FromHTTP` on its URL (title, analytics IDs), not
+  `body_sha256`, which dynamic pages change every crawl.
+- A document link on an in-scope host is dispatched (the Documents plugin reads
+  it); an in-scope host other than the crawled one is linked and dispatched.
+- Lenses that list documents (`documents`, `document_sources`) skip Files whose
+  type is not a document type (`DocumentRules.IsDocumentType`).
+
+## Follow-ups
+
+- Lenses that read headers (headers, product fingerprints) read the Service's
+  attributes only; they could read the URLs' `HTTPResponseProperty` too.
+- Script hosts on other domains as third-party dependencies (vendors).
+- A supporting related-domains signal for a link to an unattributed domain
+  (never enough alone).
+- Sitemap pages as seeds; endpoints named in scripts.

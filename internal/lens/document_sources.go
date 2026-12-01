@@ -84,7 +84,7 @@ func documentSourcesOf(ctx context.Context, g graph.Graph, schema graph.SchemaCa
 			return out, publisher, err
 		}
 		for _, st := range steps {
-			if !st.forward || st.other.Type != "File" || seen[st.other.ID] {
+			if !st.forward || st.other.Type != "File" || seen[st.other.ID] || !isDocumentFile(st.other) {
 				continue
 			}
 			seen[st.other.ID] = true

@@ -21,6 +21,9 @@ type Transformation struct {
 	Confidence int      `yaml:"confidence,omitempty" json:"confidence,omitempty"`
 	Exclude    []string `yaml:"exclude,omitempty" json:"exclude,omitempty"`
 	TTL        int      `yaml:"ttl,omitempty" json:"ttl,omitempty"`
+	// Active false on a FROM->PLUGIN transformation turns off that plugin's
+	// handler for assets of the FROM type. Unset is active.
+	Active *bool `yaml:"active,omitempty" json:"active,omitempty"`
 	// Reach and Hops are the transformation's expansion policy (reach.go):
 	// where an asset must stand for the transformation to run on it.
 	Reach string `yaml:"reach,omitempty" json:"reach,omitempty"`
@@ -94,6 +97,12 @@ func (c *Config) loadTransformSettings(cfg *Config) error {
 	return nil
 }
 
+// Inactive reports whether the transformation turns its plugin's handler
+// off (active: false).
+func (t *Transformation) Inactive() bool {
+	return t != nil && t.Active != nil && !*t.Active
+}
+
 // fill sets the transformation's unset ttl and confidence from from's.
 func (t *Transformation) fill(from *Transformation) {
 	if from == nil {
@@ -131,6 +140,9 @@ func (c *Config) loadDefaultTransformation() error {
 		}
 		if len(t.Exclude) > 0 {
 			return errors.New("transformations.default: exclude applies to a FROM->ALL transformation")
+		}
+		if t.Active != nil {
+			return errors.New("transformations.default: active applies to a FROM->PLUGIN transformation")
 		}
 
 		if c.DefaultTransformations == nil {
@@ -205,6 +217,10 @@ func (t *Transformation) Validate(c *Config) error {
 
 	if !ffound {
 		return fmt.Errorf("invalid 'From' type: %s does not comply with OAM", t.From)
+	}
+	if t.Active != nil && tfound {
+		return fmt.Errorf("invalid transformation %s->%s: active applies to a plugin, such as Service->Crawler",
+			t.From, t.To)
 	}
 	// Check for a 'none' transformation, which indicates that no further processing is required for this 'From' type.
 	if t.To == "none" {

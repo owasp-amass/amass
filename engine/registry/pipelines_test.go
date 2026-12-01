@@ -57,6 +57,29 @@ func TestExcludeDisablesSource(t *testing.T) {
 	}
 }
 
+// TestActiveFalseDisablesHandler: a FROM->PLUGIN transformation with active:
+// false turns that plugin's handler off for the FROM type only.
+func TestActiveFalseDisablesHandler(t *testing.T) {
+	off, on := false, true
+	cfg := &config.Config{Transformations: map[string]*config.Transformation{
+		"service->all":     {From: "service", To: "all"},
+		"service->crawler": {From: "service", To: "crawler", Active: &off},
+		"service->robots":  {From: "service", To: "robots", Active: &on},
+		"fqdn->all":        {From: "fqdn", To: "all"},
+	}}
+
+	if !pluginInactive(transformationsByType(cfg, "Service"), "Crawler") {
+		t.Error("Service->Crawler active: false did not turn the crawler off")
+	}
+	if pluginInactive(transformationsByType(cfg, "Service"), "Robots") ||
+		pluginInactive(transformationsByType(cfg, "Service"), "HTTP-Probes") {
+		t.Error("a plugin left active, or not named, was turned off")
+	}
+	if pluginInactive(transformationsByType(cfg, "FQDN"), "Crawler") {
+		t.Error("active: false on Service turned the plugin off for FQDN")
+	}
+}
+
 type fakePlugin struct{ name string }
 
 func (p *fakePlugin) Name() string { return p.name }

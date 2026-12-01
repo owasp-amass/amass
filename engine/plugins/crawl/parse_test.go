@@ -1,0 +1,64 @@
+// Copyright © by Jeff Foley 2017-2026. All rights reserved.
+// Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
+// SPDX-License-Identifier: Apache-2.0
+
+package crawl
+
+import (
+	"slices"
+	"testing"
+)
+
+const page = `<!doctype html><html><head>
+<title>  Example
+  Home </title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js"></script>
+<meta http-equiv="refresh" content="30; url=/news">
+</head><body>
+<a href="/about#team">About</a>
+<a href="HTTPS://WWW.Example.COM:443/contact">Contact</a>
+<a href="mailto:info@example.com">Mail</a>
+<a href="javascript:void(0)">Nothing</a>
+<a href="docs/report.pdf">Report</a>
+<iframe src="https://video.example.org/embed/1"></iframe>
+<form action="/login" method="post"><input name="user"><input type="password" name="pass"></form>
+<form><input name="q"></form>
+</body></html>`
+
+func TestParsePage(t *testing.T) {
+	var p Page
+	parsePage("https://www.example.com/", []byte(page), 100, &p)
+
+	if p.Title != "Example Home" {
+		t.Errorf("title = %q", p.Title)
+	}
+	wantLinks := []string{"https://www.example.com/style.css", "https://www.example.com/news",
+		"https://www.example.com/about", "https://www.example.com/contact",
+		"https://www.example.com/docs/report.pdf", "https://video.example.org/embed/1"}
+	if !slices.Equal(p.Links, wantLinks) {
+		t.Errorf("links = %v", p.Links)
+	}
+	if !slices.Equal(p.Scripts, []string{"https://www.example.com/app.js"}) {
+		t.Errorf("scripts = %v", p.Scripts)
+	}
+	if len(p.Forms) != 2 || p.Forms[0] != (Form{Action: "https://www.example.com/login", Method: "POST",
+		Password: true}) || p.Forms[1].Password || p.Forms[1].Action != "https://www.example.com/" {
+		t.Errorf("forms = %+v", p.Forms)
+	}
+
+	var capped Page
+	parsePage("https://www.example.com/", []byte(page), 2, &capped)
+	if len(capped.Links)+len(capped.Scripts) != 2 {
+		t.Errorf("capped at 2: links %v scripts %v", capped.Links, capped.Scripts)
+	}
+}
+
+func TestParsePageBase(t *testing.T) {
+	var p Page
+	parsePage("https://www.example.com/a/b", []byte(`<base href="https://cdn.example.com/x/"><a href="y">y</a>`),
+		10, &p)
+	if !slices.Equal(p.Links, []string{"https://cdn.example.com/x/y"}) {
+		t.Errorf("links = %v", p.Links)
+	}
+}

@@ -237,7 +237,8 @@ func handleElement(ctx context.Context, h *et.Handler, ede *et.EventDataElement)
 	pname := h.Plugin.Name()
 	from := string(ede.Event.Entity.Asset.AssetType())
 	transformations := transformationsByType(ede.Event.Session.Config(), from)
-	if len(transformations) == 0 || allExcludesPlugin(transformations, pname) {
+	if len(transformations) == 0 || allExcludesPlugin(transformations, pname) ||
+		pluginInactive(transformations, pname) {
 		return true, nil
 	}
 
@@ -370,6 +371,17 @@ func transformationsByType(cfg *config.Config, from string) []*config.Transforma
 func tosContainPlugin(transformations []*config.Transformation, pname string) bool {
 	for _, tf := range transformations {
 		if strings.EqualFold(tf.To, pname) {
+			return true
+		}
+	}
+	return false
+}
+
+// pluginInactive reports whether a FROM->PLUGIN transformation turns the
+// plugin's handler for the FROM type off (active: false).
+func pluginInactive(transformations []*config.Transformation, pname string) bool {
+	for _, tf := range transformations {
+		if strings.EqualFold(tf.To, pname) && tf.Inactive() {
 			return true
 		}
 	}

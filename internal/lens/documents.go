@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v5/internal/semantics"
 )
 
 // LensDocuments asks for the documents a domain or organization publishes:
@@ -132,7 +133,7 @@ func FindDocuments(ctx context.Context, g graph.Graph, schema graph.SchemaCatalo
 			return out, err
 		}
 		for _, st := range steps {
-			if !st.forward || st.other.Type != "File" || seen[st.other.ID] {
+			if !st.forward || st.other.Type != "File" || seen[st.other.ID] || !isDocumentFile(st.other) {
 				continue
 			}
 			seen[st.other.ID] = true
@@ -205,6 +206,12 @@ func (d Document) revealing() int {
 	}
 	return 100*len(d.Accounts) + 50*(len(d.Authors)+len(d.Places)+len(d.Photographers)) +
 		20*len(d.Cameras) + 10*len(d.Emails) + n
+}
+
+// isDocumentFile reports whether a File is a document (documents.json's
+// types), not a web page a crawl stored.
+func isDocumentFile(f graph.Asset) bool {
+	return semantics.Documents().IsDocumentType(graph.ContentString(f, "type"))
 }
 
 // document reads one stored File: its content, properties and the assets it

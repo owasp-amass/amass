@@ -36,6 +36,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/bucket"
 	"github.com/owasp-amass/amass/v5/engine/plugins/cloud"
 	"github.com/owasp-amass/amass/v5/engine/plugins/codehost"
+	"github.com/owasp-amass/amass/v5/engine/plugins/crawl"
 	"github.com/owasp-amass/amass/v5/engine/plugins/dns"
 	"github.com/owasp-amass/amass/v5/engine/plugins/documents"
 	"github.com/owasp-amass/amass/v5/engine/plugins/enrich"
@@ -127,6 +128,7 @@ var pluginNewFuncs = []func() et.Plugin{
 	webfiles.NewNodeInfo,
 	webfiles.NewHumans,
 	webfiles.NewExposureChecks,
+	crawl.NewCrawler,
 	bounty.NewBountyScopes,
 	packages.NewMavenCentral,
 	packages.NewNPM,

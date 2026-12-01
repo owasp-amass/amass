@@ -647,3 +647,33 @@ func TestSetConfidence(t *testing.T) {
 		t.Errorf("the engine reads an inherited confidence as set: %d", got)
 	}
 }
+
+// active: false names a plugin; on an asset type, ALL or the defaults it is
+// refused.
+func TestTransformationActive(t *testing.T) {
+	conf, err := prepareConfig([]byte(`
+transformations:
+  Service->ALL:
+  Service->Crawler:
+    active: false
+`))
+	if err != nil {
+		t.Fatalf("Service->Crawler active: false was refused: %v", err)
+	}
+	if tf := conf.Transformations["Service->Crawler"]; tf == nil || !tf.Inactive() {
+		t.Errorf("Service->Crawler = %+v, want inactive", tf)
+	}
+	if conf.Transformations["Service->ALL"].Inactive() {
+		t.Error("an unset active reads as inactive")
+	}
+
+	for _, y := range []string{
+		"transformations:\n  Service->File:\n    active: false\n",
+		"transformations:\n  Service->ALL:\n    active: false\n",
+		"transformations:\n  default:\n    active: false\n  Service->ALL:\n",
+	} {
+		if _, err := prepareConfig([]byte(y)); err == nil {
+			t.Errorf("accepted %q", y)
+		}
+	}
+}
