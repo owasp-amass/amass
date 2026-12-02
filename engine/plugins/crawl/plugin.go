@@ -5,10 +5,7 @@
 package crawl
 
 import (
-	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -194,27 +191,23 @@ func (c *plugin) webFilesRead(e *et.Event, host string) bool {
 const httpsPort = 443
 
 // sameSite returns the host crawled earlier in the session whose first page
-// answered 200 had the same path and body as host's, with each host's own
-// name left out (so links to itself do not tell two copies of a site apart),
-// or "" after recording host's as the first.
-func (c *plugin) sameSite(e *et.Event, host, page string, body []byte) string {
-	var path string
-	if u, err := url.Parse(page); err == nil {
-		path = u.RequestURI()
-	}
-	h := sha256.New()
-	_, _ = h.Write([]byte(path + "\n"))
-	_, _ = h.Write(bytes.ReplaceAll(bytes.ToLower(body), []byte(strings.ToLower(host)), nil))
-	sum := h.Sum(nil)
-	key := e.Session.ID().String() + "|" + hex.EncodeToString(sum)
+// answered 200 was the same page as host's (siteKeys: the same body, or the
+// same title and link targets), or "" after recording host's as the first.
+func (c *plugin) sameSite(e *et.Event, host string, p Page) string {
+	keys := siteKeys(host, p, c.rules.SameSiteMinLinks)
+	sess := e.Session.ID().String()
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	if first, ok := c.sites[key]; ok && first != host {
-		return first
+	for _, k := range keys {
+		if first, ok := c.sites[sess+"|"+k]; ok && first != host {
+			return first
+		}
 	}
-	c.sites[key] = host
+	for _, k := range keys {
+		c.sites[sess+"|"+k] = host
+	}
 	return ""
 }
 
@@ -283,7 +276,7 @@ func (c *plugin) crawl(e *et.Event, host string, since time.Time) (bool, []strin
 				s.sameSite(ctx, origin+"/", "https://"+ch+"/")
 				return errSameSite
 			}
-			if first := c.sameSite(e, host, p.URL, p.Body); first != "" {
+			if first := c.sameSite(e, host, p); first != "" {
 				sameAs = first
 				s.sameSite(ctx, origin+"/", "https://"+first+"/")
 				return errSameSite

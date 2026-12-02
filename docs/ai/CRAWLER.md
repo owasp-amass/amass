@@ -68,9 +68,17 @@ the same interface.
 - Catch-all virtual hosts, at the first page a crawl answers 200 (its home
   page, or where its home page redirects): a page whose canonical URL
   (`link rel=canonical`, or else `og:url`) is on another in-scope host stops
-  the crawl and that host is walked instead; otherwise a page whose path and
-  body, the host's own name left out, hash the same as a host's already
-  crawled in the session stops it (`sameSite`). Either way the home page URL
+  the crawl and that host is walked instead; otherwise a page that is the
+  same page as a host's already crawled in the session stops it
+  (`sameSite`, `siteKeys` in `samesite.go`). Two pages are the same when
+  they share a key: `body` (the path and the body with the host's own name
+  left out) or `shape` (the path, the title and the set of link targets, a
+  link to the host itself counted by its path and any other without its
+  query, for a page with at least `same_site_min_links` targets). The shape
+  key exists because the body key alone missed real catch-all hosts: a CMS
+  gives each host's cached copy its own form tokens, a CDN in front of one
+  host adds markup, and the canonical link names whichever host was asked.
+  Either way the home page URL
   gets `same_site_as`, and while that is within the TTL the host is not
   walked (`knownSameSite`, "site skipped" in the log).
 

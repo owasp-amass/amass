@@ -67,6 +67,10 @@ type CrawlerRules struct {
 	// MaxContacts is how many email addresses, and how many phone numbers,
 	// one page's File is linked to.
 	MaxContacts int `json:"max_contacts"`
+	// SameSiteMinLinks is how many distinct link targets a host's first
+	// page needs before its title and link targets alone can show it to be
+	// the same page as another host's.
+	SameSiteMinLinks int `json:"same_site_min_links"`
 	// ScriptType is the media type of the Files a page's scripts are
 	// stored as.
 	ScriptType string   `json:"script_type"`
@@ -114,9 +118,9 @@ var loadCrawlerRules = sync.OnceValue(func() CrawlerRules {
 		panic("crawler.json: positive limits (max_page_links at least max_links), page_types and sources are required")
 	}
 	if r.MaxTitle <= 0 || r.MaxURL <= 0 || r.MaxHeaders <= 0 || r.MaxHeaderValues <= 0 || r.MaxHeaderValue <= 0 ||
-		r.MaxContacts <= 0 {
-		panic("crawler.json: max_title, max_url, max_headers, max_header_values, max_header_value and " +
-			"max_contacts are positive")
+		r.MaxContacts <= 0 || r.SameSiteMinLinks <= 0 {
+		panic("crawler.json: max_title, max_url, max_headers, max_header_values, max_header_value, " +
+			"max_contacts and same_site_min_links are positive")
 	}
 	for _, h := range r.VolatileHeaders {
 		if h == "" || h != strings.ToLower(h) {
