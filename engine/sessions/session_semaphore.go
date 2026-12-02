@@ -55,18 +55,24 @@ func (ss *sessSemaphore) resize(limit int) {
 	defer ss.Unlock()
 
 	old := ss.sem
-	held := cap(old) - len(old)
 	// Drain the old channel so no caller takes a stale slot from it once it
 	// is closed; closing it wakes the callers waiting on it. The drain never
-	// blocks: a caller may take a slot from it meanwhile.
+	// blocks. The slots drained were free; every other slot is held, counted
+	// only now, because a caller already waiting on the old channel may take
+	// a slot from it while it is drained. Counted before the drain, that
+	// caller's slot would be given out again and the limit exceeded. No slot
+	// comes back meanwhile: Release needs the lock.
+	free := 0
 drain:
 	for {
 		select {
 		case <-old:
+			free++
 		default:
 			break drain
 		}
 	}
+	held := cap(old) - free
 
 	sem := amassnet.NewSemaphore(limit)
 	for range min(held, limit) {
