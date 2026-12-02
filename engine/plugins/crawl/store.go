@@ -35,7 +35,8 @@ type store struct {
 	links   int
 	scripts int
 	emails  map[string]*dbt.Entity // email addresses found, by entity ID, to dispatch
-	phones  int
+	phones  int                    // distinct phone numbers found
+	numbers map[string]bool        // the phone numbers counted, in E.164 form
 	answers int                    // answers stored, robots.txt's included
 	walked  int                    // pages read within their TTL, walked through their stored links
 	hosts   map[string]*dbt.Entity // in-scope hosts found, to dispatch
@@ -45,7 +46,7 @@ type store struct {
 
 func newStore(e *et.Event, p *plugin, host string) *store {
 	return &store{e: e, p: p, host: host, hosts: map[string]*dbt.Entity{}, docs: map[string]*dbt.Entity{},
-		emails: map[string]*dbt.Entity{}, inHost: map[string]bool{host: true}}
+		emails: map[string]*dbt.Entity{}, numbers: map[string]bool{}, inHost: map[string]bool{host: true}}
 }
 
 // page stores what the crawl fetched: the answer's status and headers on the
@@ -148,7 +149,10 @@ func (s *store) contacts(ctx context.Context, fent *dbt.Entity, pg Page) {
 			ph.Type = oamcon.PhoneTypeRegular
 		}
 		if support.LinkAsset(ctx, sess, fent, "contains", ph, src) != nil {
-			s.phones++
+			if !s.numbers[ph.E164] {
+				s.numbers[ph.E164] = true
+				s.phones++
+			}
 			n++
 		}
 	}

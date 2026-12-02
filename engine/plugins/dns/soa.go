@@ -14,6 +14,7 @@ import (
 	"github.com/miekg/dns"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v5/internal/graph"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	"github.com/owasp-amass/open-asset-model/general"
@@ -49,7 +50,11 @@ func (d *dnsSubs) storeSOA(e *et.Event, apex *dbt.Entity, name string, soa *dns.
 
 	if mname := strings.ToLower(strings.TrimSuffix(soa.Ns, ".")); strings.Contains(mname, ".") {
 		ns, err := e.Session.DB().CreateAsset(ctx, &oamdns.FQDN{Name: mname})
-		if err == nil && ns != nil {
+		if err == nil && ns != nil && ns.ID == apex.ID {
+			// the zone names its own apex as its primary server, and an
+			// asset cannot be related to itself
+			support.AddProperty(ctx, e.Session, apex, graph.SOAMNameProp, mname)
+		} else if err == nil && ns != nil {
 			_, _ = support.Relate(ctx, e.Session, apex, &oamdns.BasicDNSRelation{
 				Name: "dns_record",
 				Header: oamdns.RRHeader{

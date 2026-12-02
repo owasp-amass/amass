@@ -12,7 +12,8 @@ that:
 
 - the session counts the failure by kind (`et.SessionStats.NoteWriteFailure`);
 - the first failure of each kind is logged as a warning, `database write
-  failed`, with `write` (what was being written), `kind` and `error`;
+  failed`, with `write` (what was being written), `kind`, `caller` (the
+  plugin function that made the write) and `error`;
 - when the session ends, `database writes failed` gives each kind's count,
   in the session's log and in the engine's. A session whose writes all
   succeeded logs neither.

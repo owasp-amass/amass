@@ -155,7 +155,8 @@ func urlResponse(ctx context.Context, g graph.Graph, u graph.Asset) (crawledResp
 }
 
 // CrawledSoftware is the software the stored answers of one host's crawled
-// pages name in their headers, by the fingerprint catalog: servers and
+// pages name in their headers, by the fingerprint catalog, and as their
+// generator: servers and
 // frameworks a page names that the service probes of its host may not
 // have seen (another path's application server, a CMS's generator header).
 type CrawledSoftware struct {

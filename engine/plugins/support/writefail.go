@@ -7,6 +7,7 @@ package support
 import (
 	"context"
 	"errors"
+	"runtime"
 	"strings"
 
 	et "github.com/owasp-amass/amass/v5/engine/types"
@@ -29,7 +30,29 @@ func WriteFailed(sess et.Session, write string, err error) {
 
 	kind := writeErrorKind(err)
 	if sess.Stats().NoteWriteFailure(write+": "+kind) == 1 {
-		sess.Log().Warn("database write failed", "write", write, "kind", kind, "error", err.Error())
+		sess.Log().Warn("database write failed", "write", write, "kind", kind, "caller", writeCaller(),
+			"error", err.Error())
+	}
+}
+
+// writeCaller names the plugin function that made the write: the first
+// function on the stack under engine/plugins that is not one of this
+// package's helpers, or "".
+func writeCaller() string {
+	const plugins = "/engine/plugins/"
+
+	pcs := make([]uintptr, 16)
+	frames := runtime.CallersFrames(pcs[:runtime.Callers(3, pcs)])
+	for {
+		f, more := frames.Next()
+		if i := strings.Index(f.Function, plugins); i >= 0 {
+			if name := f.Function[i+len(plugins):]; !strings.HasPrefix(name, "support.") {
+				return name
+			}
+		}
+		if !more {
+			return ""
+		}
 	}
 }
 

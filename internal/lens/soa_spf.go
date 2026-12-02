@@ -43,6 +43,13 @@ func zoneSOA(ctx context.Context, g graph.Graph, apexID string) soaZone {
 			}
 		}
 	}
+	if z.mname == "" {
+		// a zone whose primary server is its own apex keeps the name as a
+		// property (graph.SOAMNameProp)
+		if evidence, err := g.Evidence(ctx, apexID, 100); err == nil {
+			z.mname = strings.ToLower(latestPropertyValue(evidence, graph.SOAMNameProp))
+		}
+	}
 	return z
 }
 

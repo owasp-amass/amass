@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v5/internal/semantics"
 )
 
 // LensContacts asks for the human and organizational contact details of what a
@@ -45,7 +46,8 @@ type ContactsReport struct {
 	People    []string `json:"people,omitempty"`
 	Addresses []string `json:"addresses,omitempty"`
 	// Sources names, for each phone, email, person and address, where it was
-	// found: contactFromRecord, contactFromDomain or contactFromDocument.
+	// found: contactFromRecord, contactFromDomain, contactFromDocument or
+	// contactFromPage.
 	Sources map[string][]string `json:"sources,omitempty"`
 }
 
@@ -59,6 +61,9 @@ const (
 	contactFromDomain = "collected"
 	// contactFromDocument: one of the subject's documents contains it.
 	contactFromDocument = "document"
+	// contactFromPage: a web page the crawler read on one of the subject's
+	// sites contains it.
+	contactFromPage = "page"
 )
 
 // contactSet gathers a report's contact details and where each was found.
@@ -170,6 +175,11 @@ func (c contactSet) documentContacts(s *scope) error {
 			if err != nil {
 				return err
 			}
+			// a File of a page type is a web page the crawler read
+			from := contactFromDocument
+			if semantics.Crawler().ReadsPage(graph.ContentString(st.other, "type")) {
+				from = contactFromPage
+			}
 			for _, ct := range contents {
 				person := ct.other.Type == "Person"
 				// an author counts like a person the document lists, when the
@@ -186,7 +196,7 @@ func (c contactSet) documentContacts(s *scope) error {
 						continue
 					}
 				}
-				c.detail(ct.other, contactFromDocument)
+				c.detail(ct.other, from)
 			}
 		}
 	}
@@ -342,7 +352,8 @@ func (r ContactsReport) Text() string {
 	group("Addresses", r.Addresses)
 
 	b.WriteString("\nThese are stored records, not a live lookup: \"" + contactFromRecord +
-		"\" is a registration or contact record, \"" + contactFromDocument + "\" one of its documents, and \"" +
+		"\" is a registration or contact record, \"" + contactFromDocument + "\" one of its documents, \"" +
+		contactFromPage + "\" a web page the crawler read on its sites, and \"" +
 		contactFromDomain + "\" an address at its domains found elsewhere by the enumeration." +
 		r.partialNote() + "\n")
 	return b.String()

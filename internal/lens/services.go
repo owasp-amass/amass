@@ -547,7 +547,7 @@ func writeCrawledSoftware(b *strings.Builder, crawled []CrawledSoftware) {
 	if len(crawled) == 0 {
 		return
 	}
-	b.WriteString("\nSoftware the crawled pages name in their headers:\n")
+	b.WriteString("\nSoftware the crawled pages name:\n")
 	for _, c := range crawled {
 		labels := make([]string, 0, len(c.Identified))
 		for _, p := range c.Identified {

@@ -18,6 +18,12 @@ import (
 // the person's own record instead of linking records.
 const PersonAlias = "also_known_as"
 
+// SOAMNameProp is the property a zone's apex keeps its SOA record's primary
+// name server in when that server is the apex itself: an asset cannot be
+// related to itself, so the DNS plugin stores the name instead of the
+// dns_record relation it otherwise makes.
+const SOAMNameProp = "soa_mname"
+
 // UncertainNameProp is the property that keeps, on the record that gave it,
 // a name found in a person's field whose kind the evidence does not settle,
 // until a model or a person decides whether it names a person or an
