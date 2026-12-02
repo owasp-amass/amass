@@ -113,12 +113,13 @@ func waitForEngine(c *client.Client, url string, wait time.Duration, w io.Writer
 // printSessions writes the enumerations running on the engine: each
 // session's token, the registered domains in its scope and its progress.
 func printSessions(cfg *config.Config, w io.Writer) error {
-	url := engineURL(cfg)
-	c, err := client.NewClient(url)
+	c, err := client.NewClient(engineURL(cfg))
 	if err != nil {
 		return err
 	}
 	defer c.Close()
+	// the address without any credentials the engine URL carries
+	url := c.Address()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()

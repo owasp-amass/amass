@@ -135,3 +135,26 @@ func TestLoadEngineEnvSettings_MissingEnvSettings(t *testing.T) {
 	assert.Nil(t, err, "LoadEngineEnvSettings shouldn't return an error since default values are in place")
 	assert.NotEmpty(t, c.EngineAPI, "EngineAPI should be properly populated")
 }
+
+// A password without a user name, or credentials with characters a URL
+// reserves, give a usable engine URL.
+func TestLoadEngineEnvSettings_Credentials(t *testing.T) {
+	for _, tc := range []struct{ user, pass, want string }{
+		{"", "secret", "http://:secret@localhost:4000"},
+		{"amass", "p@ss/word", "http://amass:p%40ss%2Fword@localhost:4000"},
+		{"amass", "", "http://amass@localhost:4000"},
+	} {
+		for _, name := range []string{engineHost, engineScheme, enginePort, enginePath} {
+			_ = os.Unsetenv(name)
+		}
+		t.Setenv(engineUser, tc.user)
+		t.Setenv(enginePass, tc.pass)
+
+		c := NewConfig()
+		assert.NoError(t, c.LoadEngineEnvSettings(), "the engine settings should load")
+		assert.Equal(t, tc.want, c.EngineAPI.URL, "the engine URL should carry the credentials escaped")
+
+		_, _, ok := EngineCredentials()
+		assert.Equal(t, tc.user != "" && tc.pass != "", ok, "credentials need both a user name and a password")
+	}
+}

@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -74,6 +75,14 @@ func (m *manager) GetSessions() []et.Session {
 
 func (m *manager) Shutdown() {}
 
+// TestMain keeps the engine's credentials out of the tests' environment; a
+// test that needs them sets its own.
+func TestMain(m *testing.M) {
+	_ = os.Unsetenv("AMASS_ENGINE_USER")
+	_ = os.Unsetenv("AMASS_ENGINE_PASSWORD")
+	os.Exit(m.Run())
+}
+
 func newServer(t *testing.T) (http.Handler, *manager, *plugintest.Dispatcher) {
 	t.Helper()
 
@@ -92,8 +101,26 @@ func newServer(t *testing.T) (http.Handler, *manager, *plugintest.Dispatcher) {
 func do(t *testing.T, h http.Handler, method, path, body string) (int, map[string]any) {
 	t.Helper()
 
+	return send(t, h, localRequest(method, path, body))
+}
+
+// localRequest is a request from a client on the engine's own host, as the
+// engine answers without credentials.
+func localRequest(method, path, body string) *http.Request {
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.RemoteAddr, req.Host = "127.0.0.1:50000", "127.0.0.1:4000"
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	return req
+}
+
+func send(t *testing.T, h http.Handler, req *http.Request) (int, map[string]any) {
+	t.Helper()
+
+	method, path := req.Method, req.URL.Path
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(method, path, strings.NewReader(body)))
+	h.ServeHTTP(rec, req)
 
 	out := map[string]any{}
 	if rec.Body.Len() > 0 {
@@ -270,5 +297,81 @@ func TestLogStream(t *testing.T) {
 	_, msg, err := conn.ReadMessage()
 	if err != nil || string(msg) != "engine log line" {
 		t.Errorf("received %q, %v", msg, err)
+	}
+}
+
+// Without credentials the engine answers only clients on its own host that
+// address it by a local name, and never a request a web page could send
+// another origin: one with an Origin, or a body not declared as JSON.
+func TestAccessWithoutCredentials(t *testing.T) {
+	h, _, _ := newServer(t)
+	const list = "/api/v1/sessions/list"
+
+	if code, _ := send(t, h, localRequest(http.MethodGet, list, "")); code != http.StatusOK {
+		t.Errorf("a local client was answered %d", code)
+	}
+
+	remote := localRequest(http.MethodGet, list, "")
+	remote.RemoteAddr = "192.0.2.10:50000"
+	if code, _ := send(t, h, remote); code != http.StatusForbidden {
+		t.Errorf("a client on another host was answered %d", code)
+	}
+	health := localRequest(http.MethodGet, "/api/v1/health", "")
+	health.RemoteAddr = "192.0.2.10:50000"
+	if code, _ := send(t, h, health); code != http.StatusOK {
+		t.Errorf("the health check of a client on another host was answered %d", code)
+	}
+
+	rebound := localRequest(http.MethodGet, list, "")
+	rebound.Host = "engine.example.com:4000"
+	if code, _ := send(t, h, rebound); code != http.StatusForbidden {
+		t.Errorf("a local client using another host name was answered %d", code)
+	}
+
+	page := localRequest(http.MethodGet, list, "")
+	page.Header.Set("Origin", "https://www.example.com")
+	if code, _ := send(t, h, page); code != http.StatusForbidden {
+		t.Errorf("a request from another origin was answered %d", code)
+	}
+
+	form := localRequest(http.MethodPost, "/api/v1/sessions", `{"scope":{"domains":["example.com"]}}`)
+	form.Header.Set("Content-Type", "text/plain")
+	if code, _ := send(t, h, form); code != http.StatusUnsupportedMediaType {
+		t.Errorf("a body not declared as JSON was answered %d", code)
+	}
+}
+
+// With credentials the engine answers any host, and only requests that carry
+// them.
+func TestAccessWithCredentials(t *testing.T) {
+	t.Setenv("AMASS_ENGINE_USER", "amass")
+	t.Setenv("AMASS_ENGINE_PASSWORD", "example-password")
+	h, _, _ := newServer(t)
+	const list = "/api/v1/sessions/list"
+
+	for _, tc := range []struct {
+		name, remote, user, pass string
+		want                     int
+	}{
+		{"a local client without credentials", "127.0.0.1:50000", "", "", http.StatusUnauthorized},
+		{"a remote client without credentials", "192.0.2.10:50000", "", "", http.StatusUnauthorized},
+		{"a remote client with a wrong password", "192.0.2.10:50000", "amass", "wrong", http.StatusUnauthorized},
+		{"a remote client with a wrong user", "192.0.2.10:50000", "other", "example-password", http.StatusUnauthorized},
+		{"a remote client with the credentials", "192.0.2.10:50000", "amass", "example-password", http.StatusOK},
+	} {
+		req := localRequest(http.MethodGet, list, "")
+		req.RemoteAddr, req.Host = tc.remote, "engine.example.com:4000"
+		if tc.user != "" {
+			req.SetBasicAuth(tc.user, tc.pass)
+		}
+		if code, _ := send(t, h, req); code != tc.want {
+			t.Errorf("%s was answered %d, want %d", tc.name, code, tc.want)
+		}
+	}
+
+	health := localRequest(http.MethodGet, "/api/v1/health", "")
+	health.RemoteAddr = "192.0.2.10:50000"
+	if code, _ := send(t, h, health); code != http.StatusOK {
+		t.Errorf("the health check without credentials was answered %d", code)
 	}
 }

@@ -60,46 +60,43 @@ func (c *Config) loadEngineSettings(cfg *Config) error {
 	return nil
 }
 
+// EngineCredentials returns the user name and password the Engine API
+// requires of its clients, from AMASS_ENGINE_USER and AMASS_ENGINE_PASSWORD,
+// and whether both are set. The engine reads them to decide which clients it
+// answers, and a client sends them when its engine URL carries none.
+func EngineCredentials() (user, password string, ok bool) {
+	user, password = os.Getenv(engineUser), os.Getenv(enginePass)
+	return user, password, user != "" && password != ""
+}
+
 // LoadEngineEnvSettings initializes the EngAPI structure with the Environment variables.
 func (c *Config) LoadEngineEnvSettings() error {
-	apiURI := ""
-	eng := &EngAPI{}
-
-	h := "localhost"
-	if henv, set := os.LookupEnv(engineHost); set {
-		h = henv
+	eng := &EngAPI{Host: "localhost", Scheme: "http", Port: "4000"}
+	if h, set := os.LookupEnv(engineHost); set {
+		eng.Host = h
 	}
-	eng.Host = h
-	u := ""
-	if uEnv, set := os.LookupEnv(engineUser); set {
-		eng.Username = uEnv
-		u = uEnv + "@"
-	}
-	p := ""
-	if penv, set := os.LookupEnv(enginePass); set {
-		eng.Password = penv
-		p = ":" + penv + "@"
-	}
-	scheme := "http"
 	if s, set := os.LookupEnv(engineScheme); set {
-		scheme = s
+		eng.Scheme = s
 	}
-	eng.Scheme = scheme
-	port := "4000"
-	if pEnv, set := os.LookupEnv(enginePort); set {
-		port = pEnv
+	if p, set := os.LookupEnv(enginePort); set {
+		eng.Port = p
 	}
-	eng.Port = port
-	path := ""
-	if pEnv, set := os.LookupEnv(enginePath); set {
-		path = pEnv
+	if p, set := os.LookupEnv(enginePath); set {
+		eng.Path = p
 	}
-	eng.Path = path
-	if p != "" {
-		u = u[:len(u)-1]
+	eng.Username, eng.Password = os.Getenv(engineUser), os.Getenv(enginePass)
+
+	// the URL carries the credentials escaped, whatever characters they hold
+	u := url.URL{Scheme: eng.Scheme, Host: eng.Host + ":" + eng.Port}
+	switch {
+	case eng.Username != "" && eng.Password != "":
+		u.User = url.UserPassword(eng.Username, eng.Password)
+	case eng.Username != "":
+		u.User = url.User(eng.Username)
+	case eng.Password != "":
+		u.User = url.UserPassword("", eng.Password)
 	}
-	apiURI = scheme + "://" + u + p + h + ":" + port
-	eng.URL = apiURI
+	eng.URL = u.String()
 
 	c.EngineAPI = eng
 	return nil

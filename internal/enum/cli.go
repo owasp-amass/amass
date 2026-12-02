@@ -198,8 +198,8 @@ func CLIWorkflow(cmdName string, clArgs []string) {
 	}
 	defer c.Close()
 
-	if !waitForEngine(c, engineURL(cfg), engineWait, color.Error) {
-		_, _ = afmt.R.Fprintf(color.Error, "No Amass engine answered at %s\n", engineURL(cfg))
+	if !waitForEngine(c, c.Address(), engineWait, color.Error) {
+		_, _ = afmt.R.Fprintf(color.Error, "No Amass engine answered at %s\n", c.Address())
 		os.Exit(1)
 	}
 

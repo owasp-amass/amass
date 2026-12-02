@@ -202,3 +202,43 @@ func TestReadJSONError(t *testing.T) {
 		t.Error("a non-JSON body was read as an error message")
 	}
 }
+
+// The client sends the credentials its engine URL carries, or else those in
+// the environment, as a header, and keeps them out of the URLs it requests.
+func TestClientCredentials(t *testing.T) {
+	var gotUser, gotPass, gotURL string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotUser, gotPass, _ = r.BasicAuth()
+		gotURL = r.URL.String()
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"sessionTokens":[]}`))
+	}))
+	t.Cleanup(srv.Close)
+
+	for _, tc := range []struct{ name, server, envUser, envPass, user, pass string }{
+		{"none", srv.URL, "", "", "", ""},
+		{"from the URL", strings.Replace(srv.URL, "http://", "http://amass:from-url@", 1), "env", "from-env",
+			"amass", "from-url"},
+		{"from the environment", srv.URL, "env", "from-env", "env", "from-env"},
+	} {
+		t.Setenv("AMASS_ENGINE_USER", tc.envUser)
+		t.Setenv("AMASS_ENGINE_PASSWORD", tc.envPass)
+		gotUser, gotPass, gotURL = "", "", ""
+
+		c, err := NewClient(tc.server)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.ListSessions(context.Background()); err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		c.Close()
+
+		if gotUser != tc.user || gotPass != tc.pass {
+			t.Errorf("%s: the engine was sent %q %q, want %q %q", tc.name, gotUser, gotPass, tc.user, tc.pass)
+		}
+		if c.Address() != srv.URL || strings.Contains(gotURL, "@") {
+			t.Errorf("%s: credentials in the URL: address %q, requested %q", tc.name, c.Address(), gotURL)
+		}
+	}
+}

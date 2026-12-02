@@ -27,7 +27,11 @@ import (
 const MaxBulkItems = 1000
 
 type Client struct {
-	base       string
+	base string
+	// auth holds the credentials the engine requires of clients on other
+	// hosts, or nil. They are sent as a header and kept out of base, so
+	// they never appear in an error or a log line that names the URL.
+	auth       *amasshttp.BasicAuth
 	httpClient *http.Client
 	wsClient   *websocket.Conn
 	done       chan struct{}
@@ -61,13 +65,37 @@ type BulkAddAssetsResponse struct {
 	Failed   int64 `json:"failed"`
 }
 
-// NewClient returns a pointer to a Client struct for the specified server URL.
-func NewClient(url string) (*Client, error) {
-	return &Client{
-		base:       url + "/api/v1",
-		httpClient: amasshttp.DefaultClient,
-		done:       make(chan struct{}),
-	}, nil
+// NewClient returns a pointer to a Client struct for the specified server
+// URL. The client sends the credentials the URL carries (user:password@host)
+// or, when it carries none, those in AMASS_ENGINE_USER and
+// AMASS_ENGINE_PASSWORD (config.EngineCredentials).
+func NewClient(server string) (*Client, error) {
+	c := &Client{httpClient: amasshttp.DefaultClient, done: make(chan struct{})}
+
+	if u, err := url.Parse(server); err == nil && u.User != nil {
+		if pass, _ := u.User.Password(); u.User.Username() != "" && pass != "" {
+			c.auth = &amasshttp.BasicAuth{Username: u.User.Username(), Password: pass}
+		}
+		u.User = nil
+		server = u.String()
+	}
+	if user, pass, ok := config.EngineCredentials(); ok && c.auth == nil {
+		c.auth = &amasshttp.BasicAuth{Username: user, Password: pass}
+	}
+
+	c.base = strings.TrimSuffix(server, "/") + "/api/v1"
+	return c, nil
+}
+
+// Address returns the engine's URL without the credentials, for messages.
+func (c *Client) Address() string {
+	return strings.TrimSuffix(c.base, "/api/v1")
+}
+
+// request sends r to the engine with the client's credentials.
+func (c *Client) request(ctx context.Context, r *amasshttp.Request) (*amasshttp.Response, error) {
+	r.Auth = c.auth
+	return amasshttp.RequestWebPage(ctx, c.httpClient, r)
 }
 
 // Close terminates any open connections associated with the client.
@@ -77,7 +105,7 @@ func (c *Client) Close() {
 
 // HealthCheck returns true when the client was able to reach the server.
 func (c *Client) HealthCheck(ctx context.Context) bool {
-	resp, err := amasshttp.RequestWebPage(ctx, c.httpClient, &amasshttp.Request{URL: c.base + "/health"})
+	resp, err := c.request(ctx, &amasshttp.Request{URL: c.base + "/health"})
 	if err != nil {
 		return false
 	}
@@ -102,7 +130,7 @@ func (c *Client) NewSession(ctx context.Context, config *config.Config) (*Create
 		return nil, err
 	}
 
-	resp, err := amasshttp.RequestWebPage(ctx, c.httpClient, &amasshttp.Request{
+	resp, err := c.request(ctx, &amasshttp.Request{
 		Method: http.MethodPost,
 		Body:   string(raw),
 		URL:    c.base + "/sessions",
@@ -128,7 +156,7 @@ func (c *Client) NewSession(ctx context.Context, config *config.Config) (*Create
 
 // Lists the active session and associated tokens on the server.
 func (c *Client) ListSessions(ctx context.Context) ([]uuid.UUID, error) {
-	resp, err := amasshttp.RequestWebPage(ctx, c.httpClient, &amasshttp.Request{URL: c.base + "/sessions/list"})
+	resp, err := c.request(ctx, &amasshttp.Request{URL: c.base + "/sessions/list"})
 	if err != nil {
 		return nil, err
 	}
@@ -155,7 +183,7 @@ func (c *Client) ListSessions(ctx context.Context) ([]uuid.UUID, error) {
 
 // Terminates the session associated with the provided token.
 func (c *Client) TerminateSession(ctx context.Context, token uuid.UUID) error {
-	resp, err := amasshttp.RequestWebPage(ctx, c.httpClient, &amasshttp.Request{
+	resp, err := c.request(ctx, &amasshttp.Request{
 		Method: http.MethodDelete,
 		URL:    c.base + "/sessions/" + token.String(),
 	})
@@ -171,7 +199,7 @@ func (c *Client) TerminateSession(ctx context.Context, token uuid.UUID) error {
 
 // Retrieves statistics for the session associated with the provided token.
 func (c *Client) SessionStats(ctx context.Context, token uuid.UUID) (*et.SessionStats, error) {
-	resp, err := amasshttp.RequestWebPage(ctx, c.httpClient,
+	resp, err := c.request(ctx,
 		&amasshttp.Request{URL: c.base + "/sessions/" + token.String() + "/stats"})
 	if err != nil {
 		return nil, err
@@ -191,7 +219,7 @@ func (c *Client) SessionStats(ctx context.Context, token uuid.UUID) (*et.Session
 // SessionWorkers retrieves the workers of the job the session works on,
 // which is empty when the engines share no work.
 func (c *Client) SessionWorkers(ctx context.Context, token uuid.UUID) ([]et.WorkerStats, error) {
-	resp, err := amasshttp.RequestWebPage(ctx, c.httpClient,
+	resp, err := c.request(ctx,
 		&amasshttp.Request{URL: c.base + "/sessions/" + token.String() + "/workers"})
 	if err != nil {
 		return nil, err
@@ -214,7 +242,7 @@ func (c *Client) SessionWorkers(ctx context.Context, token uuid.UUID) ([]et.Work
 // the session's scope.
 func (c *Client) SessionStanding(ctx context.Context, token uuid.UUID, entityID string) (*et.StandingReport, error) {
 	u := c.base + "/sessions/" + token.String() + "/standing/" + url.PathEscape(entityID)
-	resp, err := amasshttp.RequestWebPage(ctx, c.httpClient, &amasshttp.Request{URL: u})
+	resp, err := c.request(ctx, &amasshttp.Request{URL: u})
 	if err != nil {
 		return nil, err
 	}
@@ -234,7 +262,7 @@ func (c *Client) SessionScope(ctx context.Context, token uuid.UUID, atype oam.As
 	sessionID := token.String()
 	atypestr := strings.ToLower(string(atype))
 	u := fmt.Sprintf("%s/sessions/%s/scope/%s", c.base, sessionID, atypestr)
-	resp, err := amasshttp.RequestWebPage(ctx, c.httpClient, &amasshttp.Request{URL: u})
+	resp, err := c.request(ctx, &amasshttp.Request{URL: u})
 	if err != nil {
 		return nil, err
 	}
@@ -260,7 +288,7 @@ func (c *Client) CreateAsset(ctx context.Context, token uuid.UUID, asset oam.Ass
 
 	sessionID := token.String()
 	u := fmt.Sprintf("%s/sessions/%s/assets/%s", c.base, sessionID, atype)
-	resp, err := amasshttp.RequestWebPage(ctx, c.httpClient, &amasshttp.Request{
+	resp, err := c.request(ctx, &amasshttp.Request{
 		URL:    u,
 		Body:   string(raw),
 		Method: http.MethodPost,
@@ -308,7 +336,7 @@ func (c *Client) CreateAssetsBulk(ctx context.Context, token uuid.UUID, atype st
 	sessionID := token.String()
 	body, _ := json.Marshal(BulkAddAssetsRequest{Items: items})
 	u := fmt.Sprintf("%s/sessions/%s/assets/%s:bulk", c.base, sessionID, atype)
-	resp, err := amasshttp.RequestWebPage(ctx, c.httpClient, &amasshttp.Request{
+	resp, err := c.request(ctx, &amasshttp.Request{
 		URL:    u,
 		Body:   string(body),
 		Method: http.MethodPost,
@@ -346,7 +374,15 @@ func (c *Client) Subscribe(ctx context.Context, token uuid.UUID) (<-chan string,
 	sessionID := token.String()
 	u.Path += "/sessions/" + sessionID + "/ws/logs"
 
-	conn, _, err := websocket.DefaultDialer.DialContext(ctx, u.String(), nil)
+	// a WebSocket URL may not carry credentials; they go in the header
+	var header http.Header
+	if c.auth != nil {
+		header = http.Header{}
+		req := &http.Request{Header: header}
+		req.SetBasicAuth(c.auth.Username, c.auth.Password)
+	}
+
+	conn, _, err := websocket.DefaultDialer.DialContext(ctx, u.String(), header)
 	if err != nil {
 		return nil, err
 	}

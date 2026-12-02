@@ -31,6 +31,7 @@ type Server struct {
 	ch     chan struct{}
 	srv    *http.Server
 	apiV1  *v1.V1Handlers
+	access access
 }
 
 func NewServer(logger *slog.Logger, d et.Dispatcher, mgr et.SessionManager) (*Server, error) {
@@ -57,7 +58,8 @@ func NewServer(logger *slog.Logger, d et.Dispatcher, mgr et.SessionManager) (*Se
 			WriteTimeout: 15 * time.Second,
 			IdleTimeout:  60 * time.Second,
 		},
-		apiV1: apiV1,
+		apiV1:  apiV1,
+		access: newAccess(),
 	}
 
 	srv.routes(r)
@@ -65,7 +67,7 @@ func NewServer(logger *slog.Logger, d et.Dispatcher, mgr et.SessionManager) (*Se
 }
 
 func (s *Server) Start() error {
-	s.log.Info("Server listening on", "addr", s.srv.Addr)
+	s.log.Info("Server listening on", "addr", s.srv.Addr, "answers", s.access.mode())
 	err := s.srv.ListenAndServe()
 
 	s.cancel()
@@ -111,6 +113,7 @@ func (s *Server) routes(r *mux.Router) {
 			next.ServeHTTP(w, r)
 		})
 	})
+	r.Use(s.access.middleware)
 
 	notAllowed := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusMethodNotAllowed, "method not allowed", nil)

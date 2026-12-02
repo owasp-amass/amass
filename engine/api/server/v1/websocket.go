@@ -12,10 +12,12 @@ import (
 	"github.com/gorilla/websocket"
 )
 
+// upgrader keeps the package's default origin check: a request that carries
+// an Origin (a web page's) is refused unless the Origin is the engine's own
+// host. The engine's clients are programs, which send none.
 var upgrader = websocket.Upgrader{
 	ReadBufferSize:  1024,
 	WriteBufferSize: 1024,
-	CheckOrigin:     func(r *http.Request) bool { return true },
 }
 
 // WSLogsHandler godoc
