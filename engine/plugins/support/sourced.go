@@ -36,7 +36,7 @@ func AddSource(ctx context.Context, sess et.Session, ent *dbt.Entity, src *et.So
 		Confidence: src.Confidence,
 	})
 	if err != nil {
-		WriteFailed(sess, "source property", err)
+		writeFailedFor(sess, "source property", err, ent.ID)
 		return
 	}
 	noteWrite(sess.ID(), key, nil, time.Time{}, ent.ID)
@@ -59,7 +59,7 @@ func AddProperty(ctx context.Context, sess et.Session, ent *dbt.Entity, name, va
 	tag, err := sess.DB().CreateEntityProperty(ctx, ent, &general.SimpleProperty{PropertyName: name,
 		PropertyValue: value})
 	if err != nil || tag == nil {
-		WriteFailed(sess, "property", err)
+		writeFailedFor(sess, "property", err, ent.ID)
 		return ""
 	}
 	return tag.ID
@@ -101,7 +101,7 @@ func Relate(ctx context.Context, sess et.Session, from *dbt.Entity, rel oam.Rela
 	if err == nil && key != "" {
 		noteWrite(sess.ID(), key, edge, edge.LastSeen, from.ID, to.ID)
 	}
-	WriteFailed(sess, "relation", err)
+	writeFailedFor(sess, "relation", err, from.ID, to.ID)
 	return edge, err
 }
 

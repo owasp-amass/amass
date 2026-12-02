@@ -14,6 +14,8 @@ import (
 	"testing"
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
+	oamdns "github.com/owasp-amass/open-asset-model/dns"
+	"github.com/owasp-amass/open-asset-model/general"
 )
 
 // A failed write is counted by kind and the first of each kind is logged;
@@ -48,5 +50,34 @@ func TestWriteFailedCountsAndLogsOnce(t *testing.T) {
 	}
 	if n := strings.Count(out.String(), `"msg":"database write failed"`); n != 3 {
 		t.Errorf("%d warnings logged, want one for each of the 3 kinds: %s", n, out.String())
+	}
+}
+
+// A write that reaches an asset the session removed is not a failed write:
+// it is counted by its caller, and nothing is logged as a warning.
+func TestWriteToARemovedAssetIsNotAFailure(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	var out bytes.Buffer
+	sess.SetLog(slog.New(slog.NewJSONHandler(&out, nil)))
+	ctx := context.Background()
+
+	apex := sess.Asset(t, &oamdns.FQDN{Name: "example.com"})
+	gone := sess.Asset(t, &oamdns.FQDN{Name: "gone.example.com"})
+	if err := DeleteEntity(ctx, sess, gone.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := Relate(ctx, sess, apex, &general.SimpleRelation{Name: "node"}, gone, nil); err == nil {
+		t.Fatal("a relation to a removed asset was stored")
+	}
+	if failed := sess.Stats().WriteFailures(); len(failed) != 0 {
+		t.Errorf("counted as failed writes: %v", failed)
+	}
+	late := 0
+	for _, n := range sess.Stats().LateWrites() {
+		late += n
+	}
+	if late != 1 || strings.Contains(out.String(), "database write failed") {
+		t.Errorf("%d late writes, want 1; log: %s", late, out.String())
 	}
 }

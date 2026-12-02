@@ -30,3 +30,20 @@ The shared helpers report their own failures: `LinkAsset`, `Relate` and
 A plugin that writes through the repository directly calls `WriteFailed`
 with the error instead of discarding it; a simple property is better
 written with `support.AddProperty`.
+
+## Writes to assets the session removed
+
+The session stores a swept address before it looks into it, and removes
+the ones nothing answered for ten minutes later (`support.pruneDead`). A
+slower lookup of such an address, a reverse DNS query or a routing lookup
+waiting on a rate limit, may still be on its way, and its write then
+reaches an asset that is no longer stored. That is not a failure of the
+database, and it is not logged as one: `support` remembers what the session
+removed (`entityRemoved`), counts such a write by the plugin function that
+made it (`et.SessionStats.NoteLateWrite`), and the session's last log lines
+give the counts as `writes to assets the session had removed`.
+
+The counts are also the measure of a real question: an address removed
+before its reverse DNS lookup ran loses a name that lookup might have
+found. A large count from the reverse DNS plugin says the lookups are
+running later than the pruning.

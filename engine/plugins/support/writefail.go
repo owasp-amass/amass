@@ -56,6 +56,24 @@ func writeCaller() string {
 	}
 }
 
+// writeFailedFor is WriteFailed for a write that involves the entities with
+// the ids. A write that reaches an entity the session itself removed is not
+// a failure of the database: the session stores a swept address before it
+// looks into it and removes the ones nothing answered for, and a slower
+// lookup of such an address may still be on its way. Those are counted by
+// the plugin function that made them (et.SessionStats.NoteLateWrite) and
+// reported when the session ends.
+func writeFailedFor(sess et.Session, write string, err error, ids ...string) {
+	if err == nil || sess == nil {
+		return
+	}
+	if entityRemoved(sess.ID(), ids...) {
+		sess.Stats().NoteLateWrite(writeCaller())
+		return
+	}
+	WriteFailed(sess, write, err)
+}
+
 // maxWriteErrorKind bounds the text that names a kind of write error.
 const maxWriteErrorKind = 100
 

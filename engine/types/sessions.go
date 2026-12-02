@@ -170,6 +170,9 @@ type SessionStats struct {
 	// writeFailures counts the session's database writes that failed, by
 	// kind (NoteWriteFailure).
 	writeFailures map[string]int
+	// lateWrites counts the writes that reached an asset the session had
+	// removed, by the plugin function that made them (NoteLateWrite).
+	lateWrites map[string]int
 }
 
 // maxWriteFailureKinds bounds the kinds of failed write a session tells
@@ -190,6 +193,34 @@ func (ss *SessionStats) NoteWriteFailure(kind string) int {
 	}
 	ss.writeFailures[kind]++
 	return ss.writeFailures[kind]
+}
+
+// NoteLateWrite counts a write that reached an asset the session had
+// removed, made by the plugin function named.
+func (ss *SessionStats) NoteLateWrite(caller string) {
+	ss.Lock()
+	defer ss.Unlock()
+
+	if ss.lateWrites == nil {
+		ss.lateWrites = map[string]int{}
+	}
+	if _, known := ss.lateWrites[caller]; !known && len(ss.lateWrites) >= maxWriteFailureKinds {
+		caller = "other"
+	}
+	ss.lateWrites[caller]++
+}
+
+// LateWrites returns how many writes reached an asset the session had
+// removed, by the plugin function that made them.
+func (ss *SessionStats) LateWrites() map[string]int {
+	ss.RLock()
+	defer ss.RUnlock()
+
+	out := make(map[string]int, len(ss.lateWrites))
+	for caller, n := range ss.lateWrites {
+		out[caller] = n
+	}
+	return out
 }
 
 // WriteFailures returns how many of the session's database writes failed,

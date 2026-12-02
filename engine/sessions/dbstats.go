@@ -318,4 +318,16 @@ func logWriteFailures(l *slog.Logger, stats *et.SessionStats) {
 	for _, kind := range kinds {
 		l.Warn("database writes failed", "kind", kind, "writes", failed[kind])
 	}
+
+	// not failures: a swept address nothing answered for is removed, and a
+	// slower lookup of it may write after that
+	late := stats.LateWrites()
+	callers := make([]string, 0, len(late))
+	for caller := range late {
+		callers = append(callers, caller)
+	}
+	sort.Strings(callers)
+	for _, caller := range callers {
+		l.Info("writes to assets the session had removed", "caller", caller, "writes", late[caller])
+	}
 }

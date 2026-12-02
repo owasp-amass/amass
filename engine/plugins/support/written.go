@@ -47,7 +47,11 @@ var written = struct {
 	sync.Mutex
 	entries   map[writtenKey]writtenEntry
 	involving map[writtenKey][]string
-}{entries: map[writtenKey]writtenEntry{}, involving: map[writtenKey][]string{}}
+	// removed holds, for a session, the IDs of the entities it deleted, so
+	// a write that reaches one afterwards is known for what it is
+	// (entityRemoved). It is emptied when it reaches maxWrittenEntries.
+	removed map[writtenKey]bool
+}{entries: map[writtenKey]writtenEntry{}, involving: map[writtenKey][]string{}, removed: map[writtenKey]bool{}}
 
 // writtenNow is the clock the cache uses; tests replace it.
 var writtenNow = time.Now
@@ -108,7 +112,8 @@ func noteWrite(session uuid.UUID, key string, edge *dbt.Edge, seen time.Time, id
 
 // forgetEntity drops the session's cached writes that involve the entity, so
 // a write involving it after the session deleted it is sent to the database
-// and fails there, not answered from the cache.
+// and fails there, not answered from the cache, and notes that the session
+// removed it.
 func forgetEntity(session uuid.UUID, id string) {
 	written.Lock()
 	defer written.Unlock()
@@ -118,6 +123,24 @@ func forgetEntity(session uuid.UUID, id string) {
 		delete(written.entries, writtenKey{session: session, key: key})
 	}
 	delete(written.involving, ik)
+
+	if len(written.removed) >= maxWrittenEntries {
+		written.removed = map[writtenKey]bool{}
+	}
+	written.removed[ik] = true
+}
+
+// entityRemoved reports whether the session deleted one of the entities.
+func entityRemoved(session uuid.UUID, ids ...string) bool {
+	written.Lock()
+	defer written.Unlock()
+
+	for _, id := range ids {
+		if written.removed[writtenKey{session: session, key: id}] {
+			return true
+		}
+	}
+	return false
 }
 
 // DeleteEntity deletes an entity through the session's database and forgets

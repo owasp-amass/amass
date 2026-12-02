@@ -190,7 +190,18 @@ func (d *dnsReverse) createPTRAlias(e *et.Event, name string, ip *dbt.Entity) *d
 	if err != nil || ptr == nil {
 		return nil
 	}
-	_, _ = support.Relate(ctx, e.Session, ip, &general.SimpleRelation{Name: "ptr_record"}, ptr, d.plugin.source)
+	if _, err := support.Relate(ctx, e.Session, ip, &general.SimpleRelation{Name: "ptr_record"}, ptr,
+		d.plugin.source); err != nil {
+		// the address is not stored: a swept address nothing answered for
+		// is removed, and this lookup came after. An alias nothing else
+		// refers to is not kept, and is not looked up.
+		in, _ := e.Session.DB().IncomingEdges(ctx, ptr, time.Time{})
+		out, _ := e.Session.DB().OutgoingEdges(ctx, ptr, time.Time{})
+		if len(in) == 0 && len(out) == 0 {
+			_ = support.DeleteEntity(ctx, e.Session, ptr.ID)
+		}
+		return nil
+	}
 
 	_ = e.Dispatcher.DispatchEvent(&et.Event{
 		Name:    ptr.Asset.Key(),
