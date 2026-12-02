@@ -260,6 +260,12 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string) error 
 	if fs.NArg() != 1 {
 		return fmt.Errorf("usage: amass %s <name> [flags]; unexpected arguments %v", group, fs.Args())
 	}
+	// a text report prints stored text, without the control characters it
+	// may hold (plainWriter); a JSON encoder escapes them itself
+	errout = &plainWriter{w: errout}
+	if outputFormat != "json" {
+		out = &plainWriter{w: out}
+	}
 
 	explicit := false
 	fs.Visit(func(f *flag.Flag) { explicit = explicit || f.Name == "investigation-timeout" })

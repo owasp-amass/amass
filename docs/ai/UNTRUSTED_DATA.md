@@ -84,6 +84,17 @@ plugin tests are unaffected; a test that dials through a guarded function
 wraps its context with `amassnet.WithInternalDestinations`, which nothing
 that acts on collected data may use.
 
+## Terminals
+
+A text report prints stored text, and a terminal obeys the control
+characters in what it is given: an escape sequence in a page title can
+recolor, retitle or rewrite what the user reads. `amass lens`, `amass db`
+and `amass review` write their text (and their error output) through
+`plainWriter` (`internal/lens/cli/plain.go`), which leaves out every control
+character but the line feed and the tab: the C0 controls, DEL and the C1
+controls. JSON output is not filtered; its encoder escapes them. The other
+commands' output (`amass ai`, `amass enum`) is not filtered yet.
+
 ## Assistants
 
 An assistant connected over MCP reads stored data with the graph tools, and
