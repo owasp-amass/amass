@@ -34,7 +34,14 @@ func TestNewFlagset(t *testing.T) {
 }
 
 func TestSelectLoggerWritesToTheLogDir(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "logs")
+	// the logger keeps its file open, which Windows will not remove, so the
+	// directory is removed as far as the system allows
+	root, err := os.MkdirTemp("", "amass-logs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(root) })
+	dir := filepath.Join(root, "logs")
 	l, err := selectLogger(dir)
 	if err != nil || l == nil {
 		t.Fatalf("selectLogger = %v, %v", l, err)
@@ -42,7 +49,8 @@ func TestSelectLoggerWritesToTheLogDir(t *testing.T) {
 	l.Info("engine started")
 
 	entries, err := os.ReadDir(dir)
-	if err != nil || len(entries) != 1 || !strings.HasPrefix(entries[0].Name(), "amass_engine_") {
+	if err != nil || len(entries) != 1 || !strings.HasPrefix(entries[0].Name(), "amass_engine_") ||
+		strings.Contains(entries[0].Name(), ":") {
 		t.Fatalf("log directory = %v, %v", entries, err)
 	}
 	data, err := os.ReadFile(filepath.Join(dir, entries[0].Name()))

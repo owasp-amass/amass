@@ -7,6 +7,7 @@ package confighelp
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -56,7 +57,8 @@ func TestProposedEditApplyKeepsMode(t *testing.T) {
 	}
 
 	info, err := os.Stat(path)
-	if err != nil || info.Mode().Perm() != 0o640 {
+	// Windows has no permission bits to preserve
+	if err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o640) {
 		t.Errorf("the file mode was not preserved: %v, %v", info.Mode().Perm(), err)
 	}
 

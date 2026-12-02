@@ -1,1 +1,5 @@
 *.go text eol=lf
+# Tests compare these with generated text, so they are checked out with the
+# same line endings on every system.
+*.md text eol=lf
+*.golden text eol=lf

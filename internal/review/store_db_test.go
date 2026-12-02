@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/owasp-amass/amass/v5/internal/coord"
@@ -114,7 +115,8 @@ func TestExportJournal(t *testing.T) {
 	if n, err := old.ExportJournal(export); err != nil || n != 2 {
 		t.Fatalf("export = %d, %v", n, err)
 	}
-	if info, err := os.Stat(export); err != nil || info.Mode().Perm() != 0o600 {
+	// Windows has no permission bits to compare
+	if info, err := os.Stat(export); err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o600) {
 		t.Errorf("export file %v, %v", info, err)
 	}
 

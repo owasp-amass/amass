@@ -107,8 +107,12 @@ type companionRun struct {
 	mu        sync.Mutex
 	inPass    bool
 	remaining int
-	lastStart time.Time
-	doneAt    time.Time
+	// passes counts the passes started and donePass is its value when the
+	// engine finished, so a pass started since then is told without
+	// comparing two clock readings, which a coarse clock can give as equal
+	passes   int
+	donePass int
+	doneAt   time.Time
 	// readTime is the time spent reading readDocs documents in this run,
 	// to estimate how long the documents left would take
 	readTime  time.Duration
@@ -180,14 +184,14 @@ func (c *DocumentCompanion) Begin(ctx context.Context, run collect.Run, act coll
 		st.mu.Lock()
 		defer st.mu.Unlock()
 		if st.doneAt.IsZero() {
-			st.doneAt = time.Now()
+			st.doneAt, st.donePass = time.Now(), st.passes
 			select {
 			case st.nudge <- struct{}{}:
 			default:
 			}
 		}
 
-		pending := st.inPass || st.remaining > 0 || !st.lastStart.After(st.doneAt)
+		pending := st.inPass || st.remaining > 0 || st.passes == st.donePass
 		if pending && st.outlastsHold(c.Hold) {
 			return false
 		}
@@ -262,7 +266,8 @@ func documentTargets(run collect.Run) []string {
 // submits the leads their statements give.
 func (c *DocumentCompanion) pass(ctx context.Context, run collect.Run, act collect.Activity, st *companionRun) {
 	st.mu.Lock()
-	st.inPass, st.lastStart = true, time.Now()
+	st.inPass = true
+	st.passes++
 	st.mu.Unlock()
 
 	remaining := 0

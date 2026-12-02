@@ -45,10 +45,12 @@ func (f *fakeJudge) questions() int {
 	return len(f.asked)
 }
 
-// waitProperty waits for the background lane to give ent the property.
+// waitProperty waits for the background lane to give ent the property. The
+// lane's worker shares the machine with every other package's tests, so the
+// wait is long; a property that arrives ends it at once.
 func waitProperty(t *testing.T, sess *plugintest.Session, ent *dbt.Entity, name string) string {
 	t.Helper()
-	for range 200 {
+	for range 1500 {
 		if v := property(sess, ent, name); v != "" {
 			return v
 		}

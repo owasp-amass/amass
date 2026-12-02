@@ -146,7 +146,8 @@ func TestApplyConfigWritesAfterApproval(t *testing.T) {
 	if got, _ := os.ReadFile(path); string(got) != content {
 		t.Errorf("the config was not written as proposed: %q", string(got))
 	}
-	if !strings.Contains(resultText(res), path) {
+	// the result is JSON, where a Windows path's backslashes are escaped
+	if !strings.Contains(resultText(res), strings.ReplaceAll(path, `\`, `\\`)) {
 		t.Errorf("apply result did not name the file: %s", resultText(res))
 	}
 }

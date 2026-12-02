@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -23,7 +24,8 @@ func TestCreateOutputDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	info, err := os.Stat(dir)
-	if err != nil || !info.IsDir() || info.Mode().Perm() != 0755 {
+	// Windows has no permission bits to compare
+	if err != nil || !info.IsDir() || (runtime.GOOS != "windows" && info.Mode().Perm() != 0755) {
 		t.Fatalf("output directory = %v, %v; want a 0755 directory", info, err)
 	}
 	// an existing directory is fine
@@ -66,8 +68,15 @@ func TestNewFileLogger(t *testing.T) {
 		t.Error("a logger without a file name was created")
 	}
 
+	// the logger keeps its file open, which Windows will not remove, so the
+	// directory is removed as far as the system allows
+	root, err := os.MkdirTemp("", "amass-logs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(root) })
 	// the log directory is created, and must be usable for the file
-	dir := filepath.Join(t.TempDir(), "logs", "amass")
+	dir := filepath.Join(root, "logs", "amass")
 	l, err := NewFileLogger(dir, "amass.log")
 	if err != nil {
 		t.Fatal(err)
