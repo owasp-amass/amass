@@ -8,6 +8,7 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -58,6 +59,12 @@ type Request struct {
 	Header Header
 	Body   string
 	Auth   *BasicAuth
+	// MaxBytes is the most of the response body to read; zero means
+	// DefaultMaxBody. A longer body fails the request with ErrBodyTooLarge,
+	// unless Truncate is set: then its first MaxBytes are kept and the
+	// response is marked Truncated.
+	MaxBytes int64
+	Truncate bool
 }
 
 // Response represents the HTTP response in the Amass preferred format.
@@ -71,7 +78,19 @@ type Response struct {
 	Body       string
 	Length     int64
 	TLS        *tls.ConnectionState
+	// Truncated reports that the body was longer than the request's limit
+	// and only its start was kept (Request.Truncate).
+	Truncated bool
 }
+
+// DefaultMaxBody is the most of a response body RequestWebPage reads for a
+// request that sets no limit of its own. Whoever answers a request decides
+// how much it sends, so every read is bounded.
+const DefaultMaxBody = 64 << 20
+
+// ErrBodyTooLarge is the error for a response body longer than the request's
+// limit.
+var ErrBodyTooLarge = errors.New("the response body is larger than the limit")
 
 // BasicAuth contains the data used for HTTP basic authentication.
 type BasicAuth struct {
@@ -122,54 +141,42 @@ func HdrToAmassHeader(hdr http.Header) Header {
 	return h
 }
 
-// ReqToAmassRequest converts a net/http Request to an Amass Request.
-func ReqToAmassRequest(req *http.Request) *Request {
-	var body string
-	if req.Body != nil {
-		if b, err := io.ReadAll(req.Body); err == nil {
-			body = string(b)
-		}
-		_ = req.Body.Close()
+// response reads resp into the Amass format, taking at most limit bytes of
+// its body (DefaultMaxBody when limit is not positive), and closes the body.
+// A longer body is ErrBodyTooLarge, unless truncate is set: then its first
+// limit bytes are kept and the response is marked Truncated. The limit
+// counts the body as delivered, after any decompression. A body that could
+// not be read to its end is not kept.
+func response(resp *http.Response, limit int64, truncate bool) (*Response, error) {
+	if limit <= 0 {
+		limit = DefaultMaxBody
 	}
 
-	var ba *BasicAuth
-	if user, pass, ok := req.BasicAuth(); ok {
-		ba = &BasicAuth{
-			Username: user,
-			Password: pass,
-		}
-	}
-
-	return &Request{
-		URL:    req.URL.String(),
-		Method: req.Method,
-		Header: HdrToAmassHeader(req.Header),
-		Body:   body,
-		Auth:   ba,
-	}
-}
-
-// RespToAmassResponse converts a net/http Response to an Amass Response.
-func RespToAmassResponse(resp *http.Response) *Response {
-	var body string
-	if resp.Body != nil {
-		if b, err := io.ReadAll(resp.Body); err == nil {
-			body = string(b)
-		}
-		_ = resp.Body.Close()
-	}
-
-	return &Response{
+	out := &Response{
 		Status:     resp.Status,
 		StatusCode: resp.StatusCode,
 		Proto:      resp.Proto,
 		ProtoMajor: resp.ProtoMajor,
 		ProtoMinor: resp.ProtoMinor,
 		Header:     HdrToAmassHeader(resp.Header),
-		Body:       body,
-		Length:     int64(len(body)),
 		TLS:        resp.TLS,
 	}
+	if resp.Body == nil {
+		return out, nil
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	b, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	switch {
+	case int64(len(b)) > limit && !truncate:
+		return nil, fmt.Errorf("%w of %d bytes", ErrBodyTooLarge, limit)
+	case int64(len(b)) > limit:
+		b, out.Truncated = b[:limit], true
+	case err != nil:
+		b = nil
+	}
+	out.Body, out.Length = string(b), int64(len(b))
+	return out, nil
 }
 
 // RequestWebPage returns the response headers, body, and status code for the provided URL when successful.
@@ -207,7 +214,7 @@ func RequestWebPage(ctx context.Context, client *http.Client, r *Request) (*Resp
 	if err != nil {
 		return nil, err
 	}
-	return RespToAmassResponse(resp), nil
+	return response(resp, r.MaxBytes, r.Truncate)
 }
 
 // TLSConn attempts to make a TLS connection with the host on the given port.

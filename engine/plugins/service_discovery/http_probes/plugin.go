@@ -107,7 +107,8 @@ func (hp *httpProbing) query(e *et.Event, entity *dbt.Entity, target string, por
 
 	start := time.Now()
 	client, last := sameOriginClient(e.Session.Clients().Probe, target)
-	resp, err := amasshttp.RequestWebPage(ctx, client, &amasshttp.Request{URL: target})
+	resp, err := amasshttp.RequestWebPage(ctx, client,
+		&amasshttp.Request{URL: target, MaxBytes: pageMaxBytes, Truncate: true})
 	e.Session.NetSem().Release()
 	support.RecordProbe(e, target, err, time.Since(start))
 
@@ -123,6 +124,10 @@ func (hp *httpProbing) query(e *et.Event, entity *dbt.Entity, target string, por
 	}
 	return findings
 }
+
+// pageMaxBytes bounds how much of a probed page is read and stored; the
+// start of a longer page still gives its headers, title and fingerprints.
+const pageMaxBytes = 4 << 20
 
 // faviconMaxBytes bounds the favicon body that is hashed; real icons are small,
 // and a larger body is an error or default page rather than an icon.
@@ -141,8 +146,8 @@ func (hp *httpProbing) faviconHash(e *et.Event, target string) string {
 	defer cancel()
 
 	resp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().Probe,
-		&amasshttp.Request{URL: target + "/favicon.ico"})
-	if err != nil || resp == nil || resp.StatusCode != 200 || len(resp.Body) == 0 || len(resp.Body) > faviconMaxBytes {
+		&amasshttp.Request{URL: target + "/favicon.ico", MaxBytes: faviconMaxBytes})
+	if err != nil || resp == nil || resp.StatusCode != 200 || len(resp.Body) == 0 {
 		return ""
 	}
 

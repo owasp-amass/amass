@@ -95,14 +95,12 @@ func (u *usernames) ask(e *et.Event, handle string, f support.Footprint, s seed)
 
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
 	defer cancel()
-	resp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().General, &amasshttp.Request{URL: c.URLFor(handle)})
+	resp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().General,
+		&amasshttp.Request{URL: c.URLFor(handle), MaxBytes: maxBody, Truncate: true})
 	if err != nil || resp == nil {
 		return nil, semantics.Unknown, "error"
 	}
 	body := resp.Body
-	if len(body) > maxBody {
-		body = body[:maxBody]
-	}
 
 	answer, kind := c.Judge(resp.StatusCode, body)
 	if answer != semantics.Found {

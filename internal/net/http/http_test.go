@@ -6,10 +6,12 @@ package http
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -145,6 +147,36 @@ func TestCrawl(t *testing.T) {
 	}
 }
 */
+
+// A response body is read up to the request's limit and no further: a longer
+// one fails the request, or is cut at the limit when the request asks for
+// its start.
+func TestResponseBodyLimit(t *testing.T) {
+	const size = 2000
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = fmt.Fprint(w, strings.Repeat("a", size))
+	}))
+	defer ts.Close()
+
+	ctx := context.Background()
+	resp, err := RequestWebPage(ctx, DefaultClient, &Request{URL: ts.URL, MaxBytes: size / 2})
+	if !errors.Is(err, ErrBodyTooLarge) || resp != nil {
+		t.Errorf("a body past the limit gave %v, %v", resp, err)
+	}
+
+	resp, err = RequestWebPage(ctx, DefaultClient, &Request{URL: ts.URL, MaxBytes: size / 2, Truncate: true})
+	if err != nil || resp == nil || len(resp.Body) != size/2 || resp.Length != size/2 || !resp.Truncated {
+		t.Fatalf("a truncated body gave %v", err)
+	}
+
+	// a body of exactly the limit, and one under the default, is whole
+	for _, limit := range []int64{size, 0} {
+		resp, err = RequestWebPage(ctx, DefaultClient, &Request{URL: ts.URL, MaxBytes: limit})
+		if err != nil || resp == nil || len(resp.Body) != size || resp.Truncated {
+			t.Errorf("limit %d: a body within the limit gave %v", limit, err)
+		}
+	}
+}
 
 func TestCleanName(t *testing.T) {
 	tests := []struct {
