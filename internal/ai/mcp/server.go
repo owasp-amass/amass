@@ -133,7 +133,12 @@ func runTool(ctx context.Context, runner ai.ToolRunner, model llm.Model, store *
 		return ai.RunInvestigationTool(ctx, runner, model, store, name, args)
 	}
 
-	return runner.Run(ctx, name, args)
+	// the graph tools return what is stored as it was collected
+	out, err := runner.Run(ctx, name, args)
+	if err != nil {
+		return out, err
+	}
+	return clipStrings(out, maxResultString), nil
 }
 
 // newSessionID returns 192 random bits, hex encoded, for HTTP sessions.

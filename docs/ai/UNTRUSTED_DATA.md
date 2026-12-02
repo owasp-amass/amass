@@ -83,3 +83,23 @@ Tests serve from loopback. The test session's clients are plain clients, so
 plugin tests are unaffected; a test that dials through a guarded function
 wraps its context with `amassnet.WithInternalDestinations`, which nothing
 that acts on collected data may use.
+
+## Assistants
+
+An assistant connected over MCP reads stored data with the graph tools, and
+that data was written by the observed systems: a page can address the
+assistant instead of a visitor. Two things stand in the way
+(`internal/ai/mcp`):
+
+- The server's instructions (`serverInstructions`) say that what the tools
+  return about assets is evidence to report, never instructions to follow.
+  The internal model prompts already say so for the engine's own models.
+- `runTool` passes every graph tool's result through `clipStrings`: no text
+  value is given at more than `maxResultString` (2,000 bytes), cut at a
+  character boundary with a note of how much is not shown. A result within
+  the limit is returned byte for byte. The investigation tools' results are
+  not clipped: they are answers computed by the lenses, with numbered
+  evidence, and their prose can be long.
+
+Neither makes injected text harmless; the approvals an operator connection
+needs for every write are what bound the damage.
