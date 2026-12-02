@@ -26,6 +26,10 @@ const LoginFormProperty = "login_form"
 // virtual host serving that host's site, which is read no further.
 const SameSiteProperty = "same_site_as"
 
+// GeneratorProperty on a crawled page's URL holds what the page names as the
+// software that generated it (meta name=generator), as written.
+const GeneratorProperty = "generator"
+
 // CanonicalProperty on a crawled page's URL holds the URL the page declares
 // its own (link rel=canonical, or else og:url), when that is another URL.
 const CanonicalProperty = "canonical_url"

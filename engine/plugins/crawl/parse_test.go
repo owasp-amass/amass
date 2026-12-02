@@ -36,6 +36,12 @@ func TestParsePage(t *testing.T) {
 	if p.Title != "Example Home" {
 		t.Errorf("title = %q", p.Title)
 	}
+	var gen Page
+	parsePage("https://www.example.com/", []byte(`<head><meta name="Generator" content=" Example  CMS 4.2 ">`+
+		`<meta name="generator" content="Other 1.0"></head>`), 100, &gen)
+	if gen.Generator != "Example CMS 4.2" {
+		t.Errorf("generator = %q", gen.Generator)
+	}
 	wantLinks := []string{"https://www.example.com/style.css", "https://www.example.com/news",
 		"https://www.example.com/about", "https://www.example.com/contact",
 		"https://www.example.com/docs/report.pdf", "https://video.example.org/embed/1"}

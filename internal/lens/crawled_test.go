@@ -54,3 +54,26 @@ func TestFindExposureCrawledLogins(t *testing.T) {
 		t.Errorf("login examples = %v", r.Classes[i].Examples)
 	}
 }
+
+// A generator names its product in the words before its version, or before
+// a dash or a parenthesis; a sentence is not a product name.
+func TestGeneratorProduct(t *testing.T) {
+	for _, tc := range []struct{ generator, product, version string }{
+		{"Example CMS 4.2 (https://cms.example)", "Example CMS", "4.2"},
+		{"Acme Pages v3.1.0", "Acme Pages", "3.1.0"},
+		{"Sample Builder - makes sites quickly", "Sample Builder", ""},
+		{"Example Engine (hosted)", "Example Engine", ""},
+		{"Acme Press 7, with plugins", "Acme Press", "7"},
+		{"This site was put together by hand over a great many long evenings", "", ""},
+		{"", "", ""},
+	} {
+		p, ok := generatorProduct(tc.generator)
+		if ok != (tc.product != "") || p.Product != tc.product || p.Version != tc.version {
+			t.Errorf("generatorProduct(%q) = %q %q %v, want %q %q", tc.generator, p.Product, p.Version, ok,
+				tc.product, tc.version)
+		}
+		if ok && (p.Evidence != tc.generator || p.Source == "") {
+			t.Errorf("generatorProduct(%q) evidence %q, source %q", tc.generator, p.Evidence, p.Source)
+		}
+	}
+}

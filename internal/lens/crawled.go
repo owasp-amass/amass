@@ -7,6 +7,7 @@ package lens
 import (
 	"context"
 	"encoding/json"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -35,6 +36,9 @@ type crawledResponse struct {
 	Header map[string][]string
 	// Login reports a form asking for a password on the page.
 	Login bool
+	// Generator is what the page names as the software that generated it
+	// (the crawler's generator property), or "".
+	Generator string
 	// SameAs is the home page URL of the host whose site this host's home
 	// page repeats (a catch-all virtual host), from the crawler's
 	// same_site_as property.
@@ -143,6 +147,8 @@ func urlResponse(ctx context.Context, g graph.Graph, u graph.Asset) (crawledResp
 			r.Login = true
 		case p.Name == semantics.SameSiteProperty && p.Value != "":
 			r.SameAs = p.Value
+		case p.Name == semantics.GeneratorProperty && p.Value != "":
+			r.Generator = p.Value
 		}
 	}
 	return r, found
@@ -169,7 +175,11 @@ func crawledSoftware(ctx context.Context, g graph.Graph, host graph.Asset) (Craw
 	out := CrawledSoftware{Host: graph.FQDNName(host), Answers: len(pages)}
 	seen := map[string]bool{}
 	for _, r := range pages {
-		for _, p := range identifyProductsIn("", "", r.Header) {
+		products := identifyProductsIn("", "", r.Header)
+		if p, ok := generatorProduct(r.Generator); ok {
+			products = append(products, p)
+		}
+		for _, p := range products {
 			if k := p.Product + "|" + p.Version; !seen[k] {
 				seen[k] = true
 				out.Identified = append(out.Identified, p)
@@ -227,4 +237,42 @@ func crawledLogins(ctx context.Context, g graph.Graph, host graph.Asset) []crawl
 		out = append(out, l)
 	}
 	return out
+}
+
+// generatorSource is where a page's generator is defined: free-form text
+// that names one of the software packages that generated the document.
+const generatorSource = "https://html.spec.whatwg.org/multipage/semantics.html#meta-generator"
+
+// generatorVersion is a version as generators write one: digits and dots,
+// with or without a leading v.
+var generatorVersion = regexp.MustCompile(`^v?(\d+(?:\.\d+)*)$`)
+
+// maxGeneratorName bounds a product name read from a generator; longer text
+// is a sentence, not a name.
+const maxGeneratorName = 40
+
+// generatorProduct reads the product a page names as its generator: the
+// words before its version, or before a dash or a parenthesis when it gives
+// none ("Example CMS 4.2 (https://cms.example)" is Example CMS, version
+// 4.2). The page states it, so it is what the site says of itself, not a
+// fingerprint: the evidence is the generator as written.
+func generatorProduct(generator string) (IdentifiedProduct, bool) {
+	var name []string
+	version := ""
+	for _, word := range strings.Fields(generator) {
+		if m := generatorVersion.FindStringSubmatch(strings.TrimRight(word, ",;")); m != nil {
+			version = m[1]
+			break
+		}
+		if word == "-" || word == "|" || strings.HasPrefix(word, "(") {
+			break
+		}
+		name = append(name, word)
+	}
+
+	product := strings.TrimRight(strings.Join(name, " "), " ,;:-")
+	if product == "" || len(product) > maxGeneratorName {
+		return IdentifiedProduct{}, false
+	}
+	return IdentifiedProduct{Product: product, Version: version, Evidence: generator, Source: generatorSource}, true
 }

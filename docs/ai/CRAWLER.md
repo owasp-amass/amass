@@ -107,6 +107,13 @@ the same interface.
   it); an in-scope host other than the crawled one is linked and dispatched.
 - Lenses that list documents (`documents`, `document_sources`) skip Files whose
   type is not a document type (`DocumentRules.IsDocumentType`).
+- What a page names as its generator (`meta name=generator`): a `generator`
+  property on its URL, as written, cut like a title. The lenses read it
+  with the page's answer (`crawledResponse.Generator`), and
+  `generatorProduct` reads a product and version from it for the crawled
+  software of the services, vulnerable and exposure lenses; its source is
+  the HTML standard's definition of the generator, and its evidence the
+  text as written, since the page states it and no fingerprint infers it.
 - A page's contact details, as what its File contains (`store.contacts`):
   `File --contains--> Identifier` for each email address of its `mailto:`
   links and of its text whose domain is in scope (`support.LinkEmail`, then

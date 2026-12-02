@@ -60,6 +60,9 @@ type Page struct {
 	// and tel: links, as written, each once.
 	Emails []string
 	Phones []string
+	// Generator is what the page names as the software that generated it
+	// (meta name=generator), with its whitespace collapsed, or "".
+	Generator string
 	// Canonical is the URL the page declares its own (link rel=canonical,
 	// or else its og:url), resolved, or "".
 	Canonical string

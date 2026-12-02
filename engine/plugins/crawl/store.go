@@ -74,6 +74,9 @@ func (s *store) page(ctx context.Context, pg Page) {
 	if title := strings.TrimSpace(support.Clip(pg.Title, s.p.rules.MaxTitle)); title != "" {
 		support.AddProperty(ctx, sess, fent, "title", title)
 	}
+	if gen := strings.TrimSpace(support.Clip(pg.Generator, s.p.rules.MaxTitle)); gen != "" {
+		support.AddProperty(ctx, sess, urlent, semantics.GeneratorProperty, gen)
+	}
 	if pg.Canonical != "" && pg.Canonical != pg.URL && !s.tooLong(pg.Canonical) {
 		support.AddProperty(ctx, sess, urlent, semantics.CanonicalProperty, pg.Canonical)
 	}

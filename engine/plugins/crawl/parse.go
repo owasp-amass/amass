@@ -115,6 +115,9 @@ func parsePage(pageURL string, body []byte, maxLinks int, p *Page) {
 				if strings.EqualFold(attrs["http-equiv"], "refresh") {
 					add(&p.Links, refreshURL(attrs["content"]))
 				}
+				if strings.EqualFold(attrs["name"], "generator") && p.Generator == "" {
+					p.Generator = strings.Join(strings.Fields(attrs["content"]), " ")
+				}
 				if strings.EqualFold(attrs["property"], "og:url") && ogURL == "" {
 					ogURL = resolve(base, attrs["content"])
 				}
