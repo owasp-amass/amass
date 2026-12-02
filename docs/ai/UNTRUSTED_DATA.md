@@ -33,3 +33,43 @@ and the WHOIS client read through their own `io.LimitReader`.
 
 A new caller should set `MaxBytes` to what it can use rather than rely on
 the default.
+
+## Destinations
+
+Collection traffic goes where collected data says: a name's addresses, a
+redirect's `Location`, a link on a page, a document's URL. Whoever writes
+that data can point it at the engine's own network, so the connections made
+for it refuse internal addresses (`internal/net/guard.go`).
+
+- `amassnet.InternalAddress` is true for unspecified, loopback, private,
+  link-local (which holds the cloud metadata address), multicast and the
+  other `ReservedCIDRs`, in IPv4 and IPv6, and for an IPv4 address carried
+  in an IPv4-mapped or NAT64 IPv6 address.
+- `amassnet.NewPublicDialContext` checks the address a connection is about
+  to be made to, in the dialer's `ControlContext`: after the name was
+  resolved, for every address tried, on every redirect. A refusal wraps
+  `ErrInternalAddress`. There is no setting that turns it off.
+- `NewPublicProxyDialContext` adds one exception, for transports that take
+  a proxy from the environment: the proxy itself is dialed wherever it is.
+  The proxy then makes the connections, and decides what they may reach.
+- `Route.PublicDialContext` is the same for the active route. Through a
+  proxy the address is checked before the proxy is asked; a `socks5h` proxy
+  resolves names itself, so there only an address given as such is refused.
+
+| Traffic | Dial |
+|:--|:--|
+| A session's General, Crawl and Bulk clients | `NewPublicProxyDialContext` |
+| A session's Probe client | the same, or `Route.PublicDialContext` with an active route |
+| The document reader's own client (`internal/ai`) | `NewPublicProxyDialContext` |
+| Probes of an address (SSH, banners, HTTP by address, reverse DNS) | skip reserved addresses before dialing (`IsReservedAddress`) |
+| The stack's own services: engine API, libpostal, models, classifier | `DefaultClient` or their own clients, not guarded |
+| The active route's proxy, DNS resolvers | the operator's, not guarded |
+
+Not yet guarded: the RDAP client (it follows registries' referrals), WHOIS
+referrals and zone transfers (`NewActiveDialContext`), which reach servers
+that registries and DNS name.
+
+Tests serve from loopback. The test session's clients are plain clients, so
+plugin tests are unaffected; a test that dials through a guarded function
+wraps its context with `amassnet.WithInternalDestinations`, which nothing
+that acts on collected data may use.

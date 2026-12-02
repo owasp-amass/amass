@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"time"
 )
 
@@ -85,10 +86,23 @@ type DialContext func(ctx context.Context, network, addr string) (net.Conn, erro
 // context's interface lacks an address of a destination's IP version, that
 // destination is not reached at all, rather than through another interface.
 func NewDialContext(timeout time.Duration) DialContext {
+	return newDialContext(timeout, nil)
+}
+
+// NewPublicDialContext is NewDialContext for collection traffic: it refuses
+// to connect to an internal address (InternalAddress) with
+// ErrInternalAddress, whatever name the address was reached by.
+func NewPublicDialContext(timeout time.Duration) DialContext {
+	return newDialContext(timeout, refuseInternal)
+}
+
+func newDialContext(timeout time.Duration,
+	control func(context.Context, string, string, syscall.RawConn) error) DialContext {
 	return func(ctx context.Context, network, address string) (net.Conn, error) {
 		d := net.Dialer{
-			Timeout:   timeout,
-			KeepAlive: 30 * time.Second,
+			Timeout:        timeout,
+			KeepAlive:      30 * time.Second,
+			ControlContext: control,
 		}
 
 		local := LocalAddrsFrom(ctx)

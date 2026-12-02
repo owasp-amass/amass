@@ -19,6 +19,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/internal/docmeta"
 	"github.com/owasp-amass/amass/v5/internal/lens"
+	amassnet "github.com/owasp-amass/amass/v5/internal/net"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 )
 
@@ -49,11 +50,27 @@ func (f HTTPFetcher) Document(ctx context.Context, src lens.DocumentSource) (str
 // defaultFetchTimeout bounds one document download.
 const defaultFetchTimeout = 4 * time.Minute
 
+// fetchClient is the client of a fetcher that is given none. A document's
+// URL is collected data, so it refuses internal addresses
+// (amassnet.NewPublicProxyDialContext), on every redirect too.
+var fetchClient = &http.Client{
+	Timeout: defaultFetchTimeout,
+	Transport: &http.Transport{
+		Proxy:                 http.ProxyFromEnvironment,
+		DialContext:           amassnet.NewPublicProxyDialContext(15 * time.Second),
+		ForceAttemptHTTP2:     true,
+		MaxIdleConns:          16,
+		IdleConnTimeout:       90 * time.Second,
+		TLSHandshakeTimeout:   10 * time.Second,
+		ExpectContinueTimeout: time.Second,
+	},
+}
+
 // Fetch implements DocumentFetcher, refusing a document longer than max.
 func (f HTTPFetcher) Fetch(ctx context.Context, u string, max int64) ([]byte, error) {
 	client := f.Client
 	if client == nil {
-		client = &http.Client{Timeout: defaultFetchTimeout}
+		client = fetchClient
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)

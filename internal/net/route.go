@@ -237,7 +237,7 @@ func NewActiveDialContext(timeout time.Duration) DialContext {
 		if err != nil {
 			return nil, err
 		}
-		conn, err := ActiveRouteFrom(ctx).dial(ctx, timeout, network, address)
+		conn, err := ActiveRouteFrom(ctx).dial(ctx, timeout, network, address, false)
 		if err != nil {
 			release()
 			return nil, err
@@ -250,15 +250,32 @@ func NewActiveDialContext(timeout time.Duration) DialContext {
 // context it is given.
 func (r Route) DialContext(timeout time.Duration) DialContext {
 	return func(ctx context.Context, network, address string) (net.Conn, error) {
-		return r.dial(ctx, timeout, network, address)
+		return r.dial(ctx, timeout, network, address, false)
 	}
 }
 
-func (r Route) dial(ctx context.Context, timeout time.Duration, network, address string) (net.Conn, error) {
+// PublicDialContext is DialContext for traffic that goes where collected
+// data says, such as an HTTP request to a name or a redirect's target: it
+// refuses internal addresses as NewPublicDialContext does. Through a proxy
+// that resolves names itself (socks5h), only an address given as such can be
+// refused.
+func (r Route) PublicDialContext(timeout time.Duration) DialContext {
+	return func(ctx context.Context, network, address string) (net.Conn, error) {
+		return r.dial(ctx, timeout, network, address, true)
+	}
+}
+
+func (r Route) dial(ctx context.Context, timeout time.Duration, network, address string,
+	public bool) (net.Conn, error) {
+	newDial := NewDialContext
+	if public {
+		newDial = NewPublicDialContext
+	}
+
 	if strings.HasPrefix(network, "udp") {
 		switch {
 		case !r.UDP.IsZero():
-			return NewDialContext(timeout)(WithLocalAddrs(ctx, r.UDP), network, address)
+			return newDial(timeout)(WithLocalAddrs(ctx, r.UDP), network, address)
 		case r.Proxy != nil:
 			return nil, fmt.Errorf("%w: the proxy carries no UDP and no active UDP route is set", ErrRouteRefused)
 		}
@@ -266,15 +283,17 @@ func (r Route) dial(ctx context.Context, timeout time.Duration, network, address
 
 	switch {
 	case r.Proxy != nil:
-		return r.dialProxy(ctx, timeout*proxySlowdown, network, address)
+		return r.dialProxy(ctx, timeout*proxySlowdown, network, address, public)
 	case !r.Local.IsZero():
-		return NewDialContext(timeout)(WithLocalAddrs(ctx, r.Local), network, address)
+		return newDial(timeout)(WithLocalAddrs(ctx, r.Local), network, address)
 	}
-	return NewDialContext(timeout)(ctx, network, address)
+	return newDial(timeout)(ctx, network, address)
 }
 
-// dialProxy opens a TCP stream to address through the route's proxy.
-func (r Route) dialProxy(ctx context.Context, timeout time.Duration, network, address string) (net.Conn, error) {
+// dialProxy opens a TCP stream to address through the route's proxy. With
+// public set, an internal address is refused before the proxy is asked.
+func (r Route) dialProxy(ctx context.Context, timeout time.Duration, network, address string,
+	public bool) (net.Conn, error) {
 	if !strings.HasPrefix(network, "tcp") {
 		return nil, fmt.Errorf("%w: the proxy carries TCP only, not %s", ErrRouteRefused, network)
 	}
@@ -292,6 +311,15 @@ func (r Route) dialProxy(ctx context.Context, timeout time.Duration, network, ad
 				return nil, fmt.Errorf("resolving %s: %v", host, err)
 			}
 			address = net.JoinHostPort(ips[0].Unmap().String(), port)
+		}
+	}
+	if public && !internalDestinations(ctx) {
+		if h, _, err := net.SplitHostPort(address); err == nil {
+			if ip, err := netip.ParseAddr(h); err == nil {
+				if err := refuseInternalAddr(ip); err != nil {
+					return nil, err
+				}
+			}
 		}
 	}
 

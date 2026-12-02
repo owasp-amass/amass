@@ -110,9 +110,11 @@ func NewClients(perHost int, probeConnect time.Duration, local amassnet.LocalAdd
 
 // boundDial returns a dial function for the timeout that sends from the
 // local addresses, whatever context it is given; with the zero LocalAddrs,
-// the context decides.
+// the context decides. A session's clients fetch what collected data names,
+// so the dial refuses internal addresses, except a proxy the environment
+// names (amassnet.NewPublicProxyDialContext).
 func boundDial(timeout time.Duration, local amassnet.LocalAddrs) amassnet.DialContext {
-	dial := amassnet.NewDialContext(timeout)
+	dial := amassnet.NewPublicProxyDialContext(timeout)
 	if local.IsZero() {
 		return dial
 	}
@@ -159,7 +161,7 @@ func newProbeTransport(perHost int, connect time.Duration, local amassnet.LocalA
 		// the active route replaces any proxy from the environment, and its
 		// own proxy is reached from the session's addresses
 		proxy = nil
-		routed := active.DialContext(connect)
+		routed := active.PublicDialContext(connect)
 		dial = func(ctx context.Context, network, addr string) (net.Conn, error) {
 			return routed(amassnet.WithLocalAddrs(ctx, local), network, addr)
 		}

@@ -55,7 +55,8 @@ func TestBoundDialUsesTheSessionAddress(t *testing.T) {
 
 	// 192.0.2.0/24 is reserved for documentation, so no interface has it
 	nowhere := amassnet.LocalAddrs{V4: netip.MustParseAddr("192.0.2.1")}
-	other := amassnet.WithLocalAddrs(context.Background(), nowhere)
+	// the listener is on loopback, which a session's clients otherwise refuse
+	other := amassnet.WithInternalDestinations(amassnet.WithLocalAddrs(context.Background(), nowhere))
 
 	c, err := boundDial(time.Second, amassnet.LocalAddrs{V4: netip.MustParseAddr("127.0.0.1")})(other, "tcp", l.Addr().String())
 	if err != nil {

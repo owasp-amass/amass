@@ -224,7 +224,7 @@ func TLSConn(ctx context.Context, host string, port int) (*tls.Conn, error) {
 	defer cancel()
 
 	// obtain the connection
-	dial := amassnet.NewDialContext(5 * time.Second)
+	dial := amassnet.NewPublicDialContext(5 * time.Second)
 	conn, err := dial(tCtx, "tcp", net.JoinHostPort(host, strconv.Itoa(port)))
 	if err != nil {
 		return nil, err
