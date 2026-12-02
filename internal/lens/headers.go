@@ -394,7 +394,7 @@ func crawledSite(host string, pages []crawledResponse, partial bool) (CrawledSit
 				site.LoginPages = append(site.LoginPages, LoginPage{Path: r.Path, Missing: missing})
 			}
 		}
-		for _, p := range identifyProductsIn("", "", r.Header) {
+		for _, p := range r.products() {
 			products[p.Label()] = true
 		}
 	}

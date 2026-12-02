@@ -110,8 +110,11 @@ the same interface.
 - What a page names as its generator (`meta name=generator`): a `generator`
   property on its URL, as written, cut like a title. The lenses read it
   with the page's answer (`crawledResponse.Generator`), and
-  `generatorProduct` reads a product and version from it for the crawled
-  software of the services, vulnerable and exposure lenses; its source is
+  `generatorProduct` reads a product and version from it. Every lens that
+  names a crawled page's software takes it from `crawledResponse.products`
+  (the header fingerprints plus the generator): the crawled software of the
+  services, vulnerable and exposure lenses, a crawled login page's
+  products, and the headers lens's site products. Its source is
   the HTML standard's definition of the generator, and its evidence the
   text as written, since the page states it and no fingerprint infers it.
 - A page's contact details, as what its File contains (`store.contacts`):

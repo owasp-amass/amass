@@ -175,11 +175,7 @@ func crawledSoftware(ctx context.Context, g graph.Graph, host graph.Asset) (Craw
 	out := CrawledSoftware{Host: graph.FQDNName(host), Answers: len(pages)}
 	seen := map[string]bool{}
 	for _, r := range pages {
-		products := identifyProductsIn("", "", r.Header)
-		if p, ok := generatorProduct(r.Generator); ok {
-			products = append(products, p)
-		}
-		for _, p := range products {
+		for _, p := range r.products() {
 			if k := p.Product + "|" + p.Version; !seen[k] {
 				seen[k] = true
 				out.Identified = append(out.Identified, p)
@@ -231,10 +227,21 @@ func crawledLogins(ctx context.Context, g graph.Graph, host graph.Asset) []crawl
 		}
 		paths[r.Path] = true
 		l := crawledLogin{URL: r.URL}
-		for _, p := range identifyProductsIn("", "", r.Header) {
+		for _, p := range r.products() {
 			graph.AddUnique(&l.Products, p.Label())
 		}
 		out = append(out, l)
+	}
+	return out
+}
+
+// products returns the software the crawled answer names: what the
+// fingerprint catalog reads in its headers, and what the page names as its
+// generator.
+func (r crawledResponse) products() []IdentifiedProduct {
+	out := identifyProductsIn("", "", r.Header)
+	if p, ok := generatorProduct(r.Generator); ok {
+		out = append(out, p)
 	}
 	return out
 }
