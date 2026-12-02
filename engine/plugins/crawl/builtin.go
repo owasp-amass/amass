@@ -31,6 +31,7 @@ type builtin struct {
 	reads    func(contentType string) bool // a page read for links
 	skips    func(path string) bool        // a static file, not fetched
 	maxLinks int
+	maxURL   int // the longest URL fetched, in bytes; zero sets no limit
 }
 
 func (b *builtin) Name() string { return "Crawler" }
@@ -43,6 +44,9 @@ func (b *builtin) Crawl(ctx context.Context, req Request, out func(Page) error) 
 	var queue []item
 	seen := map[string]bool{}
 	add := func(raw string, depth int) {
+		if b.maxURL > 0 && len(raw) > b.maxURL {
+			return
+		}
 		u, err := url.Parse(raw)
 		if err != nil {
 			return

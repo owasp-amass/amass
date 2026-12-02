@@ -24,7 +24,7 @@ func TestKeptHeaders(t *testing.T) {
 		},
 		"Content-Security-Policy": {"script-src 'self' 'nonce-r4nd0m'; object-src 'none'"},
 		"X-Frame-Options":         {"DENY"},
-	}, semantics.Crawler().VolatileHeaderSet())
+	}, semantics.Crawler().VolatileHeaderSet(), semantics.Crawler())
 
 	want := map[string][]string{
 		"Server":                  {"nginx"},
@@ -34,5 +34,30 @@ func TestKeptHeaders(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("kept headers = %v, want %v", got, want)
+	}
+}
+
+// A server decides how many headers it sends and how long they are; what is
+// stored of them is bounded, and the same answer always keeps the same ones.
+func TestKeptHeadersAreBounded(t *testing.T) {
+	lim := semantics.CrawlerRules{MaxHeaders: 2, MaxHeaderValues: 2, MaxHeaderValue: 10}
+	got := keptHeaders(map[string][]string{
+		"X-Charlie": {"c"},
+		"X-Alpha":   {"0123456789abc", "b", "c"},
+		"X-Bravo":   {"caf\u00e9-caf\u00e9"},
+		"X-Delta":   {"d"},
+	}, nil, lim)
+
+	want := map[string][]string{
+		"X-Alpha": {"0123456789", "b"},
+		// cut at a character boundary: the last character would end past the limit
+		"X-Bravo": {"caf\u00e9-caf"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("kept headers = %q, want %q", got, want)
+	}
+
+	if clip("title", 0) != "title" || clip("title", 3) != "tit" {
+		t.Error("clip cut a string it should not have, or did not cut one it should have")
 	}
 }

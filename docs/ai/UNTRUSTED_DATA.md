@@ -34,6 +34,16 @@ and the WHOIS client read through their own `io.LimitReader`.
 A new caller should set `MaxBytes` to what it can use rather than rely on
 the default.
 
+## Stored strings
+
+A page's author decides how long its title, its URLs and its headers are.
+The crawler stores them within the limits in `internal/semantics/crawler.json`
+(`max_title`, `max_url`, `max_headers`, `max_header_values`,
+`max_header_value`; see [CRAWLER.md](CRAWLER.md)). A long URL is dropped
+rather than cut, since a cut URL names another page; a title or a header
+value is cut. The HTTP probe's stored body and headers are not yet bounded
+this way beyond the 4 MiB read limit.
+
 ## Destinations
 
 Collection traffic goes where collected data says: a name's addresses, a

@@ -107,6 +107,12 @@ the same interface.
   it); an in-scope host other than the crawled one is linked and dispatched.
 - Lenses that list documents (`documents`, `document_sources`) skip Files whose
   type is not a document type (`DocumentRules.IsDocumentType`).
+- Limits on what a page gives (`crawler.json`): a title is cut to `max_title`
+  bytes; a URL longer than `max_url` (a page's own, a link, a script, a
+  canonical URL, a login form's action) is not queued by the built-in crawler
+  and not stored (`store.tooLong`); `keptHeaders` keeps at most `max_headers`
+  headers, the first by name, `max_header_values` values of each and
+  `max_header_value` bytes of each value, cut at a character boundary.
 
 ## Follow-ups
 

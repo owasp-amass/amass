@@ -9,6 +9,9 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
+
+	"github.com/owasp-amass/amass/v5/internal/semantics"
 )
 
 // cspNonce is a script or style nonce in a Content-Security-Policy, which
@@ -18,8 +21,11 @@ var cspNonce = regexp.MustCompile(`'nonce-[^']*'`)
 // keptHeaders returns the response headers to store, so the same server
 // behavior gives the same headers: every header but the volatile ones (names
 // in lower case), a cookie as its name and attributes without its value or
-// Expires, and a CSP nonce as 'nonce'.
-func keptHeaders(h map[string][]string, volatile map[string]bool) map[string][]string {
+// Expires, and a CSP nonce as 'nonce'. The server decides how many headers
+// it sends and how long they are, so they are kept within lim: at most
+// MaxHeaders headers (the first by name), MaxHeaderValues values of each and
+// MaxHeaderValue bytes of each value.
+func keptHeaders(h map[string][]string, volatile map[string]bool, lim semantics.CrawlerRules) map[string][]string {
 	out := map[string][]string{}
 	for name, values := range h {
 		canon := http.CanonicalHeaderKey(name)
@@ -35,7 +41,7 @@ func keptHeaders(h map[string][]string, volatile map[string]bool) map[string][]s
 			case "Content-Security-Policy", "Content-Security-Policy-Report-Only":
 				v = cspNonce.ReplaceAllString(v, "'nonce'")
 			}
-			if v = strings.TrimSpace(v); v != "" {
+			if v = clip(strings.TrimSpace(v), lim.MaxHeaderValue); v != "" {
 				kept = append(kept, v)
 			}
 		}
@@ -47,7 +53,33 @@ func keptHeaders(h map[string][]string, volatile map[string]bool) map[string][]s
 			out[canon] = append(out[canon], kept...)
 		}
 	}
+
+	names := make([]string, 0, len(out))
+	for name, values := range out {
+		names = append(names, name)
+		if lim.MaxHeaderValues > 0 && len(values) > lim.MaxHeaderValues {
+			out[name] = values[:lim.MaxHeaderValues]
+		}
+	}
+	if lim.MaxHeaders > 0 && len(names) > lim.MaxHeaders {
+		slices.Sort(names)
+		for _, name := range names[lim.MaxHeaders:] {
+			delete(out, name)
+		}
+	}
 	return out
+}
+
+// clip returns s cut to at most n bytes, at a character boundary; n of zero
+// or less sets no limit.
+func clip(s string, n int) string {
+	if n <= 0 || len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
 }
 
 // cookieShape returns a Set-Cookie value as its cookie's name and attributes

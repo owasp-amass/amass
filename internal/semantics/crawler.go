@@ -51,6 +51,15 @@ type CrawlerRules struct {
 	MaxSitemapSeeds int `json:"max_sitemap_seeds"`
 	// RobotsRedirects is how many redirects from a robots.txt are followed.
 	RobotsRedirects int `json:"robots_redirects"`
+	// MaxTitle and MaxURL are the bytes of a title that are stored and the
+	// longest URL that is fetched or stored; a stored response keeps at most
+	// MaxHeaders headers, MaxHeaderValues values of each and MaxHeaderValue
+	// bytes of each value.
+	MaxTitle        int `json:"max_title"`
+	MaxURL          int `json:"max_url"`
+	MaxHeaders      int `json:"max_headers"`
+	MaxHeaderValues int `json:"max_header_values"`
+	MaxHeaderValue  int `json:"max_header_value"`
 	// ScriptType is the media type of the Files a page's scripts are
 	// stored as.
 	ScriptType string   `json:"script_type"`
@@ -96,6 +105,9 @@ var loadCrawlerRules = sync.OnceValue(func() CrawlerRules {
 	if r.MaxPages <= 0 || r.MaxDepth <= 0 || r.MaxSeconds <= 0 || r.MaxBytes <= 0 || r.MaxLinks <= 0 ||
 		r.MaxPageLinks < r.MaxLinks || r.MaxFollowedHosts < 0 || r.MaxSitemapSeeds < 0 || r.RobotsRedirects < 0 || r.ScriptType == "" || len(r.PageTypes) == 0 || len(r.Sources) == 0 {
 		panic("crawler.json: positive limits (max_page_links at least max_links), page_types and sources are required")
+	}
+	if r.MaxTitle <= 0 || r.MaxURL <= 0 || r.MaxHeaders <= 0 || r.MaxHeaderValues <= 0 || r.MaxHeaderValue <= 0 {
+		panic("crawler.json: max_title, max_url, max_headers, max_header_values and max_header_value are positive")
 	}
 	for _, h := range r.VolatileHeaders {
 		if h == "" || h != strings.ToLower(h) {

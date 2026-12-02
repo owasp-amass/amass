@@ -258,7 +258,7 @@ func (c *plugin) crawl(e *et.Event, host string, since time.Time) (bool, []strin
 	}
 
 	var crawler Crawler = &builtin{fetch: counted, reads: c.rules.ReadsPage, skips: skips,
-		maxLinks: c.rules.MaxPageLinks}
+		maxLinks: c.rules.MaxPageLinks, maxURL: c.rules.MaxURL}
 	sitemap := c.sitemapSeeds(ctx, e, host)
 	var sameAs, canonical string
 	fingerprinted := false

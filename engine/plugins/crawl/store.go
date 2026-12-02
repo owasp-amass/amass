@@ -49,6 +49,9 @@ func newStore(e *et.Event, p *plugin, host string) *store {
 // URL, and, for a page answered 200, the page as a File with its links.
 func (s *store) page(ctx context.Context, pg Page) {
 	sess, src := s.e.Session, s.p.source
+	if s.tooLong(pg.URL) {
+		return
+	}
 	urlent := s.response(ctx, pg.URL, s.host, pg.Status, pg.Headers)
 	if urlent == nil || pg.Status != 200 {
 		return
@@ -65,16 +68,16 @@ func (s *store) page(ctx context.Context, pg Page) {
 		return
 	}
 	s.pages++
-	if pg.Title != "" {
+	if title := strings.TrimSpace(clip(pg.Title, s.p.rules.MaxTitle)); title != "" {
 		_, _ = sess.DB().CreateEntityProperty(ctx, fent, &oamgen.SimpleProperty{PropertyName: "title",
-			PropertyValue: pg.Title})
+			PropertyValue: title})
 	}
-	if pg.Canonical != "" && pg.Canonical != pg.URL {
+	if pg.Canonical != "" && pg.Canonical != pg.URL && !s.tooLong(pg.Canonical) {
 		_, _ = sess.DB().CreateEntityProperty(ctx, urlent, &oamgen.SimpleProperty{
 			PropertyName: semantics.CanonicalProperty, PropertyValue: pg.Canonical})
 	}
 	for _, f := range pg.Forms {
-		if f.Password && f.Action != "" {
+		if f.Password && f.Action != "" && !s.tooLong(f.Action) {
 			_, _ = sess.DB().CreateEntityProperty(ctx, urlent, &oamgen.SimpleProperty{
 				PropertyName: semantics.LoginFormProperty, PropertyValue: f.Action})
 		}
@@ -103,6 +106,9 @@ func (s *store) page(ctx context.Context, pg Page) {
 // links. A host in scope it is served from, found for the first time, is
 // linked as a host the page names (File --contains--> FQDN) and dispatched.
 func (s *store) script(ctx context.Context, fent *dbt.Entity, raw string) {
+	if s.tooLong(raw) {
+		return
+	}
 	u := support.RawURLToOAM(raw)
 	if u == nil {
 		return
@@ -138,7 +144,7 @@ func (s *store) response(ctx context.Context, raw, host string, status int, head
 	urlent := support.StoreHostFile(ctx, s.e.Session, raw, host, s.p.source)
 	if urlent != nil {
 		_, _ = s.e.Session.DB().CreateEntityProperty(ctx, urlent, &oamurl.HTTPResponseProperty{Status: status,
-			Headers: keptHeaders(header, s.p.volatile)})
+			Headers: keptHeaders(header, s.p.volatile, s.p.rules)})
 		// the URL was read now: within its TTL, a crawl walks it instead
 		support.MarkAssetMonitored(s.e.Session, urlent, s.p.source)
 	}
@@ -190,6 +196,9 @@ func (s *store) found() []string {
 // handed to the document collector, and a host in scope found for the
 // first time is dispatched.
 func (s *store) link(ctx context.Context, fent *dbt.Entity, raw string) {
+	if s.tooLong(raw) {
+		return
+	}
 	u := support.RawURLToOAM(raw)
 	if u == nil {
 		return
@@ -218,6 +227,12 @@ func (s *store) link(ctx context.Context, fent *dbt.Entity, raw string) {
 	if newHost {
 		s.hosts[host] = fq
 	}
+}
+
+// tooLong reports whether a URL a page gave is longer than is stored
+// (crawler.json max_url); the page's author decides how long it is.
+func (s *store) tooLong(raw string) bool {
+	return s.p.rules.MaxURL > 0 && len(raw) > s.p.rules.MaxURL
 }
 
 // inScope reports whether a host is in scope or admitted, asking once.
