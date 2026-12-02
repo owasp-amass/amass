@@ -20,7 +20,8 @@ var linkAttrs = map[string]string{
 
 // parsePage reads a page's title, the URLs it links to, the scripts it loads
 // and its forms, resolved against its URL (or its base element), at most
-// maxLinks links and scripts together.
+// maxLinks links and scripts together, and as many forms, and as many
+// addresses and numbers of mailto: and tel: links.
 func parsePage(pageURL string, body []byte, maxLinks int, p *Page) {
 	base, err := url.Parse(pageURL)
 	if err != nil {
@@ -58,6 +59,10 @@ func parsePage(pageURL string, body []byte, maxLinks int, p *Page) {
 		}
 		rest, _, _ = strings.Cut(rest, "?")
 		for _, v := range strings.Split(rest, ",") {
+			// one link may list any number of addresses
+			if len(contacts) >= maxLinks {
+				return
+			}
 			v, err := url.PathUnescape(v)
 			if v = strings.TrimSpace(v); err == nil && v != "" && !contacts[v] {
 				contacts[v] = true
@@ -66,7 +71,13 @@ func parsePage(pageURL string, body []byte, maxLinks int, p *Page) {
 		}
 	}
 
+	// a page may open any number of forms
 	var form *Form
+	keep := func(f *Form) {
+		if len(p.Forms) < maxLinks {
+			p.Forms = append(p.Forms, *f)
+		}
+	}
 	var ogURL string
 	defer func() {
 		if p.Canonical == "" {
@@ -79,7 +90,7 @@ func parsePage(pageURL string, body []byte, maxLinks int, p *Page) {
 		switch z.Next() {
 		case html.ErrorToken:
 			if form != nil {
-				p.Forms = append(p.Forms, *form)
+				keep(form)
 			}
 			return
 		case html.TextToken:
@@ -93,7 +104,7 @@ func parsePage(pageURL string, body []byte, maxLinks int, p *Page) {
 				inTitle = false
 			case "form":
 				if form != nil {
-					p.Forms = append(p.Forms, *form)
+					keep(form)
 					form = nil
 				}
 			}
@@ -123,7 +134,7 @@ func parsePage(pageURL string, body []byte, maxLinks int, p *Page) {
 				}
 			case "form":
 				if form != nil {
-					p.Forms = append(p.Forms, *form)
+					keep(form)
 				}
 				action := resolve(base, attrs["action"])
 				if attrs["action"] == "" {

@@ -119,8 +119,15 @@ func (v *VizLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// the page shows collected names; it may run its own script and D3 only
+	nonce := newSessionID()
+	if nonce == "" {
+		http.Error(w, "the drawing could not be prepared", http.StatusInternalServerError)
+		return
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_ = viz.WriteD3Data(w, nodes, edges)
+	w.Header().Set("Content-Security-Policy", viz.D3Policy(nonce))
+	_ = viz.WriteD3Data(w, nonce, nodes, edges)
 }
 
 // resolveSubject finds the asset a user names: a domain or an organization.

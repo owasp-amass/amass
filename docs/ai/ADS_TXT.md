@@ -17,6 +17,13 @@ and `/app-ads.txt` for each in-scope registered domain
   account, `support.StoreFingerprint` with id_type `fingerprint.AdsSeller`
   (`ads_seller`, value `<ad system>:<account id>`), so domains listing the
   same account share one Identifier.
+- **Where the files come from:** ads.txt and app-ads.txt are read with
+  `support.FetchDomainFile`: a redirect is followed inside the scope and once
+  to another site, as the ads.txt specification allows
+  ([REDIRECTS.md](REDIRECTS.md)). An ad system and an OWNERDOMAIN are kept
+  only when they read as host names (`amassdns.HostName`), since the ad
+  system names the host `sellers.json` is read from and the file its copy is
+  kept in.
 - **sellers.json (`seller`, `parseSellers`):** each ad system's
   `https://<ad system>/sellers.json` is downloaded with
   `support.CachedDownload` into `$TMP/amass-sellers/<ad system>.json` at most

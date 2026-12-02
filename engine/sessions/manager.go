@@ -88,13 +88,23 @@ func (r *manager) AddSession(s et.Session) error {
 // CancelSession: cancels a client's session. A session other clients of its
 // job still use goes on for them.
 func (r *manager) CancelSession(id uuid.UUID) {
+	r.cancelFor(id, endByClient)
+}
+
+// cancelFor is CancelSession with the reason the session ends, when this
+// call ends it.
+func (r *manager) cancelFor(id uuid.UUID, reason string) {
 	r.Lock()
 	if n := r.clients[id]; n > 1 {
 		r.clients[id] = n - 1
 		r.Unlock()
 		return
 	}
+	s, _ := r.sessions[id].(*Session)
 	r.Unlock()
+	if s != nil {
+		s.noteEnd(reason)
+	}
 	r.endSession(id)
 }
 
@@ -174,6 +184,9 @@ func (r *manager) Shutdown() {
 		go func(id uuid.UUID, wg *sync.WaitGroup) {
 			defer wg.Done()
 
+			if s, ok := r.GetSession(id).(*Session); ok && s != nil {
+				s.noteEnd(endShutdown)
+			}
 			r.endSession(id)
 		}(id, &wg)
 	}

@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -56,6 +57,7 @@ type Session struct {
 	stats        *et.SessionStats
 	done         chan struct{}
 	killOnce     sync.Once
+	endReason    atomic.Pointer[string]
 	numOfSess    int
 	netSemaphore *sessSemaphore
 	// nameKinds decides the names that may be a person's or an
@@ -220,30 +222,30 @@ func createSession(mgr *manager, reg et.Registry, cfg *config.Config, job string
 
 	err = s.setupDB()
 	if err != nil {
-		s.Kill()
+		s.endFor(endSetup)
 		return nil, err
 	}
 	if err := s.setupJob(job); err != nil {
-		s.Kill()
+		s.endFor(endSetup)
 		return nil, err
 	}
 	s.fillCredentials()
 	s.shareWork()
 
 	if err := s.createSessionPipelines(reg); err != nil {
-		s.Kill()
+		s.endFor(endSetup)
 		return nil, err
 	}
 
 	s.tmpdir, err = s.createTemporaryDir()
 	if err != nil {
-		s.Kill()
+		s.endFor(endSetup)
 		return nil, err
 	}
 
 	s.backlog, err = newSessionBacklog(s)
 	if err != nil {
-		s.Kill()
+		s.endFor(endSetup)
 		return nil, err
 	}
 	s.backlog.SetLeaseTTL(0)
@@ -350,14 +352,13 @@ func (s *Session) Kill() {
 func (s *Session) kill() {
 	close(s.done)
 
-	// The client may be gone when a session ends, so the engine's own log
-	// gets the database calls too.
+	// s.log reaches the session's clients and, through its tee, the
+	// engine's own log, so a client that is gone loses nothing and each line
+	// is written once.
+	s.logEnd()
 	s.dbstats.log(s.log)
-	s.dbstats.log(s.engineLog())
 	logWriteFailures(s.log, s.stats)
-	logWriteFailures(s.engineLog(), s.stats)
 	s.netUsage.Log(s.log, netUsageMessage)
-	s.netUsage.Log(s.engineLog(), netUsageMessage)
 	s.leaveJob()
 	s.cancel()
 	if s.resolvers != nil {

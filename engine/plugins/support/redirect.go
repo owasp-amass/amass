@@ -39,17 +39,39 @@ func ScopedRedirects(client *http.Client, inScope func(host string) bool, pace f
 	return &c
 }
 
+// DelegatedRedirects returns a copy of client for a file a domain publishes
+// about itself and may have another site serve (ads.txt, security.txt). It
+// follows a redirect where RedirectAllowed lets a probe go and, once, an
+// https redirect to another site on its own port: the one hop the ads.txt
+// specification allows. The site the file was handed to may not redirect
+// again, and at most MaxRedirects are followed; any other redirect is the
+// answer.
+func DelegatedRedirects(client *http.Client, inScope func(host string) bool) *http.Client {
+	c := *client
+	c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		first, last := via[0].URL, via[len(via)-1].URL
+		left := len(via) > 1 && !RedirectAllowed(first, last, inScope)
+		away := req.URL.Scheme == "https" && req.URL.Hostname() != "" &&
+			(req.URL.Port() == "" || req.URL.Port() == "443")
+		if len(via) > MaxRedirects || left || (!RedirectAllowed(first, req.URL, inScope) && !away) {
+			return http.ErrUseLastResponse
+		}
+		return nil
+	}
+	return &c
+}
+
 // RedirectAllowed reports whether a probe that first asked for one URL may
-// follow a redirect to next: an http(s) URL on a host inScope accepts, on
-// the scheme's own port or on the host and port first asked. A request to a
-// target then never leaves the scope, and never reaches a port of a host
-// that nothing in the session named.
+// follow a redirect to next: an http(s) URL on the host first asked or on a
+// host inScope accepts, on the scheme's own port or on the host and port
+// first asked. A request to a target then never leaves the scope, and never
+// reaches a port of a host that nothing in the session named.
 func RedirectAllowed(first, next *url.URL, inScope func(host string) bool) bool {
 	if first == nil || next == nil || (next.Scheme != "https" && next.Scheme != "http") {
 		return false
 	}
 	host := strings.ToLower(next.Hostname())
-	if host == "" || !inScope(host) {
+	if host == "" || (!strings.EqualFold(host, first.Hostname()) && !inScope(host)) {
 		return false
 	}
 

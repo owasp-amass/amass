@@ -47,3 +47,43 @@ The counts are also the measure of a real question: an address removed
 before its reverse DNS lookup ran loses a name that lookup might have
 found. A large count from the reverse DNS plugin says the lookups are
 running later than the pruning.
+
+## How a session ended
+
+`Session.logEnd` (`engine/sessions/session_end.go`) writes one line when a
+session ends, before its summaries:
+
+`Session ended` with `reason`, `ran`, `finished`, `work_items_completed`,
+`work_items_total` and the group `handled` (how many assets of each type the
+session worked through, from its backlog).
+
+- `reason` is what ended it: `its client ended it`, `its job had no work
+  left` (a pool worker), `its job ended`, `the engine is shutting down`, `it
+  could not be set up`, or `not recorded`. The first reason recorded stands
+  (`noteEnd`).
+- A client does not say why it ends a session, so `finished` (all the work
+  the session had was done) is what tells a completed run from one that was
+  stopped or timed out.
+
+The session's log already reaches the engine's own log through its tee
+(`createSession`), so the closing summaries (`database calls`, `database
+writes failed`, `shared network use`) are written once. They were written a
+second time to the engine's log directly, which is why each appeared twice.
+
+## What a plugin did
+
+`support.Tallies` (`engine/plugins/support/tally.go`) counts, for each
+session, what a plugin did by outcome, and logs the counts once when the
+session ends, or when the plugin stops. A plugin gives the number of
+outcomes and a function that turns a session's counts into a message and
+attributes (`support.CountAttrs` names the counts that are not zero). The
+message is constant; the values are attributes.
+
+| Plugin | Line | Counts |
+|:--|:--|:--|
+| HTTP probes | `HTTP probes` | `pages`, `redirects`, `no_answer`, `internal_address`, `not_stored`, one for each port probed |
+| SSH probes | `SSH host keys recorded for N of M probed addresses` | `recorded`, `no_answer`, `not_ssh`, `no_host_key`, `store_failed`, `already_probed`, `reserved`, `passive` |
+
+Still without a line of their own: the reputation, brute forcing, scraping
+and PeeringDB plugins.
+

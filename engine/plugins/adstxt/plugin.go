@@ -107,7 +107,7 @@ func (a *adsTxt) check(e *et.Event) error {
 
 	for _, path := range a.catalog.Files {
 		u := "https://" + apex + path
-		data, err := support.FetchBody(e, u, a.rlimit, a.catalog.MaxFileBytes)
+		data, err := support.FetchDomainFile(e, u, a.rlimit, a.catalog.MaxFileBytes)
 		if err != nil {
 			continue
 		}

@@ -128,7 +128,7 @@ func (p *pool) check(ctx context.Context) {
 		}
 		if p.drained[id] >= poolDrainedChecks {
 			delete(p.drained, id)
-			go p.mgr.CancelSession(id)
+			go p.mgr.cancelFor(id, endNoWorkLeft)
 		}
 	}
 	if len(p.drained) >= p.size {

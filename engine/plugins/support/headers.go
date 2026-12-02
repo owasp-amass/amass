@@ -41,7 +41,8 @@ func KeptHeaders(h map[string][]string, volatile map[string]bool, lim semantics.
 			case "Content-Security-Policy", "Content-Security-Policy-Report-Only":
 				v = cspNonce.ReplaceAllString(v, "'nonce'")
 			}
-			if v = Clip(strings.TrimSpace(v), lim.MaxHeaderValue); v != "" {
+			// a cut may end at a space
+			if v = strings.TrimSpace(Clip(strings.TrimSpace(v), lim.MaxHeaderValue)); v != "" {
 				kept = append(kept, v)
 			}
 		}

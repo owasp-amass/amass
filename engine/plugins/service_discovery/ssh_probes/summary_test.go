@@ -5,17 +5,11 @@
 package ssh_probes
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"log/slog"
 	"net"
 	"strings"
-	"sync"
 	"testing"
-	"time"
-
-	"github.com/google/uuid"
 )
 
 func TestProbeOutcome(t *testing.T) {
@@ -120,64 +114,5 @@ func TestSummaryMessage(t *testing.T) {
 	passive[outcomePassive] = 5
 	if msg, _ := summary(passive); !strings.Contains(msg, "active probing is off") {
 		t.Errorf("passive session: got %q", msg)
-	}
-}
-
-type syncBuffer struct {
-	mu sync.Mutex
-	b  bytes.Buffer
-}
-
-func (s *syncBuffer) Write(p []byte) (int, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.b.Write(p)
-}
-
-func (s *syncBuffer) String() string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.b.String()
-}
-
-// Each session's summary is logged once, when that session ends, and only
-// sessions still open are logged when the plugin stops.
-func TestSummariesPerSession(t *testing.T) {
-	var buf syncBuffer
-	logger := slog.New(slog.NewTextHandler(&buf, nil))
-	s := newSummaries(func() *slog.Logger { return logger })
-
-	ended, endedCancel := context.WithCancel(context.Background())
-	open, openCancel := context.WithCancel(context.Background())
-	defer openCancel()
-
-	a, b := uuid.New(), uuid.New()
-	s.tallyFor(a, ended).add(outcomeRecorded)
-	s.tallyFor(a, ended).add(outcomeNoAnswer)
-	s.tallyFor(b, open).add(outcomeNoAnswer)
-
-	endedCancel()
-	deadline := time.Now().Add(2 * time.Second)
-	for !strings.Contains(buf.String(), a.String()) {
-		if time.Now().After(deadline) {
-			t.Fatal("the ended session's summary was not logged")
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	if !strings.Contains(buf.String(), "recorded for 1 of 2 probed addresses") {
-		t.Fatalf("ended session summary: %s", buf.String())
-	}
-	if strings.Contains(buf.String(), b.String()) {
-		t.Fatal("the open session was logged before it ended")
-	}
-
-	s.flushAll()
-	s.flushAll()
-	out := buf.String()
-	if strings.Count(out, a.String()) != 1 || strings.Count(out, b.String()) != 1 {
-		t.Fatalf("each session should be logged exactly once:\n%s", out)
-	}
-	if !strings.Contains(out, "recorded for 0 of 1 probed addresses") {
-		t.Fatalf("open session summary: %s", out)
 	}
 }

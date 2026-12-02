@@ -39,7 +39,7 @@ const d3Template = `
     <div id="graphDiv"></div>
     <div id="tooltip"></div>
 
-<script>
+<script nonce="{{ .Nonce }}">
 /* global d3 */
 
 var graph = {{ .Graph }};
@@ -295,9 +295,19 @@ type d3Graph struct {
 	Edges []d3Edge `json:"edges"`
 }
 
+// D3Policy returns the Content-Security-Policy to serve a page WriteD3Data
+// wrote with nonce under: the page runs its own script and the D3 library,
+// and nothing else, whatever a label holds.
+func D3Policy(nonce string) string {
+	return "default-src 'none'; script-src 'nonce-" + nonce + "' https://d3js.org; " +
+		"style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+}
+
 // WriteD3Data generates a HTML file that displays the Amass graph using D3.
-// An edge that names a node that is not there is left out.
-func WriteD3Data(output io.Writer, nodes []Node, edges []Edge) error {
+// nonce marks the page's own script for D3Policy; it is random for each
+// page, of letters and digits. An edge that names a node that is not there
+// is left out.
+func WriteD3Data(output io.Writer, nonce string, nodes []Node, edges []Edge) error {
 	colors := map[string]string{
 		string(oam.Account):          "chocolate",
 		string(oam.AutnumRecord):     "yellow",
@@ -353,9 +363,10 @@ func WriteD3Data(output io.Writer, nodes []Node, edges []Edge) error {
 		return err
 	}
 	return d3Page.Execute(output, struct {
+		Nonce  string
 		Graph  string
 		MaxNum int
-	}{string(data), maxNum})
+	}{nonce, string(data), maxNum})
 }
 
 var d3Page = template.Must(template.New("graph").Parse(d3Template))

@@ -20,6 +20,8 @@ func TestHostName(t *testing.T) {
 		"2001:db8::1":          "",
 		"bad_name.example.com": "",
 		"a..example.com":       "",
+		".example.com":         "",
+		"example.com..":        "",
 		"*.example.com":        "",
 		"user@example.com":     "",
 		"":                     "",

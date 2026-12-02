@@ -149,7 +149,7 @@ var (
 // THANKS sections a field that is not a known one names a role, and its value
 // a name; a value that reads as two to four capitalized words is kept, up to
 // maxNames. Email addresses anywhere, and http(s) links in the TEAM and
-// THANKS sections, are kept as contacts.
+// THANKS sections, are kept as contacts, up to maxNames of them too.
 func parseHumans(body string, maxNames int) humansFile {
 	var f humansFile
 	section := ""
@@ -162,7 +162,7 @@ func parseHumans(body string, maxNames int) humansFile {
 			continue
 		}
 		for _, addr := range humansEmail.FindAllString(line, -1) {
-			if addr = strings.ToLower(addr); !slices.Contains(f.contacts, addr) {
+			if addr = strings.ToLower(addr); len(f.contacts) < maxNames && !slices.Contains(f.contacts, addr) {
 				f.contacts = append(f.contacts, addr)
 			}
 		}
@@ -183,7 +183,7 @@ func parseHumans(body string, maxNames int) humansFile {
 				// "Site: https://..." splits at the scheme's colon
 				break
 			}
-			if !slices.Contains(f.contacts, value) {
+			if len(f.contacts) < maxNames && !slices.Contains(f.contacts, value) {
 				f.contacts = append(f.contacts, value)
 			}
 		case slices.Contains(humansFields, field):

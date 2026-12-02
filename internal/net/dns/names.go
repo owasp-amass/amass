@@ -22,6 +22,10 @@ func HostName(s string) string {
 	if s == "" || len(s) > 253 || strings.Contains(s, "..") || !strings.Contains(s, ".") {
 		return ""
 	}
+	// an empty label at either end: a name is not written ".example.com"
+	if strings.HasPrefix(s, ".") || strings.HasSuffix(s, ".") {
+		return ""
+	}
 	for _, r := range s {
 		if (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '-' && r != '.' {
 			return ""

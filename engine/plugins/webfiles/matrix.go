@@ -15,6 +15,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassdns "github.com/owasp-amass/amass/v5/internal/net/dns"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 	oam "github.com/owasp-amass/open-asset-model"
 )
@@ -122,9 +123,7 @@ func parseMatrix(body []byte) string {
 		}
 		host = u.Hostname()
 	}
-	host = strings.TrimSuffix(strings.ToLower(host), ".")
-	if host == "" || !strings.Contains(host, ".") || net.ParseIP(strings.Trim(host, "[]")) != nil {
-		return ""
-	}
-	return host
+	// the file's text is a host name only when it reads as one: no
+	// address, no spaces or other characters a name cannot hold
+	return amassdns.HostName(host)
 }

@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"io"
 	"strings"
+
+	amassdns "github.com/owasp-amass/amass/v5/internal/net/dns"
 )
 
 // maxContacts bounds the contact values read from one file.
@@ -49,8 +51,9 @@ func parseAdsTxt(data string, max int) adsFile {
 			value = strings.TrimSpace(value)
 			switch strings.ToUpper(strings.TrimSpace(name)) {
 			case "OWNERDOMAIN":
+				// the first value that reads as a host name
 				if out.ownerDomain == "" {
-					out.ownerDomain = strings.TrimSuffix(strings.ToLower(value), ".")
+					out.ownerDomain = amassdns.HostName(value)
 				}
 			case "CONTACT":
 				if value != "" && len(out.contacts) < maxContacts {
@@ -63,13 +66,15 @@ func parseAdsTxt(data string, max int) adsFile {
 		if len(fields) < 3 {
 			continue
 		}
-		system := strings.ToLower(strings.TrimSpace(fields[0]))
+		// the ad system names the host its sellers.json is read from and
+		// the file that copy is kept in, so it must read as a host name
+		system := amassdns.HostName(strings.TrimPrefix(strings.ToLower(strings.TrimSpace(fields[0])), "www."))
 		id := strings.TrimSpace(fields[1])
 		rel := strings.ToUpper(strings.TrimSpace(fields[2]))
-		if rel != "DIRECT" || id == "" || !strings.Contains(system, ".") || strings.ContainsAny(system, " =/") {
+		if rel != "DIRECT" || id == "" || system == "" {
 			continue
 		}
-		a := account{system: strings.TrimPrefix(system, "www."), id: id}
+		a := account{system: system, id: id}
 		if seen[a.key()] {
 			continue
 		}

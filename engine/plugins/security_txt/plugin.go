@@ -110,7 +110,7 @@ func (p *securityTxt) check(e *et.Event) error {
 func (p *securityTxt) fetch(e *et.Event, host string) (string, *SecurityTxt) {
 	for _, path := range Paths {
 		raw := "https://" + host + path
-		body, err := support.FetchBody(e, raw, p.rlimit, maxFileBytes)
+		body, err := support.FetchDomainFile(e, raw, p.rlimit, maxFileBytes)
 		if err != nil {
 			continue
 		}

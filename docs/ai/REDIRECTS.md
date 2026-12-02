@@ -23,7 +23,8 @@ port; `originOf`), at most `support.MaxRedirects` (5) times:
 
 A fetch that stores a file, not the answer, follows a redirect only where
 `support.RedirectAllowed` (`engine/plugins/support/redirect.go`) lets a probe
-go: to an http(s) URL on a host the caller's scope check accepts, on the
+go: to an http(s) URL on the host first asked or a host the caller's scope check
+accepts, on the
 scheme's own port or on the host and port first asked. A request to a target
 then never leaves the scope, a file is never read from another organization's
 host and stored under the target's, and a target cannot send the probe to a
@@ -38,7 +39,9 @@ is the answer: the file is not there.
 | The crawler's robots.txt | To a host in scope or admitted, `robots_redirects` in `crawler.json` |
 | The crawler's pages | None (`support.NoRedirects`); a redirect is followed as a link |
 | An MTA-STS policy | None: a mail server never follows one (RFC 8461, section 3.3) |
-| The HTTP probe's favicon | Any (the session's probe client) |
+| The HTTP probe's favicon | To a host in scope or admitted, or on the service itself, `support.MaxRedirects` (`support.ScopedRedirects`) |
+| ads.txt, app-ads.txt and security.txt (`support.FetchDomainFile`) | To a host in scope or admitted, and once to another site (`support.DelegatedRedirects`) |
+| A BIMI evidence document, a sellers.json | Any (the record or the ads.txt names the host; they are not requests to the target) |
 | A document's archive copy, and the requests to data sources | Any (they are not requests to the target) |
 
 - `support.ProbeBody` follows redirects itself, one request at a time with
@@ -53,6 +56,15 @@ is the answer: the file is not there.
 - A redirect to a host that then does not answer is still an answer from the
   host first asked (`ErrProbeAnswered`), so that host is marked checked; the
   other host's own Service event reads its files.
+- The host first asked may always redirect on itself (same host and port),
+  whether or not the scope check knows it: a service probed by its address
+  keeps its own redirects.
+- `support.DelegatedRedirects` is for a file a domain publishes about itself
+  and may have another site serve. The ads.txt specification allows a single
+  redirect out of the domain, which is how hosted ads.txt files work, so one
+  https redirect to another site (on port 443) is followed; that site may
+  not redirect again, not even back. A favicon served by another site is not
+  read: the service then has no favicon hash.
 - The dial guard in [UNTRUSTED_DATA.md](UNTRUSTED_DATA.md) applies to every
   redirect that is followed.
 

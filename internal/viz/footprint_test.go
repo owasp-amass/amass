@@ -45,7 +45,7 @@ func TestFootprintDrawings(t *testing.T) {
 	}
 
 	var d3, gexf bytes.Buffer
-	if err := WriteD3Data(&d3, nodes, edges); err != nil || !strings.Contains(d3.String(), "owasp.org") {
+	if err := WriteD3Data(&d3, "n0nce", nodes, edges); err != nil || !strings.Contains(d3.String(), "owasp.org") {
 		t.Errorf("d3: %v", err)
 	}
 	if err := WriteGEXFData(&gexf, nodes, edges); err != nil || !strings.Contains(gexf.String(), "<gexf") {

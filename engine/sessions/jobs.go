@@ -472,6 +472,7 @@ func (s *Session) applyJobRecords(recs []*dbt.JournalRecord) {
 		case JobFinishedKind, JobStoppedKind:
 			if wr.Worker != s.id.String() {
 				s.log.Info("the job ended; ending this worker", "job", s.job, "reason", wr.Reason)
+				s.noteEnd(endJobEnded)
 				go s.end()
 			}
 		}

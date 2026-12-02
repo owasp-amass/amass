@@ -34,7 +34,7 @@ type sshProbing struct {
 	name    string
 	log     *slog.Logger
 	source  *et.Source
-	summary *summaries
+	summary *support.Tallies
 }
 
 // NewSSHProbing returns the SSH host key plugin.
@@ -43,7 +43,10 @@ func NewSSHProbing() et.Plugin {
 		name:   "SSH-Probes",
 		source: &et.Source{Name: "SSH-Probes", Confidence: 100},
 	}
-	sp.summary = newSummaries(func() *slog.Logger { return sp.log })
+	// a session's summary is logged when it ends, so a run shows whether SSH
+	// probing ran and why addresses got no host key
+	sp.summary = support.NewTallies(int(outcomeCount), func() *slog.Logger { return sp.log },
+		func(counts []int) (string, []any) { return summary([outcomeCount]int(counts)) })
 	return sp
 }
 
@@ -71,7 +74,7 @@ func (sp *sshProbing) Start(r et.Registry) error {
 }
 
 func (sp *sshProbing) Stop() {
-	sp.summary.flushAll()
+	sp.summary.FlushAll()
 	sp.log.Info("Plugin stopped")
 }
 
@@ -81,11 +84,11 @@ func (sp *sshProbing) check(e *et.Event) error {
 		return errors.New("failed to extract the IPAddress asset")
 	}
 	if !e.Session.Config().Active {
-		sp.summary.record(e.Session, outcomePassive)
+		sp.summary.Record(e.Session, int(outcomePassive))
 		return nil
 	}
 	if reserved, _ := amassnet.IsReservedAddress(ip.Address.String()); reserved {
-		sp.summary.record(e.Session, outcomeReserved)
+		sp.summary.Record(e.Session, int(outcomeReserved))
 		return nil
 	}
 
@@ -94,7 +97,7 @@ func (sp *sshProbing) check(e *et.Event) error {
 		return err
 	}
 	if support.AssetMonitoredWithinTTL(e.Session, e.Entity, sp.source, since) {
-		sp.summary.record(e.Session, outcomeAlreadyProbed)
+		sp.summary.Record(e.Session, int(outcomeAlreadyProbed))
 		return nil
 	}
 
@@ -110,7 +113,7 @@ func (sp *sshProbing) check(e *et.Event) error {
 		if f != nil {
 			findings = append(findings, f)
 		}
-		sp.summary.record(e.Session, o)
+		sp.summary.Record(e.Session, int(o))
 	}
 
 	support.MarkAssetMonitored(e.Session, e.Entity, sp.source)

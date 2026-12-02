@@ -16,6 +16,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassdns "github.com/owasp-amass/amass/v5/internal/net/dns"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
@@ -164,9 +165,7 @@ func policyDomain(v string) string {
 	if h, _, err := net.SplitHostPort(v); err == nil {
 		v = h
 	}
-	v = strings.TrimSuffix(strings.TrimPrefix(v, "*."), ".")
-	if v == "" || strings.ContainsAny(v, "* \t") || !strings.Contains(v, ".") || net.ParseIP(v) != nil {
-		return ""
-	}
-	return v
+	// what is left is a domain only when it reads as a host name: no
+	// wildcard inside it, no address, no characters a name cannot hold
+	return amassdns.HostName(strings.TrimPrefix(v, "*."))
 }

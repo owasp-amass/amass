@@ -24,14 +24,27 @@ const fetchTimeout = 30 * time.Second
 // positive, rejects a larger body without reading past it; otherwise the
 // HTTP package's own limit applies.
 func FetchBody(e *et.Event, u string, lim *rate.Limiter, maxBytes int) ([]byte, error) {
+	return fetchBody(e, e.Session.Clients().General, u, lim, maxBytes)
+}
+
+// FetchDomainFile is FetchBody for a file a domain in scope publishes about
+// itself at a well-known place (ads.txt, security.txt). A redirect is
+// followed to a host in scope or admitted and, once, to another site that
+// serves the file for the domain (DelegatedRedirects); the file is the
+// domain's either way, and a site the domain did not name is never asked.
+func FetchDomainFile(e *et.Event, u string, lim *rate.Limiter, maxBytes int) ([]byte, error) {
+	client := DelegatedRedirects(e.Session.Clients().General, func(host string) bool { return HostInScope(e, host) })
+	return fetchBody(e, client, u, lim, maxBytes)
+}
+
+func fetchBody(e *et.Event, client *http.Client, u string, lim *rate.Limiter, maxBytes int) ([]byte, error) {
 	if lim != nil {
 		_ = WaitLimit(e.Session.Ctx(), lim)
 	}
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), fetchTimeout)
 	defer cancel()
 
-	resp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().General,
-		&amasshttp.Request{URL: u, MaxBytes: int64(maxBytes)})
+	resp, err := amasshttp.RequestWebPage(ctx, client, &amasshttp.Request{URL: u, MaxBytes: int64(maxBytes)})
 	if err != nil {
 		if errors.Is(err, amasshttp.ErrBodyTooLarge) {
 			err = fmt.Errorf("%s: %w", amasshttp.Scrub(u), err)

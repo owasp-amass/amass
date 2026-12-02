@@ -7,6 +7,7 @@ package http_probes
 import (
 	"context"
 	"crypto/x509"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -30,16 +31,19 @@ type httpProbing struct {
 	fqdnend *fqdnEndpoint
 	ipaddr  *ipaddrEndpoint
 	source  *et.Source
+	summary *support.Tallies
 }
 
 func NewHTTPProbing() et.Plugin {
-	return &httpProbing{
+	hp := &httpProbing{
 		name: "HTTP-Probes",
 		source: &et.Source{
 			Name:       "HTTP-Probes",
 			Confidence: 100,
 		},
 	}
+	hp.summary = support.NewTallies(probeOutcomes, func() *slog.Logger { return hp.log }, probeSummary)
+	return hp
 }
 
 func (hp *httpProbing) Name() string {
@@ -96,6 +100,7 @@ func (hp *httpProbing) Start(r et.Registry) error {
 }
 
 func (hp *httpProbing) Stop() {
+	hp.summary.FlushAll()
 	hp.log.Info("Plugin stopped")
 }
 
@@ -113,6 +118,10 @@ func (hp *httpProbing) query(e *et.Event, entity *dbt.Entity, target string, por
 	e.Session.NetSem().Release()
 	support.RecordProbe(e, target, err, time.Since(start))
 
+	outcome := probeNoAnswer
+	if errors.Is(err, amassnet.ErrInternalAddress) {
+		outcome = probeInternal
+	}
 	if err == nil && resp != nil {
 		// a redirect answer describes no page, so it has no favicon or
 		// fingerprints of its own
@@ -122,7 +131,17 @@ func (hp *httpProbing) query(e *et.Event, entity *dbt.Entity, target string, por
 			favicon = hp.faviconHash(e, target)
 		}
 		findings = append(findings, hp.store(e, resp, entity, port, favicon, loc)...)
+
+		switch {
+		case len(findings) == 0:
+			outcome = probeNotStored
+		case loc != "":
+			outcome = probeRedirect
+		default:
+			outcome = probePage
+		}
 	}
+	hp.summary.Record(e.Session, outcome)
 	return findings
 }
 
@@ -146,7 +165,11 @@ func (hp *httpProbing) faviconHash(e *et.Event, target string) string {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), amassnet.ActiveTimeout(e.Session.Ctx(), 10*time.Second))
 	defer cancel()
 
-	resp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().Probe,
+	// an icon another site serves is not fetched: the request stays in scope
+	client := support.ScopedRedirects(e.Session.Clients().Probe,
+		func(host string) bool { return support.HostInScope(e, host) },
+		func(host string) error { return support.PaceProbe(e, host) })
+	resp, err := amasshttp.RequestWebPage(ctx, client,
 		&amasshttp.Request{URL: target + "/favicon.ico", MaxBytes: faviconMaxBytes})
 	if err != nil || resp == nil || resp.StatusCode != 200 || len(resp.Body) == 0 {
 		return ""

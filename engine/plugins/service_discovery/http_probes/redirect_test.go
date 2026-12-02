@@ -125,3 +125,45 @@ func TestOriginOf(t *testing.T) {
 		}
 	}
 }
+
+// The favicon is read from the service itself or a host in scope: a redirect
+// on the service is followed, one to another site or another port is not.
+func TestFaviconStaysInScope(t *testing.T) {
+	hp, sess := newProbing(t)
+
+	var away atomic.Int32
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		away.Add(1)
+		_, _ = w.Write(favicon)
+	}))
+	t.Cleanup(other.Close)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/own/favicon.ico":
+			http.Redirect(w, r, "/static/icon.ico", http.StatusFound)
+		case "/static/icon.ico":
+			_, _ = w.Write(favicon)
+		case "/port/favicon.ico":
+			http.Redirect(w, r, other.URL+"/icon.ico", http.StatusFound)
+		case "/site/favicon.ico":
+			http.Redirect(w, r, "https://cdn.example.net/icon.ico", http.StatusFound)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+
+	e := &et.Event{Session: sess, Dispatcher: &plugintest.Dispatcher{}}
+	if got, want := hp.faviconHash(e, srv.URL+"/own"), fingerprint.FaviconHash(favicon); got != want {
+		t.Errorf("an icon the service redirects to on itself: hash %q, want %q", got, want)
+	}
+	for _, name := range []string{"/port", "/site"} {
+		if got := hp.faviconHash(e, srv.URL+name); got != "" {
+			t.Errorf("%s: an icon served elsewhere was hashed: %q", name, got)
+		}
+	}
+	if n := away.Load(); n != 0 {
+		t.Errorf("%d requests followed the icon to another service", n)
+	}
+}

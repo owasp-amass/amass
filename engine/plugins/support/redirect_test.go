@@ -30,6 +30,10 @@ func TestRedirectAllowed(t *testing.T) {
 		{"https://example.com/a", "https://www.example.com:443/a", true},
 		{"http://example.com/a", "http://www.example.com:80/a", true},
 		{"https://example.com:8443/a", "https://example.com:8443/b", true},
+		// the host first asked may redirect on itself, in scope or not
+		{"https://192.0.2.10:8443/favicon.ico", "https://192.0.2.10:8443/static/favicon.ico", true},
+		{"https://192.0.2.10:8443/favicon.ico", "https://192.0.2.11:8443/favicon.ico", false},
+		{"https://192.0.2.10:8443/favicon.ico", "https://192.0.2.10:9443/favicon.ico", false},
 		{"https://example.com/a", "https://www.example.net/a", false},
 		{"https://example.com/a", "https://www.example.com:8443/a", false},
 		{"https://example.com/a", "https://example.com:8443/a", false},
@@ -216,5 +220,49 @@ func TestScopedRedirects(t *testing.T) {
 	if resp, err := failing.Get("https://example.com/a.pdf"); err == nil {
 		_ = resp.Body.Close()
 		t.Error("a pacing error did not end the request")
+	}
+}
+
+// A file a domain publishes about itself may be served by one other site,
+// which may not hand the request on again.
+func TestDelegatedRedirects(t *testing.T) {
+	web, e := probeWeb(t)
+	redirect(web, "GET example.com/ads.txt", "https://www.example.com/ads.txt")
+	redirect(web, "GET www.example.com/ads.txt", "https://ads.example.net/example.com/ads.txt")
+	web.Reply("GET ads.example.net/example.com/ads.txt", http.StatusOK, "served for the domain")
+	redirect(web, "GET example.com/twice.txt", "https://ads.example.net/twice.txt")
+	redirect(web, "GET ads.example.net/twice.txt", "https://ads.example.org/twice.txt")
+	web.Reply("GET ads.example.org/twice.txt", http.StatusOK, "handed on again")
+	redirect(web, "GET example.com/back.txt", "https://ads.example.net/back.txt")
+	redirect(web, "GET ads.example.net/back.txt", "https://www.example.com/back.txt")
+	web.Reply("GET www.example.com/back.txt", http.StatusOK, "handed back")
+	redirect(web, "GET example.com/plain.txt", "http://ads.example.net/plain.txt")
+	redirect(web, "GET example.com/port.txt", "https://ads.example.net:8443/port.txt")
+	redirect(web, "GET example.com/loop.txt", "https://example.com/loop.txt")
+
+	body, err := FetchDomainFile(e, "https://example.com/ads.txt", nil, 1024)
+	if err != nil || string(body) != "served for the domain" {
+		t.Errorf("a file another site serves for the domain: %q, %v", body, err)
+	}
+	for _, name := range []string{"twice.txt", "back.txt", "plain.txt", "port.txt", "loop.txt"} {
+		if body, err := FetchDomainFile(e, "https://example.com/"+name, nil, 1024); err == nil {
+			t.Errorf("%s was read: %q", name, body)
+		}
+	}
+	for _, req := range web.Requests() {
+		for _, never := range []string{"ads.example.org", "www.example.com/back.txt", "ads.example.net/plain.txt",
+			"ads.example.net:8443"} {
+			if strings.Contains(req, never) {
+				t.Errorf("a request went where the file's site sent it on: %s", req)
+			}
+		}
+	}
+
+	// a data source's own redirects are followed as before
+	redirect(web, "GET api.example.net/v1", "https://api.example.org/v2")
+	redirect(web, "GET api.example.org/v2", "https://api.example.org/v3")
+	web.Reply("GET api.example.org/v3", http.StatusOK, "data")
+	if body, err := FetchBody(e, "https://api.example.net/v1", nil, 1024); err != nil || string(body) != "data" {
+		t.Errorf("FetchBody: %q, %v", body, err)
 	}
 }

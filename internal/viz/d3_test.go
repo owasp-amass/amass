@@ -35,7 +35,7 @@ func d3Data(t *testing.T, page string) d3Graph {
 
 func TestWriteD3Data(t *testing.T) {
 	var buf bytes.Buffer
-	if err := WriteD3Data(&buf, testNodes(), testEdges()); err != nil {
+	if err := WriteD3Data(&buf, "n0nce", testNodes(), testEdges()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -50,10 +50,15 @@ func TestWriteD3Data(t *testing.T) {
 	if !strings.Contains(buf.String(), "max = 1,") {
 		t.Error("the page does not carry the largest number of relations")
 	}
+	// the page's own script carries the nonce its policy names
+	if !strings.Contains(buf.String(), `<script nonce="n0nce">`) ||
+		!strings.Contains(D3Policy("n0nce"), "script-src 'nonce-n0nce' ") {
+		t.Error("the page's script and its policy do not share the nonce")
+	}
 
 	// no nodes: the page still carries a graph the script can read
 	buf.Reset()
-	if err := WriteD3Data(&buf, nil, nil); err != nil {
+	if err := WriteD3Data(&buf, "n0nce", nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(buf.String(), `var graph = {"nodes":[],"edges":[]};`) {
@@ -87,7 +92,7 @@ func TestWriteD3DataKeepsTitlesAsData(t *testing.T) {
 	}
 
 	var buf bytes.Buffer
-	if err := WriteD3Data(&buf, nodes, edges); err != nil {
+	if err := WriteD3Data(&buf, "n0nce", nodes, edges); err != nil {
 		t.Fatal(err)
 	}
 	page := buf.String()

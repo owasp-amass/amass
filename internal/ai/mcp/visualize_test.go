@@ -75,6 +75,15 @@ func TestVisualizeDrawsAndLinks(t *testing.T) {
 		if resp.StatusCode != 200 || !strings.Contains(string(body), "owasp.org") {
 			t.Errorf("%s = %d", link, resp.StatusCode)
 		}
+		if link != out.URL {
+			continue
+		}
+		// the drawing may run its own script and nothing a label brings
+		csp := resp.Header.Get("Content-Security-Policy")
+		nonce, _, _ := strings.Cut(strings.TrimPrefix(csp, "default-src 'none'; script-src 'nonce-"), "'")
+		if nonce == "" || !strings.Contains(string(body), `<script nonce="`+nonce+`">`) {
+			t.Errorf("the drawing's policy %q does not name its script's nonce", csp)
+		}
 	}
 	if resp, err := http.Get(server.URL + vizLinkPrefix + "nope"); err != nil || resp.StatusCode != 404 {
 		t.Errorf("an unknown link was served")

@@ -58,6 +58,40 @@ without its value, so a session cookie the probe was handed is not kept. Its
 stored body is the first 4 MiB the probe reads. A redirect's target is
 stored as given, query included.
 
+A page also decides how many of each thing it holds. `crawl.parsePage` keeps
+at most `max_links` links and scripts together, and as many forms, and as
+many addresses and numbers of `mailto:` and `tel:` links (one link can list
+thousands). A humans.txt gives at most `max_people` names and as many
+contact values.
+
+## Names taken from files
+
+A file can put any text where a host name belongs. What is stored as an
+FQDN, used to build a URL or used in a file name is kept only when
+`amassdns.HostName` accepts it: letters, digits, hyphens and dots, under a
+public suffix ICANN manages, no empty label, not an address.
+
+- The Matrix well-known files' homeserver (`parseMatrix`) and the domains of
+  cross-domain policy files and of Digital Asset Links sites
+  (`policyDomain`). Before, any text with a dot in it was stored as a name.
+- An ads.txt record's ad system and its OWNERDOMAIN (`parseAdsTxt`). The ad
+  system is where the engine reads `sellers.json` from
+  (`https://<ad system>/sellers.json`) and the name of the file that copy is
+  kept in, so before this a record could name a port, a user or, on
+  Windows, a path.
+
+## Fuzz tests
+
+The parsers of what a server sends have fuzz tests (`fuzz_test.go` in
+`engine/plugins/crawl`, `webfiles`, `adstxt` and `support`). Each holds its
+parser to what the callers rely on (the limits above, host names that are
+host names, no value kept twice, a cookie's value never kept), and
+`FuzzRobotsMatch` compares the wildcard matcher with a regular expression.
+The seeds run with `go test`; `go test -fuzz=FuzzParsePage
+./engine/plugins/crawl/` searches for new inputs, one test at a time. A
+failing input is written under the package's `testdata/fuzz` and then runs
+with the other tests; commit it with the fix.
+
 ## Destinations
 
 Collection traffic goes where collected data says: a name's addresses, a
@@ -140,6 +174,14 @@ label can end the script or leave its string. The tooltip sets a label as
 text (`.text`), never as markup: it used `.html`, which ran a label holding
 markup as part of the page when the pointer came near its node. The GEXF
 file is written by `encoding/xml`.
+
+The page is served with a Content-Security-Policy (`viz.D3Policy`, set in
+`VizLinks.ServeHTTP`): its own script, which carries a nonce made for that
+response, and the D3 library from d3js.org may run, and nothing else: no
+inline event handler, no other script, no request to any other host. Checked
+in a browser: D3 4.13 loads and draws under the policy, a script without the
+nonce and an injected `onerror` handler do not run. The library itself is
+not pinned to a hash.
 
 ## Terminals
 
