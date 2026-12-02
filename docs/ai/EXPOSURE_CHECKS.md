@@ -5,7 +5,10 @@ runs only when `options.exposure_checks` is true (`config.ExposureChecks`)
 and the session is active. It uses the web-file trigger and request helpers
 (`support.WebHostToCheck`, `support.ProbeBody`): the default HTTPS origin of
 each live web host in scope, one GET per catalog path, paced like the other
-probes, nothing fetched past that answer.
+probes, nothing fetched past that answer. A redirect is followed only to a
+host in scope ([REDIRECTS.md](REDIRECTS.md)), and a file found that way is
+reported on the host that was asked; a redirect that leaves the scope is no
+finding.
 
 - **Catalog (`internal/semantics/exposure_checks.json`,
   `semantics.ExposureChecksCatalog`):** each check has a kind, a title, a

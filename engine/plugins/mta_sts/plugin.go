@@ -107,8 +107,11 @@ func (m *mtaSTS) fetch(e *et.Event, apex string) *STSPolicy {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 15*time.Second)
 	defer cancel()
 
+	// a mail server never follows a redirect to a policy (RFC 8461, section
+	// 3.3), so a policy served by one is not the domain's
 	url := "https://mta-sts." + apex + "/.well-known/mta-sts.txt"
-	resp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().General, &amasshttp.Request{URL: url})
+	resp, err := amasshttp.RequestWebPage(ctx, support.NoRedirects(e.Session.Clients().General),
+		&amasshttp.Request{URL: url})
 	if err != nil || resp == nil || resp.StatusCode != http.StatusOK {
 		return nil
 	}

@@ -117,7 +117,7 @@ func (hp *httpProbing) query(e *et.Event, entity *dbt.Entity, target string, por
 		// a redirect answer describes no page, so it has no favicon or
 		// fingerprints of its own
 		var favicon string
-		loc := redirectLocation(last(), resp)
+		loc := support.RedirectLocation(last(), resp)
 		if loc == "" {
 			favicon = hp.faviconHash(e, target)
 		}

@@ -6,6 +6,8 @@ package mtasts
 
 import (
 	"context"
+	"net/http"
+	"slices"
 	"testing"
 	"time"
 
@@ -13,6 +15,7 @@ import (
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	oamgen "github.com/owasp-amass/open-asset-model/general"
 	oamplat "github.com/owasp-amass/open-asset-model/platform"
+	"golang.org/x/time/rate"
 )
 
 func TestParseSTSPolicy(t *testing.T) {
@@ -63,5 +66,33 @@ func TestStore(t *testing.T) {
 	}
 	if got["mta_sts_mode"] != "testing" || got["mta_sts_max_age"] != "604800" || got["mta_sts_mx"] != "mail.example.com" {
 		t.Errorf("service properties = %v", got)
+	}
+}
+
+// A policy is read from the policy host only: a redirect is not followed
+// (RFC 8461, section 3.3), so the policy it leads to is not the domain's.
+func TestFetchDoesNotFollowRedirects(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	web := sess.Web()
+	policy := "version: STSv1\r\nmode: enforce\r\nmx: mail.example.com\r\nmax_age: 604800\r\n"
+	web.Reply("GET mta-sts.example.com/.well-known/mta-sts.txt", http.StatusOK, policy)
+	web.Handle("GET mta-sts.example.org/.well-known/mta-sts.txt", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "https://mta-sts.example.com/.well-known/mta-sts.txt", http.StatusFound)
+	})
+
+	m := NewMTASTS().(*mtaSTS)
+	m.rlimit = rate.NewLimiter(rate.Inf, 1)
+	e := &et.Event{Session: sess, Dispatcher: &plugintest.Dispatcher{}}
+
+	if p := m.fetch(e, "example.com"); p == nil || p.Mode != "enforce" {
+		t.Errorf("the policy the host serves = %+v", p)
+	}
+	if p := m.fetch(e, "example.org"); p != nil {
+		t.Errorf("a policy behind a redirect was read: %+v", p)
+	}
+	want := []string{"GET mta-sts.example.com/.well-known/mta-sts.txt",
+		"GET mta-sts.example.org/.well-known/mta-sts.txt"}
+	if got := web.Requests(); !slices.Equal(got, want) {
+		t.Errorf("requests = %v, want %v", got, want)
 	}
 }

@@ -294,7 +294,12 @@ func (d *documents) fetchDirect(e *et.Event, u *oamurl.URL, live string, max int
 		return nil, err
 	}
 	_ = support.WaitLimit(e.Session.Ctx(), d.direct)
-	return fetch(e, e.Session.Clients().Probe, live, max)
+	// a redirect is followed only to where the plugin would itself read a
+	// document, so the request never leaves the scope
+	client := support.ScopedRedirects(e.Session.Clients().Probe,
+		func(host string) bool { return inScope(e, host) },
+		func(host string) error { return support.PaceProbe(e, host) })
+	return fetch(e, client, live, max)
 }
 
 // fetch GETs u and returns at most max bytes of its body: a longer document

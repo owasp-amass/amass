@@ -3,12 +3,13 @@
 The HTTP probe (`engine/plugins/service_discovery/http_probes`) asks for a
 service's page with a copy of the probe client (`sameOriginClient`) that
 follows a redirect only while it stays on the probed origin (scheme, host and
-port; `originOf`), at most `maxSameOriginHops` (5) times:
+port; `originOf`), at most `support.MaxRedirects` (5) times:
 
 - A page reached on the same origin (a root that sends clients to /login or
   /console) is the service's own, and is stored and fingerprinted as usual.
 - A redirect to another host or scheme is not followed. The 3xx answer
-  (`redirectLocation`, resolved against the last URL asked for, http(s) only)
+  (`support.RedirectLocation`, resolved against the last URL asked for,
+  http(s) only)
   keeps its headers and short body on the Service, gets no fingerprints and
   no favicon request, and is linked to its target: `Service --redirects_to-->
   URL --domain--> FQDN` (`storeRedirect`). A target host in scope is
@@ -18,8 +19,42 @@ port; `originOf`), at most `maxSameOriginHops` (5) times:
   `web-redirect-to-organization` owned-asset signal, which reads the
   `Location` header in the Service attributes, could never match.
 
-The other probes that fetch files (favicon, `support.ProbeBody`) still
-follow redirects, since there the file, not the answer, is what is stored.
+## Redirects on the other requests to a target
+
+A fetch that stores a file, not the answer, follows a redirect only where
+`support.RedirectAllowed` (`engine/plugins/support/redirect.go`) lets a probe
+go: to an http(s) URL on a host the caller's scope check accepts, on the
+scheme's own port or on the host and port first asked. A request to a target
+then never leaves the scope, a file is never read from another organization's
+host and stored under the target's, and a target cannot send the probe to a
+port of one of its hosts that nothing in the session named. Any other redirect
+is the answer: the file is not there.
+
+| Request | Redirects followed |
+|:--|:--|
+| The HTTP probe's page | Same origin, `support.MaxRedirects` (above) |
+| Web files and exposure checks (`support.ProbeBody`) | To a host in scope or admitted (`support.HostInScope`), `support.MaxRedirects` |
+| A document's own URL, in active mode (`documents.fetchDirect`) | To a host or address in scope (the plugin's `inScope`), `support.MaxRedirects` (`support.ScopedRedirects`) |
+| The crawler's robots.txt | To a host in scope or admitted, `robots_redirects` in `crawler.json` |
+| The crawler's pages | None (`support.NoRedirects`); a redirect is followed as a link |
+| An MTA-STS policy | None: a mail server never follows one (RFC 8461, section 3.3) |
+| The HTTP probe's favicon | Any (the session's probe client) |
+| A document's archive copy, and the requests to data sources | Any (they are not requests to the target) |
+
+- `support.ProbeBody` follows redirects itself, one request at a time with
+  `support.NoRedirects`, so each request is paced for the host it goes to
+  (`support.PaceProbe`), has its own timeout and is counted on its own
+  (`support.RecordProbe`); `support.ScopedRedirects` paces from the client's
+  `CheckRedirect` instead, for a caller that streams the body.
+- The file stays stored under the URL that was asked for: an apex that serves
+  its robots.txt from www keeps a robots.txt of its own, and an exposure
+  check that an in-scope redirect answers is reported on the host that was
+  asked, where a client finds it.
+- A redirect to a host that then does not answer is still an answer from the
+  host first asked (`ErrProbeAnswered`), so that host is marked checked; the
+  other host's own Service event reads its files.
+- The dial guard in [UNTRUSTED_DATA.md](UNTRUSTED_DATA.md) applies to every
+  redirect that is followed.
 
 **Lens (`internal/lens/headers.go`):** `webServiceAnswer` reads a service's
 certificate (HTTPS) and redirect target. A redirect answer serves no page, so

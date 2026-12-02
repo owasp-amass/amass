@@ -13,33 +13,13 @@ import (
 	"time"
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
+	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	"github.com/owasp-amass/amass/v5/internal/fingerprint"
 	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	oamurl "github.com/owasp-amass/open-asset-model/url"
 )
-
-func TestRedirectLocation(t *testing.T) {
-	answer := func(status int, loc string) *amasshttp.Response {
-		return &amasshttp.Response{StatusCode: status, Header: amasshttp.Header{"Location": {loc}}}
-	}
-	for _, tc := range []struct {
-		resp *amasshttp.Response
-		want string
-	}{
-		{answer(http.StatusMovedPermanently, "https://www.example.com/"), "https://www.example.com/"},
-		{answer(http.StatusFound, "/login?next=%2F"), "http://example.com:8080/login?next=%2F"},
-		{answer(http.StatusPermanentRedirect, "//cdn.example.net/x"), "http://cdn.example.net/x"},
-		{answer(http.StatusOK, "https://www.example.com/"), ""},
-		{answer(http.StatusFound, "ftp://files.example.com/"), ""},
-		{answer(http.StatusFound, ""), ""},
-	} {
-		if got := redirectLocation("http://example.com:8080/", tc.resp); got != tc.want {
-			t.Errorf("%d %v = %q, want %q", tc.resp.StatusCode, tc.resp.Header, got, tc.want)
-		}
-	}
-}
 
 // A redirect is stored as the service answered it: the redirect target is
 // linked, the target host is dispatched when in scope, and the page it leads
@@ -128,8 +108,8 @@ func TestProbeFollowsSameOriginRedirects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if last() != srv.URL+"/away/next" || redirectLocation(last(), resp) != "https://www.example.net/" {
-		t.Errorf("last request %q, redirect %q", last(), redirectLocation(last(), resp))
+	if last() != srv.URL+"/away/next" || support.RedirectLocation(last(), resp) != "https://www.example.net/" {
+		t.Errorf("last request %q, redirect %q", last(), support.RedirectLocation(last(), resp))
 	}
 }
 

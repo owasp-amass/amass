@@ -53,7 +53,10 @@ stored as given, query included.
 Collection traffic goes where collected data says: a name's addresses, a
 redirect's `Location`, a link on a page, a document's URL. Whoever writes
 that data can point it at the engine's own network, so the connections made
-for it refuse internal addresses (`internal/net/guard.go`).
+for it refuse internal addresses (`internal/net/guard.go`). A redirect
+answered by a target is followed only to a host in scope
+([REDIRECTS.md](REDIRECTS.md)), so a target cannot send the probes that
+read its files to another organization's host either.
 
 - `amassnet.InternalAddress` is true for unspecified, loopback, private,
   link-local (which holds the cloud metadata address), multicast and the

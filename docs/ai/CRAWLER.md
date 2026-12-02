@@ -45,22 +45,23 @@ the same interface.
 - robots.txt (`robots.go`): the `User-agent: *` groups, longest match wins,
   Allow wins a tie, `*` and `$` (RFC 9309). 4xx: no rules. 5xx or no answer:
   nothing is fetched. A redirect is followed up to `robots_redirects` times to
-  an in-scope host; a redirect out of scope, or too many, means no rules (the
-  file is unavailable, RFC 9309 2.3.1.2). Each robots.txt answer is stored as an
-  `http_response` on its URL, and the outcome (`rules`, `none: 404`,
-  `unreadable: <error or status>`, `unavailable: ...`, with `; home page
+  an in-scope host (`support.RedirectAllowed`, the rule of the web files; see
+  [REDIRECTS.md](REDIRECTS.md)); a redirect out of scope, or too many, means no
+  rules (the file is unavailable, RFC 9309 2.3.1.2). Each robots.txt answer is
+  stored as an `http_response` on its URL, and the outcome (`rules`, `none:
+  404`, `unreadable: <error or status>`, `unavailable: ...`, with `; home page
   disallowed` when the rules keep the crawler off `/`) is the `robots`
   attribute of the "site crawled" log line, which also gives `pages`, `links`,
   `scripts`, `sitemap_seeds`, and `failed` with `last_error` when fetches got
-  no answer. Not shared with the web files' parser, which keeps every
-  group's Disallow paths as evidence and drops a bare `/`.
+  no answer. Not shared with the web files' parser, which keeps every group's
+  Disallow paths as evidence and drops a bare `/`.
 - A plain-HTTP link to the crawled host is followed as its HTTPS URL (sites
   often write absolute `http://` links that redirect); the link is stored as
   written.
-- Fetches use the probe client without following redirects (a redirect on the
-  origin is followed as a link), `support.PaceProbe`, the session's NetSem and
-  `support.RecordProbe`, and read at most `max_bytes` (a larger page is stored
-  without its links).
+- Fetches use the probe client without following redirects
+  (`support.NoRedirects`; a redirect on the origin is followed as a link),
+  `support.PaceProbe`, the session's NetSem and `support.RecordProbe`, and read
+  at most `max_bytes` (a larger page is stored without its links).
 - Static files (web_files.json sitemaps `skip_extensions`) and documents
   (documents.json types) are not fetched; documents are left to the Documents
   plugin.

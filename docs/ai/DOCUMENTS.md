@@ -42,6 +42,10 @@ the limits in `internal/semantics/documents.json`:
 - A document named inside another document read in the same run is left for a
   later run too (`ledFromDocument`), so documents don't lead to documents
   within a run.
+- In active mode the document's own URL is fetched with the probe client
+  (`fetchDirect`), which follows a redirect only to a host or address in
+  scope (`support.ScopedRedirects`, [REDIRECTS.md](REDIRECTS.md)); when a
+  redirect leaves the scope, the archive's copy is read instead.
 - `max_url_leads` (20): in-scope URLs one document hands the pipeline as leads.
   Every URL it names is still stored and linked from the File by `contains`;
   catalogs and link lists otherwise handed runs hundreds of pages each.

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -111,9 +112,43 @@ func HostInScope(e *et.Event, host string) bool {
 
 // ProbeBody GETs a URL on a target host with the session's probe client, paced
 // like the other active probes to that host, and returns the body of a 200
-// answer. maxBytes, when positive, rejects a larger body without reading
-// past it; otherwise the HTTP package's own limit applies.
+// answer. A redirect is followed where RedirectAllowed lets a probe go, to a
+// host in scope or admitted, each request paced for the host it is sent to,
+// at most MaxRedirects times; any other redirect is an answer without the
+// file. maxBytes, when positive, rejects a larger body without reading past
+// it; otherwise the HTTP package's own limit applies.
 func ProbeBody(e *et.Event, host, u string, maxBytes int) ([]byte, error) {
+	first, err := url.Parse(u)
+	if err != nil {
+		return nil, err
+	}
+	client := NoRedirects(e.Session.Clients().Probe)
+	inScope := func(h string) bool { return HostInScope(e, h) }
+
+	for hop := 0; ; hop++ {
+		resp, err := probeOnce(e, client, host, u, maxBytes)
+		switch {
+		case err != nil && hop > 0 && !Answered(err):
+			// the host first asked answered; the one it named did not
+			return nil, fmt.Errorf("redirected to %s: %v: %w", amasshttp.Scrub(u), err, ErrProbeAnswered)
+		case err != nil:
+			return nil, err
+		case resp.StatusCode == http.StatusOK:
+			return []byte(resp.Body), nil
+		}
+
+		next, err := url.Parse(RedirectLocation(u, resp))
+		if err != nil || hop >= MaxRedirects || !RedirectAllowed(first, next, inScope) {
+			return nil, fmt.Errorf("%s: unexpected answer: %w", amasshttp.Scrub(u), ErrProbeAnswered)
+		}
+		host, u = strings.ToLower(next.Hostname()), next.String()
+	}
+}
+
+// probeOnce sends one paced GET of u on host and returns its answer, a
+// redirect included. A body past maxBytes is an error of a host that
+// answered.
+func probeOnce(e *et.Event, client *http.Client, host, u string, maxBytes int) (*amasshttp.Response, error) {
 	if err := PaceProbe(e, host); err != nil {
 		return nil, err
 	}
@@ -122,8 +157,7 @@ func ProbeBody(e *et.Event, host, u string, maxBytes int) ([]byte, error) {
 	defer cancel()
 
 	start := time.Now()
-	resp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().Probe,
-		&amasshttp.Request{URL: u, MaxBytes: int64(maxBytes)})
+	resp, err := amasshttp.RequestWebPage(ctx, client, &amasshttp.Request{URL: u, MaxBytes: int64(maxBytes)})
 	e.Session.NetSem().Release()
 	// a body past the limit is an answer, not a failed probe
 	var tooLarge error
@@ -131,16 +165,15 @@ func ProbeBody(e *et.Event, host, u string, maxBytes int) ([]byte, error) {
 		tooLarge, err = err, nil
 	}
 	RecordProbe(e, host, err, time.Since(start))
-	if err != nil {
+	switch {
+	case err != nil:
 		return nil, err
-	}
-	if tooLarge != nil {
+	case tooLarge != nil:
 		return nil, fmt.Errorf("%s: %v: %w", amasshttp.Scrub(u), tooLarge, ErrProbeAnswered)
-	}
-	if resp == nil || resp.StatusCode != http.StatusOK {
+	case resp == nil:
 		return nil, fmt.Errorf("%s: unexpected answer: %w", amasshttp.Scrub(u), ErrProbeAnswered)
 	}
-	return []byte(resp.Body), nil
+	return resp, nil
 }
 
 // ErrProbeAnswered is wrapped in a ProbeBody error when the host answered,

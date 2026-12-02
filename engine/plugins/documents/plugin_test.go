@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -290,6 +291,73 @@ func TestActiveFallsBackToArchive(t *testing.T) {
 	}
 	if from := props(t, f, fent)[PropRetrievedFrom]; !strings.Contains(from, "/web/2id_/"+raw) {
 		t.Errorf("retrieved from %q, want the archive capture", from)
+	}
+}
+
+// In active mode a redirect is followed to a host in scope, and the document
+// is read there; one that leaves the scope is not followed, and the archive's
+// copy is read instead.
+func TestActiveFollowsRedirectsInScopeOnly(t *testing.T) {
+	const raw = "http://docs.example.com/docs/policy.pdf"
+
+	for _, tc := range []struct {
+		name, to string
+		live     []string // the host and path of each request to the sites
+		archived int32
+	}{
+		{"in scope", "http://files.example.com/policy.pdf",
+			[]string{"docs.example.com/docs/policy.pdf", "files.example.com/policy.pdf"}, 0},
+		{"out of scope", "http://files.example.net/policy.pdf",
+			[]string{"docs.example.com/docs/policy.pdf"}, 1},
+		{"another port", "http://files.example.com:8080/policy.pdf",
+			[]string{"docs.example.com/docs/policy.pdf"}, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture(t, http.StatusOK, pdfDoc)
+			f.sess.Config().Active = true
+
+			var mu sync.Mutex
+			var live []string
+			var archived atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if strings.HasPrefix(r.URL.Path, "/web/") {
+					archived.Add(1)
+					_, _ = w.Write([]byte(pdfDoc))
+					return
+				}
+				mu.Lock()
+				live = append(live, r.Host+r.URL.Path)
+				mu.Unlock()
+				if r.Host == "docs.example.com" {
+					http.Redirect(w, r, tc.to, http.StatusFound)
+					return
+				}
+				_, _ = w.Write([]byte(pdfDoc))
+			}))
+			t.Cleanup(srv.Close)
+			f.d.ArchiveURL = srv.URL + "/web/"
+
+			target := strings.TrimPrefix(srv.URL, "http://")
+			f.sess.Clients().Probe = &http.Client{Transport: &http.Transport{
+				DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
+					var dialer net.Dialer
+					return dialer.DialContext(ctx, network, target)
+				},
+			}}
+
+			if err := f.d.check(f.event(t, raw)); err != nil {
+				t.Fatal(err)
+			}
+			mu.Lock()
+			got := append([]string(nil), live...)
+			mu.Unlock()
+			if !slices.Equal(got, tc.live) || archived.Load() != tc.archived {
+				t.Errorf("site requests %v, archive %d; want %v and %d", got, archived.Load(), tc.live, tc.archived)
+			}
+			if f.file(t, raw) == nil {
+				t.Error("the document was not stored")
+			}
+		})
 	}
 }
 

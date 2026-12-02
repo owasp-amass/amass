@@ -397,10 +397,14 @@ func skips(p string) bool {
 // the log.
 func (c *plugin) robots(ctx context.Context, s *store, origin string) (robotsRules, string) {
 	raw := origin + "/robots.txt"
+	var first *url.URL
 	for hop := 0; ; hop++ {
 		u, err := url.Parse(raw)
 		if err != nil {
 			return robotsRules{}, "unavailable: bad redirect"
+		}
+		if first == nil {
+			first = u
 		}
 		host := strings.ToLower(u.Hostname())
 		resp, err := c.fetcher(s.e, host)(ctx, raw, c.rules.MaxBytes)
@@ -420,8 +424,7 @@ func (c *plugin) robots(ctx context.Context, s *store, origin string) (robotsRul
 				return robotsRules{}, fmt.Sprintf("unavailable: %d without a location", resp.Status)
 			case hop >= c.rules.RobotsRedirects:
 				return robotsRules{}, "unavailable: too many redirects"
-			case (nu.Scheme != "https" && nu.Scheme != "http") || nu.Port() != "" ||
-				!s.inScope(strings.ToLower(nu.Hostname())):
+			case !support.RedirectAllowed(first, nu, s.inScope):
 				return robotsRules{}, "unavailable: redirects out of scope to " + next
 			}
 			raw = next
@@ -436,8 +439,7 @@ func (c *plugin) robots(ctx context.Context, s *store, origin string) (robotsRul
 // fetcher GETs URLs on host with the session's probe client, paced like the
 // other probes to the host, without following redirects.
 func (c *plugin) fetcher(e *et.Event, host string) Fetcher {
-	client := *e.Session.Clients().Probe
-	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	client := support.NoRedirects(e.Session.Clients().Probe)
 
 	return func(ctx context.Context, u string, maxBytes int64) (*Response, error) {
 		if err := support.PaceProbe(e, host); err != nil {

@@ -19,6 +19,10 @@ Service events at position 41 (the Probe phase); the catalog is
 - **Requests (`support.ProbeBody`):** the probe client, paced per host with
   `support.PaceProbe`, under the session's network semaphore, counted by
   `support.RecordProbe`; only 200 answers within the section's `max_bytes`.
+  A redirect is followed to a host in scope or admitted, at most
+  `support.MaxRedirects` times, each request paced for its own host; any
+  other redirect means the file is not there ([REDIRECTS.md](REDIRECTS.md)).
+  The file is stored under the URL that was asked for.
 - **Files (`support.StoreHostFile`):** each file read is a URL joined to its
   host (`URL --domain--> FQDN`); the ads.txt and security.txt plugins use the
   same helper.
