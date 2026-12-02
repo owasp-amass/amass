@@ -405,8 +405,11 @@ func TestReadingStopsAtItsTimeLimit(t *testing.T) {
 	text := strings.Repeat("Filler sentence about the campus grounds. ", 200) + docText
 	model := &docModel{replies: []string{`{"category": "other", "assets": [], "statements": [], "attributes": []}`}}
 
+	// each part takes longer than any system's clock tick, so the limit has
+	// passed when the first part is done
+	slow := func() { time.Sleep(20 * time.Millisecond) }
 	r, err := readDocument(context.Background(), model, "m", "u", text, 2000, readLimits{timeout: time.Nanosecond},
-		nil)
+		slow)
 	if err != nil {
 		t.Fatal(err)
 	}
