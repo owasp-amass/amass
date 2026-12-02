@@ -67,7 +67,7 @@ func (s *store) page(ctx context.Context, pg Page) {
 		return
 	}
 	s.pages++
-	if title := strings.TrimSpace(clip(pg.Title, s.p.rules.MaxTitle)); title != "" {
+	if title := strings.TrimSpace(support.Clip(pg.Title, s.p.rules.MaxTitle)); title != "" {
 		support.AddProperty(ctx, sess, fent, "title", title)
 	}
 	if pg.Canonical != "" && pg.Canonical != pg.URL && !s.tooLong(pg.Canonical) {
@@ -139,7 +139,7 @@ func (s *store) response(ctx context.Context, raw, host string, status int, head
 	urlent := support.StoreHostFile(ctx, s.e.Session, raw, host, s.p.source)
 	if urlent != nil {
 		_, err := s.e.Session.DB().CreateEntityProperty(ctx, urlent, &oamurl.HTTPResponseProperty{Status: status,
-			Headers: keptHeaders(header, s.p.volatile, s.p.rules)})
+			Headers: support.KeptHeaders(header, s.p.volatile, s.p.rules)})
 		support.WriteFailed(s.e.Session, "response property", err)
 		// the URL was read now: within its TTL, a crawl walks it instead
 		support.MarkAssetMonitored(s.e.Session, urlent, s.p.source)

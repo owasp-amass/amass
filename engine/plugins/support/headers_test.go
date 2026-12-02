@@ -2,7 +2,7 @@
 // Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
 // SPDX-License-Identifier: Apache-2.0
 
-package crawl
+package support
 
 import (
 	"reflect"
@@ -12,7 +12,7 @@ import (
 )
 
 func TestKeptHeaders(t *testing.T) {
-	got := keptHeaders(map[string][]string{
+	got := KeptHeaders(map[string][]string{
 		"date":           {"Mon, 30 Nov 2026 22:00:00 GMT"},
 		"Cf-Ray":         {"8f3a1b2c3d4e5f60-EWR"},
 		"server":         {"nginx"},
@@ -41,7 +41,7 @@ func TestKeptHeaders(t *testing.T) {
 // stored of them is bounded, and the same answer always keeps the same ones.
 func TestKeptHeadersAreBounded(t *testing.T) {
 	lim := semantics.CrawlerRules{MaxHeaders: 2, MaxHeaderValues: 2, MaxHeaderValue: 10}
-	got := keptHeaders(map[string][]string{
+	got := KeptHeaders(map[string][]string{
 		"X-Charlie": {"c"},
 		"X-Alpha":   {"0123456789abc", "b", "c"},
 		"X-Bravo":   {"caf\u00e9-caf\u00e9"},
@@ -57,7 +57,7 @@ func TestKeptHeadersAreBounded(t *testing.T) {
 		t.Errorf("kept headers = %q, want %q", got, want)
 	}
 
-	if clip("title", 0) != "title" || clip("title", 3) != "tit" {
+	if Clip("title", 0) != "title" || Clip("title", 3) != "tit" {
 		t.Error("clip cut a string it should not have, or did not cut one it should have")
 	}
 }

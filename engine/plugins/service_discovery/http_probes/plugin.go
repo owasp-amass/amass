@@ -16,6 +16,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/fingerprint"
 	amassnet "github.com/owasp-amass/amass/v5/internal/net"
 	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
+	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamcert "github.com/owasp-amass/open-asset-model/certificate"
@@ -162,7 +163,10 @@ func (hp *httpProbing) store(e *et.Event, resp *amasshttp.Response, entity *dbt.
 	serv.Type = "web-service"
 	serv.Output = resp.Body
 	serv.OutputLen = int(resp.Length)
-	serv.Attributes = resp.Header
+	// the headers as the crawler keeps a page's: a cookie as its name and
+	// attributes without its value, within the same limits; every header
+	// name is kept, since products are told by them
+	serv.Attributes = support.KeptHeaders(resp.Header, nil, semantics.Crawler())
 
 	var c *oamcert.TLSCertificate
 	firstAsset, firstCert, findings := hp.createCertificates(e.Session, resp)

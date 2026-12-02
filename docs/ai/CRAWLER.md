@@ -95,7 +95,7 @@ the same interface.
 - A form with a password input: `login_form` (the form's action) on the page's
   URL.
 - Every answer (pages, redirects, errors): an OAM `HTTPResponseProperty`
-  (status and headers) on its URL. `keptHeaders` drops crawler.json's
+  (status and headers) on its URL. `support.KeptHeaders` drops crawler.json's
   `volatile_headers`, keeps a `Set-Cookie` as its name and attributes without
   its value or `Expires` (`cookieShape`), and writes a CSP nonce as `'nonce'`.
   The property's value is the status and a digest of the headers, so the same
@@ -110,7 +110,7 @@ the same interface.
 - Limits on what a page gives (`crawler.json`): a title is cut to `max_title`
   bytes; a URL longer than `max_url` (a page's own, a link, a script, a
   canonical URL, a login form's action) is not queued by the built-in crawler
-  and not stored (`store.tooLong`); `keptHeaders` keeps at most `max_headers`
+  and not stored (`store.tooLong`); `support.KeptHeaders` keeps at most `max_headers`
   headers, the first by name, `max_header_values` values of each and
   `max_header_value` bytes of each value, cut at a character boundary.
 

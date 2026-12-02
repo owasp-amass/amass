@@ -41,8 +41,12 @@ The crawler stores them within the limits in `internal/semantics/crawler.json`
 (`max_title`, `max_url`, `max_headers`, `max_header_values`,
 `max_header_value`; see [CRAWLER.md](CRAWLER.md)). A long URL is dropped
 rather than cut, since a cut URL names another page; a title or a header
-value is cut. The HTTP probe's stored body and headers are not yet bounded
-this way beyond the 4 MiB read limit.
+value is cut. The HTTP probe stores a service's headers through the same
+function (`support.KeptHeaders`), with every header name kept, since
+products are told by them: a cookie is stored as its name and attributes
+without its value, so a session cookie the probe was handed is not kept. Its
+stored body is the first 4 MiB the probe reads. A redirect's target is
+stored as given, query included.
 
 ## Destinations
 
