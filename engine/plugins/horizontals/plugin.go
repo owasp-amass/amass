@@ -18,7 +18,6 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	"github.com/owasp-amass/amass/v5/internal/ai"
-	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	"github.com/owasp-amass/amass/v5/internal/registrant"
 	"github.com/owasp-amass/amass/v5/internal/review"
 	dbt "github.com/owasp-amass/asset-db/types"
@@ -439,43 +438,6 @@ func (h *horizPlugin) getOrganizationStreetAddresses(sess et.Session, o *dbt.Ent
 		return nil, errors.New("failed to extract the locations")
 	}
 	return results, nil
-}
-
-func (h *horizPlugin) addASNetblocksToScope(sess et.Session, asn int) *dbt.Entity {
-	ctx, cancel := context.WithTimeout(sess.Ctx(), 10*time.Second)
-	defer cancel()
-
-	var as *dbt.Entity
-	if ents, err := sess.DB().FindEntitiesByContent(ctx, oam.AutonomousSystem, time.Time{}, 1, dbt.ContentFilters{
-		"number": asn,
-	}); err == nil && len(ents) == 1 {
-		as = ents[0]
-	}
-	if as == nil {
-		return nil
-	}
-
-	since, err := support.TTLStartTime(sess.Config(), string(oam.AutonomousSystem), string(oam.Netblock), h.name)
-	if err != nil {
-		return as
-	}
-
-	if edges, err := sess.DB().OutgoingEdges(ctx, as, since, "announces"); err == nil && len(edges) > 0 {
-		seconds := 5 * len(edges)
-
-		ctx, cancel := context.WithTimeout(sess.Ctx(), time.Duration(seconds)*time.Second)
-		defer cancel()
-
-		ends := amassdb.EdgeEnds(ctx, sess.DB(), edges, false)
-		for _, edge := range edges {
-			if to, ok := ends[edge.ToEntity.ID]; ok {
-				// an in-scope AS announces the netblock
-				h.admitIfOutOfScope(sess, to, et.SignalAnnouncedByScopeAS)
-			}
-		}
-	}
-
-	return as
 }
 
 func (h *horizPlugin) confidence(sess et.Session, atype oam.AssetType) int {

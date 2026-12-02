@@ -422,11 +422,7 @@ func (h *horizPlugin) widenScopeToAsset(ctx context.Context, sess et.Session, as
 	if err != nil || len(ents) != 1 {
 		return false
 	}
-	ent := ents[0]
-	if !h.widen(sess, ent, conf, ev...) {
-		return false
-	}
-	return true
+	return h.widen(sess, ents[0], conf, ev...)
 }
 
 // journalFor returns the review journal automatic attribution uses, so scored
