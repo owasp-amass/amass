@@ -338,6 +338,12 @@ func TestClaimNextRoundsAShortTTLUp(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
+	// leases are counted in whole seconds of the clock: claim early in a
+	// second, so the next claim comes within the same one
+	if ns := time.Now().Nanosecond(); ns > int(500*time.Millisecond) {
+		time.Sleep(time.Second - time.Duration(ns))
+	}
+
 	require.NoError(t, db.Enqueue(ctx, oam.FQDN, "entity-short"))
 	claims, err := db.ClaimNext(ctx, oam.FQDN, "ownerA", 1, 200*time.Millisecond)
 	require.NoError(t, err)
