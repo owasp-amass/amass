@@ -16,6 +16,7 @@ import (
 	whoisparser "github.com/likexian/whois-parser"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassnet "github.com/owasp-amass/amass/v5/internal/net"
 	amassdns "github.com/owasp-amass/amass/v5/internal/net/dns"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
@@ -109,8 +110,18 @@ func (r *fqdnLookup) query(e *et.Event, name string, fent *dbt.Entity, src *et.S
 	return r.store(e, resp, fent, src)
 }
 
+// maxAnswerBytes bounds what is read of one WHOIS server's answer; a record
+// is a few kilobytes.
+const maxAnswerBytes = 1 << 20
+
+// whoisRoutine asks the registry's WHOIS server for the record and then the
+// server that answer refers to. The referral is text in the answer, so the
+// client's connections go through amassnet.WhoisDialer: WHOIS ports only,
+// never an internal address, each answer bounded.
 func (r *fqdnLookup) whoisRoutine(sess et.Session, name string, ch chan string) {
-	resp, err := whoisclient.Whois(name)
+	client := whoisclient.NewClient().SetDialer(amassnet.WhoisDialer{
+		Ctx: sess.Ctx(), Timeout: 10 * time.Second, MaxBytes: maxAnswerBytes})
+	resp, err := client.Whois(name)
 	if err != nil {
 		resp = ""
 		msg := fmt.Sprintf("failed to acquire the WHOIS record for %s", name)

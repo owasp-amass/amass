@@ -22,6 +22,8 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support/org"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassnet "github.com/owasp-amass/amass/v5/internal/net"
+	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
 	"github.com/owasp-amass/amass/v5/internal/net/pacer"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
@@ -65,6 +67,23 @@ func (rd *rdapPlugin) Name() string {
 	return rd.name
 }
 
+// maxAnswer bounds a registry's answer and a bootstrap registry file; the
+// largest of either is a small part of it.
+const maxAnswer = 16 << 20
+
+// newTransport returns the transport of the RDAP and bootstrap clients.
+// Registration records decide who owns what, so the registry's certificate
+// is checked; and a registry can refer or redirect a query anywhere, so the
+// connections refuse internal addresses (amassnet.NewPublicProxyDialContext).
+func newTransport() *http.Transport {
+	return &http.Transport{
+		Proxy:               http.ProxyFromEnvironment,
+		DialContext:         amassnet.NewPublicProxyDialContext(15 * time.Second),
+		TLSHandshakeTimeout: 15 * time.Second,
+		TLSClientConfig:     &tls.Config{MinVersion: tls.VersionTLS12},
+	}
+}
+
 func (rd *rdapPlugin) Start(r et.Registry) error {
 	rd.log = r.Log().WithGroup("plugin").With("name", rd.name)
 
@@ -80,13 +99,9 @@ func (rd *rdapPlugin) Start(r et.Registry) error {
 	c.Dir = filepath.Join(outdir, ".openrdap")
 
 	bs := &bootstrap.Client{Cache: c}
-	tlsConfig := &tls.Config{InsecureSkipVerify: true}
-	transport := &http.Transport{
-		Proxy:           http.ProxyFromEnvironment,
-		TLSClientConfig: tlsConfig,
-	}
-	// registries refuse a burst (ARIN answers 429); pace each one adaptively
-	paced := pacer.Default.Transport(transport)
+	// registries refuse a burst (ARIN answers 429); pace each one adaptively.
+	// The RDAP client reads an answer whole, so each one ends at maxAnswer.
+	paced := amasshttp.LimitBodies(pacer.Default.Transport(newTransport()), maxAnswer)
 	bs.HTTP = &http.Client{
 		Transport: paced,
 	}

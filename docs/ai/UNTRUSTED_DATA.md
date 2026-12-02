@@ -29,7 +29,17 @@ Callers with a limit of their own pass it, so the read stops there:
 | Username check (`usernames`) | 1 MiB | truncated |
 
 The crawler, the documents plugin, the document fetcher, the model client
-and the WHOIS client read through their own `io.LimitReader`.
+and `amassnet.WhoisQuery` (bgp.tools, the routing registries) read through
+their own `io.LimitReader`.
+
+Two client libraries read an answer whole, so the limit is put under them:
+
+- The RDAP client (`engine/plugins/api/rdap`): its transport is wrapped in
+  `amasshttp.LimitBodies` (16 MiB), which ends a response body at the limit.
+  A document cut there does not decode, so a longer answer is an error.
+- The domain WHOIS client (`engine/plugins/whois`): its connections come
+  from `amassnet.WhoisDialer`, which ends what is read from one server at
+  `MaxBytes` (1 MiB). The start of a longer answer is kept.
 
 A new caller should set `MaxBytes` to what it can use rather than rely on
 the default.
@@ -79,17 +89,46 @@ read its files to another organization's host either.
 | A session's Probe client | the same, or `Route.PublicDialContext` with an active route |
 | The document reader's own client (`internal/ai`) | `NewPublicProxyDialContext` |
 | Probes of an address (SSH, banners, HTTP by address, reverse DNS) | skip reserved addresses before dialing (`IsReservedAddress`) |
+| Active traffic that dials for itself: zone transfers, JARM, SSH and banner probes (`NewActiveDialContext`) | `Route.PublicDialContext` of the active route, `NewPublicDialContext` without one |
+| RDAP queries and the bootstrap registry files | `NewPublicProxyDialContext` |
+| Domain WHOIS and its referrals | `WhoisDialer` (`NewPublicDialContext`, WHOIS ports only) |
+| `WhoisQuery` (bgp.tools, the routing registries) | `NewPublicDialContext` |
 | The stack's own services: engine API, libpostal, models, classifier | `DefaultClient` or their own clients, not guarded |
 | The active route's proxy, DNS resolvers | the operator's, not guarded |
 
-Not yet guarded: the RDAP client (it follows registries' referrals), WHOIS
-referrals and zone transfers (`NewActiveDialContext`), which reach servers
-that registries and DNS name.
+Three of these reach servers that collected data names, not servers the
+catalog names:
 
-Tests serve from loopback. The test session's clients are plain clients, so
-plugin tests are unaffected; a test that dials through a guarded function
-wraps its context with `amassnet.WithInternalDestinations`, which nothing
-that acts on collected data may use.
+- A zone transfer is asked of the addresses the zone's own NS records
+  resolve to, and JARM dials a host name. Both go through
+  `NewActiveDialContext`, which refuses internal addresses for every active
+  dial.
+- The domain WHOIS client asks the registry's server and then the server
+  that answer refers to. The referral is the first `Registrar WHOIS Server:`,
+  `whois:`, `ReferralServer:` or `refer:` text in the answer, host and port
+  both, and a record's free-text fields can hold such text. Before the
+  guard, an answer could send the engine to any host and port, and what
+  came back was stored in the record's `Raw`. `WhoisDialer` connects only
+  to port 43 (WHOIS) or 4321 (RWhois) and never to an internal address; a
+  refused referral leaves the registry's answer as the record.
+- A registry can redirect an RDAP query (the regional registries do, to
+  each other). The redirect is followed, to public addresses only.
+
+## Who answered
+
+Registration records decide who owns what, so the RDAP transport checks the
+registry's certificate (`newTransport` in `engine/plugins/api/rdap`); it did
+not until 2026-12. A registry whose certificate does not check out gives no
+record. The session's General client checks certificates too. The Probe
+client and the banner probe do not: a target's certificate is evidence, and
+a target with a bad one is still read. WHOIS is plain text over TCP, with
+nothing to check.
+
+Tests serve from loopback. The test session's clients are plain clients,
+and its context (`plugintest.NewSession`) allows internal destinations, so
+plugin tests are unaffected; any other test that dials through a guarded
+function wraps its context with `amassnet.WithInternalDestinations`, which
+nothing that acts on collected data may use.
 
 ## Terminals
 

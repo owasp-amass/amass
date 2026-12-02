@@ -67,6 +67,9 @@ func axfrServer(t *testing.T, zone string, rrs []dns.RR, allow bool) (string, fu
 	return l.Addr().String(), func() { _ = srv.Shutdown() }
 }
 
+// loopback is a context whose connections may reach the test servers.
+var loopback = amassnet.WithInternalDestinations(context.Background())
+
 func zoneRecords(zone string) []dns.RR {
 	soa, _ := dns.NewRR(zone + " 300 IN SOA ns1." + zone + " admin." + zone + " 1 7200 3600 1209600 300")
 	ns, _ := dns.NewRR(zone + " 300 IN NS ns1." + zone)
@@ -80,7 +83,7 @@ func TestTransferZoneAllowed(t *testing.T) {
 	addr, shutdown := axfrServer(t, zone, zoneRecords(zone), true)
 	defer shutdown()
 
-	records, ok := transferZone(context.Background(), "example.com", addr)
+	records, ok := transferZone(loopback, "example.com", addr)
 	if !ok {
 		t.Fatal("an allowed zone transfer was not reported as successful")
 	}
@@ -103,7 +106,7 @@ func TestTransferZoneRefused(t *testing.T) {
 	addr, shutdown := axfrServer(t, zone, zoneRecords(zone), false)
 	defer shutdown()
 
-	if _, ok := transferZone(context.Background(), "example.com", addr); ok {
+	if _, ok := transferZone(loopback, "example.com", addr); ok {
 		t.Error("a refused zone transfer was reported as successful")
 	}
 }
@@ -114,7 +117,7 @@ func TestTransferZoneNoServer(t *testing.T) {
 	addr := l.Addr().String()
 	_ = l.Close()
 
-	if _, ok := transferZone(context.Background(), "example.com", addr); ok {
+	if _, ok := transferZone(loopback, "example.com", addr); ok {
 		t.Error("a failed dial was reported as a successful transfer")
 	}
 }
@@ -133,8 +136,20 @@ func TestTransferZoneTakesTheActiveRoute(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := amassnet.WithActiveRoute(context.Background(), route)
+	ctx := amassnet.WithActiveRoute(loopback, route)
 	if _, ok := transferZone(ctx, "example.com", addr); ok {
 		t.Error("the transfer went around a proxy that is down")
+	}
+}
+
+// A name server whose address is inside the engine's network is not asked
+// for the zone: its address is whatever the zone's DNS says.
+func TestTransferZoneRefusesInternalAddresses(t *testing.T) {
+	zone := "example.com."
+	addr, shutdown := axfrServer(t, zone, zoneRecords(zone), true)
+	defer shutdown()
+
+	if _, ok := transferZone(context.Background(), "example.com", addr); ok {
+		t.Error("a zone was transferred from a loopback address")
 	}
 }

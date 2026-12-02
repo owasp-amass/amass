@@ -25,6 +25,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/pubsub"
 	"github.com/owasp-amass/amass/v5/engine/sessions/scope"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassnet "github.com/owasp-amass/amass/v5/internal/net"
 	assetdb "github.com/owasp-amass/asset-db"
 	"github.com/owasp-amass/asset-db/repository"
 	"github.com/owasp-amass/asset-db/repository/sqlite3"
@@ -71,7 +72,8 @@ func NewSession(t testing.TB) *Session {
 		t.Fatal(err)
 	}
 
-	ctx, cancel := context.WithCancel(context.Background())
+	// tests serve from loopback, which the guarded dial functions refuse
+	ctx, cancel := context.WithCancel(amassnet.WithInternalDestinations(context.Background()))
 	var s *Session
 	t.Cleanup(func() {
 		cancel()

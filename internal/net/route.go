@@ -226,9 +226,12 @@ func ActiveTimeout(ctx context.Context, d time.Duration) time.Duration {
 }
 
 // NewActiveDialContext returns a dial function for active traffic: through
-// the context's active route (see ActiveRouteFrom), and like NewDialContext
-// when there is none. Through a proxy the timeout is lengthened (see
-// ActiveTimeout). A failure of the route itself wraps ErrRouteRefused.
+// the context's active route (see ActiveRouteFrom), and like
+// NewPublicDialContext when there is none. Active traffic goes where
+// collected data says (a name's addresses, a zone's name servers), so it
+// refuses internal addresses as Route.PublicDialContext does. Through a proxy
+// the timeout is lengthened (see ActiveTimeout). A failure of the route
+// itself wraps ErrRouteRefused.
 func NewActiveDialContext(timeout time.Duration) DialContext {
 	return func(ctx context.Context, network, address string) (net.Conn, error) {
 		// every active probe that dials passes the engine's probe gate first;
@@ -237,7 +240,7 @@ func NewActiveDialContext(timeout time.Duration) DialContext {
 		if err != nil {
 			return nil, err
 		}
-		conn, err := ActiveRouteFrom(ctx).dial(ctx, timeout, network, address, false)
+		conn, err := ActiveRouteFrom(ctx).dial(ctx, timeout, network, address, true)
 		if err != nil {
 			release()
 			return nil, err

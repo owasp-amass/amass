@@ -392,10 +392,19 @@ func TestRouteUDP(t *testing.T) {
 	}
 	_ = c.Close()
 
-	// a zero Route sends active traffic like other traffic
-	c, err = NewActiveDialContext(time.Second)(context.Background(), "udp", pc.LocalAddr().String())
+	// a zero Route sends active traffic like other collection traffic:
+	// never to an internal address
+	c, err = NewActiveDialContext(time.Second)(WithInternalDestinations(context.Background()), "udp",
+		pc.LocalAddr().String())
 	if err != nil {
 		t.Fatalf("UDP without a route: %v", err)
 	}
 	_ = c.Close()
+	if c, err := NewActiveDialContext(time.Second)(context.Background(), "udp",
+		pc.LocalAddr().String()); !errors.Is(err, ErrInternalAddress) {
+		t.Errorf("active traffic to a loopback address gave %v, want ErrInternalAddress", err)
+		if c != nil {
+			_ = c.Close()
+		}
+	}
 }

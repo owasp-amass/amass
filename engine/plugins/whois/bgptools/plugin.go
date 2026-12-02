@@ -141,6 +141,9 @@ func (bt *bgpTools) serverAddr(ctx context.Context) (string, error) {
 	return "", errors.New("failed to obtain the BGPTools IP address")
 }
 
+// maxAnswerBytes bounds a bgp.tools answer, which is one line for an address.
+const maxAnswerBytes = 1 << 20
+
 func (bt *bgpTools) whois(ctx context.Context, ipstr string) (*bgpToolsRecord, error) {
 	host, err := bt.serverAddr(ctx)
 	if err != nil {
@@ -152,7 +155,7 @@ func (bt *bgpTools) whois(ctx context.Context, ipstr string) (*bgpToolsRecord, e
 	defer cancel()
 
 	data, err := amassnet.WhoisQuery(ctx, net.JoinHostPort(host, strconv.Itoa(bt.port)),
-		fmt.Sprintf("begin\n%s\nend", ipstr), 3*time.Second, 0)
+		fmt.Sprintf("begin\n%s\nend", ipstr), 3*time.Second, maxAnswerBytes)
 	if err != nil {
 		return nil, err
 	}
