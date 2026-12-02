@@ -67,7 +67,7 @@ func (a Adapter) ConvertPersonToOrganization(ctx context.Context,
 	removal, err := a.RemoveEntity(wctx, p.PersonID)
 	if err != nil {
 		if rec.OrgCreated {
-			_ = a.Repo.DeleteEntity(wctx, org.ID)
+			err = errors.Join(err, a.Repo.DeleteEntity(wctx, org.ID))
 		}
 		return review.PersonConversion{}, err
 	}

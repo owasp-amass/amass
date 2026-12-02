@@ -122,24 +122,26 @@ func StorePartialDocumentStatements(ctx context.Context, w DocumentStatementStor
 		return rec, fmt.Errorf("entity %s is not a File", fileID)
 	}
 
-	rollback := func() {
+	// rollback removes the statements stored so far, and returns what kept
+	// it from removing any
+	rollback := func() error {
+		var errs []error
 		for _, id := range rec.TagIDs {
-			_ = w.DeleteEntityTag(ctx, id)
+			errs = append(errs, w.DeleteEntityTag(ctx, id))
 		}
+		return errors.Join(errs...)
 	}
 	for _, s := range statements {
 		s.Model, s.Source, s.SHA256 = model, InferenceSource, sha256
 		value, err := json.Marshal(s)
 		if err != nil {
-			rollback()
-			return rec, err
+			return rec, errors.Join(err, rollback())
 		}
 
 		tag, err := w.CreateEntityProperty(ctx, file, &oamgen.SimpleProperty{
 			PropertyName: PropDocStatement, PropertyValue: string(value)})
 		if err != nil || tag == nil {
-			rollback()
-			return rec, fmt.Errorf("store statement on %s: %w", url, err)
+			return rec, errors.Join(fmt.Errorf("store statement on %s: %w", url, err), rollback())
 		}
 		rec.TagIDs = append(rec.TagIDs, tag.ID)
 		key := s.Predicate
@@ -154,8 +156,7 @@ func StorePartialDocumentStatements(ctx context.Context, w DocumentStatementStor
 
 	rec.ID = documentRecordID(fileID, rec.At)
 	if err := j.append("doc_statements", rec); err != nil {
-		rollback()
-		return rec, fmt.Errorf("journal document statements: %w", err)
+		return rec, errors.Join(fmt.Errorf("journal document statements: %w", err), rollback())
 	}
 	return rec, nil
 }

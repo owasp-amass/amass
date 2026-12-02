@@ -430,7 +430,10 @@ func ApplyAccount(ctx context.Context, w AccountApplier, p AccountProposal) (Acc
 			return o, fmt.Errorf("create account %s: %w", accountUniqueID(p), err)
 		}
 	}
-	_, _ = w.CreateEntityProperty(ctx, acct, &oamgen.SourceProperty{Source: InferenceSource, Confidence: p.Confidence})
+	if _, err := w.CreateEntityProperty(ctx, acct, &oamgen.SourceProperty{Source: InferenceSource,
+		Confidence: p.Confidence}); err != nil {
+		return o, fmt.Errorf("record the source of account %s: %w", accountUniqueID(p), err)
+	}
 
 	edge, err := w.CreateEdge(ctx, &dbt.Edge{
 		Relation:   &oamgen.SimpleRelation{Name: "account"},
@@ -440,7 +443,12 @@ func ApplyAccount(ctx context.Context, w AccountApplier, p AccountProposal) (Acc
 	if err != nil || edge == nil {
 		return o, fmt.Errorf("link %s to account: %w", p.Owner, err)
 	}
-	_, _ = w.CreateEdgeProperty(ctx, edge, &oamgen.SourceProperty{Source: InferenceSource, Confidence: p.Confidence})
+	if _, err := w.CreateEdgeProperty(ctx, edge, &oamgen.SourceProperty{Source: InferenceSource,
+		Confidence: p.Confidence}); err != nil {
+		// without its source the relation would read as collected evidence
+		return o, errors.Join(fmt.Errorf("record the source of %s's account relation: %w", p.Owner, err),
+			undoEdge(ctx, w, edge.ID))
+	}
 
 	o.EdgeID = edge.ID
 	return o, nil

@@ -413,6 +413,15 @@ type RelationDeleter interface {
 	DeleteEdge(ctx context.Context, id string) error
 }
 
+// undoEdge removes an edge whose write could not be completed, when w can
+// delete edges (repositories can), and returns what kept it from doing so.
+func undoEdge(ctx context.Context, w any, id string) error {
+	if d, ok := w.(RelationDeleter); ok {
+		return d.DeleteEdge(ctx, id)
+	}
+	return nil
+}
+
 // assetCreator creates the asset a proposal with NewTo adds; assetDeleter
 // removes it on undo. Repositories implement both.
 type assetCreator interface {
@@ -472,7 +481,12 @@ func ApplyRelation(ctx context.Context, w RelationApplier, j *Journal, p Relatio
 	if err != nil || edge == nil {
 		return "", fmt.Errorf("link %s --%s--> %s: %w", p.From, p.Label, p.To, err)
 	}
-	_, _ = w.CreateEdgeProperty(ctx, edge, &oamgen.SourceProperty{Source: InferenceSource, Confidence: p.Confidence})
+	if _, err := w.CreateEdgeProperty(ctx, edge, &oamgen.SourceProperty{Source: InferenceSource,
+		Confidence: p.Confidence}); err != nil {
+		// without its source the relation would read as collected evidence
+		return "", errors.Join(fmt.Errorf("record the source of %s --%s--> %s: %w", p.From, p.Label, p.To, err),
+			undoEdge(ctx, w, edge.ID))
+	}
 
 	if err := j.RecordRelation(RelationOutcome{ProposalID: p.ID, Status: ProposalApplied, Reviewer: reviewer,
 		EdgeID: edge.ID, CreatedID: createdID}); err != nil {

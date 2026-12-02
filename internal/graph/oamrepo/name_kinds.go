@@ -81,7 +81,7 @@ func (a Adapter) ApplyNameKind(ctx context.Context, p review.NameKindProposal, k
 		FromType: string(rec.Asset.AssetType()), Label: label, RelationType: string(oam.SimpleRelation),
 		ToID: ent.ID, ToType: string(ent.Asset.AssetType())}, confidence); err != nil {
 		if o.Created {
-			_ = a.Repo.DeleteEntity(ctx, ent.ID)
+			err = errors.Join(err, a.Repo.DeleteEntity(ctx, ent.ID))
 		}
 		return review.NameKindOutcome{}, err
 	}
@@ -89,6 +89,7 @@ func (a Adapter) ApplyNameKind(ctx context.Context, p review.NameKindProposal, k
 	tags, _ := a.Repo.FindEntityTags(ctx, rec, time.Time{}, graph.UncertainNameProp)
 	for _, t := range tags {
 		if t != nil && t.Property != nil && t.Property.Value() == p.Name {
+			// the decision is applied; a mark that stays only asks again
 			_ = a.Repo.DeleteEntityTag(ctx, t.ID)
 		}
 	}
