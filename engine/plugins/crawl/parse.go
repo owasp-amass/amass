@@ -38,6 +38,34 @@ func parsePage(pageURL string, body []byte, maxLinks int, p *Page) {
 		}
 	}
 
+	// a mailto: or tel: link gives its addresses or numbers, without the
+	// subject or other fields that may follow them
+	contacts := map[string]bool{}
+	contact := func(href string) {
+		scheme, rest, ok := strings.Cut(href, ":")
+		if !ok || len(contacts) >= maxLinks {
+			return
+		}
+
+		var list *[]string
+		switch strings.ToLower(scheme) {
+		case "mailto":
+			list = &p.Emails
+		case "tel":
+			list = &p.Phones
+		default:
+			return
+		}
+		rest, _, _ = strings.Cut(rest, "?")
+		for _, v := range strings.Split(rest, ",") {
+			v, err := url.PathUnescape(v)
+			if v = strings.TrimSpace(v); err == nil && v != "" && !contacts[v] {
+				contacts[v] = true
+				*list = append(*list, v)
+			}
+		}
+	}
+
 	var form *Form
 	var ogURL string
 	defer func() {
@@ -112,6 +140,7 @@ func parsePage(pageURL string, body []byte, maxLinks int, p *Page) {
 				}
 				if attr, ok := linkAttrs[tag]; ok && attrs[attr] != "" {
 					add(&p.Links, attrs[attr])
+					contact(attrs[attr])
 				}
 			}
 		}

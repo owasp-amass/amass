@@ -56,6 +56,10 @@ type Page struct {
 	Links   []string
 	Scripts []string
 	Forms   []Form
+	// Emails and Phones are the addresses and numbers of the page's mailto:
+	// and tel: links, as written, each once.
+	Emails []string
+	Phones []string
 	// Canonical is the URL the page declares its own (link rel=canonical,
 	// or else its og:url), resolved, or "".
 	Canonical string

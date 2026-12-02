@@ -13,9 +13,11 @@ import (
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v5/internal/docmeta"
 	"github.com/owasp-amass/amass/v5/internal/fingerprint"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
+	oamcon "github.com/owasp-amass/open-asset-model/contact"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	oamfile "github.com/owasp-amass/open-asset-model/file"
 	oamurl "github.com/owasp-amass/open-asset-model/url"
@@ -32,6 +34,8 @@ type store struct {
 	pages   int
 	links   int
 	scripts int
+	emails  map[string]*dbt.Entity // email addresses found, by entity ID, to dispatch
+	phones  int
 	answers int                    // answers stored, robots.txt's included
 	walked  int                    // pages read within their TTL, walked through their stored links
 	hosts   map[string]*dbt.Entity // in-scope hosts found, to dispatch
@@ -41,7 +45,7 @@ type store struct {
 
 func newStore(e *et.Event, p *plugin, host string) *store {
 	return &store{e: e, p: p, host: host, hosts: map[string]*dbt.Entity{}, docs: map[string]*dbt.Entity{},
-		inHost: map[string]bool{host: true}}
+		emails: map[string]*dbt.Entity{}, inHost: map[string]bool{host: true}}
 }
 
 // page stores what the crawl fetched: the answer's status and headers on the
@@ -78,6 +82,7 @@ func (s *store) page(ctx context.Context, pg Page) {
 			support.AddProperty(ctx, sess, urlent, semantics.LoginFormProperty, f.Action)
 		}
 	}
+	s.contacts(ctx, fent, pg)
 	// the page's fingerprints, as the HTTP probe stores a service's; its
 	// content hash is left out, since a dynamic page's changes every crawl
 	for _, fp := range fingerprint.FromHTTP(pg.Headers, string(pg.Body)) {
@@ -94,6 +99,55 @@ func (s *store) page(ctx context.Context, pg Page) {
 			break
 		}
 		s.script(ctx, fent, l)
+	}
+}
+
+// contacts records the contact details a page gives, as what its File
+// contains: the email addresses of its mailto: links and of its text, when
+// their domain is in scope, and the phone numbers of its tel: links, at most
+// max_contacts of each. A number without a country code is read in the
+// region docmeta.PhoneRegion gives for the host.
+func (s *store) contacts(ctx context.Context, fent *dbt.Entity, pg Page) {
+	sess, src, limit := s.e.Session, s.p.source, s.p.rules.MaxContacts
+
+	n := 0
+	seen := map[string]bool{}
+	addrs := append(append([]string{}, pg.Emails...), support.ExtractEmailsFromString(string(pg.Body))...)
+	for _, addr := range addrs {
+		addr = strings.ToLower(strings.TrimSpace(addr))
+		_, domain, ok := strings.Cut(addr, "@")
+		if !ok || seen[addr] || n >= limit || !s.inScope(domain) {
+			continue
+		}
+		seen[addr] = true
+		if ent := support.LinkEmail(ctx, sess, fent, "contains", addr, src); ent != nil {
+			s.emails[ent.ID] = ent
+			n++
+		}
+	}
+
+	n = 0
+	region := docmeta.PhoneRegion(s.host)
+	for _, raw := range pg.Phones {
+		if n >= limit {
+			break
+		}
+		r := region
+		if strings.HasPrefix(raw, "+") {
+			r = ""
+		}
+		ph := support.PhoneToOAMPhone(raw, "", r)
+		if ph == nil || seen[ph.E164] {
+			continue
+		}
+		seen[ph.E164] = true
+		if ph.Type == "" {
+			ph.Type = oamcon.PhoneTypeRegular
+		}
+		if support.LinkAsset(ctx, sess, fent, "contains", ph, src) != nil {
+			s.phones++
+			n++
+		}
 	}
 }
 
@@ -250,6 +304,12 @@ func (s *store) dispatch() {
 		}
 	}
 	support.ProcessFQDNsWithSource(s.e, fqdns, s.p.source)
+
+	emails := make([]*dbt.Entity, 0, len(s.emails))
+	for _, ent := range s.emails {
+		emails = append(emails, ent)
+	}
+	support.ProcessEmailsWithSource(s.e, emails, s.p.source)
 
 	for raw, ent := range s.docs {
 		_ = s.e.Dispatcher.DispatchEvent(&et.Event{Name: raw, Entity: ent, Session: s.e.Session})

@@ -60,6 +60,9 @@ type CrawlerRules struct {
 	MaxHeaders      int `json:"max_headers"`
 	MaxHeaderValues int `json:"max_header_values"`
 	MaxHeaderValue  int `json:"max_header_value"`
+	// MaxContacts is how many email addresses, and how many phone numbers,
+	// one page's File is linked to.
+	MaxContacts int `json:"max_contacts"`
 	// ScriptType is the media type of the Files a page's scripts are
 	// stored as.
 	ScriptType string   `json:"script_type"`
@@ -106,8 +109,10 @@ var loadCrawlerRules = sync.OnceValue(func() CrawlerRules {
 		r.MaxPageLinks < r.MaxLinks || r.MaxFollowedHosts < 0 || r.MaxSitemapSeeds < 0 || r.RobotsRedirects < 0 || r.ScriptType == "" || len(r.PageTypes) == 0 || len(r.Sources) == 0 {
 		panic("crawler.json: positive limits (max_page_links at least max_links), page_types and sources are required")
 	}
-	if r.MaxTitle <= 0 || r.MaxURL <= 0 || r.MaxHeaders <= 0 || r.MaxHeaderValues <= 0 || r.MaxHeaderValue <= 0 {
-		panic("crawler.json: max_title, max_url, max_headers, max_header_values and max_header_value are positive")
+	if r.MaxTitle <= 0 || r.MaxURL <= 0 || r.MaxHeaders <= 0 || r.MaxHeaderValues <= 0 || r.MaxHeaderValue <= 0 ||
+		r.MaxContacts <= 0 {
+		panic("crawler.json: max_title, max_url, max_headers, max_header_values, max_header_value and " +
+			"max_contacts are positive")
 	}
 	for _, h := range r.VolatileHeaders {
 		if h == "" || h != strings.ToLower(h) {

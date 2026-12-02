@@ -107,6 +107,15 @@ the same interface.
   it); an in-scope host other than the crawled one is linked and dispatched.
 - Lenses that list documents (`documents`, `document_sources`) skip Files whose
   type is not a document type (`DocumentRules.IsDocumentType`).
+- A page's contact details, as what its File contains (`store.contacts`):
+  `File --contains--> Identifier` for each email address of its `mailto:`
+  links and of its text whose domain is in scope (`support.LinkEmail`, then
+  dispatched with `ProcessEmailsWithSource`), and `File --contains--> Phone`
+  for each number of its `tel:` links, a national number read in
+  `docmeta.PhoneRegion` of the host; at most `max_contacts` of each a page.
+  The contacts lens reads them as it reads a document's
+  (`URL --file--> File --contains-->`). The crawl's log line counts them
+  (`emails`, `phones`).
 - Limits on what a page gives (`crawler.json`): a title is cut to `max_title`
   bytes; a URL longer than `max_url` (a page's own, a link, a script, a
   canonical URL, a login form's action) is not queued by the built-in crawler

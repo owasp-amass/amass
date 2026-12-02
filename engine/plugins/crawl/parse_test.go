@@ -19,6 +19,9 @@ const page = `<!doctype html><html><head>
 <a href="/about#team">About</a>
 <a href="HTTPS://WWW.Example.COM:443/contact">Contact</a>
 <a href="mailto:info@example.com">Mail</a>
+<a href="mailto:help@example.com,%20press@example.com?subject=Hello">Team</a>
+<a href="mailto:info@example.com?subject=Again">Mail again</a>
+<a href="tel:+1-315-555-0100">Call</a>
 <a href="javascript:void(0)">Nothing</a>
 <a href="docs/report.pdf">Report</a>
 <iframe src="https://video.example.org/embed/1"></iframe>
@@ -45,6 +48,11 @@ func TestParsePage(t *testing.T) {
 	if len(p.Forms) != 2 || p.Forms[0] != (Form{Action: "https://www.example.com/login", Method: "POST",
 		Password: true}) || p.Forms[1].Password || p.Forms[1].Action != "https://www.example.com/" {
 		t.Errorf("forms = %+v", p.Forms)
+	}
+
+	if !slices.Equal(p.Emails, []string{"info@example.com", "help@example.com", "press@example.com"}) ||
+		!slices.Equal(p.Phones, []string{"+1-315-555-0100"}) {
+		t.Errorf("emails = %v, phones = %v", p.Emails, p.Phones)
 	}
 
 	var capped Page
