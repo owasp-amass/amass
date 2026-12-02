@@ -130,6 +130,17 @@ plugin tests are unaffected; any other test that dials through a guarded
 function wraps its context with `amassnet.WithInternalDestinations`, which
 nothing that acts on collected data may use.
 
+## Drawings
+
+The D3 page of the `visualize` tool (`internal/viz/d3.go`) shows asset
+labels: organization names, certificate subjects, whatever a registry or a
+page gave. `WriteD3Data` writes the nodes and edges as one JSON document
+inside the page's script; `encoding/json` escapes `<`, `>` and `&`, so no
+label can end the script or leave its string. The tooltip sets a label as
+text (`.text`), never as markup: it used `.html`, which ran a label holding
+markup as part of the page when the pointer came near its node. The GEXF
+file is written by `encoding/xml`.
+
 ## Terminals
 
 A text report prints stored text, and a terminal obeys the control

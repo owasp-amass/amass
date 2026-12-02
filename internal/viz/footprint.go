@@ -29,7 +29,7 @@ func FootprintGraph(r lens.ControlledReport) ([]Node, []Edge) {
 
 		i := len(nodes)
 		index[a.ID] = i
-		label := strings.ReplaceAll(graph.AssetLabel(a), "\"", "")
+		label := graph.AssetLabel(a)
 		nodes = append(nodes, Node{ID: i, Type: a.Type, Label: label, Title: a.Type + ": " + label})
 		return i
 	}

@@ -7,7 +7,6 @@ package viz
 import (
 	"encoding/json"
 	"io"
-	"strings"
 	"text/template"
 
 	oam "github.com/owasp-amass/open-asset-model"
@@ -43,18 +42,7 @@ const d3Template = `
 <script>
 /* global d3 */
 
-var graph = {
-    nodes: [
-    {{ range .Nodes }}
-        {id: {{.ID }}, num: {{ .Num }}, label: "{{ .Label }}", color: "{{ .Color }}" },
-    {{ end }}
-    ],
-    edges: [
-    {{ range .Edges }}
-        {source: {{ .Source }}, target: {{ .Destination }}, label: "{{ .Label }}" },
-    {{ end }}
-    ]
-};
+var graph = {{ .Graph }};
 
 var graphWidth = window.innerWidth,
     graphHeight = window.innerHeight;
@@ -180,7 +168,7 @@ function update() {
             .style('opacity', 0.8)
             .style('top', transform.applyY(closeNode.y) + 5 + 'px')
             .style('left', transform.applyX(closeNode.x) + 5 + 'px')
-            .html(closeNode.label);
+            .text(closeNode.label);
     }  else {
         d3.select('#tooltip')
             .style('opacity', 0);
@@ -290,26 +278,25 @@ update();
 `
 
 type d3Edge struct {
-	Source      int
-	Destination int
-	Label       string
+	Source int    `json:"source"`
+	Target int    `json:"target"`
+	Label  string `json:"label"`
 }
 
 type d3Node struct {
-	ID    int
-	Num   int
-	Label string
-	Color string
+	ID    int    `json:"id"`
+	Num   int    `json:"num"`
+	Label string `json:"label"`
+	Color string `json:"color"`
 }
 
 type d3Graph struct {
-	Name   string
-	MaxNum int
-	Nodes  []d3Node
-	Edges  []d3Edge
+	Nodes []d3Node `json:"nodes"`
+	Edges []d3Edge `json:"edges"`
 }
 
 // WriteD3Data generates a HTML file that displays the Amass graph using D3.
+// An edge that names a node that is not there is left out.
 func WriteD3Data(output io.Writer, nodes []Node, edges []Edge) error {
 	colors := map[string]string{
 		string(oam.Account):          "chocolate",
@@ -337,34 +324,38 @@ func WriteD3Data(output io.Writer, nodes []Node, edges []Edge) error {
 		string(oam.URL):              "azure",
 	}
 
-	graph := &d3Graph{Name: "OWASP Amass - Attack Surface Mapping"}
-
+	graph := &d3Graph{Nodes: []d3Node{}, Edges: []d3Edge{}}
 	for idx, node := range nodes {
-		if label, err := json.Marshal(node.Title); err == nil {
-			graph.Nodes = append(graph.Nodes, d3Node{
-				ID:    idx,
-				Label: strings.Trim(string(label), "\""),
-				Color: colors[node.Type],
-			})
-		}
+		graph.Nodes = append(graph.Nodes, d3Node{ID: idx, Label: node.Title, Color: colors[node.Type]})
 	}
 
 	for _, edge := range edges {
-		graph.Edges = append(graph.Edges, d3Edge{
-			Source:      edge.From,
-			Destination: edge.To,
-			Label:       edge.Title,
-		})
+		if edge.From < 0 || edge.From >= len(graph.Nodes) || edge.To < 0 || edge.To >= len(graph.Nodes) {
+			continue
+		}
+		graph.Edges = append(graph.Edges, d3Edge{Source: edge.From, Target: edge.To, Label: edge.Title})
 		graph.Nodes[edge.From].Num++
 		graph.Nodes[edge.To].Num++
 	}
 
+	var maxNum int
 	for _, node := range graph.Nodes {
-		if node.Num > graph.MaxNum {
-			graph.MaxNum = node.Num
-		}
+		maxNum = max(maxNum, node.Num)
 	}
 
-	t := template.Must(template.New("graph").Parse(d3Template))
-	return t.Execute(output, graph)
+	// Titles are collected data: names a registry, a certificate or a page
+	// gave. The graph is written as one JSON document, which encoding/json
+	// makes safe inside a script element (it escapes <, > and &, so no title
+	// can end the script or the string it is in), and the page shows a
+	// title as text, never as markup.
+	data, err := json.Marshal(graph)
+	if err != nil {
+		return err
+	}
+	return d3Page.Execute(output, struct {
+		Graph  string
+		MaxNum int
+	}{string(data), maxNum})
 }
+
+var d3Page = template.Must(template.New("graph").Parse(d3Template))
