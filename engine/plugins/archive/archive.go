@@ -29,7 +29,6 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
-	oamgen "github.com/owasp-amass/open-asset-model/general"
 	oamurl "github.com/owasp-amass/open-asset-model/url"
 	"golang.org/x/net/publicsuffix"
 	"golang.org/x/time/rate"
@@ -219,10 +218,7 @@ func storeURLs(e *et.Event, src *et.Source, pname string, urls []archivedURL) {
 
 		support.AddSource(ctx, e.Session, ent, src)
 		if au.firstSeen != "" {
-			_, _ = e.Session.DB().CreateEntityProperty(ctx, ent, &oamgen.SimpleProperty{
-				PropertyName:  PropArchiveFirstSeen,
-				PropertyValue: au.firstSeen,
-			})
+			support.AddProperty(ctx, e.Session, ent, PropArchiveFirstSeen, au.firstSeen)
 		}
 
 		_ = e.Dispatcher.DispatchEvent(&et.Event{Name: "URL: " + au.url.Raw, Entity: ent, Session: e.Session})

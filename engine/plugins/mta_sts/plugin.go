@@ -193,6 +193,7 @@ func (m *mtaSTS) store(e *et.Event, apex string, p *STSPolicy) *dbt.Entity {
 }
 
 func (m *mtaSTS) setProperty(ctx context.Context, e *et.Event, entity *dbt.Entity, name, value string) {
-	_, _ = e.Session.DB().CreateEntityProperty(ctx, entity,
+	_, err := e.Session.DB().CreateEntityProperty(ctx, entity,
 		&oamgen.SimpleProperty{PropertyName: name, PropertyValue: value})
+	support.WriteFailed(e.Session, "property", err)
 }

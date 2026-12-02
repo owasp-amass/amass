@@ -123,9 +123,10 @@ func (d *dnsSubs) linkBelow(e *et.Event, apex, name *dbt.Entity) {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 3*time.Second)
 	defer cancel()
 
-	_, _ = e.Session.DB().CreateEdge(ctx, &dbt.Edge{
+	_, err := e.Session.DB().CreateEdge(ctx, &dbt.Edge{
 		Relation:   &general.SimpleRelation{Name: "node"},
 		FromEntity: apex,
 		ToEntity:   name,
 	})
+	support.WriteFailed(e.Session, "relation", err)
 }

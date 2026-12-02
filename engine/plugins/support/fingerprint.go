@@ -46,6 +46,7 @@ func StoreFingerprint(e *et.Event, entity *dbt.Entity, src *et.Source, idType, v
 		Type:     idType,
 	})
 	if err != nil || ident == nil {
+		WriteFailed(e.Session, "asset", err)
 		return false
 	}
 	AddSource(ctx, e.Session, ident, src)

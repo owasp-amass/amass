@@ -199,12 +199,10 @@ func (p *plugin) record(e *et.Event, match cloudranges.Match) error {
 	}
 
 	if match.Region != "" {
-		_, _ = e.Session.DB().CreateEntityProperty(ctx, nbEnt, &oamgen.SimpleProperty{
-			PropertyName: propCloudRegion, PropertyValue: match.Region})
+		support.AddProperty(ctx, e.Session, nbEnt, propCloudRegion, match.Region)
 	}
 	if match.Service != "" {
-		_, _ = e.Session.DB().CreateEntityProperty(ctx, nbEnt, &oamgen.SimpleProperty{
-			PropertyName: propCloudService, PropertyValue: match.Service})
+		support.AddProperty(ctx, e.Session, nbEnt, propCloudService, match.Service)
 	}
 
 	p.log.Info("relationship discovered", "from", match.Prefix.String(), "relation", "provider",

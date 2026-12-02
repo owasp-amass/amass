@@ -31,12 +31,15 @@ func AddSource(ctx context.Context, sess et.Session, ent *dbt.Entity, src *et.So
 	if _, ok := recentWrite(sess.ID(), key); ok {
 		return
 	}
-	if _, err := sess.DB().CreateEntityProperty(ctx, ent, &general.SourceProperty{
+	_, err := sess.DB().CreateEntityProperty(ctx, ent, &general.SourceProperty{
 		Source:     src.Name,
 		Confidence: src.Confidence,
-	}); err == nil {
-		noteWrite(sess.ID(), key, nil, time.Time{}, ent.ID)
+	})
+	if err != nil {
+		WriteFailed(sess, "source property", err)
+		return
 	}
+	noteWrite(sess.ID(), key, nil, time.Time{}, ent.ID)
 }
 
 // sourceKey names a source and its confidence in the session's write cache.
@@ -56,6 +59,7 @@ func AddProperty(ctx context.Context, sess et.Session, ent *dbt.Entity, name, va
 	tag, err := sess.DB().CreateEntityProperty(ctx, ent, &general.SimpleProperty{PropertyName: name,
 		PropertyValue: value})
 	if err != nil || tag == nil {
+		WriteFailed(sess, "property", err)
 		return ""
 	}
 	return tag.ID
@@ -67,8 +71,9 @@ func AddEdgeProperty(ctx context.Context, sess et.Session, edge *dbt.Edge, name,
 	if edge == nil || name == "" || value == "" {
 		return
 	}
-	_, _ = sess.DB().CreateEdgeProperty(ctx, edge, &general.SimpleProperty{PropertyName: name,
+	_, err := sess.DB().CreateEdgeProperty(ctx, edge, &general.SimpleProperty{PropertyName: name,
 		PropertyValue: value})
+	WriteFailed(sess, "relation property", err)
 }
 
 // Relate creates the relation from one entity to another with src as its
@@ -96,6 +101,7 @@ func Relate(ctx context.Context, sess et.Session, from *dbt.Entity, rel oam.Rela
 	if err == nil && key != "" {
 		noteWrite(sess.ID(), key, edge, edge.LastSeen, from.ID, to.ID)
 	}
+	WriteFailed(sess, "relation", err)
 	return edge, err
 }
 

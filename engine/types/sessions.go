@@ -167,6 +167,42 @@ type SessionStats struct {
 	// items, so long background work shows progress.
 	background     int
 	backgroundDone int
+	// writeFailures counts the session's database writes that failed, by
+	// kind (NoteWriteFailure).
+	writeFailures map[string]int
+}
+
+// maxWriteFailureKinds bounds the kinds of failed write a session tells
+// apart; further kinds are counted together.
+const maxWriteFailureKinds = 64
+
+// NoteWriteFailure counts a database write of the session that failed, and
+// returns how many of its kind have now failed, so the first can be logged.
+func (ss *SessionStats) NoteWriteFailure(kind string) int {
+	ss.Lock()
+	defer ss.Unlock()
+
+	if ss.writeFailures == nil {
+		ss.writeFailures = map[string]int{}
+	}
+	if _, known := ss.writeFailures[kind]; !known && len(ss.writeFailures) >= maxWriteFailureKinds {
+		kind = "other"
+	}
+	ss.writeFailures[kind]++
+	return ss.writeFailures[kind]
+}
+
+// WriteFailures returns how many of the session's database writes failed,
+// by kind.
+func (ss *SessionStats) WriteFailures() map[string]int {
+	ss.RLock()
+	defer ss.RUnlock()
+
+	out := make(map[string]int, len(ss.writeFailures))
+	for kind, n := range ss.writeFailures {
+		out[kind] = n
+	}
+	return out
 }
 
 // AddBackground adds n (which may be negative) to the session's background

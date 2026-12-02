@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	et "github.com/owasp-amass/amass/v5/engine/types"
 	"github.com/owasp-amass/asset-db/repository"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
@@ -297,4 +298,24 @@ func (r *countingRepository) FindEdgeTags(ctx context.Context, e *dbt.Edge, sinc
 func (r *countingRepository) DeleteEdgeTag(ctx context.Context, id string) error {
 	defer r.stats.record("DeleteEdgeTag", time.Now())
 	return r.Repository.DeleteEdgeTag(ctx, id)
+}
+
+// logWriteFailures tells l how many of the session's database writes failed,
+// by kind, when the session ends; a session whose writes all succeeded logs
+// nothing. The first failure of each kind was logged when it happened
+// (support.WriteFailed).
+func logWriteFailures(l *slog.Logger, stats *et.SessionStats) {
+	if l == nil || stats == nil {
+		return
+	}
+
+	failed := stats.WriteFailures()
+	kinds := make([]string, 0, len(failed))
+	for kind := range failed {
+		kinds = append(kinds, kind)
+	}
+	sort.Strings(kinds)
+	for _, kind := range kinds {
+		l.Warn("database writes failed", "kind", kind, "writes", failed[kind])
+	}
 }

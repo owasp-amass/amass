@@ -125,5 +125,6 @@ func forgetEntity(session uuid.UUID, id string) {
 func DeleteEntity(ctx context.Context, sess et.Session, id string) error {
 	err := sess.DB().DeleteEntity(ctx, id)
 	forgetEntity(sess.ID(), id)
+	WriteFailed(sess, "delete", err)
 	return err
 }

@@ -414,11 +414,5 @@ func (d *documents) store(e *et.Event, urlent *dbt.Entity, u *oamurl.URL, dt sem
 }
 
 func (d *documents) property(ctx context.Context, e *et.Event, ent *dbt.Entity, name, value string) {
-	if value == "" {
-		return
-	}
-	_, _ = e.Session.DB().CreateEntityProperty(ctx, ent, &oamgen.SimpleProperty{
-		PropertyName:  name,
-		PropertyValue: value,
-	})
+	support.AddProperty(ctx, e.Session, ent, name, value)
 }

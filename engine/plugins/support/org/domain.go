@@ -228,7 +228,8 @@ func StoreDomainIdentity(e *et.Event, domain string, id DomainIdentity, src *et.
 		support.AddSource(ctx, e.Session, orgent, src)
 		if o := orgent.Asset.(*oamorg.Organization); id.Country != "" && o.Jurisdiction == "" {
 			o.Jurisdiction = id.Country
-			_, _ = e.Session.DB().CreateEntity(ctx, orgent)
+			_, err := e.Session.DB().CreateEntity(ctx, orgent)
+			support.WriteFailed(e.Session, "asset", err)
 		}
 	}
 

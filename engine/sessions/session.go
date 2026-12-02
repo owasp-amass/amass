@@ -354,6 +354,8 @@ func (s *Session) kill() {
 	// gets the database calls too.
 	s.dbstats.log(s.log)
 	s.dbstats.log(s.engineLog())
+	logWriteFailures(s.log, s.stats)
+	logWriteFailures(s.engineLog(), s.stats)
 	s.netUsage.Log(s.log, netUsageMessage)
 	s.netUsage.Log(s.engineLog(), netUsageMessage)
 	s.leaveJob()

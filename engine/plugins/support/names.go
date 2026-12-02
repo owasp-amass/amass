@@ -77,8 +77,7 @@ func KeepUncertainName(ctx context.Context, sess et.Session, rec *dbt.Entity, la
 	if rec == nil || rec.Asset == nil || raw == "" {
 		return
 	}
-	_, _ = sess.DB().CreateEntityProperty(ctx, rec,
-		&oamgen.SimpleProperty{PropertyName: graph.UncertainNameProp, PropertyValue: raw})
+	AddProperty(ctx, sess, rec, graph.UncertainNameProp, raw)
 
 	j := ReviewJournal(sess, os.LookupEnv)
 	if j == nil {

@@ -18,7 +18,6 @@ import (
 	dbt "github.com/owasp-amass/asset-db/types"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	oamfile "github.com/owasp-amass/open-asset-model/file"
-	oamgen "github.com/owasp-amass/open-asset-model/general"
 	oamurl "github.com/owasp-amass/open-asset-model/url"
 )
 
@@ -69,17 +68,14 @@ func (s *store) page(ctx context.Context, pg Page) {
 	}
 	s.pages++
 	if title := strings.TrimSpace(clip(pg.Title, s.p.rules.MaxTitle)); title != "" {
-		_, _ = sess.DB().CreateEntityProperty(ctx, fent, &oamgen.SimpleProperty{PropertyName: "title",
-			PropertyValue: title})
+		support.AddProperty(ctx, sess, fent, "title", title)
 	}
 	if pg.Canonical != "" && pg.Canonical != pg.URL && !s.tooLong(pg.Canonical) {
-		_, _ = sess.DB().CreateEntityProperty(ctx, urlent, &oamgen.SimpleProperty{
-			PropertyName: semantics.CanonicalProperty, PropertyValue: pg.Canonical})
+		support.AddProperty(ctx, sess, urlent, semantics.CanonicalProperty, pg.Canonical)
 	}
 	for _, f := range pg.Forms {
 		if f.Password && f.Action != "" && !s.tooLong(f.Action) {
-			_, _ = sess.DB().CreateEntityProperty(ctx, urlent, &oamgen.SimpleProperty{
-				PropertyName: semantics.LoginFormProperty, PropertyValue: f.Action})
+			support.AddProperty(ctx, sess, urlent, semantics.LoginFormProperty, f.Action)
 		}
 	}
 	// the page's fingerprints, as the HTTP probe stores a service's; its
@@ -132,8 +128,7 @@ func (s *store) script(ctx context.Context, fent *dbt.Entity, raw string) {
 // same_site_as property on raw's URL.
 func (s *store) sameSite(ctx context.Context, raw, first string) {
 	if ent := support.StoreHostFile(ctx, s.e.Session, raw, s.host, s.p.source); ent != nil {
-		_, _ = s.e.Session.DB().CreateEntityProperty(ctx, ent, &oamgen.SimpleProperty{
-			PropertyName: semantics.SameSiteProperty, PropertyValue: first})
+		support.AddProperty(ctx, s.e.Session, ent, semantics.SameSiteProperty, first)
 	}
 }
 
@@ -143,8 +138,9 @@ func (s *store) response(ctx context.Context, raw, host string, status int, head
 	s.answers++
 	urlent := support.StoreHostFile(ctx, s.e.Session, raw, host, s.p.source)
 	if urlent != nil {
-		_, _ = s.e.Session.DB().CreateEntityProperty(ctx, urlent, &oamurl.HTTPResponseProperty{Status: status,
+		_, err := s.e.Session.DB().CreateEntityProperty(ctx, urlent, &oamurl.HTTPResponseProperty{Status: status,
 			Headers: keptHeaders(header, s.p.volatile, s.p.rules)})
+		support.WriteFailed(s.e.Session, "response property", err)
 		// the URL was read now: within its TTL, a crawl walks it instead
 		support.MarkAssetMonitored(s.e.Session, urlent, s.p.source)
 	}
