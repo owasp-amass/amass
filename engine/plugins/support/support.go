@@ -5,7 +5,6 @@
 package support
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"html"
@@ -19,11 +18,8 @@ import (
 	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/engine/sessions"
 	et "github.com/owasp-amass/amass/v5/engine/types"
-	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	amassnet "github.com/owasp-amass/amass/v5/internal/net"
 	"github.com/owasp-amass/amass/v5/internal/net/dns"
-	dbt "github.com/owasp-amass/asset-db/types"
-	oam "github.com/owasp-amass/open-asset-model"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	oamnet "github.com/owasp-amass/open-asset-model/network"
 	"github.com/owasp-amass/open-asset-model/url"
@@ -261,109 +257,6 @@ func IPAddressSweep(e *et.Event, addr *oamnet.IPAddress, src *et.Source, size in
 		}
 		callback(e, &a, src)
 	}
-}
-
-func IsRegisteredDomain(session et.Session, fqdn *dbt.Entity) bool {
-	if _, valid := fqdn.Asset.(*oamdns.FQDN); !valid {
-		return false
-	}
-
-	ctx, cancel := context.WithTimeout(session.Ctx(), 10*time.Second)
-	defer cancel()
-
-	matches, err := session.Config().CheckTransformations(string(oam.FQDN), string(oam.FQDN))
-	if err != nil || matches == nil {
-		return false
-	}
-
-	var since time.Time
-	if ttl := matches.TTL(string(oam.FQDN)); ttl >= 0 {
-		since = time.Now().Add(time.Duration(-ttl) * time.Minute)
-	}
-	if since.IsZero() {
-		return false
-	}
-
-	if edges, err := session.DB().IncomingEdges(ctx, fqdn, since, "node"); err == nil && len(edges) > 0 {
-		return false
-	}
-	return true
-}
-
-func IsCNAME(session et.Session, name *oamdns.FQDN) (*oamdns.FQDN, bool) {
-	ctx, cancel := context.WithTimeout(session.Ctx(), 30*time.Second)
-	defer cancel()
-
-	ents, err := session.DB().FindEntitiesByContent(ctx, oam.FQDN, time.Time{}, 1, dbt.ContentFilters{
-		"name": name.Name,
-	})
-	if err != nil {
-		return nil, false
-	}
-
-	if edges, err := session.DB().OutgoingEdges(ctx, ents[0], time.Time{}, "dns_record"); err == nil && len(edges) > 0 {
-		for _, edge := range edges {
-			if rec, ok := edge.Relation.(*oamdns.BasicDNSRelation); ok && rec.Header.RRType == 5 {
-				if to, err := session.DB().FindEntityById(ctx, edge.ToEntity.ID); err == nil {
-					if cname, ok := to.Asset.(*oamdns.FQDN); ok {
-						return cname, true
-					}
-				}
-			}
-		}
-	}
-	return nil, false
-}
-
-func NameIPAddresses(session et.Session, name *oamdns.FQDN) []*oamnet.IPAddress {
-	ctx, cancel := context.WithTimeout(session.Ctx(), 30*time.Second)
-	defer cancel()
-
-	ents, err := session.DB().FindEntitiesByContent(ctx, oam.FQDN, time.Time{}, 1, dbt.ContentFilters{
-		"name": name.Name,
-	})
-	if err != nil {
-		return nil
-	}
-	fqdn := ents[0]
-
-	since, err := TTLStartTime(session.Config(), string(oam.FQDN), string(oam.IPAddress), "")
-	if err != nil {
-		return nil
-	}
-
-	var results []*oamnet.IPAddress
-	if edges, err := session.DB().OutgoingEdges(ctx, fqdn, since, "dns_record"); err == nil && len(edges) > 0 {
-		var addrs []*dbt.Edge
-		for _, edge := range edges {
-			if rec, ok := edge.Relation.(*oamdns.BasicDNSRelation); ok && (rec.Header.RRType == 1 || rec.Header.RRType == 28) {
-				addrs = append(addrs, edge)
-			}
-		}
-		ends := amassdb.EdgeEnds(ctx, session.DB(), addrs, false)
-		for _, edge := range addrs {
-			if to, ok := ends[edge.ToEntity.ID]; ok {
-				if ip, ok := to.Asset.(*oamnet.IPAddress); ok {
-					results = append(results, ip)
-				}
-			}
-		}
-	}
-
-	if len(results) > 0 {
-		return results
-	}
-	return nil
-}
-
-func NameResolved(session et.Session, name *oamdns.FQDN) bool {
-	if _, found := IsCNAME(session, name); found {
-		return true
-	}
-	if ips := NameIPAddresses(session, name); len(ips) > 0 {
-		return true
-	}
-	return false
 }
 
 type FQDNMeta struct {

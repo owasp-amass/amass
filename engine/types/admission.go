@@ -66,9 +66,6 @@ const (
 	// record as an in-scope asset, such as the registrant organization of an
 	// in-scope domain.
 	SignalSharedContactRecord = "shared-contact-record"
-	// SignalAnnouncedByScopeAS: an in-scope autonomous system announces the
-	// netblock.
-	SignalAnnouncedByScopeAS = "announced-by-in-scope-as"
 	// SignalOwnershipAttribution: automatic attribution placed the asset
 	// under an in-scope organization.
 	SignalOwnershipAttribution = "ownership-attribution"

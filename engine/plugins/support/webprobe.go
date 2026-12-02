@@ -57,24 +57,14 @@ func cutLast(s, sep string) (string, string, bool) {
 	return s[:i], s[i+len(sep):], true
 }
 
-// WebHostToProbe returns the host name whose default HTTPS origin a
-// web-file probe may read, for a Service event: in active mode only, a web
-// service on port 443 of a host name (not an address) that is in scope or
-// admitted, which plugin (with source src) has not checked within the TTL
-// from Service to toType. It marks the Service checked. It returns "" for any
-// other event.
-func WebHostToProbe(e *et.Event, toType oam.AssetType, src *et.Source, plugin string) (string, error) {
-	host, err := WebHostToCheck(e, toType, src, plugin)
-	if err != nil || host == "" {
-		return host, err
-	}
-	MarkAssetMonitored(e.Session, e.Entity, src)
-	return host, nil
-}
-
-// WebHostToCheck is WebHostToProbe without the mark, for a plugin that marks
-// the Service checked (MarkAssetMonitored) only once the host answered, so a
-// host that could not be reached is tried again before the TTL ends.
+// WebHostToCheck returns the host name whose default HTTPS origin a web-file
+// probe may read, for a Service event: in active mode only, a web service on
+// port 443 of a host name (not an address) that is in scope or admitted,
+// which plugin (with source src) has not checked within the TTL from Service
+// to toType. It returns "" for any other event. It does not mark the Service
+// checked: the plugin does (MarkAssetMonitored, or WebCheck.Done) only once
+// the host answered, so a host that could not be reached is tried again
+// before the TTL ends.
 func WebHostToCheck(e *et.Event, toType oam.AssetType, src *et.Source, plugin string) (string, error) {
 	host := WebHost(e)
 	if host == "" {

@@ -3,7 +3,7 @@
 The `Exposure-Checks` plugin (`engine/plugins/webfiles/exposure_checks.go`)
 runs only when `options.exposure_checks` is true (`config.ExposureChecks`)
 and the session is active. It uses the web-file trigger and request helpers
-(`support.WebHostToProbe`, `support.ProbeBody`): the default HTTPS origin of
+(`support.WebHostToCheck`, `support.ProbeBody`): the default HTTPS origin of
 each live web host in scope, one GET per catalog path, paced like the other
 probes, nothing fetched past that answer.
 
