@@ -34,12 +34,12 @@ func FetchBody(e *et.Event, u string, lim *rate.Limiter, maxBytes int) ([]byte, 
 		&amasshttp.Request{URL: u, MaxBytes: int64(maxBytes)})
 	if err != nil {
 		if errors.Is(err, amasshttp.ErrBodyTooLarge) {
-			err = fmt.Errorf("%s: %w", u, err)
+			err = fmt.Errorf("%s: %w", amasshttp.Scrub(u), err)
 		}
 		return nil, err
 	}
 	if resp == nil || resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%s: unexpected answer", u)
+		return nil, fmt.Errorf("%s: unexpected answer", amasshttp.Scrub(u))
 	}
 	return []byte(resp.Body), nil
 }

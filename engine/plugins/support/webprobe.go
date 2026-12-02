@@ -145,10 +145,10 @@ func ProbeBody(e *et.Event, host, u string, maxBytes int) ([]byte, error) {
 		return nil, err
 	}
 	if tooLarge != nil {
-		return nil, fmt.Errorf("%s: %v: %w", u, tooLarge, ErrProbeAnswered)
+		return nil, fmt.Errorf("%s: %v: %w", amasshttp.Scrub(u), tooLarge, ErrProbeAnswered)
 	}
 	if resp == nil || resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%s: unexpected answer: %w", u, ErrProbeAnswered)
+		return nil, fmt.Errorf("%s: unexpected answer: %w", amasshttp.Scrub(u), ErrProbeAnswered)
 	}
 	return []byte(resp.Body), nil
 }

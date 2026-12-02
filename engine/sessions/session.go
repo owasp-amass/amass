@@ -216,7 +216,7 @@ func createSession(mgr *manager, reg et.Registry, cfg *config.Config, job string
 		engineLog = reg.Log().Handler()
 		connectPacer(reg.Log())
 	}
-	s.log = slog.New(newTeeHandler(slog.NewJSONHandler(s.ps, nil), engineLog)).With("session", s.id)
+	s.log = slog.New(scrubHandler{newTeeHandler(slog.NewJSONHandler(s.ps, nil), engineLog)}).With("session", s.id)
 
 	err = s.setupDB()
 	if err != nil {

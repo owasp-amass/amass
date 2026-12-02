@@ -110,6 +110,27 @@ server has the master key, into `shared` or the `set` the tool names, and the
 page says which. `data_sources` reports, for each source, the providers that
 have its credentials (`credentials_from`: `environment`, then set names).
 
+## Keys in logs
+
+Some sources take their key in the request URL (`api_key`, `apikey`, `key`,
+`token`), and a URL reaches text easily: Go's error for a failed request
+quotes it whole, and a message may name what was asked for. Two places take
+the credentials out, so a plugin need not remember to:
+
+- `amasshttp.RequestWebPage` scrubs the URL in the error of a request that
+  failed (`internal/net/http/scrub.go`, `Scrub`), so the error is safe to
+  wrap, return or log anywhere.
+- A session's log passes through `scrubHandler` (`engine/sessions`), which
+  scrubs the message and every text or error attribute, in groups too,
+  before the record reaches the session's subscribers or the engine's log.
+
+`Scrub` replaces the value of a query parameter that carries a credential
+and the password of a URL's user information with `REDACTED`, and keeps the
+rest. It knows parameter names, not key values: a source that sends its key
+under a new name needs the name added to `secretParams`. Keys sent in
+headers never reach an error or a log line. The engine's own log (outside a
+session) and the other commands' output are not scrubbed.
+
 ## Compose
 
 `scripts/up` makes `data/state/.secrets-key` (mode 0600) the first time, and

@@ -212,7 +212,8 @@ func RequestWebPage(ctx context.Context, client *http.Client, r *Request) (*Resp
 
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, err
+		// the error quotes the URL, which may carry a data source's key
+		return nil, scrubError(err)
 	}
 	return response(resp, r.MaxBytes, r.Truncate)
 }

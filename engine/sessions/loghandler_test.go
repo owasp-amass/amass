@@ -6,6 +6,7 @@ package sessions
 
 import (
 	"bytes"
+	"errors"
 	"log/slog"
 	"strings"
 	"testing"
@@ -52,5 +53,27 @@ func TestNewTeeHandlerSkipsNil(t *testing.T) {
 	h := slog.NewJSONHandler(&bytes.Buffer{}, nil)
 	if got := newTeeHandler(h, nil); got != slog.Handler(h) {
 		t.Errorf("one handler wrapped: %T", got)
+	}
+}
+
+// What a session logs loses the credentials a URL carries, in the message,
+// in attributes and in errors, and keeps the rest.
+func TestScrubHandlerRemovesCredentials(t *testing.T) {
+	var out bytes.Buffer
+	log := slog.New(scrubHandler{slog.NewJSONHandler(&out, nil)}).With("source", "https://api.example.com/q?key=k123")
+
+	log.Error("request failed: Get \"https://api.example.com/q?domain=example.com&api_key=k123\": timeout",
+		"url", "https://api.example.com/q?token=k123&page=2",
+		"err", errors.New("Get \"https://api.example.com/q?apikey=k123\": refused"),
+		slog.Group("plugin", "name", "Example", "asked", "https://api.example.com/q?key=k123"))
+
+	got := out.String()
+	if strings.Contains(got, "k123") {
+		t.Errorf("the record kept a credential: %s", got)
+	}
+	for _, kept := range []string{"domain=example.com", "page=2", "REDACTED", `"name":"Example"`} {
+		if !strings.Contains(got, kept) {
+			t.Errorf("the record lost %q: %s", kept, got)
+		}
 	}
 }

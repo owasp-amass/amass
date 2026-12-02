@@ -148,6 +148,35 @@ func TestCrawl(t *testing.T) {
 }
 */
 
+// Text that quotes a URL keeps its place and its ordinary parameters, and
+// loses the credentials: a failed request's error is one such text.
+func TestScrub(t *testing.T) {
+	for _, tc := range []struct{ in, want string }{
+		{"https://api.example.com/v2/search?domain=example.com&api_key=k123&limit=10",
+			"https://api.example.com/v2/search?domain=example.com&api_key=REDACTED&limit=10"},
+		{`Get "https://api.example.com/q?apikey=k123": context deadline exceeded`,
+			`Get "https://api.example.com/q?apikey=REDACTED": context deadline exceeded`},
+		{"https://api.example.com/host/192.0.2.1?key=k123", "https://api.example.com/host/192.0.2.1?key=REDACTED"},
+		{"https://api.example.com/q?name=example.com&token=k123#top",
+			"https://api.example.com/q?name=example.com&token=REDACTED#top"},
+		{"https://user:k123@api.example.com/path", "https://user:REDACTED@api.example.com/path"},
+		// parameters that only end in a credential's name, and plain text
+		{"https://www.example.com/page?resumeKey=abc&monkey=1", "https://www.example.com/page?resumeKey=abc&monkey=1"},
+		{"site crawled", "site crawled"},
+	} {
+		if got := Scrub(tc.in); got != tc.want {
+			t.Errorf("Scrub(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := RequestWebPage(ctx, DefaultClient, &Request{URL: "http://127.0.0.1:9/q?domain=example.com&api_key=k123"})
+	if err == nil || strings.Contains(err.Error(), "k123") || !strings.Contains(err.Error(), "domain=example.com") {
+		t.Errorf("a failed request's error = %v", err)
+	}
+}
+
 // A response body is read up to the request's limit and no further: a longer
 // one fails the request, or is cut at the limit when the request asks for
 // its start.
