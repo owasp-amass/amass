@@ -52,6 +52,9 @@ type horizPlugin struct {
 	evals   map[string]*evaluation
 	evalGap time.Duration
 	reevals []time.Duration
+	// unlisten ends the plugin's hearing of what collectors store about
+	// organizations (support.OnOrgEvidence)
+	unlisten func()
 }
 
 // scorerEntry is a loaded horizontal model and when it was loaded.
@@ -208,11 +211,17 @@ func (h *horizPlugin) Start(r et.Registry) error {
 		return err
 	}
 
+	// a collector that stored something about an organization says so
+	h.unlisten = support.OnOrgEvidence(h.evidenceStored)
+
 	h.log.Info("Plugin started")
 	return nil
 }
 
 func (h *horizPlugin) Stop() {
+	if h.unlisten != nil {
+		h.unlisten()
+	}
 	h.log.Info("Plugin stopped")
 }
 

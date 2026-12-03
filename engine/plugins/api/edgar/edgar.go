@@ -147,6 +147,7 @@ func (h *filings) check(e *et.Event) error {
 	// A non-US filer resolves to no CIK; nothing is stored.
 	if cik := h.cik(e, o.Name); cik != "" {
 		h.collect(e, e.Entity, cik)
+		support.OrgEvidenceStored(e.Session, e.Entity)
 	}
 	support.MarkAssetMonitored(e.Session, e.Entity, src)
 	return nil

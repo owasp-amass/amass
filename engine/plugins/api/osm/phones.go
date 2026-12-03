@@ -80,6 +80,7 @@ func (h *phones) check(e *et.Event) error {
 	}
 	h.query(e, e.Entity, o.Name)
 	support.MarkAssetMonitored(e.Session, e.Entity, src)
+	support.OrgEvidenceStored(e.Session, e.Entity)
 	return nil
 }
 

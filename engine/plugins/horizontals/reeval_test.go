@@ -120,20 +120,51 @@ func TestEvaluateAskedDuringRun(t *testing.T) {
 	}
 }
 
-// After a run come the scheduled ones, and no more than those.
+// After a run come the scheduled ones, the last wait again and again for as
+// long as the session runs, and none once it has ended.
 func TestEvaluateScheduledRuns(t *testing.T) {
 	sess := plugintest.NewSession(t)
 	h := NewHorizontals().(*horizPlugin)
-	h.evalGap, h.reevals = time.Millisecond, []time.Duration{20 * time.Millisecond, 20 * time.Millisecond}
+	h.evalGap, h.reevals = time.Millisecond, []time.Duration{20 * time.Millisecond, 40 * time.Millisecond}
 	org := sess.Asset(t, &oamorg.Organization{ID: "org-1", Name: "Acme Corporation"})
 
 	var runs atomic.Int32
 	h.evaluate(sess, org, passDomains, func(*evaluation) { runs.Add(1) })
 
-	eventually(t, "the scheduled runs", func() bool { return runs.Load() == 3 })
+	// the first run, the two scheduled ones, and the last wait twice more
+	eventually(t, "the scheduled runs to repeat", func() bool { return runs.Load() >= 5 })
+
+	sess.Kill()
 	time.Sleep(100 * time.Millisecond)
-	if n := runs.Load(); n != 3 {
-		t.Errorf("runs = %d, want 3", n)
+	ended := runs.Load()
+	time.Sleep(200 * time.Millisecond)
+	if n := runs.Load(); n != ended {
+		t.Errorf("%d runs after the session ended", n-ended)
+	}
+}
+
+// A collector that stored something about an organization in scope has it
+// scored again; an organization out of scope is left alone.
+func TestEvidenceStoredScoresTheOrganization(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	transforms(sess)
+	sess.Config().AI = &config.AISettings{Attribution: config.AttributionOff}
+	h := NewHorizontals().(*horizPlugin)
+	h.evalGap, h.reevals = time.Millisecond, nil
+
+	o := &oamorg.Organization{ID: "org-1", Name: "Acme Corporation"}
+	org := sess.Asset(t, o)
+	certificateOf(t, sess, org, "aa11", "www.acme.net")
+
+	h.evidenceStored(sess, org)
+	if inScope(sess, "acme.net") {
+		t.Fatal("an organization out of scope was scored")
+	}
+
+	sess.Scope().Add(o)
+	h.evidenceStored(sess, org)
+	if !inScope(sess, "acme.net") {
+		t.Error("the organization in scope was not scored after a collector stored a certificate of it")
 	}
 }
 

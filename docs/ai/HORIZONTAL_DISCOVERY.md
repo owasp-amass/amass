@@ -106,10 +106,28 @@ systems) for each organization in each session instead:
 - A call while the pass is running, or within `defaultEvalGap` (two
   minutes) of its last run, schedules one more run for when the gap has
   passed. However many calls arrive in between, one run follows.
+- A collector that asked an outside source about an organization and
+  stored something calls `support.OrgEvidenceStored(sess, org)` when it is
+  done, and Horizontals, which listens (`support.OnOrgEvidence`,
+  `evidenceStored`), scores the organization as if something naming it had
+  come by: at once when the gap has passed, otherwise once the gap has.
+  What a collector is answered is stored without an event of its own, so
+  nothing else would score it when it arrives. The call is made by every
+  plugin with an organization handler (the certificate search, Wikidata,
+  GLEIF, Aviato, EDGAR, ProPublica, OpenStreetMap, TED, USAspending, the US
+  grant sources and the open-contracting publishers) and by Wikidata's
+  domain handler when it names the organization a domain belongs to. Only
+  an organization in scope that is not a privacy proxy is scored, as in the
+  organization's own handler. The collector does not wait: each listener
+  runs in a goroutine of its own.
 - After each run, one of `defaultReevals` is scheduled (5, 15 and 45
-  minutes after the run before it), three in all. Certificates the
-  certificate search stores and websites Wikidata names are stored without
-  an event of their own, so nothing else would score them.
+  minutes after the run before it), and the last wait then repeats for as
+  long as the session runs. These runs are for what no collector announces
+  and no event names: the names DNS gives for the organization's
+  addresses, fingerprints, mail and name server records. Before, there were
+  three scheduled runs and none after them, so evidence stored more than
+  about an hour into a session was scored only if something named the
+  organization.
 - A session that ended is not scored, and its state is dropped with it.
 
 No marker is written to the database, so every session scores its

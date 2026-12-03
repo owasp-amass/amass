@@ -304,6 +304,7 @@ func (h *handler) check(e *et.Event) error {
 	}
 	country := h.orgCountry(e)
 
+	asked := false
 	for _, pub := range loadPublishers() {
 		if !pub.Enabled {
 			continue
@@ -334,6 +335,10 @@ func (h *handler) check(e *et.Event) error {
 			h.queryBulk(e, e.Entity, o.Name, pub)
 		}
 		support.MarkAssetMonitored(e.Session, e.Entity, src)
+		asked = true
+	}
+	if asked {
+		support.OrgEvidenceStored(e.Session, e.Entity)
 	}
 	return nil
 }

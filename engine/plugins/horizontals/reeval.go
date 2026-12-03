@@ -21,13 +21,15 @@ import (
 // and certificates and registrations arrive for as long as the session
 // runs. One run per organization, made when it first came by, saw none of
 // it. So an organization is scored again as its session goes on: whenever
-// something that names it comes by, no closer together than defaultEvalGap,
-// and after each of defaultReevals for what is stored without an event of
-// its own.
+// something that names it comes by or a collector says it stored something
+// about it (evidenceStored), no closer together than defaultEvalGap, and
+// after each of defaultReevals for what is stored without either: the names
+// DNS gives, fingerprints, mail records.
 const defaultEvalGap = 2 * time.Minute
 
 // defaultReevals are the waits before the scheduled runs, each counted from
-// the end of the run before it.
+// the end of the run before it. The last wait repeats for as long as the
+// session runs.
 var defaultReevals = []time.Duration{5 * time.Minute, 15 * time.Minute, 45 * time.Minute}
 
 // The two scored passes, paced separately for the same organization.
@@ -45,7 +47,7 @@ type evaluation struct {
 	last time.Time
 	// next is when a run is scheduled, zero when none is
 	next time.Time
-	// step is how many of the scheduled runs were set up
+	// step is how many scheduled runs were set up
 	step int
 	// summary is the last run's counts, and said what the last run
 	// concluded about each candidate
@@ -62,7 +64,8 @@ type counts struct {
 
 // evaluate runs a pass for the organization now, or, when the pass is
 // running or ran within the gap, once more when the gap has passed. After
-// a run it sets up the next scheduled one.
+// a run it sets up the next scheduled one: the waits of reevals in turn,
+// then the last of them again and again.
 func (h *horizPlugin) evaluate(sess et.Session, orgEnt *dbt.Entity, pass string, run func(*evaluation)) {
 	if sess.Done() {
 		return
@@ -97,8 +100,8 @@ func (h *horizPlugin) evaluate(sess et.Session, orgEnt *dbt.Entity, pass string,
 
 	h.mu.Lock()
 	ev.running, ev.last = false, time.Now()
-	if ev.step < len(h.reevals) && ev.next.IsZero() {
-		h.runLater(sess, ev, h.reevals[ev.step], again)
+	if len(h.reevals) > 0 && ev.next.IsZero() {
+		h.runLater(sess, ev, h.reevals[min(ev.step, len(h.reevals)-1)], again)
 		ev.step++
 	}
 	h.mu.Unlock()

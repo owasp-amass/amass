@@ -118,6 +118,9 @@ func (c *crtshOrg) check(e *et.Event) error {
 		names[ce.CommonName] = true
 	}
 	stored := c.store(e, e.Entity, certs)
+	if stored > 0 {
+		support.OrgEvidenceStored(e.Session, e.Entity)
+	}
 	e.Session.Log().Info("organization certificate search answered", "org", o.Name,
 		"certificates", len(certs), "names", len(names), "stored", stored, plugin)
 	return nil

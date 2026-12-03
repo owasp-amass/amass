@@ -68,6 +68,7 @@ func (h *websiteHandler) check(e *et.Event) error {
 	e.Session.Log().Info("official website search answered", "org", o.Name, "websites", len(sites), plugin)
 	if len(sites) > 0 {
 		h.plugin.storeWebsites(e, e.Entity, sites)
+		support.OrgEvidenceStored(e.Session, e.Entity)
 	}
 	return nil
 }

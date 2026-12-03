@@ -83,6 +83,7 @@ func (h *filings) check(e *et.Event) error {
 
 	if ein := h.resolve(e, o.Name); ein != "" {
 		h.collect(e, e.Entity, ein)
+		support.OrgEvidenceStored(e.Session, e.Entity)
 	}
 	support.MarkAssetMonitored(e.Session, e.Entity, src)
 	return nil

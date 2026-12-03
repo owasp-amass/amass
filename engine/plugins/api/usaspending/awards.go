@@ -110,6 +110,9 @@ func (h *awards) check(e *et.Event) error {
 	} else {
 		fundents = h.query(e, e.Entity, o.Name)
 		support.MarkAssetMonitored(e.Session, e.Entity, src)
+		if len(fundents) > 0 {
+			support.OrgEvidenceStored(e.Session, e.Entity)
+		}
 	}
 
 	if len(fundents) > 0 {

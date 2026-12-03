@@ -157,6 +157,7 @@ func (w *wikidata) store(e *et.Event, domain string, c company) {
 	if orgent == nil {
 		return
 	}
+	support.OrgEvidenceStored(e.Session, orgent)
 
 	e.Session.Log().Info("organization identified from official website",
 		"domain", domain, "org", orgent.Asset.(*oamorg.Organization).Name, "qid", c.QID,

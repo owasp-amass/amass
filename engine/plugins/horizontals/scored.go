@@ -44,6 +44,30 @@ func (h *horizPlugin) expandRelatedDomains(e *et.Event, orgEnt *dbt.Entity) {
 	h.evaluate(sess, orgEnt, passDomains, func(ev *evaluation) { h.scoreRelatedDomains(sess, orgEnt, ev) })
 }
 
+// evidenceStored scores an organization in scope again, because a collector
+// has stored something about it (support.OrgEvidenceStored): what a
+// collector is answered arrives minutes after the organization came by,
+// with no event that names the organization. The runs are paced like any
+// other (evaluate), so several collectors answering close together make one
+// run, not one each.
+func (h *horizPlugin) evidenceStored(sess et.Session, orgEnt *dbt.Entity) {
+	if sess == nil || orgEnt == nil || sess.Done() || !sess.Config().Widens() {
+		return
+	}
+	if _, ok := orgEnt.Asset.(*oamorg.Organization); !ok {
+		return
+	}
+	// as the organization's own handler: never from a privacy proxy, and
+	// only for an organization in scope
+	if h.isPrivacyProxyOrg(orgEnt) || !h.isEntityInScope(sess, orgEnt) {
+		return
+	}
+
+	e := &et.Event{Session: sess, Entity: orgEnt}
+	h.expandRelatedDomains(e, orgEnt)
+	h.expandRelatedInfrastructure(e, orgEnt)
+}
+
 // expands reports whether the scored expansion may go from the organization
 // to assets of the type: the expansion policy admits something, and the
 // configuration has the transformation for this plugin.

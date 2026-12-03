@@ -45,6 +45,9 @@ func (fc *fuzzyCompletions) check(e *et.Event) error {
 	} else {
 		id = fc.query(e, e.Entity)
 		support.MarkAssetMonitored(e.Session, e.Entity, fc.plugin.source)
+		if id != nil {
+			support.OrgEvidenceStored(e.Session, e.Entity)
+		}
 	}
 
 	if id != nil {

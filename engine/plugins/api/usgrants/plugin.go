@@ -103,5 +103,6 @@ func (h *source) check(e *et.Event) error {
 	}
 	h.run(h, e, e.Entity, o.Name)
 	support.MarkAssetMonitored(e.Session, e.Entity, h.src)
+	support.OrgEvidenceStored(e.Session, e.Entity)
 	return nil
 }

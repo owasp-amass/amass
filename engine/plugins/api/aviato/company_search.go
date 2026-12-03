@@ -59,6 +59,9 @@ func (cs *companySearch) check(e *et.Event) error {
 	} else {
 		id = cs.query(e, e.Entity, keys)
 		support.MarkAssetMonitored(e.Session, e.Entity, src)
+		if id != nil {
+			support.OrgEvidenceStored(e.Session, e.Entity)
+		}
 	}
 
 	if id != nil {
