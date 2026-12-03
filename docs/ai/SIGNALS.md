@@ -13,42 +13,54 @@ Amass proposes that an organization owns an asset it has not been attributed to 
 - A **negative** signal lowers the score and keeps a candidate from being proposed: at most it needs review.
 - Weights rank candidates; they are not probabilities. Once enough proposals have been reviewed, `amass ai train -kind ownership` learns the weights from those decisions and the trained model decides instead.
 
-| Signal | Strength | Kind | Weight |
-| --- | --- | --- | --- |
-| [Shared registrant details](#shared-registrant-details) | strong | identity | 0.45 |
-| [Shared registrant email domain](#shared-registrant-email-domain) | strong | identity | 0.40 |
-| [DKIM signing key reuse](#dkim-key-reuse) | strong | identity | 0.40 |
-| [Shared DNS verification token](#txt-verification-token) | strong | identity | 0.45 |
-| [Certificate key reuse](#certificate-key-reuse) | strong | identity | 0.45 |
-| [Certificate public key reuse](#certificate-public-key-reuse) | strong | identity | 0.45 |
-| [Issued by the organization's private CA](#private-ca-issuance) | strong | identity | 0.45 |
-| [security.txt points to the organization](#security-txt-reference) | supporting | operation | 0.25 |
-| [Listed in the organization's bug-bounty program](#bug-bounty-scope) | strong | declaration | 0.40 |
-| [RPKI ROA authorizes the organization's AS](#roa-authorizes-own-asn) | strong | operation | 0.40 |
-| [Name or mail servers run by the organization](#self-hosted-dns) | strong | operation | 0.35 |
-| [Email authentication delegated to the organization](#spf-authorizes) | strong | operation | 0.35 |
-| [Hosted on the organization's infrastructure](#hosting-in-footprint) | supporting | hosting | 0.20 |
-| [Listed on the organization's certificate](#certificate-colisting) | supporting | colisting | 0.15 |
-| [Web redirect to the organization](#web-redirect-to-organization) | supporting | operation | 0.30 |
-| [Reverse DNS in the organization's namespace](#reverse-dns-in-namespace) | supporting | operation | 0.25 |
-| [Same DNS provider delegation set](#dns-provider-delegation-set) | strong | operation | 0.40 |
-| [Same DNS provider account](#shared-nameserver-set) | supporting | operation | 0.25 |
-| [Same TLS server fingerprint](#tls-fingerprint-match) | supporting (tiebreaker) | fingerprint | 0.10 |
-| [Organization name in the asset's name](#name-token) | supporting (tiebreaker) | lexical | 0.10 |
-| [A document states the organization operates it](#document-operator) | supporting | document | 0.25 |
-| [Listed as hijacked or rogue address space](#hijacked-address-space) | negative | negative | 0.30 |
-| [Parked or for sale](#parked-for-sale) | negative | negative | 0.30 |
-| [Shared analytics or tag identifier](#shared-analytics-id) | supporting | fingerprint | 0.30 |
-| [Shared favicon](#shared-favicon) | supporting | fingerprint | 0.15 |
-| [Shared page content](#shared-page-content) | supporting | fingerprint | 0.20 |
-| [Same page title](#shared-page-title) | supporting (tiebreaker) | fingerprint | 0.10 |
-| [SSH host key reuse](#ssh-host-key-reuse) | strong | identity | 0.40 |
-| [Same certificate account in CAA](#caa-account-binding) | strong | identity | 0.50 |
-| [Same internal addresses in public DNS](#shared-private-addresses) | strong | operation | 0.40 |
-| [Mark certificate for the organization's LEI](#mark-certificate-identifier) | strong | identity | 0.50 |
-| [security.txt names the organization's encryption key](#security-txt-shared-key) | strong | identity | 0.45 |
-| [Web page names the organization](#page-names-organization) | supporting | operation | 0.30 |
-| [Organization's pages load from the bucket](#page-references-bucket) | supporting | operation | 0.30 |
+| Signal | Strength | Kind | Weight | Asserted by |
+| --- | --- | --- | --- | --- |
+| [Shared registrant details](#shared-registrant-details) | strong | identity | 0.45 | candidate |
+| [Shared registrant email domain](#shared-registrant-email-domain) | strong | identity | 0.40 | candidate |
+| [DKIM signing key reuse](#dkim-key-reuse) | strong | identity | 0.40 | candidate |
+| [Shared DNS verification token](#txt-verification-token) | strong | identity | 0.45 | candidate |
+| [Certificate key reuse](#certificate-key-reuse) | strong | identity | 0.45 | authority |
+| [Certificate public key reuse](#certificate-public-key-reuse) | strong | identity | 0.45 | authority |
+| [Issued by the organization's private CA](#private-ca-issuance) | strong | identity | 0.45 | subject |
+| [security.txt points to the organization](#security-txt-reference) | supporting | operation | 0.25 | candidate |
+| [Listed in the organization's bug-bounty program](#bug-bounty-scope) | strong | declaration | 0.40 | subject |
+| [RPKI ROA authorizes the organization's AS](#roa-authorizes-own-asn) | strong | operation | 0.40 | candidate |
+| [Name or mail servers run by the organization](#self-hosted-dns) | strong | operation | 0.35 | candidate |
+| [Email authentication delegated to the organization](#spf-authorizes) | strong | operation | 0.35 | candidate |
+| [Hosted on the organization's infrastructure](#hosting-in-footprint) | supporting | hosting | 0.20 | candidate |
+| [Listed on the organization's certificate](#certificate-colisting) | supporting | colisting | 0.15 | authority |
+| [Web redirect to the organization](#web-redirect-to-organization) | supporting | operation | 0.30 | candidate |
+| [Reverse DNS in the organization's namespace](#reverse-dns-in-namespace) | supporting | operation | 0.25 | candidate |
+| [Same DNS provider delegation set](#dns-provider-delegation-set) | strong | operation | 0.40 | candidate |
+| [Same DNS provider account](#shared-nameserver-set) | supporting | operation | 0.25 | candidate |
+| [Same TLS server fingerprint](#tls-fingerprint-match) | supporting (tiebreaker) | fingerprint | 0.10 | candidate |
+| [Organization name in the asset's name](#name-token) | supporting (tiebreaker) | lexical | 0.10 | candidate |
+| [A document states the organization operates it](#document-operator) | supporting | document | 0.25 | public |
+| [Listed as hijacked or rogue address space](#hijacked-address-space) | negative | negative | 0.30 | authority |
+| [Parked or for sale](#parked-for-sale) | negative | negative | 0.30 | candidate |
+| [Shared analytics or tag identifier](#shared-analytics-id) | supporting | fingerprint | 0.30 | candidate |
+| [Shared favicon](#shared-favicon) | supporting | fingerprint | 0.15 | candidate |
+| [Shared page content](#shared-page-content) | supporting | fingerprint | 0.20 | candidate |
+| [Same page title](#shared-page-title) | supporting (tiebreaker) | fingerprint | 0.10 | candidate |
+| [SSH host key reuse](#ssh-host-key-reuse) | strong | identity | 0.40 | mutual |
+| [Same certificate account in CAA](#caa-account-binding) | strong | identity | 0.50 | candidate |
+| [Same internal addresses in public DNS](#shared-private-addresses) | strong | operation | 0.40 | candidate |
+| [Mark certificate for the organization's LEI](#mark-certificate-identifier) | strong | identity | 0.50 | authority |
+| [security.txt names the organization's encryption key](#security-txt-shared-key) | strong | identity | 0.45 | candidate |
+| [Web page names the organization](#page-names-organization) | supporting | operation | 0.30 | candidate |
+| [Organization's pages load from the bucket](#page-references-bucket) | supporting | operation | 0.30 | subject |
+
+## Who asserts the evidence
+
+Each signal records who is speaking when its evidence is found. An asset can say anything about itself, so the same evidence is worth more when the other side, or a party that checks, says it too. The value is shown with each signal below. It does not change what a signal decides.
+
+| Asserted by | Who is speaking |
+| --- | --- |
+| `candidate` | The asset being judged, in its own records: its DNS, its pages, its registration. |
+| `subject` | The organization, in its own records and assets. |
+| `authority` | A third party that checks before it records, such as a certificate authority or an address registry. |
+| `public` | A third party that anyone can write to, such as a public knowledge base. |
+| `mutual` | Both sides, each confirming the other. |
 
 <a id="shared-registrant-details"></a>
 ## Shared registrant details
@@ -58,6 +70,8 @@ Amass proposes that an organization owns an asset it has not been attributed to 
 **Finds:** A registration contact the organization does not yet own that carries the same phone, postal address, email address or other identifier as a contact the organization controls. Only contact records count: a service's fingerprints are judged by the fingerprint signals.
 
 **Why it counts:** Registrant details are entered by whoever registers the asset. Two registrations with the same phone and address were almost always made by the same party, and registries verify some of these details. One shared value can be a coincidence or a typo; two different shared values rarely are, which is why one shared value needs review and two may propose.
+
+**Asserted by:** `candidate`. The candidate's registration carries the details, and a registrant types those in.
 
 **Guards:**
 
@@ -83,6 +97,8 @@ Amass proposes that an organization owns an asset it has not been attributed to 
 
 **Why it counts:** A registrant email address is a mailbox at a domain the registrant controls. Two registrations whose contacts use the same custom mail domain were almost always made by the same organization, even when the mailboxes differ, which a match on the exact email address misses. Domain, network and autonomous-system registrations all carry these contacts, so the signal links assets across them. The registered domain is compared, so a mailbox at a subdomain still counts.
 
+**Asserted by:** `candidate`. The candidate's registration gives the address, and a registrant types that in.
+
 **Guards:**
 
 - Webmail and free-email domains never count (this signal's free_mail).
@@ -105,6 +121,8 @@ Amass proposes that an organization owns an asset it has not been attributed to 
 
 **Why it counts:** A DKIM public key in DNS pairs with a private key held by whoever signs the domain's mail. The same public key on two domains means their mail is signed by the same private key, so the same party operates both.
 
+**Asserted by:** `candidate`. The candidate domain publishes the key in its own DNS, and a public key can be copied.
+
 **Guards:**
 
 - Only DKIM records (v=DKIM1) with a non-empty public key count; a revoked key (empty p=) never counts.
@@ -125,6 +143,8 @@ Amass proposes that an organization owns an asset it has not been attributed to 
 **Finds:** A domain the organization does not yet own whose DNS TXT records carry the same service verification token as a domain the organization controls.
 
 **Why it counts:** SaaS providers ask a customer to publish a token in DNS to prove control of a domain, and the token is issued to one customer account. The same token on two domains means one account verified both, so the same administrators control them.
+
+**Asserted by:** `candidate`. The candidate domain publishes the token in its own DNS, where the organization's copy is public too.
 
 **Guards:**
 
@@ -149,6 +169,8 @@ Amass proposes that an organization owns an asset it has not been attributed to 
 
 **Why it counts:** The subject key identifier is derived from the certificate's public key. Two certificates with the same identifier were issued for the same key pair, and only the holder of the private key can request them, so the same party operates both.
 
+**Asserted by:** `authority`. A certificate authority issues a certificate to whoever proves to hold its private key, and it issued for both names.
+
 **Guards:**
 
 - A certificate a CDN or hosting provider manages for many customers (one covering a name in provider_managed_names in certificates.json, such as cloudflaressl.com or incapsula.com) never counts.
@@ -169,6 +191,8 @@ Amass proposes that an organization owns an asset it has not been attributed to 
 
 **Why it counts:** The public key hash identifies the key pair itself, whatever the subject key identifier, which some certificates omit or set non-standardly. Two certificates with the same public key were issued for the same key pair, and only the holder of the private key can request them, so the same party operates both.
 
+**Asserted by:** `authority`. A certificate authority issues a certificate to whoever proves to hold its private key, and it issued for both names.
+
 **Guards:**
 
 - A certificate a CDN or hosting provider manages for many customers (one covering a name in provider_managed_names in certificates.json, such as cloudflaressl.com or incapsula.com) never counts.
@@ -188,6 +212,8 @@ Amass proposes that an organization owns an asset it has not been attributed to 
 **Finds:** A certificate signed by the same issuing key as a certificate the organization controls, when that issuer is not a public certificate authority; the candidate is the name that certificate was issued to.
 
 **Why it counts:** Organizations run private certificate authorities for internal and partner-facing services, and only they can sign with that CA's key. A certificate from the same private issuing key was issued by the same organization.
+
+**Asserted by:** `subject`. The organization's own certificate authority signed the certificate, and only the holder of its key can.
 
 **Guards:**
 
@@ -211,6 +237,8 @@ Amass proposes that an organization owns an asset it has not been attributed to 
 
 **Why it counts:** A security.txt is published by whoever runs the site, and its contact and canonical URL are normally the operator's own. A file that reports to the organization's mailbox or points to the organization's canonical copy was usually published for the organization.
 
+**Asserted by:** `candidate`. The candidate's own security.txt names the organization.
+
 **Guards:**
 
 - The contact host or URL host must be one of the organization's apex domains or a name below one; a name that merely contains it never counts.
@@ -232,6 +260,8 @@ Amass proposes that an organization owns an asset it has not been attributed to 
 **Finds:** A name or address range the organization does not yet own that a public bug-bounty program lists in scope beside one of the organization's names, when the program is tied to the organization: its website is in the organization's namespace, its name is exactly the organization's name, the organization's domain carries the platform's verification TXT record (bugcrowd-verification), or the organization's security.txt links the program's page.
 
 **Why it counts:** A bug-bounty program's scope is the organization declaring, in public, the assets it is responsible for and invites researchers to test. Once the program is tied to the organization by its own records, the rest of its scope is the organization's own account of what it runs.
+
+**Asserted by:** `subject`. The bug-bounty program tied to the organization lists the asset in scope.
 
 **Guards:**
 
@@ -257,6 +287,8 @@ The same evidence also ties other domains to the organization: see [Listed in th
 
 **Why it counts:** Only the holder of address space can sign a ROA for it. A ROA naming the organization's AS is the holder's signed statement that the organization's network routes the prefix, so the netblock is operated for the organization.
 
+**Asserted by:** `candidate`. The holder of the candidate address space signed the authorization, and nobody else can.
+
 **Guards:**
 
 - Only valid ROAs whose prefix and maximum length cover the netblock count.
@@ -274,6 +306,8 @@ The same evidence also ties other domains to the organization: see [Listed in th
 
 **Why it counts:** Pointing a domain's name servers or mail exchangers at another party's hosts hands that party the domain's DNS or email. Organizations do that for their own domains; DNS and email providers do it for customers, but those providers' names are third parties in the semantics table, not part of the organization's footprint.
 
+**Asserted by:** `candidate`. The candidate's own DNS records or registration name the organization's servers; whether those servers answer for it is not checked.
+
 **Guards:**
 
 - Only name servers and mail exchangers in the organization's controlled footprint count; provider hosts never do.
@@ -290,6 +324,8 @@ The same evidence also ties other domains to the organization: see [Listed in th
 **Finds:** A domain the organization does not yet own whose SPF record includes or redirects to a domain the organization controls, or whose DMARC record sends aggregate or forensic reports to an address at such a domain.
 
 **Why it counts:** SPF authorizes the referenced domain's mail servers to send as this domain, and DMARC sends this domain's authentication reports to the referenced mailbox. Both hand email control to the referenced party, which is normally the domain's own owner.
+
+**Asserted by:** `candidate`. The candidate domain's own SPF or DMARC record names the organization's domain.
 
 **Guards:**
 
@@ -311,6 +347,8 @@ The same evidence also ties other domains to the organization: see [Email authen
 
 **Why it counts:** Organizations host their own assets, so dependence on their infrastructure is consistent with ownership. It is only supporting evidence: customers, tenants and vendors are hosted on other parties' networks every day.
 
+**Asserted by:** `candidate`. The candidate's own DNS points into the organization's network, and a name can be pointed anywhere.
+
 **Guards:**
 
 - Never counts through shared infrastructure: an address in a cloud or CDN provider's published range, a private or reserved address, or a name that resolves only to such addresses.
@@ -329,6 +367,8 @@ The same evidence also ties other domains to the organization: see [Email authen
 **Finds:** A name the organization does not yet own that appears as a subject alternative name on a certificate that also lists a name the organization controls.
 
 **Why it counts:** One certificate covering several names was usually requested by one party for its own services. Certificates listing many names are often a provider's shared certificate, so this counts only for certificates with few names and only as supporting evidence.
+
+**Asserted by:** `authority`. A certificate authority checked that one requester controlled every name before it issued the certificate.
 
 **Guards:**
 
@@ -351,6 +391,8 @@ The same evidence also ties other domains to the organization: see [Email authen
 
 **Why it counts:** Organizations point the domains they hold, such as typo, campaign and legacy domains, at their main site. A redirect into the organization's namespace is set by whoever operates the redirecting service, which is usually the domain's owner.
 
+**Asserted by:** `candidate`. The candidate's own web service sends its visitors to the organization.
+
 **Guards:**
 
 - The redirect target must be one of the organization's apex domains or a name below one; a name that merely contains it never counts.
@@ -369,6 +411,8 @@ The same evidence also ties other domains to the organization: see [Email authen
 **Finds:** An IP address the organization does not yet own whose reverse DNS (PTR) name is a name the organization controls, and the names that resolve to that address.
 
 **Why it counts:** Reverse DNS is set by whoever controls the address space, so an address that names itself inside the organization's namespace is usually run for the organization. A provider can set PTR names on a customer's request, which is why it only supports other evidence.
+
+**Asserted by:** `candidate`. Whoever holds the candidate address set its reverse name.
 
 **Guards:**
 
@@ -390,6 +434,8 @@ The same evidence also ties other domains to the organization: see [Email authen
 **Finds:** A domain registration the organization does not yet own that lists exactly the same full set of name servers as one of the organization's domain registrations, when the set belongs to a provider that gives each account or hosted zone its own set drawn from a large pool (dns.json assignment unique_set, such as an Amazon Route 53 delegation set of four servers).
 
 **Why it counts:** Route 53 gives each hosted zone four name servers chosen from thousands, and an account can reuse one delegation set across its zones. Two unrelated zones landing on the identical set of four by chance is vanishingly rare, so a shared full set is strong evidence the domains are in one account.
+
+**Asserted by:** `candidate`. The candidate's registration lists the name servers; whether the provider answers for it from the same account is not checked.
 
 **Guards:**
 
@@ -415,6 +461,8 @@ The same evidence also ties other domains to the organization: see [Same DNS pro
 
 **Why it counts:** Several DNS providers assign each customer account its own pair or set of name servers. A domain served by exactly the same set as the organization's domain was likely set up in the same provider account.
 
+**Asserted by:** `candidate`. The candidate's registration lists the name servers.
+
 **Guards:**
 
 - Only sets of at least two name servers count, and none may be the organization's own servers (that is the self-hosted DNS signal).
@@ -437,6 +485,8 @@ The same evidence also ties other domains to the organization: see [Same DNS pro
 
 **Why it counts:** A JARM fingerprint summarizes how a TLS server answers ten crafted handshakes, which reflects its software and configuration. A matching fingerprint is consistent with the same team deploying both servers, but many unrelated servers share common configurations, so it is only a tiebreaker.
 
+**Asserted by:** `candidate`. The candidate's own server answers that way.
+
 **Guards:**
 
 - Never counts from a service on shared infrastructure (a cloud or CDN provider's range, or a private address): behind a CDN the fingerprint is the CDN's, not the site's.
@@ -458,6 +508,8 @@ The same evidence also ties other domains to the organization: see [Same DNS pro
 
 **Why it counts:** Organizations name their assets after themselves. The word must be distinctive, so generic words like university or group never count, and it is only ever added to a candidate other evidence already found.
 
+**Asserted by:** `candidate`. The candidate's name carries the word, and anyone can register such a name.
+
 **Guards:**
 
 - Only words of at least five letters that are not in this signal's stop_words count.
@@ -476,6 +528,8 @@ The same evidence also ties other domains to the organization: see [Same DNS pro
 **Finds:** A finding the document model read from a stored document that a host name or URL is operated by the subject organization, named exactly by its name or legal name.
 
 **Why it counts:** Organizations name the systems they run in policies, reports and help pages (the VPN, the student portal), and the quote was checked against the text. It points at assets the network evidence has not yet tied to the organization.
+
+**Asserted by:** `public`. A stored document says so, and its author is not known to be the organization or the asset's operator.
 
 **Guards:**
 
@@ -497,6 +551,8 @@ The same evidence also ties other domains to the organization: see [Same DNS pro
 
 **Why it counts:** Spamhaus DROP lists ranges hijacked from their registrants or leased to criminal operations. A listing means whoever the registration names is not, or is no longer, who uses the range, so registration evidence for it cannot be trusted. It counts against ownership.
 
+**Asserted by:** `authority`. The feed's publisher investigates address space before it lists it.
+
 **Guards:**
 
 - A candidate with this signal is never proposed for an automatic write; at most it waits for review.
@@ -514,6 +570,8 @@ The same evidence also ties other domains to the organization: see [Same DNS pro
 **Finds:** A candidate name whose web page is a parking or domain-for-sale page.
 
 **Why it counts:** A parked or for-sale page means a domainer or registrar, not the organization, controls the name today, whatever its other links. It counts against ownership.
+
+**Asserted by:** `candidate`. The candidate's own page says so.
 
 **Guards:**
 
@@ -533,6 +591,8 @@ The same evidence also ties other domains to the organization: see [Same DNS pro
 **Finds:** A name, address or URL the organization does not yet own whose pages carry an analytics or tag-manager identifier (Google Analytics, Google Tag Manager, Google Ads, AdSense, Meta pixel, Hotjar, Clarity) that a page of the organization also carries.
 
 **Why it counts:** Analytics and tag-manager identifiers are issued to one account, and the account's owner adds them to the sites it runs, so two sites reporting to the same account are usually run by the same team. They are copied along with a page, though, so they only support other evidence.
+
+**Asserted by:** `candidate`. The candidate's pages carry the identifier, which anyone can copy from the organization's pages.
 
 **Guards:**
 
@@ -558,6 +618,8 @@ The same evidence also ties other domains to the organization: see [Shared analy
 
 **Why it counts:** A custom favicon is a brand asset an organization reuses across its own sites, so the same icon suggests the same owner. Default icons of web servers, frameworks and hosting panels are shared by countless unrelated sites, which the hub limit excludes.
 
+**Asserted by:** `candidate`. The candidate's site serves the icon, which anyone can copy.
+
 **Guards:**
 
 - A favicon on more services or URLs than the hub limit never counts (default and framework icons).
@@ -580,6 +642,8 @@ The same evidence also ties other domains to the organization: see [Shared favic
 **Finds:** A name, address or URL the organization does not yet own that serves exactly the same page (by the SHA-256 of its normalized body) as a site of the organization.
 
 **Why it counts:** Serving byte-for-byte the same page usually means the same deployment behind several names, such as mirrors, aliases and old domains. Pages under 512 bytes are never hashed, because redirects, error stubs and default pages are identical everywhere.
+
+**Asserted by:** `candidate`. The candidate serves the page, which anyone can copy.
 
 **Guards:**
 
@@ -605,6 +669,8 @@ The same evidence also ties other domains to the organization: see [Shared page 
 
 **Why it counts:** A distinctive title, such as one naming the organization or a product of it, is often reused across its sites. Titles are short, chosen freely and copied, so a title only breaks ties between candidates other evidence found.
 
+**Asserted by:** `candidate`. The candidate's page carries the title, which anyone can copy.
+
 **Guards:**
 
 - Titles shorter than 8 characters and generic titles (this signal's ignore_values) never count.
@@ -627,6 +693,8 @@ The same evidence also ties other domains to the organization: see [Shared page 
 
 **Why it counts:** An SSH host key is a private key generated on the server. The same key on two servers means they are the same machine reachable at two addresses, or were built from the same image by whoever holds the key, so the same party operates both.
 
+**Asserted by:** `mutual`. Each server completes the key exchange with the same private key, which neither could without holding it.
+
 **Guards:**
 
 - Only addresses inside the organization's controlled footprint (its netblocks) are compared, never hosting it merely resolves to.
@@ -648,6 +716,8 @@ The same evidence also ties other domains to the organization: see [Shared page 
 
 **Why it counts:** An accounturi parameter lets only one ACME account obtain certificates for the domain. The account belongs to whoever requests the certificates, so two domains bound to the same account have their certificates issued by the same operator.
 
+**Asserted by:** `candidate`. The candidate domain's own CAA record names the account, whose address is public in the organization's record.
+
 **Guards:**
 
 - The account URI must match exactly.
@@ -667,6 +737,8 @@ The same evidence also ties other domains to the organization: see [Shared page 
 **Finds:** Names under a domain the organization does not yet own that resolve to at least two of the same private (RFC 1918) or other reserved addresses as names the organization controls.
 
 **Why it counts:** A private address only means something inside one network. Public names that resolve to the same internal addresses come from the same internal DNS, which one operator runs; two unrelated organizations rarely publish the same two internal addresses.
+
+**Asserted by:** `candidate`. The candidate domain's own DNS gives the addresses.
 
 **Guards:**
 
@@ -689,6 +761,8 @@ The same evidence also ties other domains to the organization: see [Shared page 
 
 **Why it counts:** A certificate authority verifies the organization behind a mark certificate before issuing it, and the LEI it records identifies exactly one legal entity. A domain with a mark certificate for the organization's LEI was certified as the organization's.
 
+**Asserted by:** `authority`. A certificate authority verified the organization before it issued the mark certificate.
+
 **Guards:**
 
 - The LEI must match exactly.
@@ -706,6 +780,8 @@ The same evidence also ties other domains to the organization: see [Shared page 
 **Finds:** A name the organization does not yet own whose security.txt gives the same Encryption key URL as a security.txt of a domain the organization controls.
 
 **Why it counts:** The Encryption field names the key reports to the security team should be encrypted with. One security team holds that key, so two files naming the same key report to the same team.
+
+**Asserted by:** `candidate`. The candidate's own security.txt gives the key's address.
 
 **Guards:**
 
@@ -726,6 +802,8 @@ The same evidence also ties other domains to the organization: see [Shared page 
 **Finds:** A name or address the organization does not yet own whose web page carries a copyright notice for the organization, or describes the organization in its schema.org Organization markup.
 
 **Why it counts:** A site's footer and its structured data name whoever publishes it. A page that declares itself the organization's was usually published for the organization, though a vendor building a site for a client publishes the client's name too.
+
+**Asserted by:** `candidate`. The candidate's own page names the organization.
 
 **Guards:**
 
@@ -749,6 +827,8 @@ The same evidence also ties other domains to the organization: see [Shared page 
 **Finds:** An object-storage bucket host (Amazon S3, Google Cloud Storage, Azure Blob and the other providers in bucket_providers.json) the organization does not yet own that a web page on a name the organization controls loads from or links to.
 
 **Why it counts:** Organizations serve their sites' images, documents and scripts from their own buckets, so a bucket their pages load from is usually theirs. It is only supporting evidence: pages also load from vendors' buckets.
+
+**Asserted by:** `subject`. A page on the organization's own name loads from the bucket or links to it.
 
 **Guards:**
 

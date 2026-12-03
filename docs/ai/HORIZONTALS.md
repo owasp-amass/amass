@@ -10,43 +10,55 @@ Horizontal correlation associates more registered (apex) domains with a target o
 - During enumeration the scope-expansion decision scores a candidate over its strong signals, with provider- and proxy-owned shared values excluded and a name match never sufficient on its own, and is reevaluated as new evidence arrives. The classifier reads the same catalog.
 - A **strong** signal is direct ownership evidence (a shared registrant or certificate-subject organization, an official website); a **supporting** signal (a shared name server) corroborates but can be shared infrastructure.
 
-| Signal | Strength | Kind | Weight |
-| --- | --- | --- | --- |
-| [Listed in the organization's bug-bounty program](#bug-bounty-scope) | supporting | declaration | 0.70 |
-| [Email authentication delegated to the organization](#spf-authorizes) | supporting | infrastructure | 0.55 |
-| [Same DNS provider delegation set](#dns-provider-delegation-set) | supporting | infrastructure | 0.70 |
-| [Shared analytics or tag identifier](#shared-analytics-id) | strong | identity | 0.70 |
-| [Shared favicon](#shared-favicon) | supporting | content | 0.60 |
-| [Shared page content](#shared-page-content) | supporting | content | 0.60 |
-| [Shared registrant organization](#shared-registrant-org) | strong | identity | 0.70 |
-| [Shared certificate subject organization](#cert-subject-org) | strong | identity | 0.75 |
-| [Shared name server](#shared-name-server) | supporting | infrastructure | 0.65 |
-| [Allowed cross-origin by the organization's site](#allowed-origin) | supporting | web | 0.55 |
-| [Declares the same app from the organization's namespace](#shared-app-association) | strong | identity | 0.70 |
-| [Declares the same app from another namespace](#shared-vendor-app) | supporting | identity | 0.30 |
-| [Declares an app from the same developer account](#shared-app-publisher) | supporting | identity | 0.50 |
-| [Shares saved sign-ins with the organization's site](#shared-sign-in) | strong | identity | 0.70 |
-| [Shared DIRECT ad seller account](#shared-ads-seller) | strong | identity | 0.70 |
-| [Domain an ad system gives for the organization's seller account](#ads-seller-domain) | supporting | identity | 0.50 |
-| [Owner domain named in the organization's ads.txt](#ads-owner-domain) | supporting | declaration | 0.50 |
-| [Names the organization as its owner in ads.txt](#ads-owned-by) | supporting | declaration | 0.50 |
-| [Publisher site of the organization's verified Maven group](#package-publisher-site) | strong | declaration | 0.70 |
-| [Named by the organization's published packages](#package-website) | supporting | declaration | 0.50 |
-| [SOA administrator mailbox at the organization's domain](#soa-mailbox-own-domain) | strong | dns | 0.70 |
-| [Shared SOA administrator mailbox](#shared-soa-mailbox) | supporting | dns | 0.50 |
-| [Name server run by the organization](#name-server-own-domain) | strong | dns | 0.75 |
-| [Mail exchanger run by the organization](#mx-own-domain) | strong | dns | 0.70 |
-| [Sends all its mail through the organization](#spf-authorizes-exclusive) | strong | dns | 0.70 |
-| [Shared mail exchanger](#shared-mx) | supporting | infrastructure | 0.60 |
-| [DMARC reports to the organization](#dmarc-reports-to) | strong | infrastructure | 0.70 |
-| [Official website](#official-website) | strong | identity | 0.80 |
-| [Shared identity tenant](#shared-identity-tenant) | strong | identity | 0.75 |
-| [Shared federation signing certificate](#shared-signing-certificate) | strong | identity | 0.70 |
-| [Named in the reverse DNS of the organization's network](#reverse-dns-own-network) | supporting | dns | 0.50 |
-| [Host inside the organization's network, confirmed both ways](#host-in-own-network) | strong | dns | 0.80 |
-| [Primary server of the organization's zone](#soa-primary-server) | supporting | dns | 0.45 |
-| [Linked from the organization's verified platform profile](#profile-website) | supporting | declaration | 0.40 |
-| [Named by the organization's code-host organization](#code-host-website) | supporting | declaration | 0.50 |
+| Signal | Strength | Kind | Weight | Asserted by |
+| --- | --- | --- | --- | --- |
+| [Listed in the organization's bug-bounty program](#bug-bounty-scope) | supporting | declaration | 0.70 | subject |
+| [Email authentication delegated to the organization](#spf-authorizes) | supporting | infrastructure | 0.55 | candidate |
+| [Same DNS provider delegation set](#dns-provider-delegation-set) | supporting | infrastructure | 0.70 | candidate |
+| [Shared analytics or tag identifier](#shared-analytics-id) | strong | identity | 0.70 | candidate |
+| [Shared favicon](#shared-favicon) | supporting | content | 0.60 | candidate |
+| [Shared page content](#shared-page-content) | supporting | content | 0.60 | candidate |
+| [Shared registrant organization](#shared-registrant-org) | strong | identity | 0.70 | candidate |
+| [Shared certificate subject organization](#cert-subject-org) | strong | identity | 0.75 | authority |
+| [Shared name server](#shared-name-server) | supporting | infrastructure | 0.65 | candidate |
+| [Allowed cross-origin by the organization's site](#allowed-origin) | supporting | web | 0.55 | subject |
+| [Declares the same app from the organization's namespace](#shared-app-association) | strong | identity | 0.70 | candidate |
+| [Declares the same app from another namespace](#shared-vendor-app) | supporting | identity | 0.30 | candidate |
+| [Declares an app from the same developer account](#shared-app-publisher) | supporting | identity | 0.50 | candidate |
+| [Shares saved sign-ins with the organization's site](#shared-sign-in) | strong | identity | 0.70 | subject |
+| [Shared DIRECT ad seller account](#shared-ads-seller) | strong | identity | 0.70 | candidate |
+| [Domain an ad system gives for the organization's seller account](#ads-seller-domain) | supporting | identity | 0.50 | authority |
+| [Owner domain named in the organization's ads.txt](#ads-owner-domain) | supporting | declaration | 0.50 | subject |
+| [Names the organization as its owner in ads.txt](#ads-owned-by) | supporting | declaration | 0.50 | candidate |
+| [Publisher site of the organization's verified Maven group](#package-publisher-site) | strong | declaration | 0.70 | subject |
+| [Named by the organization's published packages](#package-website) | supporting | declaration | 0.50 | subject |
+| [SOA administrator mailbox at the organization's domain](#soa-mailbox-own-domain) | strong | dns | 0.70 | candidate |
+| [Shared SOA administrator mailbox](#shared-soa-mailbox) | supporting | dns | 0.50 | candidate |
+| [Name server run by the organization](#name-server-own-domain) | strong | dns | 0.75 | candidate |
+| [Mail exchanger run by the organization](#mx-own-domain) | strong | dns | 0.70 | candidate |
+| [Sends all its mail through the organization](#spf-authorizes-exclusive) | strong | dns | 0.70 | candidate |
+| [Shared mail exchanger](#shared-mx) | supporting | infrastructure | 0.60 | candidate |
+| [DMARC reports to the organization](#dmarc-reports-to) | strong | infrastructure | 0.70 | candidate |
+| [Official website](#official-website) | strong | identity | 0.80 | public |
+| [Shared identity tenant](#shared-identity-tenant) | strong | identity | 0.75 | authority |
+| [Shared federation signing certificate](#shared-signing-certificate) | strong | identity | 0.70 | candidate |
+| [Named in the reverse DNS of the organization's network](#reverse-dns-own-network) | supporting | dns | 0.50 | subject |
+| [Host inside the organization's network, confirmed both ways](#host-in-own-network) | strong | dns | 0.80 | mutual |
+| [Primary server of the organization's zone](#soa-primary-server) | supporting | dns | 0.45 | subject |
+| [Linked from the organization's verified platform profile](#profile-website) | supporting | declaration | 0.40 | subject |
+| [Named by the organization's code-host organization](#code-host-website) | supporting | declaration | 0.50 | subject |
+
+## Who asserts the evidence
+
+Each signal records who is speaking when its evidence is found. An asset can say anything about itself, so the same evidence is worth more when the other side, or a party that checks, says it too. The value is shown with each signal below. It does not change what a signal decides.
+
+| Asserted by | Who is speaking |
+| --- | --- |
+| `candidate` | The asset being judged, in its own records: its DNS, its pages, its registration. |
+| `subject` | The organization, in its own records and assets. |
+| `authority` | A third party that checks before it records, such as a certificate authority or an address registry. |
+| `public` | A third party that anyone can write to, such as a public knowledge base. |
+| `mutual` | Both sides, each confirming the other. |
 
 <a id="bug-bounty-scope"></a>
 ## Listed in the organization's bug-bounty program
@@ -56,6 +68,8 @@ Horizontal correlation associates more registered (apex) domains with a target o
 **Finds:** Another registered domain that a public bug-bounty program lists in scope beside one of the organization's names, when the program is tied to the organization by its website, its exact name, the platform's verification TXT record on the organization's domain, or a link from the organization's security.txt.
 
 **Why it counts:** A program's scope is the organization's own public list of the assets it is responsible for, so the other domains it lists are usually the organization's. It is supporting rather than strong because it is review-only evidence: a scope can list a partner's or a vendor's domain, or a subsidiary that is a separate organization.
+
+**Asserted by:** `subject`. The bug-bounty program tied to the organization lists it in scope.
 
 **Guards:**
 
@@ -78,6 +92,8 @@ The same evidence is also ownership evidence: see [Listed in the organization's 
 **Finds:** Another registered domain whose SPF record delegates its sending (include: or redirect=) to a domain the organization owns.
 
 **Why it counts:** An SPF include or redirect names a domain allowed to send mail as the publishing domain. Delegating to a domain the organization controls means the organization's mail infrastructure sends on the other domain's behalf, which is evidence of common administration. It is supporting rather than strong because a provider's SPF macro is included by many unrelated customers.
+
+**Asserted by:** `candidate`. The other domain's SPF record names the organization's domain.
 
 **Guards:**
 
@@ -104,6 +120,8 @@ The same evidence is also ownership evidence: see [Email authentication delegate
 
 **Why it counts:** Route 53 gives each hosted zone four name servers chosen from thousands, and an account can reuse one delegation set across its zones. An identical full set recurring by chance is vanishingly rare, so two domains sharing it are almost certainly in one provider account. It is supporting rather than strong for scope expansion because one account shows a common operator, not a common owner: agencies, resellers and managed-service providers run many clients' zones from one account. On its own it sends the domain to review; with a strong signal it expands scope. For owned-asset, where nothing is collected, the same evidence is strong.
 
+**Asserted by:** `candidate`. The other domain's delegation lists the provider's name servers; whether the provider answers for it from the same account is not checked.
+
 **Guards:**
 
 - The whole set must match: every name server, at least four, all from the one unique_set provider.
@@ -124,6 +142,8 @@ The same evidence is also ownership evidence: see [Same DNS provider delegation 
 **Finds:** Another registered domain whose web service embeds the same analytics or tag-manager identifier (a Google Analytics or Tag Manager property, a Facebook pixel and the like) as one of the organization's own services.
 
 **Why it counts:** An analytics or tag-manager property is registered to one account and embedded by that account's own sites to report their traffic together. Two sites carrying the same property identifier are administered by the same account, which is strong evidence of common control. The identifier is a shared Identifier asset, so the match is a one-hop graph pivot, not a value scan.
+
+**Asserted by:** `candidate`. The other domain's pages carry the identifier, which anyone can copy from the organization's pages.
 
 **Guards:**
 
@@ -149,6 +169,8 @@ The same evidence is also ownership evidence: see [Shared analytics or tag ident
 
 **Why it counts:** Organizations reuse one brand favicon across their sites, so two services serving a byte-identical favicon are often the same operator's. It is supporting rather than strong because content-management frameworks and hosting panels ship default favicons that many unrelated sites keep unchanged.
 
+**Asserted by:** `candidate`. The other domain's site serves the icon, which anyone can copy.
+
 **Guards:**
 
 - A default or framework favicon hash is skipped (fingerprint_defaults.json).
@@ -172,6 +194,8 @@ The same evidence is also ownership evidence: see [Shared favicon](SIGNALS.md#sh
 **Finds:** Another registered domain whose web service returns a page body with the same hash as one of the organization's own services.
 
 **Why it counts:** A byte-identical, non-trivial page body served from two domains is usually one deployment answering on both, which is evidence of common control. It is supporting because parked, placeholder and default-install pages are identical across many unrelated domains.
+
+**Asserted by:** `candidate`. The other domain serves the page, which anyone can copy.
 
 **Guards:**
 
@@ -197,6 +221,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Why it counts:** The registrant organization on a domain record is the party that registered the domain, recorded by the registry. When two domains name the same organization as registrant, the same party registered both, which is direct evidence they belong to the same footprint.
 
+**Asserted by:** `candidate`. The other domain's registration names the organization, and a registrant types that in.
+
 **Guards:**
 
 - A WHOIS privacy or registrar proxy (for example Domains By Proxy, LLC) is never an anchor: thousands of unrelated domains share one, so the match is suppressed (internal/registrant).
@@ -216,6 +242,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 **Finds:** The apex domains covered by a TLS certificate (its common name and DNS subject-alternative names) whose subject contact names the organization.
 
 **Why it counts:** An organization-validated certificate carries a subject organization the certificate authority verified against the requesting entity. The apex domains such a certificate covers were presented together by that organization, so they tie to its footprint.
+
+**Asserted by:** `authority`. A certificate authority checked the organization before it put its name in the certificate.
 
 **Guards:**
 
@@ -237,6 +265,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 **Finds:** Another registered domain served by the same authoritative name server as one of the organization's own domains.
 
 **Why it counts:** A private or vanity name server operated by one organization serves only that organization's domains, so sharing it is evidence of common control. It is supporting rather than strong because a small hosting provider's shared name server can serve unrelated customers.
+
+**Asserted by:** `candidate`. The other domain's delegation names the name servers the organization uses.
 
 **Guards:**
 
@@ -260,6 +290,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Why it counts:** Sites usually let their own sister sites (an application portal, a student system, a regional site) call their APIs or frame their pages, and they name them one by one. It is supporting rather than strong because partners and vendors are allowed the same way.
 
+**Asserted by:** `subject`. The organization's own web service names the other origin in its response headers.
+
 **Guards:**
 
 - Only services on the organization's own hosts are read; a cross-domain policy file served by a host that is an alias into another registered domain (a SaaS platform's) is skipped.
@@ -280,6 +312,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 **Finds:** Another registered domain whose Digital Asset Links file (/.well-known/assetlinks.json) or apple-app-site-association file declares the same mobile app as one of the organization's own hosts, when the app's ID is in one of the organization's own namespaces: its reverse-DNS prefix names one of the organization's registered domains (edu.example.app for example.edu).
 
 **Why it counts:** A site declares an app so that the app may open its links or use its saved sign-ins, and the platform only honors the declaration when the app declares the site back. An app named in the organization's own namespace is the organization's, so two domains declaring it serve one publisher.
+
+**Asserted by:** `candidate`. The other domain's own association file declares the organization's app.
 
 **Guards:**
 
@@ -304,6 +338,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Why it counts:** A white-label app built for one customer (a vendor's namespace with the customer's name) can still tie two of that customer's domains together, but most apps in another namespace are a vendor's, declared by every customer of the platform.
 
+**Asserted by:** `candidate`. The other domain's own association file declares the app.
+
 **Guards:**
 
 - Only the files of the organization's own hosts are read, and only from their default HTTPS origin.
@@ -327,6 +363,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Why it counts:** The signing certificate and the team ID belong to the developer account that publishes the apps, so domains declaring different apps from one account usually belong to the same publisher. It is supporting because an agency can publish its clients' apps from its own account.
 
+**Asserted by:** `candidate`. The other domain's own association file declares an app from the same developer account.
+
 **Guards:**
 
 - Only the files of the organization's own hosts are read, and only from their default HTTPS origin.
@@ -349,6 +387,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Why it counts:** A site grants this permission only to sites that sign in with the same accounts, which in practice means the sites its owner runs under other domain names (a country domain, a renamed brand, a separate sign-in domain). Sharing a user's passwords with a site run by someone else would hand that party the user's credentials.
 
+**Asserted by:** `subject`. The asset-links file on the organization's own host names the other site.
+
 **Guards:**
 
 - Only the files of the organization's own hosts are read, and only from their default HTTPS origin.
@@ -368,6 +408,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 **Finds:** Another registered domain whose ads.txt or app-ads.txt lists, as DIRECT, the same advertising seller account (an ad system and account ID, such as a Google AdSense publisher ID) as one of the organization's own domains.
 
 **Why it counts:** A DIRECT line names an ad account the publisher controls itself and is paid through, so it is as specific to its owner as an analytics property: the domains that list it are run by the same publisher.
+
+**Asserted by:** `candidate`. The other domain's own ads.txt lists the organization's seller account.
 
 **Guards:**
 
@@ -391,6 +433,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Why it counts:** sellers.json names the business behind each account, by name and domain, as the ad system knows it from paying it. A different domain there is usually the publisher's corporate site. It is supporting because the seller can be a parent, an agency or a sales house that the ad system lists as a publisher.
 
+**Asserted by:** `authority`. The ad system's own sellers.json names the business behind the account.
+
 **Guards:**
 
 - Accounts the ad system lists as INTERMEDIARY or keeps confidential are skipped.
@@ -411,6 +455,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Why it counts:** Only a site's operator can publish its ads.txt, and OWNERDOMAIN is where the operator names the business domain of the company that owns the site, for ad buyers to check the seller's identity. It is supporting because the owner can be a parent or holding company that is a separate organization, and a copied file can keep another owner's value.
 
+**Asserted by:** `subject`. The organization's own ads.txt names the domain.
+
 **Guards:**
 
 - Only the organization's own domains' files are read.
@@ -430,6 +476,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Why it counts:** OWNERDOMAIN is the site operator's own statement of who owns the site, for ad buyers to check. A site that names the organization's domain there is usually one of its brands or properties. It is supporting because any site can write any domain there: ad-fraud sites spoof well-known owners, and nothing but the buyers' own checks against sellers.json holds it to the truth.
 
+**Asserted by:** `candidate`. The other domain's own ads.txt names the organization's domain as its owner's.
+
 **Guards:**
 
 - Only files Amass has read are seen, so the signal confirms domains found by other evidence more often than it discovers new ones.
@@ -448,6 +496,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 **Finds:** Another registered domain a package in the organization's Maven Central group names as its publisher's organization URL, where the group is the reverse of one of the organization's own domains.
 
 **Why it counts:** Maven Central lets a publisher use a groupId only after proving, with a DNS TXT record, that it controls the domain the groupId names. A package in that group names its publisher's organization in its POM, so the site it names there is the organization's own declaration of its site.
+
+**Asserted by:** `subject`. A package in the organization's verified group names the site.
 
 **Guards:**
 
@@ -469,6 +519,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Why it counts:** A package's homepage and project pages are usually its publisher's sites. It is supporting because a package can point to a community site, a hosted documentation service or a partner's product page.
 
+**Asserted by:** `subject`. The organization's own package names the site.
+
 **Guards:**
 
 - Only namespaces tied to one of the organization's domains count: a Maven group named for it, or an npm namespace with a maintainer address at it.
@@ -489,6 +541,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Why it counts:** A zone's SOA record names the mailbox of the person responsible for it. A zone whose administrator is a mailbox at the organization's own domain, the same one its own zones list, is run by the organization's DNS staff.
 
+**Asserted by:** `candidate`. The other domain's zone names a mailbox at the organization's domain.
+
 **Guards:**
 
 - The mailbox must be at one of the organization's own registered domains or a name below one.
@@ -508,6 +562,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 **Finds:** Another registered domain whose SOA record names the same zone administrator mailbox (RNAME) as one of the organization's zones, when that mailbox is outside the organization's domains.
 
 **Why it counts:** The same administrator mailbox in two zones points to one administrator. It is supporting rather than strong for an outside mailbox: a web agency, registrar or IT contractor administers many clients' zones from its own mailbox.
+
+**Asserted by:** `candidate`. The other domain's zone names the administrator mailbox one of the organization's zones names.
 
 **Guards:**
 
@@ -530,6 +586,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Why it counts:** An organization that runs its own name servers hosts its own zones on them. A domain delegated to a name server inside the organization's namespace is served by the organization's DNS, which it rarely does for anyone else.
 
+**Asserted by:** `candidate`. The other domain's delegation names a server in the organization's domain; whether that server answers for it is not checked.
+
 **Guards:**
 
 - The name server must be one of the organization's own registered domains or a name below one.
@@ -550,6 +608,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Why it counts:** A domain whose mail goes to the organization's own mail server receives its mail at the organization, which an organization does for its own domains and rarely for others.
 
+**Asserted by:** `candidate`. The other domain's MX record names a host in the organization's domain.
+
 **Guards:**
 
 - The mail exchanger must be one of the organization's own registered domains or a name below one.
@@ -569,6 +629,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Why it counts:** A domain that sends all of its mail through the organization, and through no one else, is the organization's: an outside sender would list its own servers or its other providers too.
 
+**Asserted by:** `candidate`. The other domain's SPF record names the organization's domain.
+
 **Guards:**
 
 - Every name and address range the domain's SPF record authorizes must be inside the organization's domains.
@@ -587,6 +649,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 **Finds:** Another registered domain whose mail is handled by the same mail exchanger (MX host) as one of the organization's own domains.
 
 **Why it counts:** A mail exchanger an organization runs for its own mail serves only that organization's domains, so two apex domains pointing their MX at the same host are evidence of common control. It is supporting rather than strong because a mail provider's exchanger is shared by many unrelated customers; in OAM an MX record is the same shape as a name-server record (an apex FQDN pointing to a server FQDN), so this mirrors the shared-name-server signal.
+
+**Asserted by:** `candidate`. The other domain's MX records name the mail hosts the organization uses.
 
 **Guards:**
 
@@ -610,6 +674,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Why it counts:** A domain's DMARC record names where its mail-authentication reports are sent. Pointing them at a domain the organization controls is a deliberate administrative act: that organization's mail team collects and acts on the reports, so the two domains are administered together. The reporting address is derived from the published DMARC TXT record, which is kept as evidence.
 
+**Asserted by:** `candidate`. The other domain's DMARC record names a mailbox at the organization's domain; whether the destination accepts its reports is not checked.
+
 **Guards:**
 
 - A reporting domain referenced by more distinct apex domains than the lens cap is a shared DMARC processor (dmarcian, Valimail and the like), not common ownership, and is skipped, not scored.
@@ -632,6 +698,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Why it counts:** An official website recorded for an organization is a curated, third-party-asserted claim that the organization owns that domain, so it is the strongest of the current horizontal signals.
 
+**Asserted by:** `public`. The website is named by a public knowledge base that anyone can edit.
+
 **Guards:**
 
 - Only a website edge on the subject organization itself is used.
@@ -650,6 +718,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 **Finds:** Another registered domain whose identity tenant is the same as one of the organization's domains': the same Microsoft Entra tenant GUID, or the same Okta organization, read from the provider's own metadata (FQDN --identity_tenant--> Identifier).
 
 **Why it counts:** An identity tenant is one organization's user directory. Adding a domain to an Entra tenant requires proving control of it with a DNS record, and an Okta organization is a single customer account, so two domains on one tenant are almost always run by the same organization.
+
+**Asserted by:** `authority`. The identity provider had control of the domain proved before it joined the tenant.
 
 **Guards:**
 
@@ -672,6 +742,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Why it counts:** A token-signing certificate belongs to one federation farm (an AD FS deployment, for example): whoever signs with it holds its private key, so two sign-in hosts sharing it are one identity system.
 
+**Asserted by:** `candidate`. The other domain's federation metadata lists the certificate; no signature made with it is checked.
+
 **Guards:**
 
 - Only federation servers inside the organization's own domains are compared; a hosted identity provider's tenant hosts are never asked for signing certificates.
@@ -692,6 +764,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 **Finds:** A registered domain that the PTR record of an address inside a netblock registered to the organization names (Netblock --contains--> IPAddress --ptr_record--> FQDN --dns_record PTR--> FQDN), when the named host's own address record does not point back at that address, or was not read.
 
 **Why it counts:** The holder of a netblock controls its reverse DNS zone, so a PTR record there is the organization's own statement of what one of its addresses is called. An organization that renamed itself, or runs a second name, keeps hosts of both names in one network. It is supporting rather than strong because the statement is the organization's alone: nobody who controls the named domain has confirmed it.
+
+**Asserted by:** `subject`. The reverse zone of the organization's own netblock names the host.
 
 **Guards:**
 
@@ -716,6 +790,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Why it counts:** Two parties have to agree. The organization, which controls the reverse zone of its netblock, names the host; and whoever controls the domain's zone points the host at the organization's address. A domain run from inside the organization's own registered address space, and named there by the organization, is operated by it.
 
+**Asserted by:** `mutual`. The reverse zone of the organization's netblock names the host, and the domain's own zone points the host back at the same address.
+
 **Guards:**
 
 - Only netblocks whose registration names the organization as registrant are read; netblocks it announces, or that a routing registry lists, are not.
@@ -739,6 +815,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Why it counts:** A zone's primary server is where its owner edits it. An organization that keeps its zone on a server named under another domain usually runs that domain too, often as its earlier name. It is supporting rather than strong: the organization states it alone, and the server can belong to a DNS host or an IT contractor.
 
+**Asserted by:** `subject`. The organization's own zone names the server.
+
 **Guards:**
 
 - A managed-DNS provider's server is skipped.
@@ -761,6 +839,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Why it counts:** A profile is linked to an organization only once something ties it there, such as a handle that proves one of its domains, and the sites it links are usually the organization's own. It is supporting because a profile also links partners, events, campaigns and the services it uses.
 
+**Asserted by:** `subject`. The verified profile linked to the organization links to the site.
+
 **Guards:**
 
 - Only profiles linked to the organization count, so a lead someone else may hold never does.
@@ -781,6 +861,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 **Finds:** Another registered domain that a GitHub or GitLab organization tied to one of the organization's domains names as its website or as a repository's homepage (Account --website--> URL).
 
 **Why it counts:** An organization's code-host profile and its repositories' homepages usually point at its own sites. It is supporting because a repository can point to a community site, a hosted documentation service or a partner's product page.
+
+**Asserted by:** `subject`. The code-host account tied to the organization names the site.
 
 **Guards:**
 

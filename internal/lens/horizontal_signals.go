@@ -180,6 +180,9 @@ func validateHorizontalSignals(signals []OwnershipSignal) error {
 		if err := validHub(s, horizontalHubMatchers[s.Matcher]); err != nil {
 			return err
 		}
+		if err := validAssertedBy(s); err != nil {
+			return err
+		}
 
 		seen[s.ID] = true
 	}
@@ -305,15 +308,18 @@ func HorizontalSignalsMarkdown() string {
 	b.WriteString("- A **strong** signal is direct ownership evidence (a shared registrant or certificate-subject " +
 		"organization, an official website); a **supporting** signal (a shared name server) corroborates but can be " +
 		"shared infrastructure.\n\n")
-	b.WriteString("| Signal | Strength | Kind | Weight |\n| --- | --- | --- | --- |\n")
+	b.WriteString("| Signal | Strength | Kind | Weight | Asserted by |\n| --- | --- | --- | --- | --- |\n")
 	for _, s := range c.Signals {
-		fmt.Fprintf(&b, "| [%s](#%s) | %s | %s | %.2f |\n", s.Title, s.ID, s.Strength, s.Kind, s.Weight)
+		fmt.Fprintf(&b, "| [%s](#%s) | %s | %s | %.2f | %s |\n", s.Title, s.ID, s.Strength, s.Kind, s.Weight,
+			s.AssertedBy)
 	}
+	writeAssertedBySection(&b)
 	for _, s := range c.Signals {
 		fmt.Fprintf(&b, "\n<a id=\"%s\"></a>\n## %s\n\n", s.ID, s.Title)
 		fmt.Fprintf(&b, "`%s`: %s %s signal, weight %.2f (confidence %d).\n\n", s.ID, s.Strength, s.Kind, s.Weight,
 			HorizontalConfidence(s.ID))
 		fmt.Fprintf(&b, "**Finds:** %s\n\n**Why it counts:** %s\n", s.Finds, s.Rationale)
+		writeAssertedBy(&b, s)
 		writeList(&b, "Guards", s.Guards)
 		writeList(&b, "Can still mislead when", s.CounterIndications)
 		writeHub(&b, s.Params.Hub)
@@ -337,6 +343,7 @@ func HorizontalSignalsText() string {
 		fmt.Fprintf(&b, "%s (%s): %s %s signal, weight %.2f (confidence %d)\n", s.Title, s.ID, s.Strength, s.Kind,
 			s.Weight, HorizontalConfidence(s.ID))
 		fmt.Fprintf(&b, "  Finds: %s\n  Why it counts: %s\n", s.Finds, s.Rationale)
+		writeAssertedByText(&b, s)
 		for _, g := range s.Guards {
 			fmt.Fprintf(&b, "  Guard: %s\n", g)
 		}

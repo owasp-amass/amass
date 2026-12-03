@@ -1,6 +1,6 @@
 {
   "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
-  "_about": "Infrastructure (netblock and autonomous-system) correlation signals: the evidence that ties a netblock or an AS to a target organization, so an enumeration's scope can be made more complete. docs/ai/INFRASTRUCTURE.md and `amass review infrastructure-signals` are generated from this file; edit the rationale here. Each signal's weight times 100 is the confidence the related-infrastructure lens records for an asset the signal supports; an asset found by several signals keeps the strongest (noisy-OR). A registrant organization that is a privacy proxy or placeholder is excluded, not scored, and a name match alone is never sufficient. The scored runtime scope-expansion decision and the classifier read the same catalog, so the lens, the engine and the model share one source of truth.",
+  "_about": "Infrastructure (netblock and autonomous-system) correlation signals: the evidence that ties a netblock or an AS to a target organization, so an enumeration's scope can be made more complete. docs/ai/INFRASTRUCTURE.md and `amass review infrastructure-signals` are generated from this file; edit the rationale here. Each signal says who is speaking when its evidence is found (asserted_by: candidate, the netblock or autonomous system being judged, in its own records; subject, the organization in its own; authority, a third party that checks before it records; public, a third party anyone can write to; mutual, both sides confirming each other), with the reason in asserted_reason; the value is recorded and shown and does not change what a signal decides. Each signal's weight times 100 is the confidence the related-infrastructure lens records for an asset the signal supports; an asset found by several signals keeps the strongest (noisy-OR). A registrant organization that is a privacy proxy or placeholder is excluded, not scored, and a name match alone is never sufficient. The scored runtime scope-expansion decision and the classifier read the same catalog, so the lens, the engine and the model share one source of truth.",
   "signals": [
     {
       "id": "ipnet-registrant-org",
@@ -11,6 +11,8 @@
       "matcher": "ipnet_registrant_org",
       "finds": "A netblock whose RIR/WHOIS registration (IPNetRecord) names the same organization as its registrant as the target's.",
       "rationale": "A Regional Internet Registry assigns an IP allocation to a specific organization and records it as the registrant of the inetnum/NetRange. When a netblock's registration names the target organization, the registry attributes that address space to it, which is direct evidence it belongs to the organization's footprint.",
+      "asserted_by": "authority",
+      "asserted_reason": "An address registry records the registrant of space it assigns.",
       "guards": [
         "A privacy or proxy registrant organization is never an anchor: it is shared by many unrelated allocations.",
         "A matching organization name alone, with no shared registration record, is never sufficient."
@@ -29,6 +31,8 @@
       "matcher": "asn_registrant_org",
       "finds": "An autonomous system whose RIR/WHOIS registration (AutnumRecord) names the same organization as its registrant as the target's.",
       "rationale": "An autonomous system number is registered to one operator, recorded as the registrant of the aut-num. When an AS registration names the target organization, the registry attributes that AS to it, direct evidence the AS is part of its network.",
+      "asserted_by": "authority",
+      "asserted_reason": "An address registry records the registrant of a number it assigns.",
       "guards": [
         "A privacy or proxy registrant organization is never an anchor.",
         "A matching organization name alone is never sufficient."
@@ -47,6 +51,8 @@
       "matcher": "asn_peeringdb_org",
       "finds": "An autonomous system whose PeeringDB network record belongs to a PeeringDB organization that names the target organization (AutonomousSystem --contact--> ContactRecord --organization--> Organization). It covers the AS found in scope and the organization's other networks in PeeringDB.",
       "rationale": "PeeringDB records are kept by the networks themselves, and PeeringDB staff confirm a user's affiliation with an organization before the user may edit its networks. Every network under one PeeringDB organization is run by that operator, so one in-scope AS leads to the operator's others.",
+      "asserted_by": "authority",
+      "asserted_reason": "PeeringDB confirms a person's tie to an organization before that person may edit its networks.",
       "guards": [
         "Only autonomous systems already reached by the enumeration start a lookup; PeeringDB is never searched by organization name.",
         "At most max_networks networks of one PeeringDB organization are recorded.",
@@ -66,6 +72,8 @@
       "matcher": "asn_announced_netblock",
       "finds": "A netblock announced (originated) by an autonomous system whose RIR registration names the target organization.",
       "rationale": "A prefix originated by the organization's own AS is routed by its network, corroborating that the address space is operated by it. It is supporting rather than strong because an AS routinely announces space it does not own — transit and customer routes among them — so announcement is operation, not registration. Combined with an RIR registration naming the organization (ipnet-registrant-org) it raises a netblock's confidence; announcement alone needs review.",
+      "asserted_by": "subject",
+      "asserted_reason": "The organization's own autonomous system announces the netblock, and an announcement needs nobody's consent.",
       "guards": [
         "Counts only when the AS announces more than 32 prefixes; a smaller AS gives the strong small-asn-announced-netblock signal instead.",
         "Counts only for a netblock announced by an AS that is itself registered to the organization (asn-registrant-org).",
@@ -85,6 +93,8 @@
       "matcher": "roa_own_asn",
       "finds": "A netblock that a valid RPKI Route Origin Authorization (ROA) authorizes an autonomous system registered to the target organization to announce.",
       "rationale": "Only the holder of address space can sign a ROA for it, through its Regional Internet Registry's RPKI. A ROA naming the organization's own AS is the holder's signed statement that the organization's network may route the prefix, so the netblock is operated for the organization. Unlike an announcement, which any AS can make, a ROA cannot be created by a third party.",
+      "asserted_by": "candidate",
+      "asserted_reason": "The holder of the netblock signed the authorization, and nobody else can.",
       "guards": [
         "Counts only for a ROA naming an AS that is itself registered to the organization (asn-registrant-org).",
         "Only valid ROAs whose prefix and maximum length cover the netblock count."
@@ -103,6 +113,8 @@
       "matcher": "irr_maintainer_own_origins",
       "finds": "A netblock whose routing registry (IRR) route object is kept by the same maintainer as one of the organization's own netblocks, when every route object that maintainer keeps is originated by an autonomous system registered to the organization.",
       "rationale": "A maintainer is an account in a routing registry, and an operator files all its route objects under its own. When a maintainer keeps routes only for the organization's ASes, it is the organization's account, and every netblock it keeps is the organization's network.",
+      "asserted_by": "subject",
+      "asserted_reason": "The maintainer account that files only the organization's routes filed this one; the routing registries used do not all check who holds the space.",
       "guards": [
         "Every origin AS among the maintainer's route objects must be registered to the organization.",
         "A maintainer keeping more than 100 route objects, or routes from more than 5 origin ASes, gives no signal.",
@@ -122,6 +134,8 @@
       "matcher": "irr_maintainer",
       "finds": "A netblock whose routing registry (IRR) route object is kept by the same maintainer as one of the organization's own netblocks, when that maintainer also keeps routes originated by other autonomous systems.",
       "rationale": "Operators reuse one maintainer across their route objects, so a shared maintainer points to a common operator. It is supporting rather than strong when the maintainer's routes come from other ASes too: upstream providers and hosting companies keep route objects for their customers, so the maintainer shows who files the paperwork, not who runs the network.",
+      "asserted_by": "public",
+      "asserted_reason": "A maintainer account that files routes for several operators filed it, in registries that do not all check who holds the space.",
       "guards": [
         "A maintainer keeping more than 100 route objects, or routes from more than 5 origin ASes, gives no signal.",
         "The registries' own maintainers are never used.",
@@ -140,6 +154,8 @@
       "matcher": "spf_range",
       "finds": "A netblock that the SPF record of a domain registered to the target organization authorizes to send its mail (an ip4: or ip6: mechanism), or the stored netblock holding an address it authorizes.",
       "rationale": "An organization lists its own mail servers' addresses in its SPF record, so a declared range is often its own network. It is supporting rather than strong because SPF also lists the addresses of outside senders: marketing, ticketing and newsletter services the organization mails through.",
+      "asserted_by": "subject",
+      "asserted_reason": "The SPF record of the organization's own domain names the range.",
       "guards": [
         "Ranges broader than a /16 (IPv4) or a /32 (IPv6), private ranges, and ranges a minus qualifier excludes are not stored.",
         "A netblock a cloud provider publishes as its own is skipped.",
@@ -158,6 +174,8 @@
       "matcher": "small_asn_announced_netblock",
       "finds": "A netblock announced by an autonomous system registered to the target organization that announces at most 32 prefixes.",
       "rationale": "An enterprise, campus or government network announces a handful of its own prefixes; carrying other networks' routes is what transit and hosting networks do, and they announce many. A prefix originated by the organization's own small AS is routed for the organization.",
+      "asserted_by": "subject",
+      "asserted_reason": "The organization's own autonomous system announces the netblock, and an announcement needs nobody's consent.",
       "guards": [
         "Counts only for an AS registered to the organization (asn-registrant-org).",
         "The AS must announce at most 32 prefixes; one announcing more gives the supporting asn-announced-netblock signal instead."
@@ -176,6 +194,8 @@
       "matcher": "ipnet_name_own_domain",
       "finds": "A netblock that holds an address one of the organization's own names resolves to, whose registration's net name carries the first label of that name's registered domain as a whole word (EXISP-UTICA-01 for utica.edu); and the other networks the registry's name search finds named like it (EXISP-UTICA-*) that carry the label too.",
       "rationale": "An ISP names the networks it reassigns to a customer after the customer, and ARIN lets it hide the customer as 'Private Customer - <ISP>', so the net name is often the only part of the registration that names the organization. The organization's own name resolving into the network ties the name to it, and the ISP's other networks named the same way are its other assignments to that customer.",
+      "asserted_by": "mutual",
+      "asserted_reason": "The netblock's registration names the network for the organization, and the organization's own name resolves into it.",
       "guards": [
         "A net name alone never counts: the first network must hold an address one of the organization's own names resolves to.",
         "The label must be a whole word of the net name (split at anything but letters and digits), at least 4 characters long, and not a generic word such as net, cloud, host or customer (network_names.json).",

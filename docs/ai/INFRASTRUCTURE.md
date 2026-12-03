@@ -8,18 +8,30 @@ Infrastructure correlation associates more netblocks and autonomous systems with
 
 - The scope-expansion decision scores a candidate over these signals, with privacy-proxy registrant organizations excluded and a name match never sufficient on its own; a strong signal (an RIR registration naming the organization) may widen scope, while a supporting signal alone (a prefix merely announced by the organization's AS) needs review.
 
-| Signal | Strength | Kind | Weight |
-| --- | --- | --- | --- |
-| [Shared netblock registrant organization](#ipnet-registrant-org) | strong | identity | 0.75 |
-| [Shared AS registrant organization](#asn-registrant-org) | strong | identity | 0.75 |
-| [AS operator organization in PeeringDB](#asn-peeringdb-org) | strong | identity | 0.70 |
-| [Netblock announced by the organization's AS](#asn-announced-netblock) | supporting | infrastructure | 0.60 |
-| [RPKI ROA authorizes the organization's AS](#roa-authorizes-own-asn) | strong | infrastructure | 0.75 |
-| [Routing registry maintainer of the organization's netblocks](#irr-maintainer-own-origins) | strong | infrastructure | 0.70 |
-| [Shared routing registry maintainer](#shared-irr-maintainer) | supporting | infrastructure | 0.50 |
-| [Mail sender declared in the organization's SPF record](#spf-declared-range) | supporting | infrastructure | 0.50 |
-| [Netblock announced by the organization's small AS](#small-asn-announced-netblock) | strong | infrastructure | 0.70 |
-| [Network named for the organization's domain](#ipnet-name-own-domain) | strong | identity | 0.70 |
+| Signal | Strength | Kind | Weight | Asserted by |
+| --- | --- | --- | --- | --- |
+| [Shared netblock registrant organization](#ipnet-registrant-org) | strong | identity | 0.75 | authority |
+| [Shared AS registrant organization](#asn-registrant-org) | strong | identity | 0.75 | authority |
+| [AS operator organization in PeeringDB](#asn-peeringdb-org) | strong | identity | 0.70 | authority |
+| [Netblock announced by the organization's AS](#asn-announced-netblock) | supporting | infrastructure | 0.60 | subject |
+| [RPKI ROA authorizes the organization's AS](#roa-authorizes-own-asn) | strong | infrastructure | 0.75 | candidate |
+| [Routing registry maintainer of the organization's netblocks](#irr-maintainer-own-origins) | strong | infrastructure | 0.70 | subject |
+| [Shared routing registry maintainer](#shared-irr-maintainer) | supporting | infrastructure | 0.50 | public |
+| [Mail sender declared in the organization's SPF record](#spf-declared-range) | supporting | infrastructure | 0.50 | subject |
+| [Netblock announced by the organization's small AS](#small-asn-announced-netblock) | strong | infrastructure | 0.70 | subject |
+| [Network named for the organization's domain](#ipnet-name-own-domain) | strong | identity | 0.70 | mutual |
+
+## Who asserts the evidence
+
+Each signal records who is speaking when its evidence is found. An asset can say anything about itself, so the same evidence is worth more when the other side, or a party that checks, says it too. The value is shown with each signal below. It does not change what a signal decides.
+
+| Asserted by | Who is speaking |
+| --- | --- |
+| `candidate` | The asset being judged, in its own records: its DNS, its pages, its registration. |
+| `subject` | The organization, in its own records and assets. |
+| `authority` | A third party that checks before it records, such as a certificate authority or an address registry. |
+| `public` | A third party that anyone can write to, such as a public knowledge base. |
+| `mutual` | Both sides, each confirming the other. |
 
 <a id="ipnet-registrant-org"></a>
 ## Shared netblock registrant organization
@@ -29,6 +41,8 @@ Infrastructure correlation associates more netblocks and autonomous systems with
 **Finds:** A netblock whose RIR/WHOIS registration (IPNetRecord) names the same organization as its registrant as the target's.
 
 **Why it counts:** A Regional Internet Registry assigns an IP allocation to a specific organization and records it as the registrant of the inetnum/NetRange. When a netblock's registration names the target organization, the registry attributes that address space to it, which is direct evidence it belongs to the organization's footprint.
+
+**Asserted by:** `authority`. An address registry records the registrant of space it assigns.
 
 **Guards:**
 
@@ -49,6 +63,8 @@ Infrastructure correlation associates more netblocks and autonomous systems with
 
 **Why it counts:** An autonomous system number is registered to one operator, recorded as the registrant of the aut-num. When an AS registration names the target organization, the registry attributes that AS to it, direct evidence the AS is part of its network.
 
+**Asserted by:** `authority`. An address registry records the registrant of a number it assigns.
+
 **Guards:**
 
 - A privacy or proxy registrant organization is never an anchor.
@@ -67,6 +83,8 @@ Infrastructure correlation associates more netblocks and autonomous systems with
 **Finds:** An autonomous system whose PeeringDB network record belongs to a PeeringDB organization that names the target organization (AutonomousSystem --contact--> ContactRecord --organization--> Organization). It covers the AS found in scope and the organization's other networks in PeeringDB.
 
 **Why it counts:** PeeringDB records are kept by the networks themselves, and PeeringDB staff confirm a user's affiliation with an organization before the user may edit its networks. Every network under one PeeringDB organization is run by that operator, so one in-scope AS leads to the operator's others.
+
+**Asserted by:** `authority`. PeeringDB confirms a person's tie to an organization before that person may edit its networks.
 
 **Guards:**
 
@@ -88,6 +106,8 @@ Infrastructure correlation associates more netblocks and autonomous systems with
 
 **Why it counts:** A prefix originated by the organization's own AS is routed by its network, corroborating that the address space is operated by it. It is supporting rather than strong because an AS routinely announces space it does not own — transit and customer routes among them — so announcement is operation, not registration. Combined with an RIR registration naming the organization (ipnet-registrant-org) it raises a netblock's confidence; announcement alone needs review.
 
+**Asserted by:** `subject`. The organization's own autonomous system announces the netblock, and an announcement needs nobody's consent.
+
 **Guards:**
 
 - Counts only when the AS announces more than 32 prefixes; a smaller AS gives the strong small-asn-announced-netblock signal instead.
@@ -108,6 +128,8 @@ Infrastructure correlation associates more netblocks and autonomous systems with
 
 **Why it counts:** Only the holder of address space can sign a ROA for it, through its Regional Internet Registry's RPKI. A ROA naming the organization's own AS is the holder's signed statement that the organization's network may route the prefix, so the netblock is operated for the organization. Unlike an announcement, which any AS can make, a ROA cannot be created by a third party.
 
+**Asserted by:** `candidate`. The holder of the netblock signed the authorization, and nobody else can.
+
 **Guards:**
 
 - Counts only for a ROA naming an AS that is itself registered to the organization (asn-registrant-org).
@@ -126,6 +148,8 @@ Infrastructure correlation associates more netblocks and autonomous systems with
 **Finds:** A netblock whose routing registry (IRR) route object is kept by the same maintainer as one of the organization's own netblocks, when every route object that maintainer keeps is originated by an autonomous system registered to the organization.
 
 **Why it counts:** A maintainer is an account in a routing registry, and an operator files all its route objects under its own. When a maintainer keeps routes only for the organization's ASes, it is the organization's account, and every netblock it keeps is the organization's network.
+
+**Asserted by:** `subject`. The maintainer account that files only the organization's routes filed this one; the routing registries used do not all check who holds the space.
 
 **Guards:**
 
@@ -147,6 +171,8 @@ Infrastructure correlation associates more netblocks and autonomous systems with
 
 **Why it counts:** Operators reuse one maintainer across their route objects, so a shared maintainer points to a common operator. It is supporting rather than strong when the maintainer's routes come from other ASes too: upstream providers and hosting companies keep route objects for their customers, so the maintainer shows who files the paperwork, not who runs the network.
 
+**Asserted by:** `public`. A maintainer account that files routes for several operators filed it, in registries that do not all check who holds the space.
+
 **Guards:**
 
 - A maintainer keeping more than 100 route objects, or routes from more than 5 origin ASes, gives no signal.
@@ -165,6 +191,8 @@ Infrastructure correlation associates more netblocks and autonomous systems with
 **Finds:** A netblock that the SPF record of a domain registered to the target organization authorizes to send its mail (an ip4: or ip6: mechanism), or the stored netblock holding an address it authorizes.
 
 **Why it counts:** An organization lists its own mail servers' addresses in its SPF record, so a declared range is often its own network. It is supporting rather than strong because SPF also lists the addresses of outside senders: marketing, ticketing and newsletter services the organization mails through.
+
+**Asserted by:** `subject`. The SPF record of the organization's own domain names the range.
 
 **Guards:**
 
@@ -185,6 +213,8 @@ Infrastructure correlation associates more netblocks and autonomous systems with
 
 **Why it counts:** An enterprise, campus or government network announces a handful of its own prefixes; carrying other networks' routes is what transit and hosting networks do, and they announce many. A prefix originated by the organization's own small AS is routed for the organization.
 
+**Asserted by:** `subject`. The organization's own autonomous system announces the netblock, and an announcement needs nobody's consent.
+
 **Guards:**
 
 - Counts only for an AS registered to the organization (asn-registrant-org).
@@ -203,6 +233,8 @@ Infrastructure correlation associates more netblocks and autonomous systems with
 **Finds:** A netblock that holds an address one of the organization's own names resolves to, whose registration's net name carries the first label of that name's registered domain as a whole word (EXISP-UTICA-01 for utica.edu); and the other networks the registry's name search finds named like it (EXISP-UTICA-*) that carry the label too.
 
 **Why it counts:** An ISP names the networks it reassigns to a customer after the customer, and ARIN lets it hide the customer as 'Private Customer - <ISP>', so the net name is often the only part of the registration that names the organization. The organization's own name resolving into the network ties the name to it, and the ISP's other networks named the same way are its other assignments to that customer.
+
+**Asserted by:** `mutual`. The netblock's registration names the network for the organization, and the organization's own name resolves into it.
 
 **Guards:**
 

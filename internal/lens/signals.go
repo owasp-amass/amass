@@ -140,6 +140,9 @@ func ownedSignal(id string) OwnershipSignal {
 }
 
 // OwnershipSignal is one kind of ownership evidence and why it counts.
+// AssertedBy is who is speaking when the evidence is found (one of the
+// AssertedBy values) and AssertedReason why that is who; the ownership,
+// related-domain and infrastructure catalogs require both.
 type OwnershipSignal struct {
 	ID       string  `json:"id"`
 	Title    string  `json:"title"`
@@ -155,6 +158,8 @@ type OwnershipSignal struct {
 	Rationale          string       `json:"rationale"`
 	Guards             []string     `json:"guards"`
 	CounterIndications []string     `json:"counter_indications"`
+	AssertedBy         string       `json:"asserted_by,omitempty"`
+	AssertedReason     string       `json:"asserted_reason,omitempty"`
 }
 
 type signalCatalog struct {
@@ -223,6 +228,9 @@ func validateSignals(signals []OwnershipSignal) error {
 			}
 		}
 		if err := validHub(s, hubMatchers[s.Matcher]); err != nil {
+			return err
+		}
+		if err := validAssertedBy(s); err != nil {
 			return err
 		}
 
@@ -295,15 +303,17 @@ func SignalsMarkdown() string {
 	b.WriteString("- Weights rank candidates; they are not probabilities. Once enough proposals have been reviewed, " +
 		"`amass ai train -kind ownership` learns the weights from those decisions and the trained model decides " +
 		"instead.\n\n")
-	b.WriteString("| Signal | Strength | Kind | Weight |\n| --- | --- | --- | --- |\n")
+	b.WriteString("| Signal | Strength | Kind | Weight | Asserted by |\n| --- | --- | --- | --- | --- |\n")
 	for _, s := range c.Signals {
 		strength := s.Strength
 		if s.Tiebreaker {
 			strength += " (tiebreaker)"
 		}
 
-		fmt.Fprintf(&b, "| [%s](#%s) | %s | %s | %.2f |\n", s.Title, s.ID, strength, s.Kind, s.Weight)
+		fmt.Fprintf(&b, "| [%s](#%s) | %s | %s | %.2f | %s |\n", s.Title, s.ID, strength, s.Kind, s.Weight,
+			s.AssertedBy)
 	}
+	writeAssertedBySection(&b)
 	for _, s := range c.Signals {
 		fmt.Fprintf(&b, "\n<a id=\"%s\"></a>\n## %s\n\n", s.ID, s.Title)
 		tie := ""
@@ -313,6 +323,7 @@ func SignalsMarkdown() string {
 
 		fmt.Fprintf(&b, "`%s`: %s %s signal, weight %.2f.%s\n\n", s.ID, s.Strength, s.Kind, s.Weight, tie)
 		fmt.Fprintf(&b, "**Finds:** %s\n\n**Why it counts:** %s\n", s.Finds, s.Rationale)
+		writeAssertedBy(&b, s)
 		writeList(&b, "Guards", s.Guards)
 		writeList(&b, "Can still mislead when", s.CounterIndications)
 		writeHub(&b, s.Params.Hub)
@@ -369,6 +380,7 @@ func SignalsText() string {
 
 		fmt.Fprintf(&b, "%s (%s): %s %s signal, weight %.2f%s\n", s.Title, s.ID, s.Strength, s.Kind, s.Weight, tie)
 		fmt.Fprintf(&b, "  Finds: %s\n  Why it counts: %s\n", s.Finds, s.Rationale)
+		writeAssertedByText(&b, s)
 		for _, g := range s.Guards {
 			fmt.Fprintf(&b, "  Guard: %s\n", g)
 		}

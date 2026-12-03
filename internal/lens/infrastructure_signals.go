@@ -96,6 +96,9 @@ func validateInfrastructureSignals(signals []OwnershipSignal) error {
 		case len(s.Guards) == 0 || len(s.CounterIndications) == 0:
 			return fmt.Errorf("signal %s: guards and counter_indications are required", s.ID)
 		}
+		if err := validAssertedBy(s); err != nil {
+			return err
+		}
 
 		seen[s.ID] = true
 	}
@@ -166,15 +169,18 @@ func InfrastructureSignalsMarkdown() string {
 		"organizations excluded and a name match never sufficient on its own; a strong signal (an RIR registration " +
 		"naming the organization) may widen scope, while a supporting signal alone (a prefix merely announced by the " +
 		"organization's AS) needs review.\n\n")
-	b.WriteString("| Signal | Strength | Kind | Weight |\n| --- | --- | --- | --- |\n")
+	b.WriteString("| Signal | Strength | Kind | Weight | Asserted by |\n| --- | --- | --- | --- | --- |\n")
 	for _, s := range c.Signals {
-		fmt.Fprintf(&b, "| [%s](#%s) | %s | %s | %.2f |\n", s.Title, s.ID, s.Strength, s.Kind, s.Weight)
+		fmt.Fprintf(&b, "| [%s](#%s) | %s | %s | %.2f | %s |\n", s.Title, s.ID, s.Strength, s.Kind, s.Weight,
+			s.AssertedBy)
 	}
+	writeAssertedBySection(&b)
 	for _, s := range c.Signals {
 		fmt.Fprintf(&b, "\n<a id=\"%s\"></a>\n## %s\n\n", s.ID, s.Title)
 		fmt.Fprintf(&b, "`%s`: %s %s signal, weight %.2f (confidence %d).\n\n", s.ID, s.Strength, s.Kind, s.Weight,
 			InfrastructureConfidence(s.ID))
 		fmt.Fprintf(&b, "**Finds:** %s\n\n**Why it counts:** %s\n", s.Finds, s.Rationale)
+		writeAssertedBy(&b, s)
 		writeList(&b, "Guards", s.Guards)
 		writeList(&b, "Can still mislead when", s.CounterIndications)
 	}
@@ -193,6 +199,7 @@ func InfrastructureSignalsText() string {
 		fmt.Fprintf(&b, "%s (%s): %s %s signal, weight %.2f (confidence %d)\n", s.Title, s.ID, s.Strength, s.Kind,
 			s.Weight, InfrastructureConfidence(s.ID))
 		fmt.Fprintf(&b, "  Finds: %s\n  Why it counts: %s\n", s.Finds, s.Rationale)
+		writeAssertedByText(&b, s)
 		for _, g := range s.Guards {
 			fmt.Fprintf(&b, "  Guard: %s\n", g)
 		}
