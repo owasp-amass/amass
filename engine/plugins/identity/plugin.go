@@ -161,22 +161,34 @@ func (p *identity) check(e *et.Event) error {
 	if support.AssetMonitoredWithinTTL(e.Session, e.Entity, p.source, since) {
 		return nil
 	}
-	support.MarkAssetMonitored(e.Session, e.Entity, p.source)
 
 	switch {
 	case p.kind == kindMicrosoft:
-		p.microsoft(e, host)
+		if !p.microsoft(e, host) {
+			// not marked as asked: Microsoft is asked about the domain again
+			return nil
+		}
 	case p.asked.take(e.Session.ID().String(), apex):
 		p.discover(e, host)
 	}
+	support.MarkAssetMonitored(e.Session, e.Entity, p.source)
 	return nil
 }
 
 // microsoft resolves the domain's Entra tenant, its namespace, brand name
-// and federation server.
-func (p *identity) microsoft(e *et.Event, host string) {
-	tenant := p.entraTenant(e, e.Entity, host)
-	r := p.userRealm(e, host)
+// and federation server. It reports whether Microsoft answered both
+// lookups; one that did not is logged with the reason, and what the other
+// answered is still stored.
+func (p *identity) microsoft(e *et.Event, host string) bool {
+	plugin := slog.Group("plugin", "name", p.name, "handler", p.name+"-Handler")
+	tenant, terr := p.entraTenant(e, e.Entity, host)
+	if terr != nil {
+		e.Session.Log().Info("Entra tenant lookup failed", "domain", host, "error", terr.Error(), plugin)
+	}
+	r, rerr := p.userRealm(e, host)
+	if rerr != nil {
+		e.Session.Log().Info("sign-in realm lookup failed", "domain", host, "error", rerr.Error(), plugin)
+	}
 	if r.namespace != "" {
 		owner := e.Entity
 		if tenant != nil {
@@ -192,17 +204,23 @@ func (p *identity) microsoft(e *et.Event, host string) {
 	if r.authHost != "" {
 		p.signsInAt(e, e.Entity, r.authHost)
 	}
+	return terr == nil && rerr == nil
 }
 
 var guidInIssuer = regexp.MustCompile(`(?i)"issuer"\s*:\s*"[^"]*?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})`)
 
 // entraTenant fetches the domain's Entra OIDC metadata and, when the issuer
 // carries a tenant GUID, records it as an Identifier the domain's identity
-// tenant points at. Returns the Identifier entity, or nil.
-func (p *identity) entraTenant(e *et.Event, apex *dbt.Entity, host string) *dbt.Entity {
-	guid := tenantID(p.get(e, "https://login.microsoftonline.com/"+host+"/.well-known/openid-configuration"))
+// tenant points at. Returns the Identifier entity, or nil for a domain with
+// no tenant, and an error when Microsoft did not answer (ask).
+func (p *identity) entraTenant(e *et.Event, apex *dbt.Entity, host string) (*dbt.Entity, error) {
+	body, err := p.ask(e, "https://login.microsoftonline.com/"+host+"/.well-known/openid-configuration")
+	if err != nil {
+		return nil, err
+	}
+	guid := tenantID(body)
 	if guid == "" {
-		return nil
+		return nil, nil
 	}
 
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 10*time.Second)
@@ -211,11 +229,11 @@ func (p *identity) entraTenant(e *et.Event, apex *dbt.Entity, host string) *dbt.
 		UniqueID: oamgen.AzureTenantID + ":" + guid, ID: guid, Type: oamgen.AzureTenantID,
 	}, p.source)
 	if ident == nil {
-		return nil
+		return nil, nil
 	}
 	e.Session.Log().Info("Entra tenant resolved", "domain", host, "tenant", guid,
 		slog.Group("plugin", "name", p.name, "handler", p.name+"-Handler"))
-	return ident
+	return ident, nil
 }
 
 // tenantID returns the Entra tenant GUID in the issuer of an OpenID
@@ -245,8 +263,9 @@ type realm struct {
 // an upstream IdP), and for a federated tenant its brand name and sign-in
 // host. A synthetic admin@ probe user is used; the probe hits Microsoft,
 // never the target.
-func (p *identity) userRealm(e *et.Event, host string) realm {
-	return parseRealm(p.get(e, "https://login.microsoftonline.com/getuserrealm.srf?login=admin@"+host+"&xml=1"))
+func (p *identity) userRealm(e *et.Event, host string) (realm, error) {
+	body, err := p.ask(e, "https://login.microsoftonline.com/getuserrealm.srf?login=admin@"+host+"&xml=1")
+	return parseRealm(body), err
 }
 
 // parseRealm reads a getuserrealm.srf answer. The brand name and sign-in host

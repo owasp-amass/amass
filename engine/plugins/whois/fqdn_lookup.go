@@ -56,7 +56,7 @@ func (r *fqdnLookup) check(e *et.Event) error {
 	src := r.plugin.source
 	var record *whoisparser.WhoisInfo
 	if support.AssetMonitoredWithinTTL(e.Session, e.Entity, src, since) {
-		asset = r.lookup(e, fqdn.Name, since)
+		asset = r.lookup(e, e.Entity, since)
 	} else {
 		asset, record = r.query(e, fqdn.Name, e.Entity, src)
 		support.MarkAssetMonitored(e.Session, e.Entity, src)
@@ -68,24 +68,31 @@ func (r *fqdnLookup) check(e *et.Event) error {
 	return nil
 }
 
-func (r *fqdnLookup) lookup(e *et.Event, name string, since time.Time) *dbt.Entity {
+// lookup returns the registration record a WHOIS answer gave for the name
+// within the TTL, so that a later session reads what an earlier one
+// stored: the record that the name's registration edge, tagged with the
+// plugin's source, leads to. It used to ask for the record's own source
+// tag, which storing a record never set, so within the TTL no record was
+// found: the registration, and the registrant organization with it, never
+// reached a session after the first.
+func (r *fqdnLookup) lookup(e *et.Event, fent *dbt.Entity, since time.Time) *dbt.Entity {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
 	defer cancel()
 
-	ents, err := e.Session.DB().FindEntitiesByContent(ctx, oam.DomainRecord, since, 1, dbt.ContentFilters{
-		"domain": name,
-	})
-	if err != nil || len(ents) != 1 {
+	edges, err := e.Session.DB().OutgoingEdges(ctx, fent, since, "registration")
+	if err != nil {
 		return nil
 	}
-	dr := ents[0]
-
-	if tags, err := e.Session.DB().FindEntityTags(ctx, dr,
-		since, r.plugin.source.Name); err == nil && len(tags) > 0 {
-		for _, tag := range tags {
-			if tag.Property.PropertyType() == oam.SourceProperty {
-				return dr
-			}
+	for _, edge := range edges {
+		if edge.ToEntity == nil || !support.Sourced(ctx, e.Session, edge, since, r.plugin.source) {
+			continue
+		}
+		dr, err := e.Session.DB().FindEntityById(ctx, edge.ToEntity.ID)
+		if err != nil || dr == nil {
+			continue
+		}
+		if _, ok := dr.Asset.(*oamreg.DomainRecord); ok {
+			return dr
 		}
 	}
 	return nil
@@ -170,6 +177,7 @@ func (r *fqdnLookup) store(e *et.Event, resp string, fent *dbt.Entity, src *et.S
 
 	autasset, err := e.Session.DB().CreateAsset(ctx, dr)
 	if err == nil && autasset != nil {
+		support.AddSource(ctx, e.Session, autasset, src)
 		if _, err := support.Relate(ctx, e.Session, fent, &general.SimpleRelation{Name: "registration"}, autasset, src); err == nil {
 			msg := fmt.Sprintf("successfully acquired the WHOIS record for %s", fqdn.Name)
 			e.Session.Log().Info(msg, slog.Group("plugin", "name", r.plugin.name, "handler", r.name))

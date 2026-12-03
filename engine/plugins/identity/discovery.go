@@ -9,6 +9,8 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -184,15 +186,32 @@ func (p *identity) signingCerts(e *et.Event, idpEnt *dbt.Entity, idp string) {
 
 // get returns the body of a successful GET of u, or "".
 func (p *identity) get(e *et.Event, u string) string {
+	body, _ := p.ask(e, u)
+	return body
+}
+
+// ask is get that also says when the source did not answer: the request
+// failed, or the source refused it or failed itself (429, or a 5xx
+// status), and it is worth asking again later. Any other status is an
+// answer: Microsoft answers 400 for a domain with no tenant, which has no
+// body to read and is not an error.
+func (p *identity) ask(e *et.Event, u string) (string, error) {
 	_ = support.WaitLimit(e.Session.Ctx(), p.rlimit)
 
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 15*time.Second)
 	defer cancel()
 	resp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().General, &amasshttp.Request{URL: u})
-	if err != nil || resp == nil || resp.StatusCode != http.StatusOK {
-		return ""
+	switch {
+	case err != nil:
+		return "", err
+	case resp == nil:
+		return "", errors.New("no answer")
+	case resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= http.StatusInternalServerError:
+		return "", fmt.Errorf("status %d", resp.StatusCode)
+	case resp.StatusCode != http.StatusOK:
+		return "", nil
 	}
-	return resp.Body
+	return resp.Body, nil
 }
 
 // issuerHost returns the host of a discovery document's issuer, or "".

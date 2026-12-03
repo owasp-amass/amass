@@ -9,12 +9,28 @@ about the organization through the related-domains lens and asks the scope
 to admit the candidates with strong evidence. The signals and their weights
 are in [HORIZONTALS.md](HORIZONTALS.md).
 
-No run had added a domain this way. Four faults, each silent, kept it so:
+No run had added a domain this way. Five faults, each silent, kept it so:
 the collectors' lookups failed without a word and were marked as done, the
 certificates the certificate search did get were refused by the database,
 the expansion ran once for each organization before any collector had
-answered, and it said nothing of the candidates it did not add. This page
-describes what replaced them.
+answered, it said nothing of the candidates it did not add, and a run
+within a day of an earlier one never got the organization at all (below).
+This page describes what replaced them.
+
+## The organization has to reach the session
+
+The expansion starts from an organization in scope, and the organization
+comes from the target's registration: the WHOIS handler
+(`engine/plugins/whois/fqdn_lookup.go`) stores the record, the record's
+handler stores its contacts and their organization, and Horizontals admits
+the registrant. Within the TTL of a stored record a session reads it from
+the database instead of asking again (`lookup`). That read accepted only a
+record tagged with the handler's source, and storing a record never tagged
+it, so within the TTL (a day, by default) no record was read: the
+registration, the registrant organization and everything that follows from
+it were missing from every run after the first. `store` now tags the
+record, and `lookup` follows the name's `registration` edge that WHOIS
+sourced, so a record stored before the fix is read too.
 
 ## The collectors
 
@@ -30,6 +46,13 @@ transformation's TTL had passed.
 | `crt.sh-Organization` | the unexpired certificates whose subject organization is the organization's name | `organization certificate search answered` (`certificates`, `names`, `stored`) or `organization certificate search failed` (`error`) |
 | `Wikidata`, organization handler | the official websites of the entity named as the organization | `official website search answered` (`websites`) or `official website search failed` (`error`) |
 | `Wikidata`, domain handler | the entity whose official website is the domain | `organization identified from official website`, `official website lookup named no single organization` (`entities`) or `official website lookup failed` (`error`) |
+
+Microsoft-Identity asks Microsoft for a domain's tenant and its sign-in
+realm. A lookup Microsoft does not answer (the request fails, or the
+status is 429 or 5xx) is logged as `Entra tenant lookup failed` or
+`sign-in realm lookup failed` with the `error`, and the domain is not
+marked as asked, so it is asked about again. Any other status is an
+answer: Microsoft answers 400 for a domain with no tenant.
 
 Why each one had nothing to store:
 
@@ -100,7 +123,7 @@ and `infrastructure correlation` for netblocks and autonomous systems:
 | Line | When | Attributes |
 |:--|:--|:--|
 | `... evaluated` | after a run whose counts differ from the run before | `org`, `candidates`, `strong` (enough evidence to add), `added`, `in_scope` (strong and in scope already), `for_review` |
-| `... widened scope` | a candidate was added | the candidate, `org`, `confidence` |
+| `... widened scope` | a candidate was added | the candidate, `org`, `confidence`, `signals` |
 | `... did not add a candidate` | a candidate with strong evidence was not added | the candidate, `org`, `confidence`, `reason`: `declined in review`, or who decided and why, such as `evidence: confidence 70 is below the policy's 80` |
 | `... left a candidate for review` | a candidate has supporting evidence only | the candidate, `org`, `confidence`, `signals`, `recorded` |
 

@@ -97,7 +97,7 @@ func (h *horizPlugin) scoreRelatedDomains(sess et.Session, orgEnt *dbt.Entity, e
 		c.added++
 		sess.Log().Info("horizontal correlation widened scope",
 			"domain", d.Domain, "org", report.Org, "confidence", d.Confidence,
-			slog.Group("plugin", "name", h.name))
+			"signals", strings.Join(d.SignalIDs, ","), slog.Group("plugin", "name", h.name))
 		if _, ok := approved[id]; !ok {
 			h.recordExpansion(j, orgEnt.ID, report.Org, d, review.ProposalApplied, review.AutomaticReviewer, 0, nil)
 		}
@@ -432,7 +432,7 @@ func (h *horizPlugin) scoreRelatedInfrastructure(sess et.Session, orgEnt *dbt.En
 		c.added++
 		sess.Log().Info("infrastructure correlation widened scope",
 			"type", a.AssetType, "asset", a.Asset, "org", report.Org, "confidence", a.Confidence,
-			slog.Group("plugin", "name", h.name))
+			"signals", strings.Join(a.SignalIDs, ","), slog.Group("plugin", "name", h.name))
 		if _, ok := approved[id]; !ok {
 			h.recordInfraExpansion(j, orgEnt.ID, report.Org, a, review.ProposalApplied, review.AutomaticReviewer)
 		}
