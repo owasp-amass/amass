@@ -5,7 +5,9 @@
 package scrape
 
 import (
+	"bytes"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -72,7 +74,7 @@ func TestScrapePagesStopsWhenNothingIsNew(t *testing.T) {
 		"/4": body("late.example.com"),
 	})
 
-	got := scrapePages(&et.Event{Session: sess}, unlimited, 10, func(i int) string {
+	got := scrapePages(&et.Event{Session: sess}, unlimited, 10, nil, func(i int) string {
 		return fmt.Sprintf("%s/%d", srv.URL, i)
 	})
 	slices.Sort(got)
@@ -95,7 +97,7 @@ func TestScrapePagesStopsOnRefusal(t *testing.T) {
 			"/3": body("dev.example.com"),
 		})
 
-		got := scrapePages(&et.Event{Session: sess}, unlimited, 10, func(i int) string {
+		got := scrapePages(&et.Event{Session: sess}, unlimited, 10, nil, func(i int) string {
 			return fmt.Sprintf("%s/%d", srv.URL, i)
 		})
 		if strings.Join(got, ",") != "www.example.com" || hits.Load() != 2 {
@@ -114,7 +116,7 @@ func TestScrapePagesKeepsThePageLimit(t *testing.T) {
 
 	srv, hits := site(t, pages)
 
-	_ = scrapePages(&et.Event{Session: sess}, unlimited, 3, func(i int) string {
+	_ = scrapePages(&et.Event{Session: sess}, unlimited, 3, nil, func(i int) string {
 		return fmt.Sprintf("%s/%d", srv.URL, i)
 	})
 	if hits.Load() != 3 {
@@ -187,8 +189,10 @@ func TestIPVerseNetblocks(t *testing.T) {
 		},
 	})
 
+	var buf bytes.Buffer
 	sess, _ := session(t)
 	v := NewIPVerse().(*ipverse)
+	v.log = slog.New(slog.NewTextHandler(&buf, nil))
 	v.rlimit = unlimited
 	v.fmtstr = srv.URL + "/%d"
 	as := sess.Asset(t, &oamnet.AutonomousSystem{Number: 64496})
@@ -214,5 +218,40 @@ func TestIPVerseNetblocks(t *testing.T) {
 	}
 	if hits.Load() != 2 {
 		t.Errorf("the site was asked %d times, want twice: once refused, then once within the TTL", hits.Load())
+	}
+
+	// the session's summary line counts both requests and what the answer held
+	v.summary.FlushAll()
+	if out := buf.String(); !strings.Contains(out, `msg="autonomous system prefixes fetched"`) ||
+		!strings.Contains(out, "answered=1 not_served=1 netblocks=2") {
+		t.Errorf("summary: %s", out)
+	}
+}
+
+// A session's searches of a site are summed up in one line: how many gave
+// names in scope, gave none or were not served, with the pages served and
+// the names found.
+func TestSearchSummary(t *testing.T) {
+	srv, _ := site(t, map[string]func(http.ResponseWriter){
+		"/names/1": body("api.example.com www.example.com other.org"),
+		"/names/2": body("api.example.com"),
+		"/quiet/1": body("nothing to see"),
+	})
+
+	var buf bytes.Buffer
+	log := slog.New(slog.NewTextHandler(&buf, nil))
+	sum := newSearchSummary(&log)
+
+	sess, _ := session(t)
+	for _, search := range []string{"names", "quiet", "refused"} {
+		_ = scrapePages(&et.Event{Session: sess}, unlimited, 5, sum, func(i int) string {
+			return fmt.Sprintf("%s/%s/%d", srv.URL, search, i)
+		})
+	}
+
+	sum.FlushAll()
+	if out := buf.String(); !strings.Contains(out, `msg="searches scraped"`) ||
+		!strings.Contains(out, "with_names=1 no_names=1 not_served=1 pages=3 names=2") {
+		t.Errorf("summary: %s", out)
 	}
 }

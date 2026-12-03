@@ -19,17 +19,18 @@ import (
 )
 
 type bing struct {
-	name   string
-	fmtstr string
-	log    *slog.Logger
-	rlimit *rate.Limiter
-	source *et.Source
+	name    string
+	fmtstr  string
+	log     *slog.Logger
+	rlimit  *rate.Limiter
+	source  *et.Source
+	summary *support.Tallies
 }
 
 func NewBing() et.Plugin {
 	limit := rate.Every(2 * time.Second)
 
-	return &bing{
+	b := &bing{
 		name:   "Bing",
 		fmtstr: "https://www.ask.com/web?o=0&l=dir&qo=pagination&page=%d&q=site:%s -www.%s",
 		rlimit: rate.NewLimiter(limit, 1),
@@ -38,6 +39,8 @@ func NewBing() et.Plugin {
 			Confidence: 60,
 		},
 	}
+	b.summary = newSearchSummary(&b.log)
+	return b
 }
 
 func (b *bing) Name() string {
@@ -65,6 +68,7 @@ func (b *bing) Start(r et.Registry) error {
 }
 
 func (b *bing) Stop() {
+	b.summary.FlushAll()
 	b.log.Info("Plugin stopped")
 }
 
@@ -96,7 +100,7 @@ func (b *bing) check(e *et.Event) error {
 }
 
 func (b *bing) query(e *et.Event, name string) []*dbt.Entity {
-	return b.store(e, scrapePages(e, b.rlimit, 9, func(i int) string {
+	return b.store(e, scrapePages(e, b.rlimit, 9, b.summary, func(i int) string {
 		return fmt.Sprintf(b.fmtstr, i, name, name)
 	}))
 }

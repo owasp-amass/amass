@@ -19,17 +19,18 @@ import (
 )
 
 type siteDossier struct {
-	name   string
-	fmtstr string
-	log    *slog.Logger
-	rlimit *rate.Limiter
-	source *et.Source
+	name    string
+	fmtstr  string
+	log     *slog.Logger
+	rlimit  *rate.Limiter
+	source  *et.Source
+	summary *support.Tallies
 }
 
 func NewSiteDossier() et.Plugin {
 	limit := rate.Every(4 * time.Second)
 
-	return &siteDossier{
+	sd := &siteDossier{
 		name:   "SiteDossier",
 		fmtstr: "http://www.sitedossier.com/parentdomain/%s/%d",
 		rlimit: rate.NewLimiter(limit, 1),
@@ -38,6 +39,8 @@ func NewSiteDossier() et.Plugin {
 			Confidence: 60,
 		},
 	}
+	sd.summary = newSearchSummary(&sd.log)
+	return sd
 }
 
 func (sd *siteDossier) Name() string {
@@ -65,6 +68,7 @@ func (sd *siteDossier) Start(r et.Registry) error {
 }
 
 func (sd *siteDossier) Stop() {
+	sd.summary.FlushAll()
 	sd.log.Info("Plugin stopped")
 }
 
@@ -96,7 +100,7 @@ func (sd *siteDossier) check(e *et.Event) error {
 }
 
 func (sd *siteDossier) query(e *et.Event, name string) []*dbt.Entity {
-	return sd.store(e, scrapePages(e, sd.rlimit, 19, func(i int) string {
+	return sd.store(e, scrapePages(e, sd.rlimit, 19, sd.summary, func(i int) string {
 		return fmt.Sprintf(sd.fmtstr, name, i)
 	}))
 }

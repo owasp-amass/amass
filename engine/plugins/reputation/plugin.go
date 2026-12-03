@@ -48,12 +48,25 @@ type feed struct {
 	ranger cidranger.Ranger
 }
 
+// What came of checking an address or a netblock against a publisher's
+// lists, counted for the session's summary line.
+const (
+	checkedAddress  = iota // addresses checked
+	checkedNetblock        // netblocks checked
+	checkedListed          // of those checked, the ones on a list
+	checkedNoList          // checks made with none of the lists to be had
+)
+
+// checkedKeys name each count in the summary line.
+var checkedKeys = []string{"addresses", "netblocks", "listed", "no_list"}
+
 type reputation struct {
 	name    string
 	log     *slog.Logger
 	source  *et.Source
 	catalog semantics.ReputationFeeds
 	dir     string
+	summary *support.Tallies
 
 	mu    sync.Mutex
 	feeds []*feed
@@ -76,13 +89,17 @@ func Plugins() []func() et.Plugin {
 func newPublisher(name string) *reputation {
 	c := semantics.ReputationFeedCatalog()
 	dir := filepath.Join(os.TempDir(), "amass-reputation")
-	return &reputation{
+	r := &reputation{
 		name:    name,
 		source:  &et.Source{Name: name, Confidence: 80},
 		catalog: c,
 		dir:     dir,
 		feeds:   newFeeds(c, name, dir),
 	}
+	// a session's summary is logged when it ends, so a run shows that the
+	// lists were checked and how much was on them
+	r.summary = support.NewCountTallies("reputation lists checked", checkedKeys, &r.log)
+	return r
 }
 
 // newFeeds are a publisher's feeds in the catalog, each kept in its own file
@@ -126,7 +143,10 @@ func (r *reputation) Start(reg et.Registry) error {
 	return nil
 }
 
-func (r *reputation) Stop() { r.log.Info("Plugin stopped") }
+func (r *reputation) Stop() {
+	r.summary.FlushAll()
+	r.log.Info("Plugin stopped")
+}
 
 func (r *reputation) checkAddress(e *et.Event) error {
 	ip, ok := e.Entity.Asset.(*oamnet.IPAddress)
@@ -134,7 +154,7 @@ func (r *reputation) checkAddress(e *et.Event) error {
 		return nil
 	}
 	addr := net.IP(ip.Address.AsSlice())
-	r.record(e, func(rg cidranger.Ranger) bool {
+	r.record(e, checkedAddress, func(rg cidranger.Ranger) bool {
 		in, err := rg.Contains(addr)
 		return err == nil && in
 	})
@@ -151,7 +171,7 @@ func (r *reputation) checkNetblock(e *et.Event) error {
 		return nil
 	}
 	// listed when a listed range holds the netblock or lies inside it
-	r.record(e, func(rg cidranger.Ranger) bool {
+	r.record(e, checkedNetblock, func(rg cidranger.Ranger) bool {
 		if holders, err := rg.ContainingNetworks(block.IP); err == nil {
 			for _, h := range holders {
 				if n := h.Network(); covers(&n, block) {
@@ -173,17 +193,28 @@ func covers(outer, inner *net.IPNet) bool {
 }
 
 // record adds the reputation_listing property of every feed whose ranges
-// listed says hold the event's asset.
-func (r *reputation) record(e *et.Event, listed func(cidranger.Ranger) bool) {
+// listed says hold the event's asset, and counts the check as one of kind
+// (checkedAddress or checkedNetblock).
+func (r *reputation) record(e *et.Event, kind int, listed func(cidranger.Ranger) bool) {
+	feeds := r.ready(e)
+	if len(feeds) == 0 {
+		r.summary.Record(e.Session, checkedNoList)
+		return
+	}
+	r.summary.Record(e.Session, kind)
+
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 10*time.Second)
 	defer cancel()
 
 	done := map[string]bool{}
-	for _, f := range r.ready(e) {
+	for _, f := range feeds {
 		if !done[f.Name] && listed(f.ranger) {
 			done[f.Name] = true
 			support.AddProperty(ctx, e.Session, e.Entity, PropListing, f.Name)
 		}
+	}
+	if len(done) > 0 {
+		r.summary.Record(e.Session, checkedListed)
 	}
 }
 

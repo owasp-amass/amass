@@ -20,15 +20,26 @@ import (
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 )
 
+// What altering a name gave, counted for the session's summary line.
+const (
+	altNames     = iota // names that guesses were made from
+	altNoGuesses        // names the settings gave no guess for
+	altGuesses          // guessed names stored and sent to be resolved
+)
+
+// altKeys name each count in the summary line.
+var altKeys = []string{"names", "no_guesses", "guesses"}
+
 type alts struct {
-	name   string
-	log    *slog.Logger
-	chars  string
-	source *et.Source
+	name    string
+	log     *slog.Logger
+	chars   string
+	source  *et.Source
+	summary *support.Tallies
 }
 
 func NewFQDNAlterations() et.Plugin {
-	return &alts{
+	d := &alts{
 		name:  "FQDN-Alterations",
 		chars: "abcdefghijklmnopqrstuvwxyz0123456789-",
 		source: &et.Source{
@@ -36,6 +47,10 @@ func NewFQDNAlterations() et.Plugin {
 			Confidence: 0,
 		},
 	}
+	// a session's summary is logged when it ends, so a run shows whether
+	// names were altered and how many guesses that made
+	d.summary = support.NewCountTallies("names altered", altKeys, &d.log)
+	return d
 }
 
 func (d *alts) Name() string {
@@ -62,6 +77,7 @@ func (d *alts) Start(r et.Registry) error {
 }
 
 func (d *alts) Stop() {
+	d.summary.FlushAll()
 	d.log.Info("Plugin stopped")
 }
 
@@ -132,10 +148,15 @@ func (d *alts) check(e *et.Event) error {
 		}
 	}
 
-	if len(assets) > 0 {
-		d.process(e, assets)
-		support.MarkAssetMonitored(e.Session, e.Entity, d.source)
+	if len(assets) == 0 {
+		d.summary.Record(e.Session, altNoGuesses)
+		return nil
 	}
+
+	d.summary.Record(e.Session, altNames)
+	d.summary.Add(e.Session, altGuesses, len(assets))
+	d.process(e, assets)
+	support.MarkAssetMonitored(e.Session, e.Entity, d.source)
 	return nil
 }
 

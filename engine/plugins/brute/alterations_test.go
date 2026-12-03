@@ -5,10 +5,17 @@
 package brute
 
 import (
+	"bytes"
+	"log/slog"
 	"slices"
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
+	"github.com/owasp-amass/amass/v5/engine/plugins/support"
+	et "github.com/owasp-amass/amass/v5/engine/types"
+	oamdns "github.com/owasp-amass/open-asset-model/dns"
 )
 
 func sorted(s []string) string {
@@ -117,5 +124,37 @@ func TestFlipWordsAndAffixes(t *testing.T) {
 	}
 	if got := len(appendNumbers("api.example.com")); got != 20 {
 		t.Errorf("appendNumbers gave %d guesses, want 20", got)
+	}
+}
+
+// A session's summary line counts the names that were altered and the
+// guesses made from them: a number appended to a name gives two guesses for
+// each digit.
+func TestAlterationsSummary(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	sess.TTL(60)
+	sess.Scope().AddDomain("example.com")
+	cfg := sess.Config()
+	cfg.BruteForcing, cfg.Alterations, cfg.AddNumbers = true, true, true
+	cfg.FlipWords, cfg.FlipNumbers, cfg.AddWords, cfg.EditDistance = false, false, false, 0
+
+	var buf bytes.Buffer
+	d := NewFQDNAlterations().(*alts)
+	d.log = slog.New(slog.NewTextHandler(&buf, nil))
+
+	disp := &plugintest.Dispatcher{}
+	name := sess.Asset(t, &oamdns.FQDN{Name: "www.example.com"})
+	if err := d.check(&et.Event{Name: "www.example.com", Entity: name, Session: sess, Dispatcher: disp,
+		Meta: &support.FQDNMeta{SLDInScope: true}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(disp.Names()); got != 20 {
+		t.Errorf("%d guesses were dispatched, want 20", got)
+	}
+
+	d.summary.FlushAll()
+	if out := buf.String(); !strings.Contains(out, `msg="names altered"`) ||
+		!strings.Contains(out, "names=1 guesses=20") {
+		t.Errorf("summary: %s", out)
 	}
 }

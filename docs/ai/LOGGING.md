@@ -78,14 +78,23 @@ session ends, or when the plugin stops. A plugin gives the number of
 outcomes and a function that turns a session's counts into a message and
 attributes (`support.CountAttrs` names the counts that are not zero). The
 message is constant; the values are attributes.
+`support.NewCountTallies(msg, keys, &plugin.log)` is the short form for a
+line that is a constant message and its counts. `Record` counts that a step
+was taken and `Add` counts what it gave (pages, names, netblocks). A
+session a plugin did nothing in gets no line from it.
 
 | Plugin | Line | Counts |
 |:--|:--|:--|
 | HTTP probes | `HTTP probes` | `pages`, `redirects`, `no_answer`, `internal_address`, `not_stored`, one for each port probed |
 | SSH probes | `SSH host keys recorded for N of M probed addresses` | `recorded`, `no_answer`, `not_ssh`, `no_host_key`, `store_failed`, `already_probed`, `reserved`, `passive` |
+| Each reputation publisher | `reputation lists checked` | `addresses` and `netblocks` checked, `listed` (of those, on a list), `no_list` (checks made with none of the publisher's lists to be had) |
+| FQDN alterations | `names altered` | `names` guesses were made from, `no_guesses` (names the settings gave none for), `guesses` stored and sent to be resolved |
+| Each search scraper (Bing, DNSHistory, DuckDuckGo, RapidDNS, SiteDossier) | `searches scraped` | searches `with_names` in scope, with `no_names`, `not_served` (the first page was refused or failed), `pages` served, `names` in scope found |
+| GitHub-IPVerse | `autonomous system prefixes fetched` | `answered`, `not_served`, `netblocks` read |
+| PeeringDB | `autonomous systems looked up` | `operators` stored, `not_listed`, `no_answer`, `no_operator` (the network's organization could not be read or stored), `other_networks` of the operators stored |
 
-Still without a line of their own: the reputation, brute forcing, scraping
-and PeeringDB plugins.
+The plugin's name is in the line's `plugin` group, so one message serves
+every plugin of a kind.
 
 ## Horizontal discovery
 

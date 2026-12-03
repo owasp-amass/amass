@@ -19,17 +19,18 @@ import (
 )
 
 type rapidDNS struct {
-	name   string
-	fmtstr string
-	log    *slog.Logger
-	rlimit *rate.Limiter
-	source *et.Source
+	name    string
+	fmtstr  string
+	log     *slog.Logger
+	rlimit  *rate.Limiter
+	source  *et.Source
+	summary *support.Tallies
 }
 
 func NewRapidDNS() et.Plugin {
 	limit := rate.Every(5 * time.Second)
 
-	return &rapidDNS{
+	rd := &rapidDNS{
 		name:   "RapidDNS",
 		fmtstr: "https://rapiddns.io/subdomain/%s?full=1",
 		rlimit: rate.NewLimiter(limit, 1),
@@ -38,6 +39,8 @@ func NewRapidDNS() et.Plugin {
 			Confidence: 70,
 		},
 	}
+	rd.summary = newSearchSummary(&rd.log)
+	return rd
 }
 
 func (rd *rapidDNS) Name() string {
@@ -65,6 +68,7 @@ func (rd *rapidDNS) Start(r et.Registry) error {
 }
 
 func (rd *rapidDNS) Stop() {
+	rd.summary.FlushAll()
 	rd.log.Info("Plugin stopped")
 }
 
@@ -96,7 +100,7 @@ func (rd *rapidDNS) check(e *et.Event) error {
 }
 
 func (rd *rapidDNS) query(e *et.Event, name string) []*dbt.Entity {
-	return rd.store(e, scrapePages(e, rd.rlimit, 1, func(_ int) string {
+	return rd.store(e, scrapePages(e, rd.rlimit, 1, rd.summary, func(_ int) string {
 		return fmt.Sprintf(rd.fmtstr, name)
 	}))
 }

@@ -19,17 +19,18 @@ import (
 )
 
 type ipverse struct {
-	name   string
-	fmtstr string
-	log    *slog.Logger
-	rlimit *rate.Limiter
-	source *et.Source
+	name    string
+	fmtstr  string
+	log     *slog.Logger
+	rlimit  *rate.Limiter
+	source  *et.Source
+	summary *support.Tallies
 }
 
 func NewIPVerse() et.Plugin {
 	limit := rate.Every(2 * time.Second)
 
-	return &ipverse{
+	v := &ipverse{
 		name:   "GitHub-IPVerse",
 		fmtstr: "https://raw.githubusercontent.com/ipverse/asn-ip/master/as/%d/aggregated.json",
 		rlimit: rate.NewLimiter(limit, 1),
@@ -38,6 +39,8 @@ func NewIPVerse() et.Plugin {
 			Confidence: 90,
 		},
 	}
+	v.summary = newPrefixSummary(&v.log)
+	return v
 }
 
 func (v *ipverse) Name() string {
@@ -65,6 +68,7 @@ func (v *ipverse) Start(r et.Registry) error {
 }
 
 func (v *ipverse) Stop() {
+	v.summary.FlushAll()
 	v.log.Info("Plugin stopped")
 }
 
@@ -85,10 +89,13 @@ func (v *ipverse) check(e *et.Event) error {
 
 	rec := v.query(e.Session, as.Number)
 	if rec == nil {
+		v.summary.Record(e.Session, prefixesNotServed)
 		return nil
 	}
 
 	support.MarkAssetMonitored(e.Session, e.Entity, v.source)
+	v.summary.Record(e.Session, prefixesAnswered)
+	v.summary.Add(e.Session, prefixesNetblocks, len(rec.CIDRs.IPv4)+len(rec.CIDRs.IPv6))
 	for _, cidr := range append(rec.CIDRs.IPv4, rec.CIDRs.IPv6...) {
 		_ = support.AddNetblock(e.Session, cidr, as.Number, v.source)
 	}

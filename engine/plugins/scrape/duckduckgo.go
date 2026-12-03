@@ -19,17 +19,18 @@ import (
 )
 
 type duckDuckGo struct {
-	name   string
-	fmtstr string
-	log    *slog.Logger
-	rlimit *rate.Limiter
-	source *et.Source
+	name    string
+	fmtstr  string
+	log     *slog.Logger
+	rlimit  *rate.Limiter
+	source  *et.Source
+	summary *support.Tallies
 }
 
 func NewDuckDuckGo() et.Plugin {
 	limit := rate.Every(2 * time.Second)
 
-	return &duckDuckGo{
+	d := &duckDuckGo{
 		name:   "DuckDuckGo",
 		fmtstr: "https://html.duckduckgo.com/html/?q=site:%s -site:www.%s",
 		rlimit: rate.NewLimiter(limit, 1),
@@ -38,6 +39,8 @@ func NewDuckDuckGo() et.Plugin {
 			Confidence: 60,
 		},
 	}
+	d.summary = newSearchSummary(&d.log)
+	return d
 }
 
 func (d *duckDuckGo) Name() string {
@@ -65,6 +68,7 @@ func (d *duckDuckGo) Start(r et.Registry) error {
 }
 
 func (d *duckDuckGo) Stop() {
+	d.summary.FlushAll()
 	d.log.Info("Plugin stopped")
 }
 
@@ -96,7 +100,7 @@ func (d *duckDuckGo) check(e *et.Event) error {
 }
 
 func (d *duckDuckGo) query(e *et.Event, name string) []*dbt.Entity {
-	return d.store(e, scrapePages(e, d.rlimit, 1, func(_ int) string {
+	return d.store(e, scrapePages(e, d.rlimit, 1, d.summary, func(_ int) string {
 		return fmt.Sprintf(d.fmtstr, name, name)
 	}))
 }

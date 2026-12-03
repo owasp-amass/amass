@@ -5,6 +5,7 @@
 package peeringdb
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"log/slog"
@@ -72,9 +73,10 @@ func TestCheckStoresTheOperator(t *testing.T) {
 	web.Reply("GET www.peeringdb.com/api/org/2", http.StatusOK, `{"data":[{"id":2,"name":"Utica Products",`+
 		`"website":"https://www.utica-products.example","country":"US"}],"meta":{}}`)
 
+	var buf bytes.Buffer
 	p := NewPeeringDB().(*peeringDB)
 	p.rlimit = rate.NewLimiter(rate.Inf, 1)
-	p.log = slog.New(slog.NewTextHandler(io.Discard, nil))
+	p.log = slog.New(slog.NewTextHandler(&buf, nil))
 
 	as := sess.Asset(t, &oamnet.AutonomousSystem{Number: 64500})
 	d := &plugintest.Dispatcher{}
@@ -118,6 +120,18 @@ func TestCheckStoresTheOperator(t *testing.T) {
 	}
 	if len(web.Requests()) != before {
 		t.Errorf("asked again within the TTL: %v", web.Requests()[before:])
+	}
+
+	// an autonomous system PeeringDB has no network for, and the session's
+	// summary line
+	other := sess.Asset(t, &oamnet.AutonomousSystem{Number: 64510})
+	if err := p.check(&et.Event{Entity: other, Session: sess, Dispatcher: d}); err != nil {
+		t.Fatal(err)
+	}
+	p.summary.FlushAll()
+	if out := buf.String(); !strings.Contains(out, `msg="autonomous systems looked up"`) ||
+		!strings.Contains(out, "operators=1 not_listed=1 other_networks=1") {
+		t.Errorf("summary: %s", out)
 	}
 }
 

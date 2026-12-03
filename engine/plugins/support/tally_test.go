@@ -48,12 +48,12 @@ func TestTalliesPerSession(t *testing.T) {
 	defer openCancel()
 
 	a, b := uuid.New(), uuid.New()
-	tallies.record(a, ended, 0)
-	tallies.record(a, ended, 1)
-	tallies.record(a, ended, 1)
-	tallies.record(a, ended, 7) // not an outcome
-	tallies.record(a, ended, -1)
-	tallies.record(b, open, 1)
+	tallies.add(a, ended, 0, 1)
+	tallies.add(a, ended, 1, 1)
+	tallies.add(a, ended, 1, 1)
+	tallies.add(a, ended, 7, 1) // not an outcome
+	tallies.add(a, ended, -1, 1)
+	tallies.add(b, open, 1, 1)
 
 	endedCancel()
 	deadline := time.Now().Add(2 * time.Second)
@@ -85,7 +85,7 @@ func TestTalliesWithoutAMessage(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(&buf, nil))
 	tallies := NewTallies(1, func() *slog.Logger { return logger }, func([]int) (string, []any) { return "", nil })
 
-	tallies.record(uuid.New(), context.Background(), 0)
+	tallies.add(uuid.New(), context.Background(), 0, 1)
 	tallies.FlushAll()
 	if out := buf.String(); out != "" {
 		t.Errorf("logged %q", out)
@@ -103,4 +103,27 @@ func TestCountAttrs(t *testing.T) {
 			t.Fatalf("got %v, want %v", got, want)
 		}
 	}
+}
+
+// A count can be added to as well as counted one at a time, nothing is
+// counted without tallies, and the keys give the number of outcomes.
+func TestCountTalliesAdd(t *testing.T) {
+	var buf syncBuffer
+	logger := slog.New(slog.NewTextHandler(&buf, nil))
+	tallies := NewCountTallies("lookups", []string{"answered", "names"}, &logger)
+
+	id := uuid.New()
+	tallies.add(id, context.Background(), 0, 1)
+	tallies.add(id, context.Background(), 1, 7)
+	tallies.add(id, context.Background(), 1, 5)
+	tallies.add(id, context.Background(), 2, 3) // not an outcome
+	tallies.FlushAll()
+	if out := buf.String(); !strings.Contains(out, "msg=lookups") || !strings.Contains(out, "answered=1 names=12") {
+		t.Errorf("summary: %s", out)
+	}
+
+	var none *Tallies
+	none.Add(nil, 0, 1)
+	none.Record(nil, 0)
+	none.FlushAll()
 }

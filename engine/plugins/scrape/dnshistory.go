@@ -19,17 +19,18 @@ import (
 )
 
 type dnsHistory struct {
-	name   string
-	fmtstr string
-	log    *slog.Logger
-	rlimit *rate.Limiter
-	source *et.Source
+	name    string
+	fmtstr  string
+	log     *slog.Logger
+	rlimit  *rate.Limiter
+	source  *et.Source
+	summary *support.Tallies
 }
 
 func NewDNSHistory() et.Plugin {
 	limit := rate.Every(2 * time.Second)
 
-	return &dnsHistory{
+	d := &dnsHistory{
 		name:   "DNSHistory",
 		fmtstr: "https://dnshistory.org/subdomains/%d/%s",
 		rlimit: rate.NewLimiter(limit, 1),
@@ -38,6 +39,8 @@ func NewDNSHistory() et.Plugin {
 			Confidence: 60,
 		},
 	}
+	d.summary = newSearchSummary(&d.log)
+	return d
 }
 
 func (d *dnsHistory) Name() string {
@@ -65,6 +68,7 @@ func (d *dnsHistory) Start(r et.Registry) error {
 }
 
 func (d *dnsHistory) Stop() {
+	d.summary.FlushAll()
 	d.log.Info("Plugin stopped")
 }
 
@@ -96,7 +100,7 @@ func (d *dnsHistory) check(e *et.Event) error {
 }
 
 func (d *dnsHistory) query(e *et.Event, name string) []*dbt.Entity {
-	return d.store(e, scrapePages(e, d.rlimit, 19, func(i int) string {
+	return d.store(e, scrapePages(e, d.rlimit, 19, d.summary, func(i int) string {
 		return fmt.Sprintf(d.fmtstr, i, name)
 	}))
 }

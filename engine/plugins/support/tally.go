@@ -39,14 +39,30 @@ func NewTallies(outcomes int, log func() *slog.Logger, render func(counts []int)
 	return &Tallies{sessions: make(map[uuid.UUID]*tally), outcomes: outcomes, log: log, render: render}
 }
 
-// Record counts one outcome for the session.
-func (t *Tallies) Record(sess et.Session, outcome int) {
-	t.record(sess.ID(), sess.Ctx(), outcome)
+// NewCountTallies returns tallies whose summary line is msg with each count
+// that is not zero, named by the key at its place in keys. log is where the
+// plugin keeps its logger, which it has once it has started.
+func NewCountTallies(msg string, keys []string, log **slog.Logger) *Tallies {
+	return NewTallies(len(keys), func() *slog.Logger { return *log },
+		func(counts []int) (string, []any) { return msg, CountAttrs(keys, counts) })
 }
 
-// record counts an outcome for the session id, whose tally is logged when
+// Record counts one outcome for the session.
+func (t *Tallies) Record(sess et.Session, outcome int) {
+	t.Add(sess, outcome, 1)
+}
+
+// Add counts n of an outcome for the session: what a step gave, where
+// Record counts that the step was taken. Tallies that are nil count nothing.
+func (t *Tallies) Add(sess et.Session, outcome, n int) {
+	if t != nil && n > 0 {
+		t.add(sess.ID(), sess.Ctx(), outcome, n)
+	}
+}
+
+// add counts n of an outcome for the session id, whose tally is logged when
 // ctx is done.
-func (t *Tallies) record(id uuid.UUID, ctx context.Context, outcome int) {
+func (t *Tallies) add(id uuid.UUID, ctx context.Context, outcome, n int) {
 	if outcome < 0 || outcome >= t.outcomes {
 		return
 	}
@@ -64,7 +80,7 @@ func (t *Tallies) record(id uuid.UUID, ctx context.Context, outcome int) {
 	t.mu.Unlock()
 
 	c.mu.Lock()
-	c.counts[outcome]++
+	c.counts[outcome] += n
 	c.mu.Unlock()
 }
 
@@ -91,6 +107,10 @@ func (t *Tallies) flush(id uuid.UUID, c *tally) {
 // FlushAll logs the summary of every session still open, for when the plugin
 // stops.
 func (t *Tallies) FlushAll() {
+	if t == nil {
+		return
+	}
+
 	t.mu.Lock()
 	open := make(map[uuid.UUID]*tally, len(t.sessions))
 	for id, c := range t.sessions {

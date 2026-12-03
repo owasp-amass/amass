@@ -5,13 +5,14 @@
 package reputation
 
 import (
+	"bytes"
 	"context"
-	"io"
 	"log/slog"
 	"net"
 	"net/http"
 	"net/netip"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -51,10 +52,11 @@ func TestFeedsMatchAddressesAndNetblocks(t *testing.T) {
 
 	// every publisher's plugin, as the engine runs them
 	dir := t.TempDir()
+	var buf bytes.Buffer
 	var rs []*reputation
 	for _, newPlugin := range Plugins() {
 		r := newPlugin().(*reputation)
-		r.log = slog.New(slog.NewTextHandler(io.Discard, nil))
+		r.log = slog.New(slog.NewTextHandler(&buf, nil)).With("name", r.name)
 		r.dir = dir
 		r.feeds = newFeeds(semantics.ReputationFeedCatalog(), r.name, dir)
 		rs = append(rs, r)
@@ -106,6 +108,22 @@ func TestFeedsMatchAddressesAndNetblocks(t *testing.T) {
 	_ = check(ip("198.51.100.1"), address)
 	if len(web.Requests()) != before {
 		t.Errorf("downloaded again: %v", web.Requests()[before:])
+	}
+
+	// each publisher's summary line counts what it checked and what was on
+	// its lists
+	for _, r := range rs {
+		r.summary.FlushAll()
+	}
+	out := buf.String()
+	for name, listed := range map[string]string{"Spamhaus-DROP": "4", "Tor-Exit-List": "2", "FireHOL": "2"} {
+		want := "addresses=4 netblocks=3 listed=" + listed
+		if !slices.ContainsFunc(strings.Split(out, "\n"), func(line string) bool {
+			return strings.Contains(line, `msg="reputation lists checked"`) &&
+				strings.Contains(line, "name="+name+" ") && strings.HasSuffix(line, want)
+		}) {
+			t.Errorf("%s: no summary line with %q in:\n%s", name, want, out)
+		}
 	}
 }
 

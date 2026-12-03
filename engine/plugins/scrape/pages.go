@@ -43,16 +43,19 @@ func fetchPage(sess et.Session, rlimit *rate.Limiter, url string) (string, bool)
 // scrapePages requests the pages of a paged search in order, up to pages of
 // them, and returns the in-scope subdomain names found. It stops at the first
 // page that is not served or adds no new name, since later pages would only
-// repeat it.
-func scrapePages(e *et.Event, rlimit *rate.Limiter, pages int, url func(page int) string) []string {
+// repeat it. What came of the search is counted in sum.
+func scrapePages(e *et.Event, rlimit *rate.Limiter, pages int, sum *support.Tallies,
+	url func(page int) string) []string {
 	seen := map[string]struct{}{}
 	var names []string
 
+	served := 0
 	for i := 1; i <= pages; i++ {
 		body, ok := fetchPage(e.Session, rlimit, url(i))
 		if !ok {
 			break
 		}
+		served++
 
 		added := false
 		for _, n := range support.ScrapeSubdomainNames(body) {
@@ -71,5 +74,14 @@ func scrapePages(e *et.Event, rlimit *rate.Limiter, pages int, url func(page int
 		}
 	}
 
+	outcome := searchWithNames
+	if served == 0 {
+		outcome = searchNotServed
+	} else if len(names) == 0 {
+		outcome = searchNoNames
+	}
+	sum.Record(e.Session, outcome)
+	sum.Add(e.Session, searchPages, served)
+	sum.Add(e.Session, searchNames, len(names))
 	return names
 }

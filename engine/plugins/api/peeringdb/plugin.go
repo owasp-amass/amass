@@ -36,22 +36,40 @@ const (
 	PropIRRASSet    = "irr_as_set"
 )
 
+// What came of looking up one autonomous system, counted for the session's
+// summary line.
+const (
+	lookupOperator   = iota // networks whose operator was stored
+	lookupNotListed         // autonomous systems PeeringDB has no network for
+	lookupNoAnswer          // lookups PeeringDB did not answer
+	lookupNoOperator        // networks whose operator could not be read or stored
+	lookupSiblings          // the operators' other networks stored
+)
+
+// lookupKeys name each count in the summary line.
+var lookupKeys = []string{"operators", "not_listed", "no_answer", "no_operator", "other_networks"}
+
 type peeringDB struct {
 	name    string
 	log     *slog.Logger
 	rlimit  *rate.Limiter
 	source  *et.Source
 	catalog semantics.PeeringDB
+	summary *support.Tallies
 }
 
 func NewPeeringDB() et.Plugin {
 	c := semantics.PeeringDBCatalog()
-	return &peeringDB{
+	p := &peeringDB{
 		name:    "PeeringDB",
 		rlimit:  rate.NewLimiter(rate.Every(time.Duration(c.RequestSeconds)*time.Second), 1),
 		source:  &et.Source{Name: "PeeringDB", Confidence: 90},
 		catalog: c,
 	}
+	// a session's summary is logged when it ends, so a run shows whether
+	// PeeringDB answered and what it knew
+	p.summary = support.NewCountTallies("autonomous systems looked up", lookupKeys, &p.log)
+	return p
 }
 
 func (p *peeringDB) Name() string { return p.name }
@@ -75,7 +93,10 @@ func (p *peeringDB) Start(r et.Registry) error {
 	return nil
 }
 
-func (p *peeringDB) Stop() { p.log.Info("Plugin stopped") }
+func (p *peeringDB) Stop() {
+	p.summary.FlushAll()
+	p.log.Info("Plugin stopped")
+}
 
 // network is a PeeringDB network record, as far as Amass reads it.
 type network struct {
@@ -119,18 +140,22 @@ func (p *peeringDB) check(e *et.Event) error {
 
 	nets, ok := p.networks(e, fmt.Sprintf("asn=%d", as.Number))
 	if !ok {
+		p.summary.Record(e.Session, lookupNoAnswer)
 		return nil
 	}
 	support.MarkAssetMonitored(e.Session, e.Entity, p.source)
 	if len(nets) == 0 || nets[0].OrgID == 0 {
+		p.summary.Record(e.Session, lookupNotListed)
 		return nil
 	}
 
 	net := nets[0]
 	cr := p.operator(e, net.OrgID)
 	if cr == nil {
+		p.summary.Record(e.Session, lookupNoOperator)
 		return nil
 	}
+	p.summary.Record(e.Session, lookupOperator)
 
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
 	defer cancel()
@@ -154,6 +179,7 @@ func (p *peeringDB) check(e *et.Event) error {
 			continue
 		}
 		p.storeNetwork(ctx, e.Session, ent, cr, sib)
+		p.summary.Record(e.Session, lookupSiblings)
 	}
 	return nil
 }
