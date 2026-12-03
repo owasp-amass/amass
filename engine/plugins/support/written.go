@@ -6,6 +6,7 @@ package support
 
 import (
 	"context"
+	"crypto/sha256"
 	"slices"
 	"sync"
 	"time"
@@ -37,6 +38,10 @@ type writtenEntry struct {
 	at   time.Time
 	edge *dbt.Edge
 	seen time.Time
+	// entity and sum are set for an asset (noteAsset): the entity the
+	// write returned, and the digest of the content written
+	entity *dbt.Entity
+	sum    [sha256.Size]byte
 }
 
 // written holds the session's recent writes, per session: sessions can use
@@ -108,6 +113,34 @@ func noteWrite(session uuid.UUID, key string, edge *dbt.Edge, seen time.Time, id
 		}
 	}
 	written.entries[wk] = writtenEntry{at: now, edge: edge, seen: seen}
+}
+
+// noteAsset records that the session stored an asset under key: the entity
+// the write returned and the digest of the content written, so that the same
+// content stored again within writtenFor is answered with the entity and
+// not written. The time of an earlier write under key still within
+// writtenFor is kept, so the database is written again when that ends.
+func noteAsset(session uuid.UUID, key string, ent *dbt.Entity, sum [sha256.Size]byte) {
+	if _, ok := recentWrite(session, key); !ok {
+		noteWrite(session, key, nil, time.Time{}, ent.ID)
+	}
+
+	written.Lock()
+	defer written.Unlock()
+
+	wk := writtenKey{session: session, key: key}
+	e, ok := written.entries[wk]
+	if !ok {
+		return
+	}
+	e.entity, e.sum = ent, sum
+	written.entries[wk] = e
+
+	// a row stored again after it was deleted can have another ID
+	ik := writtenKey{session: session, key: ent.ID}
+	if !slices.Contains(written.involving[ik], key) {
+		written.involving[ik] = append(written.involving[ik], key)
+	}
 }
 
 // forgetEntity drops the session's cached writes that involve the entity, so

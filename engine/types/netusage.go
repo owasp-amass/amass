@@ -22,6 +22,9 @@ type NetUsage struct {
 	mu    sync.Mutex
 	dns   DNSUsage
 	waits map[string]*WaitUsage
+	// denied counts, by data source host, the requests whose credential
+	// the source answered with 401 or 403
+	denied map[string]int
 	// probes counts active probes by source (probeusage.go)
 	probes map[string]*ProbeUsage
 	// maxWaits bounds the rate limits counted; zero is maxWaitSources.
@@ -128,6 +131,43 @@ func (u *NetUsage) Waited(source string, took time.Duration) {
 	w.Took += took
 }
 
+// Denied records a request whose credential the data source at host denied
+// (a 401 or 403): a wrong, expired or missing API key, which the plugin
+// that asked cannot tell from a source with nothing to say.
+func (u *NetUsage) Denied(host string) {
+	if u == nil {
+		return
+	}
+
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	if u.denied == nil {
+		u.denied = map[string]int{}
+	}
+	if _, ok := u.denied[host]; !ok && len(u.denied) >= maxWaitSources {
+		host = "other"
+	}
+	u.denied[host]++
+}
+
+// Denials returns the requests with a denied credential so far, by host.
+func (u *NetUsage) Denials() map[string]int {
+	out := map[string]int{}
+	if u == nil {
+		return out
+	}
+
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	for h, n := range u.denied {
+		out[h] = n
+	}
+
+	return out
+}
+
 // DNS returns the DNS counts so far.
 func (u *NetUsage) DNS() DNSUsage {
 	if u == nil {
@@ -157,8 +197,9 @@ func (u *NetUsage) Waits() map[string]WaitUsage {
 	return out
 }
 
-// Log writes the counts so far: one line for DNS and one per rate limit
-// waited on, the longest waits first.
+// Log writes the counts so far: one line for DNS, one per rate limit waited
+// on, the longest waits first, and a warning per data source that denied
+// the session's credentials.
 func (u *NetUsage) Log(l *slog.Logger, msg string) {
 	if u == nil || l == nil {
 		return
@@ -188,4 +229,15 @@ func (u *NetUsage) Log(l *slog.Logger, msg string) {
 			"mean", (w.Took / time.Duration(w.Waits)).Round(time.Millisecond).String())
 	}
 	u.logProbes(l, msg)
+
+	denials := u.Denials()
+	hosts := make([]string, 0, len(denials))
+	for h := range denials {
+		hosts = append(hosts, h)
+	}
+	sort.Strings(hosts)
+	for _, h := range hosts {
+		l.Warn(msg+": credentials denied", "source", h, "requests", denials[h],
+			"hint", "the data source answered 401 or 403: check its API key")
+	}
 }

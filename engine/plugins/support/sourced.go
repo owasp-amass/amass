@@ -6,6 +6,7 @@ package support
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"strconv"
 	"time"
@@ -48,20 +49,28 @@ func AddSource(ctx context.Context, sess et.Session, ent *dbt.Entity, src *et.So
 // its source are one call to the repository when it can
 // (repository.AssetPropertyWriter), which writes the source while the asset
 // is read back and so costs no more waiting than the asset alone. An asset
-// the session stored with the source within writtenFor is created and
-// tagged in two steps instead, where AddSource finds the source written and
-// writes nothing. An asset stored whose source was not is returned, and the
-// failed write is counted.
+// the session stored with the source within writtenFor, with the same
+// content, is not written at all: the entity that write returned is the
+// answer (contentSum says which assets that holds for). With other content
+// it is created and tagged in two steps, where AddSource finds the source
+// written and writes nothing. An asset stored whose source was not is
+// returned, and the failed write is counted.
 func CreateAsset(ctx context.Context, sess et.Session, asset oam.Asset, src *et.Source) (*dbt.Entity, error) {
 	if asset == nil {
 		return nil, errors.New("the asset is missing")
 	}
 
 	var key string
+	var sum [sha256.Size]byte
+	var cached bool
 	w, combined := sess.DB().(repository.AssetPropertyWriter)
 	if src != nil {
 		key = "asset|" + string(asset.AssetType()) + "|" + asset.Key() + "|" + sourceKey(src)
-		if _, ok := recentWrite(sess.ID(), key); ok {
+		sum, cached = contentSum(asset)
+		if prev, ok := recentWrite(sess.ID(), key); ok {
+			if cached && prev.entity != nil && prev.sum == sum {
+				return prev.entity, nil
+			}
 			combined = false
 		}
 	}
@@ -69,6 +78,11 @@ func CreateAsset(ctx context.Context, sess et.Session, asset oam.Asset, src *et.
 		ent, err := sess.DB().CreateAsset(ctx, asset)
 		if err == nil && ent != nil {
 			AddSource(ctx, sess, ent, src)
+			// only an asset whose source is written is answered from the
+			// cache, so a source that failed is written with the next store
+			if _, tagged := recentWrite(sess.ID(), "src|"+ent.ID+"|"+sourceKey(src)); tagged && cached {
+				noteAsset(sess.ID(), key, ent, sum)
+			}
 		}
 		return ent, err
 	}
@@ -87,7 +101,31 @@ func CreateAsset(ctx context.Context, sess et.Session, asset oam.Asset, src *et.
 	}
 	noteWrite(sess.ID(), key, nil, time.Time{}, ent.ID)
 	noteWrite(sess.ID(), "src|"+ent.ID+"|"+sourceKey(src), nil, time.Time{}, ent.ID)
+	if cached {
+		noteAsset(sess.ID(), key, ent, sum)
+	}
 	return ent, nil
+}
+
+// maxCachedContent bounds the content whose digest contentSum takes.
+const maxCachedContent = 64 << 10
+
+// contentSum returns the digest of the asset's content, and whether a
+// repeat of the asset may be answered from the session's cache. It may not
+// for an organization or a person, which a merge deletes without the
+// session that stored them knowing; for a service, whose content is a whole
+// page; and for content that is large or cannot be encoded.
+func contentSum(asset oam.Asset) ([sha256.Size]byte, bool) {
+	switch asset.AssetType() {
+	case oam.Organization, oam.Person, oam.Service:
+		return [sha256.Size]byte{}, false
+	}
+
+	content, err := asset.JSON()
+	if err != nil || len(content) == 0 || len(content) > maxCachedContent {
+		return [sha256.Size]byte{}, false
+	}
+	return sha256.Sum256(content), true
 }
 
 // sourceKey names a source and its confidence in the session's write cache.

@@ -433,6 +433,43 @@ func maskURL(raw string) string {
 	return u.Redacted()
 }
 
+// maskQuery is maskURL that also hides the value of each query parameter
+// and the fragment, and keeps the parameters' names. A redirect's target
+// carries what the service hands on to the next site (a sign-in request, a
+// state token): the names say what kind of handover it is, and the values
+// are of no use in a report and are not ours to repeat.
+func maskQuery(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		if i := strings.IndexAny(raw, "?#"); i >= 0 {
+			raw = raw[:i+1] + "xxxxx"
+		}
+		return maskURL(raw)
+	}
+
+	if u.RawQuery != "" {
+		params := strings.Split(u.RawQuery, "&")
+		for i, p := range params {
+			name, value, named := strings.Cut(p, "=")
+			switch {
+			case named && value != "":
+				params[i] = name + "=xxxxx"
+			case !named && len(p) > maxBareParameter:
+				params[i] = "xxxxx"
+			}
+		}
+		u.RawQuery = strings.Join(params, "&")
+	}
+	if u.Fragment != "" {
+		u.Fragment, u.RawFragment = "xxxxx", ""
+	}
+	return u.Redacted()
+}
+
+// maxBareParameter is the longest query parameter without a value that
+// maskQuery shows: a longer one is a token written without a name.
+const maxBareParameter = 24
+
 func serviceLabel(svc ExposedService) string {
 	label := strings.Join(svc.Endpoints[:min(2, len(svc.Endpoints))], ", ")
 	if len(svc.Ports) > 0 {

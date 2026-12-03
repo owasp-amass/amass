@@ -11,10 +11,13 @@ import (
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	"github.com/owasp-amass/open-asset-model/contact"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	oamgen "github.com/owasp-amass/open-asset-model/general"
+	oamorg "github.com/owasp-amass/open-asset-model/org"
+	oamurl "github.com/owasp-amass/open-asset-model/url"
 )
 
 func TestSourced(t *testing.T) {
@@ -122,6 +125,75 @@ func TestRepeatWritesSkipped(t *testing.T) {
 	Link(ctx, sess, from, "node", to, src)
 	if !Sourced(ctx, sess, first, time.Time{}, src) {
 		t.Error("the write after the window was skipped")
+	}
+}
+
+// An asset the session stored with a source is not written again within
+// writtenFor when its content is the same: the entity that write returned
+// is the answer. Other content, and the same content after the window, are
+// written. An organization is always written.
+func TestRepeatAssetsAreAnsweredFromTheCache(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	src := &et.Source{Name: "SourceA", Confidence: 90}
+	now := time.Now()
+	writtenNow = func() time.Time { return now }
+	defer func() { writtenNow = time.Now }()
+
+	ctx := context.Background()
+	// stored reports whether the entity's row is in the database; gone
+	// deletes it behind the session's back, so that a store that reaches
+	// the database shows
+	stored := func(ent *dbt.Entity) bool {
+		got, err := sess.DB().FindEntityById(ctx, ent.ID)
+		return err == nil && got != nil
+	}
+	gone := func(ent *dbt.Entity) {
+		t.Helper()
+		if err := sess.DB().DeleteEntity(ctx, ent.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	page := &oamurl.URL{Raw: "https://www.example.com/a", Scheme: "https", Host: "www.example.com", Path: "/a"}
+	first, err := CreateAsset(ctx, sess, page, src)
+	if err != nil || first == nil || !stored(first) {
+		t.Fatalf("the asset was not stored: %v", err)
+	}
+	gone(first)
+	if again, err := CreateAsset(ctx, sess, page, src); err != nil || again != first || stored(first) {
+		t.Fatalf("the same asset within the window was written again: %v, %v", again, err)
+	}
+	// another source has not stored it: written
+	other, err := CreateAsset(ctx, sess, page, &et.Source{Name: "SourceB", Confidence: 80})
+	if err != nil || other == nil || !stored(other) {
+		t.Fatalf("the asset from another source was not written: %v", err)
+	}
+
+	// other content is written, and is what the cache then answers with
+	changed := *page
+	changed.Fragment = "top"
+	second, err := CreateAsset(ctx, sess, &changed, src)
+	if err != nil || second == nil || !stored(second) {
+		t.Fatalf("the asset with other content was not written: %v", err)
+	}
+	gone(second)
+	if again, err := CreateAsset(ctx, sess, &changed, src); err != nil || again != second || stored(second) {
+		t.Fatalf("the changed asset within the window was written again: %v, %v", again, err)
+	}
+
+	now = now.Add(writtenFor + time.Second)
+	if late, err := CreateAsset(ctx, sess, &changed, src); err != nil || late == nil || !stored(late) {
+		t.Errorf("the asset after the window was not written: %v", err)
+	}
+
+	company := &oamorg.Organization{ID: "acme-1", Name: "Acme Corporation"}
+	org, err := CreateAsset(ctx, sess, company, src)
+	if err != nil || org == nil {
+		t.Fatalf("the organization was not stored: %v", err)
+	}
+	gone(org)
+	if again, err := CreateAsset(ctx, sess, company, src); err != nil || again == nil || !stored(again) {
+		t.Errorf("an organization was answered from the cache: %v, %v", again, err)
 	}
 }
 

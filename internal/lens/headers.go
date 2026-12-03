@@ -85,7 +85,8 @@ type ServiceHeaders struct {
 	HTTPS   bool     `json:"https"`
 	Missing []string `json:"missing,omitempty"`
 	// RedirectsTo is the URL the service redirects to, when it answered with
-	// a redirect instead of a page.
+	// a redirect instead of a page, with the values of its query parameters
+	// hidden (maskQuery).
 	RedirectsTo string `json:"redirects_to,omitempty"`
 	// Platform is the name in another registered domain the host is an
 	// alias of (a SaaS platform's), whose server answered.
@@ -153,7 +154,7 @@ func FindHeaders(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog,
 			}
 
 			sh := ServiceHeaders{Host: graph.FQDNName(host), HTTPS: https,
-				RedirectsTo: graph.ContentString(redirect, "url"), Platform: platform}
+				RedirectsTo: maskQuery(graph.ContentString(redirect, "url")), Platform: platform}
 			gaps := evaluateHeaders(headers, cookies, https, redirect.ID != "")
 			gaps = append(gaps, redirectGaps(https, redirect, s.ownDomains)...)
 			for _, f := range gaps {
@@ -351,8 +352,8 @@ func crawledHome(host string, pages []crawledResponse, ownDomains map[string]boo
 					Content: map[string]any{"url": to, "host": strings.ToLower(u.Hostname())}}
 			}
 		}
-		sh := ServiceHeaders{Host: host, HTTPS: true, RedirectsTo: graph.ContentString(redirect, "url"),
-			FromCrawl: true}
+		sh := ServiceHeaders{Host: host, HTTPS: true, FromCrawl: true,
+			RedirectsTo: maskQuery(graph.ContentString(redirect, "url"))}
 		gaps := evaluateHeaders(h, cookies, true, redirect.ID != "")
 		gaps = append(gaps, redirectGaps(true, redirect, ownDomains)...)
 		for _, f := range gaps {

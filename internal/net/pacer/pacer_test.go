@@ -316,3 +316,67 @@ func TestRetryAfterValue(t *testing.T) {
 		t.Errorf("a date already past made the pacer wait %v", d)
 	}
 }
+
+// A 401 or 403 to a request that carried a credential is warned about once
+// for a host, until the host accepts a credential again, and told to the
+// hook every time. A denial without a credential, and one on a client that
+// fetches pages, are neither.
+func TestDeniedCredentialsAreWarnedOnce(t *testing.T) {
+	p, _ := newPacer()
+	var buf strings.Builder
+	var mu sync.Mutex
+	p.SetLogger(slog.New(slog.NewTextHandler(&lockedWriter{w: &buf, mu: &mu}, nil)))
+	var told atomic.Int32
+	p.OnDenied(func(context.Context, string) { told.Add(1) })
+	warned := func() int {
+		mu.Lock()
+		defer mu.Unlock()
+		return strings.Count(buf.String(), "denied a request that carried credentials")
+	}
+
+	srv, _ := server(t, []int{403, 401, 403, 200, 401, 403}, nil)
+	client := &http.Client{Transport: p.Transport(nil)}
+	keyed := func(c *http.Client, url string) {
+		req, err := http.NewRequest(http.MethodGet, url, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("X-Key", "SECRETKEY")
+		resp, err := c.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+	}
+
+	// no credential: the 403 is a failed request and nothing more
+	_, _ = get(t, client, srv.URL+"/search?q=example")
+	if warned() != 0 || told.Load() != 0 {
+		t.Fatalf("a denial without a credential was reported: %d warnings, %d told", warned(), told.Load())
+	}
+	// 401 and 403 with a key, in the header and in the query: one warning
+	keyed(client, srv.URL+"/v1/a")
+	_, _ = get(t, client, srv.URL+"/v1/b?apikey=SECRETKEY")
+	if warned() != 1 || told.Load() != 2 {
+		t.Fatalf("two denied keys gave %d warnings and %d told, want 1 and 2", warned(), told.Load())
+	}
+	// the host accepts a key, then denies one again: a second warning
+	keyed(client, srv.URL+"/v1/a")
+	keyed(client, srv.URL+"/v1/a")
+	if warned() != 2 || told.Load() != 3 {
+		t.Fatalf("a denial after an accepted key gave %d warnings and %d told, want 2 and 3", warned(), told.Load())
+	}
+	// a client that fetches pages reports none
+	_, _ = get(t, &http.Client{Transport: p.PageTransport(nil)}, srv.URL+"/reset?token=abc")
+	if warned() != 2 || told.Load() != 3 {
+		t.Errorf("a page's 403 was reported as a denied credential")
+	}
+
+	mu.Lock()
+	out := buf.String()
+	mu.Unlock()
+	if strings.Contains(out, "SECRETKEY") || !strings.Contains(out, "path=/v1/a") ||
+		!strings.Contains(out, "status=401") {
+		t.Errorf("log = %s", out)
+	}
+}

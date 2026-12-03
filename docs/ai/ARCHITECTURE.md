@@ -149,9 +149,18 @@ source in one call, and is the only way plugin code stores an asset. With
 a repository that has `repository.AssetPropertyWriter` (PostgreSQL and
 SQLite), the source is written while the asset is read back, so the
 plugin waits about as long as for the asset alone and not for two writes
-one after the other. An asset the session stored with the same source a
-moment ago takes the two-step path, where the source is found written and
-nothing is written again. Helpers that create an asset for their caller
+one after the other. An asset the session stored with the same source and
+the same content within `writtenFor` (four and a half minutes, inside the
+database's own five-minute window in which such a write changes nothing)
+is not written at all: the session's write cache keeps the entity that
+write returned and a digest of the content (`noteAsset`, `contentSum`),
+and `CreateAsset` returns the entity. With other content it takes the
+two-step path, where the source is found written and is not written again.
+The cache answers for no organization or person (a merge deletes those
+without the session that stored them knowing), no service (its content is
+a whole page) and no content over 64 KiB, and an entity the session
+deletes is dropped from it (`forgetEntity`). Helpers that create an asset
+for their caller
 take the caller's source and pass it on (`support.CreateServiceAsset`,
 `support.CreateCertificateChain`, `org.CreateOrgAsset`).
 `TestPluginsStoreAssetsWithTheirSource` in `engine/plugins/support` reads

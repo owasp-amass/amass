@@ -17,15 +17,19 @@ import (
 var pacerOnce sync.Once
 
 // connectPacer sends the data source pacer's state changes (a source paused,
-// a source resumed) to the engine's log, and counts each wait it imposes in
-// the network use of the session that waited, next to the rate-limit waits,
-// as "pacer <host>". The pacer is shared by every session, so this is done
-// once.
+// a source resumed, a source that denied a key) to the engine's log, and
+// counts each wait it imposes in the network use of the session that
+// waited, next to the rate-limit waits, as "pacer <host>", and each request
+// whose credential a source denied. The pacer is shared by every session,
+// so this is done once.
 func connectPacer(log *slog.Logger) {
 	pacerOnce.Do(func() {
 		pacer.Default.SetLogger(log.WithGroup("plugin").With("name", "source-pacer"))
 		pacer.Default.OnWait(func(ctx context.Context, host string, d time.Duration) {
 			et.NetUsageFrom(ctx).Waited("pacer "+host, d)
+		})
+		pacer.Default.OnDenied(func(ctx context.Context, host string) {
+			et.NetUsageFrom(ctx).Denied(host)
 		})
 	})
 }

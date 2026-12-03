@@ -91,8 +91,9 @@ func NewClients(perHost int, probeConnect time.Duration, local amassnet.LocalAdd
 		Probe: &http.Client{
 			Transport: amassnet.GateTransport(probTr, activeTimeout(active, 30*time.Second)),
 		},
+		// pages, not data sources: a page's 403 is not a denied key
 		Crawl: &http.Client{
-			Transport: pacer.Default.Transport(crwlTr),
+			Transport: pacer.Default.PageTransport(crwlTr),
 			Timeout:   2 * time.Minute,
 			Jar:       cjar,
 		},

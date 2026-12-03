@@ -61,6 +61,7 @@ type state struct {
 	openUntil time.Time // breaker open until this
 	cooldown  time.Duration
 	trial     bool // a half-open trial request is in flight
+	denied    bool // its last answer to a credential was a 401 or 403
 }
 
 // Pacer holds every host's state.
@@ -71,6 +72,8 @@ type Pacer struct {
 	sleep  func(context.Context, time.Duration) error
 	log    *slog.Logger
 	onWait func(ctx context.Context, host string, d time.Duration)
+	// onDenied is told of each request whose credential a host denied
+	onDenied func(ctx context.Context, host string)
 }
 
 // New returns an empty Pacer.
@@ -95,6 +98,15 @@ func (p *Pacer) OnWait(f func(ctx context.Context, host string, d time.Duration)
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.onWait = f
+}
+
+// OnDenied sets a hook called each time a host answers a request that
+// carried a credential with 401 or 403, with the request's context, so a
+// session can report the data sources that did not accept its keys.
+func (p *Pacer) OnDenied(f func(ctx context.Context, host string)) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.onDenied = f
 }
 
 func (p *Pacer) host(name string) *state {
@@ -122,9 +134,22 @@ func (p *Pacer) Transport(base http.RoundTripper) http.RoundTripper {
 	return &transport{p: p, base: base}
 }
 
+// PageTransport is Transport for a client that fetches a target's pages.
+// The URLs of pages carry whatever the site wrote in them, a token
+// included, so a 401 or 403 there says nothing about a key of ours and is
+// not reported as a denied credential.
+func (p *Pacer) PageTransport(base http.RoundTripper) http.RoundTripper {
+	if base == nil {
+		base = http.DefaultTransport
+	}
+	return &transport{p: p, base: base, pages: true}
+}
+
 type transport struct {
 	p    *Pacer
 	base http.RoundTripper
+	// pages marks a client that fetches pages and not data sources
+	pages bool
 }
 
 func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -154,6 +179,9 @@ func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	start := t.p.now()
 	resp, err := t.base.RoundTrip(req)
 	t.p.logFailure(req, resp, err, t.p.now().Sub(start))
+	if !t.pages {
+		t.p.denial(req, resp, host, s)
+	}
 	switch {
 	case err != nil && req.Context().Err() != nil:
 		// the caller gave up; that says nothing about the host
@@ -269,6 +297,60 @@ func (p *Pacer) logFailure(req *http.Request, resp *http.Response, err error, to
 		return
 	}
 	l.Info("data source request failed", attrs...)
+}
+
+// credentialed reports whether req carries a credential: an Authorization
+// header, or a header or query parameter whose name ends in key or token
+// (X-Key, API-KEY, apikey, access_token).
+func credentialed(req *http.Request) bool {
+	names := func(name string) bool {
+		name = strings.ToLower(name)
+		return name == "authorization" || strings.HasSuffix(name, "key") || strings.HasSuffix(name, "token")
+	}
+	for name := range req.Header {
+		if names(name) {
+			return true
+		}
+	}
+	for name := range req.URL.Query() {
+		if names(name) {
+			return true
+		}
+	}
+	return false
+}
+
+// denial handles a host's 401 or 403 to a request that carried a
+// credential. To the plugin that asked, a denied key reads like a source
+// with nothing to say, so it is told to OnDenied every time, and warned
+// about once: again only after the host has accepted a credential. Only the
+// host and path are logged.
+func (p *Pacer) denial(req *http.Request, resp *http.Response, host string, s *state) {
+	if resp == nil || !credentialed(req) {
+		return
+	}
+	denied := resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden
+
+	s.mu.Lock()
+	first := denied && !s.denied
+	if denied || resp.StatusCode < http.StatusMultipleChoices {
+		s.denied = denied
+	}
+	s.mu.Unlock()
+	if !denied {
+		return
+	}
+
+	p.mu.Lock()
+	hook := p.onDenied
+	p.mu.Unlock()
+	if hook != nil {
+		hook(req.Context(), host)
+	}
+	if l := p.logger(); l != nil && first {
+		l.Warn("data source denied a request that carried credentials; check its API key", "host", req.URL.Host,
+			"path", req.URL.Path, "status", resp.StatusCode)
+	}
 }
 
 // refused reports whether a round trip was the host refusing for load: a

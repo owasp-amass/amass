@@ -92,3 +92,31 @@ func TestNetUsageLog(t *testing.T) {
 		t.Errorf("the longest wait is not listed first:\n%s", out)
 	}
 }
+
+// A data source that denied the session's credentials is named in the
+// session's network use, with how many requests it denied.
+func TestNetUsageDenied(t *testing.T) {
+	var none *NetUsage
+	none.Denied("api.example.com")
+	if len(none.Denials()) != 0 {
+		t.Error("a nil NetUsage counted")
+	}
+
+	u := &NetUsage{}
+	u.Denied("api.example.com")
+	u.Denied("api.example.com")
+	u.Denied("data.example.org")
+	if d := u.Denials(); d["api.example.com"] != 2 || d["data.example.org"] != 1 {
+		t.Errorf("denials %+v", d)
+	}
+
+	var b bytes.Buffer
+	u.Log(slog.New(slog.NewTextHandler(&b, nil)), "shared network use")
+	out := b.String()
+	for _, want := range []string{"level=WARN", "shared network use: credentials denied", "source=api.example.com",
+		"requests=2", "source=data.example.org"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("log lacks %q:\n%s", want, out)
+		}
+	}
+}

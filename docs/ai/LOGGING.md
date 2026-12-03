@@ -103,6 +103,30 @@ is then left alone for that long (`retryAfter`, ten minutes): every address
 and netblock is checked against the lists, and without the wait each of
 them asked for the list again.
 
+## A data source that denied a key
+
+A source that answers 401 or 403 to a request carrying a key gives the
+plugin an answer with nothing in it, which the plugin cannot tell from a
+source with no results. The source pacer sees every data source request
+(`internal/net/pacer`), so it tells the two apart: a request is
+`credentialed` when it has an Authorization header, or a header or query
+parameter whose name ends in `key` or `token`.
+
+- `data source denied a request that carried credentials; check its API
+  key` (warning, engine log, with `host`, `path` and `status`): once for a
+  host, and again only after the host has accepted a credential
+  (`Pacer.denial`). The query is never logged.
+- `shared network use: credentials denied` (warning, in the session's
+  network use, every ten minutes and when the session ends, with `source`
+  and `requests`): each source that denied the session, counted through
+  `Pacer.OnDenied` into `et.NetUsage.Denied`.
+
+The Crawl client is wrapped with `Pacer.PageTransport`, which reports
+neither: a page's address carries whatever the site wrote in it, a token
+included, and a 403 there says nothing about a key of ours. A 401 or 403
+without a credential is logged like any failed request (`data source
+request failed`).
+
 ## Horizontal discovery
 
 The collectors that ask about an organization (the certificate search and

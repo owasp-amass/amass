@@ -258,3 +258,23 @@ func TestFindHeadersCrawled(t *testing.T) {
 		t.Errorf("report:\n%s", text)
 	}
 }
+
+// A redirect's target is reported with the names of its query parameters
+// and without their values, its fragment or a password.
+func TestMaskQuery(t *testing.T) {
+	for _, c := range [][2]string{
+		{"https://owasp.org/", "https://owasp.org/"},
+		{"https://owasp.org/donate?lang", "https://owasp.org/donate?lang"},
+		{"https://owasp.org/a?empty=&lang=en", "https://owasp.org/a?empty=&lang=xxxxx"},
+		{"https://login.example.com/saml2?SAMLRequest=fZJNb9swDIb%2FiqG7&RelayState=ss%3Amem%3A1f3",
+			"https://login.example.com/saml2?SAMLRequest=xxxxx&RelayState=xxxxx"},
+		{"https://sso.example.com/cb?c2Vzc2lvbi10b2tlbi13aXRob3V0LWEtbmFtZQ", "https://sso.example.com/cb?xxxxx"},
+		{"https://app.example.com/#access_token=abc123", "https://app.example.com/#xxxxx"},
+		{"https://user:secret@owasp.org/x?token=abc", "https://user:xxxxx@owasp.org/x?token=xxxxx"},
+		{"https://owasp.org/%zz?token=abc", "https://owasp.org/%zz?xxxxx"},
+	} {
+		if got := maskQuery(c[0]); got != c[1] {
+			t.Errorf("maskQuery(%q) = %q, want %q", c[0], got, c[1])
+		}
+	}
+}
