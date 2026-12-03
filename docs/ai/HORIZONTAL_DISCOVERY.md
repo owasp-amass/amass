@@ -161,7 +161,8 @@ and `infrastructure correlation` for netblocks and autonomous systems:
 | `... rejected` | a model rejected a candidate | the candidate, `org`, `confidence` or `probability`, `reason`, `decided_by` |
 | `... did not add a candidate` | a candidate with strong evidence was not added | the candidate, `org`, `confidence`, `reason`: `declined in review`, or who decided and why, such as `evidence: confidence 70 is below the policy's 80` |
 | `... left a candidate for review` | a candidate has supporting evidence only | the candidate, `org`, `confidence`, `signals`, `recorded` |
-| `horizontal correlation examines a candidate` | a domain left for review was marked for its examination, once | `domain`, `org` |
+| `horizontal correlation examines a candidate` | a domain left for review was marked for its examination | `domain`, `org` |
+| `horizontal correlation stopped examining a candidate` | a person, the classifier or the model rejected a candidate being examined | `domain`, `org` |
 
 A line about a candidate is logged once: a later run that concludes the
 same of it says nothing. `recorded=false` means the session has no review
@@ -193,21 +194,21 @@ candidate's name on the backlog, with up to 100 names under the domain
 that the gate had held.
 
 The gate lets a handler run on an examined asset only when the handler is
-marked `Examines` (`et.Handler`): it learns about the asset from a
-registry or a resolver, and sends the asset nothing. Six handlers are
-marked:
+marked `Examines` (`et.Handler`): it learns about the asset and sends the
+asset nothing. Seven handlers are marked:
 
 | Handlers | They ask |
 |:--|:--|
 | RDAP domain and domain record | the registry's RDAP server, for the registration and its contacts |
 | WHOIS domain lookup and domain record | the registry's WHOIS server, for the same |
 | DNS CNAME and IP | a resolver, for the name's alias and its addresses |
+| Horizontals registration record (domain records) | the database, for the registrant the two above stored |
 
 Every other handler is held as before: the subdomain, apex, TXT and
 reverse handlers of DNS, the collectors, the crawler and every probe (a
 `Probes` handler runs only on an asset in scope or admitted by itself). A
 transformation whose reach is `scope` does not run on an examined asset
-either. What the six store is dispatched like anything else and gated by
+either. What they store is dispatched like anything else and gated by
 its own standing. An alias target outside the domain is outside the
 footprint, so no handler runs on it. The candidate's addresses take the
 candidate's standing unless the scope takes them in by itself, and no
@@ -215,8 +216,13 @@ handler that examines takes an address, so nothing runs on them.
 
 The registration is what can admit the candidate. When its registrant
 contact names the organization, `shared-registrant-org` is strong, and the
-next pass admits the candidate: the one that follows the organization's
-event when the registration handler stores it, or the next scheduled one.
+next pass admits the candidate. The Horizontals registration-record
+handler (`reg_records.go`, position 10 on the record, after the RDAP and
+WHOIS handlers at position 2 have stored the contacts) starts that pass:
+it runs on an examined record, finds the registrant in scope and calls
+`expandRelatedDomains`. Its other rule applies to a candidate's record as
+to any other: an organization or a street address on the same registrant
+contact as one in scope is admitted (`shared-contact-record`).
 The addresses admit nothing. When one of them is inside a netblock
 registered to the organization, the candidate gets the supporting signal
 `resolves-into-own-network` (below), which raises its confidence in the
@@ -224,12 +230,19 @@ review list.
 
 Limits:
 
-- A session examines at most 25 candidates (`examinedMax`), each once.
+- A session examines at most 25 candidates, and queues at most 100 held
+  names under one when it is marked: `options.examine.candidates` and
+  `options.examine.names` (`config/examine.go`, `Config.ExamineLimits`).
+  With `candidates: 0` nothing is examined.
 - The mark is the worker's own. A job's other workers share admission
   decisions (`admission_replica.go`), not marks.
-- A candidate stays examined for the session, also when a model or a
-  person rejects it later. A name the blacklist keeps out is never
-  examined.
+- The examination ends when the candidate is rejected (`Scope.Unexamine`,
+  called by `horizPlugin.unexamine`): by a person in review, by the
+  horizontal classifier, or by the model at or above its admission
+  confidence. The candidate and its registration then stand as before,
+  and no handler runs on them. A candidate a person takes back for review
+  is examined again, and counts toward the limit once.
+- A name the blacklist keeps out is never examined.
 - A redacted registration names nobody, and a registry that keeps no
   registrant answers without one: the examination then confirms nothing.
 
@@ -272,6 +285,20 @@ report's hub skips). The lens reads the netblock's addresses once for both
 pivots, and the address records that arrive at them in one more batched
 read.
 
+Which addresses a netblock holds is decided by its range, not only by its
+`contains` edges (`netblockAddresses`, `netblock_addresses.go`). The engine
+links an address to its netblock when it works on the address, and it does
+not work on one outside the scope: the address a candidate resolves to
+when the organization's netblock is registered to it but not in scope. So
+the lens also asks the graph for the addresses stored inside the
+netblock's CIDR (`graph.RangeReader`, asset-db's `IPRangeReader`) and
+uses both sets, for the reverse DNS signals as well. One range read
+returns at most 1,000 addresses; a range that holds more is read again by
+halves, in at most 64 reads for a netblock (`rangeMaxReads`), and a
+netblock too full for that is read in part. A graph that cannot search by
+range gives the linked addresses alone. The witness has the `contains`
+edge when there is one.
+
 The address record has to be collected first, and the expansion policy
 keeps the engine from resolving names outside the scope. So the reverse
 handler of the DNS plugin completes its own lookup
@@ -302,9 +329,10 @@ names more than ten registered domains is an access or hosting provider's
 and is skipped (it is listed with the lens's other skipped hubs); a managed-DNS
 provider's primary server, a zone with its DNS host's default mailbox, and
 a primary server named by more than ten registered domains give nothing.
-The lens reads a netblock's addresses, reverse names, PTR records and
-address records in four batched reads (`graph.StepsFrom`), whatever the
-number of addresses stored.
+The lens reads a netblock's linked addresses, reverse names, PTR records
+and address records in four batched reads (`graph.StepsFrom`), whatever
+the number of addresses stored, and the addresses in its range in one read
+for each 1,000 or so.
 
 ## Reading the candidates
 

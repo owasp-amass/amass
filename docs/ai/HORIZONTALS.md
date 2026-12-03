@@ -812,7 +812,7 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 `resolves-into-own-network`: supporting dns signal, weight 0.30 (confidence 30).
 
-**Finds:** A registered domain another signal already ties to the organization, whose own name or a stored host under it has an address record to an address inside a netblock registered to the organization (FQDN --dns_record--> IPAddress, Netblock --contains--> IPAddress).
+**Finds:** A registered domain another signal already ties to the organization, whose own name or a stored host under it has an address record to an address inside a netblock registered to the organization (FQDN --dns_record--> IPAddress, with the address in the netblock's range or linked by Netblock --contains--> IPAddress).
 
 **Why it counts:** An organization runs its own sites from its own address space, so a candidate that resolves there is more likely the organization's than one that does not. It only corroborates: whoever controls the candidate's zone says so alone, a name can be pointed at any address, and hosting is not ownership.
 

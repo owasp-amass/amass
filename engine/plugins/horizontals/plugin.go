@@ -178,7 +178,11 @@ func (h *horizPlugin) Start(r et.Registry) error {
 		MaxInstances: support.MinHandlerInstances,
 		Transforms:   []string{string(oam.DomainRecord)},
 		EventType:    oam.DomainRecord,
-		Callback:     h.horRegRec.check,
+		// it reads what is stored about the record, and so also runs on
+		// the record of a candidate being examined: a registration that
+		// names the organization is scored as soon as it is stored
+		Examines: true,
+		Callback: h.horRegRec.check,
 	}); err != nil {
 		return err
 	}

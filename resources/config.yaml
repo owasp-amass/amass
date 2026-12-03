@@ -103,6 +103,14 @@ options:
   # such as the web archives' slow queries, once its other work is done.
   # 0 waits for none: the archives are read only while the run has other work.
   background_hold: 20m
+  # examine: a domain the run leaves for review, as a possible domain of the
+  # organization, is looked at once more: its registration is looked up and
+  # its name resolved, and nothing is sent to the domain's own hosts.
+  # candidates is how many such domains a run examines (0 for none), and
+  # names how many names already known under one are resolved with it.
+  # examine:
+  #   candidates: 25
+  #   names: 100
   # Several engines that share a PostgreSQL or SQLite Asset Database can
   # share one enumeration, called a job.
   # join_running_jobs: when another engine is already enumerating the same

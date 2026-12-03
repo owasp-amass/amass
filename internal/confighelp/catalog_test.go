@@ -67,7 +67,8 @@ func TestCatalogCoversTheConfig(t *testing.T) {
 	// keys are checked explicitly.
 	for _, key := range []string{"database", "engine", "resolvers", "trusted_resolvers", "interface",
 		"active_route", "active_udp_route", "bruteforce", "alterations",
-		"probe_pace_ms", "probe_jitter_ms", "background_hold", "secrets.set", "secrets.fallback", "secrets.sources"} {
+		"probe_pace_ms", "probe_jitter_ms", "background_hold", "secrets.set", "secrets.fallback", "secrets.sources",
+		"examine.candidates", "examine.names"} {
 		has("options." + key)
 	}
 

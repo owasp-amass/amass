@@ -116,6 +116,9 @@ type Config struct {
 	// (BackgroundHoldDuration).
 	BackgroundHold *time.Duration `yaml:"-" json:"background_hold,omitempty"`
 
+	// Examine is options.examine, nil when not set (ExamineLimits).
+	Examine *ExamineSettings `yaml:"-" json:"examine,omitempty"`
+
 	blacklistLock sync.Mutex `yaml:"-" json:"-"`
 
 	// A list of data sources that should not be utilized
@@ -374,6 +377,7 @@ func (c *Config) LoadSettings(path string) error {
 		c.loadBackgroundSettings,
 		c.loadJobSettings,
 		c.loadHubSettings,
+		c.loadExamineSettings,
 		c.loadSecretsSettings,
 		c.loadDispatchSettings,
 		c.refuseRemovedSettings,

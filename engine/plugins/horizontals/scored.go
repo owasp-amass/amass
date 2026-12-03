@@ -99,6 +99,9 @@ func (h *horizPlugin) scoreRelatedDomains(sess et.Session, orgEnt *dbt.Entity, e
 	notAdded := func(d lens.HorizontalDomain, reason string) {
 		h.say(sess, ev, d.Domain, "horizontal correlation did not add a candidate", reason,
 			"domain", d.Domain, "org", report.Org, "confidence", d.Confidence)
+		if reason == declinedInReview {
+			h.unexamine(sess, report.Org, d.Domain)
+		}
 	}
 	j := h.journalFor(sess)
 	approved, declined, held := personScopeDecisions(j)
@@ -157,6 +160,7 @@ func (h *horizPlugin) scoreRelatedDomains(sess et.Session, orgEnt *dbt.Entity, e
 				// an automatic decision, as the main model's rejections are
 				h.recordExpansion(j, orgEnt.ID, report.Org, d, review.ProposalRejected,
 					review.ClassifierReviewer(scorer.ModelName()), conf, nil)
+				h.unexamine(sess, report.Org, d.Domain)
 				continue
 			}
 			if perr == nil && prob >= scorer.Threshold() {
@@ -253,6 +257,7 @@ func (h *horizPlugin) decideOpenCandidate(ctx context.Context, sess et.Session, 
 					// or retract it to leave the candidate for review
 					h.recordExpansion(j, orgEnt.ID, org, d, review.ProposalRejected, review.DeciderReviewer(dec.DecidedBy),
 						dec.Confidence, advice)
+					h.unexamine(sess, org, d.Domain)
 					return
 				}
 				pending(advice)
@@ -391,6 +396,17 @@ func (h *horizPlugin) domainEntity(ctx context.Context, sess et.Session, domain 
 		return nil
 	}
 	return ents[0]
+}
+
+// unexamine ends the examination of a candidate that a person, the
+// horizontal classifier or the model rejected: the lookups stop for it and
+// for the names under it. A candidate a person later takes back for review
+// is examined again.
+func (h *horizPlugin) unexamine(sess et.Session, org, domain string) {
+	if sess.Scope().Unexamine(domain) {
+		sess.Log().Info("horizontal correlation stopped examining a candidate", "domain", domain, "org", org,
+			slog.Group("plugin", "name", h.name))
+	}
 }
 
 // admitCandidate asks the scope to admit a candidate domain that has strong

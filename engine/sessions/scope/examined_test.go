@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
 	"github.com/owasp-amass/amass/v5/engine/sessions/scope"
 	et "github.com/owasp-amass/amass/v5/engine/types"
@@ -94,8 +95,9 @@ func TestWhatIsNotExamined(t *testing.T) {
 			marked++
 		}
 	}
-	if marked != 25 {
-		t.Errorf("%d candidates were examined, want the session's limit of 25", marked)
+	if marked != config.DefaultExamineCandidates {
+		t.Errorf("%d candidates were examined, want the default limit of %d", marked,
+			config.DefaultExamineCandidates)
 	}
 }
 
@@ -116,5 +118,50 @@ func TestAnExaminedCandidateCanBeAdmitted(t *testing.T) {
 	}
 	if got := sc.StandingOf(apex); got != et.StandingAdmitted {
 		t.Errorf("the candidate after its admission: %s", got)
+	}
+}
+
+// A rejected candidate's examination ends: it and its registration stand
+// as they did before. One taken back for review is examined again, and
+// does not count toward the session's limit (options.examine) twice.
+func TestAnExaminationEnds(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	one := 1
+	sess.Config().Examine = &config.ExamineSettings{Candidates: &one}
+	sc := sess.Scope().(*scope.Scope)
+
+	apex := sess.Asset(t, &oamdns.FQDN{Name: "related-example.org"})
+	dr := sess.Asset(t, &oamreg.DomainRecord{Domain: "related-example.org", Name: "related-example.org", ID: "D-4"})
+	if !sc.Examine(apex) {
+		t.Fatal("the candidate is examined")
+	}
+	if got := sc.StandingOf(dr); got != et.StandingExamined {
+		t.Fatalf("the candidate's registration: %s", got)
+	}
+
+	if !sc.Unexamine("www.related-example.org") {
+		t.Fatal("the examination of the name's domain did not end")
+	}
+	if sc.Unexamine("related-example.org") {
+		t.Error("an examination ends once")
+	}
+	for what, ent := range map[string]*dbt.Entity{"the candidate": apex, "its registration": dr} {
+		if got := sc.StandingOf(ent); got != et.Unconsidered {
+			t.Errorf("%s after the examination ended: %s", what, got)
+		}
+	}
+
+	// the limit is one candidate: another is refused, the first is not
+	if sc.Examine(sess.Asset(t, &oamdns.FQDN{Name: "other-example.net"})) {
+		t.Error("a second candidate was examined past the configured limit")
+	}
+	if !sc.Examine(apex) {
+		t.Error("a candidate taken back for review is examined again")
+	}
+
+	none := 0
+	sess.Config().Examine = &config.ExamineSettings{Candidates: &none}
+	if sc.Examine(sess.Asset(t, &oamdns.FQDN{Name: "third-example.org"})) {
+		t.Error("a candidate was examined with the limit at none")
 	}
 }

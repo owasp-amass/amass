@@ -7,6 +7,7 @@ package scope
 import (
 	"sync"
 
+	"github.com/owasp-amass/amass/v5/config"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	amassdns "github.com/owasp-amass/amass/v5/internal/net/dns"
 	dbt "github.com/owasp-amass/asset-db/types"
@@ -15,20 +16,25 @@ import (
 	oamreg "github.com/owasp-amass/open-asset-model/registration"
 )
 
-// Bounds of the examination: the candidates a session examines, and the held
-// names under one that are queued again when it is marked.
-const (
-	examinedMax       = 25
-	examinedMaxQueued = 100
-)
-
 // examined holds the registered domains the expansion is examining:
 // candidates left for review, about which a registry and a resolver are
-// asked (et.StandingExamined). The marks are this worker's alone; a job's
+// asked (et.StandingExamined). A domain whose examination ended (Unexamine)
+// stays in the map as false: it counts toward the session's limit once,
+// and can be examined again. The marks are this worker's alone; a job's
 // other workers do not see them.
 type examined struct {
 	sync.Mutex
 	domains map[string]bool
+}
+
+// examineLimits are the bounds of the examination (options.examine): the
+// candidates a session examines, and the held names under one that are
+// queued again when it is marked.
+func (s *Scope) examineLimits() (candidates, names int) {
+	if s.Session == nil {
+		return config.DefaultExamineCandidates, config.DefaultExamineNames
+	}
+	return s.Session.Config().ExamineLimits()
 }
 
 // examinedDomain is the registered domain an asset is examined under: that
@@ -77,8 +83,11 @@ func (s *Scope) Examine(e *dbt.Entity) bool {
 		return false
 	}
 
+	maxCandidates, maxNames := s.examineLimits()
 	s.ex.Lock()
-	if s.ex.domains[domain] || len(s.ex.domains) >= examinedMax {
+	// a domain examined before does not count toward the limit again
+	was, known := s.ex.domains[domain]
+	if was || (!known && len(s.ex.domains) >= maxCandidates) {
 		s.ex.Unlock()
 		return false
 	}
@@ -92,7 +101,7 @@ func (s *Scope) Examine(e *dbt.Entity) bool {
 	s.st.Lock()
 	s.st.version++
 	for id, h := range s.st.held {
-		if len(queue) > examinedMaxQueued {
+		if len(queue) > maxNames {
 			break
 		}
 		if id != e.ID && examinedDomain(h.Asset) == domain {
@@ -108,5 +117,29 @@ func (s *Scope) Examine(e *dbt.Entity) bool {
 			_ = s.Session.Backlog().Enqueue(q)
 		}
 	}
+	return true
+}
+
+// Unexamine implements et.Admitter. Cached standings are judged again, so
+// what stood as examined through the domain no longer does.
+func (s *Scope) Unexamine(name string) bool {
+	domain := amassdns.RegistrableDomain(name)
+	if domain == "" {
+		return false
+	}
+
+	s.ex.Lock()
+	was := s.ex.domains[domain]
+	if was {
+		s.ex.domains[domain] = false
+	}
+	s.ex.Unlock()
+	if !was {
+		return false
+	}
+
+	s.st.Lock()
+	s.st.version++
+	s.st.Unlock()
 	return true
 }

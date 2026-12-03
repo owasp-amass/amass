@@ -7,7 +7,9 @@ package lens
 import (
 	"context"
 	"fmt"
+	"net/netip"
 	"slices"
+	"sort"
 	"testing"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
@@ -261,5 +263,100 @@ func TestResolvingIntoAProvidersNetblockIsSkipped(t *testing.T) {
 	}
 	if !slices.ContainsFunc(r.HubSkips, func(s HubSkip) bool { return s.Kind == "netblock address records" }) {
 		t.Errorf("the skipped netblock is not reported: %+v", r.HubSkips)
+	}
+}
+
+// rangedFake adds a range search to the fixture, as asset-db's
+// IPRangeReader makes it: the stored addresses inside a prefix in address
+// order, at most perRead of them in one read.
+type rangedFake struct {
+	graphtest.FakeGraph
+	perRead int
+}
+
+func (r rangedFake) AddressesInRange(_ context.Context, prefix netip.Prefix, limit int) ([]graph.Asset, bool, error) {
+	var out []graph.Asset
+	for _, a := range r.Assets {
+		if addr, err := netip.ParseAddr(graph.ContentString(a, "address")); err == nil && a.Type == "IPAddress" &&
+			prefix.Contains(addr) {
+			out = append(out, a)
+		}
+	}
+
+	sort.Slice(out, func(i, j int) bool {
+		return netip.MustParseAddr(out[i].Key).Less(netip.MustParseAddr(out[j].Key))
+	})
+	if n := min(limit, r.perRead); len(out) > n {
+		return out[:n], true, nil
+	}
+	return out, false, nil
+}
+
+func (r rangedFake) NetblocksContaining(context.Context, netip.Addr, int) ([]graph.Asset, error) {
+	return nil, graph.ErrUnsupported
+}
+
+// An address a candidate resolves to is in the organization's netblock by
+// its range, whether or not the netblock is linked to it: the engine links
+// the two only when it works on the address.
+func TestAddressesInTheNetblocksRangeNeedNoEdge(t *testing.T) {
+	g := resolvingGraph("acme.io")
+	g.Links = slices.DeleteFunc(g.Links, func(r graph.Relation) bool { return r.ID == "containsfwdip0" })
+
+	// without a range search, only the netblock's edges say what it holds
+	if s := identitySignals(t, g)["acme.io"]; slices.Contains(s, SigResolvesIntoOwnNetwork) {
+		t.Fatalf("acme.io: signals %v from an address the netblock is not linked to", s)
+	}
+
+	r, err := FindRelatedDomains(context.Background(), rangedFake{g, 1000}, nil, "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(r.Domains, func(d HorizontalDomain) bool { return d.Domain == "acme.io" })
+	if i < 0 || !slices.Contains(r.Domains[i].SignalIDs, SigResolvesIntoOwnNetwork) {
+		t.Errorf("acme.io was not corroborated by an address in the netblock's range: %+v", r.Domains)
+	}
+	// the reverse DNS signals are found as before
+	j := slices.IndexFunc(r.Domains, func(d HorizontalDomain) bool { return d.Domain == "acme-legacy.org" })
+	if j < 0 || !slices.Equal(r.Domains[j].SignalIDs, []string{SigHostInOwnNetwork}) {
+		t.Errorf("acme-legacy.org with a range search: %+v", r.Domains)
+	}
+}
+
+// A range holding more addresses than one read returns is read by halves.
+func TestRangeAddressesReadsALargeRangeByHalves(t *testing.T) {
+	g := resolvingGraph("acme.io")
+	var want []string
+	for id, a := range g.Assets {
+		if a.Type == "IPAddress" {
+			want = append(want, id)
+		}
+	}
+	sort.Strings(want)
+
+	prefix := netip.MustParsePrefix("192.0.2.0/24")
+	for _, perRead := range []int{1000, 2} {
+		got := rangeAddresses(context.Background(), rangedFake{g, perRead}, prefix)
+		sort.Strings(got)
+		if !slices.Equal(got, want) {
+			t.Errorf("%d addresses a read: got %v, want %v", perRead, got, want)
+		}
+	}
+	if got := rangeAddresses(context.Background(), g, prefix); got != nil {
+		t.Errorf("a graph with no range search returned %v", got)
+	}
+
+	for _, tc := range [][3]string{
+		{"192.0.2.0/24", "192.0.2.0/25", "192.0.2.128/25"},
+		{"192.0.2.6/31", "192.0.2.6/32", "192.0.2.7/32"},
+		{"2001:db8::/32", "2001:db8::/33", "2001:db8:8000::/33"},
+	} {
+		lo, hi, ok := prefixHalves(netip.MustParsePrefix(tc[0]))
+		if !ok || lo.String() != tc[1] || hi.String() != tc[2] {
+			t.Errorf("the halves of %s: %s and %s (%v), want %s and %s", tc[0], lo, hi, ok, tc[1], tc[2])
+		}
+	}
+	if _, _, ok := prefixHalves(netip.MustParsePrefix("192.0.2.1/32")); ok {
+		t.Error("a single address was split")
 	}
 }

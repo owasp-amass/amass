@@ -321,3 +321,33 @@ func TestCandidatesLeftForReviewAreExamined(t *testing.T) {
 		t.Error("a registration that names the organization admits the candidate")
 	}
 }
+
+// A candidate that is rejected is no longer examined, and one taken back
+// for review is examined again.
+func TestRejectedCandidatesAreNoLongerExamined(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	transforms(sess)
+	h := NewHorizontals().(*horizPlugin)
+
+	ev := &evaluation{said: make(map[string]string)}
+	d := lens.HorizontalDomain{Domain: "acme.net", Confidence: 50, SignalIDs: []string{"reverse-dns-own-network"}}
+	h.forReview(sess, ev, nil, "Acme Corporation", d)
+	apex := h.domainEntity(sess.Ctx(), sess, "acme.net")
+	if apex == nil || sess.Scope().Standing(apex.Asset) != et.StandingExamined {
+		t.Fatal("the candidate left for review is not examined")
+	}
+
+	h.unexamine(sess, "Acme Corporation", "acme.net")
+	if got := sess.Scope().Standing(apex.Asset); got == et.StandingExamined {
+		t.Errorf("the rejected candidate's standing: %s", got)
+	}
+
+	queued := len(sess.Enqueued())
+	h.forReview(sess, ev, nil, "Acme Corporation", d)
+	if got := sess.Scope().Standing(apex.Asset); got != et.StandingExamined {
+		t.Errorf("the candidate taken back for review: %s", got)
+	}
+	if got := len(sess.Enqueued()); got != queued+1 {
+		t.Errorf("%d assets queued after it was taken back, want %d", got, queued+1)
+	}
+}

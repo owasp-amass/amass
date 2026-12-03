@@ -172,9 +172,13 @@ type Admitter interface {
 	// Examine marks the registered domain of a stored name as a candidate
 	// the expansion is examining (StandingExamined), and reports whether
 	// it was marked now: false for a name that is not under a registered
-	// domain, is in the footprint or pending, was marked before, or comes
-	// after the most candidates a session examines.
+	// domain, is in the footprint or pending, is examined already, or comes
+	// after the most candidates a session examines (options.examine).
 	Examine(e *dbt.Entity) bool
+	// Unexamine ends the examination of the registered domain of name, as
+	// when the candidate is rejected, and reports whether it was being
+	// examined. A later Examine starts it again.
+	Unexamine(name string) bool
 }
 
 // Standing is where an asset stands with the scope.
