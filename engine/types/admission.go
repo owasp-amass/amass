@@ -155,7 +155,8 @@ type Admitter interface {
 	// Decision returns the decision with the ID, or nil.
 	Decision(id string) *AdmissionDecision
 	// Standing reports where an asset stands: in scope by matching,
-	// admitted, pending, rejected, or not yet considered (Unconsidered).
+	// admitted, pending, examined as a candidate, rejected, or not yet
+	// considered (Unconsidered).
 	Standing(a oam.Asset) Standing
 	// StandingOf reports where a stored asset stands, including one the
 	// scope cannot judge by itself, which takes the standing of the assets
@@ -168,6 +169,12 @@ type Admitter interface {
 	// Hold remembers an asset the expansion policy kept from a handler, so
 	// it is queued again once the scope grows to take it in.
 	Hold(e *dbt.Entity)
+	// Examine marks the registered domain of a stored name as a candidate
+	// the expansion is examining (StandingExamined), and reports whether
+	// it was marked now: false for a name that is not under a registered
+	// domain, is in the footprint or pending, was marked before, or comes
+	// after the most candidates a session examines.
+	Examine(e *dbt.Entity) bool
 }
 
 // Standing is where an asset stands with the scope.
@@ -182,6 +189,11 @@ const (
 	StandingPending Standing = "pending"
 	// StandingRejected: a decision kept it out.
 	StandingRejected Standing = "rejected"
+	// StandingExamined: a candidate the expansion left for review and is
+	// examining. It is not in the footprint: only handlers that ask a
+	// registry or a resolver about it run (Handler.Examines), so that its
+	// registration and addresses are known, and nothing connects to it.
+	StandingExamined Standing = "examined"
 	// Unconsidered: no request has been made for it.
 	Unconsidered Standing = "unconsidered"
 	// NotGoverned: the expansion policy does not govern the asset's type

@@ -273,3 +273,51 @@ func TestScopeAdvice(t *testing.T) {
 		}
 	}
 }
+
+// A candidate left for review is examined: its own name is stored when only
+// names under it were, the scope marks its domain, and it is queued once for
+// the handlers that ask a registry and a resolver. When the registration
+// they store names the organization, the next pass admits the candidate.
+func TestCandidatesLeftForReviewAreExamined(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	transforms(sess)
+	sess.Config().AI = &config.AISettings{Attribution: config.AttributionOff}
+	h := NewHorizontals().(*horizPlugin)
+
+	org := sess.Asset(t, &oamorg.Organization{ID: "org-1", Name: "Acme Corporation"})
+	sess.Asset(t, &oamdns.FQDN{Name: "www.acme.net"})
+	ev := &evaluation{said: make(map[string]string)}
+	d := lens.HorizontalDomain{Domain: "acme.net", Confidence: 50, SignalIDs: []string{"reverse-dns-own-network"}}
+	h.forReview(sess, ev, nil, "Acme Corporation", d)
+
+	apex := h.domainEntity(sess.Ctx(), sess, "acme.net")
+	if apex == nil {
+		t.Fatal("the candidate's own name was not stored")
+	}
+	if got := sess.Scope().Standing(apex.Asset); got != et.StandingExamined {
+		t.Errorf("the candidate's standing: %s", got)
+	}
+	if !sess.Backlog().Has(apex) {
+		t.Error("the candidate was not queued for its examination")
+	}
+	if inScope(sess, "acme.net") {
+		t.Error("a candidate under examination is not in scope")
+	}
+
+	// the next pass leaves it for review again, and does not queue it again
+	queued := len(sess.Enqueued())
+	h.forReview(sess, ev, nil, "Acme Corporation", d)
+	if got := len(sess.Enqueued()); got != queued {
+		t.Errorf("%d assets queued after the second pass, want %d", got, queued)
+	}
+
+	// the registration the examination stored names the organization
+	cr := sess.Asset(t, &oamcon.ContactRecord{DiscoveredAt: "https://rdap.example/domain/acme.net"})
+	sess.Edge(t, cr, link("organization"), org)
+	dr := sess.Asset(t, &oamreg.DomainRecord{Domain: "acme.net", Name: "acme.net", ID: "D-acme.net"})
+	sess.Edge(t, dr, link("registrant_contact"), cr)
+	h.expandRelatedDomains(&et.Event{Session: sess, Entity: org}, org)
+	if !inScope(sess, "acme.net") {
+		t.Error("a registration that names the organization admits the candidate")
+	}
+}

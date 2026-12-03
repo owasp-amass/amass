@@ -66,6 +66,7 @@ func (d *dnsPlugin) Start(r et.Registry) error {
 		MaxInstances: support.MidHandlerInstances,
 		Transforms:   []string{string(oam.FQDN)},
 		EventType:    oam.FQDN,
+		Examines:     true,
 		Callback:     d.cname.check,
 	}); err != nil {
 		return err
@@ -80,6 +81,7 @@ func (d *dnsPlugin) Start(r et.Registry) error {
 		MaxInstances: support.MidHandlerInstances,
 		Transforms:   []string{string(oam.IPAddress)},
 		EventType:    oam.FQDN,
+		Examines:     true,
 		Callback:     d.ip.check,
 	}); err != nil {
 		return err

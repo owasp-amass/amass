@@ -43,6 +43,8 @@ type Scope struct {
 	adm admissions
 	// st caches standings and holds what the gate kept back (scope_standing.go)
 	st standings
+	// ex holds the candidates the expansion is examining (examined.go)
+	ex examined
 	// rep shares the scope with the job's other workers (replica.go)
 	rep atomic.Pointer[replica]
 }

@@ -205,6 +205,7 @@ func (rd *rdapPlugin) Start(r et.Registry) error {
 		MaxInstances: support.MidHandlerInstances,
 		Transforms:   []string{string(oam.DomainRecord)},
 		EventType:    oam.FQDN,
+		Examines:     true,
 		Callback:     rd.domain.check,
 	}); err != nil {
 		return err
@@ -221,6 +222,7 @@ func (rd *rdapPlugin) Start(r et.Registry) error {
 		MaxInstances: support.MidHandlerInstances,
 		Transforms:   rd.domrec.transforms,
 		EventType:    oam.DomainRecord,
+		Examines:     true,
 		Callback:     rd.domrec.check,
 	}); err != nil {
 		return err

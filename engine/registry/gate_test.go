@@ -22,6 +22,7 @@ import (
 	oamgen "github.com/owasp-amass/open-asset-model/general"
 	oamnet "github.com/owasp-amass/open-asset-model/network"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
+	oamreg "github.com/owasp-amass/open-asset-model/registration"
 )
 
 // gated sends the assets through a pipeline of their type holding only h and
@@ -153,5 +154,59 @@ func TestVendorIdentifiersStayOutOfTheFootprint(t *testing.T) {
 		Transforms: []string{string(oam.Organization)}, EventType: oam.Identifier}
 	if got := gated(t, sess, h, leis...); len(got) != 1 || got[0] != leis[0].Asset.Key() {
 		t.Errorf("the corporate family was sought for %v, want only the target's LEI", got)
+	}
+}
+
+// A candidate the expansion is examining is handed only to the handlers that
+// ask a registry or a resolver about it, with the names under its domain and
+// its registration record: not to the other handlers, never to a probe, and
+// to none when the transformation's reach is the scope alone.
+func TestExaminedCandidatesReachOnlyTheHandlersThatExamine(t *testing.T) {
+	const candidate, under, inScope, outside = "acme.net", "www.acme.net", "www.example.com", "www.other-example.org"
+
+	session := func(reach string) (*plugintest.Session, []*dbt.Entity) {
+		sess := plugintest.NewSession(t)
+		sess.TTL(60)
+		sess.Config().Transformations["fqdn->all"].Reach = reach
+		sess.Config().Transformations["domainrecord->all"].Reach = reach
+		sess.Scope().AddDomain("example.com")
+
+		var names []*dbt.Entity
+		for _, n := range []string{candidate, under, inScope, outside} {
+			names = append(names, sess.Asset(t, &oamdns.FQDN{Name: n}))
+		}
+		if !sess.Scope().Examine(names[0]) {
+			t.Fatal("the candidate is examined")
+		}
+		return sess, names
+	}
+
+	for _, tc := range []struct {
+		what             string
+		reach            string
+		examines, probes bool
+		want             []string
+	}{
+		{"a handler that examines", "", true, false, []string{candidate, under, inScope}},
+		{"another handler", "", false, false, []string{inScope}},
+		{"a probe", "", true, true, []string{inScope}},
+		{"a handler that examines, with the scope as its reach", config.ReachScope, true, false, []string{inScope}},
+	} {
+		sess, names := session(tc.reach)
+		h := &et.Handler{Plugin: &fakePlugin{"Registry"}, Name: "Registry-FQDN",
+			Transforms: []string{string(oam.DomainRecord)}, EventType: oam.FQDN, Examines: tc.examines, Probes: tc.probes}
+		if got := gated(t, sess, h, names...); !slices.Equal(got, tc.want) {
+			t.Errorf("%s ran on %v, want %v", tc.what, got, tc.want)
+		}
+	}
+
+	// the candidate's registration record, and that of another domain
+	sess, _ := session("")
+	own := sess.Asset(t, &oamreg.DomainRecord{Domain: candidate, Name: candidate, ID: "D-1"})
+	other := sess.Asset(t, &oamreg.DomainRecord{Domain: "other-example.org", Name: "other-example.org", ID: "D-2"})
+	h := &et.Handler{Plugin: &fakePlugin{"Registry"}, Name: "Registry-DomainRecord",
+		Transforms: []string{string(oam.ContactRecord)}, EventType: oam.DomainRecord, Examines: true}
+	if got := gated(t, sess, h, own, other); !slices.Equal(got, []string{own.Asset.Key()}) {
+		t.Errorf("the registration handler ran on %v, want only the candidate's record", got)
 	}
 }

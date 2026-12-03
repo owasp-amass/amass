@@ -385,7 +385,8 @@ func (s *Scope) Standing(a oam.Asset) et.Standing {
 	}
 	s.adm.Lock()
 	defer s.adm.Unlock()
-	if !s.IsBlacklisted(a) {
+	listed := s.IsBlacklisted(a)
+	if !listed {
 		if match, conf := s.IsAssetInScope(a, 100); match != nil && conf > 0 {
 			if s.adm.entries[admissionKey(match)] {
 				return et.StandingAdmitted
@@ -395,14 +396,21 @@ func (s *Scope) Standing(a oam.Asset) et.Standing {
 	}
 
 	e, ok := s.adm.byAsset[admissionKey(a)]
+	if ok {
+		switch e.decision.Outcome {
+		case et.Admitted:
+			return et.StandingAdmitted
+		case et.Pending:
+			return et.StandingPending
+		}
+	}
+	// a candidate left for review was rejected on its evidence so far, and
+	// is examined to find more
+	if !listed && s.examines(a) {
+		return et.StandingExamined
+	}
 	if !ok {
 		return et.Unconsidered
-	}
-	switch e.decision.Outcome {
-	case et.Admitted:
-		return et.StandingAdmitted
-	case et.Pending:
-		return et.StandingPending
 	}
 	return et.StandingRejected
 }

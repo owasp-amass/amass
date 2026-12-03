@@ -161,6 +161,7 @@ and `infrastructure correlation` for netblocks and autonomous systems:
 | `... rejected` | a model rejected a candidate | the candidate, `org`, `confidence` or `probability`, `reason`, `decided_by` |
 | `... did not add a candidate` | a candidate with strong evidence was not added | the candidate, `org`, `confidence`, `reason`: `declined in review`, or who decided and why, such as `evidence: confidence 70 is below the policy's 80` |
 | `... left a candidate for review` | a candidate has supporting evidence only | the candidate, `org`, `confidence`, `signals`, `recorded` |
+| `horizontal correlation examines a candidate` | a domain left for review was marked for its examination, once | `domain`, `org` |
 
 A line about a candidate is logged once: a later run that concludes the
 same of it says nothing. `recorded=false` means the session has no review
@@ -171,6 +172,63 @@ A candidate can be a domain whose own name was never stored, as when a
 certificate of the organization is for `www` under a domain not seen
 before. The scope admits stored assets, so `admitCandidate` stores the
 domain's name first. Before, such a candidate was dropped without a word.
+
+## Examining a candidate left for review
+
+A candidate with supporting evidence only used to stay as it was found.
+The expansion policy's gate (`registry.reachAllows`) keeps every handler
+off an asset outside the footprint, so nothing looked up the candidate's
+registration or resolved its name, and each later pass scored the same
+evidence again.
+
+`forReview` (`scored.go`) now has the scope examine the candidate
+(`Scope.Examine`, `engine/sessions/scope/examined.go`). The candidate's
+registered domain is marked, and the candidate stands as
+`et.StandingExamined`. So do the names at or under the domain and the
+domain's registration record, and what hangs off the record takes that
+standing by the rules of `standing.json`. Examined is not in the footprint
+(`scope.InFootprint`), and ranks between pending and rejected when an
+asset takes the best standing of several. The scope queues the
+candidate's name on the backlog, with up to 100 names under the domain
+that the gate had held.
+
+The gate lets a handler run on an examined asset only when the handler is
+marked `Examines` (`et.Handler`): it learns about the asset from a
+registry or a resolver, and sends the asset nothing. Six handlers are
+marked:
+
+| Handlers | They ask |
+|:--|:--|
+| RDAP domain and domain record | the registry's RDAP server, for the registration and its contacts |
+| WHOIS domain lookup and domain record | the registry's WHOIS server, for the same |
+| DNS CNAME and IP | a resolver, for the name's alias and its addresses |
+
+Every other handler is held as before: the subdomain, apex, TXT and
+reverse handlers of DNS, the collectors, the crawler and every probe (a
+`Probes` handler runs only on an asset in scope or admitted by itself). A
+transformation whose reach is `scope` does not run on an examined asset
+either. What the six store is dispatched like anything else and gated by
+its own standing. An alias target outside the domain is outside the
+footprint, so no handler runs on it. The candidate's addresses take the
+candidate's standing unless the scope takes them in by itself, and no
+handler that examines takes an address, so nothing runs on them.
+
+The registration is what can admit the candidate. When its registrant
+contact names the organization, `shared-registrant-org` is strong, and the
+next pass admits the candidate: the one that follows the organization's
+event when the registration handler stores it, or the next scheduled one.
+The addresses are stored and admit nothing.
+
+Limits:
+
+- A session examines at most 25 candidates (`examinedMax`), each once.
+- The mark is the worker's own. A job's other workers share admission
+  decisions (`admission_replica.go`), not marks.
+- A candidate stays examined for the session, also when a model or a
+  person rejects it later. A name the blacklist keeps out is never
+  examined.
+- A redacted registration names nobody, and a registry that keeps no
+  registrant answers without one: the examination then confirms nothing.
 
 ## The organization's own network and zones
 

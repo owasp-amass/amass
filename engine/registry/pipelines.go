@@ -300,6 +300,10 @@ func reachAllows(h *et.Handler, e *et.Event, from string) bool {
 		ok = false
 	case st == et.StandingAdmitted:
 		ok = true
+	case st == et.StandingExamined && h.Examines:
+		// a candidate left for review: a registry or a resolver is asked
+		// about it, and nothing else is done with it
+		ok = true
 	case reach == config.ReachConnected:
 		ok = sc.ConnectedWithin(e.Entity, hops)
 	}

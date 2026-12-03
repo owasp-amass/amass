@@ -43,7 +43,13 @@ type Handler struct {
 	// only on an asset the scope takes in by itself, matched or admitted, and
 	// never on one that only inherits its standing (a shared host an in-scope
 	// name resolves to) or stands only within a wider reach.
-	Probes   bool
+	Probes bool
+	// Examines marks a handler that learns about an asset from a third
+	// party alone, a registry or a resolver, and sends the asset nothing.
+	// It also runs on a candidate the expansion is examining
+	// (StandingExamined) and on what hangs off one, unless the reach of
+	// its transformation is the scope alone.
+	Examines bool
 	Callback func(*Event) error
 }
 

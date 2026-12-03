@@ -48,9 +48,9 @@ func (w *whois) Start(r et.Registry) error {
 		plugin: w,
 	}
 	if err := r.RegisterHandler(&et.Handler{
-		Plugin:       w,
-		Name:         w.fqdn.name,
-		Position:     14,
+		Plugin:   w,
+		Name:     w.fqdn.name,
+		Position: 14,
 		// Shares the stage with the RDAP domain handler: WHOIS and RDAP are
 		// peer registration sources that both enrich the apex DomainRecord,
 		// so neither is exclusive at this position.
@@ -58,6 +58,7 @@ func (w *whois) Start(r et.Registry) error {
 		MaxInstances: support.MidHandlerInstances,
 		Transforms:   []string{string(oam.DomainRecord)},
 		EventType:    oam.FQDN,
+		Examines:     true,
 		Callback:     w.fqdn.check,
 	}); err != nil {
 		return err
@@ -78,15 +79,16 @@ func (w *whois) Start(r et.Registry) error {
 		},
 	}
 	if err := r.RegisterHandler(&et.Handler{
-		Plugin:       w,
-		Name:         w.domrec.name,
-		Position:     2,
+		Plugin:   w,
+		Name:     w.domrec.name,
+		Position: 2,
 		// Peer of the RDAP DomainRecord handler at this stage; both enrich
 		// the record from their own source, so neither is exclusive.
 		Exclusive:    false,
 		MaxInstances: support.MidHandlerInstances,
 		Transforms:   w.domrec.transforms,
 		EventType:    oam.DomainRecord,
+		Examines:     true,
 		Callback:     w.domrec.check,
 	}); err != nil {
 		return err

@@ -90,10 +90,12 @@ func betterStanding(a, b et.Standing) et.Standing {
 	rank := func(st et.Standing) int {
 		switch st {
 		case et.InScope:
-			return 4
+			return 5
 		case et.StandingAdmitted:
-			return 3
+			return 4
 		case et.StandingPending:
+			return 3
+		case et.StandingExamined:
 			return 2
 		case et.StandingRejected:
 			return 1
