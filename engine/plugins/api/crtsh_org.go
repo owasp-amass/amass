@@ -8,7 +8,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
+	"math/big"
+	"net/http"
 	"net/url"
 	"strings"
 	"time"
@@ -100,42 +103,116 @@ func (c *crtshOrg) check(e *et.Event) error {
 		return nil
 	}
 
-	body := c.query(e, o.Name)
-	support.MarkAssetMonitored(e.Session, e.Entity, c.source)
-	if body == "" {
+	plugin := slog.Group("plugin", "name", c.name, "handler", c.name+"-Handler")
+	body, err := c.query(e, o.Name)
+	if err != nil {
+		// not marked as checked: the organization is asked about again
+		e.Session.Log().Info("organization certificate search failed", "org", o.Name, "error", err.Error(), plugin)
 		return nil
 	}
+	support.MarkAssetMonitored(e.Session, e.Entity, c.source)
 
-	if certs := crtshOrgCerts(body, o.Name); len(certs) > 0 {
-		c.store(e, e.Entity, certs)
+	certs := crtshOrgCerts(body, o.Name)
+	names := map[string]bool{}
+	for _, ce := range certs {
+		names[ce.CommonName] = true
 	}
+	stored := c.store(e, e.Entity, certs)
+	e.Session.Log().Info("organization certificate search answered", "org", o.Name,
+		"certificates", len(certs), "names", len(names), "stored", stored, plugin)
 	return nil
 }
 
-func (c *crtshOrg) query(e *et.Event, orgName string) string {
+// query asks crt.sh for the unexpired certificates whose subject organization
+// is orgName. The search runs over every certificate and can take minutes
+// to answer, so it uses the session's client for slow answers
+// (support.BulkClient); the general client waits 15 seconds for an answer
+// to begin, and gave up before most did. An answer that is not a 200 is an
+// error.
+func (c *crtshOrg) query(e *et.Event, orgName string) (string, error) {
 	_ = support.WaitLimit(e.Session.Ctx(), c.rlimit)
 	e.Session.NetSem().Acquire()
 	defer e.Session.NetSem().Release()
 
-	// crt.sh O= queries are slow (a full-text search over all certificates).
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 4*time.Minute)
 	defer cancel()
 
-	resp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().General, &amasshttp.Request{
+	resp, err := amasshttp.RequestWebPage(ctx, support.BulkClient(e), &amasshttp.Request{
 		URL: "https://crt.sh/?O=" + url.QueryEscape(orgName) + "&output=json&exclude=expired&deduplicate=Y",
 	})
-	if err != nil || resp == nil {
-		return ""
+	switch {
+	case err != nil:
+		return "", err
+	case resp == nil:
+		return "", errors.New("no answer")
+	case resp.StatusCode != http.StatusOK:
+		return "", fmt.Errorf("status %d", resp.StatusCode)
 	}
-	return resp.Body
+	return resp.Body, nil
 }
 
 // crtOrgEntry is one crt.sh result from an O= query: the domain is in
-// common_name, and name_value echoes the matched subject organization.
+// common_name, name_value echoes the matched subject organization, and the
+// rest describes the certificate.
 type crtOrgEntry struct {
 	CommonName   string `json:"common_name"`
 	NameValue    string `json:"name_value"`
 	SerialNumber string `json:"serial_number"`
+	IssuerName   string `json:"issuer_name"`
+	NotBefore    string `json:"not_before"`
+	NotAfter     string `json:"not_after"`
+}
+
+// certificate returns the entry as the certificate to store. crt.sh gives
+// the serial number in hexadecimal and its times without a zone (they are
+// UTC), and leaves the version out. The Asset Database holds serial numbers
+// in decimal, as the certificates read from hosts have them, and refuses a
+// certificate without a version: publicly trusted certificates, which are
+// what the logs hold, are version 3 (the CA/Browser Forum's Baseline
+// Requirements). Without the version every certificate was refused, so this
+// collector stored nothing.
+func (ce crtOrgEntry) certificate() *oamcert.TLSCertificate {
+	serial := ce.SerialNumber
+	if n, ok := new(big.Int).SetString(serial, 16); ok {
+		serial = n.String()
+	}
+	return &oamcert.TLSCertificate{
+		Version:           "3",
+		SerialNumber:      serial,
+		SubjectCommonName: ce.CommonName,
+		IssuerCommonName:  issuerCommonName(ce.IssuerName),
+		NotBefore:         crtshTime(ce.NotBefore),
+		NotAfter:          crtshTime(ce.NotAfter),
+	}
+}
+
+// crtshTime returns a crt.sh time ("2026-01-02T15:04:05", UTC) in the form
+// certificates are stored with, or "" when it cannot be read.
+func crtshTime(s string) string {
+	for _, layout := range []string{"2006-01-02T15:04:05", time.RFC3339} {
+		if t, err := time.Parse(layout, strings.TrimSpace(s)); err == nil {
+			return support.TimeToJSONString(&t)
+		}
+	}
+	return ""
+}
+
+// issuerCommonName returns the common name in an issuer's distinguished
+// name as crt.sh writes it ("C=US, O=Example Trust, CN=Example CA 1"), or
+// "" when it has none. A name with a comma in it is quoted.
+func issuerCommonName(dn string) string {
+	i := strings.LastIndex(dn, "CN=")
+	if i < 0 {
+		return ""
+	}
+
+	cn := dn[i+len("CN="):]
+	if rest, quoted := strings.CutPrefix(cn, `"`); quoted {
+		cn, _, _ = strings.Cut(rest, `"`)
+	} else {
+		cn, _, _ = strings.Cut(cn, ",")
+	}
+	return strings.TrimSpace(cn)
 }
 
 // crtshOrgCerts parses a crt.sh O= JSON response and returns the certificates
@@ -165,7 +242,8 @@ func crtshOrgCerts(body, org string) []crtOrgEntry {
 			continue
 		}
 		seen[e.SerialNumber] = true
-		out = append(out, crtOrgEntry{CommonName: cn, NameValue: e.NameValue, SerialNumber: e.SerialNumber})
+		e.CommonName = cn
+		out = append(out, e)
 	}
 	return out
 }
@@ -173,20 +251,23 @@ func crtshOrgCerts(body, org string) []crtOrgEntry {
 // store records each certificate as a TLSCertificate tied to the organization
 // by a subject contact, plus the certificate's common-name FQDN. The
 // organization is the triggering entity, so the contact links to it directly.
-func (c *crtshOrg) store(e *et.Event, orgent *dbt.Entity, certs []crtOrgEntry) {
+// It returns how many certificates were stored.
+func (c *crtshOrg) store(e *et.Event, orgent *dbt.Entity, certs []crtOrgEntry) int {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 2*time.Minute)
 	defer cancel()
 
+	var stored int
 	for i, ce := range certs {
 		if i >= crtshOrgMaxCerts {
 			break
 		}
 
-		certent, err := e.Session.DB().CreateAsset(ctx,
-			&oamcert.TLSCertificate{SerialNumber: ce.SerialNumber, SubjectCommonName: ce.CommonName})
+		certent, err := e.Session.DB().CreateAsset(ctx, ce.certificate())
 		if err != nil || certent == nil {
+			support.WriteFailed(e.Session, "asset", err)
 			continue
 		}
+		stored++
 		support.AddSource(ctx, e.Session, certent, c.source)
 
 		crent, err := e.Session.DB().CreateAsset(ctx,
@@ -202,6 +283,7 @@ func (c *crtshOrg) store(e *et.Event, orgent *dbt.Entity, certs []crtOrgEntry) {
 			c.link(ctx, e, certent, fqdn, "common_name")
 		}
 	}
+	return stored
 }
 
 func (c *crtshOrg) link(ctx context.Context, e *et.Event, from, to *dbt.Entity, label string) {

@@ -296,7 +296,12 @@ var siblingDomain = regexp.MustCompile(`(?i)<(?:\w+:)?Domain>\s*([^<\s][^<]*?)\s
 // sibling domain that shares the domain's tenant as a discover-only
 // federated_with lead. Siblings are not dispatched for enumeration; the
 // horizontal-correlation lens weighs them for review.
+//
+// Since 2025 Exchange Online answers with the asked domain alone (Microsoft
+// 365 message center MC1081538), so a tenant there has no siblings to
+// list; the log line says what each answer held.
 func (p *identity) federation(e *et.Event, apex *dbt.Entity, host string) {
+	plugin := slog.Group("plugin", "name", p.name, "handler", p.name+"-Handler")
 	_ = support.WaitLimit(e.Session.Ctx(), p.rlimit)
 
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 20*time.Second)
@@ -312,7 +317,16 @@ func (p *identity) federation(e *et.Event, apex *dbt.Entity, host string) {
 		},
 		Body: federationRequest(host),
 	})
-	if err != nil || resp == nil || resp.StatusCode != http.StatusOK {
+	switch {
+	case err != nil:
+		e.Session.Log().Info("tenant federation lookup failed", "domain", host, "error", err.Error(), plugin)
+		return
+	case resp == nil || resp.StatusCode != http.StatusOK:
+		var status int
+		if resp != nil {
+			status = resp.StatusCode
+		}
+		e.Session.Log().Info("tenant federation lookup failed", "domain", host, "status", status, plugin)
 		return
 	}
 
@@ -322,10 +336,7 @@ func (p *identity) federation(e *et.Event, apex *dbt.Entity, host string) {
 			n++
 		}
 	}
-	if n > 0 {
-		e.Session.Log().Info("tenant federation mapped", "domain", host, "siblings", n,
-			slog.Group("plugin", "name", p.name, "handler", p.name+"-Handler"))
-	}
+	e.Session.Log().Info("tenant federation answered", "domain", host, "siblings", n, plugin)
 }
 
 // federationRequest returns the GetFederationInformation SOAP request for a

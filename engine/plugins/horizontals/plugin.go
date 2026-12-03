@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -38,10 +39,6 @@ type horizPlugin struct {
 	horRegRec        *horRegRec
 	horTlsCert       *horTlsCert
 	source           *et.Source
-	// infraSource marks organizations monitored by the scored netblock/AS
-	// expansion, separately from the domain pass (monitoring is per source), so
-	// both passes run for the same organization.
-	infraSource *et.Source
 	// lookup resolves environment variables for the AI-attribution journal
 	// configuration; overridable in tests.
 	lookup func(string) (string, bool)
@@ -49,6 +46,12 @@ type horizPlugin struct {
 	// scorers caches the trained horizontal model by review journal (nil
 	// when none is trained), with when it was loaded.
 	scorers map[*review.Journal]scorerEntry
+	// evals paces the scored expansion of each organization in each
+	// session (evaluate): no two runs closer than evalGap, and one more
+	// after each of reevals.
+	evals   map[string]*evaluation
+	evalGap time.Duration
+	reevals []time.Duration
 }
 
 // scorerEntry is a loaded horizontal model and when it was loaded.
@@ -64,9 +67,11 @@ func NewHorizontals() et.Plugin {
 			Name:       "Horizontals",
 			Confidence: 75,
 		},
-		infraSource: &et.Source{Name: "Horizontals-Infrastructure", Confidence: 75},
-		lookup:      os.LookupEnv,
-		scorers:     make(map[*review.Journal]scorerEntry),
+		lookup:  os.LookupEnv,
+		scorers: make(map[*review.Journal]scorerEntry),
+		evals:   make(map[string]*evaluation),
+		evalGap: defaultEvalGap,
+		reevals: defaultReevals,
 	}
 }
 
@@ -479,14 +484,29 @@ func (h *horizPlugin) admit(sess et.Session, ent *dbt.Entity, conf int,
 // newly admitted: false when it was in scope already, or the evidence was not
 // enough.
 func (h *horizPlugin) widen(sess et.Session, ent *dbt.Entity, conf int, ev ...et.AdmissionEvidence) bool {
+	added, _ := h.widenWhy(sess, ent, conf, ev...)
+	return added
+}
+
+// widenWhy is widen that also says why an asset was not admitted: who
+// decided and on what ground. The reason is empty for an asset admitted
+// now or in scope already.
+func (h *horizPlugin) widenWhy(sess et.Session, ent *dbt.Entity, conf int, ev ...et.AdmissionEvidence) (bool, string) {
 	if ent == nil {
-		return false
+		return false, "the asset is not stored"
 	}
 	if st := sess.Scope().Standing(ent.Asset); st == et.InScope || st == et.StandingAdmitted {
-		return false
+		return false, ""
 	}
+
 	d, err := h.admit(sess, ent, conf, ev...)
-	return err == nil && d.Outcome == et.Admitted
+	switch {
+	case err != nil:
+		return false, err.Error()
+	case d.Outcome == et.Admitted:
+		return true, ""
+	}
+	return false, strings.TrimSuffix(d.DecidedBy+": "+d.Rationale, ": ")
 }
 
 // admitIfOutOfScope asks the scope to admit an asset the signal ties to an

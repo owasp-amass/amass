@@ -7,6 +7,10 @@ package wikidata
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
 	"net/url"
 	"strings"
 	"time"
@@ -52,8 +56,16 @@ func (h *websiteHandler) check(e *et.Event) error {
 		return nil
 	}
 
-	sites := h.plugin.officialWebsites(e, o.Name)
+	plugin := slog.Group("plugin", "name", h.plugin.name, "handler", h.name)
+	sites, err := h.plugin.officialWebsites(e, o.Name)
+	if err != nil {
+		// not marked as checked: the organization is asked about again
+		e.Session.Log().Info("official website search failed", "org", o.Name, "error", err.Error(), plugin)
+		return nil
+	}
 	support.MarkAssetMonitored(e.Session, e.Entity, h.plugin.source)
+
+	e.Session.Log().Info("official website search answered", "org", o.Name, "websites", len(sites), plugin)
 	if len(sites) > 0 {
 		h.plugin.storeWebsites(e, e.Entity, sites)
 	}
@@ -61,8 +73,9 @@ func (h *websiteHandler) check(e *et.Event) error {
 }
 
 // officialWebsites resolves an organization name to a Wikidata entity and
-// returns its official-website (P856) URLs.
-func (w *wikidata) officialWebsites(e *et.Event, name string) []string {
+// returns its official-website (P856) URLs. No entity of that name is an
+// answer with no websites; a request that fails, or is refused, is an error.
+func (w *wikidata) officialWebsites(e *et.Event, name string) ([]string, error) {
 	_ = support.WaitLimit(e.Session.Ctx(), w.rlimit)
 	e.Session.NetSem().Acquire()
 	defer e.Session.NetSem().Release()
@@ -70,25 +83,42 @@ func (w *wikidata) officialWebsites(e *et.Event, name string) []string {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), time.Minute)
 	defer cancel()
 
-	sresp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().General, &amasshttp.Request{
-		URL: "https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&language=en&type=item&search=" +
-			url.QueryEscape(name),
-	})
-	if err != nil || sresp == nil {
-		return nil
+	search, err := w.get(ctx, e, searchURL+url.QueryEscape(name))
+	if err != nil {
+		return nil, fmt.Errorf("entity search: %w", err)
 	}
-	qid := parseWikidataQID(sresp.Body)
+	qid := parseWikidataQID(search)
 	if qid == "" {
-		return nil
+		return nil, nil
 	}
 
-	eresp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().General, &amasshttp.Request{
-		URL: "https://www.wikidata.org/wiki/Special:EntityData/" + qid + ".json",
-	})
-	if err != nil || eresp == nil {
-		return nil
+	entity, err := w.get(ctx, e, entityURL+qid+".json")
+	if err != nil {
+		return nil, fmt.Errorf("entity %s: %w", qid, err)
 	}
-	return parseOfficialWebsites(eresp.Body, qid)
+	return parseOfficialWebsites(entity, qid), nil
+}
+
+// The Wikidata addresses the forward direction asks: the entity search by
+// name, and one entity's statements.
+const (
+	searchURL = "https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&language=en&type=item&search="
+	entityURL = "https://www.wikidata.org/wiki/Special:EntityData/"
+)
+
+// get returns the body of a 200 answer from Wikidata, asked for under the
+// plugin's own User-Agent.
+func (w *wikidata) get(ctx context.Context, e *et.Event, u string) (string, error) {
+	resp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().General, &amasshttp.Request{URL: u, Header: agent})
+	switch {
+	case err != nil:
+		return "", err
+	case resp == nil:
+		return "", errors.New("no answer")
+	case resp.StatusCode != http.StatusOK:
+		return "", fmt.Errorf("status %d", resp.StatusCode)
+	}
+	return resp.Body, nil
 }
 
 // parseWikidataQID returns the top wbsearchentities match's entity id.

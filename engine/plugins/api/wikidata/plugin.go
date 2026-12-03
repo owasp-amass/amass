@@ -123,23 +123,33 @@ func (h *handler) check(e *et.Event) error {
 		return nil
 	}
 
-	h.plugin.query(e, domain)
-	support.MarkAssetMonitored(e.Session, e.Entity, h.plugin.source)
+	// a query that failed is not marked as checked: the domain is asked
+	// about again the next time it comes by
+	if h.plugin.query(e, domain) {
+		support.MarkAssetMonitored(e.Session, e.Entity, h.plugin.source)
+	}
 	return nil
 }
 
-func (w *wikidata) query(e *et.Event, domain string) {
+// query asks Wikidata whose official website the domain is, stores the one
+// organization that claims it, and reports whether Wikidata answered.
+func (w *wikidata) query(e *et.Event, domain string) bool {
+	plugin := slog.Group("plugin", "name", w.name, "handler", w.handler.name)
+
 	cands, err := queryByDomain(e.Session.Ctx(), e.Session.Clients().General, w.rlimit, domain)
 	if err != nil {
-		e.Session.Log().Info(err.Error(), slog.Group("plugin", "name", w.name, "handler", w.handler.name))
-		return
+		e.Session.Log().Info("official website lookup failed", "domain", domain, "error", err.Error(), plugin)
+		return false
 	}
 	// No match, or several entities claim this website: resolve none rather
 	// than guess which company owns the domain (principle 8).
 	if len(cands) != 1 || cands[0].BestName() == "" {
-		return
+		e.Session.Log().Info("official website lookup named no single organization",
+			"domain", domain, "entities", len(cands), plugin)
+		return true
 	}
 	w.store(e, domain, cands[0])
+	return true
 }
 
 func (w *wikidata) store(e *et.Event, domain string, c company) {

@@ -7,6 +7,7 @@ package wikidata
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -14,11 +15,19 @@ import (
 	"time"
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support/org"
+	"github.com/owasp-amass/amass/v5/internal/afmt"
 	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
 )
 
 // endpoint is the Wikidata Query Service SPARQL endpoint.
 const endpoint = "https://query.wikidata.org/sparql"
+
+// agent is the User-Agent of the requests to Wikimedia's services. Their
+// User-Agent policy asks a script to name itself and give a way to reach
+// its authors, and limits a client that does not (or that sends a browser's
+// name) to very few requests: every query was answered 429.
+var agent = amasshttp.Header{"User-Agent": {"OWASP-Amass/" + strings.TrimPrefix(afmt.Version, "v") +
+	" (https://github.com/owasp-amass/amass)"}}
 
 // company is one organization Wikidata identifies as the entity whose official
 // website (P856) is the queried domain.
@@ -100,13 +109,17 @@ func queryByDomain(ctx context.Context, client *http.Client, rl interface {
 	wctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
 
-	resp, err := amasshttp.RequestWebPage(wctx, client, &amasshttp.Request{URL: u})
-	if err != nil || resp == nil || resp.Body == "" {
-		return nil, fmt.Errorf("wikidata query for %s failed: %v", domain, err)
-	}
+	resp, err := amasshttp.RequestWebPage(wctx, client, &amasshttp.Request{URL: u, Header: agent})
+	switch {
+	case err != nil:
+		return nil, err
+	case resp == nil:
+		return nil, errors.New("no answer")
 	// a refusal (429) or an outage answers with a page, not results
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("wikidata query for %s answered %d", domain, resp.StatusCode)
+	case resp.StatusCode != http.StatusOK:
+		return nil, fmt.Errorf("status %d", resp.StatusCode)
+	case resp.Body == "":
+		return nil, errors.New("empty answer")
 	}
 	return parseSPARQL([]byte(resp.Body))
 }

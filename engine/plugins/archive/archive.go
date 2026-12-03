@@ -281,7 +281,7 @@ func request(ctx context.Context, e *et.Event, lim *rate.Limiter, backoff []time
 		e.Session.Stats().AddBackground(1)
 		e.Session.NetSem().Acquire()
 		rctx, cancel := context.WithTimeout(ctx, timeout)
-		resp, err := amasshttp.RequestWebPage(rctx, bulkClient(e), &amasshttp.Request{URL: u})
+		resp, err := amasshttp.RequestWebPage(rctx, support.BulkClient(e), &amasshttp.Request{URL: u})
 		cancel()
 		e.Session.NetSem().Release()
 		e.Session.Stats().DoneBackground(1)
@@ -296,14 +296,4 @@ func request(ctx context.Context, e *et.Event, lim *rate.Limiter, backoff []time
 		case <-time.After(backoff[attempt]):
 		}
 	}
-}
-
-// bulkClient is the session's client for slow bulk queries: an archive's
-// index for a whole domain can take minutes to start answering, longer than
-// the General client waits.
-func bulkClient(e *et.Event) *http.Client {
-	if c := e.Session.Clients(); c.Bulk != nil {
-		return c.Bulk
-	}
-	return e.Session.Clients().General
 }

@@ -1,0 +1,233 @@
+// Copyright © by Jeff Foley 2017-2026. All rights reserved.
+// Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
+// SPDX-License-Identifier: Apache-2.0
+
+package horizontals
+
+import (
+	"bytes"
+	"log/slog"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/owasp-amass/amass/v5/config"
+	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
+	et "github.com/owasp-amass/amass/v5/engine/types"
+	dbt "github.com/owasp-amass/asset-db/types"
+	oamcert "github.com/owasp-amass/open-asset-model/certificate"
+	oamcon "github.com/owasp-amass/open-asset-model/contact"
+	oamdns "github.com/owasp-amass/open-asset-model/dns"
+	oamorg "github.com/owasp-amass/open-asset-model/org"
+)
+
+// lockedBuffer is a log a test reads while a scheduled run may write to it.
+type lockedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *lockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	return b.buf.Write(p)
+}
+
+func (b *lockedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	return b.buf.String()
+}
+
+// eventually waits for what a scheduled run brings about.
+func eventually(t *testing.T, what string, cond func() bool) {
+	t.Helper()
+
+	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+		if cond() {
+			return
+		}
+	}
+	t.Fatalf("timed out waiting for %s", what)
+}
+
+// certificateOf stores a certificate of the organization for the host, the
+// way the organization certificate search does.
+func certificateOf(t *testing.T, sess *plugintest.Session, org *dbt.Entity, serial, host string) {
+	t.Helper()
+
+	cr := sess.Asset(t, &oamcon.ContactRecord{DiscoveredAt: "https://ct.example/" + serial})
+	sess.Edge(t, cr, link("organization"), org)
+	cert := sess.Asset(t, &oamcert.TLSCertificate{Version: "3", SerialNumber: serial, SubjectCommonName: host})
+	sess.Edge(t, cert, link("subject_contact"), cr)
+	sess.Edge(t, cert, link("common_name"), sess.Asset(t, &oamdns.FQDN{Name: host}))
+}
+
+// Asked for many times at once, a pass runs once, and once more when the gap
+// has passed; the other pass for the same organization is paced on its own.
+func TestEvaluatePacesRuns(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	h := NewHorizontals().(*horizPlugin)
+	h.evalGap, h.reevals = 200*time.Millisecond, nil
+	org := sess.Asset(t, &oamorg.Organization{ID: "org-1", Name: "Acme Corporation"})
+
+	var runs atomic.Int32
+	run := func(*evaluation) { runs.Add(1) }
+	for i := 0; i < 5; i++ {
+		h.evaluate(sess, org, passDomains, run)
+	}
+	if n := runs.Load(); n != 1 {
+		t.Fatalf("runs at once = %d, want 1", n)
+	}
+
+	eventually(t, "the run after the gap", func() bool { return runs.Load() == 2 })
+	time.Sleep(300 * time.Millisecond)
+	if n := runs.Load(); n != 2 {
+		t.Fatalf("runs after the gap = %d, want 2", n)
+	}
+
+	h.evaluate(sess, org, passInfrastructure, run)
+	if n := runs.Load(); n != 3 {
+		t.Errorf("the other pass did not run at once: runs = %d", n)
+	}
+}
+
+// A run asked for while the pass is running follows it.
+func TestEvaluateAskedDuringRun(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	h := NewHorizontals().(*horizPlugin)
+	h.evalGap, h.reevals = 30*time.Millisecond, nil
+	org := sess.Asset(t, &oamorg.Organization{ID: "org-1", Name: "Acme Corporation"})
+
+	var runs atomic.Int32
+	var run func(*evaluation)
+	run = func(*evaluation) {
+		if runs.Add(1) == 1 {
+			h.evaluate(sess, org, passDomains, run)
+			time.Sleep(80 * time.Millisecond)
+		}
+	}
+	h.evaluate(sess, org, passDomains, run)
+
+	eventually(t, "the run that follows", func() bool { return runs.Load() == 2 })
+	time.Sleep(100 * time.Millisecond)
+	if n := runs.Load(); n != 2 {
+		t.Errorf("runs = %d, want 2", n)
+	}
+}
+
+// After a run come the scheduled ones, and no more than those.
+func TestEvaluateScheduledRuns(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	h := NewHorizontals().(*horizPlugin)
+	h.evalGap, h.reevals = time.Millisecond, []time.Duration{20 * time.Millisecond, 20 * time.Millisecond}
+	org := sess.Asset(t, &oamorg.Organization{ID: "org-1", Name: "Acme Corporation"})
+
+	var runs atomic.Int32
+	h.evaluate(sess, org, passDomains, func(*evaluation) { runs.Add(1) })
+
+	eventually(t, "the scheduled runs", func() bool { return runs.Load() == 3 })
+	time.Sleep(100 * time.Millisecond)
+	if n := runs.Load(); n != 3 {
+		t.Errorf("runs = %d, want 3", n)
+	}
+}
+
+// A session that ended is not scored again, and is forgotten.
+func TestEvaluateEndsWithSession(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	h := NewHorizontals().(*horizPlugin)
+	h.evalGap, h.reevals = time.Millisecond, []time.Duration{30 * time.Millisecond}
+	org := sess.Asset(t, &oamorg.Organization{ID: "org-1", Name: "Acme Corporation"})
+
+	var runs atomic.Int32
+	run := func(*evaluation) { runs.Add(1) }
+	h.evaluate(sess, org, passDomains, run)
+	sess.Kill()
+
+	time.Sleep(120 * time.Millisecond)
+	h.evaluate(sess, org, passDomains, run)
+	if n := runs.Load(); n != 1 {
+		t.Errorf("runs = %d, want 1", n)
+	}
+	eventually(t, "the session to be forgotten", func() bool {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+
+		return len(h.evals) == 0
+	})
+}
+
+// Evidence stored after the organization first came by is scored when the
+// organization is next named: a certificate for a host of a domain not seen
+// before adds that domain, whose own name is stored for it.
+func TestExpandRelatedDomainsSeesLaterEvidence(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	transforms(sess)
+	sess.Config().AI = &config.AISettings{Attribution: config.AttributionOff}
+	var logs lockedBuffer
+	sess.SetLog(slog.New(slog.NewTextHandler(&logs, nil)))
+	h := NewHorizontals().(*horizPlugin)
+	h.evalGap, h.reevals = 100*time.Millisecond, nil
+
+	org := sess.Asset(t, &oamorg.Organization{ID: "org-1", Name: "Acme Corporation"})
+	e := &et.Event{Session: sess, Entity: org}
+	h.expandRelatedDomains(e, org)
+	if out := logs.String(); !strings.Contains(out, "horizontal correlation evaluated") ||
+		!strings.Contains(out, "candidates=0") {
+		t.Fatalf("the first run did not say that it found nothing:\n%s", out)
+	}
+
+	certificateOf(t, sess, org, "aa11", "www.acme.net")
+	h.expandRelatedDomains(e, org)
+	if inScope(sess, "acme.net") {
+		t.Fatal("the pass ran again within the gap")
+	}
+	eventually(t, "acme.net to be added to scope", func() bool { return inScope(sess, "acme.net") })
+	eventually(t, "the run to be summarized", func() bool { return strings.Contains(logs.String(), "added=1") })
+	if out := logs.String(); !strings.Contains(out, "horizontal correlation widened scope") ||
+		!strings.Contains(out, "domain=acme.net") {
+		t.Errorf("the addition was not logged:\n%s", out)
+	}
+}
+
+// A candidate the scope refuses is logged with the reason, once: a later
+// run that is refused the same way says nothing.
+func TestExpandLogsCandidateNotAdded(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	// the policy asks more confidence of a domain than one certificate gives
+	sess.Config().Transformations = map[string]*config.Transformation{
+		"organization->all": {From: "organization", To: "all", TTL: 1440, Confidence: 100},
+		"fqdn->all":         {From: "fqdn", To: "all", TTL: 1440, Confidence: 100},
+	}
+	sess.Config().AI = &config.AISettings{Attribution: config.AttributionOff}
+	var logs lockedBuffer
+	sess.SetLog(slog.New(slog.NewTextHandler(&logs, nil)))
+	h := NewHorizontals().(*horizPlugin)
+	h.evalGap, h.reevals = time.Millisecond, nil
+
+	org := sess.Asset(t, &oamorg.Organization{ID: "org-1", Name: "Acme Corporation"})
+	certificateOf(t, sess, org, "aa11", "www.acme.net")
+	e := &et.Event{Session: sess, Entity: org}
+	h.expandRelatedDomains(e, org)
+	time.Sleep(20 * time.Millisecond)
+	h.expandRelatedDomains(e, org)
+
+	if inScope(sess, "acme.net") {
+		t.Fatal("a candidate below the policy's confidence was added")
+	}
+	out := logs.String()
+	if n := strings.Count(out, "horizontal correlation did not add a candidate"); n != 1 {
+		t.Errorf("the refusal was logged %d times, want 1:\n%s", n, out)
+	}
+	if !strings.Contains(out, "domain=acme.net") || !strings.Contains(out, "reason=") {
+		t.Errorf("the refusal does not name the domain and the reason:\n%s", out)
+	}
+	if n := strings.Count(out, "horizontal correlation evaluated"); n != 1 {
+		t.Errorf("the same counts were logged %d times, want 1:\n%s", n, out)
+	}
+}

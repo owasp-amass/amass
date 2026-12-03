@@ -37,6 +37,17 @@ func FetchDomainFile(e *et.Event, u string, lim *rate.Limiter, maxBytes int) ([]
 	return fetchBody(e, client, u, lim, maxBytes)
 }
 
+// BulkClient returns the session's client for a data source that takes long
+// to start answering (a web archive's index of a whole domain, a search over
+// every certificate): the Bulk client, which waits minutes, or the general
+// client when the session has none.
+func BulkClient(e *et.Event) *http.Client {
+	if c := e.Session.Clients(); c.Bulk != nil {
+		return c.Bulk
+	}
+	return e.Session.Clients().General
+}
+
 func fetchBody(e *et.Event, client *http.Client, u string, lim *rate.Limiter, maxBytes int) ([]byte, error) {
 	if lim != nil {
 		_ = WaitLimit(e.Session.Ctx(), lim)

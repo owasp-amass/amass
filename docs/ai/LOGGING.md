@@ -87,3 +87,11 @@ message is constant; the values are attributes.
 Still without a line of their own: the reputation, brute forcing, scraping
 and PeeringDB plugins.
 
+## Horizontal discovery
+
+The collectors that ask about an organization (the certificate search,
+Wikidata, the Microsoft tenant lookup) log every lookup with what it found
+or why it failed, and the scored expansion logs how many candidates each
+organization has, which were added, and why each of the others was not.
+The lines and their attributes are in
+[HORIZONTAL_DISCOVERY.md](HORIZONTAL_DISCOVERY.md).

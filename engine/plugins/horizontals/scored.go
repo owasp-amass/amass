@@ -21,6 +21,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/review"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
+	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
 )
 
@@ -32,25 +33,33 @@ import (
 // adds the strongly-supported ones to scope, and records every decision in the
 // review journal so it is auditable and can be reconsidered (the reevaluation
 // sweep). Candidates with only corroboration are left as pending proposals for a
-// person. Scope is never grown when the expansion policy admits nothing. It runs at most once per
-// organization per TTL window.
+// person. Scope is never grown when the expansion policy admits nothing. It
+// runs again as the session stores more about the organization (evaluate),
+// and logs what it concluded about each candidate.
 func (h *horizPlugin) expandRelatedDomains(e *et.Event, orgEnt *dbt.Entity) {
 	sess := e.Session
-	if !sess.Config().Widens() || orgEnt == nil {
+	if !h.expands(sess, orgEnt, oam.FQDN) {
 		return
+	}
+	h.evaluate(sess, orgEnt, passDomains, func(ev *evaluation) { h.scoreRelatedDomains(sess, orgEnt, ev) })
+}
+
+// expands reports whether the scored expansion may go from the organization
+// to assets of the type: the expansion policy admits something, and the
+// configuration has the transformation for this plugin.
+func (h *horizPlugin) expands(sess et.Session, orgEnt *dbt.Entity, to oam.AssetType) bool {
+	if !sess.Config().Widens() || orgEnt == nil {
+		return false
 	}
 	if _, ok := orgEnt.Asset.(*oamorg.Organization); !ok {
-		return
+		return false
 	}
+	_, err := support.TTLStartTime(sess.Config(), string(oam.Organization), string(to), h.name)
+	return err == nil
+}
 
-	since, err := support.TTLStartTime(sess.Config(), string(oam.Organization), string(oam.FQDN), h.name)
-	if err != nil {
-		return
-	}
-	if support.AssetMonitoredWithinTTL(sess, orgEnt, h.source, since) {
-		return
-	}
-
+// scoreRelatedDomains is one run of the domain pass for the organization.
+func (h *horizPlugin) scoreRelatedDomains(sess et.Session, orgEnt *dbt.Entity, ev *evaluation) {
 	ctx, cancel := context.WithTimeout(sess.Ctx(), time.Minute)
 	defer cancel()
 
@@ -62,17 +71,30 @@ func (h *horizPlugin) expandRelatedDomains(e *et.Event, orgEnt *dbt.Entity) {
 	}
 
 	expand, needsReview := lens.HorizontalExpansion(report)
+	c := counts{strong: len(expand), review: len(needsReview)}
+	notAdded := func(d lens.HorizontalDomain, reason string) {
+		h.say(sess, ev, d.Domain, "horizontal correlation did not add a candidate", reason,
+			"domain", d.Domain, "org", report.Org, "confidence", d.Confidence)
+	}
 	j := h.journalFor(sess)
 	approved, declined, held := personScopeDecisions(j)
 	for _, d := range expand {
 		id := review.ScopeExpansionID(orgEnt.ID, "", d.Domain)
 		if declined[id] {
+			notAdded(d, declinedInReview)
 			continue
 		}
-		if !h.widenScopeToDomain(ctx, sess, d.Domain, d.Confidence,
-			signalEvidence(d.SignalIDs, et.StrengthStrong, d.ContributedSignals...)...) {
+		added, why := h.admitCandidate(ctx, sess, d.Domain, d.Confidence,
+			signalEvidence(d.SignalIDs, et.StrengthStrong, d.ContributedSignals...)...)
+		if !added {
+			if why == "" {
+				c.inScope++
+			} else {
+				notAdded(d, why)
+			}
 			continue
 		}
+		c.added++
 		sess.Log().Info("horizontal correlation widened scope",
 			"domain", d.Domain, "org", report.Org, "confidence", d.Confidence,
 			slog.Group("plugin", "name", h.name))
@@ -87,10 +109,12 @@ func (h *horizPlugin) expandRelatedDomains(e *et.Event, orgEnt *dbt.Entity) {
 	for _, d := range needsReview {
 		id := review.ScopeExpansionID(orgEnt.ID, "", d.Domain)
 		if declined[id] {
+			notAdded(d, declinedInReview)
 			continue
 		}
 		if held[id] {
 			// a person undid the model's rejection: it waits for them
+			h.forReview(sess, ev, j, report.Org, d)
 			continue
 		}
 		if e, ok := approved[id]; ok {
@@ -128,10 +152,23 @@ func (h *horizPlugin) expandRelatedDomains(e *et.Event, orgEnt *dbt.Entity) {
 				continue
 			}
 		}
-		h.decideOpenCandidate(ctx, sess, j, orgEnt, report.Org, d)
+		h.decideOpenCandidate(ctx, sess, j, orgEnt, report.Org, d, ev)
 	}
 
-	support.MarkAssetMonitored(sess, orgEnt, h.source)
+	h.summarize(sess, ev, "horizontal correlation evaluated", report.Org, c)
+}
+
+// declinedInReview is why a candidate a person rejected or retracted is not
+// added.
+const declinedInReview = "declined in review"
+
+// forReview logs that a candidate domain waits for a person: its evidence
+// alone does not admit it. Without a review journal nothing records it, so
+// the log line is all there is of it, and says so.
+func (h *horizPlugin) forReview(sess et.Session, ev *evaluation, j *review.Journal, org string, d lens.HorizontalDomain) {
+	h.say(sess, ev, d.Domain, "horizontal correlation left a candidate for review", "",
+		"domain", d.Domain, "org", org, "confidence", d.Confidence,
+		"signals", strings.Join(d.SignalIDs, ","), "recorded", j != nil)
 }
 
 // decideOpenCandidate sends a candidate with only supporting evidence to the
@@ -142,20 +179,22 @@ func (h *horizPlugin) expandRelatedDomains(e *et.Event, orgEnt *dbt.Entity) {
 // as advice on the candidate, which waits in the journal for a person, as
 // it does when no model decides.
 func (h *horizPlugin) decideOpenCandidate(ctx context.Context, sess et.Session, j *review.Journal,
-	orgEnt *dbt.Entity, org string, d lens.HorizontalDomain) {
-	pending := func() { h.recordExpansion(j, orgEnt.ID, org, d, review.ProposalPending, "", 0, nil) }
-
-	ents, err := sess.DB().FindEntitiesByContent(ctx, oam.FQDN, time.Time{}, 1,
-		dbt.ContentFilters{"name": strings.ToLower(strings.TrimSpace(d.Domain))})
-	if err != nil || len(ents) != 1 {
-		pending()
-		return
-	}
-	if st := sess.Scope().Standing(ents[0].Asset); st == et.InScope || st == et.StandingAdmitted {
-		return
+	orgEnt *dbt.Entity, org string, d lens.HorizontalDomain, ev *evaluation) {
+	pending := func(advice *review.ScopeAdvice) {
+		h.recordExpansion(j, orgEnt.ID, org, d, review.ProposalPending, "", 0, advice)
+		h.forReview(sess, ev, j, org, d)
 	}
 
-	req := &et.AdmissionRequest{Entity: ents[0], For: orgEnt, Via: h.name, Confidence: d.Confidence,
+	ent := h.domainEntity(ctx, sess, d.Domain)
+	if ent == nil {
+		pending(nil)
+		return
+	}
+	if st := sess.Scope().Standing(ent.Asset); st == et.InScope || st == et.StandingAdmitted {
+		return
+	}
+
+	req := &et.AdmissionRequest{Entity: ent, For: orgEnt, Via: h.name, Confidence: d.Confidence,
 		Evidence: signalEvidence(d.SignalIDs, et.StrengthSupporting), Source: h.source,
 		OnDecided: func(dec *et.AdmissionDecision) {
 			if dec.Outcome != et.Admitted {
@@ -173,7 +212,7 @@ func (h *horizPlugin) decideOpenCandidate(ctx context.Context, sess et.Session, 
 						dec.Confidence, advice)
 					return
 				}
-				h.recordExpansion(j, orgEnt.ID, org, d, review.ProposalPending, "", 0, advice)
+				pending(advice)
 				return
 			}
 			sess.Log().Info("horizontal correlation widened scope ("+dec.DecidedBy+")", "domain", d.Domain,
@@ -185,7 +224,7 @@ func (h *horizPlugin) decideOpenCandidate(ctx context.Context, sess et.Session, 
 				dec.Confidence, nil)
 		}}
 	if _, err := sess.Scope().Admit(req); err != nil {
-		pending()
+		pending(nil)
 	}
 }
 
@@ -294,16 +333,45 @@ func signalEvidence(ids []string, strength string, contributed ...string) []et.A
 // (false when it is unknown, already in scope, or not admitted).
 func (h *horizPlugin) widenScopeToDomain(ctx context.Context, sess et.Session, domain string, conf int,
 	ev ...et.AdmissionEvidence) bool {
+	return h.widen(sess, h.domainEntity(ctx, sess, domain), conf, ev...)
+}
+
+// domainEntity returns the stored FQDN of the registered domain, or nil.
+func (h *horizPlugin) domainEntity(ctx context.Context, sess et.Session, domain string) *dbt.Entity {
 	domain = strings.ToLower(strings.TrimSpace(domain))
 	if domain == "" {
-		return false
+		return nil
 	}
 
 	ents, err := sess.DB().FindEntitiesByContent(ctx, oam.FQDN, time.Time{}, 1, dbt.ContentFilters{"name": domain})
 	if err != nil || len(ents) != 1 {
-		return false
+		return nil
 	}
-	return h.widen(sess, ents[0], conf, ev...)
+	return ents[0]
+}
+
+// admitCandidate asks the scope to admit a candidate domain that has strong
+// evidence, as widenScopeToDomain does, and says why when it was not
+// admitted (widenWhy). A candidate can be a domain only names under it are
+// stored for, as when a certificate of the organization is for a host of a
+// domain not seen before; its own name is stored first, since the scope
+// admits stored assets.
+func (h *horizPlugin) admitCandidate(ctx context.Context, sess et.Session, domain string, conf int,
+	ev ...et.AdmissionEvidence) (bool, string) {
+	ent := h.domainEntity(ctx, sess, domain)
+	if ent == nil {
+		name := strings.ToLower(strings.TrimSpace(domain))
+		if name == "" {
+			return false, "the candidate has no name"
+		}
+		fq, err := sess.DB().CreateAsset(ctx, &oamdns.FQDN{Name: name})
+		if err != nil || fq == nil {
+			return false, "the domain name could not be stored"
+		}
+		support.AddSource(ctx, sess, fq, h.source)
+		ent = fq
+	}
+	return h.widenWhy(sess, ent, conf, ev...)
 }
 
 // expandRelatedInfrastructure is the scored replacement for the single-signal
@@ -314,25 +382,19 @@ func (h *horizPlugin) widenScopeToDomain(ctx context.Context, sess et.Session, d
 // supported ones to scope, and records every decision in the review journal so
 // it is auditable and reconsiderable by the same reevaluation sweep. Announced-
 // only (corroboration) candidates are left as pending proposals. Scope is never
-// grown when the expansion policy admits nothing. It runs at most once per organization per TTL
-// window, under its own source so it does not collide with the domain pass.
+// grown when the expansion policy admits nothing. It runs again as the domain
+// pass does, paced apart from it.
 func (h *horizPlugin) expandRelatedInfrastructure(e *et.Event, orgEnt *dbt.Entity) {
 	sess := e.Session
-	if !sess.Config().Widens() || orgEnt == nil {
+	if !h.expands(sess, orgEnt, oam.Netblock) {
 		return
 	}
-	if _, ok := orgEnt.Asset.(*oamorg.Organization); !ok {
-		return
-	}
+	h.evaluate(sess, orgEnt, passInfrastructure, func(ev *evaluation) { h.scoreRelatedInfrastructure(sess, orgEnt, ev) })
+}
 
-	since, err := support.TTLStartTime(sess.Config(), string(oam.Organization), string(oam.Netblock), h.name)
-	if err != nil {
-		return
-	}
-	if support.AssetMonitoredWithinTTL(sess, orgEnt, h.infraSource, since) {
-		return
-	}
-
+// scoreRelatedInfrastructure is one run of the netblock and autonomous
+// system pass for the organization.
+func (h *horizPlugin) scoreRelatedInfrastructure(sess et.Session, orgEnt *dbt.Entity, ev *evaluation) {
 	ctx, cancel := context.WithTimeout(sess.Ctx(), time.Minute)
 	defer cancel()
 
@@ -344,17 +406,30 @@ func (h *horizPlugin) expandRelatedInfrastructure(e *et.Event, orgEnt *dbt.Entit
 	}
 
 	expand, needsReview := lens.InfrastructureExpansion(report)
+	c := counts{strong: len(expand), review: len(needsReview)}
+	notAdded := func(a lens.InfrastructureAsset, reason string) {
+		h.say(sess, ev, a.AssetType+" "+a.Asset, "infrastructure correlation did not add a candidate", reason,
+			"type", a.AssetType, "asset", a.Asset, "org", report.Org, "confidence", a.Confidence)
+	}
 	j := h.journalFor(sess)
 	approved, declined, _ := personScopeDecisions(j)
 	for _, a := range expand {
 		id := review.ScopeExpansionID(orgEnt.ID, a.AssetType, a.Asset)
 		if declined[id] {
+			notAdded(a, declinedInReview)
 			continue
 		}
-		if !h.widenScopeToAsset(ctx, sess, a.AssetType, a.Asset, a.Confidence,
-			signalEvidence(a.SignalIDs, et.StrengthStrong, a.ContributedSignals...)...) {
+		added, why := h.widenScopeToAsset(ctx, sess, a.AssetType, a.Asset, a.Confidence,
+			signalEvidence(a.SignalIDs, et.StrengthStrong, a.ContributedSignals...)...)
+		if !added {
+			if why == "" {
+				c.inScope++
+			} else {
+				notAdded(a, why)
+			}
 			continue
 		}
+		c.added++
 		sess.Log().Info("infrastructure correlation widened scope",
 			"type", a.AssetType, "asset", a.Asset, "org", report.Org, "confidence", a.Confidence,
 			slog.Group("plugin", "name", h.name))
@@ -365,20 +440,24 @@ func (h *horizPlugin) expandRelatedInfrastructure(e *et.Event, orgEnt *dbt.Entit
 	for _, a := range needsReview {
 		id := review.ScopeExpansionID(orgEnt.ID, a.AssetType, a.Asset)
 		if declined[id] {
+			notAdded(a, declinedInReview)
 			continue
 		}
 		if e, ok := approved[id]; ok {
-			if h.widenScopeToAsset(ctx, sess, a.AssetType, a.Asset, a.Confidence,
-				append(signalEvidence(a.SignalIDs, et.StrengthSupporting), reviewApproval(e))...) {
+			if added, _ := h.widenScopeToAsset(ctx, sess, a.AssetType, a.Asset, a.Confidence,
+				append(signalEvidence(a.SignalIDs, et.StrengthSupporting), reviewApproval(e))...); added {
 				sess.Log().Info("infrastructure correlation widened scope (approved by "+e.Reviewer+")",
 					"type", a.AssetType, "asset", a.Asset, "org", report.Org, slog.Group("plugin", "name", h.name))
 			}
 			continue
 		}
 		h.recordInfraExpansion(j, orgEnt.ID, report.Org, a, review.ProposalPending, "")
+		h.say(sess, ev, a.AssetType+" "+a.Asset, "infrastructure correlation left a candidate for review", "",
+			"type", a.AssetType, "asset", a.Asset, "org", report.Org, "confidence", a.Confidence,
+			"signals", strings.Join(a.SignalIDs, ","), "recorded", j != nil)
 	}
 
-	support.MarkAssetMonitored(sess, orgEnt, h.infraSource)
+	h.summarize(sess, ev, "infrastructure correlation evaluated", report.Org, c)
 }
 
 func (h *horizPlugin) recordInfraExpansion(j *review.Journal, orgID, org string, a lens.InfrastructureAsset,
@@ -395,12 +474,15 @@ func (h *horizPlugin) recordInfraExpansion(j *review.Journal, orgID, org string,
 
 // widenScopeToAsset asks the scope to admit a netblock (by CIDR) or
 // autonomous system (by number) on the evidence, as widenScopeToDomain does.
-// It reports whether the asset was newly admitted.
+// It reports whether the asset was newly admitted, and why when it was not
+// (widenWhy).
 func (h *horizPlugin) widenScopeToAsset(ctx context.Context, sess et.Session, assetType, asset string, conf int,
-	ev ...et.AdmissionEvidence) bool {
+	ev ...et.AdmissionEvidence) (bool, string) {
+	const unknown = "the asset is not stored"
+
 	asset = strings.ToLower(strings.TrimSpace(asset))
 	if asset == "" {
-		return false
+		return false, unknown
 	}
 
 	var otype oam.AssetType
@@ -411,18 +493,18 @@ func (h *horizPlugin) widenScopeToAsset(ctx context.Context, sess et.Session, as
 	case "AutonomousSystem":
 		n, err := strconv.Atoi(asset)
 		if err != nil {
-			return false
+			return false, unknown
 		}
 		otype, filter = oam.AutonomousSystem, dbt.ContentFilters{"number": n}
 	default:
-		return false
+		return false, unknown
 	}
 
 	ents, err := sess.DB().FindEntitiesByContent(ctx, otype, time.Time{}, 1, filter)
 	if err != nil || len(ents) != 1 {
-		return false
+		return false, unknown
 	}
-	return h.widen(sess, ents[0], conf, ev...)
+	return h.widenWhy(sess, ents[0], conf, ev...)
 }
 
 // journalFor returns the review journal automatic attribution uses, so scored

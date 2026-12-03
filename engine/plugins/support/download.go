@@ -37,11 +37,7 @@ func CachedDownload(e *et.Event, u, dst string, ttl, timeout time.Duration, maxB
 	if err != nil {
 		return err
 	}
-	client := e.Session.Clients().Bulk
-	if client == nil {
-		client = e.Session.Clients().General
-	}
-	resp, err := client.Do(req)
+	resp, err := BulkClient(e).Do(req)
 	if err != nil {
 		return err
 	}
