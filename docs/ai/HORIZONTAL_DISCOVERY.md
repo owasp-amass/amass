@@ -217,7 +217,10 @@ The registration is what can admit the candidate. When its registrant
 contact names the organization, `shared-registrant-org` is strong, and the
 next pass admits the candidate: the one that follows the organization's
 event when the registration handler stores it, or the next scheduled one.
-The addresses are stored and admit nothing.
+The addresses admit nothing. When one of them is inside a netblock
+registered to the organization, the candidate gets the supporting signal
+`resolves-into-own-network` (below), which raises its confidence in the
+review list.
 
 Limits:
 
@@ -235,7 +238,7 @@ Limits:
 An organization that renamed itself, or runs a second name, often has no
 certificate or registration that ties the two domains. What ties them is
 in its own DNS: hosts of both names in one network, and one zone edited on
-a server of the other. Three related-domain signals read that
+a server of the other. Four related-domain signals read that
 (`internal/lens/reverse_dns_pivot.go`):
 
 | Signal | Strength | Reads |
@@ -243,6 +246,7 @@ a server of the other. Three related-domain signals read that
 | `reverse-dns-own-network` | supporting | a PTR record of an address in a netblock registered to the organization names a host of the domain |
 | `host-in-own-network` | strong | the same, and the host's own address record points back at that address |
 | `soa-primary-server` | supporting | the SOA of one of the organization's zones names a primary server under the domain |
+| `resolves-into-own-network` | supporting | the domain's own name, or a stored host under it, has an address record to an address in a netblock registered to the organization |
 
 Who says so decides the strength. A PTR record in the reverse zone of the
 organization's netblock, and the SOA of its zone, are the organization's
@@ -251,6 +255,22 @@ agreed. The host's address record is the statement of whoever runs that
 domain's zone. When it points back at the address the PTR record is for
 (forward-confirmed reverse DNS), both sides have said the same thing, and
 the domain is added.
+
+An address record alone is the other domain's statement only, and a name
+can be pointed at any address, so `resolves-into-own-network` only
+corroborates (`corroborateResolving`). It runs after every other signal
+and is added to a domain one of them found: it proposes no domain. It is
+not added to a domain that has `host-in-own-network`, which counts the
+same record. Both it and `reverse-dns-own-network` are supporting, and
+`HorizontalExpansion` expands on a strong signal only, so the two together
+leave a domain for review at a higher confidence (65 against 50). The
+records it reads come from the examination of the candidates left for
+review, and from any name the engine resolved. A netblock that more
+registered domains resolve into than the signal's hub limit hosts other
+parties' sites, and corroborates none (`netblock address records` in the
+report's hub skips). The lens reads the netblock's addresses once for both
+pivots, and the address records that arrive at them in one more batched
+read.
 
 The address record has to be collected first, and the expansion policy
 keeps the engine from resolving names outside the scope. So the reverse

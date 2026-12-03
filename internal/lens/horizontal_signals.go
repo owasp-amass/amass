@@ -98,6 +98,10 @@ const (
 	SigReverseDNSOwnNetwork = "reverse-dns-own-network"
 	SigHostInOwnNetwork     = "host-in-own-network"
 	SigSOAPrimaryServer     = "soa-primary-server"
+	// SigResolvesIntoOwnNetwork is a domain another signal found whose own
+	// name, or a host under it, has an address record into a netblock
+	// registered to the organization. It corroborates and proposes nothing.
+	SigResolvesIntoOwnNetwork = "resolves-into-own-network"
 )
 
 // Horizontal signal matchers: how each signal is found in the graph.
@@ -135,6 +139,7 @@ const (
 	matchHorReverseDNS    = "reverse_dns_own_network"
 	matchHorHostInNetwork = "forward_confirmed_reverse_dns"
 	matchHorSOAPrimary    = "soa_primary_server"
+	matchHorResolvesInto  = "address_into_own_network"
 )
 
 var horizontalMatchers = map[string]bool{matchHorRegistrantOrg: true, matchHorCertOrg: true,
@@ -146,7 +151,8 @@ var horizontalMatchers = map[string]bool{matchHorRegistrantOrg: true, matchHorCe
 	matchHorAdsOwnerDom: true, matchHorAdsOwnedBy: true, matchHorTenant: true,
 	matchHorSigningCert: true, matchHorCodeHostSite: true, matchHorProfileSite: true, matchHorSharedApp: true,
 	matchHorAppPublisher: true, matchHorVendorApp: true, matchHorSharedSignIn: true,
-	matchHorReverseDNS: true, matchHorHostInNetwork: true, matchHorSOAPrimary: true}
+	matchHorReverseDNS: true, matchHorHostInNetwork: true, matchHorSOAPrimary: true,
+	matchHorResolvesInto: true}
 
 var loadHorizontalCatalog = sync.OnceValues(func() (signalCatalog, error) {
 	c, err := signalView(UseRelatedDomain)
@@ -206,7 +212,7 @@ var horizontalHubMatchers = map[string]bool{matchHorCertOrg: true, matchHorNameS
 	matchHorDMARC: true, matchHorSPF: true, matchHorFingerprint: true, matchHorSOAShared: true,
 	matchHorAdsSeller: true, matchHorTenant: true, matchHorSigningCert: true, matchHorSharedApp: true,
 	matchHorAppPublisher: true, matchHorVendorApp: true, matchHorReverseDNS: true, matchHorHostInNetwork: true,
-	matchHorSOAPrimary: true}
+	matchHorSOAPrimary: true, matchHorResolvesInto: true}
 
 // relatedHub is the hub limit of the related-domain signal with id.
 func relatedHub(id string) SignalHub {

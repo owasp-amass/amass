@@ -353,7 +353,7 @@ func FindRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 		"in"), "soa_rname", skips), add)
 	soaPrimaryPivot(ctx, g, ownApexes, ownDomains, signalHub(ctx, g, relatedHub(SigSOAPrimaryServer),
 		graph.HubSource{}, "SOA primary server", skips), add)
-	reverseDNSPivot(ctx, g, contacts, ownDomains, skips, add)
+	resolving := reverseDNSPivot(ctx, g, contacts, ownDomains, skips, add)
 	sharedDNSHostPivot(ctx, g, ownApexes, RRTypeNS, SigSharedNameServer, "shared name server", nsHub,
 		isNameServerProvider, ownHostTier{signalID: SigNameServerOwn, label: "name server run by the organization",
 			domains: ownDomains}, add)
@@ -408,6 +408,9 @@ func FindRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 			}
 		}
 	}
+
+	// last: it corroborates the candidates the signals above found
+	corroborateResolving(resolving, acc, add)
 
 	report.Domains = make([]HorizontalDomain, 0, len(acc))
 	judge := newContributionJudge(ctx, g)

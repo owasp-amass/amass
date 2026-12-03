@@ -1999,6 +1999,39 @@
       }
     },
     {
+      "id": "resolves-into-own-network",
+      "title": "Resolves into the organization's network",
+      "uses": {
+        "related-domain": {
+          "kind": "dns",
+          "strength": "supporting",
+          "weight": 0.3,
+          "matcher": "address_into_own_network",
+          "params": {
+            "hub": {
+              "limit": 10
+            }
+          },
+          "finds": "A registered domain another signal already ties to the organization, whose own name or a stored host under it has an address record to an address inside a netblock registered to the organization (FQDN --dns_record--> IPAddress, Netblock --contains--> IPAddress).",
+          "rationale": "An organization runs its own sites from its own address space, so a candidate that resolves there is more likely the organization's than one that does not. It only corroborates: whoever controls the candidate's zone says so alone, a name can be pointed at any address, and hosting is not ownership.",
+          "asserted_by": "candidate",
+          "asserted_reason": "The candidate's own zone points the name into the organization's network, and a name can be pointed anywhere.",
+          "guards": [
+            "Never proposes a domain: it is added only to a domain another signal found.",
+            "Never expands scope, alone or with the reverse DNS of the same network: both are supporting.",
+            "Only netblocks whose registration names the organization as registrant are read; netblocks it announces, or that a routing registry lists, are not.",
+            "A netblock whose reverse DNS names more registered domains than the hub limit, or that more registered domains resolve into, is skipped: an access or hosting provider's.",
+            "Not added to a domain confirmed both ways, which counts the same address record.",
+            "The organization's own domains are not candidates."
+          ],
+          "counter_indications": [
+            "A university or enterprise hosts a partner's, tenant's or vendor's site in its address space.",
+            "Anyone can point a name they control at an address of the organization."
+          ]
+        }
+      }
+    },
+    {
       "id": "soa-primary-server",
       "title": "Primary server of the organization's zone",
       "uses": {

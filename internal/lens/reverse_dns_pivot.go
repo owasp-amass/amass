@@ -7,6 +7,7 @@ package lens
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -73,33 +74,49 @@ type namedHost struct {
 	forward               *graph.WitnessEdge
 }
 
-// reverseNamedHosts reads the hosts the PTR records of the netblock's
-// stored addresses name (Netblock --contains--> IPAddress --ptr_record-->
-// FQDN --dns_record PTR--> FQDN), and for each whether its own address
-// record leads back to the same address (FQDN --dns_record--> IPAddress).
-// Each step is one read for the whole netblock where the graph can batch,
-// so a network with thousands of stored addresses costs four reads.
-func reverseNamedHosts(ctx context.Context, g graph.Graph, netblockID string) []namedHost {
-	step := func(ids []string, from, label, relation, to string) []graph.Relation {
-		if len(ids) == 0 {
-			return nil
-		}
-		edges, err := graph.StepsFrom(ctx, g, ids, []graph.Step{{FromType: from, Label: label,
-			RelationType: relation, ToType: to, Forward: true}})
-		if err != nil {
-			return nil
-		}
-		return edges
+// stepEdges reads the edges of one kind that leave the assets ids, or, when
+// forward is false, that arrive at them: one read for all of them where the
+// graph can batch.
+func stepEdges(ctx context.Context, g graph.Graph, ids []string, forward bool, from, label, relation,
+	to string) []graph.Relation {
+	if len(ids) == 0 {
+		return nil
 	}
+	edges, err := graph.StepsFrom(ctx, g, ids, []graph.Step{{FromType: from, Label: label,
+		RelationType: relation, ToType: to, Forward: forward}})
+	if err != nil {
+		return nil
+	}
+	return edges
+}
 
-	// address ID -> the edge from the netblock
+// netblockAddresses reads the stored addresses of a netblock (Netblock
+// --contains--> IPAddress): the edge from the netblock by address ID, and
+// the IDs in the order read.
+func netblockAddresses(ctx context.Context, g graph.Graph, netblockID string) (map[string]graph.Relation, []string) {
 	contains := map[string]graph.Relation{}
 	var addrIDs []string
-	for _, e := range step([]string{netblockID}, "Netblock", "contains", "SimpleRelation", "IPAddress") {
+	for _, e := range stepEdges(ctx, g, []string{netblockID}, true, "Netblock", "contains", "SimpleRelation",
+		"IPAddress") {
 		if _, ok := contains[e.ToID]; !ok {
 			contains[e.ToID] = e
 			addrIDs = append(addrIDs, e.ToID)
 		}
+	}
+	return contains, addrIDs
+}
+
+// reverseNamedHosts reads the hosts the PTR records of a netblock's stored
+// addresses name (IPAddress --ptr_record--> FQDN --dns_record PTR--> FQDN),
+// and for each whether its own address record leads back to the same
+// address (FQDN --dns_record--> IPAddress). Each step is one read for the
+// whole netblock where the graph can batch, so with the read of its
+// addresses (netblockAddresses) a network with thousands of them costs four
+// reads.
+func reverseNamedHosts(ctx context.Context, g graph.Graph, contains map[string]graph.Relation,
+	addrIDs []string) []namedHost {
+	step := func(ids []string, from, label, relation, to string) []graph.Relation {
+		return stepEdges(ctx, g, ids, true, from, label, relation, to)
 	}
 
 	// reverse name ID -> the edge from its address
@@ -153,6 +170,82 @@ func reverseNamedHosts(ctx context.Context, g graph.Graph, netblockID string) []
 	return out
 }
 
+// resolvingHost is a host outside the organization's domains whose own
+// address record leads to an address in a netblock registered to the
+// organization: its name and registered domain, the netblock, and the edges
+// from the netblock's registration to the record.
+type resolvingHost struct {
+	name, apex, cidr      string
+	reg, contains, record graph.WitnessEdge
+}
+
+// resolvingHosts reads the hosts with an address record to one of a
+// netblock's stored addresses (FQDN --dns_record--> IPAddress), in one read
+// for the whole netblock where the graph can batch, and returns those of
+// registered domains outside the organization's own, one for each domain,
+// in the order of the domains.
+func resolvingHosts(ctx context.Context, g graph.Graph, nb registeredNetblock, cidr string,
+	contains map[string]graph.Relation, addrIDs, ownDomains []string) []resolvingHost {
+	var records []graph.Relation
+	var hostIDs []string
+	seen := map[string]bool{}
+	for _, e := range stepEdges(ctx, g, addrIDs, false, "FQDN", "dns_record", "BasicDNSRelation", "IPAddress") {
+		if _, ok := contains[e.ToID]; !ok {
+			continue
+		}
+		records = append(records, e)
+		if !seen[e.FromID] {
+			seen[e.FromID] = true
+			hostIDs = append(hostIDs, e.FromID)
+		}
+	}
+
+	read, _ := graph.AssetsByID(ctx, g, hostIDs)
+	byApex := map[string]resolvingHost{}
+	for _, rec := range records {
+		host, err := graph.AssetFrom(ctx, g, read, rec.FromID)
+		if err != nil {
+			continue
+		}
+		name := strings.ToLower(graph.FQDNName(host))
+		apex := graph.RegisteredDomain(name)
+		if apex == "" || withinAny(name, ownDomains) || amassdns.RegistrableDomain(apex) == "" {
+			continue
+		}
+		if h, ok := byApex[apex]; ok && h.name <= name {
+			continue
+		}
+		byApex[apex] = resolvingHost{name: name, apex: apex, cidr: cidr, reg: nb.reg,
+			contains: witnessOf(contains[rec.ToID], "Netblock", "IPAddress"),
+			record:   witnessOf(rec, "FQDN", "IPAddress")}
+	}
+
+	out := make([]resolvingHost, 0, len(byApex))
+	for _, h := range byApex {
+		out = append(out, h)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].apex < out[j].apex })
+	return out
+}
+
+// corroborateResolving adds the supporting signal that a candidate's own
+// name, or a host under it, resolves into a netblock registered to the
+// organization. The candidate's zone says so alone, and a name can be
+// pointed anywhere, so the signal goes only to a domain another signal
+// found (candidates), never to one it would propose itself, and not to a
+// domain confirmed both ways, which counts the same record.
+func corroborateResolving(hosts []resolvingHost, candidates map[string]*HorizontalDomain,
+	add func(string, string, string, ...graph.WitnessEdge)) {
+	for _, h := range hosts {
+		d, ok := candidates[h.apex]
+		if !ok || slices.Contains(d.SignalIDs, SigHostInOwnNetwork) {
+			continue
+		}
+		add(h.apex, SigResolvesIntoOwnNetwork, fmt.Sprintf("resolves into the organization's network %s: %s",
+			h.cidr, h.name), h.reg, h.contains, h.record)
+	}
+}
+
 // reverseDNSPivot adds the registered domains that the reverse DNS of the
 // organization's registered netblocks names. The holder of a netblock
 // controls its reverse zone, so a PTR record there is the organization's
@@ -161,14 +254,21 @@ func reverseNamedHosts(ctx context.Context, g graph.Graph, netblockID string) []
 // whoever runs the domain's zone says the same, and the two together are
 // the strong signal. A netblock whose reverse DNS names more registered
 // domains than the hub limit is an access or hosting provider's, and gives
-// none.
+// none. It returns the hosts of other domains that resolve into the
+// netblocks it kept, for corroborateResolving once every signal has named
+// its candidates; a netblock more registered domains resolve into than
+// that signal's hub limit gives none of those either.
 func reverseDNSPivot(ctx context.Context, g graph.Graph, contacts []graph.Relation, ownDomains []string,
-	skips *hubSkips, add func(string, string, string, ...graph.WitnessEdge)) {
+	skips *hubSkips, add func(string, string, string, ...graph.WitnessEdge)) []resolvingHost {
 	hub := signalHub(ctx, g, relatedHub(SigReverseDNSOwnNetwork), graph.HubSource{}, "netblock reverse DNS", skips)
+	resolveHub := signalHub(ctx, g, relatedHub(SigResolvesIntoOwnNetwork), graph.HubSource{},
+		"netblock address records", skips)
+	var resolving []resolvingHost
 	for _, nb := range registeredNetblocks(ctx, g, contacts) {
+		contains, addrIDs := netblockAddresses(ctx, g, nb.id)
 		// registered domain -> its hosts, a confirmed one first
 		byApex := map[string][]namedHost{}
-		for _, h := range reverseNamedHosts(ctx, g, nb.id) {
+		for _, h := range reverseNamedHosts(ctx, g, contains, addrIDs) {
 			apex := graph.RegisteredDomain(h.name)
 			if apex == "" || strings.HasSuffix(h.name, ".arpa") || withinAny(h.name, ownDomains) {
 				continue
@@ -187,6 +287,10 @@ func reverseDNSPivot(ctx context.Context, g graph.Graph, contacts []graph.Relati
 		if hub.exceeded(len(byApex), false) {
 			hub.record(cidr, len(byApex), false)
 			continue
+		}
+		into := resolvingHosts(ctx, g, nb, cidr, contains, addrIDs, ownDomains)
+		if !resolveHub.over(cidr, len(into), false) {
+			resolving = append(resolving, into...)
 		}
 
 		apexes := make([]string, 0, len(byApex))
@@ -214,6 +318,7 @@ func reverseDNSPivot(ctx context.Context, g graph.Graph, contacts []graph.Relati
 				cidr, h.name), append(witness, *h.forward)...)
 		}
 	}
+	return resolving
 }
 
 // soaPrimaryPivot adds the registered domain of the primary server that

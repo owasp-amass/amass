@@ -78,9 +78,11 @@ func TestReverseDNSPivot(t *testing.T) {
 		t.Errorf("acme-legacy.org: signals %v, want only %s", s, SigHostInOwnNetwork)
 	}
 	// the organization alone names host.acme-partner.org, whose address
-	// record is for another address: the supporting signal
-	if s := got["acme-partner.org"]; !slices.Equal(s, []string{SigReverseDNSOwnNetwork}) {
-		t.Errorf("acme-partner.org: signals %v, want only %s", s, SigReverseDNSOwnNetwork)
+	// record is for another address of the network: the two supporting
+	// signals
+	if s := got["acme-partner.org"]; !slices.Equal(s, []string{SigReverseDNSOwnNetwork, SigResolvesIntoOwnNetwork}) {
+		t.Errorf("acme-partner.org: signals %v, want %s and %s", s, SigReverseDNSOwnNetwork,
+			SigResolvesIntoOwnNetwork)
 	}
 	for _, id := range []string{SigHostInOwnNetwork, SigReverseDNSOwnNetwork} {
 		if slices.Contains(got["acme.com"], id) {
@@ -176,5 +178,88 @@ func TestSOAPrimaryPivot(t *testing.T) {
 	}
 	if has(g, "acme-legacy.org") {
 		t.Error("a primary server shared by more domains than the hub limit still counted")
+	}
+}
+
+// resolvingGraph is reverseGraph with one more address of the netblock for
+// each domain, from 192.0.2.50 on, that no PTR record names and that the
+// domain's www host has an address record to.
+func resolvingGraph(domains ...string) graphtest.FakeGraph {
+	g := reverseGraph(0)
+	for i, d := range domains {
+		addr, host := fmt.Sprintf("fwdip%d", i), fmt.Sprintf("fwdhost%d", i)
+		ip, name := fmt.Sprintf("192.0.2.%d", 50+i), "www."+d
+		g.Assets[addr] = graph.Asset{ID: addr, Type: "IPAddress", Key: ip, Content: map[string]any{"address": ip}}
+		g.Assets[host] = graph.Asset{ID: host, Type: "FQDN", Key: name, Content: map[string]any{"name": name}}
+		g.Links = append(g.Links,
+			graph.Relation{ID: "contains" + addr, FromID: "nb", ToID: addr, Label: "contains", Type: "SimpleRelation"},
+			graph.Relation{ID: "dnsrec" + host + addr, FromID: host, ToID: addr, Label: "dns_record",
+				Type: "BasicDNSRelation", Content: map[string]any{"header": map[string]any{"rr_type": 1}}})
+	}
+	return g
+}
+
+// A domain another signal found is corroborated when a host of it resolves
+// into the organization's netblock. The signal proposes no domain of its
+// own, is not added to a domain confirmed both ways, and never expands
+// scope, with the reverse DNS of the same network either.
+func TestResolvingIntoTheNetworkOnlyCorroborates(t *testing.T) {
+	// acme.io is a candidate through the organization's certificate;
+	// nothing else names acme-stranger.org
+	g := resolvingGraph("acme.io", "acme-stranger.org")
+	got := identitySignals(t, g)
+	if !slices.Contains(got["acme.io"], SigResolvesIntoOwnNetwork) {
+		t.Errorf("acme.io: signals %v, want %s among them", got["acme.io"], SigResolvesIntoOwnNetwork)
+	}
+	if s, ok := got["acme-stranger.org"]; ok {
+		t.Errorf("a domain only its own address record ties to the organization was proposed: %v", s)
+	}
+	if slices.Contains(got["acme-legacy.org"], SigResolvesIntoOwnNetwork) {
+		t.Errorf("acme-legacy.org: signals %v count its address record twice", got["acme-legacy.org"])
+	}
+
+	r, err := FindRelatedDomains(context.Background(), g, nil, "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	expand, review := HorizontalExpansion(r)
+	partner := func(d HorizontalDomain) bool { return d.Domain == "acme-partner.org" }
+	if slices.ContainsFunc(expand, partner) {
+		t.Error("two supporting signals expanded the scope")
+	}
+	i := slices.IndexFunc(review, partner)
+	if i < 0 {
+		t.Fatalf("acme-partner.org is not left for review: %v", review)
+	}
+	if alone := HorizontalConfidence(SigReverseDNSOwnNetwork); review[i].Confidence <= alone {
+		t.Errorf("confidence %d with the address record, %d with the reverse DNS alone", review[i].Confidence, alone)
+	}
+
+	if s, ok := LookupHorizontalSignal(SigResolvesIntoOwnNetwork); !ok || s.Strength != StrengthSupporting ||
+		s.AssertedBy != AssertedByCandidate {
+		t.Errorf("the catalog entry: %+v", s)
+	}
+}
+
+// A netblock that more registered domains resolve into than the hub limit
+// hosts other parties' sites: it corroborates none, and the report says so.
+func TestResolvingIntoAProvidersNetblockIsSkipped(t *testing.T) {
+	domains := []string{"acme.io"}
+	for i := 0; i < relatedHub(SigResolvesIntoOwnNetwork).Limit; i++ {
+		domains = append(domains, fmt.Sprintf("tenant%d-example.org", i))
+	}
+	g := resolvingGraph(domains...)
+	for domain, signals := range identitySignals(t, g) {
+		if slices.Contains(signals, SigResolvesIntoOwnNetwork) {
+			t.Errorf("%s: signals %v from a netblock that hosts %d more domains", domain, signals, len(domains))
+		}
+	}
+
+	r, err := FindRelatedDomains(context.Background(), g, nil, "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(r.HubSkips, func(s HubSkip) bool { return s.Kind == "netblock address records" }) {
+		t.Errorf("the skipped netblock is not reported: %+v", r.HubSkips)
 	}
 }

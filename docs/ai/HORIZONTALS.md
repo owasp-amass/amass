@@ -44,6 +44,7 @@ Horizontal correlation associates more registered (apex) domains with a target o
 | [Shared federation signing certificate](#shared-signing-certificate) | strong | identity | 0.70 | candidate |
 | [Named in the reverse DNS of the organization's network](#reverse-dns-own-network) | supporting | dns | 0.50 | subject |
 | [Host inside the organization's network, confirmed both ways](#host-in-own-network) | strong | dns | 0.80 | mutual |
+| [Resolves into the organization's network](#resolves-into-own-network) | supporting | dns | 0.30 | candidate |
 | [Primary server of the organization's zone](#soa-primary-server) | supporting | dns | 0.45 | subject |
 | [Linked from the organization's verified platform profile](#profile-website) | supporting | declaration | 0.40 | subject |
 | [Named by the organization's code-host organization](#code-host-website) | supporting | declaration | 0.50 | subject |
@@ -803,6 +804,33 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 - An organization hosts a tenant, a partner or an entity it spun off inside its own network, and both keep their records.
 - A netblock registered to a parent body is used by member institutions that are separate organizations.
+
+**Hub limit:** 10, fixed.
+
+<a id="resolves-into-own-network"></a>
+## Resolves into the organization's network
+
+`resolves-into-own-network`: supporting dns signal, weight 0.30 (confidence 30).
+
+**Finds:** A registered domain another signal already ties to the organization, whose own name or a stored host under it has an address record to an address inside a netblock registered to the organization (FQDN --dns_record--> IPAddress, Netblock --contains--> IPAddress).
+
+**Why it counts:** An organization runs its own sites from its own address space, so a candidate that resolves there is more likely the organization's than one that does not. It only corroborates: whoever controls the candidate's zone says so alone, a name can be pointed at any address, and hosting is not ownership.
+
+**Asserted by:** `candidate`. The candidate's own zone points the name into the organization's network, and a name can be pointed anywhere.
+
+**Guards:**
+
+- Never proposes a domain: it is added only to a domain another signal found.
+- Never expands scope, alone or with the reverse DNS of the same network: both are supporting.
+- Only netblocks whose registration names the organization as registrant are read; netblocks it announces, or that a routing registry lists, are not.
+- A netblock whose reverse DNS names more registered domains than the hub limit, or that more registered domains resolve into, is skipped: an access or hosting provider's.
+- Not added to a domain confirmed both ways, which counts the same address record.
+- The organization's own domains are not candidates.
+
+**Can still mislead when:**
+
+- A university or enterprise hosts a partner's, tenant's or vendor's site in its address space.
+- Anyone can point a name they control at an address of the organization.
 
 **Hub limit:** 10, fixed.
 
