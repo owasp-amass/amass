@@ -42,6 +42,9 @@ Horizontal correlation associates more registered (apex) domains with a target o
 | [Official website](#official-website) | strong | identity | 0.80 |
 | [Shared identity tenant](#shared-identity-tenant) | strong | identity | 0.75 |
 | [Shared federation signing certificate](#shared-signing-certificate) | strong | identity | 0.70 |
+| [Named in the reverse DNS of the organization's network](#reverse-dns-own-network) | supporting | dns | 0.50 |
+| [Host inside the organization's network, confirmed both ways](#host-in-own-network) | strong | dns | 0.80 |
+| [Primary server of the organization's zone](#soa-primary-server) | supporting | dns | 0.45 |
 | [Linked from the organization's verified platform profile](#profile-website) | supporting | declaration | 0.40 |
 | [Named by the organization's code-host organization](#code-host-website) | supporting | declaration | 0.50 |
 
@@ -678,6 +681,74 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 **Can still mislead when:**
 
 - An outsourced identity service can sign several customers' tokens with one certificate.
+
+**Hub limit:** 10, fixed.
+
+<a id="reverse-dns-own-network"></a>
+## Named in the reverse DNS of the organization's network
+
+`reverse-dns-own-network`: supporting dns signal, weight 0.50 (confidence 50).
+
+**Finds:** A registered domain that the PTR record of an address inside a netblock registered to the organization names (Netblock --contains--> IPAddress --ptr_record--> FQDN --dns_record PTR--> FQDN), when the named host's own address record does not point back at that address, or was not read.
+
+**Why it counts:** The holder of a netblock controls its reverse DNS zone, so a PTR record there is the organization's own statement of what one of its addresses is called. An organization that renamed itself, or runs a second name, keeps hosts of both names in one network. It is supporting rather than strong because the statement is the organization's alone: nobody who controls the named domain has confirmed it.
+
+**Guards:**
+
+- Only netblocks whose registration names the organization as registrant are read; netblocks it announces, or that a routing registry lists, are not.
+- A netblock whose reverse DNS names more registered domains than the hub limit is skipped: an access or hosting provider's.
+- The organization's own domains are not candidates.
+- Never expands scope on its own.
+
+**Can still mislead when:**
+
+- A university or enterprise hosts a partner's, tenant's or vendor's server in its address space and names it in reverse DNS.
+- A PTR record left behind names a domain the organization gave up.
+
+**Hub limit:** 10, fixed.
+
+<a id="host-in-own-network"></a>
+## Host inside the organization's network, confirmed both ways
+
+`host-in-own-network`: strong dns signal, weight 0.80 (confidence 80).
+
+**Finds:** A registered domain with a host that the PTR record of an address inside a netblock registered to the organization names, and whose own address record points back at that address (forward-confirmed reverse DNS: FQDN --dns_record PTR--> FQDN --dns_record--> IPAddress).
+
+**Why it counts:** Two parties have to agree. The organization, which controls the reverse zone of its netblock, names the host; and whoever controls the domain's zone points the host at the organization's address. A domain run from inside the organization's own registered address space, and named there by the organization, is operated by it.
+
+**Guards:**
+
+- Only netblocks whose registration names the organization as registrant are read; netblocks it announces, or that a routing registry lists, are not.
+- The address record must point at the same address the PTR record is for.
+- A netblock whose reverse DNS names more registered domains than the hub limit is skipped: an access or hosting provider's.
+- The organization's own domains are not candidates.
+
+**Can still mislead when:**
+
+- An organization hosts a tenant, a partner or an entity it spun off inside its own network, and both keep their records.
+- A netblock registered to a parent body is used by member institutions that are separate organizations.
+
+**Hub limit:** 10, fixed.
+
+<a id="soa-primary-server"></a>
+## Primary server of the organization's zone
+
+`soa-primary-server`: supporting dns signal, weight 0.45 (confidence 45).
+
+**Finds:** The registered domain of the primary name server (MNAME) that the SOA record of one of the organization's zones names (FQDN --dns_record SOA--> FQDN), when that server is outside the organization's domains.
+
+**Why it counts:** A zone's primary server is where its owner edits it. An organization that keeps its zone on a server named under another domain usually runs that domain too, often as its earlier name. It is supporting rather than strong: the organization states it alone, and the server can belong to a DNS host or an IT contractor.
+
+**Guards:**
+
+- A managed-DNS provider's server is skipped.
+- A zone whose administrator mailbox is its DNS host's default is skipped.
+- A server that more registered domains name as primary than the hub limit is skipped.
+- Never expands scope on its own.
+
+**Can still mislead when:**
+
+- A DNS host or contractor that is not in the provider list runs the primary server for unrelated customers.
 
 **Hub limit:** 10, fixed.
 

@@ -91,6 +91,13 @@ const (
 	// server that shares the organization's token-signing certificate.
 	SigSharedIdentityTenant = "shared-identity-tenant"
 	SigSharedSigningCert    = "shared-signing-certificate"
+	// The organization's own address space and zones: a domain the reverse
+	// DNS of its registered netblock names, one whose host there has an
+	// address record pointing back (both sides agree), and the domain of
+	// the primary server its zone's SOA names.
+	SigReverseDNSOwnNetwork = "reverse-dns-own-network"
+	SigHostInOwnNetwork     = "host-in-own-network"
+	SigSOAPrimaryServer     = "soa-primary-server"
 )
 
 // Horizontal signal matchers: how each signal is found in the graph.
@@ -125,6 +132,9 @@ const (
 	matchHorSharedSignIn  = "shared_sign_in"
 	matchHorTenant        = "shared_identity_tenant"
 	matchHorSigningCert   = "shared_signing_certificate"
+	matchHorReverseDNS    = "reverse_dns_own_network"
+	matchHorHostInNetwork = "forward_confirmed_reverse_dns"
+	matchHorSOAPrimary    = "soa_primary_server"
 )
 
 var horizontalMatchers = map[string]bool{matchHorRegistrantOrg: true, matchHorCertOrg: true,
@@ -135,7 +145,8 @@ var horizontalMatchers = map[string]bool{matchHorRegistrantOrg: true, matchHorCe
 	matchHorPackageSite: true, matchHorAdsSeller: true, matchHorAdsSellerDom: true,
 	matchHorAdsOwnerDom: true, matchHorAdsOwnedBy: true, matchHorTenant: true,
 	matchHorSigningCert: true, matchHorCodeHostSite: true, matchHorProfileSite: true, matchHorSharedApp: true,
-	matchHorAppPublisher: true, matchHorVendorApp: true, matchHorSharedSignIn: true}
+	matchHorAppPublisher: true, matchHorVendorApp: true, matchHorSharedSignIn: true,
+	matchHorReverseDNS: true, matchHorHostInNetwork: true, matchHorSOAPrimary: true}
 
 var loadHorizontalCatalog = sync.OnceValues(func() (signalCatalog, error) {
 	c, err := signalView(UseRelatedDomain)
@@ -191,7 +202,8 @@ func HorizontalSignals() []OwnershipSignal {
 var horizontalHubMatchers = map[string]bool{matchHorCertOrg: true, matchHorNameServer: true, matchHorMX: true,
 	matchHorDMARC: true, matchHorSPF: true, matchHorFingerprint: true, matchHorSOAShared: true,
 	matchHorAdsSeller: true, matchHorTenant: true, matchHorSigningCert: true, matchHorSharedApp: true,
-	matchHorAppPublisher: true, matchHorVendorApp: true}
+	matchHorAppPublisher: true, matchHorVendorApp: true, matchHorReverseDNS: true, matchHorHostInNetwork: true,
+	matchHorSOAPrimary: true}
 
 // relatedHub is the hub limit of the related-domain signal with id.
 func relatedHub(id string) SignalHub {

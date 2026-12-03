@@ -348,6 +348,9 @@ func FindRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 	identityPivot(ctx, g, ownApexes, ownDomains, skips, add)
 	soaMailboxPivot(ctx, g, ownApexes, signalHub(ctx, g, relatedHub(SigSharedSOAMailbox), edgeSource("soa_rname",
 		"in"), "soa_rname", skips), add)
+	soaPrimaryPivot(ctx, g, ownApexes, ownDomains, signalHub(ctx, g, relatedHub(SigSOAPrimaryServer),
+		graph.HubSource{}, "SOA primary server", skips), add)
+	reverseDNSPivot(ctx, g, contacts, ownDomains, skips, add)
 	sharedDNSHostPivot(ctx, g, ownApexes, RRTypeNS, SigSharedNameServer, "shared name server", nsHub,
 		isNameServerProvider, ownHostTier{signalID: SigNameServerOwn, label: "name server run by the organization",
 			domains: ownDomains}, add)

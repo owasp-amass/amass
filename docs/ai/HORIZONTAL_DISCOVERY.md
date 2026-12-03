@@ -114,6 +114,50 @@ certificate of the organization is for `www` under a domain not seen
 before. The scope admits stored assets, so `admitCandidate` stores the
 domain's name first. Before, such a candidate was dropped without a word.
 
+## The organization's own network and zones
+
+An organization that renamed itself, or runs a second name, often has no
+certificate or registration that ties the two domains. What ties them is
+in its own DNS: hosts of both names in one network, and one zone edited on
+a server of the other. Three related-domain signals read that
+(`internal/lens/reverse_dns_pivot.go`):
+
+| Signal | Strength | Reads |
+|:--|:--|:--|
+| `reverse-dns-own-network` | supporting | a PTR record of an address in a netblock registered to the organization names a host of the domain |
+| `host-in-own-network` | strong | the same, and the host's own address record points back at that address |
+| `soa-primary-server` | supporting | the SOA of one of the organization's zones names a primary server under the domain |
+
+Who says so decides the strength. A PTR record in the reverse zone of the
+organization's netblock, and the SOA of its zone, are the organization's
+own statements: supporting, since nobody who controls the other domain has
+agreed. The host's address record is the statement of whoever runs that
+domain's zone. When it points back at the address the PTR record is for
+(forward-confirmed reverse DNS), both sides have said the same thing, and
+the domain is added.
+
+The address record has to be collected first, and the expansion policy
+keeps the engine from resolving names outside the scope. So the reverse
+handler of the DNS plugin completes its own lookup
+(`confirmForward`, `engine/plugins/dns/forward.go`): for an address in
+scope whose PTR record names a host outside the scope, it asks for that
+host's address record and stores it only when it points back at the
+address. It asks about at most five hosts of one registered domain in a
+session (`maxForwardChecks`), does not ask again once the record is
+stored, and logs `reverse DNS confirmed by the name's address record`.
+Nothing else about the outside name is collected until the scope admits
+its domain.
+
+Guards: only netblocks whose registration names the organization are
+read, never ones it only announces; a netblock whose reverse DNS names
+more than ten registered domains is an access or hosting provider's and is
+skipped (it is listed with the lens's other skipped hubs); a managed-DNS
+provider's primary server, a zone with its DNS host's default mailbox, and
+a primary server named by more than ten registered domains give nothing.
+The lens reads a netblock's addresses, reverse names, PTR records and
+address records in four batched reads (`graph.StepsFrom`), whatever the
+number of addresses stored.
+
 ## Reading the candidates
 
 `amass lens related-domains -org <name>` prints what the expansion scores:

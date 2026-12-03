@@ -1809,6 +1809,92 @@
       }
     },
     {
+      "id": "reverse-dns-own-network",
+      "title": "Named in the reverse DNS of the organization's network",
+      "uses": {
+        "related-domain": {
+          "kind": "dns",
+          "strength": "supporting",
+          "weight": 0.5,
+          "matcher": "reverse_dns_own_network",
+          "params": {
+            "hub": {
+              "limit": 10
+            }
+          },
+          "finds": "A registered domain that the PTR record of an address inside a netblock registered to the organization names (Netblock --contains--> IPAddress --ptr_record--> FQDN --dns_record PTR--> FQDN), when the named host's own address record does not point back at that address, or was not read.",
+          "rationale": "The holder of a netblock controls its reverse DNS zone, so a PTR record there is the organization's own statement of what one of its addresses is called. An organization that renamed itself, or runs a second name, keeps hosts of both names in one network. It is supporting rather than strong because the statement is the organization's alone: nobody who controls the named domain has confirmed it.",
+          "guards": [
+            "Only netblocks whose registration names the organization as registrant are read; netblocks it announces, or that a routing registry lists, are not.",
+            "A netblock whose reverse DNS names more registered domains than the hub limit is skipped: an access or hosting provider's.",
+            "The organization's own domains are not candidates.",
+            "Never expands scope on its own."
+          ],
+          "counter_indications": [
+            "A university or enterprise hosts a partner's, tenant's or vendor's server in its address space and names it in reverse DNS.",
+            "A PTR record left behind names a domain the organization gave up."
+          ]
+        }
+      }
+    },
+    {
+      "id": "host-in-own-network",
+      "title": "Host inside the organization's network, confirmed both ways",
+      "uses": {
+        "related-domain": {
+          "kind": "dns",
+          "strength": "strong",
+          "weight": 0.8,
+          "matcher": "forward_confirmed_reverse_dns",
+          "params": {
+            "hub": {
+              "limit": 10
+            }
+          },
+          "finds": "A registered domain with a host that the PTR record of an address inside a netblock registered to the organization names, and whose own address record points back at that address (forward-confirmed reverse DNS: FQDN --dns_record PTR--> FQDN --dns_record--> IPAddress).",
+          "rationale": "Two parties have to agree. The organization, which controls the reverse zone of its netblock, names the host; and whoever controls the domain's zone points the host at the organization's address. A domain run from inside the organization's own registered address space, and named there by the organization, is operated by it.",
+          "guards": [
+            "Only netblocks whose registration names the organization as registrant are read; netblocks it announces, or that a routing registry lists, are not.",
+            "The address record must point at the same address the PTR record is for.",
+            "A netblock whose reverse DNS names more registered domains than the hub limit is skipped: an access or hosting provider's.",
+            "The organization's own domains are not candidates."
+          ],
+          "counter_indications": [
+            "An organization hosts a tenant, a partner or an entity it spun off inside its own network, and both keep their records.",
+            "A netblock registered to a parent body is used by member institutions that are separate organizations."
+          ]
+        }
+      }
+    },
+    {
+      "id": "soa-primary-server",
+      "title": "Primary server of the organization's zone",
+      "uses": {
+        "related-domain": {
+          "kind": "dns",
+          "strength": "supporting",
+          "weight": 0.45,
+          "matcher": "soa_primary_server",
+          "params": {
+            "hub": {
+              "limit": 10
+            }
+          },
+          "finds": "The registered domain of the primary name server (MNAME) that the SOA record of one of the organization's zones names (FQDN --dns_record SOA--> FQDN), when that server is outside the organization's domains.",
+          "rationale": "A zone's primary server is where its owner edits it. An organization that keeps its zone on a server named under another domain usually runs that domain too, often as its earlier name. It is supporting rather than strong: the organization states it alone, and the server can belong to a DNS host or an IT contractor.",
+          "guards": [
+            "A managed-DNS provider's server is skipped.",
+            "A zone whose administrator mailbox is its DNS host's default is skipped.",
+            "A server that more registered domains name as primary than the hub limit is skipped.",
+            "Never expands scope on its own."
+          ],
+          "counter_indications": [
+            "A DNS host or contractor that is not in the provider list runs the primary server for unrelated customers."
+          ]
+        }
+      }
+    },
+    {
       "id": "profile-website",
       "title": "Linked from the organization's verified platform profile",
       "uses": {

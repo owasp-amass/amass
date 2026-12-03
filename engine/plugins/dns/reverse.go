@@ -26,6 +26,8 @@ import (
 type dnsReverse struct {
 	name   string
 	plugin *dnsPlugin
+	// forward bounds the names asked to confirm PTR records (confirmForward)
+	forward forwardChecks
 }
 
 type relRev struct {
@@ -81,6 +83,7 @@ func (d *dnsReverse) check(e *et.Event) error {
 		rev = append(rev, d.query(e, addrstr, ptr)...)
 		support.MarkAssetMonitored(e.Session, ptr, src)
 	}
+	d.confirmForward(e, ip, rev)
 
 	if len(rev) > 0 {
 		support.AddDNSRecordType(e, int(dns.TypePTR))
