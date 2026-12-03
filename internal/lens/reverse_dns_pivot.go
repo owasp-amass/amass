@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
+	amassdns "github.com/owasp-amass/amass/v5/internal/net/dns"
 )
 
 // Related domains found through the organization's own address space and
@@ -170,6 +171,13 @@ func reverseDNSPivot(ctx context.Context, g graph.Graph, contacts []graph.Relati
 		for _, h := range reverseNamedHosts(ctx, g, nb.id) {
 			apex := graph.RegisteredDomain(h.name)
 			if apex == "" || strings.HasSuffix(h.name, ".arpa") || withinAny(h.name, ownDomains) {
+				continue
+			}
+			// a reverse zone is its holder's free text, and names of an
+			// internal network (host.corp, a bare label) are common in it:
+			// no registry holds them, so they are neither candidates nor
+			// domains that count toward the hub limit
+			if amassdns.RegistrableDomain(apex) == "" {
 				continue
 			}
 			byApex[apex] = append(byApex[apex], h)

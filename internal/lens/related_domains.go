@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
+	amassdns "github.com/owasp-amass/amass/v5/internal/net/dns"
 	"github.com/owasp-amass/amass/v5/internal/registrant"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 )
@@ -156,7 +157,9 @@ func FindRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 	witnesses := signalWitnesses{}
 	add := func(apex, signalID, signal string, witness ...graph.WitnessEdge) {
 		apex = strings.ToLower(strings.TrimSpace(apex))
-		if apex == "" {
+		// a name no registry holds (host.local, a bare internal label, a
+		// public suffix itself) is not a registered domain, whatever names it
+		if apex == "" || amassdns.RegistrableDomain(apex) == "" {
 			return
 		}
 		d, ok := acc[apex]

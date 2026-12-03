@@ -201,14 +201,26 @@ scope whose PTR record names a host outside the scope, it asks for that
 host's address record and stores it only when it points back at the
 address. It asks about at most five hosts of one registered domain in a
 session (`maxForwardChecks`), does not ask again once the record is
-stored, and logs `reverse DNS confirmed by the name's address record`.
-Nothing else about the outside name is collected until the scope admits
-its domain.
+stored, and does not ask a name no registry holds (`host.corp`, a bare
+internal label: `amassdns.RegistrableDomain` gives ""). The PTR record
+named the host, so it is not a guess, and a wildcard in its zone answers
+for it as any other record would (`support.PerformQueryNoWildcard`). Every
+check that is made logs how it ended: `reverse DNS confirmed by the name's
+address record`, or `reverse DNS not confirmed by the name's address
+record` with a `reason` (the lookup of the name's address failed, with the
+`error`; the name's address is another one, with the `addresses`; the
+record could not be stored). The first name the limit refuses logs
+`reverse DNS forward checks reached the limit for a domain`, once for the
+domain. Nothing else about the outside name is collected until the scope
+admits its domain.
 
-Guards: only netblocks whose registration names the organization are
-read, never ones it only announces; a netblock whose reverse DNS names
-more than ten registered domains is an access or hosting provider's and is
-skipped (it is listed with the lens's other skipped hubs); a managed-DNS
+Guards: only netblocks whose registration names the organization are read,
+never ones it only announces; a name in the reverse zone that no registry
+holds is not a domain, so it is neither a candidate nor counted toward the
+limit that follows (a reverse zone is its holder's free text, and an
+internal network's names are common in it); a netblock whose reverse DNS
+names more than ten registered domains is an access or hosting provider's
+and is skipped (it is listed with the lens's other skipped hubs); a managed-DNS
 provider's primary server, a zone with its DNS host's default mailbox, and
 a primary server named by more than ten registered domains give nothing.
 The lens reads a netblock's addresses, reverse names, PTR records and
@@ -225,3 +237,12 @@ domains the reader has in scope already, separated by commas; the lens
 leaves those out and lists them on a last line
 (`RelatedDomainsReport.Without`). The engine does not use it: it asks the
 session's scope about each candidate.
+
+A candidate is a name a registry holds. The signals take the registered
+domain of a host name by its labels (`graph.RegisteredDomain`, which has
+no public suffix list), so the one place every signal adds a candidate
+(`add` in `FindRelatedDomains`) drops a name `amassdns.RegistrableDomain`
+does not accept: one that does not end in a public suffix ICANN manages
+(`acme.local`, `studio.acme-internal`), or that is a public suffix itself.
+Such names reach the graph from reverse zones and certificates like any
+other name.

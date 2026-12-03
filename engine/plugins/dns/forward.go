@@ -8,6 +8,7 @@ import (
 	"context"
 	"log/slog"
 	"net"
+	"strings"
 	"sync"
 	"time"
 
@@ -15,10 +16,10 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	amassnet "github.com/owasp-amass/amass/v5/internal/net"
+	amassdns "github.com/owasp-amass/amass/v5/internal/net/dns"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	oamnet "github.com/owasp-amass/open-asset-model/network"
-	"golang.org/x/net/publicsuffix"
 )
 
 // maxForwardChecks bounds, in one session, the names of one registered
@@ -33,8 +34,10 @@ type forwardChecks struct {
 }
 
 // take reports whether one more name of the domain may be asked in the
-// session, and counts it. A session's counts are dropped when it ends.
-func (f *forwardChecks) take(sess et.Session, domain string) bool {
+// session, and counts it. first is true for the first name it refuses, so
+// that the limit is logged once for a domain. A session's counts are
+// dropped when it ends.
+func (f *forwardChecks) take(sess et.Session, domain string) (more, first bool) {
 	id := sess.ID().String()
 
 	f.mu.Lock()
@@ -53,11 +56,12 @@ func (f *forwardChecks) take(sess et.Session, domain string) bool {
 			f.mu.Unlock()
 		})
 	}
-	if asked[domain] >= maxForwardChecks {
-		return false
+	n := asked[domain]
+	if n > maxForwardChecks {
+		return false, false
 	}
-	asked[domain]++
-	return true
+	asked[domain] = n + 1
+	return n < maxForwardChecks, n == maxForwardChecks
 }
 
 // confirmForward completes the reverse lookup of an address in scope: for
@@ -70,9 +74,13 @@ func (f *forwardChecks) take(sess et.Session, domain string) bool {
 // (lens.reverseDNSPivot). Names in scope are resolved by the IP handler,
 // and an address out of scope says nothing about the scope, so neither is
 // asked about here; nor is a host whose record to the address is stored
-// already. The name's other addresses are not stored. It runs for PTR
-// records read from the database within their TTL too, so the records an
-// earlier session stored are confirmed as well.
+// already; nor a name no registry holds (host.corp, a bare internal
+// label), which has no zone in the public DNS to ask. The name's other
+// addresses are not stored. The PTR record named the host, so it is not a
+// guess, and a wildcard in its zone answers for it as any other record
+// would. Each check that was made is logged with how it ended. It runs for
+// PTR records read from the database within their TTL too, so the records
+// an earlier session stored are confirmed as well.
 func (d *dnsReverse) confirmForward(e *et.Event, ip *oamnet.IPAddress, rev []*relRev) {
 	if len(rev) == 0 {
 		return
@@ -93,20 +101,45 @@ func (d *dnsReverse) confirmForward(e *et.Event, ip *oamnet.IPAddress, rev []*re
 		if _, conf := e.Session.Scope().IsAssetInScope(host, 0); conf > 0 {
 			continue
 		}
-		domain, err := publicsuffix.EffectiveTLDPlusOne(host.Name)
-		if err != nil || d.confirmed(e, r.target) || !d.forward.take(e.Session, domain) {
+		domain := amassdns.RegistrableDomain(host.Name)
+		if domain == "" || d.confirmed(e, r.target) {
+			continue
+		}
+		if more, first := d.forward.take(e.Session, domain); !more {
+			if first {
+				e.Session.Log().Info("reverse DNS forward checks reached the limit for a domain", "domain", domain,
+					"limit", maxForwardChecks, slog.Group("plugin", "name", d.plugin.name, "handler", d.name))
+			}
 			continue
 		}
 
-		rr, err := support.PerformQuery(e.Session.Ctx(), host.Name, qtype)
+		rr, err := support.PerformQueryNoWildcard(e.Session.Ctx(), host.Name, qtype)
 		if err != nil {
+			d.unconfirmed(e, ip, host.Name, "the lookup of the name's address failed", "error", err.Error())
 			continue
 		}
-		if d.storeForward(e, ip, r.target, rr) {
-			e.Session.Log().Info("reverse DNS confirmed by the name's address record", "address", ip.Address.String(),
-				"name", host.Name, slog.Group("plugin", "name", d.plugin.name, "handler", d.name))
+		record, addrs := pointsBack(ip, rr)
+		if record == nil {
+			d.unconfirmed(e, ip, host.Name, "the name's address is another one", "addresses",
+				strings.Join(addrs[:min(len(addrs), 5)], " "))
+			continue
 		}
+		if err := d.storeForward(e, r.target, record); err != nil {
+			d.unconfirmed(e, ip, host.Name, "the name's address record could not be stored", "error", err.Error())
+			continue
+		}
+		e.Session.Log().Info("reverse DNS confirmed by the name's address record", "address", ip.Address.String(),
+			"name", host.Name, slog.Group("plugin", "name", d.plugin.name, "handler", d.name))
 	}
+}
+
+// unconfirmed logs a forward check that did not confirm the PTR record of
+// the address, and why: without the line, a domain left for review on its
+// reverse DNS alone does not say whether its own zone was asked.
+func (d *dnsReverse) unconfirmed(e *et.Event, ip *oamnet.IPAddress, name, reason string, attrs ...any) {
+	attrs = append([]any{"address", ip.Address.String(), "name", name, "reason", reason}, attrs...)
+	e.Session.Log().Info("reverse DNS not confirmed by the name's address record",
+		append(attrs, slog.Group("plugin", "name", d.plugin.name, "handler", d.name))...)
 }
 
 // confirmed reports whether the host's address record to the event's
@@ -127,12 +160,11 @@ func (d *dnsReverse) confirmed(e *et.Event, host *dbt.Entity) bool {
 	return false
 }
 
-// storeForward stores the address record among rr that points at the
-// event's address, as the host's dns_record to it, and reports whether
-// there was one.
-func (d *dnsReverse) storeForward(e *et.Event, ip *oamnet.IPAddress, host *dbt.Entity, rr []dns.RR) bool {
-	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 10*time.Second)
-	defer cancel()
+// pointsBack returns the address record among rr that holds ip, or nil,
+// and the addresses all the address records hold.
+func pointsBack(ip *oamnet.IPAddress, rr []dns.RR) (dns.RR, []string) {
+	var back dns.RR
+	var addrs []string
 
 	for _, record := range rr {
 		var got net.IP
@@ -144,19 +176,32 @@ func (d *dnsReverse) storeForward(e *et.Event, ip *oamnet.IPAddress, host *dbt.E
 		default:
 			continue
 		}
-		if addr, ok := amassnet.IPToAddr(got); !ok || addr.Unmap() != ip.Address.Unmap() {
+
+		addr, ok := amassnet.IPToAddr(got)
+		if !ok {
 			continue
 		}
-
-		_, err := support.Relate(ctx, e.Session, host, &oamdns.BasicDNSRelation{
-			Name: "dns_record",
-			Header: oamdns.RRHeader{
-				RRType: int(record.Header().Rrtype),
-				Class:  int(record.Header().Class),
-				TTL:    int(record.Header().Ttl),
-			},
-		}, e.Entity, d.plugin.source)
-		return err == nil
+		addrs = append(addrs, addr.Unmap().String())
+		if back == nil && addr.Unmap() == ip.Address.Unmap() {
+			back = record
+		}
 	}
-	return false
+	return back, addrs
+}
+
+// storeForward stores record, the host's address record that points at the
+// event's address, as the host's dns_record to it.
+func (d *dnsReverse) storeForward(e *et.Event, host *dbt.Entity, record dns.RR) error {
+	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 10*time.Second)
+	defer cancel()
+
+	_, err := support.Relate(ctx, e.Session, host, &oamdns.BasicDNSRelation{
+		Name: "dns_record",
+		Header: oamdns.RRHeader{
+			RRType: int(record.Header().Rrtype),
+			Class:  int(record.Header().Class),
+			TTL:    int(record.Header().Ttl),
+		},
+	}, e.Entity, d.plugin.source)
+	return err
 }

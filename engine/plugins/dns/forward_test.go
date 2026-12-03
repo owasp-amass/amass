@@ -102,3 +102,21 @@ func TestReverseHandlerBoundsForwardChecks(t *testing.T) {
 		t.Errorf("%d names of one domain were asked for their address, want %d", asked, maxForwardChecks)
 	}
 }
+
+// A name no registry holds has no zone in the public DNS, so it is not
+// asked for its address, whatever the reverse zone calls the address.
+func TestReverseHandlerDoesNotAskAnInternalName(t *testing.T) {
+	sess, fake, d := dnsSession(t)
+	fake.Add(t, "9.113.0.203.in-addr.arpa. 300 IN PTR printer.acme.local.",
+		"printer.acme.local. 300 IN A 203.0.113.9")
+	sess.Scope().AddCIDR("203.0.113.0/24")
+	rev := NewReverse(d)
+
+	addr := sess.Asset(t, ipAddr("203.0.113.9"))
+	if err := rev.check(&et.Event{Entity: addr, Session: sess, Dispatcher: &plugintest.Dispatcher{}}); err != nil {
+		t.Fatal(err)
+	}
+	if n := fake.Asked(dns.TypeA, "printer.acme.local"); n != 0 {
+		t.Errorf("an internal name was asked for its address %d times", n)
+	}
+}

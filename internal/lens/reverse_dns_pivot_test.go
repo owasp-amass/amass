@@ -19,8 +19,9 @@ import (
 // address record points back at .10; .11 names mail.acme-legacy.org, which
 // has no address record; .20 names host.acme-partner.org, whose address
 // record points at .10, another address; .30 names www.acme.com, one of the
-// organization's own domains. tenants more addresses each name a host of a
-// domain of its own.
+// organization's own domains; .40 and .41 name hosts of an internal
+// network, which no registry holds. tenants more addresses each name a host
+// of a domain of its own.
 func reverseGraph(tenants int) graphtest.FakeGraph {
 	g := relatedDomainsGraph()
 	add := func(id, typ, key string, content map[string]any) {
@@ -60,8 +61,10 @@ func reverseGraph(tenants int) graphtest.FakeGraph {
 	_, partner := named(20, "host.acme-partner.org")
 	record(partner, addr10, 1)
 	named(30, "www.acme.com")
+	named(40, "printer.acme.local")
+	named(41, "studio.acme-internal")
 	for i := 0; i < tenants; i++ {
-		named(100+i, fmt.Sprintf("www.tenant%d.example", i))
+		named(100+i, fmt.Sprintf("www.tenant%d-example.org", i))
 	}
 	return g
 }
@@ -84,6 +87,12 @@ func TestReverseDNSPivot(t *testing.T) {
 			t.Errorf("the organization's own domain was a candidate through %s", id)
 		}
 	}
+	// names of an internal network are not registered domains
+	for _, name := range []string{"acme.local", "printer.acme.local", "studio.acme-internal"} {
+		if s, ok := got[name]; ok {
+			t.Errorf("%s, which no registry holds, was a candidate: %v", name, s)
+		}
+	}
 
 	r, err := FindRelatedDomains(context.Background(), g, nil, "acme")
 	if err != nil {
@@ -95,6 +104,21 @@ func TestReverseDNSPivot(t *testing.T) {
 	}
 	if !in(expand, "acme-legacy.org") || in(expand, "acme-partner.org") || !in(review, "acme-partner.org") {
 		t.Errorf("expand = %v, review = %v; want the confirmed domain to expand and the other to wait", expand, review)
+	}
+}
+
+// Names of an internal network do not count toward the hub limit: with
+// two registered domains and the two internal names, a netblock at the
+// limit less two is still the organization's.
+func TestReverseDNSPivotCountsOnlyRegisteredDomains(t *testing.T) {
+	limit := relatedHub(SigReverseDNSOwnNetwork).Limit
+	if limit < 3 {
+		t.Skip("the hub limit leaves no room for the fixture's own domains")
+	}
+	got := identitySignals(t, reverseGraph(limit-2))
+	if s := got["acme-legacy.org"]; !slices.Equal(s, []string{SigHostInOwnNetwork}) {
+		t.Errorf("acme-legacy.org: signals %v, want only %s: the internal names counted as domains", s,
+			SigHostInOwnNetwork)
 	}
 }
 

@@ -112,14 +112,14 @@ func relatedDomainsGraph() graphtest.FakeGraph {
 	dnsLink("fq_stranger_dns", "prov_ns", RRTypeNS)
 
 	// Mail-policy references: two unrelated apexes point their published mail
-	// policy at acme.net (an org apex). dmarc-pub.example sends its DMARC reports
-	// there (strong); spf-pub.example authorizes it in SPF (supporting). The edge
+	// policy at acme.net (an org apex). dmarc-pub-example.org sends its DMARC reports
+	// there (strong); spf-pub-example.org authorizes it in SPF (supporting). The edge
 	// runs from the publishing apex to the referenced org domain.
-	fqdn("fq_dmarc_pub", "dmarc-pub.example")
+	fqdn("fq_dmarc_pub", "dmarc-pub-example.org")
 	link("fq_dmarc_pub", "fq_acme_net", "dmarc_reports_to")
-	fqdn("fq_spf_pub", "spf-pub.example")
+	fqdn("fq_spf_pub", "spf-pub-example.org")
 	link("fq_spf_pub", "fq_acme_net", "spf_authorizes")
-	// spf-pub.example also sends through an outside mailer, so it does not
+	// spf-pub-example.org also sends through an outside mailer, so it does not
 	// send only through the organization
 	fqdn("fq_spf_mailer", "_spf.mailer.example")
 	link("fq_spf_pub", "fq_spf_mailer", "spf_authorizes")
@@ -139,7 +139,7 @@ func TestFindRelatedDomainsSignals(t *testing.T) {
 		got[d.Domain] = d
 	}
 	for _, want := range []string{"acme.com", "acme.net", "acme.io", "acme-labs.org", "acme.org",
-		"acme-mail.org", "acme-dns.net", "dmarc-pub.example", "spf-pub.example"} {
+		"acme-mail.org", "acme-dns.net", "dmarc-pub-example.org", "spf-pub-example.org"} {
 		if _, ok := got[want]; !ok {
 			t.Errorf("missing related domain %q; got %+v", want, r.Domains)
 		}
@@ -164,13 +164,13 @@ func TestFindRelatedDomainsSignals(t *testing.T) {
 	if d := got["acme-dns.net"]; d.Confidence != relatedNSConfidence || len(d.Signals) != 1 {
 		t.Errorf("acme-dns.net should come from the DNS name-server signal: %+v", d)
 	}
-	// dmarc-pub.example points its DMARC reporting at an org domain (strong).
-	if d := got["dmarc-pub.example"]; d.Confidence != relatedDMARCConfidence || len(d.Signals) != 1 {
-		t.Errorf("dmarc-pub.example should come from the DMARC-reporting signal: %+v", d)
+	// dmarc-pub-example.org points its DMARC reporting at an org domain (strong).
+	if d := got["dmarc-pub-example.org"]; d.Confidence != relatedDMARCConfidence || len(d.Signals) != 1 {
+		t.Errorf("dmarc-pub-example.org should come from the DMARC-reporting signal: %+v", d)
 	}
-	// spf-pub.example authorizes an org domain in its SPF record (supporting).
-	if d := got["spf-pub.example"]; d.Confidence != relatedSPFConfidence || len(d.Signals) != 1 {
-		t.Errorf("spf-pub.example should come from the SPF-authorization signal: %+v", d)
+	// spf-pub-example.org authorizes an org domain in its SPF record (supporting).
+	if d := got["spf-pub-example.org"]; d.Confidence != relatedSPFConfidence || len(d.Signals) != 1 {
+		t.Errorf("spf-pub-example.org should come from the SPF-authorization signal: %+v", d)
 	}
 	// A domain sharing only a known provider's mail exchanger or name server is
 	// never surfaced: the provider guard skips the host whatever the coverage.
@@ -187,6 +187,36 @@ func TestFindRelatedDomainsSignals(t *testing.T) {
 	}
 	if d := got["acme.com"]; d.Confidence <= relatedCertConfidence {
 		t.Errorf("acme.com confidence %d should exceed any single signal", d.Confidence)
+	}
+}
+
+// A related domain is a name a registry holds. Names of an internal network
+// reach the graph from certificates, reverse zones and mail policies like
+// any other name, and are never candidates, whatever the signal.
+func TestRelatedDomainsAreNamesARegistryHolds(t *testing.T) {
+	g := relatedDomainsGraph()
+	internal := map[string]string{"fq_dmarc_local": "acme.local", "fq_dmarc_label": "mail.acme-internal"}
+	for id, name := range internal {
+		g.Assets[id] = graph.Asset{ID: id, Type: "FQDN", Key: name, Content: map[string]any{"name": name}}
+		g.Links = append(g.Links, graph.Relation{ID: "dmarc_reports_to" + id + "fq_acme_net", FromID: id,
+			ToID: "fq_acme_net", Label: "dmarc_reports_to", Type: "SimpleRelation"})
+	}
+
+	r, err := FindRelatedDomains(context.Background(), g, nil, "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var publisher bool
+	for _, d := range r.Domains {
+		publisher = publisher || d.Domain == "dmarc-pub-example.org"
+		for _, name := range internal {
+			if d.Domain == name {
+				t.Errorf("%s, which no registry holds, is a related domain: %+v", name, d)
+			}
+		}
+	}
+	if !publisher {
+		t.Error("the registered domain with the same evidence is missing, so the test shows nothing")
 	}
 }
 
@@ -210,17 +240,17 @@ func TestHorizontalExpansionPartition(t *testing.T) {
 
 	// Every domain with a strong signal (registrant, cert, official website or
 	// DMARC reporting to an org domain) is in the expand set.
-	for _, name := range []string{"acme.com", "acme.net", "acme.io", "acme.org", "dmarc-pub.example"} {
+	for _, name := range []string{"acme.com", "acme.net", "acme.io", "acme.org", "dmarc-pub-example.org"} {
 		if !in(expand, name) {
 			t.Errorf("%s has a strong signal and should be in the expand set", name)
 		}
 	}
-	// spf-pub.example is tied only by SPF authorization (supporting), so it needs
+	// spf-pub-example.org is tied only by SPF authorization (supporting), so it needs
 	// review rather than auto-expanding.
-	if !in(review, "spf-pub.example") {
-		t.Errorf("spf-pub.example (SPF only) should need review, got expand=%v review=%v", expand, review)
+	if !in(review, "spf-pub-example.org") {
+		t.Errorf("spf-pub-example.org (SPF only) should need review, got expand=%v review=%v", expand, review)
 	}
-	if in(expand, "spf-pub.example") {
+	if in(expand, "spf-pub-example.org") {
 		t.Error("a lone SPF-authorization match must not auto-expand scope")
 	}
 	// acme-labs.org is tied only by a shared name server (supporting), so it

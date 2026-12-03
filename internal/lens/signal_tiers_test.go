@@ -39,7 +39,7 @@ func TestStrongSignalTiers(t *testing.T) {
 	fqdn("fq_mx2", "acme-mx2.org")
 	dnsLink("fq_mx2", "mx_own", rrTypeMX)
 
-	fqdn("fq_spf_only", "spf-only.example")
+	fqdn("fq_spf_only", "spf-only-example.org")
 	link("fq_spf_only", "fq_acme_net", "spf_authorizes")
 
 	r, err := FindRelatedDomains(context.Background(), g, nil, "acme")
@@ -51,8 +51,8 @@ func TestStrongSignalTiers(t *testing.T) {
 		got[d.Domain] = d
 	}
 	for domain, sig := range map[string]string{"acme-sister.org": SigNameServerOwn, "acme-mx2.org": SigMXOwn,
-		"spf-only.example": SigSPFExclusive, "acme-dns.net": SigSharedNameServer, "acme-mail.org": SigSharedMX,
-		"spf-pub.example": SigSPFAuthorizes} {
+		"spf-only-example.org": SigSPFExclusive, "acme-dns.net": SigSharedNameServer, "acme-mail.org": SigSharedMX,
+		"spf-pub-example.org": SigSPFAuthorizes} {
 		d, ok := got[domain]
 		if !ok || len(d.SignalIDs) != 1 || d.SignalIDs[0] != sig {
 			t.Errorf("%s: %+v, want %s alone", domain, d, sig)
@@ -68,12 +68,12 @@ func TestStrongSignalTiers(t *testing.T) {
 		}
 		return false
 	}
-	for _, d := range []string{"acme-sister.org", "acme-mx2.org", "spf-only.example"} {
+	for _, d := range []string{"acme-sister.org", "acme-mx2.org", "spf-only-example.org"} {
 		if !in(expand, d) {
 			t.Errorf("%s should expand", d)
 		}
 	}
-	for _, d := range []string{"acme-dns.net", "acme-mail.org", "spf-pub.example"} {
+	for _, d := range []string{"acme-dns.net", "acme-mail.org", "spf-pub-example.org"} {
 		if !in(review, d) {
 			t.Errorf("%s should need review", d)
 		}
