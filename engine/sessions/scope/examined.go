@@ -20,11 +20,22 @@ import (
 // candidates left for review, about which a registry and a resolver are
 // asked (et.StandingExamined). A domain whose examination ended (Unexamine)
 // stays in the map as false: it counts toward the session's limit once,
-// and can be examined again. The marks are this worker's alone; a job's
-// other workers do not see them.
+// and can be examined again. A job's workers share the marks: each one a
+// worker sets or ends is recorded (ExamineKind) and applied by the others.
+// seq is the journal sequence of the newest record written or applied for a
+// domain, so an older record given again changes nothing.
 type examined struct {
 	sync.Mutex
 	domains map[string]bool
+	seq     map[string]int64
+}
+
+// examineRecord is an examine record's data: a worker started the
+// examination of a candidate's registered domain, or ended it.
+type examineRecord struct {
+	Worker   string `json:"worker"`
+	Domain   string `json:"domain"`
+	Examined bool   `json:"examined"`
 }
 
 // examineLimits are the bounds of the examination (options.examine): the
@@ -83,7 +94,7 @@ func (s *Scope) Examine(e *dbt.Entity) bool {
 		return false
 	}
 
-	maxCandidates, maxNames := s.examineLimits()
+	maxCandidates, _ := s.examineLimits()
 	s.ex.Lock()
 	// a domain examined before does not count toward the limit again
 	was, known := s.ex.domains[domain]
@@ -97,19 +108,36 @@ func (s *Scope) Examine(e *dbt.Entity) bool {
 	s.ex.domains[domain] = true
 	s.ex.Unlock()
 
-	queue := []*dbt.Entity{e}
+	s.queueExamined(domain, e)
+	s.shareExamined(domain, true)
+	return true
+}
+
+// queueExamined has cached standings judged again and queues what the gate
+// held of a domain whose examination started, with first, the candidate's
+// own name, when this worker marked it: its registration record and at most
+// the configured number of names at or under it.
+func (s *Scope) queueExamined(domain string, first *dbt.Entity) {
+	_, maxNames := s.examineLimits()
+	var queue []*dbt.Entity
+	if first != nil {
+		queue = append(queue, first)
+	}
+
 	s.st.Lock()
 	s.st.version++
 	for id, h := range s.st.held {
 		if len(queue) > maxNames {
 			break
 		}
-		if id != e.ID && examinedDomain(h.Asset) == domain {
+		if (first == nil || id != first.ID) && examinedDomain(h.Asset) == domain {
 			queue = append(queue, h)
 			delete(s.st.held, id)
 		}
 	}
-	delete(s.st.held, e.ID)
+	if first != nil {
+		delete(s.st.held, first.ID)
+	}
 	s.st.Unlock()
 
 	if s.Session != nil && s.Session.Backlog() != nil {
@@ -117,7 +145,64 @@ func (s *Scope) Examine(e *dbt.Entity) bool {
 			_ = s.Session.Backlog().Enqueue(q)
 		}
 	}
+}
+
+// shareExamined tells the job's other workers that the examination of the
+// domain started, or ended.
+func (s *Scope) shareExamined(domain string, examined bool) {
+	rec := s.appendRecord(ExamineKind, domain, func(worker string) any {
+		return examineRecord{Worker: worker, Domain: domain, Examined: examined}
+	})
+	if rec == nil {
+		return
+	}
+
+	s.ex.Lock()
+	s.noteSeq(domain, rec.Seq)
+	s.ex.Unlock()
+}
+
+// noteSeq keeps the newest journal sequence known for a domain's mark and
+// reports whether seq is newer than what was known. The caller holds s.ex.
+func (s *Scope) noteSeq(domain string, seq int64) bool {
+	if seq <= s.ex.seq[domain] {
+		return false
+	}
+	if s.ex.seq == nil {
+		s.ex.seq = map[string]int64{}
+	}
+	s.ex.seq[domain] = seq
 	return true
+}
+
+// applyExamined takes another worker's mark, the record at seq: the
+// examination of the domain started, so this worker's gate lets the
+// handlers that examine run on it and what this worker held of it is
+// queued, or it ended. A record older than the newest known for the domain
+// is passed over. The worker that set the mark applied the session's limit.
+func (s *Scope) applyExamined(domain string, examined bool, seq int64) {
+	if domain = amassdns.RegistrableDomain(domain); domain == "" {
+		return
+	}
+
+	s.ex.Lock()
+	if !s.noteSeq(domain, seq) || s.ex.domains[domain] == examined {
+		s.ex.Unlock()
+		return
+	}
+	if s.ex.domains == nil {
+		s.ex.domains = map[string]bool{}
+	}
+	s.ex.domains[domain] = examined
+	s.ex.Unlock()
+
+	if examined {
+		s.queueExamined(domain, nil)
+		return
+	}
+	s.st.Lock()
+	s.st.version++
+	s.st.Unlock()
 }
 
 // Unexamine implements et.Admitter. Cached standings are judged again, so
@@ -141,5 +226,6 @@ func (s *Scope) Unexamine(name string) bool {
 	s.st.Lock()
 	s.st.version++
 	s.st.Unlock()
+	s.shareExamined(domain, false)
 	return true
 }

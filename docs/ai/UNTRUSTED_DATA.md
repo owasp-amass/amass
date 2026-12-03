@@ -153,6 +153,10 @@ catalog names:
   refused referral leaves the registry's answer as the record.
 - A registry can redirect an RDAP query (the regional registries do, to
   each other). The redirect is followed, to public addresses only.
+- A domain registry's answer can link to the registrar's RDAP server
+  (`registrarLink`). The link is text of the answer: only an HTTPS URL
+  with a host and no credentials is asked, once, through the same client,
+  and its answer is used only when it is about the same domain.
 
 ## Who answered
 

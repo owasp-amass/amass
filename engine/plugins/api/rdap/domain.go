@@ -56,6 +56,8 @@ func (d *domain) query(e *et.Event, name string, asset *dbt.Entity) (*dbt.Entity
 	if err != nil || record == nil {
 		return nil, nil
 	}
+	// a registry that keeps no registrant links to the registrar, which does
+	d.addRegistrar(e, name, record)
 	return d.store(e, record, asset), record
 }
 

@@ -234,8 +234,13 @@ Limits:
   names under one when it is marked: `options.examine.candidates` and
   `options.examine.names` (`config/examine.go`, `Config.ExamineLimits`).
   With `candidates: 0` nothing is examined.
-- The mark is the worker's own. A job's other workers share admission
-  decisions (`admission_replica.go`), not marks.
+- A job's workers share the marks. The worker that starts or ends an
+  examination appends an `examine` record to the job's work topic, as it
+  does for scope entries and admission decisions (`replica.go`), and the
+  others apply it (`applyExamined`): their gates let the same handlers
+  run, and each queues what it had held of the domain. A record older
+  than the newest one known for a domain is passed over, by its journal
+  sequence, so records given again change nothing.
 - The examination ends when the candidate is rejected (`Scope.Unexamine`,
   called by `horizPlugin.unexamine`): by a person in review, by the
   horizontal classifier, or by the model at or above its admission
@@ -243,8 +248,18 @@ Limits:
   and no handler runs on them. A candidate a person takes back for review
   is examined again, and counts toward the limit once.
 - A name the blacklist keeps out is never examined.
-- A redacted registration names nobody, and a registry that keeps no
-  registrant answers without one: the examination then confirms nothing.
+- A redacted registration names nobody: the examination then confirms
+  nothing. A registry that keeps no registrant (`.com`, `.net`) answers
+  without one and links to the registrar's RDAP server, which the RDAP
+  domain handler asks once (`addRegistrar`,
+  `engine/plugins/api/rdap/registrar.go`): the link with the relation
+  `related` and the RDAP media type, over HTTPS only, through the same
+  paced client that checks certificates and refuses internal addresses.
+  An answer about another domain is not used. The registrar's contacts
+  are added to the registry's answer for the roles it lacks, so the
+  detail handler stores them on the same record. Log lines: `registrar
+  RDAP answer read` (`domain`, `server`, `contacts`), `registrar RDAP
+  lookup failed`, `registrar RDAP answer was not about the domain`.
 
 ## The organization's own network and zones
 

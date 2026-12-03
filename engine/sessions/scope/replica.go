@@ -20,10 +20,12 @@ import (
 )
 
 // The kinds of the work topic's records: a scope entry one worker of a job
-// added, and a decision one made about admitting an asset.
+// added, a decision one made about admitting an asset, and a candidate
+// domain whose examination one started or ended.
 const (
 	ScopeAddKind  = "scope_add"
 	AdmissionKind = "admission"
+	ExamineKind   = "examine"
 )
 
 // scopeRecord is a scope_add record's data.
@@ -106,23 +108,28 @@ func (s *Scope) publish(e oam.Asset, admitted bool) {
 }
 
 // appendRecord appends a record of kind about what to the job's records,
-// with the data data gives for this worker.
-func (s *Scope) appendRecord(kind, what string, data func(worker string) any) {
+// with the data data gives for this worker, and returns it as the journal
+// stored it, or nil when there is no job or it was not stored.
+func (s *Scope) appendRecord(kind, what string, data func(worker string) any) *dbt.JournalRecord {
 	r := s.rep.Load()
 	if r == nil {
-		return
+		return nil
 	}
 
-	if _, err := r.topic.Append(kind, r.job, data(r.worker)); err != nil && s.Session != nil &&
-		s.Session.Log() != nil {
-		s.Session.Log().Warn("a scope record was not shared with the job's other workers",
-			slog.String("kind", kind), slog.String("asset", what), slog.String("error", err.Error()))
+	rec, err := r.topic.Append(kind, r.job, data(r.worker))
+	if err != nil {
+		if s.Session != nil && s.Session.Log() != nil {
+			s.Session.Log().Warn("a scope record was not shared with the job's other workers",
+				slog.String("kind", kind), slog.String("asset", what), slog.String("error", err.Error()))
+		}
+		return nil
 	}
+	return rec
 }
 
-// Apply takes the scope entries and admission decisions the job's other
-// workers recorded among recs, the work topic's records in order. Records
-// seen before may be given again.
+// Apply takes the scope entries, admission decisions and examinations the
+// job's other workers recorded among recs, the work topic's records in
+// order. Records seen before may be given again.
 func (s *Scope) Apply(recs []*dbt.JournalRecord) {
 	r := s.rep.Load()
 	if r == nil {
@@ -147,6 +154,11 @@ func (s *Scope) Apply(recs []*dbt.JournalRecord) {
 			var ar admissionRecord
 			if err := json.Unmarshal(rec.Data, &ar); err == nil && ar.Worker != r.worker {
 				s.applyAdmission(&ar)
+			}
+		case ExamineKind:
+			var er examineRecord
+			if err := json.Unmarshal(rec.Data, &er); err == nil && er.Worker != r.worker {
+				s.applyExamined(er.Domain, er.Examined, rec.Seq)
 			}
 		}
 	}

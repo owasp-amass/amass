@@ -126,7 +126,12 @@ until its record arrives, or reject it as undecided after the admission
 timeout. The session's follower (`followWork`, every 2 seconds) reads only
 its job's records (`Topic.ReadWhere` with the job's key) and applies the
 other workers': an admitted asset stays admitted, and a rejection only adds
-its evidence, so the asset is decided again only on new evidence. Finding
+its evidence, so the asset is decided again only on new evidence. A worker
+that starts or ends the examination of a candidate domain
+(`Scope.Examine`, `Scope.Unexamine`) appends an `examine` record with the
+domain, and the others apply the newest one for each domain, by its
+sequence number: the work queue is the job's, so whichever worker takes
+the candidate's name has to let the same handlers run on it. Finding
 jobs, the pool's choice and leaving a job read only the job records
 (`job`, `job_worker`, `job_finished`, `job_stopped`), never the jobs'
 per-asset records; asset-db's `ReadJournalFiltered` serves both reads from

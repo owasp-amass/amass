@@ -9,6 +9,7 @@ import (
 
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	"github.com/owasp-amass/amass/v5/internal/coord"
+	dbt "github.com/owasp-amass/asset-db/types"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
 	oamreg "github.com/owasp-amass/open-asset-model/registration"
@@ -80,5 +81,67 @@ func TestScopeIsSharedByTheJobsWorkers(t *testing.T) {
 	}
 	if n := len(topic.Store.(*coord.FakeStore).Records()); n != 7 {
 		t.Errorf("%d records; applied entries were shared again", n)
+	}
+}
+
+// The workers of a job share the candidates being examined: a mark one sets
+// holds for the others, which queue what they held of the domain, and so
+// does its end. A record given again, or an older one, changes nothing.
+func TestExaminationsAreSharedByTheJobsWorkers(t *testing.T) {
+	a, b, _, topic := workers()
+	records := func() int { return len(topic.Store.(*coord.FakeStore).Records()) }
+	apex := &dbt.Entity{ID: "1", Asset: &oamdns.FQDN{Name: "related-example.org"}}
+	www := &dbt.Entity{ID: "2", Asset: &oamdns.FQDN{Name: "www.related-example.org"}}
+	other := &dbt.Entity{ID: "3", Asset: &oamdns.FQDN{Name: "www.other-example.net"}}
+	b.Hold(www)
+	b.Hold(other)
+
+	if !a.Examine(apex) {
+		t.Fatal("a examines the candidate")
+	}
+	applyAll(t, b, topic)
+	for _, e := range []*dbt.Entity{apex, www} {
+		if st := b.Standing(e.Asset); st != et.StandingExamined {
+			t.Errorf("%s stands %v for b", e.Asset.Key(), st)
+		}
+	}
+	b.st.Lock()
+	_, heldWWW := b.st.held[www.ID]
+	_, heldOther := b.st.held[other.ID]
+	b.st.Unlock()
+	if heldWWW || !heldOther {
+		t.Errorf("b still holds the candidate's name (%v) or released another domain's (%v)", heldWWW, !heldOther)
+	}
+	if b.Examine(apex) {
+		t.Error("b examined a candidate the job examines already")
+	}
+	applyAll(t, a, topic)
+	if n := records(); n != 1 {
+		t.Fatalf("%d records, want the one mark", n)
+	}
+
+	// b ends the examination; a learns it, and a's older record given to b
+	// again does not start it anew
+	if !b.Unexamine("related-example.org") {
+		t.Fatal("b ends the examination")
+	}
+	applyAll(t, a, topic)
+	applyAll(t, b, topic)
+	for name, s := range map[string]*Scope{"a": a, "b": b} {
+		if st := s.Standing(apex.Asset); st == et.StandingExamined {
+			t.Errorf("the candidate still stands examined for %s", name)
+		}
+	}
+	if n := records(); n != 2 {
+		t.Errorf("%d records, want the mark and its end", n)
+	}
+
+	// a candidate taken back for review is examined again, for both
+	if !a.Examine(apex) {
+		t.Fatal("a examines the candidate again")
+	}
+	applyAll(t, b, topic)
+	if st := b.Standing(apex.Asset); st != et.StandingExamined {
+		t.Errorf("the candidate examined again stands %v for b", st)
 	}
 }
