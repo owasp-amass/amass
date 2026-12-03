@@ -155,6 +155,7 @@ func (l *lookalikes) store(e *et.Event, name string) bool {
 		if err != nil || to == nil {
 			continue
 		}
+		support.AddSource(ctx, e.Session, to, l.source)
 		_, _ = support.Relate(ctx, e.Session, ent, rel, to, l.source)
 	}
 

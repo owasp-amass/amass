@@ -163,6 +163,7 @@ func (m *mtaSTS) store(e *et.Event, apex string, p *STSPolicy) *dbt.Entity {
 	if err != nil || hostEnt == nil {
 		return nil
 	}
+	support.AddSource(ctx, e.Session, hostEnt, m.source)
 
 	serv := support.ServiceWithIdentifier(host, "tcp", 443)
 	serv.Type = "web-service"

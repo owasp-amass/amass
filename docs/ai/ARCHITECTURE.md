@@ -131,3 +131,21 @@ positive and negative attribution examples, and run tests for:
 independent source counting; shared-CDN false positives; cross-tenant traversal;
 malicious TXT records; huge fan-out; stale evidence; long model responses;
 model tool-call loops; resource cancellation; and result truncation.
+
+## Sources on assets and relations
+
+Every relation a plugin stores carries the plugin's source
+(`support.Relate`), and so does every asset the plugin creates or finds
+again (`support.AddSource`): an asset that several sources found carries
+each of them, with the time each last saw it. Findings handed to
+`support.ProcessAssetsWithSource` tag the asset they lead to as well as
+the relation, so a plugin that reports through findings needs no call of
+its own. Code that only reads must not create an asset to look it up
+(`org.storedFQDN`): nothing found it there, so it would carry no source.
+
+Until December 2026 about a third of the places that create an asset
+tagged only the relation that led to it (DNS record targets, names read
+from certificates, URLs and registration records, contact records).
+Those assets showed none of the sources that found them, and one read
+that relied on an asset's own tag never found its record (the WHOIS
+registration, see [HORIZONTAL_DISCOVERY.md](HORIZONTAL_DISCOVERY.md)).

@@ -173,6 +173,7 @@ func (d *dnsIP) store(e *et.Event, fqdn *dbt.Entity, rr []dns.RR) []*relIP {
 			continue
 		}
 
+		support.AddSource(ctx, e.Session, ipaddr, d.source)
 		if _, err := support.Relate(ctx, e.Session, fqdn, &oamdns.BasicDNSRelation{
 			Name: "dns_record",
 			Header: oamdns.RRHeader{

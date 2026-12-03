@@ -32,6 +32,8 @@ func ProcessAssetsWithSource(e *et.Event, findings []*Finding, src *et.Source, p
 
 	for _, finding := range findings {
 		if _, err := Relate(ctx, e.Session, finding.From, finding.Rel, finding.To, src); err == nil {
+			// the asset found carries the source too, not only the relation
+			AddSource(ctx, e.Session, finding.To, src)
 
 			_ = e.Dispatcher.DispatchEvent(&et.Event{
 				Name:    finding.ToName,

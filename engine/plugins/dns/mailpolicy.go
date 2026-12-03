@@ -121,6 +121,7 @@ func (d *dnsSubs) storeSPFRange(e *et.Event, apex *dbt.Entity, p netip.Prefix) {
 	if err != nil || to == nil {
 		return
 	}
+	support.AddSource(ctx, e.Session, to, d.plugin.source)
 	_, _ = support.Relate(ctx, e.Session, apex, &general.SimpleRelation{Name: relSPFAuthorizes}, to, d.plugin.source)
 }
 
@@ -157,6 +158,7 @@ func (d *dnsSubs) storeMailPolicyEdge(e *et.Event, from *dbt.Entity, domain, lab
 	if err != nil || to == nil {
 		return nil, false
 	}
+	support.AddSource(ctx, e.Session, to, d.plugin.source)
 
 	if _, err := support.Relate(ctx, e.Session, from, &general.SimpleRelation{Name: label}, to, d.plugin.source); err != nil {
 		return nil, false

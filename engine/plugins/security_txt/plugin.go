@@ -220,6 +220,7 @@ func (p *securityTxt) store(e *et.Event, apex *dbt.Entity, raw string, file *Sec
 			if err != nil || a == nil {
 				continue
 			}
+			support.AddSource(ctx, sess, a, p.source)
 			support.AddEdgeProperty(ctx, sess, support.Link(ctx, sess, cr, "url", a, p.source), PropField, field)
 		}
 	}

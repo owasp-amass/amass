@@ -285,6 +285,7 @@ func (rd *rdapPlugin) storeEntity(e *et.Event, level int, entity *rdap.Entity, a
 	if err != nil || cr == nil {
 		return
 	}
+	support.AddSource(ctx, e.Session, cr, src)
 
 	v := entity.VCard
 	var info support.Contact

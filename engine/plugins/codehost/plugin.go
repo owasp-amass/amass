@@ -234,6 +234,7 @@ func (c *codeHosts) store(e *et.Event, owner *dbt.Entity, domain string, p profi
 		support.Link(ctx, sess, owner, "account", acct, c.source)
 	}
 	if dom, err := db.CreateAsset(ctx, &oamdns.FQDN{Name: domain}); err == nil && dom != nil {
+		support.AddSource(ctx, sess, dom, c.source)
 		support.Link(ctx, sess, acct, "namespace_domain", dom, c.source)
 	}
 

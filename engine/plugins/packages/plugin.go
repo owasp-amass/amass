@@ -259,6 +259,7 @@ func (p *packagesPlugin) storeNamespace(ctx context.Context, sess et.Session, pr
 	support.AddProperty(ctx, sess, acct, "verified_confidence", strconv.Itoa(tie))
 	if k.domain != "" && attributed {
 		if dom, err := db.CreateAsset(ctx, &oamdns.FQDN{Name: k.domain}); err == nil && dom != nil {
+			support.AddSource(ctx, sess, dom, p.source)
 			support.Link(ctx, sess, acct, "namespace_domain", dom, p.source)
 		}
 	}

@@ -55,6 +55,7 @@ func (d *dnsSubs) storeSOA(e *et.Event, apex *dbt.Entity, name string, soa *dns.
 			// asset cannot be related to itself
 			support.AddProperty(ctx, e.Session, apex, graph.SOAMNameProp, mname)
 		} else if err == nil && ns != nil {
+			support.AddSource(ctx, e.Session, ns, d.plugin.source)
 			_, _ = support.Relate(ctx, e.Session, apex, &oamdns.BasicDNSRelation{
 				Name: "dns_record",
 				Header: oamdns.RRHeader{
@@ -74,6 +75,7 @@ func (d *dnsSubs) storeSOA(e *et.Event, apex *dbt.Entity, name string, soa *dns.
 			UniqueID: fmt.Sprintf("%s:%s", general.EmailAddress, mbox), ID: mbox, Type: general.EmailAddress,
 		})
 		if err == nil && id != nil {
+			support.AddSource(ctx, e.Session, id, d.plugin.source)
 			_, _ = support.Relate(ctx, e.Session, apex, &general.SimpleRelation{Name: relSOARName}, id, d.plugin.source)
 		}
 	}

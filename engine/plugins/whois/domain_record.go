@@ -169,6 +169,7 @@ func (r *domrec) storeContact(e *et.Event, c *domrecContact, dr *dbt.Entity, m *
 	if err != nil || cr == nil {
 		return
 	}
+	support.AddSource(ctx, e.Session, cr, r.plugin.source)
 
 	wc := c.WhoisContact
 	orgName, addr, found := contactOrganization(wc, support.ParseStreetAddress)

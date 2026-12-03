@@ -68,6 +68,7 @@ func (w *wayback) analytics(ctx context.Context, e *et.Event, domain string) int
 	}
 	support.AddSource(wctx, e.Session, urlEnt, w.source)
 	if dom, err := e.Session.DB().CreateAsset(wctx, &oamdns.FQDN{Name: domain}); err == nil && dom != nil {
+		support.AddSource(wctx, e.Session, dom, w.source)
 		support.Link(wctx, e.Session, urlEnt, "domain", dom, w.source)
 	}
 

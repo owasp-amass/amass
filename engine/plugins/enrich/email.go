@@ -121,6 +121,8 @@ func (ee *emailexpand) process(e *et.Event, findings []*support.Finding) {
 	defer cancel()
 
 	for _, f := range findings {
-		_, _ = support.Relate(ctx, e.Session, f.From, f.Rel, f.To, ee.source)
+		if _, err := support.Relate(ctx, e.Session, f.From, f.Rel, f.To, ee.source); err == nil {
+			support.AddSource(ctx, e.Session, f.To, ee.source)
+		}
 	}
 }

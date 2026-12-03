@@ -179,6 +179,7 @@ func (b *bountyScopes) store(e *et.Event, apex string, p *program) *dbt.Entity {
 
 	if u := support.RawURLToOAM(p.page); u != nil {
 		if ent, err := db.CreateAsset(ctx, u); err == nil && ent != nil {
+			support.AddSource(ctx, e.Session, ent, b.source)
 			support.Link(ctx, e.Session, acct, "program_page", ent, b.source)
 		}
 	}

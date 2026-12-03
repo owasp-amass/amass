@@ -270,6 +270,7 @@ func (d *dnsSubs) store(e *et.Event, name string, rr []dns.RR) []*relSubs {
 			if fqdn, err = e.Session.DB().CreateAsset(ctx, &oamdns.FQDN{Name: name}); err != nil || fqdn == nil {
 				return alias
 			}
+			support.AddSource(ctx, e.Session, fqdn, d.plugin.source)
 		}
 
 		if record.Header().Rrtype == dns.TypeNS {
@@ -277,6 +278,7 @@ func (d *dnsSubs) store(e *et.Event, name string, rr []dns.RR) []*relSubs {
 
 			a, err = e.Session.DB().CreateAsset(ctx, &oamdns.FQDN{Name: data})
 			if err == nil && a != nil {
+				support.AddSource(ctx, e.Session, a, d.plugin.source)
 				edge, err = support.Relate(ctx, e.Session, fqdn, &oamdns.BasicDNSRelation{
 					Name: "dns_record",
 					Header: oamdns.RRHeader{
@@ -291,6 +293,7 @@ func (d *dnsSubs) store(e *et.Event, name string, rr []dns.RR) []*relSubs {
 
 			a, err = e.Session.DB().CreateAsset(ctx, &oamdns.FQDN{Name: data})
 			if err == nil && a != nil {
+				support.AddSource(ctx, e.Session, a, d.plugin.source)
 				edge, err = support.Relate(ctx, e.Session, fqdn, &oamdns.PrefDNSRelation{
 					Name: "dns_record",
 					Header: oamdns.RRHeader{
@@ -306,6 +309,7 @@ func (d *dnsSubs) store(e *et.Event, name string, rr []dns.RR) []*relSubs {
 
 			a, err = e.Session.DB().CreateAsset(ctx, &oamdns.FQDN{Name: data})
 			if err == nil && a != nil {
+				support.AddSource(ctx, e.Session, a, d.plugin.source)
 				edge, err = support.Relate(ctx, e.Session, fqdn, &oamdns.SRVDNSRelation{
 					Name: "dns_record",
 					Header: oamdns.RRHeader{

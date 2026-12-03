@@ -283,6 +283,7 @@ func (te *tlsexpand) storeContact(e *et.Event, c *tlsContact, asset *dbt.Entity,
 	if err != nil || cr == nil {
 		return
 	}
+	support.AddSource(ctx, e.Session, cr, src)
 
 	var info support.Contact
 	if foundaddr {

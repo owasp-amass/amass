@@ -13,10 +13,22 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	dbt "github.com/owasp-amass/asset-db/types"
+	oam "github.com/owasp-amass/open-asset-model"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	oamgen "github.com/owasp-amass/open-asset-model/general"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
 )
+
+// storedFQDN returns the stored name, or nil. A read must not create the
+// name: nothing found it here, so the asset would carry no source. A name
+// that is not stored has nothing related to it either.
+func storedFQDN(ctx context.Context, sess et.Session, domain string) *dbt.Entity {
+	ents, err := sess.DB().FindEntitiesByContent(ctx, oam.FQDN, time.Time{}, 1, dbt.ContentFilters{"name": domain})
+	if err != nil || len(ents) != 1 {
+		return nil
+	}
+	return ents[0]
+}
 
 // OrgForControlledDomain returns an existing Organization already linked to the
 // domain as Organization --website--> URL --domain--> FQDN(domain), or nil when
@@ -36,10 +48,8 @@ func OrgForControlledDomain(sess et.Session, domain string) *dbt.Entity {
 	ctx, cancel := context.WithTimeout(sess.Ctx(), 20*time.Second)
 	defer cancel()
 
-	// The apex FQDN exists during an enumeration; CreateAsset is idempotent and
-	// returns the existing entity.
-	fq, err := sess.DB().CreateAsset(ctx, &oamdns.FQDN{Name: domain})
-	if err != nil || fq == nil {
+	fq := storedFQDN(ctx, sess, domain)
+	if fq == nil {
 		return nil
 	}
 
@@ -122,8 +132,8 @@ func registrantOrgNamed(sess et.Session, domain string, names ...string) *dbt.En
 	ctx, cancel := context.WithTimeout(sess.Ctx(), 20*time.Second)
 	defer cancel()
 
-	fq, err := sess.DB().CreateAsset(ctx, &oamdns.FQDN{Name: domain})
-	if err != nil || fq == nil {
+	fq := storedFQDN(ctx, sess, domain)
+	if fq == nil {
 		return nil
 	}
 
