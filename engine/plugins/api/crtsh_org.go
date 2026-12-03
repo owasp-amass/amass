@@ -106,8 +106,10 @@ func (c *crtshOrg) check(e *et.Event) error {
 	plugin := slog.Group("plugin", "name", c.name, "handler", c.name+"-Handler")
 	body, err := c.query(e, o.Name)
 	if err != nil {
-		// not marked as checked: the organization is asked about again
+		// not marked as checked: the organization is asked about again, later
+		// in this session and by the next one
 		e.Session.Log().Info("organization certificate search failed", "org", o.Name, "error", err.Error(), plugin)
+		support.RetryHandler(e, c.name, c.check)
 		return nil
 	}
 	support.MarkAssetMonitored(e.Session, e.Entity, c.source)

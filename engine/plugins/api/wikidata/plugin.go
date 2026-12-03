@@ -124,9 +124,11 @@ func (h *handler) check(e *et.Event) error {
 	}
 
 	// a query that failed is not marked as checked: the domain is asked
-	// about again the next time it comes by
+	// about again, later in this session and by the next one
 	if h.plugin.query(e, domain) {
 		support.MarkAssetMonitored(e.Session, e.Entity, h.plugin.source)
+	} else {
+		support.RetryHandler(e, h.name, h.check)
 	}
 	return nil
 }

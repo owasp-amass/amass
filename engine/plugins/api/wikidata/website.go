@@ -59,8 +59,10 @@ func (h *websiteHandler) check(e *et.Event) error {
 	plugin := slog.Group("plugin", "name", h.plugin.name, "handler", h.name)
 	sites, err := h.plugin.officialWebsites(e, o.Name)
 	if err != nil {
-		// not marked as checked: the organization is asked about again
+		// not marked as checked: the organization is asked about again, later
+		// in this session and by the next one
 		e.Session.Log().Info("official website search failed", "org", o.Name, "error", err.Error(), plugin)
+		support.RetryHandler(e, h.name, h.check)
 		return nil
 	}
 	support.MarkAssetMonitored(e.Session, e.Entity, h.plugin.source)

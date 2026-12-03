@@ -36,10 +36,26 @@ sourced, so a record stored before the fix is read too.
 
 Each collector logs every lookup: what it asked about, and what the answer
 held or why there was none. A lookup that failed is not marked as done
-(`support.MarkAssetMonitored`), so the organization or domain is asked about
-again the next time it comes by, in this session or a later one. Before,
-any outcome marked it, and a failure was not asked about again until the
+(`support.MarkAssetMonitored`), so a later session asks again. Before, any
+outcome marked it, and a failure was not asked about again until the
 transformation's TTL had passed.
+
+Within the same session nothing asks again by itself, because the
+dispatcher gives a handler each asset once. So a collector whose lookup
+failed queues its handler to run again for the asset
+(`support.RetryHandler`, `retry.go`): after two minutes, then five, then
+fifteen, three retries in all for a plugin and an asset, each logged as
+`failed lookup will be tried again` (`asset`, `type`, `in`, `retry`). The
+wait and the retry are the session's background work
+(`support.BackgroundLane`), so a run does not end before a retry that is
+due, unless its other work has been done for longer than the background
+hold (`options.background_hold`); a retry dropped for that reason is logged
+as `lookup retry skipped: the run's other work is done`. The certificate
+search, both Wikidata handlers and Microsoft-Identity do this. A retry
+that answers stores what it got and tells Horizontals like any other
+answer. The first live run that had the collector triggers lost its
+certificate search to one 502 from crt.sh a minute in, which is what this
+is for.
 
 | Plugin | Asks | Logs |
 |:--|:--|:--|

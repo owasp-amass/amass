@@ -165,7 +165,9 @@ func (p *identity) check(e *et.Event) error {
 	switch {
 	case p.kind == kindMicrosoft:
 		if !p.microsoft(e, host) {
-			// not marked as asked: Microsoft is asked about the domain again
+			// not marked as asked: Microsoft is asked about the domain again,
+			// later in this session and by the next one
+			support.RetryHandler(e, p.name, p.check)
 			return nil
 		}
 	case p.asked.take(e.Session.ID().String(), apex):
