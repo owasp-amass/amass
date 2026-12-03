@@ -143,6 +143,17 @@ the relation, so a plugin that reports through findings needs no call of
 its own. Code that only reads must not create an asset to look it up
 (`org.storedFQDN`): nothing found it there, so it would carry no source.
 
+`support.CreateAsset(ctx, sess, asset, src)` stores an asset with its
+source in one call, and is the call to use in new code. With a repository
+that has `repository.AssetPropertyWriter` (PostgreSQL and SQLite), the
+source is written while the asset is read back, so the plugin waits about
+as long as for the asset alone and not for two writes one after the other.
+An asset the session stored with the same source a moment ago takes the
+two-step path, where the source is found written and nothing is written
+again. The DNS handlers use it for the addresses and names their answers
+give; the other places still create and then tag, and are to be moved to
+it, with a check that plugins store assets no other way.
+
 Until December 2026 about a third of the places that create an asset
 tagged only the relation that led to it (DNS record targets, names read
 from certificates, URLs and registration records, contact records).

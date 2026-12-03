@@ -111,8 +111,7 @@ func (d *dnsCNAME) store(e *et.Event, fqdn *dbt.Entity, rr []dns.RR) []*relAlias
 
 		data := strings.ToLower(strings.TrimSpace((record.(*dns.CNAME)).Target))
 		name := utils.RemoveLastDot(data)
-		if cname, err := e.Session.DB().CreateAsset(ctx, &oamdns.FQDN{Name: name}); err == nil && cname != nil {
-			support.AddSource(ctx, e.Session, cname, d.source)
+		if cname, err := support.CreateAsset(ctx, e.Session, &oamdns.FQDN{Name: name}, d.source); err == nil && cname != nil {
 			if _, err := support.Relate(ctx, e.Session, fqdn, &oamdns.BasicDNSRelation{
 				Name: "dns_record",
 				Header: oamdns.RRHeader{

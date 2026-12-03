@@ -158,6 +158,24 @@ func (r *countingRepository) FindRuns(ctx context.Context, since time.Time, limi
 	return r.sql().FindRuns(ctx, since, limit, tools...)
 }
 
+// CreateAssetWithProperty counts and passes the write on when the repository
+// has it (repository.AssetPropertyWriter), and otherwise creates the asset
+// and then its property.
+func (r *countingRepository) CreateAssetWithProperty(ctx context.Context, a oam.Asset,
+	p oam.Property) (*dbt.Entity, *dbt.EntityTag, error) {
+	if w, ok := r.Repository.(repository.AssetPropertyWriter); ok {
+		defer r.stats.record("CreateAssetWithProperty", time.Now())
+		return w.CreateAssetWithProperty(ctx, a, p)
+	}
+
+	ent, err := r.CreateAsset(ctx, a)
+	if err != nil || ent == nil {
+		return ent, nil, err
+	}
+	tag, err := r.CreateEntityProperty(ctx, ent, p)
+	return ent, tag, err
+}
+
 // CreateEdgeWithProperty counts and passes the write on when the repository
 // has it (repository.EdgePropertyWriter), and otherwise writes the edge and
 // then its property.

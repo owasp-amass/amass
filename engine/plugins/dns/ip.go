@@ -159,10 +159,10 @@ func (d *dnsIP) store(e *et.Event, fqdn *dbt.Entity, rr []dns.RR) []*relIP {
 			continue
 		}
 
-		ipaddr, err := e.Session.DB().CreateAsset(ctx, &oamnet.IPAddress{
+		ipaddr, err := support.CreateAsset(ctx, e.Session, &oamnet.IPAddress{
 			Address: addr,
 			Type:    ipType,
-		})
+		}, d.source)
 		if err != nil || ipaddr == nil {
 			msg := "the IP address was not stored"
 			if err != nil {
@@ -173,7 +173,6 @@ func (d *dnsIP) store(e *et.Event, fqdn *dbt.Entity, rr []dns.RR) []*relIP {
 			continue
 		}
 
-		support.AddSource(ctx, e.Session, ipaddr, d.source)
 		if _, err := support.Relate(ctx, e.Session, fqdn, &oamdns.BasicDNSRelation{
 			Name: "dns_record",
 			Header: oamdns.RRHeader{

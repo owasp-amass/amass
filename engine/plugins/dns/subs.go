@@ -267,18 +267,17 @@ func (d *dnsSubs) store(e *et.Event, name string, rr []dns.RR) []*relSubs {
 			continue
 		}
 		if fqdn == nil {
-			if fqdn, err = e.Session.DB().CreateAsset(ctx, &oamdns.FQDN{Name: name}); err != nil || fqdn == nil {
+			fqdn, err = support.CreateAsset(ctx, e.Session, &oamdns.FQDN{Name: name}, d.plugin.source)
+			if err != nil || fqdn == nil {
 				return alias
 			}
-			support.AddSource(ctx, e.Session, fqdn, d.plugin.source)
 		}
 
 		if record.Header().Rrtype == dns.TypeNS {
 			data := utils.RemoveLastDot((record.(*dns.NS)).Ns)
 
-			a, err = e.Session.DB().CreateAsset(ctx, &oamdns.FQDN{Name: data})
+			a, err = support.CreateAsset(ctx, e.Session, &oamdns.FQDN{Name: data}, d.plugin.source)
 			if err == nil && a != nil {
-				support.AddSource(ctx, e.Session, a, d.plugin.source)
 				edge, err = support.Relate(ctx, e.Session, fqdn, &oamdns.BasicDNSRelation{
 					Name: "dns_record",
 					Header: oamdns.RRHeader{
@@ -291,9 +290,8 @@ func (d *dnsSubs) store(e *et.Event, name string, rr []dns.RR) []*relSubs {
 		} else if record.Header().Rrtype == dns.TypeMX {
 			data := utils.RemoveLastDot((record.(*dns.MX)).Mx)
 
-			a, err = e.Session.DB().CreateAsset(ctx, &oamdns.FQDN{Name: data})
+			a, err = support.CreateAsset(ctx, e.Session, &oamdns.FQDN{Name: data}, d.plugin.source)
 			if err == nil && a != nil {
-				support.AddSource(ctx, e.Session, a, d.plugin.source)
 				edge, err = support.Relate(ctx, e.Session, fqdn, &oamdns.PrefDNSRelation{
 					Name: "dns_record",
 					Header: oamdns.RRHeader{
@@ -307,9 +305,8 @@ func (d *dnsSubs) store(e *et.Event, name string, rr []dns.RR) []*relSubs {
 		} else if srv, ok := record.(*dns.SRV); ok {
 			data := utils.RemoveLastDot(srv.Target)
 
-			a, err = e.Session.DB().CreateAsset(ctx, &oamdns.FQDN{Name: data})
+			a, err = support.CreateAsset(ctx, e.Session, &oamdns.FQDN{Name: data}, d.plugin.source)
 			if err == nil && a != nil {
-				support.AddSource(ctx, e.Session, a, d.plugin.source)
 				edge, err = support.Relate(ctx, e.Session, fqdn, &oamdns.SRVDNSRelation{
 					Name: "dns_record",
 					Header: oamdns.RRHeader{

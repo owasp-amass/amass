@@ -153,8 +153,7 @@ func (d *dnsReverse) store(e *et.Event, ptr *dbt.Entity, rr []dns.RR) []*relRev 
 			continue
 		}
 
-		if t, err := e.Session.DB().CreateAsset(ctx, &oamdns.FQDN{Name: name[0]}); err == nil && t != nil {
-			support.AddSource(ctx, e.Session, t, d.plugin.source)
+		if t, err := support.CreateAsset(ctx, e.Session, &oamdns.FQDN{Name: name[0]}, d.plugin.source); err == nil && t != nil {
 			if _, err := support.Relate(ctx, e.Session, ptr, &oamdns.BasicDNSRelation{
 				Name: "dns_record",
 				Header: oamdns.RRHeader{
@@ -190,11 +189,10 @@ func (d *dnsReverse) createPTRAlias(e *et.Event, name string, ip *dbt.Entity) *d
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 5*time.Second)
 	defer cancel()
 
-	ptr, err := e.Session.DB().CreateAsset(ctx, &oamdns.FQDN{Name: name})
+	ptr, err := support.CreateAsset(ctx, e.Session, &oamdns.FQDN{Name: name}, d.plugin.source)
 	if err != nil || ptr == nil {
 		return nil
 	}
-	support.AddSource(ctx, e.Session, ptr, d.plugin.source)
 	if _, err := support.Relate(ctx, e.Session, ip, &general.SimpleRelation{Name: "ptr_record"}, ptr,
 		d.plugin.source); err != nil {
 		// the address is not stored: a swept address nothing answered for

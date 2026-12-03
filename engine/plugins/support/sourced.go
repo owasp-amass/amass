@@ -42,6 +42,54 @@ func AddSource(ctx context.Context, sess et.Session, ent *dbt.Entity, src *et.So
 	noteWrite(sess.ID(), key, nil, time.Time{}, ent.ID)
 }
 
+// CreateAsset creates the asset, or finds it again, with src as one of its
+// sources, and returns the entity: the one call a plugin stores an asset
+// with, so that every asset shows every source that found it. The asset and
+// its source are one call to the repository when it can
+// (repository.AssetPropertyWriter), which writes the source while the asset
+// is read back and so costs no more waiting than the asset alone. An asset
+// the session stored with the source within writtenFor is created and
+// tagged in two steps instead, where AddSource finds the source written and
+// writes nothing. An asset stored whose source was not is returned, and the
+// failed write is counted.
+func CreateAsset(ctx context.Context, sess et.Session, asset oam.Asset, src *et.Source) (*dbt.Entity, error) {
+	if asset == nil {
+		return nil, errors.New("the asset is missing")
+	}
+
+	var key string
+	w, combined := sess.DB().(repository.AssetPropertyWriter)
+	if src != nil {
+		key = "asset|" + string(asset.AssetType()) + "|" + asset.Key() + "|" + sourceKey(src)
+		if _, ok := recentWrite(sess.ID(), key); ok {
+			combined = false
+		}
+	}
+	if src == nil || !combined {
+		ent, err := sess.DB().CreateAsset(ctx, asset)
+		if err == nil && ent != nil {
+			AddSource(ctx, sess, ent, src)
+		}
+		return ent, err
+	}
+
+	ent, _, err := w.CreateAssetWithProperty(ctx, asset, &general.SourceProperty{Source: src.Name,
+		Confidence: src.Confidence})
+	if ent == nil {
+		if err == nil {
+			err = errors.New("failed to create the asset")
+		}
+		return nil, err
+	}
+	if err != nil {
+		writeFailedFor(sess, "source property", err, ent.ID)
+		return ent, nil
+	}
+	noteWrite(sess.ID(), key, nil, time.Time{}, ent.ID)
+	noteWrite(sess.ID(), "src|"+ent.ID+"|"+sourceKey(src), nil, time.Time{}, ent.ID)
+	return ent, nil
+}
+
 // sourceKey names a source and its confidence in the session's write cache.
 func sourceKey(src *et.Source) string {
 	if src == nil {

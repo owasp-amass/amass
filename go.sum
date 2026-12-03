@@ -234,8 +234,8 @@ github.com/opencontainers/image-spec v1.1.1 h1:y0fUlFfIZhPF1W537XOLg0/fcx6zcHCJw
 github.com/opencontainers/image-spec v1.1.1/go.mod h1:qpqAh3Dmcf36wStyyWU+kCeDgrGnAve2nCC8+7h8Q0M=
 github.com/openrdap/rdap v0.10.2 h1:dAP3rvrn9uInV6eBg1c6LNoEeWAKkgdqm09MRgKDpWo=
 github.com/openrdap/rdap v0.10.2/go.mod h1:3XWb3R5cdN59jD6MlxzwmAQw1MMio2QDH7+pwpgb5jY=
-github.com/owasp-amass/asset-db v0.24.6-0.20261201032430-ebda3b6f2acf h1:lCC9AlOIZAoWIMwuJ/xr7L0syIHv062POq96brj0Sbs=
-github.com/owasp-amass/asset-db v0.24.6-0.20261201032430-ebda3b6f2acf/go.mod h1:Evd1rSc4QH4swd97C8LRwzEKBmMAYvNhur0xD2W3QfI=
+github.com/owasp-amass/asset-db v0.24.6-0.20261203040207-44bcb1e76cea h1:bk3f3L1MmkhHoX+uovu+93nGFNH3uEls9As1QjatmCE=
+github.com/owasp-amass/asset-db v0.24.6-0.20261203040207-44bcb1e76cea/go.mod h1:Evd1rSc4QH4swd97C8LRwzEKBmMAYvNhur0xD2W3QfI=
 github.com/owasp-amass/open-asset-model v0.15.2-0.20261201032053-2e62f2de6da8 h1:E5YTx2lyXBTTNM//HyxlfIBT2fYoQzih6P5APOeHnXw=
 github.com/owasp-amass/open-asset-model v0.15.2-0.20261201032053-2e62f2de6da8/go.mod h1:lNpoDkozJlcCDJvJ3utYqNOZJi/lRlkM1KLHHEDYc80=
 github.com/owasp-amass/resolve v0.10.2-0.20261123040118-169cbd251db8 h1:Z/jetqL3UFXqb4v8Ey6PQWDlB63rPMZ1gfNWGdrrSig=
