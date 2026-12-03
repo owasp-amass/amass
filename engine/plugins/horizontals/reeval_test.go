@@ -172,7 +172,9 @@ func TestExpandRelatedDomainsSeesLaterEvidence(t *testing.T) {
 	var logs lockedBuffer
 	sess.SetLog(slog.New(slog.NewTextHandler(&logs, nil)))
 	h := NewHorizontals().(*horizPlugin)
-	h.evalGap, h.reevals = 100*time.Millisecond, nil
+	// a gap that the writes between the two calls fit in on a slow machine,
+	// so that the second call is inside it
+	h.evalGap, h.reevals = 2*time.Second, nil
 
 	org := sess.Asset(t, &oamorg.Organization{ID: "org-1", Name: "Acme Corporation"})
 	e := &et.Event{Session: sess, Entity: org}
