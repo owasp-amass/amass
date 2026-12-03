@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/caffix/stringset"
@@ -24,11 +25,15 @@ import (
 const (
 	altNames     = iota // names that guesses were made from
 	altNoGuesses        // names the settings gave no guess for
-	altGuesses          // guessed names stored and sent to be resolved
+	altGuesses          // guessed names DNS was asked about
+	altResolved         // guessed names that exist, stored and sent on
 )
 
 // altKeys name each count in the summary line.
-var altKeys = []string{"names", "no_guesses", "guesses"}
+var altKeys = []string{"names", "no_guesses", "guesses", "resolved"}
+
+// guessQueries is how many of a name's guesses DNS is asked about at a time.
+const guessQueries = 10
 
 type alts struct {
 	name    string
@@ -48,7 +53,7 @@ func NewFQDNAlterations() et.Plugin {
 		},
 	}
 	// a session's summary is logged when it ends, so a run shows whether
-	// names were altered and how many guesses that made
+	// names were altered, how many guesses that made and how many exist
 	d.summary = support.NewCountTallies("names altered", altKeys, &d.log)
 	return d
 }
@@ -137,31 +142,65 @@ func (d *alts) check(e *et.Event) error {
 	guesses.Remove(dom)
 	guesses.Remove(name)
 
-	var assets []*dbt.Entity
-	//subre := dns.SubdomainRegex(dom)
-	for _, guess := range guesses.Slice() {
-		//if match := subre.FindString(guess); guess != match {
-		//	continue
-		//}
-		if a := d.store(e, guess); a != nil {
-			assets = append(assets, a...)
-		}
-	}
-
-	if len(assets) == 0 {
+	names := guesses.Slice()
+	if len(names) == 0 {
 		d.summary.Record(e.Session, altNoGuesses)
 		return nil
 	}
-
 	d.summary.Record(e.Session, altNames)
-	d.summary.Add(e.Session, altGuesses, len(assets))
-	d.process(e, assets)
+	d.summary.Add(e.Session, altGuesses, len(names))
+
+	// only a guess that exists is stored: the others are names nobody has
+	found := d.resolved(e, names)
+	if e.Session.Done() {
+		return nil
+	}
 	support.MarkAssetMonitored(e.Session, e.Entity, d.source)
+
+	if assets := d.store(e, found); len(assets) > 0 {
+		d.summary.Add(e.Session, altResolved, len(assets))
+		d.process(e, assets)
+	}
 	return nil
 }
 
-func (d *alts) store(e *et.Event, name string) []*dbt.Entity {
-	return support.StoreFQDNsWithSource(e.Session, []string{name}, d.source, d.name, d.name+"-Handler")
+// resolved returns, in order, the guesses that DNS has an address or an
+// alias for. It asks the session's resolvers (support.NameExists), which
+// leave out the names that only a wildcard answers for, guessQueries names
+// at a time.
+func (d *alts) resolved(e *et.Event, guesses []string) []string {
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	var found []string
+
+	ctx := e.Session.Ctx()
+	slots := make(chan struct{}, guessQueries)
+	for _, guess := range guesses {
+		if e.Session.Done() {
+			break
+		}
+
+		slots <- struct{}{}
+		wg.Add(1)
+		go func(name string) {
+			defer wg.Done()
+			defer func() { <-slots }()
+
+			if support.NameExists(ctx, name) {
+				mu.Lock()
+				found = append(found, name)
+				mu.Unlock()
+			}
+		}(guess)
+	}
+	wg.Wait()
+
+	slices.Sort(found)
+	return found
+}
+
+func (d *alts) store(e *et.Event, names []string) []*dbt.Entity {
+	return support.StoreFQDNsWithSource(e.Session, names, d.source, d.name, d.name+"-Handler")
 }
 
 func (d *alts) process(e *et.Event, fqdns []*dbt.Entity) {

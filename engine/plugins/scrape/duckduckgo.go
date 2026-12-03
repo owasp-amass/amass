@@ -5,110 +5,20 @@
 package scrape
 
 import (
-	"errors"
 	"fmt"
-	"log/slog"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
-	dbt "github.com/owasp-amass/asset-db/types"
-	oam "github.com/owasp-amass/open-asset-model"
-	oamdns "github.com/owasp-amass/open-asset-model/dns"
-	"golang.org/x/time/rate"
 )
 
-type duckDuckGo struct {
-	name    string
-	fmtstr  string
-	log     *slog.Logger
-	rlimit  *rate.Limiter
-	source  *et.Source
-	summary *support.Tallies
-}
-
 func NewDuckDuckGo() et.Plugin {
-	limit := rate.Every(2 * time.Second)
-
-	d := &duckDuckGo{
-		name:   "DuckDuckGo",
-		fmtstr: "https://html.duckduckgo.com/html/?q=site:%s -site:www.%s",
-		rlimit: rate.NewLimiter(limit, 1),
-		source: &et.Source{
-			Name:       "DuckDuckGo",
-			Confidence: 60,
+	return newSearch(&search{
+		name:     "DuckDuckGo",
+		fmtstr:   "https://html.duckduckgo.com/html/?q=site:%s -site:www.%s",
+		position: 35,
+		pages:    1,
+		url: func(fmtstr string, _ int, name string) string {
+			return fmt.Sprintf(fmtstr, name, name)
 		},
-	}
-	d.summary = newSearchSummary(&d.log)
-	return d
-}
-
-func (d *duckDuckGo) Name() string {
-	return d.name
-}
-
-func (d *duckDuckGo) Start(r et.Registry) error {
-	d.log = r.Log().WithGroup("plugin").With("name", d.name)
-
-	if err := r.RegisterHandler(&et.Handler{
-		Plugin:       d,
-		Name:         d.name + "-Handler",
-		Position:     35,
-		Exclusive:    true,
-		MaxInstances: support.MidHandlerInstances,
-		Transforms:   []string{string(oam.FQDN)},
-		EventType:    oam.FQDN,
-		Callback:     d.check,
-	}); err != nil {
-		return err
-	}
-
-	d.log.Info("Plugin started")
-	return nil
-}
-
-func (d *duckDuckGo) Stop() {
-	d.summary.FlushAll()
-	d.log.Info("Plugin stopped")
-}
-
-func (d *duckDuckGo) check(e *et.Event) error {
-	fqdn, ok := e.Entity.Asset.(*oamdns.FQDN)
-	if !ok {
-		return errors.New("failed to extract the FQDN asset")
-	}
-
-	if !support.HasSLDInScope(e) {
-		return nil
-	}
-
-	since, err := support.TTLStartTime(e.Session.Config(), string(oam.FQDN), string(oam.FQDN), d.name)
-	if err != nil {
-		return err
-	}
-
-	var names []*dbt.Entity
-	if !support.AssetMonitoredWithinTTL(e.Session, e.Entity, d.source, since) {
-		names = append(names, d.query(e, fqdn.Name)...)
-		support.MarkAssetMonitored(e.Session, e.Entity, d.source)
-	}
-
-	if len(names) > 0 {
-		d.process(e, names)
-	}
-	return nil
-}
-
-func (d *duckDuckGo) query(e *et.Event, name string) []*dbt.Entity {
-	return d.store(e, scrapePages(e, d.rlimit, 1, d.summary, func(_ int) string {
-		return fmt.Sprintf(d.fmtstr, name, name)
-	}))
-}
-
-func (d *duckDuckGo) store(e *et.Event, names []string) []*dbt.Entity {
-	return support.StoreFQDNsWithSource(e.Session, names, d.source, d.name, d.name+"-Handler")
-}
-
-func (d *duckDuckGo) process(e *et.Event, assets []*dbt.Entity) {
-	support.ProcessFQDNsWithSource(e, assets, d.source)
+	}, 2*time.Second, 60)
 }

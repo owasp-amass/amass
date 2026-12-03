@@ -158,6 +158,27 @@ take the caller's source and pass it on (`support.CreateServiceAsset`,
 every plugin source file and fails on a call to the repository's
 `CreateAsset` anywhere but in the helper itself.
 
+## Guessed names
+
+A name a plugin made up (the alterations of a known name) is stored only
+when DNS has it. The plugin asks first with `support.NameExists(ctx,
+name)`: one question through the session's resolvers (the resolve
+package's pool) for a name that does not exist, an address or an alias for
+one that does, and no for a name that only a wildcard answers for. An
+alias of a name that does not exist counts as existing, so a dangling
+alias is still found. The guesses that exist are then stored with the
+plugin's source and dispatched like any other name. Before December 2026
+every guess was stored and dispatched, several hundred for each known name
+with the default settings, and the ones that did not exist stayed in the
+database.
+
+The search scrapers (`engine/plugins/scrape`) are one type, `search`, with
+a constructor per site in a file of its own: a site is a name, an address
+format, a place among the handlers, a number of pages, a rate and a
+confidence. A failed write or a wait is attributed to the plugin function
+that made it, so the five sites share those labels (`scrape.(*search)…`,
+`scrape.fetchPage`).
+
 Until December 2026 about a third of the places that create an asset
 tagged only the relation that led to it (DNS record targets, names read
 from certificates, URLs and registration records, contact records).

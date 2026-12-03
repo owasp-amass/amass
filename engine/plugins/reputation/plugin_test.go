@@ -127,6 +127,56 @@ func TestFeedsMatchAddressesAndNetblocks(t *testing.T) {
 	}
 }
 
+// A list that cannot be downloaded is asked for once, not again with every
+// address, and is read when it can be had after the wait.
+func TestFailedDownloadIsNotRepeated(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	web := sess.Web()
+	web.Reply("GET check.torproject.org/torbulkexitlist", http.StatusOK, "203.0.113.7\n")
+	web.Down("check.torproject.org")
+
+	var buf bytes.Buffer
+	r := newPublisher("Tor-Exit-List")
+	r.log = slog.New(slog.NewTextHandler(&buf, nil))
+	r.dir = t.TempDir()
+	r.feeds = newFeeds(semantics.ReputationFeedCatalog(), r.name, r.dir)
+	if len(r.feeds) != 1 {
+		t.Fatalf("feeds = %d", len(r.feeds))
+	}
+
+	exit := sess.Asset(t, &oamnet.IPAddress{Address: netip.MustParseAddr("203.0.113.7"), Type: "IPv4"})
+	e := &et.Event{Entity: exit, Session: sess, Dispatcher: &plugintest.Dispatcher{}}
+	for range 3 {
+		if err := r.checkAddress(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := len(web.Requests()); n != 1 {
+		t.Errorf("the list was asked for %d times while it could not be had, want 1: %v", n, web.Requests())
+	}
+	if n := strings.Count(buf.String(), "reputation list download failed"); n != 1 {
+		t.Errorf("the failure was logged %d times, want 1:\n%s", n, buf.String())
+	}
+	if got := listings(t, sess, exit); len(got) != 0 {
+		t.Errorf("listed without a list: %v", got)
+	}
+
+	// the wait is over and the site answers
+	web.Up("check.torproject.org")
+	r.feeds[0].failed = time.Now().Add(-retryAfter)
+	if err := r.checkAddress(e); err != nil {
+		t.Fatal(err)
+	}
+	if got := listings(t, sess, exit); !slices.Equal(got, []string{"tor-exit"}) {
+		t.Errorf("after the wait: %v", got)
+	}
+
+	r.summary.FlushAll()
+	if out := buf.String(); !strings.Contains(out, "addresses=1 listed=1 no_list=3") {
+		t.Errorf("summary: %s", out)
+	}
+}
+
 func TestListedRange(t *testing.T) {
 	for in, want := range map[string]string{"198.51.100.7": "198.51.100.7/32", "2001:db8::/32": "2001:db8::/32",
 		"192.168.0.0/16": "", "203.0.113.0/24": "203.0.113.0/24", "bogus": ""} {

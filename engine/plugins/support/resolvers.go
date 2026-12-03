@@ -47,24 +47,13 @@ func performQuery(ctx context.Context, name string, qtype uint16, checkWildcard 
 		return nil, errors.New("no DNS resolvers are available")
 	}
 
-	usage := et.NetUsageFrom(ctx)
 	for i := 1; i <= 10; i++ {
 		msg := utils.QueryMsg(name, qtype)
 		if qtype == dns.TypePTR {
 			msg = utils.ReverseMsg(name)
 		}
 
-		start := time.Now()
-		resp, err := dnsQuery(ctx, msg, resolvers)
-		switch {
-		case err == nil && resp != nil:
-			usage.DNSQuery(et.DNSAnswered, time.Since(start))
-		case err == ErrNameDoesNotExist || err == ErrNoRecordOfThisType:
-			usage.DNSQuery(et.DNSNoRecord, time.Since(start))
-		default:
-			usage.DNSQuery(et.DNSFailed, time.Since(start))
-		}
-
+		resp, err := countedQuery(ctx, msg, resolvers)
 		if err == nil && resp != nil {
 			if checkWildcard && wildcardDetected(ctx, resp, resolvers) {
 				return nil, errors.New("wildcard detected")
@@ -81,6 +70,62 @@ func performQuery(ctx context.Context, name string, qtype uint16, checkWildcard 
 	return nil, ErrFailedMaxDNSAttempts
 }
 
+// existsAttempts is how many times NameExists asks a question that fails.
+const existsAttempts = 3
+
+// NameExists reports whether DNS answers for the name with an address or an
+// alias. It asks the session's resolvers as PerformQuery does, and a name
+// that only a wildcard answers for does not exist. It is the question to ask
+// of a guessed name before it is stored: a name that does not exist costs
+// one query, as does nearly every name that exists.
+func NameExists(ctx context.Context, name string) bool {
+	resolvers := amassdns.ResolversFrom(ctx)
+	if resolvers == nil {
+		return false
+	}
+
+	// a resolver gives a name's alias with its answer for an address, so the
+	// last question is only reached by a name that has neither address
+	for _, qtype := range []uint16{dns.TypeA, dns.TypeAAAA, dns.TypeCNAME} {
+		var resp *dns.Msg
+		var err error
+		for i := 0; i < existsAttempts && ctx.Err() == nil; i++ {
+			resp, err = countedQuery(ctx, utils.QueryMsg(name, qtype), resolvers)
+			if err == nil || err == ErrNameDoesNotExist || err == ErrNoRecordOfThisType {
+				break
+			}
+		}
+
+		// an alias of a name that does not exist is itself a name that exists
+		dangling := err == ErrNameDoesNotExist && resp != nil && len(resp.Answer) > 0
+		if resp != nil && (err == nil || dangling) {
+			return !wildcardDetected(ctx, resp, resolvers)
+		}
+		if err != ErrNoRecordOfThisType {
+			return false
+		}
+	}
+	return false
+}
+
+// countedQuery asks one question and counts it, with its outcome and the
+// time it took, for the session whose context ctx is.
+func countedQuery(ctx context.Context, msg *dns.Msg, r *amassdns.Resolvers) (*dns.Msg, error) {
+	start := time.Now()
+	resp, err := dnsQuery(ctx, msg, r)
+
+	usage := et.NetUsageFrom(ctx)
+	switch {
+	case err == nil && resp != nil:
+		usage.DNSQuery(et.DNSAnswered, time.Since(start))
+	case err == ErrNameDoesNotExist || err == ErrNoRecordOfThisType:
+		usage.DNSQuery(et.DNSNoRecord, time.Since(start))
+	default:
+		usage.DNSQuery(et.DNSFailed, time.Since(start))
+	}
+	return resp, err
+}
+
 func wildcardDetected(ctx context.Context, resp *dns.Msg, r *amassdns.Resolvers) bool {
 	name := strings.ToLower(utils.RemoveLastDot(resp.Question[0].Name))
 
@@ -90,11 +135,14 @@ func wildcardDetected(ctx context.Context, resp *dns.Msg, r *amassdns.Resolvers)
 	return false
 }
 
+// dnsQuery asks the resolvers one question. With ErrNameDoesNotExist it
+// returns the response as well: its answer holds the alias when the name
+// asked about is an alias of a name that does not exist.
 func dnsQuery(ctx context.Context, msg *dns.Msg, r *amassdns.Resolvers) (*dns.Msg, error) {
 	if resp, err := r.Exchange(ctx, msg); err != nil {
 		return nil, err
 	} else if resp.Rcode == dns.RcodeNameError {
-		return nil, ErrNameDoesNotExist
+		return resp, ErrNameDoesNotExist
 	} else if resp.Rcode == dns.RcodeSuccess {
 		if len(resp.Answer) == 0 {
 			return nil, ErrNoRecordOfThisType

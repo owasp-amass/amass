@@ -40,11 +40,17 @@ const PropListing = semantics.ReputationListingProperty
 // downloadTimeout bounds one feed download.
 const downloadTimeout = 2 * time.Minute
 
+// retryAfter is how long a feed whose download failed is left alone. Every
+// address and netblock is checked against the feeds, so without the wait a
+// feed that cannot be had would be asked for again with each of them.
+const retryAfter = 10 * time.Minute
+
 // feed is one downloaded feed's ranges.
 type feed struct {
 	semantics.ReputationFeed
 	path   string
 	loaded time.Time // the file's modification time when it was read
+	failed time.Time // when its download last failed
 	ranger cidranger.Ranger
 }
 
@@ -219,7 +225,9 @@ func (r *reputation) record(e *et.Event, kind int, listed func(cidranger.Ranger)
 }
 
 // ready refreshes the feeds whose downloads are older than their refresh
-// period, rereads any whose file changed, and returns those with ranges.
+// period, rereads any whose file changed, and returns those with ranges. A
+// feed whose download failed keeps the ranges it had and is not asked for
+// again until retryAfter has passed.
 func (r *reputation) ready(e *et.Event) []*feed {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -227,11 +235,7 @@ func (r *reputation) ready(e *et.Event) []*feed {
 	_ = os.MkdirAll(r.dir, 0o755)
 	var out []*feed
 	for _, f := range r.feeds {
-		ttl := time.Duration(f.RefreshHours) * time.Hour
-		if err := support.CachedDownload(e, f.URL, f.path, ttl, downloadTimeout, r.catalog.MaxBytes); err != nil &&
-			f.ranger == nil {
-			continue
-		}
+		r.refresh(e, f)
 		if fi, err := os.Stat(f.path); err == nil && fi.ModTime().After(f.loaded) {
 			if data, err := os.ReadFile(f.path); err == nil {
 				f.ranger, f.loaded = parseFeed(f.Format, data), fi.ModTime()
@@ -242,6 +246,26 @@ func (r *reputation) ready(e *et.Event) []*feed {
 		}
 	}
 	return out
+}
+
+// refresh downloads the feed again when its copy is older than its refresh
+// period, and logs a download that failed. The caller holds the plugin's
+// mutex.
+func (r *reputation) refresh(e *et.Event, f *feed) {
+	if !f.failed.IsZero() && time.Since(f.failed) < retryAfter {
+		return
+	}
+
+	ttl := time.Duration(f.RefreshHours) * time.Hour
+	err := support.CachedDownload(e, f.URL, f.path, ttl, downloadTimeout, r.catalog.MaxBytes)
+	if err == nil {
+		f.failed = time.Time{}
+		return
+	}
+
+	f.failed = time.Now()
+	r.log.Warn("reputation list download failed", "list", f.Name, "error", err.Error(),
+		"earlier_copy", f.ranger != nil, "retry_after", retryAfter.String())
 }
 
 // parseFeed reads a feed's ranges, skipping reserved and private ones.

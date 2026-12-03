@@ -63,3 +63,30 @@ func TestPerformQuerySuppressesWildcardAnswers(t *testing.T) {
 		t.Errorf("PerformQueryNoWildcard gave %v, %v", rr, err)
 	}
 }
+
+// A name exists when it has an address of either family or is an alias, not
+// when nothing is recorded for it, when it has only other records, or when
+// only its zone's wildcard answers for it. A name that does not exist is one
+// query.
+func TestNameExists(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	fake := sess.DNS(t)
+	fake.Add(t,
+		"www.example.com. 300 IN A 192.0.2.10",
+		"v6.example.com. 300 IN AAAA 2001:db8::10",
+		"alias.example.com. 300 IN CNAME www.example.com.",
+		"text.example.com. 300 IN TXT \"hello\"",
+		"*.example.net. 300 IN A 192.0.2.99",
+	)
+
+	for name, want := range map[string]bool{"www.example.com": true, "v6.example.com": true,
+		"alias.example.com": true, "text.example.com": false, "nope.example.com": false,
+		"guessed.example.net": false} {
+		if got := NameExists(sess.Ctx(), name); got != want {
+			t.Errorf("NameExists(%s) = %v, want %v", name, got, want)
+		}
+	}
+	if n := fake.Asked(dns.TypeA, "nope.example.com") + fake.Asked(dns.TypeAAAA, "nope.example.com"); n != 1 {
+		t.Errorf("a name that does not exist was asked about %d times, want 1", n)
+	}
+}

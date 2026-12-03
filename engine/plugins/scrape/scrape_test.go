@@ -132,7 +132,7 @@ func TestScraperFindsNamesOncePerTTL(t *testing.T) {
 	})
 
 	sess, disp := session(t)
-	rd := NewRapidDNS().(*rapidDNS)
+	rd := NewRapidDNS().(*search)
 	rd.rlimit = unlimited
 	rd.fmtstr = srv.URL + "/%s"
 
@@ -159,7 +159,7 @@ func TestScraperSkipsNamesOutOfScope(t *testing.T) {
 	srv, hits := site(t, nil)
 
 	sess, disp := session(t)
-	d := NewDuckDuckGo().(*duckDuckGo)
+	d := NewDuckDuckGo().(*search)
 	d.rlimit = unlimited
 	d.fmtstr = srv.URL + "/%s/%s"
 
@@ -253,5 +253,38 @@ func TestSearchSummary(t *testing.T) {
 	if out := buf.String(); !strings.Contains(out, `msg="searches scraped"`) ||
 		!strings.Contains(out, "with_names=1 no_names=1 not_served=1 pages=3 names=2") {
 		t.Errorf("summary: %s", out)
+	}
+}
+
+// The sites share one plugin type, and each keeps its own name, place among
+// the handlers, number of pages, confidence, and order of the page number
+// and the domain name in its addresses.
+func TestSearchSites(t *testing.T) {
+	for _, site := range []struct {
+		plugin     func() et.Plugin
+		name       string
+		position   int
+		pages      int
+		confidence int
+		fmtstr     string
+		page       string
+	}{
+		{NewBing, "Bing", 33, 9, 60, "%d|%s|%s", "2|example.com|example.com"},
+		{NewDNSHistory, "DNSHistory", 34, 19, 60, "%d|%s", "2|example.com"},
+		{NewDuckDuckGo, "DuckDuckGo", 35, 1, 60, "%s|%s", "example.com|example.com"},
+		{NewRapidDNS, "RapidDNS", 36, 1, 70, "%s", "example.com"},
+		{NewSiteDossier, "SiteDossier", 37, 19, 60, "%s|%d", "example.com|2"},
+	} {
+		s := site.plugin().(*search)
+		if s.Name() != site.name || s.source.Name != site.name || s.source.Confidence != site.confidence ||
+			s.position != site.position || s.pages != site.pages {
+			t.Errorf("%s: name %q, source %v, position %d, pages %d", site.name, s.Name(), s.source, s.position, s.pages)
+		}
+		if strings.Count(s.fmtstr, "%") != strings.Count(site.fmtstr, "%") {
+			t.Errorf("%s: its address %q does not take what its plugin gives it", site.name, s.fmtstr)
+		}
+		if got := s.url(site.fmtstr, 2, "example.com"); got != site.page {
+			t.Errorf("%s: page 2 for example.com = %q, want %q", site.name, got, site.page)
+		}
 	}
 }

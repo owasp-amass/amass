@@ -88,13 +88,20 @@ session a plugin did nothing in gets no line from it.
 | HTTP probes | `HTTP probes` | `pages`, `redirects`, `no_answer`, `internal_address`, `not_stored`, one for each port probed |
 | SSH probes | `SSH host keys recorded for N of M probed addresses` | `recorded`, `no_answer`, `not_ssh`, `no_host_key`, `store_failed`, `already_probed`, `reserved`, `passive` |
 | Each reputation publisher | `reputation lists checked` | `addresses` and `netblocks` checked, `listed` (of those, on a list), `no_list` (checks made with none of the publisher's lists to be had) |
-| FQDN alterations | `names altered` | `names` guesses were made from, `no_guesses` (names the settings gave none for), `guesses` stored and sent to be resolved |
+| FQDN alterations | `names altered` | `names` guesses were made from, `no_guesses` (names the settings gave none for), `guesses` DNS was asked about, `resolved` (the guesses that exist, stored and sent on) |
 | Each search scraper (Bing, DNSHistory, DuckDuckGo, RapidDNS, SiteDossier) | `searches scraped` | searches `with_names` in scope, with `no_names`, `not_served` (the first page was refused or failed), `pages` served, `names` in scope found |
 | GitHub-IPVerse | `autonomous system prefixes fetched` | `answered`, `not_served`, `netblocks` read |
 | PeeringDB | `autonomous systems looked up` | `operators` stored, `not_listed`, `no_answer`, `no_operator` (the network's organization could not be read or stored), `other_networks` of the operators stored |
 
 The plugin's name is in the line's `plugin` group, so one message serves
 every plugin of a kind.
+
+A reputation list that cannot be downloaded is logged as a warning,
+`reputation list download failed`, with `list`, `error`, `earlier_copy`
+(whether ranges read before are still in use) and `retry_after`. The list
+is then left alone for that long (`retryAfter`, ten minutes): every address
+and netblock is checked against the lists, and without the wait each of
+them asked for the list again.
 
 ## Horizontal discovery
 

@@ -6,15 +6,19 @@ package brute
 
 import (
 	"bytes"
+	"context"
 	"log/slog"
 	"slices"
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/miekg/dns"
 	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	oam "github.com/owasp-amass/open-asset-model"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 )
 
@@ -127,16 +131,19 @@ func TestFlipWordsAndAffixes(t *testing.T) {
 	}
 }
 
-// A session's summary line counts the names that were altered and the
-// guesses made from them: a number appended to a name gives two guesses for
+// A guess is stored and sent on only when DNS has the name, and the
+// session's summary line counts the names altered, the guesses asked about
+// and the ones that exist: a number appended to a name gives two guesses for
 // each digit.
-func TestAlterationsSummary(t *testing.T) {
+func TestAlterationsStoreOnlyGuessesThatExist(t *testing.T) {
 	sess := plugintest.NewSession(t)
 	sess.TTL(60)
 	sess.Scope().AddDomain("example.com")
 	cfg := sess.Config()
 	cfg.BruteForcing, cfg.Alterations, cfg.AddNumbers = true, true, true
 	cfg.FlipWords, cfg.FlipNumbers, cfg.AddWords, cfg.EditDistance = false, false, false, 0
+	fake := sess.DNS(t)
+	fake.Add(t, "www1.example.com. 300 IN A 192.0.2.10", "www-7.example.com. 300 IN CNAME www.example.com.")
 
 	var buf bytes.Buffer
 	d := NewFQDNAlterations().(*alts)
@@ -144,17 +151,65 @@ func TestAlterationsSummary(t *testing.T) {
 
 	disp := &plugintest.Dispatcher{}
 	name := sess.Asset(t, &oamdns.FQDN{Name: "www.example.com"})
-	if err := d.check(&et.Event{Name: "www.example.com", Entity: name, Session: sess, Dispatcher: disp,
-		Meta: &support.FQDNMeta{SLDInScope: true}}); err != nil {
+	e := &et.Event{Name: "www.example.com", Entity: name, Session: sess, Dispatcher: disp,
+		Meta: &support.FQDNMeta{SLDInScope: true}}
+	if err := d.check(e); err != nil {
 		t.Fatal(err)
 	}
-	if got := len(disp.Names()); got != 20 {
-		t.Errorf("%d guesses were dispatched, want 20", got)
+	if got := disp.Names(); !slices.Equal(got, []string{"www-7.example.com", "www1.example.com"}) {
+		t.Errorf("dispatched %v, want the two guesses that exist", got)
+	}
+	if fake.Asked(dns.TypeA, "www2.example.com") != 1 {
+		t.Errorf("a guess was not asked about once: %v", fake.Queries())
+	}
+
+	stored, err := sess.DB().FindEntitiesByType(context.Background(), oam.FQDN, time.Now().Add(-time.Hour), 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, ent := range stored {
+		names = append(names, ent.Asset.Key())
+	}
+	slices.Sort(names)
+	if !slices.Equal(names, []string{"www-7.example.com", "www.example.com", "www1.example.com"}) {
+		t.Errorf("stored names = %v: a guess that does not exist was stored", names)
+	}
+
+	// within the TTL the name is not altered again
+	asked := len(fake.Queries())
+	if err := d.check(e); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(fake.Queries()); n != asked {
+		t.Errorf("%d more queries within the TTL", n-asked)
 	}
 
 	d.summary.FlushAll()
 	if out := buf.String(); !strings.Contains(out, `msg="names altered"`) ||
-		!strings.Contains(out, "names=1 guesses=20") {
+		!strings.Contains(out, "names=1 guesses=20 resolved=2") {
 		t.Errorf("summary: %s", out)
+	}
+}
+
+// Under a wildcard every guess gets an answer, and none is stored.
+func TestAlterationsLeaveOutWildcardAnswers(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	sess.TTL(60)
+	sess.Scope().AddDomain("example.com")
+	cfg := sess.Config()
+	cfg.BruteForcing, cfg.Alterations, cfg.AddNumbers = true, true, true
+	cfg.FlipWords, cfg.FlipNumbers, cfg.AddWords, cfg.EditDistance = false, false, false, 0
+	sess.DNS(t).Add(t, "*.example.com. 300 IN A 192.0.2.99", "www.example.com. 300 IN A 192.0.2.10")
+
+	d := NewFQDNAlterations().(*alts)
+	disp := &plugintest.Dispatcher{}
+	name := sess.Asset(t, &oamdns.FQDN{Name: "www.example.com"})
+	if err := d.check(&et.Event{Name: "www.example.com", Entity: name, Session: sess, Dispatcher: disp,
+		Meta: &support.FQDNMeta{SLDInScope: true}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := disp.Names(); len(got) != 0 {
+		t.Errorf("guesses a wildcard answered for were sent on: %v", got)
 	}
 }

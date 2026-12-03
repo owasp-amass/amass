@@ -5,110 +5,20 @@
 package scrape
 
 import (
-	"errors"
 	"fmt"
-	"log/slog"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
-	dbt "github.com/owasp-amass/asset-db/types"
-	oam "github.com/owasp-amass/open-asset-model"
-	oamdns "github.com/owasp-amass/open-asset-model/dns"
-	"golang.org/x/time/rate"
 )
 
-type dnsHistory struct {
-	name    string
-	fmtstr  string
-	log     *slog.Logger
-	rlimit  *rate.Limiter
-	source  *et.Source
-	summary *support.Tallies
-}
-
 func NewDNSHistory() et.Plugin {
-	limit := rate.Every(2 * time.Second)
-
-	d := &dnsHistory{
-		name:   "DNSHistory",
-		fmtstr: "https://dnshistory.org/subdomains/%d/%s",
-		rlimit: rate.NewLimiter(limit, 1),
-		source: &et.Source{
-			Name:       "DNSHistory",
-			Confidence: 60,
+	return newSearch(&search{
+		name:     "DNSHistory",
+		fmtstr:   "https://dnshistory.org/subdomains/%d/%s",
+		position: 34,
+		pages:    19,
+		url: func(fmtstr string, page int, name string) string {
+			return fmt.Sprintf(fmtstr, page, name)
 		},
-	}
-	d.summary = newSearchSummary(&d.log)
-	return d
-}
-
-func (d *dnsHistory) Name() string {
-	return d.name
-}
-
-func (d *dnsHistory) Start(r et.Registry) error {
-	d.log = r.Log().WithGroup("plugin").With("name", d.name)
-
-	if err := r.RegisterHandler(&et.Handler{
-		Plugin:       d,
-		Name:         d.name + "-Handler",
-		Position:     34,
-		Exclusive:    true,
-		MaxInstances: support.MidHandlerInstances,
-		Transforms:   []string{string(oam.FQDN)},
-		EventType:    oam.FQDN,
-		Callback:     d.check,
-	}); err != nil {
-		return err
-	}
-
-	d.log.Info("Plugin started")
-	return nil
-}
-
-func (d *dnsHistory) Stop() {
-	d.summary.FlushAll()
-	d.log.Info("Plugin stopped")
-}
-
-func (d *dnsHistory) check(e *et.Event) error {
-	fqdn, ok := e.Entity.Asset.(*oamdns.FQDN)
-	if !ok {
-		return errors.New("failed to extract the FQDN asset")
-	}
-
-	if !support.HasSLDInScope(e) {
-		return nil
-	}
-
-	since, err := support.TTLStartTime(e.Session.Config(), string(oam.FQDN), string(oam.FQDN), d.name)
-	if err != nil {
-		return err
-	}
-
-	var names []*dbt.Entity
-	if !support.AssetMonitoredWithinTTL(e.Session, e.Entity, d.source, since) {
-		names = append(names, d.query(e, fqdn.Name)...)
-		support.MarkAssetMonitored(e.Session, e.Entity, d.source)
-	}
-
-	if len(names) > 0 {
-		d.process(e, names)
-	}
-	return nil
-}
-
-func (d *dnsHistory) query(e *et.Event, name string) []*dbt.Entity {
-	return d.store(e, scrapePages(e, d.rlimit, 19, d.summary, func(i int) string {
-		return fmt.Sprintf(d.fmtstr, i, name)
-	}))
-}
-
-func (d *dnsHistory) store(e *et.Event, names []string) []*dbt.Entity {
-	return support.StoreFQDNsWithSource(e.Session, names, d.source, d.name, d.name+"-Handler")
-}
-
-func (d *dnsHistory) process(e *et.Event, assets []*dbt.Entity) {
-	support.ProcessFQDNsWithSource(e, assets, d.source)
+	}, 2*time.Second, 60)
 }
