@@ -173,14 +173,12 @@ func (ce *companyEnrich) store(e *et.Event, orgent *dbt.Entity, data *companyEnr
 			Type:     oamgen.LegalName,
 		}
 
-		ident, err := e.Session.DB().CreateAsset(ctx, oamid)
+		ident, err := support.CreateAsset(ctx, e.Session, oamid, ce.plugin.source)
 		if err != nil || ident == nil {
 			msg := fmt.Sprintf("failed to create the Identifier asset for %s: %s", o.LegalName, err)
 			e.Session.Log().Error(msg, slog.Group("plugin", "name", ce.plugin.name, "handler", ce.name))
 			return
 		}
-
-		support.AddSource(ctx, e.Session, ident, ce.plugin.source)
 
 		_, err = support.Relate(ctx, e.Session, orgent, oamgen.SimpleRelation{Name: "id"}, ident, ce.plugin.source)
 		if err != nil {

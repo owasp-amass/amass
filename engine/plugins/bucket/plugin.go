@@ -208,12 +208,11 @@ func (p *bucketProbe) store(e *et.Event, host *dbt.Entity, name string, prov sem
 	defer cancel()
 
 	sb := newStorageBucket(prov, bucket, status)
-	sbEnt, err := e.Session.DB().CreateAsset(ctx, sb)
+	sbEnt, err := support.CreateAsset(ctx, e.Session, sb, p.source)
 	if err != nil || sbEnt == nil {
 		p.log.Warn("failed to store the storage bucket", "bucket", sb.ID, "error", err)
 		return
 	}
-	support.AddSource(ctx, e.Session, sbEnt, p.source)
 
 	support.ProcessAssetsWithSource(e, []*support.Finding{{
 		From:     host,

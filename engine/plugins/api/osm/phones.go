@@ -132,15 +132,14 @@ func (h *phones) store(e *et.Event, orgent *dbt.Entity, el *element, seen map[st
 
 		// Create the shared ContactRecord lazily, once a usable number exists.
 		if cr == nil {
-			ent, err := e.Session.DB().CreateAsset(ctx, &contact.ContactRecord{DiscoveredAt: el.url()})
+			ent, err := support.CreateAsset(ctx, e.Session, &contact.ContactRecord{DiscoveredAt: el.url()},
+				h.plugin.source)
 			if err != nil || ent == nil {
 				msg := fmt.Sprintf("failed to create the ContactRecord for %s: %s", el.url(), err)
 				e.Session.Log().Error(msg, slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
 				return
 			}
 			cr = ent
-
-			support.AddSource(ctx, e.Session, cr, h.plugin.source)
 
 			if _, err := support.Relate(ctx, e.Session, cr,
 				&general.SimpleRelation{Name: "organization"}, orgent, h.plugin.source); err != nil {
@@ -150,14 +149,12 @@ func (h *phones) store(e *et.Event, orgent *dbt.Entity, el *element, seen map[st
 			}
 		}
 
-		phoneent, err := e.Session.DB().CreateAsset(ctx, phone)
+		phoneent, err := support.CreateAsset(ctx, e.Session, phone, h.plugin.source)
 		if err != nil || phoneent == nil {
 			msg := fmt.Sprintf("failed to create the Phone asset %s: %s", phone.E164, err)
 			e.Session.Log().Error(msg, slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
 			continue
 		}
-
-		support.AddSource(ctx, e.Session, phoneent, h.plugin.source)
 
 		if _, err := support.Relate(ctx, e.Session, cr,
 			&general.SimpleRelation{Name: "phone"}, phoneent, h.plugin.source); err != nil {

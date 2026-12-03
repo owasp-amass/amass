@@ -167,11 +167,10 @@ func (d *dnsSubs) ingestZone(e *et.Event, apex *dbt.Entity, zone string, records
 			continue
 		}
 
-		entity, err := e.Session.DB().CreateAsset(ctx, fqdn)
+		entity, err := support.CreateAsset(ctx, e.Session, fqdn, d.plugin.source)
 		if err != nil || entity == nil {
 			continue
 		}
-		support.AddSource(ctx, e.Session, entity, d.plugin.source)
 		d.linkBelow(e, apex, entity)
 		_ = e.Dispatcher.DispatchEvent(&et.Event{
 			Name:    name,

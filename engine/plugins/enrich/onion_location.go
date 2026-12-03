@@ -92,11 +92,10 @@ func (ol *onionLocation) check(e *et.Event) error {
 	defer cancel()
 
 	for _, u := range urls {
-		ent, err := e.Session.DB().CreateAsset(ctx, u)
+		ent, err := support.CreateAsset(ctx, e.Session, u, ol.source)
 		if err != nil || ent == nil {
 			continue
 		}
-		support.AddSource(ctx, e.Session, ent, ol.source)
 		ol.link(ctx, e, ent)
 		e.Session.Log().Info("onion service advertised", "service", serv.ID, "url", u.Raw,
 			slog.Group("plugin", "name", ol.name, "handler", ol.name+"-Handler"))

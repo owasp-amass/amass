@@ -81,7 +81,8 @@ func (r *domrec) store(e *et.Event, resp *whoisparser.WhoisInfo, asset *dbt.Enti
 
 	for _, ns := range resp.Domain.NameServers {
 		for _, name := range support.ScrapeSubdomainNames(strings.ToLower(strings.TrimSpace(ns))) {
-			if a, err := e.Session.DB().CreateAsset(ctx, &oamdns.FQDN{Name: name}); err == nil && a != nil {
+			if a, err := support.CreateAsset(ctx, e.Session, &oamdns.FQDN{Name: name},
+				r.plugin.source); err == nil && a != nil {
 				findings = append(findings, &support.Finding{
 					From:     asset,
 					FromName: "DomainRecord: " + dr.Domain,
@@ -93,7 +94,8 @@ func (r *domrec) store(e *et.Event, resp *whoisparser.WhoisInfo, asset *dbt.Enti
 		}
 	}
 	if name := dr.WhoisServer; name != "" && len(support.ScrapeSubdomainNames(name)) > 0 {
-		if a, err := e.Session.DB().CreateAsset(ctx, &oamdns.FQDN{Name: name}); err == nil && a != nil {
+		if a, err := support.CreateAsset(ctx, e.Session, &oamdns.FQDN{Name: name},
+			r.plugin.source); err == nil && a != nil {
 			findings = append(findings, &support.Finding{
 				From:     asset,
 				FromName: "DomainRecord: " + dr.Domain,
@@ -165,11 +167,11 @@ func (r *domrec) storeContact(e *et.Event, c *domrecContact, dr *dbt.Entity, m *
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 3*time.Minute)
 	defer cancel()
 
-	cr, err := e.Session.DB().CreateAsset(ctx, &contact.ContactRecord{DiscoveredAt: c.DiscoveredAt})
+	cr, err := support.CreateAsset(ctx, e.Session, &contact.ContactRecord{DiscoveredAt: c.DiscoveredAt},
+		r.plugin.source)
 	if err != nil || cr == nil {
 		return
 	}
-	support.AddSource(ctx, e.Session, cr, r.plugin.source)
 
 	wc := c.WhoisContact
 	orgName, addr, found := contactOrganization(wc, support.ParseStreetAddress)

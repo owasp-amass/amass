@@ -226,15 +226,14 @@ func (h *filings) storeCIK(e *et.Event, orgent *dbt.Entity, cik string) {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
 	defer cancel()
 
-	ident, err := e.Session.DB().CreateAsset(ctx, &general.Identifier{
+	ident, err := support.CreateAsset(ctx, e.Session, &general.Identifier{
 		UniqueID: fmt.Sprintf("%s:%s", CIKIdentifier, cik),
 		ID:       cik,
 		Type:     CIKIdentifier,
-	})
+	}, h.plugin.source)
 	if err != nil || ident == nil {
 		return
 	}
-	support.AddSource(ctx, e.Session, ident, h.plugin.source)
 	_, _ = support.Relate(ctx, e.Session, orgent,
 		&general.SimpleRelation{Name: "id"}, ident, h.plugin.source)
 }
@@ -249,13 +248,12 @@ func (h *filings) storeContact(e *et.Event, orgent *dbt.Entity, cik string, sub 
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
 	defer cancel()
 
-	cr, err := e.Session.DB().CreateAsset(ctx, &contact.ContactRecord{
+	cr, err := support.CreateAsset(ctx, e.Session, &contact.ContactRecord{
 		DiscoveredAt: fmt.Sprintf("%s/cgi-bin/browse-edgar?action=getcompany&CIK=%s", h.plugin.www, cik),
-	})
+	}, h.plugin.source)
 	if err != nil || cr == nil {
 		return
 	}
-	support.AddSource(ctx, e.Session, cr, h.plugin.source)
 	if _, err := support.Relate(ctx, e.Session, cr,
 		&general.SimpleRelation{Name: "organization"}, orgent, h.plugin.source); err != nil {
 		return
@@ -263,16 +261,14 @@ func (h *filings) storeContact(e *et.Event, orgent *dbt.Entity, cik string, sub 
 
 	if phone != nil {
 		phone.Type = contact.PhoneTypeRegular
-		if a, err := e.Session.DB().CreateAsset(ctx, phone); err == nil && a != nil {
-			support.AddSource(ctx, e.Session, a, h.plugin.source)
+		if a, err := support.CreateAsset(ctx, e.Session, phone, h.plugin.source); err == nil && a != nil {
 			_, _ = support.Relate(ctx, e.Session, cr,
 				&general.SimpleRelation{Name: "phone"}, a, h.plugin.source)
 			_ = e.Dispatcher.DispatchEvent(&et.Event{Name: phone.E164, Entity: a, Session: e.Session})
 		}
 	}
 	if loc != nil {
-		if a, err := e.Session.DB().CreateAsset(ctx, loc); err == nil && a != nil {
-			support.AddSource(ctx, e.Session, a, h.plugin.source)
+		if a, err := support.CreateAsset(ctx, e.Session, loc, h.plugin.source); err == nil && a != nil {
 			_, _ = support.Relate(ctx, e.Session, cr,
 				&general.SimpleRelation{Name: "street_address"}, a, h.plugin.source)
 		}

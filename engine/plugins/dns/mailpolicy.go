@@ -117,11 +117,10 @@ func (d *dnsSubs) storeSPFRange(e *et.Event, apex *dbt.Entity, p netip.Prefix) {
 	if p.Bits() == p.Addr().BitLen() {
 		asset = &oamnet.IPAddress{Address: p.Addr(), Type: kind}
 	}
-	to, err := e.Session.DB().CreateAsset(ctx, asset)
+	to, err := support.CreateAsset(ctx, e.Session, asset, d.plugin.source)
 	if err != nil || to == nil {
 		return
 	}
-	support.AddSource(ctx, e.Session, to, d.plugin.source)
 	_, _ = support.Relate(ctx, e.Session, apex, &general.SimpleRelation{Name: relSPFAuthorizes}, to, d.plugin.source)
 }
 
@@ -154,11 +153,10 @@ func (d *dnsSubs) storeMailPolicyEdge(e *et.Event, from *dbt.Entity, domain, lab
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 5*time.Second)
 	defer cancel()
 
-	to, err := e.Session.DB().CreateAsset(ctx, &oamdns.FQDN{Name: domain})
+	to, err := support.CreateAsset(ctx, e.Session, &oamdns.FQDN{Name: domain}, d.plugin.source)
 	if err != nil || to == nil {
 		return nil, false
 	}
-	support.AddSource(ctx, e.Session, to, d.plugin.source)
 
 	if _, err := support.Relate(ctx, e.Session, from, &general.SimpleRelation{Name: label}, to, d.plugin.source); err != nil {
 		return nil, false

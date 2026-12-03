@@ -49,13 +49,12 @@ func (d *dnsSubs) storeSOA(e *et.Event, apex *dbt.Entity, name string, soa *dns.
 	defer cancel()
 
 	if mname := strings.ToLower(strings.TrimSuffix(soa.Ns, ".")); strings.Contains(mname, ".") {
-		ns, err := e.Session.DB().CreateAsset(ctx, &oamdns.FQDN{Name: mname})
+		ns, err := support.CreateAsset(ctx, e.Session, &oamdns.FQDN{Name: mname}, d.plugin.source)
 		if err == nil && ns != nil && ns.ID == apex.ID {
 			// the zone names its own apex as its primary server, and an
 			// asset cannot be related to itself
 			support.AddProperty(ctx, e.Session, apex, graph.SOAMNameProp, mname)
 		} else if err == nil && ns != nil {
-			support.AddSource(ctx, e.Session, ns, d.plugin.source)
 			_, _ = support.Relate(ctx, e.Session, apex, &oamdns.BasicDNSRelation{
 				Name: "dns_record",
 				Header: oamdns.RRHeader{
@@ -71,11 +70,10 @@ func (d *dnsSubs) storeSOA(e *et.Event, apex *dbt.Entity, name string, soa *dns.
 	}
 
 	if mbox := soaMailbox(soa.Mbox); mbox != "" {
-		id, err := e.Session.DB().CreateAsset(ctx, &general.Identifier{
+		id, err := support.CreateAsset(ctx, e.Session, &general.Identifier{
 			UniqueID: fmt.Sprintf("%s:%s", general.EmailAddress, mbox), ID: mbox, Type: general.EmailAddress,
-		})
+		}, d.plugin.source)
 		if err == nil && id != nil {
-			support.AddSource(ctx, e.Session, id, d.plugin.source)
 			_, _ = support.Relate(ctx, e.Session, apex, &general.SimpleRelation{Name: relSOARName}, id, d.plugin.source)
 		}
 	}

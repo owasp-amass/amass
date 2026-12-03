@@ -104,8 +104,7 @@ func (hr *headerRefs) check(e *et.Event) error {
 		hr.linkHost(ctx, e, "allowed_origin", h)
 	}
 	for _, u := range refs.reportEndpoints {
-		if ent, err := e.Session.DB().CreateAsset(ctx, u); err == nil && ent != nil {
-			support.AddSource(ctx, e.Session, ent, hr.source)
+		if ent, err := support.CreateAsset(ctx, e.Session, u, hr.source); err == nil && ent != nil {
 			hr.link(ctx, e, "report_endpoint", ent)
 		}
 	}
@@ -114,8 +113,7 @@ func (hr *headerRefs) check(e *et.Event) error {
 		if _, conf := e.Session.Scope().IsAssetInScope(fqdn, 0); conf == 0 {
 			continue
 		}
-		if ent, err := e.Session.DB().CreateAsset(ctx, fqdn); err == nil && ent != nil {
-			support.AddSource(ctx, e.Session, ent, hr.source)
+		if ent, err := support.CreateAsset(ctx, e.Session, fqdn, hr.source); err == nil && ent != nil {
 			hr.dispatch(e, ent, h)
 		}
 	}
@@ -126,11 +124,10 @@ func (hr *headerRefs) check(e *et.Event) error {
 // and dispatches it when it is in scope.
 func (hr *headerRefs) linkHost(ctx context.Context, e *et.Event, label, host string) {
 	fqdn := &oamdns.FQDN{Name: host}
-	ent, err := e.Session.DB().CreateAsset(ctx, fqdn)
+	ent, err := support.CreateAsset(ctx, e.Session, fqdn, hr.source)
 	if err != nil || ent == nil {
 		return
 	}
-	support.AddSource(ctx, e.Session, ent, hr.source)
 	hr.link(ctx, e, label, ent)
 	if _, conf := e.Session.Scope().IsAssetInScope(fqdn, 0); conf > 0 {
 		hr.dispatch(e, ent, host)

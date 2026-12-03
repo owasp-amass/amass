@@ -149,10 +149,8 @@ func (r *autsys) store(e *et.Event, asn int, nb *dbt.Entity, src *et.Source) *db
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
 	defer cancel()
 
-	as, err := e.Session.DB().CreateAsset(ctx, &oamnet.AutonomousSystem{Number: asn})
+	as, err := support.CreateAsset(ctx, e.Session, &oamnet.AutonomousSystem{Number: asn}, src)
 	if err == nil && as != nil {
-		support.AddSource(ctx, e.Session, as, src)
-
 		_, _ = support.Relate(ctx, e.Session, as, &general.SimpleRelation{Name: "announces"}, nb, r.plugin.source)
 	}
 	return as

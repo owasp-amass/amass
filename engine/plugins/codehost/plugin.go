@@ -216,14 +216,12 @@ func (c *codeHosts) store(e *et.Event, owner *dbt.Entity, domain string, p profi
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 2*time.Minute)
 	defer cancel()
 	sess := e.Session
-	db := sess.DB()
 
-	acct, err := db.CreateAsset(ctx, &account.Account{ID: p.host + ":" + p.handle,
-		Type: account.CodeHostOrganization, Username: p.handle})
+	acct, err := support.CreateAsset(ctx, sess, &account.Account{ID: p.host + ":" + p.handle,
+		Type: account.CodeHostOrganization, Username: p.handle}, c.source)
 	if err != nil || acct == nil {
 		return
 	}
-	support.AddSource(ctx, sess, acct, c.source)
 	if p.verified {
 		support.AddProperty(ctx, sess, acct, "verified_domain", "true")
 	}
@@ -233,8 +231,7 @@ func (c *codeHosts) store(e *et.Event, owner *dbt.Entity, domain string, p profi
 	if attributed {
 		support.Link(ctx, sess, owner, "account", acct, c.source)
 	}
-	if dom, err := db.CreateAsset(ctx, &oamdns.FQDN{Name: domain}); err == nil && dom != nil {
-		support.AddSource(ctx, sess, dom, c.source)
+	if dom, err := support.CreateAsset(ctx, sess, &oamdns.FQDN{Name: domain}, c.source); err == nil && dom != nil {
 		support.Link(ctx, sess, acct, "namespace_domain", dom, c.source)
 	}
 
@@ -256,12 +253,11 @@ func (c *codeHosts) store(e *et.Event, owner *dbt.Entity, domain string, p profi
 		c.link(ctx, e, acct, "website", r.homepage, true)
 	}
 	for _, m := range members {
-		ent, err := db.CreateAsset(ctx, &account.Account{ID: p.host + ":" + m, Type: account.CodeHostUser,
-			Username: m})
+		ent, err := support.CreateAsset(ctx, sess, &account.Account{ID: p.host + ":" + m, Type: account.CodeHostUser,
+			Username: m}, c.source)
 		if err != nil || ent == nil {
 			continue
 		}
-		support.AddSource(ctx, sess, ent, c.source)
 		support.Link(ctx, sess, acct, "member", ent, c.source)
 	}
 	sess.Log().Info("code-host organization found", "account", p.host+":"+p.handle, "domain", domain,
@@ -276,11 +272,10 @@ func (c *codeHosts) link(ctx context.Context, e *et.Event, acct *dbt.Entity, lab
 	if u == nil {
 		return
 	}
-	ent, err := e.Session.DB().CreateAsset(ctx, u)
+	ent, err := support.CreateAsset(ctx, e.Session, u, c.source)
 	if err != nil || ent == nil {
 		return
 	}
-	support.AddSource(ctx, e.Session, ent, c.source)
 	support.Link(ctx, e.Session, acct, label, ent, c.source)
 	if dispatch {
 		_ = e.Dispatcher.DispatchEvent(&et.Event{Name: u.Raw, Entity: ent, Session: e.Session})

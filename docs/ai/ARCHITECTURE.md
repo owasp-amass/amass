@@ -136,23 +136,27 @@ model tool-call loops; resource cancellation; and result truncation.
 
 Every relation a plugin stores carries the plugin's source
 (`support.Relate`), and so does every asset the plugin creates or finds
-again (`support.AddSource`): an asset that several sources found carries
-each of them, with the time each last saw it. Findings handed to
+again (`support.CreateAsset`, or `support.AddSource` for an asset it
+already holds): an asset that several sources found carries each of
+them, with the time each last saw it. Findings handed to
 `support.ProcessAssetsWithSource` tag the asset they lead to as well as
 the relation, so a plugin that reports through findings needs no call of
 its own. Code that only reads must not create an asset to look it up
 (`org.storedFQDN`): nothing found it there, so it would carry no source.
 
 `support.CreateAsset(ctx, sess, asset, src)` stores an asset with its
-source in one call, and is the call to use in new code. With a repository
-that has `repository.AssetPropertyWriter` (PostgreSQL and SQLite), the
-source is written while the asset is read back, so the plugin waits about
-as long as for the asset alone and not for two writes one after the other.
-An asset the session stored with the same source a moment ago takes the
-two-step path, where the source is found written and nothing is written
-again. The DNS handlers use it for the addresses and names their answers
-give; the other places still create and then tag, and are to be moved to
-it, with a check that plugins store assets no other way.
+source in one call, and is the only way plugin code stores an asset. With
+a repository that has `repository.AssetPropertyWriter` (PostgreSQL and
+SQLite), the source is written while the asset is read back, so the
+plugin waits about as long as for the asset alone and not for two writes
+one after the other. An asset the session stored with the same source a
+moment ago takes the two-step path, where the source is found written and
+nothing is written again. Helpers that create an asset for their caller
+take the caller's source and pass it on (`support.CreateServiceAsset`,
+`support.CreateCertificateChain`, `org.CreateOrgAsset`).
+`TestPluginsStoreAssetsWithTheirSource` in `engine/plugins/support` reads
+every plugin source file and fails on a call to the repository's
+`CreateAsset` anywhere but in the helper itself.
 
 Until December 2026 about a third of the places that create an asset
 tagged only the relation that led to it (DNS record targets, names read

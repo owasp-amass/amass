@@ -134,16 +134,14 @@ func createIDClaim(sess et.Session, orgent *dbt.Entity, idType, value string, sr
 	ctx, cancel := context.WithTimeout(sess.Ctx(), 30*time.Second)
 	defer cancel()
 
-	ident, err := sess.DB().CreateAsset(ctx, &oamgen.Identifier{
+	ident, err := support.CreateAsset(ctx, sess, &oamgen.Identifier{
 		UniqueID: idType + ":" + value,
 		ID:       value,
 		Type:     idType,
-	})
+	}, src)
 	if err != nil || ident == nil {
 		return nil, err
 	}
-
-	support.AddSource(ctx, sess, ident, src)
 
 	if _, err := support.Relate(ctx, sess, orgent, &oamgen.SimpleRelation{Name: "id"}, ident, src); err != nil {
 		return nil, err

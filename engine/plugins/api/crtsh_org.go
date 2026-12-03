@@ -262,24 +262,22 @@ func (c *crtshOrg) store(e *et.Event, orgent *dbt.Entity, certs []crtOrgEntry) i
 			break
 		}
 
-		certent, err := e.Session.DB().CreateAsset(ctx, ce.certificate())
+		certent, err := support.CreateAsset(ctx, e.Session, ce.certificate(), c.source)
 		if err != nil || certent == nil {
 			support.WriteFailed(e.Session, "asset", err)
 			continue
 		}
 		stored++
-		support.AddSource(ctx, e.Session, certent, c.source)
 
-		crent, err := e.Session.DB().CreateAsset(ctx,
-			&oamcontact.ContactRecord{DiscoveredAt: "crt.sh O= " + ce.SerialNumber})
+		crent, err := support.CreateAsset(ctx, e.Session,
+			&oamcontact.ContactRecord{DiscoveredAt: "crt.sh O= " + ce.SerialNumber}, c.source)
 		if err == nil && crent != nil {
-			support.AddSource(ctx, e.Session, crent, c.source)
 			c.link(ctx, e, certent, crent, "subject_contact")
 			c.link(ctx, e, crent, orgent, "organization")
 		}
 
-		if fqdn, err := e.Session.DB().CreateAsset(ctx, &oamdns.FQDN{Name: ce.CommonName}); err == nil && fqdn != nil {
-			support.AddSource(ctx, e.Session, fqdn, c.source)
+		if fqdn, err := support.CreateAsset(ctx, e.Session, &oamdns.FQDN{Name: ce.CommonName},
+			c.source); err == nil && fqdn != nil {
 			c.link(ctx, e, certent, fqdn, "common_name")
 		}
 	}

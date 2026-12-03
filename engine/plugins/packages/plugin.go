@@ -197,20 +197,17 @@ func (p *packagesPlugin) store(e *et.Event, apex string, k pkg, tie int, attribu
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), time.Minute)
 	defer cancel()
 	sess := e.Session
-	db := sess.DB()
 
-	prod, err := db.CreateAsset(ctx, &platform.Product{ID: k.purl, Name: k.title,
-		Type: p.catalog.ProductType, Category: k.registry})
+	prod, err := support.CreateAsset(ctx, sess, &platform.Product{ID: k.purl, Name: k.title,
+		Type: p.catalog.ProductType, Category: k.registry}, p.source)
 	if err != nil || prod == nil {
 		return
 	}
-	support.AddSource(ctx, sess, prod, p.source)
 	if k.namespace != "" {
 		p.storeNamespace(ctx, sess, prod, k, tie, attributed)
 	}
-	if id, err := db.CreateAsset(ctx, &general.Identifier{UniqueID: general.PackageURL + ":" + k.purl,
-		ID: k.purl, Type: general.PackageURL}); err == nil && id != nil {
-		support.AddSource(ctx, sess, id, p.source)
+	if id, err := support.CreateAsset(ctx, sess, &general.Identifier{UniqueID: general.PackageURL + ":" + k.purl,
+		ID: k.purl, Type: general.PackageURL}, p.source); err == nil && id != nil {
 		support.Link(ctx, sess, prod, "id", id, p.source)
 	}
 
@@ -224,11 +221,10 @@ func (p *packagesPlugin) store(e *et.Event, apex string, k pkg, tie int, attribu
 		if ou == nil {
 			continue
 		}
-		ent, err := db.CreateAsset(ctx, ou)
+		ent, err := support.CreateAsset(ctx, sess, ou, p.source)
 		if err != nil || ent == nil {
 			continue
 		}
-		support.AddSource(ctx, sess, ent, p.source)
 		edge := support.Link(ctx, sess, prod, "website", ent, p.source)
 		if edge == nil {
 			continue
@@ -248,18 +244,16 @@ func (p *packagesPlugin) store(e *et.Event, apex string, k pkg, tie int, attribu
 // ContactRecord --id--> Identifier).
 func (p *packagesPlugin) storeNamespace(ctx context.Context, sess et.Session, prod *dbt.Entity, k pkg, tie int,
 	attributed bool) {
-	db := sess.DB()
-	acct, err := db.CreateAsset(ctx, &account.Account{ID: k.registry + ":" + k.namespace,
-		Type: account.PackageNamespace, Username: k.namespace})
+	acct, err := support.CreateAsset(ctx, sess, &account.Account{ID: k.registry + ":" + k.namespace,
+		Type: account.PackageNamespace, Username: k.namespace}, p.source)
 	if err != nil || acct == nil {
 		return
 	}
-	support.AddSource(ctx, sess, acct, p.source)
 	support.Link(ctx, sess, acct, "package", prod, p.source)
 	support.AddProperty(ctx, sess, acct, "verified_confidence", strconv.Itoa(tie))
 	if k.domain != "" && attributed {
-		if dom, err := db.CreateAsset(ctx, &oamdns.FQDN{Name: k.domain}); err == nil && dom != nil {
-			support.AddSource(ctx, sess, dom, p.source)
+		if dom, err := support.CreateAsset(ctx, sess, &oamdns.FQDN{Name: k.domain},
+			p.source); err == nil && dom != nil {
 			support.Link(ctx, sess, acct, "namespace_domain", dom, p.source)
 		}
 	}

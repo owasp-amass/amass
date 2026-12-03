@@ -40,16 +40,15 @@ func StoreFingerprint(e *et.Event, entity *dbt.Entity, src *et.Source, idType, v
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 15*time.Second)
 	defer cancel()
 
-	ident, err := e.Session.DB().CreateAsset(ctx, &oamgen.Identifier{
+	ident, err := CreateAsset(ctx, e.Session, &oamgen.Identifier{
 		UniqueID: idType + ":" + value,
 		ID:       value,
 		Type:     idType,
-	})
+	}, src)
 	if err != nil || ident == nil {
 		WriteFailed(e.Session, "asset", err)
 		return false
 	}
-	AddSource(ctx, e.Session, ident, src)
 
 	if _, err := Relate(ctx, e.Session, entity, &oamgen.SimpleRelation{Name: "fingerprint"}, ident, src); err != nil {
 		return false

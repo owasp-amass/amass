@@ -34,23 +34,23 @@ func TestCreateServiceAssetReusesTheStoredService(t *testing.T) {
 	addr := sess.Asset(t, &oamnet.IPAddress{Address: netip.MustParseAddr("192.0.2.10"), Type: "IPv4"})
 	sess.Edge(t, name, &oamdns.BasicDNSRelation{Name: "dns_record", Header: oamdns.RRHeader{RRType: 1, Class: 1}}, addr)
 
-	first, err := support.CreateServiceAsset(sess, addr, port(443), web("svc-1", "nginx/1.24.0"), nil)
+	first, err := support.CreateServiceAsset(sess, addr, port(443), web("svc-1", "nginx/1.24.0"), nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	again, err := support.CreateServiceAsset(sess, name, port(443), web("svc-2", "nginx/1.24.0"), nil)
+	again, err := support.CreateServiceAsset(sess, name, port(443), web("svc-2", "nginx/1.24.0"), nil, nil)
 	if err != nil || again.ID != first.ID {
 		t.Fatalf("the same service through the name's address was stored anew: %v, %v", again, err)
 	}
 
-	other, err := support.CreateServiceAsset(sess, name, port(443), web("svc-3", "Apache/2.4.58"), nil)
+	other, err := support.CreateServiceAsset(sess, name, port(443), web("svc-3", "Apache/2.4.58"), nil, nil)
 	if err != nil || other.ID == first.ID {
 		t.Fatalf("a different server matched the stored service: %v, %v", other, err)
 	}
 
 	// Another port is another service.
-	if p, err := support.CreateServiceAsset(sess, addr, port(8443), web("svc-4", "nginx/1.24.0"), nil); err != nil ||
+	if p, err := support.CreateServiceAsset(sess, addr, port(8443), web("svc-4", "nginx/1.24.0"), nil, nil); err != nil ||
 		p.ID == first.ID {
 		t.Fatalf("a service on another port matched: %v, %v", p, err)
 	}
@@ -66,20 +66,20 @@ func TestCreateServiceAssetComparesCertificates(t *testing.T) {
 		NotBefore:        "2026-01-01T00:00:00Z", NotAfter: "2027-01-01T00:00:00Z"}
 	certEnt := sess.Asset(t, cert)
 
-	first, err := support.CreateServiceAsset(sess, addr, port(443), web("svc-1", "nginx"), cert)
+	first, err := support.CreateServiceAsset(sess, addr, port(443), web("svc-1", "nginx"), cert, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	sess.Edge(t, first, &oamgen.SimpleRelation{Name: "certificate"}, certEnt)
 
-	same, err := support.CreateServiceAsset(sess, addr, port(443), web("svc-2", "nginx"), cert)
+	same, err := support.CreateServiceAsset(sess, addr, port(443), web("svc-2", "nginx"), cert, nil)
 	if err != nil || same.ID != first.ID {
 		t.Fatalf("the same certificate did not match: %v, %v", same, err)
 	}
 
 	other := *cert
 	other.SerialNumber = "02"
-	diff, err := support.CreateServiceAsset(sess, addr, port(443), web("svc-3", "nginx"), &other)
+	diff, err := support.CreateServiceAsset(sess, addr, port(443), web("svc-3", "nginx"), &other, nil)
 	if err != nil || diff.ID == first.ID {
 		t.Fatalf("another certificate matched: %v, %v", diff, err)
 	}
@@ -87,7 +87,7 @@ func TestCreateServiceAssetComparesCertificates(t *testing.T) {
 	// the same serial number from another issuer is another certificate
 	issuer := *cert
 	issuer.IssuerCommonName = "Other CA"
-	diff, err = support.CreateServiceAsset(sess, addr, port(443), web("svc-4", "nginx"), &issuer)
+	diff, err = support.CreateServiceAsset(sess, addr, port(443), web("svc-4", "nginx"), &issuer, nil)
 	if err != nil || diff.ID == first.ID {
 		t.Fatalf("another issuer's certificate with the same serial matched: %v, %v", diff, err)
 	}
@@ -117,13 +117,13 @@ func TestCreateServiceAssetWithEmptyHeaderValues(t *testing.T) {
 
 	stored := web("svc-1", "nginx")
 	stored.Attributes["X-Powered-By"] = []string{}
-	if _, err := support.CreateServiceAsset(sess, addr, port(80), stored, nil); err != nil {
+	if _, err := support.CreateServiceAsset(sess, addr, port(80), stored, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 
 	next := web("svc-2", "nginx")
 	next.Attributes["X-Powered-By"] = []string{"PHP/8.3.0"}
-	if _, err := support.CreateServiceAsset(sess, addr, port(80), next, nil); err != nil {
+	if _, err := support.CreateServiceAsset(sess, addr, port(80), next, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 }

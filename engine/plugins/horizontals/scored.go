@@ -364,11 +364,10 @@ func (h *horizPlugin) admitCandidate(ctx context.Context, sess et.Session, domai
 		if name == "" {
 			return false, "the candidate has no name"
 		}
-		fq, err := sess.DB().CreateAsset(ctx, &oamdns.FQDN{Name: name})
+		fq, err := support.CreateAsset(ctx, sess, &oamdns.FQDN{Name: name}, h.source)
 		if err != nil || fq == nil {
 			return false, "the domain name could not be stored"
 		}
-		support.AddSource(ctx, sess, fq, h.source)
 		ent = fq
 	}
 	return h.widenWhy(sess, ent, conf, ev...)

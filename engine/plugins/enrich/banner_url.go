@@ -150,9 +150,8 @@ func (bu *bannerURLs) store(e *et.Event, urls []*oamurl.URL) []*dbt.Entity {
 	defer cancel()
 
 	for _, u := range urls {
-		if a, err := e.Session.DB().CreateAsset(ctx, u); err == nil && a != nil {
+		if a, err := support.CreateAsset(ctx, e.Session, u, bu.source); err == nil && a != nil {
 			assets = append(assets, a)
-			support.AddSource(ctx, e.Session, a, bu.source)
 		}
 	}
 

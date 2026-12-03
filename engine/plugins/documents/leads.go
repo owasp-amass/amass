@@ -393,11 +393,10 @@ func (d *documents) linkAsset(e *et.Event, fent *dbt.Entity, a oam.Asset) *dbt.E
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 10*time.Second)
 	defer cancel()
 
-	ent, err := e.Session.DB().CreateAsset(ctx, a)
+	ent, err := support.CreateAsset(ctx, e.Session, a, d.source)
 	if err != nil || ent == nil {
 		return nil
 	}
-	support.AddSource(ctx, e.Session, ent, d.source)
 	d.contains(e, fent, ent)
 	return ent
 }

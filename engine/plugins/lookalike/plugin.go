@@ -124,13 +124,10 @@ func (l *lookalikes) store(e *et.Event, name string) bool {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 10*time.Second)
 	defer cancel()
 
-	db := e.Session.DB()
-	ent, err := db.CreateAsset(ctx, &oamdns.FQDN{Name: name})
+	ent, err := support.CreateAsset(ctx, e.Session, &oamdns.FQDN{Name: name}, l.source)
 	if err != nil || ent == nil {
 		return false
 	}
-
-	support.AddSource(ctx, e.Session, ent, l.source)
 
 	for _, rr := range append(ns, mx...) {
 		var target string
@@ -151,11 +148,10 @@ func (l *lookalikes) store(e *et.Event, name string) bool {
 			continue // a null MX (RFC 7505) names no host
 		}
 
-		to, err := db.CreateAsset(ctx, &oamdns.FQDN{Name: target})
+		to, err := support.CreateAsset(ctx, e.Session, &oamdns.FQDN{Name: target}, l.source)
 		if err != nil || to == nil {
 			continue
 		}
-		support.AddSource(ctx, e.Session, to, l.source)
 		_, _ = support.Relate(ctx, e.Session, ent, rel, to, l.source)
 	}
 

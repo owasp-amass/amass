@@ -127,7 +127,8 @@ func (te *tlsexpand) store(e *et.Event, cert *x509.Certificate, asset *dbt.Entit
 	if m.IsMatch(string(oam.FQDN)) {
 		if common := t.SubjectCommonName; common != "" {
 			for _, name := range support.ScrapeSubdomainNames(strings.ToLower(strings.TrimSpace(common))) {
-				if a, err := e.Session.DB().CreateAsset(ctx, &oamdns.FQDN{Name: name}); err == nil && a != nil {
+				if a, err := support.CreateAsset(ctx, e.Session, &oamdns.FQDN{Name: name},
+					te.source); err == nil && a != nil {
 					findings = append(findings, &support.Finding{
 						From:     asset,
 						FromName: "TLSCertificate: " + t.SerialNumber,
@@ -140,7 +141,8 @@ func (te *tlsexpand) store(e *et.Event, cert *x509.Certificate, asset *dbt.Entit
 		}
 		for _, n := range cert.DNSNames {
 			for _, name := range support.ScrapeSubdomainNames(strings.ToLower(strings.TrimSpace(n))) {
-				if a, err := e.Session.DB().CreateAsset(ctx, &oamdns.FQDN{Name: name}); err == nil && a != nil {
+				if a, err := support.CreateAsset(ctx, e.Session, &oamdns.FQDN{Name: name},
+					te.source); err == nil && a != nil {
 					findings = append(findings, &support.Finding{
 						From:     asset,
 						FromName: "TLSCertificate: " + t.SerialNumber,
@@ -160,11 +162,11 @@ func (te *tlsexpand) store(e *et.Event, cert *x509.Certificate, asset *dbt.Entit
 				continue
 			}
 
-			if a, err := e.Session.DB().CreateAsset(ctx, &general.Identifier{
+			if a, err := support.CreateAsset(ctx, e.Session, &general.Identifier{
 				UniqueID: fmt.Sprintf("%s:%s", general.EmailAddress, email),
 				ID:       email,
 				Type:     general.EmailAddress,
-			}); err == nil && a != nil {
+			}, te.source); err == nil && a != nil {
 				findings = append(findings, &support.Finding{
 					From:     asset,
 					FromName: "TLSCertificate: " + t.SerialNumber,
@@ -186,7 +188,7 @@ func (te *tlsexpand) store(e *et.Event, cert *x509.Certificate, asset *dbt.Entit
 				oamip.Type = "IPv6"
 			}
 
-			if a, err := e.Session.DB().CreateAsset(ctx, oamip); err == nil && a != nil {
+			if a, err := support.CreateAsset(ctx, e.Session, oamip, te.source); err == nil && a != nil {
 				findings = append(findings, &support.Finding{
 					From:     asset,
 					FromName: "TLSCertificate: " + t.SerialNumber,
@@ -201,7 +203,7 @@ func (te *tlsexpand) store(e *et.Event, cert *x509.Certificate, asset *dbt.Entit
 	if m.IsMatch(string(oam.URL)) {
 		for _, u := range cert.URIs {
 			if oamurl := support.RawURLToOAM(u.String()); oamurl != nil {
-				if a, err := e.Session.DB().CreateAsset(ctx, oamurl); err == nil && a != nil {
+				if a, err := support.CreateAsset(ctx, e.Session, oamurl, te.source); err == nil && a != nil {
 					findings = append(findings, &support.Finding{
 						From:     asset,
 						FromName: "TLSCertificate: " + t.SerialNumber,
@@ -214,7 +216,7 @@ func (te *tlsexpand) store(e *et.Event, cert *x509.Certificate, asset *dbt.Entit
 		}
 		for _, u := range cert.IssuingCertificateURL {
 			if oamurl := support.RawURLToOAM(u); oamurl != nil {
-				if a, err := e.Session.DB().CreateAsset(ctx, oamurl); err == nil && a != nil {
+				if a, err := support.CreateAsset(ctx, e.Session, oamurl, te.source); err == nil && a != nil {
 					findings = append(findings, &support.Finding{
 						From:     asset,
 						FromName: "TLSCertificate: " + t.SerialNumber,
@@ -227,7 +229,7 @@ func (te *tlsexpand) store(e *et.Event, cert *x509.Certificate, asset *dbt.Entit
 		}
 		for _, u := range cert.OCSPServer {
 			if oamurl := support.RawURLToOAM(u); oamurl != nil {
-				if a, err := e.Session.DB().CreateAsset(ctx, oamurl); err == nil && a != nil {
+				if a, err := support.CreateAsset(ctx, e.Session, oamurl, te.source); err == nil && a != nil {
 					findings = append(findings, &support.Finding{
 						From:     asset,
 						FromName: "TLSCertificate: " + t.SerialNumber,
@@ -279,11 +281,10 @@ func (te *tlsexpand) storeContact(e *et.Event, c *tlsContact, asset *dbt.Entity,
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), time.Minute)
 	defer cancel()
 
-	cr, err := e.Session.DB().CreateAsset(ctx, &contact.ContactRecord{DiscoveredAt: c.DiscoveredAt})
+	cr, err := support.CreateAsset(ctx, e.Session, &contact.ContactRecord{DiscoveredAt: c.DiscoveredAt}, src)
 	if err != nil || cr == nil {
 		return
 	}
-	support.AddSource(ctx, e.Session, cr, src)
 
 	var info support.Contact
 	if foundaddr {

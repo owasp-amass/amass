@@ -180,11 +180,10 @@ func (p *plugin) record(e *et.Event, match cloudranges.Match) error {
 	if match.Prefix.Addr().Is6() {
 		nbType = "IPv6"
 	}
-	nbEnt, err := e.Session.DB().CreateAsset(ctx, &oamnet.Netblock{Type: nbType, CIDR: match.Prefix})
+	nbEnt, err := support.CreateAsset(ctx, e.Session, &oamnet.Netblock{Type: nbType, CIDR: match.Prefix}, p.source)
 	if err != nil || nbEnt == nil {
 		return fmt.Errorf("failed to create the provider netblock %s: %w", match.Prefix, err)
 	}
-	support.AddSource(ctx, e.Session, nbEnt, p.source)
 
 	// The published prefix contains the matched address.
 	_, _ = support.Relate(ctx, e.Session, nbEnt, &oamgen.SimpleRelation{Name: "contains"}, e.Entity, p.source)

@@ -233,10 +233,8 @@ func sweepCallback(e *et.Event, ip *oamnet.IPAddress, src *et.Source) {
 		return
 	}
 
-	entity, err := e.Session.DB().CreateAsset(ctx, ip)
+	entity, err := support.CreateAsset(ctx, e.Session, ip, src)
 	if err == nil && entity != nil {
-		support.AddSource(ctx, e.Session, entity, src)
-
 		_ = e.Dispatcher.DispatchEvent(&et.Event{
 			Name:    ip.Address.String(),
 			Entity:  entity,

@@ -128,12 +128,11 @@ func (a *addresses) linkSeed(e *et.Event, seedent, orgent *dbt.Entity, rec *LEIR
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
 	defer cancel()
 
-	cr, err := e.Session.DB().CreateAsset(ctx,
-		&contact.ContactRecord{DiscoveredAt: "https://api.gleif.org/api/v1/lei-records/" + rec.ID})
+	cr, err := support.CreateAsset(ctx, e.Session,
+		&contact.ContactRecord{DiscoveredAt: "https://api.gleif.org/api/v1/lei-records/" + rec.ID}, a.plugin.source)
 	if err != nil || cr == nil {
 		return
 	}
-	support.AddSource(ctx, e.Session, cr, a.plugin.source)
 
 	_, _ = support.Relate(ctx, e.Session, cr,
 		&oamgen.SimpleRelation{Name: "organization"}, orgent, a.plugin.source)

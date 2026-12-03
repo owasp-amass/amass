@@ -175,9 +175,8 @@ func (r *fqdnLookup) store(e *et.Event, resp string, fent *dbt.Entity, src *et.S
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
 	defer cancel()
 
-	autasset, err := e.Session.DB().CreateAsset(ctx, dr)
+	autasset, err := support.CreateAsset(ctx, e.Session, dr, src)
 	if err == nil && autasset != nil {
-		support.AddSource(ctx, e.Session, autasset, src)
 		if _, err := support.Relate(ctx, e.Session, fent, &general.SimpleRelation{Name: "registration"}, autasset, src); err == nil {
 			msg := fmt.Sprintf("successfully acquired the WHOIS record for %s", fqdn.Name)
 			e.Session.Log().Info(msg, slog.Group("plugin", "name", r.plugin.name, "handler", r.name))

@@ -93,7 +93,8 @@ func (ee *emailexpand) store(e *et.Event, asset *dbt.Entity) []*support.Finding 
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 10*time.Second)
 	defer cancel()
 
-	if cr, err := e.Session.DB().CreateAsset(ctx, &contact.ContactRecord{DiscoveredAt: domain}); err == nil && cr != nil {
+	if cr, err := support.CreateAsset(ctx, e.Session, &contact.ContactRecord{DiscoveredAt: domain},
+		ee.source); err == nil && cr != nil {
 		findings = append(findings, &support.Finding{
 			From:     asset,
 			FromName: "Identifier: " + asset.Asset.Key(),
@@ -102,7 +103,8 @@ func (ee *emailexpand) store(e *et.Event, asset *dbt.Entity) []*support.Finding 
 			Rel:      &general.SimpleRelation{Name: "registration_agency"},
 		})
 
-		if a, err := e.Session.DB().CreateAsset(ctx, &oamdns.FQDN{Name: domain}); err == nil && a != nil {
+		if a, err := support.CreateAsset(ctx, e.Session, &oamdns.FQDN{Name: domain},
+			ee.source); err == nil && a != nil {
 			findings = append(findings, &support.Finding{
 				From:     cr,
 				FromName: "ContactRecord: " + cr.Asset.Key(),

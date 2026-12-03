@@ -168,9 +168,8 @@ func (n *netNames) store(e *et.Event, s searchNet, pattern string) int {
 			continue
 		}
 		ctx, cancel := context.WithTimeout(e.Session.Ctx(), time.Minute)
-		block, err := e.Session.DB().CreateAsset(ctx, &network.Netblock{CIDR: prefix, Type: kind})
+		block, err := support.CreateAsset(ctx, e.Session, &network.Netblock{CIDR: prefix, Type: kind}, n.plugin.source)
 		if err == nil && block != nil {
-			support.AddSource(ctx, e.Session, block, n.plugin.source)
 			if rec := n.plugin.netblock.store(e, ipnet, block); rec != nil {
 				support.AddProperty(ctx, e.Session, rec, semantics.NetNameSearchProperty, pattern)
 				stored++

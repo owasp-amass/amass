@@ -241,17 +241,15 @@ func subjectDetails(cert *x509.Certificate) markDetails {
 func (b *bimiPlugin) store(e *et.Event, cert *x509.Certificate, rec bimiRecord) {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
 	defer cancel()
-	db := e.Session.DB()
 
 	c := support.X509ToOAMTLSCertificate(cert)
 	if c == nil {
 		return
 	}
-	certEnt, err := db.CreateAsset(ctx, c)
+	certEnt, err := support.CreateAsset(ctx, e.Session, c, b.source)
 	if err != nil || certEnt == nil {
 		return
 	}
-	support.AddSource(ctx, e.Session, certEnt, b.source)
 
 	cr := support.LinkContactRecord(ctx, e.Session, certEnt, "subject_contact",
 		support.X509ContactKey(cert, "Subject"), b.source)

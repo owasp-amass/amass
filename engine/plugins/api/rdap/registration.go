@@ -87,12 +87,10 @@ func (rd *rdapPlugin) storeRecord(e *et.Event, registered *dbt.Entity, rec oam.A
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
 	defer cancel()
 
-	record, err := e.Session.DB().CreateAsset(ctx, rec)
+	record, err := support.CreateAsset(ctx, e.Session, rec, rd.source)
 	if err != nil || record == nil {
 		return nil
 	}
-
-	support.AddSource(ctx, e.Session, record, rd.source)
 
 	_, _ = support.Relate(ctx, e.Session, registered, &general.SimpleRelation{Name: "registration"}, record, rd.source)
 	return record

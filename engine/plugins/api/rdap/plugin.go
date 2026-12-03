@@ -281,11 +281,10 @@ func (rd *rdapPlugin) storeEntity(e *et.Event, level int, entity *rdap.Entity, a
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 10*time.Minute)
 	defer cancel()
 
-	cr, err := e.Session.DB().CreateAsset(ctx, &contact.ContactRecord{DiscoveredAt: discoveredAt})
+	cr, err := support.CreateAsset(ctx, e.Session, &contact.ContactRecord{DiscoveredAt: discoveredAt}, src)
 	if err != nil || cr == nil {
 		return
 	}
-	support.AddSource(ctx, e.Session, cr, src)
 
 	v := entity.VCard
 	var info support.Contact

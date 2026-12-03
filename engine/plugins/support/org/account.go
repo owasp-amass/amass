@@ -37,20 +37,19 @@ func OrgCheckingAccount(sess et.Session, orgent *dbt.Entity, src *et.Source) *db
 	var accountent *dbt.Entity
 	if accts := checkingAccounts(ctx, sess, orgent, time.Time{}, nil); len(accts) > 0 {
 		accountent = accts[0]
+		support.AddSource(ctx, sess, accountent, src)
 	} else {
-		ent, err := sess.DB().CreateAsset(ctx, &oamacct.Account{
+		ent, err := support.CreateAsset(ctx, sess, &oamacct.Account{
 			ID:     "org-account:" + o.Name,
 			Type:   oamacct.Checking,
 			Number: "default",
 			Active: o.Active,
-		})
+		}, src)
 		if err != nil || ent == nil {
 			return nil
 		}
 		accountent = ent
 	}
-
-	support.AddSource(ctx, sess, accountent, src)
 
 	if _, err := support.Relate(ctx, sess, orgent, &oamgen.SimpleRelation{Name: "account"}, accountent, src); err != nil {
 		return nil
@@ -98,19 +97,18 @@ func StoreReceivedTransfer(e *et.Event, orgent *dbt.Entity, t ReceivedTransfer, 
 	if currency == "" {
 		currency = "USD"
 	}
-	fundent, err := e.Session.DB().CreateAsset(ctx, &oamfin.FundsTransfer{
+	fundent, err := support.CreateAsset(ctx, e.Session, &oamfin.FundsTransfer{
 		ID:              t.ID,
 		Amount:          t.Amount,
 		Currency:        currency,
 		ReferenceNumber: t.Reference,
 		ExchangeDate:    support.TransferDate(t.Date),
-	})
+	}, src)
 	if err != nil || fundent == nil {
 		e.Session.Log().Error(fmt.Sprintf("failed to store the funds transfer %s: %v", t.ID, err),
 			slog.Group("plugin", "name", src.Name))
 		return nil
 	}
-	support.AddSource(ctx, e.Session, fundent, src)
 
 	if _, err := support.Relate(ctx, e.Session, fundent,
 		&oamgen.SimpleRelation{Name: "recipient"}, orgacc, src); err != nil {

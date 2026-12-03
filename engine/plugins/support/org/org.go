@@ -79,7 +79,7 @@ func createOrgAssetLocked(sess et.Session, obj *dbt.Entity, rel oam.Relation, o 
 
 		var err error
 		o.ID = genStableOrgID(o)
-		orgent, err = sess.DB().CreateAsset(ctx, o)
+		orgent, err = support.CreateAsset(ctx, sess, o, src)
 		if err != nil || orgent == nil {
 			return nil, errors.New("failed to create the Organization asset")
 		}

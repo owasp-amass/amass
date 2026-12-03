@@ -91,10 +91,7 @@ func (d *dnsSubs) queryPolicies(e *et.Event, apex *dbt.Entity, subdomain string)
 		}
 
 		ctx, cancel := context.WithTimeout(e.Session.Ctx(), 5*time.Second)
-		fqdn, err := e.Session.DB().CreateAsset(ctx, &oamdns.FQDN{Name: a.name})
-		if err == nil && fqdn != nil {
-			support.AddSource(ctx, e.Session, fqdn, d.plugin.txt.source)
-		}
+		fqdn, err := support.CreateAsset(ctx, e.Session, &oamdns.FQDN{Name: a.name}, d.plugin.txt.source)
 		cancel()
 		if err != nil || fqdn == nil {
 			continue

@@ -207,7 +207,7 @@ func (hp *httpProbing) store(e *et.Event, resp *amasshttp.Response, entity *dbt.
 		Protocol:   "TCP",
 	}
 
-	s, err := support.CreateServiceAsset(e.Session, entity, portrel, serv, c)
+	s, err := support.CreateServiceAsset(e.Session, entity, portrel, serv, c, hp.source)
 	if err != nil {
 		return findings
 	}
@@ -266,5 +266,5 @@ func (hp *httpProbing) createCertificates(sess et.Session, resp *amasshttp.Respo
 		return nil, nil, nil
 	}
 
-	return support.CreateCertificateChain(sess, resp.TLS.PeerCertificates)
+	return support.CreateCertificateChain(sess, resp.TLS.PeerCertificates, hp.source)
 }

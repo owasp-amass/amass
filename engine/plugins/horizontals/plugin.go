@@ -228,9 +228,8 @@ func (h *horizPlugin) submitIPAddress(e *et.Event, asset *oamnet.IPAddress, src 
 		return
 	}
 
-	addr, err := e.Session.DB().CreateAsset(ctx, asset)
+	addr, err := support.CreateAsset(ctx, e.Session, asset, src)
 	if err == nil && addr != nil {
-		support.AddSource(ctx, e.Session, addr, src)
 		_ = e.Dispatcher.DispatchEvent(&et.Event{
 			Name:    addr.Asset.Key(),
 			Entity:  addr,

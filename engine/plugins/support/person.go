@@ -47,13 +47,10 @@ func createPersonAssetLocked(sess et.Session, obj *dbt.Entity, rel oam.Relation,
 	ctx, cancel := context.WithTimeout(sess.Ctx(), 10*time.Second)
 	defer cancel()
 
-	personent, err := sess.DB().CreateAsset(ctx, p)
+	personent, err := CreateAsset(ctx, sess, p, src)
 	if err != nil || personent == nil {
 		return nil, errors.New("failed to create the Person asset")
 	}
-
-	// record this caller as a source of the Person
-	AddSource(ctx, sess, personent, src)
 
 	if obj != nil && rel != nil && obj.ID != personent.ID {
 		if _, err := Relate(ctx, sess, obj, rel, personent, src); err != nil {

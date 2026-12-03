@@ -58,8 +58,7 @@ func (u *usernames) store(e *et.Event, f support.Footprint, s seed, h hit) {
 		support.Link(ctx, e.Session, s.owner, "account", acct, u.source)
 	}
 	if site := support.RawURLToOAM(h.website); site != nil {
-		if ent, err := e.Session.DB().CreateAsset(ctx, site); err == nil && ent != nil {
-			support.AddSource(ctx, e.Session, ent, src)
+		if ent, err := support.CreateAsset(ctx, e.Session, site, src); err == nil && ent != nil {
 			support.Link(ctx, e.Session, acct, "website", ent, src)
 			_ = e.Dispatcher.DispatchEvent(&et.Event{Name: site.Raw, Entity: ent, Session: e.Session})
 		}
@@ -93,11 +92,10 @@ func (u *usernames) siteLinks(ctx context.Context, sess et.Session, acct *dbt.En
 		if site == nil {
 			continue
 		}
-		ent, err := sess.DB().CreateAsset(ctx, site)
+		ent, err := support.CreateAsset(ctx, sess, site, src)
 		if err != nil || ent == nil {
 			continue
 		}
-		support.AddSource(ctx, sess, ent, src)
 		support.Link(ctx, sess, acct, "website", ent, src)
 		if n++; n == maxLinked {
 			return
@@ -144,15 +142,13 @@ func (u *usernames) linked(ctx context.Context, e *et.Event, s seed, from *dbt.E
 // account creates a platform's Account for a handle, with its profile page.
 func (u *usernames) account(ctx context.Context, e *et.Event, id, handle, kind, profile string,
 	src *et.Source) *dbt.Entity {
-	ent, err := e.Session.DB().CreateAsset(ctx, &account.Account{ID: id, Type: kind, Username: handle})
+	ent, err := support.CreateAsset(ctx, e.Session, &account.Account{ID: id, Type: kind, Username: handle}, src)
 	if err != nil || ent == nil {
 		return nil
 	}
-	support.AddSource(ctx, e.Session, ent, src)
 
 	if pu := support.RawURLToOAM(profile); pu != nil {
-		if pent, err := e.Session.DB().CreateAsset(ctx, pu); err == nil && pent != nil {
-			support.AddSource(ctx, e.Session, pent, src)
+		if pent, err := support.CreateAsset(ctx, e.Session, pu, src); err == nil && pent != nil {
 			support.Link(ctx, e.Session, ent, "profile_page", pent, src)
 		}
 	}

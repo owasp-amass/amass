@@ -188,7 +188,6 @@ func (p *securityTxt) store(e *et.Event, apex *dbt.Entity, raw string, file *Sec
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
 	defer cancel()
 	sess := e.Session
-	db := sess.DB()
 
 	urlEnt := support.StoreHostFile(ctx, sess, raw, apex.Asset.Key(), p.source)
 	if urlEnt == nil {
@@ -216,11 +215,10 @@ func (p *securityTxt) store(e *et.Event, apex *dbt.Entity, raw string, file *Sec
 			if ou == nil {
 				continue
 			}
-			a, err := db.CreateAsset(ctx, ou)
+			a, err := support.CreateAsset(ctx, sess, ou, p.source)
 			if err != nil || a == nil {
 				continue
 			}
-			support.AddSource(ctx, sess, a, p.source)
 			support.AddEdgeProperty(ctx, sess, support.Link(ctx, sess, cr, "url", a, p.source), PropField, field)
 		}
 	}

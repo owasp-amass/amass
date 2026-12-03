@@ -157,7 +157,7 @@ func (p *identity) tenantOf(e *et.Event, from *dbt.Entity, prov semantics.Identi
 	domain := from
 	if fqdn, ok := from.Asset.(*oamdns.FQDN); ok {
 		if apex, err := publicsuffix.EffectiveTLDPlusOne(fqdn.Name); err == nil && apex != fqdn.Name {
-			if domain, err = e.Session.DB().CreateAsset(ctx, &oamdns.FQDN{Name: apex}); err != nil {
+			if domain, err = support.CreateAsset(ctx, e.Session, &oamdns.FQDN{Name: apex}, p.source); err != nil {
 				return
 			}
 		}

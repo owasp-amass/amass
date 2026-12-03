@@ -27,12 +27,11 @@ func LinkAsset(ctx context.Context, sess et.Session, from *dbt.Entity, label str
 	if from == nil || asset == nil {
 		return nil
 	}
-	ent, err := sess.DB().CreateAsset(ctx, asset)
+	ent, err := CreateAsset(ctx, sess, asset, src)
 	if err != nil || ent == nil {
 		WriteFailed(sess, "asset", err)
 		return nil
 	}
-	AddSource(ctx, sess, ent, src)
 	Link(ctx, sess, from, label, ent, src)
 	return ent
 }

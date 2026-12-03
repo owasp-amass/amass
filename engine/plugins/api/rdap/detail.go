@@ -149,7 +149,7 @@ func (r *recordDetail) store(e *et.Event, resp *response, record *dbt.Entity, m 
 	defer cancel()
 
 	if u := r.plugin.getJSONLink(resp.links); u != nil && m.IsMatch(string(oam.URL)) {
-		if a, err := e.Session.DB().CreateAsset(ctx, u); err == nil && a != nil {
+		if a, err := support.CreateAsset(ctx, e.Session, u, r.plugin.source); err == nil && a != nil {
 			findings = append(findings, &support.Finding{
 				From: record, FromName: from, To: a, ToName: u.Raw,
 				Rel: &general.SimpleRelation{Name: "rdap_url"},
@@ -159,9 +159,10 @@ func (r *recordDetail) store(e *et.Event, resp *response, record *dbt.Entity, m 
 
 	if m.IsMatch(string(oam.FQDN)) {
 		for _, ns := range resp.nameservers {
-			findings = append(findings, fqdnFinding(ctx, e, record, from, ns, "name_server")...)
+			findings = append(findings, fqdnFinding(ctx, e, record, from, ns, "name_server", r.plugin.source)...)
 		}
-		findings = append(findings, fqdnFinding(ctx, e, record, from, whoisServer(record), "whois_server")...)
+		findings = append(findings,
+			fqdnFinding(ctx, e, record, from, whoisServer(record), "whois_server", r.plugin.source)...)
 	}
 
 	// process the servers and the URL found above
@@ -174,9 +175,11 @@ func (r *recordDetail) store(e *et.Event, resp *response, record *dbt.Entity, m 
 	}
 }
 
-// fqdnFinding creates an in-scope FQDN and the finding for the edge from the
-// record to it, or nothing when the name is empty or out of scope.
-func fqdnFinding(ctx context.Context, e *et.Event, record *dbt.Entity, from, name, rel string) []*support.Finding {
+// fqdnFinding creates an in-scope FQDN, with src as its source, and the
+// finding for the edge from the record to it, or nothing when the name is
+// empty or out of scope.
+func fqdnFinding(ctx context.Context, e *et.Event, record *dbt.Entity, from, name, rel string,
+	src *et.Source) []*support.Finding {
 	name = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(name), "."))
 	if name == "" {
 		return nil
@@ -187,7 +190,7 @@ func fqdnFinding(ctx context.Context, e *et.Event, record *dbt.Entity, from, nam
 		return nil
 	}
 
-	a, err := e.Session.DB().CreateAsset(ctx, fqdn)
+	a, err := support.CreateAsset(ctx, e.Session, fqdn, src)
 	if err != nil || a == nil {
 		return nil
 	}

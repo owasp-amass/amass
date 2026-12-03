@@ -368,11 +368,10 @@ func (d *documents) store(e *et.Event, urlent *dbt.Entity, u *oamurl.URL, dt sem
 		Type: dt.MediaType,
 		Size: int64(len(data)),
 	}
-	fent, err := e.Session.DB().CreateAsset(ctx, file)
+	fent, err := support.CreateAsset(ctx, e.Session, file, d.source)
 	if err != nil || fent == nil {
 		return
 	}
-	support.AddSource(ctx, e.Session, fent, d.source)
 
 	_, _ = support.Relate(ctx, e.Session, urlent, &oamgen.SimpleRelation{Name: "file"}, fent, d.source)
 

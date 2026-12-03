@@ -106,13 +106,11 @@ func (g *gleif) addAddress(e *et.Event, orgent *dbt.Entity, rel oam.Relation, ad
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
 	defer cancel()
 
-	a, err := e.Session.DB().CreateAsset(ctx, loc)
+	a, err := support.CreateAsset(ctx, e.Session, loc, g.withConfidence(conf))
 	if err != nil || a == nil {
 		e.Session.Log().Error(err.Error(), slog.Group("plugin", "name", g.name, "handler", g.name))
 		return err
 	}
-
-	support.AddSource(ctx, e.Session, a, g.withConfidence(conf))
 
 	if _, err := support.Relate(ctx, e.Session, orgent, rel, a, g.withConfidence(conf)); err != nil {
 		e.Session.Log().Error(err.Error(), slog.Group("plugin", "name", g.name, "handler", g.name))
@@ -137,12 +135,10 @@ func (g *gleif) addIdentifiersToOrg(e *et.Event, orgent *dbt.Entity, idtype stri
 			Type:     idtype,
 		}
 
-		ident, err := e.Session.DB().CreateAsset(ctx, oamid)
+		ident, err := support.CreateAsset(ctx, e.Session, oamid, g.withConfidence(conf))
 		if err != nil || ident == nil {
 			return err
 		}
-
-		support.AddSource(ctx, e.Session, ident, g.withConfidence(conf))
 
 		if _, err := support.Relate(ctx, e.Session, orgent, oamgen.SimpleRelation{Name: "id"}, ident, g.withConfidence(conf)); err != nil {
 			return err

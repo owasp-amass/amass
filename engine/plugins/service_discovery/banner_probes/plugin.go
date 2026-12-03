@@ -145,13 +145,13 @@ func (bp *bannerProbing) probe(e *et.Event, entity *dbt.Entity, ip *network.IPAd
 	serv.OutputLen = len(line)
 	portrel := &oamgen.PortRelation{Name: "tcp_port_" + strconv.Itoa(port), PortNumber: port, Protocol: "TCP"}
 
-	leaf, leafCert, findings := support.CreateCertificateChain(e.Session, certs)
+	leaf, leafCert, findings := support.CreateCertificateChain(e.Session, certs, bp.source)
 	var cert *oamcert.TLSCertificate
 	if leaf != nil {
 		cert, _ = leaf.Asset.(*oamcert.TLSCertificate)
 	}
 
-	svc, err := support.CreateServiceAsset(e.Session, entity, portrel, serv, cert)
+	svc, err := support.CreateServiceAsset(e.Session, entity, portrel, serv, cert, bp.source)
 	if err != nil || svc == nil {
 		return findings
 	}

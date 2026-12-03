@@ -149,15 +149,14 @@ func (h *filings) storeEIN(e *et.Event, orgent *dbt.Entity, o *pubOrg) {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
 	defer cancel()
 
-	ident, err := e.Session.DB().CreateAsset(ctx, &general.Identifier{
+	ident, err := support.CreateAsset(ctx, e.Session, &general.Identifier{
 		UniqueID: fmt.Sprintf("%s:%s", EINIdentifier, strein),
 		ID:       strein,
 		Type:     EINIdentifier,
-	})
+	}, h.plugin.source)
 	if err != nil || ident == nil {
 		return
 	}
-	support.AddSource(ctx, e.Session, ident, h.plugin.source)
 	_, _ = support.Relate(ctx, e.Session, orgent,
 		&general.SimpleRelation{Name: "id"}, ident, h.plugin.source)
 }
@@ -170,13 +169,12 @@ func (h *filings) storeContact(e *et.Event, orgent *dbt.Entity, o *pubOrg) {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
 	defer cancel()
 
-	cr, err := e.Session.DB().CreateAsset(ctx, &contact.ContactRecord{
+	cr, err := support.CreateAsset(ctx, e.Session, &contact.ContactRecord{
 		DiscoveredAt: fmt.Sprintf("https://projects.propublica.org/nonprofits/organizations/%d", a.EIN),
-	})
+	}, h.plugin.source)
 	if err != nil || cr == nil {
 		return
 	}
-	support.AddSource(ctx, e.Session, cr, h.plugin.source)
 	if _, err := support.Relate(ctx, e.Session, cr,
 		&general.SimpleRelation{Name: "organization"}, orgent, h.plugin.source); err != nil {
 		return
@@ -187,8 +185,7 @@ func (h *filings) storeContact(e *et.Event, orgent *dbt.Entity, o *pubOrg) {
 	if loc == nil {
 		return
 	}
-	if l, err := e.Session.DB().CreateAsset(ctx, loc); err == nil && l != nil {
-		support.AddSource(ctx, e.Session, l, h.plugin.source)
+	if l, err := support.CreateAsset(ctx, e.Session, loc, h.plugin.source); err == nil && l != nil {
 		_, _ = support.Relate(ctx, e.Session, cr,
 			&general.SimpleRelation{Name: "street_address"}, l, h.plugin.source)
 	}

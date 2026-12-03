@@ -206,18 +206,16 @@ func (d *ipNetblock) storeNetblock(ctx context.Context, e *et.Event,
 		netblock.Type = "IPv6"
 	}
 
-	nb, err := e.Session.DB().CreateAsset(ctx, netblock)
+	nb, err := support.CreateAsset(ctx, e.Session, netblock, entry.Src)
 	if err != nil || nb == nil {
 		return nil, nil
 	}
 
-	support.AddSource(ctx, e.Session, nb, entry.Src)
-	as, err := e.Session.DB().CreateAsset(ctx, &oamnet.AutonomousSystem{Number: entry.ASN})
+	as, err := support.CreateAsset(ctx, e.Session, &oamnet.AutonomousSystem{Number: entry.ASN}, entry.Src)
 	if err != nil || as == nil {
 		return nil, nil
 	}
 
-	support.AddSource(ctx, e.Session, as, entry.Src)
 	if _, err := support.Relate(ctx, e.Session, as, &general.SimpleRelation{Name: "announces"}, nb, entry.Src); err != nil {
 		return nil, nil
 	}
@@ -267,19 +265,15 @@ func (d *ipNetblock) reservedAS(e *et.Event, netblock *oamnet.Netblock) {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 10*time.Second)
 	defer cancel()
 
-	nb, err := e.Session.DB().CreateAsset(ctx, netblock)
+	nb, err := support.CreateAsset(ctx, e.Session, netblock, d.source)
 	if err != nil || nb == nil {
 		return
 	}
 
-	support.AddSource(ctx, e.Session, nb, d.source)
-
-	asn, err := e.Session.DB().CreateAsset(ctx, &oamnet.AutonomousSystem{Number: 0})
+	asn, err := support.CreateAsset(ctx, e.Session, &oamnet.AutonomousSystem{Number: 0}, d.source)
 	if err != nil || asn == nil {
 		return
 	}
-
-	support.AddSource(ctx, e.Session, asn, d.source)
 
 	_, _ = support.Relate(ctx, e.Session, asn, &general.SimpleRelation{Name: "announces"}, nb, d.source)
 }

@@ -179,12 +179,11 @@ func StoreOriginIP(e *et.Event, src *et.Source, ip string) bool {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 20*time.Second)
 	defer cancel()
 
-	ent, err := e.Session.DB().CreateAsset(ctx, ipa)
+	ent, err := CreateAsset(ctx, e.Session, ipa, src)
 	if err != nil || ent == nil {
 		return false
 	}
 
-	AddSource(ctx, e.Session, ent, src)
 	_ = e.Session.Backlog().Enqueue(ent)
 
 	return true

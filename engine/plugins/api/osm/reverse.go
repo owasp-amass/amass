@@ -168,12 +168,11 @@ func (h *reverse) link(e *et.Event, el *element, label string, seedent *dbt.Enti
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
 	defer cancel()
 
-	cr, err := e.Session.DB().CreateAsset(ctx, &contact.ContactRecord{DiscoveredAt: el.url()})
+	cr, err := support.CreateAsset(ctx, e.Session, &contact.ContactRecord{DiscoveredAt: el.url()}, h.plugin.source)
 	if err != nil || cr == nil {
 		h.logError(e, fmt.Sprintf("failed to create the ContactRecord for %s: %s", el.url(), err))
 		return
 	}
-	support.AddSource(ctx, e.Session, cr, h.plugin.source)
 
 	if _, err := support.Relate(ctx, e.Session, cr,
 		&general.SimpleRelation{Name: "organization"}, orgent, h.plugin.source); err != nil {

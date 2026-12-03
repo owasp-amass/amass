@@ -151,19 +151,18 @@ func (a *adsTxt) store(e *et.Event, apex, raw string, f adsFile) {
 // ContactRecord --fqdn/organization-->).
 func (a *adsTxt) storeSeller(ctx context.Context, e *et.Event, acct account, s seller) {
 	sess := e.Session
-	db := sess.DB()
 	value := acct.key()
 
-	ident, err := db.CreateAsset(ctx, &general.Identifier{UniqueID: fingerprint.AdsSeller + ":" + value,
-		ID: value, Type: fingerprint.AdsSeller})
+	ident, err := support.CreateAsset(ctx, sess, &general.Identifier{UniqueID: fingerprint.AdsSeller + ":" + value,
+		ID: value, Type: fingerprint.AdsSeller}, a.source)
 	if err != nil || ident == nil {
 		return
 	}
-	acctEnt, err := db.CreateAsset(ctx, &oamacct.Account{ID: value, Type: oamacct.AdsSeller, Username: acct.id})
+	acctEnt, err := support.CreateAsset(ctx, sess, &oamacct.Account{ID: value, Type: oamacct.AdsSeller,
+		Username: acct.id}, a.source)
 	if err != nil || acctEnt == nil {
 		return
 	}
-	support.AddSource(ctx, sess, acctEnt, a.source)
 	support.Link(ctx, sess, acctEnt, "id", ident, a.source)
 	sellerType := strings.ToUpper(s.Type)
 	support.AddProperty(ctx, sess, acctEnt, PropSellerType, sellerType)

@@ -93,20 +93,18 @@ func LinkWebsite(sess et.Session, orgent *dbt.Entity, rawURL, host string, src *
 	ctx, cancel := context.WithTimeout(sess.Ctx(), 30*time.Second)
 	defer cancel()
 
-	urlent, err := sess.DB().CreateAsset(ctx, u)
+	urlent, err := support.CreateAsset(ctx, sess, u, src)
 	if err != nil || urlent == nil {
 		return false
 	}
-	support.AddSource(ctx, sess, urlent, src)
 	if _, err := support.Relate(ctx, sess, orgent, &oamgen.SimpleRelation{Name: "website"}, urlent, src); err != nil {
 		return false
 	}
 
-	fq, err := sess.DB().CreateAsset(ctx, &oamdns.FQDN{Name: host})
+	fq, err := support.CreateAsset(ctx, sess, &oamdns.FQDN{Name: host}, src)
 	if err != nil || fq == nil {
 		return false
 	}
-	support.AddSource(ctx, sess, fq, src)
 	_, err = support.Relate(ctx, sess, urlent, &oamgen.SimpleRelation{Name: "domain"}, fq, src)
 	return err == nil
 }
@@ -249,8 +247,7 @@ func StoreDomainIdentity(e *et.Event, domain string, id DomainIdentity, src *et.
 			ID:       id.LEI,
 			Type:     oamgen.LEICode,
 		}
-		if ident, err := e.Session.DB().CreateAsset(ctx, lei); err == nil && ident != nil {
-			support.AddSource(ctx, e.Session, ident, src)
+		if ident, err := support.CreateAsset(ctx, e.Session, lei, src); err == nil && ident != nil {
 			_, _ = support.Relate(ctx, e.Session, orgent, &oamgen.SimpleRelation{Name: "id"}, ident, src)
 			_ = e.Dispatcher.DispatchEvent(&et.Event{Name: lei.UniqueID, Entity: ident, Session: e.Session})
 		}

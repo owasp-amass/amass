@@ -219,11 +219,10 @@ func StoreHostFile(ctx context.Context, sess et.Session, raw, host string, src *
 	if u == nil {
 		return nil
 	}
-	ent, err := sess.DB().CreateAsset(ctx, u)
+	ent, err := CreateAsset(ctx, sess, u, src)
 	if err != nil || ent == nil {
 		return nil
 	}
-	AddSource(ctx, sess, ent, src)
 	LinkAsset(ctx, sess, ent, "domain", &oamdns.FQDN{Name: host}, src)
 	return ent
 }

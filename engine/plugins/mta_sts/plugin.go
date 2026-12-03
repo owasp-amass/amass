@@ -159,17 +159,16 @@ func (m *mtaSTS) store(e *et.Event, apex string, p *STSPolicy) *dbt.Entity {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
 	defer cancel()
 
-	hostEnt, err := e.Session.DB().CreateAsset(ctx, &oamdns.FQDN{Name: host})
+	hostEnt, err := support.CreateAsset(ctx, e.Session, &oamdns.FQDN{Name: host}, m.source)
 	if err != nil || hostEnt == nil {
 		return nil
 	}
-	support.AddSource(ctx, e.Session, hostEnt, m.source)
 
 	serv := support.ServiceWithIdentifier(host, "tcp", 443)
 	serv.Type = "web-service"
 	portrel := &oamgen.PortRelation{Name: "tcp_port_443", PortNumber: 443, Protocol: "TCP"}
 
-	s, err := support.CreateServiceAsset(e.Session, hostEnt, portrel, serv, nil)
+	s, err := support.CreateServiceAsset(e.Session, hostEnt, portrel, serv, nil, m.source)
 	if err != nil || s == nil {
 		return nil
 	}

@@ -85,27 +85,25 @@ func createLocked(sess et.Session, sw Software, src *et.Source) (*Result, error)
 	ctx, cancel := context.WithTimeout(sess.Ctx(), 15*time.Second)
 	defer cancel()
 
-	pent, err := sess.DB().CreateAsset(ctx, &oamplat.Product{
+	pent, err := support.CreateAsset(ctx, sess, &oamplat.Product{
 		ID:       sw.CPE,
 		Name:     sw.Name,
 		Type:     "software",
 		Category: sw.Category,
-	})
+	}, src)
 	if err != nil || pent == nil {
 		return nil, errors.New("failed to create the Product asset")
 	}
-	support.AddSource(ctx, sess, pent, src)
 
 	res := &Result{Target: pent, Product: pent}
 	if sw.Version == "" {
 		return res, nil
 	}
 
-	rent, err := sess.DB().CreateAsset(ctx, &oamplat.ProductRelease{Name: sw.Name + " " + sw.Version})
+	rent, err := support.CreateAsset(ctx, sess, &oamplat.ProductRelease{Name: sw.Name + " " + sw.Version}, src)
 	if err != nil || rent == nil {
 		return res, nil
 	}
-	support.AddSource(ctx, sess, rent, src)
 	if err := link(sess, pent, &oamgen.SimpleRelation{Name: "release"}, rent, src); err != nil {
 		return res, nil
 	}

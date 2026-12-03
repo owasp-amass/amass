@@ -21,8 +21,7 @@ func (g *gleif) createLEIIdentifier(session et.Session, orgent *dbt.Entity, lei 
 	ctx, cancel := context.WithTimeout(session.Ctx(), 30*time.Second)
 	defer cancel()
 
-	if id, err := session.DB().CreateAsset(ctx, lei); err == nil && id != nil {
-		support.AddSource(ctx, session, id, g.withConfidence(conf))
+	if id, err := support.CreateAsset(ctx, session, lei, g.withConfidence(conf)); err == nil && id != nil {
 		if orgent != nil {
 			if _, err := support.Relate(ctx, session, orgent, general.SimpleRelation{Name: "id"}, id, g.withConfidence(conf)); err != nil {
 				return nil, err

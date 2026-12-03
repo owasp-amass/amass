@@ -35,9 +35,8 @@ func StoreFQDNsWithSource(session et.Session, names []string, src *et.Source, pl
 	defer cancel()
 
 	for _, name := range names {
-		if a, err := session.DB().CreateAsset(ctx, &oamdns.FQDN{Name: name}); err == nil && a != nil {
+		if a, err := CreateAsset(ctx, session, &oamdns.FQDN{Name: name}, src); err == nil && a != nil {
 			results = append(results, a)
-			AddSource(ctx, session, a, src)
 		} else {
 			session.Log().Error(err.Error(), slog.Group("plugin", "name", plugin, "handler", handler))
 		}
@@ -59,13 +58,12 @@ func StoreEmailsWithSource(session et.Session, emails []string, src *et.Source, 
 	for _, e := range emails {
 		email := strings.ToLower(e)
 
-		if a, err := session.DB().CreateAsset(ctx, &oamgen.Identifier{
+		if a, err := CreateAsset(ctx, session, &oamgen.Identifier{
 			UniqueID: fmt.Sprintf("%s:%s", oamgen.EmailAddress, email),
 			ID:       email,
 			Type:     oamgen.EmailAddress,
-		}); err == nil && a != nil {
+		}, src); err == nil && a != nil {
 			results = append(results, a)
-			AddSource(ctx, session, a, src)
 			TagEmailDomain(ctx, session, a)
 		} else {
 			session.Log().Error(err.Error(), slog.Group("plugin", "name", plugin, "handler", handler))
@@ -75,7 +73,11 @@ func StoreEmailsWithSource(session et.Session, emails []string, src *et.Source, 
 	return results
 }
 
-func CreateServiceAsset(session et.Session, src *dbt.Entity, rel oam.Relation, serv *oamplat.Service, cert *oamcert.TLSCertificate) (*dbt.Entity, error) {
+// CreateServiceAsset returns the service src offers on the port of rel: one
+// already stored for it that serv and cert match, or serv created with by as
+// its source. The service is linked from src by rel.
+func CreateServiceAsset(session et.Session, src *dbt.Entity, rel oam.Relation, serv *oamplat.Service,
+	cert *oamcert.TLSCertificate, by *et.Source) (*dbt.Entity, error) {
 	var srvs []*dbt.Entity
 
 	ctx, cancel := context.WithTimeout(session.Ctx(), 30*time.Second)
@@ -171,7 +173,7 @@ func CreateServiceAsset(session et.Session, src *dbt.Entity, rel oam.Relation, s
 	}
 
 	if match == nil {
-		if a, err := session.DB().CreateAsset(ctx, serv); err == nil && a != nil {
+		if a, err := CreateAsset(ctx, session, serv, by); err == nil && a != nil {
 			match = a
 		} else {
 			return nil, errors.New("failed to create the OAM Service asset")
@@ -187,9 +189,10 @@ func CreateServiceAsset(session et.Session, src *dbt.Entity, rel oam.Relation, s
 }
 
 // CreateCertificateChain stores the certificates a server presented, leaf
-// first, and returns the leaf's entity and certificate with the findings
-// that link each certificate to its issuer's.
-func CreateCertificateChain(sess et.Session, certs []*x509.Certificate) (*dbt.Entity, *x509.Certificate, []*Finding) {
+// first and each with src as its source, and returns the leaf's entity and
+// certificate with the findings that link each certificate to its issuer's.
+func CreateCertificateChain(sess et.Session, certs []*x509.Certificate,
+	src *et.Source) (*dbt.Entity, *x509.Certificate, []*Finding) {
 	if len(certs) == 0 {
 		return nil, nil, nil
 	}
@@ -207,7 +210,7 @@ func CreateCertificateChain(sess et.Session, certs []*x509.Certificate) (*dbt.En
 			break
 		}
 
-		a, err := sess.DB().CreateAsset(ctx, c)
+		a, err := CreateAsset(ctx, sess, c, src)
 		if err != nil {
 			break
 		}

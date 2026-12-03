@@ -149,11 +149,10 @@ func (p *peeringDB) check(e *et.Event) error {
 		if n++; n > p.catalog.MaxNetworks {
 			break
 		}
-		ent, err := e.Session.DB().CreateAsset(ctx, &oamnet.AutonomousSystem{Number: sib.ASN})
+		ent, err := support.CreateAsset(ctx, e.Session, &oamnet.AutonomousSystem{Number: sib.ASN}, p.source)
 		if err != nil || ent == nil {
 			continue
 		}
-		support.AddSource(ctx, e.Session, ent, p.source)
 		p.storeNetwork(ctx, e.Session, ent, cr, sib)
 	}
 	return nil
@@ -188,11 +187,10 @@ func (p *peeringDB) operator(e *et.Event, id int) *dbt.Entity {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
 	defer cancel()
 	page := fmt.Sprintf("%s%d", p.catalog.PageURL, id)
-	cr, err := e.Session.DB().CreateAsset(ctx, &oamcon.ContactRecord{DiscoveredAt: page})
+	cr, err := support.CreateAsset(ctx, e.Session, &oamcon.ContactRecord{DiscoveredAt: page}, p.source)
 	if err != nil || cr == nil {
 		return nil
 	}
-	support.AddSource(ctx, e.Session, cr, p.source)
 	if site := strings.TrimSpace(o.Website); site != "" {
 		_ = support.LinkContactValue(ctx, e.Session, cr, site, p.source)
 	}

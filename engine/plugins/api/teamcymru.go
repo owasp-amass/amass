@@ -249,11 +249,10 @@ func (c *teamCymru) storeNetblock(e *et.Event, prefix string) *dbt.Entity {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
 	defer cancel()
 
-	nb, err := e.Session.DB().CreateAsset(ctx, &oamnet.Netblock{CIDR: pfx, Type: ntype})
+	nb, err := support.CreateAsset(ctx, e.Session, &oamnet.Netblock{CIDR: pfx, Type: ntype}, c.source)
 	if err != nil || nb == nil {
 		return nil
 	}
-	support.AddSource(ctx, e.Session, nb, c.source)
 	return nb
 }
 
@@ -261,11 +260,10 @@ func (c *teamCymru) storeAutnum(e *et.Event, asn int) *dbt.Entity {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
 	defer cancel()
 
-	as, err := e.Session.DB().CreateAsset(ctx, &oamnet.AutonomousSystem{Number: asn})
+	as, err := support.CreateAsset(ctx, e.Session, &oamnet.AutonomousSystem{Number: asn}, c.source)
 	if err != nil || as == nil {
 		return nil
 	}
-	support.AddSource(ctx, e.Session, as, c.source)
 	return as
 }
 

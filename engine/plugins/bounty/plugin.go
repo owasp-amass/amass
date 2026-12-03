@@ -165,21 +165,18 @@ func (b *bountyScopes) store(e *et.Event, apex string, p *program) *dbt.Entity {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
 	defer cancel()
 
-	db := e.Session.DB()
-	acct, err := db.CreateAsset(ctx, &account.Account{
+	acct, err := support.CreateAsset(ctx, e.Session, &account.Account{
 		ID: p.id(), Type: account.BugBountyProgram, Username: p.handle,
-	})
+	}, b.source)
 	if err != nil || acct == nil {
 		return nil
 	}
-	support.AddSource(ctx, e.Session, acct, b.source)
 	support.AddProperty(ctx, e.Session, acct, PropProgramName, p.name)
 	support.AddProperty(ctx, e.Session, acct, PropPlatform, p.platform.Title)
 	b.storeWebsite(ctx, e, acct, p)
 
 	if u := support.RawURLToOAM(p.page); u != nil {
-		if ent, err := db.CreateAsset(ctx, u); err == nil && ent != nil {
-			support.AddSource(ctx, e.Session, ent, b.source)
+		if ent, err := support.CreateAsset(ctx, e.Session, u, b.source); err == nil && ent != nil {
 			support.Link(ctx, e.Session, acct, "program_page", ent, b.source)
 		}
 	}
@@ -190,12 +187,11 @@ func (b *bountyScopes) store(e *et.Event, apex string, p *program) *dbt.Entity {
 			break
 		}
 		fqdn := &oamdns.FQDN{Name: h}
-		ent, err := db.CreateAsset(ctx, fqdn)
+		ent, err := support.CreateAsset(ctx, e.Session, fqdn, b.source)
 		if err != nil || ent == nil {
 			continue
 		}
 		stored++
-		support.AddSource(ctx, e.Session, ent, b.source)
 		support.Link(ctx, e.Session, acct, "in_scope", ent, b.source)
 		if _, conf := e.Session.Scope().IsAssetInScope(fqdn, 0); conf > 0 && h != apex {
 			_ = e.Dispatcher.DispatchEvent(&et.Event{Name: h, Entity: ent, Session: e.Session})
@@ -205,12 +201,11 @@ func (b *bountyScopes) store(e *et.Event, apex string, p *program) *dbt.Entity {
 		if stored >= maxScope {
 			break
 		}
-		ent, err := db.CreateAsset(ctx, &oamnet.Netblock{CIDR: pf, Type: netblockType(pf)})
+		ent, err := support.CreateAsset(ctx, e.Session, &oamnet.Netblock{CIDR: pf, Type: netblockType(pf)}, b.source)
 		if err != nil || ent == nil {
 			continue
 		}
 		stored++
-		support.AddSource(ctx, e.Session, ent, b.source)
 		support.Link(ctx, e.Session, acct, "in_scope", ent, b.source)
 	}
 	if total := len(p.hosts) + len(p.prefixes); total > stored {

@@ -204,20 +204,18 @@ func (cr *companyRounds) createSeedAccount(e *et.Event, round *companyFundingRou
 	defer cancel()
 
 	name := fmt.Sprintf("%s:%s", round.Name, round.Stage)
-	accountent, err := e.Session.DB().CreateAsset(ctx, &oamacct.Account{
+	accountent, err := support.CreateAsset(ctx, e.Session, &oamacct.Account{
 		ID:      name,
 		Type:    oamacct.Checking,
 		Number:  "default",
 		Balance: float64(round.MoneyRaised),
 		Active:  false,
-	})
+	}, cr.plugin.source)
 	if err != nil {
 		msg := fmt.Sprintf("failed to create the Account asset for %s: %s", name, err)
 		e.Session.Log().Error(msg, slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
 		return nil
 	}
-
-	support.AddSource(ctx, e.Session, accountent, cr.plugin.source)
 
 	investors := cr.createOrgInvestors(e, round)
 	if ents := cr.createPersonInvestors(e, round); len(ents) > 0 {
@@ -252,7 +250,7 @@ func (cr *companyRounds) createOrgInvestors(e *et.Event, round *companyFundingRo
 			Type:     AviatoCompanyID,
 		}
 
-		ident, err := e.Session.DB().CreateAsset(ctx, oamid)
+		ident, err := support.CreateAsset(ctx, e.Session, oamid, cr.plugin.source)
 		if err != nil || ident == nil {
 			msg := fmt.Sprintf("failed to create the identifier asset for %s: %s", oamid.UniqueID, err)
 			e.Session.Log().Error(msg, slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
@@ -322,7 +320,7 @@ func (cr *companyRounds) createPersonInvestors(e *et.Event, round *companyFundin
 			Type:     AviatoPersonID,
 		}
 
-		ident, err := e.Session.DB().CreateAsset(ctx, oamid)
+		ident, err := support.CreateAsset(ctx, e.Session, oamid, cr.plugin.source)
 		if err != nil || ident == nil {
 			msg := fmt.Sprintf("failed to create the identifier asset for %s: %s", oamid.UniqueID, err)
 			e.Session.Log().Error(msg, slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))

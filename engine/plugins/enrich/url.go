@@ -132,7 +132,8 @@ func (u *urlexpand) store(e *et.Event, tstr string, asset *dbt.Entity, m *config
 	defer cancel()
 
 	if tstr == string(oam.FQDN) && m.IsMatch(string(oam.FQDN)) {
-		if a, err := e.Session.DB().CreateAsset(ctx, &oamdns.FQDN{Name: oamu.Host}); err == nil && a != nil {
+		if a, err := support.CreateAsset(ctx, e.Session, &oamdns.FQDN{Name: oamu.Host},
+			u.source); err == nil && a != nil {
 			findings = append(findings, &support.Finding{
 				From:     asset,
 				FromName: "URL: " + oamu.Raw,
@@ -147,10 +148,10 @@ func (u *urlexpand) store(e *et.Event, tstr string, asset *dbt.Entity, m *config
 			ntype = "IPv6"
 		}
 
-		if a, err := e.Session.DB().CreateAsset(ctx, &oamnet.IPAddress{
+		if a, err := support.CreateAsset(ctx, e.Session, &oamnet.IPAddress{
 			Address: ip,
 			Type:    ntype,
-		}); err == nil && a != nil {
+		}, u.source); err == nil && a != nil {
 			findings = append(findings, &support.Finding{
 				From:     asset,
 				FromName: "URL: " + oamu.Raw,

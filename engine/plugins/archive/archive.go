@@ -211,12 +211,11 @@ func storeURLs(e *et.Event, src *et.Source, pname string, urls []archivedURL) {
 			return
 		}
 
-		ent, err := e.Session.DB().CreateAsset(ctx, au.url)
+		ent, err := support.CreateAsset(ctx, e.Session, au.url, src)
 		if err != nil || ent == nil {
 			continue
 		}
 
-		support.AddSource(ctx, e.Session, ent, src)
 		if au.firstSeen != "" {
 			support.AddProperty(ctx, e.Session, ent, PropArchiveFirstSeen, au.firstSeen)
 		}

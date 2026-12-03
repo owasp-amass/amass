@@ -222,13 +222,12 @@ func (r *routingRecords) storeMaintainer(e *et.Event, nbent *dbt.Entity, m maint
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
 	defer cancel()
 
-	id, err := e.Session.DB().CreateAsset(ctx, &general.Identifier{
+	id, err := support.CreateAsset(ctx, e.Session, &general.Identifier{
 		UniqueID: general.IRRMaintainer + ":" + m.id(), ID: m.id(), Type: general.IRRMaintainer,
-	})
+	}, r.source)
 	if err != nil || id == nil {
 		return nil
 	}
-	support.AddSource(ctx, e.Session, id, r.source)
 	support.Link(ctx, e.Session, nbent, "irr_maintainer", id, r.source)
 	return id
 }
@@ -272,11 +271,10 @@ func (r *routingRecords) expand(e *et.Event, id *dbt.Entity, m maintainer) {
 		if o.prefix.Addr().Is6() {
 			kind = "IPv6"
 		}
-		nbent, err := e.Session.DB().CreateAsset(ctx, &oamnet.Netblock{CIDR: o.prefix, Type: kind})
+		nbent, err := support.CreateAsset(ctx, e.Session, &oamnet.Netblock{CIDR: o.prefix, Type: kind}, r.source)
 		if err != nil || nbent == nil {
 			continue
 		}
-		support.AddSource(ctx, e.Session, nbent, r.source)
 		support.Link(ctx, e.Session, nbent, "irr_maintainer", id, r.source)
 		if o.origin > 0 {
 			support.LinkAsset(ctx, e.Session, nbent, "irr_origin", &oamnet.AutonomousSystem{Number: o.origin},
@@ -346,11 +344,10 @@ func (r *routingRecords) rpki(e *et.Event, nbent *dbt.Entity, prefix netip.Prefi
 		support.AddProperty(ctx, e.Session, nbent, PropRPKIStatus, status)
 	}
 	for n := range authorized {
-		asent, err := e.Session.DB().CreateAsset(ctx, &oamnet.AutonomousSystem{Number: n})
+		asent, err := support.CreateAsset(ctx, e.Session, &oamnet.AutonomousSystem{Number: n}, r.source)
 		if err != nil || asent == nil {
 			continue
 		}
-		support.AddSource(ctx, e.Session, asent, r.source)
 		support.Link(ctx, e.Session, nbent, "rpki_origin", asent, r.source)
 	}
 }

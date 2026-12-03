@@ -166,26 +166,22 @@ func (r *netblock) store(e *et.Event, cidr netip.Prefix, ip *dbt.Entity, asn int
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 3*time.Minute)
 	defer cancel()
 
-	nb, err := e.Session.DB().CreateAsset(ctx, &oamnet.Netblock{
+	nb, err := support.CreateAsset(ctx, e.Session, &oamnet.Netblock{
 		CIDR: cidr,
 		Type: ntype,
-	})
+	}, r.plugin.source)
 	if err != nil || nb == nil {
 		return nil, nil
 	}
-
-	support.AddSource(ctx, e.Session, nb, r.plugin.source)
 
 	if _, err := support.Relate(ctx, e.Session, nb, &general.SimpleRelation{Name: "contains"}, ip, r.plugin.source); err != nil {
 		return nil, nil
 	}
 
-	as, err := e.Session.DB().CreateAsset(ctx, &oamnet.AutonomousSystem{Number: asn})
+	as, err := support.CreateAsset(ctx, e.Session, &oamnet.AutonomousSystem{Number: asn}, r.plugin.source)
 	if err != nil || as == nil {
 		return nil, nil
 	}
-
-	support.AddSource(ctx, e.Session, as, r.plugin.source)
 
 	if _, err := support.Relate(ctx, e.Session, as, &general.SimpleRelation{Name: "announces"}, nb, r.plugin.source); err != nil {
 		return nil, nil

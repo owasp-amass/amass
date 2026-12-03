@@ -170,14 +170,12 @@ func (cs *companySearch) store(e *et.Event, orgent *dbt.Entity, companyID string
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
 	defer cancel()
 
-	ident, err := e.Session.DB().CreateAsset(ctx, oamid)
+	ident, err := support.CreateAsset(ctx, e.Session, oamid, cs.plugin.source)
 	if err != nil || ident == nil {
 		msg := fmt.Sprintf("failed to create the identifier asset for %s: %s", companyID, err)
 		e.Session.Log().Error(msg, slog.Group("plugin", "name", cs.plugin.name, "handler", cs.name))
 		return nil
 	}
-
-	support.AddSource(ctx, e.Session, ident, cs.plugin.source)
 
 	if _, err := support.Relate(ctx, e.Session, orgent,
 		oamgen.SimpleRelation{Name: "id"}, ident, cs.plugin.source); err != nil {
