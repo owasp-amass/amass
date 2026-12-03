@@ -13,7 +13,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"net/url"
 	"regexp"
 	"strings"
 	"sync"
@@ -222,16 +221,13 @@ func issuerHost(body string) string {
 	if body == "" || json.Unmarshal([]byte(body), &doc) != nil {
 		return ""
 	}
-	return urlHost(doc.Issuer)
+	return httpsHost(doc.Issuer)
 }
 
-// urlHost returns the lower-cased host of an https URL, or "".
-func urlHost(raw string) string {
-	u, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || !strings.EqualFold(u.Scheme, "https") {
-		return ""
-	}
-	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+// httpsHost returns the lower-cased host name of an https URL, without a
+// trailing dot, or "" when the URL is not one or the name has no dot.
+func httpsHost(raw string) string {
+	host := strings.TrimSuffix(support.URLHost(raw, "https"), ".")
 	if !strings.Contains(host, ".") {
 		return ""
 	}

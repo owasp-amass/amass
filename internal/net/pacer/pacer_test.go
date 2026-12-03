@@ -289,3 +289,30 @@ func (l *lockedWriter) Write(b []byte) (int, error) {
 	defer l.mu.Unlock()
 	return l.w.Write(b)
 }
+
+// The header's value is a number of seconds or a date; anything else is not
+// a wait, and a date already past is a negative one.
+func TestRetryAfterValue(t *testing.T) {
+	now := time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)
+	for value, want := range map[string]time.Duration{
+		"120": 2 * time.Minute,
+		" 0 ": 0,
+		now.Add(time.Minute).Format(http.TimeFormat):  time.Minute,
+		now.Add(-time.Minute).Format(http.TimeFormat): -time.Minute,
+	} {
+		if d, ok := RetryAfter(value, now); !ok || d != want {
+			t.Errorf("RetryAfter(%q) = %v, %v, want %v", value, d, ok, want)
+		}
+	}
+	for _, value := range []string{"", "soon", "-5", "1.5"} {
+		if d, ok := RetryAfter(value, now); ok || d != 0 {
+			t.Errorf("RetryAfter(%q) = %v, %v, want no wait", value, d, ok)
+		}
+	}
+
+	// the pacer waits no less than nothing and no more than its cap
+	resp := &http.Response{Header: http.Header{"Retry-After": {now.Add(-time.Minute).Format(http.TimeFormat)}}}
+	if d := retryAfter(resp, now); d != 0 {
+		t.Errorf("a date already past made the pacer wait %v", d)
+	}
+}

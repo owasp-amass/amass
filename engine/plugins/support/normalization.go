@@ -101,6 +101,25 @@ func PhoneDetails(e164 string) (lineType, region string) {
 	return lineType, strings.TrimSpace(region)
 }
 
+// URLHost returns the lower-cased host name of a URL, or "" when it does not
+// parse. With schemes, a URL whose scheme is none of them gives "" too.
+func URLHost(raw string, schemes ...string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return ""
+	}
+	if len(schemes) > 0 {
+		known := false
+		for _, s := range schemes {
+			known = known || u.Scheme == s
+		}
+		if !known {
+			return ""
+		}
+	}
+	return strings.ToLower(u.Hostname())
+}
+
 func RawURLToOAM(raw string) *oamurl.URL {
 	if raw == "" {
 		return nil

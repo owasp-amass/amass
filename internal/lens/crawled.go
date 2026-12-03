@@ -18,10 +18,10 @@ import (
 )
 
 // crawledPagesPerHost bounds how many of a host's URLs are read for their
-// stored answers. A host's URLs include the links and sitemap pages stored
-// for it, not only the pages the crawler fetched (at most its max_pages), so
-// the bound is well above max_pages.
-const crawledPagesPerHost = 1000
+// stored answers (lens.json crawled.pages_per_host). A host's URLs include
+// the links and sitemap pages stored for it, not only the pages the crawler
+// fetched (at most its max_pages), so the bound is well above max_pages.
+func crawledPagesPerHost() int { return loadLensRules().Crawled.PagesPerHost }
 
 // httpResponseKind is the evidence kind of a stored HTTPResponseProperty:
 // the status and kept headers of one answer the crawler had from a URL.
@@ -61,9 +61,9 @@ func (r crawledResponse) joined() (map[string]string, []string) {
 }
 
 // crawledProductPages bounds how many of a host's URLs are read for the
-// software their answers name: a site's servers name themselves on nearly
-// every answer, so a sample finds them.
-const crawledProductPages = 100
+// software their answers name (lens.json crawled.product_pages): a site's
+// servers name themselves on nearly every answer, so a sample finds them.
+func crawledProductPages() int { return loadLensRules().Crawled.ProductPages }
 
 // hostResponses returns the latest stored answer of each URL on host (URL
 // --domain--> FQDN with an http_response), in path order, and whether URLs
@@ -172,7 +172,7 @@ type CrawledSoftware struct {
 // crawledSoftware returns the software a host's crawled answers name, one
 // entry per product and version, and false when none is named.
 func crawledSoftware(ctx context.Context, g graph.Graph, host graph.Asset) (CrawledSoftware, bool) {
-	pages, _ := hostResponses(ctx, g, host, crawledProductPages)
+	pages, _ := hostResponses(ctx, g, host, crawledProductPages())
 	out := CrawledSoftware{Host: graph.FQDNName(host), Answers: len(pages)}
 	seen := map[string]bool{}
 	for _, r := range pages {
@@ -219,7 +219,7 @@ func (l crawledLogin) label() string {
 // crawledLogins returns host's crawled pages answered 200 with a password
 // form (the crawler's login_form property), one per path.
 func crawledLogins(ctx context.Context, g graph.Graph, host graph.Asset) []crawledLogin {
-	pages, _ := hostResponses(ctx, g, host, crawledPagesPerHost)
+	pages, _ := hostResponses(ctx, g, host, crawledPagesPerHost())
 	var out []crawledLogin
 	paths := map[string]bool{}
 	for _, r := range pages {

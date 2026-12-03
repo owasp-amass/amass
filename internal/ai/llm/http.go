@@ -10,10 +10,11 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/owasp-amass/amass/v5/internal/net/pacer"
 )
 
 // Throttling: a provider that is rate limiting (HTTP 429) or overloaded
@@ -77,7 +78,7 @@ func postJSON(ctx context.Context, client *http.Client, timeout time.Duration, u
 // throttleWait reports whether a reply asks the client to slow down, and how
 // long to wait before the next attempt.
 func throttleWait(resp *http.Response, attempt int) (time.Duration, bool) {
-	after, given := retryAfter(resp.Header.Get("Retry-After"))
+	after, given := pacer.RetryAfter(resp.Header.Get("Retry-After"), time.Now())
 	switch {
 	case resp.StatusCode == http.StatusTooManyRequests, resp.StatusCode == 529:
 	case resp.StatusCode == http.StatusServiceUnavailable && given:
@@ -90,21 +91,6 @@ func throttleWait(resp *http.Response, attempt int) (time.Duration, bool) {
 		wait = after
 	}
 	return min(max(wait, 0), throttleMaxWait), true
-}
-
-// retryAfter reads a Retry-After header: delay seconds or an HTTP date.
-func retryAfter(v string) (time.Duration, bool) {
-	v = strings.TrimSpace(v)
-	if v == "" {
-		return 0, false
-	}
-	if s, err := strconv.Atoi(v); err == nil && s >= 0 {
-		return time.Duration(s) * time.Second, true
-	}
-	if t, err := http.ParseTime(v); err == nil {
-		return time.Until(t), true
-	}
-	return 0, false
 }
 
 // apiError returns the reason a provider gave for refusing a request, bounded

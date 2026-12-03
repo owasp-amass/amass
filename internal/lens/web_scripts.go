@@ -15,8 +15,9 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 )
 
-// webScriptExamples bounds the example script URLs kept per source.
-const webScriptExamples = 5
+// webScriptExamples bounds the example script URLs kept per source
+// (lens.json crawled.script_examples).
+func webScriptExamples() int { return loadLensRules().Crawled.ScriptExamples }
 
 // WebScriptSource is one outside registered domain the subject's pages load
 // scripts from: code that runs in the subject's pages but that another party
@@ -60,7 +61,7 @@ func thirdPartyScripts(ctx context.Context, g graph.Graph, s *scope) []WebScript
 			continue
 		}
 		for i, ue := range urls {
-			if i >= crawledPagesPerHost {
+			if i >= crawledPagesPerHost() {
 				break
 			}
 			files, err := g.Edges(ctx, ue.FromID, "out", "file", time.Time{})
@@ -96,7 +97,7 @@ func thirdPartyScripts(ctx context.Context, g graph.Graph, s *scope) []WebScript
 					}
 					graph.AddUnique(&src.Hosts, name)
 					graph.AddUnique(&src.Sites, site)
-					if len(src.Scripts) < webScriptExamples {
+					if len(src.Scripts) < webScriptExamples() {
 						graph.AddUnique(&src.Scripts, raw)
 					}
 					if strings.EqualFold(u.Scheme, "http") {

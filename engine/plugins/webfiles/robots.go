@@ -204,7 +204,10 @@ func (w *sitemapWalk) dispatch() {
 	support.ProcessFQDNsWithSource(w.e, ents, w.r.source)
 }
 
-// urlHost returns the lowercase host name of an http(s) URL, or "".
+// urlHost returns the lowercase host name of an http(s) URL, or "". It is
+// support.URLHost(raw, "http", "https") kept here on purpose: the parsers of
+// this package use it and import nothing of the engine, so that they can be
+// fuzzed on their own.
 func urlHost(raw string) string {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") {

@@ -294,27 +294,33 @@ func refused(resp *http.Response, err error) bool {
 	return false
 }
 
-// retryAfter reads a response's Retry-After (seconds or an HTTP date),
-// capped at maxRetryAfter.
+// RetryAfter reads the value of a Retry-After header, a number of seconds or
+// an HTTP date, as the wait from now. The wait of a date already past is
+// negative. ok is false when the value is neither. It is the one reading of
+// the header: the pacer, the model clients and the vulnerability feeds each
+// put their own cap on the wait.
+func RetryAfter(value string, now time.Time) (wait time.Duration, ok bool) {
+	v := strings.TrimSpace(value)
+	if v == "" {
+		return 0, false
+	}
+	if secs, err := strconv.Atoi(v); err == nil && secs >= 0 {
+		return time.Duration(secs) * time.Second, true
+	}
+	if t, err := http.ParseTime(v); err == nil {
+		return t.Sub(now), true
+	}
+	return 0, false
+}
+
+// retryAfter reads a response's Retry-After, capped at maxRetryAfter.
 func retryAfter(resp *http.Response, now time.Time) time.Duration {
 	if resp == nil {
 		return 0
 	}
-	v := strings.TrimSpace(resp.Header.Get("Retry-After"))
-	if v == "" {
-		return 0
-	}
 
-	var d time.Duration
-	if secs, err := strconv.Atoi(v); err == nil && secs > 0 {
-		d = time.Duration(secs) * time.Second
-	} else if t, err := http.ParseTime(v); err == nil {
-		d = t.Sub(now)
-	}
-	if d < 0 {
-		return 0
-	}
-	return min(d, maxRetryAfter)
+	d, _ := RetryAfter(resp.Header.Get("Retry-After"), now)
+	return min(max(d, 0), maxRetryAfter)
 }
 
 func sleepCtx(ctx context.Context, d time.Duration) error {

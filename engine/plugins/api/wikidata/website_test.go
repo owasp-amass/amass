@@ -43,12 +43,3 @@ func TestParseOfficialWebsites(t *testing.T) {
 		t.Errorf("no P856 should yield nil, got %v", got)
 	}
 }
-
-func TestURLHost(t *testing.T) {
-	if h := urlHost("https://github.com/foo?x=1"); h != "github.com" {
-		t.Errorf("host = %q, want github.com", h)
-	}
-	if h := urlHost("::not a url"); h != "" {
-		t.Errorf("bad url should yield \"\", got %q", h)
-	}
-}

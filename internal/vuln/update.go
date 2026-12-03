@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/owasp-amass/amass/v5/internal/net/pacer"
 )
 
 // Update limits. NVD allows 5 requests in 30 seconds without an API key
@@ -449,7 +451,9 @@ func (u *Updater) getOnce(ctx context.Context, rawURL string, nvd bool, v any) (
 		switch {
 		case resp.StatusCode == http.StatusTooManyRequests, resp.StatusCode == http.StatusForbidden && nvd,
 			resp.StatusCode >= 500:
-			return retryAfter(resp.Header.Get("Retry-After")), err
+			// the wait the server asks for, at most an hour
+			wait, _ := pacer.RetryAfter(resp.Header.Get("Retry-After"), time.Now())
+			return min(max(wait, 0), time.Hour), err
 		default:
 			return -1, err
 		}
@@ -461,13 +465,4 @@ func (u *Updater) getOnce(ctx context.Context, rawURL string, nvd bool, v any) (
 	}
 
 	return 0, nil
-}
-
-// retryAfter reads a Retry-After header given in seconds, capped at an hour.
-func retryAfter(h string) time.Duration {
-	if s, err := strconv.Atoi(strings.TrimSpace(h)); err == nil && s > 0 {
-		return min(time.Duration(s)*time.Second, time.Hour)
-	}
-
-	return 0
 }

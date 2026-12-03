@@ -175,7 +175,7 @@ func FindHeaders(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog,
 		if platform != "" {
 			continue
 		}
-		pages, partial := hostResponses(ctx, g, host, crawledPagesPerHost)
+		pages, partial := hostResponses(ctx, g, host, crawledPagesPerHost())
 		if len(pages) == 0 {
 			continue
 		}
@@ -500,7 +500,7 @@ func (r HeadersReport) writeSites(b *strings.Builder) {
 	for _, s := range r.Sites {
 		fmt.Fprintf(b, "%s: %d answer(s)", s.Host, s.Answers)
 		if s.Partial {
-			fmt.Fprintf(b, " (only the first %d URLs read)", crawledPagesPerHost)
+			fmt.Fprintf(b, " (only the first %d URLs read)", crawledPagesPerHost())
 		}
 		if len(s.Products) > 0 {
 			fmt.Fprintf(b, "; software %s", strings.Join(s.Products, ", "))

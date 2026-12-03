@@ -281,7 +281,7 @@ func parseRealm(body string) realm {
 		r.brand = html.UnescapeString(m[1])
 	}
 	if m := authURL.FindStringSubmatch(body); len(m) == 2 {
-		r.authHost = urlHost(html.UnescapeString(m[1]))
+		r.authHost = httpsHost(html.UnescapeString(m[1]))
 	}
 	return r
 }

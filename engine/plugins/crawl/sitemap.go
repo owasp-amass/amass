@@ -11,6 +11,7 @@ import (
 	"time"
 
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
@@ -90,9 +91,11 @@ func (c *plugin) targets(ctx context.Context, e *et.Event, from *dbt.Entity, lab
 	if err != nil {
 		return nil
 	}
+	// one read for all of them, not one for each link of the page
+	ends := amassdb.EdgeEnds(ctx, e.Session.DB(), edges, false)
 	var out []*dbt.Entity
 	for _, edge := range edges {
-		if ent, err := e.Session.DB().FindEntityById(ctx, edge.ToEntity.ID); err == nil && ent != nil {
+		if ent := ends[edge.ToEntity.ID]; ent != nil {
 			out = append(out, ent)
 		}
 	}

@@ -37,9 +37,16 @@ type plugin struct {
 	rules    semantics.CrawlerRules
 	volatile map[string]bool // response headers not stored, in lower case
 
-	mu     sync.Mutex
-	walked map[string]bool   // the hosts walked or being walked, by session
-	sites  map[string]string // the first host whose first page had a fingerprint, by session
+	mu sync.Mutex
+	// sessions is what the plugin remembers of each session, forgotten when
+	// the session ends (memory)
+	sessions map[string]*crawlMemory
+}
+
+// crawlMemory is what the plugin remembers of one session.
+type crawlMemory struct {
+	walked map[string]bool   // the hosts walked or being walked
+	sites  map[string]string // the first host whose first page had each fingerprint
 }
 
 // errSameSite stops a crawl whose home page is a site already crawled.
@@ -48,7 +55,25 @@ var errSameSite = errors.New("the home page is a site already crawled")
 // NewCrawler returns the web crawler plugin.
 func NewCrawler() et.Plugin {
 	return &plugin{name: "Crawler", source: &et.Source{Name: "Crawler", Confidence: 90},
-		walked: map[string]bool{}, sites: map[string]string{}}
+		sessions: map[string]*crawlMemory{}}
+}
+
+// memory returns what the plugin remembers of the session. It is forgotten
+// when the session ends, so an engine that runs many sessions does not keep
+// every host any of them walked. The caller holds mu.
+func (c *plugin) memory(sess et.Session) *crawlMemory {
+	id := sess.ID().String()
+	m := c.sessions[id]
+	if m == nil {
+		m = &crawlMemory{walked: map[string]bool{}, sites: map[string]string{}}
+		c.sessions[id] = m
+		context.AfterFunc(sess.Ctx(), func() {
+			c.mu.Lock()
+			delete(c.sessions, id)
+			c.mu.Unlock()
+		})
+	}
+	return m
 }
 
 func (c *plugin) Name() string { return c.name }
@@ -127,14 +152,14 @@ func (c *plugin) walk(e *et.Event, host string, since time.Time, follow bool) bo
 // is being walked; end releases the claim of a host that answered nothing,
 // so a later event of the session may try it again.
 func (c *plugin) begin(e *et.Event, host string) bool {
-	key := e.Session.ID().String() + "|" + host
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	if c.walked[key] {
+	m := c.memory(e.Session)
+	if m.walked[host] {
 		return false
 	}
-	c.walked[key] = true
+	m.walked[host] = true
 	return true
 }
 
@@ -145,7 +170,7 @@ func (c *plugin) end(e *et.Event, host string, answered bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	delete(c.walked, e.Session.ID().String()+"|"+host)
+	delete(c.memory(e.Session).walked, host)
 }
 
 // webFilesSource is the web files' Robots-Sitemaps plugin, which reads a
@@ -195,18 +220,18 @@ const httpsPort = 443
 // same title and link targets), or "" after recording host's as the first.
 func (c *plugin) sameSite(e *et.Event, host string, p Page) string {
 	keys := siteKeys(host, p, c.rules.SameSiteMinLinks)
-	sess := e.Session.ID().String()
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
+	sites := c.memory(e.Session).sites
 	for _, k := range keys {
-		if first, ok := c.sites[sess+"|"+k]; ok && first != host {
+		if first, ok := sites[k]; ok && first != host {
 			return first
 		}
 	}
 	for _, k := range keys {
-		c.sites[sess+"|"+k] = host
+		sites[k] = host
 	}
 	return ""
 }
@@ -271,7 +296,7 @@ func (c *plugin) crawl(e *et.Event, host string, since time.Time) (bool, []strin
 		if !fingerprinted && p.Status == http.StatusOK && len(p.Body) > 0 {
 			fingerprinted = true
 			// the page names another host in scope as its canonical site
-			if ch := canonicalHost(p.Canonical); ch != "" && ch != host && s.inScope(ch) {
+			if ch := support.URLHost(p.Canonical, "http", "https"); ch != "" && ch != host && s.inScope(ch) {
 				sameAs, canonical = ch, ch
 				s.sameSite(ctx, origin+"/", "https://"+ch+"/")
 				return errSameSite
@@ -367,15 +392,6 @@ func (c *plugin) knownSameSite(ctx context.Context, e *et.Event, home string, si
 		return ""
 	}
 	return tags[0].Property.Value()
-}
-
-// canonicalHost returns the host name of a page's canonical URL, or "".
-func canonicalHost(canonical string) string {
-	u, err := url.Parse(canonical)
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") {
-		return ""
-	}
-	return strings.ToLower(u.Hostname())
 }
 
 // skips reports whether a path is not fetched as a page: a static file (the

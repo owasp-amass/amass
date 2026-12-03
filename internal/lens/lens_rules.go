@@ -21,12 +21,30 @@ type lensRules struct {
 	// reached from a host name; see lens.json's _about.
 	SkipHostedURLs []string            `json:"skip_hosted_urls"`
 	Focus          map[string][]string `json:"focus"`
+	// Crawled bounds what the lenses read of the pages stored for a host.
+	Crawled crawledLimits `json:"crawled"`
+}
+
+// crawledLimits bound what the lenses read of the pages stored for a host;
+// see lens.json's _about.
+type crawledLimits struct {
+	// PagesPerHost is how many of a host's URLs are read for their stored
+	// answers.
+	PagesPerHost int `json:"pages_per_host"`
+	// ProductPages is how many of a host's URLs are read for the software
+	// their answers name.
+	ProductPages int `json:"product_pages"`
+	// ScriptExamples is how many example script URLs are kept for a source.
+	ScriptExamples int `json:"script_examples"`
 }
 
 var loadLensRules = sync.OnceValue(func() lensRules {
 	var r lensRules
 	if err := graph.DecodeStrict(lensRulesJSON, &r); err != nil {
 		panic("lens.json: " + err.Error())
+	}
+	if c := r.Crawled; c.PagesPerHost < 1 || c.ProductPages < 1 || c.ScriptExamples < 1 {
+		panic("lens.json: crawled pages_per_host, product_pages and script_examples must be at least 1")
 	}
 
 	return r

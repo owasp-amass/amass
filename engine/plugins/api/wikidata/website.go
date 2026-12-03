@@ -180,14 +180,6 @@ func parseOfficialWebsites(body, qid string) []string {
 // Organization --website--> URL --domain--> FQDN, tagged Wikidata.
 func (w *wikidata) storeWebsites(e *et.Event, orgent *dbt.Entity, sites []string) {
 	for _, site := range sites {
-		org.LinkWebsite(e.Session, orgent, site, urlHost(site), w.source)
+		org.LinkWebsite(e.Session, orgent, site, support.URLHost(site), w.source)
 	}
-}
-
-func urlHost(raw string) string {
-	u, err := url.Parse(raw)
-	if err != nil {
-		return ""
-	}
-	return strings.ToLower(u.Hostname())
 }
