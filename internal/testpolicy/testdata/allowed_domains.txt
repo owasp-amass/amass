@@ -137,7 +137,6 @@ nsf.gov
 openpgp.org
 openstreetmap.org
 openxmlformats.org
-outlook.com
 overpass-api.de
 pantheonsite.io
 pki.goog

@@ -4,12 +4,12 @@
 
 // Package identity maps a registered domain's identity fabric from passive,
 // provider-side probes — no packets to the target's own infrastructure. It
-// resolves the Microsoft Entra (Azure AD) tenant behind a domain (the tenant
-// GUID, and whether the namespace is Managed or Federated) and walks the
-// tenant's federation boundary with GetFederationInformation to surface the
-// sibling domains that share the same tenant trust. Siblings are recorded as
-// discover-only federated_with leads for the horizontal-correlation lens to
-// weigh, never auto-enumerated.
+// resolves the Microsoft Entra (Azure AD) tenant behind a domain: the tenant
+// GUID, and whether the namespace is Managed or Federated. Two domains on
+// one tenant are tied by that Identifier. Microsoft no longer lists a
+// tenant's other domains to an outside caller (Exchange Online's
+// GetFederationInformation answers with the asked domain alone since 2025,
+// Microsoft 365 message center MC1081538), so that lookup is gone.
 //
 // It also finds the host the domain's users sign in at: a federated tenant's
 // AuthURL, and the issuer of the OpenID Connect discovery document of the
@@ -19,7 +19,7 @@
 // certificates that sign its tokens.
 //
 // Each data source is its own plugin: Microsoft-Identity asks Microsoft
-// (the tenant, realm and federation), Identity asks the organization's own
+// (the tenant and realm), Identity asks the organization's own
 // hosts (discovery documents and federation metadata), and Okta asks Okta
 // for a tenant's organization identifier.
 //
@@ -31,14 +31,12 @@ import (
 	"context"
 	"html"
 	"log/slog"
-	"net/http"
 	"regexp"
 	"strings"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
-	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
@@ -175,7 +173,7 @@ func (p *identity) check(e *et.Event) error {
 }
 
 // microsoft resolves the domain's Entra tenant, its namespace, brand name
-// and federation server, and the sibling domains of its tenant.
+// and federation server.
 func (p *identity) microsoft(e *et.Event, host string) {
 	tenant := p.entraTenant(e, e.Entity, host)
 	r := p.userRealm(e, host)
@@ -193,12 +191,6 @@ func (p *identity) microsoft(e *et.Event, host string) {
 	}
 	if r.authHost != "" {
 		p.signsInAt(e, e.Entity, r.authHost)
-	}
-
-	// A confirmed Microsoft tenant (either probe) means GetFederationInformation
-	// will answer; skip it on non-Microsoft domains to avoid pointless calls.
-	if tenant != nil || r.namespace != "" {
-		p.federation(e, e.Entity, host)
 	}
 }
 
@@ -286,93 +278,4 @@ func namespaceType(body string) string {
 	default:
 		return ""
 	}
-}
-
-const fedInfoAction = "http://schemas.microsoft.com/exchange/2010/Autodiscover/Autodiscover/GetFederationInformation"
-
-var siblingDomain = regexp.MustCompile(`(?i)<(?:\w+:)?Domain>\s*([^<\s][^<]*?)\s*</(?:\w+:)?Domain>`)
-
-// federation posts GetFederationInformation to Microsoft and records every
-// sibling domain that shares the domain's tenant as a discover-only
-// federated_with lead. Siblings are not dispatched for enumeration; the
-// horizontal-correlation lens weighs them for review.
-//
-// Since 2025 Exchange Online answers with the asked domain alone (Microsoft
-// 365 message center MC1081538), so a tenant there has no siblings to
-// list; the log line says what each answer held.
-func (p *identity) federation(e *et.Event, apex *dbt.Entity, host string) {
-	plugin := slog.Group("plugin", "name", p.name, "handler", p.name+"-Handler")
-	_ = support.WaitLimit(e.Session.Ctx(), p.rlimit)
-
-	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 20*time.Second)
-	defer cancel()
-
-	resp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().General, &amasshttp.Request{
-		URL:    "https://autodiscover-s.outlook.com/autodiscover/autodiscover.svc",
-		Method: http.MethodPost,
-		Header: amasshttp.Header{
-			"Content-Type": []string{"text/xml; charset=utf-8"},
-			"SOAPAction":   []string{`"` + fedInfoAction + `"`},
-			"User-Agent":   []string{"AutodiscoverClient"},
-		},
-		Body: federationRequest(host),
-	})
-	switch {
-	case err != nil:
-		e.Session.Log().Info("tenant federation lookup failed", "domain", host, "error", err.Error(), plugin)
-		return
-	case resp == nil || resp.StatusCode != http.StatusOK:
-		var status int
-		if resp != nil {
-			status = resp.StatusCode
-		}
-		e.Session.Log().Info("tenant federation lookup failed", "domain", host, "status", status, plugin)
-		return
-	}
-
-	var n int
-	for _, sib := range federationSiblings(resp.Body, host) {
-		if support.LinkAsset(ctx, e.Session, apex, "federated_with", &oamdns.FQDN{Name: sib}, p.source) != nil {
-			n++
-		}
-	}
-	e.Session.Log().Info("tenant federation answered", "domain", host, "siblings", n, plugin)
-}
-
-// federationRequest returns the GetFederationInformation SOAP request for a
-// domain.
-func federationRequest(host string) string {
-	return `<?xml version="1.0" encoding="utf-8"?>` +
-		`<soap:Envelope xmlns:a="http://www.w3.org/2005/08/addressing" ` +
-		`xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" ` +
-		`xmlns:autodiscover="http://schemas.microsoft.com/exchange/2010/Autodiscover">` +
-		`<soap:Header>` +
-		`<a:Action soap:mustUnderstand="1">` + fedInfoAction + `</a:Action>` +
-		`<a:To soap:mustUnderstand="1">https://autodiscover-s.outlook.com/autodiscover/autodiscover.svc</a:To>` +
-		`<a:ReplyTo><a:Address>http://www.w3.org/2005/08/addressing/anonymous</a:Address></a:ReplyTo>` +
-		`</soap:Header>` +
-		`<soap:Body><autodiscover:GetFederationInformationRequestMessage><autodiscover:Request>` +
-		`<autodiscover:Domain>` + host + `</autodiscover:Domain>` +
-		`</autodiscover:Request></autodiscover:GetFederationInformationRequestMessage></soap:Body></soap:Envelope>`
-}
-
-// federationSiblings returns the domains a GetFederationInformation answer
-// lists as sharing the tenant, lower-cased and each once, without the domain
-// itself, its subdomains or Microsoft's *.onmicrosoft.com routing names.
-func federationSiblings(body, host string) []string {
-	seen := map[string]bool{host: true}
-	var out []string
-	for _, m := range siblingDomain.FindAllStringSubmatch(body, -1) {
-		sib := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(m[1])), ".")
-		if sib == "" || seen[sib] || !strings.Contains(sib, ".") {
-			continue
-		}
-		seen[sib] = true
-		// a *.onmicrosoft.com name is the tenant's routing label, not a sibling
-		if strings.HasSuffix(sib, "."+host) || strings.HasSuffix(sib, ".onmicrosoft.com") {
-			continue
-		}
-		out = append(out, sib)
-	}
-	return out
 }

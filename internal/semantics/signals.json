@@ -1782,27 +1782,6 @@
       }
     },
     {
-      "id": "federated-sibling",
-      "title": "Federated sibling domain",
-      "uses": {
-        "related-domain": {
-          "kind": "identity",
-          "strength": "strong",
-          "weight": 0.75,
-          "matcher": "federated_sibling",
-          "finds": "A registered domain Microsoft lists as sharing the tenant of one of the organization's domains (GetFederationInformation, FQDN --federated_with--> FQDN).",
-          "rationale": "Microsoft lists only domains verified in the same tenant, and verifying a domain requires a DNS record in its zone, so the tenant's administrator controls every listed domain.",
-          "guards": [
-            "Microsoft's *.onmicrosoft.com routing names and the domain's own subdomains are not recorded.",
-            "The organization's own domains are not candidates."
-          ],
-          "counter_indications": [
-            "A tenant can hold a partner's or a former subsidiary's domain that was verified there and never removed."
-          ]
-        }
-      }
-    },
-    {
       "id": "shared-signing-certificate",
       "title": "Shared federation signing certificate",
       "uses": {

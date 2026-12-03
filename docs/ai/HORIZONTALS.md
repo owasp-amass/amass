@@ -41,7 +41,6 @@ Horizontal correlation associates more registered (apex) domains with a target o
 | [DMARC reports to the organization](#dmarc-reports-to) | strong | infrastructure | 0.70 |
 | [Official website](#official-website) | strong | identity | 0.80 |
 | [Shared identity tenant](#shared-identity-tenant) | strong | identity | 0.75 |
-| [Federated sibling domain](#federated-sibling) | strong | identity | 0.75 |
 | [Shared federation signing certificate](#shared-signing-certificate) | strong | identity | 0.70 |
 | [Linked from the organization's verified platform profile](#profile-website) | supporting | declaration | 0.40 |
 | [Named by the organization's code-host organization](#code-host-website) | supporting | declaration | 0.50 |
@@ -660,24 +659,6 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 - After an acquisition, a parent's tenant can hold the domains of a company that was later sold.
 
 **Hub limit:** 25 until the database holds enough values of this kind to derive its own (internal/semantics/hubs.json; `options.hubs.derive`).
-
-<a id="federated-sibling"></a>
-## Federated sibling domain
-
-`federated-sibling`: strong identity signal, weight 0.75 (confidence 75).
-
-**Finds:** A registered domain Microsoft lists as sharing the tenant of one of the organization's domains (GetFederationInformation, FQDN --federated_with--> FQDN).
-
-**Why it counts:** Microsoft lists only domains verified in the same tenant, and verifying a domain requires a DNS record in its zone, so the tenant's administrator controls every listed domain.
-
-**Guards:**
-
-- Microsoft's *.onmicrosoft.com routing names and the domain's own subdomains are not recorded.
-- The organization's own domains are not candidates.
-
-**Can still mislead when:**
-
-- A tenant can hold a partner's or a former subsidiary's domain that was verified there and never removed.
 
 <a id="shared-signing-certificate"></a>
 ## Shared federation signing certificate

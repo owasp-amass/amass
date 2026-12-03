@@ -225,7 +225,8 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string) error 
 	fs.StringVar(&journalPath, "journal", "",
 		"Review journal path (default: the attribution journal, review.jsonl in the output directory)")
 	fs.StringVar(&outputFormat, "format", "text", "Output format: text or json (signals: text, json or markdown)")
-	fs.StringVar(&domainName, "domain", "", "Enumerated domain the lens starts from")
+	fs.StringVar(&domainName, "domain", "",
+		"Enumerated domain the lens starts from (related-domains: the domains in scope already, to leave out)")
 	fs.StringVar(&domainName, "d", "", "Enumerated domain the lens starts from (same as -domain)")
 	fs.StringVar(&orgName, "org", "",
 		"Organization the lens starts from (or use -d for a domain)")

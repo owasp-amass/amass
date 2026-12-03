@@ -16,8 +16,6 @@ import (
 //   - another domain whose identity_tenant is the same Identifier (an Entra
 //     tenant GUID or an Okta organization) as one of the organization's
 //     domains (SigSharedIdentityTenant);
-//   - a domain Microsoft lists as sharing one of its domains' tenant
-//     (federated_with, SigFederatedSibling);
 //   - a domain signing in at a federation server whose token-signing
 //     certificate is also one of the organization's own federation servers'
 //     (SigSharedSigningCert).
@@ -34,14 +32,6 @@ func identityPivot(ctx context.Context, g graph.Graph, ownApexes, ownDomains []s
 			if !seen[te.ToID] {
 				seen[te.ToID] = true
 				sharedTenant(ctx, g, te, ownDomains, tenantHub, add)
-			}
-		}
-
-		sibs, _ := g.Edges(ctx, apexID, "out", "federated_with", time.Time{})
-		for _, se := range sibs {
-			if apex := apexOf(ctx, g, se.ToID); apex != "" && !withinAny(apex, ownDomains) {
-				add(apex, SigFederatedSibling, "listed by Microsoft as sharing the organization's tenant",
-					witnessOf(se, "FQDN", "FQDN"))
 			}
 		}
 

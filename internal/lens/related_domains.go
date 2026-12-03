@@ -86,6 +86,43 @@ type RelatedDomainsReport struct {
 	// HubSkips are the shared values the signals passed over as provider
 	// infrastructure, with the limit that stopped each.
 	HubSkips []HubSkip `json:"hub_skips,omitempty"`
+	// LeftOut are the domains Without took out of Domains.
+	LeftOut []string `json:"left_out,omitempty"`
+}
+
+// Without returns the report without the named domains, and without the
+// registered domain of a named host, and lists what it took out in LeftOut.
+// It is for a reader who names what they have in scope already, so that
+// the domains that remain are new to them. The lens cannot tell those
+// itself: the database does not record what a run had in scope, and what
+// it ties to the organization includes the very domains the signals find.
+func (r RelatedDomainsReport) Without(domains ...string) RelatedDomainsReport {
+	skip := map[string]bool{}
+	for _, d := range domains {
+		d = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(d), "."))
+		if d == "" {
+			continue
+		}
+		skip[d] = true
+		if apex := graph.RegisteredDomain(d); apex != "" {
+			skip[apex] = true
+		}
+	}
+	if len(skip) == 0 {
+		return r
+	}
+
+	kept := make([]HorizontalDomain, 0, len(r.Domains))
+	var left []string
+	for _, d := range r.Domains {
+		if skip[d.Domain] {
+			left = append(left, d.Domain)
+		} else {
+			kept = append(kept, d)
+		}
+	}
+	r.Domains, r.LeftOut = kept, left
+	return r
 }
 
 // nsSibling is a domain record sharing a name server with the subject's own.
@@ -435,11 +472,17 @@ func FormatRelatedDomainsReport(r RelatedDomainsReport) string {
 		fmt.Fprintf(&b, " (truncated: %s)", r.Truncated)
 	}
 	b.WriteString("\n")
-	if len(r.Domains) == 0 {
+	switch {
+	case len(r.Domains) == 0 && len(r.LeftOut) > 0:
+		b.WriteString("No other related domains found.\n")
+	case len(r.Domains) == 0:
 		b.WriteString("No related domains found.\n")
 	}
 	for _, d := range r.Domains {
 		fmt.Fprintf(&b, "  %s (confidence %d): %s\n", d.Domain, d.Confidence, strings.Join(d.Signals, ", "))
+	}
+	if len(r.LeftOut) > 0 {
+		fmt.Fprintf(&b, "Left out, named as in scope: %s\n", strings.Join(r.LeftOut, ", "))
 	}
 	if text := hubSkipText(r.HubSkips); text != "" {
 		b.WriteString(strings.TrimSpace(text) + "\n")

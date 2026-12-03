@@ -9,11 +9,12 @@ about the organization through the related-domains lens and asks the scope
 to admit the candidates with strong evidence. The signals and their weights
 are in [HORIZONTALS.md](HORIZONTALS.md).
 
-No run had added a domain this way. Three faults, each silent, kept it so:
+No run had added a domain this way. Four faults, each silent, kept it so:
 the collectors' lookups failed without a word and were marked as done, the
-expansion ran once for each organization before any collector had answered,
-and it said nothing of the candidates it did not add. This page describes
-what replaced them.
+certificates the certificate search did get were refused by the database,
+the expansion ran once for each organization before any collector had
+answered, and it said nothing of the candidates it did not add. This page
+describes what replaced them.
 
 ## The collectors
 
@@ -29,7 +30,6 @@ transformation's TTL had passed.
 | `crt.sh-Organization` | the unexpired certificates whose subject organization is the organization's name | `organization certificate search answered` (`certificates`, `names`, `stored`) or `organization certificate search failed` (`error`) |
 | `Wikidata`, organization handler | the official websites of the entity named as the organization | `official website search answered` (`websites`) or `official website search failed` (`error`) |
 | `Wikidata`, domain handler | the entity whose official website is the domain | `organization identified from official website`, `official website lookup named no single organization` (`entities`) or `official website lookup failed` (`error`) |
-| `Microsoft-Identity` | the domains of the domain's Microsoft 365 tenant | `tenant federation answered` (`siblings`) or `tenant federation lookup failed` (`error` or `status`) |
 
 Why each one had nothing to store:
 
@@ -55,15 +55,14 @@ Why each one had nothing to store:
   Its requests now carry `OWASP-Amass/<version>` and the project's address
   (`agent`, `wikidata.go`). The log lines above show whether a run's
   queries are still refused.
-- Exchange Online's GetFederationInformation answered with every domain of
-  a tenant until 2025. It now answers with the asked domain alone
-  (Microsoft 365 message center MC1081538), so the lookup has no sibling
-  domains to give; the log line shows `siblings=0` for a tenant there.
-  The `federated-sibling` signal has no data source while that holds.
-
-The Microsoft-Identity plugin still marks a domain as asked before its
-three lookups (tenant, realm, federation), so a failed one is not repeated
-within the TTL.
+- Microsoft-Identity asked Exchange Online's GetFederationInformation for
+  the other domains of a domain's tenant. Until 2025 the answer held every
+  domain of the tenant; since then it holds the asked domain alone
+  (Microsoft 365 message center MC1081538), for everyone who asks. The
+  lookup and the `federated-sibling` signal that read its answers are
+  removed. Two domains on one tenant are still tied when both are asked
+  about and resolve to the same tenant (`shared-identity-tenant`). The
+  `federated_with` relation stays in the model for what older runs stored.
 
 ## When the scored expansion runs
 
@@ -114,3 +113,14 @@ A candidate can be a domain whose own name was never stored, as when a
 certificate of the organization is for `www` under a domain not seen
 before. The scope admits stored assets, so `admitCandidate` stores the
 domain's name first. Before, such a candidate was dropped without a word.
+
+## Reading the candidates
+
+`amass lens related-domains -org <name>` prints what the expansion scores:
+every domain the stored evidence ties to the organization. That includes
+the domains a run was given, since the same evidence ties them to it, and
+the database does not record what a run had in scope. `-d` names the
+domains the reader has in scope already, separated by commas; the lens
+leaves those out and lists them on a last line
+(`RelatedDomainsReport.Without`). The engine does not use it: it asks the
+session's scope about each candidate.

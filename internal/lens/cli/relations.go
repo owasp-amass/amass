@@ -56,13 +56,15 @@ func isRelationProposal(id string) bool {
 // listRelatedDomains runs the horizontal related-domains lens for one
 // organization and prints the apex domains the signals tie to it, read-only.
 // The domains are candidates a reviewer confirms before scope grows; the lens
-// never changes scope itself (horizontal-domain-correlation-spec.md).
-func listRelatedDomains(ctx context.Context, g oamrepo.Adapter, domain, org, format string, out io.Writer) error {
+// never changes scope itself (horizontal-domain-correlation-spec.md). inScope
+// (-d) names the domains the reader has in scope already, separated by
+// commas, which are left out of the list.
+func listRelatedDomains(ctx context.Context, g oamrepo.Adapter, inScope, org, format string, out io.Writer) error {
 	if strings.TrimSpace(org) == "" {
 		return errors.New("related-domains needs -org <name> (the organization to find related domains for)")
 	}
 
-	root, err := groupRoot(ctx, g, domain, org)
+	root, err := groupRoot(ctx, g, "", org)
 	if err != nil {
 		return err
 	}
@@ -71,6 +73,7 @@ func listRelatedDomains(ctx context.Context, g oamrepo.Adapter, domain, org, for
 	if err != nil {
 		return err
 	}
+	r = r.Without(strings.Split(inScope, ",")...)
 
 	switch format {
 	case "text":

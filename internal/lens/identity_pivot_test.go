@@ -15,11 +15,10 @@ import (
 )
 
 // identityGraph puts acme.net (an apex of the organization) on an identity
-// tenant shared with acme-ops.org and acme.com (its own), lists
-// acme-brand.org as a federated sibling, and has acme.net sign in at its own
-// federation server, whose signing certificate the federation server of
-// acme-partner.org also uses, where acme-shop.org signs in. holders more
-// apexes share the tenant.
+// tenant shared with acme-ops.org and acme.com (its own), and has acme.net
+// sign in at its own federation server, whose signing certificate the
+// federation server of acme-partner.org also uses, where acme-shop.org signs
+// in. holders more apexes share the tenant.
 func identityGraph(holders int) graphtest.FakeGraph {
 	g := relatedDomainsGraph()
 	add := func(id, typ, key string, content map[string]any) {
@@ -43,9 +42,6 @@ func identityGraph(holders int) graphtest.FakeGraph {
 		fqdn(id, fmt.Sprintf("client%d.example", i))
 		link(id, "tenant", "identity_tenant")
 	}
-
-	fqdn("fq_acme_brand", "acme-brand.org")
-	link("fq_acme_net", "fq_acme_brand", "federated_with")
 
 	fqdn("sts_own", "sts.acme.net")
 	fqdn("sts_partner", "sts.acme-partner.org")
@@ -76,7 +72,6 @@ func TestIdentityPivot(t *testing.T) {
 	got := identitySignals(t, identityGraph(0))
 	for domain, want := range map[string]string{
 		"acme-ops.org":     SigSharedIdentityTenant,
-		"acme-brand.org":   SigFederatedSibling,
 		"acme-partner.org": SigSharedSigningCert,
 		"acme-shop.org":    SigSharedSigningCert,
 	} {
@@ -94,7 +89,7 @@ func TestIdentityPivot(t *testing.T) {
 	if slices.Contains(got["acme-ops.org"], SigSharedIdentityTenant) {
 		t.Errorf("a tenant shared by %d more domains still counted", limit)
 	}
-	if !slices.Contains(got["acme-brand.org"], SigFederatedSibling) {
-		t.Error("the tenant's hub limit stopped the federated sibling")
+	if !slices.Contains(got["acme-shop.org"], SigSharedSigningCert) {
+		t.Error("the tenant's hub limit stopped the signing certificate signal")
 	}
 }
