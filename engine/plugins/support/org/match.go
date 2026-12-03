@@ -12,6 +12,7 @@ import (
 
 	"github.com/caffix/stringset"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
@@ -52,12 +53,10 @@ func NameMatch(sess et.Session, orgent *dbt.Entity, names []string) ([]string, [
 		ctx, cancel := context.WithTimeout(sess.Ctx(), time.Duration(seconds)*time.Second)
 		defer cancel()
 
-		for _, edge := range edges {
-			if a, err := sess.DB().FindEntityById(ctx, edge.ToEntity.ID); err == nil && a != nil {
-				if id, ok := a.Asset.(*general.Identifier); ok &&
-					(id.Type == general.OrganizationName || id.Type == general.LegalName) {
-					set.Insert(id.ID)
-				}
+		for _, a := range amassdb.EachEdgeEnd(ctx, sess.DB(), edges, false) {
+			if id, ok := a.Asset.(*general.Identifier); ok &&
+				(id.Type == general.OrganizationName || id.Type == general.LegalName) {
+				set.Insert(id.ID)
 			}
 		}
 	}
@@ -114,11 +113,9 @@ func orgsWithSameNames(sess et.Session, names []string) ([]*dbt.Entity, error) {
 	var orgents []*dbt.Entity
 	for _, ident := range idents {
 		if edges, err := sess.DB().IncomingEdges(ctx, ident, time.Time{}, "id"); err == nil {
-			for _, edge := range edges {
-				if a, err := sess.DB().FindEntityById(ctx, edge.FromEntity.ID); err == nil && a != nil {
-					if _, ok := a.Asset.(*org.Organization); ok {
-						orgents = append(orgents, a)
-					}
+			for _, a := range amassdb.EachEdgeEnd(ctx, sess.DB(), edges, true) {
+				if _, ok := a.Asset.(*org.Organization); ok {
+					orgents = append(orgents, a)
 				}
 			}
 		}

@@ -14,6 +14,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
@@ -75,14 +76,12 @@ func (cs *companySearch) lookup(e *et.Event, orgent *dbt.Entity, since time.Time
 	defer cancel()
 
 	if edges, err := e.Session.DB().OutgoingEdges(ctx, orgent, since, "id"); err == nil {
-		for _, edge := range edges {
+		for edge, a := range amassdb.EachEdgeEnd(ctx, e.Session.DB(), edges, false) {
 			if !support.Sourced(ctx, e.Session, edge, since, cs.plugin.source) {
 				continue
 			}
-			if a, err := e.Session.DB().FindEntityById(ctx, edge.ToEntity.ID); err == nil && a != nil {
-				if id, ok := a.Asset.(*oamgen.Identifier); ok && id != nil && id.Type == AviatoCompanyID {
-					return a
-				}
+			if id, ok := a.Asset.(*oamgen.Identifier); ok && id != nil && id.Type == AviatoCompanyID {
+				return a
 			}
 		}
 	}

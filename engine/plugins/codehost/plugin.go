@@ -23,6 +23,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support/org"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
@@ -153,11 +154,7 @@ func candidates(e *et.Event, owner *dbt.Entity, apex string) []candidate {
 		ctx, cancel := context.WithTimeout(e.Session.Ctx(), 20*time.Second)
 		defer cancel()
 		edges, _ := e.Session.DB().OutgoingEdges(ctx, owner, time.Time{}, "website", "social_media_profile")
-		for _, edge := range edges {
-			ent, err := e.Session.DB().FindEntityById(ctx, edge.ToEntity.ID)
-			if err != nil {
-				continue
-			}
+		for _, ent := range amassdb.EachEdgeEnd(ctx, e.Session.DB(), edges, false) {
 			if u, ok := ent.Asset.(*oamurl.URL); ok {
 				if p, handle, ok := semantics.AccountHandle(u.Raw); ok && (p.Platform == "GitHub" ||
 					p.Platform == "GitLab") {

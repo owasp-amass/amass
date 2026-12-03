@@ -10,6 +10,7 @@ import (
 	"time"
 
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oamgen "github.com/owasp-amass/open-asset-model/general"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
@@ -23,11 +24,9 @@ func OrgIdentifiers(sess et.Session, orgent *dbt.Entity, idType string) []*dbt.E
 
 	var out []*dbt.Entity
 	if edges, err := sess.DB().OutgoingEdges(ctx, orgent, time.Time{}, "id"); err == nil {
-		for _, edge := range edges {
-			if ent, err := sess.DB().FindEntityById(ctx, edge.ToEntity.ID); err == nil && ent != nil {
-				if id, ok := ent.Asset.(*oamgen.Identifier); ok && id.Type == idType {
-					out = append(out, ent)
-				}
+		for _, ent := range amassdb.EachEdgeEnd(ctx, sess.DB(), edges, false) {
+			if id, ok := ent.Asset.(*oamgen.Identifier); ok && id.Type == idType {
+				out = append(out, ent)
 			}
 		}
 	}
@@ -42,11 +41,9 @@ func IdentifierHolders(sess et.Session, ident *dbt.Entity) []*dbt.Entity {
 
 	var out []*dbt.Entity
 	if edges, err := sess.DB().IncomingEdges(ctx, ident, time.Time{}, "id"); err == nil {
-		for _, edge := range edges {
-			if ent, err := sess.DB().FindEntityById(ctx, edge.FromEntity.ID); err == nil && ent != nil {
-				if _, ok := ent.Asset.(*oamorg.Organization); ok {
-					out = append(out, ent)
-				}
+		for _, ent := range amassdb.EachEdgeEnd(ctx, sess.DB(), edges, true) {
+			if _, ok := ent.Asset.(*oamorg.Organization); ok {
+				out = append(out, ent)
 			}
 		}
 	}

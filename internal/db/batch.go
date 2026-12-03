@@ -6,6 +6,7 @@ package db
 
 import (
 	"context"
+	"iter"
 	"slices"
 
 	"github.com/owasp-amass/asset-db/repository"
@@ -45,15 +46,32 @@ func EntitiesByIds(ctx context.Context, db repository.Repository, ids []string) 
 	return out
 }
 
+// endsBatch is how many far ends EachEdgeEnd reads at a time: few enough
+// that a loop stopping at its first match reads little it does not use,
+// and enough that a long list costs a hundredth of the reads.
+const endsBatch = 100
+
+// edgeEnd returns the ID of the far end of e: its destination, or its
+// source when in is true. It is "" for an edge without that end.
+func edgeEnd(e *dbt.Edge, in bool) string {
+	switch {
+	case e == nil:
+		return ""
+	case in && e.FromEntity != nil:
+		return e.FromEntity.ID
+	case !in && e.ToEntity != nil:
+		return e.ToEntity.ID
+	}
+	return ""
+}
+
 // edgeEnds returns the far ends of edges: their destinations, or their
 // sources when in is true.
 func edgeEnds(edges []*dbt.Edge, in bool) []string {
 	ids := make([]string, 0, len(edges))
 	for _, e := range edges {
-		if in {
-			ids = append(ids, e.FromEntity.ID)
-		} else {
-			ids = append(ids, e.ToEntity.ID)
+		if id := edgeEnd(e, in); id != "" {
+			ids = append(ids, id)
 		}
 	}
 
@@ -61,7 +79,29 @@ func edgeEnds(edges []*dbt.Edge, in bool) []string {
 }
 
 // EdgeEnds reads the entities at the far ends of edges, by ID: their
-// destinations, or their sources when in is true.
+// destinations, or their sources when in is true. It reads them all, so it
+// is for code that uses them all; a loop that may stop early ranges over
+// EachEdgeEnd.
 func EdgeEnds(ctx context.Context, db repository.Repository, edges []*dbt.Edge, in bool) map[string]*dbt.Entity {
 	return EntitiesByIds(ctx, db, edgeEnds(edges, in))
+}
+
+// EachEdgeEnd yields each of edges with the entity at its far end (its
+// destination, or its source when in is true), in order. The entities are
+// read a batch at a time as the loop advances: a loop over many edges
+// costs few reads, and one that stops early does not read the rest. An
+// edge whose end has no entity, or fails to read, is left out, so the
+// entity is never nil. It replaces reading one entity for each edge with
+// FindEntityById inside a loop.
+func EachEdgeEnd(ctx context.Context, db repository.Repository, edges []*dbt.Edge, in bool) iter.Seq2[*dbt.Edge, *dbt.Entity] {
+	return func(yield func(*dbt.Edge, *dbt.Entity) bool) {
+		for batch := range slices.Chunk(edges, endsBatch) {
+			ends := EdgeEnds(ctx, db, batch, in)
+			for _, e := range batch {
+				if ent := ends[edgeEnd(e, in)]; ent != nil && !yield(e, ent) {
+					return
+				}
+			}
+		}
+	}
 }

@@ -7,12 +7,14 @@ package http_probes
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"time"
 
 	"github.com/miekg/dns"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
@@ -69,23 +71,24 @@ func (fe *fqdnEndpoint) lookup(e *et.Event, host *dbt.Entity, since time.Time) [
 	defer cancel()
 
 	if edges, err := e.Session.DB().OutgoingEdges(ctx, host, since); err == nil && len(edges) > 0 {
-		for _, edge := range edges {
+		// the ends of its other relations are not read
+		edges = slices.DeleteFunc(edges, func(edge *dbt.Edge) bool {
+			_, ok := edge.Relation.(*oamgen.PortRelation)
+			return !ok
+		})
+		for edge, srv := range amassdb.EachEdgeEnd(ctx, e.Session.DB(), edges, false) {
 			// only the services this plugin found count
-			if !support.Sourced(ctx, e.Session, edge, since, fe.plugin.source) {
+			if srv.Asset.AssetType() != oam.Service ||
+				!support.Sourced(ctx, e.Session, edge, since, fe.plugin.source) {
 				continue
 			}
-			if _, ok := edge.Relation.(*oamgen.PortRelation); ok {
-				if srv, err := e.Session.DB().FindEntityById(ctx,
-					edge.ToEntity.ID); err == nil && srv != nil && srv.Asset.AssetType() == oam.Service {
-					findings = append(findings, &support.Finding{
-						From:     host,
-						FromName: host.Asset.Key(),
-						To:       srv,
-						ToName:   srv.Asset.Key(),
-						Rel:      edge.Relation,
-					})
-				}
-			}
+			findings = append(findings, &support.Finding{
+				From:     host,
+				FromName: host.Asset.Key(),
+				To:       srv,
+				ToName:   srv.Asset.Key(),
+				Rel:      edge.Relation,
+			})
 		}
 	}
 	return findings

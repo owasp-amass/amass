@@ -17,6 +17,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support/org"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
@@ -260,15 +261,13 @@ func (cr *companyRounds) createOrgInvestors(e *et.Event, round *companyFundingRo
 		var orgent *dbt.Entity
 		// check if the Person asset already exists
 		if edges, err := e.Session.DB().IncomingEdges(ctx, ident, time.Time{}, "id"); err == nil {
-			for _, edge := range edges {
+			for edge, a := range amassdb.EachEdgeEnd(ctx, e.Session.DB(), edges, true) {
 				if !support.Sourced(ctx, e.Session, edge, time.Time{}, cr.plugin.source) {
 					continue
 				}
-				if a, err := e.Session.DB().FindEntityById(ctx, edge.FromEntity.ID); err == nil && a != nil {
-					if _, ok := a.Asset.(*oamorg.Organization); ok {
-						orgent = a
-						break
-					}
+				if _, ok := a.Asset.(*oamorg.Organization); ok {
+					orgent = a
+					break
 				}
 			}
 		}
@@ -330,15 +329,13 @@ func (cr *companyRounds) createPersonInvestors(e *et.Event, round *companyFundin
 		var personent *dbt.Entity
 		// check if the Person asset already exists
 		if edges, err := e.Session.DB().IncomingEdges(ctx, ident, time.Time{}, "id"); err == nil {
-			for _, edge := range edges {
+			for edge, a := range amassdb.EachEdgeEnd(ctx, e.Session.DB(), edges, true) {
 				if !support.Sourced(ctx, e.Session, edge, time.Time{}, cr.plugin.source) {
 					continue
 				}
-				if a, err := e.Session.DB().FindEntityById(ctx, edge.FromEntity.ID); err == nil && a != nil {
-					if _, ok := a.Asset.(*oampeop.Person); ok {
-						personent = a
-						break
-					}
+				if _, ok := a.Asset.(*oampeop.Person); ok {
+					personent = a
+					break
 				}
 			}
 		}

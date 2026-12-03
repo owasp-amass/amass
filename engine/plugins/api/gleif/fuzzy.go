@@ -16,6 +16,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support/org"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamgen "github.com/owasp-amass/open-asset-model/general"
@@ -61,14 +62,12 @@ func (fc *fuzzyCompletions) lookup(e *et.Event, orgent *dbt.Entity, since time.T
 	defer cancel()
 
 	if edges, err := e.Session.DB().OutgoingEdges(ctx, orgent, since, "id"); err == nil {
-		for _, edge := range edges {
+		for edge, a := range amassdb.EachEdgeEnd(ctx, e.Session.DB(), edges, false) {
 			if !support.Sourced(ctx, e.Session, edge, since, fc.plugin.source) {
 				continue
 			}
-			if a, err := e.Session.DB().FindEntityById(ctx, edge.ToEntity.ID); err == nil && a != nil {
-				if id, ok := a.Asset.(*oamgen.Identifier); ok && id != nil && id.Type == oamgen.LEICode {
-					return a
-				}
+			if id, ok := a.Asset.(*oamgen.Identifier); ok && id != nil && id.Type == oamgen.LEICode {
+				return a
 			}
 		}
 	}

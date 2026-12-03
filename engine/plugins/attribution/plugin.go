@@ -29,6 +29,7 @@ import (
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	"github.com/owasp-amass/amass/v5/internal/ai"
 	"github.com/owasp-amass/amass/v5/internal/ai/classify"
+	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
 	"github.com/owasp-amass/amass/v5/internal/lens"
@@ -406,9 +407,14 @@ func (t *tracker) pass(orgs []*dbt.Entity) {
 // widenScope asks the session's scope to admit the assets an attribution
 // brought under an in-scope organization.
 func (t *tracker) widenScope(ctx context.Context, gains []graph.Asset) {
+	ids := make([]string, 0, len(gains))
 	for _, g := range gains {
-		ent, err := t.sess.DB().FindEntityById(ctx, g.ID)
-		if err != nil || ent == nil || ent.Asset == nil {
+		ids = append(ids, g.ID)
+	}
+	ents := amassdb.EntitiesByIds(ctx, t.sess.DB(), ids)
+	for _, g := range gains {
+		ent := ents[g.ID]
+		if ent == nil || ent.Asset == nil {
 			continue
 		}
 		_, _ = t.sess.Scope().Admit(&et.AdmissionRequest{Entity: ent, Via: t.p.name,

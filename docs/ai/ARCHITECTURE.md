@@ -158,6 +158,25 @@ take the caller's source and pass it on (`support.CreateServiceAsset`,
 every plugin source file and fails on a call to the repository's
 `CreateAsset` anywhere but in the helper itself.
 
+## Reading the far ends of edges
+
+A plugin that holds a list of edges and needs the entity at the far end of
+each ranges over `amassdb.EachEdgeEnd(ctx, db, edges, in)`
+(`internal/db/batch.go`), which yields each edge with its entity (the
+source when `in` is true) and reads the entities a hundred at a time as
+the loop advances. A loop over many edges costs a hundredth of the reads,
+and one that stops at its first match reads one batch and not the rest.
+An edge whose end cannot be read is left out, so the entity is never nil.
+A condition that decides which ends are needed comes first: filter the
+edges, then range over what is left (`unvisited` in
+`support/org/find.go`, the port relations in the HTTP probes). Code that
+uses every end, or does slow work for each, reads them before the loop
+with `amassdb.EdgeEnds`, and a list of IDs with `amassdb.EntitiesByIds`.
+`TestPluginsDoNotReadOneEntityForEachTurnOfALoop` in
+`engine/plugins/support` reads every plugin source file and fails on a
+`FindEntityById` call inside a loop; the one function allowed to is listed
+there with its reason.
+
 ## Guessed names
 
 A name a plugin made up (the alterations of a known name) is stored only

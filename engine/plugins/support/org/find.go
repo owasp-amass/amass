@@ -11,6 +11,7 @@ import (
 
 	"github.com/caffix/stringset"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamcon "github.com/owasp-amass/open-asset-model/contact"
@@ -74,12 +75,10 @@ func nameExistsInContactRecord(sess et.Session, cr *dbt.Entity, names []string) 
 	defer cancel()
 
 	if edges, err := sess.DB().OutgoingEdges(ctx, cr, time.Time{}, "organization"); err == nil && len(edges) > 0 {
-		for _, edge := range edges {
-			if a, err := sess.DB().FindEntityById(ctx, edge.ToEntity.ID); err == nil && a != nil {
-				if _, ok := a.Asset.(*oamorg.Organization); ok {
-					if _, _, found := NameMatch(sess, a, names); found {
-						return a, true
-					}
+		for _, a := range amassdb.EachEdgeEnd(ctx, sess.DB(), edges, false) {
+			if _, ok := a.Asset.(*oamorg.Organization); ok {
+				if _, _, found := NameMatch(sess, a, names); found {
+					return a, true
 				}
 			}
 		}
@@ -116,23 +115,19 @@ func nameRelatedToOrganization(sess et.Session, orgent *dbt.Entity, names []stri
 	defer cancel()
 
 	if edges, err := sess.DB().IncomingEdges(ctx, orgent, time.Time{}, "subsidiary"); err == nil && len(edges) > 0 {
-		for _, edge := range edges {
-			if a, err := sess.DB().FindEntityById(ctx, edge.FromEntity.ID); err == nil && a != nil {
-				if _, ok := a.Asset.(*oamorg.Organization); ok {
-					if _, _, found := NameMatch(sess, a, names); found {
-						return a, true
-					}
+		for _, a := range amassdb.EachEdgeEnd(ctx, sess.DB(), edges, true) {
+			if _, ok := a.Asset.(*oamorg.Organization); ok {
+				if _, _, found := NameMatch(sess, a, names); found {
+					return a, true
 				}
 			}
 		}
 	}
 	if edges, err := sess.DB().OutgoingEdges(ctx, orgent, time.Time{}, "subsidiary"); err == nil && len(edges) > 0 {
-		for _, edge := range edges {
-			if a, err := sess.DB().FindEntityById(ctx, edge.ToEntity.ID); err == nil && a != nil {
-				if _, ok := a.Asset.(*oamorg.Organization); ok {
-					if _, _, found := NameMatch(sess, a, names); found {
-						return a, true
-					}
+		for _, a := range amassdb.EachEdgeEnd(ctx, sess.DB(), edges, false) {
+			if _, ok := a.Asset.(*oamorg.Organization); ok {
+				if _, _, found := NameMatch(sess, a, names); found {
+					return a, true
 				}
 			}
 		}
@@ -158,11 +153,9 @@ func existsAndSharesLocEntity(sess et.Session, obj *dbt.Entity, o *oamorg.Organi
 	defer cancel()
 
 	if edges, err := sess.DB().OutgoingEdges(ctx, obj, time.Time{}, "legal_address", "hq_address", "street_address"); err == nil {
-		for _, edge := range edges {
-			if a, err := sess.DB().FindEntityById(ctx, edge.ToEntity.ID); err == nil && a != nil {
-				if _, ok := a.Asset.(*oamcon.StreetAddress); ok {
-					locs = append(locs, a)
-				}
+		for _, a := range amassdb.EachEdgeEnd(ctx, sess.DB(), edges, false) {
+			if _, ok := a.Asset.(*oamcon.StreetAddress); ok {
+				locs = append(locs, a)
 			}
 		}
 	}
@@ -173,13 +166,11 @@ func existsAndSharesLocEntity(sess et.Session, obj *dbt.Entity, o *oamorg.Organi
 	var orgents, crecords []*dbt.Entity
 	for _, loc := range locs {
 		if edges, err := sess.DB().IncomingEdges(ctx, loc, time.Time{}, "legal_address", "hq_address", "street_address"); err == nil {
-			for _, edge := range edges {
-				if a, err := sess.DB().FindEntityById(ctx, edge.FromEntity.ID); err == nil && a != nil {
-					if _, ok := a.Asset.(*oamcon.ContactRecord); ok && a.ID != obj.ID {
-						crecords = append(crecords, a)
-					} else if _, ok := a.Asset.(*oamorg.Organization); ok && a.ID != obj.ID {
-						orgents = append(orgents, a)
-					}
+			for _, a := range amassdb.EachEdgeEnd(ctx, sess.DB(), edges, true) {
+				if _, ok := a.Asset.(*oamcon.ContactRecord); ok && a.ID != obj.ID {
+					crecords = append(crecords, a)
+				} else if _, ok := a.Asset.(*oamorg.Organization); ok && a.ID != obj.ID {
+					orgents = append(orgents, a)
 				}
 			}
 		}
@@ -187,11 +178,9 @@ func existsAndSharesLocEntity(sess et.Session, obj *dbt.Entity, o *oamorg.Organi
 
 	for _, cr := range crecords {
 		if edges, err := sess.DB().OutgoingEdges(ctx, cr, time.Time{}, "organization"); err == nil {
-			for _, edge := range edges {
-				if a, err := sess.DB().FindEntityById(ctx, edge.ToEntity.ID); err == nil && a != nil {
-					if _, ok := a.Asset.(*oamorg.Organization); ok {
-						orgents = append(orgents, a)
-					}
+			for _, a := range amassdb.EachEdgeEnd(ctx, sess.DB(), edges, false) {
+				if _, ok := a.Asset.(*oamorg.Organization); ok {
+					orgents = append(orgents, a)
 				}
 			}
 		}
@@ -276,12 +265,10 @@ func existsAndSharesAncestorEntity(sess et.Session, obj *dbt.Entity, o *oamorg.O
 
 		for _, r := range remaining {
 			if edges, err := sess.DB().IncomingEdges(ctx, r, time.Time{}); err == nil {
-				for _, edge := range edges {
-					if a, err := sess.DB().FindEntityById(ctx, edge.FromEntity.ID); err == nil && a != nil {
-						if _, found := ancestors[a.ID]; !found {
-							ancestors[a.ID] = struct{}{}
-							assets = append(assets, a)
-						}
+				for _, a := range amassdb.EachEdgeEnd(ctx, sess.DB(), edges, true) {
+					if _, found := ancestors[a.ID]; !found {
+						ancestors[a.ID] = struct{}{}
+						assets = append(assets, a)
 					}
 				}
 			}
@@ -301,19 +288,11 @@ func existsAndSharesAncestorEntity(sess et.Session, obj *dbt.Entity, o *oamorg.O
 				defer cancel()
 
 				if edges, err := sess.DB().IncomingEdges(ctx, r, time.Time{}); err == nil {
-					for _, edge := range edges {
-						id := edge.FromEntity.ID
-						if _, found := visited[id]; found {
-							continue
-						}
-						visited[id] = struct{}{}
-
-						if a, err := sess.DB().FindEntityById(ctx, id); err == nil && a != nil {
-							if _, found := ancestors[a.ID]; !found {
-								assets = append(assets, a)
-							} else {
-								return orgent, nil
-							}
+					for _, a := range amassdb.EachEdgeEnd(ctx, sess.DB(), unvisited(edges, visited), true) {
+						if _, found := ancestors[a.ID]; !found {
+							assets = append(assets, a)
+						} else {
+							return orgent, nil
 						}
 					}
 				}
@@ -322,6 +301,20 @@ func existsAndSharesAncestorEntity(sess et.Session, obj *dbt.Entity, o *oamorg.O
 	}
 
 	return nil, errors.New("no matching org found")
+}
+
+// unvisited returns the edges whose source has not been visited, and marks
+// those sources visited, so that an entity several paths lead to is read
+// once.
+func unvisited(edges []*dbt.Edge, visited map[string]struct{}) []*dbt.Edge {
+	fresh := make([]*dbt.Edge, 0, len(edges))
+	for _, edge := range edges {
+		if _, found := visited[edge.FromEntity.ID]; !found {
+			visited[edge.FromEntity.ID] = struct{}{}
+			fresh = append(fresh, edge)
+		}
+	}
+	return fresh
 }
 
 func existsAndHasAncestorInSession(sess et.Session, o *oamorg.Organization) (*dbt.Entity, error) {
@@ -346,19 +339,11 @@ func existsAndHasAncestorInSession(sess et.Session, o *oamorg.Organization) (*db
 				defer cancel()
 
 				if edges, err := sess.DB().IncomingEdges(ctx, r, time.Time{}); err == nil {
-					for _, edge := range edges {
-						id := edge.FromEntity.ID
-						if _, found := visited[id]; found {
-							continue
+					for edge, a := range amassdb.EachEdgeEnd(ctx, sess.DB(), unvisited(edges, visited), true) {
+						if sess.Backlog().Has(edge.FromEntity) {
+							return orgent, nil
 						}
-						visited[id] = struct{}{}
-
-						if a, err := sess.DB().FindEntityById(ctx, id); err == nil && a != nil {
-							if sess.Backlog().Has(edge.FromEntity) {
-								return orgent, nil
-							}
-							assets = append(assets, a)
-						}
+						assets = append(assets, a)
 					}
 				}
 			}

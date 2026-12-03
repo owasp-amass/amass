@@ -29,6 +29,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	amassnet "github.com/owasp-amass/amass/v5/internal/net"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
@@ -307,14 +308,9 @@ func (r *routingRecords) rpki(e *et.Event, nbent *dbt.Entity, prefix netip.Prefi
 
 	status := ""
 	authorized := map[int]bool{}
-	for i, edge := range edges {
-		if i >= maxOrigins {
-			break
-		}
-		asent, err := e.Session.DB().FindEntityById(ctx, edge.FromEntity.ID)
-		if err != nil || asent == nil {
-			continue
-		}
+	// the first maxOrigins systems that announce it are asked about
+	origins := edges[:min(len(edges), maxOrigins)]
+	for _, asent := range amassdb.EachEdgeEnd(ctx, e.Session.DB(), origins, true) {
 		as, ok := asent.Asset.(*oamnet.AutonomousSystem)
 		if !ok {
 			continue

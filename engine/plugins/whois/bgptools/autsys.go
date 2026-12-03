@@ -16,6 +16,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	"github.com/owasp-amass/amass/v5/engine/sessions"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	amassnet "github.com/owasp-amass/amass/v5/internal/net"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
@@ -99,11 +100,8 @@ func (r *autsys) lookup(e *et.Event, nb *dbt.Entity, since time.Time) *dbt.Entit
 		return nil
 	}
 
-	for _, edge := range edges {
-		if !support.Sourced(ctx, e.Session, edge, since, r.plugin.source) {
-			continue
-		}
-		if as, err := e.Session.DB().FindEntityById(ctx, edge.FromEntity.ID); err == nil && as != nil {
+	for edge, as := range amassdb.EachEdgeEnd(ctx, e.Session.DB(), edges, true) {
+		if support.Sourced(ctx, e.Session, edge, since, r.plugin.source) {
 			return as
 		}
 	}

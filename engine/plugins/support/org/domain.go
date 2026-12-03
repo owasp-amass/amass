@@ -12,6 +12,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
@@ -57,20 +58,12 @@ func OrgForControlledDomain(sess et.Session, domain string) *dbt.Entity {
 	if err != nil {
 		return nil
 	}
-	for _, ue := range urlEdges {
-		urlent, err := sess.DB().FindEntityById(ctx, ue.FromEntity.ID)
-		if err != nil || urlent == nil {
-			continue
-		}
+	for _, urlent := range amassdb.EachEdgeEnd(ctx, sess.DB(), urlEdges, true) {
 		orgEdges, err := sess.DB().IncomingEdges(ctx, urlent, time.Time{}, "website")
 		if err != nil {
 			continue
 		}
-		for _, oe := range orgEdges {
-			orgent, err := sess.DB().FindEntityById(ctx, oe.FromEntity.ID)
-			if err != nil || orgent == nil {
-				continue
-			}
+		for _, orgent := range amassdb.EachEdgeEnd(ctx, sess.DB(), orgEdges, true) {
 			if _, ok := orgent.Asset.(*oamorg.Organization); ok {
 				return orgent
 			}
@@ -159,10 +152,8 @@ func outgoing(ctx context.Context, sess et.Session, ent *dbt.Entity, label strin
 	}
 
 	var out []*dbt.Entity
-	for _, edge := range edges {
-		if to, err := sess.DB().FindEntityById(ctx, edge.ToEntity.ID); err == nil && to != nil {
-			out = append(out, to)
-		}
+	for _, to := range amassdb.EachEdgeEnd(ctx, sess.DB(), edges, false) {
+		out = append(out, to)
 	}
 
 	return out

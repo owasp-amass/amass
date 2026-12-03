@@ -12,6 +12,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
@@ -83,13 +84,8 @@ func (h *horaddr) lookupPTRRecordData(sess et.Session, ptr *dbt.Entity) (*dbt.En
 		return nil, fmt.Errorf("no PTR data found for %s", ptr.Asset.Key())
 	}
 
-	for _, edge := range edges {
+	for edge, to := range amassdb.EachEdgeEnd(ctx, sess.DB(), edges, false) {
 		if rel, ok := edge.Relation.(*oamdns.BasicDNSRelation); !ok || rel.Header.RRType != 12 {
-			continue
-		}
-
-		to, err := sess.DB().FindEntityById(ctx, edge.ToEntity.ID)
-		if err != nil {
 			continue
 		}
 

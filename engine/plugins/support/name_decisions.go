@@ -13,6 +13,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/config"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
 	"github.com/owasp-amass/amass/v5/internal/review"
@@ -178,12 +179,8 @@ func nameKindQuestion(ctx context.Context, sess et.Session, p review.NameKindPro
 	}
 
 	if edges, err := sess.DB().OutgoingEdges(ctx, rec, time.Time{}); err == nil {
-		for _, e := range edges {
-			if e == nil || e.Relation == nil || e.ToEntity == nil {
-				continue
-			}
-			to, err := sess.DB().FindEntityById(ctx, e.ToEntity.ID)
-			if err != nil || to == nil || to.Asset == nil {
+		for e, to := range amassdb.EachEdgeEnd(ctx, sess.DB(), edges, false) {
+			if e.Relation == nil || to.Asset == nil {
 				continue
 			}
 			if !add(fmt.Sprintf("the record's %s is the %s %s", e.Relation.Label(), to.Asset.AssetType(),

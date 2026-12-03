@@ -13,6 +13,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oamacct "github.com/owasp-amass/open-asset-model/account"
 	oamfin "github.com/owasp-amass/open-asset-model/financial"
@@ -151,14 +152,12 @@ func OrgTransfersReceived(sess et.Session, orgent *dbt.Entity, since time.Time, 
 		if err != nil {
 			continue
 		}
-		for _, edge := range edges {
+		for edge, a := range amassdb.EachEdgeEnd(ctx, sess.DB(), edges, true) {
 			if !support.Sourced(ctx, sess, edge, since, src) {
 				continue
 			}
-			if a, err := sess.DB().FindEntityById(ctx, edge.FromEntity.ID); err == nil && a != nil {
-				if _, ok := a.Asset.(*oamfin.FundsTransfer); ok {
-					fundents = append(fundents, a)
-				}
+			if _, ok := a.Asset.(*oamfin.FundsTransfer); ok {
+				fundents = append(fundents, a)
 			}
 		}
 	}
@@ -175,14 +174,12 @@ func checkingAccounts(ctx context.Context, sess et.Session, orgent *dbt.Entity, 
 	}
 
 	var accts []*dbt.Entity
-	for _, edge := range edges {
+	for edge, a := range amassdb.EachEdgeEnd(ctx, sess.DB(), edges, false) {
 		if src != nil && !support.Sourced(ctx, sess, edge, since, src) {
 			continue
 		}
-		if a, err := sess.DB().FindEntityById(ctx, edge.ToEntity.ID); err == nil && a != nil {
-			if acc, ok := a.Asset.(*oamacct.Account); ok && acc.Type == oamacct.Checking && acc.Number == "default" {
-				accts = append(accts, a)
-			}
+		if acc, ok := a.Asset.(*oamacct.Account); ok && acc.Type == oamacct.Checking && acc.Number == "default" {
+			accts = append(accts, a)
 		}
 	}
 	return accts

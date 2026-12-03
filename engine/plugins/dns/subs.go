@@ -16,6 +16,7 @@ import (
 	"github.com/miekg/dns"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
@@ -113,11 +114,7 @@ func (d *dnsSubs) registeredDomainName(e *et.Event) string {
 	}
 
 	var inscope bool
-	for _, r := range rels {
-		from, err := e.Session.DB().FindEntityById(ctx, r.FromEntity.ID)
-		if err != nil {
-			continue
-		}
+	for _, from := range amassdb.EachEdgeEnd(ctx, e.Session.DB(), rels, true) {
 		if f, ok := from.Asset.(*oamdns.FQDN); ok && from != nil {
 			if _, conf := e.Session.Scope().IsAssetInScope(f, 0); conf > 0 {
 				inscope = true

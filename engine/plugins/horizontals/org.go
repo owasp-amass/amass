@@ -11,6 +11,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
 )
@@ -72,11 +73,7 @@ func (h *horOrg) processInScope(e *et.Event) {
 		return
 	}
 
-	for _, edge := range edges {
-		from, err := e.Session.DB().FindEntityById(ctx, edge.FromEntity.ID)
-		if err != nil {
-			continue
-		}
+	for _, from := range amassdb.EachEdgeEnd(ctx, e.Session.DB(), edges, true) {
 		// check this is a contact record
 		if from.Asset.AssetType() != oam.ContactRecord {
 			continue

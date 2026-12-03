@@ -20,6 +20,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
@@ -113,11 +114,14 @@ func (p *identity) providers(e *et.Event) error {
 	if err != nil {
 		return nil
 	}
+	// read before the loop: what it does with each takes longer than a
+	// read may
+	ctx, cancel = context.WithTimeout(e.Session.Ctx(), 10*time.Second)
+	ends := amassdb.EdgeEnds(ctx, e.Session.DB(), edges, false)
+	cancel()
 	for _, edge := range edges {
-		ctx, cancel := context.WithTimeout(e.Session.Ctx(), 10*time.Second)
-		ent, err := e.Session.DB().FindEntityById(ctx, edge.ToEntity.ID)
-		cancel()
-		if err != nil {
+		ent := ends[edge.ToEntity.ID]
+		if ent == nil {
 			continue
 		}
 		fqdn, ok := ent.Asset.(*oamdns.FQDN)

@@ -16,6 +16,7 @@ import (
 	whoisparser "github.com/likexian/whois-parser"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	amassnet "github.com/owasp-amass/amass/v5/internal/net"
 	amassdns "github.com/owasp-amass/amass/v5/internal/net/dns"
 	dbt "github.com/owasp-amass/asset-db/types"
@@ -83,12 +84,8 @@ func (r *fqdnLookup) lookup(e *et.Event, fent *dbt.Entity, since time.Time) *dbt
 	if err != nil {
 		return nil
 	}
-	for _, edge := range edges {
-		if edge.ToEntity == nil || !support.Sourced(ctx, e.Session, edge, since, r.plugin.source) {
-			continue
-		}
-		dr, err := e.Session.DB().FindEntityById(ctx, edge.ToEntity.ID)
-		if err != nil || dr == nil {
+	for edge, dr := range amassdb.EachEdgeEnd(ctx, e.Session.DB(), edges, false) {
+		if !support.Sourced(ctx, e.Session, edge, since, r.plugin.source) {
 			continue
 		}
 		if _, ok := dr.Asset.(*oamreg.DomainRecord); ok {

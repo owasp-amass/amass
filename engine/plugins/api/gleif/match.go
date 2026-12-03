@@ -12,6 +12,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
 	"github.com/owasp-amass/open-asset-model/contact"
@@ -218,11 +219,9 @@ func orgLocEvidence(e *et.Event, orgent *dbt.Entity) locEvidence {
 		if err != nil {
 			return
 		}
-		for _, edge := range edges {
-			if a, err := db.FindEntityById(ctx, edge.ToEntity.ID); err == nil && a != nil {
-				if loc, ok := a.Asset.(*contact.StreetAddress); ok {
-					ev.add(loc)
-				}
+		for _, a := range amassdb.EachEdgeEnd(ctx, db, edges, false) {
+			if loc, ok := a.Asset.(*contact.StreetAddress); ok {
+				ev.add(loc)
 			}
 		}
 	}
@@ -231,12 +230,10 @@ func orgLocEvidence(e *et.Event, orgent *dbt.Entity) locEvidence {
 		if err != nil {
 			return
 		}
-		for _, edge := range edges {
-			if a, err := db.FindEntityById(ctx, edge.ToEntity.ID); err == nil && a != nil {
-				if ph, ok := a.Asset.(*contact.Phone); ok {
-					if c := phoneCountry(ph); c != "" {
-						ev.countries[c] = true
-					}
+		for _, a := range amassdb.EachEdgeEnd(ctx, db, edges, false) {
+			if ph, ok := a.Asset.(*contact.Phone); ok {
+				if c := phoneCountry(ph); c != "" {
+					ev.countries[c] = true
 				}
 			}
 		}
@@ -245,12 +242,10 @@ func orgLocEvidence(e *et.Event, orgent *dbt.Entity) locEvidence {
 	addStreetAddresses(orgent, "legal_address", "hq_address", "street_address")
 	addPhones(orgent)
 	if edges, err := db.IncomingEdges(ctx, orgent, time.Time{}, "organization"); err == nil {
-		for _, edge := range edges {
-			if a, err := db.FindEntityById(ctx, edge.FromEntity.ID); err == nil && a != nil {
-				if _, ok := a.Asset.(*contact.ContactRecord); ok {
-					addStreetAddresses(a, "street_address")
-					addPhones(a)
-				}
+		for _, a := range amassdb.EachEdgeEnd(ctx, db, edges, true) {
+			if _, ok := a.Asset.(*contact.ContactRecord); ok {
+				addStreetAddresses(a, "street_address")
+				addPhones(a)
 			}
 		}
 	}

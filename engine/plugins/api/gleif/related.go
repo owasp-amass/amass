@@ -12,6 +12,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support/org"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamgen "github.com/owasp-amass/open-asset-model/general"
@@ -58,15 +59,13 @@ func (ro *relatedOrgs) lookup(e *et.Event, ident *dbt.Entity, since time.Time) [
 	defer cancel()
 
 	if edges, err := e.Session.DB().IncomingEdges(ctx, ident, since, "id"); err == nil {
-		for _, edge := range edges {
+		for edge, a := range amassdb.EachEdgeEnd(ctx, e.Session.DB(), edges, true) {
 			if !support.Sourced(ctx, e.Session, edge, since, ro.plugin.source) {
 				continue
 			}
-			if a, err := e.Session.DB().FindEntityById(ctx, edge.FromEntity.ID); err == nil && a != nil {
-				if _, ok := a.Asset.(*oamorg.Organization); ok {
-					o = a
-					break
-				}
+			if _, ok := a.Asset.(*oamorg.Organization); ok {
+				o = a
+				break
 			}
 		}
 	}
@@ -77,29 +76,25 @@ func (ro *relatedOrgs) lookup(e *et.Event, ident *dbt.Entity, since time.Time) [
 
 	var p *dbt.Entity
 	if edges, err := e.Session.DB().IncomingEdges(ctx, o, since, "subsidiary"); err == nil {
-		for _, edge := range edges {
+		for edge, a := range amassdb.EachEdgeEnd(ctx, e.Session.DB(), edges, true) {
 			if !support.Sourced(ctx, e.Session, edge, since, ro.plugin.source) {
 				continue
 			}
-			if a, err := e.Session.DB().FindEntityById(ctx, edge.FromEntity.ID); err == nil && a != nil {
-				if _, ok := a.Asset.(*oamorg.Organization); ok {
-					p = a
-					break
-				}
+			if _, ok := a.Asset.(*oamorg.Organization); ok {
+				p = a
+				break
 			}
 		}
 	}
 
 	var children []*dbt.Entity
 	if edges, err := e.Session.DB().OutgoingEdges(ctx, o, since, "subsidiary"); err == nil {
-		for _, edge := range edges {
+		for edge, a := range amassdb.EachEdgeEnd(ctx, e.Session.DB(), edges, false) {
 			if !support.Sourced(ctx, e.Session, edge, since, ro.plugin.source) {
 				continue
 			}
-			if a, err := e.Session.DB().FindEntityById(ctx, edge.ToEntity.ID); err == nil && a != nil {
-				if _, ok := a.Asset.(*oamorg.Organization); ok {
-					children = append(children, a)
-				}
+			if _, ok := a.Asset.(*oamorg.Organization); ok {
+				children = append(children, a)
 			}
 		}
 	}

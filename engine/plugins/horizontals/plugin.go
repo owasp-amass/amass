@@ -19,6 +19,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	"github.com/owasp-amass/amass/v5/internal/ai"
+	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	"github.com/owasp-amass/amass/v5/internal/registrant"
 	"github.com/owasp-amass/amass/v5/internal/review"
 	dbt "github.com/owasp-amass/asset-db/types"
@@ -337,12 +338,7 @@ func (h *horizPlugin) getContactRecordOrganizations(sess et.Session, cr *dbt.Ent
 	defer cancel()
 
 	var results []*dbt.Entity
-	for _, edge := range edges {
-		to, err := sess.DB().FindEntityById(octx, edge.ToEntity.ID)
-		if err != nil {
-			continue
-		}
-
+	for _, to := range amassdb.EachEdgeEnd(octx, sess.DB(), edges, false) {
 		if _, valid := to.Asset.(*oamorg.Organization); valid {
 			// A WHOIS privacy / registrar proxy (e.g. "Domains By Proxy, LLC")
 			// is the registrant of record for thousands of unrelated domains;
@@ -399,12 +395,7 @@ func (h *horizPlugin) getContactRecordStreetAddresses(sess et.Session, cr *dbt.E
 	defer cancel()
 
 	var results []*dbt.Entity
-	for _, edge := range edges {
-		to, err := sess.DB().FindEntityById(lctx, edge.ToEntity.ID)
-		if err != nil {
-			continue
-		}
-
+	for _, to := range amassdb.EachEdgeEnd(lctx, sess.DB(), edges, false) {
 		if _, valid := to.Asset.(*oamcon.StreetAddress); valid {
 			results = append(results, to)
 		}
@@ -436,12 +427,7 @@ func (h *horizPlugin) getOrganizationStreetAddresses(sess et.Session, o *dbt.Ent
 	defer cancel()
 
 	var results []*dbt.Entity
-	for _, edge := range edges {
-		to, err := sess.DB().FindEntityById(lctx, edge.ToEntity.ID)
-		if err != nil {
-			continue
-		}
-
+	for _, to := range amassdb.EachEdgeEnd(lctx, sess.DB(), edges, false) {
 		if _, valid := to.Asset.(*oamcon.StreetAddress); valid {
 			results = append(results, to)
 		}

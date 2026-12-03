@@ -21,6 +21,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	"github.com/owasp-amass/amass/v5/internal/ai"
+	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oamcon "github.com/owasp-amass/open-asset-model/contact"
@@ -236,13 +237,9 @@ func subjectAddresses(ctx context.Context, sess et.Session, ent *dbt.Entity) []s
 		return nil
 	}
 	var out []string
-	for _, edge := range edges {
+	for _, to := range amassdb.EachEdgeEnd(ctx, sess.DB(), edges, false) {
 		if len(out) >= 3 {
 			break
-		}
-		to, err := sess.DB().FindEntityById(ctx, edge.ToEntity.ID)
-		if err != nil || to == nil {
-			continue
 		}
 		if sa, ok := to.Asset.(*oamcon.StreetAddress); ok && sa.Address != "" {
 			out = append(out, sa.Address)

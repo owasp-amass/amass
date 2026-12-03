@@ -10,6 +10,7 @@ import (
 
 	"github.com/caffix/stringset"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oamcon "github.com/owasp-amass/open-asset-model/contact"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
@@ -72,12 +73,7 @@ func orgsSharing(sess et.Session, orgent *dbt.Entity, label string) []*dbt.Entit
 		return nil
 	}
 
-	for _, ide := range ids {
-		ident, err := sess.DB().FindEntityById(ctx, ide.ToEntity.ID)
-		if err != nil || ident == nil {
-			continue
-		}
-
+	for _, ident := range amassdb.EachEdgeEnd(ctx, sess.DB(), ids, false) {
 		// other assets reach the entity by the same label; keep only
 		// organizations
 		holders, err := sess.DB().IncomingEdges(ctx, ident, time.Time{}, label)
@@ -85,13 +81,8 @@ func orgsSharing(sess et.Session, orgent *dbt.Entity, label string) []*dbt.Entit
 			continue
 		}
 
-		for _, he := range holders {
-			if seen.Has(he.FromEntity.ID) {
-				continue
-			}
-
-			a, err := sess.DB().FindEntityById(ctx, he.FromEntity.ID)
-			if err != nil || a == nil {
+		for _, a := range amassdb.EachEdgeEnd(ctx, sess.DB(), holders, true) {
+			if seen.Has(a.ID) {
 				continue
 			}
 			if _, ok := a.Asset.(*oamorg.Organization); ok {
@@ -129,11 +120,7 @@ func OrgsSharingPhone(sess et.Session, orgent *dbt.Entity) []*dbt.Entity {
 		return nil
 	}
 
-	for _, cre := range crs {
-		cr, err := sess.DB().FindEntityById(ctx, cre.FromEntity.ID)
-		if err != nil || cr == nil {
-			continue
-		}
+	for _, cr := range amassdb.EachEdgeEnd(ctx, sess.DB(), crs, true) {
 		if _, ok := cr.Asset.(*oamcon.ContactRecord); !ok {
 			continue
 		}
@@ -143,12 +130,7 @@ func OrgsSharingPhone(sess et.Session, orgent *dbt.Entity) []*dbt.Entity {
 			continue
 		}
 
-		for _, phe := range phones {
-			ph, err := sess.DB().FindEntityById(ctx, phe.ToEntity.ID)
-			if err != nil || ph == nil {
-				continue
-			}
-
+		for _, ph := range amassdb.EachEdgeEnd(ctx, sess.DB(), phones, false) {
 			out = append(out, orgsOnPhone(ctx, sess, ph, seen)...)
 		}
 	}
@@ -166,11 +148,7 @@ func orgsOnPhone(ctx context.Context, sess et.Session, ph *dbt.Entity, seen *str
 		return nil
 	}
 
-	for _, cre := range crs {
-		cr, err := sess.DB().FindEntityById(ctx, cre.FromEntity.ID)
-		if err != nil || cr == nil {
-			continue
-		}
+	for _, cr := range amassdb.EachEdgeEnd(ctx, sess.DB(), crs, true) {
 		if _, ok := cr.Asset.(*oamcon.ContactRecord); !ok {
 			continue
 		}
@@ -199,11 +177,9 @@ func OrgsSharingAddress(sess et.Session, orgent *dbt.Entity) []*dbt.Entity {
 	var locs []*dbt.Entity
 	if edges, err := sess.DB().OutgoingEdges(ctx, orgent, time.Time{}, "legal_address", "hq_address",
 		"street_address"); err == nil {
-		for _, edge := range edges {
-			if a, err := sess.DB().FindEntityById(ctx, edge.ToEntity.ID); err == nil && a != nil {
-				if _, ok := a.Asset.(*oamcon.StreetAddress); ok {
-					locs = append(locs, a)
-				}
+		for _, a := range amassdb.EachEdgeEnd(ctx, sess.DB(), edges, false) {
+			if _, ok := a.Asset.(*oamcon.StreetAddress); ok {
+				locs = append(locs, a)
 			}
 		}
 	}
@@ -222,12 +198,7 @@ func OrgsSharingAddress(sess et.Session, orgent *dbt.Entity) []*dbt.Entity {
 			continue
 		}
 
-		for _, edge := range edges {
-			a, err := sess.DB().FindEntityById(ctx, edge.FromEntity.ID)
-			if err != nil || a == nil {
-				continue
-			}
-
+		for _, a := range amassdb.EachEdgeEnd(ctx, sess.DB(), edges, true) {
 			switch a.Asset.(type) {
 			case *oamorg.Organization:
 				if !seen.Has(a.ID) {
@@ -253,13 +224,8 @@ func orgsOnContactRecord(ctx context.Context, sess et.Session, cr *dbt.Entity, s
 		return nil
 	}
 
-	for _, edge := range edges {
-		if seen.Has(edge.ToEntity.ID) {
-			continue
-		}
-
-		a, err := sess.DB().FindEntityById(ctx, edge.ToEntity.ID)
-		if err != nil || a == nil {
+	for _, a := range amassdb.EachEdgeEnd(ctx, sess.DB(), edges, false) {
+		if seen.Has(a.ID) {
 			continue
 		}
 		if _, ok := a.Asset.(*oamorg.Organization); ok {

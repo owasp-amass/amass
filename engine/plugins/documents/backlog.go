@@ -11,6 +11,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
@@ -52,15 +53,11 @@ func (d *documents) backlog(e *et.Event) error {
 		return err
 	}
 	var handed int
-	for _, edge := range edges {
+	for _, ent := range amassdb.EachEdgeEnd(ctx, e.Session.DB(), edges, true) {
 		if handed >= rules.MaxPerRun || ctx.Err() != nil {
 			break
 		}
 
-		ent, err := e.Session.DB().FindEntityById(ctx, edge.FromEntity.ID)
-		if err != nil || ent == nil {
-			continue
-		}
 		u, ok := ent.Asset.(*oamurl.URL)
 		if !ok {
 			continue

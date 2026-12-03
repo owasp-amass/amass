@@ -12,6 +12,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamgen "github.com/owasp-amass/open-asset-model/general"
@@ -165,14 +166,12 @@ func findOrgByIDClaim(sess et.Session, idType, value string, src *et.Source) (*d
 	}
 
 	if edges, err := sess.DB().IncomingEdges(ctx, ids[0], time.Time{}, "id"); err == nil {
-		for _, edge := range edges {
+		for edge, o := range amassdb.EachEdgeEnd(ctx, sess.DB(), edges, true) {
 			if !support.Sourced(ctx, sess, edge, time.Time{}, src) {
 				continue
 			}
-			if o, err := sess.DB().FindEntityById(ctx, edge.FromEntity.ID); err == nil && o != nil {
-				if _, valid := o.Asset.(*oamorg.Organization); valid {
-					return o, nil
-				}
+			if _, valid := o.Asset.(*oamorg.Organization); valid {
+				return o, nil
 			}
 		}
 	}
@@ -272,11 +271,7 @@ func FindOrgByJurisdictionAndRegistrationIDClaim(sess et.Session, jurisdiction, 
 	}
 
 	if edges, err := sess.DB().IncomingEdges(ctx, ids[0], time.Time{}, "id"); err == nil {
-		for _, edge := range edges {
-			orgent, err := sess.DB().FindEntityById(ctx, edge.FromEntity.ID)
-			if err != nil || orgent == nil {
-				continue
-			}
+		for _, orgent := range amassdb.EachEdgeEnd(ctx, sess.DB(), edges, true) {
 			if hasCompatibleJurisdiction(ctx, sess, orgent, jurisdiction) {
 				return orgent, nil
 			}

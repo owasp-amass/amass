@@ -14,6 +14,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support/org"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
@@ -66,11 +67,7 @@ func orgHandles(e *et.Event, owner *dbt.Entity, apex string) []string {
 		ctx, cancel := context.WithTimeout(e.Session.Ctx(), 20*time.Second)
 		defer cancel()
 		edges, _ := e.Session.DB().OutgoingEdges(ctx, owner, time.Time{}, "website", "social_media_profile")
-		for _, edge := range edges {
-			ent, err := e.Session.DB().FindEntityById(ctx, edge.ToEntity.ID)
-			if err != nil {
-				continue
-			}
+		for _, ent := range amassdb.EachEdgeEnd(ctx, e.Session.DB(), edges, false) {
 			if url, ok := ent.Asset.(*oamurl.URL); ok {
 				if _, h, ok := semantics.AccountHandle(url.Raw); ok {
 					add(h)
@@ -188,12 +185,8 @@ func linkedPerson(e *et.Event, ent *dbt.Entity, incoming bool, label string) *db
 	if err != nil {
 		return nil
 	}
-	for _, edge := range edges {
-		other := edge.ToEntity
-		if incoming {
-			other = edge.FromEntity
-		}
-		if p, err := db.FindEntityById(ctx, other.ID); err == nil && p.Asset.AssetType() == oam.Person {
+	for _, p := range amassdb.EachEdgeEnd(ctx, db, edges, incoming) {
+		if p.Asset.AssetType() == oam.Person {
 			return p
 		}
 	}

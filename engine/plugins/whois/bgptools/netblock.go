@@ -16,6 +16,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	"github.com/owasp-amass/amass/v5/engine/sessions"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	amassnet "github.com/owasp-amass/amass/v5/internal/net"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
@@ -106,11 +107,7 @@ func (r *netblock) lookup(e *et.Event, ip *dbt.Entity, since time.Time) (*dbt.En
 
 	var size int
 	var nb *dbt.Entity
-	for _, edge := range edges {
-		entity, err := e.Session.DB().FindEntityById(ctx, edge.FromEntity.ID)
-		if err != nil {
-			continue
-		}
+	for edge, entity := range amassdb.EachEdgeEnd(ctx, e.Session.DB(), edges, true) {
 		if tmp, ok := entity.Asset.(*oamnet.Netblock); ok && tmp.CIDR.Contains(addr.Address) {
 			if s := tmp.CIDR.Masked().Bits(); s > size {
 				if support.Sourced(ctx, e.Session, edge, since, r.plugin.source) {
@@ -121,22 +118,18 @@ func (r *netblock) lookup(e *et.Event, ip *dbt.Entity, since time.Time) (*dbt.En
 		}
 	}
 
-	var found bool
 	var asent *dbt.Entity
 	if nb != nil {
-		edges, err := e.Session.DB().IncomingEdges(ctx, nb, since, "announces")
-		if err == nil && len(edges) > 0 {
-			for _, edge := range edges {
-				asent, err = e.Session.DB().FindEntityById(ctx, edge.FromEntity.ID)
-
-				if err == nil && asent != nil {
-					found = true
+		if edges, err := e.Session.DB().IncomingEdges(ctx, nb, since, "announces"); err == nil {
+			for _, from := range amassdb.EachEdgeEnd(ctx, e.Session.DB(), edges, true) {
+				if _, ok := from.Asset.(*oamnet.AutonomousSystem); ok {
+					asent = from
 					break
 				}
 			}
 		}
 	}
-	if !found {
+	if asent == nil {
 		return nil, nil
 	}
 
