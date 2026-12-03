@@ -174,6 +174,34 @@ certificate of the organization is for `www` under a domain not seen
 before. The scope admits stored assets, so `admitCandidate` stores the
 domain's name first. Before, such a candidate was dropped without a word.
 
+## One-sided evidence and the models
+
+A candidate with supporting evidence only goes to the horizontal
+classifier and then to the main model (`decideOpenCandidate`). Each
+signal's `asserted_by` says who is speaking, and neither model admits a
+candidate that one party alone vouches for (`lens.OneSidedEvidence`):
+every signal asserted by the candidate, or every one by the subject. An
+asset can say anything about itself, and so can the organization about a
+domain it does not run.
+
+- The classifier's admission is skipped for such a candidate; its
+  rejection still stands.
+- The request to the scope carries `AdmissionRequest.OneSided`. A
+  decider's admission of it is turned into advice (`advised`,
+  `engine/sessions/scope/admission.go`): the outcome is a rejection whose
+  conclusion is the decider's own answer, so the journal shows what the
+  model would have done, and the candidate is left for review and
+  examined. A decider's rejection is unchanged.
+- The scope decides an asset again only on new evidence, so a candidate
+  is offered to the model again when the other side speaks: the
+  organization's reverse DNS names a host, and the examination then finds
+  the host resolving into the organization's network.
+
+A signal asserted by an authority, a public source or both sides makes the
+evidence not one-sided, as does one signal from each side. This is the
+part of the audit's G5 that does not wait for the admission rule (G1):
+strong signals still admit by rule, whoever asserts them.
+
 ## Examining a candidate left for review
 
 A candidate with supporting evidence only used to stay as it was found.

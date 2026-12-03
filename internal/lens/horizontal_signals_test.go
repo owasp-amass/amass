@@ -100,3 +100,25 @@ func TestHorizontalSignalsDocIsCurrent(t *testing.T) {
 			"-run TestHorizontalSignalsDocIsCurrent ./internal/lens/")
 	}
 }
+
+// Evidence is one-sided when every signal is the candidate's own word, or
+// every one the organization's: not when both speak, or a third party does.
+func TestOneSidedEvidence(t *testing.T) {
+	for _, tc := range []struct {
+		ids  []string
+		want bool
+	}{
+		{[]string{SigReverseDNSOwnNetwork}, true},
+		{[]string{SigReverseDNSOwnNetwork, SigSOAPrimaryServer}, true},
+		{[]string{SigSharedNameServer, SigSharedFavicon}, true},
+		{[]string{SigReverseDNSOwnNetwork, SigResolvesIntoOwnNetwork}, false},
+		{[]string{SigSharedFavicon, SigOfficialWebsite}, false},
+		{[]string{SigHostInOwnNetwork}, false},
+		{[]string{"no-such-signal"}, true},
+		{nil, true},
+	} {
+		if got := OneSidedEvidence(tc.ids); got != tc.want {
+			t.Errorf("OneSidedEvidence(%v) = %v, want %v", tc.ids, got, tc.want)
+		}
+	}
+}

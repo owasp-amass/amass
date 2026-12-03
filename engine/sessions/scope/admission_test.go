@@ -194,3 +194,41 @@ func waitFor(t *testing.T, cond func() bool) {
 	}
 	t.Fatal("the condition was not met in time")
 }
+
+// A decider's admission on evidence that is one party's word is advice: the
+// asset is not admitted, whether the decider answers at once or later, and
+// its answer is kept as the decision's conclusion. When the other side adds
+// evidence, the asset is decided again and can be admitted.
+func TestOneSidedEvidenceIsNotAdmittedByADecider(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	sc := sess.Scope().(*scope.Scope)
+	dec := &decider{outcome: et.Admitted}
+	sc.SetAdmissionDeciders(dec)
+
+	req := request(t, sess, "related-example.org", "reverse-dns-own-network")
+	req.OneSided = true
+	d, _ := sc.Admit(req)
+	if d.Outcome != et.Rejected || d.Conclusion != et.Admitted || d.DecidedBy != "test-decider" {
+		t.Fatalf("a decider's admission on one-sided evidence: %+v", d)
+	}
+	if got := sc.Standing(&oamdns.FQDN{Name: "related-example.org"}); got != et.StandingRejected {
+		t.Errorf("the asset's standing: %s", got)
+	}
+
+	late := &decider{later: make(chan et.AdmissionOutcome, 1)}
+	sc.SetAdmissionDeciders(late)
+	lreq := request(t, sess, "later-example.org", "shared-favicon")
+	lreq.OneSided = true
+	ld, _ := sc.Admit(lreq)
+	late.later <- et.Admitted
+	waitFor(t, func() bool { return sc.Decision(ld.ID).Outcome != et.Pending })
+	if got := sc.Decision(ld.ID); got.Outcome != et.Rejected || got.Conclusion != et.Admitted {
+		t.Errorf("a later admission on one-sided evidence: %+v", got)
+	}
+
+	// the candidate's own record now agrees with the organization's
+	sc.SetAdmissionDeciders(dec)
+	if d, _ := sc.Admit(request(t, sess, "related-example.org", "resolves-into-own-network")); d.Outcome != et.Admitted {
+		t.Errorf("evidence from both sides: %+v", d)
+	}
+}

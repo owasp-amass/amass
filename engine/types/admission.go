@@ -92,6 +92,11 @@ type AdmissionRequest struct {
 	// admit the asset (its transformation's confidence), set by the scope
 	// for the deciders; a decider admits only at or above it.
 	PolicyConfidence int
+	// OneSided marks evidence that is one party's word alone: only the
+	// candidate's own records say so, or only the organization's. A
+	// decider's admission of such a request is kept as its conclusion,
+	// advice for a reviewer, and the asset is not admitted on it.
+	OneSided bool
 	// OnDecided, when set, is called with the decision once it is made, so
 	// the requester can record it with its own details or act on it.
 	OnDecided func(*AdmissionDecision)

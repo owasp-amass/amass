@@ -142,7 +142,7 @@ func (s *Scope) Admit(req *et.AdmissionRequest) (*et.AdmissionDecision, error) {
 		if v.Outcome == et.Pending && v.Later != nil {
 			return s.pend(ctx, req, d.Name(), v.Later), nil
 		}
-		return s.decide(req, v, d.Name()), nil
+		return s.decide(req, advised(req, v), d.Name()), nil
 	}
 
 	return s.decide(req, s.evidenceVerdict(req), "evidence"), nil
@@ -254,9 +254,22 @@ func (s *Scope) pend(ctx context.Context, req *et.AdmissionRequest, by string,
 		case v.Outcome == et.Pending:
 			v = et.AdmissionVerdict{Outcome: et.Rejected, Rationale: "undecided: the decider gave no answer"}
 		}
-		s.settle(d.ID, v, by, true)
+		s.settle(d.ID, advised(req, v), by, true)
 	}()
 	return d
+}
+
+// advised keeps a decider's admission of a request whose evidence is one
+// party's word (AdmissionRequest.OneSided) as advice: the asset is not
+// admitted, and the decider's own answer stays as the decision's
+// conclusion, for whoever reviews it.
+func advised(req *et.AdmissionRequest, v et.AdmissionVerdict) et.AdmissionVerdict {
+	if !req.OneSided || v.Outcome != et.Admitted {
+		return v
+	}
+	v.Outcome, v.Conclusion = et.Rejected, et.Admitted
+	v.Rationale = strings.TrimSuffix("one-sided evidence, left for review; the decider would admit: "+v.Rationale, ": ")
+	return v
 }
 
 // decide records a new decision for the request's asset.

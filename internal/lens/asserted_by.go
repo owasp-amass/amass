@@ -54,6 +54,30 @@ func validAssertedBy(s OwnershipSignal) error {
 	return fmt.Errorf("signal %s: asserted_by must be candidate, subject, authority, public or mutual", s.ID)
 }
 
+// OneSidedEvidence reports whether the related-domain signals ids rest on
+// one party's word alone: each is asserted by the candidate, or each by the
+// subject. Either can say anything about itself, so such evidence waits for
+// the other side, or for a third party, before a model's admission counts.
+// Signals the catalog does not know are passed over; with no known signal
+// nobody vouches, which is one-sided too.
+func OneSidedEvidence(ids []string) bool {
+	var by string
+	for _, id := range ids {
+		s, ok := LookupHorizontalSignal(id)
+		if !ok {
+			continue
+		}
+		if s.AssertedBy != AssertedByCandidate && s.AssertedBy != AssertedBySubject {
+			return false
+		}
+		if by != "" && by != s.AssertedBy {
+			return false
+		}
+		by = s.AssertedBy
+	}
+	return true
+}
+
 // writeAssertedBySection documents the values of asserted_by, after a
 // catalog's table of its signals.
 func writeAssertedBySection(b *strings.Builder) {

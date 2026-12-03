@@ -163,7 +163,8 @@ func (h *horizPlugin) scoreRelatedDomains(sess et.Session, orgEnt *dbt.Entity, e
 				h.unexamine(sess, report.Org, d.Domain)
 				continue
 			}
-			if perr == nil && prob >= scorer.Threshold() {
+			// one party's word alone is not admitted on a model's say-so
+			if perr == nil && prob >= scorer.Threshold() && !lens.OneSidedEvidence(d.SignalIDs) {
 				ev := append(signalEvidence(d.SignalIDs, et.StrengthSupporting), et.AdmissionEvidence{
 					Signal: "horizontal-model", Strength: et.StrengthStrong,
 					Detail: fmt.Sprintf("model %s: probability %.2f", scorer.ModelName(), prob)})
@@ -243,6 +244,7 @@ func (h *horizPlugin) decideOpenCandidate(ctx context.Context, sess et.Session, 
 
 	req := &et.AdmissionRequest{Entity: ent, For: orgEnt, Via: h.name, Confidence: d.Confidence,
 		Evidence: signalEvidence(d.SignalIDs, et.StrengthSupporting), Source: h.source,
+		OneSided: lens.OneSidedEvidence(d.SignalIDs),
 		OnDecided: func(dec *et.AdmissionDecision) {
 			if dec.Outcome != et.Admitted {
 				// a model's answer goes with it, for the person and the
