@@ -6,7 +6,6 @@ package usgrants
 
 import (
 	"encoding/json"
-	"fmt"
 	"log/slog"
 	"net/url"
 	"strconv"
@@ -58,13 +57,12 @@ func queryNSF(h *source, e *et.Event, orgent *dbt.Entity, name string) {
 
 	body, err := h.get(e, u)
 	if err != nil {
-		e.Session.Log().Error(fmt.Sprintf("NSF query for %s failed: %s", name, err),
-			slog.Group("plugin", "name", h.name))
+		e.Session.Log().Error("NSF query failed", "name", name, "error", err, slog.Group("plugin", "name", h.name))
 		return
 	}
 	grants, err := parseNSF([]byte(body))
 	if err != nil {
-		e.Session.Log().Error(fmt.Sprintf("failed to parse NSF awards for %s: %s", name, err),
+		e.Session.Log().Error("failed to parse NSF awards", "name", name, "error", err,
 			slog.Group("plugin", "name", h.name))
 		return
 	}

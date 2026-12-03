@@ -6,7 +6,7 @@ package attribution
 
 import (
 	"context"
-	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/config"
@@ -93,8 +93,9 @@ func (t *tracker) watchMerges() {
 			}
 
 			write = false
-			t.sess.Log().Info("AI duplicate search records its merge proposals without applying them: other " +
-				"enumerations on this engine are still writing")
+			t.sess.Log().Info("AI duplicate search records its merge proposals without applying them",
+				"reason", "other enumerations on this engine are still writing",
+				slog.Group("plugin", "name", t.p.name))
 		}
 
 		settled++
@@ -107,8 +108,9 @@ func (t *tracker) watchMerges() {
 				if release, ok = coord.OpenLeases(t.sess.DB()).Hold(t.sess.Ctx(), mergeLease,
 					mergeLeaseTTL); !ok {
 					write = false
-					t.sess.Log().Info("AI duplicate search records its merge proposals without applying them: " +
-						"another engine on this database is applying merges")
+					t.sess.Log().Info("AI duplicate search records its merge proposals without applying them",
+						"reason", "another engine on this database is applying merges",
+						slog.Group("plugin", "name", t.p.name))
 				}
 			}
 			t.mergeDuplicates(write)
@@ -165,12 +167,13 @@ func (t *tracker) mergeDuplicates(write bool) {
 
 	report, err := t.duplicateReport(ctx, adapter)
 	if err != nil {
-		t.sess.Log().Error(fmt.Sprintf("AI duplicate search: %v", err))
+		t.sess.Log().Error("AI duplicate search failed", "error", err, slog.Group("plugin", "name", t.p.name))
 		return
 	}
 
 	if _, err := t.journal.SubmitDuplicates(review.DuplicateProposals(report)); err != nil {
-		t.sess.Log().Error(fmt.Sprintf("AI duplicate search could not record proposals: %v", err))
+		t.sess.Log().Error("AI duplicate search could not record proposals", "error", err,
+			slog.Group("plugin", "name", t.p.name))
 		return
 	}
 
@@ -178,7 +181,8 @@ func (t *tracker) mergeDuplicates(write bool) {
 	if write {
 		state, err := t.journal.DuplicateState()
 		if err != nil {
-			t.sess.Log().Error(fmt.Sprintf("AI duplicate search could not read the journal: %v", err))
+			t.sess.Log().Error("AI duplicate search could not read the journal", "error", err,
+				slog.Group("plugin", "name", t.p.name))
 			return
 		}
 
@@ -199,13 +203,15 @@ func (t *tracker) mergeDuplicates(write bool) {
 
 			if _, err := review.ApplyMerge(ctx, adapter, t.journal, e.Proposal, review.AutomaticReviewer); err != nil {
 				// An earlier merge in this pass can remove one of the pair.
-				t.sess.Log().Info(fmt.Sprintf("AI duplicate merge %s skipped: %v", id, err))
+				t.sess.Log().Info("AI duplicate merge skipped", "proposal", id, "error", err,
+					slog.Group("plugin", "name", t.p.name))
 				continue
 			}
 
 			merged++
-			t.sess.Log().Info(fmt.Sprintf("AI merged duplicate organization %s [%s] into %s [%s] (proposal %s)",
-				e.Proposal.Duplicate, e.Proposal.DuplicateID, e.Proposal.Survivor, e.Proposal.SurvivorID, id))
+			t.sess.Log().Info("AI merged a duplicate organization", "duplicate", e.Proposal.Duplicate,
+				"duplicate_id", e.Proposal.DuplicateID, "survivor", e.Proposal.Survivor,
+				"survivor_id", e.Proposal.SurvivorID, "proposal", id, slog.Group("plugin", "name", t.p.name))
 		}
 	}
 
@@ -225,9 +231,9 @@ func (t *tracker) mergeDuplicates(write bool) {
 		}
 	}
 	if pending > 0 || merged > 0 {
-		t.sess.Log().Info(fmt.Sprintf("AI duplicate search compared %d organizations: %d merged, %d merge "+
-			"proposal(s) waiting for review in %s (%d proposed without a registry identifier)",
-			report.Organizations, merged, pending, t.journal.Path, held))
+		t.sess.Log().Info("AI duplicate search compared the organizations", "organizations", report.Organizations,
+			"merged", merged, "for_review", pending, "journal", t.journal.Path, "without_registry_identifier", held,
+			slog.Group("plugin", "name", t.p.name))
 	}
 }
 
@@ -336,21 +342,25 @@ func (t *tracker) incrementalProposals(ctx context.Context, adapter oamrepo.Adap
 	}
 
 	if report, err := t.duplicateReportFor(ctx, adapter, delta); err != nil {
-		t.sess.Log().Error(fmt.Sprintf("AI incremental duplicate search: %v", err))
+		t.sess.Log().Error("AI incremental duplicate search failed", "error", err,
+			slog.Group("plugin", "name", t.p.name))
 	} else if added, err := t.journal.SubmitDuplicates(review.DuplicateProposals(report)); err != nil {
-		t.sess.Log().Error(fmt.Sprintf("AI incremental duplicate search could not record proposals: %v", err))
+		t.sess.Log().Error("AI incremental duplicate search could not record proposals", "error", err,
+			slog.Group("plugin", "name", t.p.name))
 	} else if len(added) > 0 {
-		t.sess.Log().Info(fmt.Sprintf("AI duplicate search raised %d merge proposal(s) for review in %s",
-			len(added), t.journal.Path))
+		t.sess.Log().Info("AI duplicate search raised merge proposals for review", "proposals", len(added),
+			"journal", t.journal.Path, slog.Group("plugin", "name", t.p.name))
 	}
 
 	if report, err := lens.CheckIdentityConflicts(ctx, adapter, ids); err != nil {
-		t.sess.Log().Error(fmt.Sprintf("AI incremental identity check: %v", err))
+		t.sess.Log().Error("AI incremental identity check failed", "error", err,
+			slog.Group("plugin", "name", t.p.name))
 	} else if added, err := t.journal.SubmitIdentityConflicts(report.Conflicts); err != nil {
-		t.sess.Log().Error(fmt.Sprintf("AI incremental identity check could not record proposals: %v", err))
+		t.sess.Log().Error("AI incremental identity check could not record proposals", "error", err,
+			slog.Group("plugin", "name", t.p.name))
 	} else if len(added) > 0 {
-		t.sess.Log().Info(fmt.Sprintf("AI identity check raised %d correction(s) for review in %s",
-			len(added), t.journal.Path))
+		t.sess.Log().Info("AI identity check raised corrections for review", "corrections", len(added),
+			"journal", t.journal.Path, slog.Group("plugin", "name", t.p.name))
 	}
 }
 
@@ -375,14 +385,15 @@ func (t *tracker) personDuplicates(ctx context.Context, adapter oamrepo.Adapter,
 
 	report, err := lens.ComparePersons(ctx, adapter, seedIDs, candIDs)
 	if err != nil {
-		t.sess.Log().Error(fmt.Sprintf("AI person-duplicate search: %v", err))
+		t.sess.Log().Error("AI person-duplicate search failed", "error", err, slog.Group("plugin", "name", t.p.name))
 		return
 	}
 	if added, err := t.journal.SubmitDuplicates(review.PersonDuplicateProposals(report)); err != nil {
-		t.sess.Log().Error(fmt.Sprintf("AI person-duplicate search could not record proposals: %v", err))
+		t.sess.Log().Error("AI person-duplicate search could not record proposals", "error", err,
+			slog.Group("plugin", "name", t.p.name))
 	} else if len(added) > 0 {
-		t.sess.Log().Info(fmt.Sprintf("AI person-duplicate search raised %d merge proposal(s) for review in %s",
-			len(added), t.journal.Path))
+		t.sess.Log().Info("AI person-duplicate search raised merge proposals for review", "proposals", len(added),
+			"journal", t.journal.Path, slog.Group("plugin", "name", t.p.name))
 	}
 }
 
@@ -433,18 +444,19 @@ func (t *tracker) recordIdentityConflicts(ctx context.Context, adapter oamrepo.A
 
 	report, err := lens.CheckIdentityConflicts(ctx, adapter, ids)
 	if err != nil {
-		t.sess.Log().Error(fmt.Sprintf("AI identity check: %v", err))
+		t.sess.Log().Error("AI identity check failed", "error", err, slog.Group("plugin", "name", t.p.name))
 		return
 	}
 
 	added, err := t.journal.SubmitIdentityConflicts(report.Conflicts)
 	if err != nil {
-		t.sess.Log().Error(fmt.Sprintf("AI identity check could not record proposals: %v", err))
+		t.sess.Log().Error("AI identity check could not record proposals", "error", err,
+			slog.Group("plugin", "name", t.p.name))
 		return
 	}
 	if len(added) > 0 {
-		t.sess.Log().Info(fmt.Sprintf("AI identity check found %d organization(s) whose legal identity contradicts "+
-			"their evidence; corrections are waiting for review in %s", len(added), t.journal.Path))
+		t.sess.Log().Info("AI identity check found organizations whose legal identity contradicts their evidence",
+			"organizations", len(added), "journal", t.journal.Path, slog.Group("plugin", "name", t.p.name))
 	}
 }
 
@@ -460,18 +472,20 @@ func (t *tracker) recordFamilies(ctx context.Context, adapter oamrepo.Adapter) {
 
 		r, err := lens.FindOrganizationFamily(ctx, adapter, res.Candidates[0].Asset)
 		if err != nil {
-			t.sess.Log().Error(fmt.Sprintf("AI family of %s: %v", d, err))
+			t.sess.Log().Error("AI family search failed", "domain", d, "error", err,
+				slog.Group("plugin", "name", t.p.name))
 			continue
 		}
 
 		units, merges, err := review.SubmitFamily(t.journal, r)
 		if err != nil {
-			t.sess.Log().Error(fmt.Sprintf("AI family of %s could not record proposals: %v", d, err))
+			t.sess.Log().Error("AI family search could not record proposals", "domain", d, "error", err,
+				slog.Group("plugin", "name", t.p.name))
 			continue
 		}
 		if units+merges > 0 {
-			t.sess.Log().Info(fmt.Sprintf("AI family of %s: %d department and %d merge proposal(s) waiting for "+
-				"review in %s", d, units, merges, t.journal.Path))
+			t.sess.Log().Info("AI family search left proposals for review", "domain", d, "departments", units,
+				"merges", merges, "journal", t.journal.Path, slog.Group("plugin", "name", t.p.name))
 		}
 	}
 }
@@ -481,13 +495,13 @@ func (t *tracker) recordFamilies(ctx context.Context, adapter oamrepo.Adapter) {
 func (t *tracker) recheck(ctx context.Context, adapter oamrepo.Adapter) {
 	res, err := review.RecheckAttributions(ctx, adapter, adapter, t.journal)
 	if err != nil {
-		t.sess.Log().Error(fmt.Sprintf("AI attribution re-check: %v", err))
+		t.sess.Log().Error("AI attribution re-check failed", "error", err, slog.Group("plugin", "name", t.p.name))
 		return
 	}
 
 	for _, p := range res.Retracted {
-		t.sess.Log().Info(fmt.Sprintf("AI attribution retracted %s %s as owned by %s: its evidence is gone "+
-			"(proposal %s)", p.AssetType, p.Asset, p.Owner, p.ID))
+		t.sess.Log().Info("AI attribution retracted an ownership: its evidence is gone", "type", p.AssetType,
+			"asset", p.Asset, "owner", p.Owner, "proposal", p.ID, slog.Group("plugin", "name", t.p.name))
 	}
 
 	// Reconsider horizontal scope expansions on the same cadence: an apex the
@@ -495,15 +509,16 @@ func (t *tracker) recheck(ctx context.Context, adapter oamrepo.Adapter) {
 	// it there is gone (the next pass re-adds it if the evidence returns).
 	sres, err := review.RecheckScopeExpansions(ctx, adapter, t.journal)
 	if err != nil {
-		t.sess.Log().Error(fmt.Sprintf("AI horizontal scope re-check: %v", err))
+		t.sess.Log().Error("AI horizontal scope re-check failed", "error", err,
+			slog.Group("plugin", "name", t.p.name))
 		return
 	}
 	for _, e := range sres.Retracted {
-		t.sess.Log().Info(fmt.Sprintf("AI horizontal correlation retracted %s %s from scope: its evidence is gone "+
-			"(org %s)", e.Kind(), e.Asset, e.Org))
+		t.sess.Log().Info("AI horizontal correlation retracted an asset from scope: its evidence is gone",
+			"type", e.Kind(), "asset", e.Asset, "org", e.Org, slog.Group("plugin", "name", t.p.name))
 	}
 	for _, e := range sres.Flagged {
-		t.sess.Log().Info(fmt.Sprintf("AI horizontal correlation reopened %s %s for review: its evidence is gone "+
-			"(org %s)", e.Kind(), e.Asset, e.Org))
+		t.sess.Log().Info("AI horizontal correlation reopened an asset for review: its evidence is gone",
+			"type", e.Kind(), "asset", e.Asset, "org", e.Org, slog.Group("plugin", "name", t.p.name))
 	}
 }

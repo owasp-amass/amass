@@ -93,7 +93,8 @@ func (fc *fuzzyCompletions) query(e *et.Event, orgent *dbt.Entity) *dbt.Entity {
 		result, err := GLEIFSearchFuzzyCompletions(e.Session.Ctx(), e.Session.Clients().General, o.Name)
 		if err != nil {
 			if !errors.Is(err, errNoResults) {
-				e.Session.Log().Error(err.Error(), slog.Group("plugin", "name", fc.plugin.name, "handler", fc.name))
+				e.Session.Log().Error("GLEIF name search failed", "org", o.Name, "error", err,
+					slog.Group("plugin", "name", fc.plugin.name, "handler", fc.name))
 			}
 			return nil
 		}
@@ -174,7 +175,8 @@ func (fc *fuzzyCompletions) store(e *et.Event, orgent *dbt.Entity, rec *LEIRecor
 
 	ident, err := fc.plugin.createLEIFromRecord(e, orgent, rec, conf)
 	if err != nil {
-		e.Session.Log().Error(err.Error(), slog.Group("plugin", "name", fc.plugin.name, "handler", fc.name))
+		e.Session.Log().Error("failed to create the LEI Identifier from the record", "error", err,
+			slog.Group("plugin", "name", fc.plugin.name, "handler", fc.name))
 		return nil
 	}
 

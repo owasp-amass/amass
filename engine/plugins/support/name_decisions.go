@@ -56,7 +56,7 @@ func askNameKind(sess et.Session, j *review.Journal, p review.NameKindProposal, 
 	nameDecisions.Enqueue(sess, "nk|"+p.Group(), plugin, p.Name, func(ctx context.Context) {
 		a, err := nameKindAnswer(ctx, sess, j, d, p)
 		if err != nil {
-			sess.Log().Info("name left for review: "+err.Error(), "name", p.Name, slog.Group("plugin", "name", plugin))
+			sess.Log().Info("name left for review", "name", p.Name, "error", err, slog.Group("plugin", "name", plugin))
 			return
 		}
 
@@ -65,7 +65,7 @@ func askNameKind(sess et.Session, j *review.Journal, p review.NameKindProposal, 
 		for range nameKindGroupPasses {
 			group, err := j.UnansweredNameKindGroup(p)
 			if err != nil {
-				sess.Log().Warn("name answer not recorded: "+err.Error(), "name", p.Name,
+				sess.Log().Warn("name answer not recorded", "name", p.Name, "error", err,
 					slog.Group("plugin", "name", plugin))
 				return
 			}
@@ -127,18 +127,19 @@ func answerNameKind(ctx context.Context, sess et.Session, j *review.Journal, p r
 		o, err := review.ApplyNameKind(ctx, oamrepo.Adapter{Repo: sess.DB()}, j, p.ID, a.Kind, by, a.Confidence,
 			a.Reason)
 		if err == nil {
-			sess.Log().Info("name decided as "+a.Kind+" ("+a.Model+")", "name", p.Name, "entity", o.EntityID,
-				"confidence", a.Confidence, "reason", a.Reason, slog.Group("plugin", "name", plugin))
+			sess.Log().Info("name decided", "name", p.Name, "kind", a.Kind, "decided_by", a.Model,
+				"entity", o.EntityID, "confidence", a.Confidence, "reason", a.Reason,
+				slog.Group("plugin", "name", plugin))
 			return
 		}
-		sess.Log().Warn("name decision not applied: "+err.Error(), "name", p.Name,
+		sess.Log().Warn("name decision not applied", "name", p.Name, "error", err,
 			slog.Group("plugin", "name", plugin))
 	}
 
 	advice := a.NameKindAdvice
 	advice.ProposalID = p.ID
 	if err := j.RecordNameKindAdvice(advice); err != nil {
-		sess.Log().Warn("name advice not recorded: "+err.Error(), "name", p.Name,
+		sess.Log().Warn("name advice not recorded", "name", p.Name, "error", err,
 			slog.Group("plugin", "name", plugin))
 	}
 }

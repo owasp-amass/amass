@@ -6,7 +6,7 @@ package attribution
 
 import (
 	"context"
-	"fmt"
+	"log/slog"
 	"sort"
 	"time"
 
@@ -81,13 +81,15 @@ func (t *tracker) quietMerges(ctx context.Context, adapter oamrepo.Adapter) map[
 		}
 
 		if _, err := review.ApplyMerge(ctx, adapter, t.journal, p, review.AutomaticReviewer); err != nil {
-			t.sess.Log().Info(fmt.Sprintf("AI duplicate merge %s skipped: %v", p.ID, err))
+			t.sess.Log().Info("AI duplicate merge skipped", "proposal", p.ID, "error", err,
+				slog.Group("plugin", "name", t.p.name))
 			continue
 		}
 
 		t.forgetOrg(p.DuplicateID)
-		t.sess.Log().Info(fmt.Sprintf("AI merged duplicate organization %s [%s] into %s [%s] while the "+
-			"enumeration runs (proposal %s)", p.Duplicate, p.DuplicateID, p.Survivor, p.SurvivorID, p.ID))
+		t.sess.Log().Info("AI merged a duplicate organization while the enumeration runs", "duplicate", p.Duplicate,
+			"duplicate_id", p.DuplicateID, "survivor", p.Survivor, "survivor_id", p.SurvivorID, "proposal", p.ID,
+			slog.Group("plugin", "name", t.p.name))
 	}
 
 	return waiting

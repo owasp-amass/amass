@@ -19,7 +19,6 @@ package breach
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/url"
 	"strings"
@@ -187,12 +186,12 @@ func (p *plugin) querySource(sess et.Session, src breachsources.Source, email, k
 
 	data, err := p.fetch(ctx, sess, reqURL, key)
 	if err != nil {
-		p.log.Warn(fmt.Sprintf("%s lookup failed: %v", src.Name, err))
+		p.log.Warn("breach lookup failed", "source", src.Name, "error", err.Error())
 		return nil
 	}
 	records, err := breachsources.Parse(src.EmailFormat, data)
 	if err != nil {
-		p.log.Warn(fmt.Sprintf("%s response: %v", src.Name, err))
+		p.log.Warn("breach response could not be read", "source", src.Name, "error", err.Error())
 		return nil
 	}
 

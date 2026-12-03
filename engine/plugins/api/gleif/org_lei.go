@@ -40,8 +40,8 @@ func (g *gleif) updateOrgFromLEIRecord(e *et.Event, orgent *dbt.Entity, lei *LEI
 	}
 
 	if _, err := g.createLEIFromRecord(e, orgent, lei, conf); err != nil {
-		msg := fmt.Sprintf("failed to create the LEI Identifier from the record: %s", err.Error())
-		e.Session.Log().Error(msg, slog.Group("plugin", "name", g.name, "handler", g.name))
+		e.Session.Log().Error("failed to create the LEI Identifier from the record", "error", err.Error(),
+			slog.Group("plugin", "name", g.name, "handler", g.name))
 	}
 
 	if lname := lei.Attributes.Entity.LegalName.Name; lname != "" {
@@ -92,8 +92,8 @@ func (g *gleif) updateOrgFromLEIRecord(e *et.Event, orgent *dbt.Entity, lei *LEI
 
 	// update the Organization
 	if _, err := e.Session.DB().CreateEntity(ctx, orgent); err != nil {
-		msg := fmt.Sprintf("failed to update the Organization asset for %s: %s", o.Name, err)
-		e.Session.Log().Error(msg, slog.Group("plugin", "name", g.name, "handler", g.name))
+		e.Session.Log().Error("failed to update the Organization asset", "org", o.Name, "error", err,
+			slog.Group("plugin", "name", g.name, "handler", g.name))
 	}
 }
 
@@ -108,12 +108,14 @@ func (g *gleif) addAddress(e *et.Event, orgent *dbt.Entity, rel oam.Relation, ad
 
 	a, err := support.CreateAsset(ctx, e.Session, loc, g.withConfidence(conf))
 	if err != nil || a == nil {
-		e.Session.Log().Error(err.Error(), slog.Group("plugin", "name", g.name, "handler", g.name))
+		e.Session.Log().Error("failed to create the location asset", "error", err,
+			slog.Group("plugin", "name", g.name, "handler", g.name))
 		return err
 	}
 
 	if _, err := support.Relate(ctx, e.Session, orgent, rel, a, g.withConfidence(conf)); err != nil {
-		e.Session.Log().Error(err.Error(), slog.Group("plugin", "name", g.name, "handler", g.name))
+		e.Session.Log().Error("failed to relate the organization to its location", "error", err,
+			slog.Group("plugin", "name", g.name, "handler", g.name))
 		return err
 	}
 	return nil

@@ -95,8 +95,8 @@ func (ce *companyEnrich) query(e *et.Event, ident *dbt.Entity, apikey []string) 
 
 	orgent := ce.lookup(e, ident, time.Time{})
 	if orgent == nil {
-		msg := fmt.Sprintf("failed to find the Organization asset for %s", oamid.UniqueID)
-		e.Session.Log().Error(msg, slog.Group("plugin", "name", ce.plugin.name, "handler", ce.name))
+		e.Session.Log().Error("failed to find the Organization asset", "id", oamid.UniqueID,
+			slog.Group("plugin", "name", ce.plugin.name, "handler", ce.name))
 		return nil, nil
 	}
 
@@ -116,20 +116,20 @@ func (ce *companyEnrich) query(e *et.Event, ident *dbt.Entity, apikey []string) 
 			e.Session.Clients().General, &amasshttp.Request{URL: u, Header: headers})
 		e.Session.NetSem().Release()
 		if err != nil {
-			msg := fmt.Sprintf("failed to obtain the company enrich result for %s: %s", oamid.ID, err)
-			e.Session.Log().Error(msg, slog.Group("plugin", "name", ce.plugin.name, "handler", ce.name))
+			e.Session.Log().Error("failed to obtain the company enrich result", "id", oamid.ID, "error", err,
+				slog.Group("plugin", "name", ce.plugin.name, "handler", ce.name))
 			continue
 		} else if resp.StatusCode != 200 {
-			msg := fmt.Sprintf("failed to obtain the company enrich result for %s: %s", oamid.ID, resp.Status)
-			e.Session.Log().Error(msg, slog.Group("plugin", "name", ce.plugin.name, "handler", ce.name))
+			e.Session.Log().Error("failed to obtain the company enrich result", "id", oamid.ID,
+				"status", resp.Status, slog.Group("plugin", "name", ce.plugin.name, "handler", ce.name))
 			continue
 		} else if resp.Body == "" {
-			msg := fmt.Sprintf("failed to obtain the company enrich result for %s: empty body", oamid.ID)
-			e.Session.Log().Error(msg, slog.Group("plugin", "name", ce.plugin.name, "handler", ce.name))
+			e.Session.Log().Error("failed to obtain the company enrich result", "id", oamid.ID,
+				"reason", "empty body", slog.Group("plugin", "name", ce.plugin.name, "handler", ce.name))
 			continue
 		} else if strings.Contains(resp.Body, `"error"`) {
-			msg := fmt.Sprintf("failed to obtain the company enrich result for %s: %s", oamid.ID, resp.Body)
-			e.Session.Log().Error(msg, slog.Group("plugin", "name", ce.plugin.name, "handler", ce.name))
+			e.Session.Log().Error("failed to obtain the company enrich result", "id", oamid.ID, "body", resp.Body,
+				slog.Group("plugin", "name", ce.plugin.name, "handler", ce.name))
 			continue
 		}
 
@@ -137,8 +137,8 @@ func (ce *companyEnrich) query(e *et.Event, ident *dbt.Entity, apikey []string) 
 		if err := json.Unmarshal([]byte(resp.Body), &result); err == nil {
 			enrich = &result
 		} else {
-			msg := fmt.Sprintf("failed to unmarshal the company enrich result for %s: %s", oamid.ID, err)
-			e.Session.Log().Error(msg, slog.Group("plugin", "name", ce.plugin.name, "handler", ce.name))
+			e.Session.Log().Error("failed to unmarshal the company enrich result", "id", oamid.ID, "error", err,
+				slog.Group("plugin", "name", ce.plugin.name, "handler", ce.name))
 		}
 		break
 	}
@@ -174,15 +174,15 @@ func (ce *companyEnrich) store(e *et.Event, orgent *dbt.Entity, data *companyEnr
 
 		ident, err := support.CreateAsset(ctx, e.Session, oamid, ce.plugin.source)
 		if err != nil || ident == nil {
-			msg := fmt.Sprintf("failed to create the Identifier asset for %s: %s", o.LegalName, err)
-			e.Session.Log().Error(msg, slog.Group("plugin", "name", ce.plugin.name, "handler", ce.name))
+			e.Session.Log().Error("failed to create the Identifier asset", "org", o.LegalName, "error", err,
+				slog.Group("plugin", "name", ce.plugin.name, "handler", ce.name))
 			return
 		}
 
 		_, err = support.Relate(ctx, e.Session, orgent, oamgen.SimpleRelation{Name: "id"}, ident, ce.plugin.source)
 		if err != nil {
-			msg := fmt.Sprintf("failed to create the relation for %s: %s", o.LegalName, err)
-			e.Session.Log().Error(msg, slog.Group("plugin", "name", ce.plugin.name, "handler", ce.name))
+			e.Session.Log().Error("failed to create the relation", "org", o.LegalName, "error", err,
+				slog.Group("plugin", "name", ce.plugin.name, "handler", ce.name))
 			_ = support.DeleteEntity(ctx, e.Session, ident.ID)
 			return
 		}
@@ -190,8 +190,8 @@ func (ce *companyEnrich) store(e *et.Event, orgent *dbt.Entity, data *companyEnr
 	// update entity
 	_, err := e.Session.DB().CreateEntity(ctx, orgent)
 	if err != nil {
-		msg := fmt.Sprintf("failed to update the Organization asset for %s: %s", o.Name, err)
-		e.Session.Log().Error(msg, slog.Group("plugin", "name", ce.plugin.name, "handler", ce.name))
+		e.Session.Log().Error("failed to update the Organization asset", "org", o.Name, "error", err,
+			slog.Group("plugin", "name", ce.plugin.name, "handler", ce.name))
 		return
 	}
 }

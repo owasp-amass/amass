@@ -65,12 +65,12 @@ func (u *usernames) decide(ctx context.Context, e *et.Event, s seed, h hit, acct
 			edgeID = edge.ID
 		}
 		u.siteLinks(ctx, sess, acct, h, u.source)
-		sess.Log().Info("username lead judged relevant ("+by+") and linked", "platform", h.platform.Platform,
-			"handle", h.handle, "confidence", a.Confidence, "reason", a.Reason,
+		sess.Log().Info("username lead judged relevant and linked", "platform", h.platform.Platform,
+			"handle", h.handle, "confidence", a.Confidence, "reason", a.Reason, "decided_by", by,
 			slog.Group("plugin", "name", u.name))
 	} else {
-		sess.Log().Info("username lead judged unrelated ("+by+") and rejected", "platform", h.platform.Platform,
-			"handle", h.handle, "confidence", a.Confidence, "reason", a.Reason,
+		sess.Log().Info("username lead judged unrelated and rejected", "platform", h.platform.Platform,
+			"handle", h.handle, "confidence", a.Confidence, "reason", a.Reason, "decided_by", by,
 			slog.Group("plugin", "name", u.name))
 	}
 	if j == nil {
@@ -92,8 +92,8 @@ func (u *usernames) decide(ctx context.Context, e *et.Event, s seed, h hit, acct
 			Reviewer: review.DeciderReviewer(by), EdgeID: edgeID, TagIDs: tags})
 	}
 	if err != nil {
-		sess.Log().Warn("username lead decision not journaled: "+err.Error(), "platform", h.platform.Platform,
-			"handle", h.handle, slog.Group("plugin", "name", u.name))
+		sess.Log().Warn("username lead decision not journaled", "platform", h.platform.Platform,
+			"handle", h.handle, "error", err, slog.Group("plugin", "name", u.name))
 	}
 	return true
 }

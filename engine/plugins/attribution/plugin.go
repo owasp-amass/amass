@@ -16,7 +16,6 @@ package attribution
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"os"
 	"reflect"
@@ -140,15 +139,16 @@ func (p *plugin) tracker(sess et.Session) *tracker {
 		allPersons: map[string]*dbt.Entity{}, personProcessed: map[string]struct{}{}}
 	switch {
 	case err != nil:
-		sess.Log().Error(fmt.Sprintf("AI attribution is off: %v", err))
+		sess.Log().Error("AI attribution is off", "error", err, slog.Group("plugin", "name", p.name))
 		t.mode = config.AttributionOff
 	case mode != config.AttributionOff:
 		t.journal = support.ReviewJournal(sess, p.lookup)
 		model, err := ai.OwnershipKind.LoadFor(t.journal)
 		if err != nil {
-			sess.Log().Error(fmt.Sprintf("AI attribution uses its rules: %v", err))
+			sess.Log().Error("AI attribution uses its rules", "error", err, slog.Group("plugin", "name", p.name))
 		} else if model != nil {
-			sess.Log().Info(fmt.Sprintf("AI attribution decides with ownership model %s", model.ModelID))
+			sess.Log().Info("AI attribution decides with an ownership model", "model", model.ModelID,
+				slog.Group("plugin", "name", p.name))
 		}
 
 		t.model = model
@@ -361,7 +361,8 @@ func (t *tracker) pass(orgs []*dbt.Entity) {
 
 		res, err := review.AttributeOwnership(ctx, g, oamrepo.Catalog{}, org, t.counted, t.journal, policy)
 		if err != nil {
-			t.sess.Log().Error(fmt.Sprintf("AI attribution for %s: %v", graph.AssetLabel(org), err))
+			t.sess.Log().Error("AI attribution failed", "org", graph.AssetLabel(org), "error", err,
+				slog.Group("plugin", "name", t.p.name))
 		} else if want != nil {
 			t.compareCanary(org, *want, res.Report)
 		}
@@ -375,24 +376,27 @@ func (t *tracker) pass(orgs []*dbt.Entity) {
 		}
 		for _, a := range res.Applied {
 			if !a.Existed {
-				t.sess.Log().Info(fmt.Sprintf("AI attribution recorded %s %s as owned by %s (confidence %d, proposal %s)",
-					a.Proposal.AssetType, a.Proposal.Asset, a.Proposal.Owner, review.ProposalConfidence(a.Proposal),
-					a.Proposal.ID))
+				t.sess.Log().Info("AI attribution recorded an ownership", "type", a.Proposal.AssetType,
+					"asset", a.Proposal.Asset, "owner", a.Proposal.Owner,
+					"confidence", review.ProposalConfidence(a.Proposal), "proposal", a.Proposal.ID,
+					slog.Group("plugin", "name", t.p.name))
 			}
 
 			t.widenScope(ctx, a.Gains)
 		}
 		for _, p := range res.Rejected {
-			t.sess.Log().Info(fmt.Sprintf("AI attribution rejected %s %s as owned by %s (model %s, %.2f, proposal %s)",
-				p.AssetType, p.Asset, p.Owner, p.ModelID, p.ModelScore, p.ID))
+			t.sess.Log().Info("AI attribution rejected an ownership", "type", p.AssetType, "asset", p.Asset,
+				"owner", p.Owner, "model", p.ModelID, "score", p.ModelScore, "proposal", p.ID,
+				slog.Group("plugin", "name", t.p.name))
 		}
 		if len(res.Queued) > 0 {
-			why := ""
+			attrs := []any{"proposals", len(res.Queued), "org", graph.AssetLabel(org), "journal", t.journal.Path}
 			if res.Partial {
-				why = fmt.Sprintf(" (the footprint was cut short: %s, so nothing was applied)", res.Report.Reason)
+				// the footprint was cut short, so nothing was applied
+				attrs = append(attrs, "footprint_cut_short", res.Report.Reason)
 			}
-			t.sess.Log().Info(fmt.Sprintf("AI attribution left %d ownership proposal(s) for %s in %s for review%s",
-				len(res.Queued), graph.AssetLabel(org), t.journal.Path, why))
+			t.sess.Log().Info("AI attribution left ownership proposals for review",
+				append(attrs, slog.Group("plugin", "name", t.p.name))...)
 		}
 	}
 

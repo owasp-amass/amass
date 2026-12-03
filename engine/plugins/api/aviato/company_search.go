@@ -137,12 +137,12 @@ func (cs *companySearch) query(e *et.Event, orgent *dbt.Entity, apikey []string)
 				body = resp.Body
 				break
 			} else {
-				msg := fmt.Sprintf("failed to obtain the company search result for %s: %s", o.Name, resp.Status)
-				e.Session.Log().Error(msg, slog.Group("plugin", "name", cs.plugin.name, "handler", cs.name))
+				e.Session.Log().Error("failed to obtain the company search result", "org", o.Name,
+					"status", resp.Status, slog.Group("plugin", "name", cs.plugin.name, "handler", cs.name))
 			}
 		} else {
-			msg := fmt.Sprintf("failed to obtain the company search result for %s: %s", o.Name, err)
-			e.Session.Log().Error(msg, slog.Group("plugin", "name", cs.plugin.name, "handler", cs.name))
+			e.Session.Log().Error("failed to obtain the company search result", "org", o.Name, "error", err,
+				slog.Group("plugin", "name", cs.plugin.name, "handler", cs.name))
 		}
 	}
 
@@ -152,8 +152,8 @@ func (cs *companySearch) query(e *et.Event, orgent *dbt.Entity, apikey []string)
 
 	var result companySearchResult
 	if err := json.Unmarshal([]byte(body), &result); err != nil {
-		msg := fmt.Sprintf("failed to unmarshal the company search result for %s: %s", o.Name, err)
-		e.Session.Log().Error(msg, slog.Group("plugin", "name", cs.plugin.name, "handler", cs.name))
+		e.Session.Log().Error("failed to unmarshal the company search result", "org", o.Name, "error", err,
+			slog.Group("plugin", "name", cs.plugin.name, "handler", cs.name))
 		return nil
 	} else if len(result.Items) == 0 {
 		return nil
@@ -174,15 +174,15 @@ func (cs *companySearch) store(e *et.Event, orgent *dbt.Entity, companyID string
 
 	ident, err := support.CreateAsset(ctx, e.Session, oamid, cs.plugin.source)
 	if err != nil || ident == nil {
-		msg := fmt.Sprintf("failed to create the identifier asset for %s: %s", companyID, err)
-		e.Session.Log().Error(msg, slog.Group("plugin", "name", cs.plugin.name, "handler", cs.name))
+		e.Session.Log().Error("failed to create the identifier asset", "id", companyID, "error", err,
+			slog.Group("plugin", "name", cs.plugin.name, "handler", cs.name))
 		return nil
 	}
 
 	if _, err := support.Relate(ctx, e.Session, orgent,
 		oamgen.SimpleRelation{Name: "id"}, ident, cs.plugin.source); err != nil {
-		msg := fmt.Sprintf("failed to create the identifier relation for %s: %s", companyID, err)
-		e.Session.Log().Error(msg, slog.Group("plugin", "name", cs.plugin.name, "handler", cs.name))
+		e.Session.Log().Error("failed to create the identifier relation", "id", companyID, "error", err,
+			slog.Group("plugin", "name", cs.plugin.name, "handler", cs.name))
 		_ = support.DeleteEntity(ctx, e.Session, ident.ID)
 		return nil
 	}

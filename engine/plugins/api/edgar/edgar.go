@@ -177,14 +177,14 @@ func (h *filings) cik(e *et.Event, name string) string {
 func (h *filings) collect(e *et.Event, orgent *dbt.Entity, cik string) {
 	body, err := h.get(e, fmt.Sprintf("%s/submissions/CIK%s.json", h.plugin.api, cik))
 	if err != nil {
-		msg := fmt.Sprintf("failed to obtain submissions for CIK%s: %s", cik, err)
-		e.Session.Log().Error(msg, slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
+		e.Session.Log().Error("failed to obtain submissions", "cik", cik, "error", err,
+			slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
 		return
 	}
 	sub, err := parseSubmissions([]byte(body))
 	if err != nil {
-		msg := fmt.Sprintf("failed to parse submissions for CIK%s: %s", cik, err)
-		e.Session.Log().Error(msg, slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
+		e.Session.Log().Error("failed to parse submissions", "cik", cik, "error", err,
+			slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
 		return
 	}
 

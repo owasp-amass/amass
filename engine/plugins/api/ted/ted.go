@@ -104,7 +104,7 @@ func (h *awards) query(e *et.Event, orgent *dbt.Entity, name string) {
 	cancel()
 	if err != nil || resp.StatusCode != 200 || resp.Body == "" {
 		if err != nil {
-			e.Session.Log().Error(fmt.Sprintf("TED query for %s failed: %s", name, err),
+			e.Session.Log().Error("TED query failed", "name", name, "error", err,
 				slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
 		}
 		return
@@ -112,7 +112,7 @@ func (h *awards) query(e *et.Event, orgent *dbt.Entity, name string) {
 
 	notices, err := parseNotices([]byte(resp.Body))
 	if err != nil {
-		e.Session.Log().Error(fmt.Sprintf("failed to parse the TED response for %s: %s", name, err),
+		e.Session.Log().Error("failed to parse the TED response", "name", name, "error", err,
 			slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
 		return
 	}

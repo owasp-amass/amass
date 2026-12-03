@@ -7,7 +7,6 @@ package usgrants
 import (
 	"cmp"
 	"encoding/json"
-	"fmt"
 	"log/slog"
 	"strconv"
 
@@ -92,13 +91,12 @@ func queryNIH(h *source, e *et.Event, orgent *dbt.Entity, name string) {
 
 	body, err := h.postJSON(e, "https://api.reporter.nih.gov/v2/projects/search", string(bodyJSON))
 	if err != nil {
-		e.Session.Log().Error(fmt.Sprintf("NIH query for %s failed: %s", name, err),
-			slog.Group("plugin", "name", h.name))
+		e.Session.Log().Error("NIH query failed", "name", name, "error", err, slog.Group("plugin", "name", h.name))
 		return
 	}
 	grants, err := parseNIH([]byte(body))
 	if err != nil {
-		e.Session.Log().Error(fmt.Sprintf("failed to parse NIH awards for %s: %s", name, err),
+		e.Session.Log().Error("failed to parse NIH awards", "name", name, "error", err,
 			slog.Group("plugin", "name", h.name))
 		return
 	}

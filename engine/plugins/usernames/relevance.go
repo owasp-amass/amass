@@ -85,8 +85,8 @@ func (u *usernames) judge(e *et.Event, f support.Footprint, s seed, h hit, acct 
 	relevanceDecisions.Enqueue(e.Session, "ar|"+acct.ID, u.name, h.handle, func(ctx context.Context) {
 		a, err := d.Decide(ctx, q)
 		if err != nil {
-			e.Session.Log().Info("username lead left a lead: "+err.Error(), "platform", h.platform.Platform,
-				"handle", h.handle, slog.Group("plugin", "name", u.name))
+			e.Session.Log().Info("username lead left a lead", "platform", h.platform.Platform,
+				"handle", h.handle, "error", err, slog.Group("plugin", "name", u.name))
 			return
 		}
 		by := a.DecidedBy
@@ -154,8 +154,8 @@ func (u *usernames) answer(ctx context.Context, e *et.Event, s seed, h hit, acct
 		s.owner != nil && a.Confidence >= u.bar(e, s) && u.decide(ctx, e, s, h, acct, q, a, by) {
 		return
 	}
-	sess.Log().Info("username lead judged "+a.Relevance+" ("+by+"), kept as advice", "platform",
-		h.platform.Platform, "handle", h.handle, "confidence", a.Confidence, "reason", a.Reason,
+	sess.Log().Info("username lead judged and kept as advice", "platform", h.platform.Platform,
+		"handle", h.handle, "relevance", a.Relevance, "decided_by", by, "confidence", a.Confidence, "reason", a.Reason,
 		slog.Group("plugin", "name", u.name))
 }
 

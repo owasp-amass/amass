@@ -7,7 +7,6 @@ package plugins
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/netip"
 	"sync"
@@ -106,7 +105,7 @@ func (d *ipNetblock) Start(r et.Registry) error {
 		EventType:    oam.IPAddress,
 		Callback:     d.lookup,
 	}); err != nil {
-		d.log.Error(fmt.Sprintf("Failed to register a handler: %v", err), "handler", name)
+		d.log.Error("failed to register a handler", "error", err.Error(), "handler", name)
 		return err
 	}
 

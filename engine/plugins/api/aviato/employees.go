@@ -119,8 +119,8 @@ func (ae *employees) query(e *et.Event, ident *dbt.Entity, apikey []string) (*db
 
 	orgent := ae.plugin.identOrg(e, ident)
 	if orgent == nil {
-		msg := fmt.Sprintf("failed to find the Organization asset for %s", oamid.UniqueID)
-		e.Session.Log().Error(msg, slog.Group("plugin", "name", ae.plugin.name, "handler", ae.name))
+		e.Session.Log().Error("failed to find the Organization asset", "id", oamid.UniqueID,
+			slog.Group("plugin", "name", ae.plugin.name, "handler", ae.name))
 		return nil, []*dbt.Entity{}
 	}
 
@@ -145,28 +145,28 @@ loop:
 			resp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().General, &amasshttp.Request{URL: u, Header: headers})
 			e.Session.NetSem().Release()
 			if err != nil {
-				msg := fmt.Sprintf("failed to obtain the employees for %s: %s", oamid.ID, err)
-				e.Session.Log().Error(msg, slog.Group("plugin", "name", ae.plugin.name, "handler", ae.name))
+				e.Session.Log().Error("failed to obtain the employees", "id", oamid.ID, "error", err,
+					slog.Group("plugin", "name", ae.plugin.name, "handler", ae.name))
 				// try the next key for the same page
 				continue loop
 			} else if resp.StatusCode != 200 {
-				msg := fmt.Sprintf("failed to obtain the employees for %s: %s", oamid.ID, resp.Status)
-				e.Session.Log().Error(msg, slog.Group("plugin", "name", ae.plugin.name, "handler", ae.name))
+				e.Session.Log().Error("failed to obtain the employees", "id", oamid.ID, "status", resp.Status,
+					slog.Group("plugin", "name", ae.plugin.name, "handler", ae.name))
 				continue loop
 			} else if resp.Body == "" {
-				msg := fmt.Sprintf("failed to obtain the employees for %s: empty body", oamid.ID)
-				e.Session.Log().Error(msg, slog.Group("plugin", "name", ae.plugin.name, "handler", ae.name))
+				e.Session.Log().Error("failed to obtain the employees", "id", oamid.ID, "reason", "empty body",
+					slog.Group("plugin", "name", ae.plugin.name, "handler", ae.name))
 				continue loop
 			} else if strings.Contains(resp.Body, `"error"`) {
-				msg := fmt.Sprintf("failed to obtain the employees for %s: %s", oamid.ID, resp.Body)
-				e.Session.Log().Error(msg, slog.Group("plugin", "name", ae.plugin.name, "handler", ae.name))
+				e.Session.Log().Error("failed to obtain the employees", "id", oamid.ID, "body", resp.Body,
+					slog.Group("plugin", "name", ae.plugin.name, "handler", ae.name))
 				continue loop
 			}
 
 			var result employeesResult
 			if err := json.Unmarshal([]byte(resp.Body), &result); err != nil {
-				msg := fmt.Sprintf("failed to unmarshal the employees for %s: %s", oamid.ID, err)
-				e.Session.Log().Error(msg, slog.Group("plugin", "name", ae.plugin.name, "handler", ae.name))
+				e.Session.Log().Error("failed to unmarshal the employees", "id", oamid.ID, "error", err,
+					slog.Group("plugin", "name", ae.plugin.name, "handler", ae.name))
 				break loop
 			} else if len(result.Employees) == 0 {
 				break loop
@@ -204,8 +204,8 @@ func (ae *employees) store(e *et.Event, ident, orgent *dbt.Entity, employlist []
 		personent, err := support.CreatePersonAsset(e.Session, orgent,
 			&oamgen.SimpleRelation{Name: "member"}, p, ae.plugin.source)
 		if err != nil {
-			msg := fmt.Sprintf("failed to create the Person asset for %s: %s", p.FullName, err)
-			e.Session.Log().Error(msg, slog.Group("plugin", "name", ae.plugin.name, "handler", ae.name))
+			e.Session.Log().Error("failed to create the Person asset", "person", p.FullName, "error", err,
+				slog.Group("plugin", "name", ae.plugin.name, "handler", ae.name))
 			continue
 		}
 

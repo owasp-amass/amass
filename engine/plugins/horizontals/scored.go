@@ -90,7 +90,7 @@ func (h *horizPlugin) scoreRelatedDomains(sess et.Session, orgEnt *dbt.Entity, e
 	adapter := oamrepo.New(sess.DB(), sess.Config())
 	report, err := lens.FindRelatedDomains(ctx, adapter, oamrepo.Catalog{}, orgEnt.ID)
 	if err != nil {
-		sess.Log().Error(err.Error(), slog.Group("plugin", "name", h.name))
+		sess.Log().Error("related domains could not be read", "error", err, slog.Group("plugin", "name", h.name))
 		return
 	}
 
@@ -144,16 +144,16 @@ func (h *horizPlugin) scoreRelatedDomains(sess et.Session, orgEnt *dbt.Entity, e
 		if e, ok := approved[id]; ok {
 			if h.widenScopeToDomain(ctx, sess, d.Domain, d.Confidence,
 				append(signalEvidence(d.SignalIDs, et.StrengthSupporting), reviewApproval(e))...) {
-				sess.Log().Info("horizontal correlation widened scope (approved by "+e.Reviewer+")",
-					"domain", d.Domain, "org", report.Org, slog.Group("plugin", "name", h.name))
+				sess.Log().Info("horizontal correlation widened scope", "domain", d.Domain, "org", report.Org,
+					"decided_by", e.Reviewer, slog.Group("plugin", "name", h.name))
 			}
 			continue
 		}
 		if scorer != nil {
 			prob, perr := scorer.Probability(d.SignalIDs, d.Confidence)
 			if conf, rejects := scorer.RejectsAt(prob); perr == nil && rejects {
-				sess.Log().Info("horizontal correlation rejected (model)", "domain", d.Domain, "org", report.Org,
-					"probability", prob, slog.Group("plugin", "name", h.name))
+				sess.Log().Info("horizontal correlation rejected", "domain", d.Domain, "org", report.Org,
+					"probability", prob, "decided_by", "model", slog.Group("plugin", "name", h.name))
 				// an automatic decision, as the main model's rejections are
 				h.recordExpansion(j, orgEnt.ID, report.Org, d, review.ProposalRejected,
 					review.ClassifierReviewer(scorer.ModelName()), conf, nil)
@@ -164,8 +164,8 @@ func (h *horizPlugin) scoreRelatedDomains(sess et.Session, orgEnt *dbt.Entity, e
 					Signal: "horizontal-model", Strength: et.StrengthStrong,
 					Detail: fmt.Sprintf("model %s: probability %.2f", scorer.ModelName(), prob)})
 				if h.widenScopeToDomain(ctx, sess, d.Domain, int(prob*100), ev...) {
-					sess.Log().Info("horizontal correlation widened scope (model)",
-						"domain", d.Domain, "org", report.Org, "probability", prob,
+					sess.Log().Info("horizontal correlation widened scope",
+						"domain", d.Domain, "org", report.Org, "probability", prob, "decided_by", "model",
 						slog.Group("plugin", "name", h.name))
 					// An amass-ai-prefixed reviewer marks this an automatic
 					// decision, so the reevaluation sweep can reconsider it;
@@ -227,8 +227,8 @@ func (h *horizPlugin) decideOpenCandidate(ctx context.Context, sess et.Session, 
 				advice := scopeAdvice(dec)
 				if advice != nil && advice.Decision == review.ScopeAdviceReject &&
 					dec.Confidence >= ai.DefaultAdmissionConfidence {
-					sess.Log().Info("horizontal correlation rejected ("+dec.DecidedBy+")", "domain", d.Domain,
-						"org", org, "confidence", dec.Confidence, "reason", dec.Rationale,
+					sess.Log().Info("horizontal correlation rejected", "domain", d.Domain, "org", org,
+						"confidence", dec.Confidence, "reason", dec.Rationale, "decided_by", dec.DecidedBy,
 						slog.Group("plugin", "name", h.name))
 					// an automatic decision: a person can approve it instead,
 					// or retract it to leave the candidate for review
@@ -239,8 +239,8 @@ func (h *horizPlugin) decideOpenCandidate(ctx context.Context, sess et.Session, 
 				pending(advice)
 				return
 			}
-			sess.Log().Info("horizontal correlation widened scope ("+dec.DecidedBy+")", "domain", d.Domain,
-				"org", org, "confidence", dec.Confidence, "reason", dec.Rationale,
+			sess.Log().Info("horizontal correlation widened scope", "domain", d.Domain, "org", org,
+				"confidence", dec.Confidence, "reason", dec.Rationale, "decided_by", dec.DecidedBy,
 				slog.Group("plugin", "name", h.name))
 			// An amass-ai-prefixed reviewer marks this an automatic decision,
 			// so the reevaluation sweep can reconsider it.
@@ -275,9 +275,9 @@ func (h *horizPlugin) horizontalScorer(sess et.Session) *ai.HorizontalModel {
 
 	m, err := ai.LoadHorizontalScorer(j)
 	if err != nil {
-		sess.Log().Error(fmt.Sprintf("horizontal model: %v", err), slog.Group("plugin", "name", h.name))
+		sess.Log().Error("horizontal model could not be loaded", "error", err, slog.Group("plugin", "name", h.name))
 	} else if m != nil && (h.scorers[j].model == nil || h.scorers[j].model.ModelName() != m.ModelName()) {
-		sess.Log().Info(fmt.Sprintf("horizontal expansion adjudicated by model %s", m.ModelName()),
+		sess.Log().Info("horizontal expansion adjudicated by a model", "model", m.ModelName(),
 			slog.Group("plugin", "name", h.name))
 	}
 	h.scorers[j] = scorerEntry{model: m, at: time.Now()}
@@ -424,7 +424,8 @@ func (h *horizPlugin) scoreRelatedInfrastructure(sess et.Session, orgEnt *dbt.En
 	adapter := oamrepo.New(sess.DB(), sess.Config())
 	report, err := lens.FindRelatedInfrastructure(ctx, adapter, orgEnt.ID)
 	if err != nil {
-		sess.Log().Error(err.Error(), slog.Group("plugin", "name", h.name))
+		sess.Log().Error("related infrastructure could not be read", "error", err,
+			slog.Group("plugin", "name", h.name))
 		return
 	}
 
@@ -469,8 +470,8 @@ func (h *horizPlugin) scoreRelatedInfrastructure(sess et.Session, orgEnt *dbt.En
 		if e, ok := approved[id]; ok {
 			if added, _ := h.widenScopeToAsset(ctx, sess, a.AssetType, a.Asset, a.Confidence,
 				append(signalEvidence(a.SignalIDs, et.StrengthSupporting), reviewApproval(e))...); added {
-				sess.Log().Info("infrastructure correlation widened scope (approved by "+e.Reviewer+")",
-					"type", a.AssetType, "asset", a.Asset, "org", report.Org, slog.Group("plugin", "name", h.name))
+				sess.Log().Info("infrastructure correlation widened scope", "type", a.AssetType, "asset", a.Asset,
+					"org", report.Org, "decided_by", e.Reviewer, slog.Group("plugin", "name", h.name))
 			}
 			continue
 		}

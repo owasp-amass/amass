@@ -106,7 +106,7 @@ func StoreReceivedTransfer(e *et.Event, orgent *dbt.Entity, t ReceivedTransfer, 
 		ExchangeDate:    support.TransferDate(t.Date),
 	}, src)
 	if err != nil || fundent == nil {
-		e.Session.Log().Error(fmt.Sprintf("failed to store the funds transfer %s: %v", t.ID, err),
+		e.Session.Log().Error("failed to store the funds transfer", "id", t.ID, "error", err,
 			slog.Group("plugin", "name", src.Name))
 		return nil
 	}

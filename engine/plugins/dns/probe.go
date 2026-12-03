@@ -39,7 +39,7 @@ func (d *dnsSubs) probe(e *et.Event, zone, name string, qtype uint16) ([]dns.RR,
 
 	rr, err := support.PerformQuery(e.Session.Ctx(), name, qtype)
 	if errors.Is(err, support.ErrFailedMaxDNSAttempts) {
-		e.Session.Log().Warn(err.Error(), "fqdn", name,
+		e.Session.Log().Warn("DNS query failed after the last attempt", "fqdn", name, "type", dns.TypeToString[qtype],
 			slog.Group("plugin", "name", d.plugin.name, "handler", d.name))
 		if d.zoneFailed(e, zone) == zoneFailLimit {
 			e.Session.Log().Info("zone stopped answering probes; skipping the rest of its probes", "zone", zone,

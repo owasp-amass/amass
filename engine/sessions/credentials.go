@@ -20,12 +20,12 @@ import (
 func (s *Session) fillCredentials() {
 	key, err := secrets.LoadKey(os.LookupEnv)
 	if err != nil {
-		s.log.Warn("secrets: " + err.Error())
+		s.log.Warn("the secrets key could not be loaded", "error", err)
 	}
 	store := secrets.Open(s.db, key)
 	filled, err := secrets.Fill(s.cfg, store, os.Environ())
 	if err != nil {
-		s.log.Warn("secrets: " + err.Error())
+		s.log.Warn("stored credentials could not be read", "error", err)
 		return
 	}
 	if len(filled) == 0 {

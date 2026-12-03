@@ -10,7 +10,6 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"log/slog"
 	"net/url"
@@ -354,7 +353,7 @@ func (h *handler) query(e *et.Event, orgent *dbt.Entity, name string, pub publis
 	cancel()
 	if err != nil || resp.StatusCode != 200 || resp.Body == "" {
 		if err != nil {
-			e.Session.Log().Error(fmt.Sprintf("OCDS %s query for %s failed: %s", pub.Key, name, err),
+			e.Session.Log().Error("OCDS query failed", "publisher", pub.Key, "name", name, "error", err,
 				slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
 		}
 		return
@@ -362,7 +361,7 @@ func (h *handler) query(e *et.Event, orgent *dbt.Entity, name string, pub publis
 
 	awards, err := parseOCDS([]byte(resp.Body))
 	if err != nil {
-		e.Session.Log().Error(fmt.Sprintf("failed to parse OCDS %s for %s: %s", pub.Key, name, err),
+		e.Session.Log().Error("failed to parse the OCDS answer", "publisher", pub.Key, "name", name, "error", err,
 			slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
 		return
 	}
@@ -388,7 +387,7 @@ func (h *handler) queryBulk(e *et.Event, orgent *dbt.Entity, name string, pub pu
 	path, err := h.plugin.ensureBulk(e, pub)
 	if err != nil || path == "" {
 		if err != nil {
-			e.Session.Log().Error(fmt.Sprintf("OCDS %s bulk fetch failed: %s", pub.Key, err),
+			e.Session.Log().Error("OCDS bulk fetch failed", "publisher", pub.Key, "error", err,
 				slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
 		}
 		return
@@ -425,12 +424,12 @@ func (h *handler) queryBulk(e *et.Event, orgent *dbt.Entity, name string, pub pu
 			h.store(e, orgent, &a, id)
 		})
 	if err != nil {
-		e.Session.Log().Error(fmt.Sprintf("OCDS %s bulk scan failed: %s", pub.Key, err),
+		e.Session.Log().Error("OCDS bulk scan failed", "publisher", pub.Key, "error", err,
 			slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
 	}
 	if truncated {
-		e.Session.Log().Warn(fmt.Sprintf("OCDS %s bulk scan stopped at %d lines", pub.Key, bulkMaxLines),
-			slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
+		e.Session.Log().Warn("OCDS bulk scan stopped at its line limit", "publisher", pub.Key,
+			"lines", bulkMaxLines, slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
 	}
 }
 

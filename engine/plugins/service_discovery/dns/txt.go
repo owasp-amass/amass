@@ -6,7 +6,6 @@ package dns
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -70,8 +69,8 @@ func (r *txtHandler) store(e *et.Event, records []string) []*dbt.Entity {
 			if err == nil && orgent != nil {
 				orgs = append(orgs, orgent)
 				fqdn := e.Entity.Asset.(*oamdns.FQDN).Name
-				e.Session.Log().Info(fmt.Sprintf("%s has a site verification record for %s: %s",
-					fqdn, oasset.Name, txt), slog.Group("plugin", "name", r.plugin.name, "handler", r.name))
+				e.Session.Log().Info("site verification record found", "name", fqdn, "vendor", oasset.Name,
+					"record", txt, slog.Group("plugin", "name", r.plugin.name, "handler", r.name))
 			}
 			break
 		}

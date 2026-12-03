@@ -53,7 +53,7 @@ loop:
 	}
 	if found {
 		err := fmt.Errorf("handler %s already registered for EventType %s", h.Name, h.EventType)
-		r.Log().Error(fmt.Sprintf("Failed to register a handler: %v", err),
+		r.Log().Error("failed to register a handler", "error", err.Error(),
 			slog.Group("plugin", "name", h.Plugin.Name(), "handler", h.Name))
 		return err
 	}
@@ -67,7 +67,7 @@ loop:
 	atype, p := h.EventType, h.Position
 	if handlers, found := r.handlers[atype][p]; found && len(handlers) > 0 && h.Exclusive {
 		err := fmt.Errorf("handler at position %d already registered for EventType %s", p, atype)
-		r.Log().Error(fmt.Sprintf("Failed to register a handler: %v", err),
+		r.Log().Error("failed to register a handler", "error", err.Error(),
 			slog.Group("plugin", "name", h.Plugin.Name(), "handler", h.Name))
 		return err
 	}

@@ -8,7 +8,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"time"
 
@@ -139,7 +138,7 @@ func (d *dnsrepo) query(e *et.Event, name string, keys []string) []*dbt.Entity {
 			}
 			break
 		} else {
-			e.Session.Log().Error(fmt.Sprintf("Failed to use the API endpoint: %v", err),
+			e.Session.Log().Error("failed to use the API endpoint", "error", err,
 				slog.Group("plugin", "name", d.name, "handler", d.name+"-Handler"))
 		}
 	}

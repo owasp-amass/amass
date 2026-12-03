@@ -87,15 +87,15 @@ func (h *phones) check(e *et.Event) error {
 func (h *phones) query(e *et.Event, orgent *dbt.Entity, name string) {
 	body, err := h.plugin.overpass(e, buildQuery(name))
 	if err != nil {
-		msg := fmt.Sprintf("failed to query Overpass for %s: %s", name, err)
-		e.Session.Log().Error(msg, slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
+		e.Session.Log().Error("failed to query Overpass", "name", name, "error", err,
+			slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
 		return
 	}
 
 	elements, err := parseOverpass([]byte(body))
 	if err != nil {
-		msg := fmt.Sprintf("failed to parse the Overpass result for %s: %s", name, err)
-		e.Session.Log().Error(msg, slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
+		e.Session.Log().Error("failed to parse the Overpass result", "name", name, "error", err,
+			slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
 		return
 	}
 
@@ -136,31 +136,31 @@ func (h *phones) store(e *et.Event, orgent *dbt.Entity, el *element, seen map[st
 			ent, err := support.CreateAsset(ctx, e.Session, &contact.ContactRecord{DiscoveredAt: el.url()},
 				h.plugin.source)
 			if err != nil || ent == nil {
-				msg := fmt.Sprintf("failed to create the ContactRecord for %s: %s", el.url(), err)
-				e.Session.Log().Error(msg, slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
+				e.Session.Log().Error("failed to create the ContactRecord", "url", el.url(), "error", err,
+					slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
 				return
 			}
 			cr = ent
 
 			if _, err := support.Relate(ctx, e.Session, cr,
 				&general.SimpleRelation{Name: "organization"}, orgent, h.plugin.source); err != nil {
-				msg := fmt.Sprintf("failed to link the ContactRecord to the organization: %s", err)
-				e.Session.Log().Error(msg, slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
+				e.Session.Log().Error("failed to link the ContactRecord to the organization", "error", err,
+					slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
 				return
 			}
 		}
 
 		phoneent, err := support.CreateAsset(ctx, e.Session, phone, h.plugin.source)
 		if err != nil || phoneent == nil {
-			msg := fmt.Sprintf("failed to create the Phone asset %s: %s", phone.E164, err)
-			e.Session.Log().Error(msg, slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
+			e.Session.Log().Error("failed to create the Phone asset", "phone", phone.E164, "error", err,
+				slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
 			continue
 		}
 
 		if _, err := support.Relate(ctx, e.Session, cr,
 			&general.SimpleRelation{Name: "phone"}, phoneent, h.plugin.source); err != nil {
-			msg := fmt.Sprintf("failed to link the Phone %s: %s", phone.E164, err)
-			e.Session.Log().Error(msg, slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
+			e.Session.Log().Error("failed to link the Phone", "phone", phone.E164, "error", err,
+				slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
 			continue
 		}
 

@@ -195,7 +195,7 @@ func (d *dnsSubs) query(e *et.Event, subdomain string) []*relSubs {
 				alias = append(alias, records...)
 			}
 		} else if err == support.ErrFailedMaxDNSAttempts {
-			e.Session.Log().Warn(err.Error(), "fqdn", subdomain,
+			e.Session.Log().Warn("DNS query failed after the last attempt", "fqdn", subdomain, "type", dns.TypeToString[t.Qtype],
 				slog.Group("plugin", "name", d.plugin.name, "handler", d.name))
 			apex = i > 0
 			break
@@ -321,7 +321,8 @@ func (d *dnsSubs) store(e *et.Event, name string, rr []dns.RR) []*relSubs {
 		if err == nil && edge != nil {
 			alias = append(alias, &relSubs{rtype: "dns_record", alias: fqdn, target: a})
 		} else if err != nil {
-			e.Session.Log().Error(err.Error(), slog.Group("plugin", "name", d.plugin.name, "handler", d.name))
+			e.Session.Log().Error("failed to store a DNS record", "fqdn", fqdn.Asset.Key(), "error", err,
+				slog.Group("plugin", "name", d.plugin.name, "handler", d.name))
 		}
 	}
 

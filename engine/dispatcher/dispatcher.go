@@ -151,7 +151,7 @@ func (d *dispatcher) completedCallback(ede *et.EventDataElement) {
 	}
 
 	if err := ede.Error; err != nil {
-		ede.Event.Session.Log().WithGroup("event").With("name", ede.Event.Name).Error(err.Error())
+		ede.Event.Session.Log().Error("event handling failed", "error", err, slog.Group("event", "name", ede.Event.Name))
 	}
 }
 

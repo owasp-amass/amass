@@ -7,7 +7,6 @@ package whois
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -128,8 +127,8 @@ func (r *fqdnLookup) whoisRoutine(sess et.Session, name string, ch chan string) 
 	resp, err := client.Whois(name)
 	if err != nil {
 		resp = ""
-		msg := fmt.Sprintf("failed to acquire the WHOIS record for %s", name)
-		sess.Log().Error(msg, slog.Group("plugin", "name", r.plugin.name, "handler", r.name))
+		sess.Log().Error("failed to acquire the WHOIS record", "name", name,
+			slog.Group("plugin", "name", r.plugin.name, "handler", r.name))
 	}
 	ch <- resp
 }
@@ -139,8 +138,8 @@ func (r *fqdnLookup) store(e *et.Event, resp string, fent *dbt.Entity, src *et.S
 
 	info, err := whoisparser.Parse(resp)
 	if err != nil || !strings.EqualFold(info.Domain.Domain, fqdn.Name) {
-		msg := fmt.Sprintf("failed to parse the WHOIS record for %s", fqdn.Name)
-		e.Session.Log().Error(msg, slog.Group("plugin", "name", r.plugin.name, "handler", r.name))
+		e.Session.Log().Error("failed to parse the WHOIS record", "name", fqdn.Name,
+			slog.Group("plugin", "name", r.plugin.name, "handler", r.name))
 		return nil, nil
 	}
 
@@ -175,8 +174,8 @@ func (r *fqdnLookup) store(e *et.Event, resp string, fent *dbt.Entity, src *et.S
 	autasset, err := support.CreateAsset(ctx, e.Session, dr, src)
 	if err == nil && autasset != nil {
 		if _, err := support.Relate(ctx, e.Session, fent, &general.SimpleRelation{Name: "registration"}, autasset, src); err == nil {
-			msg := fmt.Sprintf("successfully acquired the WHOIS record for %s", fqdn.Name)
-			e.Session.Log().Info(msg, slog.Group("plugin", "name", r.plugin.name, "handler", r.name))
+			e.Session.Log().Info("acquired the WHOIS record", "name", fqdn.Name,
+				slog.Group("plugin", "name", r.plugin.name, "handler", r.name))
 		}
 	}
 

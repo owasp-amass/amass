@@ -13,7 +13,6 @@ package sessions
 
 import (
 	"errors"
-	"fmt"
 	"log/slog"
 	"os"
 	"sync"
@@ -124,7 +123,7 @@ func (r *manager) endSession(id uuid.UUID) {
 	time.Sleep(10 * time.Second)
 	if backlog := s.Backlog(); backlog != nil {
 		if err := backlog.Close(); err != nil {
-			s.Log().Error(fmt.Sprintf("failed to close the backlog for session %s: %v", id, err))
+			s.Log().Error("failed to close the backlog", "error", err)
 		}
 	}
 	if dir := s.TmpDir(); dir != "" {
@@ -132,7 +131,7 @@ func (r *manager) endSession(id uuid.UUID) {
 	}
 	if db := s.DB(); db != nil {
 		if err := db.Close(); err != nil {
-			s.Log().Error(fmt.Sprintf("failed to close the database for session %s: %v", id, err))
+			s.Log().Error("failed to close the database", "error", err)
 		}
 	}
 	s.PubSub().Close()

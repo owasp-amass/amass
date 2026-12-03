@@ -153,12 +153,12 @@ func (p *plugin) ensureMatcher(sess et.Session) (*cloudranges.Matcher, error) {
 
 			data, err := p.fetchFeed(sess, feed)
 			if err != nil {
-				p.log.Warn(fmt.Sprintf("cloud feed %s unreachable: %v", feed.URL, err))
+				p.log.Warn("cloud feed unreachable", "url", feed.URL, "error", err.Error())
 				continue
 			}
 			prefixes, err := cloudranges.ParseFeed(feed, data)
 			if err != nil {
-				p.log.Warn(fmt.Sprintf("cloud feed %s: %v", feed.URL, err))
+				p.log.Warn("cloud feed could not be read", "url", feed.URL, "error", err.Error())
 				continue
 			}
 			m.Add(provider, prefixes)
@@ -204,7 +204,7 @@ func (p *plugin) record(e *et.Event, match cloudranges.Match) error {
 		support.AddProperty(ctx, e.Session, nbEnt, propCloudService, match.Service)
 	}
 
-	p.log.Info("relationship discovered", "from", match.Prefix.String(), "relation", "provider",
+	e.Session.Log().Info("relationship discovered", "from", match.Prefix.String(), "relation", "provider",
 		"to", match.Organization, slog.Group("plugin", "name", p.name, "handler", p.name+"-Handler"))
 
 	_ = e.Dispatcher.DispatchEvent(&et.Event{Name: nbEnt.Asset.Key(), Entity: nbEnt, Session: e.Session})

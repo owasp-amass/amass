@@ -41,6 +41,7 @@ type Session struct {
 	ctx          context.Context
 	cancel       context.CancelFunc
 	log          *slog.Logger
+	rels         *relationshipCounts
 	dbstats      *dbStats
 	ps           *pubsub.Logger
 	cfg          *config.Config
@@ -218,7 +219,11 @@ func createSession(mgr *manager, reg et.Registry, cfg *config.Config, job string
 		engineLog = reg.Log().Handler()
 		connectPacer(reg.Log())
 	}
-	s.log = slog.New(scrubHandler{newTeeHandler(slog.NewJSONHandler(s.ps, nil), engineLog)}).With("session", s.id)
+	// the engine's log is spared the relationship lines unless it is told
+	// to keep them; they are counted for the session's closing lines
+	engineSide, rels := newRelationshipHandler(engineLog)
+	s.rels = rels
+	s.log = slog.New(scrubHandler{newTeeHandler(slog.NewJSONHandler(s.ps, nil), engineSide)}).With("session", s.id)
 
 	err = s.setupDB()
 	if err != nil {
@@ -356,6 +361,7 @@ func (s *Session) kill() {
 	// engine's own log, so a client that is gone loses nothing and each line
 	// is written once.
 	s.logEnd()
+	s.rels.log(s.log)
 	s.dbstats.log(s.log)
 	logWriteFailures(s.log, s.stats)
 	s.netUsage.Log(s.log, netUsageMessage)

@@ -110,13 +110,13 @@ func (h *filings) resolve(e *et.Event, name string) string {
 func (h *filings) collect(e *et.Event, orgent *dbt.Entity, ein string) {
 	body, err := h.get(e, fmt.Sprintf("%s/organizations/%s.json", h.plugin.api, ein))
 	if err != nil {
-		e.Session.Log().Error(fmt.Sprintf("ProPublica org %s failed: %s", ein, err),
+		e.Session.Log().Error("ProPublica organization lookup failed", "ein", ein, "error", err,
 			slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
 		return
 	}
 	org, err := parseOrg([]byte(body))
 	if err != nil {
-		e.Session.Log().Error(fmt.Sprintf("failed to parse ProPublica org %s: %s", ein, err),
+		e.Session.Log().Error("failed to parse the ProPublica organization", "ein", ein, "error", err,
 			slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
 		return
 	}

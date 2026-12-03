@@ -16,7 +16,6 @@ package packages
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"net/url"
 	"sort"
@@ -232,7 +231,7 @@ func (p *packagesPlugin) store(e *et.Event, apex string, k pkg, tie int, attribu
 		support.AddEdgeProperty(ctx, sess, edge, PropURLRole, u.role)
 		_ = e.Dispatcher.DispatchEvent(&et.Event{Name: ou.Raw, Entity: ent, Session: sess})
 	}
-	sess.Log().Info(fmt.Sprintf("package %s found for %s", k.purl, apex),
+	sess.Log().Info("package found", "package", k.purl, "domain", apex,
 		slog.Group("plugin", "name", p.name, "handler", p.name+"-Handler"))
 }
 

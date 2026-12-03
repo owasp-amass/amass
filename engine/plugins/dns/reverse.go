@@ -128,7 +128,7 @@ func (d *dnsReverse) query(e *et.Event, ipstr string, ptr *dbt.Entity) []*relRev
 		}
 	} else if err == support.ErrFailedMaxDNSAttempts {
 		if name, derr := dns.ReverseAddr(ipstr); derr == nil {
-			e.Session.Log().Warn(err.Error(), "fqdn", name,
+			e.Session.Log().Warn("DNS query failed after the last attempt", "fqdn", name, "type", "PTR",
 				slog.Group("plugin", "name", d.plugin.name, "handler", d.name))
 		}
 	}
@@ -165,7 +165,8 @@ func (d *dnsReverse) store(e *et.Event, ptr *dbt.Entity, rr []dns.RR) []*relRev 
 				rev = append(rev, &relRev{ipFQDN: ptr, target: t})
 			}
 		} else {
-			e.Session.Log().Error(err.Error(), slog.Group("plugin", "name", d.plugin.name, "handler", d.name))
+			e.Session.Log().Error("failed to store the name a PTR record gave", "name", name[0], "error", err,
+				slog.Group("plugin", "name", d.plugin.name, "handler", d.name))
 		}
 	}
 

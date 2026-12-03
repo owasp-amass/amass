@@ -115,8 +115,8 @@ func (s *Scope) appendRecord(kind, what string, data func(worker string) any) {
 
 	if _, err := r.topic.Append(kind, r.job, data(r.worker)); err != nil && s.Session != nil &&
 		s.Session.Log() != nil {
-		s.Session.Log().Warn("the "+kind+" record was not shared with the job's other workers",
-			slog.String("asset", what), slog.String("error", err.Error()))
+		s.Session.Log().Warn("a scope record was not shared with the job's other workers",
+			slog.String("kind", kind), slog.String("asset", what), slog.String("error", err.Error()))
 	}
 }
 

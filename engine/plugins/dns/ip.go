@@ -118,7 +118,7 @@ func (d *dnsIP) query(e *et.Event, name *dbt.Entity) []*relIP {
 				support.MarkAssetMonitored(e.Session, name, d.source)
 			}
 		} else if err == support.ErrFailedMaxDNSAttempts {
-			e.Session.Log().Warn(err.Error(), "fqdn", fqdn.Name,
+			e.Session.Log().Warn("DNS query failed after the last attempt", "fqdn", fqdn.Name, "type", dns.TypeToString[qtype],
 				slog.Group("plugin", "name", d.plugin.name, "handler", d.name))
 		}
 	}
@@ -164,11 +164,7 @@ func (d *dnsIP) store(e *et.Event, fqdn *dbt.Entity, rr []dns.RR) []*relIP {
 			Type:    ipType,
 		}, d.source)
 		if err != nil || ipaddr == nil {
-			msg := "the IP address was not stored"
-			if err != nil {
-				msg = err.Error()
-			}
-			e.Session.Log().Error(msg, "address", addr.String(),
+			e.Session.Log().Error("the IP address was not stored", "address", addr.String(), "error", err,
 				slog.Group("plugin", "name", d.plugin.name, "handler", d.name))
 			continue
 		}

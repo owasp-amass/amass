@@ -85,8 +85,8 @@ func (cr *companyRounds) query(e *et.Event, ident *dbt.Entity, apikey []string) 
 
 	orgent := cr.plugin.identOrg(e, ident)
 	if orgent == nil {
-		msg := fmt.Sprintf("failed to find the Organization asset for %s", oamid.UniqueID)
-		e.Session.Log().Error(msg, slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
+		e.Session.Log().Error("failed to find the Organization asset", "id", oamid.UniqueID,
+			slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
 		return []*dbt.Entity{}
 	}
 
@@ -111,28 +111,28 @@ loop:
 			resp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().General, &amasshttp.Request{URL: u, Header: headers})
 			e.Session.NetSem().Release()
 			if err != nil {
-				msg := fmt.Sprintf("failed to obtain the funding rounds for %s: %s", oamid.ID, err)
-				e.Session.Log().Error(msg, slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
+				e.Session.Log().Error("failed to obtain the funding rounds", "id", oamid.ID, "error", err,
+					slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
 				// try the next key for the same page
 				continue loop
 			} else if resp.StatusCode != 200 {
-				msg := fmt.Sprintf("failed to obtain the funding rounds for %s: %s", oamid.ID, resp.Status)
-				e.Session.Log().Error(msg, slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
+				e.Session.Log().Error("failed to obtain the funding rounds", "id", oamid.ID, "status", resp.Status,
+					slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
 				continue loop
 			} else if resp.Body == "" {
-				msg := fmt.Sprintf("failed to obtain the funding rounds for %s: empty body", oamid.ID)
-				e.Session.Log().Error(msg, slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
+				e.Session.Log().Error("failed to obtain the funding rounds", "id", oamid.ID, "reason", "empty body",
+					slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
 				continue loop
 			} else if strings.Contains(resp.Body, `"error"`) {
-				msg := fmt.Sprintf("failed to obtain the funding rounds for %s: %s", oamid.ID, resp.Body)
-				e.Session.Log().Error(msg, slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
+				e.Session.Log().Error("failed to obtain the funding rounds", "id", oamid.ID, "body", resp.Body,
+					slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
 				continue loop
 			}
 
 			var result companyRoundsResult
 			if err := json.Unmarshal([]byte(resp.Body), &result); err != nil {
-				msg := fmt.Sprintf("failed to unmarshal the funding rounds for %s: %s", oamid.ID, err)
-				e.Session.Log().Error(msg, slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
+				e.Session.Log().Error("failed to unmarshal the funding rounds", "id", oamid.ID, "error", err,
+					slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
 				break loop
 			} else if len(result.FundingRounds) == 0 {
 				break loop
@@ -174,8 +174,8 @@ func (cr *companyRounds) store(e *et.Event, ident, orgent *dbt.Entity, funds *co
 
 		seedacc := cr.createSeedAccount(e, &round)
 		if seedacc == nil {
-			msg := fmt.Sprintf("failed to create the seed account for %s", o.Name)
-			e.Session.Log().Error(msg, slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
+			e.Session.Log().Error("failed to create the seed account", "org", o.Name,
+				slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
 			continue
 		}
 
@@ -189,8 +189,8 @@ func (cr *companyRounds) store(e *et.Event, ident, orgent *dbt.Entity, funds *co
 
 		if _, err := support.Relate(ctx, e.Session, fundent,
 			oamgen.SimpleRelation{Name: "sender"}, seedacc, cr.plugin.source); err != nil {
-			msg := fmt.Sprintf("failed to create the sender relation for %s: %s", id, err)
-			e.Session.Log().Error(msg, slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
+			e.Session.Log().Error("failed to create the sender relation", "id", id, "error", err,
+				slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
 			continue
 		}
 
@@ -213,8 +213,8 @@ func (cr *companyRounds) createSeedAccount(e *et.Event, round *companyFundingRou
 		Active:  false,
 	}, cr.plugin.source)
 	if err != nil {
-		msg := fmt.Sprintf("failed to create the Account asset for %s: %s", name, err)
-		e.Session.Log().Error(msg, slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
+		e.Session.Log().Error("failed to create the Account asset", "name", name, "error", err,
+			slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
 		return nil
 	}
 
@@ -226,8 +226,8 @@ func (cr *companyRounds) createSeedAccount(e *et.Event, round *companyFundingRou
 	for _, investor := range investors {
 		if _, err := support.Relate(ctx, e.Session, investor,
 			oamgen.SimpleRelation{Name: "account"}, accountent, cr.plugin.source); err != nil {
-			msg := fmt.Sprintf("failed to create the account relation for %s: %s", investor.ID, err)
-			e.Session.Log().Error(msg, slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
+			e.Session.Log().Error("failed to create the account relation", "id", investor.ID, "error", err,
+				slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
 		}
 	}
 
@@ -253,8 +253,8 @@ func (cr *companyRounds) createOrgInvestors(e *et.Event, round *companyFundingRo
 
 		ident, err := support.CreateAsset(ctx, e.Session, oamid, cr.plugin.source)
 		if err != nil || ident == nil {
-			msg := fmt.Sprintf("failed to create the identifier asset for %s: %s", oamid.UniqueID, err)
-			e.Session.Log().Error(msg, slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
+			e.Session.Log().Error("failed to create the identifier asset", "id", oamid.UniqueID, "error", err,
+				slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
 			continue
 		}
 
@@ -280,15 +280,15 @@ func (cr *companyRounds) createOrgInvestors(e *et.Event, round *companyFundingRo
 		o := &oamorg.Organization{Name: investor.Name}
 		orgent, err = org.CreateOrgAsset(e.Session, nil, nil, o, cr.plugin.source)
 		if err != nil {
-			msg := fmt.Sprintf("failed to create the Organization asset for %s: %s", o.Name, err)
-			e.Session.Log().Error(msg, slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
+			e.Session.Log().Error("failed to create the Organization asset", "org", o.Name, "error", err,
+				slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
 			continue
 		}
 
 		if _, err := support.Relate(ctx, e.Session, orgent,
 			oamgen.SimpleRelation{Name: "id"}, ident, cr.plugin.source); err != nil {
-			msg := fmt.Sprintf("failed to create the id relation for %s: %s", oamid.UniqueID, err)
-			e.Session.Log().Error(msg, slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
+			e.Session.Log().Error("failed to create the id relation", "id", oamid.UniqueID, "error", err,
+				slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
 		}
 
 		_ = e.Dispatcher.DispatchEvent(&et.Event{
@@ -321,8 +321,8 @@ func (cr *companyRounds) createPersonInvestors(e *et.Event, round *companyFundin
 
 		ident, err := support.CreateAsset(ctx, e.Session, oamid, cr.plugin.source)
 		if err != nil || ident == nil {
-			msg := fmt.Sprintf("failed to create the identifier asset for %s: %s", oamid.UniqueID, err)
-			e.Session.Log().Error(msg, slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
+			e.Session.Log().Error("failed to create the identifier asset", "id", oamid.UniqueID, "error", err,
+				slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
 			continue
 		}
 
@@ -352,15 +352,15 @@ func (cr *companyRounds) createPersonInvestors(e *et.Event, round *companyFundin
 
 		personent, err = support.CreatePersonAsset(e.Session, nil, nil, p, cr.plugin.source)
 		if err != nil {
-			msg := fmt.Sprintf("failed to create the Person asset for %s: %s", p.FullName, err)
-			e.Session.Log().Error(msg, slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
+			e.Session.Log().Error("failed to create the Person asset", "person", p.FullName, "error", err,
+				slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
 			continue
 		}
 
 		if _, err := support.Relate(ctx, e.Session, personent,
 			oamgen.SimpleRelation{Name: "id"}, ident, cr.plugin.source); err != nil {
-			msg := fmt.Sprintf("failed to create the id relation for %s: %s", oamid.UniqueID, err)
-			e.Session.Log().Error(msg, slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
+			e.Session.Log().Error("failed to create the id relation", "id", oamid.UniqueID, "error", err,
+				slog.Group("plugin", "name", cr.plugin.name, "handler", cr.name))
 		}
 
 		_ = e.Dispatcher.DispatchEvent(&et.Event{

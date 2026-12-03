@@ -17,7 +17,6 @@ package bounty
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"net/netip"
 	"os"
@@ -111,8 +110,9 @@ func (b *bountyScopes) check(e *et.Event) error {
 	}
 	programs := d.lookup(apex)
 	if len(programs) > maxPrograms {
-		e.Session.Log().Info(fmt.Sprintf("%d bug-bounty programs list %s; storing the first %d",
-			len(programs), apex, maxPrograms), slog.Group("plugin", "name", b.name, "handler", b.name+"-Handler"))
+		e.Session.Log().Info("more bug-bounty programs list the domain than are stored", "programs", len(programs),
+			"domain", apex, "stored", maxPrograms,
+			slog.Group("plugin", "name", b.name, "handler", b.name+"-Handler"))
 		programs = programs[:maxPrograms]
 	}
 	for _, p := range programs {
@@ -139,7 +139,7 @@ func (b *bountyScopes) load(e *et.Event) *dataset {
 	for _, plat := range semantics.BountyPlatforms() {
 		path := filepath.Join(b.dir, plat.Key+".json")
 		if err := support.CachedDownload(e, plat.Feed, path, feedTTL, feedTimeout, 0); err != nil {
-			e.Session.Log().Warn(fmt.Sprintf("%s bug-bounty feed download failed: %v", plat.Title, err),
+			e.Session.Log().Warn("bug-bounty feed download failed", "platform", plat.Title, "error", err,
 				slog.Group("plugin", "name", b.name, "handler", b.name+"-Handler"))
 		}
 		f, err := os.Open(path)
@@ -147,13 +147,14 @@ func (b *bountyScopes) load(e *et.Event) *dataset {
 			continue
 		}
 		if err := parseFeed(plat, f, d); err != nil {
-			e.Session.Log().Warn(err.Error(), slog.Group("plugin", "name", b.name, "handler", b.name+"-Handler"))
+			e.Session.Log().Warn("bug-bounty feed could not be read", "platform", plat.Title, "error", err,
+				slog.Group("plugin", "name", b.name, "handler", b.name+"-Handler"))
 		}
 		_ = f.Close()
 	}
 
 	b.data, b.fetched = d, time.Now()
-	e.Session.Log().Info(fmt.Sprintf("bug-bounty programs loaded: %d", len(d.programs)),
+	e.Session.Log().Info("bug-bounty programs loaded", "programs", len(d.programs),
 		slog.Group("plugin", "name", b.name, "handler", b.name+"-Handler"))
 	return b.data
 }
@@ -209,8 +210,8 @@ func (b *bountyScopes) store(e *et.Event, apex string, p *program) *dbt.Entity {
 		support.Link(ctx, e.Session, acct, "in_scope", ent, b.source)
 	}
 	if total := len(p.hosts) + len(p.prefixes); total > stored {
-		e.Session.Log().Info(fmt.Sprintf("bug-bounty program %s lists %d assets; stored %d", p.id(), total, stored),
-			slog.Group("plugin", "name", b.name, "handler", b.name+"-Handler"))
+		e.Session.Log().Info("bug-bounty program lists more assets than were stored", "program", p.id(),
+			"assets", total, "stored", stored, slog.Group("plugin", "name", b.name, "handler", b.name+"-Handler"))
 	}
 
 	e.Session.Log().Info("bug-bounty program found", "program", p.id(), "domain", apex, "assets", stored,

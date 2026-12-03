@@ -70,6 +70,43 @@ The session's log already reaches the engine's own log through its tee
 writes failed`, `shared network use`) are written once. They were written a
 second time to the engine's log directly, which is why each appeared twice.
 
+## Messages are constant
+
+A log message is a constant, and what it is about goes in attributes:
+`"failed to query Overpass", "name", name, "error", err`, never
+`fmt.Sprintf("failed to query Overpass for %s: %s", name, err)`. A constant
+message can be counted and filtered, and a value in an attribute is
+scrubbed and quoted by the handler. The conventions:
+
+- the error is `error`. A session's log takes the error itself (its
+  `scrubHandler` turns it into text without credentials); a plugin's or the
+  engine's own logger takes `err.Error()`, so the error has to be non-nil
+  there;
+- the subject is named for what it is: `name`, `org`, `id`, `domain`,
+  `url`, `phone`, `fqdn`, `publisher`, `proposal`;
+- who decided is `decided_by` (a model's name, `model`, or a reviewer),
+  not a suffix of the message;
+- every plugin line carries the group `plugin` with `name`, and `handler`
+  when the plugin has several. The attribution plugin's `AI ...` lines
+  have it too.
+
+About 170 calls were converted on 2026-12-03, and four of them had logged
+`err.Error()` where `err` could be nil.
+
+## Relationship lines
+
+`relationship discovered` is the line a plugin logs for each relationship it
+stores, and was three quarters of the engine's log. A session's log is a tee
+of its client's stream and the engine's log (`createSession`); the engine's
+side of the tee is a `relationshipHandler`
+(`engine/sessions/relationships.go`), which counts each of these lines by
+its `relation` attribute (the text, or the label of an Open Asset Model
+relation) and passes it on only when `AMASS_LOG_RELATIONSHIPS` is true. The
+client's side is untouched. `Session.kill` writes the counts once, after
+`Session ended`: `relationships discovered` with `total` and the group
+`by_relation`. A plugin logs the line through the session's log
+(`e.Session.Log()`), never its own, or it is neither counted nor left out.
+
 ## What a plugin did
 
 `support.Tallies` (`engine/plugins/support/tally.go`) counts, for each

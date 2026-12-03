@@ -8,7 +8,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -63,7 +62,7 @@ func (vt *virusTotal) Start(r et.Registry) error {
 		EventType:    oam.FQDN,
 		Callback:     vt.check,
 	}); err != nil {
-		r.Log().Error(fmt.Sprintf("Failed to register a handler: %v", err),
+		r.Log().Error("failed to register a handler", "error", err.Error(),
 			slog.Group("plugin", "name", vt.name, "handler", name))
 		return err
 	}

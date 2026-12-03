@@ -85,7 +85,7 @@ func (r *registry) runPipeline(ctx context.Context, atype oam.AssetType, stages 
 
 	go func(p *et.AssetPipeline) {
 		if err := p.Pipeline.ExecuteBuffered(ctx, p.Queue, makeSink(), bufsize); err != nil {
-			r.Log().Error(fmt.Sprintf("Pipeline terminated: %v", err), "OAM type", atype)
+			r.Log().Error("pipeline terminated", "error", err.Error(), "OAM type", atype)
 		}
 	}(ap)
 
@@ -331,7 +331,8 @@ func park(h *et.Handler, e *et.Event, id string) {
 			// waiting on another decision now
 			park(h, e, again.DecisionID)
 		case err != nil:
-			sess.Log().Error(fmt.Sprintf("%s handler after admission decision %s: %v", h.Name, id, err))
+			sess.Log().Error("handler failed after an admission decision", "handler", h.Name, "decision", id,
+				"error", err)
 		}
 	}
 	if !sess.Scope().Await(id, func(*et.AdmissionDecision) { go resume() }) {
@@ -348,7 +349,7 @@ func runHandler(h *et.Handler, e *et.Event) (err error) {
 		if p := recover(); p != nil {
 			err = fmt.Errorf("%s handler panicked: %v", h.Name, p)
 			if e != nil && e.Session != nil {
-				e.Session.Log().Error(err.Error(), "stack", string(debug.Stack()))
+				e.Session.Log().Error("handler panicked", "handler", h.Name, "error", err, "stack", string(debug.Stack()))
 			}
 		}
 	}()

@@ -170,15 +170,15 @@ func (h *awards) fetch(e *et.Event, text string, keep func(*award) bool) []award
 		for page := 1; page <= awardsMaxPage; page++ {
 			body, err := h.requestPage(e, text, group, page)
 			if err != nil {
-				msg := fmt.Sprintf("failed to obtain awards for %s: %s", text, err)
-				e.Session.Log().Error(msg, slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
+				e.Session.Log().Error("failed to obtain awards", "query", text, "error", err,
+					slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
 				break
 			}
 
 			rows, hasNext, err := parseAwards([]byte(body))
 			if err != nil {
-				msg := fmt.Sprintf("failed to parse awards for %s: %s", text, err)
-				e.Session.Log().Error(msg, slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
+				e.Session.Log().Error("failed to parse awards", "query", text, "error", err,
+					slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
 				break
 			}
 

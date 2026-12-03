@@ -38,7 +38,8 @@ func StoreFQDNsWithSource(session et.Session, names []string, src *et.Source, pl
 		if a, err := CreateAsset(ctx, session, &oamdns.FQDN{Name: name}, src); err == nil && a != nil {
 			results = append(results, a)
 		} else {
-			session.Log().Error(err.Error(), slog.Group("plugin", "name", plugin, "handler", handler))
+			session.Log().Error("failed to store the name", "name", name, "error", err,
+				slog.Group("plugin", "name", plugin, "handler", handler))
 		}
 	}
 
@@ -66,7 +67,8 @@ func StoreEmailsWithSource(session et.Session, emails []string, src *et.Source, 
 			results = append(results, a)
 			TagEmailDomain(ctx, session, a)
 		} else {
-			session.Log().Error(err.Error(), slog.Group("plugin", "name", plugin, "handler", handler))
+			session.Log().Error("failed to store the email address", "email", email, "error", err,
+				slog.Group("plugin", "name", plugin, "handler", handler))
 		}
 	}
 
@@ -218,7 +220,9 @@ func CreateCertificateChain(sess et.Session, certs []*x509.Certificate,
 		if prev == nil {
 			firstAsset = a
 			firstCert = cert
-		} else if tls, valid := prev.Asset.(*oamcert.TLSCertificate); valid {
+		} else if tls, valid := prev.Asset.(*oamcert.TLSCertificate); valid && a.ID != prev.ID {
+			// a chain that carries a certificate twice names one asset
+			// twice, and an asset is not its own issuer
 			findings = append(findings, &Finding{
 				From:     prev,
 				FromName: tls.SerialNumber,

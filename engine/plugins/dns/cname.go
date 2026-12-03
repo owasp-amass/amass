@@ -91,7 +91,7 @@ func (d *dnsCNAME) query(e *et.Event, name *dbt.Entity) []*relAlias {
 			support.MarkAssetMonitored(e.Session, name, d.source)
 		}
 	} else if err == support.ErrFailedMaxDNSAttempts {
-		e.Session.Log().Warn(err.Error(), "fqdn", fqdn.Name,
+		e.Session.Log().Warn("DNS query failed after the last attempt", "fqdn", fqdn.Name, "type", "CNAME",
 			slog.Group("plugin", "name", d.plugin.name, "handler", d.name))
 	}
 

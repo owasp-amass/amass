@@ -7,7 +7,6 @@ package dns
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -90,7 +89,7 @@ func (d *dnsTXT) query(e *et.Event, name *dbt.Entity) []dns.RR {
 		txtRecords = append(txtRecords, rr...)
 		support.MarkAssetMonitored(e.Session, name, d.source)
 	} else if err == support.ErrFailedMaxDNSAttempts {
-		e.Session.Log().Warn(err.Error(), "fqdn", fqdn.Name,
+		e.Session.Log().Warn("DNS query failed after the last attempt", "fqdn", fqdn.Name, "type", "TXT",
 			slog.Group("plugin", "name", d.plugin.name, "handler", d.name))
 	}
 
@@ -108,8 +107,7 @@ func (d *dnsTXT) store(e *et.Event, fqdn *dbt.Entity, rr []dns.RR) {
 
 		txtValue := txtData(record.(*dns.TXT))
 		if err := storeRecordProperty(ctx, e.Session, fqdn, record, txtValue); err != nil {
-			msg := fmt.Sprintf("failed to create entity property for %s: %s", txtValue, err)
-			e.Session.Log().Error(msg, "error", err.Error(),
+			e.Session.Log().Error("failed to create entity property", "value", txtValue, "error", err.Error(),
 				slog.Group("plugin", "name", d.plugin.name, "handler", d.name))
 		}
 	}

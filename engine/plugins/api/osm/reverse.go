@@ -7,7 +7,6 @@ package osm
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -102,13 +101,13 @@ func (h *reverse) checkAddress(e *et.Event) error {
 func (h *reverse) queryPhone(e *et.Event, phoneent *dbt.Entity, ph *contact.Phone) {
 	body, err := h.plugin.overpass(e, phoneQuery(ph.E164))
 	if err != nil {
-		h.logError(e, fmt.Sprintf("failed to query Overpass for %s: %s", ph.E164, err))
+		h.logError(e, "failed to query Overpass", "phone", ph.E164, "error", err)
 		return
 	}
 
 	elements, err := parseOverpass([]byte(body))
 	if err != nil {
-		h.logError(e, fmt.Sprintf("failed to parse the Overpass result for %s: %s", ph.E164, err))
+		h.logError(e, "failed to parse the Overpass result", "phone", ph.E164, "error", err)
 		return
 	}
 
@@ -130,13 +129,13 @@ func (h *reverse) queryPhone(e *et.Event, phoneent *dbt.Entity, ph *contact.Phon
 func (h *reverse) queryAddress(e *et.Event, locent *dbt.Entity, loc *contact.StreetAddress) {
 	body, err := h.plugin.overpass(e, addressQuery(loc))
 	if err != nil {
-		h.logError(e, fmt.Sprintf("failed to query Overpass for %s: %s", loc.Address, err))
+		h.logError(e, "failed to query Overpass", "address", loc.Address, "error", err)
 		return
 	}
 
 	elements, err := parseOverpass([]byte(body))
 	if err != nil {
-		h.logError(e, fmt.Sprintf("failed to parse the Overpass result for %s: %s", loc.Address, err))
+		h.logError(e, "failed to parse the Overpass result", "address", loc.Address, "error", err)
 		return
 	}
 
@@ -161,7 +160,7 @@ func (h *reverse) link(e *et.Event, el *element, label string, seedent *dbt.Enti
 	orgent, err := orgsupport.CreateOrgAsset(e.Session, nil, nil,
 		&oamorg.Organization{Name: el.Tags["name"]}, src)
 	if err != nil || orgent == nil {
-		h.logError(e, fmt.Sprintf("failed to create the organization %q: %s", el.Tags["name"], err))
+		h.logError(e, "failed to create the organization", "org", el.Tags["name"], "error", err)
 		return
 	}
 
@@ -170,18 +169,18 @@ func (h *reverse) link(e *et.Event, el *element, label string, seedent *dbt.Enti
 
 	cr, err := support.CreateAsset(ctx, e.Session, &contact.ContactRecord{DiscoveredAt: el.url()}, h.plugin.source)
 	if err != nil || cr == nil {
-		h.logError(e, fmt.Sprintf("failed to create the ContactRecord for %s: %s", el.url(), err))
+		h.logError(e, "failed to create the ContactRecord", "url", el.url(), "error", err)
 		return
 	}
 
 	if _, err := support.Relate(ctx, e.Session, cr,
 		&general.SimpleRelation{Name: "organization"}, orgent, h.plugin.source); err != nil {
-		h.logError(e, fmt.Sprintf("failed to link the ContactRecord to the organization: %s", err))
+		h.logError(e, "failed to link the ContactRecord to the organization", "error", err)
 		return
 	}
 	if _, err := support.Relate(ctx, e.Session, cr,
 		&general.SimpleRelation{Name: label}, seedent, h.plugin.source); err != nil {
-		h.logError(e, fmt.Sprintf("failed to link the ContactRecord to the %s: %s", label, err))
+		h.logError(e, "failed to link the ContactRecord", "relation", label, "error", err)
 		return
 	}
 
@@ -191,8 +190,9 @@ func (h *reverse) link(e *et.Event, el *element, label string, seedent *dbt.Enti
 		"to", el.url(), slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
 }
 
-func (h *reverse) logError(e *et.Event, msg string) {
-	e.Session.Log().Error(msg, slog.Group("plugin", "name", h.plugin.name, "handler", h.name))
+// logError logs msg, a constant, with the values as attributes.
+func (h *reverse) logError(e *et.Event, msg string, attrs ...any) {
+	e.Session.Log().Error(msg, append(attrs, slog.Group("plugin", "name", h.plugin.name, "handler", h.name))...)
 }
 
 // phoneQuery returns an Overpass query for features whose phone tag carries the

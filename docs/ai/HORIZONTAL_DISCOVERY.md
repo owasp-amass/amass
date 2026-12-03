@@ -157,7 +157,8 @@ and `infrastructure correlation` for netblocks and autonomous systems:
 | Line | When | Attributes |
 |:--|:--|:--|
 | `... evaluated` | after a run whose counts differ from the run before | `org`, `candidates`, `strong` (enough evidence to add), `added`, `in_scope` (strong and in scope already), `for_review` |
-| `... widened scope` | a candidate was added | the candidate, `org`, `confidence`, `signals` |
+| `... widened scope` | a candidate was added | the candidate, `org`, `confidence`, `signals`; `decided_by` when a model or a reviewer's approval added it |
+| `... rejected` | a model rejected a candidate | the candidate, `org`, `confidence` or `probability`, `reason`, `decided_by` |
 | `... did not add a candidate` | a candidate with strong evidence was not added | the candidate, `org`, `confidence`, `reason`: `declined in review`, or who decided and why, such as `evidence: confidence 70 is below the policy's 80` |
 | `... left a candidate for review` | a candidate has supporting evidence only | the candidate, `org`, `confidence`, `signals`, `recorded` |
 

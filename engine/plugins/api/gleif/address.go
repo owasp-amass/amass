@@ -66,7 +66,8 @@ func (a *addresses) check(e *et.Event) error {
 	recs, err := GLEIFSearchByAddress(e.Session.Ctx(), e.Session.Clients().General, loc.StreetName, loc.City,
 		country)
 	if err != nil {
-		e.Session.Log().Error(err.Error(), slog.Group("plugin", "name", a.plugin.name, "handler", a.name))
+		e.Session.Log().Error("GLEIF address search failed", "error", err,
+			slog.Group("plugin", "name", a.plugin.name, "handler", a.name))
 		return nil
 	}
 

@@ -158,7 +158,7 @@ func parseSBIRAwards(r io.Reader) (map[string][]grant, error) {
 func querySBIR(h *source, e *et.Event, orgent *dbt.Entity, name string) {
 	grants, err := sbirBulk.awards(e, name)
 	if err != nil {
-		e.Session.Log().Error(fmt.Sprintf("SBIR awards for %s are unavailable: %s", name, err),
+		e.Session.Log().Error("SBIR awards are unavailable", "name", name, "error", err,
 			slog.Group("plugin", "name", h.name))
 		return
 	}

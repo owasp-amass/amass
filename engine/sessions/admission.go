@@ -39,12 +39,12 @@ func (s *Session) setupMainModel() {
 	}
 	settings, err := config.ResolveAISettings(base, os.LookupEnv)
 	if err != nil {
-		s.log.Warn("main model: " + err.Error())
+		s.log.Warn("the main model's settings could not be read", "error", err)
 		return
 	}
 	m, _, ok, err := ai.MainModel(settings, os.LookupEnv)
 	if err != nil {
-		s.log.Warn("main model: " + err.Error())
+		s.log.Warn("the main model is not available", "error", err)
 		ok = false
 	}
 	id := settings.Provider + "/" + settings.Model
@@ -62,11 +62,11 @@ func (s *Session) setupMainModel() {
 		names.Model = &ai.NameKindModel{Model: m, ModelID: id, Breaker: breaker}
 	}
 	if names.Classifier, err = ai.NameKindKind.LoadFor(review.OpenJournal(journal, s.db)); err != nil {
-		s.log.Warn("name-kind classifier: " + err.Error())
+		s.log.Warn("the name-kind classifier could not be loaded", "error", err)
 	}
 	if names.Model != nil || names.Classifier != nil {
 		s.nameKinds = names
-		s.log.Info("names that may be a person's or an organization's are decided by "+names.Name(),
+		s.log.Info("names that may be a person's or an organization's are decided", "decided_by", names.Name(),
 			"classifier", names.Classifier != nil, "classifier_applies", names.Applies)
 	}
 
@@ -75,11 +75,11 @@ func (s *Session) setupMainModel() {
 		accounts.Model = &ai.AccountRelevanceModel{Model: m, ModelID: id, Breaker: breaker}
 	}
 	if accounts.Classifier, err = ai.AccountRelevanceKind.LoadFor(review.OpenJournal(journal, s.db)); err != nil {
-		s.log.Warn("account-relevance classifier: " + err.Error())
+		s.log.Warn("the account-relevance classifier could not be loaded", "error", err)
 	}
 	if accounts.Model != nil || accounts.Classifier != nil {
 		s.accounts = accounts
-		s.log.Info("username leads with something in common with the scope are judged by "+accounts.Name(),
+		s.log.Info("username leads with something in common with the scope are judged", "decided_by", accounts.Name(),
 			"classifier", accounts.Classifier != nil, "classifier_applies", accounts.Applies)
 	}
 
