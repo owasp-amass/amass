@@ -21,7 +21,6 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/review"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
-	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
 )
 
@@ -141,7 +140,7 @@ func (h *horizPlugin) scoreRelatedDomains(sess et.Session, orgEnt *dbt.Entity, e
 		}
 		if held[id] {
 			// a person undid the model's rejection: it waits for them
-			h.forReview(sess, ev, j, report.Org, d)
+			h.forReview(sess, ev, j, orgEnt, report.Org, d)
 			continue
 		}
 		if e, ok := approved[id]; ok {
@@ -195,28 +194,12 @@ const declinedInReview = "declined in review"
 // alone does not admit it. Without a review journal nothing records it, so
 // the log line is all there is of it, and says so. The candidate is then
 // examined, for the evidence its registration and its addresses give.
-func (h *horizPlugin) forReview(sess et.Session, ev *evaluation, j *review.Journal, org string, d lens.HorizontalDomain) {
+func (h *horizPlugin) forReview(sess et.Session, ev *evaluation, j *review.Journal, orgEnt *dbt.Entity, org string,
+	d lens.HorizontalDomain) {
 	h.say(sess, ev, d.Domain, "horizontal correlation left a candidate for review", "",
 		"domain", d.Domain, "org", org, "confidence", d.Confidence,
 		"signals", strings.Join(d.SignalIDs, ","), "recorded", j != nil)
-	h.examine(sess, org, d.Domain)
-}
-
-// examine has the scope examine a candidate left for review
-// (et.StandingExamined): the handlers that ask only a registry or a resolver
-// look up its registration and resolve its name, and nothing connects to it.
-// A later pass reads what they stored, and admits the candidate when the
-// registration names the organization. The scope marks a domain once, so a
-// candidate found again by a later pass is not queued again.
-func (h *horizPlugin) examine(sess et.Session, org, domain string) {
-	ctx, cancel := context.WithTimeout(sess.Ctx(), 30*time.Second)
-	defer cancel()
-
-	ent, _ := h.candidateEntity(ctx, sess, domain)
-	if ent != nil && sess.Scope().Examine(ent) {
-		sess.Log().Info("horizontal correlation examines a candidate", "domain", domain, "org", org,
-			slog.Group("plugin", "name", h.name))
-	}
+	h.examine(sess, orgEnt, org, d.Domain)
 }
 
 // decideOpenCandidate sends a candidate with only supporting evidence to the
@@ -230,7 +213,7 @@ func (h *horizPlugin) decideOpenCandidate(ctx context.Context, sess et.Session, 
 	orgEnt *dbt.Entity, org string, d lens.HorizontalDomain, ev *evaluation) {
 	pending := func(advice *review.ScopeAdvice) {
 		h.recordExpansion(j, orgEnt.ID, org, d, review.ProposalPending, "", 0, advice)
-		h.forReview(sess, ev, j, org, d)
+		h.forReview(sess, ev, j, orgEnt, org, d)
 	}
 
 	ent := h.domainEntity(ctx, sess, d.Domain)
@@ -400,17 +383,6 @@ func (h *horizPlugin) domainEntity(ctx context.Context, sess et.Session, domain 
 	return ents[0]
 }
 
-// unexamine ends the examination of a candidate that a person, the
-// horizontal classifier or the model rejected: the lookups stop for it and
-// for the names under it. A candidate a person later takes back for review
-// is examined again.
-func (h *horizPlugin) unexamine(sess et.Session, org, domain string) {
-	if sess.Scope().Unexamine(domain) {
-		sess.Log().Info("horizontal correlation stopped examining a candidate", "domain", domain, "org", org,
-			slog.Group("plugin", "name", h.name))
-	}
-}
-
 // admitCandidate asks the scope to admit a candidate domain that has strong
 // evidence, as widenScopeToDomain does, and says why when it was not
 // admitted (widenWhy).
@@ -421,27 +393,6 @@ func (h *horizPlugin) admitCandidate(ctx context.Context, sess et.Session, domai
 		return false, why
 	}
 	return h.widenWhy(sess, ent, conf, ev...)
-}
-
-// candidateEntity returns the stored FQDN of a candidate domain, or says why
-// there is none. A candidate can be a domain only names under it are stored
-// for, as when a certificate of the organization is for a host of a domain
-// not seen before; its own name is stored then, since the scope admits and
-// examines stored assets.
-func (h *horizPlugin) candidateEntity(ctx context.Context, sess et.Session, domain string) (*dbt.Entity, string) {
-	if ent := h.domainEntity(ctx, sess, domain); ent != nil {
-		return ent, ""
-	}
-
-	name := strings.ToLower(strings.TrimSpace(domain))
-	if name == "" {
-		return nil, "the candidate has no name"
-	}
-	fq, err := support.CreateAsset(ctx, sess, &oamdns.FQDN{Name: name}, h.source)
-	if err != nil || fq == nil {
-		return nil, "the domain name could not be stored"
-	}
-	return fq, ""
 }
 
 // expandRelatedInfrastructure is the scored replacement for the single-signal

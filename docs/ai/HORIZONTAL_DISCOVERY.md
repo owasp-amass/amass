@@ -136,14 +136,28 @@ systems) for each organization in each session instead:
   an organization in scope that is not a privacy proxy is scored, as in the
   organization's own handler. The collector does not wait: each listener
   runs in a goroutine of its own.
-- After each run, one of `defaultReevals` is scheduled (5, 15 and 45
-  minutes after the run before it), and the last wait then repeats for as
-  long as the session runs. These runs are for what no collector announces
-  and no event names: the names DNS gives for the organization's
-  addresses, fingerprints, mail and name server records. Before, there were
-  three scheduled runs and none after them, so evidence stored more than
-  about an hour into a session was scored only if something named the
-  organization.
+- The scheduled runs follow `defaultReevals`: 5 minutes after the pass's
+  first run, 15 minutes after that, then every 45 minutes for as long as
+  the session runs (`runTimed`). These runs are for what no collector
+  announces and no event names: the names DNS gives for the organization's
+  addresses, fingerprints, mail and name server records. They keep their
+  own time. Before 2026-12-03 the next one was set up after any run that
+  found none pending, and a run an event asked for inside the gap replaced
+  the pending one, so a few events early in a session used up the 5- and
+  15-minute waits: a live run scored nothing in its last 22 minutes, with
+  a strong signal stored for a candidate 26 minutes before it ended.
+- When the registration record of a candidate being examined comes by,
+  the organization it is examined for is scored (`scoreExamined`,
+  `examine.go`; the record handler calls it before it looks for a
+  registrant), since the registry has just answered.
+- When a session has nothing left but background work, each pass runs a
+  last time, whatever the gap (`watchDrain`, `lastPass`). The watcher
+  counts as background work, so the session is not finished first; it
+  looks every 5 seconds and waits for two quiet looks, as the sweep's
+  watcher does (`support.SessionDrained`). When the last pass admitted
+  something, the watcher waits for that work and scores again, and ends
+  when a pass queued nothing. The log says `horizontal correlation scored
+  a last time`. This adds about 20 seconds to the end of a session.
 - A session that ended is not scored, and its state is dropped with it.
 
 No marker is written to the database, so every session scores its

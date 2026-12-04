@@ -8,8 +8,10 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
+	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	dbt "github.com/owasp-amass/asset-db/types"
 )
@@ -27,10 +29,17 @@ import (
 // DNS gives, fingerprints, mail records.
 const defaultEvalGap = 2 * time.Minute
 
-// defaultReevals are the waits before the scheduled runs, each counted from
-// the end of the run before it. The last wait repeats for as long as the
-// session runs.
+// defaultReevals are the waits before the scheduled runs, the first counted
+// from the pass's first run and each later one from the scheduled run
+// before it. The last wait repeats for as long as the session runs. The
+// scheduled runs keep their own time: a run an event asks for neither
+// replaces one nor uses one up.
 var defaultReevals = []time.Duration{5 * time.Minute, 15 * time.Minute, 45 * time.Minute}
+
+// defaultDrainCheck is how often the plugin looks whether a session has
+// nothing left but background work, to score its organizations a last time
+// (watchDrain).
+const defaultDrainCheck = 5 * time.Second
 
 // The two scored passes, paced separately for the same organization.
 const (
@@ -45,10 +54,14 @@ type evaluation struct {
 	running bool
 	// last is when the last run ended
 	last time.Time
-	// next is when a run is scheduled, zero when none is
+	// next is when a run the gap put off is scheduled, zero when none is
 	next time.Time
-	// step is how many scheduled runs were set up
-	step int
+	// timed reports that the scheduled runs are set up, and step how many
+	// of them were
+	timed bool
+	step  int
+	// run is the pass itself, for the session's last pass
+	run func(*evaluation)
 	// summary is the last run's counts, and said what the last run
 	// concluded about each candidate
 	summary string
@@ -76,7 +89,7 @@ func (h *horizPlugin) evaluate(sess et.Session, orgEnt *dbt.Entity, pass string,
 	h.mu.Lock()
 	ev := h.evals[key]
 	if ev == nil {
-		ev = &evaluation{said: make(map[string]string)}
+		ev = &evaluation{said: make(map[string]string), run: run}
 		h.evals[key] = ev
 		// forgotten with its session
 		context.AfterFunc(sess.Ctx(), func() {
@@ -100,16 +113,135 @@ func (h *horizPlugin) evaluate(sess et.Session, orgEnt *dbt.Entity, pass string,
 
 	h.mu.Lock()
 	ev.running, ev.last = false, time.Now()
-	if len(h.reevals) > 0 && ev.next.IsZero() {
-		h.runLater(sess, ev, h.reevals[min(ev.step, len(h.reevals)-1)], again)
-		ev.step++
+	if len(h.reevals) > 0 && !ev.timed {
+		ev.timed = true
+		h.runTimed(sess, ev, again)
 	}
 	h.mu.Unlock()
+	h.watchDrain(sess)
 }
 
-// runLater schedules a run after the wait, unless one is scheduled sooner;
-// a later one already scheduled gives way. The caller holds the plugin's
-// mutex.
+// runTimed sets up the next scheduled run: the waits of reevals in turn,
+// then the last of them again and again, until the session ends. When one
+// is due the next is set up first, whatever becomes of the run, which the
+// gap may put off. The scheduled runs were set up after any run that found
+// none pending, and a run that an event asked for inside the gap replaced
+// the pending one: a few events early in a session used up the short waits,
+// and the next scheduled run was 45 minutes away. The caller holds the
+// plugin's mutex.
+func (h *horizPlugin) runTimed(sess et.Session, ev *evaluation, run func()) {
+	wait := h.reevals[min(ev.step, len(h.reevals)-1)]
+	ev.step++
+	time.AfterFunc(wait, func() {
+		if sess.Done() {
+			return
+		}
+		h.mu.Lock()
+		h.runTimed(sess, ev, run)
+		h.mu.Unlock()
+		run()
+	})
+}
+
+// watchDrain starts, once for a session, the watcher that scores the
+// session's organizations a last time when nothing but background work is
+// left: what the last minutes of a session stored was scored only by the
+// next session. The watcher counts as background work, so the session is
+// not finished before the last pass. When the pass queued more work, by
+// admitting something, the watcher waits for that work and scores again;
+// it ends when a pass queued nothing.
+func (h *horizPlugin) watchDrain(sess et.Session) {
+	id := sess.ID().String()
+	h.mu.Lock()
+	every := h.drainCheck
+	if every <= 0 || h.watching[id] {
+		h.mu.Unlock()
+		return
+	}
+	h.watching[id] = true
+	h.mu.Unlock()
+
+	stats := sess.Stats()
+	stats.AddBackground(1)
+	go func() {
+		defer stats.AddBackground(-1)
+		defer func() {
+			h.mu.Lock()
+			delete(h.watching, id)
+			h.mu.Unlock()
+		}()
+
+		settled, scored := 0, -1
+		tick := time.NewTicker(every)
+		defer tick.Stop()
+		for {
+			select {
+			case <-sess.Ctx().Done():
+				return
+			case <-tick.C:
+			}
+			if sess.Done() {
+				return
+			}
+			if !support.SessionDrained(stats) {
+				settled = 0
+				continue
+			}
+			if settled++; settled < 2 {
+				continue
+			}
+
+			stats.RLock()
+			total := stats.WorkItemsTotal
+			stats.RUnlock()
+			if total == scored {
+				// the last pass queued nothing: the session can end
+				return
+			}
+			scored, settled = total, 0
+			h.lastPass(sess)
+		}
+	}()
+}
+
+// lastPass runs each of the session's passes once more, whatever the gap.
+func (h *horizPlugin) lastPass(sess et.Session) {
+	prefix := sess.ID().String() + "|"
+	h.mu.Lock()
+	var evs []*evaluation
+	for key, ev := range h.evals {
+		if strings.HasPrefix(key, prefix) && ev.run != nil {
+			evs = append(evs, ev)
+		}
+	}
+	h.mu.Unlock()
+
+	var ran int
+	for _, ev := range evs {
+		h.mu.Lock()
+		if ev.running {
+			h.mu.Unlock()
+			continue
+		}
+		ev.running = true
+		h.mu.Unlock()
+
+		ev.run(ev)
+		ran++
+
+		h.mu.Lock()
+		ev.running, ev.last = false, time.Now()
+		h.mu.Unlock()
+	}
+	if ran > 0 {
+		sess.Log().Info("horizontal correlation scored a last time", "passes", ran,
+			slog.Group("plugin", "name", h.name))
+	}
+}
+
+// runLater schedules a run the gap put off, after the wait, unless one is
+// scheduled sooner; a later one already scheduled gives way. The caller
+// holds the plugin's mutex.
 func (h *horizPlugin) runLater(sess et.Session, ev *evaluation, wait time.Duration, run func()) {
 	at := time.Now().Add(wait)
 	if !ev.next.IsZero() && !ev.next.After(at) {

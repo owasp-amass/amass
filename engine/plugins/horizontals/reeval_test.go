@@ -264,3 +264,51 @@ func TestExpandLogsCandidateNotAdded(t *testing.T) {
 		t.Errorf("the same counts were logged %d times, want 1:\n%s", n, out)
 	}
 }
+
+// A run an event asks for inside the gap is put off, and neither replaces a
+// scheduled run nor uses one up: the first scheduled run still comes at its
+// time, though the wait after it is long.
+func TestEventRunsLeaveTheScheduledRunsAlone(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	h := NewHorizontals().(*horizPlugin)
+	h.evalGap, h.reevals, h.drainCheck = 30*time.Millisecond, []time.Duration{120 * time.Millisecond, time.Hour}, 0
+	org := sess.Asset(t, &oamorg.Organization{ID: "org-1", Name: "Acme Corporation"})
+
+	var runs atomic.Int32
+	run := func(*evaluation) { runs.Add(1) }
+	h.evaluate(sess, org, passDomains, run)
+	time.Sleep(5 * time.Millisecond)
+	// inside the gap: one more run, when the gap has passed
+	h.evaluate(sess, org, passDomains, run)
+	eventually(t, "the run the gap put off", func() bool { return runs.Load() == 2 })
+
+	// the scheduled run, 120ms after the first
+	eventually(t, "the first scheduled run", func() bool { return runs.Load() == 3 })
+	time.Sleep(150 * time.Millisecond)
+	if n := runs.Load(); n != 3 {
+		t.Errorf("runs = %d, want 3: the first, the one put off and one scheduled", n)
+	}
+}
+
+// When a session has nothing left but background work, each of its passes
+// runs a last time, whatever the gap, and the session is not finished
+// before it. A last pass that queued nothing is not repeated.
+func TestTheLastPass(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	h := NewHorizontals().(*horizPlugin)
+	h.evalGap, h.reevals, h.drainCheck = time.Hour, nil, 10*time.Millisecond
+	org := sess.Asset(t, &oamorg.Organization{ID: "org-1", Name: "Acme Corporation"})
+
+	var runs atomic.Int32
+	h.evaluate(sess, org, passDomains, func(*evaluation) { runs.Add(1) })
+	if sess.Stats().Background() != 1 {
+		t.Fatalf("background work while the last pass is awaited: %d, want 1", sess.Stats().Background())
+	}
+
+	eventually(t, "the last pass", func() bool { return runs.Load() == 2 })
+	eventually(t, "the watcher to end", func() bool { return sess.Stats().Background() == 0 })
+	time.Sleep(100 * time.Millisecond)
+	if n := runs.Load(); n != 2 {
+		t.Errorf("runs = %d, want 2: the first and the last", n)
+	}
+}

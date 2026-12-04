@@ -288,7 +288,7 @@ func TestCandidatesLeftForReviewAreExamined(t *testing.T) {
 	sess.Asset(t, &oamdns.FQDN{Name: "www.acme.net"})
 	ev := &evaluation{said: make(map[string]string)}
 	d := lens.HorizontalDomain{Domain: "acme.net", Confidence: 50, SignalIDs: []string{"reverse-dns-own-network"}}
-	h.forReview(sess, ev, nil, "Acme Corporation", d)
+	h.forReview(sess, ev, nil, org, "Acme Corporation", d)
 
 	apex := h.domainEntity(sess.Ctx(), sess, "acme.net")
 	if apex == nil {
@@ -306,7 +306,7 @@ func TestCandidatesLeftForReviewAreExamined(t *testing.T) {
 
 	// the next pass leaves it for review again, and does not queue it again
 	queued := len(sess.Enqueued())
-	h.forReview(sess, ev, nil, "Acme Corporation", d)
+	h.forReview(sess, ev, nil, org, "Acme Corporation", d)
 	if got := len(sess.Enqueued()); got != queued {
 		t.Errorf("%d assets queued after the second pass, want %d", got, queued)
 	}
@@ -316,9 +316,19 @@ func TestCandidatesLeftForReviewAreExamined(t *testing.T) {
 	sess.Edge(t, cr, link("organization"), org)
 	dr := sess.Asset(t, &oamreg.DomainRecord{Domain: "acme.net", Name: "acme.net", ID: "D-acme.net"})
 	sess.Edge(t, dr, link("registrant_contact"), cr)
-	h.expandRelatedDomains(&et.Event{Session: sess, Entity: org}, org)
+	// the record comes by: the organization the candidate is examined for
+	// is scored at once
+	h.scoreExamined(&et.Event{Session: sess, Entity: dr})
 	if !inScope(sess, "acme.net") {
 		t.Error("a registration that names the organization admits the candidate")
+	}
+
+	// a record of a domain that is not being examined scores nothing
+	other := sess.Asset(t, &oamreg.DomainRecord{Domain: "acme.org", Name: "acme.org", ID: "D-acme.org"})
+	sess.Edge(t, other, link("registrant_contact"), cr)
+	h.scoreExamined(&et.Event{Session: sess, Entity: other})
+	if inScope(sess, "acme.org") {
+		t.Error("a record of a domain that is not examined was scored")
 	}
 }
 
@@ -331,7 +341,7 @@ func TestRejectedCandidatesAreNoLongerExamined(t *testing.T) {
 
 	ev := &evaluation{said: make(map[string]string)}
 	d := lens.HorizontalDomain{Domain: "acme.net", Confidence: 50, SignalIDs: []string{"reverse-dns-own-network"}}
-	h.forReview(sess, ev, nil, "Acme Corporation", d)
+	h.forReview(sess, ev, nil, nil, "Acme Corporation", d)
 	apex := h.domainEntity(sess.Ctx(), sess, "acme.net")
 	if apex == nil || sess.Scope().Standing(apex.Asset) != et.StandingExamined {
 		t.Fatal("the candidate left for review is not examined")
@@ -343,7 +353,7 @@ func TestRejectedCandidatesAreNoLongerExamined(t *testing.T) {
 	}
 
 	queued := len(sess.Enqueued())
-	h.forReview(sess, ev, nil, "Acme Corporation", d)
+	h.forReview(sess, ev, nil, nil, "Acme Corporation", d)
 	if got := sess.Scope().Standing(apex.Asset); got != et.StandingExamined {
 		t.Errorf("the candidate taken back for review: %s", got)
 	}

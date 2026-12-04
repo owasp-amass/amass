@@ -53,6 +53,14 @@ type horizPlugin struct {
 	evals   map[string]*evaluation
 	evalGap time.Duration
 	reevals []time.Duration
+	// watching are the sessions whose end the plugin waits for, to score
+	// their organizations a last time, and drainCheck how often it looks
+	// (watchDrain); zero turns the last pass off.
+	watching   map[string]bool
+	drainCheck time.Duration
+	// examined is the organization each candidate of a session is examined
+	// for (examinedFor), by session and domain
+	examined map[string]*dbt.Entity
 	// unlisten ends the plugin's hearing of what collectors store about
 	// organizations (support.OnOrgEvidence)
 	unlisten func()
@@ -71,11 +79,14 @@ func NewHorizontals() et.Plugin {
 			Name:       "Horizontals",
 			Confidence: 75,
 		},
-		lookup:  os.LookupEnv,
-		scorers: make(map[*review.Journal]scorerEntry),
-		evals:   make(map[string]*evaluation),
-		evalGap: defaultEvalGap,
-		reevals: defaultReevals,
+		lookup:     os.LookupEnv,
+		scorers:    make(map[*review.Journal]scorerEntry),
+		evals:      make(map[string]*evaluation),
+		evalGap:    defaultEvalGap,
+		reevals:    defaultReevals,
+		watching:   make(map[string]bool),
+		drainCheck: defaultDrainCheck,
+		examined:   make(map[string]*dbt.Entity),
 	}
 }
 

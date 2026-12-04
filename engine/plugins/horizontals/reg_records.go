@@ -35,6 +35,9 @@ func (h *horRegRec) check(e *et.Event) error {
 		rlabel = "registrant"
 	case oam.DomainRecord:
 		rlabel = "registrant_contact"
+		// the registration of a candidate being examined has just been
+		// stored: score what it says, whoever its registrant is
+		h.plugin.scoreExamined(e)
 	case oam.IPNetRecord:
 		rlabel = "registrant"
 	default:
