@@ -384,12 +384,12 @@ func findRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 
 	// Mail-policy references: another domain that points its DMARC reporting or
 	// SPF sending at one of the organization's own domains.
-	policyReferencePivot(ctx, g, ownApexes, "dmarc_reports_to", SigDMARCReportsTo, "shared DMARC reporting",
-		signalHub(ctx, g, relatedHub(SigDMARCReportsTo), graph.HubSource{}, "DMARC reporting domain", skips),
+	dmarcHub := signalHub(ctx, g, relatedHub(SigDMARCReportsTo), graph.HubSource{}, "DMARC reporting domain", skips)
+	spfHub := signalHub(ctx, g, relatedHub(SigSPFAuthorizes), graph.HubSource{}, "SPF domain", skips)
+	policyReferencePivot(ctx, g, ownApexes, relDMARCReportsTo, SigDMARCReportsTo, "shared DMARC reporting", dmarcHub,
 		isPolicyProvider, nil, add)
-	policyReferencePivot(ctx, g, ownApexes, "spf_authorizes", SigSPFAuthorizes, "SPF authorization",
-		signalHub(ctx, g, relatedHub(SigSPFAuthorizes), graph.HubSource{}, "SPF domain", skips), isPolicyProvider,
-		ownDomains, add)
+	policyReferencePivot(ctx, g, ownApexes, relSPFAuthorizes, SigSPFAuthorizes, "SPF authorization", spfHub,
+		isPolicyProvider, ownDomains, add)
 
 	// Official website: domains the organization publishes as its own site
 	// (Organization --website--> URL --domain--> FQDN).
@@ -430,7 +430,20 @@ func findRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 	}
 
 	// what the organization's side confirmed of the candidates found above
-	confirmations(ctx, g, acc, ownDomains, add)
+	below := confirmations(ctx, g, acc, ownDomains, ownApexes, add)
+	// and their mail-policy references to a name below one of the
+	// organization's domains (include:_spf.example.com), which the pivots
+	// above, starting from its apex names, do not see. They add to the
+	// candidates found and propose none.
+	found := func(apex, signalID, signal string, witness ...graph.WitnessEdge) {
+		if _, ok := acc[apex]; ok {
+			add(apex, signalID, signal, witness...)
+		}
+	}
+	policyReferencePivot(ctx, g, below[relDMARCReportsTo], relDMARCReportsTo, SigDMARCReportsTo,
+		"shared DMARC reporting", dmarcHub, isPolicyProvider, nil, found)
+	policyReferencePivot(ctx, g, below[relSPFAuthorizes], relSPFAuthorizes, SigSPFAuthorizes, "SPF authorization",
+		spfHub, isPolicyProvider, ownDomains, found)
 	// last: it corroborates the candidates the signals above found
 	corroborateResolving(resolving, acc, add)
 	// and what counts against one, once all that speaks for it is known

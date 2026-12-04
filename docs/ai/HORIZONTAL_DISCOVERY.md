@@ -432,7 +432,11 @@ a candidate. This one asks, through the session's resolvers:
 
 - the zone's SOA record (`querySOA`: the primary server and the
   administrator's mailbox);
-- its NS records, stored as the zone's `dns_record` relations;
+- its NS records and its MX records, stored as the zone's `dns_record`
+  relations;
+- its SPF record, with the include tree as for a zone in scope
+  (`storeSPFEdges`, at most 30 included records; Jeff's choice over the
+  candidate's own record alone);
 - `_dmarc.<domain>`, stored with the domains its reports go to
   (`storeDMARCEdges`).
 
@@ -464,6 +468,16 @@ server, its `dmarc_reports_to` relation to that domain. A property alone
 confirms nothing, since a property carries no source. The confirmations
 propose no domain, and run before the impersonation guard, which they
 clear.
+
+The same pass closes a gap in the mail-policy signals. The pivots for
+`dmarc-reports-to` and `spf-authorizes` start from the organization's
+apex names, so a reference to a name below one (`include:_spf.example.com`,
+a report address at `mail.example.com`), which is what most records hold,
+was never seen. `confirmations` returns the names inside the
+organization's domains that each candidate's own SPF and DMARC relations
+lead to (`namesBelow`), and `policyReferencePivot` runs once more from
+those, with the same hub, provider and exclusive-sender guards, adding
+only to domains that are candidates already (`found`).
 
 When the handler is done it says so (`support.CandidateEvidenceStored`),
 and Horizontals, which listens (`support.OnCandidateEvidence`,

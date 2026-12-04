@@ -106,7 +106,7 @@ The same evidence is also ownership evidence: see [Listed in the organization's 
 - A domain that sends all its mail through the organization, when few domains do, gives the strong spf-authorizes-exclusive signal instead.
 - An SPF domain referenced by more distinct apex domains than the lens cap is a shared sending provider (a mail provider's SPF macro) and is skipped, not scored.
 - An SPF domain a known mail-policy provider operates is skipped regardless of coverage.
-- Only the organization's own domains are used as the SPF anchor.
+- Only the organization's own domains are used as the SPF anchor. For a domain another signal already found, a reference to a name below one of them (include:_spf.example.com) counts as well; it proposes no domain.
 
 **Can still mislead when:**
 
@@ -686,7 +686,7 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 - A reporting domain referenced by more distinct apex domains than the lens cap is a shared DMARC processor (dmarcian, Valimail and the like), not common ownership, and is skipped, not scored.
 - A reporting domain a known mail-policy provider operates is skipped regardless of how many referencing domains are in the database.
-- Only the organization's own domains are used as the reporting anchor.
+- Only the organization's own domains are used as the reporting anchor. For a domain another signal already found, a reporting address at a name below one of them counts as well; it proposes no domain.
 
 **Can still mislead when:**
 

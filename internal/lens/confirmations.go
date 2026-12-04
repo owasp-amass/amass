@@ -26,11 +26,18 @@ import (
 // that server or its DMARC reference to that domain, which is the witness;
 // so a property by itself, which carries no source, confirms nothing. They
 // propose no domain. A graph that cannot look a name up confirms nothing.
-func confirmations(ctx context.Context, g graph.Graph, candidates map[string]*HorizontalDomain, ownDomains []string,
-	add func(string, string, string, ...graph.WitnessEdge)) {
+//
+// It returns, by relation label, the names below the organization's
+// domains that a candidate's own mail policy refers to (its SPF record's
+// include:_spf.example.com, its DMARC record's address at
+// mail.example.com), for the caller to pivot from: the pivots from the
+// organization's apex names (ownApexes) do not reach them.
+func confirmations(ctx context.Context, g graph.Graph, candidates map[string]*HorizontalDomain,
+	ownDomains, ownApexes []string, add func(string, string, string, ...graph.WitnessEdge)) map[string][]string {
+	below := map[string][]string{}
 	resolver, ok := g.(graph.AssetResolver)
 	if !ok || len(ownDomains) == 0 {
-		return
+		return below
 	}
 
 	domains := make([]string, 0, len(candidates))
@@ -66,12 +73,45 @@ func confirmations(ctx context.Context, g graph.Graph, candidates map[string]*Ho
 				if !withinAny(receiver, ownDomains) {
 					continue
 				}
-				if w, ok := edgeToName(ctx, g, c.Asset.ID, "dmarc_reports_to", receiver, 0); ok {
+				if w, ok := edgeToName(ctx, g, c.Asset.ID, relDMARCReportsTo, receiver, 0); ok {
 					add(domain, SigDMARCAccepted, "DMARC reports accepted by the organization's domain: "+receiver, w)
+				}
+			}
+			for _, label := range []string{relDMARCReportsTo, relSPFAuthorizes} {
+				for _, id := range namesBelow(ctx, g, c.Asset.ID, label, ownDomains) {
+					if !slices.Contains(ownApexes, id) && !slices.Contains(below[label], id) {
+						below[label] = append(below[label], id)
+					}
 				}
 			}
 		}
 	}
+	return below
+}
+
+// The relations a domain's mail policy gives: where its DMARC reports go,
+// and what its SPF record authorizes.
+const (
+	relDMARCReportsTo = "dmarc_reports_to"
+	relSPFAuthorizes  = "spf_authorizes"
+)
+
+// namesBelow returns the IDs of the names inside the organization's
+// domains that the asset's relations with the label lead to.
+func namesBelow(ctx context.Context, g graph.Graph, id, label string, ownDomains []string) []string {
+	edges, err := g.Edges(ctx, id, "out", label, time.Time{})
+	if err != nil {
+		return nil
+	}
+
+	var out []string
+	for _, e := range edges {
+		if to, err := g.GetAsset(ctx, e.ToID); err == nil && to.Type == "FQDN" &&
+			withinAny(graph.FQDNName(to), ownDomains) {
+			out = append(out, e.ToID)
+		}
+	}
+	return out
 }
 
 // edgeToName finds the asset's outgoing edge with the label to the FQDN

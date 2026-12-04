@@ -31,7 +31,8 @@ const authPort = "53"
 // expansion left for review and the scope marked as examined
 // (et.StandingExamined). The handler that reads a zone in scope also tries
 // zone transfers and service names, and never runs on a candidate. This one
-// asks only what shows who runs the zone: its SOA record, its name servers
+// asks only what shows who runs the zone and its mail: its SOA record, its
+// name servers, its mail exchangers, its SPF record with the include tree,
 // and its DMARC policy, through the session's resolvers, and then, of each
 // of those name servers that is in scope, whether it answers for the zone
 // with authority. Nothing is sent to a host of the candidate.
@@ -92,6 +93,11 @@ func (d *dnsCandidate) examine(e *et.Event, zone string) {
 		}
 	}
 
+	// its mail: where it is received, who may send it, where reports go
+	if rr, err := support.PerformQuery(e.Session.Ctx(), zone, dns.TypeMX); err == nil {
+		subs.store(e, zone, rr)
+	}
+	subs.storeSPFEdges(e, apex, zone)
 	d.queryDMARC(e, apex, zone)
 	d.askOwnServers(e, apex, zone, servers)
 	e.Session.Log().Info("candidate zone examined", "zone", zone, "name_servers", len(servers),

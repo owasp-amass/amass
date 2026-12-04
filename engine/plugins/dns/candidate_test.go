@@ -126,7 +126,8 @@ func simpleProperties(t *testing.T, sess *plugintest.Session, ent *dbt.Entity, n
 }
 
 // The zone of a candidate under examination is asked for its SOA record,
-// its name servers and its DMARC policy; its name server in scope is asked
+// its name servers, its mail exchangers, its SPF record with what that
+// includes, and its DMARC policy; its name server in scope is asked
 // whether it answers for the zone; and the receiver of its DMARC reports,
 // in scope, is asked whether it accepts them. What answers is stored, and
 // nothing else of the candidate is asked for.
@@ -138,6 +139,10 @@ func TestCandidateZoneIsExamined(t *testing.T) {
 		"acme-labs.org. 300 IN NS ns1.acme-dns.net.",
 		"ns1.acme.com. 300 IN A 192.0.2.53",
 		"ns1.acme-dns.net. 300 IN A 192.0.2.54",
+		"acme-labs.org. 300 IN MX 10 mail.acme.com.",
+		`acme-labs.org. 300 IN TXT "v=spf1 include:_spf.acme.com -all"`,
+		`_spf.acme.com. 300 IN TXT "v=spf1 include:_spf.acme-mailer.net -all"`,
+		`_spf.acme-mailer.net. 300 IN TXT "v=spf1 -all"`,
 		`_dmarc.acme-labs.org. 300 IN TXT "v=DMARC1; p=none; rua=mailto:dmarc@acme.com"`,
 		`acme-labs.org._report._dmarc.acme.com. 300 IN TXT "v=DMARC1"`,
 	)
@@ -176,9 +181,18 @@ func TestCandidateZoneIsExamined(t *testing.T) {
 	if got := simpleProperties(t, sess, apex, graph.DMARCAcceptedByProp); !slices.Equal(got, []string{"acme.com"}) {
 		t.Errorf("%s = %v", graph.DMARCAcceptedByProp, got)
 	}
-	// the primary server, the delegation and the reference to the receiver
-	if got := dnsTargets(t, sess, apex, "dns_record", c.plugin.source); got != "ns0.acme.com,ns1.acme-dns.net,ns1.acme.com" {
+	// the primary server, the delegation, the mail exchanger, what the SPF
+	// record includes and the reference to the receiver of the reports
+	if got := dnsTargets(t, sess, apex, "dns_record", c.plugin.source); got !=
+		"mail.acme.com,ns0.acme.com,ns1.acme-dns.net,ns1.acme.com" {
 		t.Errorf("DNS records of the candidate = %q", got)
+	}
+	if got := dnsTargets(t, sess, apex, relSPFAuthorizes, c.plugin.source); got != "_spf.acme.com" {
+		t.Errorf("what the candidate's SPF record includes = %q", got)
+	}
+	// the include tree is followed, as for a zone in scope
+	if n := fake.Asked(dns.TypeTXT, "_spf.acme-mailer.net"); n == 0 {
+		t.Error("the SPF include tree was not followed")
 	}
 	if got := dnsTargets(t, sess, apex, relDMARCReportsTo, c.plugin.source); got != "acme.com" {
 		t.Errorf("DMARC report receivers = %q", got)
@@ -192,7 +206,7 @@ func TestCandidateZoneIsExamined(t *testing.T) {
 	}
 	// nothing but the zone's own records and the two questions about it
 	for _, q := range fake.Queries() {
-		if strings.Contains(q, "MX ") || strings.Contains(q, "_tcp.") || strings.Contains(q, "AXFR") {
+		if strings.Contains(q, "_tcp.") || strings.Contains(q, "AXFR") || strings.Contains(q, "CAA ") {
 			t.Errorf("the candidate was asked for more than its examination: %s", q)
 		}
 	}
