@@ -91,6 +91,26 @@ type nbBudget struct {
 	dead     map[string]time.Time
 	// gone are the dead addresses removed, which are not swept again
 	gone map[string]bool
+	// waiting are the sweep requests the budget could not serve, oldest
+	// first, and queued the addresses they are around, so one neighborhood
+	// waits once; counts are what became of the netblock's requests.
+	waiting []sweepRequest
+	queued  map[string]bool
+	counts  sweepCounts
+}
+
+// spend debits up to want addresses from the budget and returns how many:
+// 0 when it is empty or the netblock was swept to its limit. The caller
+// holds the budget's lock.
+func (e *nbBudget) spend(want int) int {
+	grant := min(want, e.remaining, sweepNetblockMax-e.granted)
+	if grant <= 0 {
+		return 0
+	}
+
+	e.remaining -= grant
+	e.granted += grant
+	return grant
 }
 
 // SweepBudget holds one session's per-netblock sweep budgets.
@@ -141,7 +161,7 @@ func (b *SweepBudget) Seed(cidr string, window int) {
 	defer b.mu.Unlock()
 	if _, ok := b.nb[cidr]; !ok {
 		b.nb[cidr] = &nbBudget{remaining: window, pending: map[string]time.Time{}, examined: map[string]time.Time{},
-			done: map[string]bool{}, dead: map[string]time.Time{}, gone: map[string]bool{}}
+			done: map[string]bool{}, dead: map[string]time.Time{}, gone: map[string]bool{}, queued: map[string]bool{}}
 	}
 }
 
@@ -161,15 +181,7 @@ func (b *SweepBudget) TrySpend(cidr string, want int) int {
 	if !ok {
 		return 0
 	}
-
-	grant := min(want, e.remaining, sweepNetblockMax-e.granted)
-	if grant <= 0 {
-		return 0
-	}
-
-	e.remaining -= grant
-	e.granted += grant
-	return grant
+	return e.spend(want)
 }
 
 // RecordSwept notes that addr was swept within cidr, pending a check of
@@ -291,6 +303,7 @@ func (b *SweepBudget) recheck(ctx context.Context, db SweepDB, work SweepWork, c
 	}
 	if hits > 0 {
 		e.remaining = min(e.remaining+hits*sweepRefundPerHit, sweepBudgetCeiling)
+		e.counts.hits += hits
 	}
 	return hits > 0
 }
@@ -366,7 +379,9 @@ func ScopeNetblock(sess et.Session, addr netip.Addr) (string, bool) {
 // swept for the refunds, so the sweeps around many hosts in one network
 // never add up to the whole network. Each sweep there first checks the
 // netblock's earlier sweeps (recheck): refunds for hosts found, and removal
-// of the dead addresses stored for nothing.
+// of the dead addresses stored for nothing. A sweep the budget cannot serve
+// now waits for refunds and is made later, from the budget's watcher
+// (request, serveWaiting).
 func BudgetedSweep(e *et.Event, addr *oamnet.IPAddress, src *et.Source, size int, callback SweepCallback) {
 	cidr, ok := ScopeNetblock(e.Session, addr.Address)
 	if !ok {
@@ -380,19 +395,11 @@ func BudgetedSweep(e *et.Event, addr *oamnet.IPAddress, src *et.Source, size int
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
 	b.recheck(ctx, e.Session.DB(), e.Session.Backlog(), cidr, e.Session.StartTime(), time.Now())
 	cancel()
-	granted := b.TrySpend(cidr, size)
-	if granted <= 0 {
-		return
-	}
 
-	IPAddressSweep(e, addr, src, granted, func(ev *et.Event, a *oamnet.IPAddress, s *et.Source) {
-		// an address removed as dead was evaluated once already
-		if b.removed(cidr, a.Address.String()) {
-			return
-		}
-		b.RecordSwept(cidr, a.Address.String())
-		callback(ev, a, s)
-	})
+	r := sweepRequest{e: e, addr: addr, src: src, size: size, callback: callback}
+	if granted := b.request(cidr, r); granted > 0 {
+		b.sweep(cidr, r, granted)
+	}
 }
 
 // removed reports whether addr was removed from cidr as dead.

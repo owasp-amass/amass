@@ -64,7 +64,34 @@ address a sweep did not store, is probed on every port under every value.
   session's background work, so the session is not reported finished
   between an address's work and its second look.
 
+## Sweeps that wait for the budget
+
+A sweep in a netblock the scope holds spends that netblock's budget: 64
+addresses to start with, and 64 more for each swept address found to host
+something (`sweep_budget.go`). A sweep asked for while the budget was empty
+used to be dropped, and the host's neighborhood was never swept, however
+many refunds came later. The refunds come only as the addresses of earlier
+sweeps are looked into, and the requests come as fast as addresses are
+handled, so the less time an address takes, the more requests met an empty
+budget: the first run with `sweep_probes: likely` found fewer hosts than
+the run before it, with fewer sweeps made.
+
+A request the budget cannot serve now waits (`SweepBudget.request`,
+`engine/plugins/support/sweep_requests.go`): once for a neighborhood,
+behind those already waiting, at most 1,024 for a netblock. The budget's
+watcher (`SweepBudget.watch`) counts the hits and serves the waiting
+requests, oldest first, every five seconds (`serveWaiting`). When the
+session's other work is done it counts the hits once more, whenever they
+were last counted, and removes the dead addresses only when nothing is
+left to sweep. A request is granted what the budget holds, as before, so
+one may sweep fewer addresses than it asked for.
+
 ## What the log shows
+
+When the sweeps are over, `neighborhood sweeps` gives, for each netblock:
+`requests`, `served_at_once`, `waited`, `served_after_waiting`,
+`left_waiting` (no budget to the end), `dropped` (too many waiting, or the
+netblock swept to its limit of 4,096 addresses), `addresses` and `refunds`.
 
 The session's `shared network use: probes` lines count the first-port
 connections under the handler that asked first, usually

@@ -25,11 +25,13 @@ func SessionDrained(stats *et.SessionStats) bool {
 	return total-completed <= stats.Background()
 }
 
-// watch starts, when it is not running, the watcher that removes the dead
-// addresses of the session's sweeps once the session's other work is done:
-// those swept in the last sweepPruneAge of a run are never reached by the
-// removal during the run. It counts as the session's background work, so
-// the session is not reported finished first.
+// watch starts, when it is not running, the budget's watcher. While the
+// session works it makes the sweeps that waited for refunds (serveWaiting).
+// Once the session's other work is done it serves them a last time, and
+// when nothing is left to sweep it removes the dead addresses of the
+// session's sweeps: those swept in the last sweepPruneAge of a run are
+// never reached by the removal during the run. It counts as the session's
+// background work, so the session is not reported finished first.
 func (b *SweepBudget) watch() {
 	b.mu.Lock()
 	if b.watching || b.sess == nil {
@@ -61,7 +63,9 @@ func (b *SweepBudget) watch() {
 			if b.sess.Done() {
 				return
 			}
-			if !SessionDrained(stats) {
+			drained := SessionDrained(stats)
+			// a sweep made now gives the session work again
+			if b.serveWaiting(drained) || !drained {
 				settled = 0
 				continue
 			}
@@ -72,6 +76,7 @@ func (b *SweepBudget) watch() {
 			ctx, cancel := context.WithTimeout(b.sess.Ctx(), 5*time.Minute)
 			b.finish(ctx, b.sess.DB(), b.sess.Backlog(), b.sess.StartTime(), time.Now())
 			cancel()
+			b.logRequests()
 			return
 		}
 	}()

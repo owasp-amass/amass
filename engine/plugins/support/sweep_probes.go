@@ -195,9 +195,7 @@ func addressNamed(ctx context.Context, db SweepDB, addr *dbt.Entity) bool {
 // counted as probes of source.
 func showsLife(e *et.Event, ip *oamnet.IPAddress, ports []int, source string) bool {
 	sess := e.Session
-	base := sess.Config().ProbeTimeout()
-	to := amassnet.ActiveTimeout(sess.Ctx(), base)
-	dial := sweepDial(base)
+	dial := sweepDial(sess.Config().ProbeTimeout())
 	host := ip.Address.String()
 
 	results := make(chan bool, len(ports))
@@ -208,14 +206,12 @@ func showsLife(e *et.Event, ip *oamnet.IPAddress, ports []int, source string) bo
 				return
 			}
 
-			// the dial's own timeout decides; this only bounds a dial
-			// that does not keep to it
-			ctx, cancel := context.WithTimeout(sess.Ctx(), to+time.Second)
-			defer cancel()
-
+			// the dial has its own timeout, which starts after its wait
+			// for the session's connections and at the probe gate: a
+			// time limit here would count a port that waited as silent
 			sess.NetSem().Acquire()
 			start := time.Now()
-			conn, err := dial(ctx, "tcp", net.JoinHostPort(host, strconv.Itoa(port)))
+			conn, err := dial(sess.Ctx(), "tcp", net.JoinHostPort(host, strconv.Itoa(port)))
 			sess.NetSem().Release()
 			if conn != nil {
 				_ = conn.Close()
