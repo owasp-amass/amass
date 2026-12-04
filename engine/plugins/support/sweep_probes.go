@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/owasp-amass/amass/v5/config"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	"github.com/owasp-amass/amass/v5/internal/graph"
@@ -38,22 +39,33 @@ var sweepDial = amassnet.NewActiveDialContext
 // second looks, are remembered; each is emptied when it is full.
 const maxSweepVerdicts = 1 << 16
 
-// sweepVerdict is whether the probes of one address are held back, decided
-// once for the session.
+// sweepLookCheck is how often the swept addresses waiting for a second
+// look are checked for their own work being finished; tests shorten it.
+var sweepLookCheck = 5 * time.Second
+
+// sweepVerdict is whether the probes of one address are held back. The
+// first ports are tried once for the session; whether the address has a
+// DNS name is asked again each time, since a name can be stored at any
+// moment. told is set once a handler was told to hold back.
 type sweepVerdict struct {
 	mu      sync.Mutex
 	decided bool
 	held    bool
+	told    bool
 }
 
 // sweepProbes holds, for a session and an address's entity ID, the verdict
-// on its probes, and whether a forward name was stored for it after the
-// sweep (looked): such an address is probed whatever the verdict was.
+// on its probes and whether its second look was already considered
+// (looked), and for a session, the addresses whose second look waits for
+// their own work to finish (waiting, by entity ID). A session has a
+// watcher (watchLooks) while it has an entry in waiting.
 var sweepProbes = struct {
 	sync.Mutex
 	verdicts map[writtenKey]*sweepVerdict
 	looked   map[writtenKey]bool
-}{verdicts: map[writtenKey]*sweepVerdict{}, looked: map[writtenKey]bool{}}
+	waiting  map[uuid.UUID]map[string]*dbt.Entity
+}{verdicts: map[writtenKey]*sweepVerdict{}, looked: map[writtenKey]bool{},
+	waiting: map[uuid.UUID]map[string]*dbt.Entity{}}
 
 // sweepProbesLimited reports whether the run holds back the probes of some
 // swept addresses: it is active and options.sweep_probes is not "all".
@@ -77,12 +89,14 @@ func StoreSwept(ctx context.Context, sess et.Session, ip *oamnet.IPAddress, src 
 // HoldSweptProbes reports whether the active probes of the event's address
 // are held back: the run limits the probes of swept addresses, a sweep of
 // this run stored the address, it has no DNS name, and either the option is
-// "named" or none of the first ports showed a host (showsLife). The answer
-// is reached once for the session, by the first probe handler that asks.
-// A handler told to hold back sends nothing and does not mark the address
-// as probed, so a later run, or one with another setting, probes it. Each
-// address held back is counted in the session's network use under the
-// handler that asked.
+// "named" or none of the first ports showed a host (showsLife). The first
+// ports are tried once for the session, by the first probe handler that
+// asks, while the others wait; a handler that asks later is told to hold
+// back only if the address still has no DNS name. A handler told to hold
+// back sends nothing and does not mark the address as probed, so a second
+// look (LookAgainAtSwept), a later run, or one with another setting, probes
+// it. Each address held back is counted in the session's network use under
+// the handler that asked.
 func HoldSweptProbes(e *et.Event) bool {
 	if e == nil || e.Session == nil || e.Entity == nil || !sweepProbesLimited(e.Session.Config()) {
 		return false
@@ -108,14 +122,15 @@ func HoldSweptProbes(e *et.Event) bool {
 	v.mu.Lock()
 	if !v.decided {
 		v.held, v.decided = holdSwept(e, ip, source), true
+	} else if v.held {
+		// a name may have been stored since the verdict was reached
+		ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
+		v.held = !addressNamed(ctx, e.Session.DB(), e.Entity)
+		cancel()
 	}
 	held := v.held
+	v.told = v.told || held
 	v.mu.Unlock()
-
-	// a forward name stored since, or while the verdict was reached
-	sweepProbes.Lock()
-	held = held && !sweepProbes.looked[k]
-	sweepProbes.Unlock()
 
 	if held {
 		et.NetUsageFrom(e.Session.Ctx()).ProbesHeld(source)
@@ -225,9 +240,12 @@ func showsLife(e *et.Event, ip *oamnet.IPAddress, ports []int, source string) bo
 // has just been stored for it: the engine works on an address once in a
 // run, and a sweep that reached this one first may have held back its
 // probes because it had no name then. The address is put back in the
-// session's backlog, once, unless this engine knows its probes were not
-// held back. Its handlers then find it named and probe every port; the
-// ones that had run in full find it done and send nothing again.
+// session's backlog, once, when its own work is finished: an address still
+// queued or under way cannot be queued again, and a handler that has
+// already held back does not run again in the same pass, so the second
+// look waits for the pass to end (watchLooks). At the second look the
+// handlers find the address named and probe every port; the ones that had
+// run in full find it done and send nothing again.
 func LookAgainAtSwept(e *et.Event, addr *dbt.Entity) {
 	if e == nil || e.Session == nil || addr == nil || !sweepProbesLimited(e.Session.Config()) {
 		return
@@ -244,20 +262,104 @@ func LookAgainAtSwept(e *et.Event, addr *dbt.Entity) {
 		sweepProbes.looked = map[writtenKey]bool{}
 	}
 	sweepProbes.looked[k] = true
-	v := sweepProbes.verdicts[k]
 	sweepProbes.Unlock()
 
-	if v != nil && v.mu.TryLock() {
-		probed := v.decided && !v.held
+	ctx, cancel := context.WithTimeout(sess.Ctx(), 10*time.Second)
+	defer cancel()
+	if !sweptThisRun(ctx, sess, addr) {
+		return
+	}
+
+	// finished, or never queued: nothing to wait for
+	if sess.Backlog().Finished(addr.ID)[addr.ID] || !sess.Backlog().Has(addr) {
+		queueSecondLook(sess, addr)
+		return
+	}
+
+	sweepProbes.Lock()
+	waiting, watched := sweepProbes.waiting[sess.ID()]
+	if !watched {
+		waiting = map[string]*dbt.Entity{}
+		sweepProbes.waiting[sess.ID()] = waiting
+	}
+	waiting[addr.ID] = addr
+	sweepProbes.Unlock()
+
+	if !watched {
+		// counted before the watcher starts, so the session is not
+		// reported finished between an address's work and its second look
+		sess.Stats().AddBackground(1)
+		go watchLooks(sess)
+	}
+}
+
+// queueSecondLook puts a swept address whose own work is finished back in
+// the session's backlog, unless this engine knows that none of its probe
+// handlers held back: then there is nothing to make up for.
+func queueSecondLook(sess et.Session, addr *dbt.Entity) {
+	sweepProbes.Lock()
+	v := sweepProbes.verdicts[writtenKey{session: sess.ID(), key: addr.ID}]
+	sweepProbes.Unlock()
+
+	if v != nil {
+		v.mu.Lock()
+		probed := v.decided && !v.told
 		v.mu.Unlock()
 		if probed {
 			return
 		}
 	}
+	_ = sess.Backlog().Enqueue(addr)
+}
 
-	ctx, cancel := context.WithTimeout(sess.Ctx(), 10*time.Second)
-	defer cancel()
-	if sweptThisRun(ctx, sess, addr) {
-		_ = sess.Backlog().Enqueue(addr)
+// watchLooks gives the session's waiting addresses their second look as
+// their own work finishes, asking the backlog about all of them at once
+// every sweepLookCheck. It ends when none is waiting or the session ends,
+// and counts as the session's background work while it runs.
+func watchLooks(sess et.Session) {
+	defer sess.Stats().AddBackground(-1)
+
+	tick := time.NewTicker(sweepLookCheck)
+	defer tick.Stop()
+	for {
+		select {
+		case <-sess.Ctx().Done():
+			sweepProbes.Lock()
+			delete(sweepProbes.waiting, sess.ID())
+			sweepProbes.Unlock()
+			return
+		case <-tick.C:
+		}
+
+		sweepProbes.Lock()
+		ids := make([]string, 0, len(sweepProbes.waiting[sess.ID()]))
+		for id := range sweepProbes.waiting[sess.ID()] {
+			ids = append(ids, id)
+		}
+		sweepProbes.Unlock()
+
+		finished := sess.Backlog().Finished(ids...)
+
+		sweepProbes.Lock()
+		waiting := sweepProbes.waiting[sess.ID()]
+		var ready []*dbt.Entity
+		for id := range finished {
+			if addr, ok := waiting[id]; ok {
+				ready = append(ready, addr)
+				delete(waiting, id)
+			}
+		}
+		none := len(waiting) == 0
+		if none {
+			delete(sweepProbes.waiting, sess.ID())
+		}
+		sweepProbes.Unlock()
+
+		for _, addr := range ready {
+			queueSecondLook(sess, addr)
+		}
+		if none {
+			return
+		}
 	}
 }

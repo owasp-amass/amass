@@ -46,16 +46,23 @@ address a sweep did not store, is probed on every port under every value.
   address is silent, and it is probed on every port.
 - **A name that arrives late.** The engine works on an address once in a
   run. When the DNS plugin stores a forward name for an address
-  (`dnsIP.process`), `support.LookAgainAtSwept` puts a swept address back in
-  the backlog, once, unless this engine knows its probes were not held
-  back. At the second look the handlers find it named and probe every port;
-  those that had run in full find it done within their TTL.
-- **What is left.** The three handlers run at once in the probe phase
-  (`engine/registry/phases.go`), after the resolve phase has finished the
-  reverse DNS lookup. A forward name stored while they run reaches only the
-  handlers that have not asked yet: the address is leased, so it is not
-  queued again, and a handler that already held back stays so for this run.
-  The next run probes it.
+  (`dnsIP.process`), `support.LookAgainAtSwept` gives a swept address a
+  second look: it is put back in the backlog, once, unless this engine
+  knows that none of its probe handlers held back. At the second look the
+  handlers find it named and probe every port; those that had run in full
+  find it done within their TTL.
+- **A name that arrives during the address's own work.** The three handlers
+  run at once in the probe phase (`engine/registry/phases.go`), after the
+  resolve phase has finished the reverse DNS lookup. Two things keep a name
+  stored in that window from being lost. A handler that asks after the
+  verdict was reached is told to hold back only if the address still has no
+  DNS name: the first ports are tried once, the name is asked for every
+  time. And an address still queued or under way cannot be queued again, so
+  its second look waits: `watchLooks` asks the backlog every five seconds,
+  about all the waiting addresses at once (`et.Backlog.Finished`), and
+  queues each one when its own work is finished. The watcher counts as the
+  session's background work, so the session is not reported finished
+  between an address's work and its second look.
 
 ## What the log shows
 

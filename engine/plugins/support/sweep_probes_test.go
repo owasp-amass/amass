@@ -77,6 +77,26 @@ func sweepAnswers(t *testing.T, answers map[string]error) *atomic.Int64 {
 	return dials
 }
 
+// timesQueued returns how many times the address was put in the session's
+// backlog.
+func timesQueued(sess *plugintest.Session, addr *dbt.Entity) int {
+	n := 0
+	for _, q := range sess.Enqueued() {
+		if q.ID == addr.ID {
+			n++
+		}
+	}
+	return n
+}
+
+// nameAddress stores a forward DNS name of owasp.org for the address.
+func nameAddress(t *testing.T, sess *plugintest.Session, label string, addr *dbt.Entity) {
+	t.Helper()
+
+	fqdn := sess.Asset(t, &oamdns.FQDN{Name: label + ".owasp.org"})
+	sess.Edge(t, fqdn, &oamdns.BasicDNSRelation{Name: "dns_record", Header: oamdns.RRHeader{RRType: 1}}, addr)
+}
+
 // The sweep marks what it stores only in a run that holds back the probes
 // of swept addresses: an active one whose sweep_probes is not "all".
 func TestStoreSweptMarksTheAddress(t *testing.T) {
@@ -115,8 +135,7 @@ func TestHoldSweptProbesNamed(t *testing.T) {
 	}
 
 	forward := sweepStore(t, sess, "198.51.100.2")
-	www := sess.Asset(t, &oamdns.FQDN{Name: "www.owasp.org"})
-	sess.Edge(t, www, &oamdns.BasicDNSRelation{Name: "dns_record", Header: oamdns.RRHeader{RRType: 1}}, forward)
+	nameAddress(t, sess, "www", forward)
 	if held(forward) {
 		t.Error("a swept address a forward name resolves to is not probed")
 	}
@@ -202,25 +221,15 @@ func TestHoldSweptProbesLikely(t *testing.T) {
 func TestLookAgainAtSwept(t *testing.T) {
 	sess := sweepSession(t, config.SweepProbesNamed)
 	e := &et.Event{Session: sess}
-	queued := func(ent *dbt.Entity) int {
-		n := 0
-		for _, q := range sess.Enqueued() {
-			if q.ID == ent.ID {
-				n++
-			}
-		}
-		return n
-	}
 
 	late := sweepStore(t, sess, "198.51.100.1")
 	if !HoldSweptProbes(&et.Event{Session: sess, Entity: late}) {
 		t.Fatal("a swept address with no DNS name is probed")
 	}
-	www := sess.Asset(t, &oamdns.FQDN{Name: "www.owasp.org"})
-	sess.Edge(t, www, &oamdns.BasicDNSRelation{Name: "dns_record", Header: oamdns.RRHeader{RRType: 1}}, late)
+	nameAddress(t, sess, "www", late)
 	LookAgainAtSwept(e, late)
 	LookAgainAtSwept(e, late)
-	if n := queued(late); n != 1 {
+	if n := timesQueued(sess, late); n != 1 {
 		t.Errorf("the address was queued %d times for its second look, want once", n)
 	}
 	if HoldSweptProbes(&et.Event{Session: sess, Entity: late}) {
@@ -232,13 +241,75 @@ func TestLookAgainAtSwept(t *testing.T) {
 	found := sess.Asset(t, &oamnet.IPAddress{Address: netip.MustParseAddr("198.51.100.2"), Type: "IPv4"})
 	LookAgainAtSwept(e, found)
 	probed := sweepStore(t, sess, "198.51.100.3")
-	api := sess.Asset(t, &oamdns.FQDN{Name: "api.owasp.org"})
-	sess.Edge(t, api, &oamdns.BasicDNSRelation{Name: "dns_record", Header: oamdns.RRHeader{RRType: 1}}, probed)
+	nameAddress(t, sess, "api", probed)
 	if HoldSweptProbes(&et.Event{Session: sess, Entity: probed}) {
 		t.Fatal("a swept address with a forward name is not probed")
 	}
 	LookAgainAtSwept(e, probed)
-	if queued(found) != 0 || queued(probed) != 0 {
+	if timesQueued(sess, found) != 0 || timesQueued(sess, probed) != 0 {
 		t.Error("an address that needs no second look was queued")
+	}
+}
+
+// A name stored while the address's own work is queued or under way cannot
+// bring back a handler that already held back, so the second look waits
+// for that work to finish, and is skipped when no handler held back.
+func TestSecondLookWaitsForTheAddressesWork(t *testing.T) {
+	old := sweepLookCheck
+	sweepLookCheck = 10 * time.Millisecond
+	t.Cleanup(func() { sweepLookCheck = old })
+
+	sess := sweepSession(t, config.SweepProbesNamed)
+	e := &et.Event{Session: sess}
+	work := func(addr string) *dbt.Entity {
+		ent := sweepStore(t, sess, addr)
+		if err := sess.Backlog().Enqueue(ent); err != nil {
+			t.Fatal(err)
+		}
+		return ent
+	}
+	// settled waits for the watcher of the second looks to end.
+	settled := func() {
+		t.Helper()
+		for deadline := time.Now().Add(5 * time.Second); sess.Stats().Background() != 0; {
+			if time.Now().After(deadline) {
+				t.Fatal("the second looks were not settled")
+			}
+			time.Sleep(sweepLookCheck)
+		}
+	}
+
+	// A handler held back before the name was stored.
+	busy := work("198.51.100.1")
+	if !HoldSweptProbes(&et.Event{Session: sess, Entity: busy}) {
+		t.Fatal("a swept address with no DNS name is probed")
+	}
+	nameAddress(t, sess, "www", busy)
+	LookAgainAtSwept(e, busy)
+	time.Sleep(5 * sweepLookCheck)
+	if n, bg := timesQueued(sess, busy), sess.Stats().Background(); n != 1 || bg != 1 {
+		t.Fatalf("with its work under way the address was queued %d times with %d background work, want 1 and 1",
+			n, bg)
+	}
+	sess.FinishWork(busy.ID)
+	settled()
+	if n := timesQueued(sess, busy); n != 2 {
+		t.Errorf("the address was queued %d times, want again once its work finished", n)
+	}
+	if HoldSweptProbes(&et.Event{Session: sess, Entity: busy}) {
+		t.Error("the address is still not probed at its second look")
+	}
+
+	// The name was stored before any handler asked: none held back.
+	calm := work("198.51.100.2")
+	nameAddress(t, sess, "api", calm)
+	LookAgainAtSwept(e, calm)
+	if HoldSweptProbes(&et.Event{Session: sess, Entity: calm}) {
+		t.Fatal("a swept address with a forward name is not probed")
+	}
+	sess.FinishWork(calm.ID)
+	settled()
+	if n := timesQueued(sess, calm); n != 1 {
+		t.Errorf("an address no handler held back was queued %d times, want once", n)
 	}
 }
