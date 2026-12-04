@@ -341,7 +341,7 @@ func personScopeDecisions(j *review.Journal) (map[string]review.ScopeExpansion, 
 
 // reviewApproval is the evidence a person's approval of an expansion gives.
 func reviewApproval(e review.ScopeExpansion) et.AdmissionEvidence {
-	return et.AdmissionEvidence{Signal: "review-approved", Strength: et.StrengthStrong,
+	return et.AdmissionEvidence{Signal: et.SignalReviewApproved, Strength: et.StrengthStrong,
 		Detail: "approved in review by " + e.Reviewer}
 }
 

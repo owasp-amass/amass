@@ -49,6 +49,7 @@ var oamSemantics = map[string]graph.RelationMeaning{
 	"DomainRecord|admin_contact|SimpleRelation|ContactRecord":          {Attribution: "controller", Purpose: "registration", Vendor: true},
 	"DomainRecord|billing_contact|SimpleRelation|ContactRecord":        {Attribution: "controller", Purpose: "registration", Vendor: true},
 	"DomainRecord|name_server|SimpleRelation|FQDN":                     {Attribution: "third_party", Purpose: "dns", Vendor: true},
+	"DomainRecord|rdap_url|SimpleRelation|URL":                         {Attribution: "third_party", Purpose: "registration", Vendor: false},
 	"DomainRecord|registrant_contact|SimpleRelation|ContactRecord":     {Attribution: "controller", Purpose: "registration", Vendor: true},
 	"DomainRecord|registrar_contact|SimpleRelation|ContactRecord":      {Attribution: "third_party", Purpose: "registration", Vendor: true},
 	"DomainRecord|technical_contact|SimpleRelation|ContactRecord":      {Attribution: "third_party", Purpose: "registration", Vendor: true},

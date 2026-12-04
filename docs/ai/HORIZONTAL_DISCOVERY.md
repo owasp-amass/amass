@@ -337,6 +337,58 @@ Limits:
   a lone name as it decides an individual's, and links the contact to its
   record either way.
 
+## Privacy services
+
+A registration privacy or proxy service is the registrant of record for
+thousands of unrelated domains. One in scope as an organization would give
+every stranger's domain a strong registrant match, and the collectors
+would ask their sources about the service by name. Three things keep it
+out.
+
+- Recognition is data: `internal/semantics/privacy_services.json`, read by
+  `internal/registrant` (`DetectRegistrantPlaceholder`,
+  `IsPrivacyProxyName`). A value is a privacy service or a redaction when
+  it contains one of `redactions` (the wording registries put in place of
+  a registrant) or `services` (service names, written without a legal
+  form, since stored organization names have none), or when the pair rule
+  matches: a word that starts with a `pair.first` stem (privacy, proxy,
+  whois) and another word that starts with a different `pair.second` stem
+  (protect, guard, proxy, service), or the rest of the same word holding
+  one, as in "whoisguard". `exceptions` are real organizations the lists
+  or the rule would match; a value that contains one is never a privacy
+  service. Add values to the file, not to Go code. The broader patterns
+  and the email and phone heuristics are still in `privacy.go`, compiled
+  once.
+- Nothing on a contact record that names a privacy service is admitted or
+  anchors anything. `getContactRecordOrganizations` returns
+  `errPrivacyContact` for such a record, and
+  `lookupContactRecordOrgsAndStreetAddresses` then returns no
+  organizations and no street addresses: the address is the service's, as
+  the organization is. That holds for a second organization on the same
+  record too, and for a record that names the service only as its person
+  (`privacyPerson`, one more read of the record's `person` relations; the
+  helpers are in `horizontals/privacy.go`). The contact is still stored
+  (RDAP stores it in full; WHOIS drops a contact with a placeholder field,
+  as before), so a report can say which service stands in for the
+  registrant.
+- The scope refuses one whichever path asks. `Scope.Admit` rejects an
+  `Organization` whose name or legal name is recognized, as the policy
+  (`decided_by` `policy`), before any decider is asked, and logs
+  `privacy service kept out of scope` with the organization and what
+  reached it.
+  Two things are not refused: an organization the run's own scope names
+  (matching comes first), and a request that carries a person's approval
+  (`et.SignalReviewApproved`).
+
+The first live run that read a registrar's contacts showed why: the
+registrant of a newly admitted domain was a privacy service the token
+list of the time did not know, the shared-contact rule admitted it and its
+street address, and three collectors asked about it before the run was
+stopped. Nothing had been admitted on its account.
+
+Not covered: a name the name-kind decision kept as uncertain, neither a
+person nor an organization, is not read.
+
 ## The organization's own network and zones
 
 An organization that renamed itself, or runs a second name, often has no

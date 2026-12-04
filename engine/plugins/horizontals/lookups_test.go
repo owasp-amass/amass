@@ -17,6 +17,7 @@ import (
 	"github.com/owasp-amass/open-asset-model/general"
 	oamnet "github.com/owasp-amass/open-asset-model/network"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
+	"github.com/owasp-amass/open-asset-model/people"
 	oamreg "github.com/owasp-amass/open-asset-model/registration"
 )
 
@@ -79,15 +80,42 @@ func TestPrivacyProxyOrgSuppressed(t *testing.T) {
 	real := sess.Asset(t, &oamorg.Organization{ID: "org-1", Name: "Example Inc"})
 	proxy := sess.Asset(t, &oamorg.Organization{ID: "org-2", Name: "Domains By Proxy, LLC"})
 
+	office := sess.Asset(t, &contact.StreetAddress{Address: "3 Proxy Way Springfield IL 62701 US", StreetName: "Proxy Way",
+		BuildingNumber: "3", City: "Springfield", Province: "IL", PostalCode: "62701", Country: "US"})
+
 	sess.Edge(t, dr, link("registrant_contact"), cr)
 	sess.Edge(t, cr, link("organization"), real)
 	sess.Edge(t, cr, link("organization"), proxy)
+	sess.Edge(t, cr, link("street_address"), office)
 
 	// A privacy-proxy registrant is shared by thousands of unrelated domains, so
-	// it must never be returned as a horizontal correlation anchor.
-	orgs, _ := h.lookupContactRecordOrgsAndStreetAddresses(sess, cr)
-	if labels(orgs) != "org-1" {
-		t.Errorf("privacy-proxy organization must be suppressed; organizations = %q", labels(orgs))
+	// nothing on a contact record that names one is a horizontal correlation
+	// anchor: not the service, not its street address, not what stands beside it.
+	orgs, locs := h.lookupContactRecordOrgsAndStreetAddresses(sess, cr)
+	if len(orgs) != 0 || len(locs) != 0 {
+		t.Errorf("a privacy service's contact record must give nothing; organizations = %q, locations = %q",
+			labels(orgs), labels(locs))
+	}
+
+	// a service named only as the record's person, with no organization
+	pcr := sess.Asset(t, &contact.ContactRecord{DiscoveredAt: "https://rdap.example/domain/example.org"})
+	sess.Edge(t, pcr, link("person"), sess.Asset(t, &people.Person{ID: "p-1", FullName: "Example Proxy Protection"}))
+	sess.Edge(t, pcr, link("street_address"), office)
+	if orgs, locs := h.lookupContactRecordOrgsAndStreetAddresses(sess, pcr); len(orgs) != 0 || len(locs) != 0 {
+		t.Errorf("a privacy service named as a person: organizations = %q, locations = %q", labels(orgs), labels(locs))
+	}
+	// a real person's record still gives its address
+	rcr := sess.Asset(t, &contact.ContactRecord{DiscoveredAt: "https://rdap.example/domain/example.net"})
+	sess.Edge(t, rcr, link("person"), sess.Asset(t, &people.Person{ID: "p-2", FullName: "Pat Example"}))
+	sess.Edge(t, rcr, link("street_address"), office)
+	if _, locs := h.lookupContactRecordOrgsAndStreetAddresses(sess, rcr); len(locs) != 1 {
+		t.Errorf("a person's contact record: locations = %q", labels(locs))
+	}
+
+	// a service known only by the words of its name, as it is stored
+	paired := sess.Asset(t, &oamorg.Organization{ID: "org-3", Name: "example privacy protect"})
+	if !h.isPrivacyProxyOrg(paired) {
+		t.Error("an organization named with two privacy-service words should be detected")
 	}
 
 	if !h.isPrivacyProxyOrg(proxy) {

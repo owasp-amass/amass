@@ -149,6 +149,9 @@ relations:
   - {source: DomainRecord, label: name_server, relation_type: SimpleRelation, destination: FQDN,
      attribution: third_party, purpose: dns,
      note: "Authoritative name servers; usually a DNS provider."}
+  - {source: DomainRecord, label: rdap_url, relation_type: SimpleRelation, destination: URL,
+     attribution: third_party, purpose: registration, vendor: false,
+     note: "RDAP service of the registry or registrar."}
   - {source: DomainRecord, label: registrant_contact, relation_type: SimpleRelation, destination: ContactRecord,
      attribution: controller, purpose: registration,
      note: "Registrant of the domain (used by engine scope association). The strongest documented owner signal for a domain."}

@@ -1,0 +1,69 @@
+{
+  "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
+  "_about": "How a registration privacy service or a redaction is told from a real registrant in a WHOIS or RDAP field (a name, an organization, an address, an email). A privacy or proxy service is the registrant of record for thousands of unrelated domains, so Amass never correlates on one, never expands from one and never admits one into scope without a person's approval. A value is compared in lower case with its punctuation turned into spaces (dots, @, +, -, _ and / are kept). It is a privacy service or a redaction when it contains one of redactions (the wording registries and registrars put in place of a registrant) or one of services (the names of privacy and proxy services, written without a legal form, which Amass drops from the organization names it stores), or when the pair rule matches: one of its words starts with a pair.first stem and another word starts with a pair.second stem, or the rest of that same word contains one (whoisguard). A value that contains one of exceptions is never taken for a privacy service: real organizations whose names the lists or the pair rule would match. Values here must not occur in a real registrant's name; put a real organization that does match under exceptions. Add values here, not in Go code. Organization names that identify no one at all are in placeholder_organizations.json.",
+  "redactions": [
+    "redacted",
+    "data protected",
+    "not disclosed",
+    "not available",
+    "private registration",
+    "registration private",
+    "private person",
+    "privacy protected",
+    "privacy protection",
+    "privacy customer",
+    "identity protect",
+    "gdpr masked",
+    "masked for privacy",
+    "withheld for privacy",
+    "statutory masking",
+    "contact the registrar",
+    "contact registrar",
+    "select contact domain holder link",
+    "please query the rdds",
+    "please query the whois"
+  ],
+  "services": [
+    "domains by proxy",
+    "domainsbyproxy",
+    "whoisguard",
+    "whois privacy",
+    "private whois",
+    "whoisprotectservice",
+    "whoisprotection",
+    "whoisproxy",
+    "whoissecure",
+    "whoistrustee",
+    "knock knock whois not there",
+    "contact privacy",
+    "privacy service provided by",
+    "perfect privacy",
+    "privacyprotect",
+    "privacyguardian",
+    "privacydotlink",
+    "myprivacy.net",
+    "namebrightprivacy",
+    "domain privacy",
+    "private by design",
+    "domain protection services",
+    "protected domain services",
+    "domain id shield",
+    "njalla okta"
+  ],
+  "pair": {
+    "first": [
+      "privacy",
+      "proxy",
+      "whois"
+    ],
+    "second": [
+      "protect",
+      "guard",
+      "proxy",
+      "service"
+    ]
+  },
+  "exceptions": [
+    "california privacy protection agency"
+  ]
+}

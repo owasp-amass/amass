@@ -15,6 +15,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/sessions/scope"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
+	oamorg "github.com/owasp-amass/open-asset-model/org"
 )
 
 // decider admits or rejects every request, at once or later.
@@ -230,5 +231,46 @@ func TestOneSidedEvidenceIsNotAdmittedByADecider(t *testing.T) {
 	sc.SetAdmissionDeciders(dec)
 	if d, _ := sc.Admit(request(t, sess, "related-example.org", "resolves-into-own-network")); d.Outcome != et.Admitted {
 		t.Errorf("evidence from both sides: %+v", d)
+	}
+}
+
+// An organization named like a registration privacy service is the
+// registrant of record for strangers: the policy refuses it whatever the
+// evidence and before any decider, and only a person's approval admits it.
+func TestAPrivacyServiceIsNotAdmitted(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	sc := sess.Scope().(*scope.Scope)
+	service := sess.Asset(t, &oamorg.Organization{ID: "org-service", Name: "example privacy protect"})
+	strong := func(signal string) *et.AdmissionRequest {
+		return &et.AdmissionRequest{Entity: service, Via: "Horizontals",
+			Evidence: []et.AdmissionEvidence{{Signal: signal, Strength: et.StrengthStrong}}}
+	}
+
+	d, err := sc.Admit(strong(et.SignalSharedContactRecord))
+	if err != nil || d.Outcome != et.Rejected || d.DecidedBy != "policy" ||
+		!strings.Contains(d.Rationale, "privacy service") {
+		t.Fatalf("a privacy service on strong evidence: %+v, %v", d, err)
+	}
+	if got := sc.Standing(service.Asset); got != et.StandingRejected {
+		t.Errorf("the service's standing: %s", got)
+	}
+
+	dec := &decider{outcome: et.Admitted}
+	sc.SetAdmissionDeciders(dec)
+	if d, _ := sc.Admit(strong(et.SignalAssociation)); d.Outcome != et.Rejected || dec.calls != 0 {
+		t.Errorf("a privacy service is not put to a decider: %+v, %d calls", d, dec.calls)
+	}
+
+	sc.SetAdmissionDeciders()
+	if d, _ := sc.Admit(strong(et.SignalReviewApproved)); d.Outcome != et.Admitted {
+		t.Errorf("a person's approval: %+v", d)
+	}
+
+	// an organization with a real name is admitted on the same evidence
+	real := &et.AdmissionRequest{Entity: sess.Asset(t, &oamorg.Organization{ID: "org-real", Name: "example university"}),
+		Via: "Horizontals", Evidence: []et.AdmissionEvidence{{Signal: et.SignalSharedContactRecord,
+			Strength: et.StrengthStrong}}}
+	if d, _ := sc.Admit(real); d.Outcome != et.Admitted {
+		t.Errorf("a real organization: %+v", d)
 	}
 }

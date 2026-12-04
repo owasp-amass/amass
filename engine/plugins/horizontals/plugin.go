@@ -20,7 +20,6 @@ import (
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	"github.com/owasp-amass/amass/v5/internal/ai"
 	amassdb "github.com/owasp-amass/amass/v5/internal/db"
-	"github.com/owasp-amass/amass/v5/internal/registrant"
 	"github.com/owasp-amass/amass/v5/internal/review"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
@@ -292,7 +291,13 @@ func (h *horizPlugin) getContactRecord(sess et.Session, ent *dbt.Entity, label s
 func (h *horizPlugin) lookupContactRecordOrgsAndStreetAddresses(sess et.Session, cr *dbt.Entity) ([]*dbt.Entity, []*dbt.Entity) {
 	var orgents []*dbt.Entity
 
-	if ents, err := h.getContactRecordOrganizations(sess, cr); err == nil && len(ents) > 0 {
+	ents, err := h.getContactRecordOrganizations(sess, cr)
+	if errors.Is(err, errPrivacyContact) || h.privacyPerson(sess, cr) {
+		// nothing on the contact names the registrant: the address is the
+		// service's, as the organization is
+		return nil, nil
+	}
+	if err == nil {
 		for _, ent := range ents {
 			if _, valid := ent.Asset.(*oamorg.Organization); valid {
 				orgents = append(orgents, ent)
@@ -358,12 +363,12 @@ func (h *horizPlugin) getContactRecordOrganizations(sess et.Session, cr *dbt.Ent
 			// A WHOIS privacy / registrar proxy (e.g. "Domains By Proxy, LLC")
 			// is the registrant of record for thousands of unrelated domains;
 			// using it as a correlation anchor would pull every one of them into
-			// scope. Never let it anchor horizontal expansion (principle 8,
-			// horizontal-domain-correlation-spec.md).
+			// scope. Nothing on its contact record anchors horizontal expansion
+			// (principle 8, horizontal-domain-correlation-spec.md).
 			if h.isPrivacyProxyOrg(to) {
-				sess.Log().Debug("ignoring privacy-proxy registrant organization for horizontal correlation",
-					slog.String("organization", to.Asset.Key()))
-				continue
+				sess.Log().Debug("ignoring the contact record of a privacy-proxy registrant for horizontal correlation",
+					slog.String("organization", to.Asset.Key()), slog.Group("plugin", "name", h.name))
+				return nil, errPrivacyContact
 			}
 			results = append(results, to)
 		}
@@ -373,21 +378,6 @@ func (h *horizPlugin) getContactRecordOrganizations(sess et.Session, cr *dbt.Ent
 		return nil, errors.New("failed to extract the organization")
 	}
 	return results, nil
-}
-
-// isPrivacyProxyOrg reports whether an Organization entity is a WHOIS privacy /
-// registrar proxy or a redaction placeholder. Such an organization is shared by
-// many unrelated registrants, so it must never anchor horizontal scope
-// expansion nor be added to scope itself.
-func (h *horizPlugin) isPrivacyProxyOrg(ent *dbt.Entity) bool {
-	if ent == nil {
-		return false
-	}
-	o, ok := ent.Asset.(*oamorg.Organization)
-	if !ok {
-		return false
-	}
-	return registrant.IsPrivacyProxyName(o.Name)
 }
 
 func (h *horizPlugin) getContactRecordStreetAddresses(sess et.Session, cr *dbt.Entity) ([]*dbt.Entity, error) {

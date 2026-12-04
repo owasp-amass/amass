@@ -57,6 +57,10 @@ func TestDomainRegistrationAsksTheRegistrar(t *testing.T) {
 	if len(asked) != 1 {
 		t.Errorf("the registrar was asked %d times: %v", len(asked), asked)
 	}
+	// the record links its own RDAP address, as the records of networks do
+	if u := outgoing(t, sess, ev.Entity, "rdap_url"); len(u) != 1 {
+		t.Errorf("%d RDAP URLs linked to the domain record", len(u))
+	}
 }
 
 // The registrar is not asked over plain HTTP, through a link of another

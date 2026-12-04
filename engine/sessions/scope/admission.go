@@ -15,7 +15,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/owasp-amass/amass/v5/config"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v5/internal/registrant"
 	oam "github.com/owasp-amass/open-asset-model"
+	oamorg "github.com/owasp-amass/open-asset-model/org"
 )
 
 // AdmissionTimeout bounds how long a decider working in the background (a
@@ -86,10 +88,12 @@ func (s *Scope) SetAdmissionRecorder(fn func(*et.AdmissionDecision)) {
 // Admit implements et.Admitter. In order: a blacklisted asset, or an asset
 // reached through a transformation whose confidence is above 100
 // (config.NeverAdmit), is rejected by the policy; an asset that matches the scope
-// is admitted by matching; an asset already admitted, or pending, keeps that
-// decision; an asset rejected before is decided again only on new evidence;
-// otherwise the deciders are asked in turn, and a request none of them takes
-// is decided on its evidence (evidenceVerdict).
+// is admitted by matching; an organization recognized as a privacy service
+// that no person approved is rejected by the policy; an asset already
+// admitted, or pending, keeps that decision; an asset rejected before is
+// decided again only on new evidence; otherwise the deciders are asked in
+// turn, and a request none of them takes is decided on its evidence
+// (evidenceVerdict).
 func (s *Scope) Admit(req *et.AdmissionRequest) (*et.AdmissionDecision, error) {
 	if req == nil || req.Entity == nil || req.Entity.Asset == nil {
 		return nil, errors.New("an admission request needs a stored asset")
@@ -126,6 +130,16 @@ func (s *Scope) Admit(req *et.AdmissionRequest) (*et.AdmissionDecision, error) {
 		return s.decide(req, et.AdmissionVerdict{Outcome: et.Admitted, Confidence: conf,
 			Rationale: fmt.Sprintf("it matches %s %s in scope", match.AssetType(), match.Key())}, "matching"), nil
 	}
+	// a privacy service is the registrant of record for strangers: no
+	// decider and no evidence admits one, only a person
+	if privacyService(a) && !personApproved(req) {
+		if s.Session != nil && s.Session.Log() != nil {
+			s.Session.Log().Info(msgPrivacyServiceRefused, "organization", a.Key(), "via", via(req),
+				"decided_by", "policy")
+		}
+		return s.decide(req, et.AdmissionVerdict{Outcome: et.Rejected, Rationale: privacyServiceRationale},
+			"policy"), nil
+	}
 
 	ctx := context.Background()
 	if s.Session != nil {
@@ -146,6 +160,30 @@ func (s *Scope) Admit(req *et.AdmissionRequest) (*et.AdmissionDecision, error) {
 	}
 
 	return s.decide(req, s.evidenceVerdict(req), "evidence"), nil
+}
+
+const (
+	msgPrivacyServiceRefused = "privacy service kept out of scope"
+	// privacyServiceRationale is why the policy refuses a privacy service.
+	privacyServiceRationale = "the organization is a registration privacy service, the registrant of record " +
+		"for unrelated domains; only a person's approval admits it"
+)
+
+// privacyService reports whether the asset is an organization named like a
+// registration privacy or proxy service (semantics privacy_services.json).
+func privacyService(a oam.Asset) bool {
+	o, ok := a.(*oamorg.Organization)
+	return ok && (registrant.IsPrivacyProxyName(o.Name) || registrant.IsPrivacyProxyName(o.LegalName))
+}
+
+// personApproved reports whether the request carries a person's approval.
+func personApproved(req *et.AdmissionRequest) bool {
+	for _, ev := range req.Evidence {
+		if ev.Signal == et.SignalReviewApproved {
+			return true
+		}
+	}
+	return false
 }
 
 // evidenceVerdict admits an asset on strong evidence whose confidence meets

@@ -69,6 +69,10 @@ const (
 	// SignalOwnershipAttribution: automatic attribution placed the asset
 	// under an in-scope organization.
 	SignalOwnershipAttribution = "ownership-attribution"
+	// SignalReviewApproved: a person approved the asset's admission in
+	// review. It admits what no automatic evidence may, such as an
+	// organization recognized as a privacy service.
+	SignalReviewApproved = "review-approved"
 )
 
 // AdmissionRequest asks for an asset to be admitted into scope.
