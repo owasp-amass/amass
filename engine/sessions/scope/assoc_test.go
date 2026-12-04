@@ -9,6 +9,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v5/internal/voices"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oamcon "github.com/owasp-amass/open-asset-model/contact"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
@@ -47,11 +48,25 @@ func TestIsAssociatedThroughTheRegistrant(t *testing.T) {
 	if r.BestMatch == nil || r.BestMatch.ID != orgent.ID || r.Confidence != 100 {
 		t.Errorf("association = %+v", r)
 	}
+	if r.Through == nil {
+		t.Fatal("the association does not say what it goes through")
+	} else if _, ok := r.Through.Asset.(*oamreg.DomainRecord); !ok {
+		t.Errorf("the association goes through a %s, want the registration", r.Through.Asset.AssetType())
+	}
 	// IsAssociated never changes the scope; the association admits the domain
 	// as evidence.
 	if _, conf := sess.Scope().IsAssetInScope(&oamdns.FQDN{Name: "www.acme-brand.io"}, 0); conf != 0 {
 		t.Error("IsAssociated changed the scope")
 	}
+	// sent as what it is for a name, the name's own word in its
+	// registration, the association is left for review
+	own, err := sess.Scope().Admit(&et.AdmissionRequest{Entity: fqdn, Confidence: r.Confidence,
+		Evidence: []et.AdmissionEvidence{{Signal: et.SignalAssociation, Strength: et.StrengthStrong,
+			AssertedBy: voices.Candidate}}})
+	if err != nil || own.Outcome != et.Rejected {
+		t.Fatalf("Admit on the name's own word = %+v, %v", own, err)
+	}
+	// sent as a rule, with what it cites, it admits
 	d, err := sess.Scope().Admit(&et.AdmissionRequest{Entity: fqdn, Confidence: r.Confidence,
 		Evidence: []et.AdmissionEvidence{{Signal: et.SignalAssociation, Strength: et.StrengthStrong,
 			Cites: []*dbt.Entity{r.BestMatch}}}})

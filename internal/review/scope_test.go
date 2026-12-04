@@ -99,6 +99,7 @@ func TestDeclinedScopeExpansions(t *testing.T) {
 		{OrgID: "org-1", Asset: "acme.org", Status: ProposalRejected, Reviewer: "jeff"},
 		{OrgID: "org-1", Asset: "acme.io", Status: ProposalPending},
 		{OrgID: "org-1", Asset: "acme.io", Status: ProposalApplied, Reviewer: "jeff"},
+		{OrgID: "org-1", Asset: "acme.dev", Status: ProposalApplied, Reviewer: AutomaticReviewer},
 	} {
 		if err := j.RecordScopeExpansion(e); err != nil {
 			t.Fatal(err)
@@ -119,6 +120,15 @@ func TestDeclinedScopeExpansions(t *testing.T) {
 	}
 	if _, ok := approved[ScopeExpansionID("org-1", "", "acme.io")]; !ok || len(approved) != 1 {
 		t.Errorf("approved = %v", approved)
+	}
+	// what the rule itself applied and nothing took back: not a model's
+	// admission, not one the re-check retracted, not a person's
+	automatic, err := j.AutomaticScopeExpansions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := automatic[ScopeExpansionID("org-1", "", "acme.dev")]; !ok || len(automatic) != 1 {
+		t.Errorf("automatic = %v", automatic)
 	}
 	if !IsScopeExpansion(ScopeExpansionID("org-1", "", "acme.com")) || IsScopeExpansion("own-1234") {
 		t.Error("IsScopeExpansion")

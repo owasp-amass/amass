@@ -14,6 +14,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
 	"github.com/owasp-amass/amass/v5/engine/sessions/scope"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v5/internal/voices"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
 )
@@ -272,5 +273,58 @@ func TestAPrivacyServiceIsNotAdmitted(t *testing.T) {
 			Strength: et.StrengthStrong}}}
 	if d, _ := sc.Admit(real); d.Outcome != et.Admitted {
 		t.Errorf("a real organization: %+v", d)
+	}
+}
+
+// Strong evidence that says who is speaking is weighed by the admission
+// rule: an authority's is enough alone, any other needs a second party,
+// and one party's word is left for review. Strong evidence that names
+// nobody is a rule or a decision and admits as it always did.
+func TestEvidenceIsWeighedByWhoSpeaks(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	sc := sess.Scope().(*scope.Scope)
+	ev := func(signal, strength, by string) et.AdmissionEvidence {
+		return et.AdmissionEvidence{Signal: signal, Strength: strength, AssertedBy: by}
+	}
+	admit := func(name string, evidence ...et.AdmissionEvidence) *et.AdmissionDecision {
+		t.Helper()
+		d, err := sc.Admit(&et.AdmissionRequest{Entity: sess.Asset(t, &oamdns.FQDN{Name: name}),
+			Via: "Organization->FQDN", Evidence: evidence})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d
+	}
+	delegation := ev("name-server-own-domain", et.StrengthStrong, voices.Candidate)
+	mail := ev("mx-own-domain", et.StrengthStrong, voices.Candidate)
+
+	d := admit("one-example.org", delegation, mail)
+	if d.Outcome != et.Rejected || d.DecidedBy != "evidence" ||
+		!strings.Contains(d.Rationale, "only the candidate says so") {
+		t.Fatalf("the candidate's word alone: %+v", d)
+	}
+	d = admit("one-example.org", delegation, mail, ev("reverse-dns-own-network", et.StrengthSupporting, voices.Subject))
+	if d.Outcome != et.Admitted || d.DecidedBy != "evidence" {
+		t.Errorf("the organization seconds it: %+v", d)
+	}
+
+	d = admit("two-example.org", ev("cert-subject-org", et.StrengthStrong, voices.Authority))
+	if d.Outcome != et.Admitted {
+		t.Errorf("an authority's word: %+v", d)
+	}
+	d = admit("three-example.org", ev("cert-subject-org", et.StrengthStrong, voices.Authority),
+		ev("lookalike-name", et.StrengthNegative, voices.Candidate))
+	if d.Outcome != et.Rejected || !strings.Contains(d.Rationale, "counts against it") {
+		t.Errorf("a signal against the candidate: %+v", d)
+	}
+	d = admit("four-example.org", ev("official-website", et.StrengthStrong, voices.Public))
+	if d.Outcome != et.Rejected || !strings.Contains(d.Rationale, "only a public source says so") {
+		t.Errorf("a public source's word alone: %+v", d)
+	}
+	// a person's approval names nobody: it admits beside one party's word
+	d = admit("four-example.org", ev("official-website", et.StrengthStrong, voices.Public),
+		ev(et.SignalReviewApproved, et.StrengthStrong, ""))
+	if d.Outcome != et.Admitted {
+		t.Errorf("a person's approval: %+v", d)
 	}
 }

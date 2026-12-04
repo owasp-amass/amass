@@ -514,29 +514,6 @@ func (h *horizPlugin) admitIfOutOfScope(sess et.Session, ent *dbt.Entity, signal
 	_ = h.widen(sess, ent, 0, et.AdmissionEvidence{Signal: signal, Strength: et.StrengthStrong})
 }
 
-// admitAssociated sends the submission's strongest association with the
-// scope (through a registrant, a certificate subject or a location) to the
-// scope as evidence, and logs an admission.
-func (h *horizPlugin) admitAssociated(e *et.Event) {
-	assocs, err := e.Session.Scope().IsAssociated(&et.Association{Submission: e.Entity})
-	if err != nil || len(assocs) == 0 {
-		return
-	}
-
-	best := assocs[0]
-	for _, a := range assocs[1:] {
-		if a.Confidence > best.Confidence {
-			best = a
-		}
-	}
-	cites := append([]*dbt.Entity{best.BestMatch}, best.Evidence...)
-	d, err := h.admit(e.Session, e.Entity, best.Confidence, et.AdmissionEvidence{Signal: et.SignalAssociation,
-		Strength: et.StrengthStrong, Cites: cites, Detail: best.Rationale})
-	if err == nil && d.Outcome == et.Admitted && d.DecidedBy != "matching" {
-		e.Session.Log().Info(best.Rationale+"; admitted into scope", slog.Group("plugin", "name", h.name))
-	}
-}
-
 func (h *horizPlugin) getRegisteredDomainEntity(sess et.Session, record *dbt.Entity) (*dbt.Entity, error) {
 	dr, valid := record.Asset.(*oamreg.DomainRecord)
 	if !valid {

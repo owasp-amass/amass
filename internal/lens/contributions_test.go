@@ -91,8 +91,9 @@ func TestContributedSignalsCannotProposeOwnership(t *testing.T) {
 	}
 }
 
-// A related domain only a contribution ties to the organization by a strong
-// signal needs review, unless contributions may be strong evidence.
+// A strong signal that ties a related domain to the organization only
+// through a contribution counts as supporting, unless contributions may be
+// strong evidence.
 func TestContributedRelatedDomainNeedsReview(t *testing.T) {
 	g := relatedDomainsGraph()
 	g.EvidenceByID = map[string][]graph.Evidence{}
@@ -107,39 +108,39 @@ func TestContributedRelatedDomainNeedsReview(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		expand, _ := HorizontalExpansion(r)
 		for _, d := range r.Domains {
 			if d.Domain == "acme.org" {
-				return d, slices.ContainsFunc(expand, func(e HorizontalDomain) bool { return e.Domain == d.Domain })
+				_, strong := HorizontalScore(d.SignalIDs, d.ContributedSignals)
+				return d, strong
 			}
 		}
 		t.Fatal("acme.org was not found")
 		return HorizontalDomain{}, false
 	}
 
-	d, expands := find(g)
-	if expands || !slices.Contains(d.ContributedSignals, SigOfficialWebsite) {
-		t.Errorf("contributed acme.org = %+v, expands %v", d, expands)
+	d, strong := find(g)
+	if strong || !slices.Contains(d.ContributedSignals, SigOfficialWebsite) {
+		t.Errorf("contributed acme.org = %+v, strong %v", d, strong)
 	}
 	if d.Confidence == 0 {
 		t.Error("the contributed signal lost its weight")
 	}
 
-	if d, expands := find(strongContributions{g}); !expands || len(d.ContributedSignals) != 0 {
-		t.Errorf("with strong contributions acme.org = %+v, expands %v", d, expands)
+	if d, strong := find(strongContributions{g}); !strong || len(d.ContributedSignals) != 0 {
+		t.Errorf("with strong contributions acme.org = %+v, strong %v", d, strong)
 	}
 
 	// A collector also recorded the website, but the URL's domain is still
 	// only contributed: the chain rests on it.
 	contributedEdge(g, "websiteacmeurl_acme_org", "GLEIF")
-	if d, expands := find(g); expands {
-		t.Errorf("acme.org through a contributed link = %+v, expands", d)
+	if d, strong := find(g); strong {
+		t.Errorf("acme.org through a contributed link = %+v, strong", d)
 	}
 
 	// Every link was collected too: the signal is strong again.
 	contributedEdge(g, "domainurl_acme_orgfq_acme_org", "DNS")
-	if d, expands := find(g); !expands {
-		t.Errorf("collected acme.org = %+v, expands %v", d, expands)
+	if d, strong := find(g); !strong {
+		t.Errorf("collected acme.org = %+v, strong %v", d, strong)
 	}
 }
 

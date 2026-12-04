@@ -67,6 +67,27 @@ func (j *Journal) ApprovedScopeExpansions() (map[string]ScopeExpansion, error) {
 	return out, nil
 }
 
+// AutomaticScopeExpansions returns the expansions whose latest record is
+// one the expansion rule itself applied (AutomaticReviewer), by ID. A later
+// enumeration keeps such an asset in scope although the rule would not
+// admit it now: a decision already made stands when the rule changes,
+// until its evidence is gone (the re-check retracts it) or a person decides
+// otherwise.
+func (j *Journal) AutomaticScopeExpansions() (map[string]ScopeExpansion, error) {
+	all, err := j.ScopeExpansions()
+	if err != nil {
+		return nil, err
+	}
+
+	out := map[string]ScopeExpansion{}
+	for _, e := range all {
+		if e.Status == ProposalApplied && e.Reviewer == AutomaticReviewer {
+			out[e.ID] = e
+		}
+	}
+	return out, nil
+}
+
 // PendingScopeExpansions returns the expansions waiting for a person.
 func (j *Journal) PendingScopeExpansions() ([]ScopeExpansion, error) {
 	all, err := j.ScopeExpansions()

@@ -323,12 +323,18 @@ func HorizontalSignalsMarkdown() string {
 	b.WriteString("- The `related-domains` lens surfaces a candidate apex domain for every signal that supports it, " +
 		"recording the strongest signal's confidence (its weight times 100) and the evidence; it never changes scope " +
 		"itself.\n")
-	b.WriteString("- During enumeration the scope-expansion decision scores a candidate over its strong signals, with " +
+	b.WriteString("- During enumeration the scope-expansion decision scores a candidate over its signals, with " +
 		"provider- and proxy-owned shared values excluded and a name match never sufficient on its own, and is " +
 		"reevaluated as new evidence arrives. The classifier reads the same catalog.\n")
 	b.WriteString("- A **strong** signal is direct ownership evidence (a shared registrant or certificate-subject " +
 		"organization, an official website); a **supporting** signal (a shared name server) corroborates but can be " +
 		"shared infrastructure.\n")
+	b.WriteString("- A candidate is added without a person only when who is speaking allows it " +
+		"([Who asserts the evidence](#who-asserts-the-evidence)). A strong signal asserted by an `authority`, or " +
+		"`mutual`, is enough alone. Any other strong signal needs a second party: one more signal, strong or " +
+		"supporting, asserted by someone else. One party's word, however many signals carry it, waits for " +
+		"review, and a model's opinion of it is kept as advice. A strong signal that rests on what an assistant " +
+		"contributed counts as supporting.\n")
 	b.WriteString("- A **negative** signal counts against a candidate: it lowers the confidence by its weight, and a " +
 		"candidate that has one is never added by a rule or a model. It waits for a person.\n\n")
 	b.WriteString("| Signal | Strength | Kind | Weight | Asserted by |\n| --- | --- | --- | --- | --- |\n")
@@ -336,7 +342,8 @@ func HorizontalSignalsMarkdown() string {
 		fmt.Fprintf(&b, "| [%s](#%s) | %s | %s | %.2f | %s |\n", s.Title, s.ID, s.Strength, s.Kind, s.Weight,
 			s.AssertedBy)
 	}
-	writeAssertedBySection(&b)
+	writeAssertedBySection(&b, "For a related domain it decides whether the evidence is enough to add the "+
+		"domain without a person: see [How signals decide](#how-signals-decide).")
 	for _, s := range c.Signals {
 		fmt.Fprintf(&b, "\n<a id=\"%s\"></a>\n## %s\n\n", s.ID, s.Title)
 		fmt.Fprintf(&b, "`%s`: %s %s signal, weight %.2f (confidence %d).\n\n", s.ID, s.Strength, s.Kind, s.Weight,

@@ -16,6 +16,7 @@ import (
 	"github.com/owasp-amass/amass/v5/config"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	"github.com/owasp-amass/amass/v5/internal/registrant"
+	"github.com/owasp-amass/amass/v5/internal/voices"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
 )
@@ -189,17 +190,38 @@ func personApproved(req *et.AdmissionRequest) bool {
 // evidenceVerdict admits an asset on strong evidence whose confidence meets
 // the policy: the confidence the configuration gives the asset's type for the
 // transformation or plugin that reached it. Supporting evidence alone is left
-// for review.
+// for review. Strong evidence that says who is speaking (AssertedBy) is
+// weighed by the admission rule (voices.Decide): an authority's or both
+// sides' admits alone, any other needs a second party, and one party's word
+// is left for review. Strong evidence that names nobody is a rule or a
+// decision, and admits as before.
 func (s *Scope) evidenceVerdict(req *et.AdmissionRequest) et.AdmissionVerdict {
 	var strong []string
+	var spoken []voices.Voice
+	var ruled, negative bool
 	for _, ev := range req.Evidence {
-		if ev.Strength == et.StrengthStrong {
+		switch ev.Strength {
+		case et.StrengthNegative:
+			negative = true
+			continue
+		case et.StrengthStrong:
 			strong = append(strong, ev.Signal)
+			ruled = ruled || ev.AssertedBy == ""
+		}
+		if ev.AssertedBy != "" {
+			spoken = append(spoken, voices.Voice{Signal: ev.Signal, By: ev.AssertedBy,
+				Strong: ev.Strength == et.StrengthStrong})
 		}
 	}
 	if len(strong) == 0 {
 		return et.AdmissionVerdict{Outcome: et.Rejected, Confidence: req.Confidence,
 			Rationale: "only supporting evidence; left for review"}
+	}
+	if !ruled {
+		if v := voices.Decide(spoken, negative); !v.Admits {
+			return et.AdmissionVerdict{Outcome: et.Rejected, Confidence: req.Confidence,
+				Rationale: v.Reason + "; left for review"}
+		}
 	}
 
 	// Strong evidence with no score is a rule (a registrant's organization,

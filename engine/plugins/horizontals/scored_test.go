@@ -24,6 +24,7 @@ import (
 	oamnet "github.com/owasp-amass/open-asset-model/network"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
 	oamreg "github.com/owasp-amass/open-asset-model/registration"
+	oamurl "github.com/owasp-amass/open-asset-model/url"
 )
 
 // transforms sets the session's transformations: Organization -> all enabled so
@@ -100,15 +101,21 @@ func TestExpandRelatedDomainsWidensScope(t *testing.T) {
 		sess.Edge(t, dr, link("registrant_contact"), cr)
 		sess.Asset(t, &oamdns.FQDN{Name: d})
 	}
+	// a certificate authority put the organization in a certificate for
+	// acme.com
+	certificateOf(t, sess, org, "aa10", "www.acme.com")
 
 	h.expandRelatedDomains(&et.Event{Session: sess, Entity: org}, org)
 
-	// Both apex domains share the registrant organization (a strong signal), so
-	// both are added to scope by the scored expansion.
-	for _, d := range []string{"acme.com", "acme.net"} {
-		if !inScope(sess, d) {
-			t.Errorf("%s should have been added to scope by the scored expansion", d)
-		}
+	// Both apex domains share the registrant organization, a strong signal
+	// that is the registrant's own word. An authority's certificate adds
+	// acme.com to scope; acme.net, which only its registration ties to the
+	// organization, waits for a second party.
+	if !inScope(sess, "acme.com") {
+		t.Error("acme.com should have been added to scope by the scored expansion")
+	}
+	if inScope(sess, "acme.net") {
+		t.Error("acme.net has its registrant's word only and should wait for review")
 	}
 
 	// A privacy-proxy organization is never correlated on, so a second run for a
@@ -277,7 +284,8 @@ func TestScopeAdvice(t *testing.T) {
 // A candidate left for review is examined: its own name is stored when only
 // names under it were, the scope marks its domain, and it is queued once for
 // the handlers that ask a registry and a resolver. When the registration
-// they store names the organization, the next pass admits the candidate.
+// they store names the organization, and that is a second party's word
+// beside what was known, the next pass admits the candidate.
 func TestCandidatesLeftForReviewAreExamined(t *testing.T) {
 	sess := plugintest.NewSession(t)
 	transforms(sess)
@@ -285,9 +293,14 @@ func TestCandidatesLeftForReviewAreExamined(t *testing.T) {
 	h := NewHorizontals().(*horizPlugin)
 
 	org := sess.Asset(t, &oamorg.Organization{ID: "org-1", Name: "Acme Corporation"})
-	sess.Asset(t, &oamdns.FQDN{Name: "www.acme.net"})
+	// a public source names a host of the candidate as the organization's
+	// website: one party's word, so the candidate waits
+	www := sess.Asset(t, &oamdns.FQDN{Name: "www.acme.net"})
+	site := sess.Asset(t, &oamurl.URL{Raw: "https://www.acme.net/", Scheme: "https", Host: "www.acme.net", Path: "/"})
+	sess.Edge(t, org, link("website"), site)
+	sess.Edge(t, site, link("domain"), www)
 	ev := &evaluation{said: make(map[string]string)}
-	d := lens.HorizontalDomain{Domain: "acme.net", Confidence: 50, SignalIDs: []string{"reverse-dns-own-network"}}
+	d := lens.HorizontalDomain{Domain: "acme.net", Confidence: 80, SignalIDs: []string{lens.SigOfficialWebsite}}
 	h.forReview(sess, ev, nil, org, "Acme Corporation", d)
 
 	apex := h.domainEntity(sess.Ctx(), sess, "acme.net")
@@ -311,7 +324,8 @@ func TestCandidatesLeftForReviewAreExamined(t *testing.T) {
 		t.Errorf("%d assets queued after the second pass, want %d", got, queued)
 	}
 
-	// the registration the examination stored names the organization
+	// the registration the examination stored names the organization: the
+	// candidate's own word, which the public source's seconds
 	cr := sess.Asset(t, &oamcon.ContactRecord{DiscoveredAt: "https://rdap.example/domain/acme.net"})
 	sess.Edge(t, cr, link("organization"), org)
 	dr := sess.Asset(t, &oamreg.DomainRecord{Domain: "acme.net", Name: "acme.net", ID: "D-acme.net"})
@@ -320,7 +334,7 @@ func TestCandidatesLeftForReviewAreExamined(t *testing.T) {
 	// is scored at once
 	h.scoreExamined(&et.Event{Session: sess, Entity: dr})
 	if !inScope(sess, "acme.net") {
-		t.Error("a registration that names the organization admits the candidate")
+		t.Error("a registration that names the organization, with a second party's word, admits the candidate")
 	}
 
 	// a record of a domain that is not being examined scores nothing

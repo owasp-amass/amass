@@ -43,10 +43,18 @@ type AdmissionEvidence struct {
 	// Cites are the stored assets that show it, such as the shared
 	// registration record.
 	Cites []*dbt.Entity
-	// Strength is the signal's strength: StrengthStrong or
-	// StrengthSupporting. Supporting evidence alone does not admit an asset
-	// unless a decider (a trained model) says so.
+	// Strength is the signal's strength: StrengthStrong, StrengthSupporting
+	// or, for a signal that counts against the asset, StrengthNegative.
+	// Supporting evidence alone does not admit an asset unless a decider (a
+	// trained model) says so.
 	Strength string
+	// AssertedBy is who is speaking (a party of the voices package: the
+	// candidate, the subject, an authority, a public source or both sides),
+	// for evidence the admission rule weighs by its speaker: the signals of
+	// a related domain. Strong evidence that names nobody is a rule or a
+	// decision (a person's approval, a trained model's answer, an in-scope
+	// AS's announcement) and admits by itself.
+	AssertedBy string
 	// Detail is a short readable description, for the decision's rationale.
 	Detail string
 }
@@ -55,6 +63,7 @@ type AdmissionEvidence struct {
 const (
 	StrengthStrong     = "strong"
 	StrengthSupporting = "supporting"
+	StrengthNegative   = "negative"
 )
 
 // Signals the engine itself finds, beside those of the signal catalogs.
@@ -69,6 +78,9 @@ const (
 	// SignalOwnershipAttribution: automatic attribution placed the asset
 	// under an in-scope organization.
 	SignalOwnershipAttribution = "ownership-attribution"
+	// SignalEarlierDecision: the expansion rule admitted the asset in an
+	// earlier run, and that decision stands although the rule has changed.
+	SignalEarlierDecision = "earlier-decision"
 	// SignalReviewApproved: a person approved the asset's admission in
 	// review. It admits what no automatic evidence may, such as an
 	// organization recognized as a privacy service.

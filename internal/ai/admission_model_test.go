@@ -40,6 +40,13 @@ func TestAdmissionModelTakesOnlyOpenCases(t *testing.T) {
 	if err != nil || !ok || v.Outcome != et.Pending || v.Later == nil {
 		t.Fatalf("supporting evidence: %+v, %v, %v", v, ok, err)
 	}
+	// strong evidence that is one party's word waits for review, and the
+	// model's answer goes with it as advice
+	own := admissionRequest(et.StrengthStrong)
+	own.OneSided = true
+	if v, ok, err := a.Decide(context.Background(), nil, own); err != nil || !ok || v.Outcome != et.Pending {
+		t.Errorf("one party's strong evidence: %+v, %v, %v", v, ok, err)
+	}
 }
 
 func TestAdmissionModelDecides(t *testing.T) {

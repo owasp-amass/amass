@@ -6,27 +6,32 @@ package lens
 
 import (
 	"fmt"
+	"slices"
 	"strings"
+
+	"github.com/owasp-amass/amass/v5/internal/voices"
 )
 
 // Who is speaking when a signal's evidence is found (asserted_by in the
 // signal catalogs). An asset can say anything about itself, so evidence is
 // worth more when the other side, or a party that checks, says it too. The
-// value is recorded with each signal and shown with it; it does not change
-// what a signal decides.
+// value is recorded with each signal and shown with it. For a related
+// domain it decides whether the evidence is enough without a person
+// (HorizontalAdmission, the rule of the voices package); for the other
+// catalogs it does not change what a signal decides.
 const (
 	// AssertedByCandidate is the asset being judged, in its own records:
 	// its DNS, its pages, its registration.
-	AssertedByCandidate = "candidate"
+	AssertedByCandidate = voices.Candidate
 	// AssertedBySubject is the organization, in its own records and assets.
-	AssertedBySubject = "subject"
+	AssertedBySubject = voices.Subject
 	// AssertedByAuthority is a third party that checks before it records,
 	// such as a certificate authority or an address registry.
-	AssertedByAuthority = "authority"
+	AssertedByAuthority = voices.Authority
 	// AssertedByPublic is a third party that anyone can write to.
-	AssertedByPublic = "public"
+	AssertedByPublic = voices.Public
 	// AssertedByMutual is both sides, each confirming the other.
-	AssertedByMutual = "mutual"
+	AssertedByMutual = voices.Mutual
 )
 
 // assertedByValues are the values of asserted_by, in the order the
@@ -54,14 +59,52 @@ func validAssertedBy(s OwnershipSignal) error {
 	return fmt.Errorf("signal %s: asserted_by must be candidate, subject, authority, public or mutual", s.ID)
 }
 
+// HorizontalVoices are the related-domain signals ids as the voices the
+// admission rule counts: who asserts each, and whether it is strong. A
+// strong signal in contributed, which rests on what assistants contributed,
+// is a voice but not a strong one. The second result reports a negative
+// signal among ids, which is not a voice. Signals the catalog does not know
+// are passed over.
+func HorizontalVoices(ids, contributed []string) ([]voices.Voice, bool) {
+	var vs []voices.Voice
+	var negative bool
+	seen := map[string]bool{}
+	for _, id := range ids {
+		s, ok := LookupHorizontalSignal(id)
+		if !ok || seen[id] {
+			continue
+		}
+		seen[id] = true
+		if s.Strength == StrengthNegative {
+			negative = true
+			continue
+		}
+		vs = append(vs, voices.Voice{Signal: id, By: s.AssertedBy,
+			Strong: s.Strength == StrengthStrong && !slices.Contains(contributed, id)})
+	}
+	return vs, negative
+}
+
+// HorizontalAdmission applies the admission rule to a candidate's
+// related-domain signals: whether they are enough to add the domain without
+// a person, how (voices.Alone, voices.Together or voices.Review), and why.
+// A strong signal asserted by an authority or by both sides is enough
+// alone; any other strong signal needs a signal from a different party;
+// one party's word, and a candidate with a negative signal, wait for
+// review.
+func HorizontalAdmission(ids, contributed []string) voices.Verdict {
+	return voices.Decide(HorizontalVoices(ids, contributed))
+}
+
 // OneSidedEvidence reports whether the related-domain signals ids rest on
 // one party's word alone: each is asserted by the candidate, or each by the
-// subject. Either can say anything about itself, so such evidence waits for
-// the other side, or for a third party, before a model's admission counts.
-// Signals the catalog does not know are passed over; with no known signal
-// nobody vouches, which is one-sided too.
+// subject, or each by a public source. Any of them can say anything, so
+// such evidence waits for a second party before a model's admission
+// counts. Signals the catalog does not know are passed over; with no known
+// signal nobody vouches, which is one-sided too.
 func OneSidedEvidence(ids []string) bool {
-	return assertedOnlyBy(ids, AssertedByCandidate) || assertedOnlyBy(ids, AssertedBySubject)
+	vs, _ := HorizontalVoices(ids, nil)
+	return voices.OneParty(vs)
 }
 
 // assertedOnlyBy reports whether every related-domain signal among ids that
@@ -76,13 +119,18 @@ func assertedOnlyBy(ids []string, by string) bool {
 	return true
 }
 
+// assertedByDecidesNothing closes the asserted_by section of a catalog
+// whose decisions do not read the value.
+const assertedByDecidesNothing = "It does not change what a signal decides."
+
 // writeAssertedBySection documents the values of asserted_by, after a
-// catalog's table of its signals.
-func writeAssertedBySection(b *strings.Builder) {
+// catalog's table of its signals. decides says what the value changes for
+// the catalog's decisions.
+func writeAssertedBySection(b *strings.Builder, decides string) {
 	b.WriteString("\n## Who asserts the evidence\n\n")
 	b.WriteString("Each signal records who is speaking when its evidence is found. An asset can say anything about " +
 		"itself, so the same evidence is worth more when the other side, or a party that checks, says it too. " +
-		"The value is shown with each signal below. It does not change what a signal decides.\n\n")
+		"The value is shown with each signal below. " + decides + "\n\n")
 	b.WriteString("| Asserted by | Who is speaking |\n| --- | --- |\n")
 	for _, v := range assertedByValues {
 		fmt.Fprintf(b, "| `%s` | %s |\n", v[0], v[1])

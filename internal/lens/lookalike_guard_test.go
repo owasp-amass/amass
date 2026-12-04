@@ -19,8 +19,8 @@ import (
 // organization's own domain, ns1.acme.com, that the registrations of three
 // more domains name: acmee.com and acmer.com, each one typing mistake from
 // acme.com, and acme.org, the same label under another suffix. That is the
-// candidate's own word, a strong signal. The organization also publishes
-// acmer.com as its website.
+// candidate's own word, a strong signal. A public source names acmer.com as
+// the organization's website, as the base graph has it name acme.org.
 func guardGraph() graphtest.FakeGraph {
 	g := relatedDomainsGraph()
 	link := func(from, to, label string) {
@@ -48,7 +48,7 @@ func guardGraph() graphtest.FakeGraph {
 // A candidate one typing mistake from the organization's domain that only
 // its own records tie to the organization is held back as a possible
 // impersonation, whatever the strength of those records. Another suffix is
-// not a typo, and the organization's own word clears a typo.
+// not a typo, and a public source's word clears a typo.
 func TestTheImpersonationGuard(t *testing.T) {
 	r, err := FindRelatedDomains(context.Background(), guardGraph(), nil, "acme")
 	if err != nil {
@@ -79,9 +79,12 @@ func TestTheImpersonationGuard(t *testing.T) {
 		t.Error("a held-back candidate's evidence must be one-sided, so that no model admits it")
 	}
 
+	// Neither of the other two has the negative signal, and a public source
+	// names each as the organization's website, which seconds its own name
+	// server record: both expand.
 	for domain, why := range map[string]string{
 		"acme.org":  "the same label under another suffix",
-		"acmer.com": "a typo the organization itself names as its website",
+		"acmer.com": "a typo a public source names as the organization's website",
 	} {
 		d := find(expand, domain)
 		if d == nil || slices.Contains(d.SignalIDs, SigLookalikeName) {

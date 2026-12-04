@@ -13,7 +13,8 @@ import (
 
 // A name server or mail exchanger inside the organization's own domains, and
 // a domain that sends all its mail through the organization, are the strong
-// tiers of their signals: they expand scope.
+// tiers of their signals. Each is still the candidate's own record, so
+// neither tier expands scope without a second party.
 func TestStrongSignalTiers(t *testing.T) {
 	g := relatedDomainsGraph()
 	fqdn := func(id, name string) {
@@ -68,14 +69,22 @@ func TestStrongSignalTiers(t *testing.T) {
 		}
 		return false
 	}
-	for _, d := range []string{"acme-sister.org", "acme-mx2.org", "spf-only-example.org"} {
-		if !in(expand, d) {
-			t.Errorf("%s should expand", d)
+	// the own-host tier is strong and the shared tier supporting; each is
+	// the candidate's word alone, so every one of them waits for review
+	for d, strong := range map[string]bool{"acme-sister.org": true, "acme-mx2.org": true, "spf-only-example.org": true,
+		"acme-dns.net": false, "acme-mail.org": false, "spf-pub-example.org": false} {
+		if _, isStrong := HorizontalScore(got[d].SignalIDs, nil); isStrong != strong {
+			t.Errorf("%s: strong %v, want %v", d, isStrong, strong)
 		}
-	}
-	for _, d := range []string{"acme-dns.net", "acme-mail.org", "spf-pub-example.org"} {
-		if !in(review, d) {
-			t.Errorf("%s should need review", d)
+		if in(expand, d) || !in(review, d) {
+			t.Errorf("%s should need review: only the candidate says so", d)
+		}
+		why := "no strong signal"
+		if strong {
+			why = "only the candidate says so"
+		}
+		if got[d].Admission != "review" || got[d].AdmissionReason != why {
+			t.Errorf("%s: admission %q (%s), want review (%s)", d, got[d].Admission, got[d].AdmissionReason, why)
 		}
 	}
 }

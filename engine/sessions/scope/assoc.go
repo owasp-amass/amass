@@ -79,6 +79,7 @@ func (s *Scope) checkRelatedAssetsforAssoc(req *et.Association, assocs []*dbt.En
 			if ment, err := s.getMatchEntity(match); err == nil && ment != nil {
 				results = append(results, &et.Association{
 					Submission: req.Submission,
+					Through:    assoc,
 					BestMatch:  ment,
 					Evidence:   evidence,
 					Rationale:  msg,

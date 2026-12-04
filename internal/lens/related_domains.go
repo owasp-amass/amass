@@ -75,6 +75,12 @@ type HorizontalDomain struct {
 	// on what assistants contributed; they score as supporting
 	// (contributionJudge).
 	ContributedSignals []string `json:"contributed_signals,omitempty"`
+	// Admission is what the admission rule makes of the signals
+	// (HorizontalAdmission): "alone" or "together" when they are enough to
+	// add the domain without a person, "review" when they wait for one.
+	// AdmissionReason says why.
+	Admission       string `json:"admission,omitempty"`
+	AdmissionReason string `json:"admission_reason,omitempty"`
 }
 
 // RelatedDomainsReport is the result of a horizontal related-domain search for
@@ -89,6 +95,12 @@ type RelatedDomainsReport struct {
 	HubSkips []HubSkip `json:"hub_skips,omitempty"`
 	// LeftOut are the domains Without took out of Domains.
 	LeftOut []string `json:"left_out,omitempty"`
+	// OwnDomains are the registered domains the search took as the
+	// organization's own, which the signals about its own name servers,
+	// mail hosts, mailboxes and pages are measured against: the ones the
+	// caller named (FindRelatedDomainsAnchored), or else those whose
+	// registration names the organization.
+	OwnDomains []string `json:"own_domains,omitempty"`
 }
 
 // Without returns the report without the named domains, and without the
@@ -135,7 +147,29 @@ type nsSibling struct {
 // FindRelatedDomains finds the registered domains the horizontal signals tie to
 // an organization, read-only. It returns nothing for a privacy proxy or a
 // placeholder organization, which many unrelated domains share (principle 8).
+// It takes the domains whose registration names the organization as the
+// organization's own, which is the registrant's word alone: a caller that
+// knows the organization's domains names them (FindRelatedDomainsAnchored).
 func FindRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, orgID string) (RelatedDomainsReport, error) {
+	return findRelatedDomains(ctx, g, schema, orgID, nil)
+}
+
+// FindRelatedDomainsAnchored is FindRelatedDomains for a caller that knows
+// which registered domains are the organization's own, such as a session
+// with its scope: only own are taken as its own, however few, and a domain
+// whose registration names the organization is a candidate like any other.
+func FindRelatedDomainsAnchored(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, orgID string,
+	own []string) (RelatedDomainsReport, error) {
+	if own == nil {
+		own = []string{}
+	}
+	return findRelatedDomains(ctx, g, schema, orgID, own)
+}
+
+// findRelatedDomains is the search; anchors are the organization's own
+// domains when the caller named them, and nil when it did not.
+func findRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, orgID string,
+	anchors []string) (RelatedDomainsReport, error) {
 	org, err := g.GetAsset(ctx, orgID)
 	if err != nil {
 		return RelatedDomainsReport{}, err
@@ -190,8 +224,9 @@ func FindRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 			FromID: ce.FromID, FromType: "ContactRecord", ToID: ce.ToID, ToType: "Organization", To: name}
 	}
 
-	// ownDRs are the DomainRecords registered to this organization, the anchors
-	// for the shared-name-server pivot.
+	// ownDRs are the DomainRecords registered to this organization: the
+	// anchors of the pivots below unless the caller named the organization's
+	// domains.
 	var ownDRs []string
 
 	certHub := signalHub(ctx, g, relatedHub(SigCertSubjectOrg), edgeSource("san_dns_name", "out"), "san_dns_name",
@@ -243,15 +278,14 @@ func FindRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 
 	// ownDomains are the organization's registered domains: a name server or
 	// mail exchanger inside them is the organization's own, the strong tier
-	// of the shared-host signals.
-	var ownDomains []string
-	for _, drID := range ownDRs {
-		if dr, err := g.GetAsset(ctx, drID); err == nil {
-			if d := strings.ToLower(strings.TrimSpace(graph.ContentString(dr, "domain"))); d != "" {
-				ownDomains = append(ownDomains, d)
-			}
-		}
+	// of the shared-host signals. ownApexes are their names, and ownDRs
+	// from here on their registration records.
+	own := registrantAnchors(ctx, g, ownDRs)
+	if anchors != nil {
+		own = namedAnchors(ctx, g, anchors)
 	}
+	ownDRs, ownDomains, ownApexes := own.records, own.domains, own.apexes
+	report.OwnDomains = ownDomains
 
 	// Shared name server: domains served by the same non-provider name server
 	// as one of the organization's own domains.
@@ -322,26 +356,6 @@ func FindRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 	// account.
 	delegationSetPivot(ctx, g, ownDRs, nsHub, add)
 
-	// Shared DNS host records resolved via DNS: an apex FQDN's dns_record NS and
-	// MX edges, extracted the same way (a name server and a mail exchanger are
-	// both an apex pointing to a server FQDN, differing only by RR type). The NS
-	// pivot complements the registration name_server pivot above — DNS records
-	// exist for any resolved domain, so a sibling whose registration was never
-	// fetched is still found — and the MX pivot adds the mail-exchanger signal.
-	var ownApexes []string
-	seenApex := map[string]bool{}
-	for _, drID := range ownDRs {
-		regs, err := g.Edges(ctx, drID, "in", "registration", time.Time{})
-		if err != nil {
-			continue
-		}
-		for _, re := range regs {
-			if !seenApex[re.FromID] {
-				seenApex[re.FromID] = true
-				ownApexes = append(ownApexes, re.FromID)
-			}
-		}
-	}
 	allowedOriginPivot(ctx, g, ownApexes, add)
 	bountyScopePivot(ctx, g, name, ownApexes, add)
 	packagePivot(ctx, g, ownApexes, ownDomains, add)
@@ -354,6 +368,12 @@ func FindRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 	soaPrimaryPivot(ctx, g, ownApexes, ownDomains, signalHub(ctx, g, relatedHub(SigSOAPrimaryServer),
 		graph.HubSource{}, "SOA primary server", skips), add)
 	resolving := reverseDNSPivot(ctx, g, contacts, ownDomains, skips, add)
+	// Shared DNS host records resolved via DNS: an apex FQDN's dns_record NS and
+	// MX edges, extracted the same way (a name server and a mail exchanger are
+	// both an apex pointing to a server FQDN, differing only by RR type). The NS
+	// pivot complements the registration name_server pivot above — DNS records
+	// exist for any resolved domain, so a sibling whose registration was never
+	// fetched is still found — and the MX pivot adds the mail-exchanger signal.
 	sharedDNSHostPivot(ctx, g, ownApexes, RRTypeNS, SigSharedNameServer, "shared name server", nsHub,
 		isNameServerProvider, ownHostTier{signalID: SigNameServerOwn, label: "name server run by the organization",
 			domains: ownDomains}, add)
@@ -421,6 +441,8 @@ func FindRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 		// One confidence definition: the noisy-OR of the matched signals'
 		// catalog weights, so corroborating signals rank a domain higher.
 		d.Confidence, _ = HorizontalScore(d.SignalIDs, d.ContributedSignals)
+		v := HorizontalAdmission(d.SignalIDs, d.ContributedSignals)
+		d.Admission, d.AdmissionReason = v.How, v.Reason
 		report.Domains = append(report.Domains, *d)
 	}
 	sort.Slice(report.Domains, func(i, j int) bool { return report.Domains[i].Domain < report.Domains[j].Domain })
@@ -428,16 +450,18 @@ func FindRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 	return report, nil
 }
 
-// HorizontalExpansion partitions a related-domains report into the candidates a
-// strong signal justifies adding to scope during enumeration (expand) and those
-// that are corroboration only and need review (needsReview). It is the decision
-// the runtime scope-expansion pass consumes: a candidate expands only when its
-// signals include a strong one (HorizontalScore), never on a lone weak signal
-// such as a shared name server. The classifier adjudicates the needs-review
-// set in a later increment.
+// HorizontalExpansion partitions a related-domains report into the candidates
+// whose evidence justifies adding them to scope during enumeration (expand)
+// and those that need review (needsReview). It is the decision the runtime
+// scope-expansion pass consumes: a candidate expands only when the admission
+// rule says its signals are enough without a person (HorizontalAdmission): a
+// strong signal an authority or both sides assert, or a strong signal with a
+// second party's. One party's word waits, however strong, and so does a lone
+// weak signal such as a shared name server. A trained model and the main
+// model adjudicate the needs-review set.
 func HorizontalExpansion(r RelatedDomainsReport) (expand, needsReview []HorizontalDomain) {
 	for _, d := range r.Domains {
-		if _, strong := HorizontalScore(d.SignalIDs, d.ContributedSignals); strong {
+		if HorizontalAdmission(d.SignalIDs, d.ContributedSignals).Admits {
 			expand = append(expand, d)
 		} else {
 			needsReview = append(needsReview, d)
@@ -483,6 +507,9 @@ func FormatRelatedDomainsReport(r RelatedDomainsReport) string {
 		fmt.Fprintf(&b, " (truncated: %s)", r.Truncated)
 	}
 	b.WriteString("\n")
+	if len(r.OwnDomains) > 0 {
+		fmt.Fprintf(&b, "Taken as the organization's own: %s\n", strings.Join(r.OwnDomains, ", "))
+	}
 	switch {
 	case len(r.Domains) == 0 && len(r.LeftOut) > 0:
 		b.WriteString("No other related domains found.\n")
@@ -491,6 +518,9 @@ func FormatRelatedDomainsReport(r RelatedDomainsReport) string {
 	}
 	for _, d := range r.Domains {
 		fmt.Fprintf(&b, "  %s (confidence %d): %s\n", d.Domain, d.Confidence, strings.Join(d.Signals, ", "))
+		if text := admissionText(d); text != "" {
+			fmt.Fprintf(&b, "    %s\n", text)
+		}
 	}
 	if len(r.LeftOut) > 0 {
 		fmt.Fprintf(&b, "Left out, named as in scope: %s\n", strings.Join(r.LeftOut, ", "))

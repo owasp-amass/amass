@@ -238,11 +238,20 @@ func TestHorizontalExpansionPartition(t *testing.T) {
 		return false
 	}
 
-	// Every domain with a strong signal (registrant, cert, official website or
-	// DMARC reporting to an org domain) is in the expand set.
-	for _, name := range []string{"acme.com", "acme.net", "acme.io", "acme.org", "dmarc-pub-example.org"} {
+	// A domain a certificate authority put in the organization's certificate
+	// is in the expand set: an authority's strong signal is enough alone.
+	for _, name := range []string{"acme.com", "acme.io"} {
 		if !in(expand, name) {
-			t.Errorf("%s has a strong signal and should be in the expand set", name)
+			t.Errorf("%s is in the organization's certificate and should be in the expand set", name)
+		}
+	}
+	// A strong signal that is one party's word waits for a second party: a
+	// registrant's text (acme.net), a public source's official website
+	// (acme.org), the candidate's DMARC record (dmarc-pub-example.org).
+	for _, name := range []string{"acme.net", "acme.org", "dmarc-pub-example.org"} {
+		if in(expand, name) || !in(review, name) {
+			t.Errorf("%s has one party's word only and should need review, got expand=%v review=%v", name, expand,
+				review)
 		}
 	}
 	// spf-pub-example.org is tied only by SPF authorization (supporting), so it needs
@@ -349,16 +358,17 @@ func TestFindRelatedDomainsFingerprint(t *testing.T) {
 		t.Errorf("twin.org should carry only the shared-analytics-id signal: %+v", d)
 	}
 
-	// A strong signal auto-expands scope.
+	// The signal is strong, and the candidate's own page is all that says
+	// so: it waits for a second party.
+	if _, strong := HorizontalScore(d.SignalIDs, d.ContributedSignals); !strong {
+		t.Errorf("a shared analytics id is a strong signal: %+v", d)
+	}
 	expand, _ := HorizontalExpansion(r)
-	inExpand := false
 	for _, e := range expand {
 		if e.Domain == "twin.org" {
-			inExpand = true
+			t.Errorf("a shared analytics id alone is the candidate's word and should not auto-expand; expand=%+v",
+				expand)
 		}
-	}
-	if !inExpand {
-		t.Errorf("a shared analytics id is strong and should auto-expand; expand=%+v", expand)
 	}
 
 	// A shared JARM is a TLS-stack fingerprint, not horizontal evidence.

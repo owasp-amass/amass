@@ -174,7 +174,7 @@ func InfrastructureSignalsMarkdown() string {
 		fmt.Fprintf(&b, "| [%s](#%s) | %s | %s | %.2f | %s |\n", s.Title, s.ID, s.Strength, s.Kind, s.Weight,
 			s.AssertedBy)
 	}
-	writeAssertedBySection(&b)
+	writeAssertedBySection(&b, assertedByDecidesNothing)
 	for _, s := range c.Signals {
 		fmt.Fprintf(&b, "\n<a id=\"%s\"></a>\n## %s\n\n", s.ID, s.Title)
 		fmt.Fprintf(&b, "`%s`: %s %s signal, weight %.2f (confidence %d).\n\n", s.ID, s.Strength, s.Kind, s.Weight,

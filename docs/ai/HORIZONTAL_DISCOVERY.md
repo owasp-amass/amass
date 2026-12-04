@@ -174,7 +174,7 @@ and `infrastructure correlation` for netblocks and autonomous systems:
 | `... widened scope` | a candidate was added | the candidate, `org`, `confidence`, `signals`; `decided_by` when a model or a reviewer's approval added it |
 | `... rejected` | a model rejected a candidate | the candidate, `org`, `confidence` or `probability`, `reason`, `decided_by` |
 | `... did not add a candidate` | a candidate with strong evidence was not added | the candidate, `org`, `confidence`, `reason`: `declined in review`, or who decided and why, such as `evidence: confidence 70 is below the policy's 80` |
-| `... left a candidate for review` | a candidate has supporting evidence only | the candidate, `org`, `confidence`, `signals`, `recorded` |
+| `... left a candidate for review` | the admission rule leaves a candidate for a person | the candidate, `org`, `confidence`, `signals`, `recorded` |
 | `horizontal correlation examines a candidate` | a domain left for review was marked for its examination | `domain`, `org` |
 | `horizontal correlation stopped examining a candidate` | a person, the classifier or the model rejected a candidate being examined | `domain`, `org` |
 
@@ -188,15 +188,87 @@ certificate of the organization is for `www` under a domain not seen
 before. The scope admits stored assets, so `admitCandidate` stores the
 domain's name first. Before, such a candidate was dropped without a word.
 
+## The admission rule
+
+Which candidates are added without a person is decided by who is
+speaking, not by how much is said (`internal/voices`, `voices.Decide`).
+Each signal's `asserted_by` names the party, and a candidate's signals are
+its voices (`lens.HorizontalVoices`):
+
+- **Alone.** A strong signal asserted by an `authority` (a certificate
+  authority put the organization in the certificate, an identity provider
+  verified the domain in the tenant) or `mutual` (the organization's
+  reverse DNS names a host that points back) is enough by itself.
+- **Together.** Any other strong signal needs a second party: one more
+  signal, strong or supporting, asserted by someone else. The candidate's
+  delegation to the organization's name server with the organization's
+  reverse DNS; a registrant's text with the official website a public
+  source names; the official website with the candidate's own favicon.
+- **Review.** Everything else: no strong signal, or one party's word,
+  however many signals carry it. A registrant types the registration, a
+  zone's owner writes its records, and anyone can edit a public knowledge
+  base. A candidate with a negative signal always waits.
+
+A strong signal that rests on what an assistant contributed is a voice,
+and never the strong one. A person's approval admits whatever the voices
+say.
+
+The rule is applied twice, by the same function:
+
+- `lens.HorizontalAdmission` gives each candidate of the report its
+  verdict (`HorizontalDomain.Admission`, `AdmissionReason`), which
+  `HorizontalExpansion` partitions on and `amass lens related-domains`
+  prints under each domain: `enough alone`, `enough together` or
+  `waits for review`, with the reason.
+- The scope's evidence rule (`Scope.evidenceVerdict`) weighs the strong
+  evidence of a request by its `AdmissionEvidence.AssertedBy`, so
+  anything that asks the scope to admit a domain is held to the rule.
+  Horizontals sends each signal at its catalog strength with its speaker
+  (`domainEvidence`, `horizontals/evidence.go`). Strong evidence that
+  names nobody is a rule or a decision, as before: a person's approval,
+  the trained model's answer, the engine's rules for organizations,
+  street addresses, netblocks and autonomous systems. Those are admitted
+  as they were; the rule covers domains.
+
+The Horizontals FQDN handler admitted a name directly when its
+registration or a certificate tied it to something in scope
+(`admitAssociated`). For a name, each association now says who is
+speaking (`associationVoice`): a certificate is an authority's word and
+still admits; a registration is the name's own, and by itself is left to
+the scored expansion, which weighs it with everything else.
+
+### The organization's own domains
+
+The signals about the organization's own name servers, mail hosts,
+mailboxes and pages need to know which domains are its own. The lens
+used to take every domain whose registration names the organization,
+which is the registrant's word alone. A caller that knows better now
+says so (`FindRelatedDomainsAnchored`, `namedAnchors`,
+`internal/lens/related_anchors.go`):
+
+- The engine passes the domains in the session's scope
+  (`sess.Scope().Domains()`), which grow as domains are admitted. A domain
+  whose registration names the organization and that is not in scope is
+  a candidate, with `shared-registrant-org` as its own word.
+- `amass lens related-domains -d` takes the named domains as the
+  organization's own and leaves them out of the list. Without `-d` the
+  lens falls back to the registrations that name the organization
+  (`registrantAnchors`), and the report says which domains it took
+  (`RelatedDomainsReport.OwnDomains`).
+
+A named domain's FQDN asset is looked up by name
+(`graph.AssetResolver`), and its registration records are read from it.
+
 ## One-sided evidence and the models
 
-A candidate with supporting evidence only goes to the horizontal
+A candidate the rule leaves for review goes to the horizontal
 classifier and then to the main model (`decideOpenCandidate`). Each
 signal's `asserted_by` says who is speaking, and neither model admits a
-candidate that one party alone vouches for (`lens.OneSidedEvidence`):
-every signal asserted by the candidate, or every one by the subject. An
-asset can say anything about itself, and so can the organization about a
-domain it does not run.
+candidate that one party alone vouches for (`lens.OneSidedEvidence`,
+`voices.OneParty`): every signal asserted by the candidate, or every one
+by the subject, or every one by a public source. An asset can say
+anything about itself, so can the organization about a domain it does
+not run, and anyone can edit a public knowledge base.
 
 - The classifier's admission is skipped for such a candidate; its
   rejection still stands.
@@ -210,11 +282,14 @@ domain it does not run.
   is offered to the model again when the other side speaks: the
   organization's reverse DNS names a host, and the examination then finds
   the host resolving into the organization's network.
+- The main model takes a request whose evidence includes a strong signal
+  only when the evidence is one party's word (`AdmissionModel.Decide`);
+  any other strong evidence is the rule's. For a candidate with a strong
+  signal the model's rejection is advice as well, whatever its
+  confidence: such a candidate waits for a person, and stays examined.
 
-A signal asserted by an authority, a public source or both sides makes the
-evidence not one-sided, as does one signal from each side. This is the
-part of the audit's G5 that does not wait for the admission rule (G1):
-strong signals still admit by rule, whoever asserts them.
+A signal asserted by an authority or by both sides makes the evidence not
+one-sided, as do signals from two parties.
 
 ## A name that imitates the organization's
 
@@ -228,9 +303,9 @@ candidate. Whoever registered such a domain chose its name and can copy
 the organization's pages and point records at it, so its own records,
 however strong the catalog rates them, do not show ownership.
 
-- `HorizontalScore` lowers the confidence by the signal's weight (half)
-  and never reports a set with a negative signal as strong, so
-  `HorizontalExpansion` leaves the candidate for review.
+- `HorizontalScore` lowers the confidence by the signal's weight (half),
+  and the admission rule never admits a candidate with a negative
+  signal, so `HorizontalExpansion` leaves the candidate for review.
 - Its evidence is one-sided by construction, so neither model admits it
   (above). The reason, "possible impersonation", is among the candidate's
   signals in the lens output and in the review journal.
@@ -239,10 +314,12 @@ however strong the catalog rates them, do not show ownership.
 - The same label under another suffix is not a typo, and a signal
   asserted by the organization, an authority, a public source or both
   sides clears the candidate.
-- A domain whose registration names the organization is the
-  organization's own in the lens, so the guard does not apply to it, also
-  when the examination is what stored that registration. Whether a
-  registrant's text deserves that much is the audit's G1.
+- One of the organization's own domains is not a candidate. In a
+  session those are the domains in scope, so a typo whose registration
+  names the organization is held back like any other: the registration
+  is its own word. Without named domains (the lens command with no `-d`)
+  a registration that names the organization still makes a domain the
+  organization's own.
 
 ## Examining a candidate left for review
 
@@ -284,9 +361,12 @@ footprint, so no handler runs on it. The candidate's addresses take the
 candidate's standing unless the scope takes them in by itself, and no
 handler that examines takes an address, so nothing runs on them.
 
-The registration is what can admit the candidate. When its registrant
-contact names the organization, `shared-registrant-org` is strong, and the
-next pass admits the candidate. The Horizontals registration-record
+The registration can admit the candidate. When its registrant contact
+names the organization, `shared-registrant-org` is strong: the
+candidate's own word, which admits it when another party has spoken too
+(the organization's reverse DNS, a public source), at the next pass. Name
+servers of the registration that are the organization's own count the
+same way. The Horizontals registration-record
 handler (`reg_records.go`, position 10 on the record, after the RDAP and
 WHOIS handlers at position 2 have stored the contacts) starts that pass:
 it runs on an examined record, finds the registrant in scope and calls

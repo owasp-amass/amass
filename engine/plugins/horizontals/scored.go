@@ -87,7 +87,9 @@ func (h *horizPlugin) scoreRelatedDomains(sess et.Session, orgEnt *dbt.Entity, e
 	defer cancel()
 
 	adapter := oamrepo.New(sess.DB(), sess.Config())
-	report, err := lens.FindRelatedDomains(ctx, adapter, oamrepo.Catalog{}, orgEnt.ID)
+	// the domains in scope are the organization's own; a registrant's text
+	// alone makes a domain a candidate, not an anchor
+	report, err := lens.FindRelatedDomainsAnchored(ctx, adapter, oamrepo.Catalog{}, orgEnt.ID, sess.Scope().Domains())
 	if err != nil {
 		sess.Log().Error("related domains could not be read", "error", err, slog.Group("plugin", "name", h.name))
 		return
@@ -104,14 +106,18 @@ func (h *horizPlugin) scoreRelatedDomains(sess et.Session, orgEnt *dbt.Entity, e
 	}
 	j := h.journalFor(sess)
 	approved, declined, held := personScopeDecisions(j)
+	// what the rule admitted in an earlier run stays admitted
+	var earlier map[string]review.ScopeExpansion
+	if j != nil {
+		earlier, _ = j.AutomaticScopeExpansions()
+	}
 	for _, d := range expand {
 		id := review.ScopeExpansionID(orgEnt.ID, "", d.Domain)
 		if declined[id] {
 			notAdded(d, declinedInReview)
 			continue
 		}
-		added, why := h.admitCandidate(ctx, sess, d.Domain, d.Confidence,
-			signalEvidence(d.SignalIDs, et.StrengthStrong, d.ContributedSignals...)...)
+		added, why := h.admitCandidate(ctx, sess, d.Domain, d.Confidence, domainEvidence(d)...)
 		if !added {
 			if why == "" {
 				c.inScope++
@@ -145,9 +151,18 @@ func (h *horizPlugin) scoreRelatedDomains(sess et.Session, orgEnt *dbt.Entity, e
 		}
 		if e, ok := approved[id]; ok {
 			if h.widenScopeToDomain(ctx, sess, d.Domain, d.Confidence,
-				append(signalEvidence(d.SignalIDs, et.StrengthSupporting), reviewApproval(e))...) {
+				append(domainEvidence(d), reviewApproval(e))...) {
 				sess.Log().Info("horizontal correlation widened scope", "domain", d.Domain, "org", report.Org,
 					"decided_by", e.Reviewer, slog.Group("plugin", "name", h.name))
+			}
+			continue
+		}
+		if _, ok := earlier[id]; ok {
+			if h.widenScopeToDomain(ctx, sess, d.Domain, d.Confidence, append(domainEvidence(d),
+				et.AdmissionEvidence{Signal: et.SignalEarlierDecision, Strength: et.StrengthStrong,
+					Detail: "admitted by the rule in an earlier run"})...) {
+				sess.Log().Info("horizontal correlation widened scope", "domain", d.Domain, "org", report.Org,
+					"decided_by", "an earlier run", slog.Group("plugin", "name", h.name))
 			}
 			continue
 		}
@@ -164,7 +179,7 @@ func (h *horizPlugin) scoreRelatedDomains(sess et.Session, orgEnt *dbt.Entity, e
 			}
 			// one party's word alone is not admitted on a model's say-so
 			if perr == nil && prob >= scorer.Threshold() && !lens.OneSidedEvidence(d.SignalIDs) {
-				ev := append(signalEvidence(d.SignalIDs, et.StrengthSupporting), et.AdmissionEvidence{
+				ev := append(domainEvidence(d), et.AdmissionEvidence{
 					Signal: "horizontal-model", Strength: et.StrengthStrong,
 					Detail: fmt.Sprintf("model %s: probability %.2f", scorer.ModelName(), prob)})
 				if h.widenScopeToDomain(ctx, sess, d.Domain, int(prob*100), ev...) {
@@ -202,13 +217,15 @@ func (h *horizPlugin) forReview(sess et.Session, ev *evaluation, j *review.Journ
 	h.examine(sess, orgEnt, org, d.Domain)
 }
 
-// decideOpenCandidate sends a candidate with only supporting evidence to the
-// scope for the organization. When the main model decides admissions, it
-// decides this one on its own: an admission, or a rejection at
-// ai.DefaultAdmissionConfidence or above, is recorded as an automatic
+// decideOpenCandidate sends a candidate the admission rule left for review
+// to the scope for the organization. When the main model decides
+// admissions, it decides this one on its own: an admission, or a rejection
+// at ai.DefaultAdmissionConfidence or above, is recorded as an automatic
 // decision the user is told of and can undo; a less certain answer is kept
 // as advice on the candidate, which waits in the journal for a person, as
-// it does when no model decides.
+// it does when no model decides. Its answer is advice only, whatever its
+// confidence, when the evidence is one party's word (its admission) or
+// includes a strong signal (its rejection).
 func (h *horizPlugin) decideOpenCandidate(ctx context.Context, sess et.Session, j *review.Journal,
 	orgEnt *dbt.Entity, org string, d lens.HorizontalDomain, ev *evaluation) {
 	pending := func(advice *review.ScopeAdvice) {
@@ -225,15 +242,18 @@ func (h *horizPlugin) decideOpenCandidate(ctx context.Context, sess et.Session, 
 		return
 	}
 
+	// a candidate with a strong signal waits for a person whatever a model
+	// makes of it: the model's rejection is advice too
+	_, strong := lens.HorizontalScore(d.SignalIDs, d.ContributedSignals)
 	req := &et.AdmissionRequest{Entity: ent, For: orgEnt, Via: h.name, Confidence: d.Confidence,
-		Evidence: signalEvidence(d.SignalIDs, et.StrengthSupporting), Source: h.source,
+		Evidence: domainEvidence(d), Source: h.source,
 		OneSided: lens.OneSidedEvidence(d.SignalIDs),
 		OnDecided: func(dec *et.AdmissionDecision) {
 			if dec.Outcome != et.Admitted {
 				// a model's answer goes with it, for the person and the
 				// horizontal classifier
 				advice := scopeAdvice(dec)
-				if advice != nil && advice.Decision == review.ScopeAdviceReject &&
+				if advice != nil && advice.Decision == review.ScopeAdviceReject && !strong &&
 					dec.Confidence >= ai.DefaultAdmissionConfidence {
 					sess.Log().Info("horizontal correlation rejected", "domain", d.Domain, "org", org,
 						"confidence", dec.Confidence, "reason", dec.Rationale, "decided_by", dec.DecidedBy,
@@ -345,10 +365,11 @@ func reviewApproval(e review.ScopeExpansion) et.AdmissionEvidence {
 		Detail: "approved in review by " + e.Reviewer}
 }
 
-// signalEvidence is the evidence a scored candidate carries: its signals, at
-// the strength its group gives them (an expansion's are strong, a candidate
-// left for review has only supporting ones). A signal in contributed, which
-// rests on assistants' contributions, is supporting either way.
+// signalEvidence is the evidence a scored netblock or autonomous system
+// carries: its signals, at the strength its group gives them (an
+// expansion's are strong, a candidate left for review has only supporting
+// ones). A signal in contributed, which rests on assistants' contributions,
+// is supporting either way. A domain's evidence is domainEvidence.
 func signalEvidence(ids []string, strength string, contributed ...string) []et.AdmissionEvidence {
 	ev := make([]et.AdmissionEvidence, 0, len(ids))
 	for _, id := range ids {

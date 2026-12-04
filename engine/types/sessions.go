@@ -70,6 +70,9 @@ type Session interface {
 
 type Association struct {
 	Submission *dbt.Entity
+	// Through is the asset with associative value that ties the submission
+	// to the scope: a registration record or a certificate.
+	Through    *dbt.Entity
 	BestMatch  *dbt.Entity
 	Evidence   []*dbt.Entity
 	Rationale  string

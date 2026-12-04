@@ -2047,7 +2047,7 @@
           "guards": [
             "Only typing mistakes under the same suffix count; the same label under another suffix is common among an organization's real domains and is not one.",
             "A signal asserted by the organization, an authority, a public source or both sides clears it: a defensive registration is usually tied to its owner by more than its own records.",
-            "A domain registered to the organization counts as its own and is not a candidate.",
+            "A domain taken as the organization's own, one in the run's scope or named with -d, is not a candidate. A registration that names the organization is the candidate's own word and clears nothing.",
             "The candidate is still examined: its registration and addresses are looked up, and nothing is sent to its hosts."
           ],
           "counter_indications": [
