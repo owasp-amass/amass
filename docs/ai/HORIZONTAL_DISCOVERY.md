@@ -202,6 +202,34 @@ evidence not one-sided, as does one signal from each side. This is the
 part of the audit's G5 that does not wait for the admission rule (G1):
 strong signals still admit by rule, whoever asserts them.
 
+## A name that imitates the organization's
+
+One related-domain signal counts against a candidate (`lookalike-name`,
+strength `negative`; `impersonationGuard`,
+`internal/lens/lookalike_guard.go`). It is added, after every other signal
+has named its candidates, to a candidate whose name is one typing mistake
+from one of the organization's registered domains under the same suffix
+(`lookalike.Rules.Typos`), when every signal it has is asserted by the
+candidate. Whoever registered such a domain chose its name and can copy
+the organization's pages and point records at it, so its own records,
+however strong the catalog rates them, do not show ownership.
+
+- `HorizontalScore` lowers the confidence by the signal's weight (half)
+  and never reports a set with a negative signal as strong, so
+  `HorizontalExpansion` leaves the candidate for review.
+- Its evidence is one-sided by construction, so neither model admits it
+  (above). The reason, "possible impersonation", is among the candidate's
+  signals in the lens output and in the review journal.
+- It is still examined, for what its registration and addresses show the
+  person who decides.
+- The same label under another suffix is not a typo, and a signal
+  asserted by the organization, an authority, a public source or both
+  sides clears the candidate.
+- A domain whose registration names the organization is the
+  organization's own in the lens, so the guard does not apply to it, also
+  when the examination is what stored that registration. Whether a
+  registrant's text deserves that much is the audit's G1.
+
 ## Examining a candidate left for review
 
 A candidate with supporting evidence only used to stay as it was found.

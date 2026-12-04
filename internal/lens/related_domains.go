@@ -411,6 +411,8 @@ func FindRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 
 	// last: it corroborates the candidates the signals above found
 	corroborateResolving(resolving, acc, add)
+	// and what counts against one, once all that speaks for it is known
+	impersonationGuard(acc, ownDomains, add)
 
 	report.Domains = make([]HorizontalDomain, 0, len(acc))
 	judge := newContributionJudge(ctx, g)

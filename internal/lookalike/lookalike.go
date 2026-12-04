@@ -91,8 +91,27 @@ func Split(domain string) (string, string, bool) {
 // Candidates returns the registered domains that look like domain: one
 // typing mistake away from its first label under the same suffix, and the
 // same label under the other suffixes in the rules, sorted and without the
-// domain itself. A label shorter than the rules' minimum has none.
+// domain itself, at most the rules' maximum. A label shorter than the
+// rules' minimum has none.
 func (r Rules) Candidates(domain string) []string {
+	out := r.lookalikes(domain, true)
+	if len(out) > r.MaxCandidates {
+		out = out[:r.MaxCandidates]
+	}
+	return out
+}
+
+// Typos returns every registered domain one typing mistake away from
+// domain's first label under the same suffix, sorted and without the
+// domain itself. The same label under another suffix is not a typo: real
+// sibling domains are often that.
+func (r Rules) Typos(domain string) []string {
+	return r.lookalikes(domain, false)
+}
+
+// lookalikes computes the typos of a domain and, with suffixes, the same
+// label under the rules' other suffixes.
+func (r Rules) lookalikes(domain string, suffixes bool) []string {
 	label, suffix, ok := Split(domain)
 	if !ok || len([]rune(label)) < r.MinLabelLength || strings.HasPrefix(label, "xn--") {
 		return nil
@@ -135,8 +154,10 @@ func (r Rules) Candidates(domain string) []string {
 			add(string(keys[:i])+string(k)+string(keys[i:]), suffix)
 		}
 	}
-	for _, tld := range r.TLDs {
-		add(label, tld)
+	if suffixes {
+		for _, tld := range r.TLDs {
+			add(label, tld)
+		}
 	}
 
 	out := make([]string, 0, len(set))
@@ -145,10 +166,6 @@ func (r Rules) Candidates(domain string) []string {
 	}
 
 	sort.Strings(out)
-	if len(out) > r.MaxCandidates {
-		out = out[:r.MaxCandidates]
-	}
-
 	return out
 }
 

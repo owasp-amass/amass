@@ -9,6 +9,7 @@ Horizontal correlation associates more registered (apex) domains with a target o
 - The `related-domains` lens surfaces a candidate apex domain for every signal that supports it, recording the strongest signal's confidence (its weight times 100) and the evidence; it never changes scope itself.
 - During enumeration the scope-expansion decision scores a candidate over its strong signals, with provider- and proxy-owned shared values excluded and a name match never sufficient on its own, and is reevaluated as new evidence arrives. The classifier reads the same catalog.
 - A **strong** signal is direct ownership evidence (a shared registrant or certificate-subject organization, an official website); a **supporting** signal (a shared name server) corroborates but can be shared infrastructure.
+- A **negative** signal counts against a candidate: it lowers the confidence by its weight, and a candidate that has one is never added by a rule or a model. It waits for a person.
 
 | Signal | Strength | Kind | Weight | Asserted by |
 | --- | --- | --- | --- | --- |
@@ -45,6 +46,7 @@ Horizontal correlation associates more registered (apex) domains with a target o
 | [Named in the reverse DNS of the organization's network](#reverse-dns-own-network) | supporting | dns | 0.50 | subject |
 | [Host inside the organization's network, confirmed both ways](#host-in-own-network) | strong | dns | 0.80 | mutual |
 | [Resolves into the organization's network](#resolves-into-own-network) | supporting | dns | 0.30 | candidate |
+| [Name one typing mistake from the organization's domain](#lookalike-name) | negative | name | 0.50 | candidate |
 | [Primary server of the organization's zone](#soa-primary-server) | supporting | dns | 0.45 | subject |
 | [Linked from the organization's verified platform profile](#profile-website) | supporting | declaration | 0.40 | subject |
 | [Named by the organization's code-host organization](#code-host-website) | supporting | declaration | 0.50 | subject |
@@ -833,6 +835,29 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 - Anyone can point a name they control at an address of the organization.
 
 **Hub limit:** 10, fixed.
+
+<a id="lookalike-name"></a>
+## Name one typing mistake from the organization's domain
+
+`lookalike-name`: negative name signal, weight 0.50 (confidence 50).
+
+**Finds:** A candidate domain whose name is one typing mistake away from one of the organization's registered domains, under the same suffix, when every other signal for it is asserted by the candidate alone: its pages, its DNS, its mail records.
+
+**Why it counts:** A domain that imitates the organization's name and that only its own records tie to the organization is more likely an impersonation than a sibling: whoever registered it chose the name, and can copy the organization's pages and point records at it. It counts against the candidate: the confidence is halved and no rule or model admits the domain, which waits for a person and is listed as a possible impersonation.
+
+**Asserted by:** `candidate`. Whoever registered the candidate chose its name.
+
+**Guards:**
+
+- Only typing mistakes under the same suffix count; the same label under another suffix is common among an organization's real domains and is not one.
+- A signal asserted by the organization, an authority, a public source or both sides clears it: a defensive registration is usually tied to its owner by more than its own records.
+- A domain registered to the organization counts as its own and is not a candidate.
+- The candidate is still examined: its registration and addresses are looked up, and nothing is sent to its hosts.
+
+**Can still mislead when:**
+
+- A defensive registration of a typo that only the candidate's own records tie to the organization so far.
+- Two unrelated organizations with names one letter apart.
 
 <a id="soa-primary-server"></a>
 ## Primary server of the organization's zone

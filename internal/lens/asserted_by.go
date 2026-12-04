@@ -61,19 +61,17 @@ func validAssertedBy(s OwnershipSignal) error {
 // Signals the catalog does not know are passed over; with no known signal
 // nobody vouches, which is one-sided too.
 func OneSidedEvidence(ids []string) bool {
-	var by string
+	return assertedOnlyBy(ids, AssertedByCandidate) || assertedOnlyBy(ids, AssertedBySubject)
+}
+
+// assertedOnlyBy reports whether every related-domain signal among ids that
+// the catalog knows is asserted by by. With no known signal nobody else
+// vouches, so it is.
+func assertedOnlyBy(ids []string, by string) bool {
 	for _, id := range ids {
-		s, ok := LookupHorizontalSignal(id)
-		if !ok {
-			continue
-		}
-		if s.AssertedBy != AssertedByCandidate && s.AssertedBy != AssertedBySubject {
+		if s, ok := LookupHorizontalSignal(id); ok && s.AssertedBy != by {
 			return false
 		}
-		if by != "" && by != s.AssertedBy {
-			return false
-		}
-		by = s.AssertedBy
 	}
 	return true
 }

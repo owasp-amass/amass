@@ -102,6 +102,10 @@ const (
 	// name, or a host under it, has an address record into a netblock
 	// registered to the organization. It corroborates and proposes nothing.
 	SigResolvesIntoOwnNetwork = "resolves-into-own-network"
+	// SigLookalikeName counts against a candidate whose name is one typing
+	// mistake from one of the organization's domains and that only its own
+	// records tie to the organization: a possible impersonation.
+	SigLookalikeName = "lookalike-name"
 )
 
 // Horizontal signal matchers: how each signal is found in the graph.
@@ -140,6 +144,7 @@ const (
 	matchHorHostInNetwork = "forward_confirmed_reverse_dns"
 	matchHorSOAPrimary    = "soa_primary_server"
 	matchHorResolvesInto  = "address_into_own_network"
+	matchHorLookalike     = "lookalike_name"
 )
 
 var horizontalMatchers = map[string]bool{matchHorRegistrantOrg: true, matchHorCertOrg: true,
@@ -152,7 +157,7 @@ var horizontalMatchers = map[string]bool{matchHorRegistrantOrg: true, matchHorCe
 	matchHorSigningCert: true, matchHorCodeHostSite: true, matchHorProfileSite: true, matchHorSharedApp: true,
 	matchHorAppPublisher: true, matchHorVendorApp: true, matchHorSharedSignIn: true,
 	matchHorReverseDNS: true, matchHorHostInNetwork: true, matchHorSOAPrimary: true,
-	matchHorResolvesInto: true}
+	matchHorResolvesInto: true, matchHorLookalike: true}
 
 var loadHorizontalCatalog = sync.OnceValues(func() (signalCatalog, error) {
 	c, err := signalView(UseRelatedDomain)
@@ -174,8 +179,10 @@ func validateHorizontalSignals(signals []OwnershipSignal) error {
 			return fmt.Errorf("signal %q: missing or repeated id", s.ID)
 		case s.Title == "" || s.Kind == "" || s.Finds == "" || s.Rationale == "":
 			return fmt.Errorf("signal %s: title, kind, finds and rationale are required", s.ID)
-		case s.Strength != StrengthStrong && s.Strength != StrengthSupporting:
-			return fmt.Errorf("signal %s: strength must be strong or supporting", s.ID)
+		case s.Strength != StrengthStrong && s.Strength != StrengthSupporting && s.Strength != StrengthNegative:
+			return fmt.Errorf("signal %s: strength must be strong, supporting or negative", s.ID)
+		case (s.Strength == StrengthNegative) != (s.Matcher == matchHorLookalike):
+			return fmt.Errorf("signal %s: only the %s matcher is negative", s.ID, matchHorLookalike)
 		case s.Weight <= 0 || s.Weight > signalCatalogMaxWeight:
 			return fmt.Errorf("signal %s: weight must be in (0, 1]", s.ID)
 		case !horizontalMatchers[s.Matcher]:
@@ -254,7 +261,10 @@ func HorizontalConfidence(id string) int {
 // as needing review rather than an automatic widen, so a lone weak signal (a
 // shared name server by itself) never grows scope on its own (principle 8 and
 // the horizontal-domain-correlation decided design). A strong signal in
-// contributed, which rests on contributions, counts as supporting.
+// contributed, which rests on contributions, counts as supporting. A
+// negative signal counts against the candidate: each lowers the confidence
+// by its weight, and with one the set is never strong, whatever else is in
+// it.
 func HorizontalScore(ids, contributed []string) (confidence int, strong bool) {
 	return signalScore(ids, contributed, LookupHorizontalSignal)
 }
@@ -266,7 +276,7 @@ func HorizontalScore(ids, contributed []string) (confidence int, strong bool) {
 func signalScore(ids, contributed []string, lookup func(string) (OwnershipSignal, bool)) (confidence int,
 	strong bool) {
 	seen := map[string]bool{}
-	missed := 1.0
+	missed, kept, negative := 1.0, 1.0, false
 	for _, id := range ids {
 		if seen[id] {
 			continue
@@ -276,6 +286,11 @@ func signalScore(ids, contributed []string, lookup func(string) (OwnershipSignal
 			continue
 		}
 		seen[id] = true
+		if s.Strength == StrengthNegative {
+			negative = true
+			kept *= 1 - s.Weight
+			continue
+		}
 		if s.Strength == StrengthStrong && !slices.Contains(contributed, id) {
 			strong = true
 		}
@@ -285,7 +300,7 @@ func signalScore(ids, contributed []string, lookup func(string) (OwnershipSignal
 		return 0, false
 	}
 
-	return int(math.Round((1 - missed) * 100)), strong
+	return int(math.Round((1 - missed) * kept * 100)), strong && !negative
 }
 
 // HorizontalSignalsMarkdown renders the horizontal catalog as the user
@@ -313,7 +328,9 @@ func HorizontalSignalsMarkdown() string {
 		"reevaluated as new evidence arrives. The classifier reads the same catalog.\n")
 	b.WriteString("- A **strong** signal is direct ownership evidence (a shared registrant or certificate-subject " +
 		"organization, an official website); a **supporting** signal (a shared name server) corroborates but can be " +
-		"shared infrastructure.\n\n")
+		"shared infrastructure.\n")
+	b.WriteString("- A **negative** signal counts against a candidate: it lowers the confidence by its weight, and a " +
+		"candidate that has one is never added by a rule or a model. It waits for a person.\n\n")
 	b.WriteString("| Signal | Strength | Kind | Weight | Asserted by |\n| --- | --- | --- | --- | --- |\n")
 	for _, s := range c.Signals {
 		fmt.Fprintf(&b, "| [%s](#%s) | %s | %s | %.2f | %s |\n", s.Title, s.ID, s.Strength, s.Kind, s.Weight,
