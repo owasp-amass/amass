@@ -7,6 +7,8 @@ package support
 import (
 	"context"
 	"log/slog"
+	"net/netip"
+	"slices"
 	"time"
 
 	et "github.com/owasp-amass/amass/v5/engine/types"
@@ -14,20 +16,34 @@ import (
 )
 
 // A sweep around a host in a netblock the scope holds is a request to that
-// netblock's budget. A request made while the budget is empty used to be
-// dropped: the host's neighborhood was never swept, however many refunds
-// came afterwards. The refunds come only as the addresses of earlier sweeps
-// are looked into, and the requests come as fast as addresses are handled,
-// so the faster the session, the more requests met an empty budget. A
-// request the budget cannot serve now waits instead, and is served, oldest
-// first, when refunds arrive (serveWaiting, from the budget's watcher).
+// netblock's budget, and the budget is spent on addresses, one for each
+// address the netblock's sweeps had not reached yet: the sweeps around
+// neighboring hosts overlap, and an address already swept costs nothing and
+// is passed over. A sweep walks outward from its host, so the nearest
+// addresses are swept first.
+//
+// A request made while the budget is empty used to be dropped: the host's
+// neighborhood was never swept, however many refunds came afterwards. The
+// refunds come only as the addresses of earlier sweeps are looked into, and
+// the requests come as fast as addresses are handled, so the faster the
+// session, the more requests met an empty budget. A request the budget
+// cannot cover now waits instead. The budget's watcher serves the waiting
+// requests in turns, oldest first, as refunds arrive (serveWaiting): each
+// sweeps up to sweepTurn new addresses and then goes behind the others
+// until its neighborhood is covered, so every host has its nearest
+// neighbors swept before any has all of them.
 
-// maxSweepWaiting bounds the requests one netblock keeps waiting; a request
-// that comes when it is full is dropped and counted.
-const maxSweepWaiting = 1024
+const (
+	// maxSweepWaiting bounds the requests one netblock keeps waiting; a
+	// request that comes when it is full is dropped and counted.
+	maxSweepWaiting = 1024
+	// sweepTurn is how many new addresses a waiting request sweeps before
+	// it goes behind the others: what one hit refunds.
+	sweepTurn = sweepRefundPerHit
+)
 
-// sweepRequest is a sweep of size addresses around addr, asked for by the
-// handler of e, with what it passes to each address swept.
+// sweepRequest is a sweep of the size addresses around addr, asked for by
+// the handler of e, with what it passes to each address swept.
 type sweepRequest struct {
 	e        *et.Event
 	addr     *oamnet.IPAddress
@@ -36,74 +52,173 @@ type sweepRequest struct {
 	callback SweepCallback
 }
 
-// sweepCounts counts a netblock's sweep requests: asked, served when they
-// were made, kept waiting, served after waiting, and dropped because too
-// many waited; hits are the swept addresses that earned a refund.
+// sweepCounts counts a netblock's sweep requests: asked, covered when they
+// were made, kept waiting, covered after waiting, and dropped because too
+// many waited or the netblock was swept to its limit; hits are the swept
+// addresses that earned a refund, and passed the addresses sweeps passed
+// over, at no cost, because an earlier sweep had reached them.
 type sweepCounts struct {
-	asked, atOnce, waited, late, dropped, hits int
+	asked, atOnce, waited, late, dropped, hits, passed int
 }
 
-// request serves a sweep request from the netblock's budget when it can be
-// served now, and keeps it waiting otherwise, behind those already waiting:
-// the budget is spent in the order the requests were made. It returns how
-// many addresses the request may sweep now.
-func (b *SweepBudget) request(cidr string, r sweepRequest) int {
+// The answers of claim.
+const (
+	// claimNew: the address is this sweep's, and was paid for
+	claimNew = iota
+	// claimHad: an earlier sweep reached the address
+	claimHad
+	// claimNone: the address is new and there is nothing to pay with
+	claimNone
+)
+
+// request makes a sweep request: at once when nothing waits and the budget
+// covers it, otherwise it waits, behind the requests already waiting, for
+// what the budget did not cover.
+func (b *SweepBudget) request(cidr string, r *sweepRequest) {
+	b.mu.Lock()
+	e, ok := b.nb[cidr]
+	if !ok {
+		b.mu.Unlock()
+		return
+	}
+	e.counts.asked++
+	if len(e.waiting) > 0 {
+		e.wait(r)
+		b.mu.Unlock()
+		return
+	}
+	b.mu.Unlock()
+
+	// nothing waits, so the request takes no turns: all the budget has
+	_, covered := b.sweep(cidr, r, sweepNetblockMax)
+
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if covered {
+		e.counts.atOnce++
+	} else {
+		e.wait(r)
+	}
+}
+
+// wait puts a request behind those waiting. A neighborhood waits once: a
+// request around an address that already waits only widens the one waiting.
+// The caller holds the budget's lock.
+func (e *nbBudget) wait(r *sweepRequest) {
+	center := r.addr.Address.String()
+	switch q := e.queued[center]; {
+	case q != nil:
+		q.size = max(q.size, r.size)
+	case len(e.waiting) >= maxSweepWaiting:
+		e.counts.dropped++
+	default:
+		e.queued[center] = r
+		e.waiting = append(e.waiting, r)
+		e.counts.waited++
+	}
+}
+
+// claim settles one address of a sweep: an address an earlier sweep of the
+// netblock reached is passed over, and a new one is paid for from the
+// budget, when pay allows and the budget has it, and recorded for the
+// refunds.
+func (b *SweepBudget) claim(cidr, addr string, pay bool) int {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 
 	e, ok := b.nb[cidr]
 	if !ok {
-		return 0
+		return claimNone
 	}
-	e.counts.asked++
-
-	if len(e.waiting) == 0 {
-		if grant := e.spend(r.size); grant > 0 {
-			e.counts.atOnce++
-			return grant
-		}
+	if _, pending := e.pending[addr]; pending || e.done[addr] || e.gone[addr] {
+		e.counts.passed++
+		return claimHad
 	}
-
-	center := r.addr.Address.String()
-	switch {
-	case e.queued[center]:
-		// the same neighborhood is waiting already
-	case len(e.waiting) >= maxSweepWaiting:
-		e.counts.dropped++
-	default:
-		e.queued[center] = true
-		e.waiting = append(e.waiting, r)
-		e.counts.waited++
+	if !pay || e.spend(1) == 0 {
+		return claimNone
 	}
-	return 0
+	e.pending[addr] = time.Now()
+	return claimNew
 }
 
-// nextWaiting takes the netblock's oldest waiting request when the budget
-// grants it something, and returns it with how many addresses it may sweep.
-// A netblock swept to its limit drops what waits: it can never be served.
-func (b *SweepBudget) nextWaiting(cidr string) (sweepRequest, int) {
+// sweep sweeps the addresses of a request that no earlier sweep reached,
+// nearest the host first, at most most of them and as far as the budget
+// goes. It returns how many it swept and whether the request is covered:
+// no address of its neighborhood is left to sweep.
+func (b *SweepBudget) sweep(cidr string, r *sweepRequest, most int) (int, bool) {
+	swept := 0
+	for _, a := range nearestFirst(sweepWindow(r.addr, r.size), r.addr.Address) {
+		switch b.claim(cidr, a.Address.String(), swept < most) {
+		case claimNone:
+			return swept, false
+		case claimNew:
+			swept++
+			r.callback(r.e, a, r.src)
+		}
+	}
+	return swept, true
+}
+
+// nearestFirst returns the addresses of a sweep's window, which are in
+// order, with center first and the others by their distance from it.
+func nearestFirst(window []*oamnet.IPAddress, center netip.Addr) []*oamnet.IPAddress {
+	i := slices.IndexFunc(window, func(a *oamnet.IPAddress) bool { return a.Address == center })
+	if i < 0 {
+		return window
+	}
+
+	out := make([]*oamnet.IPAddress, 0, len(window))
+	out = append(out, window[i])
+	for d := 1; i-d >= 0 || i+d < len(window); d++ {
+		if i+d < len(window) {
+			out = append(out, window[i+d])
+		}
+		if i-d >= 0 {
+			out = append(out, window[i-d])
+		}
+	}
+	return out
+}
+
+// head returns the netblock's oldest waiting request when the budget has
+// something for it. A netblock swept to its limit drops what waits: it can
+// never be served.
+func (b *SweepBudget) head(cidr string) *sweepRequest {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 
 	e, ok := b.nb[cidr]
 	if !ok || len(e.waiting) == 0 {
-		return sweepRequest{}, 0
+		return nil
 	}
 	if e.granted >= sweepNetblockMax {
 		e.counts.dropped += len(e.waiting)
-		e.waiting, e.queued = nil, map[string]bool{}
-		return sweepRequest{}, 0
+		e.waiting, e.queued = nil, map[string]*sweepRequest{}
+		return nil
 	}
+	if e.remaining <= 0 {
+		return nil
+	}
+	return e.waiting[0]
+}
 
-	r := e.waiting[0]
-	grant := e.spend(r.size)
-	if grant <= 0 {
-		return sweepRequest{}, 0
+// turnOver ends a waiting request's turn: one that is covered leaves, and
+// any other goes behind the requests waiting.
+func (b *SweepBudget) turnOver(cidr string, r *sweepRequest, covered bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	e, ok := b.nb[cidr]
+	if !ok {
+		return
 	}
-	e.waiting = e.waiting[1:]
-	delete(e.queued, r.addr.Address.String())
-	e.counts.late++
-	return r, grant
+	e.waiting = slices.DeleteFunc(e.waiting, func(w *sweepRequest) bool { return w == r })
+	if covered {
+		delete(e.queued, r.addr.Address.String())
+		e.counts.late++
+		return
+	}
+	e.waiting = append(e.waiting, r)
 }
 
 // waitingNetblocks returns the netblocks that have requests waiting.
@@ -121,10 +236,11 @@ func (b *SweepBudget) waitingNetblocks() []string {
 }
 
 // serveWaiting counts the hits of each netblock that has requests waiting
-// (recheck) and serves the requests its budget now grants, oldest first. It
-// reports whether it swept anything. With now set, the hits are counted
-// whenever they were last counted: the session's other work is done, so
-// nothing else will ask, and this is the last chance to use a refund.
+// (recheck) and gives the requests their turns, oldest first, while the
+// budget has something. It reports whether it swept anything. With now set,
+// the hits are counted whenever they were last counted: the session's other
+// work is done, so nothing else will ask, and this is the last chance to
+// use a refund.
 func (b *SweepBudget) serveWaiting(now bool) bool {
 	sess := b.sess
 	if sess == nil {
@@ -146,32 +262,22 @@ func (b *SweepBudget) serveWaiting(now bool) bool {
 		cancel()
 
 		for !sess.Done() {
-			r, granted := b.nextWaiting(cidr)
-			if granted <= 0 {
+			r := b.head(cidr)
+			if r == nil {
 				break
 			}
-			b.sweep(cidr, r, granted)
-			served = true
+			swept, covered := b.sweep(cidr, r, sweepTurn)
+			b.turnOver(cidr, r, covered)
+			served = served || swept > 0
 		}
 	}
 	return served
 }
 
-// sweep sweeps the granted addresses of a request, recording each for the
-// refunds; an address removed as dead was evaluated once already.
-func (b *SweepBudget) sweep(cidr string, r sweepRequest, granted int) {
-	IPAddressSweep(r.e, r.addr, r.src, granted, func(ev *et.Event, a *oamnet.IPAddress, s *et.Source) {
-		if b.removed(cidr, a.Address.String()) {
-			return
-		}
-		b.RecordSwept(cidr, a.Address.String())
-		r.callback(ev, a, s)
-	})
-}
-
 // logRequests writes one line for each netblock the session swept: its
-// requests, how they were served, the addresses swept and the refunds
-// earned. Requests left waiting had no budget to the end.
+// requests and how they were served, the addresses swept and those passed
+// over as already swept, and the refunds earned. Requests left waiting had
+// no budget to the end.
 func (b *SweepBudget) logRequests() {
 	if b.sess == nil {
 		return
@@ -182,8 +288,8 @@ func (b *SweepBudget) logRequests() {
 	for cidr, e := range b.nb {
 		c := e.counts
 		b.sess.Log().Info("neighborhood sweeps", "netblock", cidr, "requests", c.asked,
-			"served_at_once", c.atOnce, "waited", c.waited, "served_after_waiting", c.late,
-			"left_waiting", len(e.waiting), "dropped", c.dropped, "addresses", e.granted, "refunds", c.hits,
-			slog.Group("plugin", "name", "Sweep-Budget"))
+			"covered_at_once", c.atOnce, "waited", c.waited, "covered_after_waiting", c.late,
+			"left_waiting", len(e.waiting), "dropped", c.dropped, "addresses", e.granted,
+			"already_swept", c.passed, "refunds", c.hits, slog.Group("plugin", "name", "Sweep-Budget"))
 	}
 }

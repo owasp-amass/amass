@@ -231,7 +231,17 @@ func AddNetblock(session et.Session, cidr string, asn int, src *et.Source) error
 	})
 }
 
+// IPAddressSweep passes each address of the neighborhood of addr to
+// callback: the size addresses around it (sweepWindow).
 func IPAddressSweep(e *et.Event, addr *oamnet.IPAddress, src *et.Source, size int, callback SweepCallback) {
+	for _, a := range sweepWindow(addr, size) {
+		callback(e, a, src)
+	}
+}
+
+// sweepWindow returns the size addresses around addr, in order: half of
+// them on each side, as far as its /18 (IPv4) or /64 (IPv6) reaches.
+func sweepWindow(addr *oamnet.IPAddress, size int) []*oamnet.IPAddress {
 	var mask net.IPMask
 	addrstr := addr.Address.String()
 	ip := net.ParseIP(addrstr)
@@ -247,16 +257,18 @@ func IPAddressSweep(e *et.Event, addr *oamnet.IPAddress, src *et.Source, size in
 		Mask: mask,
 	}
 
+	var window []*oamnet.IPAddress
 	for _, ip := range amassnet.CIDRSubset(cidr, addrstr, size) {
-		a := oamnet.IPAddress{
+		a := &oamnet.IPAddress{
 			Type:    "IPv4",
 			Address: netip.MustParseAddr(ip.String()),
 		}
 		if a.Address.Is6() {
 			a.Type = "IPv6"
 		}
-		callback(e, &a, src)
+		window = append(window, a)
 	}
+	return window
 }
 
 type FQDNMeta struct {

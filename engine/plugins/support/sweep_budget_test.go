@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/netip"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -252,9 +253,10 @@ func TestBudgetedSweep(t *testing.T) {
 	}
 }
 
-// A sweep the budget cannot serve waits, once for a neighborhood and behind
-// the ones already waiting, and is made when refunds arrive, oldest first.
-// What became of the requests is logged with the netblock.
+// The budget is spent only on addresses no earlier sweep reached, nearest
+// the host first. A request the budget does not cover waits, once for a
+// neighborhood, and the waiting requests take turns of one refund's worth,
+// oldest first, as refunds arrive. What became of them is logged.
 func TestSweepRequestsWaitForTheBudget(t *testing.T) {
 	sess := plugintest.NewSession(t)
 	var out bytes.Buffer
@@ -263,53 +265,74 @@ func TestSweepRequestsWaitForTheBudget(t *testing.T) {
 	sess.Scope().AddCIDR(cidr)
 	b := SweepBudgetFor(sess)
 
-	swept := map[string]int{}
+	swept := map[string][]string{}
 	ask := func(addr string, size int) {
 		e := &et.Event{Session: sess}
 		ip := &oamnet.IPAddress{Address: netip.MustParseAddr(addr), Type: "IPv4"}
-		BudgetedSweep(e, ip, &et.Source{Name: "test"}, size,
-			func(*et.Event, *oamnet.IPAddress, *et.Source) { swept[addr]++ })
+		BudgetedSweep(e, ip, &et.Source{Name: "test"}, size, func(_ *et.Event, a *oamnet.IPAddress, _ *et.Source) {
+			swept[addr] = append(swept[addr], a.Address.String())
+		})
 	}
 	refund := func(n int) {
 		b.mu.Lock()
 		b.nb[cidr].remaining += n
 		b.mu.Unlock()
 	}
+	const wide, near = "198.51.100.100", "198.51.100.110"
 
-	// The seed is spent by the first request; the next two wait, the
-	// second of them once.
-	ask("198.51.100.10", SweepSeedWindow)
-	ask("198.51.100.100", 100)
-	ask("198.51.100.200", 20)
-	ask("198.51.100.200", 20)
-	if swept["198.51.100.100"] != 0 || swept["198.51.100.200"] != 0 || len(b.nb[cidr].waiting) != 2 {
-		t.Fatalf("with the budget spent: swept %v, %d waiting, want two neighborhoods waiting", swept,
-			len(b.nb[cidr].waiting))
+	// The seed covers the nearest addresses of the first request, the
+	// host itself first, and the rest of it waits.
+	ask(wide, 250)
+	if got := swept[wide]; len(got) != SweepSeedWindow || got[0] != wide ||
+		!slices.Contains(got, "198.51.100.132") || slices.Contains(got, "198.51.100.133") {
+		t.Fatalf("the seed swept %d addresses, first %v, want the %d nearest the host", len(got), got[:1],
+			SweepSeedWindow)
+	}
+
+	// A request made while another waits goes behind it, and a second one
+	// for the same neighborhood only widens the first.
+	ask(near, 20)
+	ask(near, 40)
+	if len(swept[near]) != 0 || len(b.nb[cidr].waiting) != 2 || b.nb[cidr].queued[near].size != 40 {
+		t.Fatalf("swept %d addresses near %s with %d requests waiting, want none and 2, the second 40 wide",
+			len(swept[near]), near, len(b.nb[cidr].waiting))
 	}
 	if b.serveWaiting(false) {
-		t.Error("a waiting request was served without a refund")
+		t.Error("a waiting request swept without a refund")
 	}
 
-	// A refund goes to the oldest request, and a request made meanwhile
-	// waits behind the others though the budget could serve it.
-	refund(sweepRefundPerHit)
-	ask("198.51.100.150", 10)
-	if swept["198.51.100.150"] != 0 {
-		t.Error("a new request was served ahead of the ones waiting")
+	// With 100 to spend the oldest request takes a turn of 64 and goes
+	// behind the other, whose neighborhood the first has swept already:
+	// it is covered at no cost, and the first takes the 36 left.
+	refund(100)
+	if !b.serveWaiting(false) {
+		t.Fatal("a refund swept nothing")
 	}
-	if !b.serveWaiting(false) || swept["198.51.100.100"] == 0 || swept["198.51.100.200"] != 0 {
-		t.Errorf("after one refund: swept %v, want only the oldest waiting request served", swept)
+	if len(swept[wide]) != SweepSeedWindow+100 || len(swept[near]) != 0 || len(b.nb[cidr].waiting) != 1 {
+		t.Errorf("after a refund of 100: %d addresses swept for the first request, %d for the second, %d waiting",
+			len(swept[wide]), len(swept[near]), len(b.nb[cidr].waiting))
 	}
 
-	refund(sweepRefundPerHit)
+	// The first request is covered once the budget reaches all 251
+	// addresses of its neighborhood, each swept once.
+	refund(1000)
 	b.serveWaiting(false)
-	if swept["198.51.100.200"] == 0 || swept["198.51.100.150"] == 0 || len(b.nb[cidr].waiting) != 0 {
-		t.Errorf("after another refund: swept %v, %d waiting, want the rest served", swept, len(b.nb[cidr].waiting))
+	once := map[string]bool{}
+	for _, a := range swept[wide] {
+		once[a] = true
+	}
+	if len(swept[wide]) != 251 || len(once) != 251 || len(b.nb[cidr].waiting) != 0 {
+		t.Errorf("%d addresses swept for the first request, %d of them different, %d waiting, want 251, 251, 0",
+			len(swept[wide]), len(once), len(b.nb[cidr].waiting))
+	}
+	if left := b.nb[cidr].remaining; left != 1100+SweepSeedWindow-251 {
+		t.Errorf("%d of the budget is left, want only the 251 new addresses charged", left)
 	}
 
 	b.logRequests()
-	for _, want := range []string{`"msg":"neighborhood sweeps"`, `"netblock":"198.51.100.0/24"`, `"requests":5`,
-		`"served_at_once":1`, `"waited":3`, `"served_after_waiting":3`, `"left_waiting":0`} {
+	for _, want := range []string{`"msg":"neighborhood sweeps"`, `"netblock":"198.51.100.0/24"`, `"requests":3`,
+		`"covered_at_once":0`, `"waited":2`, `"covered_after_waiting":2`, `"left_waiting":0`, `"addresses":251`,
+		`"already_swept":`} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("the log lacks %s: %s", want, out.String())
 		}
