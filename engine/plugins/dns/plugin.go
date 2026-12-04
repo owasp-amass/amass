@@ -25,6 +25,7 @@ type dnsPlugin struct {
 	log             *slog.Logger
 	apex            *dnsApex
 	cname           *dnsCNAME
+	candidate       *dnsCandidate
 	ip              *dnsIP
 	reverse         *dnsReverse
 	subs            *dnsSubs
@@ -83,6 +84,23 @@ func (d *dnsPlugin) Start(r et.Registry) error {
 		EventType:    oam.FQDN,
 		Examines:     true,
 		Callback:     d.ip.check,
+	}); err != nil {
+		return err
+	}
+
+	// the zone of a candidate the expansion is examining: resolver lookups,
+	// and a question to the organization's own name servers
+	d.candidate = newCandidate(d)
+	if err := r.RegisterHandler(&et.Handler{
+		Plugin:       d,
+		Name:         d.candidate.name,
+		Position:     6,
+		Exclusive:    true,
+		MaxInstances: support.MidHandlerInstances,
+		Transforms:   []string{string(oam.FQDN)},
+		EventType:    oam.FQDN,
+		Examines:     true,
+		Callback:     d.candidate.check,
 	}); err != nil {
 		return err
 	}

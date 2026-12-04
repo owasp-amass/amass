@@ -417,6 +417,63 @@ Limits:
   a lone name as it decides an individual's, and links the contact to its
   record either way.
 
+### What the organization's side confirms
+
+Two of the candidate's own records can be confirmed by the organization's
+side while the candidate is examined. Each confirmation is a strong signal
+asserted by both (`mutual`, weight 0.85), so it admits the candidate
+alone.
+
+The DNS plugin's candidate handler (`dns/candidate.go`, `DNS-Candidate`,
+position 6, `Examines`) runs only on the registered domain of a candidate
+whose standing is examined. The handler that reads a zone in scope
+(`dnsSubs`) also tries zone transfers and service names, and never runs on
+a candidate. This one asks, through the session's resolvers:
+
+- the zone's SOA record (`querySOA`: the primary server and the
+  administrator's mailbox);
+- its NS records, stored as the zone's `dns_record` relations;
+- `_dmarc.<domain>`, stored with the domains its reports go to
+  (`storeDMARCEdges`).
+
+Then, for each of those name servers that is in scope, it asks the server
+itself (`answersWithAuthority`: TCP port 53, no recursion, through the
+active route and the probe gate) for the zone's SOA record. An answer with
+the record and the authoritative flag is kept on the candidate's name as
+`zone_answered_by` (`graph.ZoneAnsweredByProp`), and the log says
+`name server asked about a candidate zone` with `authoritative`. Jeff's
+decision of 2026-12-03: the question is asked in passive runs too, and the
+user docs and the MCP plan's effects say so. It is the one packet a
+passive run sends to a host of the target's.
+
+`storeDMARCEdges` asks, for a sender outside the scope whose reports go
+to a domain in scope, whether the receiver accepts them
+(`confirmDMARCReports`, `dns/dmarc_accept.go`; RFC 7489 section 7.1): a
+TXT record beginning `v=DMARC1` at `<sender>._report._dmarc.<receiver>`.
+A made-up sender is asked for too; an answer for it is a wildcard, which
+confirms nobody. An acceptance is stored as the receiver's record and, on
+the candidate's name, as `dmarc_reports_accepted_by`
+(`graph.DMARCAcceptedByProp`).
+
+The lens (`confirmations`, `internal/lens/confirmations.go`) looks each
+candidate's name up (`graph.AssetResolver`), reads the two properties, and
+adds `zone-on-own-name-server` or `dmarc-reports-accepted` when the server
+or the receiver is inside the organization's own domains and the
+candidate's own record is there to witness it: its NS record to that
+server, its `dmarc_reports_to` relation to that domain. A property alone
+confirms nothing, since a property carries no source. The confirmations
+propose no domain, and run before the impersonation guard, which they
+clear.
+
+When the handler is done it says so (`support.CandidateEvidenceStored`),
+and Horizontals, which listens (`support.OnCandidateEvidence`,
+`scoreCandidate`), scores the organization the candidate is examined for:
+at once when the gap since that organization's last run has passed, and
+otherwise when it has. A confirmation therefore admits the candidate
+within the gap (two minutes), not at the next scheduled run. The
+registration record's arrival goes through the same function
+(`scoreExamined`).
+
 ## Privacy services
 
 A registration privacy or proxy service is the registrant of record for

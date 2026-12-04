@@ -61,8 +61,9 @@ type horizPlugin struct {
 	// for (examinedFor), by session and domain
 	examined map[string]*dbt.Entity
 	// unlisten ends the plugin's hearing of what collectors store about
-	// organizations (support.OnOrgEvidence)
-	unlisten func()
+	// organizations (support.OnOrgEvidence), and unlistenCandidates of what
+	// an examination stores about a candidate (support.OnCandidateEvidence)
+	unlisten, unlistenCandidates func()
 }
 
 // scorerEntry is a loaded horizontal model and when it was loaded.
@@ -226,16 +227,20 @@ func (h *horizPlugin) Start(r et.Registry) error {
 		return err
 	}
 
-	// a collector that stored something about an organization says so
+	// a collector that stored something about an organization says so, and
+	// so does a handler that examined a candidate
 	h.unlisten = support.OnOrgEvidence(h.evidenceStored)
+	h.unlistenCandidates = support.OnCandidateEvidence(h.scoreCandidate)
 
 	h.log.Info("Plugin started")
 	return nil
 }
 
 func (h *horizPlugin) Stop() {
-	if h.unlisten != nil {
-		h.unlisten()
+	for _, unlisten := range []func(){h.unlisten, h.unlistenCandidates} {
+		if unlisten != nil {
+			unlisten()
+		}
 	}
 	h.log.Info("Plugin stopped")
 }

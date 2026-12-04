@@ -71,16 +71,28 @@ func (h *horizPlugin) examinedFor(sess et.Session, domain string, orgEnt *dbt.En
 // name servers) is stored. Without this the record was scored only when its
 // registrant was an organization in scope, or by the next timed run.
 func (h *horizPlugin) scoreExamined(e *et.Event) {
-	dr, ok := e.Entity.Asset.(*oamreg.DomainRecord)
-	if !ok {
+	if dr, ok := e.Entity.Asset.(*oamreg.DomainRecord); ok {
+		h.scoreCandidate(e.Session, dr.Domain)
+	}
+}
+
+// scoreCandidate scores the organization a session's candidate domain is
+// examined for, because something new about the candidate was stored: its
+// registration (scoreExamined), or what the examination of its zone learned
+// (support.OnCandidateEvidence), such as a name server of the
+// organization's answering for it. A domain that is not being examined
+// scores nothing. The pass is paced like any other (evaluate): at once when
+// the gap since the last run has passed, and otherwise when it has.
+func (h *horizPlugin) scoreCandidate(sess et.Session, domain string) {
+	if sess == nil || sess.Done() {
 		return
 	}
 
 	h.mu.Lock()
-	orgEnt := h.examined[examinedKey(e.Session, dr.Domain)]
+	orgEnt := h.examined[examinedKey(sess, domain)]
 	h.mu.Unlock()
 	if orgEnt != nil {
-		h.expandRelatedDomains(e, orgEnt)
+		h.expandRelatedDomains(&et.Event{Session: sess, Entity: orgEnt}, orgEnt)
 	}
 }
 

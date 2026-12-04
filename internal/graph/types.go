@@ -24,6 +24,17 @@ const PersonAlias = "also_known_as"
 // dns_record relation it otherwise makes.
 const SOAMNameProp = "soa_mname"
 
+// ZoneAnsweredByProp is the property the apex of a zone keeps for each name
+// server that, asked directly, answered for the zone with authority: the
+// server's name. The DNS plugin asks a candidate domain's name servers that
+// are in scope, and the related-domain lens reads the answer.
+const ZoneAnsweredByProp = "zone_answered_by"
+
+// DMARCAcceptedByProp is the property the apex of a zone keeps for each
+// domain that accepts its DMARC reports by publishing the record for it
+// (RFC 7489 section 7.1): the receiving domain's name.
+const DMARCAcceptedByProp = "dmarc_reports_accepted_by"
+
 // UncertainNameProp is the property that keeps, on the record that gave it,
 // a name found in a person's field whose kind the evidence does not settle,
 // until a model or a person decides whether it names a person or an

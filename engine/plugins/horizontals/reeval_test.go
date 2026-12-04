@@ -15,6 +15,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
+	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oamcert "github.com/owasp-amass/open-asset-model/certificate"
@@ -166,6 +167,32 @@ func TestEvidenceStoredScoresTheOrganization(t *testing.T) {
 	if !inScope(sess, "acme.net") {
 		t.Error("the organization in scope was not scored after a collector stored a certificate of it")
 	}
+}
+
+// What an examination stored about a candidate is scored when the handler
+// says so, for the organization the candidate is examined for; a domain
+// that is not being examined scores nothing.
+func TestCandidateEvidenceScoresTheOrganization(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	transforms(sess)
+	sess.Config().AI = &config.AISettings{Attribution: config.AttributionOff}
+	h := NewHorizontals().(*horizPlugin)
+	h.evalGap, h.reevals = time.Millisecond, nil
+	remove := support.OnCandidateEvidence(h.scoreCandidate)
+	defer remove()
+
+	org := sess.Asset(t, &oamorg.Organization{ID: "org-1", Name: "Acme Corporation"})
+	certificateOf(t, sess, org, "aa12", "www.acme.net")
+
+	support.CandidateEvidenceStored(sess, "acme.net")
+	time.Sleep(50 * time.Millisecond)
+	if inScope(sess, "acme.net") {
+		t.Fatal("a domain that is not being examined was scored")
+	}
+
+	h.examinedFor(sess, "acme.net", org)
+	support.CandidateEvidenceStored(sess, "ACME.net")
+	eventually(t, "acme.net to be added to scope", func() bool { return inScope(sess, "acme.net") })
 }
 
 // A session that ended is not scored again, and is forgotten.

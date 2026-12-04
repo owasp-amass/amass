@@ -125,7 +125,9 @@ func (d *dnsSubs) storeSPFRange(e *et.Event, apex *dbt.Entity, p netip.Prefix) {
 }
 
 // storeDMARCEdges records a dmarc_reports_to edge from the apex to each domain
-// the DMARC record's rua or ruf reporting addresses name.
+// the DMARC record's rua or ruf reporting addresses name, and asks a
+// receiver in scope whether it accepts the reports of a domain that is not
+// (confirmDMARCReports).
 func (d *dnsSubs) storeDMARCEdges(e *et.Event, apex *dbt.Entity, rr []dns.RR) {
 	for _, r := range rr {
 		t, ok := r.(*dns.TXT)
@@ -133,7 +135,9 @@ func (d *dnsSubs) storeDMARCEdges(e *et.Event, apex *dbt.Entity, rr []dns.RR) {
 			continue
 		}
 		for _, domain := range dmarcReportDomains(txtData(t)) {
-			d.storeMailPolicyEdge(e, apex, domain, relDMARCReportsTo)
+			if to, _ := d.storeMailPolicyEdge(e, apex, domain, relDMARCReportsTo); to != nil {
+				d.confirmDMARCReports(e, apex, to, domain)
+			}
 		}
 	}
 }

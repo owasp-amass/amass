@@ -31,7 +31,9 @@ type Mode string
 
 const (
 	// Passive asks third-party data sources and public records only; the
-	// target's own hosts are not contacted beyond ordinary DNS resolution.
+	// target's own hosts are not contacted beyond ordinary DNS resolution,
+	// and, when the scope may expand, one DNS question to each of the
+	// organization's own name servers about a domain being weighed.
 	Passive Mode = "passive"
 	// Active also brute forces and alters names, attempts zone transfers and
 	// connects to the target's hosts to read certificates and services.
@@ -243,7 +245,8 @@ func NewPlanWith(target graph.AssetSelector, mode Mode, opts Options) Plan {
 		plan.Methods = append(plan.Methods, "scope-expansion")
 		plan.Effects += " Scope expansion is allowed: domains, netblocks and autonomous systems the engine " +
 			"attributes to the targets' organization while it runs join the scope and are collected the same way"
-		plan.Effects += "."
+		plan.Effects += ". To weigh a domain, the organization's own name servers in scope may each be asked " +
+			"one DNS question directly, over TCP port 53: whether they answer for that domain's zone."
 		if mode == Active {
 			plan.Effects += " A host is probed only when it is in scope itself or admitted into it, not " +
 				"because something in scope relates to it."

@@ -102,6 +102,13 @@ const (
 	// name, or a host under it, has an address record into a netblock
 	// registered to the organization. It corroborates and proposes nothing.
 	SigResolvesIntoOwnNetwork = "resolves-into-own-network"
+	// What the organization's side answered about a candidate while it was
+	// examined, each with the candidate's own record beside it, so both
+	// sides say so: a name server of the organization's answers for the
+	// candidate's zone with authority, and a domain of the organization's
+	// publishes the record that accepts the candidate's DMARC reports.
+	SigZoneOnOwnServer = "zone-on-own-name-server"
+	SigDMARCAccepted   = "dmarc-reports-accepted"
 	// SigLookalikeName counts against a candidate whose name is one typing
 	// mistake from one of the organization's domains and that only its own
 	// records tie to the organization: a possible impersonation.
@@ -145,6 +152,8 @@ const (
 	matchHorSOAPrimary    = "soa_primary_server"
 	matchHorResolvesInto  = "address_into_own_network"
 	matchHorLookalike     = "lookalike_name"
+	matchHorZoneAnswered  = "zone_answered_by_own_server"
+	matchHorDMARCAccepted = "dmarc_reports_accepted"
 )
 
 var horizontalMatchers = map[string]bool{matchHorRegistrantOrg: true, matchHorCertOrg: true,
@@ -157,7 +166,7 @@ var horizontalMatchers = map[string]bool{matchHorRegistrantOrg: true, matchHorCe
 	matchHorSigningCert: true, matchHorCodeHostSite: true, matchHorProfileSite: true, matchHorSharedApp: true,
 	matchHorAppPublisher: true, matchHorVendorApp: true, matchHorSharedSignIn: true,
 	matchHorReverseDNS: true, matchHorHostInNetwork: true, matchHorSOAPrimary: true,
-	matchHorResolvesInto: true, matchHorLookalike: true}
+	matchHorResolvesInto: true, matchHorLookalike: true, matchHorZoneAnswered: true, matchHorDMARCAccepted: true}
 
 var loadHorizontalCatalog = sync.OnceValues(func() (signalCatalog, error) {
 	c, err := signalView(UseRelatedDomain)

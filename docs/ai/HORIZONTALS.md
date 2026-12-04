@@ -46,6 +46,8 @@ Horizontal correlation associates more registered (apex) domains with a target o
 | [Shared federation signing certificate](#shared-signing-certificate) | strong | identity | 0.70 | candidate |
 | [Named in the reverse DNS of the organization's network](#reverse-dns-own-network) | supporting | dns | 0.50 | subject |
 | [Host inside the organization's network, confirmed both ways](#host-in-own-network) | strong | dns | 0.80 | mutual |
+| [Zone answered by the organization's name server](#zone-on-own-name-server) | strong | dns | 0.85 | mutual |
+| [DMARC reports accepted by the organization's domain](#dmarc-reports-accepted) | strong | infrastructure | 0.85 | mutual |
 | [Resolves into the organization's network](#resolves-into-own-network) | supporting | dns | 0.30 | candidate |
 | [Name one typing mistake from the organization's domain](#lookalike-name) | negative | name | 0.50 | candidate |
 | [Primary server of the organization's zone](#soa-primary-server) | supporting | dns | 0.45 | subject |
@@ -809,6 +811,52 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 - A netblock registered to a parent body is used by member institutions that are separate organizations.
 
 **Hub limit:** 10, fixed.
+
+<a id="zone-on-own-name-server"></a>
+## Zone answered by the organization's name server
+
+`zone-on-own-name-server`: strong dns signal, weight 0.85 (confidence 85).
+
+**Finds:** A registered domain another signal already ties to the organization, whose zone a name server inside one of the organization's own domains answers for with authority: asked directly for the domain's SOA record, without recursion, the server returned it with the authoritative flag set. The domain's own NS record names that server (FQDN --dns_record NS--> FQDN), and the answer is kept on the domain's name as the property zone_answered_by.
+
+**Why it counts:** Anyone can delegate a domain to someone else's name servers; only the servers' operator can make them answer for it. A server that answers for a zone with authority holds the zone, which its operator created. When that server is the organization's own, the organization runs the domain's DNS. Two parties agree: the domain names the server, and the server answers for the domain.
+
+**Asserted by:** `mutual`. The domain's delegation names the organization's name server, and that server itself answers for the domain's zone with authority.
+
+**Guards:**
+
+- Never proposes a domain: it is added only to a domain another signal found, while it is examined.
+- The name server must be inside one of the organization's own domains, and the domain's own NS record must name it.
+- The answer must come from the server itself, asked directly, with the authoritative flag and the domain's SOA record; an answer through a resolver, a refusal or a recursive answer does not count.
+- The server is asked only when it is in the run's scope.
+
+**Can still mislead when:**
+
+- A university, an ISP or an agency that runs DNS for affiliated or customer organizations answers for their zones from its own servers.
+- A zone left on the organization's servers after the domain was sold answers until someone removes it.
+
+<a id="dmarc-reports-accepted"></a>
+## DMARC reports accepted by the organization's domain
+
+`dmarc-reports-accepted`: strong infrastructure signal, weight 0.85 (confidence 85).
+
+**Finds:** A registered domain another signal already ties to the organization, whose DMARC record sends its reports to a domain the organization owns, when that domain publishes the record that accepts them: a TXT record beginning v=DMARC1 at <the domain>._report._dmarc.<the organization's domain> (RFC 7489, section 7.1). The acceptance is kept on the domain's name as the property dmarc_reports_accepted_by, beside its reference to the receiving domain (FQDN --dmarc_reports_to--> FQDN).
+
+**Why it counts:** A domain can point its DMARC reports anywhere, so the reference alone is the domain's own word. The standard has the receiver say whether it wants them: a receiver that publishes the acceptance record for one sender has agreed, in its own zone, to take that sender's reports, which an organization does for its own domains. Two parties agree: the domain names the organization's domain, and the organization's zone names the domain.
+
+**Asserted by:** `mutual`. The domain's DMARC record names the organization's domain, and the organization's own zone publishes the record that accepts that domain's reports.
+
+**Guards:**
+
+- Never proposes a domain: it is added only to a domain another signal found, while it is examined or when its DMARC record is read.
+- The receiving domain must be one of the organization's own, and the domain's own DMARC record must name it.
+- A wildcard acceptance, which takes every sender's reports, does not count: a made-up sender is asked for too, and an answer for it discards the confirmation.
+- The record must begin with v=DMARC1.
+
+**Can still mislead when:**
+
+- An organization that receives DMARC reports for others, as a service or for partners, accepts each of them by name.
+- An acceptance record left in the organization's zone after the domain was sold.
 
 <a id="resolves-into-own-network"></a>
 ## Resolves into the organization's network

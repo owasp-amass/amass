@@ -61,3 +61,32 @@ func TestOrgEvidenceStoredTellsTheListeners(t *testing.T) {
 		t.Error("a listener was told of no organization, or of a session that ended")
 	}
 }
+
+// A listener is told of a candidate domain whose examination stored
+// something, by its name, and not of a session that ended.
+func TestCandidateEvidenceStoredTellsTheListeners(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	told := make(chan string, 4)
+	remove := OnCandidateEvidence(func(_ et.Session, domain string) { told <- domain })
+
+	CandidateEvidenceStored(sess, "acme-labs.org")
+	select {
+	case domain := <-told:
+		if domain != "acme-labs.org" {
+			t.Errorf("told of %q", domain)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the listener was not told")
+	}
+
+	CandidateEvidenceStored(sess, "")
+	remove()
+	CandidateEvidenceStored(sess, "acme-labs.org")
+	sess.Kill()
+	CandidateEvidenceStored(sess, "acme-labs.org")
+	select {
+	case domain := <-told:
+		t.Errorf("told of %q after it was removed, or of no domain", domain)
+	case <-time.After(100 * time.Millisecond):
+	}
+}

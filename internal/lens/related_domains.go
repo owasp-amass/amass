@@ -429,6 +429,8 @@ func findRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 		}
 	}
 
+	// what the organization's side confirmed of the candidates found above
+	confirmations(ctx, g, acc, ownDomains, add)
 	// last: it corroborates the candidates the signals above found
 	corroborateResolving(resolving, acc, add)
 	// and what counts against one, once all that speaks for it is known
