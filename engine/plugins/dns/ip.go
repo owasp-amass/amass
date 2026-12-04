@@ -203,6 +203,8 @@ func (d *dnsIP) process(e *et.Event, name string, addrs []*relIP) {
 			Entity:  a.ip,
 			Session: e.Session,
 		})
+		// a sweep may have reached the address before it had this name
+		support.LookAgainAtSwept(e, a.ip)
 
 		e.Session.Log().Info("relationship discovered", "from", name, "relation", a.rtype,
 			"to", ip.Address.String(), slog.Group("plugin", "name", d.plugin.name, "handler", d.name))

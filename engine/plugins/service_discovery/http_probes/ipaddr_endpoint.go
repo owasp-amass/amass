@@ -54,7 +54,8 @@ func (r *ipaddrEndpoint) check(e *et.Event) error {
 	var findings []*support.Finding
 	if support.AssetMonitoredWithinTTL(e.Session, e.Entity, src, since) {
 		findings = append(findings, r.lookup(e, e.Entity, since)...)
-	} else {
+	} else if !support.HoldSweptProbes(e) {
+		// a swept address that shows no host is not probed (sweep_probes)
 		findings = append(findings, r.query(e, e.Entity)...)
 		support.MarkAssetMonitored(e.Session, e.Entity, src)
 	}

@@ -30,10 +30,12 @@ const (
 
 var probeOutcomeKeys = [probeOutcomes]string{"answered", "refused", "no_answer", "timed_out", "failed"}
 
-// ProbeUsage counts one probe plugin's probes by outcome.
+// ProbeUsage counts one probe plugin's probes by outcome, and the addresses
+// whose probes it held back (NetUsage.ProbesHeld).
 type ProbeUsage struct {
 	Outcomes [probeOutcomes]int
 	Took     time.Duration
+	Held     int
 }
 
 // Probed records one active probe by source, its outcome and how long it
@@ -49,6 +51,14 @@ func (u *NetUsage) Probed(source string, outcome int, took time.Duration) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 
+	p := u.probesOf(source)
+	p.Outcomes[outcome]++
+	p.Took += took
+}
+
+// probesOf returns the counts of a source, made when it has none yet. The
+// caller holds the lock.
+func (u *NetUsage) probesOf(source string) *ProbeUsage {
 	if u.probes == nil {
 		u.probes = map[string]*ProbeUsage{}
 	}
@@ -57,8 +67,20 @@ func (u *NetUsage) Probed(source string, outcome int, took time.Duration) {
 		p = &ProbeUsage{}
 		u.probes[source] = p
 	}
-	p.Outcomes[outcome]++
-	p.Took += took
+	return p
+}
+
+// ProbesHeld records that source held back its probes of one address: a
+// swept address that shows no sign of a host (options.sweep_probes).
+func (u *NetUsage) ProbesHeld(source string) {
+	if u == nil {
+		return
+	}
+
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	u.probesOf(source).Held++
 }
 
 // Probes returns the probe counts so far, by source.
@@ -95,6 +117,9 @@ func (u *NetUsage) logProbes(l *slog.Logger, msg string) {
 			total += n
 		}
 		attrs = append(attrs, "probes", total, "took", p.Took.Round(time.Millisecond).String())
+		if p.Held > 0 {
+			attrs = append(attrs, "addresses_held", p.Held)
+		}
 		l.Info(msg+": probes", attrs...)
 	}
 }

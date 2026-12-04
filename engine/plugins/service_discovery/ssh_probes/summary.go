@@ -21,6 +21,8 @@ const (
 	outcomeAlreadyProbed
 	outcomeReserved
 	outcomePassive
+	// outcomeHeld: a swept address that shows no host (sweep_probes)
+	outcomeHeld
 	outcomeCount
 )
 
@@ -29,7 +31,7 @@ var probedOutcomes = []outcome{outcomeRecorded, outcomeNoAnswer, outcomeNotSSH, 
 
 // outcomeKeys name each outcome in the session summary.
 var outcomeKeys = [outcomeCount]string{"recorded", "no_answer", "not_ssh", "no_host_key", "store_failed",
-	"already_probed", "reserved", "passive"}
+	"already_probed", "reserved", "passive", "held"}
 
 // dialError marks a probe that could not connect.
 type dialError struct{ err error }

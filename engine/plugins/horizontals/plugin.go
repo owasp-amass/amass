@@ -257,7 +257,7 @@ func (h *horizPlugin) submitIPAddress(e *et.Event, asset *oamnet.IPAddress, src 
 		return
 	}
 
-	addr, err := support.CreateAsset(ctx, e.Session, asset, src)
+	addr, err := support.StoreSwept(ctx, e.Session, asset, src)
 	if err == nil && addr != nil {
 		_ = e.Dispatcher.DispatchEvent(&et.Event{
 			Name:    addr.Asset.Key(),

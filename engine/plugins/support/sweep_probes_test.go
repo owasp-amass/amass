@@ -1,0 +1,244 @@
+// Copyright © by Jeff Foley 2017-2026. All rights reserved.
+// Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
+// SPDX-License-Identifier: Apache-2.0
+
+package support
+
+import (
+	"context"
+	"net"
+	"net/netip"
+	"os"
+	"sync/atomic"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/owasp-amass/amass/v5/config"
+	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
+	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v5/internal/graph"
+	amassnet "github.com/owasp-amass/amass/v5/internal/net"
+	dbt "github.com/owasp-amass/asset-db/types"
+	oamdns "github.com/owasp-amass/open-asset-model/dns"
+	oamgen "github.com/owasp-amass/open-asset-model/general"
+	oamnet "github.com/owasp-amass/open-asset-model/network"
+)
+
+// sweepSession is an active session whose options.sweep_probes is probes.
+func sweepSession(t *testing.T, probes string) *plugintest.Session {
+	t.Helper()
+
+	sess := plugintest.NewSession(t)
+	// what the test stores is stored after the session started
+	sess.SetStartTime(time.Now().Add(-time.Second))
+	sess.Config().Active = true
+	sess.Config().Sweep = &config.SweepSettings{Probes: probes}
+	return sess
+}
+
+// sweepStore stores an address as a neighborhood sweep does.
+func sweepStore(t *testing.T, sess *plugintest.Session, addr string) *dbt.Entity {
+	t.Helper()
+
+	ip := &oamnet.IPAddress{Address: netip.MustParseAddr(addr), Type: "IPv4"}
+	ent, err := StoreSwept(context.Background(), sess, ip, &et.Source{Name: "DNS", Confidence: 100})
+	if err != nil || ent == nil {
+		t.Fatalf("the swept address %s was not stored: %v", addr, err)
+	}
+	return ent
+}
+
+// sweepAnswers replaces the dial of the first ports for the test: a
+// connection to an address in answers gets the error it gives (nil: the
+// connection is accepted), and to any other gets no answer. It returns
+// the count of the connections attempted.
+func sweepAnswers(t *testing.T, answers map[string]error) *atomic.Int64 {
+	t.Helper()
+
+	dials := new(atomic.Int64)
+	old := sweepDial
+	t.Cleanup(func() { sweepDial = old })
+	sweepDial = func(time.Duration) amassnet.DialContext {
+		return func(_ context.Context, _, address string) (net.Conn, error) {
+			dials.Add(1)
+			err, ok := answers[address]
+			if !ok {
+				return nil, &net.OpError{Op: "dial", Net: "tcp", Err: os.ErrDeadlineExceeded}
+			}
+			if err != nil {
+				return nil, &net.OpError{Op: "dial", Net: "tcp", Err: err}
+			}
+			conn, other := net.Pipe()
+			_ = other.Close()
+			return conn, nil
+		}
+	}
+	return dials
+}
+
+// The sweep marks what it stores only in a run that holds back the probes
+// of swept addresses: an active one whose sweep_probes is not "all".
+func TestStoreSweptMarksTheAddress(t *testing.T) {
+	marked := func(sess *plugintest.Session, ent *dbt.Entity) bool {
+		tags, err := sess.DB().FindEntityTags(context.Background(), ent, sess.StartTime(), graph.SweptByProp)
+		return err == nil && len(tags) > 0
+	}
+
+	sess := sweepSession(t, config.SweepProbesLikely)
+	if !marked(sess, sweepStore(t, sess, "198.51.100.1")) {
+		t.Error("a swept address is not marked in a run that holds probes back")
+	}
+
+	all := sweepSession(t, config.SweepProbesAll)
+	if marked(all, sweepStore(t, all, "198.51.100.1")) {
+		t.Error(`a swept address is marked with sweep_probes "all"`)
+	}
+
+	passive := sweepSession(t, config.SweepProbesLikely)
+	passive.Config().Active = false
+	if marked(passive, sweepStore(t, passive, "198.51.100.1")) {
+		t.Error("a swept address is marked in a passive run")
+	}
+}
+
+// With "named", a swept address without a DNS name gets no probes; one a
+// forward name resolves to, one whose reverse DNS lookup was answered, and
+// one the sweep did not store are probed.
+func TestHoldSweptProbesNamed(t *testing.T) {
+	sess := sweepSession(t, config.SweepProbesNamed)
+	dials := sweepAnswers(t, nil)
+	held := func(ent *dbt.Entity) bool { return HoldSweptProbes(&et.Event{Session: sess, Entity: ent}) }
+
+	if !held(sweepStore(t, sess, "198.51.100.1")) {
+		t.Error("a swept address with no DNS name is probed")
+	}
+
+	forward := sweepStore(t, sess, "198.51.100.2")
+	www := sess.Asset(t, &oamdns.FQDN{Name: "www.owasp.org"})
+	sess.Edge(t, www, &oamdns.BasicDNSRelation{Name: "dns_record", Header: oamdns.RRHeader{RRType: 1}}, forward)
+	if held(forward) {
+		t.Error("a swept address a forward name resolves to is not probed")
+	}
+
+	ptr := &oamgen.SimpleRelation{Name: "ptr_record"}
+	answered := sweepStore(t, sess, "198.51.100.3")
+	alias := sess.Asset(t, &oamdns.FQDN{Name: "3" + reverseZone})
+	sess.Edge(t, answered, ptr, alias)
+	host := sess.Asset(t, &oamdns.FQDN{Name: "host.owasp.org"})
+	sess.Edge(t, alias, &oamdns.BasicDNSRelation{Name: "dns_record", Header: oamdns.RRHeader{RRType: 12}}, host)
+	if held(answered) {
+		t.Error("a swept address with a PTR answer is not probed")
+	}
+
+	unanswered := sweepStore(t, sess, "198.51.100.4")
+	sess.Edge(t, unanswered, ptr, sess.Asset(t, &oamdns.FQDN{Name: "4" + reverseZone}))
+	if !held(unanswered) {
+		t.Error("a swept address whose reverse DNS lookup had no answer is probed")
+	}
+
+	found := sess.Asset(t, &oamnet.IPAddress{Address: netip.MustParseAddr("198.51.100.5"), Type: "IPv4"})
+	if held(found) {
+		t.Error("an address the sweep did not store is not probed")
+	}
+	if n := dials.Load(); n != 0 {
+		t.Errorf(`"named" connected to %d ports`, n)
+	}
+
+	// The option does nothing with "all" or in a passive run.
+	for name, other := range map[string]*plugintest.Session{
+		"all":     sweepSession(t, config.SweepProbesAll),
+		"passive": sweepSession(t, config.SweepProbesNamed),
+	} {
+		ent := sweepStore(t, other, "198.51.100.1")
+		other.Config().Active = name != "passive"
+		if HoldSweptProbes(&et.Event{Session: other, Entity: ent}) {
+			t.Errorf("probes are held back in a run that is %s", name)
+		}
+	}
+}
+
+// With "likely", the first ports are tried once: a swept address is probed
+// when one accepts or refuses the connection, and not when none answers.
+func TestHoldSweptProbesLikely(t *testing.T) {
+	sess := sweepSession(t, config.SweepProbesLikely)
+	refused := os.NewSyscallError("connect", syscall.ECONNREFUSED)
+	dials := sweepAnswers(t, map[string]error{"198.51.100.2:22": refused, "198.51.100.3:443": nil})
+	held := func(ent *dbt.Entity) bool { return HoldSweptProbes(&et.Event{Session: sess, Entity: ent}) }
+
+	// asked twice, as by two handlers: the ports are tried once
+	silent := sweepStore(t, sess, "198.51.100.1")
+	first, again := held(silent), held(silent)
+	if !first || !again {
+		t.Error("a swept address none of whose first ports answered is probed")
+	}
+	if n := dials.Load(); n != int64(len(config.DefaultSweepFirstPorts)) {
+		t.Errorf("connected to %d ports of the silent address, want the %d first ports once", n,
+			len(config.DefaultSweepFirstPorts))
+	}
+
+	if held(sweepStore(t, sess, "198.51.100.2")) {
+		t.Error("a swept address that refused a connection is not probed")
+	}
+	if held(sweepStore(t, sess, "198.51.100.3")) {
+		t.Error("a swept address that accepted a connection is not probed")
+	}
+
+	// Only the first ports scope.ports lists are tried, and with none of
+	// them listed nothing says the address is silent.
+	narrow := sweepSession(t, config.SweepProbesLikely)
+	narrow.Config().Scope.Ports = []int{8080}
+	before := dials.Load()
+	if HoldSweptProbes(&et.Event{Session: narrow, Entity: sweepStore(t, narrow, "198.51.100.1")}) {
+		t.Error("probes are held back when no first port may be tried")
+	}
+	if n := dials.Load(); n != before {
+		t.Errorf("connected to %d ports scope.ports does not list", n-before)
+	}
+}
+
+// A swept address whose probes were held back is put back in the backlog,
+// once, when a forward name is stored for it, and is then probed.
+func TestLookAgainAtSwept(t *testing.T) {
+	sess := sweepSession(t, config.SweepProbesNamed)
+	e := &et.Event{Session: sess}
+	queued := func(ent *dbt.Entity) int {
+		n := 0
+		for _, q := range sess.Enqueued() {
+			if q.ID == ent.ID {
+				n++
+			}
+		}
+		return n
+	}
+
+	late := sweepStore(t, sess, "198.51.100.1")
+	if !HoldSweptProbes(&et.Event{Session: sess, Entity: late}) {
+		t.Fatal("a swept address with no DNS name is probed")
+	}
+	www := sess.Asset(t, &oamdns.FQDN{Name: "www.owasp.org"})
+	sess.Edge(t, www, &oamdns.BasicDNSRelation{Name: "dns_record", Header: oamdns.RRHeader{RRType: 1}}, late)
+	LookAgainAtSwept(e, late)
+	LookAgainAtSwept(e, late)
+	if n := queued(late); n != 1 {
+		t.Errorf("the address was queued %d times for its second look, want once", n)
+	}
+	if HoldSweptProbes(&et.Event{Session: sess, Entity: late}) {
+		t.Error("the address is still not probed at its second look")
+	}
+
+	// One the sweep did not store, and one already probed in full, are
+	// left alone.
+	found := sess.Asset(t, &oamnet.IPAddress{Address: netip.MustParseAddr("198.51.100.2"), Type: "IPv4"})
+	LookAgainAtSwept(e, found)
+	probed := sweepStore(t, sess, "198.51.100.3")
+	api := sess.Asset(t, &oamdns.FQDN{Name: "api.owasp.org"})
+	sess.Edge(t, api, &oamdns.BasicDNSRelation{Name: "dns_record", Header: oamdns.RRHeader{RRType: 1}}, probed)
+	if HoldSweptProbes(&et.Event{Session: sess, Entity: probed}) {
+		t.Fatal("a swept address with a forward name is not probed")
+	}
+	LookAgainAtSwept(e, probed)
+	if queued(found) != 0 || queued(probed) != 0 {
+		t.Error("an address that needs no second look was queued")
+	}
+}

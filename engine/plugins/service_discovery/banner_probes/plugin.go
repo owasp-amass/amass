@@ -94,6 +94,10 @@ func (bp *bannerProbing) check(e *et.Event) error {
 	if support.AssetMonitoredWithinTTL(e.Session, e.Entity, bp.source, since) {
 		return nil
 	}
+	// a swept address that shows no host is not probed (sweep_probes)
+	if support.HoldSweptProbes(e) {
+		return nil
+	}
 
 	var findings []*support.Finding
 	for _, port := range support.ShufflePorts(support.ScopePorts(e.Session.Config(), bp.cat.probedPorts())) {

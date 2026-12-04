@@ -30,6 +30,12 @@ const SOAMNameProp = "soa_mname"
 // are in scope, and the related-domain lens reads the answer.
 const ZoneAnsweredByProp = "zone_answered_by"
 
+// SweptByProp is the property an IP address keeps when a neighborhood sweep
+// stored it: the name of the source that swept. It is written in an active
+// run whose options.sweep_probes holds back the probes of swept addresses
+// that show no DNS name, and counts for the run that wrote it.
+const SweptByProp = "swept_by"
+
 // DMARCAcceptedByProp is the property the apex of a zone keeps for each
 // domain that accepts its DMARC reports by publishing the record for it
 // (RFC 7489 section 7.1): the receiving domain's name.

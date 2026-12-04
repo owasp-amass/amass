@@ -119,6 +119,10 @@ type Config struct {
 	// Examine is options.examine, nil when not set (ExamineLimits).
 	Examine *ExamineSettings `yaml:"-" json:"examine,omitempty"`
 
+	// Sweep is options.sweep_probes and options.sweep_first_ports, nil when
+	// neither is set (SweepProbes, SweepFirstPorts).
+	Sweep *SweepSettings `yaml:"-" json:"sweep,omitempty"`
+
 	blacklistLock sync.Mutex `yaml:"-" json:"-"`
 
 	// A list of data sources that should not be utilized
@@ -378,6 +382,7 @@ func (c *Config) LoadSettings(path string) error {
 		c.loadJobSettings,
 		c.loadHubSettings,
 		c.loadExamineSettings,
+		c.loadSweepSettings,
 		c.loadSecretsSettings,
 		c.loadDispatchSettings,
 		c.refuseRemovedSettings,

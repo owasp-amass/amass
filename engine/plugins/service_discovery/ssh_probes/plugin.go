@@ -100,6 +100,10 @@ func (sp *sshProbing) check(e *et.Event) error {
 		sp.summary.Record(e.Session, int(outcomeAlreadyProbed))
 		return nil
 	}
+	if support.HoldSweptProbes(e) {
+		sp.summary.Record(e.Session, int(outcomeHeld))
+		return nil
+	}
 
 	var findings []*support.Finding
 	for _, port := range support.ShufflePorts(support.ScopePorts(e.Session.Config(), sshPorts)) {

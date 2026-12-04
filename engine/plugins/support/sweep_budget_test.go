@@ -69,13 +69,16 @@ func (w workOn) Finished(ids ...string) map[string]bool {
 	return out
 }
 
+// reverseZone ends the reverse DNS name of an address of 198.51.100.0/24.
+const reverseZone = ".100.51.198.in-addr.arpa"
+
 // storeSwept stores an address of 198.51.100.0/24 as the sweep leaves one:
 // in its netblock nb, with its reverse DNS alias. It returns both.
 func storeSwept(t *testing.T, sess *plugintest.Session, nb *dbt.Entity, last string) (*dbt.Entity, *dbt.Entity) {
 	t.Helper()
 
 	ip := sess.Asset(t, &oamnet.IPAddress{Address: netip.MustParseAddr("198.51.100." + last), Type: "IPv4"})
-	alias := sess.Asset(t, &oamdns.FQDN{Name: last + ".100.51.198.in-addr.arpa"})
+	alias := sess.Asset(t, &oamdns.FQDN{Name: last + reverseZone})
 	sess.Edge(t, nb, &oamgen.SimpleRelation{Name: "contains"}, ip)
 	sess.Edge(t, ip, &oamgen.SimpleRelation{Name: "ptr_record"}, alias)
 	return ip, alias
