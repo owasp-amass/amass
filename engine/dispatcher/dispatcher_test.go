@@ -96,6 +96,19 @@ func (b *fakeBacklog) Release(e *dbt.Entity, _ oam.AssetType, _ bool) error {
 	return nil
 }
 
+func (b *fakeBacklog) Finished(ids ...string) map[string]bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	out := map[string]bool{}
+	for _, id := range ids {
+		if b.state[id] == "done" {
+			out[id] = true
+		}
+	}
+	return out
+}
+
 func (b *fakeBacklog) Counts(atype oam.AssetType) (queued, leased, done int64, err error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()

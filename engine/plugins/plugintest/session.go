@@ -251,17 +251,50 @@ func (s *Session) PubSub() *pubsub.Logger { return s.ps }
 // Backlog returns the session's backlog, which keeps what is enqueued.
 func (s *Session) Backlog() et.Backlog { return s.backlog }
 
+// FinishWork marks the work of the entities with the ids done on the
+// session's backlog.
+func (s *Session) FinishWork(ids ...string) { s.backlog.Finish(ids...) }
+
 // Enqueued returns the entities enqueued on the session's backlog so far.
 func (s *Session) Enqueued() []*dbt.Entity { return s.backlog.Entities() }
 
 type noSem struct{}
 
 // Backlog is the part of et.Backlog that plugin code under test uses: it
-// keeps the enqueued entities. The other methods panic when called.
+// keeps the enqueued entities, and the ones a test finished the work of
+// (Finish). The other methods panic when called.
 type Backlog struct {
 	et.Backlog
 	mu       sync.Mutex
 	entities []*dbt.Entity
+	finished map[string]bool
+}
+
+// Finish marks the work of the entities with the ids done.
+func (b *Backlog) Finish(ids ...string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	if b.finished == nil {
+		b.finished = map[string]bool{}
+	}
+	for _, id := range ids {
+		b.finished[id] = true
+	}
+}
+
+// Finished returns those of the entity IDs whose work a test finished.
+func (b *Backlog) Finished(ids ...string) map[string]bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	out := map[string]bool{}
+	for _, id := range ids {
+		if b.finished[id] {
+			out[id] = true
+		}
+	}
+	return out
 }
 
 // Enqueue keeps the entity.

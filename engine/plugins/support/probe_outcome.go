@@ -52,7 +52,7 @@ func RecordProbe(e *et.Event, target string, err error, took time.Duration) {
 		return
 	}
 	outcome := ProbeOutcome(err)
-	source := limitCaller()
+	source := pluginCaller()
 	et.NetUsageFrom(e.Session.Ctx()).Probed(source, outcome, took)
 	if outcome != et.ProbeTimedOut || e.Session.Done() {
 		return

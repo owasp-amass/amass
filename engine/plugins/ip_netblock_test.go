@@ -13,13 +13,35 @@ import (
 	"time"
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
+	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	"github.com/owasp-amass/amass/v5/engine/sessions"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	"github.com/owasp-amass/asset-db/repository"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
+	"github.com/owasp-amass/open-asset-model/general"
 	oamnet "github.com/owasp-amass/open-asset-model/network"
 )
+
+// A write that reaches an asset the session removed is counted under the
+// function that made it, also when that function is in this package.
+func TestLateWritesNameThisPackage(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	ctx := context.Background()
+
+	nb := sess.Asset(t, &oamnet.Netblock{CIDR: netip.MustParsePrefix("192.0.2.0/24"), Type: "IPv4"})
+	gone := sess.Asset(t, &oamnet.IPAddress{Address: netip.MustParseAddr("192.0.2.7"), Type: "IPv4"})
+	if err := support.DeleteEntity(ctx, sess, gone.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := support.Relate(ctx, sess, nb, &general.SimpleRelation{Name: "contains"}, gone, nil); err == nil {
+		t.Fatal("a relation to a removed asset was stored")
+	}
+	late := sess.Stats().LateWrites()
+	if len(late) != 1 || late["plugins.TestLateWritesNameThisPackage"] != 1 {
+		t.Errorf("late writes = %v, want one counted under this test", late)
+	}
+}
 
 // writeCounter counts the writes plugin code makes.
 type writeCounter struct {

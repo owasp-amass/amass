@@ -53,6 +53,34 @@ func (f *fakeSweepDB) FindEntityTags(context.Context, *dbt.Entity, time.Time, ..
 
 func (f *fakeSweepDB) DeleteEntity(context.Context, string) error { return nil }
 
+// workOn is a session's work in which every entity is in the backlog and
+// only the listed ones' work is finished.
+type workOn map[string]bool
+
+func (w workOn) Has(*dbt.Entity) bool { return true }
+
+func (w workOn) Finished(ids ...string) map[string]bool {
+	out := map[string]bool{}
+	for _, id := range ids {
+		if w[id] {
+			out[id] = true
+		}
+	}
+	return out
+}
+
+// storeSwept stores an address of 198.51.100.0/24 as the sweep leaves one:
+// in its netblock nb, with its reverse DNS alias. It returns both.
+func storeSwept(t *testing.T, sess *plugintest.Session, nb *dbt.Entity, last string) (*dbt.Entity, *dbt.Entity) {
+	t.Helper()
+
+	ip := sess.Asset(t, &oamnet.IPAddress{Address: netip.MustParseAddr("198.51.100." + last), Type: "IPv4"})
+	alias := sess.Asset(t, &oamdns.FQDN{Name: last + ".100.51.198.in-addr.arpa"})
+	sess.Edge(t, nb, &oamgen.SimpleRelation{Name: "contains"}, ip)
+	sess.Edge(t, ip, &oamgen.SimpleRelation{Name: "ptr_record"}, alias)
+	return ip, alias
+}
+
 func TestSweepBudgetSpend(t *testing.T) {
 	b := SweepBudgetFor(plugintest.NewSession(t))
 
@@ -81,8 +109,8 @@ func TestSweepBudgetSpend(t *testing.T) {
 }
 
 // Addresses a forward DNS name resolves to refund the budget once each; one
-// that only answers reverse DNS refunds nothing, and is dead once it had
-// the settle time to show a hit.
+// that only answers reverse DNS refunds nothing, and is dead once its work
+// was finished and it had the settle time to show a hit.
 func TestSweepBudgetRefund(t *testing.T) {
 	b := SweepBudgetFor(plugintest.NewSession(t))
 
@@ -99,8 +127,9 @@ func TestSweepBudgetRefund(t *testing.T) {
 	b.RecordSwept("203.0.113.0/24", "203.0.113.1")
 
 	db := &fakeSweepDB{forward: map[string]bool{"198.51.100.1": true, "198.51.100.3": true}}
+	work := workOn{"198.51.100.2": true}
 	now := time.Now()
-	if !b.recheck(context.Background(), db, cidr, time.Time{}, now) {
+	if !b.recheck(context.Background(), db, work, cidr, time.Time{}, now) {
 		t.Fatal("two hits refunded nothing")
 	}
 	if got := b.TrySpend(cidr, 1_000); got != 2*sweepRefundPerHit {
@@ -109,14 +138,55 @@ func TestSweepBudgetRefund(t *testing.T) {
 
 	// Checks come at most once per sweepRecheckEvery, never credit a hit
 	// twice, and settle the reverse-DNS-only address as dead.
-	if b.recheck(context.Background(), db, cidr, time.Time{}, now.Add(time.Second)) {
+	if b.recheck(context.Background(), db, work, cidr, time.Time{}, now.Add(time.Second)) {
 		t.Error("a recheck ran again before sweepRecheckEvery")
 	}
-	if b.recheck(context.Background(), db, cidr, time.Time{}, now.Add(sweepSettle)) {
+	if b.recheck(context.Background(), db, work, cidr, time.Time{}, now.Add(sweepSettle)) {
 		t.Error("the same hits were credited twice")
 	}
 	if n := len(b.nb[cidr].pending); n != 0 {
 		t.Errorf("%d addresses still pending after the settle time", n)
+	}
+}
+
+// An address is judged only once the session has finished its own work on
+// it: one still waiting for its handlers is not dead however long it waits,
+// and a hit that shows after the wait still refunds the budget.
+func TestSweepWaitsForTheAddressesWork(t *testing.T) {
+	b := SweepBudgetFor(plugintest.NewSession(t))
+
+	const cidr = "198.51.100.0/24"
+	b.Seed(cidr, 64)
+	_ = b.TrySpend(cidr, 64)
+	b.RecordSwept(cidr, "198.51.100.1")
+	b.RecordSwept(cidr, "198.51.100.2")
+
+	db := &fakeSweepDB{forward: map[string]bool{}}
+	work := workOn{}
+	ctx, now := context.Background(), time.Now()
+	b.recheck(ctx, db, work, cidr, time.Time{}, now)
+	now = now.Add(time.Hour)
+	if b.recheck(ctx, db, work, cidr, time.Time{}, now) {
+		t.Error("refunded without a hit")
+	}
+	if n, d := len(b.nb[cidr].pending), len(b.nb[cidr].dead); n != 2 || d != 0 {
+		t.Fatalf("%d pending and %d dead after an hour in the queue, want 2 and 0", n, d)
+	}
+
+	// The late hit refunds. The other address is dead only after its work
+	// was finished and it then had the settle time.
+	db.forward["198.51.100.1"] = true
+	work["198.51.100.2"] = true
+	now = now.Add(time.Minute)
+	if !b.recheck(ctx, db, work, cidr, time.Time{}, now) {
+		t.Error("a hit after the wait refunded nothing")
+	}
+	if _, dead := b.nb[cidr].dead["198.51.100.2"]; dead {
+		t.Error("an address was dead as soon as its work was finished")
+	}
+	b.recheck(ctx, db, work, cidr, time.Time{}, now.Add(sweepSettle))
+	if _, dead := b.nb[cidr].dead["198.51.100.2"]; !dead {
+		t.Error("an examined address without a hit is not dead after the settle time")
 	}
 }
 
@@ -133,7 +203,7 @@ func TestSweepBudgetCaps(t *testing.T) {
 		b.RecordSwept(cidr, addr)
 		forward[addr] = true
 	}
-	b.recheck(context.Background(), &fakeSweepDB{forward: forward}, cidr, time.Time{}, time.Now())
+	b.recheck(context.Background(), &fakeSweepDB{forward: forward}, nil, cidr, time.Time{}, time.Now())
 	if got := b.TrySpend(cidr, 1_000_000); got != sweepBudgetCeiling-10 {
 		t.Fatalf("TrySpend = %d, want the ceiling less what was swept, %d", got, sweepBudgetCeiling-10)
 	}
@@ -185,20 +255,16 @@ func TestPruneDead(t *testing.T) {
 	later := time.Now().Add(sweepPruneQuiet + time.Minute)
 
 	nb := sess.Asset(t, &oamnet.Netblock{CIDR: netip.MustParsePrefix("198.51.100.0/24"), Type: "IPv4"})
-	swept := func(last string) (*dbt.Entity, *dbt.Entity) {
-		ip := sess.Asset(t, &oamnet.IPAddress{Address: netip.MustParseAddr("198.51.100." + last), Type: "IPv4"})
-		alias := sess.Asset(t, &oamdns.FQDN{Name: last + ".100.51.198.in-addr.arpa"})
-		sess.Edge(t, nb, &oamgen.SimpleRelation{Name: "contains"}, ip)
-		sess.Edge(t, ip, &oamgen.SimpleRelation{Name: "ptr_record"}, alias)
-		return ip, alias
+	prune := func(addr string, from time.Time) pruneResult {
+		return pruneDead(ctx, sess.DB(), sess.Backlog(), sess.ID(), addr, from, later)
 	}
 
-	dead, deadAlias := swept("7")
-	if pruneDead(ctx, sess.DB(), sess.ID(), "198.51.100.7", time.Now().Add(time.Hour), later) {
-		t.Error("an address stored before the session was removed")
+	dead, deadAlias := storeSwept(t, sess, nb, "7")
+	if did := prune("198.51.100.7", time.Now().Add(time.Hour)); did != pruneKept {
+		t.Errorf("an address stored before the session: result %d, want it kept", did)
 	}
-	if !pruneDead(ctx, sess.DB(), sess.ID(), "198.51.100.7", since, later) {
-		t.Fatal("the dead address was kept")
+	if did := prune("198.51.100.7", since); did != pruneRemoved {
+		t.Fatalf("the dead address: result %d, want it removed", did)
 	}
 	for _, id := range []string{dead.ID, deadAlias.ID} {
 		if _, err := sess.DB().FindEntityById(ctx, id); err == nil {
@@ -209,11 +275,49 @@ func TestPruneDead(t *testing.T) {
 		t.Error("the netblock was removed")
 	}
 
-	_, answered := swept("8")
+	_, answered := storeSwept(t, sess, nb, "8")
 	host := sess.Asset(t, &oamdns.FQDN{Name: "host.owasp.org"})
 	sess.Edge(t, answered, &oamdns.BasicDNSRelation{Name: "dns_record", Header: oamdns.RRHeader{RRType: 12}}, host)
-	if pruneDead(ctx, sess.DB(), sess.ID(), "198.51.100.8", since, later) {
-		t.Error("an address with a PTR answer was removed")
+	if did := prune("198.51.100.8", since); did != pruneKept {
+		t.Errorf("an address with a PTR answer: result %d, want it kept", did)
+	}
+}
+
+// A dead address is not removed while the session still has work to do on
+// it or on its reverse DNS alias: a handler yet to run would look into an
+// asset that is gone.
+func TestPruneDeadWaitsForWork(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	ctx := context.Background()
+	since := time.Now().Add(-time.Minute)
+	later := time.Now().Add(sweepPruneQuiet + time.Minute)
+
+	nb := sess.Asset(t, &oamnet.Netblock{CIDR: netip.MustParsePrefix("198.51.100.0/24"), Type: "IPv4"})
+	ip, alias := storeSwept(t, sess, nb, "7")
+	for _, ent := range []*dbt.Entity{ip, alias} {
+		if err := sess.Backlog().Enqueue(ent); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	prune := func() pruneResult {
+		return pruneDead(ctx, sess.DB(), sess.Backlog(), sess.ID(), "198.51.100.7", since, later)
+	}
+	if did := prune(); did != pruneWaits {
+		t.Fatalf("with the address's work to do: result %d, want it to wait", did)
+	}
+	sess.FinishWork(ip.ID)
+	if did := prune(); did != pruneWaits {
+		t.Fatalf("with the alias's work to do: result %d, want it to wait", did)
+	}
+	for _, id := range []string{ip.ID, alias.ID} {
+		if _, err := sess.DB().FindEntityById(ctx, id); err != nil {
+			t.Fatalf("%s was removed while work waited", id)
+		}
+	}
+	sess.FinishWork(alias.ID)
+	if did := prune(); did != pruneRemoved {
+		t.Errorf("with the work finished: result %d, want it removed", did)
 	}
 }
 
@@ -234,7 +338,7 @@ func TestSweepBudgetFinish(t *testing.T) {
 	if !SessionDrained(sess.Stats()) {
 		t.Fatal("a session with no work is not drained")
 	}
-	b.finish(ctx, sess.DB(), time.Now().Add(-time.Minute), time.Now())
+	b.finish(ctx, sess.DB(), sess.Backlog(), time.Now().Add(-time.Minute), time.Now())
 	if _, err := sess.DB().FindEntityById(ctx, ip.ID); err == nil {
 		t.Error("the dead address swept just now was kept at the end of the session")
 	}

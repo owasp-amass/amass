@@ -45,11 +45,14 @@ const (
 	// sweepRecheckEvery is how often a netblock whose budget runs short
 	// checks its swept addresses for hits.
 	sweepRecheckEvery = 30 * time.Second
-	// sweepSettle is how long a swept address has to show a hit; after it,
-	// one without a hit is dead and is not checked again.
+	// sweepSettle is how long a swept address has to show a hit once the
+	// session has finished its own work on it; after it, one without a hit
+	// is dead and is not checked again. An address still waiting for its
+	// handlers is never judged: under load that wait is longer than any
+	// fixed time.
 	sweepSettle = 2 * time.Minute
-	// sweepPruneAge is how long after it was swept a dead address may be
-	// removed (pruneDead), so no handler still holds it.
+	// sweepPruneAge is how long after its work was seen finished a dead
+	// address may be removed (pruneDead).
 	sweepPruneAge = 10 * time.Minute
 )
 
@@ -64,17 +67,28 @@ type SweepDB interface {
 	DeleteEntity(ctx context.Context, id string) error
 }
 
+// SweepWork tells what the session still has to do: whether an entity was
+// put in its backlog, and which entities' work is finished. A session's
+// backlog (Session.Backlog()) satisfies it.
+type SweepWork interface {
+	Has(e *dbt.Entity) bool
+	Finished(ids ...string) map[string]bool
+}
+
 type nbBudget struct {
 	remaining int
 	// granted is how many addresses the netblock has been swept for.
 	granted int
 	checked time.Time
 	// pending are the swept addresses not yet confirmed or found dead, with
-	// when each was swept; done are those that were; dead are those found
-	// dead and not yet removed, with when each was swept.
-	pending map[string]time.Time
-	done    map[string]bool
-	dead    map[string]time.Time
+	// when each was swept; examined are those of them whose own work the
+	// session has finished, with when that was first seen; done are those
+	// confirmed or found dead; dead are those found dead and not yet
+	// removed, with when each was seen examined.
+	pending  map[string]time.Time
+	examined map[string]time.Time
+	done     map[string]bool
+	dead     map[string]time.Time
 	// gone are the dead addresses removed, which are not swept again
 	gone map[string]bool
 }
@@ -126,8 +140,8 @@ func (b *SweepBudget) Seed(cidr string, window int) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if _, ok := b.nb[cidr]; !ok {
-		b.nb[cidr] = &nbBudget{remaining: window, pending: map[string]time.Time{}, done: map[string]bool{},
-			dead: map[string]time.Time{}, gone: map[string]bool{}}
+		b.nb[cidr] = &nbBudget{remaining: window, pending: map[string]time.Time{}, examined: map[string]time.Time{},
+			done: map[string]bool{}, dead: map[string]time.Time{}, gone: map[string]bool{}}
 	}
 }
 
@@ -173,12 +187,15 @@ func (b *SweepBudget) RecordSwept(cidr, addr string) {
 
 // recheck refunds the netblock's budget by how many of its pending swept
 // addresses have turned out to host a real asset, at most once per
-// sweepRecheckEvery. A pending address that has had sweepSettle to show a
-// hit and has none is dead, and once sweepPruneAge has passed since it was
-// swept, it is removed when this session (started at since) stored it and
-// nothing else was recorded about it (pruneDead). It reports whether it
+// sweepRecheckEvery. A pending address is judged only once the session has
+// finished its own work on it (work): one that then has had sweepSettle to
+// show a hit and has none is dead, and once sweepPruneAge has passed, it
+// is removed when this session (started at since) stored it and nothing
+// else was recorded about it (pruneDead). One still waiting for its
+// handlers stays pending, so it is neither removed before anything looked
+// at it nor denied the refund a late hit earns. It reports whether it
 // refunded anything.
-func (b *SweepBudget) recheck(ctx context.Context, db SweepDB, cidr string, since, now time.Time) bool {
+func (b *SweepBudget) recheck(ctx context.Context, db SweepDB, work SweepWork, cidr string, since, now time.Time) bool {
 	b.mu.Lock()
 	e, ok := b.nb[cidr]
 	if !ok || db == nil || now.Sub(e.checked) < sweepRecheckEvery {
@@ -191,6 +208,10 @@ func (b *SweepBudget) recheck(ctx context.Context, db SweepDB, cidr string, sinc
 	for addr, at := range e.pending {
 		pending[addr] = at
 	}
+	examined := make(map[string]time.Time, len(e.examined))
+	for addr, at := range e.examined {
+		examined[addr] = at
+	}
 	var prune []string
 	for addr, at := range e.dead {
 		if now.Sub(at) >= sweepPruneAge {
@@ -202,24 +223,44 @@ func (b *SweepBudget) recheck(ctx context.Context, db SweepDB, cidr string, sinc
 	hits := 0
 	var confirmed []string
 	dead := map[string]time.Time{}
+	waiting := map[string]string{} // address -> its entity's ID
 	for addr, at := range pending {
 		if ctx.Err() != nil {
 			break
 		}
-		if sweepAddrConfirmed(ctx, db, addr) {
+		ent := sweptAddress(ctx, db, addr)
+		switch {
+		case ent == nil:
+			// not stored: no work will show anything of it
+			if now.Sub(at) >= sweepSettle {
+				dead[addr] = at
+			}
+		case sweepConfirmed(ctx, db, ent):
 			hits++
 			confirmed = append(confirmed, addr)
+		default:
+			waiting[addr] = ent.ID
+		}
+	}
+	var seen []string
+	for addr := range finishedWork(work, waiting) {
+		if at, ok := examined[addr]; !ok {
+			seen = append(seen, addr)
 		} else if now.Sub(at) >= sweepSettle {
 			dead[addr] = at
 		}
 	}
-	var removed []string
+	var settled, removed []string
 	for _, addr := range prune {
 		if ctx.Err() != nil {
 			break
 		}
-		if pruneDead(ctx, db, b.sessionID(), addr, since, now.Add(-sweepPruneQuiet)) {
+		switch pruneDead(ctx, db, work, b.sessionID(), addr, since, now.Add(-sweepPruneQuiet)) {
+		case pruneRemoved:
 			removed = append(removed, addr)
+			settled = append(settled, addr)
+		case pruneKept:
+			settled = append(settled, addr)
 		}
 	}
 
@@ -227,14 +268,22 @@ func (b *SweepBudget) recheck(ctx context.Context, db SweepDB, cidr string, sinc
 	defer b.mu.Unlock()
 	for _, addr := range confirmed {
 		delete(e.pending, addr)
+		delete(e.examined, addr)
 		e.done[addr] = true
+	}
+	for _, addr := range seen {
+		if _, ok := e.pending[addr]; ok {
+			e.examined[addr] = now
+		}
 	}
 	for addr, at := range dead {
 		delete(e.pending, addr)
+		delete(e.examined, addr)
 		e.done[addr] = true
 		e.dead[addr] = at
 	}
-	for _, addr := range prune {
+	// one with work still to do stays dead, to be tried again
+	for _, addr := range settled {
 		delete(e.dead, addr)
 	}
 	for _, addr := range removed {
@@ -246,22 +295,48 @@ func (b *SweepBudget) recheck(ctx context.Context, db SweepDB, cidr string, sinc
 	return hits > 0
 }
 
-// sweepAddrConfirmed reports whether a swept address hosts a real asset: a
+// finishedWork returns those of the addresses whose own work the session
+// has finished; waiting maps each address to its entity's ID. Without work
+// to ask, none has.
+func finishedWork(work SweepWork, waiting map[string]string) map[string]bool {
+	out := map[string]bool{}
+	if work == nil || len(waiting) == 0 {
+		return out
+	}
+
+	ids := make([]string, 0, len(waiting))
+	for _, id := range waiting {
+		ids = append(ids, id)
+	}
+	done := work.Finished(ids...)
+	for addr, id := range waiting {
+		if done[id] {
+			out[addr] = true
+		}
+	}
+	return out
+}
+
+// sweptAddress returns the stored entity of a swept address, or nil.
+func sweptAddress(ctx context.Context, db SweepDB, addr string) *dbt.Entity {
+	ents, err := db.FindEntitiesByContent(ctx, oam.IPAddress, time.Time{}, 1, dbt.ContentFilters{"address": addr})
+	if err != nil || len(ents) == 0 {
+		return nil
+	}
+	return ents[0]
+}
+
+// sweepConfirmed reports whether a swept address hosts a real asset: a
 // forward DNS name resolves to it, or it has a relation other than its
 // reverse DNS record, such as a probed service. A swept address is stored
 // either way, and its reverse DNS alias is linked before the query is
 // answered, so neither counts.
-func sweepAddrConfirmed(ctx context.Context, db SweepDB, addr string) bool {
-	ents, err := db.FindEntitiesByContent(ctx, oam.IPAddress, time.Time{}, 1, dbt.ContentFilters{"address": addr})
-	if err != nil || len(ents) == 0 {
-		return false
-	}
-
-	if in, _ := db.IncomingEdges(ctx, ents[0], time.Time{}, "dns_record"); len(in) > 0 {
+func sweepConfirmed(ctx context.Context, db SweepDB, ip *dbt.Entity) bool {
+	if in, _ := db.IncomingEdges(ctx, ip, time.Time{}, "dns_record"); len(in) > 0 {
 		return true
 	}
 
-	out, _ := db.OutgoingEdges(ctx, ents[0], time.Time{})
+	out, _ := db.OutgoingEdges(ctx, ip, time.Time{})
 	for _, edge := range out {
 		if edge.Relation == nil || edge.Relation.Label() != "ptr_record" {
 			return true
@@ -303,7 +378,7 @@ func BudgetedSweep(e *et.Event, addr *oamnet.IPAddress, src *et.Source, size int
 	b.Seed(cidr, SweepSeedWindow)
 	b.watch()
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
-	b.recheck(ctx, e.Session.DB(), cidr, e.Session.StartTime(), time.Now())
+	b.recheck(ctx, e.Session.DB(), e.Session.Backlog(), cidr, e.Session.StartTime(), time.Now())
 	cancel()
 	granted := b.TrySpend(cidr, size)
 	if granted <= 0 {

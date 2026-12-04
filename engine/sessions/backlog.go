@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"time"
 
 	bdb "github.com/owasp-amass/amass/v5/engine/sessions/backlogdb"
@@ -233,6 +234,24 @@ func (sb *sessionBacklog) Release(e *dbt.Entity, atype oam.AssetType, enforceOwn
 	}
 
 	return sb.db.Release(ctx, e.ID, owner)
+}
+
+// Finished returns those of the entity IDs whose work is done: acked, and not
+// enqueued again since. None is reported when the backlog cannot be read.
+func (sb *sessionBacklog) Finished(ids ...string) map[string]bool {
+	ids = slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return id == "" })
+	if sb == nil || sb.db == nil || len(ids) == 0 {
+		return map[string]bool{}
+	}
+
+	ctx, cancel := context.WithTimeout(sb.session.Ctx(), 5*time.Second)
+	defer cancel()
+
+	done, err := sb.db.Done(ctx, ids...)
+	if err != nil || done == nil {
+		return map[string]bool{}
+	}
+	return done
 }
 
 func (sb *sessionBacklog) Counts(atype oam.AssetType) (queued, leased, done int64, err error) {

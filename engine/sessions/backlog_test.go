@@ -142,6 +142,11 @@ func testSessionBacklogClaimsTheStoredEntities(t *testing.T, store string) {
 	if q, l, d, _ := sb.Counts(oam.FQDN); q != 1 || l != 0 || d != 1 {
 		t.Errorf("counts after release and ack = %d queued, %d leased, %d done", q, l, d)
 	}
+	// Only the acked entity's work is finished: not one queued, nor one
+	// the backlog never held.
+	if done := sb.Finished(www.ID, api.ID, "", "never-enqueued"); len(done) != 1 || !done[www.ID] {
+		t.Errorf("finished = %v, want only the acked entity", done)
+	}
 
 	again, err := sb.ClaimNext(oam.FQDN, 5)
 	if err != nil || len(again) != 1 || again[0].ID != api.ID {

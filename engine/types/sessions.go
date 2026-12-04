@@ -144,6 +144,10 @@ type Backlog interface {
 
 	Counts(atype oam.AssetType) (queued, leased, done int64, err error)
 
+	// Finished returns those of the entity IDs whose work is done: acked,
+	// and not enqueued again since.
+	Finished(ids ...string) map[string]bool
+
 	Close() error
 }
 

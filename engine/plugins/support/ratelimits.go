@@ -21,15 +21,16 @@ import (
 func WaitLimit(ctx context.Context, lim *rate.Limiter) error {
 	start := time.Now()
 	err := lim.Wait(ctx)
-	et.NetUsageFrom(ctx).Waited(limitCaller(), time.Since(start))
+	et.NetUsageFrom(ctx).Waited(pluginCaller(), time.Since(start))
 	return err
 }
 
-// limitCaller names the plugin function that waited: the first caller
-// outside this package under engine/plugins, such as
-// "api.(*securityTrails).query", or "plugins.(*jarmPlugin).query" for one
-// in the plugins package itself.
-func limitCaller() string {
+// pluginCaller names the plugin function this package was called from, for
+// what is counted by caller (a rate limit wait, a probe, a write that
+// failed): the first caller outside this package under engine/plugins, such
+// as "api.(*securityTrails).query", or "plugins.(*jarmPlugin).query" for
+// one in the plugins package itself, and "unknown" without one.
+func pluginCaller() string {
 	pcs := make([]uintptr, 16)
 	n := runtime.Callers(3, pcs)
 	frames := runtime.CallersFrames(pcs[:n])

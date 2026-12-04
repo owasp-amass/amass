@@ -269,6 +269,29 @@ func (b *BacklogDB) Delete(ctx context.Context, entityID string) error {
 
 // Counts returns counts of queued/leased/done for a given asset type.
 // Useful for scaling heuristics.
+// Done returns those of the entity IDs whose items are done.
+func (b *BacklogDB) Done(ctx context.Context, entityIDs ...string) (map[string]bool, error) {
+	b.Lock()
+	defer b.Unlock()
+
+	out := make(map[string]bool, len(entityIDs))
+	for _, id := range entityIDs {
+		var one int
+		err := b.db.QueryRowContext(ctx,
+			`SELECT 1 FROM backlog_items WHERE entity_id = ? AND state = ? LIMIT 1`,
+			id, StateDone,
+		).Scan(&one)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, nil
+}
+
 func (b *BacklogDB) Counts(ctx context.Context, atype oam.AssetType) (queued, leased, done int64, err error) {
 	b.Lock()
 	defer b.Unlock()

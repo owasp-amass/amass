@@ -70,7 +70,7 @@ func (b *SweepBudget) watch() {
 			}
 
 			ctx, cancel := context.WithTimeout(b.sess.Ctx(), 5*time.Minute)
-			b.finish(ctx, b.sess.DB(), b.sess.StartTime(), time.Now())
+			b.finish(ctx, b.sess.DB(), b.sess.Backlog(), b.sess.StartTime(), time.Now())
 			cancel()
 			return
 		}
@@ -79,7 +79,8 @@ func (b *SweepBudget) watch() {
 
 // finish removes, once the session's other work is done, every swept
 // address that showed no hit, at any age: no handler holds one any longer.
-func (b *SweepBudget) finish(ctx context.Context, db SweepDB, since, now time.Time) {
+// One the session has work for again by then (work) is left as it is.
+func (b *SweepBudget) finish(ctx context.Context, db SweepDB, work SweepWork, since, now time.Time) {
 	if db == nil {
 		return
 	}
@@ -101,17 +102,21 @@ func (b *SweepBudget) finish(ctx context.Context, db SweepDB, since, now time.Ti
 			if ctx.Err() != nil {
 				return
 			}
-			if sweepAddrConfirmed(ctx, db, addr) {
+			if ip := sweptAddress(ctx, db, addr); ip != nil && sweepConfirmed(ctx, db, ip) {
 				continue
 			}
-			removed := pruneDead(ctx, db, b.sessionID(), addr, since, now)
+			did := pruneDead(ctx, db, work, b.sessionID(), addr, since, now)
+			if did == pruneWaits {
+				continue
+			}
 
 			b.mu.Lock()
 			if e, ok := b.nb[cidr]; ok {
 				delete(e.pending, addr)
+				delete(e.examined, addr)
 				delete(e.dead, addr)
 				e.done[addr] = true
-				if removed {
+				if did == pruneRemoved {
 					e.gone[addr] = true
 				}
 			}

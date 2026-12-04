@@ -183,7 +183,15 @@ func TestAckMarksDoneAndNotClaimable(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, claims, 1)
 
+	finished, err := db.Done(ctx, eid)
+	require.NoError(t, err)
+	assert.Empty(t, finished, "a leased item is not done")
+
 	require.NoError(t, db.Ack(ctx, eid, owner))
+
+	finished, err = db.Done(ctx, eid, "entity-unknown")
+	require.NoError(t, err)
+	assert.Equal(t, map[string]bool{eid: true}, finished, "only the acked item is done")
 
 	queued, leased, done, err := db.Counts(ctx, oam.FQDN)
 	require.NoError(t, err)

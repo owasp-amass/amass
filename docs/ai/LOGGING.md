@@ -34,19 +34,29 @@ written with `support.AddProperty`.
 ## Writes to assets the session removed
 
 The session stores a swept address before it looks into it, and removes
-the ones nothing answered for ten minutes later (`support.pruneDead`). A
-slower lookup of such an address, a reverse DNS query or a routing lookup
-waiting on a rate limit, may still be on its way, and its write then
-reaches an asset that is no longer stored. That is not a failure of the
-database, and it is not logged as one: `support` remembers what the session
-removed (`entityRemoved`), counts such a write by the plugin function that
-made it (`et.SessionStats.NoteLateWrite`), and the session's last log lines
-give the counts as `writes to assets the session had removed`.
+the ones nothing answered for (`support.pruneDead`). An address is judged
+only after the session has finished its own work on it. The sweep budget
+asks the session's backlog which addresses are done (`et.Backlog.Finished`,
+the work queue's `WorkDone`) and starts both clocks there: two minutes to
+show a hit (`sweepSettle`), then ten more before removal (`sweepPruneAge`).
+`pruneDead` asks again before it removes anything, for the address and for
+its reverse DNS alias, and leaves both while either still has work queued.
 
-The counts are also the measure of a real question: an address removed
-before its reverse DNS lookup ran loses a name that lookup might have
-found. A large count from the reverse DNS plugin says the lookups are
-running later than the pruning.
+The clocks once ran from the sweep itself. In an active run the probes slow
+the address pipeline, so swept addresses waited in the queue longer than the
+clocks allowed: handlers then ran on assets that were gone, an address
+removed while still queued was dropped without a trace, and a hit found
+after the wait earned its netblock no sweep budget.
+
+A write can still reach an asset the session removed, when another asset's
+handler holds it. That is not a failure of the database, and it is not
+logged as one: `support` remembers what the session removed
+(`entityRemoved`), counts such a write by the plugin function that made it
+(`et.SessionStats.NoteLateWrite`, named by `pluginCaller`, which also names
+the handlers in the package `engine/plugins` itself), and the session's
+last log lines give the counts as `writes to assets the session had
+removed`. The counts should be small. A large one says assets are being
+removed while the session still works on them.
 
 ## How a session ended
 

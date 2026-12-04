@@ -27,6 +27,8 @@ type backlogStore interface {
 	Ack(ctx context.Context, entityID, owner string) error
 	Release(ctx context.Context, entityID, owner string) error
 	Counts(ctx context.Context, atype oam.AssetType) (queued, leased, done int64, err error)
+	// Done returns those of the entity IDs whose items are done.
+	Done(ctx context.Context, entityIDs ...string) (map[string]bool, error)
 	Close() error
 }
 
@@ -187,6 +189,11 @@ func (qs *queueStore) Counts(ctx context.Context, atype oam.AssetType) (queued, 
 
 	c := byKind[string(atype)]
 	return c.Queued, c.Leased, c.Done, nil
+}
+
+// Done asks the queue which of the entities' items are done.
+func (qs *queueStore) Done(ctx context.Context, entityIDs ...string) (map[string]bool, error) {
+	return qs.q.WorkDone(ctx, qs.queue, entityIDs...)
 }
 
 // Close stops renewing the leases and deletes the queue, unless it is kept.
