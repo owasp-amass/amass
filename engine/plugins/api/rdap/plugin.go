@@ -289,17 +289,13 @@ func (rd *rdapPlugin) storeEntity(e *et.Event, level int, entity *rdap.Entity, a
 	}
 
 	v := entity.VCard
+	if v == nil {
+		v = &rdap.VCard{}
+	}
 	var info support.Contact
 	if u != nil {
 		info.URL = u.Raw
 	}
-	prop := v.GetFirst("kind")
-	if prop == nil {
-		// Without a kind the contact is only its RDAP link.
-		support.StoreContact(ctx, e.Session, cr, info, src, m)
-		return
-	}
-
 	if adr := v.GetFirst("adr"); adr != nil {
 		if label, ok := adr.Parameters["label"]; ok {
 			info.Address = strings.Join(strings.Split(strings.Join(label, " "), "\n"), " ")
@@ -321,8 +317,7 @@ func (rd *rdapPlugin) storeEntity(e *et.Event, level int, entity *rdap.Entity, a
 	}}, rd.source, rd.name, rd.name+"-storeEntity")
 
 	// the organization must come last due to a potential chicken-and-egg problem
-	name := v.Name()
-	kind := strings.Join(prop.Values(), " ")
+	kind, name := contactKind(v)
 	if kind == "individual" && name != "" {
 		// registries mark organizations as individuals too: the name decides
 		switch nk, why, p := support.NameKind(e.Session, name, nil, []string{info.Email}); nk {
@@ -348,6 +343,28 @@ func (rd *rdapPlugin) storeEntity(e *et.Event, level int, entity *rdap.Entity, a
 	for _, ent := range entity.Entities {
 		rd.storeEntity(e, level, &ent, asset, rd.source, m)
 	}
+}
+
+// contactKind returns whose contact a vCard is, with the name to go by: its
+// kind and its formatted name. A registrar often leaves the kind out, and
+// such a contact used to be stored with nothing read from it and no relation
+// from its record. Without a kind, a card that names an organization (org)
+// is an organization's, by that name, and one with only a name is taken as
+// an individual's, whose name then decides, as a registry's individual does.
+// A card with neither has no kind: the contact is still linked to its
+// record.
+func contactKind(v *rdap.VCard) (kind, name string) {
+	name = strings.TrimSpace(v.Name())
+	if p := v.GetFirst("kind"); p != nil {
+		return strings.Join(p.Values(), " "), name
+	}
+	if o := strings.TrimSpace(v.Org()); o != "" {
+		return "org", o
+	}
+	if name != "" {
+		return "individual", name
+	}
+	return "", ""
 }
 
 // recordContactKey identifies a registration contact that has no RDAP self

@@ -288,6 +288,12 @@ Limits:
   detail handler stores them on the same record. Log lines: `registrar
   RDAP answer read` (`domain`, `server`, `contacts`), `registrar RDAP
   lookup failed`, `registrar RDAP answer was not about the domain`.
+  A registrar's contact often has no `kind` in its vCard. Such a contact
+  was stored with nothing read from it and no relation from its record,
+  which the first live run of the follow-up showed. `contactKind`
+  (`plugin.go`) now takes the organization from the card's `org`, decides
+  a lone name as it decides an individual's, and links the contact to its
+  record either way.
 
 ## The organization's own network and zones
 

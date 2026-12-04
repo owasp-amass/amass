@@ -11,7 +11,9 @@ import (
 	"testing"
 
 	"github.com/openrdap/rdap"
+	"github.com/owasp-amass/amass/v5/internal/semantics"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
+	oamorg "github.com/owasp-amass/open-asset-model/org"
 )
 
 const (
@@ -113,6 +115,63 @@ func TestRegistrarLink(t *testing.T) {
 	} {
 		if u := registrarLink(links); u != nil {
 			t.Errorf("%s: %s was taken", what, u)
+		}
+	}
+}
+
+// A registrar's contact often has no kind. It is still linked to its record,
+// and its organization is read from the card's org.
+func TestAContactWithoutAKindIsRead(t *testing.T) {
+	rd, sess := newTestRDAP(t)
+	web := sess.Web()
+	const name = "kindless-example.net"
+	web.Reply("GET rdap.example.net/domain/"+name, http.StatusOK,
+		thinAnswer(name, "related", "https://"+registrarHost+"/domain/"+name))
+	web.Reply("GET "+registrarHost+"/domain/"+name, http.StatusOK, `{"objectClassName":"domain","handle":"R-2",`+
+		`"ldhName":"`+name+`","entities":[{"objectClassName":"entity","handle":"HOLDER-2","roles":["registrant"],`+
+		`"vcardArray":["vcard",[["version",{},"text","4.0"],["fn",{},"text","Domain Administrator"],`+
+		`["org",{},"text","Example Holdings Inc"]]]},{"objectClassName":"entity","roles":["technical"],`+
+		`"vcardArray":["vcard",[["version",{},"text","4.0"]]]}]}`)
+
+	ev := registration(t, sess, rd.domain.check, sess.Asset(t, &oamdns.FQDN{Name: name}))
+	detail(t, sess, rd.domrec, ev)
+	rc := outgoing(t, sess, ev.Entity, "registrant_contact")
+	if len(rc) != 1 {
+		t.Fatalf("%d registrant contacts linked to the record", len(rc))
+	}
+	// an organization is stored under the form its name is compared in
+	orgs := outgoing(t, sess, rc[0], "organization")
+	if want := semantics.OrgNameKey("Example Holdings Inc"); len(orgs) != 1 ||
+		orgs[0].Asset.(*oamorg.Organization).Name != want {
+		t.Errorf("the registrant's organization: %d found, want one named %q", len(orgs), want)
+	}
+	// a card with nothing to read is linked all the same
+	if tc := outgoing(t, sess, ev.Entity, "technical_contact"); len(tc) != 1 {
+		t.Errorf("%d technical contacts linked to the record", len(tc))
+	}
+}
+
+func TestContactKind(t *testing.T) {
+	card := func(props ...[2]string) *rdap.VCard {
+		v := &rdap.VCard{}
+		for _, p := range props {
+			v.Properties = append(v.Properties, &rdap.VCardProperty{Name: p[0], Value: p[1]})
+		}
+		return v
+	}
+	for _, tc := range []struct {
+		card       *rdap.VCard
+		kind, name string
+	}{
+		{card([2]string{"kind", "org"}, [2]string{"fn", "Example Networks Inc"}), "org", "Example Networks Inc"},
+		{card([2]string{"fn", "Domain Administrator"}, [2]string{"org", "Example Holdings Inc"}), "org", "Example Holdings Inc"},
+		{card([2]string{"fn", "Pat Example"}), "individual", "Pat Example"},
+		{card([2]string{"kind", "individual"}, [2]string{"fn", "Pat Example"}, [2]string{"org", "Example Holdings Inc"}),
+			"individual", "Pat Example"},
+		{card(), "", ""},
+	} {
+		if kind, name := contactKind(tc.card); kind != tc.kind || name != tc.name {
+			t.Errorf("contactKind(%s) = %q, %q; want %q, %q", tc.card, kind, name, tc.kind, tc.name)
 		}
 	}
 }
