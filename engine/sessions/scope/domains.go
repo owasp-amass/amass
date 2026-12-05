@@ -37,7 +37,7 @@ func (s *Scope) AddFQDN(fqdn *dns.FQDN) bool {
 }
 
 func (s *Scope) AddDomain(d string) bool {
-	return s.AddFQDN(&dns.FQDN{Name: d})
+	return s.AddFQDN(&dns.FQDN{Name: strings.TrimPrefix(strings.TrimSpace(d), ".")})
 }
 
 func (s *Scope) FQDNs() []*dns.FQDN {

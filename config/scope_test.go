@@ -364,3 +364,41 @@ scope:
 		})
 	}
 }
+
+func TestScopeMatchesLeadingDotEntries(t *testing.T) {
+	cfg := NewConfig()
+	cfg.Scope.Domains = []string{".example.com"}
+	cfg.Scope.Blacklist = []string{".dev.example.com"}
+
+	tests := []struct {
+		name      string
+		input     string
+		wantMatch bool
+	}{
+		{name: "subdomain of leading-dot domain", input: "www.example.com", wantMatch: true},
+		{name: "apex of leading-dot domain", input: "example.com", wantMatch: true},
+		{name: "deep subdomain", input: "a.b.example.com", wantMatch: true},
+		{name: "suffix without boundary", input: "notexample.com", wantMatch: false},
+		{name: "unrelated domain", input: "example.org", wantMatch: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := cfg.IsDomainInScope(tt.input); got != tt.wantMatch {
+				t.Errorf("IsDomainInScope(%q) = %v, wanted %v", tt.input, got, tt.wantMatch)
+			}
+		})
+	}
+
+	if got := cfg.WhichDomain("www.example.com"); got != ".example.com" {
+		t.Errorf("WhichDomain() got %q, wanted %q", got, ".example.com")
+	}
+	if !cfg.Blacklisted("api.dev.example.com") {
+		t.Error("Blacklisted() wanted true for subdomain of leading-dot blacklist entry")
+	}
+	if !cfg.Blacklisted("dev.example.com") {
+		t.Error("Blacklisted() wanted true for apex of leading-dot blacklist entry")
+	}
+	if cfg.Blacklisted("www.example.com") {
+		t.Error("Blacklisted() wanted false for non-blacklisted sibling")
+	}
+}
