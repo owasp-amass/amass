@@ -32,6 +32,13 @@ import (
 // sweeps up to sweepTurn new addresses and then goes behind the others
 // until its neighborhood is covered, so every host has its nearest
 // neighbors swept before any has all of them.
+//
+// The host a request is around is not swept: it is stored already, and
+// nothing is looked up for it. It used to be the first address its request
+// paid for, and was judged for a refund only once paid for, so with the
+// budget empty the requests around real hosts waited on a refund that only
+// their own hosts could earn. The host is now recorded when the request is
+// made, at no cost, and judged as a swept address is (locate).
 
 const (
 	// maxSweepWaiting bounds the requests one netblock keeps waiting; a
@@ -40,6 +47,9 @@ const (
 	// sweepTurn is how many new addresses a waiting request sweeps before
 	// it goes behind the others: what one hit refunds.
 	sweepTurn = sweepRefundPerHit
+	// maxSweepCenters bounds the hosts of requests one netblock records;
+	// the host of a request that comes when it is full is not judged.
+	maxSweepCenters = 1 << 16
 )
 
 // sweepRequest is a sweep of the size addresses around addr, asked for by
@@ -82,6 +92,7 @@ func (b *SweepBudget) request(cidr string, r *sweepRequest) {
 		return
 	}
 	e.counts.asked++
+	e.locate(r.addr.Address.String())
 	if len(e.waiting) > 0 {
 		e.wait(r)
 		b.mu.Unlock()
@@ -99,6 +110,44 @@ func (b *SweepBudget) request(cidr string, r *sweepRequest) {
 	} else {
 		e.wait(r)
 	}
+}
+
+// locate records the host a sweep request is around, at no cost, to be
+// judged as a swept address is (recheck): one with a forward DNS name or a
+// service earns a refund, which gives the requests waiting a turn, and one
+// with only its reverse DNS name earns nothing. A host that is being judged
+// or has earned its refund is left as it is. One an earlier sweep found
+// dead is judged again: a request around it says something has located it
+// since. The caller holds the budget's lock.
+func (e *nbBudget) locate(center string) {
+	if !e.centers[center] {
+		if len(e.centers) >= maxSweepCenters {
+			return
+		}
+		e.centers[center] = true
+	}
+	if _, pending := e.pending[center]; pending || e.hit[center] {
+		return
+	}
+
+	delete(e.done, center)
+	delete(e.dead, center)
+	delete(e.gone, center)
+	e.pending[center] = time.Now()
+}
+
+// hosts counts the hosts the netblock's requests were around: those
+// confirmed to host a real asset, and the others. The caller holds the
+// budget's lock.
+func (e *nbBudget) hosts() (confirmed, unconfirmed int) {
+	for center := range e.centers {
+		if e.hit[center] {
+			confirmed++
+		} else {
+			unconfirmed++
+		}
+	}
+	return confirmed, unconfirmed
 }
 
 // wait puts a request behind those waiting. A neighborhood waits once: a
@@ -143,11 +192,15 @@ func (b *SweepBudget) claim(cidr, addr string, pay bool) int {
 
 // sweep sweeps the addresses of a request that no earlier sweep reached,
 // nearest the host first, at most most of them and as far as the budget
-// goes. It returns how many it swept and whether the request is covered:
-// no address of its neighborhood is left to sweep.
+// goes. The host itself is not swept (locate). It returns how many it
+// swept and whether the request is covered: no address of its neighborhood
+// is left to sweep.
 func (b *SweepBudget) sweep(cidr string, r *sweepRequest, most int) (int, bool) {
 	swept := 0
 	for _, a := range nearestFirst(sweepWindow(r.addr, r.size), r.addr.Address) {
+		if a.Address == r.addr.Address {
+			continue
+		}
 		switch b.claim(cidr, a.Address.String(), swept < most) {
 		case claimNone:
 			return swept, false
@@ -276,8 +329,9 @@ func (b *SweepBudget) serveWaiting(now bool) bool {
 
 // logRequests writes one line for each netblock the session swept: its
 // requests and how they were served, the addresses swept and those passed
-// over as already swept, and the refunds earned. Requests left waiting had
-// no budget to the end.
+// over as already swept, the refunds earned, and how many of the hosts the
+// requests were around were confirmed to host a real asset and how many
+// were not. Requests left waiting had no budget to the end.
 func (b *SweepBudget) logRequests() {
 	if b.sess == nil {
 		return
@@ -287,9 +341,11 @@ func (b *SweepBudget) logRequests() {
 	defer b.mu.Unlock()
 	for cidr, e := range b.nb {
 		c := e.counts
+		confirmed, unconfirmed := e.hosts()
 		b.sess.Log().Info("neighborhood sweeps", "netblock", cidr, "requests", c.asked,
 			"covered_at_once", c.atOnce, "waited", c.waited, "covered_after_waiting", c.late,
 			"left_waiting", len(e.waiting), "dropped", c.dropped, "addresses", e.granted,
-			"already_swept", c.passed, "refunds", c.hits, slog.Group("plugin", "name", "Sweep-Budget"))
+			"already_swept", c.passed, "refunds", c.hits, "hosts_confirmed", confirmed,
+			"hosts_unconfirmed", unconfirmed, slog.Group("plugin", "name", "Sweep-Budget"))
 	}
 }

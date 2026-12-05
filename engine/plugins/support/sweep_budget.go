@@ -25,7 +25,8 @@ import (
 // refunds it as evidence accrues: a swept address that turns out to host
 // something (a forward DNS name, a service) earns more exploration, so
 // dense space keeps expanding while dead space drains the budget and stops.
-// An address that answers only reverse DNS earns nothing.
+// An address that answers only reverse DNS earns nothing. The host a sweep
+// is around is judged the same way and costs nothing (locate).
 //
 // The budget is per session and per netblock and lives only in memory for
 // the life of the enumeration. It is operational throttling of the sweep,
@@ -91,6 +92,11 @@ type nbBudget struct {
 	dead     map[string]time.Time
 	// gone are the dead addresses removed, which are not swept again
 	gone map[string]bool
+	// centers are the hosts the netblock's sweep requests were around
+	// (locate), and hit the addresses, swept or such a host, confirmed to
+	// host a real asset.
+	centers map[string]bool
+	hit     map[string]bool
 	// waiting are the sweep requests the budget has not covered, in the
 	// order of their turns, and queued the same requests by the address
 	// they are around, so one neighborhood waits once; counts are what
@@ -162,7 +168,8 @@ func (b *SweepBudget) Seed(cidr string, window int) {
 	defer b.mu.Unlock()
 	if _, ok := b.nb[cidr]; !ok {
 		b.nb[cidr] = &nbBudget{remaining: window, pending: map[string]time.Time{}, examined: map[string]time.Time{},
-			done: map[string]bool{}, dead: map[string]time.Time{}, gone: map[string]bool{}, queued: map[string]*sweepRequest{}}
+			done: map[string]bool{}, dead: map[string]time.Time{}, gone: map[string]bool{}, centers: map[string]bool{},
+			hit: map[string]bool{}, queued: map[string]*sweepRequest{}}
 	}
 }
 
@@ -283,6 +290,7 @@ func (b *SweepBudget) recheck(ctx context.Context, db SweepDB, work SweepWork, c
 		delete(e.pending, addr)
 		delete(e.examined, addr)
 		e.done[addr] = true
+		e.hit[addr] = true
 	}
 	for _, addr := range seen {
 		if _, ok := e.pending[addr]; ok {
@@ -382,7 +390,8 @@ func ScopeNetblock(sess et.Session, addr netip.Addr) (string, bool) {
 // sweep there first checks the netblock's earlier sweeps (recheck): refunds
 // for hosts found, and removal of the dead addresses stored for nothing.
 // What the budget cannot cover now waits for refunds and is swept later,
-// from the budget's watcher (request, serveWaiting).
+// from the budget's watcher (request, serveWaiting). The host itself is
+// recorded at no cost and judged with the swept addresses (locate).
 func BudgetedSweep(e *et.Event, addr *oamnet.IPAddress, src *et.Source, size int, callback SweepCallback) {
 	cidr, ok := ScopeNetblock(e.Session, addr.Address)
 	if !ok {

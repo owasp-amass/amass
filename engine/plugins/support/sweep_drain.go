@@ -108,6 +108,12 @@ func (b *SweepBudget) finish(ctx context.Context, db SweepDB, work SweepWork, si
 				return
 			}
 			if ip := sweptAddress(ctx, db, addr); ip != nil && sweepConfirmed(ctx, db, ip) {
+				// too late for a refund, and still a host for the counts
+				b.mu.Lock()
+				if e, ok := b.nb[cidr]; ok {
+					e.hit[addr] = true
+				}
+				b.mu.Unlock()
 				continue
 			}
 			did := pruneDead(ctx, db, work, b.sessionID(), addr, since, now)

@@ -99,13 +99,34 @@ them. When the session's other work is done the watcher counts the hits
 once more, whenever they were last counted, and removes the dead addresses
 only when nothing is left to sweep.
 
+**The host a request is around costs nothing and is judged.** The host is
+stored already and nothing is looked up for it, yet it was the first
+address its request paid for, and it was judged for a refund only once
+paid for. With the budget empty, the requests around real hosts therefore
+waited on a refund that only their own hosts could earn, and the sweeps
+stopped with requests still waiting. Now the host is recorded when the
+request is made, at no cost (`nbBudget.locate`), and judged as a swept
+address is: one with a forward DNS name or a service refunds 64 at the
+next count of the hits, which gives the oldest waiting request its turn,
+and one with only its reverse DNS name earns nothing. So in a network that
+answers reverse DNS for every address, the requests around addresses that
+are nothing still wait, which is the budget doing its work. A host an
+earlier sweep found dead is judged again when a request is made around it,
+and a host earns its refund once. A sweep never passes the host itself to
+its callback.
+
 ## What the log shows
 
 When the sweeps are over, `neighborhood sweeps` gives, for each netblock:
 `requests`, `covered_at_once`, `waited`, `covered_after_waiting`,
 `left_waiting` (no budget to the end), `dropped` (too many waiting, or the
 netblock swept to its limit of 4,096 addresses), `addresses` (swept and
-paid for), `already_swept` (passed over at no cost) and `refunds`.
+paid for), `already_swept` (passed over at no cost), `refunds`, and the
+hosts the requests were around: `hosts_confirmed` (those with a forward DNS
+name or a service) and `hosts_unconfirmed` (those with nothing but a
+reverse DNS name). Many requests left waiting beside few confirmed hosts is
+the budget stopping in dead space; requests left waiting beside many
+confirmed hosts would be a fault.
 
 The session's `shared network use: probes` lines count the first-port
 connections under the handler that asked first, usually
