@@ -39,6 +39,10 @@ func TestProbeOutcome(t *testing.T) {
 		"tls timeout":     {wrapped(errors.New("net/http: TLS handshake timeout")), et.ProbeTimedOut},
 		"context expired": {wrapped(context.DeadlineExceeded), et.ProbeTimedOut},
 		"reset":           {read(os.NewSyscallError("read", syscall.ECONNRESET)), et.ProbeFailed},
+		"lookup timeout": {wrapped(dial(&net.DNSError{Err: "i/o timeout", Name: "www.example.com", IsTimeout: true})),
+			et.ProbeUnresolved},
+		"no such host": {&net.DNSError{Err: "no such host", Name: "www.example.com", IsNotFound: true},
+			et.ProbeUnresolved},
 	} {
 		if got := ProbeOutcome(c.err); got != c.want {
 			t.Errorf("%s: ProbeOutcome = %d, want %d", name, got, c.want)
@@ -46,7 +50,8 @@ func TestProbeOutcome(t *testing.T) {
 	}
 }
 
-// Only a probe that timed out after connecting is logged, with its target.
+// Only a probe that timed out after connecting, or whose name was not
+// resolved, is logged, with its target.
 func TestRecordProbeLogsTimeouts(t *testing.T) {
 	sess := plugintest.NewSession(t)
 	var buf bytes.Buffer
@@ -56,9 +61,15 @@ func TestRecordProbeLogsTimeouts(t *testing.T) {
 	RecordProbe(e, "www.example.com:443", errors.New("net/http: timeout awaiting response headers"), 8*time.Second)
 	RecordProbe(e, "www.example.com:22", &net.OpError{Op: "dial", Err: os.ErrDeadlineExceeded}, 2*time.Second)
 	RecordProbe(e, "www.example.com:80", nil, time.Millisecond)
+	RecordProbe(e, "www.example.com:8443", &net.OpError{Op: "dial", Err: &net.DNSError{Err: "i/o timeout",
+		Name: "www.example.com", IsTimeout: true}}, 2*time.Second)
 
 	out := buf.String()
 	if strings.Count(out, "probe timed out") != 1 || !strings.Contains(out, "target=www.example.com:443") {
 		t.Errorf("log = %s", out)
+	}
+	if strings.Count(out, "probe target was not resolved") != 1 ||
+		!strings.Contains(out, "target=www.example.com:8443") {
+		t.Errorf("a probe whose name was not resolved is not logged once: %s", out)
 	}
 }

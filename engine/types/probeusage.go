@@ -25,10 +25,14 @@ const (
 	ProbeTimedOut
 	// ProbeFailed: any other error, such as a reset or a TLS failure.
 	ProbeFailed
+	// ProbeUnresolved: the lookup of the target's name failed or did not
+	// finish in time, so no connection was tried. It says nothing of the
+	// target: the name's host may be up.
+	ProbeUnresolved
 	probeOutcomes
 )
 
-var probeOutcomeKeys = [probeOutcomes]string{"answered", "refused", "no_answer", "timed_out", "failed"}
+var probeOutcomeKeys = [probeOutcomes]string{"answered", "refused", "no_answer", "timed_out", "failed", "unresolved"}
 
 // ProbeUsage counts one probe plugin's probes by outcome, and the addresses
 // whose probes it held back (NetUsage.ProbesHeld).

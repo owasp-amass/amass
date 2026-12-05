@@ -150,6 +150,23 @@ is then left alone for that long (`retryAfter`, ten minutes): every address
 and netblock is checked against the lists, and without the wait each of
 them asked for the list again.
 
+## A probe whose name was not resolved
+
+A probe of a name dials `name:port`, and the dialer looks the name up
+within its own timeout (`net.Dialer.Timeout` covers the lookup and the
+connection). A lookup that fails or runs out of time ends the probe before
+any connection is tried, and its error is a dial error, so it was counted
+as `no_answer`, the outcome of a port a firewall drops: a slow resolver
+looked like a host that is not there. `ProbeOutcome` now tells it apart
+(`et.ProbeUnresolved`, a `*net.DNSError` anywhere in the error): the
+`shared network use: probes` lines count it as `unresolved`, and
+`RecordProbe` logs each one as `probe target was not resolved` with the
+source, the target, the error and how long it took, as it logs a probe
+that timed out after connecting. How long probes waited at the probe gate
+before they were sent is in the `rate limit waits` lines, by level
+(`probe gate domain`, `probe gate name`, `probe gate address`); only a
+probe of a name takes the domain level.
+
 ## A data source that denied a key
 
 A source that answers 401 or 403 to a request carrying a key gives the

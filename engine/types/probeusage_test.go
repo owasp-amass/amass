@@ -24,7 +24,7 @@ func TestNetUsageProbes(t *testing.T) {
 	u.ProbesHeld(src)
 
 	p := u.Probes()[src]
-	if p.Outcomes != [probeOutcomes]int{1, 1, 0, 1, 1} || p.Held != 2 {
+	if p.Outcomes != [probeOutcomes]int{1, 1, 0, 1, 1, 0} || p.Held != 2 {
 		t.Errorf("outcomes = %v, held = %d", p.Outcomes, p.Held)
 	}
 
