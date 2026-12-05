@@ -131,7 +131,10 @@ func readMonitored(session et.Session, k monitoredKey, asset *dbt.Entity) map[st
 
 // MarkAssetMonitored records that src monitored the asset now. A mark the
 // session made within writtenFor is not written again: the database would
-// store nothing new.
+// store nothing new. A mark that is not stored is reported as any write
+// that fails is (writeFailedFor): one on an asset the session removed is a
+// late write of the plugin that made it, and any other is a failed write.
+// Either way the asset does not count as monitored.
 func MarkAssetMonitored(session et.Session, asset *dbt.Entity, src *et.Source) {
 	if asset == nil || src == nil {
 		return
@@ -152,6 +155,7 @@ func MarkAssetMonitored(session et.Session, asset *dbt.Entity, src *et.Source) {
 		PropertyValue: src.Name,
 	})
 	if err != nil {
+		writeFailedFor(session, "property", err, asset.ID)
 		return
 	}
 

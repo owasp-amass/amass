@@ -58,6 +58,12 @@ last log lines give the counts as `writes to assets the session had
 removed`. The counts should be small. A large one says assets are being
 removed while the session still works on them.
 
+The mark that a plugin monitored an asset (`support.MarkAssetMonitored`,
+the `last_monitored` property) is such a write. A mark that could not be
+stored used to leave no trace; it is now reported as the others are
+(`writeFailedFor`): a late write when the session removed the asset, a
+failed write otherwise, a timeout of its three seconds included.
+
 ## How a session ended
 
 `Session.logEnd` (`engine/sessions/session_end.go`) writes one line when a

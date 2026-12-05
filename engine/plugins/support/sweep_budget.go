@@ -348,11 +348,28 @@ func sweptAddress(ctx context.Context, db SweepDB, addr string) *dbt.Entity {
 	return ents[0]
 }
 
+// saysNoHost reports whether a relation from a swept address says nothing
+// of a host being there: its reverse DNS record, which every swept address
+// is given whether or not the lookup is answered, and where a geolocation
+// source places it, which any address can be given. The budget's hits
+// (sweepConfirmed) and the removal of the dead addresses (pruneDead) go by
+// the same rule.
+func saysNoHost(rel oam.Relation) bool {
+	if rel == nil {
+		return false
+	}
+	switch rel.Label() {
+	case "ptr_record", "geolocation":
+		return true
+	}
+	return false
+}
+
 // sweepConfirmed reports whether a swept address hosts a real asset: a
-// forward DNS name resolves to it, or it has a relation other than its
-// reverse DNS record, such as a probed service. A swept address is stored
-// either way, and its reverse DNS alias is linked before the query is
-// answered, so neither counts.
+// forward DNS name resolves to it, or it has a relation that says a host
+// is there (saysNoHost), such as a probed service. A swept address is
+// stored either way, and its reverse DNS alias is linked before the query
+// is answered, so neither counts.
 func sweepConfirmed(ctx context.Context, db SweepDB, ip *dbt.Entity) bool {
 	if in, _ := db.IncomingEdges(ctx, ip, time.Time{}, "dns_record"); len(in) > 0 {
 		return true
@@ -360,7 +377,7 @@ func sweepConfirmed(ctx context.Context, db SweepDB, ip *dbt.Entity) bool {
 
 	out, _ := db.OutgoingEdges(ctx, ip, time.Time{})
 	for _, edge := range out {
-		if edge.Relation == nil || edge.Relation.Label() != "ptr_record" {
+		if !saysNoHost(edge.Relation) {
 			return true
 		}
 	}

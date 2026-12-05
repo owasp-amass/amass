@@ -25,9 +25,10 @@ import (
 	oamnet "github.com/owasp-amass/open-asset-model/network"
 )
 
-// fakeSweepDB stores every address, links each its reverse DNS alias, and
-// gives the addresses in forward a forward DNS name.
-type fakeSweepDB struct{ forward map[string]bool }
+// fakeSweepDB stores every address, links each its reverse DNS alias,
+// gives the addresses in forward a forward DNS name, and those in placed a
+// geolocation.
+type fakeSweepDB struct{ forward, placed map[string]bool }
 
 func (f *fakeSweepDB) FindEntitiesByContent(_ context.Context, _ oam.AssetType, _ time.Time, _ int,
 	filters dbt.ContentFilters) ([]*dbt.Entity, error) {
@@ -43,8 +44,13 @@ func (f *fakeSweepDB) IncomingEdges(_ context.Context, entity *dbt.Entity, _ tim
 	return nil, nil
 }
 
-func (f *fakeSweepDB) OutgoingEdges(context.Context, *dbt.Entity, time.Time, ...string) ([]*dbt.Edge, error) {
-	return []*dbt.Edge{{Relation: &oamgen.SimpleRelation{Name: "ptr_record"}}}, nil
+func (f *fakeSweepDB) OutgoingEdges(_ context.Context, entity *dbt.Entity, _ time.Time,
+	_ ...string) ([]*dbt.Edge, error) {
+	out := []*dbt.Edge{{Relation: &oamgen.SimpleRelation{Name: "ptr_record"}}}
+	if f.placed[entity.ID] {
+		out = append(out, &dbt.Edge{Relation: &oamgen.SimpleRelation{Name: "geolocation"}})
+	}
+	return out, nil
 }
 
 func (f *fakeSweepDB) FindEntityById(context.Context, string) (*dbt.Entity, error) {
@@ -337,6 +343,31 @@ func TestSweepRequestsWaitForTheBudget(t *testing.T) {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("the log lacks %s: %s", want, out.String())
 		}
+	}
+}
+
+// Where a geolocation source places a swept address says no more of a host
+// than its reverse DNS record does: neither is a hit, for the budget or for
+// the removal of the dead addresses, and any other relation is.
+func TestSweepHitsIgnoreGeolocation(t *testing.T) {
+	for label, want := range map[string]bool{"ptr_record": true, "geolocation": true, "port": false,
+		"dns_record": false} {
+		if got := saysNoHost(&oamgen.SimpleRelation{Name: label}); got != want {
+			t.Errorf("saysNoHost(%s) = %v, want %v", label, got, want)
+		}
+	}
+	if saysNoHost(nil) {
+		t.Error("a relation that cannot be read says no host is there")
+	}
+
+	const placed = "198.51.100.9"
+	db := &fakeSweepDB{placed: map[string]bool{placed: true}}
+	if sweepConfirmed(context.Background(), db, &dbt.Entity{ID: placed}) {
+		t.Error("a swept address with only its reverse DNS record and a geolocation is a hit")
+	}
+	db.forward = map[string]bool{placed: true}
+	if !sweepConfirmed(context.Background(), db, &dbt.Entity{ID: placed}) {
+		t.Error("a swept address with a forward DNS name is not a hit")
 	}
 }
 

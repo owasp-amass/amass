@@ -118,7 +118,9 @@ stopped with requests still waiting. Now the host is recorded when the
 request is made, at no cost (`nbBudget.locate`), and judged as a swept
 address is: one with a forward DNS name or a service refunds 64 at the
 next count of the hits, which gives the oldest waiting request its turn,
-and one with only its reverse DNS name earns nothing. So in a network that
+and one with only its reverse DNS name earns nothing (nor does where a
+geolocation source places an address: `saysNoHost` is the one rule for the
+budget's hits and the removal of the dead addresses). So in a network that
 answers reverse DNS for every address, the requests around addresses that
 are nothing still wait, which is the budget doing its work. A host an
 earlier sweep found dead is judged again when a request is made around it,

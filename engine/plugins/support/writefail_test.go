@@ -12,8 +12,10 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
+	et "github.com/owasp-amass/amass/v5/engine/types"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	"github.com/owasp-amass/open-asset-model/general"
 )
@@ -50,6 +52,34 @@ func TestWriteFailedCountsAndLogsOnce(t *testing.T) {
 	}
 	if n := strings.Count(out.String(), `"msg":"database write failed"`); n != 3 {
 		t.Errorf("%d warnings logged, want one for each of the 3 kinds: %s", n, out.String())
+	}
+}
+
+// A mark that a plugin monitored an asset is a write like any other: on an
+// asset the session removed it is a late write, not a failed one, and the
+// asset does not count as monitored.
+func TestMarkOnARemovedAssetIsALateWrite(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	var out bytes.Buffer
+	sess.SetLog(slog.New(slog.NewJSONHandler(&out, nil)))
+
+	gone := sess.Asset(t, &oamdns.FQDN{Name: "gone.example.com"})
+	if err := DeleteEntity(context.Background(), sess, gone.ID); err != nil {
+		t.Fatal(err)
+	}
+	src := &et.Source{Name: "test", Confidence: 100}
+	MarkAssetMonitored(sess, gone, src)
+
+	late := 0
+	for _, n := range sess.Stats().LateWrites() {
+		late += n
+	}
+	if failed := sess.Stats().WriteFailures(); late != 1 || len(failed) != 0 ||
+		strings.Contains(out.String(), "database write failed") {
+		t.Errorf("%d late writes and failed writes %v, want 1 and none; log: %s", late, failed, out.String())
+	}
+	if AssetMonitoredWithinTTL(sess, gone, src, time.Now().Add(-time.Hour)) {
+		t.Error("an asset whose mark was not stored counts as monitored")
 	}
 }
 

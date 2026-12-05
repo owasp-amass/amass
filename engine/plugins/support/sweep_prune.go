@@ -66,11 +66,14 @@ func pruneDead(ctx context.Context, db SweepDB, work SweepWork, session uuid.UUI
 	var aliases []string
 	out, _ := db.OutgoingEdges(ctx, ip, time.Time{})
 	for _, e := range out {
+		if !saysNoHost(e.Relation) {
+			return pruneKept
+		}
 		// where a geolocation source places any address says nothing of it
-		if e.Relation != nil && e.Relation.Label() == "geolocation" {
+		if e.Relation.Label() != "ptr_record" {
 			continue
 		}
-		if e.Relation == nil || e.Relation.Label() != "ptr_record" || e.ToEntity == nil {
+		if e.ToEntity == nil {
 			return pruneKept
 		}
 		if !unansweredAlias(ctx, db, e.ToEntity.ID, since) {
