@@ -25,7 +25,9 @@ import (
 	oamnet "github.com/owasp-amass/open-asset-model/network"
 )
 
-// sweepSession is an active session whose options.sweep_probes is probes.
+// sweepSession is an active session whose options.sweep_probes is probes
+// and whose first-port checks are not paced: the handler that asks makes
+// them itself.
 func sweepSession(t *testing.T, probes string) *plugintest.Session {
 	t.Helper()
 
@@ -33,7 +35,8 @@ func sweepSession(t *testing.T, probes string) *plugintest.Session {
 	// what the test stores is stored after the session started
 	sess.SetStartTime(time.Now().Add(-time.Second))
 	sess.Config().Active = true
-	sess.Config().Sweep = &config.SweepSettings{Probes: probes}
+	unpaced := 0
+	sess.Config().Sweep = &config.SweepSettings{Probes: probes, FirstPaceMS: &unpaced}
 	return sess
 }
 
@@ -213,6 +216,66 @@ func TestHoldSweptProbesLikely(t *testing.T) {
 	}
 	if n := dials.Load(); n != before {
 		t.Errorf("connected to %d ports scope.ports does not list", n-before)
+	}
+}
+
+// With a pace, the first ports are tried in the background, one address
+// each interval: every handler is told to hold back at once, no address is
+// tried twice, and one that shows a host is put back in the backlog for a
+// second look, at which it is probed. Until an address's check is made the
+// sweep budget does not count its work as finished.
+func TestFirstPortChecksArePaced(t *testing.T) {
+	sess := sweepSession(t, config.SweepProbesLikely)
+	pace := 100
+	sess.Config().Sweep.FirstPaceMS = &pace
+	dials := sweepAnswers(t, map[string]error{"198.51.100.3:443": nil})
+	held := func(ent *dbt.Entity) bool { return HoldSweptProbes(&et.Event{Session: sess, Entity: ent}) }
+
+	first := sweepStore(t, sess, "198.51.100.1")
+	second := sweepStore(t, sess, "198.51.100.2")
+	alive := sweepStore(t, sess, "198.51.100.3")
+	sess.FinishWork(first.ID, second.ID, alive.ID)
+	start := time.Now()
+	for _, ent := range []*dbt.Entity{first, second, alive} {
+		// asked twice, as by two handlers
+		one, other := held(ent), held(ent)
+		if !one || !other {
+			t.Fatalf("the handlers of %s were not told to hold back until its check", ent.Asset.Key())
+		}
+	}
+	work := sweepWorkOf(sess)
+	// the third in line is checked two intervals after the first
+	if work.Finished(alive.ID)[alive.ID] {
+		t.Error("the work of an address still to be checked counts as finished")
+	}
+	if !firstPortsWaiting(sess) || sess.Stats().Background() == 0 {
+		t.Error("the checks waiting are not the session's background work")
+	}
+
+	for deadline := time.Now().Add(5 * time.Second); sess.Stats().Background() != 0; {
+		if time.Now().After(deadline) {
+			t.Fatal("the first-port checks were not made")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if took := time.Since(start); took < 2*time.Duration(pace)*time.Millisecond {
+		t.Errorf("three addresses were checked in %v, want them %d ms apart", took, pace)
+	}
+	if n, want := dials.Load(), int64(3*len(config.DefaultSweepFirstPorts)); n != want {
+		t.Errorf("connected %d times, want the first ports of each address once (%d)", n, want)
+	}
+	if firstPortsWaiting(sess) || !work.Finished(first.ID)[first.ID] {
+		t.Error("the checks are made and an address's work still does not count as finished")
+	}
+
+	if n := timesQueued(sess, alive); n != 1 {
+		t.Errorf("the address that showed a host was queued %d times for its second look, want once", n)
+	}
+	if held(alive) {
+		t.Error("the address that showed a host is not probed at its second look")
+	}
+	if timesQueued(sess, first) != 0 || !held(first) {
+		t.Error("an address that showed no host was looked at again, or is probed")
 	}
 }
 

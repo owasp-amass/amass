@@ -7,6 +7,7 @@ package config
 import (
 	"slices"
 	"testing"
+	"time"
 )
 
 func TestSweepSettings(t *testing.T) {
@@ -54,6 +55,34 @@ func TestSweepSettings(t *testing.T) {
 	}
 }
 
+// The pace of the first-port checks is one swept address a second unless
+// it is set; zero, which turns the pacing off, is a setting.
+func TestSweepFirstPace(t *testing.T) {
+	var nilConfig *Config
+	for _, c := range []*Config{nilConfig, NewConfig()} {
+		if got := c.SweepFirstPace(); got != DefaultSweepFirstPaceMS*time.Millisecond {
+			t.Errorf("the default pace is %v", got)
+		}
+	}
+
+	for _, set := range []struct {
+		raw  interface{}
+		want time.Duration
+	}{{250, 250 * time.Millisecond}, {float64(0), 0}, {"500", 500 * time.Millisecond}} {
+		c := NewConfig()
+		c.Options = map[string]interface{}{SweepFirstPaceOption: set.raw}
+		if err := c.loadSweepSettings(c); err != nil {
+			t.Fatalf("%v: %v", set.raw, err)
+		}
+		if got := c.SweepFirstPace(); got != set.want {
+			t.Errorf("sweep_first_pace_ms %v = %v, want %v", set.raw, got, set.want)
+		}
+		if c.SweepProbes() != SweepProbesLikely {
+			t.Errorf("setting the pace changed sweep_probes to %q", c.SweepProbes())
+		}
+	}
+}
+
 func TestSweepSettingsRefused(t *testing.T) {
 	for name, options := range map[string]map[string]interface{}{
 		"an unknown value":   {SweepProbesOption: "some"},
@@ -64,6 +93,10 @@ func TestSweepSettingsRefused(t *testing.T) {
 		"a port too high":    {SweepFirstPortsOption: []interface{}{65536}},
 		"a fraction":         {SweepFirstPortsOption: []interface{}{80.5}},
 		"a word":             {SweepFirstPortsOption: []interface{}{"https"}},
+		"a negative pace":    {SweepFirstPaceOption: -1},
+		"a pace too long":    {SweepFirstPaceOption: maxSweepFirstPaceMS + 1},
+		"a pace in words":    {SweepFirstPaceOption: "fast"},
+		"a pace in parts":    {SweepFirstPaceOption: 0.5},
 	} {
 		c := NewConfig()
 		c.Options = options

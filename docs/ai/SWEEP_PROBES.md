@@ -44,6 +44,16 @@ address a sweep did not store, is probed on every port under every value.
   a refused connection is a host; a port nothing answers on says nothing.
   When `scope.ports` lists none of the first ports, nothing can say the
   address is silent, and it is probed on every port.
+- **When the first ports are tried.** In the background, one address each
+  `options.sweep_first_pace_ms` (`sweep_first_ports.go`; see "Why the first
+  ports are paced" below). The handlers are told to hold back at once
+  (`queueFirstPorts`), a worker for the session starts one check each
+  interval, in the order the addresses were asked about (`runFirstPorts`),
+  and an address that shows a host is no longer held back and gets the
+  second look described next (`sweepCheck.run`, `lookWhenFinished`). The
+  worker and each check under way count as the session's background work.
+  With a pace of 0 the first handler that asks tries the ports itself while
+  the others wait, as before the pace.
 - **A name that arrives late.** The engine works on an address once in a
   run. When the DNS plugin stores a forward name for an address
   (`dnsIP.process`), `support.LookAgainAtSwept` gives a swept address a
@@ -114,6 +124,40 @@ are nothing still wait, which is the budget doing its work. A host an
 earlier sweep found dead is judged again when a request is made around it,
 and a host earns its refund once. A sweep never passes the host itself to
 its callback.
+
+## Why the first ports are paced
+
+A dead address takes its first-port check two seconds (the probe timeout),
+so a session that checked each address as it was handled went through
+several new addresses a second, in the first minutes of the run, when its
+probes of the hosts that are there go out too. Runs with `likely` then
+found fewer services than runs with `all`: single connections to hosts that
+were up got no answer, a different set each run, for names and addresses
+alike. A run with `named`, which sends no first-port connections, lost
+none of them, and so did `all`, which sends many more connections in all
+but stays long on each address (every port, paced), reaching a new address
+less than once a second. Leaving port 22 out of the first ports changed
+nothing, and no name lookup timed out. So what costs the connections is how
+fast new addresses that nothing answers at are reached, whoever drops them:
+the target's edge, the path, or the address translation in front of the
+engine.
+
+The checks therefore wait their turn: one address each
+`options.sweep_first_pace_ms`, 1,000 by default, the rate `all` runs at.
+Two things follow from an address being held back before its check is made:
+
+- The sweep budget does not judge it yet. `sweepWorkOf` is the session's
+  work as the budget asks about it: the backlog, in which the work of an
+  address whose check waits or is under way is not finished. So `recheck`
+  does not find it dead, `pruneDead` does not remove it, and one that then
+  shows a host still earns its netblock the refund.
+- The budget's watcher does not take the session for drained while checks
+  wait (`firstPortsWaiting`), so the dead addresses are removed only after
+  the last check.
+
+`addresses_held` now counts every swept address with no DNS name, since
+each is held back until its check; those that showed a host are probed at
+their second look.
 
 ## What the log shows
 

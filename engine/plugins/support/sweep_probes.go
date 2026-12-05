@@ -29,7 +29,9 @@ import (
 // (config.SweepProbesLikely, SweepProbesNamed, SweepProbesAll). The sweep
 // marks what it stores (StoreSwept), the probe handlers ask before they
 // probe (HoldSweptProbes), and an address that gains a forward name later
-// is looked at again (LookAgainAtSwept).
+// is looked at again (LookAgainAtSwept). The first ports are tried in the
+// background, one address each options.sweep_first_pace_ms
+// (sweep_first_ports.go).
 
 // sweepDial makes the dial function the first ports are connected to with;
 // tests replace it.
@@ -57,15 +59,17 @@ type sweepVerdict struct {
 // sweepProbes holds, for a session and an address's entity ID, the verdict
 // on its probes and whether its second look was already considered
 // (looked), and for a session, the addresses whose second look waits for
-// their own work to finish (waiting, by entity ID). A session has a
-// watcher (watchLooks) while it has an entry in waiting.
+// their own work to finish (waiting, by entity ID) and its paced first-port
+// checks (checks). A session has a watcher (watchLooks) while it has an
+// entry in waiting.
 var sweepProbes = struct {
 	sync.Mutex
 	verdicts map[writtenKey]*sweepVerdict
 	looked   map[writtenKey]bool
 	waiting  map[uuid.UUID]map[string]*dbt.Entity
+	checks   map[uuid.UUID]*firstPortChecks
 }{verdicts: map[writtenKey]*sweepVerdict{}, looked: map[writtenKey]bool{},
-	waiting: map[uuid.UUID]map[string]*dbt.Entity{}}
+	waiting: map[uuid.UUID]map[string]*dbt.Entity{}, checks: map[uuid.UUID]*firstPortChecks{}}
 
 // sweepProbesLimited reports whether the run holds back the probes of some
 // swept addresses: it is active and options.sweep_probes is not "all".
@@ -90,9 +94,13 @@ func StoreSwept(ctx context.Context, sess et.Session, ip *oamnet.IPAddress, src 
 // are held back: the run limits the probes of swept addresses, a sweep of
 // this run stored the address, it has no DNS name, and either the option is
 // "named" or none of the first ports showed a host (showsLife). The first
-// ports are tried once for the session, by the first probe handler that
-// asks, while the others wait; a handler that asks later is told to hold
-// back only if the address still has no DNS name. A handler told to hold
+// ports are tried once for the session. With a pace
+// (options.sweep_first_pace_ms) they are tried later, in the background:
+// the handlers are told to hold back at once, and an address that then
+// shows a host is looked at again (queueFirstPorts). With no pace the first
+// probe handler that asks tries them itself, while the others wait. A
+// handler that asks later is told to hold back only if the address still
+// has no DNS name and has not shown a host. A handler told to hold
 // back sends nothing and does not mark the address as probed, so a second
 // look (LookAgainAtSwept), a later run, or one with another setting, probes
 // it. Each address held back is counted in the session's network use under
@@ -158,7 +166,14 @@ func holdSwept(e *et.Event, ip *oamnet.IPAddress, source string) bool {
 		// nothing may be tried first, so nothing says no host is there
 		return false
 	}
-	return !showsLife(e, ip, ports, source)
+	pace := cfg.SweepFirstPace()
+	if pace <= 0 {
+		return !showsLife(e, ip, ports, source)
+	}
+	// held back until its turn comes; one that shows a host then is
+	// looked at again
+	queueFirstPorts(e, ip, ports, source, pace)
+	return true
 }
 
 // sweptThisRun reports whether a neighborhood sweep of this session stored
@@ -247,25 +262,39 @@ func LookAgainAtSwept(e *et.Event, addr *dbt.Entity) {
 		return
 	}
 	sess := e.Session
-
-	k := writtenKey{session: sess.ID(), key: addr.ID}
-	sweepProbes.Lock()
-	if sweepProbes.looked[k] {
-		sweepProbes.Unlock()
+	if !firstLook(writtenKey{session: sess.ID(), key: addr.ID}) {
 		return
+	}
+
+	ctx, cancel := context.WithTimeout(sess.Ctx(), 10*time.Second)
+	defer cancel()
+	if sweptThisRun(ctx, sess, addr) {
+		lookWhenFinished(sess, addr)
+	}
+}
+
+// firstLook reports whether the address's second look has not been
+// considered in the session yet, and records that it now has: an address
+// gets one, for its first forward name or for the host its first ports
+// showed, whichever comes first.
+func firstLook(k writtenKey) bool {
+	sweepProbes.Lock()
+	defer sweepProbes.Unlock()
+
+	if sweepProbes.looked[k] {
+		return false
 	}
 	if len(sweepProbes.looked) >= maxSweepVerdicts {
 		sweepProbes.looked = map[writtenKey]bool{}
 	}
 	sweepProbes.looked[k] = true
-	sweepProbes.Unlock()
+	return true
+}
 
-	ctx, cancel := context.WithTimeout(sess.Ctx(), 10*time.Second)
-	defer cancel()
-	if !sweptThisRun(ctx, sess, addr) {
-		return
-	}
-
+// lookWhenFinished puts a swept address back in the session's backlog for
+// its second look: at once when its own work is finished, and otherwise
+// when it is (watchLooks).
+func lookWhenFinished(sess et.Session, addr *dbt.Entity) {
 	// finished, or never queued: nothing to wait for
 	if sess.Backlog().Finished(addr.ID)[addr.ID] || !sess.Backlog().Has(addr) {
 		queueSecondLook(sess, addr)

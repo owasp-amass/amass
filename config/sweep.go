@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // The options that say how an active run probes the addresses its
@@ -21,6 +22,9 @@ const (
 	SweepProbesOption = "sweep_probes"
 	// SweepFirstPortsOption lists the ports SweepProbesLikely tries first.
 	SweepFirstPortsOption = "sweep_first_ports"
+	// SweepFirstPaceOption is the time, in milliseconds, between the
+	// first-port checks of two swept addresses.
+	SweepFirstPaceOption = "sweep_first_pace_ms"
 )
 
 // The values of options.sweep_probes. Each applies only to an address a
@@ -41,15 +45,29 @@ const (
 // DefaultSweepFirstPorts are options.sweep_first_ports when it is not set.
 var DefaultSweepFirstPorts = []int{443, 80, 22}
 
-// SweepSettings is options.sweep_probes and options.sweep_first_ports. One
-// that is not set is empty.
+// DefaultSweepFirstPaceMS is options.sweep_first_pace_ms when it is not
+// set: one swept address a second. A run that probes every port of every
+// swept address reaches a new address about that often, and loses no
+// connection to the hosts that are there; first-port checks made as fast as
+// the addresses arrive, several new addresses a second, did.
+const DefaultSweepFirstPaceMS = 1000
+
+// maxSweepFirstPaceMS bounds options.sweep_first_pace_ms: one minute.
+const maxSweepFirstPaceMS = 60000
+
+// SweepSettings is options.sweep_probes, options.sweep_first_ports and
+// options.sweep_first_pace_ms. One that is not set is empty (nil for the
+// pace, whose 0 means no pacing).
 type SweepSettings struct {
-	Probes     string `json:"probes,omitempty"`
-	FirstPorts []int  `json:"first_ports,omitempty"`
+	Probes      string `json:"probes,omitempty"`
+	FirstPorts  []int  `json:"first_ports,omitempty"`
+	FirstPaceMS *int   `json:"first_pace_ms,omitempty"`
 }
 
 // loadSweepSettings reads options.sweep_probes, one of all, likely and
-// named, and options.sweep_first_ports, a list of at least one port.
+// named, options.sweep_first_ports, a list of at least one port, and
+// options.sweep_first_pace_ms, a whole number of milliseconds from 0 to
+// maxSweepFirstPaceMS.
 func (c *Config) loadSweepSettings(cfg *Config) error {
 	var set SweepSettings
 
@@ -80,7 +98,16 @@ func (c *Config) loadSweepSettings(cfg *Config) error {
 		}
 	}
 
-	if set.Probes != "" || len(set.FirstPorts) > 0 {
+	if raw, ok := c.Options[SweepFirstPaceOption]; ok {
+		ms, ok := wholeNumber(raw)
+		if !ok || ms < 0 || ms > maxSweepFirstPaceMS {
+			return fmt.Errorf("%s must be a whole number of milliseconds from 0 to %d", SweepFirstPaceOption,
+				maxSweepFirstPaceMS)
+		}
+		set.FirstPaceMS = &ms
+	}
+
+	if set.Probes != "" || len(set.FirstPorts) > 0 || set.FirstPaceMS != nil {
 		c.Sweep = &set
 	}
 	return nil
@@ -89,6 +116,13 @@ func (c *Config) loadSweepSettings(cfg *Config) error {
 // portNumber reads one port of a list in the configuration: a whole number
 // from 1 to 65535, as YAML or JSON gives it, or its digits.
 func portNumber(v interface{}) (int, bool) {
+	p, ok := wholeNumber(v)
+	return p, ok && p >= 1 && p <= 65535
+}
+
+// wholeNumber reads a whole number of the configuration, as YAML or JSON
+// gives it, or its digits.
+func wholeNumber(v interface{}) (int, bool) {
 	var p int
 	switch n := v.(type) {
 	case int:
@@ -108,7 +142,7 @@ func portNumber(v interface{}) (int, bool) {
 	default:
 		return 0, false
 	}
-	return p, p >= 1 && p <= 65535
+	return p, true
 }
 
 // SweepProbes returns options.sweep_probes, or SweepProbesLikely when it is
@@ -118,6 +152,16 @@ func (c *Config) SweepProbes() string {
 		return SweepProbesLikely
 	}
 	return c.Sweep.Probes
+}
+
+// SweepFirstPace returns options.sweep_first_pace_ms as a duration, or
+// DefaultSweepFirstPaceMS when it is not set. Zero means the first-port
+// checks are not paced.
+func (c *Config) SweepFirstPace() time.Duration {
+	if c == nil || c.Sweep == nil || c.Sweep.FirstPaceMS == nil {
+		return DefaultSweepFirstPaceMS * time.Millisecond
+	}
+	return time.Duration(*c.Sweep.FirstPaceMS) * time.Millisecond
 }
 
 // SweepFirstPorts returns options.sweep_first_ports, or

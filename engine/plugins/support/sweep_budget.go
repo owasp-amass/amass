@@ -403,7 +403,7 @@ func BudgetedSweep(e *et.Event, addr *oamnet.IPAddress, src *et.Source, size int
 	b.Seed(cidr, SweepSeedWindow)
 	b.watch()
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
-	b.recheck(ctx, e.Session.DB(), e.Session.Backlog(), cidr, e.Session.StartTime(), time.Now())
+	b.recheck(ctx, e.Session.DB(), sweepWorkOf(e.Session), cidr, e.Session.StartTime(), time.Now())
 	cancel()
 
 	b.request(cidr, &sweepRequest{e: e, addr: addr, src: src, size: size, callback: callback})

@@ -63,7 +63,10 @@ func (b *SweepBudget) watch() {
 			if b.sess.Done() {
 				return
 			}
-			drained := SessionDrained(stats)
+			// a first-port check still to be made may show a host, which
+			// the session then has work for, and no address is removed
+			// before its check
+			drained := SessionDrained(stats) && !firstPortsWaiting(b.sess)
 			// a sweep made now gives the session work again
 			if b.serveWaiting(drained) || !drained {
 				settled = 0
@@ -74,7 +77,7 @@ func (b *SweepBudget) watch() {
 			}
 
 			ctx, cancel := context.WithTimeout(b.sess.Ctx(), 5*time.Minute)
-			b.finish(ctx, b.sess.DB(), b.sess.Backlog(), b.sess.StartTime(), time.Now())
+			b.finish(ctx, b.sess.DB(), sweepWorkOf(b.sess), b.sess.StartTime(), time.Now())
 			cancel()
 			b.logRequests()
 			return

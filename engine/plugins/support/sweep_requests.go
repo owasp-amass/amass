@@ -311,7 +311,7 @@ func (b *SweepBudget) serveWaiting(now bool) bool {
 		}
 
 		ctx, cancel := context.WithTimeout(sess.Ctx(), 30*time.Second)
-		b.recheck(ctx, sess.DB(), sess.Backlog(), cidr, sess.StartTime(), time.Now())
+		b.recheck(ctx, sess.DB(), sweepWorkOf(sess), cidr, sess.StartTime(), time.Now())
 		cancel()
 
 		for !sess.Done() {

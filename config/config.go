@@ -119,8 +119,9 @@ type Config struct {
 	// Examine is options.examine, nil when not set (ExamineLimits).
 	Examine *ExamineSettings `yaml:"-" json:"examine,omitempty"`
 
-	// Sweep is options.sweep_probes and options.sweep_first_ports, nil when
-	// neither is set (SweepProbes, SweepFirstPorts).
+	// Sweep is options.sweep_probes, options.sweep_first_ports and
+	// options.sweep_first_pace_ms, nil when none is set (SweepProbes,
+	// SweepFirstPorts, SweepFirstPace).
 	Sweep *SweepSettings `yaml:"-" json:"sweep,omitempty"`
 
 	blacklistLock sync.Mutex `yaml:"-" json:"-"`
