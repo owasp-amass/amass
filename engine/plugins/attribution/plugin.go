@@ -28,7 +28,6 @@ import (
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	"github.com/owasp-amass/amass/v5/internal/ai"
 	"github.com/owasp-amass/amass/v5/internal/ai/classify"
-	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
 	"github.com/owasp-amass/amass/v5/internal/lens"
@@ -326,6 +325,8 @@ func (t *tracker) pass(orgs []*dbt.Entity) {
 	waiting := t.quietMerges(ctx, adapter)
 	t.passes++
 	canary := t.canary > 0 && t.passes%t.canary == 0
+	// what a person approved in review, read once for the pass
+	approved, _, _ := support.PersonScopeDecisions(t.journal)
 	for _, o := range orgs {
 		if ctx.Err() != nil {
 			return
@@ -374,6 +375,7 @@ func (t *tracker) pass(orgs []*dbt.Entity) {
 		if res.Unanchored {
 			continue
 		}
+		t.admitApproved(ctx, org, approved)
 		for _, a := range res.Applied {
 			if !a.Existed {
 				t.sess.Log().Info("AI attribution recorded an ownership", "type", a.Proposal.AssetType,
@@ -382,7 +384,7 @@ func (t *tracker) pass(orgs []*dbt.Entity) {
 					slog.Group("plugin", "name", t.p.name))
 			}
 
-			t.widenScope(ctx, a.Gains)
+			t.widenScope(ctx, a)
 		}
 		for _, p := range res.Rejected {
 			t.sess.Log().Info("AI attribution rejected an ownership", "type", p.AssetType, "asset", p.Asset,
@@ -406,24 +408,6 @@ func (t *tracker) pass(orgs []*dbt.Entity) {
 	// strong ones whose organizations have gone unwritten.
 	t.incrementalProposals(ctx, adapter)
 	t.incrementalPersonProposals(ctx, adapter)
-}
-
-// widenScope asks the session's scope to admit the assets an attribution
-// brought under an in-scope organization.
-func (t *tracker) widenScope(ctx context.Context, gains []graph.Asset) {
-	ids := make([]string, 0, len(gains))
-	for _, g := range gains {
-		ids = append(ids, g.ID)
-	}
-	ents := amassdb.EntitiesByIds(ctx, t.sess.DB(), ids)
-	for _, g := range gains {
-		ent := ents[g.ID]
-		if ent == nil || ent.Asset == nil {
-			continue
-		}
-		_, _ = t.sess.Scope().Admit(&et.AdmissionRequest{Entity: ent, Via: t.p.name,
-			Evidence: []et.AdmissionEvidence{{Signal: et.SignalOwnershipAttribution, Strength: et.StrengthStrong}}})
-	}
 }
 
 // uncachedSearch searches org's ownership gaps with a cache for this search

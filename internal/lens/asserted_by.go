@@ -17,8 +17,11 @@ import (
 // worth more when the other side, or a party that checks, says it too. The
 // value is recorded with each signal and shown with it. For a related
 // domain it decides whether the evidence is enough without a person
-// (HorizontalAdmission, the rule of the voices package); for the other
-// catalogs it does not change what a signal decides.
+// (HorizontalAdmission, the rule of the voices package). For an ownership
+// it does not change what is proposed or recorded, and decides whether
+// what an automatic ownership brings enters scope (the attribution
+// plugin's ownershipEvidence, weighed by the scope). For the
+// infrastructure catalog it does not change what a signal decides.
 const (
 	// AssertedByCandidate is the asset being judged, in its own records:
 	// its DNS, its pages, its registration.
@@ -122,6 +125,13 @@ func assertedOnlyBy(ids []string, by string) bool {
 // assertedByDecidesNothing closes the asserted_by section of a catalog
 // whose decisions do not read the value.
 const assertedByDecidesNothing = "It does not change what a signal decides."
+
+// assertedByDecidesScope closes the asserted_by section of the ownership
+// catalog: the value is not read when an ownership is scored, and is when
+// what the ownership brings is proposed for scope.
+const assertedByDecidesScope = "It does not change whether an ownership is proposed or recorded. It decides " +
+	"whether what an automatic ownership brings under the organization enters scope without a person: an " +
+	"authority's word or both sides' does, two parties' together do, and one party's alone is left for review."
 
 // writeAssertedBySection documents the values of asserted_by, after a
 // catalog's table of its signals. decides says what the value changes for

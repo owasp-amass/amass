@@ -96,6 +96,10 @@ type AppliedOwnership struct {
 	Existed  bool
 	// Gains are the assets the relationship brought under the owner.
 	Gains []graph.Asset
+	// Contributed are the proposal's signals (catalog IDs) that rest on
+	// what assistants contributed: strong in the catalog, they count as
+	// supporting (lens.GapSignal.Contributed).
+	Contributed []string
 }
 
 // AttributeOwnership finds the ownership gaps of org and acts on them without
@@ -152,9 +156,17 @@ func AttributeOwnership(ctx context.Context, g graph.Graph, schema graph.SchemaC
 	}
 
 	gains := map[string][]graph.Asset{}
+	contributed := map[string][]string{}
 	for _, c := range report.Candidates {
-		if c.Attachment != nil {
-			gains[ProposalID(*c.Attachment)] = c.GainAssets
+		if c.Attachment == nil {
+			continue
+		}
+		id := ProposalID(*c.Attachment)
+		gains[id] = c.GainAssets
+		for _, s := range c.Signals {
+			if s.Contributed && s.Signal != "" && !slices.Contains(contributed[id], s.Signal) {
+				contributed[id] = append(contributed[id], s.Signal)
+			}
 		}
 	}
 	for _, p := range OwnershipProposals(report) {
@@ -231,7 +243,7 @@ func AttributeOwnership(ctx context.Context, g graph.Graph, schema graph.SchemaC
 		}
 
 		res.Applied = append(res.Applied, AppliedOwnership{Proposal: p, EdgeID: edgeID, Existed: existed,
-			Gains: gains[p.ID]})
+			Gains: gains[p.ID], Contributed: contributed[p.ID]})
 	}
 
 	return res, nil

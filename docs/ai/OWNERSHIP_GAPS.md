@@ -124,11 +124,38 @@ includes one of the enumeration's domains (`-d`), and then:
 
 - writes each `propose` proposal as described under Review and write, with
   the reviewer recorded as `amass-ai (automatic)`;
-- widens the session scope with the assets the relationship brings under
-  the organization, and queues them for another look when the
-  configuration's confidence for their type allows it, exactly as the
-  Horizontals plugin does (nothing is widened when the expansion policy's
-  confidence is above 100);
+- proposes the assets the relationship brings under the organization to
+  the session scope, which decides as it does for the Horizontals plugin
+  (`attribution/scope.go`, `attribution/evidence.go`). The request carries
+  the ownership's own signals, each at its catalog strength with who is
+  speaking (`ownershipEvidence`), and its score as the confidence. So the
+  ownership is recorded on the count of its signals, and what it brings
+  enters scope only when an authority or both sides say so, or two parties
+  together: one party's word, such as two signals from the candidate's own
+  records, leaves the asset out of scope (logged as `AI attribution's
+  ownership did not widen the scope`, with the scope's reason). A strong
+  signal that rests on a contribution, or that only a reviewer may count,
+  goes as supporting. An ownership a trained model decided adds the
+  model's decision, which admits by itself, unless the signals are one
+  party's word alone: then the model's answer admits nothing, as for a
+  related domain. The expansion policy's confidence applies to the
+  ownership's score (nothing is widened when it is above 100). It used to
+  send one strong signal that named nobody, `ownership-attribution`, which
+  the scope took for a decision and admitted at confidence 100, whoever
+  had spoken;
+- records what became of each domain, netblock and autonomous system it
+  proposed as a scope expansion in the review journal
+  (`review.ScopeExpansion`, the `hdom-` proposals the Horizontals plugin
+  records): applied when the scope admitted it, so that `amass review
+  applied` lists it, a person can retract it and the re-check retracts it
+  when its evidence is gone; pending when the scope left it out, for a
+  person. An asset a person declined, or holds for review, is not
+  proposed. One a person approved is admitted on that approval, and since
+  an ownership is written once and its assets are never proposed again,
+  every pass admits the organization's approved expansions that are
+  stored and not yet in scope (`admitApproved`). Assets of other types (a
+  contact record, a certificate) have no such record: one the scope
+  leaves out is only logged;
 - leaves `review` proposals in the journal for a person.
 
 Organizations an enumeration only touched, such as certificate

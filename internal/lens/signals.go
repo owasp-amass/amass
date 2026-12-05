@@ -313,7 +313,7 @@ func SignalsMarkdown() string {
 		fmt.Fprintf(&b, "| [%s](#%s) | %s | %s | %.2f | %s |\n", s.Title, s.ID, strength, s.Kind, s.Weight,
 			s.AssertedBy)
 	}
-	writeAssertedBySection(&b, assertedByDecidesNothing)
+	writeAssertedBySection(&b, assertedByDecidesScope)
 	for _, s := range c.Signals {
 		fmt.Fprintf(&b, "\n<a id=\"%s\"></a>\n## %s\n\n", s.ID, s.Title)
 		tie := ""

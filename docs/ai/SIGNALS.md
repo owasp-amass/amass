@@ -52,7 +52,7 @@ Amass proposes that an organization owns an asset it has not been attributed to 
 
 ## Who asserts the evidence
 
-Each signal records who is speaking when its evidence is found. An asset can say anything about itself, so the same evidence is worth more when the other side, or a party that checks, says it too. The value is shown with each signal below. It does not change what a signal decides.
+Each signal records who is speaking when its evidence is found. An asset can say anything about itself, so the same evidence is worth more when the other side, or a party that checks, says it too. The value is shown with each signal below. It does not change whether an ownership is proposed or recorded. It decides whether what an automatic ownership brings under the organization enters scope without a person: an authority's word or both sides' does, two parties' together do, and one party's alone is left for review.
 
 | Asserted by | Who is speaking |
 | --- | --- |

@@ -54,12 +54,16 @@ func (s *fakeSession) Done() bool                { return s.ctx.Err() != nil }
 func (s *fakeSession) StartTime() time.Time      { return time.Time{} }
 func (s *fakeSession) TmpDir() string            { return "" }
 
-// fakeScope holds one in-scope organization and records additions.
+// fakeScope holds one in-scope organization and records additions, and
+// the requests it was asked to admit. With rejects set it admits only on a
+// person's approval, as a scope that found the evidence one party's word.
 type fakeScope struct {
 	et.Scope
-	org   string
-	mu    sync.Mutex
-	added []string
+	org     string
+	rejects bool
+	mu      sync.Mutex
+	added   []string
+	asked   []*et.AdmissionRequest
 }
 
 func (f *fakeScope) IsAssetInScope(a oam.Asset, _ int) (oam.Asset, int) {
@@ -86,10 +90,33 @@ func (f *fakeScope) Add(a oam.Asset) bool {
 	return true
 }
 
-// Admit admits every request, as a scope with no policy would.
+// Admit admits every request, as a scope with no policy would, unless it
+// rejects: then only a request that carries a person's approval.
 func (f *fakeScope) Admit(req *et.AdmissionRequest) (*et.AdmissionDecision, error) {
+	f.mu.Lock()
+	f.asked = append(f.asked, req)
+	rejects := f.rejects
+	f.mu.Unlock()
+
+	for _, ev := range req.Evidence {
+		if ev.Signal == et.SignalReviewApproved {
+			rejects = false
+		}
+	}
+	if rejects {
+		return &et.AdmissionDecision{Request: req, Outcome: et.Rejected, DecidedBy: "evidence",
+			Rationale: "one party's word; left for review"}, nil
+	}
 	f.Add(req.Entity.Asset)
 	return &et.AdmissionDecision{Request: req, Outcome: et.Admitted, DecidedBy: "evidence"}, nil
+}
+
+// requests returns the requests the scope was asked to admit.
+func (f *fakeScope) requests() []*et.AdmissionRequest {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return append([]*et.AdmissionRequest(nil), f.asked...)
 }
 
 func (f *fakeScope) keys() []string {
@@ -217,11 +244,114 @@ func TestAttributionPassWritesAndWidensScopeOnSQLite(t *testing.T) {
 	if !added["owaspalumni.org"] {
 		t.Errorf("scope additions = %v, want owaspalumni.org", sess.scope.keys())
 	}
+	// The scope is given the ownership's own signals, each with who is
+	// speaking, and its score: it decides, not the attribution.
+	for _, req := range sess.scope.requests() {
+		if req.Confidence <= 0 || len(req.Evidence) == 0 {
+			t.Errorf("the request for %s carries confidence %d and %d pieces of evidence", req.Entity.Asset.Key(),
+				req.Confidence, len(req.Evidence))
+		}
+		for _, ev := range req.Evidence {
+			if ev.Signal == et.SignalOwnershipAttribution || ev.AssertedBy == "" {
+				t.Errorf("the request for %s carries %q from %q, want a catalog signal and its speaker",
+					req.Entity.Asset.Key(), ev.Signal, ev.AssertedBy)
+			}
+		}
+	}
 
 	entries, err := review.OpenJournal(journal, db).OwnershipEntries()
 	if err != nil || len(entries) != 1 || entries[0].Status != review.ProposalApplied ||
 		entries[0].Outcome.Reviewer != review.AutomaticReviewer {
 		t.Errorf("journal = %+v, %v", entries, err)
+	}
+	// what the scope admitted is recorded as an applied scope expansion
+	exp := scopeExpansion(t, review.OpenJournal(journal, db), ents["owasp"].ID, "owaspalumni.org")
+	if exp.Status != review.ProposalApplied || exp.Reviewer != review.AutomaticReviewer || len(exp.SignalIDs) == 0 {
+		t.Errorf("the scope expansion of the admitted domain = %+v", exp)
+	}
+}
+
+// scopeExpansion returns the journal's latest record of the organization's
+// scope expansion to the domain, or an empty one.
+func scopeExpansion(t *testing.T, j *review.Journal, orgID, domain string) review.ScopeExpansion {
+	t.Helper()
+
+	all, err := j.ScopeExpansions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range all {
+		if e.ID == review.ScopeExpansionID(orgID, "FQDN", domain) {
+			return e
+		}
+	}
+	return review.ScopeExpansion{}
+}
+
+// A domain an ownership brought that the scope leaves out is recorded for
+// review, with the ownership written all the same, and a person's approval
+// of that record admits the domain at a later pass.
+func TestAttributionRecordsWhatTheScopeLeavesOut(t *testing.T) {
+	db, err := assetdb.New(sqlite3.SQLite, filepath.Join(t.TempDir(), "attribution.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer func() { _ = db.Close() }()
+	ents := seed(t, db)
+	journal := filepath.Join(t.TempDir(), "review.jsonl")
+	env := map[string]string{"AMASS_REVIEW_JOURNAL": journal}
+	p := NewAttribution().(*plugin)
+	p.lookup = func(k string) (string, bool) { v, ok := env[k]; return v, ok }
+	p.quiet, p.maxWait, p.mergeCheck = 50*time.Millisecond, time.Second, 0
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	sess := &fakeSession{id: uuid.New(), ctx: ctx, cfg: config.NewConfig(), db: db,
+		scope:   &fakeScope{org: "OWASP Foundation", rejects: true},
+		backlog: &fakeBacklog{}, stats: &et.SessionStats{}}
+	pass := func() {
+		t.Helper()
+		if err := p.check(&et.Event{Entity: ents["owasp"], Session: sess}); err != nil {
+			t.Fatal(err)
+		}
+		deadline := time.Now().Add(20 * time.Second)
+		for sess.stats.Background() != 0 && time.Now().Before(deadline) {
+			time.Sleep(20 * time.Millisecond)
+		}
+		if n := sess.stats.Background(); n != 0 {
+			t.Fatalf("the pass did not finish: background work = %d", n)
+		}
+	}
+	inScope := func() bool {
+		for _, k := range sess.scope.keys() {
+			if k == "owaspalumni.org" {
+				return true
+			}
+		}
+		return false
+	}
+
+	pass()
+	edges, err := db.OutgoingEdges(context.Background(), ents["cr-alt"], time.Time{}, "organization")
+	if err != nil || len(edges) != 1 {
+		t.Fatalf("the ownership was not written: %v, %v", edges, err)
+	}
+	j := review.OpenJournal(journal, db)
+	exp := scopeExpansion(t, j, ents["owasp"].ID, "owaspalumni.org")
+	if inScope() || exp.Status != review.ProposalPending || len(exp.SignalIDs) == 0 {
+		t.Fatalf("in scope %v with the scope expansion %+v, want the domain left out and recorded for review",
+			inScope(), exp)
+	}
+
+	// a person approves it in review
+	exp.Status, exp.Reviewer, exp.At = review.ProposalApplied, "analyst", time.Time{}
+	if err := j.RecordScopeExpansion(exp); err != nil {
+		t.Fatal(err)
+	}
+	pass()
+	if !inScope() {
+		t.Error("a person's approval did not admit the domain at the next pass")
 	}
 }
 
