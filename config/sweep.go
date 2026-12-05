@@ -46,11 +46,15 @@ const (
 var DefaultSweepFirstPorts = []int{443, 80, 22}
 
 // DefaultSweepFirstPaceMS is options.sweep_first_pace_ms when it is not
-// set: one swept address a second. A run that probes every port of every
-// swept address reaches a new address about that often, and loses no
-// connection to the hosts that are there; first-port checks made as fast as
-// the addresses arrive, several new addresses a second, did.
-const DefaultSweepFirstPaceMS = 1000
+// set: two swept addresses a second. First-port checks made as fast as the
+// addresses arrive, several new addresses a second, lost connections to
+// the hosts that are there. At one address a second, about the rate at
+// which a run that probes every port of every swept address reaches a new
+// one, none was lost; at two the services found by name were the same and
+// a few at addresses with no name were not found, for checks that take
+// two thirds of the time. 1000 is the setting that was seen to lose
+// nothing.
+const DefaultSweepFirstPaceMS = 500
 
 // maxSweepFirstPaceMS bounds options.sweep_first_pace_ms: one minute.
 const maxSweepFirstPaceMS = 60000

@@ -143,7 +143,15 @@ the target's edge, the path, or the address translation in front of the
 engine.
 
 The checks therefore wait their turn: one address each
-`options.sweep_first_pace_ms`, 1,000 by default, the rate `all` runs at.
+`options.sweep_first_pace_ms`. At 1,000, the rate `all` runs at, a run
+found what `all` and `named` find, and its checks of about 2,500 swept
+addresses took 45 minutes. At 500 they took 30 minutes, the services found
+by name were the same, and a few services at addresses with no name were
+not found: first-port connections to two such hosts got no answer. The
+default is 500 (`config.DefaultSweepFirstPaceMS`), chosen for the shorter
+run; 1,000 is the setting seen to lose nothing. One run at each pace, so
+the difference between them is likely, not shown.
+
 Two things follow from an address being held back before its check is made:
 
 - The sweep budget does not judge it yet. `sweepWorkOf` is the session's
