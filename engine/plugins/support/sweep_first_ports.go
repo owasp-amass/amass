@@ -45,8 +45,12 @@ type sweepCheck struct {
 // firstPortChecks are a session's paced first-port checks: those waiting
 // their turn, in order; the entity IDs of the addresses whose check waits
 // or is under way; the pacer that spaces them; and whether the worker that
-// starts them runs (runFirstPorts).
+// starts them runs (runFirstPorts). They are kept for as long as the
+// session lives, with nothing waiting too: the pacer remembers when the
+// last check started, and an address that arrives a moment after the line
+// emptied must still wait its interval.
 type firstPortChecks struct {
+	sess    et.Session
 	queue   []*sweepCheck
 	pending map[string]bool
 	pacer   *et.ProbePacer
@@ -56,13 +60,20 @@ type firstPortChecks struct {
 // queueFirstPorts puts a swept address in line for its first-port check,
 // once, and starts the session's worker when it is not running. An address
 // that comes when maxSweepVerdicts wait is not checked and stays held back.
+// The checks of sessions that are done are dropped when a session's are
+// first made.
 func queueFirstPorts(e *et.Event, ip *oamnet.IPAddress, ports []int, source string, pace time.Duration) {
 	sess := e.Session
 
 	sweepProbes.Lock()
 	c, ok := sweepProbes.checks[sess.ID()]
 	if !ok {
-		c = &firstPortChecks{pending: map[string]bool{}, pacer: et.NewProbePacer(pace, 0)}
+		for id, old := range sweepProbes.checks {
+			if old.sess.Done() {
+				delete(sweepProbes.checks, id)
+			}
+		}
+		c = &firstPortChecks{sess: sess, pending: map[string]bool{}, pacer: et.NewProbePacer(pace, 0)}
 		sweepProbes.checks[sess.ID()] = c
 	}
 	if c.pending[e.Entity.ID] || len(c.pending) >= maxSweepVerdicts {
@@ -97,7 +108,7 @@ func runFirstPorts(sess et.Session) {
 		if c == nil || len(c.queue) == 0 || sess.Done() {
 			if c != nil {
 				c.running = false
-				if sess.Done() || len(c.pending) == 0 {
+				if sess.Done() {
 					delete(sweepProbes.checks, sess.ID())
 				}
 			}
@@ -166,18 +177,13 @@ func (c *sweepCheck) run(sess et.Session) {
 }
 
 // firstPortsDone records that the first-port check of the address with the
-// entity ID was made, and forgets the session's checks when none is left.
+// entity ID was made.
 func firstPortsDone(sess et.Session, id string) {
 	sweepProbes.Lock()
 	defer sweepProbes.Unlock()
 
-	c := sweepProbes.checks[sess.ID()]
-	if c == nil {
-		return
-	}
-	delete(c.pending, id)
-	if !c.running && len(c.pending) == 0 {
-		delete(sweepProbes.checks, sess.ID())
+	if c := sweepProbes.checks[sess.ID()]; c != nil {
+		delete(c.pending, id)
 	}
 }
 
