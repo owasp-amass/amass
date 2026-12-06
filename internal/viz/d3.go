@@ -8,8 +8,6 @@ import (
 	"encoding/json"
 	"io"
 	"text/template"
-
-	oam "github.com/owasp-amass/open-asset-model"
 )
 
 const d3Template = `
@@ -308,35 +306,10 @@ func D3Policy(nonce string) string {
 // page, of letters and digits. An edge that names a node that is not there
 // is left out.
 func WriteD3Data(output io.Writer, nonce string, nodes []Node, edges []Edge) error {
-	colors := map[string]string{
-		string(oam.Account):          "chocolate",
-		string(oam.AutnumRecord):     "yellow",
-		string(oam.AutonomousSystem): "blue",
-		string(oam.ContactRecord):    "cornsilk",
-		string(oam.DomainRecord):     "yellow",
-		string(oam.File):             "azure",
-		string(oam.FQDN):             "green",
-		string(oam.FundsTransfer):    "red",
-		string(oam.GeoLocation):      "darkgray",
-		string(oam.Identifier):       "chocolate",
-		string(oam.IPAddress):        "orange",
-		string(oam.IPNetRecord):      "yellow",
-		string(oam.StreetAddress):    "darkgray",
-		string(oam.Netblock):         "pink",
-		string(oam.Organization):     "aqua",
-		string(oam.Person):           "bisque",
-		string(oam.Phone):            "coral",
-		string(oam.Product):          "darkslategrey",
-		string(oam.ProductRelease):   "darkslategrey",
-		string(oam.Service):          "darkslategrey",
-		string(oam.StorageBucket):    "darkslategrey",
-		string(oam.TLSCertificate):   "deeppink",
-		string(oam.URL):              "azure",
-	}
 
 	graph := &d3Graph{Nodes: []d3Node{}, Edges: []d3Edge{}}
 	for idx, node := range nodes {
-		graph.Nodes = append(graph.Nodes, d3Node{ID: idx, Label: node.Title, Color: colors[node.Type]})
+		graph.Nodes = append(graph.Nodes, d3Node{ID: idx, Label: node.Title, Color: typeColors[node.Type]})
 	}
 
 	for _, edge := range edges {

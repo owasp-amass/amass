@@ -68,11 +68,32 @@ name.
 
 `{"subject": "example.com"}` (or an organization's name) draws what the
 subject controls, from the controlled-assets lens: a Mermaid diagram of
-asset types with counts and the relations between them, every asset as
-well when there are at most 40, and, from the HTTP server when
-`AMASS_MCP_PUBLIC_URL` is set, a link to an interactive D3 graph and a
-GEXF file for Gephi (valid for an hour, served on localhost). Drawings
-cover up to 3,000 assets.
+asset types with counts and the relations between them, and every asset as
+well when there are at most 40. Drawings cover up to 3,000 assets.
+
+`{"subject": "example.com", "view": "correlation"}` draws the horizontal
+correlation of the subject's organization (an organization named, or the
+registrant organization of a domain, which is then taken as its own): the
+organization, and its domains in rings: in scope, admitted by the scored
+scope expansion, left for review (with the domains the related-domains lens
+finds that no run has weighed yet) and rejected or retracted. Each domain
+is tied to the organization by one edge per signal that found it. The
+rings come from the review journal's scope expansions; without a journal
+the view draws the lens's domains only, and says so. The Mermaid diagram
+has one box per ring and one arrow per signal.
+
+From the HTTP server, when `AMASS_MCP_PUBLIC_URL` is set, the tool also
+returns a link (valid for an hour, served on localhost) and its variants:
+
+| Link | What it serves |
+| --- | --- |
+| `interactive_url` | A footprint as a 2D D3 page; a correlation as a 3D page with its rings stacked in depth, the organization on top |
+| `page_2d_url`, `page_3d_url` | The 2D (D3) or 3D (3d-force-graph) page of either view: colors by asset type or ring, signals by color, hover for a label, click to fly to a node |
+| `downloads.graph_json` | `{"nodes", "links"}` with colors, rings, scores and signals, for any client to draw |
+| `downloads.cytoscape` | Cytoscape JSON (`.cyjs`) |
+| `downloads.graphml` | GraphML, for yEd, Cytoscape, Gephi and NetworkX |
+| `downloads.dot` | Graphviz DOT, for `dot -Tsvg` or `sfdp -Tpng` |
+| `downloads.gexf` (also `gexf_url`) | GEXF, for Gephi |
 
 ## Configuration
 

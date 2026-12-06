@@ -2,9 +2,12 @@
 // Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
 // SPDX-License-Identifier: Apache-2.0
 
-// Package viz draws an organization's footprint for the visualize tool: the
-// controlled-assets lens's assets and witness relations as nodes and edges,
-// written as an interactive D3 page, a GEXF file or a Mermaid diagram.
+// Package viz draws an organization for the visualize tool: its footprint
+// (the controlled-assets lens's assets and witness relations) or its
+// horizontal correlation (the domains tied to it, by ring), as nodes and
+// edges written as an interactive 2D (D3) or 3D page, a Mermaid diagram, or
+// a file for another tool: graph JSON, GraphML, Cytoscape JSON, Graphviz DOT
+// or GEXF.
 package viz
 
 // Edge is a relation between two nodes of a drawing.
@@ -12,6 +15,10 @@ type Edge struct {
 	From, To int
 	Label    string
 	Title    string
+	// Kind is what an edge that is not a stored relation stands for: the
+	// horizontal signal that ties a domain to an organization in the
+	// correlation view.
+	Kind string
 }
 
 // Node is an asset in a drawing.
@@ -20,4 +27,9 @@ type Node struct {
 	Type  string
 	Label string
 	Title string
+	// Ring places a node in the correlation view (RingOrganization,
+	// RingInScope, ...); it is empty in a footprint drawing.
+	Ring string
+	// Score is a candidate domain's confidence (0 to 100), when it has one.
+	Score int
 }

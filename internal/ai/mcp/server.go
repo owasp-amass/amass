@@ -20,6 +20,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/owasp-amass/amass/v5/internal/ai"
 	"github.com/owasp-amass/amass/v5/internal/ai/llm"
+	"github.com/owasp-amass/amass/v5/internal/review"
 )
 
 // serverVersion is reported to MCP clients.
@@ -105,7 +106,15 @@ func newSDKServer(runner ai.ToolRunner, model llm.Model, store *ai.EvidenceStore
 	// operator mode).
 	caps := readCapabilities(runner, model, store)
 	if runner.Catalog != nil {
-		caps = append(caps, visualizeCapability(runner, links))
+		// the correlation view draws the review journal's scope expansions
+		var journal *review.Journal
+		if links != nil {
+			journal = links.Journal
+		}
+		if journal == nil && op != nil {
+			journal = op.Journal
+		}
+		caps = append(caps, visualizeCapability(runner, links, journal))
 	}
 	caps = append(caps, configAssistCapabilities(configFile)...)
 	if op != nil {

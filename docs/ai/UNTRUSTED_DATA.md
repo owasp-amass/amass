@@ -193,6 +193,18 @@ in a browser: D3 4.13 loads and draws under the policy, a script without the
 nonce and an injected `onerror` handler do not run. The library itself is
 not pinned to a hash.
 
+The 3D page (`internal/viz/three.go`) carries its graph the same way, as
+one JSON document inside its script. It never uses the library's tooltips
+(`nodeLabel`, `linkLabel`), which insert HTML: a label is shown with
+`textContent`, and the legend is built from DOM nodes. It is served under
+`viz.ThreePolicy`: its own script with the response's nonce, and
+3d-force-graph from cdn.jsdelivr.net, pinned to one release
+(`viz.ThreeLibrary`) but not to a hash; images only from `data:` and
+`blob:`, for the WebGL textures. The DOT file escapes a label's quotes and
+backslashes and turns its control characters into spaces (`dotQuote`), so
+no label can end its string; GraphML is written by `encoding/xml` and the
+JSON files by `encoding/json`.
+
 ## Terminals
 
 A text report prints stored text, and a terminal obeys the control

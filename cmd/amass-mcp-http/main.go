@@ -67,17 +67,20 @@ func run() error {
 	server.ConfigFile = *cfgFile
 	// The ownership-gap answer uses the trained attribution model, if one has
 	// been trained on the review journal.
-	if _, journal, err := cfg.AIAttribution(os.LookupEnv); err == nil {
-		if scorer, err := ai.LoadAttributionScorer(review.OpenJournal(journal, repo)); err != nil {
+	var journal *review.Journal
+	if _, path, err := cfg.AIAttribution(os.LookupEnv); err == nil {
+		journal = review.OpenJournal(path, repo)
+		if scorer, err := ai.LoadAttributionScorer(journal); err != nil {
 			return fmt.Errorf("load attribution model: %w", err)
 		} else {
 			server.Runner.Attribution = scorer
 		}
 	}
 
-	// Interactive drawings are served at links the visualize tool returns.
+	// Interactive drawings are served at links the visualize tool returns;
+	// the correlation view reads the review journal's scope expansions.
 	if public := os.Getenv("AMASS_MCP_PUBLIC_URL"); public != "" {
-		server.Viz = &mcp.VizLinks{BaseURL: public, Runner: server.Runner}
+		server.Viz = &mcp.VizLinks{BaseURL: public, Runner: server.Runner, Journal: journal}
 	}
 
 	// Operator mode: a second, different token unlocks the tools that start

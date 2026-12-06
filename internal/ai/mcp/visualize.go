@@ -9,7 +9,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
+	"path"
 	"strings"
 	"sync"
 	"time"
@@ -18,6 +20,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/ai"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/lens"
+	"github.com/owasp-amass/amass/v5/internal/review"
 	"github.com/owasp-amass/amass/v5/internal/viz"
 )
 
@@ -34,12 +37,41 @@ const (
 	maxVizLinks    = 128
 )
 
-// VizLinks serves interactive drawings of a subject's footprint at
-// unguessable local links, so an assistant can hand the user a graph to
-// explore in a browser or open in Gephi.
+// The views the visualize tool draws.
+const (
+	// ViewFootprint is what the subject controls (the controlled-assets
+	// lens).
+	ViewFootprint = "footprint"
+	// ViewCorrelation is the horizontal correlation of the subject's
+	// organization: its domains by ring, tied to it by their signals.
+	ViewCorrelation = "correlation"
+)
+
+// vizDownload is a file a drawing link serves, by its suffix.
+type vizDownload struct {
+	contentType string
+	file        string
+	write       func(io.Writer, []viz.Node, []viz.Edge) error
+}
+
+var vizDownloads = map[string]vizDownload{
+	".json":    {"application/json", "amass-graph.json", viz.WriteJSON},
+	".cyjs":    {"application/json", "amass-graph.cyjs", viz.WriteCytoscape},
+	".graphml": {"application/graphml+xml", "amass-graph.graphml", viz.WriteGraphML},
+	".dot":     {"text/vnd.graphviz; charset=utf-8", "amass-graph.dot", viz.WriteDOT},
+	".gexf":    {"application/gexf+xml", "amass-graph.gexf", viz.WriteGEXFData},
+}
+
+// VizLinks serves interactive drawings of a subject at unguessable local
+// links, so an assistant can hand the user a graph to explore in a browser,
+// in 2D or 3D, or to open in Gephi, Cytoscape, yEd or Graphviz.
 type VizLinks struct {
 	BaseURL string
 	Runner  ai.ToolRunner
+	// Journal is the review journal, whose scope expansions the
+	// correlation view draws; without one it draws what the related-domains
+	// lens finds.
+	Journal *review.Journal
 	Now     func() time.Time
 
 	mu    sync.Mutex
@@ -48,6 +80,7 @@ type VizLinks struct {
 
 type vizLink struct {
 	subject string
+	view    string
 	expires time.Time
 }
 
@@ -59,8 +92,8 @@ func (v *VizLinks) now() time.Time {
 	return time.Now()
 }
 
-// New issues a link for a subject.
-func (v *VizLinks) New(subject string) (string, error) {
+// New issues a link for a view of a subject.
+func (v *VizLinks) New(subject, view string) (string, error) {
 	id := newSessionID()
 	if id == "" || v.BaseURL == "" {
 		return "", errors.New("links are not available")
@@ -80,11 +113,14 @@ func (v *VizLinks) New(subject string) (string, error) {
 		return "", errors.New("too many open drawing links; wait for them to expire")
 	}
 
-	v.links[id] = vizLink{subject: subject, expires: v.now().Add(vizLinkTTL)}
+	v.links[id] = vizLink{subject: subject, view: view, expires: v.now().Add(vizLinkTTL)}
 	return strings.TrimSuffix(v.BaseURL, "/") + vizLinkPrefix + id, nil
 }
 
-// ServeHTTP renders a link as a D3 page, or as GEXF with a .gexf suffix.
+// ServeHTTP renders a link: a page (2D with D3, or 3D, chosen by ?view=2d
+// or ?view=3d; a footprint opens in 2D and a correlation in 3D, its rings
+// stacked in depth), or a file by its suffix (.json, .cyjs, .graphml, .dot,
+// .gexf).
 func (v *VizLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -95,8 +131,18 @@ func (v *VizLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	id := strings.TrimPrefix(r.URL.Path, vizLinkPrefix)
-	gexf := strings.HasSuffix(id, ".gexf")
-	id = strings.TrimSuffix(id, ".gexf")
+	ext := path.Ext(id)
+	download, isFile := vizDownloads[ext]
+	if ext != "" && !isFile {
+		http.Error(w, "no such drawing format", http.StatusNotFound)
+		return
+	}
+	id = strings.TrimSuffix(id, ext)
+	page := r.URL.Query().Get("view")
+	if page != "" && page != "2d" && page != "3d" {
+		http.Error(w, "view is 2d or 3d", http.StatusBadRequest)
+		return
+	}
 	v.mu.Lock()
 	l, ok := v.links[id]
 	v.mu.Unlock()
@@ -107,27 +153,59 @@ func (v *VizLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)
 	defer cancel()
-	nodes, edges, _, err := footprint(ctx, v.Runner, l.subject)
+	d, err := drawSubject(ctx, v.Runner, v.Journal, l.subject, l.view)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	if gexf {
-		w.Header().Set("Content-Type", "application/gexf+xml")
-		w.Header().Set("Content-Disposition", `attachment; filename="amass-footprint.gexf"`)
-		_ = viz.WriteGEXFData(w, nodes, edges)
+	if isFile {
+		w.Header().Set("Content-Type", download.contentType)
+		w.Header().Set("Content-Disposition", `attachment; filename="`+download.file+`"`)
+		_ = download.write(w, d.nodes, d.edges)
 		return
 	}
 
-	// the page shows collected names; it may run its own script and D3 only
+	// the page shows collected names; it may run its own script and its
+	// graph library only
 	nonce := newSessionID()
 	if nonce == "" {
 		http.Error(w, "the drawing could not be prepared", http.StatusInternalServerError)
 		return
 	}
+	layered := l.view == ViewCorrelation
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if page == "3d" || (page == "" && layered) {
+		w.Header().Set("Content-Security-Policy", viz.ThreePolicy(nonce))
+		_ = viz.WriteThree(w, nonce, d.title, d.nodes, d.edges, layered)
+		return
+	}
 	w.Header().Set("Content-Security-Policy", viz.D3Policy(nonce))
-	_ = viz.WriteD3Data(w, nonce, nodes, edges)
+	_ = viz.WriteD3Data(w, nonce, d.nodes, d.edges)
+}
+
+// drawing is a view of a subject, ready to write in any format.
+type drawing struct {
+	nodes []viz.Node
+	edges []viz.Edge
+	title string
+	// footprint is the controlled-assets report of a footprint drawing.
+	footprint lens.ControlledReport
+	// org is the organization of a correlation drawing.
+	org graph.Asset
+}
+
+// drawSubject draws a view of a subject.
+func drawSubject(ctx context.Context, runner ai.ToolRunner, journal *review.Journal, subject,
+	view string) (drawing, error) {
+	if view == ViewCorrelation {
+		nodes, edges, org, err := correlation(ctx, runner, journal, subject)
+		return drawing{nodes: nodes, edges: edges, org: org,
+			title: "correlation of " + graph.AssetLabel(org)}, err
+	}
+
+	nodes, edges, report, err := footprint(ctx, runner, subject)
+	return drawing{nodes: nodes, edges: edges, footprint: report,
+		title: "footprint of " + graph.AssetLabel(report.Root)}, err
 }
 
 // resolveSubject finds the asset a user names: a domain or an organization.
@@ -206,49 +284,161 @@ func footprint(ctx context.Context, runner ai.ToolRunner, subject string) ([]viz
 	return nodes, edges, report, nil
 }
 
-// visualizeCapability is the read-only footprint drawing tool; links is nil
-// without an HTTP server to serve drawings.
-func visualizeCapability(runner ai.ToolRunner, links *VizLinks) capability {
-	desc := "Draw what a domain or organization controls as a Mermaid diagram: assets grouped by type with " +
-		"counts and the relations joining them, and every asset when there are few. Show the mermaid text to " +
-		"the user in a mermaid code block."
-	if links != nil {
-		desc += " Also returns a link to an interactive graph and a GEXF file for Gephi, valid for an hour."
+// correlation computes the drawing of the horizontal correlation of a
+// subject's organization: the organization itself, or the registrant of a
+// domain. A domain named is taken as the organization's own, as a session
+// takes the domains in its scope.
+func correlation(ctx context.Context, runner ai.ToolRunner, journal *review.Journal, subject string) ([]viz.Node,
+	[]viz.Edge, graph.Asset, error) {
+	if runner.Graph == nil || runner.Catalog == nil {
+		return nil, nil, graph.Asset{}, errors.New("no database is configured")
 	}
 
-	return capability{tier: tierRead, tool: &mcp.Tool{Name: ToolVisualize, Title: "Draw an Amass footprint",
+	root, err := resolveSubject(ctx, runner.Graph, subject)
+	if err != nil {
+		return nil, nil, graph.Asset{}, err
+	}
+
+	org, own := root, []string(nil)
+	if root.Type != "Organization" {
+		domain := graph.ContentString(root, "name")
+		if apex := graph.RegisteredDomain(domain); apex != "" && apex != domain {
+			if a, err := resolveSubject(ctx, runner.Graph, apex); err == nil {
+				root, domain = a, apex
+			}
+		}
+		if org, err = registrantOrganization(ctx, runner.Graph, root); err != nil {
+			return nil, nil, graph.Asset{}, err
+		}
+		own = []string{domain}
+	}
+
+	var report lens.RelatedDomainsReport
+	if own != nil {
+		report, err = lens.FindRelatedDomainsAnchored(ctx, runner.Graph, runner.Catalog, org.ID, own)
+	} else {
+		report, err = lens.FindRelatedDomains(ctx, runner.Graph, runner.Catalog, org.ID)
+	}
+	if err != nil {
+		return nil, nil, org, err
+	}
+
+	var expansions []review.ScopeExpansion
+	if journal != nil {
+		if expansions, err = journal.ScopeExpansions(); err != nil {
+			return nil, nil, org, err
+		}
+	}
+
+	nodes, edges := viz.CorrelationGraph(org, report, expansions)
+	return nodes, edges, org, nil
+}
+
+// registrantOrganization returns the organization a domain's registration
+// names as its registrant (FQDN --registration--> DomainRecord
+// --registrant_contact--> ContactRecord --organization--> Organization).
+func registrantOrganization(ctx context.Context, g graph.Graph, domain graph.Asset) (graph.Asset, error) {
+	ids := []string{domain.ID}
+	for _, label := range []string{"registration", "registrant_contact", "organization"} {
+		var next []string
+		for _, id := range ids {
+			rels, err := g.Edges(ctx, id, "out", label, time.Time{})
+			if err != nil {
+				continue
+			}
+			for _, r := range rels {
+				next = append(next, r.ToID)
+			}
+		}
+		ids = next
+	}
+	for _, id := range ids {
+		if a, err := g.GetAsset(ctx, id); err == nil && a.Type == "Organization" {
+			return a, nil
+		}
+	}
+
+	return graph.Asset{}, fmt.Errorf("no registrant organization is stored for %s; name the organization instead",
+		graph.AssetLabel(domain))
+}
+
+// visualizeCapability is the read-only drawing tool; links is nil without an
+// HTTP server to serve drawings, and journal is nil without a review
+// journal.
+func visualizeCapability(runner ai.ToolRunner, links *VizLinks, journal *review.Journal) capability {
+	desc := "Draw a domain or organization as a Mermaid diagram. view footprint (the default) draws what it " +
+		"controls: assets grouped by type with counts and the relations joining them, and every asset when " +
+		"there are few. view correlation draws the horizontal correlation of its organization: the domains " +
+		"in scope, admitted by scope expansion, left for review and rejected, each tied to the organization " +
+		"by the signals that found it. Show the mermaid text to the user in a mermaid code block."
+	if links != nil {
+		desc += " Also returns links, valid for an hour, to interactive 2D and 3D pages and to the drawing as " +
+			"graph JSON, Cytoscape JSON, GraphML, Graphviz DOT and GEXF files."
+	}
+
+	return capability{tier: tierRead, tool: &mcp.Tool{Name: ToolVisualize, Title: "Draw an Amass footprint or correlation",
 		Description: desc,
 		InputSchema: map[string]any{"type": "object", "required": []string{"subject"}, "additionalProperties": false,
-			"properties": map[string]any{"subject": map[string]any{"type": "string",
-				"description": "A domain such as example.com, or an organization's name"}}},
+			"properties": map[string]any{
+				"subject": map[string]any{"type": "string",
+					"description": "A domain such as example.com, or an organization's name"},
+				"view": map[string]any{"type": "string", "enum": []string{ViewFootprint, ViewCorrelation},
+					"description": "footprint (default): what the subject controls; correlation: the domains " +
+						"tied to its organization, by ring and signal"}}},
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: boolPtr(false)}},
 		handle: func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-			var a struct{ Subject string }
+			var a struct{ Subject, View string }
 			if req.Params != nil && len(req.Params.Arguments) > 0 {
 				if err := json.Unmarshal(req.Params.Arguments, &a); err != nil {
 					return errorResult(err), nil
 				}
 			}
+			if a.View == "" {
+				a.View = ViewFootprint
+			}
+			if a.View != ViewFootprint && a.View != ViewCorrelation {
+				return errorResult(fmt.Errorf("view is %s or %s", ViewFootprint, ViewCorrelation)), nil
+			}
 
 			ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 			defer cancel()
-			nodes, edges, report, err := footprint(ctx, runner, a.Subject)
+			d, err := drawSubject(ctx, runner, journal, a.Subject, a.View)
 			if err != nil {
 				return errorResult(err), nil
 			}
 
-			out := map[string]any{"subject": graph.AssetLabel(report.Root), "assets": len(nodes),
-				"relations": len(edges), "mermaid": viz.MermaidSummary(nodes, edges)}
-			if detail := viz.MermaidDetail(nodes, edges, vizDetailNodes); detail != "" {
-				out["mermaid_detail"] = detail
-			}
-			if report.Truncated {
-				out["partial"] = report.Reason
+			out := map[string]any{"view": a.View}
+			if a.View == ViewCorrelation {
+				rings := map[string]int{}
+				for _, n := range d.nodes[1:] {
+					rings[n.Ring]++
+				}
+				out["organization"], out["domains"], out["rings"] = graph.AssetLabel(d.org), len(d.nodes)-1, rings
+				out["mermaid"] = viz.MermaidCorrelation(d.nodes, d.edges)
+				if journal == nil {
+					out["note"] = "no review journal is configured: only the domains the related-domains lens " +
+						"finds are drawn, as candidates"
+				}
+			} else {
+				out["subject"], out["assets"], out["relations"] = graph.AssetLabel(d.footprint.Root), len(d.nodes),
+					len(d.edges)
+				out["mermaid"] = viz.MermaidSummary(d.nodes, d.edges)
+				if detail := viz.MermaidDetail(d.nodes, d.edges, vizDetailNodes); detail != "" {
+					out["mermaid_detail"] = detail
+				}
+				if d.footprint.Truncated {
+					out["partial"] = d.footprint.Reason
+				}
 			}
 			if links != nil {
-				if link, err := links.New(a.Subject); err == nil {
+				if link, err := links.New(a.Subject, a.View); err == nil {
 					out["interactive_url"] = link
+					out["page_2d_url"] = link + "?view=2d"
+					out["page_3d_url"] = link + "?view=3d"
 					out["gexf_url"] = link + ".gexf"
+					out["downloads"] = map[string]string{"graph_json": link + ".json",
+						"cytoscape": link + ".cyjs", "graphml": link + ".graphml", "dot": link + ".dot",
+						"gexf": link + ".gexf"}
 				}
 			}
 
