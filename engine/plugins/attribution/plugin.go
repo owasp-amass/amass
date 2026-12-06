@@ -327,6 +327,7 @@ func (t *tracker) pass(orgs []*dbt.Entity) {
 	canary := t.canary > 0 && t.passes%t.canary == 0
 	// what a person approved in review, read once for the pass
 	approved, _, _ := support.PersonScopeDecisions(t.journal)
+	waitingGains := t.pendingGains()
 	for _, o := range orgs {
 		if ctx.Err() != nil {
 			return
@@ -376,6 +377,7 @@ func (t *tracker) pass(orgs []*dbt.Entity) {
 			continue
 		}
 		t.admitApproved(ctx, org, approved)
+		t.settleGains(ctx, org, waitingGains)
 		for _, a := range res.Applied {
 			if !a.Existed {
 				t.sess.Log().Info("AI attribution recorded an ownership", "type", a.Proposal.AssetType,

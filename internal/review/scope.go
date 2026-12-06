@@ -22,6 +22,22 @@ import (
 // never mistaken for another kind of proposal.
 const ScopeExpansionPrefix = "hdom-"
 
+// ScopeGainsType is the asset type of the one scope expansion that stands
+// for everything an ownership brought besides domains, netblocks and
+// autonomous systems (addresses, registration and contact records,
+// certificates) and that the scope left out. Its Asset is the ownership
+// proposal's ID and its Gains are the assets: a person decides about them
+// once, as they decided about the ownership's evidence.
+const ScopeGainsType = "OwnershipGains"
+
+// ScopeGain is one asset a ScopeGainsType expansion stands for: its stored
+// ID, its type and its name.
+type ScopeGain struct {
+	ID    string `json:"id"`
+	Type  string `json:"type"`
+	Asset string `json:"asset"`
+}
+
 // DefaultScopeAssetType is the asset type a scope expansion names when none is
 // recorded, so the original horizontal domain records (which stored no type)
 // keep meaning an FQDN.
@@ -63,8 +79,10 @@ type ScopeExpansion struct {
 	// under the organization, when the expansion is proposed on that
 	// ownership's evidence and not on the scored correlation's: its
 	// signals are then ownership signals.
-	Ownership string    `json:"ownership,omitempty"`
-	At        time.Time `json:"at"`
+	Ownership string `json:"ownership,omitempty"`
+	// Gains are the assets a ScopeGainsType expansion stands for.
+	Gains []ScopeGain `json:"gains,omitempty"`
+	At    time.Time   `json:"at"`
 }
 
 // ScopeAdvice is a model's answer on a scope expansion.

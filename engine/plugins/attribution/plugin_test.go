@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -17,6 +18,7 @@ import (
 	"github.com/owasp-amass/amass/v5/config"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	"github.com/owasp-amass/amass/v5/internal/ai"
+	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/review"
 	assetdb "github.com/owasp-amass/asset-db"
 	"github.com/owasp-amass/asset-db/repository"
@@ -348,7 +350,41 @@ func TestAttributionRecordsWhatTheScopeLeavesOut(t *testing.T) {
 		t.Errorf("the scope expansion %+v does not name the ownership that brought the domain", exp)
 	}
 
-	// a person approves it in review
+	// the other assets it brought (the domain's registration) share one
+	// record for the ownership
+	var gains review.ScopeExpansion
+	all, err := j.ScopeExpansions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range all {
+		if e.Kind() == review.ScopeGainsType && e.Ownership == exp.Ownership {
+			gains = e
+		}
+	}
+	registration := func(g review.ScopeGain) bool { return g.Type == string(oam.DomainRecord) }
+	if gains.Status != review.ProposalPending || gains.Asset != exp.Ownership ||
+		!slices.ContainsFunc(gains.Gains, registration) {
+		t.Fatalf("the record for the ownership's other assets = %+v, want one pending with the registration", gains)
+	}
+
+	// a person approves that record: its assets are admitted at the next
+	// pass, on the approval
+	gains.Status, gains.Reviewer, gains.At = review.ProposalApplied, "analyst", time.Time{}
+	if err := j.RecordScopeExpansion(gains); err != nil {
+		t.Fatal(err)
+	}
+	pass()
+	if !slices.ContainsFunc(sess.scope.requests(), func(r *et.AdmissionRequest) bool {
+		_, isRecord := r.Entity.Asset.(*oamreg.DomainRecord)
+		return isRecord && slices.ContainsFunc(r.Evidence, func(ev et.AdmissionEvidence) bool {
+			return ev.Signal == et.SignalReviewApproved
+		})
+	}) {
+		t.Error("the approved record did not admit the registration it lists")
+	}
+
+	// a person approves the domain's own record
 	exp.Status, exp.Reviewer, exp.At = review.ProposalApplied, "analyst", time.Time{}
 	if err := j.RecordScopeExpansion(exp); err != nil {
 		t.Fatal(err)
@@ -356,6 +392,50 @@ func TestAttributionRecordsWhatTheScopeLeavesOut(t *testing.T) {
 	pass()
 	if !inScope() {
 		t.Error("a person's approval did not admit the domain at the next pass")
+	}
+}
+
+// A pending record for an ownership's other assets is retracted once all
+// of them are in scope: nothing is left for a person to decide.
+func TestGainsRecordSettlesWhenAllAreInScope(t *testing.T) {
+	db, err := assetdb.New(sqlite3.SQLite, filepath.Join(t.TempDir(), "gains.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	ents := seed(t, db)
+
+	j := review.OpenJournal(filepath.Join(t.TempDir(), "review.jsonl"), db)
+	scope := &fakeScope{org: "OWASP Foundation"}
+	sess := &fakeSession{id: uuid.New(), ctx: context.Background(), cfg: config.NewConfig(), db: db, scope: scope,
+		backlog: &fakeBacklog{}, stats: &et.SessionStats{}}
+	tr := &tracker{p: NewAttribution().(*plugin), sess: sess, journal: j}
+
+	rec := review.ScopeExpansion{OrgID: ents["owasp"].ID, Org: "OWASP Foundation", AssetType: review.ScopeGainsType,
+		Asset: "own-1a2b", Ownership: "own-1a2b", SignalIDs: []string{"shared-registrant-details"},
+		Gains:  []review.ScopeGain{{ID: ents["dr-alt"].ID, Type: string(oam.DomainRecord), Asset: "owaspalumni.org"}},
+		Status: review.ProposalPending}
+	if err := j.RecordScopeExpansion(rec); err != nil {
+		t.Fatal(err)
+	}
+	org := graph.Asset{ID: ents["owasp"].ID, Type: "Organization", Key: "OWASP Foundation"}
+
+	// out of scope: it waits
+	tr.settleGains(context.Background(), org, tr.pendingGains())
+	if len(tr.pendingGains()) != 1 {
+		t.Fatal("a record whose asset is out of scope was settled")
+	}
+
+	// in scope another way: settled
+	scope.Add(ents["dr-alt"].Asset)
+	tr.settleGains(context.Background(), org, tr.pendingGains())
+	if left := tr.pendingGains(); len(left) != 0 {
+		t.Errorf("pending = %+v, want the record settled", left)
+	}
+	all, err := j.ScopeExpansions()
+	if err != nil || len(all) != 1 || all[0].Status != review.ProposalRetracted ||
+		all[0].Reviewer != review.RecheckReviewer || len(all[0].Gains) != 1 {
+		t.Errorf("records = %+v, %v; want the record retracted by the re-check, its assets kept", all, err)
 	}
 }
 

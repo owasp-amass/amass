@@ -74,7 +74,8 @@ func recheckScopeExpansions(ctx context.Context, j *Journal, check witnessChecke
 			// rather than undoing a human decision.
 			if err := j.RecordScopeExpansion(ScopeExpansion{ID: e.ID, OrgID: e.OrgID, Org: e.Org,
 				AssetType: e.AssetType, Asset: e.Asset, Confidence: e.Confidence, Signals: e.Signals,
-				SignalIDs: e.SignalIDs, Witness: e.Witness, Ownership: e.Ownership, Status: ProposalPending}); err != nil {
+				SignalIDs: e.SignalIDs, Witness: e.Witness, Ownership: e.Ownership, Gains: e.Gains,
+				Status: ProposalPending}); err != nil {
 				return res, err
 			}
 			res.Flagged = append(res.Flagged, e)

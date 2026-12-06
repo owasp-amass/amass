@@ -150,7 +150,16 @@ func FormatScopeExpansions(entries []ScopeExpansion) string {
 			b.WriteString("\n")
 		}
 		fmt.Fprintf(&b, "%s  %s\n", e.ID, strings.ToUpper(e.Status))
-		fmt.Fprintf(&b, "  widen %s's scope to %s %s (confidence %d)\n", e.Org, e.Kind(), e.Asset, e.Confidence)
+		if e.Kind() == ScopeGainsType {
+			names := make([]string, 0, len(e.Gains))
+			for _, g := range e.Gains {
+				names = append(names, g.Type+" "+g.Asset)
+			}
+			fmt.Fprintf(&b, "  widen %s's scope to the %d other asset(s) an ownership brought (confidence %d): %s\n",
+				e.Org, len(e.Gains), e.Confidence, strings.Join(names, ", "))
+		} else {
+			fmt.Fprintf(&b, "  widen %s's scope to %s %s (confidence %d)\n", e.Org, e.Kind(), e.Asset, e.Confidence)
+		}
 		if len(e.Signals) > 0 {
 			fmt.Fprintf(&b, "  evidence: %s\n", strings.Join(e.Signals, "; "))
 		}

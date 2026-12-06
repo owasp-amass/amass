@@ -26,9 +26,9 @@ import (
 // asset they declined, or hold for their own review, is not proposed, and
 // one they approved is admitted on that approval, here and at every later
 // pass (admitApproved), because an ownership is written once and its
-// assets are never proposed again. Assets of other types (a contact record,
-// a certificate) have no such record: one the scope leaves out is only
-// logged.
+// assets are never proposed again. Assets of other types (an address, a
+// registration or contact record, a certificate) share one record for the
+// ownership (gains.go).
 
 // declinedInReview and heldForReview say why an asset a person decided
 // about was not proposed to the scope.
@@ -50,6 +50,8 @@ func (t *tracker) widenScope(ctx context.Context, a review.AppliedOwnership) {
 	evidence := ownershipEvidence(a)
 	conf := review.ProposalConfidence(a.Proposal)
 	approved, declined, held := support.PersonScopeDecisions(t.journal)
+	restID := gainsID(a)
+	var rest []review.ScopeGain
 
 	for _, g := range a.Gains {
 		ent := ents[g.ID]
@@ -58,7 +60,11 @@ func (t *tracker) widenScope(ctx context.Context, a review.AppliedOwnership) {
 		}
 		kept := support.ScopeExpansionType(g.Type)
 		id := review.ScopeExpansionID(a.Proposal.OwnerID, g.Type, g.Key)
-		if kept && (declined[id] || held[id]) {
+		if !kept {
+			// the assets of other types are decided together
+			id = restID
+		}
+		if declined[id] || held[id] {
 			why := declinedInReview
 			if !declined[id] {
 				why = heldForReview
@@ -69,7 +75,6 @@ func (t *tracker) widenScope(ctx context.Context, a review.AppliedOwnership) {
 
 		ev := evidence
 		approval, person := approved[id]
-		person = person && kept
 		if person {
 			ev = append(append([]et.AdmissionEvidence(nil), evidence...), support.ReviewApproval(approval))
 		}
@@ -90,9 +95,12 @@ func (t *tracker) widenScope(ctx context.Context, a review.AppliedOwnership) {
 			t.notWidened(a, g, string(d.Outcome), d.DecidedBy, d.Rationale)
 			if kept {
 				t.recordGain(a, g, conf, review.ProposalPending)
+			} else if !person {
+				rest = append(rest, review.ScopeGain{ID: g.ID, Type: g.Type, Asset: graph.AssetLabel(g)})
 			}
 		}
 	}
+	t.recordRest(a, rest, conf)
 }
 
 // notWidened logs that an asset an ownership brought was not admitted into
@@ -112,9 +120,7 @@ func (t *tracker) recordGain(a review.AppliedOwnership, g graph.Asset, conf int,
 		return
 	}
 
-	e := review.ScopeExpansion{OrgID: a.Proposal.OwnerID, Org: a.Proposal.Owner, AssetType: g.Type, Asset: g.Key,
-		Confidence: conf, Signals: a.Proposal.Signals, SignalIDs: a.Proposal.SignalIDs, Witness: a.Proposal.Witness,
-		Ownership: a.Proposal.ID, Status: status}
+	e := expansionOf(a, g.Type, g.Key, conf, status)
 	if status == review.ProposalApplied {
 		e.Reviewer = review.AutomaticReviewer
 		if a.Proposal.ModelID != "" {
@@ -137,11 +143,12 @@ func (t *tracker) admitApproved(ctx context.Context, org graph.Asset, approved m
 		if e.OrgID != org.ID || ctx.Err() != nil {
 			continue
 		}
-		ent := support.ScopeExpansionEntity(ctx, t.sess, e.Kind(), e.Asset)
-		if ent == nil || ent.Asset == nil {
+		if e.Kind() == review.ScopeGainsType {
+			t.admitGains(ctx, e)
 			continue
 		}
-		if match, conf := t.sess.Scope().IsAssetInScope(ent.Asset, 0); match != nil && conf > 0 {
+		ent := support.ScopeExpansionEntity(ctx, t.sess, e.Kind(), e.Asset)
+		if ent == nil || ent.Asset == nil || t.inScope(ent) {
 			continue
 		}
 

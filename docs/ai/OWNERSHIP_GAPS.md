@@ -202,9 +202,20 @@ includes one of the enumeration's domains (`-d`), and then:
   which `amass review proposals` shows and which tells
   `amass review signal-precision` that its signals are ownership signals:
   they are judged there in a list of their own, by what people decided
-  about the scope expansion. Assets of other types (a
-  contact record, a certificate) have no such record: one the scope
-  leaves out is only logged;
+  about the scope expansion. Assets of other types (an address, a
+  registration or contact record, a certificate) that the scope leaves
+  out share ONE pending record for the ownership
+  (`review.ScopeGainsType`, `OwnershipGains`; its `Asset` is the
+  ownership proposal's ID and `Gains` lists the assets; written by
+  `recordRest` in `attribution/gains.go`, logged as `AI attribution left
+  an ownership's other assets for review`). Whether the ownership's
+  evidence is enough to widen the scope is one question, so a person
+  answers it once and it counts once in the precision report. Approving
+  it admits the listed assets at the next pass (`admitGains`); rejecting
+  it keeps them out, and later passes do not propose them again. A
+  pending record whose assets all came into scope another way (an address
+  inside a netblock admitted since) is retracted by the re-check reviewer
+  (`settleGains`), since nothing is left to decide;
 - leaves `review` proposals in the journal for a person.
 
 Organizations an enumeration only touched, such as certificate
