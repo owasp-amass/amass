@@ -33,16 +33,41 @@ func TestFindLookalikes(t *testing.T) {
 	record("owasp.com", "ns1.owasp.org", "BasicDNSRelation", 2)
 	// An unrelated stored name that is no typo.
 	fqdn("example.org")
+	// A doubled key whose homepage carries the analytics ID and the title
+	// of the subject's web service: a likely clone.
+	fqdn("owaspp.org")
+	record("owaspp.org", "ns1.host.example", "BasicDNSRelation", 2)
+	g.Assets["url-owaspp"] = graph.Asset{ID: "url-owaspp", Type: "URL", Key: "https://owaspp.org/",
+		Content: map[string]any{"url": "https://owaspp.org/"}}
+	g.Links = append(g.Links, graph.Relation{ID: "url-owaspp-domain", FromID: "url-owaspp", ToID: "owaspp.org",
+		Label: "domain", Type: "SimpleRelation"})
+	fp := func(id, kind, value string, carriers ...string) {
+		g.Assets[id] = graph.Asset{ID: id, Type: "Identifier", Key: kind + ":" + value,
+			Content: map[string]any{"id_type": kind, "id": value}}
+		for _, c := range carriers {
+			g.Links = append(g.Links, graph.Relation{ID: c + "-fp-" + id, FromID: c, ToID: id, Label: "fingerprint",
+				Type: "SimpleRelation"})
+		}
+	}
+	fp("fp-ga", "analytics_id", "GTM-K9X2ZQ", "url-owaspp", "svc-web")
+	fp("fp-title", "http_title", "OWASP Foundation", "url-owaspp", "svc-web")
+	// one only the lookalike carries is not a copy
+	fp("fp-own", "favicon_mmh3", "123456789", "url-owaspp")
 
 	r, err := FindLookalikes(context.Background(), g, postureCatalog(), g.Assets["owasp.org"], LensLimits{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(r.Lookalikes) != 2 || r.Checked == 0 {
+	if len(r.Lookalikes) != 3 || r.Checked == 0 {
 		t.Fatalf("lookalikes %+v (checked %d)\n%s", r.Lookalikes, r.Checked, r.Text())
 	}
 
-	first, second := r.Lookalikes[0], r.Lookalikes[1]
+	clone := r.Lookalikes[0]
+	if clone.Domain != "owaspp.org" || !clone.LikelyClone || clone.Owner != LookalikeOther ||
+		len(clone.Copies) != 2 || clone.Copies[0] != "analytics ID GTM-K9X2ZQ" || clone.Copies[1] != "title OWASP Foundation" {
+		t.Errorf("clone %+v", clone)
+	}
+	first, second := r.Lookalikes[1], r.Lookalikes[2]
 	if first.Domain != "owsp.org" || first.Owner != LookalikeOther || !first.Mail || first.Imitates != "owasp.org" {
 		t.Errorf("first %+v", first)
 	}
@@ -51,13 +76,15 @@ func TestFindLookalikes(t *testing.T) {
 	}
 
 	text := r.Text()
-	for _, want := range []string{"Not tied to it (1)", "owsp.org (like owasp.org): receives mail",
+	for _, want := range []string{"Not tied to it (2)", "owsp.org (like owasp.org): receives mail",
+		"LIKELY CLONE, its homepage shares analytics ID GTM-K9X2ZQ, title OWASP Foundation",
 		"On its own name servers", "not necessarily hostile"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("report lacks %q:\n%s", want, text)
 		}
 	}
-	if facts := strings.Join(r.Facts(), "\n"); !strings.Contains(facts, "lookalike_mail owsp.org") {
+	if facts := strings.Join(r.Facts(), "\n"); !strings.Contains(facts, "lookalike_mail owsp.org") ||
+		!strings.Contains(facts, "lookalike_clone owaspp.org") {
 		t.Errorf("facts:\n%s", facts)
 	}
 }

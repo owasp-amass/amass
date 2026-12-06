@@ -60,6 +60,11 @@ type Lookalike struct {
 	Hosts    []string `json:"name_server_hosts,omitempty"`
 	// Registrant is the party its registration names, when one is stored.
 	Registrant string `json:"registrant,omitempty"`
+	// Copies is what its homepage, live or archived, shares with a page in
+	// the subject's footprint (lookalike_pages.go), and LikelyClone reports
+	// whether that is more than a title.
+	Copies      []string `json:"copies,omitempty"`
+	LikelyClone bool     `json:"likely_clone,omitempty"`
 }
 
 // LookalikeReport is the result of the lookalike domains lens.
@@ -145,6 +150,9 @@ func FindLookalikes(ctx context.Context, g graph.Graph, schema graph.SchemaCatal
 		if rank[a.Owner] != rank[b.Owner] {
 			return rank[a.Owner] < rank[b.Owner]
 		}
+		if a.LikelyClone != b.LikelyClone {
+			return a.LikelyClone
+		}
 		if a.Mail != b.Mail {
 			return a.Mail
 		}
@@ -171,6 +179,11 @@ func (s *scope) lookalike(a graph.Asset, domain, imitates string) (Lookalike, er
 	ownDNS := false
 	rules := loadDomainRules()
 	for _, st := range steps {
+		if !st.forward && st.edge.Label == "domain" && st.other.Type == "URL" {
+			if err := s.pageCopies(&l, st.other); err != nil {
+				return l, err
+			}
+		}
 		if !st.forward {
 			continue
 		}
@@ -199,6 +212,7 @@ func (s *scope) lookalike(a graph.Asset, domain, imitates string) (Lookalike, er
 	}
 
 	sort.Strings(l.Hosts)
+	sort.Strings(l.Copies)
 	return l, nil
 }
 
@@ -255,6 +269,11 @@ func (r LookalikeReport) Text() string {
 			if len(l.Hosts) > 0 {
 				notes = append(notes, "name servers "+strings.Join(l.Hosts, ", "))
 			}
+			if l.LikelyClone {
+				notes = append(notes, "LIKELY CLONE, its homepage shares "+strings.Join(l.Copies, ", "))
+			} else if len(l.Copies) > 0 {
+				notes = append(notes, "its homepage shares "+strings.Join(l.Copies, ", "))
+			}
 			if len(notes) > 0 {
 				line += ": " + strings.Join(notes, "; ")
 			}
@@ -296,7 +315,10 @@ func (r LookalikeReport) Facts() []string {
 	out := make([]string, 0, len(r.Lookalikes))
 	for _, l := range r.Lookalikes {
 		kind := "lookalike_" + l.Owner
-		if l.Owner == LookalikeOther && l.Mail {
+		switch {
+		case l.Owner == LookalikeOther && l.LikelyClone:
+			kind = "lookalike_clone"
+		case l.Owner == LookalikeOther && l.Mail:
 			kind = "lookalike_mail"
 		}
 

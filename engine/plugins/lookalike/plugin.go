@@ -4,8 +4,9 @@
 
 // Package lookalike finds, during enumeration, the registered domains
 // one typing mistake away from each in-scope registered domain that DNS
-// delegates, and stores them with their name servers and mail servers. Which
-// ones are the subject's own and which are not is left to the lookalike lens.
+// delegates, and stores them with their name servers and mail servers, and
+// their homepages' fingerprints (pages.go). Which ones are the subject's own
+// and which are not is left to the lookalike lens.
 package lookalike
 
 import (
@@ -99,6 +100,7 @@ func (l *lookalikes) check(e *et.Event) error {
 		}
 		if l.store(e, c) {
 			found++
+			l.readPages(e, c, name)
 		}
 	}
 

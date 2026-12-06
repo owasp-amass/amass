@@ -643,6 +643,18 @@ the lens has them to report. The typo models, keyboard, suffixes and limits
 are in `internal/semantics/lookalikes.json`. A lookalike is not necessarily
 hostile.
 
+The plugin also reads each stored lookalike's homepage: as the web archive
+keeps it (Wayback `id_` snapshot, which sends nothing to the lookalike and
+works in a passive run), and in an active run as it answers now, with its
+favicon. It stores the page as the URL `https://<lookalike>/`, linked to the
+lookalike by `domain`, with its fingerprints (analytics identifier, favicon
+hash, body hash, title). A homepage that shares an analytics identifier, the
+favicon or the exact page content with a page or service in the subject's
+footprint marks the lookalike a LIKELY CLONE, listed first in its group with
+what it shares (fact `lookalike_clone`), and the run log says "lookalike
+domain copies the organization's site". A shared title is shown but is not
+enough alone, since titles are short and copied.
+
 It also lists the platform profiles under the organization's own handles that
 someone else holds: the accounts lens's leads from organization seeds whose
 stored `relevance` is `unrelated`, whether the rules left them (nothing in

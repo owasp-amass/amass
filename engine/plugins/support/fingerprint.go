@@ -30,11 +30,18 @@ import (
 // A value that distinguishes an owner is recorded in full, however many hosts
 // share it; the ownership lens bounds over-common values at read time.
 func StoreFingerprint(e *et.Event, entity *dbt.Entity, src *et.Source, idType, value string) bool {
+	return StoreFingerprintEntity(e, entity, src, idType, value) != nil
+}
+
+// StoreFingerprintEntity is StoreFingerprint, returning the fingerprint's
+// Identifier when it was stored, so the caller can read who else carries
+// it, or nil.
+func StoreFingerprintEntity(e *et.Event, entity *dbt.Entity, src *et.Source, idType, value string) *dbt.Entity {
 	if entity == nil || src == nil || idType == "" || value == "" {
-		return false
+		return nil
 	}
 	if semantics.IsDefaultFingerprint(idType, value) {
-		return false
+		return nil
 	}
 
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 15*time.Second)
@@ -47,12 +54,12 @@ func StoreFingerprint(e *et.Event, entity *dbt.Entity, src *et.Source, idType, v
 	}, src)
 	if err != nil || ident == nil {
 		WriteFailed(e.Session, "asset", err)
-		return false
+		return nil
 	}
 
 	if _, err := Relate(ctx, e.Session, entity, &oamgen.SimpleRelation{Name: "fingerprint"}, ident, src); err != nil {
-		return false
+		return nil
 	}
 
-	return true
+	return ident
 }
