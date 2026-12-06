@@ -388,10 +388,14 @@ organization's own hosts, both ways:
   evidence, and a look-alike name counts against it: a squatter can forward
   a look-alike to the real site.
 - `organization-redirects-to` (supporting, 0.45, asserted by the
-  organization): a service or crawled page on one of the organization's
-  hosts redirects to another registered domain. A moved site or a service
-  kept under another of its domains; also a vendor's sign-in, payment or
-  ticketing page, so it never widens scope alone.
+  organization): one of the organization's hosts moved its whole site to
+  another registered domain: its home page (the web service's answer, or a
+  crawled page with no path) redirects to that domain's apex or www home
+  page (`siteMoved`). It never widens scope alone. As first built it counted
+  any outbound redirect, and in the first live run all 14 domains it raised
+  were SaaS vendors: a vanity host redirecting to the organization's tenant
+  at a vendor (a name under the vendor's domain) and deep links into
+  vendors' applications. Neither is a site that moved, so neither counts.
 
 A host that redirects to, or is redirected to from, more than 10 registered
 domains (the signals' hub limit) is a shortener, an aggregator or a shared

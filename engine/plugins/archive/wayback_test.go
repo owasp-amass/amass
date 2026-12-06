@@ -88,6 +88,8 @@ const archivePage = `[["original","timestamp"],
 	["https://www.example.com/img/logo.png","20200101000000"],
 	["https://dev.example.com:8443/x","20210615120000"],
 	["https://cdn.other.net/example.com","20200101000000"],
+	["http://mailto:info@www.example.com/?subject=Hello","20200101000000"],
+	["http://jane.doe@www.example.com/?trk=post","20200101000000"],
 	["bad","row","extra"]]`
 
 // The archived URLs' in-scope names are stored once each, in lowercase, and
@@ -110,8 +112,9 @@ func TestWaybackNames(t *testing.T) {
 	}
 }
 
-// The in-scope URLs are kept, except static files, with the date the archive
-// first captured them; an out-of-scope host's URL is not kept.
+// The in-scope URLs are kept, except static files and email addresses
+// mangled into links (a user or password in the URL), with the date the
+// archive first captured them; an out-of-scope host's URL is not kept.
 func TestWaybackURLs(t *testing.T) {
 	w, sess, disp, e, _ := newWayback(t, http.StatusOK, archivePage)
 	if err := w.check(e); err != nil {

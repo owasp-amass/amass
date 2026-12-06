@@ -160,9 +160,9 @@ The same evidence is also ownership evidence: see [Web redirect to the organizat
 
 `organization-redirects-to`: supporting web signal, weight 0.45 (confidence 45).
 
-**Finds:** Another registered domain that a web service or crawled page on one of the organization's own hosts redirects to (Service or URL --redirects_to--> URL --domain--> FQDN).
+**Finds:** Another registered domain that one of the organization's own hosts moved its whole site to: the host's home page (its web service's answer, or a crawled page with no path) redirects to the other domain's apex or www home page (Service or URL --redirects_to--> URL --domain--> FQDN).
 
-**Why it counts:** An organization that moved its site to a new name, or keeps a service under another of its domains, sends its visitors there; it is supporting because it also sends them to vendors.
+**Why it counts:** An organization that moved its site to a new name sends its visitors from the old home page to the new one. It is supporting because a home page can also be forwarded to a partner's site.
 
 **Asserted by:** `subject`. The organization's own web service sends its visitors to the other domain.
 
@@ -171,6 +171,7 @@ The same evidence is also ownership evidence: see [Web redirect to the organizat
 **Guards:**
 
 - Only services and crawled pages on the organization's own hosts are read; a host that is an alias into another registered domain (a SaaS platform's) is skipped.
+- Only a home page redirecting to the other domain's apex or www home page counts: a vanity host redirecting to the organization's tenant at a vendor (a name under the vendor's domain) or a deep link into a vendor's application is not a site that moved.
 - A host that more than 10 registered domains redirect to is a shared service and is skipped, as is a shared platform's or an identity provider's host.
 - Never expands scope on its own.
 

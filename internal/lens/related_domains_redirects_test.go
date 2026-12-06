@@ -7,6 +7,7 @@ package lens
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"slices"
 	"testing"
 
@@ -15,9 +16,11 @@ import (
 
 // A domain whose service or crawled page redirects to one of the
 // organization's hosts is related on the strong redirect-in signal, and one
-// the organization's own page redirects to on the supporting redirect-out
-// signal. An identity provider's sign-in page and a host that redirects to
-// more registered domains than the hub limit are never related this way.
+// the organization's old site moved to, home page to home page, on the
+// supporting redirect-out signal; a deep link and a vendor tenant host are
+// not sites that moved. An identity provider's sign-in page and a host that
+// redirects to more registered domains than the hub limit are never related
+// this way.
 func TestRelatedDomainsRedirects(t *testing.T) {
 	g := relatedDomainsGraph()
 	fqdn := func(id, name string) {
@@ -25,7 +28,12 @@ func TestRelatedDomainsRedirects(t *testing.T) {
 	}
 	page := func(id, raw, hostID string) {
 		host := graph.FQDNName(g.Assets[hostID])
-		g.Assets[id] = graph.Asset{ID: id, Type: "URL", Key: raw, Content: map[string]any{"url": raw, "host": host}}
+		path := "/"
+		if u, err := url.Parse(raw); err == nil {
+			path = u.Path
+		}
+		g.Assets[id] = graph.Asset{ID: id, Type: "URL", Key: raw,
+			Content: map[string]any{"url": raw, "host": host, "path": path}}
 		g.Links = append(g.Links, graph.Relation{ID: "domain" + id, FromID: id, ToID: hostID, Label: "domain",
 			Type: "SimpleRelation"})
 	}
@@ -49,11 +57,27 @@ func TestRelatedDomainsRedirects(t *testing.T) {
 	fqdn("fq_promo", "acme-promo.org")
 	page("url_promo", "https://acme-promo.org/spring", "fq_promo")
 	link("url_promo", "url_home", "redirects_to")
-	// the organization's shop page moved to another of its domains
+	// the organization's old site moved, home page to home page, to another
+	// of its domains
+	fqdn("fq_old_acme_net", "old.acme.net")
+	link("fq_acme_net", "fq_old_acme_net", "node")
+	page("url_old_home", "https://old.acme.net/", "fq_old_acme_net")
+	fqdn("fq_new", "www.acme-new.com")
+	page("url_new_home", "https://www.acme-new.com/", "fq_new")
+	link("url_old_home", "url_new_home", "redirects_to")
+	// a deep page sends visitors to a vendor's shop, and a vanity host to
+	// the organization's tenant at a vendor: neither is a site that moved
 	page("url_shop", "https://www.acme.net/shop", "fq_www_acme_net")
-	fqdn("fq_store", "store.acme-shop.com")
-	page("url_store", "https://store.acme-shop.com/", "fq_store")
+	fqdn("fq_store", "www.acme-shop.com")
+	page("url_store", "https://www.acme-shop.com/", "fq_store")
 	link("url_shop", "url_store", "redirects_to")
+	fqdn("fq_meet", "meet.acme.net")
+	link("fq_acme_net", "fq_meet", "node")
+	g.Assets["svc_meet"] = graph.Asset{ID: "svc_meet", Type: "Service", Key: "svc_meet", Content: map[string]any{}}
+	link("fq_meet", "svc_meet", "port")
+	fqdn("fq_tenant", "acme.acme-meet.com")
+	page("url_tenant", "https://acme.acme-meet.com/", "fq_tenant")
+	link("svc_meet", "url_tenant", "redirects_to")
 	// its sign-in goes to an identity provider
 	fqdn("fq_idp", "login.microsoftonline.com")
 	page("url_idp", "https://login.microsoftonline.com/common", "fq_idp")
@@ -79,7 +103,7 @@ func TestRelatedDomainsRedirects(t *testing.T) {
 		got[d.Domain] = d
 	}
 	for domain, want := range map[string]string{"acme-old.com": SigRedirectsIn, "acme-promo.org": SigRedirectsIn,
-		"acme-shop.com": SigRedirectsOut} {
+		"acme-new.com": SigRedirectsOut} {
 		if d := got[domain]; !slices.Equal(d.SignalIDs, []string{want}) {
 			t.Errorf("%s %+v: want %s alone", domain, d, want)
 		}
@@ -96,7 +120,7 @@ func TestRelatedDomainsRedirects(t *testing.T) {
 			t.Errorf("a redirect in is the candidate's word alone and expanded scope: %+v", e)
 		}
 	}
-	for _, domain := range []string{"microsoftonline.com", "acme-links.com"} {
+	for _, domain := range []string{"microsoftonline.com", "acme-links.com", "acme-shop.com", "acme-meet.com"} {
 		if d, ok := got[domain]; ok && slices.ContainsFunc(d.SignalIDs, func(id string) bool {
 			return id == SigRedirectsIn || id == SigRedirectsOut
 		}) {

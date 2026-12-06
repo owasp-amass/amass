@@ -6,6 +6,7 @@ package lens
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
@@ -19,7 +20,12 @@ import (
 // domain): SigRedirectsIn, strong. A domain the organization's own site
 // sends visitors to is the organization speaking, often to a site of its
 // own but also to a vendor's sign-in, payment or ticketing page:
-// SigRedirectsOut, supporting. A host that redirects to, or is redirected
+// SigRedirectsOut, supporting, and counted only for a whole site that
+// moved: a host's home page redirecting to the other domain's apex or www
+// home page. A vendor's tenant host (zoom.example.edu redirecting to
+// example.zoom.us) or a deep link into a vendor's application is not one;
+// in the first live run every outbound redirect was. A host that redirects
+// to, or is redirected
 // to from, more registered domains than the signal's hub limit is a
 // shortener, an aggregator or a shared service, and a shared platform's or
 // an identity provider's host is never read.
@@ -34,6 +40,9 @@ type hostRedirect struct {
 	host    string
 	hostID  string
 	witness []graph.WitnessEdge
+	// fromHome and toHome report that the redirect is from a home page (a
+	// service's answer, or a URL without a path) and to one
+	fromHome, toHome bool
 }
 
 // redirectPivot adds the registered domains whose sites redirect to the
@@ -56,7 +65,7 @@ func redirectPivot(ctx context.Context, g graph.Graph, ownApexes, ownDomains []s
 			}
 			for _, r := range hostRedirects(ctx, g, hostID, false) {
 				apex := graph.RegisteredDomain(r.host)
-				if apex == "" || withinAny(r.host, ownDomains) || redirectPlatform(r.host) ||
+				if apex == "" || !siteMoved(r, apex) || withinAny(r.host, ownDomains) || redirectPlatform(r.host) ||
 					fanned(ctx, g, r, true, out) {
 					continue
 				}
@@ -64,6 +73,23 @@ func redirectPivot(ctx context.Context, g graph.Graph, ownApexes, ownDomains []s
 			}
 		}
 	}
+}
+
+// siteMoved reports whether a redirect out of the organization's host is a
+// whole site moving to another domain: its home page to the apex's or its
+// www name's home page.
+func siteMoved(r hostRedirect, apex string) bool {
+	return r.fromHome && r.toHome && (r.host == apex || r.host == "www."+apex)
+}
+
+// homePage reports whether a URL is a home page: no path but /, no query.
+func homePage(u graph.Asset) bool {
+	raw := graph.ContentString(u, "url")
+	if strings.Contains(raw, "?") {
+		return false
+	}
+	p := graph.ContentString(u, "path")
+	return p == "" || p == "/"
 }
 
 // redirectPlatform reports whether host is a shared platform's or an
@@ -132,10 +158,21 @@ func redirectsFrom(ctx context.Context, g graph.Graph, hostID, fromID, fromType 
 	if err != nil {
 		return nil
 	}
+	// a service's answer is its home page's
+	fromHome := fromType == "Service"
+	if !fromHome {
+		if page, err := g.GetAsset(ctx, fromID); err == nil {
+			fromHome = homePage(page)
+		}
+	}
 	for _, te := range targets {
 		hosts, err := g.Edges(ctx, te.ToID, "out", "domain", time.Time{})
 		if err != nil {
 			continue
+		}
+		toHome := false
+		if target, err := g.GetAsset(ctx, te.ToID); err == nil {
+			toHome = homePage(target)
 		}
 		for _, he := range hosts {
 			if he.ToID == hostID {
@@ -143,6 +180,7 @@ func redirectsFrom(ctx context.Context, g graph.Graph, hostID, fromID, fromType 
 			}
 			if r, ok := redirectTo(ctx, g, he.ToID, lead, witnessOf(te, fromType, "URL"),
 				witnessOf(he, "URL", "FQDN")); ok {
+				r.fromHome, r.toHome = fromHome, toHome
 				out = append(out, r)
 			}
 		}

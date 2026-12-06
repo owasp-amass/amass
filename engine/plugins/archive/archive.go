@@ -101,6 +101,12 @@ func harvest(e *et.Event, src *et.Source, pname string, rows []archiveRow) ([]*d
 		if u == nil || u.Host == "" || rules.IsStaticPath(u.Path) {
 			continue
 		}
+		if u.Username != "" || u.Password != "" {
+			// an archive's capture with a user or password is nearly always
+			// an email address mangled into a link (http://mailto:x@host/,
+			// http://first.last@host/), not a URL anyone visited
+			continue
+		}
 		if _, conf := e.Session.Scope().IsAssetInScope(&oamdns.FQDN{Name: u.Host}, 0); conf == 0 {
 			continue
 		}
