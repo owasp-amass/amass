@@ -68,11 +68,18 @@ type evaluation struct {
 	said    map[string]string
 }
 
-// counts are one run's candidates: those with strong evidence, those left
-// to a review, and of the strong ones those added to scope and those in
-// scope already.
+// counts are one run's candidates: all of them, those whose evidence is
+// enough to add them, those left to a review, those added to scope and
+// those in scope already. A candidate in scope already is not left to a
+// review, whatever its evidence says now.
 type counts struct {
-	strong, review, added, inScope int
+	candidates, strong, review, added, inScope int
+}
+
+// countsOf are the counts of a run before it decides anything: the
+// candidates its evidence would add, and the others.
+func countsOf(expand, needsReview int) counts {
+	return counts{candidates: expand + needsReview, strong: expand, review: needsReview}
 }
 
 // evaluate runs a pass for the organization now, or, when the pass is
@@ -293,6 +300,6 @@ func (h *horizPlugin) summarize(sess et.Session, ev *evaluation, msg, org string
 		return
 	}
 
-	sess.Log().Info(msg, "org", org, "candidates", c.strong+c.review, "strong", c.strong,
+	sess.Log().Info(msg, "org", org, "candidates", c.candidates, "strong", c.strong,
 		"added", c.added, "in_scope", c.inScope, "for_review", c.review, slog.Group("plugin", "name", h.name))
 }

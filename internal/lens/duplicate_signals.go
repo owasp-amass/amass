@@ -79,7 +79,7 @@ func validateDuplicateSignals(signals []OwnershipSignal) error {
 		seen[s.ID] = true
 	}
 
-	return nil
+	return validObservations(signals)
 }
 
 // DuplicateSignals returns the duplicate-organization signal catalog.

@@ -209,7 +209,7 @@ func validateHorizontalSignals(signals []OwnershipSignal) error {
 		seen[s.ID] = true
 	}
 
-	return nil
+	return validObservations(signals)
 }
 
 // HorizontalSignals returns the horizontal domain-correlation signal catalog.
@@ -280,12 +280,16 @@ func HorizontalScore(ids, contributed []string) (confidence int, strong bool) {
 
 // signalScore is the shared noisy-OR scorer used by the horizontal and
 // infrastructure catalogs: it combines the weights of the distinct, known
-// signals in ids and reports whether any is strong. The caller supplies the
-// catalog lookup.
+// signals in ids and reports whether any is strong. Signals that read the
+// same record (one observation) are one voice in it, at the largest of
+// their weights. The caller supplies the catalog lookup.
 func signalScore(ids, contributed []string, lookup func(string) (OwnershipSignal, bool)) (confidence int,
 	strong bool) {
 	seen := map[string]bool{}
-	missed, kept, negative := 1.0, 1.0, false
+	// the largest weight of each observation, in the order they were found
+	best := map[string]float64{}
+	var observed []string
+	kept, negative := 1.0, false
 	for _, id := range ids {
 		if seen[id] {
 			continue
@@ -303,10 +307,18 @@ func signalScore(ids, contributed []string, lookup func(string) (OwnershipSignal
 		if s.Strength == StrengthStrong && !slices.Contains(contributed, id) {
 			strong = true
 		}
-		missed *= 1 - s.Weight
+		o := s.observation()
+		if _, ok := best[o]; !ok {
+			observed = append(observed, o)
+		}
+		best[o] = max(best[o], s.Weight)
 	}
 	if len(seen) == 0 {
 		return 0, false
+	}
+	missed := 1.0
+	for _, o := range observed {
+		missed *= 1 - best[o]
 	}
 
 	return int(math.Round((1 - missed) * kept * 100)), strong && !negative
@@ -345,7 +357,10 @@ func HorizontalSignalsMarkdown() string {
 		"review, and a model's opinion of it is kept as advice. A strong signal that rests on what an assistant " +
 		"contributed counts as supporting.\n")
 	b.WriteString("- A **negative** signal counts against a candidate: it lowers the confidence by its weight, and a " +
-		"candidate that has one is never added by a rule or a model. It waits for a person.\n\n")
+		"candidate that has one is never added by a rule or a model. It waits for a person.\n")
+	b.WriteString("- Signals that read the same record share an **observation**, named with each of them below, " +
+		"and are one voice in the confidence, at the largest of their weights: a mail exchanger inside the " +
+		"organization's domain and a second, shared one are one set of MX records, not two findings.\n\n")
 	b.WriteString("| Signal | Strength | Kind | Weight | Asserted by |\n| --- | --- | --- | --- | --- |\n")
 	for _, s := range c.Signals {
 		fmt.Fprintf(&b, "| [%s](#%s) | %s | %s | %.2f | %s |\n", s.Title, s.ID, s.Strength, s.Kind, s.Weight,
@@ -359,6 +374,7 @@ func HorizontalSignalsMarkdown() string {
 			HorizontalConfidence(s.ID))
 		fmt.Fprintf(&b, "**Finds:** %s\n\n**Why it counts:** %s\n", s.Finds, s.Rationale)
 		writeAssertedBy(&b, s)
+		writeObservation(&b, s, c.Signals)
 		writeList(&b, "Guards", s.Guards)
 		writeList(&b, "Can still mislead when", s.CounterIndications)
 		writeHub(&b, s.Params.Hub)
@@ -374,7 +390,8 @@ func HorizontalSignalsMarkdown() string {
 // HorizontalSignalsText renders the horizontal catalog for a terminal.
 func HorizontalSignalsText() string {
 	var b strings.Builder
-	for i, s := range HorizontalSignals() {
+	all := HorizontalSignals()
+	for i, s := range all {
 		if i > 0 {
 			b.WriteString("\n")
 		}
@@ -383,6 +400,7 @@ func HorizontalSignalsText() string {
 			s.Weight, HorizontalConfidence(s.ID))
 		fmt.Fprintf(&b, "  Finds: %s\n  Why it counts: %s\n", s.Finds, s.Rationale)
 		writeAssertedByText(&b, s)
+		writeObservationText(&b, s, all)
 		for _, g := range s.Guards {
 			fmt.Fprintf(&b, "  Guard: %s\n", g)
 		}

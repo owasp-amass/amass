@@ -70,6 +70,37 @@ strong or supporting, with a weight, in the catalog:
 A tiebreaker never counts as the second signal, and a negative signal
 keeps a candidate at review at most.
 
+Signals that read the same record are one observation (`observation` on a
+signal's use in the catalog; `internal/lens/observation.go`). A certificate
+with the key of one of the organization's gives both `certificate-key-reuse`
+(its subject key identifier) and `certificate-public-key-reuse` (the hash
+of its public key): one shared key, which used to count as two strong
+signals and propose an ownership by itself. Of the signals of one
+observation found for a candidate, one speaks (`speakers`): the one with
+the most strong findings, then the one that adds the most to the score,
+then the one found first. Only it counts toward **propose** and the score;
+the others repeat it. Toward **review** every signal found still counts,
+so a copied page (analytics ID, favicon and content of one page) waits for
+a person though it is one observation. One signal found by two routes
+(a phone and a postal address of one contact record) counts twice, as
+before.
+
+| Observation | Signals |
+|:--|:--|
+| `certificate-key` | `certificate-key-reuse`, `certificate-public-key-reuse` |
+| `registration-contact` | `shared-registrant-details`, `shared-registrant-email-domain` |
+| `security-txt-file` | `security-txt-shared-key`, `security-txt-reference` |
+| `web-page` | `shared-analytics-id`, `shared-favicon`, `shared-page-content`, `shared-page-title` |
+| `name-server-set` | `shared-nameserver-set`, `dns-provider-delegation-set` |
+
+A signal without a name is its own observation. The catalog is checked
+when it loads (`validObservations`): a name is carried by at least two
+signals of a use, is no signal's ID, and is never on a negative signal.
+`TestCatalogObservations` lists the groups, so a signal that joins or
+leaves one is a deliberate change. The fixture tests that show each pair
+is found together from one record are in
+`internal/ai/signals_observation_test.go`.
+
 Review-only signals (`lens.ReviewOnlyKind`: kind `document`, from what an
 organization's documents state, and kind `declaration`, from a bug-bounty
 program's scope) add to the score and can raise a candidate to review, but

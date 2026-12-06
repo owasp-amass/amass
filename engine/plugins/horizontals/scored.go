@@ -95,7 +95,7 @@ func (h *horizPlugin) scoreRelatedDomains(sess et.Session, orgEnt *dbt.Entity, e
 	}
 
 	expand, needsReview := lens.HorizontalExpansion(report)
-	c := counts{strong: len(expand), review: len(needsReview)}
+	c := countsOf(len(expand), len(needsReview))
 	notAdded := func(d lens.HorizontalDomain, reason string) {
 		h.say(sess, ev, d.Domain, "horizontal correlation did not add a candidate", reason,
 			"domain", d.Domain, "org", report.Org, "confidence", d.Confidence)
@@ -146,6 +146,15 @@ func (h *horizPlugin) scoreRelatedDomains(sess et.Session, orgEnt *dbt.Entity, e
 		if held[id] {
 			// a person undid the model's rejection: it waits for them
 			h.forReview(sess, ev, j, orgEnt, report.Org, d)
+			continue
+		}
+		// What is in scope stays there, whatever its evidence says now. A
+		// domain that was admitted is one of the organization's own from
+		// then on, and a signal that names other domains (the reverse DNS
+		// of its networks) names it no longer.
+		if ent := h.domainEntity(ctx, sess, d.Domain); ent != nil && standsInScope(sess, ent) {
+			c.review--
+			c.inScope++
 			continue
 		}
 		if e, ok := approved[id]; ok {
@@ -237,7 +246,7 @@ func (h *horizPlugin) decideOpenCandidate(ctx context.Context, sess et.Session, 
 		pending(nil)
 		return
 	}
-	if st := sess.Scope().Standing(ent.Asset); st == et.InScope || st == et.StandingAdmitted {
+	if standsInScope(sess, ent) {
 		return
 	}
 
@@ -368,6 +377,13 @@ func (h *horizPlugin) widenScopeToDomain(ctx context.Context, sess et.Session, d
 	return h.widen(sess, h.domainEntity(ctx, sess, domain), conf, ev...)
 }
 
+// standsInScope reports whether the stored asset is in the session's
+// scope, or was admitted to it.
+func standsInScope(sess et.Session, ent *dbt.Entity) bool {
+	st := sess.Scope().Standing(ent.Asset)
+	return st == et.InScope || st == et.StandingAdmitted
+}
+
 // domainEntity returns the stored FQDN of the registered domain, or nil.
 func (h *horizPlugin) domainEntity(ctx context.Context, sess et.Session, domain string) *dbt.Entity {
 	return support.ScopeExpansionEntity(ctx, sess, review.DefaultScopeAssetType, domain)
@@ -418,7 +434,7 @@ func (h *horizPlugin) scoreRelatedInfrastructure(sess et.Session, orgEnt *dbt.En
 	}
 
 	expand, needsReview := lens.InfrastructureExpansion(report)
-	c := counts{strong: len(expand), review: len(needsReview)}
+	c := countsOf(len(expand), len(needsReview))
 	notAdded := func(a lens.InfrastructureAsset, reason string) {
 		h.say(sess, ev, a.AssetType+" "+a.Asset, "infrastructure correlation did not add a candidate", reason,
 			"type", a.AssetType, "asset", a.Asset, "org", report.Org, "confidence", a.Confidence)
@@ -453,6 +469,14 @@ func (h *horizPlugin) scoreRelatedInfrastructure(sess et.Session, orgEnt *dbt.En
 		id := review.ScopeExpansionID(orgEnt.ID, a.AssetType, a.Asset)
 		if declined[id] {
 			notAdded(a, declinedInReview)
+			continue
+		}
+		// what is in scope stays there, as a domain does, and is not
+		// proposed for it
+		if ent := support.ScopeExpansionEntity(ctx, sess, a.AssetType, a.Asset); ent != nil &&
+			standsInScope(sess, ent) {
+			c.review--
+			c.inScope++
 			continue
 		}
 		if e, ok := approved[id]; ok {

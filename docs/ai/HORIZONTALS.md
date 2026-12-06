@@ -11,6 +11,7 @@ Horizontal correlation associates more registered (apex) domains with a target o
 - A **strong** signal is direct ownership evidence (a shared registrant or certificate-subject organization, an official website); a **supporting** signal (a shared name server) corroborates but can be shared infrastructure.
 - A candidate is added without a person only when who is speaking allows it ([Who asserts the evidence](#who-asserts-the-evidence)). A strong signal asserted by an `authority`, or `mutual`, is enough alone. Any other strong signal needs a second party: one more signal, strong or supporting, asserted by someone else. One party's word, however many signals carry it, waits for review, and a model's opinion of it is kept as advice. A strong signal that rests on what an assistant contributed counts as supporting.
 - A **negative** signal counts against a candidate: it lowers the confidence by its weight, and a candidate that has one is never added by a rule or a model. It waits for a person.
+- Signals that read the same record share an **observation**, named with each of them below, and are one voice in the confidence, at the largest of their weights: a mail exchanger inside the organization's domain and a second, shared one are one set of MX records, not two findings.
 
 | Signal | Strength | Kind | Weight | Asserted by |
 | --- | --- | --- | --- | --- |
@@ -101,6 +102,8 @@ The same evidence is also ownership evidence: see [Listed in the organization's 
 
 **Asserted by:** `candidate`. The other domain's SPF record names the organization's domain.
 
+**Observation:** `spf-record`, the record [Sends all its mail through the organization](#spf-authorizes-exclusive) also reads. Of these, the strongest one found for a candidate counts.
+
 **Guards:**
 
 - A domain that sends all its mail through the organization, when few domains do, gives the strong spf-authorizes-exclusive signal instead.
@@ -128,6 +131,8 @@ The same evidence is also ownership evidence: see [Email authentication delegate
 
 **Asserted by:** `candidate`. The other domain's delegation lists the provider's name servers; whether the provider answers for it from the same account is not checked.
 
+**Observation:** `name-server-records`, the record [Shared name server](#shared-name-server), [Name server run by the organization](#name-server-own-domain) also reads. Of these, the strongest one found for a candidate counts.
+
 **Guards:**
 
 - The whole set must match: every name server, at least four, all from the one unique_set provider.
@@ -150,6 +155,8 @@ The same evidence is also ownership evidence: see [Same DNS provider delegation 
 **Why it counts:** An analytics or tag-manager property is registered to one account and embedded by that account's own sites to report their traffic together. Two sites carrying the same property identifier are administered by the same account, which is strong evidence of common control. The identifier is a shared Identifier asset, so the match is a one-hop graph pivot, not a value scan.
 
 **Asserted by:** `candidate`. The other domain's pages carry the identifier, which anyone can copy from the organization's pages.
+
+**Observation:** `web-page`, the record [Shared favicon](#shared-favicon), [Shared page content](#shared-page-content) also reads. Of these, the strongest one found for a candidate counts.
 
 **Guards:**
 
@@ -177,6 +184,8 @@ The same evidence is also ownership evidence: see [Shared analytics or tag ident
 
 **Asserted by:** `candidate`. The other domain's site serves the icon, which anyone can copy.
 
+**Observation:** `web-page`, the record [Shared analytics or tag identifier](#shared-analytics-id), [Shared page content](#shared-page-content) also reads. Of these, the strongest one found for a candidate counts.
+
 **Guards:**
 
 - A default or framework favicon hash is skipped (fingerprint_defaults.json).
@@ -202,6 +211,8 @@ The same evidence is also ownership evidence: see [Shared favicon](SIGNALS.md#sh
 **Why it counts:** A byte-identical, non-trivial page body served from two domains is usually one deployment answering on both, which is evidence of common control. It is supporting because parked, placeholder and default-install pages are identical across many unrelated domains.
 
 **Asserted by:** `candidate`. The other domain serves the page, which anyone can copy.
+
+**Observation:** `web-page`, the record [Shared analytics or tag identifier](#shared-analytics-id), [Shared favicon](#shared-favicon) also reads. Of these, the strongest one found for a candidate counts.
 
 **Guards:**
 
@@ -274,6 +285,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Asserted by:** `candidate`. The other domain's delegation names the name servers the organization uses.
 
+**Observation:** `name-server-records`, the record [Same DNS provider delegation set](#dns-provider-delegation-set), [Name server run by the organization](#name-server-own-domain) also reads. Of these, the strongest one found for a candidate counts.
+
 **Guards:**
 
 - A name server inside the organization's own domains gives the strong name-server-own-domain signal instead.
@@ -321,6 +334,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Asserted by:** `candidate`. The other domain's own association file declares the organization's app.
 
+**Observation:** `app-association-file`, the record [Declares the same app from another namespace](#shared-vendor-app), [Declares an app from the same developer account](#shared-app-publisher) also reads. Of these, the strongest one found for a candidate counts.
+
 **Guards:**
 
 - Only the files of the organization's own hosts are read, and only from their default HTTPS origin.
@@ -346,6 +361,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Asserted by:** `candidate`. The other domain's own association file declares the app.
 
+**Observation:** `app-association-file`, the record [Declares the same app from the organization's namespace](#shared-app-association), [Declares an app from the same developer account](#shared-app-publisher) also reads. Of these, the strongest one found for a candidate counts.
+
 **Guards:**
 
 - Only the files of the organization's own hosts are read, and only from their default HTTPS origin.
@@ -370,6 +387,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 **Why it counts:** The signing certificate and the team ID belong to the developer account that publishes the apps, so domains declaring different apps from one account usually belong to the same publisher. It is supporting because an agency can publish its clients' apps from its own account.
 
 **Asserted by:** `candidate`. The other domain's own association file declares an app from the same developer account.
+
+**Observation:** `app-association-file`, the record [Declares the same app from the organization's namespace](#shared-app-association), [Declares the same app from another namespace](#shared-vendor-app) also reads. Of these, the strongest one found for a candidate counts.
 
 **Guards:**
 
@@ -416,6 +435,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 **Why it counts:** A DIRECT line names an ad account the publisher controls itself and is paid through, so it is as specific to its owner as an analytics property: the domains that list it are run by the same publisher.
 
 **Asserted by:** `candidate`. The other domain's own ads.txt lists the organization's seller account.
+
+**Observation:** `ads-txt-file`, the record [Names the organization as its owner in ads.txt](#ads-owned-by) also reads. Of these, the strongest one found for a candidate counts.
 
 **Guards:**
 
@@ -484,6 +505,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Asserted by:** `candidate`. The other domain's own ads.txt names the organization's domain as its owner's.
 
+**Observation:** `ads-txt-file`, the record [Shared DIRECT ad seller account](#shared-ads-seller) also reads. Of these, the strongest one found for a candidate counts.
+
 **Guards:**
 
 - Only files Amass has read are seen, so the signal confirms domains found by other evidence more often than it discovers new ones.
@@ -549,6 +572,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Asserted by:** `candidate`. The other domain's zone names a mailbox at the organization's domain.
 
+**Observation:** `soa-record`, the record [Shared SOA administrator mailbox](#shared-soa-mailbox) also reads. Of these, the strongest one found for a candidate counts.
+
 **Guards:**
 
 - The mailbox must be at one of the organization's own registered domains or a name below one.
@@ -570,6 +595,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 **Why it counts:** The same administrator mailbox in two zones points to one administrator. It is supporting rather than strong for an outside mailbox: a web agency, registrar or IT contractor administers many clients' zones from its own mailbox.
 
 **Asserted by:** `candidate`. The other domain's zone names the administrator mailbox one of the organization's zones names.
+
+**Observation:** `soa-record`, the record [SOA administrator mailbox at the organization's domain](#soa-mailbox-own-domain) also reads. Of these, the strongest one found for a candidate counts.
 
 **Guards:**
 
@@ -594,6 +621,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Asserted by:** `candidate`. The other domain's delegation names a server in the organization's domain; whether that server answers for it is not checked.
 
+**Observation:** `name-server-records`, the record [Same DNS provider delegation set](#dns-provider-delegation-set), [Shared name server](#shared-name-server) also reads. Of these, the strongest one found for a candidate counts.
+
 **Guards:**
 
 - The name server must be one of the organization's own registered domains or a name below one.
@@ -616,6 +645,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Asserted by:** `candidate`. The other domain's MX record names a host in the organization's domain.
 
+**Observation:** `mx-records`, the record [Shared mail exchanger](#shared-mx) also reads. Of these, the strongest one found for a candidate counts.
+
 **Guards:**
 
 - The mail exchanger must be one of the organization's own registered domains or a name below one.
@@ -637,6 +668,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Asserted by:** `candidate`. The other domain's SPF record names the organization's domain.
 
+**Observation:** `spf-record`, the record [Email authentication delegated to the organization](#spf-authorizes) also reads. Of these, the strongest one found for a candidate counts.
+
 **Guards:**
 
 - Every name and address range the domain's SPF record authorizes must be inside the organization's domains.
@@ -657,6 +690,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 **Why it counts:** A mail exchanger an organization runs for its own mail serves only that organization's domains, so two apex domains pointing their MX at the same host are evidence of common control. It is supporting rather than strong because a mail provider's exchanger is shared by many unrelated customers; in OAM an MX record is the same shape as a name-server record (an apex FQDN pointing to a server FQDN), so this mirrors the shared-name-server signal.
 
 **Asserted by:** `candidate`. The other domain's MX records name the mail hosts the organization uses.
+
+**Observation:** `mx-records`, the record [Mail exchanger run by the organization](#mx-own-domain) also reads. Of these, the strongest one found for a candidate counts.
 
 **Guards:**
 

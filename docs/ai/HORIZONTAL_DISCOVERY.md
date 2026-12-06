@@ -170,7 +170,7 @@ and `infrastructure correlation` for netblocks and autonomous systems:
 
 | Line | When | Attributes |
 |:--|:--|:--|
-| `... evaluated` | after a run whose counts differ from the run before | `org`, `candidates`, `strong` (enough evidence to add), `added`, `in_scope` (strong and in scope already), `for_review` |
+| `... evaluated` | after a run whose counts differ from the run before | `org`, `candidates`, `strong` (enough evidence to add), `added`, `in_scope` (in scope already, whatever the evidence says now: an admitted domain counts as the organization's own, so a signal that names other domains stops naming it), `for_review` (not in scope, waits for a person) |
 | `... widened scope` | a candidate was added | the candidate, `org`, `confidence`, `signals`; `decided_by` when a model or a reviewer's approval added it |
 | `... rejected` | a model rejected a candidate | the candidate, `org`, `confidence` or `probability`, `reason`, `decided_by` |
 | `... did not add a candidate` | a candidate with strong evidence was not added | the candidate, `org`, `confidence`, `reason`: `declined in review`, or who decided and why, such as `evidence: confidence 70 is below the policy's 80` |
@@ -212,6 +212,30 @@ its voices (`lens.HorizontalVoices`):
 A strong signal that rests on what an assistant contributed is a voice,
 and never the strong one. A person's approval admits whatever the voices
 say.
+
+The rule decides who may add a candidate; the confidence it is added at
+(`lens.HorizontalScore`, a noisy-OR of the signals' weights) is still held
+against the expansion policy's by the scope. In that confidence the signals
+that read one record are one voice, at the largest of their weights
+(`observation` on a signal's use in the catalog,
+`internal/lens/observation.go`): a set of MX records with a host inside
+the organization's domain and a second, shared one scores 70, as
+`mx-own-domain` alone does, where the two signals used to combine to 88.
+
+| Observation | Signals |
+|:--|:--|
+| `mx-records` | `mx-own-domain`, `shared-mx` |
+| `name-server-records` | `name-server-own-domain`, `shared-name-server`, `dns-provider-delegation-set` |
+| `spf-record` | `spf-authorizes`, `spf-authorizes-exclusive` |
+| `soa-record` | `soa-mailbox-own-domain`, `shared-soa-mailbox` |
+| `web-page` | `shared-analytics-id`, `shared-favicon`, `shared-page-content` |
+| `app-association-file` | `shared-app-association`, `shared-app-publisher`, `shared-vendor-app` |
+| `ads-txt-file` | `shared-ads-seller`, `ads-owned-by` |
+
+Each of these groups is one party's word, so the admission rule never
+counted them as two parties. A second party's confirmation
+(`zone-on-own-name-server`, `dmarc-reports-accepted`,
+`host-in-own-network`) is another record and stays its own observation.
 
 The rule is applied twice, by the same function:
 

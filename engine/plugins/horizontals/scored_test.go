@@ -7,9 +7,11 @@ package horizontals
 import (
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/netip"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/owasp-amass/amass/v5/config"
@@ -237,6 +239,52 @@ func TestExpandRelatedInfrastructureWidensScope(t *testing.T) {
 	}
 	if _, c := sess.Scope().IsAssetInScope(&oamnet.Netblock{CIDR: bigCIDR, Type: "IPv4"}, 0); c > 0 {
 		t.Error("an announced-only netblock of a large AS must not auto-expand scope")
+	}
+}
+
+// A netblock in scope already is not proposed for it, though its evidence
+// alone would leave it for review: it is counted as in scope.
+func TestInfrastructureInScopeIsNotLeftForReview(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	transforms(sess)
+	sess.Config().AI = &config.AISettings{Attribution: config.AttributionOff}
+	var logs lockedBuffer
+	sess.SetLog(slog.New(slog.NewTextHandler(&logs, nil)))
+	h := NewHorizontals().(*horizPlugin)
+	h.reevals = nil
+
+	org := sess.Asset(t, &oamorg.Organization{ID: "org-1", Name: "Acme Corporation"})
+	cr := sess.Asset(t, &oamcon.ContactRecord{DiscoveredAt: "https://rdap.example/ip/acme"})
+	sess.Edge(t, cr, link("organization"), org)
+
+	// an AS registered to the organization that announces many prefixes:
+	// each prefix has supporting evidence only
+	asr := sess.Asset(t, &oamreg.AutnumRecord{Number: 64501, Handle: "AS64501", Name: "ACME"})
+	sess.Edge(t, asr, link("registrant"), cr)
+	as := sess.Asset(t, &oamnet.AutonomousSystem{Number: 64501})
+	sess.Edge(t, as, link("registration"), asr)
+	for i := 0; i < 40; i++ {
+		nb := sess.Asset(t, &oamnet.Netblock{CIDR: netip.MustParsePrefix(fmt.Sprintf("198.18.%d.0/24", i)), Type: "IPv4"})
+		sess.Edge(t, as, link("announces"), nb)
+	}
+	// one of them was admitted before this run
+	if added, why := h.widenScopeToAsset(sess.Ctx(), sess, "Netblock", "198.18.0.0/24", 100,
+		et.AdmissionEvidence{Signal: lens.SigIPNetRegistrantOrg, Strength: et.StrengthStrong}); !added {
+		t.Fatalf("198.18.0.0/24 was not admitted: %s", why)
+	}
+
+	h.expandRelatedInfrastructure(&et.Event{Session: sess, Entity: org}, org)
+	out := logs.String()
+	if !strings.Contains(out, "infrastructure correlation evaluated") || !strings.Contains(out, "in_scope=1") {
+		t.Errorf("the netblock in scope already was not counted as in scope:\n%s", out)
+	}
+	for _, line := range strings.Split(out, "\n") {
+		if strings.Contains(line, "left a candidate for review") && strings.Contains(line, "asset=198.18.0.0/24") {
+			t.Errorf("the netblock in scope already was left for review: %s", line)
+		}
+	}
+	if !strings.Contains(out, "asset=198.18.1.0/24") {
+		t.Errorf("a netblock outside the scope was not left for review:\n%s", out)
 	}
 }
 

@@ -142,7 +142,9 @@ func ownedSignal(id string) OwnershipSignal {
 // OwnershipSignal is one kind of ownership evidence and why it counts.
 // AssertedBy is who is speaking when the evidence is found (one of the
 // AssertedBy values) and AssertedReason why that is who; the ownership,
-// related-domain and infrastructure catalogs require both.
+// related-domain and infrastructure catalogs require both. Observation
+// names the record the evidence is read from when other signals read the
+// same one (observation.go).
 type OwnershipSignal struct {
 	ID       string  `json:"id"`
 	Title    string  `json:"title"`
@@ -160,6 +162,7 @@ type OwnershipSignal struct {
 	CounterIndications []string     `json:"counter_indications"`
 	AssertedBy         string       `json:"asserted_by,omitempty"`
 	AssertedReason     string       `json:"asserted_reason,omitempty"`
+	Observation        string       `json:"observation,omitempty"`
 }
 
 type signalCatalog struct {
@@ -237,7 +240,7 @@ func validateSignals(signals []OwnershipSignal) error {
 		seen[s.ID] = true
 	}
 
-	return nil
+	return validObservations(signals)
 }
 
 // OwnershipSignals returns the signal catalog.
@@ -298,6 +301,10 @@ func SignalsMarkdown() string {
 	b.WriteString("- Anything less is **weak** and only reported.\n")
 	b.WriteString("- A **tiebreaker** (marked below) ranks candidates and can send one to review, but never counts " +
 		"as the second signal that lets a strong signal propose.\n")
+	b.WriteString("- Signals that read the same record share an **observation**, named with each of them below. " +
+		"Toward a proposal and the score they count once, as the strongest of those found: a certificate's " +
+		"subject key identifier and the hash of its public key are one shared key, not two signals. Toward " +
+		"**needs review** each still counts, so a person sees the candidate.\n")
 	b.WriteString("- A **negative** signal lowers the score and keeps a candidate from being proposed: at most it " +
 		"needs review.\n")
 	b.WriteString("- Weights rank candidates; they are not probabilities. Once enough proposals have been reviewed, " +
@@ -324,6 +331,7 @@ func SignalsMarkdown() string {
 		fmt.Fprintf(&b, "`%s`: %s %s signal, weight %.2f.%s\n\n", s.ID, s.Strength, s.Kind, s.Weight, tie)
 		fmt.Fprintf(&b, "**Finds:** %s\n\n**Why it counts:** %s\n", s.Finds, s.Rationale)
 		writeAssertedBy(&b, s)
+		writeObservation(&b, s, c.Signals)
 		writeList(&b, "Guards", s.Guards)
 		writeList(&b, "Can still mislead when", s.CounterIndications)
 		writeHub(&b, s.Params.Hub)
@@ -368,7 +376,8 @@ func writeList(b *strings.Builder, title string, items []string) {
 // SignalsText renders the catalog for a terminal.
 func SignalsText() string {
 	var b strings.Builder
-	for i, s := range OwnershipSignals() {
+	all := OwnershipSignals()
+	for i, s := range all {
 		if i > 0 {
 			b.WriteString("\n")
 		}
@@ -381,6 +390,7 @@ func SignalsText() string {
 		fmt.Fprintf(&b, "%s (%s): %s %s signal, weight %.2f%s\n", s.Title, s.ID, s.Strength, s.Kind, s.Weight, tie)
 		fmt.Fprintf(&b, "  Finds: %s\n  Why it counts: %s\n", s.Finds, s.Rationale)
 		writeAssertedByText(&b, s)
+		writeObservationText(&b, s, all)
 		for _, g := range s.Guards {
 			fmt.Fprintf(&b, "  Guard: %s\n", g)
 		}

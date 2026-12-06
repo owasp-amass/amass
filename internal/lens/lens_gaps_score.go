@@ -22,7 +22,9 @@ import (
 // ownership and keeps the candidate from being proposed. Each signal counts
 // at most twice toward the score, which ranks candidates and is not a
 // probability. A strong signal that rests on contributions (Contributed)
-// counts as supporting.
+// counts as supporting. Signals that read the same record (one
+// observation) count once toward a proposal and the score, as the
+// strongest of them (speakers); toward a review each still counts.
 func ScoreGap(signals []GapSignal, attachable bool) (float64, string) {
 	return scoreSignals(signals, attachable, LookupOwnershipSignal)
 }
@@ -30,6 +32,8 @@ func ScoreGap(signals []GapSignal, attachable bool) (float64, string) {
 // scoreSignals applies the shared decision rules to signals defined by
 // lookup.
 func scoreSignals(signals []GapSignal, attachable bool, lookup func(string) (OwnershipSignal, bool)) (float64, string) {
+	speaks := speakers(signals, lookup)
+	found := map[string]bool{}
 	count := map[string]int{}
 	corroborating := map[string]bool{}
 	strong := 0
@@ -46,6 +50,11 @@ func scoreSignals(signals []GapSignal, attachable bool, lookup func(string) (Own
 			continue
 		}
 
+		found[s.Signal] = true
+		// another signal speaks for the record this one reads
+		if speaks[def.observation()] != s.Signal {
+			continue
+		}
 		count[s.Signal]++
 		if !def.Tiebreaker {
 			corroborating[s.Signal] = true
@@ -53,22 +62,19 @@ func scoreSignals(signals []GapSignal, attachable bool, lookup func(string) (Own
 		if def.Strength == StrengthStrong && !s.Contributed {
 			strong++
 		}
-		if count[s.Signal] <= 2 {
-			w := def.Weight
-			if s.Weight > 0 && s.Weight < w {
-				w = s.Weight
-			}
-			score += w
+		if count[s.Signal] <= signalCountedTimes {
+			score += countedWeight(def, s)
 		}
 	}
 
 	// A strong signal is corroborated by a different signal that is not a
-	// tiebreaker.
+	// tiebreaker and reads another record. A person is shown a candidate
+	// with two signals of any kind, whatever they read.
 	score = math.Max(0, math.Min(1, score))
 	switch {
 	case attachable && !negative && (strong >= 2 || (strong >= 1 && len(corroborating) >= 2)):
 		return score, GapPropose
-	case strong >= 1 || len(count) >= 2:
+	case strong >= 1 || len(found) >= 2:
 		return score, GapReview
 	default:
 		return score, GapWeak

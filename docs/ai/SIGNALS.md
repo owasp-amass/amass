@@ -10,6 +10,7 @@ Amass proposes that an organization owns an asset it has not been attributed to 
 - One strong signal, or two signals of any strength, **needs review**: it waits in the review journal for a person.
 - Anything less is **weak** and only reported.
 - A **tiebreaker** (marked below) ranks candidates and can send one to review, but never counts as the second signal that lets a strong signal propose.
+- Signals that read the same record share an **observation**, named with each of them below. Toward a proposal and the score they count once, as the strongest of those found: a certificate's subject key identifier and the hash of its public key are one shared key, not two signals. Toward **needs review** each still counts, so a person sees the candidate.
 - A **negative** signal lowers the score and keeps a candidate from being proposed: at most it needs review.
 - Weights rank candidates; they are not probabilities. Once enough proposals have been reviewed, `amass ai train -kind ownership` learns the weights from those decisions and the trained model decides instead.
 
@@ -73,6 +74,8 @@ Each signal records who is speaking when its evidence is found. An asset can say
 
 **Asserted by:** `candidate`. The candidate's registration carries the details, and a registrant types those in.
 
+**Observation:** `registration-contact`, the record [Shared registrant email domain](#shared-registrant-email-domain) also reads. Of these, the strongest one found for a candidate counts.
+
 **Guards:**
 
 - A third party's contact record never counts on either side: one named only as a domain's registrar, a network's abuse desk or a certificate's issuer (semantics.ThirdPartyContactLabels).
@@ -98,6 +101,8 @@ Each signal records who is speaking when its evidence is found. An asset can say
 **Why it counts:** A registrant email address is a mailbox at a domain the registrant controls. Two registrations whose contacts use the same custom mail domain were almost always made by the same organization, even when the mailboxes differ, which a match on the exact email address misses. Domain, network and autonomous-system registrations all carry these contacts, so the signal links assets across them. The registered domain is compared, so a mailbox at a subdomain still counts.
 
 **Asserted by:** `candidate`. The candidate's registration gives the address, and a registrant types that in.
+
+**Observation:** `registration-contact`, the record [Shared registrant details](#shared-registrant-details) also reads. Of these, the strongest one found for a candidate counts.
 
 **Guards:**
 
@@ -171,6 +176,8 @@ Each signal records who is speaking when its evidence is found. An asset can say
 
 **Asserted by:** `authority`. A certificate authority issues a certificate to whoever proves to hold its private key, and it issued for both names.
 
+**Observation:** `certificate-key`, the record [Certificate public key reuse](#certificate-public-key-reuse) also reads. Of these, the strongest one found for a candidate counts.
+
 **Guards:**
 
 - A certificate a CDN or hosting provider manages for many customers (one covering a name in provider_managed_names in certificates.json, such as cloudflaressl.com or incapsula.com) never counts.
@@ -192,6 +199,8 @@ Each signal records who is speaking when its evidence is found. An asset can say
 **Why it counts:** The public key hash identifies the key pair itself, whatever the subject key identifier, which some certificates omit or set non-standardly. Two certificates with the same public key were issued for the same key pair, and only the holder of the private key can request them, so the same party operates both.
 
 **Asserted by:** `authority`. A certificate authority issues a certificate to whoever proves to hold its private key, and it issued for both names.
+
+**Observation:** `certificate-key`, the record [Certificate key reuse](#certificate-key-reuse) also reads. Of these, the strongest one found for a candidate counts.
 
 **Guards:**
 
@@ -238,6 +247,8 @@ Each signal records who is speaking when its evidence is found. An asset can say
 **Why it counts:** A security.txt is published by whoever runs the site, and its contact and canonical URL are normally the operator's own. A file that reports to the organization's mailbox or points to the organization's canonical copy was usually published for the organization.
 
 **Asserted by:** `candidate`. The candidate's own security.txt names the organization.
+
+**Observation:** `security-txt-file`, the record [security.txt names the organization's encryption key](#security-txt-shared-key) also reads. Of these, the strongest one found for a candidate counts.
 
 **Guards:**
 
@@ -437,6 +448,8 @@ The same evidence also ties other domains to the organization: see [Email authen
 
 **Asserted by:** `candidate`. The candidate's registration lists the name servers; whether the provider answers for it from the same account is not checked.
 
+**Observation:** `name-server-set`, the record [Same DNS provider account](#shared-nameserver-set) also reads. Of these, the strongest one found for a candidate counts.
+
 **Guards:**
 
 - The whole set must match, at least four servers, all from the one provider.
@@ -462,6 +475,8 @@ The same evidence also ties other domains to the organization: see [Same DNS pro
 **Why it counts:** Several DNS providers assign each customer account its own pair or set of name servers. A domain served by exactly the same set as the organization's domain was likely set up in the same provider account.
 
 **Asserted by:** `candidate`. The candidate's registration lists the name servers.
+
+**Observation:** `name-server-set`, the record [Same DNS provider delegation set](#dns-provider-delegation-set) also reads. Of these, the strongest one found for a candidate counts.
 
 **Guards:**
 
@@ -594,6 +609,8 @@ The same evidence also ties other domains to the organization: see [Same DNS pro
 
 **Asserted by:** `candidate`. The candidate's pages carry the identifier, which anyone can copy from the organization's pages.
 
+**Observation:** `web-page`, the record [Shared favicon](#shared-favicon), [Shared page content](#shared-page-content), [Same page title](#shared-page-title) also reads. Of these, the strongest one found for a candidate counts.
+
 **Guards:**
 
 - Identifiers are recognized by provider-specific patterns (internal/fingerprint), not any string that looks like one.
@@ -620,6 +637,8 @@ The same evidence also ties other domains to the organization: see [Shared analy
 
 **Asserted by:** `candidate`. The candidate's site serves the icon, which anyone can copy.
 
+**Observation:** `web-page`, the record [Shared analytics or tag identifier](#shared-analytics-id), [Shared page content](#shared-page-content), [Same page title](#shared-page-title) also reads. Of these, the strongest one found for a candidate counts.
+
 **Guards:**
 
 - A favicon on more services or URLs than the hub limit never counts (default and framework icons).
@@ -644,6 +663,8 @@ The same evidence also ties other domains to the organization: see [Shared favic
 **Why it counts:** Serving byte-for-byte the same page usually means the same deployment behind several names, such as mirrors, aliases and old domains. Pages under 512 bytes are never hashed, because redirects, error stubs and default pages are identical everywhere.
 
 **Asserted by:** `candidate`. The candidate serves the page, which anyone can copy.
+
+**Observation:** `web-page`, the record [Shared analytics or tag identifier](#shared-analytics-id), [Shared favicon](#shared-favicon), [Same page title](#shared-page-title) also reads. Of these, the strongest one found for a candidate counts.
 
 **Guards:**
 
@@ -670,6 +691,8 @@ The same evidence also ties other domains to the organization: see [Shared page 
 **Why it counts:** A distinctive title, such as one naming the organization or a product of it, is often reused across its sites. Titles are short, chosen freely and copied, so a title only breaks ties between candidates other evidence found.
 
 **Asserted by:** `candidate`. The candidate's page carries the title, which anyone can copy.
+
+**Observation:** `web-page`, the record [Shared analytics or tag identifier](#shared-analytics-id), [Shared favicon](#shared-favicon), [Shared page content](#shared-page-content) also reads. Of these, the strongest one found for a candidate counts.
 
 **Guards:**
 
@@ -782,6 +805,8 @@ The same evidence also ties other domains to the organization: see [Shared page 
 **Why it counts:** The Encryption field names the key reports to the security team should be encrypted with. One security team holds that key, so two files naming the same key report to the same team.
 
 **Asserted by:** `candidate`. The candidate's own security.txt gives the key's address.
+
+**Observation:** `security-txt-file`, the record [security.txt points to the organization](#security-txt-reference) also reads. Of these, the strongest one found for a candidate counts.
 
 **Guards:**
 

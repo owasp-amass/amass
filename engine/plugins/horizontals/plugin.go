@@ -499,7 +499,7 @@ func (h *horizPlugin) widenWhy(sess et.Session, ent *dbt.Entity, conf int, ev ..
 	if ent == nil {
 		return false, "the asset is not stored"
 	}
-	if st := sess.Scope().Standing(ent.Asset); st == et.InScope || st == et.StandingAdmitted {
+	if standsInScope(sess, ent) {
 		return false, ""
 	}
 

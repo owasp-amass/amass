@@ -22,6 +22,7 @@ import (
 	oamcon "github.com/owasp-amass/open-asset-model/contact"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
+	oamreg "github.com/owasp-amass/open-asset-model/registration"
 )
 
 // lockedBuffer is a log a test reads while a scheduled run may write to it.
@@ -337,5 +338,39 @@ func TestTheLastPass(t *testing.T) {
 	time.Sleep(100 * time.Millisecond)
 	if n := runs.Load(); n != 2 {
 		t.Errorf("runs = %d, want 2: the first and the last", n)
+	}
+}
+
+// A candidate in scope already is counted as in scope, whatever its
+// evidence says now: a domain that was admitted is one of the organization's
+// own from then on, and what is left of its evidence may be its own word
+// alone, which the rule would leave for review.
+func TestEvaluatedCountsWhatIsInScope(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	transforms(sess)
+	sess.Config().AI = &config.AISettings{Attribution: config.AttributionOff}
+	var logs lockedBuffer
+	sess.SetLog(slog.New(slog.NewTextHandler(&logs, nil)))
+	h := NewHorizontals().(*horizPlugin)
+	h.reevals = nil
+
+	org := sess.Asset(t, &oamorg.Organization{ID: "org-1", Name: "Acme Corporation"})
+	cr := sess.Asset(t, &oamcon.ContactRecord{DiscoveredAt: "https://rdap.example/domain/acme.com"})
+	sess.Edge(t, cr, link("organization"), org)
+	for _, d := range []string{"acme.com", "acme.net"} {
+		dr := sess.Asset(t, &oamreg.DomainRecord{Domain: d, Name: d, ID: "D-" + d})
+		sess.Edge(t, dr, link("registrant_contact"), cr)
+		sess.Asset(t, &oamdns.FQDN{Name: d})
+	}
+	// acme.net was admitted before this run; its registrant's word is all
+	// that is stored of it now
+	if !h.widenScopeToDomain(sess.Ctx(), sess, "acme.net", 80,
+		et.AdmissionEvidence{Signal: "shared-registrant-org", Strength: et.StrengthStrong}) {
+		t.Fatal("acme.net was not admitted")
+	}
+
+	h.expandRelatedDomains(&et.Event{Session: sess, Entity: org}, org)
+	if out := logs.String(); !strings.Contains(out, "candidates=2 strong=0 added=0 in_scope=1 for_review=1") {
+		t.Errorf("the domain in scope already was not counted as in scope:\n%s", out)
 	}
 }

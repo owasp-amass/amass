@@ -103,7 +103,7 @@ func validateInfrastructureSignals(signals []OwnershipSignal) error {
 		seen[s.ID] = true
 	}
 
-	return nil
+	return validObservations(signals)
 }
 
 // InfrastructureSignals returns the infrastructure correlation signal catalog.
