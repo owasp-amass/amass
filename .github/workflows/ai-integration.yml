@@ -60,8 +60,8 @@ jobs:
       - name: Schema-grounded typed intent and language-alias regressions
         run: go test ./internal/ai -run "TestTypedRelationIntent|TestOAMIntent|TestSubdomainIntent|TestRelationAlias|TestRelationshipAndFieldVocabulary" -count=1
       - name: Build all Amass executables
-        # Amass uses libpostal behind CGO; production Docker builds disable CGO.
-        # Race-enabled AI tests above intentionally continue to use CGO.
+        # Production Docker builds disable CGO, so the build is checked without
+        # it. The race-enabled tests above need CGO for the race detector.
         env:
           CGO_ENABLED: "0"
         run: go build ./...

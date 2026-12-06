@@ -33,6 +33,31 @@ jobs:
         run: go test -v ./...
         env:
           GOGC: 1
+  race:
+    # The race detector needs CGO, which the jobs above turn off. It finds a
+    # data race only in code a test runs, on any system; the three systems
+    # differ in timing, so each reports for itself.
+    name: Race
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ "ubuntu-latest", "macos-latest", "windows-latest" ]
+        go-version: [ "1.27.3" ]
+    runs-on: ${{ matrix.os }}
+    env:
+      CGO_ENABLED: 1
+    steps:
+      -
+        name: setup Go ${{ matrix.go-version }}
+        uses: actions/setup-go@v7
+        with:
+          go-version: ${{ matrix.go-version }}
+      -
+        name: checkout
+        uses: actions/checkout@v7
+      -
+        name: test with the race detector
+        run: go test -race ./...
   coverage:
     name: Coverage
     runs-on: ubuntu-latest
