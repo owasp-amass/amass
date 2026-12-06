@@ -83,26 +83,27 @@ func listInfrastructureSignals(format string, explicit bool, out io.Writer) erro
 	return fmt.Errorf("infrastructure-signals format %q: use text, json or markdown", format)
 }
 
-// listSignalPrecision reports how reviewers judged the proposals each
-// ownership signal stood behind (amass review signal-precision), so a signal
-// that misleads can be found and tuned in internal/semantics.
+// listSignalPrecision reports how people judged the decisions each signal
+// stood behind (amass review signal-precision): ownership proposals, and
+// the scope expansions to domains, netblocks and autonomous systems, each
+// signal with its catalog weight, so one that misleads can be found and
+// tuned in internal/semantics.
 func listSignalPrecision(j *review.Journal, format string, out io.Writer) error {
 	if j == nil {
 		return errors.New("-journal required")
 	}
 
-	entries, err := j.OwnershipEntries()
+	report, err := review.SignalPrecisionReport(j)
 	if err != nil {
 		return err
 	}
 
-	rows := review.SignalPrecisions(entries)
 	switch format {
 	case "", "text":
-		_, err = fmt.Fprintln(out, review.FormatSignalPrecisions(rows))
+		_, err = fmt.Fprintln(out, review.FormatPrecisionReport(report))
 		return err
 	case "json":
-		return writeJSON(out, rows)
+		return writeJSON(out, report)
 	}
 
 	return fmt.Errorf("signal-precision format %q: use text or json", format)

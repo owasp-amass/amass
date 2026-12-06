@@ -232,6 +232,16 @@ the organization's domain and a second, shared one scores 70, as
 | `app-association-file` | `shared-app-association`, `shared-app-publisher`, `shared-vendor-app` |
 | `ads-txt-file` | `shared-ads-seller`, `ads-owned-by` |
 
+Whether a weight is right is checked against decisions:
+`amass review signal-precision` lists, for each related-domain and
+infrastructure signal, its weight beside how people decided the scope
+expansions it stood behind (`review.ScopeSignalPrecisions`). Only a
+person's decision counts there, since a rule that admits on a signal would
+otherwise vouch for it; a person's retraction of an automatic admission
+counts against every signal the admission rested on, which the journal
+keeps for a retraction that names none (`keepsEvidence` in
+`internal/review/scope.go`).
+
 Each of these groups is one party's word, so the admission rule never
 counted them as two parties. A second party's confirmation
 (`zone-on-own-name-server`, `dmarc-reports-accepted`,

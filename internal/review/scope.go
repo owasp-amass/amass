@@ -150,6 +150,9 @@ func (j *Journal) ScopeExpansions() ([]ScopeExpansion, error) {
 		if keepsAdvice(prev, e) {
 			e.Advice = prev.Advice
 		}
+		if seen && keepsEvidence(e) {
+			e.Confidence, e.Signals, e.SignalIDs, e.Witness = prev.Confidence, prev.Signals, prev.SignalIDs, prev.Witness
+		}
 		latest[e.ID] = e
 	}
 
@@ -159,6 +162,14 @@ func (j *Journal) ScopeExpansions() ([]ScopeExpansion, error) {
 	}
 
 	return out, nil
+}
+
+// keepsEvidence reports whether a record keeps the evidence of the record
+// before it: a retraction names the expansion it takes back and nothing
+// else, and what was retracted is still known by the signals it rested on
+// (the precision report counts a person's retraction against them).
+func keepsEvidence(e ScopeExpansion) bool {
+	return e.Status == ProposalRetracted && len(e.SignalIDs) == 0 && len(e.Signals) == 0
 }
 
 // keepsAdvice reports whether a pending record with no model answer keeps
