@@ -114,3 +114,55 @@ func TestContributionRefusesInvalidItems(t *testing.T) {
 		}
 	}
 }
+
+// A property the contribution added that a collector observed since is
+// kept when the contribution is undone: both are the same stored tag. One
+// nobody saw again is removed.
+func TestUndoKeepsAPropertySeenAgain(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	repo := openSQLite(t, "seen-again.db")
+	f := mergeFixture{t: t, ctx: ctx, repo: repo}
+	apex := f.asset(&oamdns.FQDN{Name: "example.com"})
+
+	stored := &review.AssetRef{Type: "FQDN", Field: "name", Value: "example.com"}
+	items := []review.ContributedItem{
+		{Kind: review.ContributedProperty, Target: stored, Evidence: "the user",
+			Fields: map[string]any{"property_name": "title", "property_value": "Example Home"}},
+		{Kind: review.ContributedProperty, Target: stored, Evidence: "the user",
+			Fields: map[string]any{"property_name": "note", "property_value": "contributed"}},
+	}
+	adapter := Adapter{Repo: repo}
+	source := review.ContributionSource("test")
+	w, err := adapter.WriteContribution(ctx, source, items)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tag := range w.Tags {
+		if tag.SeenAt.IsZero() {
+			t.Fatalf("the contribution did not record when it saw %s", tag.ID)
+		}
+	}
+
+	// the database keeps last-seen times to the second
+	time.Sleep(1100 * time.Millisecond)
+	if _, err := repo.CreateEntityProperty(ctx, apex, &oamgen.SimpleProperty{PropertyName: "title",
+		PropertyValue: "Example Home"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := adapter.UndoContribution(ctx, source, w); err != nil {
+		t.Fatal(err)
+	}
+	tags, err := repo.FindEntityTags(ctx, apex, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, tag := range tags {
+		names = append(names, tag.Property.Name())
+	}
+	if len(names) != 1 || names[0] != "title" {
+		t.Errorf("properties after the undo = %v, want only the title a collector saw again", names)
+	}
+}

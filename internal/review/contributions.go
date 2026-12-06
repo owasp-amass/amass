@@ -117,6 +117,11 @@ type ContributionTag struct {
 	OnEdge  bool   `json:"on_edge,omitempty"`
 	Owner   string `json:"owner"`
 	Existed bool   `json:"existed,omitempty"`
+	// SeenAt is when the property was last seen as the contribution wrote
+	// it. One seen again since, because a collector observed it too, is
+	// kept when the contribution is undone. It is zero in a contribution
+	// journaled before it was kept, which is undone as before.
+	SeenAt time.Time `json:"seen_at,omitzero"`
 }
 
 // ContributionWrite is what writing a contribution changed: the entities and

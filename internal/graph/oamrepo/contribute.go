@@ -128,7 +128,8 @@ func (a Adapter) writeContributedRelation(ctx context.Context, w *review.Contrib
 	if err != nil || tag == nil {
 		return fmt.Errorf("tag the relation: %w", err)
 	}
-	w.Tags = append(w.Tags, review.ContributionTag{ID: tag.ID, OnEdge: true, Owner: edge.ID, Existed: existed})
+	w.Tags = append(w.Tags, review.ContributionTag{ID: tag.ID, OnEdge: true, Owner: edge.ID, Existed: existed,
+		SeenAt: tag.LastSeen})
 	return nil
 }
 
@@ -175,7 +176,7 @@ func (a Adapter) tagEntity(ctx context.Context, w *review.ContributionWrite, ent
 	if err != nil || tag == nil {
 		return fmt.Errorf("store the %s: %w", p.PropertyType(), err)
 	}
-	w.Tags = append(w.Tags, review.ContributionTag{ID: tag.ID, Owner: ent.ID, Existed: existed})
+	w.Tags = append(w.Tags, review.ContributionTag{ID: tag.ID, Owner: ent.ID, Existed: existed, SeenAt: tag.LastSeen})
 	return nil
 }
 
@@ -249,7 +250,8 @@ func decodeFields(fields map[string]any, v any) error {
 }
 
 // UndoContribution removes the properties the contribution added (not those
-// that were there already), then each edge and entity it wrote that no
+// that were there already, nor those seen again since it wrote them), then
+// each edge and entity it wrote that no
 // other source records: an edge with no source left, an entity with no
 // source and no edges left. What a collector also observed stays.
 func (a Adapter) UndoContribution(ctx context.Context, source string, w review.ContributionWrite) error {
@@ -258,7 +260,7 @@ func (a Adapter) UndoContribution(ctx context.Context, source string, w review.C
 	}
 
 	for _, t := range w.Tags {
-		if t.Existed {
+		if t.Existed || a.seenAgain(ctx, t) {
 			continue
 		}
 		var err error
@@ -338,4 +340,29 @@ func hasSource(props []oam.Property) bool {
 		}
 	}
 	return false
+}
+
+// seenAgain reports whether a property the contribution added was seen
+// again after it was written: a collector observed the same property, which
+// is stored as the same tag, so undoing the contribution keeps it.
+func (a Adapter) seenAgain(ctx context.Context, t review.ContributionTag) bool {
+	if t.SeenAt.IsZero() {
+		return false
+	}
+
+	var last time.Time
+	if t.OnEdge {
+		tag, err := a.Repo.FindEdgeTagById(ctx, t.ID)
+		if err != nil || tag == nil {
+			return false
+		}
+		last = tag.LastSeen
+	} else {
+		tag, err := a.Repo.FindEntityTagById(ctx, t.ID)
+		if err != nil || tag == nil {
+			return false
+		}
+		last = tag.LastSeen
+	}
+	return last.After(t.SeenAt)
 }
