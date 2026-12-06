@@ -64,27 +64,6 @@ func (g *gapSearch) reverseDNSSignals(cur graph.Asset, s step, hop graph.Witness
 	return nil
 }
 
-// serviceHeaders returns a service's stored response headers, keyed by
-// lowercase name.
-func serviceHeaders(svc graph.Asset) map[string][]string {
-	data, err := json.Marshal(ContentValue(svc, "attributes"))
-	if err != nil {
-		return nil
-	}
-
-	var raw map[string][]string
-	if json.Unmarshal(data, &raw) != nil {
-		return nil
-	}
-
-	out := make(map[string][]string, len(raw))
-	for k, v := range raw {
-		out[strings.ToLower(k)] = append(out[strings.ToLower(k)], v...)
-	}
-
-	return out
-}
-
 // ContentValue returns the raw value of one field of an asset's content.
 func ContentValue(a graph.Asset, key string) any {
 	data, err := json.Marshal(a.Content)
@@ -136,7 +115,7 @@ func (g *gapSearch) redirectSignals(apex graph.Asset) error {
 		return err
 	}
 	for _, svc := range services {
-		headers := serviceHeaders(svc)
+		headers := serviceAnswer(svc).Header
 		var found string
 		for _, h := range def.Params.Headers {
 			h = strings.ToLower(h)

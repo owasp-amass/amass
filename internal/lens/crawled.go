@@ -29,11 +29,10 @@ const httpResponseKind = "HTTPResponseProperty"
 
 // crawledResponse is the latest stored answer of one URL on a host.
 type crawledResponse struct {
-	URL    string
-	Path   string
-	Status int
-	// Header holds the kept response headers, names in lower case.
-	Header map[string][]string
+	URL  string
+	Path string
+	// httpAnswer is the answer's status and kept headers.
+	httpAnswer
 	// Login reports a form asking for a password on the page.
 	Login bool
 	// Generator is what the page names as the software that generated it
@@ -49,21 +48,6 @@ type crawledResponse struct {
 	// unpinned_script property), each sorted.
 	Forms    []string
 	Unpinned []string
-}
-
-// joined returns the answer's headers lowercased and joined, as
-// evaluateHeaders reads them, with the Set-Cookie values apart.
-func (r crawledResponse) joined() (map[string]string, []string) {
-	h := map[string]string{}
-	var cookies []string
-	for k, v := range r.Header {
-		if k == "set-cookie" {
-			cookies = append(cookies, v...)
-			continue
-		}
-		h[k] = strings.ToLower(strings.TrimSpace(strings.Join(v, " ")))
-	}
-	return h, cookies
 }
 
 // crawledProductPages bounds how many of a host's URLs are read for the
@@ -128,27 +112,22 @@ func urlResponse(ctx context.Context, g graph.Graph, u graph.Asset) (crawledResp
 			continue
 		}
 		var p struct {
-			Name    string              `json:"property_name"`
-			Value   string              `json:"property_value"`
-			Status  int                 `json:"status"`
-			Headers map[string][]string `json:"headers"`
+			Name  string `json:"property_name"`
+			Value string `json:"property_value"`
 		}
 		if json.Unmarshal(data, &p) != nil {
 			continue
 		}
-		switch {
-		case ev.Kind == httpResponseKind && p.Status > 0:
+		if a, ok := responseAnswer(ev); ok {
 			// several answers are kept when the server's changed; the
 			// latest is what it sends now
 			if !found || ev.LastSeen.After(latest) {
 				latest, found = ev.LastSeen, true
-				r.Status = p.Status
-				r.Header = map[string][]string{}
-				for k, v := range p.Headers {
-					lk := strings.ToLower(k)
-					r.Header[lk] = append(r.Header[lk], v...)
-				}
+				r.httpAnswer = a
 			}
+			continue
+		}
+		switch {
 		case p.Name == semantics.LoginFormProperty:
 			r.Login = true
 		case p.Name == semantics.SameSiteProperty && p.Value != "":
@@ -274,7 +253,7 @@ func plaintextForms(ctx context.Context, g graph.Graph, host graph.Asset) []stri
 // fingerprint catalog reads in its headers, and what the page names as its
 // generator.
 func (r crawledResponse) products() []IdentifiedProduct {
-	out := identifyProductsIn("", "", r.Header)
+	out := identifyProductsIn("", "", r.httpAnswer)
 	if p, ok := generatorProduct(r.Generator); ok {
 		out = append(out, p)
 	}

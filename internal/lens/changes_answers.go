@@ -7,7 +7,6 @@ package lens
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"slices"
 	"sort"
 	"strconv"
@@ -49,9 +48,8 @@ type AnswerChange struct {
 
 // storedAnswer is one stored answer of a URL.
 type storedAnswer struct {
-	status int
-	header map[string][]string
-	first  time.Time
+	httpAnswer
+	first time.Time
 }
 
 // answerChanges returns the changed answers of the subject's hosts' crawled
@@ -123,26 +121,9 @@ func storedAnswers(ctx context.Context, g graph.Graph, id string) []storedAnswer
 	}
 	var out []storedAnswer
 	for _, ev := range evidence {
-		if ev.Kind != httpResponseKind {
-			continue
+		if a, ok := responseAnswer(ev); ok {
+			out = append(out, storedAnswer{httpAnswer: a, first: cmp.Or(ev.CreatedAt, ev.LastSeen)})
 		}
-		data, err := json.Marshal(ev.Property)
-		if err != nil {
-			continue
-		}
-		var p struct {
-			Status  int                 `json:"status"`
-			Headers map[string][]string `json:"headers"`
-		}
-		if json.Unmarshal(data, &p) != nil || p.Status == 0 {
-			continue
-		}
-		h := map[string][]string{}
-		for k, v := range p.Headers {
-			lk := strings.ToLower(k)
-			h[lk] = append(h[lk], v...)
-		}
-		out = append(out, storedAnswer{status: p.Status, header: h, first: cmp.Or(ev.CreatedAt, ev.LastSeen)})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].first.Before(out[j].first) })
 	return out
@@ -154,10 +135,10 @@ func storedAnswers(ctx context.Context, g graph.Graph, id string) []storedAnswer
 // expected to carry a page's headers.
 func compareAnswers(prev, next storedAnswer, https bool) (AnswerChange, bool) {
 	var c AnswerChange
-	if prev.status != next.status {
-		c.Status = strconv.Itoa(prev.status) + " -> " + strconv.Itoa(next.status)
+	if prev.Status != next.Status {
+		c.Status = strconv.Itoa(prev.Status) + " -> " + strconv.Itoa(next.Status)
 	}
-	if redirectStatus(prev.status) == redirectStatus(next.status) {
+	if redirectStatus(prev.Status) == redirectStatus(next.Status) {
 		before, after := hardeningGaps(prev, https), hardeningGaps(next, https)
 		for name := range after {
 			if !before[name] {
@@ -186,9 +167,8 @@ func redirectStatus(status int) bool { return status >= 300 && status < 400 }
 // hardeningGaps returns the headers lens's gaps in an answer, by header
 // name ("cookie flags" for a cookie without Secure or HttpOnly).
 func hardeningGaps(a storedAnswer, https bool) map[string]bool {
-	h, cookies := crawledResponse{Header: a.header}.joined()
 	out := map[string]bool{}
-	for _, gap := range evaluateHeaders(h, cookies, https, redirectStatus(a.status)) {
+	for _, gap := range evaluateHeaders(a.httpAnswer, https, redirectStatus(a.Status)) {
 		name := gap.header
 		if name == "" {
 			name = "cookie flags"
@@ -201,7 +181,7 @@ func hardeningGaps(a storedAnswer, https bool) map[string]bool {
 // answerSoftware returns the software an answer's headers name, sorted.
 func answerSoftware(a storedAnswer) []string {
 	var out []string
-	for _, p := range identifyProductsIn("", "", a.header) {
+	for _, p := range identifyProductsIn("", "", a.httpAnswer) {
 		graph.AddUnique(&out, p.Label())
 	}
 	sort.Strings(out)

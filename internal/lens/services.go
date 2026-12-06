@@ -6,7 +6,6 @@ package lens
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -304,7 +303,7 @@ func FindServices(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 // headers name, and the certificates and products stored for it.
 func describeService(w *lensWalker, svc graph.Asset, rules serviceRules) (*ExposedService, error) {
 	out := &ExposedService{Service: svc, ServiceType: graph.ContentString(svc, "service_type")}
-	out.Software = softwareHeaders(svc, rules.SoftwareHeaders)
+	out.Software = serviceAnswer(svc).named(rules.SoftwareHeaders)
 	out.Identified = identifyProducts(svc)
 	for _, p := range out.Identified {
 		if u, ok := unsupportedRelease(p); ok {
@@ -333,37 +332,6 @@ func describeService(w *lensWalker, svc graph.Asset, rules serviceRules) (*Expos
 	}
 
 	return out, nil
-}
-
-// softwareHeaders returns "header: value" for the stored response headers
-// whose names are in names.
-func softwareHeaders(svc graph.Asset, names []string) []string {
-	data, err := json.Marshal(svc.Content)
-	if err != nil {
-		return nil
-	}
-
-	var f struct {
-		Attributes map[string][]string `json:"attributes"`
-	}
-	if json.Unmarshal(data, &f) != nil {
-		return nil
-	}
-
-	var out []string
-	for key, values := range f.Attributes {
-		if !slices.Contains(names, strings.ToLower(key)) {
-			continue
-		}
-		for _, v := range values {
-			if v = strings.TrimSpace(v); v != "" {
-				graph.AddUnique(&out, strings.ToLower(key)+": "+v)
-			}
-		}
-	}
-
-	sort.Strings(out)
-	return out
 }
 
 // certificateOf summarizes a certificate and how it compares with the time

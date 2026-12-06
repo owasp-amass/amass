@@ -5,7 +5,6 @@
 package lens
 
 import (
-	"encoding/json"
 	"fmt"
 	"regexp"
 	"slices"
@@ -129,43 +128,16 @@ func (p IdentifiedProduct) Label() string {
 // identifyProducts matches a service's stored response headers and banner
 // against the fingerprint catalog.
 func identifyProducts(svc graph.Asset) []IdentifiedProduct {
-	data, err := json.Marshal(svc.Content)
-	if err != nil {
-		return nil
-	}
-
-	var f struct {
-		Type       string              `json:"service_type"`
-		Output     string              `json:"output"`
-		Attributes map[string][]string `json:"attributes"`
-	}
-	if json.Unmarshal(data, &f) != nil {
-		return nil
-	}
-
-	headers := map[string][]string{}
-	for k, v := range f.Attributes {
-		headers[strings.ToLower(k)] = append(headers[strings.ToLower(k)], v...)
-	}
-	return identifyProductsIn(f.Type, f.Output, headers)
+	return identifyProductsIn(graph.ContentString(svc, "service_type"), graph.ContentString(svc, "output"),
+		serviceAnswer(svc))
 }
 
-// identifyProductsIn matches response headers (names in lower case) and a
-// service's banner output against the fingerprint catalog. A crawled answer
-// has headers and no output.
-func identifyProductsIn(serviceType, output string, headers map[string][]string) []IdentifiedProduct {
+// identifyProductsIn matches an answer's headers and cookies and a service's
+// banner output against the fingerprint catalog. A crawled answer has
+// headers and no output.
+func identifyProductsIn(serviceType, output string, answer httpAnswer) []IdentifiedProduct {
 	banner := strings.TrimSpace(strings.SplitN(output, "\n", 2)[0])
 	title := fingerprint.PageTitle(output)
-	var cookies []string
-	for _, c := range headers["set-cookie"] {
-		// a crawled answer keeps a cookie's name without its value
-		// ("sid; Path=/"), a probed one with it ("sid=abc; Path=/")
-		name, _, _ := strings.Cut(c, ";")
-		name, _, _ = strings.Cut(name, "=")
-		if name = strings.TrimSpace(name); name != "" {
-			cookies = append(cookies, name)
-		}
-	}
 
 	var out []IdentifiedProduct
 	seen := map[string]bool{}
@@ -212,7 +184,7 @@ func identifyProductsIn(serviceType, output string, headers map[string][]string)
 	for _, fp := range loadProductFingerprints().Fingerprints {
 		switch {
 		case fp.Header != "":
-			for _, v := range headers[fp.Header] {
+			for _, v := range answer.Header[fp.Header] {
 				add(fp, strings.TrimSpace(v))
 			}
 		case fp.Banner && banner != "" && slices.Contains(fp.ServiceTypes, serviceType):
@@ -225,8 +197,8 @@ func identifyProductsIn(serviceType, output string, headers map[string][]string)
 				add(fp, m)
 			}
 		case fp.Cookie:
-			for _, name := range cookies {
-				add(fp, name)
+			for _, c := range answer.cookies() {
+				add(fp, c.Name)
 			}
 		}
 	}

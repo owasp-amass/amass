@@ -15,6 +15,14 @@ import (
 )
 
 func TestEvaluateHeaders(t *testing.T) {
+	// answer is an answer with the headers h and Set-Cookie values cookies
+	answer := func(h map[string]string, cookies ...string) httpAnswer {
+		raw := map[string][]string{"Set-Cookie": cookies}
+		for k, v := range h {
+			raw[k] = []string{v}
+		}
+		return newHTTPAnswer(0, raw)
+	}
 	kinds := func(gaps []headerGap) []string {
 		var out []string
 		for _, g := range gaps {
@@ -25,7 +33,7 @@ func TestEvaluateHeaders(t *testing.T) {
 	}
 
 	// A bare HTTPS response is missing every hardening header.
-	bare := kinds(evaluateHeaders(map[string]string{"server": "nginx"}, nil, true, false))
+	bare := kinds(evaluateHeaders(answer(map[string]string{"server": "nginx"}), true, false))
 	for _, want := range []string{HeaderNoHSTS, HeaderNoCSP, HeaderNoFrameGuard, HeaderNoSniffGuard} {
 		if !slices.Contains(bare, want) {
 			t.Errorf("bare HTTPS gaps = %v, want %s", bare, want)
@@ -39,22 +47,22 @@ func TestEvaluateHeaders(t *testing.T) {
 		"x-frame-options":           "deny",
 		"x-content-type-options":    "nosniff",
 	}
-	if g := evaluateHeaders(hardened, []string{"id=x; Path=/; Secure; HttpOnly"}, true, false); len(g) != 0 {
+	if g := evaluateHeaders(answer(hardened, "id=x; Path=/; Secure; HttpOnly"), true, false); len(g) != 0 {
 		t.Errorf("hardened gaps = %+v, want none", g)
 	}
 
 	// A CSP with frame-ancestors substitutes for X-Frame-Options.
-	if g := kinds(evaluateHeaders(hardened, nil, true, false)); slices.Contains(g, HeaderNoFrameGuard) {
+	if g := kinds(evaluateHeaders(answer(hardened), true, false)); slices.Contains(g, HeaderNoFrameGuard) {
 		t.Errorf("frame-ancestors should satisfy clickjacking protection: %v", g)
 	}
 
 	// HSTS is not expected on a plain-HTTP service.
-	if g := kinds(evaluateHeaders(map[string]string{"server": "nginx"}, nil, false, false)); slices.Contains(g, HeaderNoHSTS) {
+	if g := kinds(evaluateHeaders(answer(map[string]string{"server": "nginx"}), false, false)); slices.Contains(g, HeaderNoHSTS) {
 		t.Errorf("HSTS flagged on non-HTTPS service: %v", g)
 	}
 
 	// A cookie without Secure or HttpOnly is insecure.
-	if g := kinds(evaluateHeaders(hardened, []string{"s=1; Path=/"}, true, false)); !slices.Contains(g, HeaderInsecureCookie) {
+	if g := kinds(evaluateHeaders(answer(hardened, "s=1; Path=/"), true, false)); !slices.Contains(g, HeaderInsecureCookie) {
 		t.Errorf("insecure cookie not flagged: %v", g)
 	}
 }

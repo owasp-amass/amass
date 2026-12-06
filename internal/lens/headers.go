@@ -7,7 +7,6 @@ package lens
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/url"
 	"slices"
@@ -154,9 +153,9 @@ func FindHeaders(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog,
 				continue
 			}
 
-			headers, cookies := webServiceHeaders(st.other)
+			answer := serviceAnswer(st.other)
 			// Only a service whose response was captured can be judged.
-			if len(headers) == 0 && len(cookies) == 0 {
+			if len(answer.Header) == 0 {
 				continue
 			}
 			seen[st.other.ID] = true
@@ -169,7 +168,7 @@ func FindHeaders(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog,
 
 			sh := ServiceHeaders{Host: graph.FQDNName(host), HTTPS: https,
 				RedirectsTo: maskQuery(graph.ContentString(redirect, "url")), Platform: platform}
-			gaps := evaluateHeaders(headers, cookies, https, redirect.ID != "")
+			gaps := evaluateHeaders(answer, https, redirect.ID != "")
 			gaps = append(gaps, redirectGaps(https, redirect, s.ownDomains)...)
 			for _, f := range gaps {
 				// Only a missing hardening header names a header; other gaps
@@ -261,34 +260,6 @@ func redirectGaps(https bool, redirect graph.Asset, ownDomains map[string]bool) 
 	return nil
 }
 
-// serviceHeaders returns a service's stored response headers, lowercased and
-// joined, with the Set-Cookie values returned separately.
-func webServiceHeaders(svc graph.Asset) (map[string]string, []string) {
-	data, err := json.Marshal(svc.Content)
-	if err != nil {
-		return nil, nil
-	}
-
-	var f struct {
-		Attributes map[string][]string `json:"attributes"`
-	}
-	if json.Unmarshal(data, &f) != nil {
-		return nil, nil
-	}
-
-	h := map[string]string{}
-	var cookies []string
-	for key, values := range f.Attributes {
-		lk := strings.ToLower(strings.TrimSpace(key))
-		if lk == "set-cookie" {
-			cookies = append(cookies, values...)
-			continue
-		}
-		h[lk] = strings.ToLower(strings.TrimSpace(strings.Join(values, " ")))
-	}
-	return h, cookies
-}
-
 type headerGap struct {
 	kind   string
 	header string
@@ -297,8 +268,9 @@ type headerGap struct {
 
 // evaluateHeaders returns the hardening gaps in a service's response headers.
 // A redirect answer serves no page, so only its HSTS and cookies are judged.
-func evaluateHeaders(h map[string]string, cookies []string, https, redirect bool) []headerGap {
+func evaluateHeaders(a httpAnswer, https, redirect bool) []headerGap {
 	var out []headerGap
+	h := a.joined()
 	csp := h["content-security-policy"]
 
 	if !redirect && csp == "" {
@@ -317,31 +289,11 @@ func evaluateHeaders(h map[string]string, cookies []string, https, redirect bool
 		out = append(out, headerGap{HeaderNoHSTS, "Strict-Transport-Security",
 			"no HSTS on an HTTPS service, so a browser can be downgraded to plaintext"})
 	}
-	if insecureCookie(cookies) {
+	if a.insecureCookie() {
 		out = append(out, headerGap{HeaderInsecureCookie, "",
 			"a Set-Cookie is missing the Secure or HttpOnly flag"})
 	}
 	return out
-}
-
-// insecureCookie reports whether a Set-Cookie lacks the Secure or HttpOnly
-// flag.
-func insecureCookie(cookies []string) bool {
-	for _, c := range cookies {
-		secure, httpOnly := false, false
-		for _, part := range strings.Split(c, ";") {
-			switch strings.ToLower(strings.TrimSpace(part)) {
-			case "secure":
-				secure = true
-			case "httponly":
-				httpOnly = true
-			}
-		}
-		if !secure || !httpOnly {
-			return true
-		}
-	}
-	return false
 }
 
 // crawledHome judges a host's posture from the crawler's stored answer of
@@ -353,7 +305,6 @@ func crawledHome(host string, pages []crawledResponse, ownDomains map[string]boo
 		if r.Path != "/" || !strings.HasPrefix(r.URL, "https://") {
 			continue
 		}
-		h, cookies := r.joined()
 		var redirect graph.Asset
 		if r.Status >= 300 && r.Status < 400 {
 			var loc string
@@ -368,7 +319,7 @@ func crawledHome(host string, pages []crawledResponse, ownDomains map[string]boo
 		}
 		sh := ServiceHeaders{Host: host, HTTPS: true, FromCrawl: true,
 			RedirectsTo: maskQuery(graph.ContentString(redirect, "url"))}
-		gaps := evaluateHeaders(h, cookies, true, redirect.ID != "")
+		gaps := evaluateHeaders(r.httpAnswer, true, redirect.ID != "")
 		gaps = append(gaps, redirectGaps(true, redirect, ownDomains)...)
 		for _, f := range gaps {
 			if f.header != "" {
@@ -411,16 +362,15 @@ func crawledSite(host string, pages []crawledResponse, partial bool, ownDomains 
 				}
 			}
 		}
-		h, cookies := r.joined()
 		// a path is reported once, however many query strings it was
 		// crawled with
-		if insecureCookie(cookies) && !slices.Contains(site.InsecureCookies, r.Path) {
+		if r.insecureCookie() && !slices.Contains(site.InsecureCookies, r.Path) {
 			site.InsecureCookies = append(site.InsecureCookies, r.Path)
 		}
 		if r.Login && r.Status == 200 && !logins[r.Path] {
 			logins[r.Path] = true
 			var missing []string
-			for _, f := range evaluateHeaders(h, nil, strings.HasPrefix(r.URL, "https://"), false) {
+			for _, f := range evaluateHeaders(r.httpAnswer, strings.HasPrefix(r.URL, "https://"), false) {
 				switch f.kind {
 				case HeaderNoHSTS, HeaderNoCSP, HeaderNoFrameGuard:
 					missing = append(missing, f.header)

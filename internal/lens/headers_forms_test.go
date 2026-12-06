@@ -16,15 +16,15 @@ import (
 func TestCrawledSiteScriptsAndForms(t *testing.T) {
 	own := map[string]bool{"owasp.org": true, "owaspfoundation.org": true}
 	pages := []crawledResponse{
-		{URL: "https://www.owasp.org/", Path: "/", Status: 200,
+		{URL: "https://www.owasp.org/", Path: "/", httpAnswer: httpAnswer{Status: 200},
 			Unpinned: []string{"https://cdn.example.net/lib.js", "https://static.owaspfoundation.org/app.js"},
 			Forms: []string{"GET https://www.owasp.org/search", "POST https://pay.example.com/checkout?token=s3cret",
 				"POST https://donate.owaspfoundation.org/give"}},
-		{URL: "https://www.owasp.org/events", Path: "/events", Status: 200,
+		{URL: "https://www.owasp.org/events", Path: "/events", httpAnswer: httpAnswer{Status: 200},
 			Unpinned: []string{"https://cdn.example.net/lib.js"},
 			Forms:    []string{"POST http://www.owasp.org/register"}},
 		// an answer that was not a page counts for neither
-		{URL: "https://www.owasp.org/gone", Path: "/gone", Status: 404,
+		{URL: "https://www.owasp.org/gone", Path: "/gone", httpAnswer: httpAnswer{Status: 404},
 			Unpinned: []string{"https://cdn.example.net/old.js"}, Forms: []string{"POST http://old.example.com/"}},
 	}
 	site, gaps := crawledSite("www.owasp.org", pages, false, own)
