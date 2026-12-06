@@ -35,6 +35,9 @@ type sshProbing struct {
 	log     *slog.Logger
 	source  *et.Source
 	summary *support.Tallies
+	// dial returns how a probe connects: on the session's active route,
+	// through the engine's probe gate
+	dial func(time.Duration) amassnet.DialContext
 }
 
 // NewSSHProbing returns the SSH host key plugin.
@@ -42,6 +45,7 @@ func NewSSHProbing() et.Plugin {
 	sp := &sshProbing{
 		name:   "SSH-Probes",
 		source: &et.Source{Name: "SSH-Probes", Confidence: 100},
+		dial:   amassnet.NewActiveDialContext,
 	}
 	// a session's summary is logged when it ends, so a run shows whether SSH
 	// probing ran and why addresses got no host key
@@ -133,7 +137,7 @@ func (sp *sshProbing) probe(e *et.Event, entity *dbt.Entity, ip *network.IPAddre
 	// the probe takes the session's active route, with longer waits through a proxy
 	base := e.Session.Config().ProbeTimeout()
 	to := amassnet.ActiveTimeout(e.Session.Ctx(), base)
-	dial := amassnet.NewActiveDialContext(base)
+	dial := sp.dial(base)
 	addr := net.JoinHostPort(ip.Address.String(), strconv.Itoa(port))
 	start := time.Now()
 	banner, keys, err := hostKeys(e.Session.Ctx(), func(ctx context.Context, network, address string) (net.Conn, error) {
