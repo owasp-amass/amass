@@ -73,24 +73,51 @@ func TestPhaseRunsPluginsTogether(t *testing.T) {
 
 	var tr trace
 	var a, b, c concurrency
+	// overlap counts, for each event, its source handlers running at once
+	var overlap struct {
+		sync.Mutex
+		now, most map[string]int
+	}
+	overlap.now, overlap.most = map[string]int{}, map[string]int{}
+	source := func(name string, n *concurrency, err error) func(*et.Event) error {
+		h := tr.handler(name, 100*time.Millisecond, n, err)
+		return func(e *et.Event) error {
+			overlap.Lock()
+			overlap.now[e.Name]++
+			overlap.most[e.Name] = max(overlap.most[e.Name], overlap.now[e.Name])
+			overlap.Unlock()
+			defer func() {
+				overlap.Lock()
+				overlap.now[e.Name]--
+				overlap.Unlock()
+			}()
+			return h(e)
+		}
+	}
 	r := newPhasedRegistry(t,
 		&et.Handler{Plugin: &fakePlugin{"DNS"}, Name: "DNS-Handler", Position: 2, MaxInstances: 4,
 			Callback: tr.handler("resolve", 0, nil, nil)},
 		&et.Handler{Plugin: &fakePlugin{"Source-A"}, Name: "A-Handler", Position: 22, MaxInstances: 4,
-			Callback: tr.handler("a", 100*time.Millisecond, &a, nil)},
+			Callback: source("a", &a, nil)},
 		&et.Handler{Plugin: &fakePlugin{"Source-B"}, Name: "B-Handler", Position: 30, MaxInstances: 4,
-			Callback: tr.handler("b", 100*time.Millisecond, &b, nil)},
+			Callback: source("b", &b, nil)},
 		&et.Handler{Plugin: &fakePlugin{"Source-C"}, Name: "C-Handler", Position: 37, MaxInstances: 4,
-			Callback: tr.handler("c", 100*time.Millisecond, &c, errors.New("rate limited"))},
+			Callback: source("c", &c, errors.New("rate limited"))},
 		&et.Handler{Plugin: &fakePlugin{"Attribution"}, Name: "Attribution-Handler", Position: 50, MaxInstances: 4,
 			Callback: tr.handler("derive", 0, nil, nil)},
 	)
 
-	out, took := runBuiltEvents(t, r.BuildPhasedPipeline, sess, 8)
-	// eight events, four at a time, 100ms each: about 200ms when the three
-	// sources overlap, about 600ms when they run one after another
-	if took > 450*time.Millisecond {
-		t.Errorf("8 events through three 100ms sources took %v", took)
+	out, _ := runBuiltEvents(t, r.BuildPhasedPipeline, sess, 8)
+	// an event's three sources run at the same time, not one after another;
+	// counting them, not timing the run, keeps a slow machine (the race
+	// detector on a shared runner) from failing the test
+	for name, most := range overlap.most {
+		if most < 2 {
+			t.Errorf("%s: its sources ran one after another", name)
+		}
+	}
+	if len(overlap.most) != 8 {
+		t.Errorf("%d events reached the sources, want 8", len(overlap.most))
 	}
 	if a.most != 4 || b.most != 4 || c.most != 4 {
 		t.Errorf("each source should run 4 events at once: %d, %d, %d", a.most, b.most, c.most)

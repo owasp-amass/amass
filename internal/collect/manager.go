@@ -236,8 +236,10 @@ func (m *Manager) Start(ctx context.Context, plan Plan, approvedBy string) (Run,
 	m.load()
 	for _, r := range m.runs {
 		if r.State == StateRunning && r.Plan.ID == plan.ID {
+			// copied under the lock: the run's poll updates it
+			running := *r
 			m.mu.Unlock()
-			return *r, fmt.Errorf("run %s is already collecting this scope", r.ID)
+			return running, fmt.Errorf("run %s is already collecting this scope", running.ID)
 		}
 	}
 	m.mu.Unlock()
@@ -266,9 +268,10 @@ func (m *Manager) Start(ctx context.Context, plan Plan, approvedBy string) (Run,
 	m.mu.Lock()
 	m.load()
 	if r, ok := m.runs[token.String()]; ok && r.State == StateRunning {
+		running := *r
 		m.mu.Unlock()
 		_ = m.Engine.TerminateSession(context.Background(), token)
-		return *r, fmt.Errorf("run %s is already collecting this scope", r.ID)
+		return running, fmt.Errorf("run %s is already collecting this scope", running.ID)
 	}
 	m.mu.Unlock()
 	// A seed failure must not leave an idle, unsupervised session behind.
