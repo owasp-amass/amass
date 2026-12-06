@@ -93,7 +93,8 @@ func TestSignalPrecisions(t *testing.T) {
 // Scope expansions are judged the same way, a domain's by the
 // related-domain signals and a netblock's or an autonomous system's by the
 // infrastructure signals. One an ownership brought carries that ownership's
-// signals and is left out.
+// signals and is judged in a list of its own, whether the record says so
+// or was written before records did.
 func TestScopeSignalPrecisions(t *testing.T) {
 	all := []ScopeExpansion{
 		{Asset: "acme.net", SignalIDs: []string{lens.SigRegistrantOrg, lens.SigReverseDNSOwnNetwork},
@@ -113,18 +114,30 @@ func TestScopeSignalPrecisions(t *testing.T) {
 			Status: ProposalApplied, Reviewer: AutomaticReviewer},
 		{Asset: "64500", AssetType: "AutonomousSystem", SignalIDs: []string{lens.SigASNRegistrantOrg},
 			Status: ProposalRejected, Reviewer: analyst},
-		// brought by an ownership: the ownership's signals, not the scope's
+		// brought by an ownership, in records written before they said so:
+		// the ownership's signals, not the scope's
 		{Asset: "acme-portal.net", SignalIDs: []string{"shared-registrant-details", "certificate-key-reuse"},
 			Status: ProposalApplied, Reviewer: ClassifierReviewer("own-1")},
 		{Asset: "198.51.100.0/24", AssetType: "Netblock", SignalIDs: []string{"txt-verification-token"},
 			Status: ProposalPending},
-		// an old record that names no signal
+		// brought by an ownership, and the record says so; one of them on a
+		// signal the related-domain catalog has too
+		{Asset: "acme-shop.net", Ownership: "own-1a2b", SignalIDs: []string{"shared-registrant-details"},
+			Status: ProposalRetracted, Reviewer: analyst},
+		{Asset: "acme-mailer.net", Ownership: "own-3c4d", SignalIDs: []string{lens.SigSPFAuthorizes},
+			Status: ProposalApplied, Reviewer: analyst},
+		// a record that names no signal, and one no catalog has
 		{Asset: "acme.biz", Status: ProposalApplied, Reviewer: analyst},
+		{Asset: "acme.xyz", SignalIDs: []string{"no-such-signal"}, Status: ProposalApplied, Reviewer: analyst},
 	}
 
-	domains, infrastructure, leftOut := ScopeSignalPrecisions(all)
-	if leftOut != 3 {
-		t.Errorf("left out %d, want 3", leftOut)
+	r := ScopeSignalPrecisions(all)
+	domains, infrastructure := r.RelatedDomain, r.Infrastructure
+	if r.LeftOut != 2 {
+		t.Errorf("left out %d, want 2", r.LeftOut)
+	}
+	if len(r.Ownership) != 0 {
+		t.Errorf("scope expansions were counted as ownership proposals: %+v", r.Ownership)
 	}
 
 	weight := func(lookup func(string) (lens.OwnershipSignal, bool), id string) float64 {
@@ -170,6 +183,43 @@ func TestScopeSignalPrecisions(t *testing.T) {
 	if len(got) != 2 {
 		t.Errorf("infrastructure rows = %+v; want two signals", infrastructure)
 	}
+
+	got = byID(r.OwnershipScope)
+	for _, w := range []SignalPrecision{
+		{Signal: "shared-registrant-details", Rejected: 1, Automatic: 1, Thin: true},
+		{Signal: "certificate-key-reuse", Automatic: 1, Thin: true},
+		{Signal: "txt-verification-token", Pending: 1, Thin: true},
+		{Signal: lens.SigSPFAuthorizes, Applied: 1, Precision: 1, Thin: true},
+	} {
+		w.Weight = weight(lens.LookupOwnershipSignal, w.Signal)
+		if got[w.Signal] != w {
+			t.Errorf("ownership signal behind a scope expansion %s = %+v; want %+v", w.Signal, got[w.Signal], w)
+		}
+	}
+	if len(got) != 4 {
+		t.Errorf("rows for what an ownership brought = %+v; want four signals", r.OwnershipScope)
+	}
+}
+
+// The record that takes a scope expansion back keeps what the expansion
+// rested on and which ownership brought it, and drops what a decision added.
+func TestRetractedScopeExpansionKeepsItsEvidence(t *testing.T) {
+	e := ScopeExpansion{ID: "hdom-1", OrgID: "org-1", Org: "Acme", Asset: "acme.net", Confidence: 96,
+		SignalIDs: []string{lens.SigSOAMailboxOwn}, Ownership: "own-1a2b", Status: ProposalApplied,
+		Reviewer: ClassifierReviewer("h-1"), DecidedConfidence: 91,
+		Advice: &ScopeAdvice{Model: "model example-1", Decision: ScopeAdviceAdmit, Confidence: 91}}
+
+	r := e.Retracted(analyst)
+	if r.Status != ProposalRetracted || r.Reviewer != analyst || r.DecidedConfidence != 0 || r.Advice != nil ||
+		!r.At.IsZero() {
+		t.Errorf("the retraction = %+v; want its status and reviewer, and no model's answer", r)
+	}
+	if r.ID != e.ID || r.Asset != e.Asset || r.Confidence != 96 || len(r.SignalIDs) != 1 || r.Ownership != e.Ownership {
+		t.Errorf("the retraction = %+v; want the evidence of %+v", r, e)
+	}
+	if e.Status != ProposalApplied || e.Advice == nil {
+		t.Errorf("the retracted expansion was changed: %+v", e)
+	}
 }
 
 // A person's retraction of an automatic admission names only the expansion
@@ -188,6 +238,8 @@ func TestPrecisionReportCountsARetractionAgainstItsSignals(t *testing.T) {
 
 	record(ScopeExpansion{Asset: "acme.net", Confidence: 96, SignalIDs: []string{lens.SigSOAMailboxOwn,
 		lens.SigReverseDNSOwnNetwork}, Status: ProposalApplied, Reviewer: AutomaticReviewer})
+	// a retraction as journals written before retractions kept their
+	// evidence have it: it names the expansion and nothing else
 	record(ScopeExpansion{Asset: "acme.net", Status: ProposalRetracted, Reviewer: analyst})
 	record(ScopeExpansion{Asset: "acme.org", Confidence: 50, SignalIDs: []string{lens.SigReverseDNSOwnNetwork},
 		Status: ProposalPending})
@@ -199,7 +251,7 @@ func TestPrecisionReportCountsARetractionAgainstItsSignals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(r.Ownership) != 0 || len(r.Infrastructure) != 0 || r.LeftOut != 0 {
+	if len(r.Ownership) != 0 || len(r.Infrastructure) != 0 || len(r.OwnershipScope) != 0 || r.LeftOut != 0 {
 		t.Errorf("report = %+v; want related-domain rows only", r)
 	}
 	for _, row := range r.RelatedDomain {
@@ -222,7 +274,8 @@ func TestPrecisionReportCountsARetractionAgainstItsSignals(t *testing.T) {
 
 	text := FormatPrecisionReport(r)
 	for _, s := range []string{"Ownership signals", "No ownership proposals", "Related-domain signals",
-		lens.SigReverseDNSOwnNetwork, "0.50*", "Infrastructure signals", "a person's decisions only"} {
+		lens.SigReverseDNSOwnNetwork, "0.50*", "Infrastructure signals", "Ownership signals behind scope expansions",
+		"No scope expansions an ownership brought", "a person's decisions only"} {
 		if !strings.Contains(text, s) {
 			t.Errorf("report lacks %q:\n%s", s, text)
 		}

@@ -47,8 +47,7 @@ func retractScopeExpansion(j *review.Journal, id, reviewer string, out io.Writer
 			return fmt.Errorf("scope expansion %s is %s, not applied", id, e.Status)
 		}
 
-		if err := j.RecordScopeExpansion(review.ScopeExpansion{ID: e.ID, OrgID: e.OrgID, Org: e.Org,
-			AssetType: e.AssetType, Asset: e.Asset, Status: review.ProposalRetracted, Reviewer: reviewer}); err != nil {
+		if err := j.RecordScopeExpansion(e.Retracted(reviewer)); err != nil {
 			return err
 		}
 		_, err = fmt.Fprintf(out, "Retracted the scope expansion of %s %s for %s: later enumerations will not "+

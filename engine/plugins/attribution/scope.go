@@ -114,7 +114,7 @@ func (t *tracker) recordGain(a review.AppliedOwnership, g graph.Asset, conf int,
 
 	e := review.ScopeExpansion{OrgID: a.Proposal.OwnerID, Org: a.Proposal.Owner, AssetType: g.Type, Asset: g.Key,
 		Confidence: conf, Signals: a.Proposal.Signals, SignalIDs: a.Proposal.SignalIDs, Witness: a.Proposal.Witness,
-		Status: status}
+		Ownership: a.Proposal.ID, Status: status}
 	if status == review.ProposalApplied {
 		e.Reviewer = review.AutomaticReviewer
 		if a.Proposal.ModelID != "" {

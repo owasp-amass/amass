@@ -59,7 +59,12 @@ type ScopeExpansion struct {
 	// a pending one it rejected below the policy's confidence or would admit
 	// below it (a person still decides), or on one it rejected on its own.
 	Advice *ScopeAdvice `json:"advice,omitempty"`
-	At     time.Time    `json:"at"`
+	// Ownership is the ID of the ownership proposal that brought the asset
+	// under the organization, when the expansion is proposed on that
+	// ownership's evidence and not on the scored correlation's: its
+	// signals are then ownership signals.
+	Ownership string    `json:"ownership,omitempty"`
+	At        time.Time `json:"at"`
 }
 
 // ScopeAdvice is a model's answer on a scope expansion.
@@ -77,6 +82,15 @@ const (
 	ScopeAdviceAdmit  = "admit"
 	ScopeAdviceReject = "reject"
 )
+
+// Retracted is the record that takes the expansion back: the expansion
+// with the retraction's status and reviewer, and without what a decision
+// added to it (a model's confidence and advice). It keeps what the
+// expansion rested on, so the record says by itself what was retracted.
+func (e ScopeExpansion) Retracted(reviewer string) ScopeExpansion {
+	e.Status, e.Reviewer, e.DecidedConfidence, e.Advice, e.At = ProposalRetracted, reviewer, 0, nil, time.Time{}
+	return e
+}
 
 // Kind returns the scoped asset's OAM type, defaulting to FQDN.
 func (e ScopeExpansion) Kind() string {
@@ -152,6 +166,7 @@ func (j *Journal) ScopeExpansions() ([]ScopeExpansion, error) {
 		}
 		if seen && keepsEvidence(e) {
 			e.Confidence, e.Signals, e.SignalIDs, e.Witness = prev.Confidence, prev.Signals, prev.SignalIDs, prev.Witness
+			e.Ownership = prev.Ownership
 		}
 		latest[e.ID] = e
 	}
@@ -165,7 +180,8 @@ func (j *Journal) ScopeExpansions() ([]ScopeExpansion, error) {
 }
 
 // keepsEvidence reports whether a record keeps the evidence of the record
-// before it: a retraction names the expansion it takes back and nothing
+// before it: a retraction written before retractions kept their evidence
+// (ScopeExpansion.Retracted) names the expansion it takes back and nothing
 // else, and what was retracted is still known by the signals it rested on
 // (the precision report counts a person's retraction against them).
 func keepsEvidence(e ScopeExpansion) bool {

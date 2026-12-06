@@ -238,9 +238,11 @@ infrastructure signal, its weight beside how people decided the scope
 expansions it stood behind (`review.ScopeSignalPrecisions`). Only a
 person's decision counts there, since a rule that admits on a signal would
 otherwise vouch for it; a person's retraction of an automatic admission
-counts against every signal the admission rested on, which the journal
-keeps for a retraction that names none (`keepsEvidence` in
-`internal/review/scope.go`).
+counts against every signal the admission rested on. A retraction is
+written with the evidence of what it takes back
+(`ScopeExpansion.Retracted`); for one written before that, which names
+only the expansion, the journal reader keeps the evidence of the record
+before it (`keepsEvidence` in `internal/review/scope.go`).
 
 Each of these groups is one party's word, so the admission rule never
 counted them as two parties. A second party's confirmation

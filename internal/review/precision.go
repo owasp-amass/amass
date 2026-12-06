@@ -42,15 +42,19 @@ type SignalPrecision struct {
 func (s SignalPrecision) Decided() int { return s.Applied + s.Rejected }
 
 // PrecisionReport is the precision of the signals behind each kind of
-// journaled decision: who owns an asset, and which domains, netblocks and
-// autonomous systems join a scope.
+// journaled decision: who owns an asset, which domains, netblocks and
+// autonomous systems join a scope, and which assets join it because an
+// ownership brought them.
 type PrecisionReport struct {
 	Ownership      []SignalPrecision `json:"ownership"`
 	RelatedDomain  []SignalPrecision `json:"related_domain"`
 	Infrastructure []SignalPrecision `json:"infrastructure"`
-	// LeftOut counts the scope expansions in neither list: one an ownership
-	// brought carries that ownership's signals, which the ownership list
-	// already judges, and an old record may carry none.
+	// OwnershipScope judges the ownership signals by the scope expansions
+	// an ownership brought: whether its evidence was enough to widen the
+	// scope, which is another question than who owns the asset.
+	OwnershipScope []SignalPrecision `json:"ownership_scope"`
+	// LeftOut counts the scope expansions in none of the lists: the record
+	// names no signal, or one that no catalog it could belong to has.
 	LeftOut int `json:"scope_expansions_left_out"`
 }
 
@@ -147,25 +151,37 @@ func SignalPrecisions(entries []OwnershipEntry) []SignalPrecision {
 }
 
 // ScopeSignalPrecisions is how people judged the scope expansions each
-// signal stood behind: the related-domain signals behind domains, and the
-// infrastructure signals behind netblocks and autonomous systems. An
-// expansion counts for its catalog when the catalog has every one of its
-// signals; the others are counted in leftOut.
-func ScopeSignalPrecisions(all []ScopeExpansion) (domains, infrastructure []SignalPrecision, leftOut int) {
-	var dom, infra []decision
+// signal stood behind, in the report's three lists of them: the
+// related-domain signals behind domains, the infrastructure signals behind
+// netblocks and autonomous systems, and the ownership signals behind what
+// an ownership brought (ScopeExpansion.Ownership; a record written before
+// that was kept is told by its signals, all of them ownership signals and
+// not all its own catalog's). An expansion whose signals none of these
+// catalogs has, or that names none, is counted in LeftOut.
+func ScopeSignalPrecisions(all []ScopeExpansion) PrecisionReport {
+	var dom, infra, brought []decision
+	var r PrecisionReport
 	for _, e := range all {
 		d := decision{signals: e.SignalIDs, status: e.Status, reviewer: e.Reviewer}
+		domain := e.Kind() == DefaultScopeAssetType
 		switch {
-		case e.Kind() == DefaultScopeAssetType && catalogHas(d.signals, lens.LookupHorizontalSignal):
+		case e.Ownership != "" && len(d.signals) > 0:
+			brought = append(brought, d)
+		case domain && catalogHas(d.signals, lens.LookupHorizontalSignal):
 			dom = append(dom, d)
-		case e.Kind() != DefaultScopeAssetType && catalogHas(d.signals, lens.LookupInfrastructureSignal):
+		case !domain && catalogHas(d.signals, lens.LookupInfrastructureSignal):
 			infra = append(infra, d)
+		case catalogHas(d.signals, lens.LookupOwnershipSignal):
+			brought = append(brought, d)
 		default:
-			leftOut++
+			r.LeftOut++
 		}
 	}
-	return signalPrecisions(dom, lens.LookupHorizontalSignal),
-		signalPrecisions(infra, lens.LookupInfrastructureSignal), leftOut
+
+	r.RelatedDomain = signalPrecisions(dom, lens.LookupHorizontalSignal)
+	r.Infrastructure = signalPrecisions(infra, lens.LookupInfrastructureSignal)
+	r.OwnershipScope = signalPrecisions(brought, lens.LookupOwnershipSignal)
+	return r
 }
 
 // catalogHas reports whether ids names at least one signal and lookup knows
@@ -182,19 +198,17 @@ func catalogHas(ids []string, lookup func(string) (lens.OwnershipSignal, bool)) 
 // SignalPrecisionReport reads the journal's ownership proposals and scope
 // expansions into the report.
 func SignalPrecisionReport(j *Journal) (PrecisionReport, error) {
-	var r PrecisionReport
-
 	entries, err := j.OwnershipEntries()
 	if err != nil {
-		return r, err
+		return PrecisionReport{}, err
 	}
 	expansions, err := j.ScopeExpansions()
 	if err != nil {
-		return r, err
+		return PrecisionReport{}, err
 	}
 
+	r := ScopeSignalPrecisions(expansions)
 	r.Ownership = SignalPrecisions(entries)
-	r.RelatedDomain, r.Infrastructure, r.LeftOut = ScopeSignalPrecisions(expansions)
 	return r, nil
 }
 
@@ -235,6 +249,7 @@ func FormatPrecisionReport(r PrecisionReport) string {
 		{"Ownership signals", "ownership proposals", r.Ownership},
 		{"Related-domain signals", "scope expansions to a domain", r.RelatedDomain},
 		{"Infrastructure signals", "scope expansions to a netblock or an autonomous system", r.Infrastructure},
+		{"Ownership signals behind scope expansions", "scope expansions an ownership brought", r.OwnershipScope},
 	} {
 		fmt.Fprintf(&b, "%s\n%s\n\n", part.title, FormatSignalPrecisions(part.rows, part.what))
 	}
@@ -244,8 +259,8 @@ func FormatPrecisionReport(r PrecisionReport) string {
 	b.WriteString("automatic = decided by a rule or a model and not reviewed by a person\n")
 	fmt.Fprintf(&b, "* fewer than %d decisions by a person", MinDecidedForPrecision)
 	if r.LeftOut > 0 {
-		fmt.Fprintf(&b, "\n%d scope expansion(s) left out: an ownership brought them (its signals are judged above), "+
-			"or the record names no signal", r.LeftOut)
+		fmt.Fprintf(&b, "\n%d scope expansion(s) left out: the record names no signal, or one its catalog does not "+
+			"have", r.LeftOut)
 	}
 	return b.String()
 }

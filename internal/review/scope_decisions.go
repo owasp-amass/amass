@@ -154,6 +154,9 @@ func FormatScopeExpansions(entries []ScopeExpansion) string {
 		if len(e.Signals) > 0 {
 			fmt.Fprintf(&b, "  evidence: %s\n", strings.Join(e.Signals, "; "))
 		}
+		if e.Ownership != "" {
+			fmt.Fprintf(&b, "  brought by ownership %s, whose evidence this is\n", e.Ownership)
+		}
 		if a := e.Advice; a != nil && (e.Status == ProposalPending || IsAIReviewer(e.Reviewer)) {
 			fmt.Fprintf(&b, "  advice: %s would %s (confidence %d)", a.Model, a.Decision, a.Confidence)
 			if a.Reason != "" {

@@ -184,7 +184,12 @@ includes one of the enumeration's domains (`-d`), and then:
   proposed. One a person approved is admitted on that approval, and since
   an ownership is written once and its assets are never proposed again,
   every pass admits the organization's approved expansions that are
-  stored and not yet in scope (`admitApproved`). Assets of other types (a
+  stored and not yet in scope (`admitApproved`). The record names the
+  ownership proposal that brought the asset (`ScopeExpansion.Ownership`),
+  which `amass review proposals` shows and which tells
+  `amass review signal-precision` that its signals are ownership signals:
+  they are judged there in a list of their own, by what people decided
+  about the scope expansion. Assets of other types (a
   contact record, a certificate) have no such record: one the scope
   leaves out is only logged;
 - leaves `review` proposals in the journal for a person.

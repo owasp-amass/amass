@@ -343,6 +343,10 @@ func TestAttributionRecordsWhatTheScopeLeavesOut(t *testing.T) {
 		t.Fatalf("in scope %v with the scope expansion %+v, want the domain left out and recorded for review",
 			inScope(), exp)
 	}
+	// the record says which ownership brought the domain
+	if exp.Ownership == "" {
+		t.Errorf("the scope expansion %+v does not name the ownership that brought the domain", exp)
+	}
 
 	// a person approves it in review
 	exp.Status, exp.Reviewer, exp.At = review.ProposalApplied, "analyst", time.Time{}
