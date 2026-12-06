@@ -57,7 +57,7 @@ func newPhasedRegistry(t *testing.T, hs ...*et.Handler) *registry {
 
 func TestPhaseOf(t *testing.T) {
 	for pos, want := range map[int]string{0: "resolve", 2: "resolve", 11: "resolve", 12: "collect", 39: "collect",
-		40: "probe", 49: "probe", 50: "derive", 51: "derive"} {
+		40: "probe", 45: "probe", 46: "read", 49: "read", 50: "derive", 51: "derive"} {
 		if got := PhaseOf(pos); got != want {
 			t.Errorf("PhaseOf(%d) = %q, want %q", pos, got, want)
 		}

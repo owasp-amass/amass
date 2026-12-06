@@ -30,11 +30,14 @@ type Phase struct {
 // Phases are the steps of a phased pipeline. Resolve is ordered: the DNS
 // handlers depend on each other, BGP.Tools, IP-Netblock and Team Cymru do,
 // and DNS and Known-FQDN write the event metadata (e.Meta) that later
-// handlers read. Every handler after it only reads that metadata.
+// handlers read. Every handler after it only reads that metadata. Read
+// follows probe: the crawler (position 46) seeds its walk with the sitemaps
+// that Robots-Sitemaps (position 41) stores from the same event.
 var Phases = []Phase{
 	{Name: "resolve", First: 1, Last: 11, Ordered: true},
 	{Name: "collect", First: 12, Last: 39},
-	{Name: "probe", First: 40, Last: 49},
+	{Name: "probe", First: 40, Last: 45},
+	{Name: "read", First: 46, Last: 49},
 	{Name: "derive", First: 50, Last: 50},
 }
 

@@ -130,7 +130,8 @@ func (c *plugin) end(e *et.Event, host string, answered bool) {
 
 // webFilesSource is the web files' Robots-Sitemaps plugin, which reads a
 // host's robots.txt and sitemaps from the same Service event, earlier in the
-// pipeline.
+// pipeline: at position 41, in the probe phase that finishes before the
+// crawler's read phase begins (engine/registry/phases.go).
 const webFilesSource = "Robots-Sitemaps"
 
 // webService returns host's stored web service on port 443, or nil. With
