@@ -608,7 +608,8 @@ func TestCrawlerSkipsACatchAllHostBehindARedirect(t *testing.T) {
 }
 
 // A page read within its TTL is not fetched again: the crawl walks it through
-// its stored links, and a redirect through its stored Location.
+// its stored links, and a redirect through its stored Location; robots.txt
+// is read once a session.
 func TestCrawlerWalksPagesReadWithinTheTTL(t *testing.T) {
 	c := newTestCrawler(t)
 	c.rules.MaxFollowedHosts = 0
@@ -623,8 +624,8 @@ func TestCrawlerWalksPagesReadWithinTheTTL(t *testing.T) {
 	if ok, _, _ := c.crawl(e, "www.example.com", since); !ok {
 		t.Fatal("the site did not answer")
 	}
-	again := sess.Web().Requests()[sent:]
-	if !slices.Equal(again, []string{"GET www.example.com/robots.txt"}) {
+	// robots.txt is read once a session (support.FetchRobots)
+	if again := sess.Web().Requests()[sent:]; len(again) != 0 {
 		t.Errorf("fetched again within the TTL: %v", again)
 	}
 }

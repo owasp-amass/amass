@@ -6,7 +6,13 @@ package crawl
 
 import (
 	"bufio"
+	"context"
+	"fmt"
+	"net/http"
+	"net/url"
 	"strings"
+
+	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 )
 
 // robotsRules are the rules of a robots.txt that apply to every crawler (the
@@ -112,4 +118,52 @@ func robotsMatch(pattern, path string) bool {
 		return len(path)-pos >= len(last) && strings.HasSuffix(path, last)
 	}
 	return strings.Contains(path[pos:], last)
+}
+
+// robots reads the origin's robots.txt as RFC 9309 says, storing each answer:
+// its rules for every crawler when it answers 200; none when it answers 4xx,
+// redirects to a host out of scope, or redirects more than robots_redirects
+// times; and nothing allowed when it cannot be read (5xx, no answer). A
+// redirect to a host in scope is followed. It also returns the outcome, for
+// the log.
+func (c *plugin) robots(ctx context.Context, s *store, origin string) (robotsRules, string) {
+	raw := origin + "/robots.txt"
+	var first *url.URL
+	for hop := 0; ; hop++ {
+		u, err := url.Parse(raw)
+		if err != nil {
+			return robotsRules{}, "unavailable: bad redirect"
+		}
+		if first == nil {
+			first = u
+		}
+		host := strings.ToLower(u.Hostname())
+		// read once a session: the web files' Robots-Sitemaps reads it too
+		resp, err := support.FetchRobots(s.e, host, raw, c.rules.MaxBytes)
+		if err != nil {
+			return disallowAll, "unreadable: " + err.Error()
+		}
+		s.response(ctx, raw, host, resp.Status, resp.Header)
+
+		switch {
+		case resp.Status == http.StatusOK:
+			return parseRobotsRules(string(resp.Body)), "rules"
+		case resp.Status >= 300 && resp.Status < 400:
+			next := resolve(u, resp.Location())
+			nu, err := url.Parse(next)
+			switch {
+			case next == "" || err != nil:
+				return robotsRules{}, fmt.Sprintf("unavailable: %d without a location", resp.Status)
+			case hop >= c.rules.RobotsRedirects:
+				return robotsRules{}, "unavailable: too many redirects"
+			case !support.RedirectAllowed(first, nu, s.inScope):
+				return robotsRules{}, "unavailable: redirects out of scope to " + next
+			}
+			raw = next
+		case resp.Status >= 400 && resp.Status < 500:
+			return robotsRules{}, fmt.Sprintf("none: %d", resp.Status)
+		default:
+			return disallowAll, fmt.Sprintf("unreadable: %d", resp.Status)
+		}
+	}
 }

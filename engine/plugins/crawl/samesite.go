@@ -6,11 +6,17 @@ package crawl
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"net/url"
 	"slices"
 	"strings"
+	"time"
+
+	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v5/internal/semantics"
 )
 
 // siteKeys returns the keys that tell whether two hosts' first pages are the
@@ -58,4 +64,42 @@ func siteKeys(host string, p Page, minLinks int) []string {
 		keys = append(keys, "shape|"+hex.EncodeToString(h.Sum(nil)))
 	}
 	return keys
+}
+
+// errSameSite stops a crawl whose home page is a site already crawled.
+var errSameSite = errors.New("the home page is a site already crawled")
+
+// sameSite returns the host crawled earlier in the session whose first page
+// answered 200 was the same page as host's (siteKeys: the same body, or the
+// same title and link targets), or "" after recording host's as the first.
+func (c *plugin) sameSite(e *et.Event, host string, p Page) string {
+	keys := siteKeys(host, p, c.rules.SameSiteMinLinks)
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	sites := c.memory(e.Session).sites
+	for _, k := range keys {
+		if first, ok := sites[k]; ok && first != host {
+			return first
+		}
+	}
+	for _, k := range keys {
+		sites[k] = host
+	}
+	return ""
+}
+
+// knownSameSite returns the home page URL a host's home page (at home) was
+// found to repeat since, from its same_site_as property, or "".
+func (c *plugin) knownSameSite(ctx context.Context, e *et.Event, home string, since time.Time) string {
+	ent := c.urlEntity(ctx, e, home)
+	if ent == nil {
+		return ""
+	}
+	tags, err := e.Session.DB().FindEntityTags(ctx, ent, since, semantics.SameSiteProperty)
+	if err != nil || len(tags) == 0 {
+		return ""
+	}
+	return tags[0].Property.Value()
 }

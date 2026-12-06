@@ -83,7 +83,8 @@ func (r *robots) check(e *et.Event) error {
 	origin := "https://" + host
 	var parent *dbt.Entity
 	var maps []string
-	body, err := support.ProbeBody(e, host, origin+r.catalog.Robots.Path, r.catalog.Robots.MaxBytes)
+	// read once a session: the crawler reads it too
+	body, err := support.ProbeRobots(e, host, origin+r.catalog.Robots.Path, int64(r.catalog.Robots.MaxBytes))
 	ck.Saw(err)
 	if err == nil {
 		f := parseRobots(string(body), r.catalog.Robots.MaxDisallowed, r.catalog.Sitemaps.MaxSitemaps)

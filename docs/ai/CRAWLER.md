@@ -6,6 +6,17 @@ scope in active mode, from its default HTTPS origin. Its limits are data in
 transformations turns it off (`config.Transformation.Active`, checked by the
 pipeline's `pluginInactive`).
 
+## Code layout
+
+`plugin.go` holds the plugin and the crawl of one host (`check`, `crawl`);
+`walk.go` the session's claim on a host and the one-hop walk of the hosts a
+crawl found (`walk`, `begin`, `end`, `webFilesRead`); `fetch.go` the fetcher
+and per-URL freshness (`fetcher`, `fresh`, `storedRedirect`, `skips`);
+`samesite.go` the same-site detection (`sameSite`, `knownSameSite`,
+`siteKeys`); `robots.go` reading and applying robots.txt; `store.go` what a
+crawl stores; `sitemap.go` the sitemap seeds; `parse.go` and `builtin.go` the
+built-in crawler.
+
 ## Interface
 
 `crawl.Crawler` is what every crawling backend implements:
@@ -27,7 +38,13 @@ the same interface.
   walked (`fresh`): its stored File's `contains` URLs, or its stored
   redirect's Location, are queued as if read. A later crawl fetches only what
   is new or stale (`walked` in the log counts the pages walked). robots.txt is
-  read on every walk.
+  read on every walk, but requested once a session: each robots.txt request's
+  answer (status, headers, body) is kept for the session by
+  `support.FetchRobots` (`support/robots_cache.go`), which Robots-Sitemaps
+  reads through too (`support.ProbeRobots`), so a host's robots.txt is sent
+  for once whichever plugin asks first. Each keeps its own byte limit and
+  redirect rules; an answer cut at a smaller limit than the asker's is asked
+  again, and a request that failed is not kept, so a retry asks the host.
 - Seeds: the home page, then up to `max_sitemap_seeds` pages on the origin that
   its sitemaps list, as Robots-Sitemaps (Position 41, same Service event)
   stored them: `robots.txt --sitemap--> sitemap`, an index's `--sitemap-->`
