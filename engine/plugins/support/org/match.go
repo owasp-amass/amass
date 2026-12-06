@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/caffix/stringset"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	"github.com/owasp-amass/amass/v5/internal/graph"
@@ -30,38 +29,11 @@ func NameMatch(sess et.Session, orgent *dbt.Entity, names []string) ([]string, [
 		return exact, partial, found
 	}
 
-	o, ok := orgent.Asset.(*org.Organization)
-	if !ok {
+	if _, ok := orgent.Asset.(*org.Organization); !ok {
 		return exact, partial, found
 	}
 
-	set := stringset.New()
-	defer set.Close()
-
-	if o.Name != "" {
-		set.Insert(o.Name)
-	}
-	if o.LegalName != "" {
-		set.Insert(o.LegalName)
-	}
-
-	ctx, cancel := context.WithTimeout(sess.Ctx(), 10*time.Second)
-	defer cancel()
-
-	if edges, err := sess.DB().OutgoingEdges(ctx, orgent, time.Time{}, "id"); err == nil && len(edges) > 0 {
-		seconds := 10 * len(edges)
-		ctx, cancel := context.WithTimeout(sess.Ctx(), time.Duration(seconds)*time.Second)
-		defer cancel()
-
-		for _, a := range amassdb.EachEdgeEnd(ctx, sess.DB(), edges, false) {
-			if id, ok := a.Asset.(*general.Identifier); ok &&
-				(id.Type == general.OrganizationName || id.Type == general.LegalName) {
-				set.Insert(id.ID)
-			}
-		}
-	}
-
-	orgnames := set.Slice()
+	orgnames := Names(sess, orgent)
 	for _, name := range names {
 		var isExact, isNear bool
 		for _, orgname := range orgnames {

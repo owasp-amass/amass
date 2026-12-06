@@ -297,12 +297,14 @@ func roleName(parties []ocdsParty, role string) string {
 }
 
 func (h *handler) check(e *et.Event) error {
-	o, ok := e.Entity.Asset.(*oamorg.Organization)
+	_, ok := e.Entity.Asset.(*oamorg.Organization)
 	if !ok {
 		return nil
 	}
 	country := h.orgCountry(e)
 
+	// each name the organization is known by
+	names := org.SearchNames(e.Session, e.Entity)
 	asked := false
 	for _, pub := range loadPublishers() {
 		if !pub.Enabled {
@@ -328,10 +330,12 @@ func (h *handler) check(e *et.Event) error {
 		}
 		// A supplier-search endpoint is cheaper than a full bulk scan, so
 		// prefer it when the publisher offers both.
-		if search {
-			h.query(e, e.Entity, o.Name, pub)
-		} else {
-			h.queryBulk(e, e.Entity, o.Name, pub)
+		for _, name := range names {
+			if search {
+				h.query(e, e.Entity, name, pub)
+			} else {
+				h.queryBulk(e, e.Entity, name, pub)
+			}
 		}
 		support.MarkAssetMonitored(e.Session, e.Entity, src)
 		asked = true

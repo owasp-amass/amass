@@ -92,7 +92,7 @@ func (a *award) transferID() string {
 }
 
 func (h *awards) check(e *et.Event) error {
-	o, ok := e.Entity.Asset.(*oamorg.Organization)
+	_, ok := e.Entity.Asset.(*oamorg.Organization)
 	if !ok {
 		return errors.New("failed to extract the Organization asset")
 	}
@@ -108,7 +108,10 @@ func (h *awards) check(e *et.Event) error {
 	if support.AssetMonitoredWithinTTL(e.Session, e.Entity, src, since) {
 		fundents = org.OrgTransfersReceived(e.Session, e.Entity, since, h.plugin.source)
 	} else {
-		fundents = h.query(e, e.Entity, o.Name)
+		// each name the organization is known by
+		for _, name := range org.SearchNames(e.Session, e.Entity) {
+			fundents = append(fundents, h.query(e, e.Entity, name)...)
+		}
 		support.MarkAssetMonitored(e.Session, e.Entity, src)
 		if len(fundents) > 0 {
 			support.OrgEvidenceStored(e.Session, e.Entity)

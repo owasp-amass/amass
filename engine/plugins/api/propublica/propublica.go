@@ -66,7 +66,7 @@ func parseOrg(body []byte) (*pubOrg, error) {
 }
 
 func (h *filings) check(e *et.Event) error {
-	o, ok := e.Entity.Asset.(*oamorg.Organization)
+	_, ok := e.Entity.Asset.(*oamorg.Organization)
 	if !ok {
 		return nil
 	}
@@ -81,9 +81,13 @@ func (h *filings) check(e *et.Event) error {
 		return nil
 	}
 
-	if ein := h.resolve(e, o.Name); ein != "" {
-		h.collect(e, e.Entity, ein)
-		support.OrgEvidenceStored(e.Session, e.Entity)
+	// each name the organization is known by, the name it shows first
+	for _, name := range org.SearchNames(e.Session, e.Entity) {
+		if ein := h.resolve(e, name); ein != "" {
+			h.collect(e, e.Entity, ein)
+			support.OrgEvidenceStored(e.Session, e.Entity)
+			break
+		}
 	}
 	support.MarkAssetMonitored(e.Session, e.Entity, src)
 	return nil

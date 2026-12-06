@@ -10,6 +10,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
@@ -327,10 +328,13 @@ func (g *gapSearch) contextSignals(a graph.Asset, c *GapCandidate) error {
 
 	if def, ok := firstSignal(matchNameToken); ok {
 		label := strings.ToLower(c.Asset)
-		for _, tok := range nameTokens(graph.AssetLabel(g.owner), def.Params) {
-			if strings.Contains(label, tok) {
-				g.add(a, def.ID, "name "+tok, []graph.WitnessEdge{matched(g.owner, a, "name_contains", tok)})
-				break
+	names:
+		for _, name := range g.knownNames() {
+			for _, tok := range nameTokens(name, def.Params) {
+				if strings.Contains(label, tok) {
+					g.add(a, def.ID, "name "+tok, []graph.WitnessEdge{matched(g.owner, a, "name_contains", tok)})
+					break names
+				}
 			}
 		}
 	}
@@ -360,6 +364,38 @@ func (g *gapSearch) contextSignals(a graph.Asset, c *GapCandidate) error {
 	}
 
 	return nil
+}
+
+// knownNames returns the names the subject's organization is known by,
+// each once: the name it shows, its legal name, and the names it claims
+// (Organization --id--> Identifier of the org_name or legal_name type), such
+// as the one a merge kept beside the name it shows.
+func (g *gapSearch) knownNames() []string {
+	if g.ownerNames != nil {
+		return g.ownerNames
+	}
+	names := []string{}
+	add := func(n string) {
+		n = strings.TrimSpace(n)
+		if n != "" && !slices.ContainsFunc(names, func(h string) bool { return strings.EqualFold(h, n) }) {
+			names = append(names, n)
+		}
+	}
+	add(graph.AssetLabel(g.owner))
+	add(graph.ContentString(g.owner, "legal_name"))
+	if edges, err := g.w.graph.Edges(g.w.ctx, g.owner.ID, "out", "id", time.Time{}); err == nil {
+		for _, e := range edges {
+			id, err := g.w.graph.GetAsset(g.w.ctx, e.ToID)
+			if err != nil || id.Type != "Identifier" {
+				continue
+			}
+			if t := graph.ContentString(id, "id_type"); t == "org_name" || t == "legal_name" {
+				add(graph.ContentString(id, "id"))
+			}
+		}
+	}
+	g.ownerNames = names
+	return names
 }
 
 // nameTokens returns the distinctive words of an organization's name.

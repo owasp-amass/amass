@@ -178,6 +178,9 @@ type gapSearch struct {
 	values ValueSearcher
 	// bountyPrograms are the bug-bounty programs already read.
 	bountyPrograms map[string]bool
+	// ownerNames are the names the subject's organization is known by,
+	// read once (knownNames).
+	ownerNames []string
 	// shared caches, by asset ID, whether an address or netblock is shared
 	// infrastructure (sharedAddress).
 	shared map[string]bool

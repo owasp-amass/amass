@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
+	"github.com/owasp-amass/amass/v5/engine/plugins/support/org"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
@@ -63,7 +64,7 @@ func (el *element) phoneNumbers() []string {
 }
 
 func (h *phones) check(e *et.Event) error {
-	o, ok := e.Entity.Asset.(*oamorg.Organization)
+	_, ok := e.Entity.Asset.(*oamorg.Organization)
 	if !ok {
 		return errors.New("failed to extract the Organization asset")
 	}
@@ -78,7 +79,10 @@ func (h *phones) check(e *et.Event) error {
 	if support.AssetMonitoredWithinTTL(e.Session, e.Entity, src, since) {
 		return nil
 	}
-	h.query(e, e.Entity, o.Name)
+	// each name the organization is known by
+	for _, name := range org.SearchNames(e.Session, e.Entity) {
+		h.query(e, e.Entity, name)
+	}
 	support.MarkAssetMonitored(e.Session, e.Entity, src)
 	support.OrgEvidenceStored(e.Session, e.Entity)
 	return nil

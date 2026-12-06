@@ -552,7 +552,7 @@ The same evidence also ties other domains to the organization: see [Same DNS pro
 
 `name-token`: supporting lexical signal, weight 0.10. Tiebreaker.
 
-**Finds:** A candidate that other signals already link to the organization and whose name contains a distinctive word of the organization's name, such as owasp in owasp-events.com.
+**Finds:** A candidate that other signals already link to the organization and whose name contains a distinctive word of one of the organization's names (the name it shows, its legal name, or a name it claims, such as the one a merge kept beside the name it shows), such as owasp in owasp-events.com.
 
 **Why it counts:** Organizations name their assets after themselves. The word must be distinctive, so generic words like university or group never count, and it is only ever added to a candidate other evidence already found.
 

@@ -138,6 +138,19 @@ domains and the platforms' own hosts are skipped. The horizontal
 (`bountyScopePivot`) over the apex and up to 200 of its `node` hosts.
 Platforms and feeds are in `internal/semantics/bounty_platforms.json`.
 
+An organization is known by more than the name it shows: its legal name,
+and the names it claims (`Organization --id--> Identifier` of the `org_name`
+or `legal_name` type), such as the one a merge kept when it showed the other
+(a renamed college keeps its old name on show when neither name is more
+complete). The name-token signal reads every one of them
+(`gapSearch.knownNames`). So do the collectors that search an outside source
+by name (Wikidata's official websites, GLEIF, EDGAR, ProPublica, TED,
+USAspending, US grants, OCDS and OpenStreetMap): `org.SearchNames` gives the
+shown name first, then the others, leaving out the same name written
+another way and an acronym of a longer name (one word of at most five
+letters), at most three. Organization resolution and duplicate detection
+already read the claims.
+
 One scorer serves every signal catalog: `lens.ScoreSignals(use, signals,
 attachable)` (`internal/lens/score.go`), where the use picks the catalog and
 the rule. Owned-asset and duplicate signals use the corroboration rule

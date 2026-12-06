@@ -7,6 +7,7 @@ package semantics
 import (
 	"regexp"
 	"strings"
+	"unicode"
 
 	fnparser "github.com/caffix/fullname_parser"
 )
@@ -30,6 +31,12 @@ func ParsePersonName(raw string) (PersonName, bool) {
 	}
 
 	name := fnparser.ParseFullname(raw)
+	// a lone initial before a surname reads to the parser as a title (M. for
+	// Monsieur in "M. Tulip"), but in a written name it is the first name's
+	// initial
+	if name.First == "" && name.Last != "" && isInitial(name.Title) {
+		name.First, name.Title = name.Title, ""
+	}
 	if name.First == "" || name.Last == "" {
 		return PersonName{}, false
 	}
@@ -48,6 +55,12 @@ func ParsePersonName(raw string) (PersonName, bool) {
 	}
 
 	return PersonName{Full: full, First: name.First, Middle: name.Middle, Last: name.Last}, true
+}
+
+// isInitial reports whether s is one letter, with or without a period.
+func isInitial(s string) bool {
+	r := []rune(strings.TrimSuffix(s, "."))
+	return len(r) == 1 && unicode.IsLetter(r[0])
 }
 
 // tightCommaRe finds a comma with no space after it.

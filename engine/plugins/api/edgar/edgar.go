@@ -128,7 +128,7 @@ func parseFormDAmount(body []byte) float64 {
 }
 
 func (h *filings) check(e *et.Event) error {
-	o, ok := e.Entity.Asset.(*oamorg.Organization)
+	_, ok := e.Entity.Asset.(*oamorg.Organization)
 	if !ok {
 		return errors.New("failed to extract the Organization asset")
 	}
@@ -144,10 +144,14 @@ func (h *filings) check(e *et.Event) error {
 		return nil
 	}
 
-	// A non-US filer resolves to no CIK; nothing is stored.
-	if cik := h.cik(e, o.Name); cik != "" {
-		h.collect(e, e.Entity, cik)
-		support.OrgEvidenceStored(e.Session, e.Entity)
+	// A non-US filer resolves to no CIK; nothing is stored. Each name the
+	// organization is known by is tried, the name it shows first.
+	for _, name := range org.SearchNames(e.Session, e.Entity) {
+		if cik := h.cik(e, name); cik != "" {
+			h.collect(e, e.Entity, cik)
+			support.OrgEvidenceStored(e.Session, e.Entity)
+			break
+		}
 	}
 	support.MarkAssetMonitored(e.Session, e.Entity, src)
 	return nil

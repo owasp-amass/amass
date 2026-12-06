@@ -91,3 +91,18 @@ func TestParsePersonNameTightComma(t *testing.T) {
 		t.Error("a single word parsed as a name")
 	}
 }
+
+// A lone initial before a surname is the first name's initial, though the
+// parser reads "M." as a title (Monsieur); a real title stays a title.
+func TestParsePersonNameInitial(t *testing.T) {
+	for raw, want := range map[string][2]string{"J Doe": {"J", "Doe"}, "J. Doe": {"J.", "Doe"},
+		"M Smith": {"M", "Smith"}, "M. Smith": {"M.", "Smith"}} {
+		name, ok := ParsePersonName(raw)
+		if !ok || name.First != want[0] || name.Last != want[1] {
+			t.Errorf("%q parsed as %+v (%v)", raw, name, ok)
+		}
+	}
+	if name, ok := ParsePersonName("Dr. Jane Doe"); !ok || name.First != "Jane" || name.Full != "Dr. Jane Doe" {
+		t.Errorf("Dr. Jane Doe parsed as %+v (%v)", name, ok)
+	}
+}

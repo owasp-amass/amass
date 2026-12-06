@@ -87,16 +87,20 @@ func (fc *fuzzyCompletions) query(e *et.Event, orgent *dbt.Entity) *dbt.Entity {
 		}
 	}
 
-	if rec == nil {
-		o := orgent.Asset.(*oamorg.Organization)
-
-		result, err := GLEIFSearchFuzzyCompletions(e.Session.Ctx(), e.Session.Clients().General, o.Name)
+	// each name the organization is known by, the name it shows first,
+	// until one finds its record
+	for _, name := range org.SearchNames(e.Session, orgent) {
+		if rec != nil {
+			break
+		}
+		result, err := GLEIFSearchFuzzyCompletions(e.Session.Ctx(), e.Session.Clients().General, name)
 		if err != nil {
 			if !errors.Is(err, errNoResults) {
-				e.Session.Log().Error("GLEIF name search failed", "org", o.Name, "error", err,
+				e.Session.Log().Error("GLEIF name search failed", "org", name, "error", err,
 					slog.Group("plugin", "name", fc.plugin.name, "handler", fc.name))
+				return nil
 			}
-			return nil
+			continue
 		}
 
 		m := make(map[string]string)
@@ -106,7 +110,7 @@ func (fc *fuzzyCompletions) query(e *et.Event, orgent *dbt.Entity) *dbt.Entity {
 				m[key] = d.Relationships.LEIRecords.Data.ID
 			}
 		}
-		rec, conf = filterFuzzyCompletions(e, orgent, o.Name, m)
+		rec, conf = filterFuzzyCompletions(e, orgent, name, m)
 	}
 
 	if rec == nil {
