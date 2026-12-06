@@ -328,7 +328,7 @@ weights are in `document_signals.json`:
 `DocumentWeight(firstParty, versions, dated)` computes it, where `dated` is
 the newest date of the documents stating the finding (`DocumentSource.Dated`,
 `docFinding.dated`). `GapSignal.Weight`
-carries it into `scoreSignals`, which uses the smaller of it and the catalog
+carries it into `corroborationScore`, which uses the smaller of it and the catalog
 weight. Names resolve exactly: `docFold` folds case and whitespace only, and
 an ambiguous match gives nothing.
 

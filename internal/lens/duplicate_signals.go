@@ -63,17 +63,14 @@ func validateDuplicateSignals(signals []OwnershipSignal) error {
 			return fmt.Errorf("signal %s: weight must be in (0, 1]", s.ID)
 		case !duplicateMatchers[s.Matcher]:
 			return fmt.Errorf("signal %s: unknown matcher %q", s.ID, s.Matcher)
-		case (s.Matcher == matchSharedIdentifier || s.Matcher == matchConflictingID) && len(s.Params.IDTypes) == 0:
-			return fmt.Errorf("signal %s: id_types required", s.ID)
-		case s.Matcher == matchAbbreviation && s.Params.MinLength < 3:
-			return fmt.Errorf("signal %s: min_length must be at least 3", s.ID)
-		case s.Matcher == matchParentChild && len(s.Params.Labels) == 0:
-			return fmt.Errorf("signal %s: labels required", s.ID)
 		case (s.Strength == StrengthNegative) != duplicateNegative[s.Matcher]:
 			return fmt.Errorf("signal %s: only conflict matchers are negative", s.ID)
 		case s.Matcher == matchSameBrand && s.Strength == StrengthStrong:
 			// A name is shared by unrelated companies in other jurisdictions.
 			return fmt.Errorf("signal %s: a name signal cannot be strong", s.ID)
+		}
+		if err := validParams(s); err != nil {
+			return err
 		}
 
 		seen[s.ID] = true
@@ -116,7 +113,7 @@ func AutoMergeable(signals []GapSignal) bool {
 	// document evidence never helps a merge be applied: the pair must be
 	// proposed on its other evidence alone
 	signals = WithoutDocumentSignals(signals)
-	if _, decision := scoreSignals(signals, true, DuplicateSignal); decision != GapPropose {
+	if ScoreSignals(UseDuplicate, signals, true).Decision != GapPropose {
 		return false
 	}
 

@@ -27,12 +27,13 @@ import (
 // observation) count once toward a proposal and the score, as the
 // strongest of them (speakers); toward a review each still counts.
 func ScoreGap(signals []GapSignal, attachable bool) (float64, string) {
-	return scoreSignals(signals, attachable, LookupOwnershipSignal)
+	r := ScoreSignals(UseOwnedAsset, signals, attachable)
+	return r.Score, r.Decision
 }
 
-// scoreSignals applies the shared decision rules to signals defined by
-// lookup.
-func scoreSignals(signals []GapSignal, attachable bool, lookup func(string) (OwnershipSignal, bool)) (float64, string) {
+// corroborationScore is the corroboration rule of ScoreSignals (score.go),
+// for signals defined by lookup.
+func corroborationScore(signals []GapSignal, attachable bool, lookup func(string) (OwnershipSignal, bool)) (float64, string) {
 	speaks := speakers(signals, lookup)
 	found := map[string]bool{}
 	count := map[string]int{}

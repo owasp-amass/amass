@@ -96,6 +96,9 @@ func validateInfrastructureSignals(signals []OwnershipSignal) error {
 		case len(s.Guards) == 0 || len(s.CounterIndications) == 0:
 			return fmt.Errorf("signal %s: guards and counter_indications are required", s.ID)
 		}
+		if err := validParams(s); err != nil {
+			return err
+		}
 		if err := validAssertedBy(s); err != nil {
 			return err
 		}
@@ -128,13 +131,14 @@ func LookupInfrastructureSignal(id string) (OwnershipSignal, bool) {
 }
 
 // InfrastructureScore combines the catalog weights of a candidate's signal ids
-// with the shared noisy-OR scorer and reports whether the set includes a strong
+// with the noisy-OR rule (ScoreSignals) and reports whether the set includes a strong
 // signal. A set with no strong signal (announcement alone) is corroboration
 // only: the scope-expansion decision treats it as needing review. A strong
 // signal in contributed, which rests on contributions, counts as
 // supporting.
 func InfrastructureScore(ids, contributed []string) (confidence int, strong bool) {
-	return signalScore(ids, contributed, LookupInfrastructureSignal)
+	r := ScoreSignals(UseInfrastructure, idSignals(ids, contributed), false)
+	return r.Confidence, r.Strong
 }
 
 // InfrastructureConfidence is the 0-100 confidence for a single signal id (its

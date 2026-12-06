@@ -138,6 +138,23 @@ domains and the platforms' own hosts are skipped. The horizontal
 (`bountyScopePivot`) over the apex and up to 200 of its `node` hosts.
 Platforms and feeds are in `internal/semantics/bounty_platforms.json`.
 
+One scorer serves every signal catalog: `lens.ScoreSignals(use, signals,
+attachable)` (`internal/lens/score.go`), where the use picks the catalog and
+the rule. Owned-asset and duplicate signals use the corroboration rule
+above (`corroborationScore`: weights add, propose, review or weak);
+related-domain and infrastructure signals use noisy-OR (`noisyORScore`: a
+0 to 100 confidence, strong when a strong signal is found). `ScoreGap`,
+`HorizontalScore` and `InfrastructureScore` call it.
+`TestOneScorerKeepsEveryScore` keeps the scorers as they were before they
+were joined and checks that every use scores the same over all single
+signals and pairs of each catalog.
+
+Each matcher takes only its own parameters (`internal/lens/signal_params.go`).
+A key no matcher takes fails to decode; one another matcher takes (a
+`min_servers` on a `txt_token` signal) is refused when the catalog loads, as
+is `hub` on a matcher that does not pivot on a shared value; and the
+parameters a matcher needs are checked in one place (`requiredParams`).
+
 A trained ownership model replaces these rules (see Learning from reviews).
 
 ## Attachment

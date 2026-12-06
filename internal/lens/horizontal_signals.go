@@ -7,7 +7,6 @@ package lens
 import (
 	"fmt"
 	"math"
-	"slices"
 	"strings"
 	"sync"
 )
@@ -202,6 +201,9 @@ func validateHorizontalSignals(signals []OwnershipSignal) error {
 		if err := validHub(s, horizontalHubMatchers[s.Matcher]); err != nil {
 			return err
 		}
+		if err := validParams(s); err != nil {
+			return err
+		}
 		if err := validAssertedBy(s); err != nil {
 			return err
 		}
@@ -278,53 +280,8 @@ func HorizontalConfidence(id string) int {
 // by its weight, and with one the set is never strong, whatever else is in
 // it.
 func HorizontalScore(ids, contributed []string) (confidence int, strong bool) {
-	return signalScore(ids, contributed, LookupHorizontalSignal)
-}
-
-// signalScore is the shared noisy-OR scorer used by the horizontal and
-// infrastructure catalogs: it combines the weights of the distinct, known
-// signals in ids and reports whether any is strong. Signals that read the
-// same record (one observation) are one voice in it, at the largest of
-// their weights. The caller supplies the catalog lookup.
-func signalScore(ids, contributed []string, lookup func(string) (OwnershipSignal, bool)) (confidence int,
-	strong bool) {
-	seen := map[string]bool{}
-	// the largest weight of each observation, in the order they were found
-	best := map[string]float64{}
-	var observed []string
-	kept, negative := 1.0, false
-	for _, id := range ids {
-		if seen[id] {
-			continue
-		}
-		s, ok := lookup(id)
-		if !ok {
-			continue
-		}
-		seen[id] = true
-		if s.Strength == StrengthNegative {
-			negative = true
-			kept *= 1 - s.Weight
-			continue
-		}
-		if s.Strength == StrengthStrong && !slices.Contains(contributed, id) {
-			strong = true
-		}
-		o := s.observation()
-		if _, ok := best[o]; !ok {
-			observed = append(observed, o)
-		}
-		best[o] = max(best[o], s.Weight)
-	}
-	if len(seen) == 0 {
-		return 0, false
-	}
-	missed := 1.0
-	for _, o := range observed {
-		missed *= 1 - best[o]
-	}
-
-	return int(math.Round((1 - missed) * kept * 100)), strong && !negative
+	r := ScoreSignals(UseRelatedDomain, idSignals(ids, contributed), false)
+	return r.Confidence, r.Strong
 }
 
 // HorizontalSignalsMarkdown renders the horizontal catalog as the user

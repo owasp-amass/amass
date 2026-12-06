@@ -342,7 +342,8 @@ func (s *dupSearch) candidate(a, b *orgProfile) (DuplicateCandidate, bool) {
 	}
 	s.judge.mark(signals, DuplicateSignal)
 
-	score, decision := scoreSignals(signals, true, DuplicateSignal)
+	r := ScoreSignals(UseDuplicate, signals, true)
+	score, decision := r.Score, r.Decision
 	if !hasPositive(signals) {
 		return DuplicateCandidate{}, false
 	}

@@ -100,6 +100,9 @@ type SignalParams struct {
 	// Hub is the signal's hub limit, for the signals that pivot on a shared
 	// value (hubMatchers).
 	Hub *SignalHub `json:"hub,omitempty"`
+
+	// given are the keys the catalog gave, sorted (signal_params.go).
+	given []string
 }
 
 // SignalHub is how many holders a value a signal pivots on may have, outside
@@ -202,28 +205,6 @@ func validateSignals(signals []OwnershipSignal) error {
 			return fmt.Errorf("signal %s: weight must be in (0, 1]", s.ID)
 		case !signalMatchers[s.Matcher]:
 			return fmt.Errorf("signal %s: unknown matcher %q", s.ID, s.Matcher)
-		case s.Matcher == matchTXTToken && len(s.Params.TXTPrefixes) == 0:
-			return fmt.Errorf("signal %s: txt_prefixes required", s.ID)
-		case s.Matcher == matchCertificateField && s.Params.Attribute == "":
-			return fmt.Errorf("signal %s: attribute required", s.ID)
-		case s.Matcher == matchHTTPRedirect && len(s.Params.Headers) == 0:
-			return fmt.Errorf("signal %s: headers required", s.ID)
-		case (s.Matcher == matchReverseDNS || s.Matcher == matchDNSIntoFootprint) && len(s.Params.Labels) == 0:
-			return fmt.Errorf("signal %s: labels required", s.ID)
-		case (s.Matcher == matchNameserverSet || s.Matcher == matchProviderNameserverSet) && s.Params.MinServers < 2:
-			return fmt.Errorf("signal %s: min_servers must be at least 2", s.ID)
-		case s.Matcher == matchFingerprint && s.Params.Property == "":
-			return fmt.Errorf("signal %s: property required", s.ID)
-		case s.Matcher == matchNameToken && s.Params.MinLength < 3:
-			return fmt.Errorf("signal %s: min_length must be at least 3", s.ID)
-		case s.Matcher == matchParkedPage && len(s.Params.Phrases) == 0:
-			return fmt.Errorf("signal %s: phrases required", s.ID)
-		case s.Matcher == matchReputationListed && len(s.Params.Feeds) == 0:
-			return fmt.Errorf("signal %s: feeds required", s.ID)
-		case s.Matcher == matchPrivateAddress && s.Params.MinShared < 2:
-			return fmt.Errorf("signal %s: min_shared must be at least 2", s.ID)
-		case s.Matcher == matchPageOrganization && s.Params.MinLength < 3:
-			return fmt.Errorf("signal %s: min_length must be at least 3", s.ID)
 		case (s.Strength == StrengthNegative) != (s.Matcher == matchParkedPage || s.Matcher == matchReputationListed):
 			return fmt.Errorf("signal %s: only the parked_page and reputation_listed matchers are negative", s.ID)
 		}
@@ -234,6 +215,9 @@ func validateSignals(signals []OwnershipSignal) error {
 			}
 		}
 		if err := validHub(s, hubMatchers[s.Matcher]); err != nil {
+			return err
+		}
+		if err := validParams(s); err != nil {
 			return err
 		}
 		if err := validAssertedBy(s); err != nil {
