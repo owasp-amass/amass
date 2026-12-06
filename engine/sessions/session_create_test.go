@@ -55,8 +55,8 @@ func TestManagerCreatesAndEndsASession(t *testing.T) {
 		t.Error("the scope does not hold the configured domain")
 	}
 	dir := s.TmpDir()
-	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
-		t.Fatalf("the temporary directory %q: %v", dir, err)
+	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() || filepath.Dir(dir) != config.OutputDirectory(cfg.Dir) {
+		t.Fatalf("the temporary directory %q: %v; want it in %s", dir, err, cfg.Dir)
 	}
 	if mgr.NumOfSessions() != 1 || mgr.GetSession(s.ID()) != s || len(mgr.GetSessions()) != 1 {
 		t.Error("the manager does not hold the session")

@@ -467,10 +467,16 @@ func primaryDSN(cfg *config.Config) (dsn, dbtype string, err error) {
 	return dsn, dbtype, nil
 }
 
+// createTemporaryDir makes the session's temporary directory in the
+// configuration's output directory, beside its local database, creating the
+// output directory when it does not exist yet.
 func (s *Session) createTemporaryDir() (string, error) {
-	outdir := config.OutputDirectory()
+	outdir := config.OutputDirectory(s.cfg.Dir)
 	if outdir == "" {
 		return "", errors.New("failed to obtain the output directory")
+	}
+	if err := os.MkdirAll(outdir, 0700); err != nil {
+		return "", fmt.Errorf("failed to create the output directory: %w", err)
 	}
 
 	dir, err := os.MkdirTemp(outdir, "session-"+s.ID().String())
