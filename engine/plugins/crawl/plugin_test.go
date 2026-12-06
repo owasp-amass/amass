@@ -26,6 +26,7 @@ import (
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	oamfile "github.com/owasp-amass/open-asset-model/file"
 	oamgen "github.com/owasp-amass/open-asset-model/general"
+	oamplat "github.com/owasp-amass/open-asset-model/platform"
 	oamurl "github.com/owasp-amass/open-asset-model/url"
 )
 
@@ -155,8 +156,8 @@ func TestCrawlerStoresPagesAndLinks(t *testing.T) {
 
 	reqs := sess.Web().Requests()
 	sort.Strings(reqs)
-	want := []string{"GET shop.example.com/", "GET shop.example.com/robots.txt", "GET www.example.com/",
-		"GET www.example.com/about", "GET www.example.com/about/", "GET www.example.com/robots.txt"}
+	want := []string{"GET www.example.com/", "GET www.example.com/about", "GET www.example.com/about/",
+		"GET www.example.com/robots.txt"}
 	if !slices.Equal(reqs, want) {
 		t.Fatalf("requests = %v, want %v (nothing disallowed, no stylesheet, the other host in scope "+
 			"followed, not the partner)", reqs, want)
@@ -245,31 +246,47 @@ func TestCrawlerStoresPagesAndLinks(t *testing.T) {
 	}
 
 	// the other host in scope and the document are dispatched; the partner is not
+	// the linked host the web files read before the session is handed off
+	// as its own Service event, not crawled inside this one
 	var names []string
+	var handed []*et.Event
 	for _, ev := range d.Events() {
 		switch a := ev.Entity.Asset.(type) {
 		case *oamdns.FQDN:
 			names = append(names, a.Name)
 		case *oamurl.URL:
 			names = append(names, a.Raw)
+		case *oamplat.Service:
+			handed = append(handed, ev)
 		}
 	}
 	sort.Strings(names)
 	if !slices.Equal(names, []string{"https://www.example.com/files/plan.pdf", "shop.example.com"}) {
 		t.Errorf("dispatched %v", names)
 	}
+	if len(handed) != 1 || handed[0].Name != "shop.example.com" {
+		t.Fatalf("handed off %v, want shop.example.com's web service", handed)
+	}
 
-	// the service is monitored: no second crawl within the TTL, and the
-	// followed host is not crawled again by its own service's event
+	// the service is monitored: no second crawl within the TTL
 	sent := len(sess.Web().Requests())
 	if err := c.check(e); err != nil || len(sess.Web().Requests()) != sent {
 		t.Errorf("crawled again within the TTL: %v", err)
 	}
-	shop := support.ServiceWithIdentifier("shop.example.com", "tcp", 443)
-	shop.Type = "web-service"
-	se := &et.Event{Entity: sess.Asset(t, shop), Session: sess, Dispatcher: d}
-	if err := c.check(se); err != nil || len(sess.Web().Requests()) != sent {
-		t.Errorf("the followed host was crawled again within the TTL: %v", err)
+	// the handed-off event crawls the linked host, one hop: nothing it
+	// links to is handed off in turn
+	se := &et.Event{Name: handed[0].Name, Entity: handed[0].Entity, Session: sess, Dispatcher: d}
+	if err := c.check(se); err != nil || !slices.Contains(sess.Web().Requests(), "GET shop.example.com/") {
+		t.Errorf("the handed-off host was not crawled: %v, %v", err, sess.Web().Requests())
+	}
+	services := 0
+	for _, ev := range d.Events() {
+		if _, ok := ev.Entity.Asset.(*oamplat.Service); ok {
+			services++
+		}
+	}
+	if services != 1 {
+		t.Errorf("%d web services handed off, want only the first", services)
 	}
 
 	// the robots.txt answer is stored like a page's
@@ -442,7 +459,7 @@ func TestCrawlerUpgradesSameHostHTTPLinks(t *testing.T) {
 func TestCrawlerWaitsForTheWebFiles(t *testing.T) {
 	for _, read := range []bool{false, true} {
 		c := newTestCrawler(t)
-		sess, _, e := webEvent(t)
+		sess, d, e := webEvent(t)
 		site(sess, http.StatusOK)
 		if read {
 			webFilesDone(t, sess, "shop.example.com")
@@ -454,6 +471,11 @@ func TestCrawlerWaitsForTheWebFiles(t *testing.T) {
 			if strings.HasPrefix(r, "GET shop.example.com/") {
 				t.Errorf("read in this session %v: crawled the host: %v", read, sess.Web().Requests())
 				break
+			}
+		}
+		for _, ev := range d.Events() {
+			if _, ok := ev.Entity.Asset.(*oamplat.Service); ok {
+				t.Errorf("read in this session %v: handed off %s", read, ev.Name)
 			}
 		}
 	}

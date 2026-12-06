@@ -79,7 +79,9 @@ func (c *plugin) check(e *et.Event) error {
 	if err != nil {
 		return err
 	}
-	c.walk(e, host, since, true)
+	// a host handed off as another crawl's linked or canonical site is
+	// walked one hop only
+	c.walk(e, host, since, c.follows(e, host))
 	return nil
 }
 

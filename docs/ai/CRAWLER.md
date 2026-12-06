@@ -9,9 +9,10 @@ pipeline's `pluginInactive`).
 ## Code layout
 
 `plugin.go` holds the plugin and the crawl of one host (`check`, `crawl`);
-`walk.go` the session's claim on a host and the one-hop walk of the hosts a
-crawl found (`walk`, `begin`, `end`, `webFilesRead`); `fetch.go` the fetcher
-and per-URL freshness (`fetcher`, `fresh`, `storedRedirect`, `skips`);
+`walk.go` the session's claim on a host and the hand-off of the hosts a
+crawl found (`walk`, `begin`, `end`, `handOff`, `webService`); `fetch.go`
+the fetcher and per-URL freshness (`fetcher`, `fresh`, `storedRedirect`,
+`skips`);
 `samesite.go` the same-site detection (`sameSite`, `knownSameSite`,
 `siteKeys`); `robots.go` reading and applying robots.txt; `store.go` what a
 crawl stores; `sitemap.go` the sitemap seeds; `parse.go` and `builtin.go` the
@@ -53,7 +54,13 @@ the same interface.
 - After its own crawl, up to `max_followed_hosts` of the in-scope hosts the
   crawl found linked are crawled too, one hop only, and only those whose web
   service (port 443) Robots-Sitemaps marked read within its TTL and before
-  this session began (`webFilesRead`). Robots-Sitemaps marks a service when it
+  this session began (`webService`). Each is handed off as its own event of
+  that stored Service (`handOff`), not crawled inside the handler, so one
+  event no longer holds a crawler slot for six sites (up to 30 minutes); the
+  host is remembered as one hop (`crawlMemory.oneHop`), so its own walk hands
+  off nothing in turn. A canonical site a first page names is handed off the
+  same way when its web service is stored, and otherwise walked by the same
+  event. Robots-Sitemaps marks a service when it
   starts reading it, so a mark made during the session does not mean the
   sitemaps are stored; such a host has its own Service event in this session,
   which reaches the crawler after them. A host serving no web is not tried. This reads an origin whose
