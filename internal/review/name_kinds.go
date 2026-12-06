@@ -41,6 +41,11 @@ type NameKindProposal struct {
 	Reasons    []string  `json:"reasons,omitempty"`
 	Source     string    `json:"source,omitempty"`
 	CreatedAt  time.Time `json:"created_at"`
+	// WrittenAs, while a person's decision is applied, is how the person
+	// said the name is written, for a name the rules cannot split into a
+	// given and a family name ("GerryGall"). It is not stored with the
+	// proposal; the outcome keeps it.
+	WrittenAs string `json:"-"`
 }
 
 // NameKindProposalID is a stable identifier for deciding the name given by
@@ -62,12 +67,15 @@ type NameKindOutcome struct {
 	Kind       string `json:"kind,omitempty"`
 	// EntityID is the Person or Organization the name became, linked from
 	// the record by EdgeID; Created reports whether the decision created it.
-	EntityID   string    `json:"entity_id,omitempty"`
-	EdgeID     string    `json:"edge_id,omitempty"`
-	Created    bool      `json:"created,omitempty"`
-	Confidence int       `json:"confidence,omitempty"`
-	Reason     string    `json:"reason,omitempty"`
-	At         time.Time `json:"at"`
+	EntityID   string `json:"entity_id,omitempty"`
+	EdgeID     string `json:"edge_id,omitempty"`
+	Created    bool   `json:"created,omitempty"`
+	Confidence int    `json:"confidence,omitempty"`
+	Reason     string `json:"reason,omitempty"`
+	// WrittenAs is how the reviewer said a person's name is written, when
+	// they gave it (NameKindProposal.WrittenAs).
+	WrittenAs string    `json:"written_as,omitempty"`
+	At        time.Time `json:"at"`
 }
 
 // NameKindAdvice is a model's answer to a name proposal it did not decide:
@@ -335,6 +343,19 @@ func (j *Journal) pendingNameKind(id string) (NameKindProposal, error) {
 // Person or Organization linked from the record and records the decision.
 func ApplyNameKind(ctx context.Context, w NameKindApplier, j *Journal, id, kind, reviewer string, confidence int,
 	reason string) (NameKindOutcome, error) {
+	return ApplyNameKindAs(ctx, w, j, id, kind, "", reviewer, confidence, reason)
+}
+
+// ApplyNameKindAs is ApplyNameKind with how a person's name is written, as
+// the reviewer gave it: for a name the rules cannot split, such as one
+// written without a space. Only a person's decision gives it, and only for
+// a person.
+func ApplyNameKindAs(ctx context.Context, w NameKindApplier, j *Journal, id, kind, writtenAs, reviewer string,
+	confidence int, reason string) (NameKindOutcome, error) {
+	writtenAs = strings.TrimSpace(writtenAs)
+	if writtenAs != "" && kind != NameKindPerson {
+		return NameKindOutcome{}, errors.New("how a name is written is given only for a person")
+	}
 	if kind != NameKindPerson && kind != NameKindOrganization {
 		return NameKindOutcome{}, fmt.Errorf("a name is decided as %s or %s, not %q", NameKindPerson,
 			NameKindOrganization, kind)
@@ -347,12 +368,14 @@ func ApplyNameKind(ctx context.Context, w NameKindApplier, j *Journal, id, kind,
 		return NameKindOutcome{}, err
 	}
 
+	p.WrittenAs = writtenAs
 	o, err := w.ApplyNameKind(ctx, p, kind, confidence)
 	if err != nil {
 		return o, fmt.Errorf("write %q as %s: %w", p.Name, kind, err)
 	}
 	o.ProposalID, o.Status, o.Reviewer, o.Kind, o.Confidence, o.Reason = id, ProposalApplied, reviewer, kind,
 		confidence, reason
+	o.WrittenAs = writtenAs
 	if err := j.RecordNameKind(o); err != nil {
 		return o, fmt.Errorf("%q was written as %s but the journal was not updated: %w", p.Name, kind, err)
 	}

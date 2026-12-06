@@ -113,9 +113,11 @@ func groupReason(verb, id, reason string) string {
 
 // ApplyNameKindGroup decides the pending proposal id as kind, and with it
 // every pending proposal of its group unless only is set, each recorded on
-// its own so any one can be retracted. It returns the outcomes in order,
-// stopping at the first failure.
-func ApplyNameKindGroup(ctx context.Context, w NameKindApplier, j *Journal, id, kind, reviewer string,
+// its own so any one can be retracted. writtenAs is how a person's name is
+// written, when the reviewer gave it (ApplyNameKindAs); the group shares
+// one name. It returns the outcomes in order, stopping at the first
+// failure.
+func ApplyNameKindGroup(ctx context.Context, w NameKindApplier, j *Journal, id, kind, writtenAs, reviewer string,
 	confidence int, reason string, only bool) ([]NameKindOutcome, error) {
 	ids, err := j.nameKindGroupIDs(id, only)
 	if err != nil {
@@ -124,7 +126,7 @@ func ApplyNameKindGroup(ctx context.Context, w NameKindApplier, j *Journal, id, 
 
 	var out []NameKindOutcome
 	for _, gid := range ids {
-		o, err := ApplyNameKind(ctx, w, j, gid, kind, reviewer, confidence, reason)
+		o, err := ApplyNameKindAs(ctx, w, j, gid, kind, writtenAs, reviewer, confidence, reason)
 		if err != nil {
 			return out, err
 		}

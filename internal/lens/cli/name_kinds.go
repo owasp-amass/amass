@@ -10,14 +10,16 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
 	"github.com/owasp-amass/amass/v5/internal/review"
 )
 
 // approveNameKind decides a pending name proposal as a person or an
 // organization and writes the record for it; with it, every pending proposal
-// of the same name in the same field, unless only is set.
-func approveNameKind(ctx context.Context, w review.NameKindApplier, j *review.Journal, id, as, reviewer string,
-	only bool, out io.Writer) error {
+// of the same name in the same field, unless only is set. writtenAs is how a
+// person's name is written, for one the rules cannot split.
+func approveNameKind(ctx context.Context, w review.NameKindApplier, j *review.Journal, id, as, writtenAs,
+	reviewer string, only bool, out io.Writer) error {
 	if j == nil {
 		return errors.New("-journal required")
 	}
@@ -26,7 +28,10 @@ func approveNameKind(ctx context.Context, w review.NameKindApplier, j *review.Jo
 			review.NameKindOrganization)
 	}
 
-	outcomes, err := review.ApplyNameKindGroup(ctx, w, j, id, as, reviewer, 100, "", only)
+	outcomes, err := review.ApplyNameKindGroup(ctx, w, j, id, as, writtenAs, reviewer, 100, "", only)
+	if errors.Is(err, oamrepo.ErrNotAPersonName) && writtenAs == "" {
+		err = fmt.Errorf("%w; say how the name is written with -name, such as -name \"Pat Lee\"", err)
+	}
 	for _, o := range outcomes {
 		verb := "Linked the existing"
 		if o.Created {

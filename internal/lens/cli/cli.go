@@ -214,6 +214,7 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string) error 
 	fs := flag.NewFlagSet(group, flag.ContinueOnError)
 	fs.SetOutput(errout)
 	var dir, configPath, journalPath, outputFormat, domainName, orgName, proposalID, reviewer, since, as string
+	var writtenAs string
 	var only bool
 	var withDomain, withOrg string
 	var lensAssets, lensReads, ownerSteps, ownerDepth int
@@ -237,6 +238,9 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string) error 
 	fs.StringVar(&proposalID, "proposal", "", "Proposal ID for approve, reject, retract or lead")
 	fs.StringVar(&reviewer, "reviewer", "", "Name recorded with an approve, reject or retract decision")
 	fs.StringVar(&as, "as", "", "What an approved name proposal (nk-...) names: person or organization")
+	fs.StringVar(&writtenAs, "name", "", "With -as person: how the person's name is written, for a name the rules "+
+		"cannot split into a given and a family name (\"GerryGall\" as \"Gerry Gall\"); only spaces and "+
+		"punctuation may differ")
 	fs.BoolVar(&only, "only", false, "Approve or reject just this name proposal (nk-...), not every pending one "+
 		"of the same name in the same field")
 	fs.IntVar(&lensAssets, "max-assets", 0, "Optional limit on the controlled assets a lens follows "+
@@ -361,7 +365,7 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string) error 
 		}
 		return rejectProposal(j, proposalID, reviewer, out)
 	case DecisionApprove, DecisionRetract:
-		text, err := Decide(ctx, g, j, operation, proposalID, as, reviewer, only)
+		text, err := DecideNamed(ctx, g, j, operation, proposalID, as, writtenAs, reviewer, only)
 		if _, werr := fmt.Fprint(out, text); err == nil {
 			err = werr
 		}

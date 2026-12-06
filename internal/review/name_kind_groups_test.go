@@ -61,11 +61,11 @@ func TestNameKindGroups(t *testing.T) {
 	}
 
 	w := &fakeNameKindApplier{}
-	if o, err := ApplyNameKindGroup(ctx, w, j, b.ID, NameKindPerson, "jeff", 100, "", true); err != nil ||
+	if o, err := ApplyNameKindGroup(ctx, w, j, b.ID, NameKindPerson, "", "jeff", 100, "", true); err != nil ||
 		len(o) != 1 || o[0].ProposalID != b.ID {
 		t.Fatalf("-only = %+v, %v", o, err)
 	}
-	o, err := ApplyNameKindGroup(ctx, w, j, a.ID, NameKindPerson, "jeff", 100, "", false)
+	o, err := ApplyNameKindGroup(ctx, w, j, a.ID, NameKindPerson, "", "jeff", 100, "", false)
 	if err != nil || len(o) != 2 || o[0].ProposalID != a.ID || o[1].ProposalID != c.ID {
 		t.Fatalf("group = %+v, %v", o, err)
 	}

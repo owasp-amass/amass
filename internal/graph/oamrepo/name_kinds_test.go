@@ -6,6 +6,7 @@ package oamrepo
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"github.com/owasp-amass/asset-db/repository/sqlite3"
 	"github.com/owasp-amass/open-asset-model/contact"
 	oamgen "github.com/owasp-amass/open-asset-model/general"
+	oampeople "github.com/owasp-amass/open-asset-model/people"
 )
 
 // Deciding a kept name writes the Person or Organization linked from its
@@ -93,5 +95,58 @@ func TestApplyRetractNameKind(t *testing.T) {
 		for _, tag := range tags {
 			_ = repo.DeleteEntityTag(ctx, tag.ID)
 		}
+	}
+}
+
+// A name the rules cannot split into a given and a family name is written
+// as a person's only as the reviewer says it is written, with the same
+// letters in the same order; the kept name is the one the record gave.
+func TestApplyNameKindWrittenAs(t *testing.T) {
+	repo, err := assetdb.New(sqlite3.SQLite, filepath.Join(t.TempDir(), "writtenas.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = repo.Close() }()
+
+	ctx := context.Background()
+	a := Adapter{Repo: repo}
+	rec, err := repo.CreateAsset(ctx, &contact.ContactRecord{DiscoveredAt: "https://rdap.example/entity/2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const raw = "PatLee"
+	if _, err := repo.CreateEntityProperty(ctx, rec,
+		&oamgen.SimpleProperty{PropertyName: graph.UncertainNameProp, PropertyValue: raw}); err != nil {
+		t.Fatal(err)
+	}
+	p := review.NameKindProposal{ID: review.NameKindProposalID(rec.ID, "person", raw), RecordID: rec.ID,
+		RecordType: "ContactRecord", Label: "person", Name: raw}
+
+	if _, err := a.ApplyNameKind(ctx, p, review.NameKindPerson, 100); !errors.Is(err, ErrNotAPersonName) {
+		t.Fatalf("a name that does not split: %v, want ErrNotAPersonName", err)
+	}
+	for _, other := range []string{"Pat Leeds", "Lee Pat", "Pat"} {
+		p.WrittenAs = other
+		if _, err := a.ApplyNameKind(ctx, p, review.NameKindPerson, 100); err == nil {
+			t.Errorf("%q was accepted for %q", other, raw)
+		}
+	}
+
+	p.WrittenAs = "Pat Lee"
+	o, err := a.ApplyNameKind(ctx, p, review.NameKindPerson, 100)
+	if err != nil || !o.Created || o.EdgeID == "" {
+		t.Fatalf("written as %q: %+v, %v", p.WrittenAs, o, err)
+	}
+	ent, err := repo.FindEntityById(ctx, o.EntityID)
+	if err != nil || ent == nil {
+		t.Fatalf("the person was not stored: %v", err)
+	}
+	if person, ok := ent.Asset.(*oampeople.Person); !ok || person.FullName != "Pat Lee" ||
+		person.FirstName != "Pat" || person.FamilyName != "Lee" {
+		t.Errorf("person = %+v", ent.Asset)
+	}
+	tags, _ := repo.FindEntityTags(ctx, rec, time.Time{}, graph.UncertainNameProp)
+	if len(tags) != 0 {
+		t.Errorf("the kept name %q is still on its record", raw)
 	}
 }

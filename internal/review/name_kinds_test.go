@@ -19,6 +19,9 @@ type fakeNameKindApplier struct {
 
 func (f *fakeNameKindApplier) ApplyNameKind(_ context.Context, p NameKindProposal, kind string,
 	_ int) (NameKindOutcome, error) {
+	if p.WrittenAs != "" {
+		kind += " written " + p.WrittenAs
+	}
 	f.applied = append(f.applied, p.Name+"="+kind)
 	return NameKindOutcome{EntityID: kind + ":1", EdgeID: "e1", Created: true}, nil
 }
@@ -183,5 +186,32 @@ func TestNameKindAdvice(t *testing.T) {
 	}
 	if text := FormatNameKindEntries(entries); !strings.Contains(text, "advice from model test: person at confidence 70") {
 		t.Errorf("listing is missing the advice:\n%s", text)
+	}
+}
+
+// A reviewer can say how a person's name is written: the applier is told,
+// the outcome keeps it, and it is refused for an organization.
+func TestApplyNameKindAs(t *testing.T) {
+	j := &Journal{Path: filepath.Join(t.TempDir(), "journal.jsonl")}
+	p := nameKindProposal("PatLee")
+	if _, err := j.SubmitNameKinds([]NameKindProposal{p}); err != nil {
+		t.Fatal(err)
+	}
+
+	w := &fakeNameKindApplier{}
+	if _, err := ApplyNameKindAs(context.Background(), w, j, p.ID, NameKindOrganization, "Pat Lee", "jeff", 100,
+		""); err == nil {
+		t.Error("a written name was accepted for an organization")
+	}
+	o, err := ApplyNameKindAs(context.Background(), w, j, p.ID, NameKindPerson, " Pat Lee ", "jeff", 100, "")
+	if err != nil || o.WrittenAs != "Pat Lee" {
+		t.Fatalf("outcome %+v, %v", o, err)
+	}
+	if len(w.applied) != 1 || w.applied[0] != "PatLee=person written Pat Lee" {
+		t.Errorf("applied = %v", w.applied)
+	}
+	state, err := j.NameKindState()
+	if err != nil || state[p.ID].Outcome == nil || state[p.ID].Outcome.WrittenAs != "Pat Lee" {
+		t.Errorf("the journal does not keep how the name is written: %+v, %v", state[p.ID], err)
 	}
 }

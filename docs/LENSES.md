@@ -1028,9 +1028,17 @@ amass review proposals
 amass review approve -proposal nk-<id> -as person -reviewer jeff
 amass review approve -proposal nk-<id> -as organization -reviewer jeff
 amass review approve -proposal nk-<id> -as person -only -reviewer jeff
+amass review approve -proposal nk-<id> -as person -name "Pat Lee" -reviewer jeff
 amass review reject -proposal nk-<id> -reviewer jeff
 amass review retract -proposal nk-<id> -reviewer jeff
 ```
+
+`-name` says how a person's name is written when the rules cannot split it
+into a given and a family name (`PatLee`, a login): a person's decision
+then stores it as written. It must hold the same letters in the same order;
+only spaces and punctuation may differ (`oamrepo.personName`). The outcome
+keeps it (`NameKindOutcome.WrittenAs`); the MCP `review_proposal` tool takes
+it as `name`.
 
 A field meant for a person (a WHOIS or RDAP contact's name, a person a
 document lists) sometimes holds an organization's name, and the words alone

@@ -8,7 +8,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
+	"unicode"
 
 	"github.com/google/uuid"
 	"github.com/owasp-amass/amass/v5/internal/graph"
@@ -44,9 +46,9 @@ func (a Adapter) ApplyNameKind(ctx context.Context, p review.NameKindProposal, k
 	var existing []*dbt.Entity
 	switch kind {
 	case review.NameKindPerson:
-		name, ok := semantics.ParsePersonName(p.Name)
-		if !ok {
-			return o, fmt.Errorf("%q does not read as a person's name", p.Name)
+		name, perr := personName(p)
+		if perr != nil {
+			return o, perr
 		}
 		asset = &oampeople.Person{ID: name.Full, FullName: name.Full, FirstName: name.First,
 			MiddleName: name.Middle, FamilyName: name.Last}
@@ -94,6 +96,43 @@ func (a Adapter) ApplyNameKind(ctx context.Context, p review.NameKindProposal, k
 		}
 	}
 	return o, nil
+}
+
+// ErrNotAPersonName is why a name the rules cannot split into a given and a
+// family name cannot be written as a person's without being told how it is
+// written (review.NameKindProposal.WrittenAs).
+var ErrNotAPersonName = errors.New("does not read as a person's name")
+
+// personName is the proposal's name as a person's: as the reviewer wrote it
+// when they did, which must hold the same letters in the same order (only
+// spaces and punctuation may differ), else as the record gave it.
+func personName(p review.NameKindProposal) (semantics.PersonName, error) {
+	raw := p.Name
+	if p.WrittenAs != "" {
+		if sameLetters(p.WrittenAs) != sameLetters(p.Name) {
+			return semantics.PersonName{}, fmt.Errorf("%q is not %q written another way: only spaces and "+
+				"punctuation may differ", p.WrittenAs, p.Name)
+		}
+		raw = p.WrittenAs
+	}
+
+	name, ok := semantics.ParsePersonName(raw)
+	if !ok {
+		return name, fmt.Errorf("%q %w", raw, ErrNotAPersonName)
+	}
+	return name, nil
+}
+
+// sameLetters is a name's letters and digits, in order and lower case, to
+// tell whether two spellings write one name.
+func sameLetters(s string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(s) {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }
 
 func firstEntity(ents []*dbt.Entity) *dbt.Entity {

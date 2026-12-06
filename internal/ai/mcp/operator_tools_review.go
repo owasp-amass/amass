@@ -129,6 +129,8 @@ func (t *operatorTools) reviewTools() {
 		"Approve, reject or retract one proposal by ID. Approving writes its relationship, merge or correction to "+
 			"the Asset Database and retracting removes it; the user is asked first. Rejecting only records the decision. "+
 			"Approving a name proposal (nk-...) needs as: whether the name is a person or an organization. "+
+			"For a person whose name the rules cannot split into a given and a family name (written without a "+
+			"space, say), name gives how it is written, as the user said; only spaces and punctuation may differ. "+
 			"Approving or rejecting one decides every pending proposal of the same name in the same field "+
 			"(the listing shows them under one ID), unless only is true. A contribution (ctb-...) was applied "+
 			"when the user approved it, so it can only be retracted, which removes what only it recorded.",
@@ -140,6 +142,8 @@ func (t *operatorTools) reviewTools() {
 				"enum": []string{review.NameKindPerson, review.NameKindOrganization}},
 			"only": map[string]any{"type": "boolean",
 				"description": "Decide just this name proposal, not the others of the same name"},
+			"name": map[string]any{"type": "string", "maxLength": 200,
+				"description": "With as person: how the person's name is written, as the user gave it"},
 		}),
 		&mcp.ToolAnnotations{DestructiveHint: boolPtr(true), OpenWorldHint: boolPtr(false)},
 		func(ctx context.Context, req *mcp.CallToolRequest, raw json.RawMessage) (*mcp.CallToolResult, error) {
@@ -147,6 +151,7 @@ func (t *operatorTools) reviewTools() {
 				ProposalID string `json:"proposal_id"`
 				Decision   string
 				As         string
+				Name       string
 				Only       bool
 			}
 			if err := json.Unmarshal(raw, &a); err != nil {
@@ -159,7 +164,7 @@ func (t *operatorTools) reviewTools() {
 			decide := func(via string) (*mcp.CallToolResult, error) {
 				dctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Minute)
 				defer cancel()
-				text, err := lenscli.Decide(dctx, op.Graph, op.Journal, a.Decision, a.ProposalID, a.As,
+				text, err := lenscli.DecideNamed(dctx, op.Graph, op.Journal, a.Decision, a.ProposalID, a.As, a.Name,
 					approver(req, via), a.Only)
 				if err != nil {
 					return nil, err
@@ -174,6 +179,9 @@ func (t *operatorTools) reviewTools() {
 			target := a.ProposalID
 			if a.As != "" {
 				target += " as " + a.As
+			}
+			if a.Name != "" {
+				target += fmt.Sprintf(" named %q", a.Name)
 			}
 			if review.IsNameKindProposal(a.ProposalID) && a.Decision == lenscli.DecisionApprove && !a.Only {
 				target += ", and every pending proposal of the same name in the same field"

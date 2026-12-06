@@ -57,8 +57,20 @@ func PendingProposalsTextLive(j *review.Journal, exists EntityExists) (string, e
 // the same field, unless only is set.
 func Decide(ctx context.Context, g oamrepo.Adapter, j *review.Journal, decision, id, as, reviewer string,
 	only bool) (string, error) {
+	return DecideNamed(ctx, g, j, decision, id, as, "", reviewer, only)
+}
+
+// DecideNamed is Decide with how a person's name is written (writtenAs),
+// for approving a name proposal as a person whose name the rules cannot
+// split into a given and a family name, such as one written without a
+// space. Only its spaces and punctuation may differ from the name given.
+func DecideNamed(ctx context.Context, g oamrepo.Adapter, j *review.Journal, decision, id, as, writtenAs,
+	reviewer string, only bool) (string, error) {
 	if as != "" && (decision != DecisionApprove || !review.IsNameKindProposal(id)) {
 		return "", errors.New("-as is only for approving a name proposal (nk-...)")
+	}
+	if writtenAs != "" && as != review.NameKindPerson {
+		return "", errors.New("-name is only for approving a name proposal (nk-...) as a person")
 	}
 	if review.IsContribution(id) && decision != DecisionRetract {
 		return "", errors.New("a contribution was applied when it was approved; retract it to undo it")
@@ -84,7 +96,7 @@ func Decide(ctx context.Context, g oamrepo.Adapter, j *review.Journal, decision,
 		case review.IsOrgNamedProposal(id):
 			err = approveOrgNamed(ctx, g, j, id, reviewer, &out)
 		case review.IsNameKindProposal(id):
-			err = approveNameKind(ctx, g, j, id, as, reviewer, only, &out)
+			err = approveNameKind(ctx, g, j, id, as, writtenAs, reviewer, only, &out)
 		case isPersonNamedProposal(id):
 			err = approvePersonNamed(ctx, g, j, id, reviewer, &out)
 		case isIdentityProposal(id):
