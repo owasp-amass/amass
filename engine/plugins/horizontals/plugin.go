@@ -60,6 +60,9 @@ type horizPlugin struct {
 	// examined is the organization each candidate of a session is examined
 	// for (examinedFor), by session and domain
 	examined map[string]*dbt.Entity
+	// anchored keeps, by session and organization, the organizations
+	// outside the scope whose official website is in it (expandFromWebsite)
+	anchored map[string]bool
 	// unlisten ends the plugin's hearing of what collectors store about
 	// organizations (support.OnOrgEvidence), and unlistenCandidates of what
 	// an examination stores about a candidate (support.OnCandidateEvidence)
@@ -87,6 +90,7 @@ func NewHorizontals() et.Plugin {
 		watching:   make(map[string]bool),
 		drainCheck: defaultDrainCheck,
 		examined:   make(map[string]*dbt.Entity),
+		anchored:   make(map[string]bool),
 	}
 }
 

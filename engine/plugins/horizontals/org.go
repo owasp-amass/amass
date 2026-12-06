@@ -45,8 +45,13 @@ func (h *horOrg) check(e *et.Event) error {
 
 	if h.plugin.isEntityInScope(e.Session, e.Entity) {
 		h.processInScope(e)
-	} else {
-		h.plugin.admitAssociated(e)
+		return nil
+	}
+	h.plugin.admitAssociated(e)
+	// an organization still outside the scope whose official website is in
+	// it is the anchor of a target whose registrant is hidden
+	if !h.plugin.isEntityInScope(e.Session, e.Entity) {
+		h.plugin.expandFromWebsite(e, e.Entity)
 	}
 	return nil
 }

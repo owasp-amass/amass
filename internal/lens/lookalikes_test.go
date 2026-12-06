@@ -127,3 +127,44 @@ func TestLookalikeHandles(t *testing.T) {
 		t.Errorf("facts:\n%s", facts)
 	}
 }
+
+// A lookalike that copies the subject's site but receives the DMARC
+// reports of one of its domains is likely its own, not a clone.
+func TestLookalikeReceivingTheReportsIsOwn(t *testing.T) {
+	g := graphtest.ServicesFixture()
+	g.Assets["owaspp.org"] = graph.Asset{ID: "owaspp.org", Type: "FQDN", Key: "owaspp.org",
+		Content: map[string]any{"name": "owaspp.org"}}
+	g.Assets["url-owaspp"] = graph.Asset{ID: "url-owaspp", Type: "URL", Key: "https://owaspp.org/",
+		Content: map[string]any{"url": "https://owaspp.org/"}}
+	g.Assets["fp-ga"] = graph.Asset{ID: "fp-ga", Type: "Identifier", Key: "analytics_id:GTM-K9X2ZQ",
+		Content: map[string]any{"id_type": "analytics_id", "id": "GTM-K9X2ZQ"}}
+	g.Links = append(g.Links,
+		graph.Relation{ID: "url-owaspp-domain", FromID: "url-owaspp", ToID: "owaspp.org", Label: "domain",
+			Type: "SimpleRelation"},
+		graph.Relation{ID: "url-fp", FromID: "url-owaspp", ToID: "fp-ga", Label: "fingerprint", Type: "SimpleRelation"},
+		graph.Relation{ID: "svc-fp", FromID: "svc-web", ToID: "fp-ga", Label: "fingerprint", Type: "SimpleRelation"},
+		graph.Relation{ID: "dmarc", FromID: "owasp.org", ToID: "owaspp.org", Label: "dmarc_reports_to",
+			Type: "SimpleRelation"})
+
+	r, err := FindLookalikes(context.Background(), g, postureCatalog(), g.Assets["owasp.org"], LensLimits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var l *Lookalike
+	for i := range r.Lookalikes {
+		if r.Lookalikes[i].Domain == "owaspp.org" {
+			l = &r.Lookalikes[i]
+		}
+	}
+	if l == nil || l.Owner != LookalikeOwnMail || l.ReportsFrom != "owasp.org" || !l.LikelyClone {
+		t.Fatalf("lookalike %+v", l)
+	}
+	text := r.Text()
+	if strings.Contains(text, "LIKELY CLONE") || !strings.Contains(text, "Receiving its DMARC reports (likely its own) (1)") ||
+		!strings.Contains(text, "receives the DMARC reports of owasp.org") {
+		t.Errorf("report:\n%s", text)
+	}
+	if facts := strings.Join(r.Facts(), "\n"); strings.Contains(facts, "lookalike_clone owaspp.org") {
+		t.Errorf("facts call it a clone:\n%s", facts)
+	}
+}

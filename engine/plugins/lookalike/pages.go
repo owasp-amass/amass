@@ -20,6 +20,7 @@ import (
 	amassnet "github.com/owasp-amass/amass/v5/internal/net"
 	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
 	dbt "github.com/owasp-amass/asset-db/types"
+	oam "github.com/owasp-amass/open-asset-model"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	"golang.org/x/time/rate"
 )
@@ -48,6 +49,13 @@ const (
 // msgLikelyClone is the run's line for a lookalike whose homepage carries
 // what the organization's own pages carry.
 const msgLikelyClone = "lookalike domain copies the organization's site"
+
+// msgLikelyOwn is the line for a lookalike that carries what the
+// organization's own pages carry and that a domain in scope sends its DMARC
+// reports to: ownership evidence says it is the organization's own (a
+// defensive registration), so it is weighed as a related domain, not
+// reported as an impersonation.
+const msgLikelyOwn = "lookalike domain shares the organization's site and receives its DMARC reports"
 
 // pageLane reads lookalikes' homepages, one at a time, beside the pipeline.
 var pageLane = support.NewBackgroundLane("Lookalike pages", 5*time.Minute)
@@ -101,10 +109,17 @@ func (l *lookalikes) pages(ctx context.Context, e *et.Event, name, imitates stri
 		return
 	}
 
-	if shared := l.storePage(ctx, e, name, home, prints); hasClone(shared) {
-		e.Session.Log().Info(msgLikelyClone, "domain", name, "imitates", imitates,
-			"shares", strings.Join(shared, ","), slog.Group("plugin", "name", l.name))
+	shared := l.storePage(ctx, e, name, home, prints)
+	if !hasClone(shared) {
+		return
 	}
+	if from := l.reportsFromScope(ctx, e, name); from != "" {
+		e.Session.Log().Info(msgLikelyOwn, "domain", name, "imitates", imitates,
+			"shares", strings.Join(shared, ","), "dmarc_reports_from", from, slog.Group("plugin", "name", l.name))
+		return
+	}
+	e.Session.Log().Info(msgLikelyClone, "domain", name, "imitates", imitates,
+		"shares", strings.Join(shared, ","), slog.Group("plugin", "name", l.name))
 }
 
 // get fetches u with the client and returns its body when it answered 200.
@@ -184,6 +199,30 @@ func (l *lookalikes) carriedByOwn(ctx context.Context, e *et.Event, ident *dbt.E
 		}
 	}
 	return false
+}
+
+// reportsFromScope returns a domain in scope whose DMARC record sends its
+// reports to the lookalike (domain --dmarc_reports_to--> lookalike), or "".
+func (l *lookalikes) reportsFromScope(ctx context.Context, e *et.Event, name string) string {
+	ents, err := e.Session.DB().FindEntitiesByContent(ctx, oam.FQDN, time.Time{}, 1,
+		dbt.ContentFilters{"name": name})
+	if err != nil || len(ents) == 0 {
+		return ""
+	}
+	edges, err := e.Session.DB().IncomingEdges(ctx, ents[0], time.Time{}, "dmarc_reports_to")
+	if err != nil {
+		return ""
+	}
+	for _, from := range amassdb.EachEdgeEnd(ctx, e.Session.DB(), edges, true) {
+		fq, ok := from.Asset.(*oamdns.FQDN)
+		if !ok {
+			continue
+		}
+		if _, conf := e.Session.Scope().IsAssetInScope(fq, 0); conf > 0 {
+			return fq.Name
+		}
+	}
+	return ""
 }
 
 // hasClone reports whether the shared fingerprint kinds mark a likely clone.

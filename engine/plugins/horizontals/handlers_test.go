@@ -17,6 +17,7 @@ import (
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
 	oamreg "github.com/owasp-amass/open-asset-model/registration"
+	oamurl "github.com/owasp-amass/open-asset-model/url"
 )
 
 // handlerSession returns a session where every asset type is judged at
@@ -266,5 +267,50 @@ func TestHandlersUnderAPolicyThatAdmitsNothing(t *testing.T) {
 	}
 	if h.isEntityInScope(sess, org) {
 		t.Error("a policy that admits nothing admitted the registrant")
+	}
+}
+
+// websiteOf stores the organization's official website, as the Wikidata
+// collector does (Organization --website--> URL).
+func websiteOf(t *testing.T, sess *plugintest.Session, org *dbt.Entity, host string) {
+	t.Helper()
+	u := sess.Asset(t, &oamurl.URL{Raw: "https://" + host + "/", Scheme: "https", Host: host, Path: "/"})
+	sess.Edge(t, org, link("website"), u)
+}
+
+// An organization outside the scope whose official website is in scope (a
+// target whose registrant is hidden) anchors the domain expansion: its
+// related domains are weighed, while it stays outside the scope. One whose
+// website is elsewhere anchors nothing.
+func TestOrganizationAnchoredByItsWebsite(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		website string
+		want    bool
+	}{
+		{"website in scope", "www.acme.com", true},
+		{"website elsewhere", "www.acme.example", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sess, h := handlerSession(t)
+			sess.Scope().AddDomain("acme.com")
+			cr, org, _ := acmeContact(t, sess, "https://rdap.example/domain/acme.net")
+			registeredTo(t, sess, "acme.net", cr)
+			certificateOf(t, sess, org, "dd40", "www.acme.net")
+			websiteOf(t, sess, org, tc.website)
+
+			if err := (&horOrg{name: h.name, plugin: h}).check(&et.Event{Entity: org, Session: sess}); err != nil {
+				t.Fatal(err)
+			}
+			if got := inScope(sess, "acme.net"); got != tc.want {
+				t.Errorf("acme.net in scope = %v, want %v", got, tc.want)
+			}
+			if h.isEntityInScope(sess, org) {
+				t.Error("the anchoring organization joined the scope")
+			}
+			if got := h.websiteAnchor(sess, org) != ""; got != tc.want {
+				t.Errorf("anchored = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }

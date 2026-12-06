@@ -47,6 +47,9 @@ const (
 	// LookalikeOwnDNS: its name servers are on the subject's domains, as a
 	// defensive registration's often are.
 	LookalikeOwnDNS = "own_name_servers"
+	// LookalikeOwnMail: a domain of the subject's sends its DMARC reports to
+	// it, which only its own domains, or a provider it hires, receive.
+	LookalikeOwnMail = "own_mail_reports"
 	// LookalikeOther: nothing stored ties it to the subject.
 	LookalikeOther = "other"
 )
@@ -65,6 +68,9 @@ type Lookalike struct {
 	// whether that is more than a title.
 	Copies      []string `json:"copies,omitempty"`
 	LikelyClone bool     `json:"likely_clone,omitempty"`
+	// ReportsFrom is the subject's domain whose DMARC record sends its
+	// reports to the lookalike, when one does.
+	ReportsFrom string `json:"dmarc_reports_from,omitempty"`
 }
 
 // LookalikeReport is the result of the lookalike domains lens.
@@ -144,7 +150,7 @@ func FindLookalikes(ctx context.Context, g graph.Graph, schema graph.SchemaCatal
 		}
 	}
 
-	rank := map[string]int{LookalikeOther: 0, LookalikeOwnDNS: 1, LookalikeOwn: 2}
+	rank := map[string]int{LookalikeOther: 0, LookalikeOwnDNS: 1, LookalikeOwnMail: 1, LookalikeOwn: 2}
 	sort.SliceStable(out.Lookalikes, func(i, j int) bool {
 		a, b := out.Lookalikes[i], out.Lookalikes[j]
 		if rank[a.Owner] != rank[b.Owner] {
@@ -184,6 +190,11 @@ func (s *scope) lookalike(a graph.Asset, domain, imitates string) (Lookalike, er
 				return l, err
 			}
 		}
+		// a domain of the subject's sends its DMARC reports here
+		if !st.forward && st.edge.Label == "dmarc_reports_to" && l.ReportsFrom == "" &&
+			s.ownDomains[graph.RegisteredDomain(graph.FQDNName(st.other))] {
+			l.ReportsFrom = graph.FQDNName(st.other)
+		}
 		if !st.forward {
 			continue
 		}
@@ -209,6 +220,9 @@ func (s *scope) lookalike(a graph.Asset, domain, imitates string) (Lookalike, er
 	}
 	if ownDNS && l.Owner == LookalikeOther {
 		l.Owner = LookalikeOwnDNS
+	}
+	if l.ReportsFrom != "" && l.Owner == LookalikeOther {
+		l.Owner = LookalikeOwnMail
 	}
 
 	sort.Strings(l.Hosts)
@@ -250,8 +264,8 @@ func (r LookalikeReport) Text() string {
 	}
 
 	titles := map[string]string{LookalikeOther: "Not tied to it", LookalikeOwnDNS: "On its own name servers or registrant",
-		LookalikeOwn: "In its own footprint"}
-	for _, owner := range []string{LookalikeOther, LookalikeOwnDNS, LookalikeOwn} {
+		LookalikeOwnMail: "Receiving its DMARC reports (likely its own)", LookalikeOwn: "In its own footprint"}
+	for _, owner := range []string{LookalikeOther, LookalikeOwnDNS, LookalikeOwnMail, LookalikeOwn} {
 		var lines []string
 		for _, l := range r.Lookalikes {
 			if l.Owner != owner {
@@ -269,7 +283,12 @@ func (r LookalikeReport) Text() string {
 			if len(l.Hosts) > 0 {
 				notes = append(notes, "name servers "+strings.Join(l.Hosts, ", "))
 			}
-			if l.LikelyClone {
+			if l.ReportsFrom != "" {
+				notes = append(notes, "receives the DMARC reports of "+l.ReportsFrom)
+			}
+			// a lookalike something ties to the subject that shares its
+			// pages is its own copy, not an impersonation
+			if l.LikelyClone && l.Owner == LookalikeOther {
 				notes = append(notes, "LIKELY CLONE, its homepage shares "+strings.Join(l.Copies, ", "))
 			} else if len(l.Copies) > 0 {
 				notes = append(notes, "its homepage shares "+strings.Join(l.Copies, ", "))

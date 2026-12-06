@@ -56,12 +56,16 @@ func (h *horizPlugin) evidenceStored(sess et.Session, orgEnt *dbt.Entity) {
 		return
 	}
 	// as the organization's own handler: never from a privacy proxy, and
-	// only for an organization in scope
-	if h.isPrivacyProxyOrg(orgEnt) || !h.isEntityInScope(sess, orgEnt) {
+	// only for an organization in scope, or one whose official website is
+	if h.isPrivacyProxyOrg(orgEnt) {
+		return
+	}
+	e := &et.Event{Session: sess, Entity: orgEnt}
+	if !h.isEntityInScope(sess, orgEnt) {
+		h.expandFromWebsite(e, orgEnt)
 		return
 	}
 
-	e := &et.Event{Session: sess, Entity: orgEnt}
 	h.expandRelatedDomains(e, orgEnt)
 	h.expandRelatedInfrastructure(e, orgEnt)
 }

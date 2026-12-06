@@ -9,6 +9,7 @@ import (
 	"sort"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v5/internal/semantics/cloudranges"
 )
 
 // kin returns the organizations whose networks are the domain's although
@@ -155,10 +156,22 @@ func (s *familySearch) members(domain string, direct map[string][]string, dedica
 		}
 	}
 	for b := range dedicated {
+		provided := len(s.holders[b]) > 0
 		for _, id := range s.holders[b] {
+			// A cloud or CDN provider's network serves its customers: it
+			// ties the provider to the domain only when the provider has a
+			// tie of its own (it registers or certifies the domain, or is
+			// named like it), as for the provider's own domains.
+			if len(direct[id]) == 0 && s.cloudProvider(id) {
+				continue
+			}
+			provided = false
 			ties[id] = append(ties[id], fmt.Sprintf("holds %s, which serves %d of the sampled %s names", s.cidrs[b],
 				s.netNames[b], domain))
 			weight[id] += s.netNames[b]
+		}
+		if provided {
+			s.providedNetwork(b, dedicated)
 		}
 	}
 	if len(ties) == 0 {
@@ -245,5 +258,27 @@ func familyRank(r string) int {
 		return 2
 	default:
 		return 3
+	}
+}
+
+// cloudProvider reports whether an organization is a cloud or CDN provider
+// the cloud-ranges catalog names.
+func (s *familySearch) cloudProvider(id string) bool {
+	p := s.profiles[id]
+	if p == nil {
+		return false
+	}
+	_, ok := cloudranges.ProviderByName(graph.AssetLabel(p.asset))
+	return ok
+}
+
+// providedNetwork marks a network that only cloud or CDN providers hold as
+// not the family's, however many of its sampled names are the domain's.
+func (s *familySearch) providedNetwork(b string, dedicated map[string]bool) {
+	delete(dedicated, b)
+	for i, n := range s.report.Networks {
+		if n.CIDR == s.cidrs[b] && n.Names == s.netNames[b] {
+			s.report.Networks[i].Dedicated = false
+		}
 	}
 }

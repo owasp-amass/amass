@@ -103,6 +103,28 @@ Why each one had nothing to store:
   about and resolve to the same tenant (`shared-identity-tenant`). The
   `federated_with` relation stays in the model for what older runs stored.
 
+### A target whose registrant is hidden
+
+A target registered behind a privacy service names no organization in its
+registration, so nothing in scope is an organization and the expansion
+never starts: a run of owasp.org (12-06) weighed no candidate, though
+owasp.org's DMARC record sends its reports to another domain. The Wikidata
+collector still finds the entity whose official website the target is and
+stores it as an organization with that website (`StoreDomainIdentity`,
+Organization --website--> URL --domain--> FQDN).
+
+Horizontals now takes such an organization as the expansion's anchor
+(`websiteAnchor` and `expandFromWebsite`, in
+`engine/plugins/horizontals/anchor.go`): when an organization outside the scope has an official website whose host
+is in scope, its organization handler and the collectors' triggers
+(`evidenceStored`) run the domain pass for it, and the run logs
+`organization anchored by its official website` (`org`, `website`) once a
+session. The organization does not join the scope, and its netblocks and
+autonomous systems are not weighed. Each candidate still needs its own
+evidence, measured against the domains in scope
+(`FindRelatedDomainsAnchored`), and the admission rule decides as for any
+other organization. A privacy service is never an anchor.
+
 ## When the scored expansion runs
 
 The expansion is called from the handlers that see something naming an
@@ -430,6 +452,14 @@ however strong the catalog rates them, do not show ownership.
 - The same label under another suffix is not a typo, and a signal
   asserted by the organization, an authority, a public source or both
   sides clears the candidate.
+- A lookalike that copies the organization's site is reported as a
+  likely clone only when nothing ties it to the organization. One that a
+  domain in scope sends its DMARC reports to (`dmarc_reports_to`) is
+  likely the organization's own: the run logs `lookalike domain shares the
+  organization's site and receives its DMARC reports`
+  (`dmarc_reports_from`; `reportsFromScope`,
+  `engine/plugins/lookalike/pages.go`), and the lookalikes lens lists it
+  under `own_mail_reports`, not as a clone.
 - One of the organization's own domains is not a candidate. In a
   session those are the domains in scope, so a typo whose registration
   names the organization is held back like any other: the registration
