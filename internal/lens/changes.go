@@ -47,6 +47,10 @@ type ChangesReport struct {
 	// subject was: removed, moved, or no longer found.
 	QuietAssets    []ChangeGroup `json:"quiet_assets"`
 	QuietRelations []ChangeGroup `json:"quiet_relations"`
+	// Answers are the subject's crawled pages whose answer changed since
+	// then (changes_answers.go); AnswersCut reports more than were listed.
+	Answers    []AnswerChange `json:"answers,omitempty"`
+	AnswersCut bool           `json:"answers_cut,omitempty"`
 	// Run is the latest finished collection run since then that covered the
 	// subject, when one is recorded: quiet then means that run did not see
 	// it.
@@ -196,6 +200,7 @@ func FindChanges(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog,
 		}
 	}
 
+	out.Answers, out.AnswersCut = answerChanges(ctx, g, owned, order, since)
 	out.NewAssets, out.QuietAssets = c.list("new_assets"), c.list("quiet_assets")
 	out.NewRelations, out.QuietRelations = c.list("new_relations"), c.list("quiet_relations")
 	out.Reads = report.Reads
@@ -290,6 +295,41 @@ func runCovers(t graph.RunTarget, a graph.Asset) bool {
 }
 
 // FormatChangesReport renders the changes lens for a terminal.
+// writeAnswerChanges writes the crawled pages whose answer changed.
+func writeAnswerChanges(b *strings.Builder, changes []AnswerChange, cut bool) {
+	if len(changes) == 0 {
+		return
+	}
+	b.WriteString("\nCrawled pages whose answer changed (newest first):\n")
+	for _, c := range changes {
+		var parts []string
+		if c.Status != "" {
+			parts = append(parts, "status "+c.Status)
+		}
+		if len(c.Lost) > 0 {
+			parts = append(parts, "lost "+strings.Join(c.Lost, ", "))
+		}
+		if len(c.Gained) > 0 {
+			parts = append(parts, "gained "+strings.Join(c.Gained, ", "))
+		}
+		if c.SoftwareBefore != nil || c.SoftwareAfter != nil {
+			parts = append(parts, "software "+listOrNone(c.SoftwareBefore)+" -> "+listOrNone(c.SoftwareAfter))
+		}
+		fmt.Fprintf(b, "  %s %s: %s\n", c.At.Format("2006-01-02"), c.URL, strings.Join(parts, "; "))
+	}
+	if cut {
+		fmt.Fprintf(b, "  (only the newest %d listed)\n", len(changes))
+	}
+}
+
+// listOrNone joins a list, or says none.
+func listOrNone(list []string) string {
+	if len(list) == 0 {
+		return "none named"
+	}
+	return strings.Join(list, ", ")
+}
+
 func FormatChangesReport(r ChangesReport) string {
 	var b strings.Builder
 	scope := graph.AssetLabel(r.Root)
@@ -327,7 +367,8 @@ func FormatChangesReport(r ChangesReport) string {
 		fmt.Fprintf(&b, "\nNo enumeration has seen it since %s, so nothing can be said to have gone quiet.\n",
 			r.Since.Format("2006-01-02"))
 	}
-	if len(r.NewAssets)+len(r.NewRelations)+len(r.QuietAssets)+len(r.QuietRelations) == 0 {
+	writeAnswerChanges(&b, r.Answers, r.AnswersCut)
+	if len(r.NewAssets)+len(r.NewRelations)+len(r.QuietAssets)+len(r.QuietRelations)+len(r.Answers) == 0 {
 		b.WriteString("Nothing changed in the stored records.\n")
 	}
 

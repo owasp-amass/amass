@@ -146,12 +146,18 @@ func (r DanglingReport) Partial() (bool, string) { return r.Truncated, r.Reason 
 // Text implements Report.
 func (r ChangesReport) Text() string { return FormatChangesReport(r) }
 
-// Facts implements Report: examples of what is new and what went quiet.
+// Facts implements Report: examples of what is new and what went quiet, and
+// each crawled page whose answer lost hardening.
 func (r ChangesReport) Facts() []string {
 	var out []string
 	for _, groups := range [][]ChangeGroup{r.NewAssets, r.NewRelations, r.QuietAssets, r.QuietRelations} {
 		for _, g := range groups {
 			out = append(out, g.Examples...)
+		}
+	}
+	for _, c := range r.Answers {
+		if len(c.Lost) > 0 {
+			out = append(out, "answer_lost_hardening "+c.URL+" "+strings.Join(c.Lost, ","))
 		}
 	}
 

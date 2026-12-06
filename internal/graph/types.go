@@ -77,6 +77,9 @@ type Evidence struct {
 	Kind      string    `json:"kind"`
 	Property  any       `json:"property,omitempty"`
 	LastSeen  time.Time `json:"last_seen"`
+	// CreatedAt is when the evidence was first stored: a property whose value
+	// changed is a new piece of evidence, so it dates the change.
+	CreatedAt time.Time `json:"created_at,omitzero"`
 }
 
 // Graph is the only data interface available to an agent. No mutations or raw SQL.

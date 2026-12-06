@@ -528,6 +528,18 @@ Runs that stopped early are not used. Amass records each enumeration as a
 run (its scope, mode and session), and any other tool can record its own
 through asset-db's `RunRecorder`.
 
+It also compares the answers of the subject's crawled pages (at most 100 for
+each host): the crawler keeps a page's answer as one record while it stays
+the same and adds one when its status or headers change, so each answer
+first stored since the time is compared with the one before it. A page is
+listed, newest first, with the status change, the hardening the headers lens
+checks that it lost or gained (HSTS, CSP, clickjacking and MIME-sniffing
+protection, cookie flags; compared only between two pages or two
+redirects), and the software its headers name before and after, at most 100
+pages (`internal/lens/changes_answers.go`). The time is when the new answer
+was first stored (`created_at` on the evidence, which `get_evidence` shows
+too). A page that lost hardening is a fact (`answer_lost_hardening`).
+
 ## Certificates
 
 ```bash

@@ -229,7 +229,7 @@ func (a Adapter) Evidence(ctx context.Context, id string, limit int) ([]graph.Ev
 
 			out = append(out, graph.Evidence{ID: tag.ID, SubjectID: id, SourceID: source(tag.Property),
 				Kind: string(tag.Property.PropertyType()), Property: a.visible(tag.ID, tag.Property),
-				LastSeen: tag.LastSeen})
+				LastSeen: tag.LastSeen, CreatedAt: tag.CreatedAt})
 		}
 
 		return out, nil
@@ -258,7 +258,8 @@ func (a Adapter) Evidence(ctx context.Context, id string, limit int) ([]graph.Ev
 		}
 
 		out = append(out, graph.Evidence{ID: tag.ID, SubjectID: id, SourceID: source(tag.Property),
-			Kind: string(tag.Property.PropertyType()), Property: tag.Property, LastSeen: tag.LastSeen})
+			Kind: string(tag.Property.PropertyType()), Property: tag.Property, LastSeen: tag.LastSeen,
+			CreatedAt: tag.CreatedAt})
 	}
 
 	return out, nil
@@ -338,7 +339,8 @@ func (a Adapter) EdgeEvidence(ctx context.Context, id string, limit int) ([]grap
 		}
 
 		out = append(out, graph.Evidence{ID: tag.ID, SubjectID: id, SourceID: source(tag.Property),
-			Kind: string(tag.Property.PropertyType()), Property: tag.Property, LastSeen: tag.LastSeen})
+			Kind: string(tag.Property.PropertyType()), Property: tag.Property, LastSeen: tag.LastSeen,
+			CreatedAt: tag.CreatedAt})
 	}
 
 	return out, nil

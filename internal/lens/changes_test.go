@@ -191,3 +191,56 @@ func TestFindChangesComparesWithTheLatestRun(t *testing.T) {
 		t.Error("a run of owasp.org should not cover notowasp.org")
 	}
 }
+
+// A crawled page whose answer changed since the lens's time is reported by
+// what changed (hardening lost, software); one whose answer changed before
+// it is not.
+func TestFindChangesAnswers(t *testing.T) {
+	g := changesFixture()
+	page := func(id, raw, host string) {
+		g.Assets[id] = graph.Asset{ID: id, Type: "URL", Key: raw, Content: map[string]any{"url": raw},
+			CreatedAt: day(time.January, 5), LastSeen: day(time.November, 10)}
+		g.Links = append(g.Links, graph.Relation{ID: "domain-" + id, FromID: id, ToID: host, Label: "domain",
+			Type: "SimpleRelation", CreatedAt: day(time.January, 5), LastSeen: day(time.November, 10)})
+	}
+	answer := func(status int, headers map[string][]string, first, last time.Time) graph.Evidence {
+		return graph.Evidence{Kind: httpResponseKind, CreatedAt: first, LastSeen: last,
+			Property: map[string]any{"property_name": "http_response", "status": status, "headers": headers}}
+	}
+	hardened := map[string][]string{"Strict-Transport-Security": {"max-age=31536000"},
+		"Content-Security-Policy": {"default-src 'self'"}, "X-Content-Type-Options": {"nosniff"},
+		"X-Frame-Options": {"DENY"}, "Server": {"nginx/1.18.0"}}
+	dropped := map[string][]string{"Strict-Transport-Security": {"max-age=31536000"},
+		"X-Content-Type-Options": {"nosniff"}, "X-Frame-Options": {"DENY"}, "Server": {"nginx/1.24.0"}}
+	page("url-home", "https://www.owasp.org/", "www.owasp.org")
+	page("url-old", "https://www.owasp.org/old", "www.owasp.org")
+	g.EvidenceByID = map[string][]graph.Evidence{
+		"url-home": {answer(200, dropped, day(time.November, 6), day(time.November, 10)),
+			answer(200, hardened, day(time.January, 5), day(time.October, 1))},
+		"url-old": {answer(200, hardened, day(time.January, 5), day(time.March, 1)),
+			answer(404, nil, day(time.March, 2), day(time.November, 10))},
+	}
+
+	r, err := FindChanges(context.Background(), g, graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog},
+		g.Assets["owasp.org"], day(time.November, 1), LensLimits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Answers) != 1 {
+		t.Fatalf("answers %+v", r.Answers)
+	}
+	c := r.Answers[0]
+	if c.URL != "https://www.owasp.org/" || !c.At.Equal(day(time.November, 6)) || c.Status != "" ||
+		len(c.Lost) != 1 || c.Lost[0] != "Content-Security-Policy" || len(c.Gained) != 0 ||
+		len(c.SoftwareBefore) == 0 || len(c.SoftwareAfter) == 0 {
+		t.Errorf("change %+v", c)
+	}
+	text := r.Text()
+	if !strings.Contains(text, "2026-11-06 https://www.owasp.org/: lost Content-Security-Policy; software ") {
+		t.Errorf("report:\n%s", text)
+	}
+	if !strings.Contains(strings.Join(r.Facts(), "\n"), "answer_lost_hardening https://www.owasp.org/ "+
+		"Content-Security-Policy") {
+		t.Errorf("facts %v", r.Facts())
+	}
+}
