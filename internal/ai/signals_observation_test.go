@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/owasp-amass/amass/v5/internal/fingerprint"
 	"github.com/owasp-amass/amass/v5/internal/graph"
@@ -144,5 +145,49 @@ func TestOnePageIsOneObservation(t *testing.T) {
 		"shared-page-title")
 	if def, _ := lens.LookupOwnershipSignal("shared-analytics-id"); c.Score != def.Weight {
 		t.Errorf("score %v, want %v: the page counts as its analytics ID", c.Score, def.Weight)
+	}
+}
+
+// hamco.org's NS record names OWASP's name server: the strong self-hosted
+// DNS signal, while the record is seen with the name. When the name was
+// seen again long after the record was last seen, the signal is stale and
+// no longer the strong one.
+func TestStaleNameServerRecordIsNotStrong(t *testing.T) {
+	seen := func(day int) time.Time {
+		return time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC).AddDate(0, 0, day)
+	}
+	report := func(recordDay int) *lens.GapCandidate {
+		t.Helper()
+
+		g := signalsFixture()
+		a := g.Assets["hamco.org"]
+		a.LastSeen = seen(100)
+		g.Assets["hamco.org"] = a
+		for i, l := range g.Links {
+			if l.FromID == "hamco.org" && l.Label == "dns_record" {
+				g.Links[i].LastSeen = seen(recordDay)
+			}
+		}
+
+		c := candidateByID(signalsReport(t, g), "hamco.org")
+		if c == nil || !slices.Equal(signalIDs(c), []string{"self-hosted-dns"}) {
+			t.Fatalf("hamco.org = %+v", c)
+		}
+		return c
+	}
+
+	fresh := report(95)
+	if slices.ContainsFunc(fresh.Signals, func(s lens.GapSignal) bool { return s.Stale }) || fresh.Decision != lens.GapReview {
+		t.Errorf("a record seen 5 days before the name: %s, %+v; want the strong signal", fresh.Decision, fresh.Signals)
+	}
+
+	stale := report(0)
+	if !slices.ContainsFunc(stale.Signals, func(s lens.GapSignal) bool {
+		return s.Stale && strings.Contains(s.Via, " NS ")
+	}) {
+		t.Errorf("a record not seen for 100 days is not marked stale: %+v", stale.Signals)
+	}
+	if rank := map[string]int{lens.GapWeak: 0, lens.GapReview: 1, lens.GapPropose: 2}; rank[stale.Decision] > rank[fresh.Decision] {
+		t.Errorf("stale evidence decided %s, fresh evidence %s", stale.Decision, fresh.Decision)
 	}
 }

@@ -183,6 +183,11 @@ func (c *cachedGraph) ResolveOrganizations(ctx context.Context, q OrganizationQu
 // ContributionsStrong passes on the inner graph's contribution policy.
 func (c *cachedGraph) ContributionsStrong() bool { return ContributionsStrong(c.inner) }
 
+// StaleAfter passes on the inner graph's evidence age policy.
+func (c *cachedGraph) StaleAfter(signal string, catalogDays int) (time.Duration, bool) {
+	return StaleAfter(c.inner, signal, catalogDays)
+}
+
 // HubRule passes on the inner graph's hub rules, which keep their own
 // cache.
 func (c *cachedGraph) HubRule(ctx context.Context, src HubSource, fallback int) HubRule {

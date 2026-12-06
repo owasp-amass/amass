@@ -93,6 +93,19 @@ before.
 | `web-page` | `shared-analytics-id`, `shared-favicon`, `shared-page-content`, `shared-page-title` |
 | `name-server-set` | `shared-nameserver-set`, `dns-provider-delegation-set` |
 
+A strong signal whose evidence is stale counts as supporting
+(`GapSignal.Stale`, set by `stalenessJudge.mark` beside `Contributed`;
+`GapSignal.Lowered` is either). A relationship in the signal's witness
+chain is stale when its source asset was last seen more than the signal's
+window after the relationship was (`stale_after_days` on the signal's use
+in the catalog: 60 for DNS and web evidence, 180 for registries and public
+sources, none for certificates, documents, name comparisons and negative
+signals). A relationship that a decision keeps, one of whose sources
+starts with `amass-ai`, is never stale: an ownership that attribution or a
+person recorded is not seen again by any collector. Details and the
+configuration (`options.evidence_age`) are in HORIZONTAL_DISCOVERY.md
+("Evidence that goes stale").
+
 A signal without a name is its own observation. The catalog is checked
 when it loads (`validObservations`): a name is carried by at least two
 signals of a use, is no signal's ID, and is never on a negative signal.

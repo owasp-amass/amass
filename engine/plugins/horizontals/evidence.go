@@ -30,7 +30,7 @@ func domainEvidence(d lens.HorizontalDomain) []et.AdmissionEvidence {
 			switch {
 			case s.Strength == lens.StrengthNegative:
 				e.Strength = et.StrengthNegative
-			case s.Strength == lens.StrengthStrong && !slices.Contains(d.ContributedSignals, id):
+			case s.Strength == lens.StrengthStrong && !slices.Contains(d.Lowered(), id):
 				e.Strength = et.StrengthStrong
 			}
 		}

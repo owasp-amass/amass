@@ -75,6 +75,10 @@ type HorizontalDomain struct {
 	// on what assistants contributed; they score as supporting
 	// (contributionJudge).
 	ContributedSignals []string `json:"contributed_signals,omitempty"`
+	// StaleSignals are the strong signals among SignalIDs whose evidence is
+	// stale: a record it rests on was not seen again when its asset was.
+	// They score as supporting too (stalenessJudge).
+	StaleSignals []string `json:"stale_signals,omitempty"`
 	// Admission is what the admission rule makes of the signals
 	// (HorizontalAdmission): "alone" or "together" when they are enough to
 	// add the domain without a person, "review" when they wait for one.
@@ -189,6 +193,7 @@ func findRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 
 	acc := map[string]*HorizontalDomain{}
 	witnesses := signalWitnesses{}
+	chains := signalChains{}
 	add := func(apex, signalID, signal string, witness ...graph.WitnessEdge) {
 		apex = strings.ToLower(strings.TrimSpace(apex))
 		// a name no registry holds (host.local, a bare internal label, a
@@ -209,6 +214,7 @@ func findRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 		}
 		d.Witness = append(d.Witness, witness...)
 		witnesses.add(apex, signalID, witness)
+		chains.add(apex, signalID, witness)
 	}
 
 	// ContactRecord --organization--> Organization: the contacts naming this org.
@@ -451,18 +457,36 @@ func findRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 
 	report.Domains = make([]HorizontalDomain, 0, len(acc))
 	judge := newContributionJudge(ctx, g)
+	ages := newStalenessJudge(ctx, g)
 	for _, d := range acc {
 		d.ContributedSignals = witnesses.contributed(judge, d.Domain, d.SignalIDs, LookupHorizontalSignal)
+		d.StaleSignals = chains.stale(ages, d.Domain, d.SignalIDs, LookupHorizontalSignal)
 		// One confidence definition: the noisy-OR of the matched signals'
 		// catalog weights, so corroborating signals rank a domain higher.
-		d.Confidence, _ = HorizontalScore(d.SignalIDs, d.ContributedSignals)
-		v := HorizontalAdmission(d.SignalIDs, d.ContributedSignals)
+		d.Confidence, _ = HorizontalScore(d.SignalIDs, d.Lowered())
+		v := HorizontalAdmission(d.SignalIDs, d.Lowered())
 		d.Admission, d.AdmissionReason = v.How, v.Reason
 		report.Domains = append(report.Domains, *d)
 	}
 	sort.Slice(report.Domains, func(i, j int) bool { return report.Domains[i].Domain < report.Domains[j].Domain })
 	report.HubSkips = skips.sorted()
 	return report, nil
+}
+
+// Lowered are the domain's strong signals that count as supporting: those
+// that rest on contributions and those whose evidence is stale.
+func (d HorizontalDomain) Lowered() []string {
+	if len(d.StaleSignals) == 0 {
+		return d.ContributedSignals
+	}
+
+	out := slices.Clone(d.ContributedSignals)
+	for _, id := range d.StaleSignals {
+		if !slices.Contains(out, id) {
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 // HorizontalExpansion partitions a related-domains report into the candidates
@@ -476,7 +500,7 @@ func findRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 // model adjudicate the needs-review set.
 func HorizontalExpansion(r RelatedDomainsReport) (expand, needsReview []HorizontalDomain) {
 	for _, d := range r.Domains {
-		if HorizontalAdmission(d.SignalIDs, d.ContributedSignals).Admits {
+		if HorizontalAdmission(d.SignalIDs, d.Lowered()).Admits {
 			expand = append(expand, d)
 		} else {
 			needsReview = append(needsReview, d)
@@ -535,6 +559,9 @@ func FormatRelatedDomainsReport(r RelatedDomainsReport) string {
 		fmt.Fprintf(&b, "  %s (confidence %d): %s\n", d.Domain, d.Confidence, strings.Join(d.Signals, ", "))
 		if text := admissionText(d); text != "" {
 			fmt.Fprintf(&b, "    %s\n", text)
+		}
+		if len(d.StaleSignals) > 0 {
+			fmt.Fprintf(&b, "    stale evidence, counted as supporting: %s\n", strings.Join(d.StaleSignals, ", "))
 		}
 	}
 	if len(r.LeftOut) > 0 {

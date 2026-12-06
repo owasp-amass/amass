@@ -12,6 +12,7 @@ Horizontal correlation associates more registered (apex) domains with a target o
 - A candidate is added without a person only when who is speaking allows it ([Who asserts the evidence](#who-asserts-the-evidence)). A strong signal asserted by an `authority`, or `mutual`, is enough alone. Any other strong signal needs a second party: one more signal, strong or supporting, asserted by someone else. One party's word, however many signals carry it, waits for review, and a model's opinion of it is kept as advice. A strong signal that rests on what an assistant contributed counts as supporting.
 - A **negative** signal counts against a candidate: it lowers the confidence by its weight, and a candidate that has one is never added by a rule or a model. It waits for a person.
 - Signals that read the same record share an **observation**, named with each of them below, and are one voice in the confidence, at the largest of their weights: a mail exchanger inside the organization's domain and a second, shared one are one set of MX records, not two findings.
+- Evidence **goes stale** when a record it rests on was not seen again although the asset it belongs to was, for longer than the signal allows (shown with each signal that ages). A strong signal whose evidence is stale counts as supporting, as one that rests on a contribution does: it is still a voice, and never the strong one.
 
 | Signal | Strength | Kind | Weight | Asserted by |
 | --- | --- | --- | --- | --- |
@@ -78,6 +79,8 @@ Each signal records who is speaking when its evidence is found. An asset can say
 
 **Asserted by:** `subject`. The bug-bounty program tied to the organization lists it in scope.
 
+**Goes stale:** when a record it rests on was not seen again within 180 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - Only programs tied to the organization count.
@@ -103,6 +106,8 @@ The same evidence is also ownership evidence: see [Listed in the organization's 
 **Asserted by:** `candidate`. The other domain's SPF record names the organization's domain.
 
 **Observation:** `spf-record`, the record [Sends all its mail through the organization](#spf-authorizes-exclusive) also reads. Of these, the strongest one found for a candidate counts.
+
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 
 **Guards:**
 
@@ -133,6 +138,8 @@ The same evidence is also ownership evidence: see [Email authentication delegate
 
 **Observation:** `name-server-records`, the record [Shared name server](#shared-name-server), [Name server run by the organization](#name-server-own-domain) also reads. Of these, the strongest one found for a candidate counts.
 
+**Goes stale:** when a record it rests on was not seen again within 180 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - The whole set must match: every name server, at least four, all from the one unique_set provider.
@@ -157,6 +164,8 @@ The same evidence is also ownership evidence: see [Same DNS provider delegation 
 **Asserted by:** `candidate`. The other domain's pages carry the identifier, which anyone can copy from the organization's pages.
 
 **Observation:** `web-page`, the record [Shared favicon](#shared-favicon), [Shared page content](#shared-page-content) also reads. Of these, the strongest one found for a candidate counts.
+
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 
 **Guards:**
 
@@ -186,6 +195,8 @@ The same evidence is also ownership evidence: see [Shared analytics or tag ident
 
 **Observation:** `web-page`, the record [Shared analytics or tag identifier](#shared-analytics-id), [Shared page content](#shared-page-content) also reads. Of these, the strongest one found for a candidate counts.
 
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - A default or framework favicon hash is skipped (fingerprint_defaults.json).
@@ -214,6 +225,8 @@ The same evidence is also ownership evidence: see [Shared favicon](SIGNALS.md#sh
 
 **Observation:** `web-page`, the record [Shared analytics or tag identifier](#shared-analytics-id), [Shared favicon](#shared-favicon) also reads. Of these, the strongest one found for a candidate counts.
 
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - A default, parked or placeholder page hash is skipped (fingerprint_defaults.json), and only normalized bodies above a minimum size are hashed at collection.
@@ -239,6 +252,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 **Why it counts:** The registrant organization on a domain record is the party that registered the domain, recorded by the registry. When two domains name the same organization as registrant, the same party registered both, which is direct evidence they belong to the same footprint.
 
 **Asserted by:** `candidate`. The other domain's registration names the organization, and a registrant types that in.
+
+**Goes stale:** when a record it rests on was not seen again within 180 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 
 **Guards:**
 
@@ -287,6 +302,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Observation:** `name-server-records`, the record [Same DNS provider delegation set](#dns-provider-delegation-set), [Name server run by the organization](#name-server-own-domain) also reads. Of these, the strongest one found for a candidate counts.
 
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - A name server inside the organization's own domains gives the strong name-server-own-domain signal instead.
@@ -310,6 +327,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 **Why it counts:** Sites usually let their own sister sites (an application portal, a student system, a regional site) call their APIs or frame their pages, and they name them one by one. It is supporting rather than strong because partners and vendors are allowed the same way.
 
 **Asserted by:** `subject`. The organization's own web service names the other origin in its response headers.
+
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 
 **Guards:**
 
@@ -335,6 +354,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 **Asserted by:** `candidate`. The other domain's own association file declares the organization's app.
 
 **Observation:** `app-association-file`, the record [Declares the same app from another namespace](#shared-vendor-app), [Declares an app from the same developer account](#shared-app-publisher) also reads. Of these, the strongest one found for a candidate counts.
+
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 
 **Guards:**
 
@@ -363,6 +384,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Observation:** `app-association-file`, the record [Declares the same app from the organization's namespace](#shared-app-association), [Declares an app from the same developer account](#shared-app-publisher) also reads. Of these, the strongest one found for a candidate counts.
 
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - Only the files of the organization's own hosts are read, and only from their default HTTPS origin.
@@ -390,6 +413,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Observation:** `app-association-file`, the record [Declares the same app from the organization's namespace](#shared-app-association), [Declares the same app from another namespace](#shared-vendor-app) also reads. Of these, the strongest one found for a candidate counts.
 
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - Only the files of the organization's own hosts are read, and only from their default HTTPS origin.
@@ -413,6 +438,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 **Why it counts:** A site grants this permission only to sites that sign in with the same accounts, which in practice means the sites its owner runs under other domain names (a country domain, a renamed brand, a separate sign-in domain). Sharing a user's passwords with a site run by someone else would hand that party the user's credentials.
 
 **Asserted by:** `subject`. The asset-links file on the organization's own host names the other site.
+
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 
 **Guards:**
 
@@ -438,6 +465,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Observation:** `ads-txt-file`, the record [Names the organization as its owner in ads.txt](#ads-owned-by) also reads. Of these, the strongest one found for a candidate counts.
 
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - Only DIRECT lines count; RESELLER lines name the companies that sell on the publisher's behalf.
@@ -462,6 +491,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Asserted by:** `authority`. The ad system's own sellers.json names the business behind the account.
 
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - Accounts the ad system lists as INTERMEDIARY or keeps confidential are skipped.
@@ -483,6 +514,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 **Why it counts:** Only a site's operator can publish its ads.txt, and OWNERDOMAIN is where the operator names the business domain of the company that owns the site, for ad buyers to check the seller's identity. It is supporting because the owner can be a parent or holding company that is a separate organization, and a copied file can keep another owner's value.
 
 **Asserted by:** `subject`. The organization's own ads.txt names the domain.
+
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 
 **Guards:**
 
@@ -507,6 +540,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Observation:** `ads-txt-file`, the record [Shared DIRECT ad seller account](#shared-ads-seller) also reads. Of these, the strongest one found for a candidate counts.
 
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - Only files Amass has read are seen, so the signal confirms domains found by other evidence more often than it discovers new ones.
@@ -527,6 +562,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 **Why it counts:** Maven Central lets a publisher use a groupId only after proving, with a DNS TXT record, that it controls the domain the groupId names. A package in that group names its publisher's organization in its POM, so the site it names there is the organization's own declaration of its site.
 
 **Asserted by:** `subject`. A package in the organization's verified group names the site.
+
+**Goes stale:** when a record it rests on was not seen again within 180 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 
 **Guards:**
 
@@ -549,6 +586,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 **Why it counts:** A package's homepage and project pages are usually its publisher's sites. It is supporting because a package can point to a community site, a hosted documentation service or a partner's product page.
 
 **Asserted by:** `subject`. The organization's own package names the site.
+
+**Goes stale:** when a record it rests on was not seen again within 180 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 
 **Guards:**
 
@@ -574,6 +613,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Observation:** `soa-record`, the record [Shared SOA administrator mailbox](#shared-soa-mailbox) also reads. Of these, the strongest one found for a candidate counts.
 
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - The mailbox must be at one of the organization's own registered domains or a name below one.
@@ -597,6 +638,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 **Asserted by:** `candidate`. The other domain's zone names the administrator mailbox one of the organization's zones names.
 
 **Observation:** `soa-record`, the record [SOA administrator mailbox at the organization's domain](#soa-mailbox-own-domain) also reads. Of these, the strongest one found for a candidate counts.
+
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 
 **Guards:**
 
@@ -623,6 +666,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Observation:** `name-server-records`, the record [Same DNS provider delegation set](#dns-provider-delegation-set), [Shared name server](#shared-name-server) also reads. Of these, the strongest one found for a candidate counts.
 
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - The name server must be one of the organization's own registered domains or a name below one.
@@ -647,6 +692,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Observation:** `mx-records`, the record [Shared mail exchanger](#shared-mx) also reads. Of these, the strongest one found for a candidate counts.
 
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - The mail exchanger must be one of the organization's own registered domains or a name below one.
@@ -670,6 +717,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Observation:** `spf-record`, the record [Email authentication delegated to the organization](#spf-authorizes) also reads. Of these, the strongest one found for a candidate counts.
 
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - Every name and address range the domain's SPF record authorizes must be inside the organization's domains.
@@ -692,6 +741,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 **Asserted by:** `candidate`. The other domain's MX records name the mail hosts the organization uses.
 
 **Observation:** `mx-records`, the record [Mail exchanger run by the organization](#mx-own-domain) also reads. Of these, the strongest one found for a candidate counts.
+
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 
 **Guards:**
 
@@ -717,6 +768,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Asserted by:** `candidate`. The other domain's DMARC record names a mailbox at the organization's domain; whether the destination accepts its reports is not checked.
 
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - A reporting domain referenced by more distinct apex domains than the lens cap is a shared DMARC processor (dmarcian, Valimail and the like), not common ownership, and is skipped, not scored.
@@ -741,6 +794,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Asserted by:** `public`. The website is named by a public knowledge base that anyone can edit.
 
+**Goes stale:** when a record it rests on was not seen again within 180 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - Only a website edge on the subject organization itself is used.
@@ -761,6 +816,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 **Why it counts:** An identity tenant is one organization's user directory. Adding a domain to an Entra tenant requires proving control of it with a DNS record, and an Okta organization is a single customer account, so two domains on one tenant are almost always run by the same organization.
 
 **Asserted by:** `authority`. The identity provider had control of the domain proved before it joined the tenant.
+
+**Goes stale:** when a record it rests on was not seen again within 180 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 
 **Guards:**
 
@@ -785,6 +842,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Asserted by:** `candidate`. The other domain's federation metadata lists the certificate; no signature made with it is checked.
 
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - Only federation servers inside the organization's own domains are compared; a hosted identity provider's tenant hosts are never asked for signing certificates.
@@ -807,6 +866,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 **Why it counts:** The holder of a netblock controls its reverse DNS zone, so a PTR record there is the organization's own statement of what one of its addresses is called. An organization that renamed itself, or runs a second name, keeps hosts of both names in one network. It is supporting rather than strong because the statement is the organization's alone: nobody who controls the named domain has confirmed it.
 
 **Asserted by:** `subject`. The reverse zone of the organization's own netblock names the host.
+
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 
 **Guards:**
 
@@ -833,6 +894,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Asserted by:** `mutual`. The reverse zone of the organization's netblock names the host, and the domain's own zone points the host back at the same address.
 
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - Only netblocks whose registration names the organization as registrant are read; netblocks it announces, or that a routing registry lists, are not.
@@ -858,6 +921,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Asserted by:** `mutual`. The domain's delegation names the organization's name server, and that server itself answers for the domain's zone with authority.
 
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - Never proposes a domain: it is added only to a domain another signal found, while it is examined.
@@ -881,6 +946,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Asserted by:** `mutual`. The domain's DMARC record names the organization's domain, and the organization's own zone publishes the record that accepts that domain's reports.
 
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - Never proposes a domain: it is added only to a domain another signal found, while it is examined or when its DMARC record is read.
@@ -903,6 +970,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 **Why it counts:** An organization runs its own sites from its own address space, so a candidate that resolves there is more likely the organization's than one that does not. It only corroborates: whoever controls the candidate's zone says so alone, a name can be pointed at any address, and hosting is not ownership.
 
 **Asserted by:** `candidate`. The candidate's own zone points the name into the organization's network, and a name can be pointed anywhere.
+
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 
 **Guards:**
 
@@ -954,6 +1023,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Asserted by:** `subject`. The organization's own zone names the server.
 
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - A managed-DNS provider's server is skipped.
@@ -978,6 +1049,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Asserted by:** `subject`. The verified profile linked to the organization links to the site.
 
+**Goes stale:** when a record it rests on was not seen again within 180 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - Only profiles linked to the organization count, so a lead someone else may hold never does.
@@ -1000,6 +1073,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 **Why it counts:** An organization's code-host profile and its repositories' homepages usually point at its own sites. It is supporting because a repository can point to a community site, a hosted documentation service or a partner's product page.
 
 **Asserted by:** `subject`. The code-host account tied to the organization names the site.
+
+**Goes stale:** when a record it rests on was not seen again within 180 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 
 **Guards:**
 

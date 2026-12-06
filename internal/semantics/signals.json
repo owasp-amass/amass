@@ -1,6 +1,6 @@
 {
   "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
-  "_about": "The signal catalog: each kind of evidence that ties an asset to an organization, defined once, with what it means for each question it answers. owned-asset: does the organization own this asset? The ownership-gap lens and automatic attribution use it; strength decides the rules (two strong signals, or one strong signal and another signal, propose an attachable candidate; one strong signal or two signals of any strength need review; a tiebreaker never counts as that other signal; a negative signal lowers the score and prevents an automatic write), weight ranks candidates, and a trained ownership model replaces both with weights learned from review decisions. related-domain: is this other registered (apex) domain the organization's, so the enumeration's scope can be made more complete? Each signal's weight times 100 is the confidence the related-domains lens records for a domain it supports, and a domain found by several keeps the strongest; a WHOIS privacy proxy or placeholder organization, and a certificate or name server shared by more apex domains than the lens's cap, are excluded rather than scored; a name match alone is never sufficient. The runtime scope expansion and the classifier read the same entries. In the ownership-gap lens a hub limit counts only the holders outside the organization's footprint, so its own copies of a value (its URLs, mailboxes, services and certificates) never make the value a hub. A signal's uses hold everything that differs by question: its kind, strength, weight, matcher, what it finds, why it counts, its guards, when it can mislead, and who is speaking when its evidence is found (asserted_by: candidate, the asset being judged in its own records; subject, the organization in its own; authority, a third party that checks before it records; public, a third party anyone can write to; mutual, both sides confirming each other), with the reason in asserted_reason. asserted_by is recorded and shown with a signal and does not change what it decides. observation, when a use has one, names the record the evidence is read from, for signals that read the same record as another (one certificate key, one registration contact, one page, one set of MX records): the signals of one candidate with the same observation count once, as the strongest of them, toward an ownership proposal, the score and a related domain's confidence, and each still counts toward needs review. A signal without one is its own observation; at least two signals of a use carry each name, and never a negative one. docs/ai/SIGNALS.md (owned-asset) and docs/ai/HORIZONTALS.md (related-domain) and `amass review signals` / `amass review horizontal-signals` are generated from this file; edit the rationale here. IDs are hyphenated.",
+  "_about": "The signal catalog: each kind of evidence that ties an asset to an organization, defined once, with what it means for each question it answers. owned-asset: does the organization own this asset? The ownership-gap lens and automatic attribution use it; strength decides the rules (two strong signals, or one strong signal and another signal, propose an attachable candidate; one strong signal or two signals of any strength need review; a tiebreaker never counts as that other signal; a negative signal lowers the score and prevents an automatic write), weight ranks candidates, and a trained ownership model replaces both with weights learned from review decisions. related-domain: is this other registered (apex) domain the organization's, so the enumeration's scope can be made more complete? Each signal's weight times 100 is the confidence the related-domains lens records for a domain it supports, and a domain found by several keeps the strongest; a WHOIS privacy proxy or placeholder organization, and a certificate or name server shared by more apex domains than the lens's cap, are excluded rather than scored; a name match alone is never sufficient. The runtime scope expansion and the classifier read the same entries. In the ownership-gap lens a hub limit counts only the holders outside the organization's footprint, so its own copies of a value (its URLs, mailboxes, services and certificates) never make the value a hub. A signal's uses hold everything that differs by question: its kind, strength, weight, matcher, what it finds, why it counts, its guards, when it can mislead, and who is speaking when its evidence is found (asserted_by: candidate, the asset being judged in its own records; subject, the organization in its own; authority, a third party that checks before it records; public, a third party anyone can write to; mutual, both sides confirming each other), with the reason in asserted_reason. asserted_by is recorded and shown with a signal and does not change what it decides. observation, when a use has one, names the record the evidence is read from, for signals that read the same record as another (one certificate key, one registration contact, one page, one set of MX records): the signals of one candidate with the same observation count once, as the strongest of them, toward an ownership proposal, the score and a related domain's confidence, and each still counts toward needs review. A signal without one is its own observation; at least two signals of a use carry each name, and never a negative one. stale_after_days, when a use has it, is how many days after a relationship the evidence rests on was last seen its asset may be seen again before the evidence is stale: a strong signal then counts as supporting. A use without it does not age (a certificate, a document, a name comparison, a negative signal). options.evidence_age in the configuration scales the windows, replaces one by signal ID, or turns the test off. docs/ai/SIGNALS.md (owned-asset) and docs/ai/HORIZONTALS.md (related-domain) and `amass review signals` / `amass review horizontal-signals` are generated from this file; edit the rationale here. IDs are hyphenated.",
   "signals": [
     {
       "id": "shared-registrant-details",
@@ -21,6 +21,7 @@
           "rationale": "Registrant details are entered by whoever registers the asset. Two registrations with the same phone and address were almost always made by the same party, and registries verify some of these details. One shared value can be a coincidence or a typo; two different shared values rarely are, which is why one shared value needs review and two may propose.",
           "asserted_by": "candidate",
           "asserted_reason": "The candidate's registration carries the details, and a registrant types those in.",
+          "stale_after_days": 180,
           "observation": "registration-contact",
           "guards": [
             "A third party's contact record never counts on either side: one named only as a domain's registrar, a network's abuse desk or a certificate's issuer (semantics.ThirdPartyContactLabels).",
@@ -83,6 +84,7 @@
           "rationale": "A registrant email address is a mailbox at a domain the registrant controls. Two registrations whose contacts use the same custom mail domain were almost always made by the same organization, even when the mailboxes differ, which a match on the exact email address misses. Domain, network and autonomous-system registrations all carry these contacts, so the signal links assets across them. The registered domain is compared, so a mailbox at a subdomain still counts.",
           "asserted_by": "candidate",
           "asserted_reason": "The candidate's registration gives the address, and a registrant types that in.",
+          "stale_after_days": 180,
           "observation": "registration-contact",
           "guards": [
             "Webmail and free-email domains never count (this signal's free_mail).",
@@ -115,6 +117,7 @@
           "rationale": "A DKIM public key in DNS pairs with a private key held by whoever signs the domain's mail. The same public key on two domains means their mail is signed by the same private key, so the same party operates both.",
           "asserted_by": "candidate",
           "asserted_reason": "The candidate domain publishes the key in its own DNS, and a public key can be copied.",
+          "stale_after_days": 60,
           "guards": [
             "Only DKIM records (v=DKIM1) with a non-empty public key count; a revoked key (empty p=) never counts.",
             "A key published by more domains than the hub limit (50 until the database holds enough DKIM keys to derive its own) never counts: a mail provider's shared or CNAME-delegated key, not one owner's.",
@@ -163,6 +166,7 @@
           "rationale": "SaaS providers ask a customer to publish a token in DNS to prove control of a domain, and the token is issued to one customer account. The same token on two domains means one account verified both, so the same administrators control them.",
           "asserted_by": "candidate",
           "asserted_reason": "The candidate domain publishes the token in its own DNS, where the organization's copy is public too.",
+          "stale_after_days": 60,
           "guards": [
             "Only TXT records that start with a known verification prefix count.",
             "A token on more domains than the hub limit for the signal's own tokens never counts."
@@ -287,6 +291,7 @@
           "rationale": "A security.txt is published by whoever runs the site, and its contact and canonical URL are normally the operator's own. A file that reports to the organization's mailbox or points to the organization's canonical copy was usually published for the organization.",
           "asserted_by": "candidate",
           "asserted_reason": "The candidate's own security.txt names the organization.",
+          "stale_after_days": 60,
           "observation": "security-txt-file",
           "guards": [
             "The contact host or URL host must be one of the organization's apex domains or a name below one; a name that merely contains it never counts.",
@@ -313,6 +318,7 @@
           "rationale": "A bug-bounty program's scope is the organization declaring, in public, the assets it is responsible for and invites researchers to test. Once the program is tied to the organization by its own records, the rest of its scope is the organization's own account of what it runs.",
           "asserted_by": "subject",
           "asserted_reason": "The bug-bounty program tied to the organization lists the asset in scope.",
+          "stale_after_days": 180,
           "guards": [
             "Review only: it raises a candidate to review but never causes or helps cause an automatic write.",
             "A program the organization's records do not tie to it gives no signal; its listing stays an observation.",
@@ -334,6 +340,7 @@
           "rationale": "A program's scope is the organization's own public list of the assets it is responsible for, so the other domains it lists are usually the organization's. It is supporting rather than strong because it is review-only evidence: a scope can list a partner's or a vendor's domain, or a subsidiary that is a separate organization.",
           "asserted_by": "subject",
           "asserted_reason": "The bug-bounty program tied to the organization lists it in scope.",
+          "stale_after_days": 180,
           "guards": [
             "Only programs tied to the organization count.",
             "Names under cloud providers' hosting domains and the platforms' own sites are skipped.",
@@ -359,6 +366,7 @@
           "rationale": "Only the holder of address space can sign a ROA for it. A ROA naming the organization's AS is the holder's signed statement that the organization's network routes the prefix, so the netblock is operated for the organization.",
           "asserted_by": "candidate",
           "asserted_reason": "The holder of the candidate address space signed the authorization, and nobody else can.",
+          "stale_after_days": 180,
           "guards": [
             "Only valid ROAs whose prefix and maximum length cover the netblock count."
           ],
@@ -391,6 +399,7 @@
           "rationale": "Pointing a domain's name servers or mail exchangers at another party's hosts hands that party the domain's DNS or email. Organizations do that for their own domains; DNS and email providers do it for customers, but those providers' names are third parties in the semantics table, not part of the organization's footprint.",
           "asserted_by": "candidate",
           "asserted_reason": "The candidate's own DNS records or registration name the organization's servers; whether those servers answer for it is not checked.",
+          "stale_after_days": 60,
           "guards": [
             "Only name servers and mail exchangers in the organization's controlled footprint count; provider hosts never do."
           ],
@@ -413,6 +422,7 @@
           "rationale": "SPF authorizes the referenced domain's mail servers to send as this domain, and DMARC sends this domain's authentication reports to the referenced mailbox. Both hand email control to the referenced party, which is normally the domain's own owner.",
           "asserted_by": "candidate",
           "asserted_reason": "The candidate domain's own SPF or DMARC record names the organization's domain.",
+          "stale_after_days": 60,
           "guards": [
             "The referenced host must be one of the organization's apex domains or a name below one, parsed from the SPF include:/redirect= terms or the DMARC rua=/ruf= addresses; a name that merely contains it never counts."
           ],
@@ -435,6 +445,7 @@
           "rationale": "An SPF include or redirect names a domain allowed to send mail as the publishing domain. Delegating to a domain the organization controls means the organization's mail infrastructure sends on the other domain's behalf, which is evidence of common administration. It is supporting rather than strong because a provider's SPF macro is included by many unrelated customers.",
           "asserted_by": "candidate",
           "asserted_reason": "The other domain's SPF record names the organization's domain.",
+          "stale_after_days": 60,
           "observation": "spf-record",
           "guards": [
             "A domain that sends all its mail through the organization, when few domains do, gives the strong spf-authorizes-exclusive signal instead.",
@@ -462,6 +473,7 @@
           "rationale": "Organizations host their own assets, so dependence on their infrastructure is consistent with ownership. It is only supporting evidence: customers, tenants and vendors are hosted on other parties' networks every day.",
           "asserted_by": "candidate",
           "asserted_reason": "The candidate's own DNS points into the organization's network, and a name can be pointed anywhere.",
+          "stale_after_days": 60,
           "guards": [
             "Never counts through shared infrastructure: an address in a cloud or CDN provider's published range, a private or reserved address, or a name that resolves only to such addresses.",
             "Never proposes on its own; it needs a strong signal."
@@ -523,6 +535,7 @@
           "rationale": "Organizations point the domains they hold, such as typo, campaign and legacy domains, at their main site. A redirect into the organization's namespace is set by whoever operates the redirecting service, which is usually the domain's owner.",
           "asserted_by": "candidate",
           "asserted_reason": "The candidate's own web service sends its visitors to the organization.",
+          "stale_after_days": 60,
           "guards": [
             "The redirect target must be one of the organization's apex domains or a name below one; a name that merely contains it never counts.",
             "Never proposes on its own; it needs a strong signal."
@@ -556,6 +569,7 @@
           "rationale": "Reverse DNS is set by whoever controls the address space, so an address that names itself inside the organization's namespace is usually run for the organization. A provider can set PTR names on a customer's request, which is why it only supports other evidence.",
           "asserted_by": "candidate",
           "asserted_reason": "Whoever holds the candidate address set its reverse name.",
+          "stale_after_days": 60,
           "guards": [
             "Addresses that more names resolve to than the hub limit never pass the signal on to those names.",
             "Never proposes on its own; it needs a strong signal."
@@ -587,6 +601,7 @@
           "rationale": "Route 53 gives each hosted zone four name servers chosen from thousands, and an account can reuse one delegation set across its zones. Two unrelated zones landing on the identical set of four by chance is vanishingly rare, so a shared full set is strong evidence the domains are in one account.",
           "asserted_by": "candidate",
           "asserted_reason": "The candidate's registration lists the name servers; whether the provider answers for it from the same account is not checked.",
+          "stale_after_days": 180,
           "observation": "name-server-set",
           "guards": [
             "The whole set must match, at least four servers, all from the one provider.",
@@ -607,6 +622,7 @@
           "rationale": "Route 53 gives each hosted zone four name servers chosen from thousands, and an account can reuse one delegation set across its zones. An identical full set recurring by chance is vanishingly rare, so two domains sharing it are almost certainly in one provider account. It is supporting rather than strong for scope expansion because one account shows a common operator, not a common owner: agencies, resellers and managed-service providers run many clients' zones from one account. On its own it sends the domain to review; with a strong signal it expands scope. For owned-asset, where nothing is collected, the same evidence is strong.",
           "asserted_by": "candidate",
           "asserted_reason": "The other domain's delegation lists the provider's name servers; whether the provider answers for it from the same account is not checked.",
+          "stale_after_days": 180,
           "observation": "name-server-records",
           "guards": [
             "The whole set must match: every name server, at least four, all from the one unique_set provider.",
@@ -639,6 +655,7 @@
           "rationale": "Several DNS providers assign each customer account its own pair or set of name servers. A domain served by exactly the same set as the organization's domain was likely set up in the same provider account.",
           "asserted_by": "candidate",
           "asserted_reason": "The candidate's registration lists the name servers.",
+          "stale_after_days": 180,
           "observation": "name-server-set",
           "guards": [
             "Only sets of at least two name servers count, and none may be the organization's own servers (that is the self-hosted DNS signal).",
@@ -674,6 +691,7 @@
           "rationale": "A JARM fingerprint summarizes how a TLS server answers ten crafted handshakes, which reflects its software and configuration. A matching fingerprint is consistent with the same team deploying both servers, but many unrelated servers share common configurations, so it is only a tiebreaker.",
           "asserted_by": "candidate",
           "asserted_reason": "The candidate's own server answers that way.",
+          "stale_after_days": 60,
           "guards": [
             "Never counts from a service on shared infrastructure (a cloud or CDN provider's range, or a private address): behind a CDN the fingerprint is the CDN's, not the site's.",
             "A fingerprint shared by more services than the hub limit never counts.",
@@ -857,6 +875,7 @@
           "rationale": "Analytics and tag-manager identifiers are issued to one account, and the account's owner adds them to the sites it runs, so two sites reporting to the same account are usually run by the same team. They are copied along with a page, though, so they only support other evidence.",
           "asserted_by": "candidate",
           "asserted_reason": "The candidate's pages carry the identifier, which anyone can copy from the organization's pages.",
+          "stale_after_days": 60,
           "observation": "web-page",
           "guards": [
             "Identifiers are recognized by provider-specific patterns (internal/fingerprint), not any string that looks like one.",
@@ -883,6 +902,7 @@
           "rationale": "An analytics or tag-manager property is registered to one account and embedded by that account's own sites to report their traffic together. Two sites carrying the same property identifier are administered by the same account, which is strong evidence of common control. The identifier is a shared Identifier asset, so the match is a one-hop graph pivot, not a value scan.",
           "asserted_by": "candidate",
           "asserted_reason": "The other domain's pages carry the identifier, which anyone can copy from the organization's pages.",
+          "stale_after_days": 60,
           "observation": "web-page",
           "guards": [
             "A default or signal-free identifier value is skipped (internal/semantics/fingerprint_defaults.json).",
@@ -921,6 +941,7 @@
           "rationale": "A custom favicon is a brand asset an organization reuses across its own sites, so the same icon suggests the same owner. Default icons of web servers, frameworks and hosting panels are shared by countless unrelated sites, which the hub limit excludes.",
           "asserted_by": "candidate",
           "asserted_reason": "The candidate's site serves the icon, which anyone can copy.",
+          "stale_after_days": 60,
           "observation": "web-page",
           "guards": [
             "A favicon on more services or URLs than the hub limit never counts (default and framework icons).",
@@ -946,6 +967,7 @@
           "rationale": "Organizations reuse one brand favicon across their sites, so two services serving a byte-identical favicon are often the same operator's. It is supporting rather than strong because content-management frameworks and hosting panels ship default favicons that many unrelated sites keep unchanged.",
           "asserted_by": "candidate",
           "asserted_reason": "The other domain's site serves the icon, which anyone can copy.",
+          "stale_after_days": 60,
           "observation": "web-page",
           "guards": [
             "A default or framework favicon hash is skipped (fingerprint_defaults.json).",
@@ -984,6 +1006,7 @@
           "rationale": "Serving byte-for-byte the same page usually means the same deployment behind several names, such as mirrors, aliases and old domains. Pages under 512 bytes are never hashed, because redirects, error stubs and default pages are identical everywhere.",
           "asserted_by": "candidate",
           "asserted_reason": "The candidate serves the page, which anyone can copy.",
+          "stale_after_days": 60,
           "observation": "web-page",
           "guards": [
             "Bodies shorter than 512 bytes are not hashed (internal/fingerprint).",
@@ -1010,6 +1033,7 @@
           "rationale": "A byte-identical, non-trivial page body served from two domains is usually one deployment answering on both, which is evidence of common control. It is supporting because parked, placeholder and default-install pages are identical across many unrelated domains.",
           "asserted_by": "candidate",
           "asserted_reason": "The other domain serves the page, which anyone can copy.",
+          "stale_after_days": 60,
           "observation": "web-page",
           "guards": [
             "A default, parked or placeholder page hash is skipped (fingerprint_defaults.json), and only normalized bodies above a minimum size are hashed at collection.",
@@ -1076,6 +1100,7 @@
           "rationale": "A distinctive title, such as one naming the organization or a product of it, is often reused across its sites. Titles are short, chosen freely and copied, so a title only breaks ties between candidates other evidence found.",
           "asserted_by": "candidate",
           "asserted_reason": "The candidate's page carries the title, which anyone can copy.",
+          "stale_after_days": 60,
           "observation": "web-page",
           "guards": [
             "Titles shorter than 8 characters and generic titles (this signal's ignore_values) never count.",
@@ -1113,6 +1138,7 @@
           "rationale": "An SSH host key is a private key generated on the server. The same key on two servers means they are the same machine reachable at two addresses, or were built from the same image by whoever holds the key, so the same party operates both.",
           "asserted_by": "mutual",
           "asserted_reason": "Each server completes the key exchange with the same private key, which neither could without holding it.",
+          "stale_after_days": 60,
           "guards": [
             "Only addresses inside the organization's controlled footprint (its netblocks) are compared, never hosting it merely resolves to.",
             "A host key on more services than the hub limit never counts: vendor appliances and cloud images that ship with a baked-in key.",
@@ -1143,6 +1169,7 @@
           "rationale": "An accounturi parameter lets only one ACME account obtain certificates for the domain. The account belongs to whoever requests the certificates, so two domains bound to the same account have their certificates issued by the same operator.",
           "asserted_by": "candidate",
           "asserted_reason": "The candidate domain's own CAA record names the account, whose address is public in the organization's record.",
+          "stale_after_days": 60,
           "guards": [
             "The account URI must match exactly.",
             "An account URI published by more domains than the hub limit (50 until the database holds enough CAA accounts to derive its own) never counts: a hosting provider's shared account."
@@ -1178,6 +1205,7 @@
           "rationale": "A private address only means something inside one network. Public names that resolve to the same internal addresses come from the same internal DNS, which one operator runs; two unrelated organizations rarely publish the same two internal addresses.",
           "asserted_by": "candidate",
           "asserted_reason": "The candidate domain's own DNS gives the addresses.",
+          "stale_after_days": 60,
           "guards": [
             "At least two distinct addresses must be shared with the same registered domain.",
             "Addresses in the most common default ranges (192.168.0.0/23, 10.0.0.0/24, 172.16.0.0/24) and addresses ending in .0, .1, .254 or .255 never count.",
@@ -1230,6 +1258,7 @@
           "rationale": "The Encryption field names the key reports to the security team should be encrypted with. One security team holds that key, so two files naming the same key report to the same team.",
           "asserted_by": "candidate",
           "asserted_reason": "The candidate's own security.txt gives the key's address.",
+          "stale_after_days": 60,
           "observation": "security-txt-file",
           "guards": [
             "The key URL must match exactly.",
@@ -1260,6 +1289,7 @@
           "rationale": "A site's footer and its structured data name whoever publishes it. A page that declares itself the organization's was usually published for the organization, though a vendor building a site for a client publishes the client's name too.",
           "asserted_by": "candidate",
           "asserted_reason": "The candidate's own page names the organization.",
+          "stale_after_days": 60,
           "guards": [
             "The organization's name must follow a copyright marker (©, &copy; or Copyright) or be the name of a schema.org Organization; a mention anywhere else on the page never counts.",
             "Names shorter than six characters never count.",
@@ -1286,6 +1316,7 @@
           "rationale": "Organizations serve their sites' images, documents and scripts from their own buckets, so a bucket their pages load from is usually theirs. It is only supporting evidence: pages also load from vendors' buckets.",
           "asserted_by": "subject",
           "asserted_reason": "A page on the organization's own name loads from the bucket or links to it.",
+          "stale_after_days": 60,
           "guards": [
             "The host must match a provider's bucket host pattern; a provider's own hostname without a bucket name never counts.",
             "Never proposes on its own; it needs a strong signal."
@@ -1309,6 +1340,7 @@
           "rationale": "The registrant organization on a domain record is the party that registered the domain, recorded by the registry. When two domains name the same organization as registrant, the same party registered both, which is direct evidence they belong to the same footprint.",
           "asserted_by": "candidate",
           "asserted_reason": "The other domain's registration names the organization, and a registrant types that in.",
+          "stale_after_days": 180,
           "guards": [
             "A WHOIS privacy or registrar proxy (for example Domains By Proxy, LLC) is never an anchor: thousands of unrelated domains share one, so the match is suppressed (internal/registrant).",
             "A placeholder or redaction organization value is excluded the same way.",
@@ -1370,6 +1402,7 @@
           "rationale": "A private or vanity name server operated by one organization serves only that organization's domains, so sharing it is evidence of common control. It is supporting rather than strong because a small hosting provider's shared name server can serve unrelated customers.",
           "asserted_by": "candidate",
           "asserted_reason": "The other domain's delegation names the name servers the organization uses.",
+          "stale_after_days": 60,
           "observation": "name-server-records",
           "guards": [
             "A name server inside the organization's own domains gives the strong name-server-own-domain signal instead.",
@@ -1396,6 +1429,7 @@
           "rationale": "Sites usually let their own sister sites (an application portal, a student system, a regional site) call their APIs or frame their pages, and they name them one by one. It is supporting rather than strong because partners and vendors are allowed the same way.",
           "asserted_by": "subject",
           "asserted_reason": "The organization's own web service names the other origin in its response headers.",
+          "stale_after_days": 60,
           "guards": [
             "Only services on the organization's own hosts are read; a cross-domain policy file served by a host that is an alias into another registered domain (a SaaS platform's) is skipped.",
             "Only named origins count: a wildcard (*) or 'null' names no domain, and a policy file's leading *. is dropped.",
@@ -1428,6 +1462,7 @@
           "rationale": "A site declares an app so that the app may open its links or use its saved sign-ins, and the platform only honors the declaration when the app declares the site back. An app named in the organization's own namespace is the organization's, so two domains declaring it serve one publisher.",
           "asserted_by": "candidate",
           "asserted_reason": "The other domain's own association file declares the organization's app.",
+          "stale_after_days": 60,
           "observation": "app-association-file",
           "guards": [
             "Only the files of the organization's own hosts are read, and only from their default HTTPS origin.",
@@ -1461,6 +1496,7 @@
           "rationale": "A white-label app built for one customer (a vendor's namespace with the customer's name) can still tie two of that customer's domains together, but most apps in another namespace are a vendor's, declared by every customer of the platform.",
           "asserted_by": "candidate",
           "asserted_reason": "The other domain's own association file declares the app.",
+          "stale_after_days": 60,
           "observation": "app-association-file",
           "guards": [
             "Only the files of the organization's own hosts are read, and only from their default HTTPS origin.",
@@ -1494,6 +1530,7 @@
           "rationale": "The signing certificate and the team ID belong to the developer account that publishes the apps, so domains declaring different apps from one account usually belong to the same publisher. It is supporting because an agency can publish its clients' apps from its own account.",
           "asserted_by": "candidate",
           "asserted_reason": "The other domain's own association file declares an app from the same developer account.",
+          "stale_after_days": 60,
           "observation": "app-association-file",
           "guards": [
             "Only the files of the organization's own hosts are read, and only from their default HTTPS origin.",
@@ -1520,6 +1557,7 @@
           "rationale": "A site grants this permission only to sites that sign in with the same accounts, which in practice means the sites its owner runs under other domain names (a country domain, a renamed brand, a separate sign-in domain). Sharing a user's passwords with a site run by someone else would hand that party the user's credentials.",
           "asserted_by": "subject",
           "asserted_reason": "The asset-links file on the organization's own host names the other site.",
+          "stale_after_days": 60,
           "guards": [
             "Only the files of the organization's own hosts are read, and only from their default HTTPS origin.",
             "A host that is an alias (CNAME) into another registered domain, such as a SaaS platform's vanity name, serves the platform's file, not the organization's, and is skipped.",
@@ -1551,6 +1589,7 @@
           "rationale": "A DIRECT line names an ad account the publisher controls itself and is paid through, so it is as specific to its owner as an analytics property: the domains that list it are run by the same publisher.",
           "asserted_by": "candidate",
           "asserted_reason": "The other domain's own ads.txt lists the organization's seller account.",
+          "stale_after_days": 60,
           "observation": "ads-txt-file",
           "guards": [
             "Only DIRECT lines count; RESELLER lines name the companies that sell on the publisher's behalf.",
@@ -1577,6 +1616,7 @@
           "rationale": "sellers.json names the business behind each account, by name and domain, as the ad system knows it from paying it. A different domain there is usually the publisher's corporate site. It is supporting because the seller can be a parent, an agency or a sales house that the ad system lists as a publisher.",
           "asserted_by": "authority",
           "asserted_reason": "The ad system's own sellers.json names the business behind the account.",
+          "stale_after_days": 60,
           "guards": [
             "Accounts the ad system lists as INTERMEDIARY or keeps confidential are skipped.",
             "The ad system's own domain is skipped.",
@@ -1602,6 +1642,7 @@
           "rationale": "Only a site's operator can publish its ads.txt, and OWNERDOMAIN is where the operator names the business domain of the company that owns the site, for ad buyers to check the seller's identity. It is supporting because the owner can be a parent or holding company that is a separate organization, and a copied file can keep another owner's value.",
           "asserted_by": "subject",
           "asserted_reason": "The organization's own ads.txt names the domain.",
+          "stale_after_days": 60,
           "guards": [
             "Only the organization's own domains' files are read.",
             "Never expands scope on its own."
@@ -1626,6 +1667,7 @@
           "rationale": "OWNERDOMAIN is the site operator's own statement of who owns the site, for ad buyers to check. A site that names the organization's domain there is usually one of its brands or properties. It is supporting because any site can write any domain there: ad-fraud sites spoof well-known owners, and nothing but the buyers' own checks against sellers.json holds it to the truth.",
           "asserted_by": "candidate",
           "asserted_reason": "The other domain's own ads.txt names the organization's domain as its owner's.",
+          "stale_after_days": 60,
           "observation": "ads-txt-file",
           "guards": [
             "Only files Amass has read are seen, so the signal confirms domains found by other evidence more often than it discovers new ones.",
@@ -1651,6 +1693,7 @@
           "rationale": "Maven Central lets a publisher use a groupId only after proving, with a DNS TXT record, that it controls the domain the groupId names. A package in that group names its publisher's organization in its POM, so the site it names there is the organization's own declaration of its site.",
           "asserted_by": "subject",
           "asserted_reason": "A package in the organization's verified group names the site.",
+          "stale_after_days": 180,
           "guards": [
             "Only groups named for one of the organization's own domains count.",
             "Only the POM's organization URL counts; its project and repository URLs are the supporting package-website signal.",
@@ -1676,6 +1719,7 @@
           "rationale": "A package's homepage and project pages are usually its publisher's sites. It is supporting because a package can point to a community site, a hosted documentation service or a partner's product page.",
           "asserted_by": "subject",
           "asserted_reason": "The organization's own package names the site.",
+          "stale_after_days": 180,
           "guards": [
             "Only namespaces tied to one of the organization's domains count: a Maven group named for it, or an npm namespace with a maintainer address at it.",
             "URLs on registries, documentation and code hosts, and cloud providers' hosting domains are never stored.",
@@ -1701,6 +1745,7 @@
           "rationale": "A zone's SOA record names the mailbox of the person responsible for it. A zone whose administrator is a mailbox at the organization's own domain, the same one its own zones list, is run by the organization's DNS staff.",
           "asserted_by": "candidate",
           "asserted_reason": "The other domain's zone names a mailbox at the organization's domain.",
+          "stale_after_days": 60,
           "observation": "soa-record",
           "guards": [
             "The mailbox must be at one of the organization's own registered domains or a name below one.",
@@ -1733,6 +1778,7 @@
           "rationale": "The same administrator mailbox in two zones points to one administrator. It is supporting rather than strong for an outside mailbox: a web agency, registrar or IT contractor administers many clients' zones from its own mailbox.",
           "asserted_by": "candidate",
           "asserted_reason": "The other domain's zone names the administrator mailbox one of the organization's zones names.",
+          "stale_after_days": 60,
           "observation": "soa-record",
           "guards": [
             "A DNS host's default mailbox is skipped.",
@@ -1758,6 +1804,7 @@
           "rationale": "An organization that runs its own name servers hosts its own zones on them. A domain delegated to a name server inside the organization's namespace is served by the organization's DNS, which it rarely does for anyone else.",
           "asserted_by": "candidate",
           "asserted_reason": "The other domain's delegation names a server in the organization's domain; whether that server answers for it is not checked.",
+          "stale_after_days": 60,
           "observation": "name-server-records",
           "guards": [
             "The name server must be one of the organization's own registered domains or a name below one.",
@@ -1784,6 +1831,7 @@
           "rationale": "A domain whose mail goes to the organization's own mail server receives its mail at the organization, which an organization does for its own domains and rarely for others.",
           "asserted_by": "candidate",
           "asserted_reason": "The other domain's MX record names a host in the organization's domain.",
+          "stale_after_days": 60,
           "observation": "mx-records",
           "guards": [
             "The mail exchanger must be one of the organization's own registered domains or a name below one.",
@@ -1809,6 +1857,7 @@
           "rationale": "A domain that sends all of its mail through the organization, and through no one else, is the organization's: an outside sender would list its own servers or its other providers too.",
           "asserted_by": "candidate",
           "asserted_reason": "The other domain's SPF record names the organization's domain.",
+          "stale_after_days": 60,
           "observation": "spf-record",
           "guards": [
             "Every name and address range the domain's SPF record authorizes must be inside the organization's domains.",
@@ -1839,6 +1888,7 @@
           "rationale": "A mail exchanger an organization runs for its own mail serves only that organization's domains, so two apex domains pointing their MX at the same host are evidence of common control. It is supporting rather than strong because a mail provider's exchanger is shared by many unrelated customers; in OAM an MX record is the same shape as a name-server record (an apex FQDN pointing to a server FQDN), so this mirrors the shared-name-server signal.",
           "asserted_by": "candidate",
           "asserted_reason": "The other domain's MX records name the mail hosts the organization uses.",
+          "stale_after_days": 60,
           "observation": "mx-records",
           "guards": [
             "A mail exchanger inside the organization's own domains gives the strong mx-own-domain signal instead.",
@@ -1870,6 +1920,7 @@
           "rationale": "A domain's DMARC record names where its mail-authentication reports are sent. Pointing them at a domain the organization controls is a deliberate administrative act: that organization's mail team collects and acts on the reports, so the two domains are administered together. The reporting address is derived from the published DMARC TXT record, which is kept as evidence.",
           "asserted_by": "candidate",
           "asserted_reason": "The other domain's DMARC record names a mailbox at the organization's domain; whether the destination accepts its reports is not checked.",
+          "stale_after_days": 60,
           "guards": [
             "A reporting domain referenced by more distinct apex domains than the lens cap is a shared DMARC processor (dmarcian, Valimail and the like), not common ownership, and is skipped, not scored.",
             "A reporting domain a known mail-policy provider operates is skipped regardless of how many referencing domains are in the database.",
@@ -1895,6 +1946,7 @@
           "rationale": "An official website recorded for an organization is a curated, third-party-asserted claim that the organization owns that domain, so it is the strongest of the current horizontal signals.",
           "asserted_by": "public",
           "asserted_reason": "The website is named by a public knowledge base that anyone can edit.",
+          "stale_after_days": 180,
           "guards": [
             "Only a website edge on the subject organization itself is used.",
             "The apex (registered domain) of the website host is taken, not the full host name."
@@ -1925,6 +1977,7 @@
           "rationale": "An identity tenant is one organization's user directory. Adding a domain to an Entra tenant requires proving control of it with a DNS record, and an Okta organization is a single customer account, so two domains on one tenant are almost always run by the same organization.",
           "asserted_by": "authority",
           "asserted_reason": "The identity provider had control of the domain proved before it joined the tenant.",
+          "stale_after_days": 180,
           "guards": [
             "A tenant shared by more registered domains than the hub limit for identity tenants is skipped: a managed service provider's or a provider's shared tenant.",
             "The organization's own domains are not candidates."
@@ -1954,6 +2007,7 @@
           "rationale": "A token-signing certificate belongs to one federation farm (an AD FS deployment, for example): whoever signs with it holds its private key, so two sign-in hosts sharing it are one identity system.",
           "asserted_by": "candidate",
           "asserted_reason": "The other domain's federation metadata lists the certificate; no signature made with it is checked.",
+          "stale_after_days": 60,
           "guards": [
             "Only federation servers inside the organization's own domains are compared; a hosted identity provider's tenant hosts are never asked for signing certificates.",
             "A certificate on more federation servers than the hub limit is skipped.",
@@ -1983,6 +2037,7 @@
           "rationale": "The holder of a netblock controls its reverse DNS zone, so a PTR record there is the organization's own statement of what one of its addresses is called. An organization that renamed itself, or runs a second name, keeps hosts of both names in one network. It is supporting rather than strong because the statement is the organization's alone: nobody who controls the named domain has confirmed it.",
           "asserted_by": "subject",
           "asserted_reason": "The reverse zone of the organization's own netblock names the host.",
+          "stale_after_days": 60,
           "guards": [
             "Only netblocks whose registration names the organization as registrant are read; netblocks it announces, or that a routing registry lists, are not.",
             "A netblock whose reverse DNS names more registered domains than the hub limit is skipped: an access or hosting provider's.",
@@ -2014,6 +2069,7 @@
           "rationale": "Two parties have to agree. The organization, which controls the reverse zone of its netblock, names the host; and whoever controls the domain's zone points the host at the organization's address. A domain run from inside the organization's own registered address space, and named there by the organization, is operated by it.",
           "asserted_by": "mutual",
           "asserted_reason": "The reverse zone of the organization's netblock names the host, and the domain's own zone points the host back at the same address.",
+          "stale_after_days": 60,
           "guards": [
             "Only netblocks whose registration names the organization as registrant are read; netblocks it announces, or that a routing registry lists, are not.",
             "The address record must point at the same address the PTR record is for.",
@@ -2040,6 +2096,7 @@
           "rationale": "Anyone can delegate a domain to someone else's name servers; only the servers' operator can make them answer for it. A server that answers for a zone with authority holds the zone, which its operator created. When that server is the organization's own, the organization runs the domain's DNS. Two parties agree: the domain names the server, and the server answers for the domain.",
           "asserted_by": "mutual",
           "asserted_reason": "The domain's delegation names the organization's name server, and that server itself answers for the domain's zone with authority.",
+          "stale_after_days": 60,
           "guards": [
             "Never proposes a domain: it is added only to a domain another signal found, while it is examined.",
             "The name server must be inside one of the organization's own domains, and the domain's own NS record must name it.",
@@ -2066,6 +2123,7 @@
           "rationale": "A domain can point its DMARC reports anywhere, so the reference alone is the domain's own word. The standard has the receiver say whether it wants them: a receiver that publishes the acceptance record for one sender has agreed, in its own zone, to take that sender's reports, which an organization does for its own domains. Two parties agree: the domain names the organization's domain, and the organization's zone names the domain.",
           "asserted_by": "mutual",
           "asserted_reason": "The domain's DMARC record names the organization's domain, and the organization's own zone publishes the record that accepts that domain's reports.",
+          "stale_after_days": 60,
           "guards": [
             "Never proposes a domain: it is added only to a domain another signal found, while it is examined or when its DMARC record is read.",
             "The receiving domain must be one of the organization's own, and the domain's own DMARC record must name it.",
@@ -2097,6 +2155,7 @@
           "rationale": "An organization runs its own sites from its own address space, so a candidate that resolves there is more likely the organization's than one that does not. It only corroborates: whoever controls the candidate's zone says so alone, a name can be pointed at any address, and hosting is not ownership.",
           "asserted_by": "candidate",
           "asserted_reason": "The candidate's own zone points the name into the organization's network, and a name can be pointed anywhere.",
+          "stale_after_days": 60,
           "guards": [
             "Never proposes a domain: it is added only to a domain another signal found.",
             "Never expands scope, alone or with the reverse DNS of the same network: both are supporting.",
@@ -2156,6 +2215,7 @@
           "rationale": "A zone's primary server is where its owner edits it. An organization that keeps its zone on a server named under another domain usually runs that domain too, often as its earlier name. It is supporting rather than strong: the organization states it alone, and the server can belong to a DNS host or an IT contractor.",
           "asserted_by": "subject",
           "asserted_reason": "The organization's own zone names the server.",
+          "stale_after_days": 60,
           "guards": [
             "A managed-DNS provider's server is skipped.",
             "A zone whose administrator mailbox is its DNS host's default is skipped.",
@@ -2181,6 +2241,7 @@
           "rationale": "A profile is linked to an organization only once something ties it there, such as a handle that proves one of its domains, and the sites it links are usually the organization's own. It is supporting because a profile also links partners, events, campaigns and the services it uses.",
           "asserted_by": "subject",
           "asserted_reason": "The verified profile linked to the organization links to the site.",
+          "stale_after_days": 180,
           "guards": [
             "Only profiles linked to the organization count, so a lead someone else may hold never does.",
             "Other platforms' profiles, registries, documentation and code hosts, and cloud providers' hosting domains are never counted.",
@@ -2207,6 +2268,7 @@
           "rationale": "An organization's code-host profile and its repositories' homepages usually point at its own sites. It is supporting because a repository can point to a community site, a hosted documentation service or a partner's product page.",
           "asserted_by": "subject",
           "asserted_reason": "The code-host account tied to the organization names the site.",
+          "stale_after_days": 180,
           "guards": [
             "Only code-host organizations tied to one of the organization's domains count: named by its stored profile URLs, or guessed from the domain and naming a website or email in the footprint.",
             "URLs on registries, documentation and code hosts, and cloud providers' hosting domains are never counted.",

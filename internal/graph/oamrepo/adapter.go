@@ -41,6 +41,12 @@ type Adapter struct {
 	// FixedHubs keeps every hub limit at the caller's fixed limit, not the
 	// one the database's data derives (options.hubs.derive false).
 	FixedHubs bool
+	// EvidenceAgeOff keeps evidence from going stale, EvidenceAgeScale
+	// multiplies every signal's window (0 is 1) and EvidenceAgeDays sets a
+	// signal's window by its ID (options.evidence_age).
+	EvidenceAgeOff   bool
+	EvidenceAgeScale float64
+	EvidenceAgeDays  map[string]int
 }
 
 // New is the adapter for repo under cfg's settings: its Neo4j database and
@@ -50,9 +56,33 @@ func New(repo repository.Repository, cfg *config.Config) Adapter {
 	if cfg != nil {
 		a.StrongContributions = cfg.AI.ContributionsStrong()
 		a.FixedHubs = !cfg.DerivesHubs()
+
+		apply, scale, days := cfg.EvidenceAging()
+		a.EvidenceAgeOff, a.EvidenceAgeScale, a.EvidenceAgeDays = !apply, scale, days
 	}
 	return a
 }
+
+// StaleAfter is the adapter's evidence age policy: the window of the
+// signal's days in EvidenceAgeDays when it has them, else of the catalog's,
+// multiplied by EvidenceAgeScale.
+func (a Adapter) StaleAfter(signal string, catalogDays int) (time.Duration, bool) {
+	if a.EvidenceAgeOff {
+		return 0, false
+	}
+
+	days := catalogDays
+	if d, ok := a.EvidenceAgeDays[signal]; ok {
+		days = d
+	}
+	scale := a.EvidenceAgeScale
+	if scale == 0 {
+		scale = 1
+	}
+	return graph.StaleWindow(days, scale)
+}
+
+var _ graph.EvidenceAgePolicy = Adapter{}
 
 // ContributionsStrong reports the adapter's contribution policy.
 func (a Adapter) ContributionsStrong() bool { return a.StrongContributions }

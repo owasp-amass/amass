@@ -252,7 +252,7 @@ func (h *horizPlugin) decideOpenCandidate(ctx context.Context, sess et.Session, 
 
 	// a candidate with a strong signal waits for a person whatever a model
 	// makes of it: the model's rejection is advice too
-	_, strong := lens.HorizontalScore(d.SignalIDs, d.ContributedSignals)
+	_, strong := lens.HorizontalScore(d.SignalIDs, d.Lowered())
 	req := &et.AdmissionRequest{Entity: ent, For: orgEnt, Via: h.name, Confidence: d.Confidence,
 		Evidence: domainEvidence(d), Source: h.source,
 		OneSided: lens.OneSidedEvidence(d.SignalIDs),

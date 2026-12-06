@@ -119,6 +119,9 @@ type Config struct {
 	// Examine is options.examine, nil when not set (ExamineLimits).
 	Examine *ExamineSettings `yaml:"-" json:"examine,omitempty"`
 
+	// EvidenceAge is options.evidence_age, nil when not set (EvidenceAging).
+	EvidenceAge *EvidenceAgeSettings `yaml:"-" json:"evidence_age,omitempty"`
+
 	// Sweep is options.sweep_probes, options.sweep_first_ports and
 	// options.sweep_first_pace_ms, nil when none is set (SweepProbes,
 	// SweepFirstPorts, SweepFirstPace).
@@ -383,6 +386,7 @@ func (c *Config) LoadSettings(path string) error {
 		c.loadJobSettings,
 		c.loadHubSettings,
 		c.loadExamineSettings,
+		c.loadEvidenceAgeSettings,
 		c.loadSweepSettings,
 		c.loadSecretsSettings,
 		c.loadDispatchSettings,

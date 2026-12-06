@@ -11,6 +11,7 @@ Amass proposes that an organization owns an asset it has not been attributed to 
 - Anything less is **weak** and only reported.
 - A **tiebreaker** (marked below) ranks candidates and can send one to review, but never counts as the second signal that lets a strong signal propose.
 - Signals that read the same record share an **observation**, named with each of them below. Toward a proposal and the score they count once, as the strongest of those found: a certificate's subject key identifier and the hash of its public key are one shared key, not two signals. Toward **needs review** each still counts, so a person sees the candidate.
+- Evidence **goes stale** when a record it rests on was not seen again although the asset it belongs to was, for longer than the signal allows (shown with each signal that ages). A strong signal whose evidence is stale counts as supporting: a delegation that moved after a sale no longer proposes an owner by itself.
 - A **negative** signal lowers the score and keeps a candidate from being proposed: at most it needs review.
 - Weights rank candidates; they are not probabilities. Once enough proposals have been reviewed, `amass ai train -kind ownership` learns the weights from those decisions and the trained model decides instead.
 
@@ -76,6 +77,8 @@ Each signal records who is speaking when its evidence is found. An asset can say
 
 **Observation:** `registration-contact`, the record [Shared registrant email domain](#shared-registrant-email-domain) also reads. Of these, the strongest one found for a candidate counts.
 
+**Goes stale:** when a record it rests on was not seen again within 180 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - A third party's contact record never counts on either side: one named only as a domain's registrar, a network's abuse desk or a certificate's issuer (semantics.ThirdPartyContactLabels).
@@ -104,6 +107,8 @@ Each signal records who is speaking when its evidence is found. An asset can say
 
 **Observation:** `registration-contact`, the record [Shared registrant details](#shared-registrant-details) also reads. Of these, the strongest one found for a candidate counts.
 
+**Goes stale:** when a record it rests on was not seen again within 180 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - Webmail and free-email domains never count (this signal's free_mail).
@@ -128,6 +133,8 @@ Each signal records who is speaking when its evidence is found. An asset can say
 
 **Asserted by:** `candidate`. The candidate domain publishes the key in its own DNS, and a public key can be copied.
 
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - Only DKIM records (v=DKIM1) with a non-empty public key count; a revoked key (empty p=) never counts.
@@ -150,6 +157,8 @@ Each signal records who is speaking when its evidence is found. An asset can say
 **Why it counts:** SaaS providers ask a customer to publish a token in DNS to prove control of a domain, and the token is issued to one customer account. The same token on two domains means one account verified both, so the same administrators control them.
 
 **Asserted by:** `candidate`. The candidate domain publishes the token in its own DNS, where the organization's copy is public too.
+
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 
 **Guards:**
 
@@ -250,6 +259,8 @@ Each signal records who is speaking when its evidence is found. An asset can say
 
 **Observation:** `security-txt-file`, the record [security.txt names the organization's encryption key](#security-txt-shared-key) also reads. Of these, the strongest one found for a candidate counts.
 
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - The contact host or URL host must be one of the organization's apex domains or a name below one; a name that merely contains it never counts.
@@ -273,6 +284,8 @@ Each signal records who is speaking when its evidence is found. An asset can say
 **Why it counts:** A bug-bounty program's scope is the organization declaring, in public, the assets it is responsible for and invites researchers to test. Once the program is tied to the organization by its own records, the rest of its scope is the organization's own account of what it runs.
 
 **Asserted by:** `subject`. The bug-bounty program tied to the organization lists the asset in scope.
+
+**Goes stale:** when a record it rests on was not seen again within 180 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 
 **Guards:**
 
@@ -300,6 +313,8 @@ The same evidence also ties other domains to the organization: see [Listed in th
 
 **Asserted by:** `candidate`. The holder of the candidate address space signed the authorization, and nobody else can.
 
+**Goes stale:** when a record it rests on was not seen again within 180 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - Only valid ROAs whose prefix and maximum length cover the netblock count.
@@ -319,6 +334,8 @@ The same evidence also ties other domains to the organization: see [Listed in th
 
 **Asserted by:** `candidate`. The candidate's own DNS records or registration name the organization's servers; whether those servers answer for it is not checked.
 
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - Only name servers and mail exchangers in the organization's controlled footprint count; provider hosts never do.
@@ -337,6 +354,8 @@ The same evidence also ties other domains to the organization: see [Listed in th
 **Why it counts:** SPF authorizes the referenced domain's mail servers to send as this domain, and DMARC sends this domain's authentication reports to the referenced mailbox. Both hand email control to the referenced party, which is normally the domain's own owner.
 
 **Asserted by:** `candidate`. The candidate domain's own SPF or DMARC record names the organization's domain.
+
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 
 **Guards:**
 
@@ -359,6 +378,8 @@ The same evidence also ties other domains to the organization: see [Email authen
 **Why it counts:** Organizations host their own assets, so dependence on their infrastructure is consistent with ownership. It is only supporting evidence: customers, tenants and vendors are hosted on other parties' networks every day.
 
 **Asserted by:** `candidate`. The candidate's own DNS points into the organization's network, and a name can be pointed anywhere.
+
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 
 **Guards:**
 
@@ -404,6 +425,8 @@ The same evidence also ties other domains to the organization: see [Email authen
 
 **Asserted by:** `candidate`. The candidate's own web service sends its visitors to the organization.
 
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - The redirect target must be one of the organization's apex domains or a name below one; a name that merely contains it never counts.
@@ -424,6 +447,8 @@ The same evidence also ties other domains to the organization: see [Email authen
 **Why it counts:** Reverse DNS is set by whoever controls the address space, so an address that names itself inside the organization's namespace is usually run for the organization. A provider can set PTR names on a customer's request, which is why it only supports other evidence.
 
 **Asserted by:** `candidate`. Whoever holds the candidate address set its reverse name.
+
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 
 **Guards:**
 
@@ -449,6 +474,8 @@ The same evidence also ties other domains to the organization: see [Email authen
 **Asserted by:** `candidate`. The candidate's registration lists the name servers; whether the provider answers for it from the same account is not checked.
 
 **Observation:** `name-server-set`, the record [Same DNS provider account](#shared-nameserver-set) also reads. Of these, the strongest one found for a candidate counts.
+
+**Goes stale:** when a record it rests on was not seen again within 180 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 
 **Guards:**
 
@@ -478,6 +505,8 @@ The same evidence also ties other domains to the organization: see [Same DNS pro
 
 **Observation:** `name-server-set`, the record [Same DNS provider delegation set](#dns-provider-delegation-set) also reads. Of these, the strongest one found for a candidate counts.
 
+**Goes stale:** when a record it rests on was not seen again within 180 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - Only sets of at least two name servers count, and none may be the organization's own servers (that is the self-hosted DNS signal).
@@ -501,6 +530,8 @@ The same evidence also ties other domains to the organization: see [Same DNS pro
 **Why it counts:** A JARM fingerprint summarizes how a TLS server answers ten crafted handshakes, which reflects its software and configuration. A matching fingerprint is consistent with the same team deploying both servers, but many unrelated servers share common configurations, so it is only a tiebreaker.
 
 **Asserted by:** `candidate`. The candidate's own server answers that way.
+
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 
 **Guards:**
 
@@ -611,6 +642,8 @@ The same evidence also ties other domains to the organization: see [Same DNS pro
 
 **Observation:** `web-page`, the record [Shared favicon](#shared-favicon), [Shared page content](#shared-page-content), [Same page title](#shared-page-title) also reads. Of these, the strongest one found for a candidate counts.
 
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - Identifiers are recognized by provider-specific patterns (internal/fingerprint), not any string that looks like one.
@@ -639,6 +672,8 @@ The same evidence also ties other domains to the organization: see [Shared analy
 
 **Observation:** `web-page`, the record [Shared analytics or tag identifier](#shared-analytics-id), [Shared page content](#shared-page-content), [Same page title](#shared-page-title) also reads. Of these, the strongest one found for a candidate counts.
 
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - A favicon on more services or URLs than the hub limit never counts (default and framework icons).
@@ -665,6 +700,8 @@ The same evidence also ties other domains to the organization: see [Shared favic
 **Asserted by:** `candidate`. The candidate serves the page, which anyone can copy.
 
 **Observation:** `web-page`, the record [Shared analytics or tag identifier](#shared-analytics-id), [Shared favicon](#shared-favicon), [Same page title](#shared-page-title) also reads. Of these, the strongest one found for a candidate counts.
+
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 
 **Guards:**
 
@@ -694,6 +731,8 @@ The same evidence also ties other domains to the organization: see [Shared page 
 
 **Observation:** `web-page`, the record [Shared analytics or tag identifier](#shared-analytics-id), [Shared favicon](#shared-favicon), [Shared page content](#shared-page-content) also reads. Of these, the strongest one found for a candidate counts.
 
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - Titles shorter than 8 characters and generic titles (this signal's ignore_values) never count.
@@ -718,6 +757,8 @@ The same evidence also ties other domains to the organization: see [Shared page 
 
 **Asserted by:** `mutual`. Each server completes the key exchange with the same private key, which neither could without holding it.
 
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - Only addresses inside the organization's controlled footprint (its netblocks) are compared, never hosting it merely resolves to.
@@ -741,6 +782,8 @@ The same evidence also ties other domains to the organization: see [Shared page 
 
 **Asserted by:** `candidate`. The candidate domain's own CAA record names the account, whose address is public in the organization's record.
 
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - The account URI must match exactly.
@@ -762,6 +805,8 @@ The same evidence also ties other domains to the organization: see [Shared page 
 **Why it counts:** A private address only means something inside one network. Public names that resolve to the same internal addresses come from the same internal DNS, which one operator runs; two unrelated organizations rarely publish the same two internal addresses.
 
 **Asserted by:** `candidate`. The candidate domain's own DNS gives the addresses.
+
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 
 **Guards:**
 
@@ -808,6 +853,8 @@ The same evidence also ties other domains to the organization: see [Shared page 
 
 **Observation:** `security-txt-file`, the record [security.txt points to the organization](#security-txt-reference) also reads. Of these, the strongest one found for a candidate counts.
 
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
 **Guards:**
 
 - The key URL must match exactly.
@@ -829,6 +876,8 @@ The same evidence also ties other domains to the organization: see [Shared page 
 **Why it counts:** A site's footer and its structured data name whoever publishes it. A page that declares itself the organization's was usually published for the organization, though a vendor building a site for a client publishes the client's name too.
 
 **Asserted by:** `candidate`. The candidate's own page names the organization.
+
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 
 **Guards:**
 
@@ -854,6 +903,8 @@ The same evidence also ties other domains to the organization: see [Shared page 
 **Why it counts:** Organizations serve their sites' images, documents and scripts from their own buckets, so a bucket their pages load from is usually theirs. It is only supporting evidence: pages also load from vendors' buckets.
 
 **Asserted by:** `subject`. A page on the organization's own name loads from the bucket or links to it.
+
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 
 **Guards:**
 

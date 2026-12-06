@@ -164,7 +164,7 @@ func AttributeOwnership(ctx context.Context, g graph.Graph, schema graph.SchemaC
 		id := ProposalID(*c.Attachment)
 		gains[id] = c.GainAssets
 		for _, s := range c.Signals {
-			if s.Contributed && s.Signal != "" && !slices.Contains(contributed[id], s.Signal) {
+			if s.Lowered() && s.Signal != "" && !slices.Contains(contributed[id], s.Signal) {
 				contributed[id] = append(contributed[id], s.Signal)
 			}
 		}

@@ -273,6 +273,51 @@ speaking (`associationVoice`): a certificate is an authority's word and
 still admits; a registration is the name's own, and by itself is left to
 the scored expansion, which weighs it with everything else.
 
+### Evidence that goes stale
+
+A stored relationship keeps the time it was last seen, and so does the
+asset it leaves (its source). In a database kept between runs, a record
+that has gone from the world stays stored: the source is seen again on
+later runs and the relationship is not. `stalenessJudge`
+(`internal/lens/staleness.go`) reads that: a relationship is stale when
+its source's last sighting is more than the signal's window after its own.
+The test is against the source, not against today, so a database nobody
+refreshed does not turn stale as a whole.
+
+- A signal's evidence is stale when every way it holds (each a witness
+  chain) has a stale relationship in it. Only strong signals are judged,
+  and only those with a window.
+- The window is `stale_after_days` on the signal's use in
+  `internal/semantics/signals.json`: 60 days for what a run reads from DNS
+  and web pages, 180 for registries and public sources, none for
+  certificates (dated, signed documents), documents, name comparisons and
+  negative signals. It has to be longer than the time between two
+  collections of the relationship: a name is seen again in a certificate
+  while its DNS answer is not read again yet.
+- A stale strong signal counts as supporting, exactly as one that rests on
+  a contribution does: `HorizontalDomain.StaleSignals` beside
+  `ContributedSignals`, and `HorizontalDomain.Lowered()` is what the
+  score, the admission rule and the plugin's evidence
+  (`horizontals/evidence.go`) lower. It is still a voice, so it can still
+  be the second party for another party's strong signal (Jeff's decision
+  of 12-05: only strong is lowered). A supporting signal is not judged.
+- A relationship one of whose sources starts with `amass-ai`
+  (`graph.IsInferenceSource`: an ownership attribution or a person
+  recorded, a contribution) is never stale: no collector sees it again. A
+  relationship with no time, or whose source has none, is not stale
+  either.
+- `options.evidence_age` reaches the judge through the graph
+  (`graph.EvidenceAgePolicy`, implemented by the oamrepo adapter from
+  `config.EvidenceAging`): `apply: false` turns the test off, `scale`
+  multiplies every window, `days` sets a signal's window by ID (0 = never
+  stale; the IDs are checked against the catalog when the configuration
+  loads).
+- Shown: `stale_signals` in the lens JSON and a `stale evidence, counted
+  as supporting` line in its text; `stale` on a gap signal.
+- With a database wiped before each run nothing is older than the run, so
+  this shows in fixtures (`internal/lens/staleness_test.go`) and on a kept
+  database only.
+
 ### The organization's own domains
 
 The signals about the organization's own name servers, mail hosts,

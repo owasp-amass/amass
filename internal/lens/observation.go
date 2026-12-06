@@ -94,7 +94,7 @@ func speakers(signals []GapSignal, lookup func(string) (OwnershipSignal, bool)) 
 			tallies[s.Signal] = t
 		}
 		t.found++
-		if def.Strength == StrengthStrong && !s.Contributed {
+		if def.Strength == StrengthStrong && !s.Lowered() {
 			t.strong++
 		}
 		if t.found <= signalCountedTimes {

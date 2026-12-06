@@ -205,6 +205,9 @@ func validateHorizontalSignals(signals []OwnershipSignal) error {
 		if err := validAssertedBy(s); err != nil {
 			return err
 		}
+		if err := validStaleAfter(s); err != nil {
+			return err
+		}
 
 		seen[s.ID] = true
 	}
@@ -360,7 +363,11 @@ func HorizontalSignalsMarkdown() string {
 		"candidate that has one is never added by a rule or a model. It waits for a person.\n")
 	b.WriteString("- Signals that read the same record share an **observation**, named with each of them below, " +
 		"and are one voice in the confidence, at the largest of their weights: a mail exchanger inside the " +
-		"organization's domain and a second, shared one are one set of MX records, not two findings.\n\n")
+		"organization's domain and a second, shared one are one set of MX records, not two findings.\n")
+	b.WriteString("- Evidence **goes stale** when a record it rests on was not seen again although the asset it " +
+		"belongs to was, for longer than the signal allows (shown with each signal that ages). A strong signal " +
+		"whose evidence is stale counts as supporting, as one that rests on a contribution does: it is still a " +
+		"voice, and never the strong one.\n\n")
 	b.WriteString("| Signal | Strength | Kind | Weight | Asserted by |\n| --- | --- | --- | --- | --- |\n")
 	for _, s := range c.Signals {
 		fmt.Fprintf(&b, "| [%s](#%s) | %s | %s | %.2f | %s |\n", s.Title, s.ID, s.Strength, s.Kind, s.Weight,
@@ -375,6 +382,7 @@ func HorizontalSignalsMarkdown() string {
 		fmt.Fprintf(&b, "**Finds:** %s\n\n**Why it counts:** %s\n", s.Finds, s.Rationale)
 		writeAssertedBy(&b, s)
 		writeObservation(&b, s, c.Signals)
+		writeStaleAfter(&b, s)
 		writeList(&b, "Guards", s.Guards)
 		writeList(&b, "Can still mislead when", s.CounterIndications)
 		writeHub(&b, s.Params.Hub)
@@ -401,6 +409,7 @@ func HorizontalSignalsText() string {
 		fmt.Fprintf(&b, "  Finds: %s\n  Why it counts: %s\n", s.Finds, s.Rationale)
 		writeAssertedByText(&b, s)
 		writeObservationText(&b, s, all)
+		writeStaleAfterText(&b, s)
 		for _, g := range s.Guards {
 			fmt.Fprintf(&b, "  Guard: %s\n", g)
 		}

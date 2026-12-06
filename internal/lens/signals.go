@@ -144,7 +144,9 @@ func ownedSignal(id string) OwnershipSignal {
 // AssertedBy values) and AssertedReason why that is who; the ownership,
 // related-domain and infrastructure catalogs require both. Observation
 // names the record the evidence is read from when other signals read the
-// same one (observation.go).
+// same one (observation.go). StaleAfterDays is how long after a
+// relationship the evidence rests on was last seen its asset may be seen
+// again before the evidence is stale (staleness.go); 0 does not age.
 type OwnershipSignal struct {
 	ID       string  `json:"id"`
 	Title    string  `json:"title"`
@@ -163,6 +165,7 @@ type OwnershipSignal struct {
 	AssertedBy         string       `json:"asserted_by,omitempty"`
 	AssertedReason     string       `json:"asserted_reason,omitempty"`
 	Observation        string       `json:"observation,omitempty"`
+	StaleAfterDays     int          `json:"stale_after_days,omitempty"`
 }
 
 type signalCatalog struct {
@@ -236,6 +239,9 @@ func validateSignals(signals []OwnershipSignal) error {
 		if err := validAssertedBy(s); err != nil {
 			return err
 		}
+		if err := validStaleAfter(s); err != nil {
+			return err
+		}
 
 		seen[s.ID] = true
 	}
@@ -305,6 +311,10 @@ func SignalsMarkdown() string {
 		"Toward a proposal and the score they count once, as the strongest of those found: a certificate's " +
 		"subject key identifier and the hash of its public key are one shared key, not two signals. Toward " +
 		"**needs review** each still counts, so a person sees the candidate.\n")
+	b.WriteString("- Evidence **goes stale** when a record it rests on was not seen again although the asset it " +
+		"belongs to was, for longer than the signal allows (shown with each signal that ages). A strong signal " +
+		"whose evidence is stale counts as supporting: a delegation that moved after a sale no longer proposes " +
+		"an owner by itself.\n")
 	b.WriteString("- A **negative** signal lowers the score and keeps a candidate from being proposed: at most it " +
 		"needs review.\n")
 	b.WriteString("- Weights rank candidates; they are not probabilities. Once enough proposals have been reviewed, " +
@@ -332,6 +342,7 @@ func SignalsMarkdown() string {
 		fmt.Fprintf(&b, "**Finds:** %s\n\n**Why it counts:** %s\n", s.Finds, s.Rationale)
 		writeAssertedBy(&b, s)
 		writeObservation(&b, s, c.Signals)
+		writeStaleAfter(&b, s)
 		writeList(&b, "Guards", s.Guards)
 		writeList(&b, "Can still mislead when", s.CounterIndications)
 		writeHub(&b, s.Params.Hub)
@@ -391,6 +402,7 @@ func SignalsText() string {
 		fmt.Fprintf(&b, "  Finds: %s\n  Why it counts: %s\n", s.Finds, s.Rationale)
 		writeAssertedByText(&b, s)
 		writeObservationText(&b, s, all)
+		writeStaleAfterText(&b, s)
 		for _, g := range s.Guards {
 			fmt.Fprintf(&b, "  Guard: %s\n", g)
 		}

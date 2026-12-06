@@ -42,6 +42,7 @@ type signalUse struct {
 	AssertedBy         string       `json:"asserted_by"`
 	AssertedReason     string       `json:"asserted_reason"`
 	Observation        string       `json:"observation,omitempty"`
+	StaleAfterDays     int          `json:"stale_after_days,omitempty"`
 }
 
 type catalogSignal struct {
@@ -100,7 +101,8 @@ func signalView(use string) (signalCatalog, error) {
 		c.Signals = append(c.Signals, OwnershipSignal{ID: s.ID, Title: s.Title, Kind: u.Kind, Strength: u.Strength,
 			Weight: u.Weight, Tiebreaker: u.Tiebreaker, Matcher: u.Matcher, Params: u.Params, Finds: u.Finds,
 			Rationale: u.Rationale, Guards: u.Guards, CounterIndications: u.CounterIndications,
-			AssertedBy: u.AssertedBy, AssertedReason: u.AssertedReason, Observation: u.Observation})
+			AssertedBy: u.AssertedBy, AssertedReason: u.AssertedReason, Observation: u.Observation,
+			StaleAfterDays: u.StaleAfterDays})
 	}
 	return c, nil
 }

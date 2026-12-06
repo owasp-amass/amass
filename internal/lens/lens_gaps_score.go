@@ -7,6 +7,7 @@ package lens
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 
@@ -21,8 +22,8 @@ import (
 // page) counts against
 // ownership and keeps the candidate from being proposed. Each signal counts
 // at most twice toward the score, which ranks candidates and is not a
-// probability. A strong signal that rests on contributions (Contributed)
-// counts as supporting. Signals that read the same record (one
+// probability. A strong signal that rests on contributions (Contributed),
+// or whose evidence is stale (Stale), counts as supporting. Signals that read the same record (one
 // observation) count once toward a proposal and the score, as the
 // strongest of them (speakers); toward a review each still counts.
 func ScoreGap(signals []GapSignal, attachable bool) (float64, string) {
@@ -59,7 +60,7 @@ func scoreSignals(signals []GapSignal, attachable bool, lookup func(string) (Own
 		if !def.Tiebreaker {
 			corroborating[s.Signal] = true
 		}
-		if def.Strength == StrengthStrong && !s.Contributed {
+		if def.Strength == StrengthStrong && !s.Lowered() {
 			strong++
 		}
 		if count[s.Signal] <= signalCountedTimes {
@@ -179,15 +180,21 @@ func GapAnswer(r OwnershipGapReport) string {
 		r.Footprint, graph.AssetLabel(r.Owner))
 	for _, c := range r.Candidates {
 		kinds := map[string]bool{}
-		var names []string
+		var names, stale []string
 		for _, s := range c.Signals {
 			if !kinds[s.Kind] {
 				kinds[s.Kind] = true
 				names = append(names, s.Kind)
 			}
+			if s.Stale && !slices.Contains(stale, s.Signal) {
+				stale = append(stale, s.Signal)
+			}
 		}
 
 		fmt.Fprintf(&b, "  [%s %.2f] %s %s: %s", c.Decision, c.Score, c.Type, c.Asset, strings.Join(names, ", "))
+		if len(stale) > 0 {
+			fmt.Fprintf(&b, "; stale evidence, counted as supporting: %s", strings.Join(stale, ", "))
+		}
 		if c.Attachment != nil {
 			fmt.Fprintf(&b, "; would record %s", c.Attachment)
 			for _, alt := range c.Alternatives {

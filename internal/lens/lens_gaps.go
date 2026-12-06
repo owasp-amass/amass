@@ -76,10 +76,18 @@ type GapSignal struct {
 	// Contributed marks a strong signal that rests on what assistants
 	// contributed; it then scores as supporting (contributionJudge).
 	Contributed bool `json:"contributed,omitempty"`
+	// Stale marks a strong signal whose evidence is stale: a record it
+	// rests on was not seen again when its asset was. It then scores as
+	// supporting too (stalenessJudge).
+	Stale bool `json:"stale,omitempty"`
 	// support, when set, is the evidence a signal rests on in place of its
 	// witness chain (a duplicate signal's shared values).
 	support signalSupport
 }
+
+// Lowered reports whether a strong signal counts as supporting: it rests on
+// contributions, or its evidence is stale.
+func (s GapSignal) Lowered() bool { return s.Contributed || s.Stale }
 
 // ProposedEdge is an OAM relationship that would record the subject as an
 // asset's owner.
@@ -175,6 +183,7 @@ type gapSearch struct {
 	shared map[string]bool
 	// judge tells the strong signals that rest on contributions.
 	judge *contributionJudge
+	ages  *stalenessJudge
 	// hubs are the shared values the signals passed over.
 	hubs hubSkips
 	// ownedTypes counts the footprint's assets by type (ownedCount).
@@ -236,7 +245,8 @@ func SearchOwnershipGapsWithin(ctx context.Context, gr graph.Graph, schema graph
 
 	report.Footprint = len(owned)
 	g := &gapSearch{w: w, owned: owned, owner: owner, found: map[string]*GapCandidate{}, report: &report,
-		ownable: map[string]bool{}, judge: newContributionJudge(w.ctx, w.graph)}
+		ownable: map[string]bool{}, judge: newContributionJudge(w.ctx, w.graph),
+		ages: newStalenessJudge(w.ctx, w.graph)}
 	for _, t := range OwnedTypes(schema) {
 		g.ownable[t] = true
 	}
@@ -488,6 +498,7 @@ func (g *gapSearch) finish(c *GapCandidate) error {
 
 	// Only one unambiguous relationship can be proposed outright.
 	g.judge.mark(c.Signals, LookupOwnershipSignal)
+	g.ages.mark(c.Signals, LookupOwnershipSignal)
 	c.Score, c.Decision = ScoreGap(c.Signals, len(edges) == 1)
 	_, c.AutoDecision = ScoreGap(WithoutDocumentSignals(c.Signals), len(edges) == 1)
 	return nil
