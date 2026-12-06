@@ -19,7 +19,7 @@ var linkAttrs = map[string]string{
 }
 
 // parsePage reads a page's title, the URLs it links to, the scripts it loads
-// and its forms, resolved against its URL (or its base element), at most
+// (and which of them it loads without an integrity hash) and its forms, resolved against its URL (or its base element), at most
 // maxLinks links and scripts together, and as many forms, and as many
 // addresses and numbers of mailto: and tel: links.
 func parsePage(pageURL string, body []byte, maxLinks int, p *Page) {
@@ -120,7 +120,11 @@ func parsePage(pageURL string, body []byte, maxLinks int, p *Page) {
 				}
 			case "script":
 				if attrs["src"] != "" {
+					n := len(p.Scripts)
 					add(&p.Scripts, attrs["src"])
+					if len(p.Scripts) > n && attrs["integrity"] == "" {
+						p.Unpinned = append(p.Unpinned, p.Scripts[n])
+					}
 				}
 			case "meta":
 				if strings.EqualFold(attrs["http-equiv"], "refresh") {

@@ -101,8 +101,13 @@ the same interface.
   page's dependencies from its links. A script on a new in-scope host links
   that host as `File --contains--> FQDN` and dispatches it.
   `contains` is a mention, so no ownership passes.
-- A form with a password input: `login_form` (the form's action) on the page's
-  URL.
+- Each form: `form` on the page's URL, its method and action
+  (`POST https://www.example.com/search`), at most `max_page_links` a page;
+  a form with a password input also gives `login_form` (the form's action).
+- A script from another registered domain loaded without an integrity hash
+  (its tag has no `integrity` attribute, Subresource Integrity):
+  `unpinned_script` on the page's URL, the script's URL. A pinned script, or
+  one of the page's own registered domain, gives none.
 - A redirect (a 3xx answer with a `Location`): `URL --redirects_to--> URL`,
   the target joined to its host (`URL --domain--> FQDN`), as the HTTP probe
   records a service's redirect; an in-scope host found this way is
@@ -165,17 +170,24 @@ the same interface.
   (`from_crawl`); every crawled answer is read for cookies without Secure or
   HttpOnly, sign-in pages (`login_form`) missing HSTS, a CSP or clickjacking
   protection (`login_page_unhardened`), and the software the headers name
-  (product_fingerprints.json).
+  (product_fingerprints.json). A page answered 200 is also read for outside
+  scripts loaded without an integrity hash (`unpinned_third_party_script`,
+  scripts outside the organization's registered domains), forms that post
+  outside its registered domains (`form_posts_off_site`) and forms that
+  submit over plain HTTP (`form_over_plain_http`), each with an example
+  page; a form's query values are hidden.
 - services (`crawledSoftware`): the software each host's crawled answers
   name in their headers (`crawled`), read from up to 100 of its URLs, with
   unsupported release lines; vulnerable_software checks those versions too,
   at the host's site (`https://host/`).
 - exposure: a crawled page answered 200 with a password form (`login_form`)
   is a login page, labeled with the software its answer names, one per path,
-  counted once with the URL-pattern matches.
+  counted once with the URL-pattern matches. A crawled page's form that
+  submits over plain HTTP is in `plaintext_forms`.
 - web (`internal/lens/web_scripts.go`): the outside registered domains the
   crawled pages load scripts from, by pages, with the script hosts and
-  whether any is loaded over plain HTTP. Script hosts never enter the
-  footprint.
+  whether any is loaded over plain HTTP, and how many pages load one
+  without an integrity hash (`unpinned`, from `unpinned_script`). Script
+  hosts never enter the footprint.
 - web (`sameSites`): the hosts whose home page URL carries `same_site_as`,
   grouped by the site they repeat.

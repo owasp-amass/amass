@@ -7,6 +7,7 @@ package lens
 import (
 	"context"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -35,6 +36,10 @@ type WebScriptSource struct {
 	// Plaintext reports a script loaded over plain HTTP, which anyone on the
 	// network path can replace.
 	Plaintext bool `json:"plaintext,omitempty"`
+	// Unpinned counts the pages that load one of its scripts without an
+	// integrity hash (Subresource Integrity), so a changed script runs
+	// unnoticed.
+	Unpinned int `json:"unpinned,omitempty"`
 }
 
 // thirdPartyScripts reads the scripts the crawled pages of the subject's own
@@ -49,6 +54,7 @@ func thirdPartyScripts(ctx context.Context, g graph.Graph, s *scope) []WebScript
 	scriptType := semantics.Crawler().ScriptType
 	sources := map[string]*WebScriptSource{}
 	pages := map[string]map[string]bool{}
+	unpinned := map[string]map[string]bool{}
 
 	for _, id := range s.order {
 		host := s.owned[id]
@@ -64,6 +70,10 @@ func thirdPartyScripts(ctx context.Context, g graph.Graph, s *scope) []WebScript
 			if i >= crawledPagesPerHost() {
 				break
 			}
+			// the scripts the page loads without an integrity hash, read
+			// once it loads an outside one
+			var bare []string
+			read := false
 			files, err := g.Edges(ctx, ue.FromID, "out", "file", time.Time{})
 			if err != nil {
 				continue
@@ -104,6 +114,16 @@ func thirdPartyScripts(ctx context.Context, g graph.Graph, s *scope) []WebScript
 						src.Plaintext = true
 					}
 					pages[dom][fe.ToID] = true
+					if !read {
+						r, _ := urlResponse(ctx, g, graph.Asset{ID: ue.FromID})
+						bare, read = r.Unpinned, true
+					}
+					if slices.Contains(bare, raw) {
+						if unpinned[dom] == nil {
+							unpinned[dom] = map[string]bool{}
+						}
+						unpinned[dom][fe.ToID] = true
+					}
 				}
 			}
 		}
@@ -112,6 +132,7 @@ func thirdPartyScripts(ctx context.Context, g graph.Graph, s *scope) []WebScript
 	out := make([]WebScriptSource, 0, len(sources))
 	for dom, src := range sources {
 		src.Pages = len(pages[dom])
+		src.Unpinned = len(unpinned[dom])
 		sort.Strings(src.Hosts)
 		sort.Strings(src.Sites)
 		sort.Strings(src.Scripts)

@@ -55,7 +55,10 @@ type Page struct {
 	// once; Scripts the scripts it loads.
 	Links   []string
 	Scripts []string
-	Forms   []Form
+	// Unpinned are the scripts of Scripts whose tag has no integrity
+	// attribute (Subresource Integrity).
+	Unpinned []string
+	Forms    []Form
 	// Emails and Phones are the addresses and numbers of the page's mailto:
 	// and tel: links, as written, each once.
 	Emails []string

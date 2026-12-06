@@ -318,6 +318,24 @@
       "priority": 3
     },
     {
+      "lens": "headers",
+      "kind": "form_over_plain_http",
+      "title": "Forms that submit over plain HTTP",
+      "priority": 3
+    },
+    {
+      "lens": "headers",
+      "kind": "form_posts_off_site",
+      "title": "Forms that post outside the organization's domains",
+      "priority": 4
+    },
+    {
+      "lens": "headers",
+      "kind": "unpinned_third_party_script",
+      "title": "Outside scripts loaded without an integrity hash",
+      "priority": 4
+    },
+    {
       "lens": "certificates",
       "kind": "weak_signature",
       "title": "Certificates with weak signatures",

@@ -16,6 +16,7 @@ import (
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	"github.com/owasp-amass/amass/v5/internal/docmeta"
 	"github.com/owasp-amass/amass/v5/internal/fingerprint"
+	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oamcon "github.com/owasp-amass/open-asset-model/contact"
@@ -26,8 +27,9 @@ import (
 
 // store records one host's crawl: each page read as a File linked from its
 // URL, the URLs the page links to (File --contains--> URL), the scripts it
-// loads (File --contains--> File), its login forms, and, at the end, the
-// in-scope hosts and documents it found.
+// loads (File --contains--> File), its forms, the outside scripts it loads
+// without an integrity hash, and, at the end, the in-scope hosts and
+// documents it found.
 type store struct {
 	e       *et.Event
 	p       *plugin
@@ -89,8 +91,21 @@ func (s *store) page(ctx context.Context, pg Page) {
 		support.AddProperty(ctx, sess, urlent, semantics.CanonicalProperty, pg.Canonical)
 	}
 	for _, f := range pg.Forms {
-		if f.Password && f.Action != "" && !s.tooLong(f.Action) {
+		if f.Action == "" || s.tooLong(f.Action) {
+			continue
+		}
+		support.AddProperty(ctx, sess, urlent, semantics.FormProperty, f.Method+" "+f.Action)
+		if f.Password {
 			support.AddProperty(ctx, sess, urlent, semantics.LoginFormProperty, f.Action)
+		}
+	}
+	// a script from another registered domain loaded without an integrity
+	// hash; one of the site's own is the site's to change
+	own := graph.RegisteredDomain(s.host)
+	for _, raw := range pg.Unpinned {
+		if su, err := url.Parse(raw); err == nil && !s.tooLong(raw) &&
+			graph.RegisteredDomain(strings.ToLower(su.Hostname())) != own {
+			support.AddProperty(ctx, sess, urlent, semantics.UnpinnedScriptProperty, raw)
 		}
 	}
 	s.contacts(ctx, fent, pg)

@@ -5,6 +5,7 @@
 package lens
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -44,6 +45,9 @@ const (
 	HeaderNoFrameGuard    = "no_clickjacking_protection"
 	HeaderNoSniffGuard    = "no_content_type_options"
 	HeaderOffSiteRedirect = "redirects_off_site"
+	HeaderUnpinnedScript  = "unpinned_third_party_script"
+	HeaderFormOffSite     = "form_posts_off_site"
+	HeaderFormPlaintext   = "form_over_plain_http"
 )
 
 // HeadersReport is the result of the headers lens.
@@ -70,6 +74,16 @@ type CrawledSite struct {
 	// Products are the software the answers' headers name, by the
 	// fingerprint catalog.
 	Products []string `json:"products,omitempty"`
+	// UnpinnedScripts are the scripts from outside the organization's
+	// registered domains its pages load without an integrity hash, and
+	// UnpinnedPages how many pages load one.
+	UnpinnedScripts []string `json:"unpinned_scripts,omitempty"`
+	UnpinnedPages   int      `json:"unpinned_pages,omitempty"`
+	// OffSiteForms are the forms (method and action) that post outside the
+	// organization's registered domains, and PlaintextForms those that
+	// submit over plain HTTP.
+	OffSiteForms   []string `json:"off_site_forms,omitempty"`
+	PlaintextForms []string `json:"plaintext_forms,omitempty"`
 }
 
 // LoginPage is a page with a password form and the hardening headers its
@@ -190,7 +204,7 @@ func FindHeaders(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog,
 				out.Services = append(out.Services, sh)
 			}
 		}
-		site, gaps := crawledSite(name, pages, partial)
+		site, gaps := crawledSite(name, pages, partial, s.ownDomains)
 		for _, f := range gaps {
 			if !kinds[f.kind] {
 				out.Findings = append(out.Findings, HeadersFinding{Kind: f.kind, Host: name, Detail: f.detail})
@@ -370,11 +384,33 @@ func crawledHome(host string, pages []crawledResponse, ownDomains map[string]boo
 // crawledSite reads what a host's crawled answers show: the paths that set a
 // cookie without its flags, the sign-in pages missing HSTS, a CSP or
 // clickjacking protection, and the software the headers name.
-func crawledSite(host string, pages []crawledResponse, partial bool) (CrawledSite, []headerGap) {
+func crawledSite(host string, pages []crawledResponse, partial bool, ownDomains map[string]bool) (CrawledSite,
+	[]headerGap) {
 	site := CrawledSite{Host: host, Answers: len(pages), Partial: partial}
 	products := map[string]bool{}
 	logins := map[string]bool{}
+	// the first page each script and form was found on
+	var unpinnedOn, offSiteOn, plainOn string
 	for _, r := range pages {
+		if r.Status == 200 {
+			if n := len(site.UnpinnedScripts); outsideScripts(r.Unpinned, ownDomains, &site.UnpinnedScripts) {
+				site.UnpinnedPages++
+				if n == 0 {
+					unpinnedOn = r.Path
+				}
+			}
+			for _, f := range r.Forms {
+				offSite, plain := formRisks(f, r.URL, ownDomains)
+				if offSite && !slices.Contains(site.OffSiteForms, maskForm(f)) {
+					site.OffSiteForms = append(site.OffSiteForms, maskForm(f))
+					offSiteOn = cmp.Or(offSiteOn, r.Path)
+				}
+				if plain && !slices.Contains(site.PlaintextForms, maskForm(f)) {
+					site.PlaintextForms = append(site.PlaintextForms, maskForm(f))
+					plainOn = cmp.Or(plainOn, r.Path)
+				}
+			}
+		}
 		h, cookies := r.joined()
 		// a path is reported once, however many query strings it was
 		// crawled with
@@ -411,7 +447,70 @@ func crawledSite(host string, pages []crawledResponse, partial bool) (CrawledSit
 		gaps = append(gaps, headerGap{HeaderLoginUnhardened, "", fmt.Sprintf("the sign-in page %s lacks %s",
 			lp.Path, strings.Join(lp.Missing, ", "))})
 	}
+	sort.Strings(site.UnpinnedScripts)
+	if n := len(site.UnpinnedScripts); n > 0 {
+		gaps = append(gaps, headerGap{HeaderUnpinnedScript, "", fmt.Sprintf(
+			"%d crawled page(s), such as %s, load %d script(s) from other sites without an integrity hash, "+
+				"such as %s", site.UnpinnedPages, unpinnedOn, n, site.UnpinnedScripts[0])})
+	}
+	if n := len(site.OffSiteForms); n > 0 {
+		gaps = append(gaps, headerGap{HeaderFormOffSite, "", fmt.Sprintf(
+			"%d form(s) post outside the organization's domains, such as one on %s (%s)", n, offSiteOn,
+			site.OffSiteForms[0])})
+	}
+	if n := len(site.PlaintextForms); n > 0 {
+		gaps = append(gaps, headerGap{HeaderFormPlaintext, "", fmt.Sprintf(
+			"%d form(s) submit over plain HTTP, such as one on %s (%s)", n, plainOn, site.PlaintextForms[0])})
+	}
 	return site, gaps
+}
+
+// outsideScripts adds to list the scripts of unpinned served from outside
+// the organization's registered domains, and reports whether there was one.
+func outsideScripts(unpinned []string, ownDomains map[string]bool, list *[]string) bool {
+	found := false
+	for _, raw := range unpinned {
+		u, err := url.Parse(raw)
+		if err != nil {
+			continue
+		}
+		if dom := graph.RegisteredDomain(strings.ToLower(u.Hostname())); dom != "" && !ownDomains[dom] {
+			graph.AddUnique(list, raw)
+			found = true
+		}
+	}
+	return found
+}
+
+// maskForm is a stored form ("METHOD action") with the values of its
+// action's query parameters hidden (maskQuery).
+func maskForm(form string) string {
+	method, action, ok := strings.Cut(form, " ")
+	if !ok {
+		return maskQuery(form)
+	}
+	return method + " " + maskQuery(action)
+}
+
+// formRisks reads a stored form ("METHOD action") on the page at pageURL:
+// whether it posts outside the organization's registered domains, and
+// whether it submits over plain HTTP.
+func formRisks(form, pageURL string, ownDomains map[string]bool) (offSite, plaintext bool) {
+	_, action, ok := strings.Cut(form, " ")
+	if !ok {
+		return false, false
+	}
+	u, err := url.Parse(action)
+	if err != nil || u.Hostname() == "" {
+		return false, false
+	}
+	dom := graph.RegisteredDomain(strings.ToLower(u.Hostname()))
+	page := ""
+	if p, err := url.Parse(pageURL); err == nil {
+		page = graph.RegisteredDomain(strings.ToLower(p.Hostname()))
+	}
+	offSite = dom != "" && dom != page && !ownDomains[dom]
+	return offSite, strings.EqualFold(u.Scheme, "http")
 }
 
 // absoluteURL resolves a Location against the URL that answered with it.
@@ -515,6 +614,16 @@ func (r HeadersReport) writeSites(b *strings.Builder) {
 		}
 		for _, lp := range s.LoginPages {
 			fmt.Fprintf(b, "; sign-in page %s lacks %s", lp.Path, strings.Join(lp.Missing, ", "))
+		}
+		if n := len(s.UnpinnedScripts); n > 0 {
+			fmt.Fprintf(b, "; %d page(s) load %d outside script(s) without an integrity hash, such as %s",
+				s.UnpinnedPages, n, s.UnpinnedScripts[0])
+		}
+		if n := len(s.OffSiteForms); n > 0 {
+			fmt.Fprintf(b, "; %d form(s) post off-site, such as %s", n, s.OffSiteForms[0])
+		}
+		if n := len(s.PlaintextForms); n > 0 {
+			fmt.Fprintf(b, "; %d form(s) submit over plain HTTP, such as %s", n, s.PlaintextForms[0])
 		}
 		b.WriteString("\n")
 	}

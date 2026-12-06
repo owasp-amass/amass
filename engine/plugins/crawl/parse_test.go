@@ -51,6 +51,17 @@ func TestParsePage(t *testing.T) {
 	if !slices.Equal(p.Scripts, []string{"https://www.example.com/app.js"}) {
 		t.Errorf("scripts = %v", p.Scripts)
 	}
+	if !slices.Equal(p.Unpinned, []string{"https://www.example.com/app.js"}) {
+		t.Errorf("unpinned = %v", p.Unpinned)
+	}
+	var pinned Page
+	parsePage("https://www.example.com/", []byte(`<script src="https://cdn.example.net/a.js" `+
+		`integrity="sha384-abc" crossorigin="anonymous"></script><script src="https://cdn.example.net/b.js">`+
+		`</script>`), 100, &pinned)
+	if !slices.Equal(pinned.Scripts, []string{"https://cdn.example.net/a.js", "https://cdn.example.net/b.js"}) ||
+		!slices.Equal(pinned.Unpinned, []string{"https://cdn.example.net/b.js"}) {
+		t.Errorf("scripts %v, unpinned %v", pinned.Scripts, pinned.Unpinned)
+	}
 	if len(p.Forms) != 2 || p.Forms[0] != (Form{Action: "https://www.example.com/login", Method: "POST",
 		Password: true}) || p.Forms[1].Password || p.Forms[1].Action != "https://www.example.com/" {
 		t.Errorf("forms = %+v", p.Forms)

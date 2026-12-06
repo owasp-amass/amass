@@ -35,7 +35,7 @@ evidence does and nothing is left behind to clean up.
 | `amass lens domains -d <domain>` or `-org <name>` | Its registered domains: registrar, expiry, transfer lock, DNSSEC and DNS providers |
 | `amass lens email -d <domain>` or `-org <name>` | Its mail providers and SPF, DMARC and DKIM records, and which domains can be spoofed |
 | `amass lens disclosure -d <domain>` or `-org <name>` | How it invites vulnerability reports: security.txt contacts, policy and encryption links, and which files have expired |
-| `amass lens headers -d <domain>` or `-org <name>` | The HTTP security headers of its web services: HSTS, CSP, clickjacking and MIME-sniffing protection, cookie flags, and what is missing |
+| `amass lens headers -d <domain>` or `-org <name>` | The HTTP security headers of its web services: HSTS, CSP, clickjacking and MIME-sniffing protection, cookie flags, and what is missing; from the crawled pages, outside scripts loaded without an integrity hash and forms that post off-site or over plain HTTP |
 | `amass lens exposure -d <domain>` or `-org <name>` | What it exposes that deserves attention: remote access, databases, file sharing, management interfaces, login pages |
 | `amass lens concentration -d <domain>` or `-org <name>` | How much it relies on single providers for DNS, registration, certificates, hosting and mail |
 | `amass lens coverage -d <domain>` or `-org <name>` | How complete the stored data is, and what collection would fill each gap |
@@ -330,6 +330,9 @@ recognized on the sites from the stored URLs (for example a content
 management system with its version and add-ons), using the same
 `web_applications.json` catalog the services and report lenses use. These are
 stored URLs, not a live crawl.
+When the crawler read the sites, it also lists the outside registered domains
+the crawled pages load scripts from, with how many pages load one over plain
+HTTP or without an integrity hash (Subresource Integrity).
 
 ## Identifiers
 
@@ -707,7 +710,7 @@ records that disclose internal details (Kubernetes ExternalDNS ownership
 records), services on unusual ports, services with expired or self-issued
 certificates, and software in a release line its maker no longer supports
 (`internal/semantics/software_lifecycle.json`, each line citing the maker's
-lifecycle page).
+lifecycle page), and the crawled pages' forms that submit over plain HTTP.
 Each class says why it matters and lists examples. A console the services
 lens identifies (a fingerprint with an `exposure` class) goes in that class
 first, named by the product and the title that identified it; the generic

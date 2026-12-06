@@ -352,6 +352,9 @@ func (r WebReport) Text() string {
 			if s.Plaintext {
 				b.WriteString("; loaded over plain HTTP")
 			}
+			if s.Unpinned > 0 {
+				fmt.Fprintf(&b, "; %d page(s) load it without an integrity hash", s.Unpinned)
+			}
 			b.WriteString("\n")
 		}
 	}

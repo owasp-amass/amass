@@ -197,6 +197,15 @@ func TestCrawlerStoresPagesAndLinks(t *testing.T) {
 	if len(tags) != 1 || tags[0].Property.(*oamgen.SimpleProperty).PropertyValue != "https://www.example.com/login" {
 		t.Errorf("login form tags = %v", tags)
 	}
+	// every form is kept as its method and action, and the outside script
+	// the page loads without an integrity hash is named on its URL
+	for name, want := range map[string]string{semantics.FormProperty: "POST https://www.example.com/login",
+		semantics.UnpinnedScriptProperty: "https://cdn.example.net/lib.js"} {
+		tags, _ := sess.DB().FindEntityTags(context.Background(), home, time.Time{}, name)
+		if len(tags) != 1 || tags[0].Property.(*oamgen.SimpleProperty).PropertyValue != want {
+			t.Errorf("%s tags = %v", name, tags)
+		}
+	}
 
 	// every answer's status and headers are on its URL, kept without what
 	// changes with every answer

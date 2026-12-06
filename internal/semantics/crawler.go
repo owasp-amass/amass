@@ -21,6 +21,18 @@ var crawlerJSON []byte
 // that asks for a password.
 const LoginFormProperty = "login_form"
 
+// FormProperty on a page's URL holds a form on the page as its method and
+// action ("POST https://www.example.com/search"), one property for each
+// form, so a lens can tell a form that posts to another site, or over plain
+// HTTP, from the page's own.
+const FormProperty = "form"
+
+// UnpinnedScriptProperty on a page's URL holds the URL of a script the page
+// loads from another registered domain without a Subresource Integrity hash
+// (its script tag has no integrity attribute): code another party serves
+// and can change without the page noticing.
+const UnpinnedScriptProperty = "unpinned_script"
+
 // SameSiteProperty on a crawled home page's URL holds the home page URL of
 // the host crawled earlier whose home page had the same body: a catch-all
 // virtual host serving that host's site, which is read no further.

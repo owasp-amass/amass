@@ -45,6 +45,10 @@ const (
 	ExposureReputation   = "reputation_listed"
 )
 
+// ExposurePlaintextForm is the exposure class of the crawled pages' forms
+// that submit over plain HTTP.
+const ExposurePlaintextForm = "plaintext_forms"
+
 // ExposureClass is one kind of exposure and what falls in it.
 type ExposureClass struct {
 	Name      string   `json:"name"`
@@ -154,6 +158,9 @@ func FindExposure(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 	leaked := ExposureClass{Name: ExposureLeaked, Title: "Leaked credentials",
 		Rationale: "a key or token the footprint serves or publishes can be used by anyone who finds it; " +
 			"rotate it, then find out how it was published (amass secrets found <reference> shows the value)"}
+	plainForms := ExposureClass{Name: ExposurePlaintextForm, Title: "Forms that submit over plain HTTP",
+		Rationale: "what a form sends over plain HTTP, a password or personal details, can be read and changed by " +
+			"anyone on the network path"}
 	note := func(c *ExposureClass, example string) {
 		c.Count++
 		if len(c.Examples) < exposureExamples {
@@ -275,6 +282,17 @@ func FindExposure(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 		}
 	}
 
+	// the crawled pages' forms that submit over plain HTTP
+	for _, id := range s.order {
+		a := s.owned[id]
+		if a.Type != "FQDN" || ctx.Err() != nil {
+			continue
+		}
+		for _, example := range plaintextForms(ctx, g, a) {
+			note(&plainForms, example)
+		}
+	}
+
 	if err := reputationListed(ctx, g, s.owned, func(example string) { note(&listed, example) }); err != nil {
 		return out, err
 	}
@@ -292,8 +310,8 @@ func FindExposure(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 	}
 
 	out.Services = len(services.Services)
-	for _, c := range append(append([]ExposureClass{leaked, files}, classes...), unsupported, unusual, certs,
-		publicBucket, listed) {
+	for _, c := range append(append([]ExposureClass{leaked, files}, classes...), plainForms, unsupported, unusual,
+		certs, publicBucket, listed) {
 		if c.Count > 0 {
 			out.Classes = append(out.Classes, c)
 		}

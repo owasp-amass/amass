@@ -43,6 +43,12 @@ type crawledResponse struct {
 	// page repeats (a catch-all virtual host), from the crawler's
 	// same_site_as property.
 	SameAs string
+	// Forms are the page's forms as method and action ("POST https://...",
+	// the crawler's form property), and Unpinned the scripts it loads from
+	// another registered domain without an integrity hash (its
+	// unpinned_script property), each sorted.
+	Forms    []string
+	Unpinned []string
 }
 
 // joined returns the answer's headers lowercased and joined, as
@@ -149,8 +155,14 @@ func urlResponse(ctx context.Context, g graph.Graph, u graph.Asset) (crawledResp
 			r.SameAs = p.Value
 		case p.Name == semantics.GeneratorProperty && p.Value != "":
 			r.Generator = p.Value
+		case p.Name == semantics.FormProperty && p.Value != "":
+			graph.AddUnique(&r.Forms, p.Value)
+		case p.Name == semantics.UnpinnedScriptProperty && p.Value != "":
+			graph.AddUnique(&r.Unpinned, p.Value)
 		}
 	}
+	sort.Strings(r.Forms)
+	sort.Strings(r.Unpinned)
 	return r, found
 }
 
@@ -232,6 +244,28 @@ func crawledLogins(ctx context.Context, g graph.Graph, host graph.Asset) []crawl
 			graph.AddUnique(&l.Products, p.Label())
 		}
 		out = append(out, l)
+	}
+	return out
+}
+
+// plaintextForms returns the forms of a host's crawled pages that submit
+// over plain HTTP, each once, as the page's URL and the form (its action's
+// query values hidden).
+func plaintextForms(ctx context.Context, g graph.Graph, host graph.Asset) []string {
+	pages, _ := hostResponses(ctx, g, host, crawledPagesPerHost())
+	var out []string
+	seen := map[string]bool{}
+	for _, r := range pages {
+		if r.Status != 200 {
+			continue
+		}
+		for _, f := range r.Forms {
+			if _, plain := formRisks(f, r.URL, nil); !plain || seen[f] {
+				continue
+			}
+			seen[f] = true
+			out = append(out, maskQuery(r.URL)+": "+maskForm(f))
+		}
 	}
 	return out
 }
