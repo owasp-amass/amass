@@ -316,7 +316,7 @@ func (c *plugin) crawl(e *et.Event, host string, since time.Time) (bool, []strin
 
 	answered := s.answers > 0
 	attrs := []any{"host", host, "robots", answer, "pages", s.pages, "walked", s.walked, "links", s.links,
-		"scripts", s.scripts, "emails", len(s.emails), "phones", s.phones, "sitemap_seeds", len(sitemap),
+		"redirects", s.redirects, "scripts", s.scripts, "emails", len(s.emails), "phones", s.phones, "sitemap_seeds", len(sitemap),
 		"answered", answered}
 	if sameAs != "" {
 		attrs = append(attrs, "same_site_as", sameAs)

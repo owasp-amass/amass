@@ -169,6 +169,49 @@ func (g *gapSearch) redirectSignals(apex graph.Asset) error {
 		}
 	}
 
+	return g.pageRedirectSignals(def, apex, name)
+}
+
+// pageRedirectSignals finds crawled pages on other hosts that redirect into
+// apex's namespace (URL --redirects_to--> URL); the candidates are the
+// pages' hosts.
+func (g *gapSearch) pageRedirectSignals(def OwnershipSignal, apex graph.Asset, name string) error {
+	if !g.read() {
+		return nil
+	}
+	targets, _, err := g.values.FindByAttribute(g.w.ctx, "URL", "url", name, true, 0)
+	if err != nil {
+		return err
+	}
+	for _, target := range targets {
+		if !HostWithin(graph.ContentString(target, "host"), name) {
+			continue
+		}
+		g.w.assets[target.ID] = target
+		steps, err := g.w.steps(target)
+		if err != nil {
+			return err
+		}
+		for _, in := range steps {
+			if in.forward || in.edge.Label != "redirects_to" || in.other.Type != "URL" ||
+				HostWithin(graph.ContentString(in.other, "host"), name) {
+				continue
+			}
+			hosts, err := g.w.steps(in.other)
+			if err != nil {
+				return err
+			}
+			for _, h := range hosts {
+				if !h.forward || h.edge.Label != "domain" || h.other.Type != "FQDN" {
+					continue
+				}
+				witness := append(g.pathTo(apex.ID), matched(target, apex, "redirects_to", graph.AssetLabel(target)),
+					WitnessOf(in.edge, in.other, target), WitnessOf(h.edge, in.other, h.other))
+				g.add(h.other, def.ID, "URL redirects_to URL", witness)
+			}
+		}
+	}
+
 	return nil
 }
 

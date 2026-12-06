@@ -211,6 +211,13 @@ func TestCrawlerStoresPagesAndLinks(t *testing.T) {
 		t.Errorf("the redirect's responses = %+v", moved)
 	}
 
+	// the redirect is an edge to its target, joined to the target's host
+	targets := related(t, sess, urlEntity(t, sess, "https://www.example.com/about"), "redirects_to")
+	if len(targets) != 1 || targets[0].Asset.(*oamurl.URL).Raw != "https://www.example.com/about/" ||
+		len(related(t, sess, targets[0], "domain")) != 1 {
+		t.Errorf("redirect targets = %v", targets)
+	}
+
 	// the page's title is a fingerprint on its URL
 	var titles []string
 	for _, ent := range related(t, sess, home, "fingerprint") {

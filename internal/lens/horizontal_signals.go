@@ -28,6 +28,11 @@ const (
 	// SigAllowedOrigin is another apex an organization's web service lets
 	// call or embed it (CORS, CSP frame-ancestors).
 	SigAllowedOrigin = "allowed-origin"
+	// SigRedirectsIn is another apex whose web service or crawled page
+	// redirects to one of the organization's hosts; SigRedirectsOut one the
+	// organization's own service or page redirects to.
+	SigRedirectsIn  = "web-redirect-to-organization"
+	SigRedirectsOut = "organization-redirects-to"
 	// SigBountyScope is another apex a bug-bounty program tied to the
 	// organization lists in its scope.
 	SigBountyScope = "bug-bounty-scope"
@@ -153,6 +158,8 @@ const (
 	matchHorLookalike     = "lookalike_name"
 	matchHorZoneAnswered  = "zone_answered_by_own_server"
 	matchHorDMARCAccepted = "dmarc_reports_accepted"
+	matchHorRedirectsIn   = "redirects_into_own_site"
+	matchHorRedirectsOut  = "own_site_redirects_to"
 )
 
 var horizontalMatchers = map[string]bool{matchHorRegistrantOrg: true, matchHorCertOrg: true,
@@ -165,7 +172,8 @@ var horizontalMatchers = map[string]bool{matchHorRegistrantOrg: true, matchHorCe
 	matchHorSigningCert: true, matchHorCodeHostSite: true, matchHorProfileSite: true, matchHorSharedApp: true,
 	matchHorAppPublisher: true, matchHorVendorApp: true, matchHorSharedSignIn: true,
 	matchHorReverseDNS: true, matchHorHostInNetwork: true, matchHorSOAPrimary: true,
-	matchHorResolvesInto: true, matchHorLookalike: true, matchHorZoneAnswered: true, matchHorDMARCAccepted: true}
+	matchHorResolvesInto: true, matchHorLookalike: true, matchHorZoneAnswered: true, matchHorDMARCAccepted: true,
+	matchHorRedirectsIn: true, matchHorRedirectsOut: true}
 
 var loadHorizontalCatalog = sync.OnceValues(func() (signalCatalog, error) {
 	c, err := signalView(UseRelatedDomain)
@@ -233,7 +241,7 @@ var horizontalHubMatchers = map[string]bool{matchHorCertOrg: true, matchHorNameS
 	matchHorDMARC: true, matchHorSPF: true, matchHorFingerprint: true, matchHorSOAShared: true,
 	matchHorAdsSeller: true, matchHorTenant: true, matchHorSigningCert: true, matchHorSharedApp: true,
 	matchHorAppPublisher: true, matchHorVendorApp: true, matchHorReverseDNS: true, matchHorHostInNetwork: true,
-	matchHorSOAPrimary: true, matchHorResolvesInto: true}
+	matchHorSOAPrimary: true, matchHorResolvesInto: true, matchHorRedirectsIn: true, matchHorRedirectsOut: true}
 
 // relatedHub is the hub limit of the related-domain signal with id.
 func relatedHub(id string) SignalHub {

@@ -363,6 +363,9 @@ func findRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 	delegationSetPivot(ctx, g, ownDRs, nsHub, add)
 
 	allowedOriginPivot(ctx, g, ownApexes, add)
+	redirectPivot(ctx, g, ownApexes, ownDomains,
+		signalHub(ctx, g, relatedHub(SigRedirectsIn), graph.HubSource{}, "redirecting host", skips),
+		signalHub(ctx, g, relatedHub(SigRedirectsOut), graph.HubSource{}, "redirect target", skips), add)
 	bountyScopePivot(ctx, g, name, ownApexes, add)
 	packagePivot(ctx, g, ownApexes, ownDomains, add)
 	profilePivot(ctx, g, orgID, ownDomains, add)

@@ -533,6 +533,9 @@ relations:
   - {source: URL, label: delegate, relation_type: SimpleRelation, destination: FQDN,
      attribution: shared, purpose: web,
      note: "A host the well-known file at this URL delegates a service to, such as the Matrix homeserver a domain's /.well-known/matrix files name; often the organization's own host, sometimes a hosting provider's."}
+  - {source: URL, label: redirects_to, relation_type: SimpleRelation, destination: URL,
+     attribution: shared, purpose: web,
+     note: "Where the page at this URL sends clients instead of answering (its 3xx Location), as the crawler read it; see the Service redirects_to relation. Usually the organization's own site, sometimes a parked page, a shortener or another company's site."}
   - {source: URL, label: shares_credentials, relation_type: SimpleRelation, destination: FQDN,
      attribution: shared, purpose: web,
      note: "A site the Digital Asset Links file at this URL lets use the host's saved sign-in credentials (delegate_permission/common.get_login_creds); usually a site the same owner runs under another domain name."}

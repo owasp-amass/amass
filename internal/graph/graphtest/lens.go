@@ -152,6 +152,7 @@ var oamSemantics = map[string]graph.RelationMeaning{
 	"Service|fingerprint|SimpleRelation|Identifier":                    {Attribution: "attribute", Purpose: "web", Vendor: true},
 	"StorageBucket|provider|SimpleRelation|Organization":               {Attribution: "third_party", Purpose: "network", Vendor: true},
 	"URL|fingerprint|SimpleRelation|Identifier":                        {Attribution: "attribute", Purpose: "web", Vendor: true},
+	"URL|redirects_to|SimpleRelation|URL":                              {Attribution: "shared", Purpose: "web", Vendor: true},
 }
 
 // VendorCatalog is the full OAM semantics table with selectors.

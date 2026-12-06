@@ -6,6 +6,7 @@ package crawl
 
 import (
 	"context"
+	"net"
 	"net/url"
 	"path"
 	"sort"
@@ -42,6 +43,9 @@ type store struct {
 	hosts   map[string]*dbt.Entity // in-scope hosts found, to dispatch
 	docs    map[string]*dbt.Entity // document URLs on hosts in scope, to dispatch
 	inHost  map[string]bool        // whether a host is in scope, asked once
+
+	// redirects are the redirects stored (URL --redirects_to--> URL)
+	redirects int
 }
 
 func newStore(e *et.Event, p *plugin, host string) *store {
@@ -57,6 +61,9 @@ func (s *store) page(ctx context.Context, pg Page) {
 		return
 	}
 	urlent := s.response(ctx, pg.URL, s.host, pg.Status, pg.Headers)
+	if urlent != nil && pg.Status >= 300 && pg.Status < 400 {
+		s.redirect(ctx, urlent, pg)
+	}
 	if urlent == nil || pg.Status != 200 {
 		return
 	}
@@ -282,6 +289,48 @@ func (s *store) link(ctx context.Context, fent *dbt.Entity, raw string) {
 		s.docs[u.Raw] = ent
 	}
 	if newHost {
+		s.hosts[host] = fq
+	}
+}
+
+// redirect records where a page answered with a redirect sends clients (URL
+// --redirects_to--> URL), joined to its host (URL --domain--> FQDN), as the
+// HTTP probe records a service's redirect: another registered domain the
+// organization's pages send visitors to, or that forwards to them, is
+// evidence about who owns it. A host in scope found for the first time is
+// dispatched.
+func (s *store) redirect(ctx context.Context, urlent *dbt.Entity, pg Page) {
+	base, err := url.Parse(pg.URL)
+	if err != nil {
+		return
+	}
+	var loc string
+	for k, vs := range pg.Headers {
+		if !strings.EqualFold(k, "Location") {
+			continue
+		}
+		for _, v := range vs {
+			if loc = resolve(base, v); loc != "" {
+				break
+			}
+		}
+	}
+	if loc == "" || loc == pg.URL || s.tooLong(loc) {
+		return
+	}
+	u := support.RawURLToOAM(loc)
+	if u == nil {
+		return
+	}
+	sess, src := s.e.Session, s.p.source
+	ent := support.LinkAsset(ctx, sess, urlent, "redirects_to", u, src)
+	host := strings.ToLower(u.Host)
+	if ent == nil || host == "" || net.ParseIP(host) != nil {
+		return
+	}
+	s.redirects++
+	fq := support.LinkAsset(ctx, sess, ent, "domain", &oamdns.FQDN{Name: host}, src)
+	if _, known := s.hosts[host]; fq != nil && host != s.host && !known && s.inScope(host) {
 		s.hosts[host] = fq
 	}
 }

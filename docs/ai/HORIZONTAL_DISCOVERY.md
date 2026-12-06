@@ -372,6 +372,37 @@ not run, and anyone can edit a public knowledge base.
 A signal asserted by an authority or by both sides makes the evidence not
 one-sided, as do signals from two parties.
 
+## Redirects
+
+A redirect is stored as `Service --redirects_to--> URL` by the HTTP probe
+and as `URL --redirects_to--> URL` by the crawler, the target URL joined to
+its host (`URL --domain--> FQDN`). `redirectPivot`
+(`internal/lens/related_domains_redirects.go`) reads them from each of the
+organization's own hosts, both ways:
+
+- `web-redirect-to-organization` (strong, 0.70, asserted by the candidate):
+  a service or crawled page on another registered domain redirects to a
+  page of one of the organization's hosts. Organizations point the domains
+  they hold (typo, campaign, brand and legacy domains) at their main site.
+  It is the candidate's word, so it widens scope only with a second party's
+  evidence, and a look-alike name counts against it: a squatter can forward
+  a look-alike to the real site.
+- `organization-redirects-to` (supporting, 0.45, asserted by the
+  organization): a service or crawled page on one of the organization's
+  hosts redirects to another registered domain. A moved site or a service
+  kept under another of its domains; also a vendor's sign-in, payment or
+  ticketing page, so it never widens scope alone.
+
+A host that redirects to, or is redirected to from, more than 10 registered
+domains (the signals' hub limit) is a shortener, an aggregator or a shared
+service and is skipped; a shared platform's host (`SharedPlatformHost`) and
+an identity provider's (`identity_providers.json`) are never read, nor a
+host that is an alias into another registered domain. At most 200 pages of
+a host are read (`redirectPages`). Only hosts that were probed or crawled
+have stored redirects, so the redirect-in signal is seen for a domain whose
+site Amass read: a host that resolves into the organization's network, or
+one already in the footprint of another session.
+
 ## A name that imitates the organization's
 
 One related-domain signal counts against a candidate (`lookalike-name`,

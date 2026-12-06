@@ -103,6 +103,13 @@ the same interface.
   `contains` is a mention, so no ownership passes.
 - A form with a password input: `login_form` (the form's action) on the page's
   URL.
+- A redirect (a 3xx answer with a `Location`): `URL --redirects_to--> URL`,
+  the target joined to its host (`URL --domain--> FQDN`), as the HTTP probe
+  records a service's redirect; an in-scope host found this way is
+  dispatched. The crawl's log line counts them (`redirects`). The
+  related-domains lens reads them both ways (`web-redirect-to-organization`,
+  `organization-redirects-to`), and so do the ownership signal
+  `web-redirect-to-organization` and the org-units domain link.
 - Every answer (pages, redirects, errors): an OAM `HTTPResponseProperty`
   (status and headers) on its URL. `support.KeptHeaders` drops crawler.json's
   `volatile_headers`, keeps a `Set-Cookie` as its name and attributes without

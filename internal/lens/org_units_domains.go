@@ -101,9 +101,13 @@ func (d *orgUnitDomains) link(parentID, unitID string) (string, []graph.WitnessE
 	return "", nil
 }
 
-// hostLink returns the host's CNAME or NS target, or its services' redirect,
-// content source or allowed origin, that is a host in one of the unit's
-// registered domains.
+// orgUnitPageRedirects is how many of a host's pages are checked for a
+// redirect into a unit's domain.
+const orgUnitPageRedirects = 200
+
+// hostLink returns the host's CNAME or NS target, its services' redirect,
+// content source or allowed origin, or its crawled pages' redirect, that is
+// a host in one of the unit's registered domains.
 func (d *orgUnitDomains) hostLink(hostID string, unit map[string]string) (string, []graph.WitnessEdge) {
 	host := hostID
 	if a, err := d.g.GetAsset(d.ctx, hostID); err == nil {
@@ -132,6 +136,31 @@ func (d *orgUnitDomains) hostLink(hostID string, unit map[string]string) (string
 			if name, typ, ok := d.unitHost(oe.ToID, unit); ok {
 				return "domain link: a service of " + host + " names " + name + " (" + oe.Label + ")",
 					[]graph.WitnessEdge{witnessOf(pe, "FQDN", "Service"), witnessOf(oe, "Service", typ)}
+			}
+		}
+	}
+	return d.pageLink(hostID, host, unit)
+}
+
+// pageLink returns a crawled page of the host that redirects to a host in
+// one of the unit's registered domains (URL --redirects_to--> URL).
+func (d *orgUnitDomains) pageLink(hostID, host string, unit map[string]string) (string, []graph.WitnessEdge) {
+	pages, err := d.g.Edges(d.ctx, hostID, "in", "domain", time.Time{})
+	if err != nil {
+		return "", nil
+	}
+	for i, pe := range pages {
+		if i >= orgUnitPageRedirects {
+			break
+		}
+		out, err := d.g.Edges(d.ctx, pe.FromID, "out", "redirects_to", time.Time{})
+		if err != nil {
+			continue
+		}
+		for _, oe := range out {
+			if name, typ, ok := d.unitHost(oe.ToID, unit); ok {
+				return "domain link: a page of " + host + " redirects to " + name,
+					[]graph.WitnessEdge{witnessOf(pe, "URL", "FQDN"), witnessOf(oe, "URL", typ)}
 			}
 		}
 	}

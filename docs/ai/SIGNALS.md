@@ -419,7 +419,7 @@ The same evidence also ties other domains to the organization: see [Email authen
 
 `web-redirect-to-organization`: supporting operation signal, weight 0.30.
 
-**Finds:** A name or address the organization does not yet own whose web service redirects to a name in the organization's namespace (its Location, Content-Location or Refresh response header).
+**Finds:** A name or address the organization does not yet own whose web service redirects to a name in the organization's namespace (its Location, Content-Location or Refresh response header), or one of whose crawled pages does (URL --redirects_to--> URL).
 
 **Why it counts:** Organizations point the domains they hold, such as typo, campaign and legacy domains, at their main site. A redirect into the organization's namespace is set by whoever operates the redirecting service, which is usually the domain's owner.
 
@@ -436,6 +436,8 @@ The same evidence also ties other domains to the organization: see [Email authen
 
 - Link shorteners, affiliates, news sites and partners also redirect to an organization's pages.
 - A squatter can redirect a look-alike domain to the real site.
+
+The same evidence also ties other domains to the organization: see [Web redirect to the organization](HORIZONTALS.md#web-redirect-to-organization).
 
 <a id="reverse-dns-in-namespace"></a>
 ## Reverse DNS in the organization's namespace

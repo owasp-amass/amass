@@ -18,6 +18,8 @@ Horizontal correlation associates more registered (apex) domains with a target o
 | --- | --- | --- | --- | --- |
 | [Listed in the organization's bug-bounty program](#bug-bounty-scope) | supporting | declaration | 0.70 | subject |
 | [Email authentication delegated to the organization](#spf-authorizes) | supporting | infrastructure | 0.55 | candidate |
+| [Web redirect to the organization](#web-redirect-to-organization) | strong | web | 0.70 | candidate |
+| [The organization's site redirects to it](#organization-redirects-to) | supporting | web | 0.45 | subject |
 | [Same DNS provider delegation set](#dns-provider-delegation-set) | supporting | infrastructure | 0.70 | candidate |
 | [Shared analytics or tag identifier](#shared-analytics-id) | strong | identity | 0.70 | candidate |
 | [Shared favicon](#shared-favicon) | supporting | content | 0.60 | candidate |
@@ -124,6 +126,60 @@ The same evidence is also ownership evidence: see [Listed in the organization's 
 **Hub limit:** 25, fixed.
 
 The same evidence is also ownership evidence: see [Email authentication delegated to the organization](SIGNALS.md#spf-authorizes).
+
+<a id="web-redirect-to-organization"></a>
+## Web redirect to the organization
+
+`web-redirect-to-organization`: strong web signal, weight 0.70 (confidence 70).
+
+**Finds:** Another registered domain whose web service or crawled page redirects to one of the organization's own hosts (Service or URL --redirects_to--> URL --domain--> FQDN).
+
+**Why it counts:** Organizations point the domains they hold, such as typo, campaign, brand and legacy domains, at their main site, and the redirect is set by whoever runs the other domain's site.
+
+**Asserted by:** `candidate`. The other domain's own web service sends its visitors to the organization's site.
+
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
+**Guards:**
+
+- The redirect target must be a host inside one of the organization's own registered domains.
+- A host that redirects to more than 10 registered domains is a shortener or an aggregator and is skipped, as is a shared platform's or an identity provider's host.
+- Being one party's word, it widens scope only with a second party's evidence; a look-alike name counts against it.
+
+**Can still mislead when:**
+
+- A squatter can redirect a look-alike domain to the real site to look legitimate.
+- Affiliates, resellers and news sites forward to an organization's pages.
+
+**Hub limit:** 10, fixed.
+
+The same evidence is also ownership evidence: see [Web redirect to the organization](SIGNALS.md#web-redirect-to-organization).
+
+<a id="organization-redirects-to"></a>
+## The organization's site redirects to it
+
+`organization-redirects-to`: supporting web signal, weight 0.45 (confidence 45).
+
+**Finds:** Another registered domain that a web service or crawled page on one of the organization's own hosts redirects to (Service or URL --redirects_to--> URL --domain--> FQDN).
+
+**Why it counts:** An organization that moved its site to a new name, or keeps a service under another of its domains, sends its visitors there; it is supporting because it also sends them to vendors.
+
+**Asserted by:** `subject`. The organization's own web service sends its visitors to the other domain.
+
+**Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
+**Guards:**
+
+- Only services and crawled pages on the organization's own hosts are read; a host that is an alias into another registered domain (a SaaS platform's) is skipped.
+- A host that more than 10 registered domains redirect to is a shared service and is skipped, as is a shared platform's or an identity provider's host.
+- Never expands scope on its own.
+
+**Can still mislead when:**
+
+- Sign-in, payment, ticketing and donation pages are often a vendor's site the organization sends its visitors to.
+- A link shortener or tracking redirect on the organization's site points wherever a campaign does.
+
+**Hub limit:** 10, fixed.
 
 <a id="dns-provider-delegation-set"></a>
 ## Same DNS provider delegation set

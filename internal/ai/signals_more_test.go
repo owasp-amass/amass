@@ -17,7 +17,8 @@ import (
 //   - 203.0.113.5's reverse DNS is portal.owasp.org, and alumni-mail.net
 //     resolves to it;
 //   - redirect.example's web service redirects to www.owasp.org, and
-//     elsewhere.example's redirects to notowasp.org;
+//     elsewhere.example's redirects to notowasp.org; a crawled page of
+//     page-redirect.example redirects to www.owasp.org;
 //   - owaspfoundation.org (OWASP's) and team-site.org use the same two provider
 //     name servers; solo-site.org uses only one of them;
 //   - jarm-twin.example's service has the JARM of www.owasp.org's.
@@ -53,6 +54,13 @@ func moreSignalsFixture() valueGraph {
 	registered("elsewhere.example")
 	service("svc-elsewhere", map[string]any{"Location": []any{"https://notowasp.org/owasp.org"}})
 	link("elsewhere.example", "port", "svc-elsewhere", "PortRelation")
+	registered("page-redirect.example")
+	add("url-page-redirect", "URL", "https://page-redirect.example/old",
+		map[string]any{"url": "https://page-redirect.example/old", "host": "page-redirect.example"})
+	link("url-page-redirect", "domain", "page-redirect.example", "SimpleRelation")
+	add("url-owasp-new", "URL", "https://www.owasp.org/new",
+		map[string]any{"url": "https://www.owasp.org/new", "host": "www.owasp.org"})
+	link("url-page-redirect", "redirects_to", "url-owasp-new", "SimpleRelation")
 
 	named("owaspfoundation.org", "FQDN", "owaspfoundation.org")
 	add("dr-owaspfoundation.org", "DomainRecord", "owaspfoundation.org", map[string]any{"domain": "owaspfoundation.org"})
@@ -102,6 +110,11 @@ func TestRedirectIntoTheNamespace(t *testing.T) {
 	}
 	if c := candidateByID(r, "elsewhere.example"); c != nil {
 		t.Errorf("a redirect to a look-alike host counted: %+v", c)
+	}
+	c = candidateByID(r, "page-redirect.example")
+	if c == nil || !slices.Equal(signalIDs(c), []string{"web-redirect-to-organization"}) ||
+		c.Signals[0].Via != "URL redirects_to URL" {
+		t.Errorf("page-redirect.example = %+v", c)
 	}
 }
 
