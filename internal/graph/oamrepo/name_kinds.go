@@ -103,6 +103,16 @@ func (a Adapter) ApplyNameKind(ctx context.Context, p review.NameKindProposal, k
 // written (review.NameKindProposal.WrittenAs).
 var ErrNotAPersonName = errors.New("does not read as a person's name")
 
+// CheckPersonName reports why a name proposal cannot be written as a
+// person's, or nil when it can: a name the rules cannot split into a given
+// and a family name (ErrNotAPersonName), unless WrittenAs says how it is
+// written. It writes nothing, so a caller can refuse before asking the user
+// to approve what would fail.
+func CheckPersonName(p review.NameKindProposal) error {
+	_, err := personName(p)
+	return err
+}
+
 // personName is the proposal's name as a person's: as the reviewer wrote it
 // when they did, which must hold the same letters in the same order (only
 // spaces and punctuation may differ), else as the record gave it.

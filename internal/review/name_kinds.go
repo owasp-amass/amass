@@ -323,6 +323,12 @@ func FormatNameKindEntries(entries []NameKindEntry) string {
 	return b.String()
 }
 
+// PendingNameKind returns a recorded name proposal still awaiting a
+// decision, or why there is none.
+func (j *Journal) PendingNameKind(id string) (NameKindProposal, error) {
+	return j.pendingNameKind(id)
+}
+
 // pendingNameKind returns a recorded name proposal still awaiting a decision.
 func (j *Journal) pendingNameKind(id string) (NameKindProposal, error) {
 	state, err := j.NameKindState()

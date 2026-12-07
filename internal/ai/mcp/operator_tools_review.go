@@ -15,6 +15,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/owasp-amass/amass/v5/internal/ai"
 	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
 	lenscli "github.com/owasp-amass/amass/v5/internal/lens/cli"
 	"github.com/owasp-amass/amass/v5/internal/review"
 )
@@ -174,6 +175,21 @@ func (t *operatorTools) reviewTools() {
 			}
 			if a.Decision == lenscli.DecisionReject || a.Decision == "" {
 				return decide("no write")
+			}
+
+			// A name that cannot be written as a person's fails only after the
+			// user approves; say so now, before asking them.
+			if review.IsNameKindProposal(a.ProposalID) && a.Decision == lenscli.DecisionApprove &&
+				a.As == review.NameKindPerson {
+				if p, err := op.Journal.PendingNameKind(a.ProposalID); err == nil {
+					p.WrittenAs = a.Name
+					if err := oamrepo.CheckPersonName(p); err != nil {
+						return nil, fmt.Errorf("%w: a person is written with a given and a family name, and one "+
+							"given name alone would join everyone of that name into one person. Reject the "+
+							"proposal to keep the name on its record, or give how the full name is written (name), "+
+							"with the same letters", err)
+					}
+				}
 			}
 
 			target := a.ProposalID
