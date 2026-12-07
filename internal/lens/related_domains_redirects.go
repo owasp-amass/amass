@@ -129,7 +129,11 @@ func hostRedirects(ctx context.Context, g graph.Graph, hostID string, in bool) [
 		if len(pages) > redirectPages {
 			pages = pages[:redirectPages]
 		}
+		redirecting := redirectingPages(ctx, g, pages, in)
 		for _, pe := range pages {
+			if redirecting != nil && !redirecting[pe.FromID] {
+				continue
+			}
 			pageW := witnessOf(pe, "URL", "FQDN")
 			if in {
 				out = append(out, redirectsInto(ctx, g, hostID, pe.FromID, pageW)...)
@@ -144,6 +148,40 @@ func hostRedirects(ctx context.Context, g graph.Graph, hostID string, in bool) [
 	if ports, err := g.Edges(ctx, hostID, "out", "port", time.Time{}); err == nil {
 		for _, pe := range ports {
 			out = append(out, redirectsFrom(ctx, g, hostID, pe.ToID, "Service", witnessOf(pe, "FQDN", "Service"))...)
+		}
+	}
+	return out
+}
+
+// redirectingPages returns, read for all the pages at once, which of the
+// host's pages (the FromIDs of its domain edges) a redirect leaves (or, in,
+// enters), so a page with none costs no read of its own: nearly every page
+// of a crawled site has none. It returns nil when the read fails, and then
+// every page is read alone.
+func redirectingPages(ctx context.Context, g graph.Graph, pages []graph.Relation, in bool) map[string]bool {
+	if len(pages) == 0 {
+		return nil
+	}
+	ids := make([]string, 0, len(pages))
+	for _, pe := range pages {
+		ids = append(ids, pe.FromID)
+	}
+	steps := []graph.Step{{FromType: "URL", Label: "redirects_to", RelationType: "SimpleRelation", ToType: "URL",
+		Forward: !in}}
+	if in {
+		steps = append(steps, graph.Step{FromType: "Service", Label: "redirects_to", RelationType: "SimpleRelation",
+			ToType: "URL"})
+	}
+	edges, err := graph.StepsFrom(ctx, g, ids, steps)
+	if err != nil {
+		return nil
+	}
+	out := map[string]bool{}
+	for _, e := range edges {
+		if in {
+			out[e.ToID] = true
+		} else {
+			out[e.FromID] = true
 		}
 	}
 	return out
