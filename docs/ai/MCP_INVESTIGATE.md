@@ -1,7 +1,10 @@
 # MCP investigation tools
 
 Both MCP servers (`amass ai mcp` over stdio and `amass-mcp-http`) list two
-tools next to the read-only graph tools. They let an MCP client, which is
+tools next to the read-only graph tools. A client that only starts local
+commands can also reach the HTTP server through `amass-mcp -relay <url>`
+(see [Stdio relay](#stdio-relay)), which is how the Compose stack connects
+Claude Desktop. They let an MCP client, which is
 itself the model, use the answer kinds and the evidence checks directly.
 
 ## investigate
@@ -156,7 +159,8 @@ preference:
 2. from the HTTP server with `AMASS_MCP_PUBLIC_URL` set, a one-time local
    approval link (15 minutes) the assistant gives the user: the page shows
    the action and carries it out only when the user presses Approve, a form
-   POST a model fetching the page cannot make;
+   POST a model fetching the page cannot make (a client on the stdio relay
+   gets these too);
 3. otherwise (stdio) the client's own tool-call approval, helped by the
    tool annotations, unless `AMASS_MCP_REQUIRE_CONFIRMATION=true`, which
    refuses instead.
@@ -225,3 +229,23 @@ local browser origins only, a 1 MiB request limit, JSON responses (no
 server-sent event stream), and idle-session expiry with a session cap.
 Only sessions Amass admitted reach the SDK, and expired or evicted
 sessions are closed in the SDK too. Session IDs are 192 random bits.
+
+## Stdio relay
+
+`amass-mcp -relay <url>` serves no tools itself. It relays a stdio client
+to the HTTP server at `url` (`internal/ai/mcprelay`): each JSON-RPC message
+the client writes goes out as a Streamable HTTP request with the bearer
+token from `AMASS_MCP_TOKEN` (`AMASS_MCP_OPERATOR_TOKEN` with `-operator`),
+the session and protocol version headers the server set at initialize; JSON
+and event-stream replies come back one message per line, and the session is
+ended when the client leaves. A request the server cannot answer gets a
+JSON-RPC error, so the client does not wait. The client then has the HTTP
+server itself: the drawing and approval links, the one run journal, and
+the same tools as the HTTP clients. The relay opens no standalone event
+stream, so the server's unsolicited notifications reach it only on the
+stream of a request in progress.
+
+Run it where the server's token is set, such as inside the server's
+container: `docker exec -i <mcp container> /bin/amass-mcp -relay
+http://127.0.0.1:8090/mcp`. The token never appears in the client's
+configuration.
