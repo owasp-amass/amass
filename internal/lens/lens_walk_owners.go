@@ -10,6 +10,8 @@ import (
 	"sort"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v5/internal/registrant"
+	"github.com/owasp-amass/amass/v5/internal/semantics"
 )
 
 // WitnessOf orients a stored edge between a and b as it is stored.
@@ -454,7 +456,13 @@ func (w *lensWalker) owningOrganizations(root graph.Asset) ([]graph.Asset, error
 
 				seen[s.other.ID] = true
 				if s.other.Type == "Organization" {
-					orgs = append(orgs, s.other)
+					// a privacy service or a placeholder is the registrant
+					// of record, not the owner: it stands for thousands of
+					// unrelated domains, so it is neither the subject's
+					// owner nor a root of its footprint
+					if !standIn(s.other) {
+						orgs = append(orgs, s.other)
+					}
 					continue
 				}
 				level = append(level, s.other)
@@ -465,4 +473,14 @@ func (w *lensWalker) owningOrganizations(root graph.Asset) ([]graph.Asset, error
 
 	sort.Slice(orgs, func(i, j int) bool { return graph.AssetLabel(orgs[i]) < graph.AssetLabel(orgs[j]) })
 	return orgs, nil
+}
+
+// standIn reports whether an Organization only stands in for its
+// registrant: a registration privacy or proxy service, or a placeholder.
+func standIn(o graph.Asset) bool {
+	if graph.IsPlaceholder(o) {
+		return true
+	}
+	name := graph.ContentString(o, "name")
+	return registrant.IsPrivacyProxyName(name) || semantics.IsPlaceholderOrganization(name)
 }

@@ -7,6 +7,7 @@ package lens
 import (
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
@@ -145,6 +146,32 @@ func TestOwningOrganizationsByLevel(t *testing.T) {
 	}
 	if w.report.Reads != 4 {
 		t.Errorf("reads = %d, want 4", w.report.Reads)
+	}
+}
+
+// A registration privacy service on the registrant record is not the
+// subject's owner: the organization beside it is, and with none beside it
+// the subject has no owner.
+func TestOwningOrganizationsSkipsPrivacyServices(t *testing.T) {
+	g := ownerTestGraph()
+	g.Assets["proxy"] = graph.Asset{ID: "proxy", Type: "Organization", Key: "proxy",
+		Content: map[string]any{"name": "Contact Privacy Inc. Customer 0123"}}
+	g.Links = append(g.Links, graph.Relation{ID: "cr-organization-proxy", FromID: "cr", ToID: "proxy",
+		Label: "organization", Type: "SimpleRelation"})
+	w := newOwnerTestWalker(g)
+	orgs, err := w.owningOrganizations(g.Assets["ip1"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(orgs) != 1 || orgs[0].ID != "acme" {
+		t.Fatalf("owners = %v, want only acme", orgs)
+	}
+
+	delete(g.Assets, "acme")
+	g.Links = slices.DeleteFunc(g.Links, func(r graph.Relation) bool { return r.ToID == "acme" })
+	w = newOwnerTestWalker(g)
+	if orgs, err = w.owningOrganizations(g.Assets["ip1"]); err != nil || len(orgs) != 0 {
+		t.Errorf("owners with only the privacy service = %v, %v, want none", orgs, err)
 	}
 }
 
