@@ -172,8 +172,8 @@ func (b *bountyScopes) store(e *et.Event, apex string, p *program) *dbt.Entity {
 	if err != nil || acct == nil {
 		return nil
 	}
-	support.AddProperty(ctx, e.Session, acct, PropProgramName, p.name)
-	support.AddProperty(ctx, e.Session, acct, PropPlatform, p.platform.Title)
+	support.AddProperty(ctx, e.Session, acct, PropProgramName, p.name, b.source)
+	support.AddProperty(ctx, e.Session, acct, PropPlatform, p.platform.Title, b.source)
 	b.storeWebsite(ctx, e, acct, p)
 
 	if u := support.RawURLToOAM(p.page); u != nil {

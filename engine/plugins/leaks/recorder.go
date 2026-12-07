@@ -89,8 +89,8 @@ func (r *Recorder) Record(e *et.Event, from *dbt.Entity, text string) {
 		if id == nil {
 			continue
 		}
-		support.AddProperty(ctx, e.Session, id, PropSecretKind, f.Kind)
-		support.AddProperty(ctx, e.Session, id, PropSecretPreview, f.Preview)
+		support.AddProperty(ctx, e.Session, id, PropSecretKind, f.Kind, r.source)
+		support.AddProperty(ctx, e.Session, id, PropSecretPreview, f.Preview, r.source)
 		if vault == nil {
 			vault = r.vault(e.Session)
 		}

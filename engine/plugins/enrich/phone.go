@@ -21,11 +21,14 @@ import (
 // the Phone's country_abbrev. No carrier is recorded: numbers move between
 // carriers, so the plan's original carrier is often wrong.
 type phoneDetails struct {
-	name string
-	log  *slog.Logger
+	name   string
+	log    *slog.Logger
+	source *et.Source
 }
 
-func NewPhoneDetails() et.Plugin { return &phoneDetails{name: "Phone-Details"} }
+func NewPhoneDetails() et.Plugin {
+	return &phoneDetails{name: "Phone-Details", source: &et.Source{Name: "Phone-Details", Confidence: 100}}
+}
 
 func (pd *phoneDetails) Name() string { return pd.name }
 
@@ -59,7 +62,7 @@ func (pd *phoneDetails) check(e *et.Event) error {
 	lineType, region := support.PhoneDetails(phone.E164)
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 10*time.Second)
 	defer cancel()
-	support.AddProperty(ctx, e.Session, e.Entity, "line_type", lineType)
-	support.AddProperty(ctx, e.Session, e.Entity, "phone_region", region)
+	support.AddProperty(ctx, e.Session, e.Entity, "line_type", lineType, pd.source)
+	support.AddProperty(ctx, e.Session, e.Entity, "phone_region", region, pd.source)
 	return nil
 }

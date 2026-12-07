@@ -70,8 +70,8 @@ func (u *usernames) judge(e *et.Event, f support.Footprint, s seed, h hit, acct 
 	cancel()
 	shared := inCommon(anchors, h)
 	if len(shared) == 0 {
-		support.AddProperty(e.Session.Ctx(), e.Session, acct, "relevance", et.AccountUnrelated)
-		support.AddProperty(e.Session.Ctx(), e.Session, acct, "relevance_by", "rule: nothing in common with the scope")
+		support.AddProperty(e.Session.Ctx(), e.Session, acct, "relevance", et.AccountUnrelated, u.source)
+		support.AddProperty(e.Session.Ctx(), e.Session, acct, "relevance_by", "rule: nothing in common with the scope", u.source)
 		return
 	}
 	if !takeRelevanceQuestion(e.Session.ID().String()) {
@@ -79,7 +79,7 @@ func (u *usernames) judge(e *et.Event, f support.Footprint, s seed, h hit, acct 
 	}
 	q.Features = leadFeatures(h, s, shared)
 	if raw, err := json.Marshal(q.Features); err == nil {
-		support.AddProperty(e.Session.Ctx(), e.Session, acct, "relevance_features", string(raw))
+		support.AddProperty(e.Session.Ctx(), e.Session, acct, "relevance_features", string(raw), u.source)
 	}
 
 	relevanceDecisions.Enqueue(e.Session, "ar|"+acct.ID, u.name, h.handle, func(ctx context.Context) {
@@ -141,12 +141,12 @@ func (u *usernames) answer(ctx context.Context, e *et.Event, s seed, h hit, acct
 	}
 	// "relevance" is written last, once the answer is recorded and applied,
 	// so a reader that sees it sees the whole answer
-	defer support.AddProperty(ctx, sess, acct, "relevance", a.Relevance)
-	support.AddProperty(ctx, sess, acct, "relevance_by", by)
-	support.AddProperty(ctx, sess, acct, "relevance_confidence", strconv.Itoa(a.Confidence))
-	support.AddProperty(ctx, sess, acct, "relevance_reason", a.Reason)
+	defer support.AddProperty(ctx, sess, acct, "relevance", a.Relevance, u.source)
+	support.AddProperty(ctx, sess, acct, "relevance_by", by, u.source)
+	support.AddProperty(ctx, sess, acct, "relevance_confidence", strconv.Itoa(a.Confidence), u.source)
+	support.AddProperty(ctx, sess, acct, "relevance_reason", a.Reason, u.source)
 	if len(cites) > 0 {
-		support.AddProperty(ctx, sess, acct, "relevance_cites", strings.Join(cites, "; "))
+		support.AddProperty(ctx, sess, acct, "relevance_cites", strings.Join(cites, "; "), u.source)
 	}
 
 	mode, _, _ := sess.Config().AIAttribution(os.LookupEnv)

@@ -69,7 +69,7 @@ func (w *spfWalk) include(ent *dbt.Entity, domain string, depth int) {
 			continue
 		}
 		ctx, cancel := context.WithTimeout(w.e.Session.Ctx(), 5*time.Second)
-		err := storeRecordProperty(ctx, w.e.Session, ent, r, data)
+		err := storeRecordProperty(ctx, w.e.Session, ent, r, data, w.d.plugin.source)
 		cancel()
 		if err == nil {
 			w.record(ent, data, depth)

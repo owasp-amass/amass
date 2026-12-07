@@ -145,7 +145,7 @@ func (d *dnsCandidate) askOwnServers(e *et.Event, apex *dbt.Entity, zone string,
 		})
 		if answered {
 			ctx, cancel := context.WithTimeout(e.Session.Ctx(), 5*time.Second)
-			support.AddProperty(ctx, e.Session, apex, graph.ZoneAnsweredByProp, server)
+			support.AddProperty(ctx, e.Session, apex, graph.ZoneAnsweredByProp, server, d.source)
 			cancel()
 		}
 		e.Session.Log().Info("name server asked about a candidate zone", "zone", zone, "name_server", server,

@@ -165,7 +165,7 @@ func (a *adsTxt) storeSeller(ctx context.Context, e *et.Event, acct account, s s
 	}
 	support.Link(ctx, sess, acctEnt, "id", ident, a.source)
 	sellerType := strings.ToUpper(s.Type)
-	support.AddProperty(ctx, sess, acctEnt, PropSellerType, sellerType)
+	support.AddProperty(ctx, sess, acctEnt, PropSellerType, sellerType, a.source)
 
 	domain := strings.ToLower(strings.TrimSpace(s.Domain))
 	name := strings.TrimSpace(s.Name)

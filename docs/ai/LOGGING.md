@@ -29,7 +29,10 @@ The shared helpers report their own failures: `LinkAsset`, `Relate` and
 `Link`, `AddSource`, `AddProperty`, `AddEdgeProperty`, `StoreFingerprint`.
 A plugin that writes through the repository directly calls `WriteFailed`
 with the error instead of discarding it; a simple property is better
-written with `support.AddProperty`.
+written with `support.AddProperty`, which records the plugin's source on
+the property (its `source` field). A property is one per collector: the
+same name and value from two plugins are two tags, each removable on its
+own.
 
 ## Writes to assets the session removed
 

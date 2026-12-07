@@ -228,7 +228,7 @@ func (p *packagesPlugin) store(e *et.Event, apex string, k pkg, tie int, attribu
 		if edge == nil {
 			continue
 		}
-		support.AddEdgeProperty(ctx, sess, edge, PropURLRole, u.role)
+		support.AddEdgeProperty(ctx, sess, edge, PropURLRole, u.role, p.source)
 		_ = e.Dispatcher.DispatchEvent(&et.Event{Name: ou.Raw, Entity: ent, Session: sess})
 	}
 	sess.Log().Info("package found", "package", k.purl, "domain", apex,
@@ -249,7 +249,7 @@ func (p *packagesPlugin) storeNamespace(ctx context.Context, sess et.Session, pr
 		return
 	}
 	support.Link(ctx, sess, acct, "package", prod, p.source)
-	support.AddProperty(ctx, sess, acct, "verified_confidence", strconv.Itoa(tie))
+	support.AddProperty(ctx, sess, acct, "verified_confidence", strconv.Itoa(tie), p.source)
 	if k.domain != "" && attributed {
 		if dom, err := support.CreateAsset(ctx, sess, &oamdns.FQDN{Name: k.domain},
 			p.source); err == nil && dom != nil {

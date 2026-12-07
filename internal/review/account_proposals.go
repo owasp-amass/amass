@@ -417,9 +417,11 @@ func ApplyAccount(ctx context.Context, w AccountApplier, p AccountProposal) (Acc
 		if err != nil || acct == nil {
 			return o, fmt.Errorf("account %s not found: %w", p.AccountID, err)
 		}
+		// the review's own tags, so a retraction leaves a collector's
+		// verified=true where one was recorded
 		for name, value := range map[string]string{"verified": "true", "verified_by": "review"} {
 			if tag, err := w.CreateEntityProperty(ctx, acct, &oamgen.SimpleProperty{PropertyName: name,
-				PropertyValue: value}); err == nil && tag != nil {
+				PropertyValue: value, Source: InferenceSource}); err == nil && tag != nil {
 				o.TagIDs = append(o.TagIDs, tag.ID)
 			}
 		}

@@ -82,21 +82,21 @@ func (s *store) page(ctx context.Context, pg Page) {
 	}
 	s.pages++
 	if title := strings.TrimSpace(support.Clip(pg.Title, s.p.rules.MaxTitle)); title != "" {
-		support.AddProperty(ctx, sess, fent, "title", title)
+		support.AddProperty(ctx, sess, fent, "title", title, src)
 	}
 	if gen := strings.TrimSpace(support.Clip(pg.Generator, s.p.rules.MaxTitle)); gen != "" {
-		support.AddProperty(ctx, sess, urlent, semantics.GeneratorProperty, gen)
+		support.AddProperty(ctx, sess, urlent, semantics.GeneratorProperty, gen, src)
 	}
 	if pg.Canonical != "" && pg.Canonical != pg.URL && !s.tooLong(pg.Canonical) {
-		support.AddProperty(ctx, sess, urlent, semantics.CanonicalProperty, pg.Canonical)
+		support.AddProperty(ctx, sess, urlent, semantics.CanonicalProperty, pg.Canonical, src)
 	}
 	for _, f := range pg.Forms {
 		if f.Action == "" || s.tooLong(f.Action) {
 			continue
 		}
-		support.AddProperty(ctx, sess, urlent, semantics.FormProperty, f.Method+" "+f.Action)
+		support.AddProperty(ctx, sess, urlent, semantics.FormProperty, f.Method+" "+f.Action, src)
 		if f.Password {
-			support.AddProperty(ctx, sess, urlent, semantics.LoginFormProperty, f.Action)
+			support.AddProperty(ctx, sess, urlent, semantics.LoginFormProperty, f.Action, src)
 		}
 	}
 	// a script from another registered domain loaded without an integrity
@@ -105,7 +105,7 @@ func (s *store) page(ctx context.Context, pg Page) {
 	for _, raw := range pg.Unpinned {
 		if su, err := url.Parse(raw); err == nil && !s.tooLong(raw) &&
 			graph.RegisteredDomain(strings.ToLower(su.Hostname())) != own {
-			support.AddProperty(ctx, sess, urlent, semantics.UnpinnedScriptProperty, raw)
+			support.AddProperty(ctx, sess, urlent, semantics.UnpinnedScriptProperty, raw, src)
 		}
 	}
 	s.contacts(ctx, fent, pg)
@@ -211,7 +211,7 @@ func (s *store) script(ctx context.Context, fent *dbt.Entity, raw string) {
 // same_site_as property on raw's URL.
 func (s *store) sameSite(ctx context.Context, raw, first string) {
 	if ent := support.StoreHostFile(ctx, s.e.Session, raw, s.host, s.p.source); ent != nil {
-		support.AddProperty(ctx, s.e.Session, ent, semantics.SameSiteProperty, first)
+		support.AddProperty(ctx, s.e.Session, ent, semantics.SameSiteProperty, first, s.p.source)
 	}
 }
 
@@ -222,7 +222,7 @@ func (s *store) response(ctx context.Context, raw, host string, status int, head
 	urlent := support.StoreHostFile(ctx, s.e.Session, raw, host, s.p.source)
 	if urlent != nil {
 		_, err := s.e.Session.DB().CreateEntityProperty(ctx, urlent, &oamurl.HTTPResponseProperty{Status: status,
-			Headers: support.KeptHeaders(header, s.p.volatile, s.p.rules)})
+			Headers: support.KeptHeaders(header, s.p.volatile, s.p.rules), Source: s.p.source.Name})
 		support.WriteFailed(s.e.Session, "response property", err)
 		// the URL was read now: within its TTL, a crawl walks it instead
 		support.MarkAssetMonitored(s.e.Session, urlent, s.p.source)

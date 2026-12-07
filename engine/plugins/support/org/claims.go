@@ -180,14 +180,15 @@ func findOrgByIDClaim(sess et.Session, idType, value string, src *et.Source) (*d
 }
 
 // CreateOrgJurisdictionClaim records the organization's jurisdiction (an ISO
-// 3166 country or subdivision code) as a property.
-func CreateOrgJurisdictionClaim(sess et.Session, orgent *dbt.Entity, jurisdiction string) error {
+// 3166 country or subdivision code) as a property, as src's.
+func CreateOrgJurisdictionClaim(sess et.Session, orgent *dbt.Entity, jurisdiction string, src *et.Source) error {
 	ctx, cancel := context.WithTimeout(sess.Ctx(), 10*time.Second)
 	defer cancel()
 
 	if _, err := sess.DB().CreateEntityProperty(ctx, orgent, &oamgen.SimpleProperty{
 		PropertyName:  "jurisdiction",
 		PropertyValue: jurisdiction,
+		Source:        support.SourceName(src),
 	}); err == nil {
 		return nil
 	}

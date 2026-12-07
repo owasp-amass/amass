@@ -106,7 +106,7 @@ func (d *dnsTXT) store(e *et.Event, fqdn *dbt.Entity, rr []dns.RR) {
 		}
 
 		txtValue := txtData(record.(*dns.TXT))
-		if err := storeRecordProperty(ctx, e.Session, fqdn, record, txtValue); err != nil {
+		if err := storeRecordProperty(ctx, e.Session, fqdn, record, txtValue, d.source); err != nil {
 			e.Session.Log().Error("failed to create entity property", "value", txtValue, "error", err.Error(),
 				slog.Group("plugin", "name", d.plugin.name, "handler", d.name))
 		}

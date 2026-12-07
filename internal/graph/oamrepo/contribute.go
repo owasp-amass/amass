@@ -20,6 +20,7 @@ import (
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	oamgen "github.com/owasp-amass/open-asset-model/general"
 	oamplat "github.com/owasp-amass/open-asset-model/platform"
+	oamurl "github.com/owasp-amass/open-asset-model/url"
 )
 
 var _ review.ContributionWriter = Adapter{}
@@ -54,7 +55,7 @@ func (a Adapter) WriteContribution(ctx context.Context, source string,
 		case review.ContributedRelation:
 			err = a.writeContributedRelation(ctx, &w, it, assets, src)
 		case review.ContributedProperty:
-			err = a.writeContributedProperty(ctx, &w, it, assets)
+			err = a.writeContributedProperty(ctx, &w, it, assets, source)
 		default:
 			err = fmt.Errorf("unknown kind %q", it.Kind)
 		}
@@ -134,7 +135,7 @@ func (a Adapter) writeContributedRelation(ctx context.Context, w *review.Contrib
 }
 
 func (a Adapter) writeContributedProperty(ctx context.Context, w *review.ContributionWrite, it review.ContributedItem,
-	assets []*dbt.Entity) error {
+	assets []*dbt.Entity, source string) error {
 	target, err := a.contributedRef(ctx, it.Target, assets)
 	if err != nil {
 		return fmt.Errorf("target: %w", err)
@@ -157,6 +158,9 @@ func (a Adapter) writeContributedProperty(ctx context.Context, w *review.Contrib
 	if prop.Name() == "" {
 		return errors.New("the property has no name")
 	}
+	// the property is the contribution's: a collector's with the same value
+	// is another tag, which the undo leaves
+	setPropertySource(prop, source)
 
 	return a.tagEntity(ctx, w, target, prop)
 }
@@ -166,7 +170,8 @@ func (a Adapter) tagEntity(ctx context.Context, w *review.ContributionWrite, ent
 	existed := false
 	if tags, err := a.Repo.FindEntityTags(ctx, ent, time.Time{}, p.Name()); err == nil {
 		for _, t := range tags {
-			if t.Property != nil && t.Property.PropertyType() == p.PropertyType() && t.Property.Value() == p.Value() {
+			if t.Property != nil && t.Property.PropertyType() == p.PropertyType() && t.Property.Value() == p.Value() &&
+				PropertySource(t.Property) == PropertySource(p) {
 				existed = true
 			}
 		}
@@ -365,4 +370,34 @@ func (a Adapter) seenAgain(ctx context.Context, t review.ContributionTag) bool {
 		last = tag.LastSeen
 	}
 	return last.After(t.SeenAt)
+}
+
+// PropertySource is the collector a property records as its source ("" for
+// one that does not, such as a SourceProperty, whose value is the source).
+func PropertySource(p oam.Property) string {
+	switch v := p.(type) {
+	case *oamgen.SimpleProperty:
+		return v.Source
+	case *oamdns.DNSRecordProperty:
+		return v.Source
+	case *oamplat.VulnProperty:
+		return v.Source
+	case *oamurl.HTTPResponseProperty:
+		return v.Source
+	}
+	return ""
+}
+
+// setPropertySource records source as the property's collector.
+func setPropertySource(p oam.Property, source string) {
+	switch v := p.(type) {
+	case *oamgen.SimpleProperty:
+		v.Source = source
+	case *oamdns.DNSRecordProperty:
+		v.Source = source
+	case *oamplat.VulnProperty:
+		v.Source = source
+	case *oamurl.HTTPResponseProperty:
+		v.Source = source
+	}
 }

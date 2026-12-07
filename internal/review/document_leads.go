@@ -115,7 +115,7 @@ func RecordDocumentLead(ctx context.Context, w DocumentStatementStore, j *Journa
 	}
 	for _, p := range []oam.Property{
 		&oamgen.SourceProperty{Source: InferenceSource, Confidence: documentLeadConfidence},
-		&oamgen.SimpleProperty{PropertyName: PropDocLead, PropertyValue: string(value)},
+		&oamgen.SimpleProperty{PropertyName: PropDocLead, PropertyValue: string(value), Source: InferenceSource},
 	} {
 		if tag, err := w.CreateEntityProperty(ctx, ent, p); err == nil && tag != nil {
 			l.TagIDs = append(l.TagIDs, tag.ID)
@@ -279,7 +279,7 @@ func SettleDocumentLeads(ctx context.Context, w DocumentLeadStore, j *Journal, r
 		}
 		for _, e := range edges {
 			if tag, err := w.CreateEdgeProperty(ctx, e, &oamgen.SimpleProperty{PropertyName: PropDocLead,
-				PropertyValue: string(value)}); err == nil && tag != nil {
+				PropertyValue: string(value), Source: InferenceSource}); err == nil && tag != nil {
 				l.EdgeTagIDs = append(l.EdgeTagIDs, tag.ID)
 			}
 		}

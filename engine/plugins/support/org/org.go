@@ -93,7 +93,7 @@ func createOrgAssetLocked(sess et.Session, obj *dbt.Entity, rel oam.Relation, o 
 			_, _ = CreateOrgLegalNameClaim(sess, orgent, o.LegalName, src)
 		}
 		if o.Jurisdiction != "" {
-			_ = CreateOrgJurisdictionClaim(sess, orgent, o.Jurisdiction)
+			_ = CreateOrgJurisdictionClaim(sess, orgent, o.Jurisdiction, src)
 		}
 		if o.RegistrationID != "" {
 			_, _ = CreateOrgRegistrationIDClaim(sess, orgent, o.RegistrationID, src)

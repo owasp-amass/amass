@@ -108,7 +108,7 @@ func (m *manifest) store(e *et.Event, host, raw string, f manifestFile) {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), time.Minute)
 	ent := support.StoreHostFile(ctx, e.Session, raw, host, m.source)
 	if ent != nil {
-		support.AddProperty(ctx, e.Session, ent, PropManifestName, f.name)
+		support.AddProperty(ctx, e.Session, ent, PropManifestName, f.name, m.source)
 	}
 	cancel()
 	if ent == nil {

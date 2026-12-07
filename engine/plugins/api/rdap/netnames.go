@@ -71,7 +71,7 @@ func (n *netNames) check(e *et.Event) error {
 
 	found := n.search(e, pattern)
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), time.Minute)
-	support.AddProperty(ctx, e.Session, e.Entity, semantics.NetNameSearchProperty, pattern)
+	support.AddProperty(ctx, e.Session, e.Entity, semantics.NetNameSearchProperty, pattern, n.plugin.source)
 	cancel()
 	stored := 0
 	for _, s := range found {
@@ -171,7 +171,7 @@ func (n *netNames) store(e *et.Event, s searchNet, pattern string) int {
 		block, err := support.CreateAsset(ctx, e.Session, &network.Netblock{CIDR: prefix, Type: kind}, n.plugin.source)
 		if err == nil && block != nil {
 			if rec := n.plugin.netblock.store(e, ipnet, block); rec != nil {
-				support.AddProperty(ctx, e.Session, rec, semantics.NetNameSearchProperty, pattern)
+				support.AddProperty(ctx, e.Session, rec, semantics.NetNameSearchProperty, pattern, n.plugin.source)
 				stored++
 			}
 		}

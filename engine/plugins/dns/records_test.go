@@ -41,7 +41,7 @@ func TestStoreNormalizedValues(t *testing.T) {
 		case *dns.TXT:
 			data = txtData(r)
 		}
-		if err := storeRecordProperty(ctx, sess, apex, record, data); err != nil {
+		if err := storeRecordProperty(ctx, sess, apex, record, data, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

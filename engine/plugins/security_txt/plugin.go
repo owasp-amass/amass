@@ -219,11 +219,11 @@ func (p *securityTxt) store(e *et.Event, apex *dbt.Entity, raw string, file *Sec
 			if err != nil || a == nil {
 				continue
 			}
-			support.AddEdgeProperty(ctx, sess, support.Link(ctx, sess, cr, "url", a, p.source), PropField, field)
+			support.AddEdgeProperty(ctx, sess, support.Link(ctx, sess, cr, "url", a, p.source), PropField, field, p.source)
 		}
 	}
-	support.AddProperty(ctx, sess, cr, PropExpires, file.Expires)
-	support.AddProperty(ctx, sess, cr, PropLanguages, file.Languages)
+	support.AddProperty(ctx, sess, cr, PropExpires, file.Expires, p.source)
+	support.AddProperty(ctx, sess, cr, PropLanguages, file.Languages, p.source)
 
 	sess.Log().Info("security.txt stored", "url", raw, "contacts", len(file.Contacts),
 		slog.Group("plugin", "name", p.name, "handler", p.name+"-Handler"))

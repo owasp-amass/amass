@@ -42,7 +42,10 @@ The investigation JSON now contains `evidence_dossier` and
 `path_id` and lists the source-level support of each exact OAM edge.
 It distinguishes `no_attributed_sources`, `single_source`, and
 `multiple_source_tags`. Only typed `SourceProperty` records contribute
-a source identity; generic tags cannot be counted as corroboration.
+a source identity; generic tags cannot be counted as corroboration. A
+property's evidence names the collector that stored it (`collector`);
+that says who recorded the property, and is not counted as a source of
+the asset or relation either.
 
 **Multiple source names are not proof of source independence, a true
 relationship, or legal ownership.** Source records identify stored

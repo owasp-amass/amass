@@ -99,6 +99,6 @@ func (d *dnsSubs) confirmDMARCReports(e *et.Event, apex, to *dbt.Entity, receive
 	d.plugin.txt.store(e, fqdn, rr)
 	support.MarkAssetMonitored(e.Session, fqdn, d.plugin.txt.source)
 	_, _ = support.Relate(ctx, e.Session, to, &general.SimpleRelation{Name: "node"}, fqdn, d.plugin.source)
-	support.AddProperty(ctx, e.Session, apex, graph.DMARCAcceptedByProp, receiver)
+	support.AddProperty(ctx, e.Session, apex, graph.DMARCAcceptedByProp, receiver, d.plugin.txt.source)
 	e.Session.Log().Info("DMARC reports accepted by the receiving domain", attrs...)
 }

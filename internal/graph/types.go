@@ -70,10 +70,15 @@ type Relation struct {
 	LastSeen  time.Time `json:"last_seen"`
 }
 
+// Evidence is one tag on an asset or relation. Collector is the source that
+// recorded a property ("" for a source tag, whose SourceID names it, and for
+// a property stored before properties carried their source): the same
+// property from two collectors is two pieces of evidence.
 type Evidence struct {
 	ID        string    `json:"id"`
 	SubjectID string    `json:"subject_id"`
 	SourceID  string    `json:"source_id,omitempty"`
+	Collector string    `json:"collector,omitempty"`
 	Kind      string    `json:"kind"`
 	Property  any       `json:"property,omitempty"`
 	LastSeen  time.Time `json:"last_seen"`

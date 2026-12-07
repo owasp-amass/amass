@@ -188,10 +188,10 @@ func (p *peeringDB) check(e *et.Event) error {
 // and records what its network record says about it.
 func (p *peeringDB) storeNetwork(ctx context.Context, sess et.Session, as, cr *dbt.Entity, net network) {
 	support.Link(ctx, sess, as, "contact", cr, p.source)
-	support.AddProperty(ctx, sess, as, PropNetID, fmt.Sprint(net.ID))
-	support.AddProperty(ctx, sess, as, PropNetworkType, strings.TrimSpace(net.InfoType))
-	support.AddProperty(ctx, sess, as, PropPolicy, strings.TrimSpace(net.Policy))
-	support.AddProperty(ctx, sess, as, PropIRRASSet, strings.TrimSpace(net.IRRASSet))
+	support.AddProperty(ctx, sess, as, PropNetID, fmt.Sprint(net.ID), p.source)
+	support.AddProperty(ctx, sess, as, PropNetworkType, strings.TrimSpace(net.InfoType), p.source)
+	support.AddProperty(ctx, sess, as, PropPolicy, strings.TrimSpace(net.Policy), p.source)
+	support.AddProperty(ctx, sess, as, PropIRRASSet, strings.TrimSpace(net.IRRASSet), p.source)
 }
 
 // operator stores the PeeringDB organization with id as a ContactRecord

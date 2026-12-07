@@ -153,6 +153,7 @@ func MarkAssetMonitored(session et.Session, asset *dbt.Entity, src *et.Source) {
 	tag, err := session.DB().CreateEntityProperty(ctx, asset, oamgen.SimpleProperty{
 		PropertyName:  "last_monitored",
 		PropertyValue: src.Name,
+		Source:        src.Name,
 	})
 	if err != nil {
 		writeFailedFor(session, "property", err, asset.ID)

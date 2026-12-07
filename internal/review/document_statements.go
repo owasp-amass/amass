@@ -139,7 +139,7 @@ func StorePartialDocumentStatements(ctx context.Context, w DocumentStatementStor
 		}
 
 		tag, err := w.CreateEntityProperty(ctx, file, &oamgen.SimpleProperty{
-			PropertyName: PropDocStatement, PropertyValue: string(value)})
+			PropertyName: PropDocStatement, PropertyValue: string(value), Source: InferenceSource})
 		if err != nil || tag == nil {
 			return rec, errors.Join(fmt.Errorf("store statement on %s: %w", url, err), rollback())
 		}

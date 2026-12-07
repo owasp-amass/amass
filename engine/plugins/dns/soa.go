@@ -53,7 +53,7 @@ func (d *dnsSubs) storeSOA(e *et.Event, apex *dbt.Entity, name string, soa *dns.
 		if err == nil && ns != nil && ns.ID == apex.ID {
 			// the zone names its own apex as its primary server, and an
 			// asset cannot be related to itself
-			support.AddProperty(ctx, e.Session, apex, graph.SOAMNameProp, mname)
+			support.AddProperty(ctx, e.Session, apex, graph.SOAMNameProp, mname, d.plugin.source)
 		} else if err == nil && ns != nil {
 			_, _ = support.Relate(ctx, e.Session, apex, &oamdns.BasicDNSRelation{
 				Name: "dns_record",

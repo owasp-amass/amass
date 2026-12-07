@@ -46,14 +46,14 @@ func (d *dnsSubs) queryDS(e *et.Event, apex *dbt.Entity, name string) {
 			if !ok {
 				continue
 			}
-			if err := storeRecordProperty(ctx, e.Session, apex, record, dsData(ds)); err != nil {
+			if err := storeRecordProperty(ctx, e.Session, apex, record, dsData(ds), d.plugin.source); err != nil {
 				e.Session.Log().Error("failed to store the DS record", "fqdn", name, "error", err.Error(),
 					slog.Group("plugin", "name", d.plugin.name, "handler", d.name))
 			}
 		}
-		support.AddProperty(ctx, e.Session, apex, PropDNSSECDelegation, dnssecSigned)
+		support.AddProperty(ctx, e.Session, apex, PropDNSSECDelegation, dnssecSigned, d.plugin.source)
 	case err == support.ErrNameDoesNotExist || err == support.ErrNoRecordOfThisType:
-		support.AddProperty(ctx, e.Session, apex, PropDNSSECDelegation, dnssecUnsigned)
+		support.AddProperty(ctx, e.Session, apex, PropDNSSECDelegation, dnssecUnsigned, d.plugin.source)
 	}
 }
 

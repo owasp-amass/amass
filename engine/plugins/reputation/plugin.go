@@ -216,7 +216,7 @@ func (r *reputation) record(e *et.Event, kind int, listed func(cidranger.Ranger)
 	for _, f := range feeds {
 		if !done[f.Name] && listed(f.ranger) {
 			done[f.Name] = true
-			support.AddProperty(ctx, e.Session, e.Entity, PropListing, f.Name)
+			support.AddProperty(ctx, e.Session, e.Entity, PropListing, f.Name, r.source)
 		}
 	}
 	if len(done) > 0 {

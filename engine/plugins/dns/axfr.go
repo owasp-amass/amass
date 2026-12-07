@@ -138,6 +138,7 @@ func (d *dnsSubs) recordZoneTransfer(e *et.Event, apex *dbt.Entity, zone, server
 	if _, err := e.Session.DB().CreateEntityProperty(ctx, apex, &general.SimpleProperty{
 		PropertyName:  "zone_transfer",
 		PropertyValue: server,
+		Source:        d.plugin.source.Name,
 	}); err != nil {
 		e.Session.Log().Error("failed to store the zone transfer exposure", "zone", zone, "nameserver", server,
 			slog.Group("plugin", "name", d.plugin.name, "handler", d.name))

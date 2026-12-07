@@ -86,7 +86,7 @@ func StoreSwept(ctx context.Context, sess et.Session, ip *oamnet.IPAddress, src 
 		return ent, err
 	}
 
-	AddProperty(ctx, sess, ent, graph.SweptByProp, src.Name)
+	AddProperty(ctx, sess, ent, graph.SweptByProp, src.Name, src)
 	return ent, nil
 }
 

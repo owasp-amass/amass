@@ -88,10 +88,10 @@ func TestFindOrgByNormNameAndJurisdictionClaim(t *testing.T) {
 	sess := plugintest.NewSession(t)
 	gb := newOrg(t, sess, "acme:gb", "acme")
 	us := newOrg(t, sess, "acme:us", "acme")
-	if err := CreateOrgJurisdictionClaim(sess, gb, "GB"); err != nil {
+	if err := CreateOrgJurisdictionClaim(sess, gb, "GB", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := CreateOrgJurisdictionClaim(sess, us, "US-DE"); err != nil {
+	if err := CreateOrgJurisdictionClaim(sess, us, "US-DE", nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -117,7 +117,7 @@ func TestFindOrgByJurisdictionAndRegistrationIDClaim(t *testing.T) {
 	if _, err := CreateOrgRegistrationIDClaim(sess, orgent, "5551234", srcA); err != nil {
 		t.Fatal(err)
 	}
-	if err := CreateOrgJurisdictionClaim(sess, orgent, "US-DE"); err != nil {
+	if err := CreateOrgJurisdictionClaim(sess, orgent, "US-DE", nil); err != nil {
 		t.Fatal(err)
 	}
 

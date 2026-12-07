@@ -93,7 +93,7 @@ func (x *exposureChecks) store(e *et.Event, host, raw string, ch semantics.Expos
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), time.Minute)
 	ent := support.StoreHostFile(ctx, e.Session, raw, host, x.source)
 	if ent != nil {
-		support.AddProperty(ctx, e.Session, ent, semantics.ExposureProperty, ch.Kind)
+		support.AddProperty(ctx, e.Session, ent, semantics.ExposureProperty, ch.Kind, x.source)
 	}
 	cancel()
 	if ent == nil {

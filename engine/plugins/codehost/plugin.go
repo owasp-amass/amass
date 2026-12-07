@@ -220,10 +220,10 @@ func (c *codeHosts) store(e *et.Event, owner *dbt.Entity, domain string, p profi
 		return
 	}
 	if p.verified {
-		support.AddProperty(ctx, sess, acct, "verified_domain", "true")
+		support.AddProperty(ctx, sess, acct, "verified_domain", "true", c.source)
 	}
-	support.AddProperty(ctx, sess, acct, "verified_by", t.by)
-	support.AddProperty(ctx, sess, acct, "verified_confidence", strconv.Itoa(t.confidence))
+	support.AddProperty(ctx, sess, acct, "verified_by", t.by, c.source)
+	support.AddProperty(ctx, sess, acct, "verified_confidence", strconv.Itoa(t.confidence), c.source)
 	attributed := owner != nil && t.confidence >= support.AttributionBar(sess.Config(), string(oam.FQDN), c.name)
 	if attributed {
 		support.Link(ctx, sess, owner, "account", acct, c.source)

@@ -255,8 +255,8 @@ func (b *bimiPlugin) store(e *et.Event, cert *x509.Certificate, rec bimiRecord) 
 		support.X509ContactKey(cert, "Subject"), b.source)
 	if cr != nil {
 		d := subjectDetails(cert)
-		support.AddProperty(ctx, e.Session, cr, PropMarkType, d.markType)
-		support.AddProperty(ctx, e.Session, cr, PropWordMark, d.wordMark)
+		support.AddProperty(ctx, e.Session, cr, PropMarkType, d.markType, b.source)
+		support.AddProperty(ctx, e.Session, cr, PropWordMark, d.wordMark, b.source)
 		if u := support.RawURLToOAM(rec.logo); u != nil {
 			support.LinkAsset(ctx, e.Session, cr, "url", u, b.source)
 		}

@@ -56,7 +56,7 @@ func (u *usernames) decide(ctx context.Context, e *et.Event, s seed, h hit, acct
 	if a.Relevance == et.AccountRelevant {
 		for name, value := range map[string]string{"verified": "true", "verified_by": by,
 			"verified_confidence": strconv.Itoa(a.Confidence)} {
-			if tag := support.AddProperty(ctx, sess, acct, name, value); tag != "" {
+			if tag := support.AddProperty(ctx, sess, acct, name, value, u.source); tag != "" {
 				tags = append(tags, tag)
 			}
 		}

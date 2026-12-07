@@ -136,14 +136,25 @@ func sourceKey(src *et.Source) string {
 	return src.Name + "|" + strconv.Itoa(src.Confidence)
 }
 
-// AddProperty stores a simple property on an entity, and returns its stored
-// tag's ID ("" when it was not stored).
-func AddProperty(ctx context.Context, sess et.Session, ent *dbt.Entity, name, value string) string {
+// SourceName is the name of the collector src, the Source a property it
+// stores carries ("" without one).
+func SourceName(src *et.Source) string {
+	if src == nil {
+		return ""
+	}
+	return src.Name
+}
+
+// AddProperty stores a simple property on an entity, as src's, and returns
+// its stored tag's ID ("" when it was not stored). A property is one per
+// collector: the same name and value from two sources are two tags.
+func AddProperty(ctx context.Context, sess et.Session, ent *dbt.Entity, name, value string,
+	src *et.Source) string {
 	if ent == nil || name == "" || value == "" {
 		return ""
 	}
 	tag, err := sess.DB().CreateEntityProperty(ctx, ent, &general.SimpleProperty{PropertyName: name,
-		PropertyValue: value})
+		PropertyValue: value, Source: SourceName(src)})
 	if err != nil || tag == nil {
 		writeFailedFor(sess, "property", err, ent.ID)
 		return ""
@@ -151,14 +162,15 @@ func AddProperty(ctx context.Context, sess et.Session, ent *dbt.Entity, name, va
 	return tag.ID
 }
 
-// AddEdgeProperty stores a simple property on an edge, such as the role or
-// field that qualifies a relation.
-func AddEdgeProperty(ctx context.Context, sess et.Session, edge *dbt.Edge, name, value string) {
+// AddEdgeProperty stores a simple property on an edge, as src's, such as the
+// role or field that qualifies a relation.
+func AddEdgeProperty(ctx context.Context, sess et.Session, edge *dbt.Edge, name, value string,
+	src *et.Source) {
 	if edge == nil || name == "" || value == "" {
 		return
 	}
 	_, err := sess.DB().CreateEdgeProperty(ctx, edge, &general.SimpleProperty{PropertyName: name,
-		PropertyValue: value})
+		PropertyValue: value, Source: SourceName(src)})
 	WriteFailed(sess, "relation property", err)
 }
 

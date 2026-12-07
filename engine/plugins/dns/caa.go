@@ -42,7 +42,7 @@ func (d *dnsSubs) storeCAA(e *et.Event, apex *dbt.Entity, name string, rr []dns.
 			continue
 		}
 
-		if err := storeRecordProperty(ctx, e.Session, apex, record, caaData(caa)); err != nil {
+		if err := storeRecordProperty(ctx, e.Session, apex, record, caaData(caa), d.plugin.source); err != nil {
 			e.Session.Log().Error("failed to store the CAA record", "fqdn", name, "error", err.Error(),
 				slog.Group("plugin", "name", d.plugin.name, "handler", d.name))
 		} else {

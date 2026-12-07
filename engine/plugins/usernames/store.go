@@ -41,9 +41,9 @@ func (u *usernames) store(e *et.Event, f support.Footprint, s seed, h hit) {
 		return
 	}
 	support.Link(ctx, e.Session, acct, "username_seed", s.from, src)
-	support.AddProperty(ctx, e.Session, acct, "verified", boolText(verified))
-	support.AddProperty(ctx, e.Session, acct, "seed_kind", s.kind)
-	support.AddProperty(ctx, e.Session, acct, "profile_summary", summary(h.platform, h.body))
+	support.AddProperty(ctx, e.Session, acct, "verified", boolText(verified), src)
+	support.AddProperty(ctx, e.Session, acct, "seed_kind", s.kind, src)
+	support.AddProperty(ctx, e.Session, acct, "profile_summary", summary(h.platform, h.body), src)
 	e.Session.Log().Info("platform account found", "platform", h.platform.Platform, "handle", h.handle,
 		"seed", s.kind, "verified_by", h.verifiedBy, slog.Group("plugin", "name", u.name, "handler",
 			u.name+"-Handler"))
@@ -51,8 +51,8 @@ func (u *usernames) store(e *et.Event, f support.Footprint, s seed, h hit) {
 		u.judge(e, f, s, h, acct)
 		return
 	}
-	support.AddProperty(ctx, e.Session, acct, "verified_by", h.verifiedBy)
-	support.AddProperty(ctx, e.Session, acct, "verified_confidence", strconv.Itoa(h.confidence))
+	support.AddProperty(ctx, e.Session, acct, "verified_by", h.verifiedBy, src)
+	support.AddProperty(ctx, e.Session, acct, "verified_confidence", strconv.Itoa(h.confidence), src)
 	attributed := s.owner != nil && h.confidence >= u.bar(e, s)
 	if attributed {
 		support.Link(ctx, e.Session, s.owner, "account", acct, u.source)
@@ -126,9 +126,9 @@ func (u *usernames) linked(ctx context.Context, e *et.Event, s seed, from *dbt.E
 			continue
 		}
 		support.Link(ctx, e.Session, acct, "username_seed", from, u.source)
-		support.AddProperty(ctx, e.Session, acct, "verified", "true")
-		support.AddProperty(ctx, e.Session, acct, "seed_kind", s.kind)
-		support.AddProperty(ctx, e.Session, acct, "verified_by", h.platform.Platform+" profile "+h.handle)
+		support.AddProperty(ctx, e.Session, acct, "verified", "true", u.source)
+		support.AddProperty(ctx, e.Session, acct, "seed_kind", s.kind, u.source)
+		support.AddProperty(ctx, e.Session, acct, "verified_by", h.platform.Platform+" profile "+h.handle, u.source)
 		if s.owner != nil {
 			support.Link(ctx, e.Session, s.owner, "account", acct, u.source)
 		}

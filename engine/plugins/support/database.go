@@ -65,7 +65,7 @@ func StoreEmailsWithSource(session et.Session, emails []string, src *et.Source, 
 			Type:     oamgen.EmailAddress,
 		}, src); err == nil && a != nil {
 			results = append(results, a)
-			TagEmailDomain(ctx, session, a)
+			TagEmailDomain(ctx, session, a, src)
 		} else {
 			session.Log().Error("failed to store the email address", "email", email, "error", err,
 				slog.Group("plugin", "name", plugin, "handler", handler))

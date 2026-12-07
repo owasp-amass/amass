@@ -223,7 +223,7 @@ func storeURLs(e *et.Event, src *et.Source, pname string, urls []archivedURL) {
 		}
 
 		if au.firstSeen != "" {
-			support.AddProperty(ctx, e.Session, ent, PropArchiveFirstSeen, au.firstSeen)
+			support.AddProperty(ctx, e.Session, ent, PropArchiveFirstSeen, au.firstSeen, src)
 		}
 
 		_ = e.Dispatcher.DispatchEvent(&et.Event{Name: "URL: " + au.url.Raw, Entity: ent, Session: e.Session})

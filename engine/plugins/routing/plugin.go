@@ -262,7 +262,7 @@ func (r *routingRecords) expand(e *et.Event, id *dbt.Entity, m maintainer) {
 
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), time.Minute)
 	defer cancel()
-	support.AddProperty(ctx, e.Session, id, PropIRRRoutes, strconv.Itoa(len(routes)))
+	support.AddProperty(ctx, e.Session, id, PropIRRRoutes, strconv.Itoa(len(routes)), r.source)
 	if len(routes) > r.catalog.MaxRoutes {
 		return
 	}
@@ -337,7 +337,7 @@ func (r *routingRecords) rpki(e *et.Event, nbent *dbt.Entity, prefix netip.Prefi
 	}
 
 	if status != "" {
-		support.AddProperty(ctx, e.Session, nbent, PropRPKIStatus, status)
+		support.AddProperty(ctx, e.Session, nbent, PropRPKIStatus, status, r.source)
 	}
 	for n := range authorized {
 		asent, err := support.CreateAsset(ctx, e.Session, &oamnet.AutonomousSystem{Number: n}, r.source)

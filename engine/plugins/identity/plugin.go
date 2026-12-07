@@ -197,9 +197,9 @@ func (p *identity) microsoft(e *et.Event, host string) bool {
 			owner = tenant
 		}
 		ctx, cancel := context.WithTimeout(e.Session.Ctx(), 10*time.Second)
-		support.AddProperty(ctx, e.Session, owner, "namespace_type", r.namespace)
+		support.AddProperty(ctx, e.Session, owner, "namespace_type", r.namespace, p.source)
 		if r.brand != "" {
-			support.AddProperty(ctx, e.Session, owner, "federation_brand_name", r.brand)
+			support.AddProperty(ctx, e.Session, owner, "federation_brand_name", r.brand, p.source)
 		}
 		cancel()
 	}
