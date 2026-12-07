@@ -8,6 +8,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
@@ -166,5 +167,19 @@ func TestLookalikeReceivingTheReportsIsOwn(t *testing.T) {
 	}
 	if facts := strings.Join(r.Facts(), "\n"); strings.Contains(facts, "lookalike_clone owaspp.org") {
 		t.Errorf("facts call it a clone:\n%s", facts)
+	}
+}
+
+// A lens's own reads stop with a fifth of the time left, and never without
+// a deadline.
+func TestSoftStop(t *testing.T) {
+	if !softStop(context.Background()).IsZero() {
+		t.Error("a stop without a deadline")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	left := time.Until(softStop(ctx))
+	if left < 7*time.Second || left > 8*time.Second {
+		t.Errorf("stop in %v, want about 8s", left)
 	}
 }

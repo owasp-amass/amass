@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/lookalike"
@@ -111,6 +112,9 @@ func FindLookalikes(ctx context.Context, g graph.Graph, schema graph.SchemaCatal
 
 	sort.Strings(out.Domains)
 
+	// the candidates stop with a share of the time left, so a large
+	// footprint gives a partial answer rather than none
+	stop := softStop(ctx)
 	seen := map[string]bool{}
 	for _, d := range out.Domains {
 		for _, c := range rules.Candidates(d) {
@@ -120,6 +124,10 @@ func FindLookalikes(ctx context.Context, g graph.Graph, schema graph.SchemaCatal
 
 			seen[c] = true
 			if s.spent() {
+				break
+			}
+			if !stop.IsZero() && time.Now().After(stop) {
+				s.w.truncate("time limit")
 				break
 			}
 
@@ -139,11 +147,10 @@ func FindLookalikes(ctx context.Context, g graph.Graph, schema graph.SchemaCatal
 		}
 	}
 
-	accounts, err := FindAccounts(ctx, g, schema, root, limits)
-	if err != nil {
-		return out, err
-	}
-	for _, a := range accounts.Accounts {
+	// The handles are the profiles the collectors stored under the
+	// organization's handles, seeded by its own domains: read from this
+	// footprint, not from a second walk of the accounts lens's larger one
+	for _, a := range s.storedAccounts() {
 		if a.Status == AccountLead && a.RelevanceAnswer == AccountJudgedUnrelated &&
 			(a.Seed == "" || a.Seed == semantics.SeedOrganization) {
 			out.Handles = append(out.Handles, a)
@@ -348,4 +355,14 @@ func (r LookalikeReport) Facts() []string {
 	}
 
 	return out
+}
+
+// softStop is when a lens's own reads stop, leaving a share of the time
+// left before ctx's deadline to write the answer (zero without a deadline).
+func softStop(ctx context.Context) time.Time {
+	deadline, ok := ctx.Deadline()
+	if !ok {
+		return time.Time{}
+	}
+	return deadline.Add(-time.Until(deadline) / footprintReserve)
 }
