@@ -7,6 +7,7 @@ package review
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -29,6 +30,38 @@ func (j *Journal) DeclinedScopeExpansions() (map[string]bool, error) {
 		}
 	}
 	return out, nil
+}
+
+// ModelRejectedScopeExpansions returns the expansions a model or classifier
+// rejected on its own (their latest record is a rejection by an amass-ai
+// reviewer), by ID. A later pass keeps such a rejection, rather than
+// leaving the candidate for review again, unless the candidate has gained a
+// signal since (ScopeExpansion.Covers); a person can still approve it.
+func (j *Journal) ModelRejectedScopeExpansions() (map[string]ScopeExpansion, error) {
+	all, err := j.ScopeExpansions()
+	if err != nil {
+		return nil, err
+	}
+
+	out := map[string]ScopeExpansion{}
+	for _, e := range all {
+		if e.Status == ProposalRejected && IsAIReviewer(e.Reviewer) {
+			out[e.ID] = e
+		}
+	}
+	return out, nil
+}
+
+// Covers reports whether the expansion was decided on every one of the
+// signals given: a candidate found again on no new signal is the one that
+// was decided.
+func (e ScopeExpansion) Covers(signalIDs []string) bool {
+	for _, s := range signalIDs {
+		if !slices.Contains(e.SignalIDs, s) {
+			return false
+		}
+	}
+	return true
 }
 
 // HeldScopeExpansions returns the expansions a person put back for review

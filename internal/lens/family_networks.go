@@ -75,8 +75,9 @@ func (s *familySearch) addHolders(block, recID string) error {
 	return nil
 }
 
-// holdersOf records who holds a netblock: the registrants of its network
-// records, or of the AS numbers announcing it.
+// holdersOf records who holds a netblock: the cloud or CDN provider whose
+// range feed publishes it, the registrants of its network records, or of
+// the AS numbers announcing it.
 func (s *familySearch) holdersOf(block string) error {
 	if _, ok := s.cidrs[block]; ok {
 		return nil
@@ -88,6 +89,22 @@ func (s *familySearch) holdersOf(block string) error {
 	}
 
 	s.cidrs[block] = graph.ContentString(a, "cidr")
+
+	// A netblock a cloud or CDN provider publishes in its range feed names
+	// the provider (Netblock --provider--> Organization, the cloud-ranges
+	// collector), whether or not a registration for it is stored.
+	provs, err := s.dup.edges(block, "out", "provider")
+	if err != nil {
+		return err
+	}
+	for _, p := range provs {
+		if err := s.profileOrganization(p.ToID); err != nil {
+			return err
+		}
+		if _, ok := s.profiles[p.ToID]; ok && !slices.Contains(s.holders[block], p.ToID) {
+			s.holders[block] = append(s.holders[block], p.ToID)
+		}
+	}
 
 	regs, err := s.dup.edges(block, "out", "registration")
 	if err != nil {

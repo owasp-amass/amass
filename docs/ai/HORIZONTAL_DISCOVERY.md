@@ -392,6 +392,15 @@ not run, and anyone can edit a public knowledge base.
   is offered to the model again when the other side speaks: the
   organization's reverse DNS names a host, and the examination then finds
   the host resolving into the organization's network.
+- A model's or classifier's rejection stands in a later pass of the same
+  or another run: a candidate found again on no new signal is not left
+  for review again (`Journal.ModelRejectedScopeExpansions`,
+  `ScopeExpansion.Covers`), and the log says `did not add a candidate`,
+  `rejected by <model>; a person can still approve it`. Before this, a
+  late pass in one owasp.org run recorded three domains the model had
+  rejected as pending again, and the review list showed them as open.
+  A candidate that gains a signal is weighed again, and a person can
+  approve a rejected one or retract the rejection to hold it for review.
 - The main model takes a request whose evidence includes a strong signal
   only when the evidence is one party's word (`AdmissionModel.Decide`);
   any other strong evidence is the rule's. For a candidate with a strong

@@ -109,6 +109,9 @@ func (h *horizPlugin) scoreRelatedDomains(sess et.Session, orgEnt *dbt.Entity, e
 	}
 	j := h.journalFor(sess)
 	approved, declined, held := support.PersonScopeDecisions(j)
+	// what a model rejected stays rejected, unless the candidate gained a
+	// signal since: a later pass does not put it back for review
+	rejected := support.ModelRejections(j)
 	// what the rule admitted in an earlier run stays admitted
 	var earlier map[string]review.ScopeExpansion
 	if j != nil {
@@ -150,6 +153,10 @@ func (h *horizPlugin) scoreRelatedDomains(sess et.Session, orgEnt *dbt.Entity, e
 		if held[id] {
 			// a person undid the model's rejection: it waits for them
 			h.forReview(sess, ev, j, orgEnt, report.Org, d)
+			continue
+		}
+		if r, ok := rejected[id]; ok && r.Covers(d.SignalIDs) {
+			notAdded(d, rejectedByModel(r))
 			continue
 		}
 		// What is in scope stays there, whatever its evidence says now. A
@@ -216,6 +223,13 @@ func (h *horizPlugin) scoreRelatedDomains(sess et.Session, orgEnt *dbt.Entity, e
 // declinedInReview is why a candidate a person rejected or retracted is not
 // added.
 const declinedInReview = "declined in review"
+
+// rejectedByModel is why a candidate a model or classifier rejected, and
+// found again on no new signal, is not added or left for review again.
+func rejectedByModel(r review.ScopeExpansion) string {
+	return "rejected by " + strings.TrimSuffix(strings.TrimPrefix(r.Reviewer, review.InferenceSource+" ("), ")") +
+		"; a person can still approve it"
+}
 
 // forReview logs that a candidate domain waits for a person: its evidence
 // alone does not admit it. Without a review journal nothing records it, so
@@ -445,6 +459,7 @@ func (h *horizPlugin) scoreRelatedInfrastructure(sess et.Session, orgEnt *dbt.En
 	}
 	j := h.journalFor(sess)
 	approved, declined, _ := support.PersonScopeDecisions(j)
+	rejected := support.ModelRejections(j)
 	for _, a := range expand {
 		id := review.ScopeExpansionID(orgEnt.ID, a.AssetType, a.Asset)
 		if declined[id] {
@@ -473,6 +488,10 @@ func (h *horizPlugin) scoreRelatedInfrastructure(sess et.Session, orgEnt *dbt.En
 		id := review.ScopeExpansionID(orgEnt.ID, a.AssetType, a.Asset)
 		if declined[id] {
 			notAdded(a, declinedInReview)
+			continue
+		}
+		if r, ok := rejected[id]; ok && r.Covers(a.SignalIDs) {
+			notAdded(a, rejectedByModel(r))
 			continue
 		}
 		// what is in scope stays there, as a domain does, and is not

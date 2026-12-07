@@ -65,6 +65,17 @@ func ScopeExpansionEntity(ctx context.Context, sess et.Session, assetType, asset
 	return ents[0]
 }
 
+// ModelRejections returns the expansions a model or classifier rejected on
+// its own, by ID (review.Journal.ModelRejectedScopeExpansions), or nil
+// without a journal.
+func ModelRejections(j *review.Journal) map[string]review.ScopeExpansion {
+	if j == nil {
+		return nil
+	}
+	out, _ := j.ModelRejectedScopeExpansions()
+	return out
+}
+
 // PersonScopeDecisions are the scope expansions a person approved, which a
 // run that finds the candidate again admits on that approval, those a
 // person rejected or retracted, which no enumeration widens its scope to
