@@ -115,7 +115,11 @@ func FindLookalikes(ctx context.Context, g graph.Graph, schema graph.SchemaCatal
 	// the candidates stop with a share of the time left, so a large
 	// footprint gives a partial answer rather than none
 	stop := softStop(ctx)
+	// the subject's own domains are not lookalikes of each other
 	seen := map[string]bool{}
+	for _, d := range out.Domains {
+		seen[d] = true
+	}
 	for _, d := range out.Domains {
 		for _, c := range rules.Candidates(d) {
 			if seen[c] {

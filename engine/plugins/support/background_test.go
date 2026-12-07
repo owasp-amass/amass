@@ -46,8 +46,12 @@ func TestBackgroundLane(t *testing.T) {
 			}
 			time.Sleep(10 * time.Millisecond)
 		}
-		if runs.Load() != tc.runs || sess.Stats().BackgroundDone() != 1 {
-			t.Errorf("hold %s: ran %d times, %d units done", tc.hold, runs.Load(), sess.Stats().BackgroundDone())
+		// Without a hold the lane may skip the first job before the second
+		// is queued, which is then a job of its own (skipped too): the key
+		// is held only while its job waits or runs.
+		done := sess.Stats().BackgroundDone()
+		if runs.Load() != tc.runs || done < 1 || (tc.hold > 0 && done != 1) || done > 2 {
+			t.Errorf("hold %s: ran %d times, %d units done", tc.hold, runs.Load(), done)
 		}
 	}
 }

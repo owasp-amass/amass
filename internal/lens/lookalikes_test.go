@@ -6,6 +6,7 @@ package lens
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -87,6 +88,22 @@ func TestFindLookalikes(t *testing.T) {
 	if facts := strings.Join(r.Facts(), "\n"); !strings.Contains(facts, "lookalike_mail owsp.org") ||
 		!strings.Contains(facts, "lookalike_clone owaspp.org") {
 		t.Errorf("facts:\n%s", facts)
+	}
+
+	// admitted for the organization, owasp.com is one of its own domains,
+	// not a lookalike of another of them
+	admitted := WithAdmitted(context.Background(), func([]string) []string { return []string{"owasp.com"} })
+	r, err = FindLookalikes(admitted, g, postureCatalog(), g.Assets["owasp.org"], LensLimits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(r.Domains, "owasp.com") {
+		t.Fatalf("own domains %v lack the admitted owasp.com", r.Domains)
+	}
+	for _, l := range r.Lookalikes {
+		if l.Domain == "owasp.com" || l.Domain == "owasp.org" {
+			t.Errorf("own domain %s listed as a lookalike of %s", l.Domain, l.Imitates)
+		}
 	}
 }
 
