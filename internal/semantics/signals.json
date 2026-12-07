@@ -2313,6 +2313,33 @@
       }
     },
     {
+      "id": "homepage-link-named",
+      "title": "Linked from the organization's homepage and named after it",
+      "uses": {
+        "related-domain": {
+          "kind": "declaration",
+          "strength": "supporting",
+          "weight": 0.5,
+          "matcher": "homepage_link_named",
+          "finds": "Another registered domain that the homepage of one of the organization's domains links to, as crawled or as a web archive captured it (URL --file--> File --contains--> URL), and whose label carries that domain's label (an athletics or alumni site named after the institution).",
+          "rationale": "An organization's homepage links to the sites it runs, and one named after the organization's own domain is likelier its own than a partner's or a vendor's. It is supporting because a homepage also links partners, sponsors and associations that can carry the same name.",
+          "asserted_by": "subject",
+          "asserted_reason": "The organization's homepage links to the site.",
+          "stale_after_days": 180,
+          "guards": [
+            "Only links on the homepage of one of the organization's own domains count, not on its other pages.",
+            "The candidate's label must contain the own domain's label of four or more letters, so a homepage's links to social networks, vendors and sponsors are not counted.",
+            "Shared platforms, registries, code hosts and cloud providers' hosting domains are never counted.",
+            "Never expands scope on its own."
+          ],
+          "counter_indications": [
+            "A homepage can link a booster club, a foundation or a local business named after the town or the institution.",
+            "An archived homepage can be years old, from before a site changed hands."
+          ]
+        }
+      }
+    },
+    {
       "id": "code-host-website",
       "title": "Named by the organization's code-host organization",
       "uses": {

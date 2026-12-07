@@ -7,12 +7,18 @@ package archive
 import (
 	"context"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	"github.com/owasp-amass/amass/v5/internal/fingerprint"
+	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v5/internal/semantics"
+	dbt "github.com/owasp-amass/asset-db/types"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
+	oamfile "github.com/owasp-amass/open-asset-model/file"
 )
 
 // snapshotYearsAgo are how far back the domain's archived homepage is read
@@ -36,7 +42,8 @@ func (w *wayback) analytics(ctx context.Context, e *et.Event, domain string) int
 	home := "https://" + domain + "/"
 
 	seen := map[string]bool{}
-	var ids []string
+	var ids, links []string
+	linked := map[string]bool{}
 	for _, years := range snapshotYearsAgo {
 		ts := time.Now().UTC().AddDate(-years, 0, 0).Format("20060102") + "000000"
 		resp, err := request(ctx, e, w.rlimit, w.backoff, snapshotTimeout, w.SnapshotURL+ts+"id_/"+home)
@@ -50,8 +57,14 @@ func (w *wayback) analytics(ctx context.Context, e *et.Event, domain string) int
 				ids = append(ids, id)
 			}
 		}
+		for _, l := range offsiteLinks(home, domain, resp.Body) {
+			if !linked[l] && len(links) < homepageLinks {
+				linked[l] = true
+				links = append(links, l)
+			}
+		}
 	}
-	if len(ids) == 0 {
+	if len(ids) == 0 && len(links) == 0 {
 		return 0
 	}
 
@@ -77,5 +90,46 @@ func (w *wayback) analytics(ctx context.Context, e *et.Event, domain string) int
 			stored++
 		}
 	}
+	w.storeLinks(wctx, e, urlEnt, home, links)
 	return stored
+}
+
+// homepageLinks is the most links to other registered domains kept from the
+// archived homepages of one domain.
+const homepageLinks = 100
+
+// offsiteLinks are the links of an archived homepage to other registered
+// domains: the sites the organization's homepage sends visitors to, which a
+// passive run otherwise never reads, since it does not fetch the site.
+func offsiteLinks(home, domain, body string) []string {
+	var out []string
+	for _, l := range support.PageLinks(home, body, 4*homepageLinks) {
+		u, err := url.Parse(l)
+		if err != nil {
+			continue
+		}
+		if reg := graph.RegisteredDomain(strings.ToLower(u.Hostname())); reg != "" && reg != domain {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// storeLinks stores what the archived homepage links to the way the crawl
+// stores a page's links (URL --file--> File --contains--> URL), so the
+// related-domains lens reads a homepage's links alike, crawled or archived.
+func (w *wayback) storeLinks(ctx context.Context, e *et.Event, urlEnt *dbt.Entity, home string, links []string) {
+	if len(links) == 0 {
+		return
+	}
+	file := &oamfile.File{URL: home, Name: "/", Type: semantics.MediaType("text/html")}
+	fent := support.LinkAsset(ctx, e.Session, urlEnt, "file", file, w.source)
+	if fent == nil {
+		return
+	}
+	for _, l := range links {
+		if u := support.RawURLToOAM(l); u != nil {
+			_ = support.LinkAsset(ctx, e.Session, fent, "contains", u, w.source)
+		}
+	}
 }

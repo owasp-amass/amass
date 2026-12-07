@@ -56,6 +56,7 @@ Horizontal correlation associates more registered (apex) domains with a target o
 | [Name one typing mistake from the organization's domain](#lookalike-name) | negative | name | 0.50 | candidate |
 | [Primary server of the organization's zone](#soa-primary-server) | supporting | dns | 0.45 | subject |
 | [Linked from the organization's verified platform profile](#profile-website) | supporting | declaration | 0.40 | subject |
+| [Linked from the organization's homepage and named after it](#homepage-link-named) | supporting | declaration | 0.50 | subject |
 | [Named by the organization's code-host organization](#code-host-website) | supporting | declaration | 0.50 | subject |
 
 ## Who asserts the evidence
@@ -1119,6 +1120,31 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 - A link page can point at a fundraiser, a ticketing site or a partner's shop.
 - A profile run by an agency can link the agency's own site.
+
+<a id="homepage-link-named"></a>
+## Linked from the organization's homepage and named after it
+
+`homepage-link-named`: supporting declaration signal, weight 0.50 (confidence 50).
+
+**Finds:** Another registered domain that the homepage of one of the organization's domains links to, as crawled or as a web archive captured it (URL --file--> File --contains--> URL), and whose label carries that domain's label (an athletics or alumni site named after the institution).
+
+**Why it counts:** An organization's homepage links to the sites it runs, and one named after the organization's own domain is likelier its own than a partner's or a vendor's. It is supporting because a homepage also links partners, sponsors and associations that can carry the same name.
+
+**Asserted by:** `subject`. The organization's homepage links to the site.
+
+**Goes stale:** when a record it rests on was not seen again within 180 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
+**Guards:**
+
+- Only links on the homepage of one of the organization's own domains count, not on its other pages.
+- The candidate's label must contain the own domain's label of four or more letters, so a homepage's links to social networks, vendors and sponsors are not counted.
+- Shared platforms, registries, code hosts and cloud providers' hosting domains are never counted.
+- Never expands scope on its own.
+
+**Can still mislead when:**
+
+- A homepage can link a booster club, a foundation or a local business named after the town or the institution.
+- An archived homepage can be years old, from before a site changed hands.
 
 <a id="code-host-website"></a>
 ## Named by the organization's code-host organization
