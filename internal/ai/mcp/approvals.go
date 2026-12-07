@@ -40,8 +40,10 @@ type ApprovalLinks struct {
 
 	mu      sync.Mutex
 	pending map[string]*pendingApproval
-	// replay carries out a kept link after a restart (SetReplay).
-	replay func(ctx context.Context, call ApprovalCall, message string) (string, error)
+	// replay carries out a kept link after a restart (SetReplay), and
+	// declineReplay records a kept link's decline (SetDeclineReplay).
+	replay        func(ctx context.Context, call ApprovalCall, message string) (string, error)
+	declineReplay func(ctx context.Context, call ApprovalCall) (string, error)
 	// kept are the links in Path, by key (keyOf), loaded once.
 	kept   map[string]keptApproval
 	loaded bool
@@ -65,6 +67,9 @@ type keptApproval struct {
 type pendingApproval struct {
 	message string
 	act     func() (string, error)
+	// decline records the user's no, for an action whose no is a decision
+	// too (rejecting a proposal); nil when declining only discards it.
+	decline func() (string, error)
 	expires time.Time
 }
 
@@ -94,6 +99,14 @@ func (a *ApprovalLinks) SetReplay(replay func(ctx context.Context, call Approval
 	a.replay = replay
 }
 
+// SetDeclineReplay sets how a kept link's decline is recorded after a
+// restart, for an action whose no is a decision too.
+func (a *ApprovalLinks) SetDeclineReplay(decline func(ctx context.Context, call ApprovalCall) (string, error)) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.declineReplay = decline
+}
+
 // keyOf is the key a link is kept under: a hash of its ID, so the file does
 // not hold what grants the action.
 func keyOf(id string) string {
@@ -104,12 +117,13 @@ func keyOf(id string) string {
 // New records an action awaiting approval and returns its link. The link
 // lasts until the server restarts; NewCall keeps one across a restart.
 func (a *ApprovalLinks) New(message string, act func() (string, error)) (string, time.Time, error) {
-	return a.NewCall(message, nil, act)
+	return a.NewCall(message, nil, act, nil)
 }
 
 // NewCall records an action awaiting approval and returns its link; with
-// call and Path, the link is also kept for after a restart.
-func (a *ApprovalLinks) NewCall(message string, call *ApprovalCall, act func() (string, error)) (string,
+// call and Path, the link is also kept for after a restart. decline, when
+// not nil, records the user's no (Decline on the page).
+func (a *ApprovalLinks) NewCall(message string, call *ApprovalCall, act, decline func() (string, error)) (string,
 	time.Time, error) {
 	if a.BaseURL == "" {
 		return "", time.Time{}, errors.New("the server does not know its public URL (AMASS_MCP_PUBLIC_URL)")
@@ -141,7 +155,7 @@ func (a *ApprovalLinks) NewCall(message string, call *ApprovalCall, act func() (
 		return "", time.Time{}, errors.New("too many actions await approval; wait for them to expire")
 	}
 
-	a.pending[id] = &pendingApproval{message: message, act: act, expires: expires}
+	a.pending[id] = &pendingApproval{message: message, act: act, decline: decline, expires: expires}
 	if call != nil && a.Path != "" {
 		a.loadKept()
 		a.kept[keyOf(id)] = keptApproval{Message: message, Expires: expires, Call: *call}
@@ -183,8 +197,8 @@ func (a *ApprovalLinks) fromKept(key string) (*pendingApproval, bool) {
 		return nil, false
 	}
 
-	replay := a.replay
-	return &pendingApproval{message: k.Message, expires: k.Expires, act: func() (string, error) {
+	replay, declineReplay := a.replay, a.declineReplay
+	p := &pendingApproval{message: k.Message, expires: k.Expires, act: func() (string, error) {
 		if replay == nil {
 			return "", errors.New("the server restarted since this link was given and cannot carry it out; " +
 				"nothing was done: ask your assistant again")
@@ -192,7 +206,15 @@ func (a *ApprovalLinks) fromKept(key string) (*pendingApproval, bool) {
 		ctx, cancel := context.WithTimeout(context.Background(), replayTimeout)
 		defer cancel()
 		return replay(ctx, k.Call, k.Message)
-	}}, true
+	}}
+	if declineReplay != nil {
+		p.decline = func() (string, error) {
+			ctx, cancel := context.WithTimeout(context.Background(), replayTimeout)
+			defer cancel()
+			return declineReplay(ctx, k.Call)
+		}
+	}
+	return p, true
 }
 
 // forget drops a kept link. The caller holds a.mu.
@@ -292,6 +314,15 @@ func (a *ApprovalLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			page.Title, page.Result = "Nothing to approve", gone
 		case r.PostForm.Get("decision") != "approve":
 			page.Title, page.Result = "Declined", "Nothing was done."
+			if p.decline != nil {
+				out, err := p.decline()
+				switch {
+				case err != nil:
+					page.Result = "Nothing was done, but recording the decline failed: " + err.Error()
+				case out != "":
+					page.Result = out
+				}
+			}
 		default:
 			out, err := p.act()
 			if err != nil {

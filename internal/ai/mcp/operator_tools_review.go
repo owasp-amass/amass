@@ -23,6 +23,8 @@ import (
 // reviewTools are the tools that list, watch and decide review proposals.
 func (t *operatorTools) reviewTools() {
 	op, runner := t.op, t.runner
+	// declining to approve a proposal rejects it
+	op.addDecliner(ToolReviewProposal, op.declineReview)
 
 	t.add(ToolListProposals, "Amass review proposals",
 		"List the proposals awaiting review: ownership relationships, organization merges, identity corrections, "+
@@ -300,4 +302,24 @@ func (t *operatorTools) documentTools() {
 				return jsonResult(result), nil
 			}, nil
 		})
+}
+
+// declineReview records the user's no to approving a proposal: the proposal
+// is rejected, as review_proposal reject would (a name proposal with the
+// others of its name, unless only). Declining a retraction decides nothing.
+func (op *Operator) declineReview(ctx context.Context, raw json.RawMessage, reviewer string) (string, error) {
+	var a struct {
+		ProposalID string `json:"proposal_id"`
+		Decision   string
+		Only       bool
+	}
+	if err := json.Unmarshal(raw, &a); err != nil {
+		return "", err
+	}
+	if a.Decision != lenscli.DecisionApprove || op.Journal == nil {
+		return "", nil
+	}
+
+	only := a.Only && review.IsNameKindProposal(a.ProposalID)
+	return lenscli.DecideNamed(ctx, op.Graph, op.Journal, lenscli.DecisionReject, a.ProposalID, "", "", reviewer, only)
 }

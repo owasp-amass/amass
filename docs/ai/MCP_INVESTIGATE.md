@@ -177,7 +177,9 @@ preference:
    under a hash of the link's ID, never the ID itself. Approving a link
    after a restart makes the same call again and carries it out only if it
    asks for exactly what the page showed; if the data changed since, the
-   page says so and nothing is done;
+   page says so and nothing is done. Declining to approve a proposal
+   (review_proposal approve), on the page or in the dialog, rejects it, as
+   reject would; declining any other action only discards it;
 3. otherwise (stdio) the client's own tool-call approval, helped by the
    tool annotations, unless `AMASS_MCP_REQUIRE_CONFIRMATION=true`, which
    refuses instead.

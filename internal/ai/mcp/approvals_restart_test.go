@@ -36,7 +36,7 @@ func TestApprovalLinkKeptAcrossRestart(t *testing.T) {
 	before := &ApprovalLinks{BaseURL: "http://127.0.0.1:1", Path: path}
 	call := &ApprovalCall{Tool: "review_proposal", Args: json.RawMessage(`{"proposal_id":"p1","decision":"approve"}`),
 		Client: "test-client"}
-	link, _, err := before.NewCall("Approve p1?", call, func() (string, error) { return "done", nil })
+	link, _, err := before.NewCall("Approve p1?", call, func() (string, error) { return "done", nil }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

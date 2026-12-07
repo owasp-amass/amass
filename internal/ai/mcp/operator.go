@@ -70,6 +70,62 @@ type Operator struct {
 	// name, so a link kept across a restart can make its call again.
 	mu        sync.Mutex
 	approvers map[string]approveFunc
+	// decliners record the user's no to an action whose no is a decision
+	// too, by tool name: declining to approve a proposal rejects it.
+	decliners map[string]declineFunc
+}
+
+// declineFunc records the user's no to a call (its arguments), as reviewer.
+// It returns what it recorded, or "" when the no decides nothing.
+type declineFunc func(ctx context.Context, args json.RawMessage, reviewer string) (string, error)
+
+// addDecliner records how the user's no to a tool's action is recorded.
+func (op *Operator) addDecliner(tool string, decline declineFunc) {
+	op.mu.Lock()
+	defer op.mu.Unlock()
+	if op.decliners == nil {
+		op.decliners = map[string]declineFunc{}
+	}
+	op.decliners[tool] = decline
+}
+
+func (op *Operator) decliner(tool string) declineFunc {
+	op.mu.Lock()
+	defer op.mu.Unlock()
+	return op.decliners[tool]
+}
+
+// declineReplay records the decline of a link kept across a restart.
+func (op *Operator) declineReplay(ctx context.Context, call ApprovalCall) (string, error) {
+	d := op.decliner(call.Tool)
+	if d == nil {
+		return "", nil
+	}
+	req := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: call.Tool, Arguments: call.Args}}
+	replayedClients.Store(req, call.Client)
+	defer replayedClients.Delete(req)
+	return d(ctx, call.Args, approver(req, "approval link"))
+}
+
+// declineTimeout bounds recording a decline.
+const declineTimeout = 2 * time.Minute
+
+// declineOf is how the user's no to this call is recorded, through via, or
+// nil when declining only discards the action.
+func (op *Operator) declineOf(req *mcp.CallToolRequest, via string) func() (string, error) {
+	if req == nil || req.Params == nil {
+		return nil
+	}
+	d := op.decliner(req.Params.Name)
+	if d == nil {
+		return nil
+	}
+	args := toolArgs(req)
+	return func() (string, error) {
+		ctx, cancel := context.WithTimeout(context.Background(), declineTimeout)
+		defer cancel()
+		return d(ctx, args, approver(req, via))
+	}
 }
 
 // approveFunc validates an approval-gated call and returns the message the
@@ -180,6 +236,18 @@ func (op *Operator) gate(req *mcp.CallToolRequest, message string,
 			if r != nil && r.Action == "accept" && r.Content["approve"] == true {
 				return act("approval dialog")
 			}
+			// a decline that decides something is recorded; a cancelled
+			// dialog decides nothing
+			if decline := op.declineOf(req, "approval dialog"); decline != nil && r != nil &&
+				(r.Action == "decline" || (r.Action == "accept" && r.Content["approve"] == false)) {
+				out, err := decline()
+				if err != nil {
+					return nil, fmt.Errorf("the user declined; recording it failed: %w", err)
+				}
+				if out != "" {
+					return textResult("The user declined. " + out), nil
+				}
+			}
 
 			return nil, errors.New("the user did not approve this action; nothing was done")
 		}
@@ -206,7 +274,7 @@ func (op *Operator) gate(req *mcp.CallToolRequest, message string,
 			}
 
 			return resultText(res), nil
-		})
+		}, op.declineOf(req, "approval link"))
 		if err != nil {
 			return nil, err
 		}

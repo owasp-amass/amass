@@ -162,6 +162,10 @@ func (s *HTTPServer) Handler() http.Handler {
 			s.sdkHandler(true)
 			return op.replay(ctx, call, message)
 		})
+		op.Approvals.SetDeclineReplay(func(ctx context.Context, call ApprovalCall) (string, error) {
+			s.sdkHandler(true)
+			return op.declineReplay(ctx, call)
+		})
 		mux.Handle(approvalPrefix, s.Operator.Approvals)
 	}
 	if s.Viz != nil {
