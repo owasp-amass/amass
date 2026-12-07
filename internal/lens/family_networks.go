@@ -136,6 +136,9 @@ func (s *familySearch) directTies(domain string) map[string][]string {
 		if p.contactFor[domain] && p.emails[domain] {
 			ties[id] = append(ties[id], fmt.Sprintf("registration contact for %s with a %s address", domain, domain))
 		}
+		if u := s.websites[id]; u != "" {
+			ties[id] = append(ties[id], fmt.Sprintf("publishes %s as its official website", u))
+		}
 	}
 
 	// An organization named like the domain (OWASP for owasp.org,

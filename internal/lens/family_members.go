@@ -145,7 +145,7 @@ func (s *familySearch) members(domain string, direct map[string][]string, dedica
 		ties[id] = append(ties[id], why...)
 		p := s.profiles[id]
 		weight[id] += p.certified[domain]
-		if p.registers[domain] {
+		if p.registers[domain] || s.websites[id] != "" {
 			weight[id] += familyStrongTie
 		}
 		if s.namedLike(p, label) {
@@ -207,7 +207,7 @@ func (s *familySearch) members(domain string, direct map[string][]string, dedica
 		case ok:
 			member.Relation, member.ByName = FamilySame, r.byName
 			member.Evidence = append(member.Evidence, r.why)
-		case p.registers[domain] || s.sharesWord(p, words):
+		case p.registers[domain] || s.websites[id] != "" || s.sharesWord(p, words):
 			member.Relation = FamilyAffiliate
 		default:
 			// A provider or vendor on the domain's assets: a network or a

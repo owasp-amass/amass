@@ -149,6 +149,9 @@ type familySearch struct {
 	// heldNames counts, for each organization holding a network, the
 	// sampled names resolving into any network it holds.
 	heldNames map[string]map[string]bool
+	// websites maps an organization publishing the domain as its official
+	// website to that website's address.
+	websites map[string]string
 }
 
 // FindOrganizationFamily finds the organizations tied to an enumerated
@@ -170,8 +173,12 @@ func FindOrganizationFamily(ctx context.Context, g graph.Graph, root graph.Asset
 	s := &familySearch{dup: &dupSearch{ctx: ctx, graph: g, profiles: map[string]*orgProfile{}},
 		rules: loadFamilyRules(), table: table, report: FamilyReport{Domain: domain},
 		profiles: map[string]*familyProfile{}, holders: map[string][]string{}, cidrs: map[string]string{},
-		netNames: map[string]int{}, heldNames: map[string]map[string]bool{}, skipped: map[string]bool{}}
+		netNames: map[string]int{}, heldNames: map[string]map[string]bool{}, skipped: map[string]bool{},
+		websites: map[string]string{}}
 	if err := s.discoverRegistrants(root); err != nil {
+		return s.finish(), err
+	}
+	if err := s.discoverWebsite(root); err != nil {
 		return s.finish(), err
 	}
 	if err := s.sampleDomain(root); err != nil {
@@ -227,6 +234,22 @@ func (s *familySearch) discoverRegistrants(root graph.Asset) error {
 			if err := s.profileOrganization(id); err != nil {
 				return err
 			}
+		}
+	}
+
+	return nil
+}
+
+// discoverWebsite profiles the organizations that publish the domain as
+// their official website. A domain whose registrant is redacted names no
+// organization in its registration; its official website still does.
+func (s *familySearch) discoverWebsite(root graph.Asset) error {
+	for _, t := range WebsiteOrganizations(s.dup.ctx, s.dup.graph, root) {
+		if err := s.profileOrganization(t.Org.ID); err != nil {
+			return err
+		}
+		if _, ok := s.profiles[t.Org.ID]; ok && s.websites[t.Org.ID] == "" {
+			s.websites[t.Org.ID] = t.URL
 		}
 	}
 

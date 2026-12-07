@@ -103,8 +103,12 @@ type RelatedDomainsReport struct {
 	// organization's own, which the signals about its own name servers,
 	// mail hosts, mailboxes and pages are measured against: the ones the
 	// caller named (FindRelatedDomainsAnchored), or else those whose
-	// registration names the organization.
+	// registration names the organization, or else, when no registration
+	// names it (a redacted registrant), its official websites' domains.
 	OwnDomains []string `json:"own_domains,omitempty"`
+	// OwnFromWebsite reports that OwnDomains are the organization's
+	// official websites' domains, no registration naming it.
+	OwnFromWebsite bool `json:"own_from_website,omitempty"`
 }
 
 // Without returns the report without the named domains, and without the
@@ -289,6 +293,14 @@ func findRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 	own := registrantAnchors(ctx, g, ownDRs)
 	if anchors != nil {
 		own = namedAnchors(ctx, g, anchors)
+	} else if len(own.domains) == 0 {
+		// No registration names the organization (a redacted registrant):
+		// its official website is its own, as the engine anchors a
+		// session's scope expansion on it.
+		if sites := websiteDomains(ctx, g, orgID); len(sites) > 0 {
+			own = namedAnchors(ctx, g, sites)
+			report.OwnFromWebsite = true
+		}
 	}
 	ownDRs, ownDomains, ownApexes := own.records, own.domains, own.apexes
 	report.OwnDomains = ownDomains
@@ -550,7 +562,11 @@ func FormatRelatedDomainsReport(r RelatedDomainsReport) string {
 	}
 	b.WriteString("\n")
 	if len(r.OwnDomains) > 0 {
-		fmt.Fprintf(&b, "Taken as the organization's own: %s\n", strings.Join(r.OwnDomains, ", "))
+		from := ""
+		if r.OwnFromWebsite {
+			from = " (its official website; no registration names it)"
+		}
+		fmt.Fprintf(&b, "Taken as the organization's own%s: %s\n", from, strings.Join(r.OwnDomains, ", "))
 	}
 	switch {
 	case len(r.Domains) == 0 && len(r.LeftOut) > 0:

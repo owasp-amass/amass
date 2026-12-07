@@ -285,8 +285,9 @@ func footprint(ctx context.Context, runner ai.ToolRunner, subject string) ([]viz
 }
 
 // correlation computes the drawing of the horizontal correlation of a
-// subject's organization: the organization itself, or the registrant of a
-// domain. A domain named is taken as the organization's own, as a session
+// subject's organization: the organization itself, or the organization of a
+// domain (its registrant, else the one publishing it as its official
+// website). A domain named is taken as the organization's own, as a session
 // takes the domains in its scope.
 func correlation(ctx context.Context, runner ai.ToolRunner, journal *review.Journal, subject string) ([]viz.Node,
 	[]viz.Edge, graph.Asset, error) {
@@ -336,7 +337,8 @@ func correlation(ctx context.Context, runner ai.ToolRunner, journal *review.Jour
 
 // registrantOrganization returns the organization a domain's registration
 // names as its registrant (FQDN --registration--> DomainRecord
-// --registrant_contact--> ContactRecord --organization--> Organization).
+// --registrant_contact--> ContactRecord --organization--> Organization), or,
+// when none does, the one publishing the domain as its official website.
 func registrantOrganization(ctx context.Context, g graph.Graph, domain graph.Asset) (graph.Asset, error) {
 	ids := []string{domain.ID}
 	for _, label := range []string{"registration", "registrant_contact", "organization"} {
@@ -357,9 +359,14 @@ func registrantOrganization(ctx context.Context, g graph.Graph, domain graph.Ass
 			return a, nil
 		}
 	}
+	// a redacted registrant names no organization; the organization that
+	// publishes the domain as its official website still does
+	if ties := lens.WebsiteOrganizations(ctx, g, domain); len(ties) > 0 {
+		return ties[0].Org, nil
+	}
 
-	return graph.Asset{}, fmt.Errorf("no registrant organization is stored for %s; name the organization instead",
-		graph.AssetLabel(domain))
+	return graph.Asset{}, fmt.Errorf("no registrant organization, and none publishing it as its official website, "+
+		"is stored for %s; name the organization instead", graph.AssetLabel(domain))
 }
 
 // visualizeCapability is the read-only drawing tool; links is nil without an

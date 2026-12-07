@@ -357,7 +357,14 @@ says so (`FindRelatedDomainsAnchored`, `namedAnchors`,
   organization's own and leaves them out of the list. Without `-d` the
   lens falls back to the registrations that name the organization
   (`registrantAnchors`), and the report says which domains it took
-  (`RelatedDomainsReport.OwnDomains`).
+  (`RelatedDomainsReport.OwnDomains`). When no registration names the
+  organization (a hidden registrant), it takes its official websites'
+  domains (`websiteDomains`, `OwnFromWebsite`), as the engine anchors on
+  them. The correlation view (`visualize`, view `correlation`) then draws
+  that domain in scope, not as a candidate, and a domain subject finds its
+  organization the same way (`lens.WebsiteOrganizations`). The family lens
+  ties that organization to the domain too ("publishes ... as its official
+  website").
 
 A named domain's FQDN asset is looked up by name
 (`graph.AssetResolver`), and its registration records are read from it.
