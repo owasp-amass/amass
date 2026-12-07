@@ -12,10 +12,12 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"sort"
 	"strings"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v5/internal/lens"
 )
 
 // ScopeExpansionPrefix prefixes the id of a scope-expansion record, so it is
@@ -240,4 +242,28 @@ func (j *Journal) AppliedScopeExpansions() ([]ScopeExpansion, error) {
 	}
 
 	return out, nil
+}
+
+// AdmittedDomains reads the domains admitted for organizations from the
+// journal: the applied scope expansions of a domain, for the lenses
+// (lens.WithAdmitted). A nil journal admits none.
+func (j *Journal) AdmittedDomains() lens.AdmittedDomains {
+	if j == nil {
+		return nil
+	}
+	return func(orgIDs []string) []string {
+		applied, err := j.AppliedScopeExpansions()
+		if err != nil {
+			return nil
+		}
+		var out []string
+		for _, e := range applied {
+			if (e.AssetType == "" || e.AssetType == DefaultScopeAssetType) && slices.Contains(orgIDs, e.OrgID) &&
+				!slices.Contains(out, e.Asset) {
+				out = append(out, e.Asset)
+			}
+		}
+		sort.Strings(out)
+		return out
+	}
 }

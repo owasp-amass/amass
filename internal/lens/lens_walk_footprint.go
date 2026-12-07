@@ -114,6 +114,8 @@ const footprintReserve = 5
 // read limit (LensLimits), or when it has spent all but a fifth of the
 // run's time, and then reports the footprint as truncated.
 func (w *lensWalker) controlledFootprint(roots []graph.Asset) (map[string]graph.Asset, []string, error) {
+	// the domains admitted for an organization among the roots are its own
+	roots = append(roots[:len(roots):len(roots)], w.admittedRoots(roots)...)
 	owned := map[string]graph.Asset{}
 	w.footprint = owned
 	var order, frontier []string

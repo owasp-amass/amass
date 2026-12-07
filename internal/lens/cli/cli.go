@@ -437,7 +437,8 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string) error 
 			}
 		}
 
-		r, err := l.Find(ctx, g, oamrepo.Catalog{}, root, opts)
+		// the domains the journal admitted for the organization are its own
+		r, err := l.Find(lens.WithAdmitted(ctx, j.AdmittedDomains()), g, oamrepo.Catalog{}, root, opts)
 		if err != nil {
 			return err
 		}

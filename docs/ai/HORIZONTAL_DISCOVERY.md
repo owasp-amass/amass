@@ -235,6 +235,14 @@ A strong signal that rests on what an assistant contributed is a voice,
 and never the strong one. A person's approval admits whatever the voices
 say.
 
+An applied scope expansion is the organization's domain to the lenses as
+well: the MCP server and `amass lens` read the review journal's applied
+expansions (`review.Journal.AdmittedDomains`, `lens.WithAdmitted`), and a
+lens's footprint walk starts from each admitted domain beside the
+organization. Nothing in the database ties the domain to the organization,
+so a retraction takes effect at once. Without a journal, the lenses see
+only what the database records.
+
 The rule decides who may add a candidate; the confidence it is added at
 (`lens.HorizontalScore`, a noisy-OR of the signals' weights) is still held
 against the expansion policy's by the scope. In that confidence the signals

@@ -12,6 +12,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/owasp-amass/amass/v5/internal/ai"
 	"github.com/owasp-amass/amass/v5/internal/ai/llm"
+	"github.com/owasp-amass/amass/v5/internal/lens"
+	"github.com/owasp-amass/amass/v5/internal/review"
 )
 
 // tier is the access level a model-facing capability needs. A read tier
@@ -117,7 +119,9 @@ func toolArgs(req *mcp.CallToolRequest) json.RawMessage {
 // tools dispatched by name, each run under its own timeout, with a tool
 // failure returned as a result the model can read rather than a protocol
 // error.
-func readCapabilities(runner ai.ToolRunner, model llm.Model, store *ai.EvidenceStore) []capability {
+func readCapabilities(runner ai.ToolRunner, model llm.Model, store *ai.EvidenceStore,
+	journal *review.Journal) []capability {
+	admitted := journal.AdmittedDomains()
 	var caps []capability
 	for _, spec := range toolSpecs(runner) {
 		name := spec.Name
@@ -127,7 +131,7 @@ func readCapabilities(runner ai.ToolRunner, model llm.Model, store *ai.EvidenceS
 			handle: func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 				args := toolArgs(req)
 
-				ctx, cancel := context.WithTimeout(ctx, ai.ToolTimeout(name))
+				ctx, cancel := context.WithTimeout(lens.WithAdmitted(ctx, admitted), ai.ToolTimeout(name))
 				defer cancel()
 
 				result, err := runTool(ctx, runner, model, store, name, args)

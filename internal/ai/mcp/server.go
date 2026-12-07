@@ -104,16 +104,17 @@ func newSDKServer(runner ai.ToolRunner, model llm.Model, store *ai.EvidenceStore
 	// Model-facing tools are declared as capabilities and registered through
 	// one path; the tier decides who may call each (operator tools require
 	// operator mode).
-	caps := readCapabilities(runner, model, store)
+	// the correlation view draws the review journal's scope expansions,
+	// and every lens counts the domains it admitted as the organization's
+	var journal *review.Journal
+	if links != nil {
+		journal = links.Journal
+	}
+	if journal == nil && op != nil {
+		journal = op.Journal
+	}
+	caps := readCapabilities(runner, model, store, journal)
 	if runner.Catalog != nil {
-		// the correlation view draws the review journal's scope expansions
-		var journal *review.Journal
-		if links != nil {
-			journal = links.Journal
-		}
-		if journal == nil && op != nil {
-			journal = op.Journal
-		}
 		caps = append(caps, visualizeCapability(runner, links, journal))
 	}
 	caps = append(caps, configAssistCapabilities(configFile)...)

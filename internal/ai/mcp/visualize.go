@@ -459,7 +459,7 @@ func visualizeCapability(runner ai.ToolRunner, links *VizLinks, journal *review.
 				return errorResult(fmt.Errorf("view is one of %s", strings.Join(vizViews, ", "))), nil
 			}
 
-			ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+			ctx, cancel := context.WithTimeout(lens.WithAdmitted(ctx, journal.AdmittedDomains()), 2*time.Minute)
 			defer cancel()
 			d, err := drawSubject(ctx, runner, journal, a.Subject, a.View)
 			if err != nil {
