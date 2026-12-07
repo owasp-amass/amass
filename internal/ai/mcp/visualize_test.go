@@ -132,6 +132,9 @@ func TestVisualizeCorrelationAndFormats(t *testing.T) {
 		!strings.Contains(out.Mermaid, `in_scope["in scope (1)"]`) || len(out.Downloads) != 5 {
 		t.Fatalf("correlation = %s", text)
 	}
+	// the links serve what the call drew: no page or file below draws again,
+	// so none needs the graph
+	svc.Viz.Runner = ai.ToolRunner{}
 
 	get := func(link string) (*http.Response, string) {
 		t.Helper()

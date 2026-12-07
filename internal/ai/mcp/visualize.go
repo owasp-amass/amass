@@ -102,6 +102,10 @@ type vizLink struct {
 	subject string
 	view    string
 	expires time.Time
+	// drawing is what the visualize call drew: its pages and files are
+	// served from it, not drawn again for each (a correlation takes about a
+	// minute to draw on a large organization)
+	drawing *drawing
 }
 
 func (v *VizLinks) now() time.Time {
@@ -113,7 +117,7 @@ func (v *VizLinks) now() time.Time {
 }
 
 // New issues a link for a view of a subject.
-func (v *VizLinks) New(subject, view string) (string, error) {
+func (v *VizLinks) New(subject, view string, d *drawing) (string, error) {
 	id := newSessionID()
 	if id == "" || v.BaseURL == "" {
 		return "", errors.New("links are not available")
@@ -133,7 +137,7 @@ func (v *VizLinks) New(subject, view string) (string, error) {
 		return "", errors.New("too many open drawing links; wait for them to expire")
 	}
 
-	v.links[id] = vizLink{subject: subject, view: view, expires: v.now().Add(vizLinkTTL)}
+	v.links[id] = vizLink{subject: subject, view: view, expires: v.now().Add(vizLinkTTL), drawing: d}
 	return strings.TrimSuffix(v.BaseURL, "/") + vizLinkPrefix + id, nil
 }
 
@@ -171,12 +175,16 @@ func (v *VizLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)
-	defer cancel()
-	d, err := drawSubject(ctx, v.Runner, v.Journal, l.subject, l.view)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
+	d := l.drawing
+	if d == nil {
+		ctx, cancel := context.WithTimeout(lens.WithAdmitted(r.Context(), v.Journal.AdmittedDomains()), 2*time.Minute)
+		defer cancel()
+		drawn, err := drawSubject(ctx, v.Runner, v.Journal, l.subject, l.view)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		d = &drawn
 	}
 	if isFile {
 		w.Header().Set("Content-Type", download.contentType)
@@ -503,7 +511,7 @@ func visualizeCapability(runner ai.ToolRunner, links *VizLinks, journal *review.
 				}
 			}
 			if links != nil {
-				if link, err := links.New(a.Subject, a.View); err == nil {
+				if link, err := links.New(a.Subject, a.View, &d); err == nil {
 					out["interactive_url"] = link
 					out["page_2d_url"] = link + "?view=2d"
 					out["page_3d_url"] = link + "?view=3d"
