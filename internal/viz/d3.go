@@ -10,13 +10,21 @@ import (
 	"text/template"
 )
 
+// D3Library is the 2D page's graph library, pinned to one release: D3 4.13.0
+// (ISC), from the npm package on jsDelivr, whose files do not change.
+const D3Library = "https://cdn.jsdelivr.net/npm/d3@4.13.0/build/d3.min.js"
+
+// D3Integrity is D3Library's subresource integrity: the browser runs the
+// file only when its SHA-384 digest is this one.
+const D3Integrity = "sha384-1EOYqz4UgZkewWm70NbT1JBUXSQpOIS2AaJy6/evZH+lXOrt9ITSJbFctNeyBoIJ"
+
 const d3Template = `
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <title>OWASP Amass Network Mapping</title>
-    <script src="https://d3js.org/d3.v4.min.js"></script>
+    <script src="` + D3Library + `" integrity="` + D3Integrity + `" crossorigin="anonymous"></script>
     <style>
         div#tooltip {
             position: absolute;        
@@ -297,7 +305,7 @@ type d3Graph struct {
 // wrote with nonce under: the page runs its own script and the D3 library,
 // and nothing else, whatever a label holds.
 func D3Policy(nonce string) string {
-	return "default-src 'none'; script-src 'nonce-" + nonce + "' https://d3js.org; " +
+	return "default-src 'none'; script-src 'nonce-" + nonce + "' https://cdn.jsdelivr.net; " +
 		"style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
 }
 

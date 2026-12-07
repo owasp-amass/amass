@@ -52,8 +52,13 @@ func TestWriteD3Data(t *testing.T) {
 	}
 	// the page's own script carries the nonce its policy names
 	if !strings.Contains(buf.String(), `<script nonce="n0nce">`) ||
-		!strings.Contains(D3Policy("n0nce"), "script-src 'nonce-n0nce' ") {
+		!strings.Contains(D3Policy("n0nce"), "script-src 'nonce-n0nce' https://cdn.jsdelivr.net;") {
 		t.Error("the page's script and its policy do not share the nonce")
+	}
+	// the library runs only as the pinned file
+	if !strings.Contains(buf.String(), `<script src="`+D3Library+`" integrity="`+D3Integrity+
+		`" crossorigin="anonymous"></script>`) {
+		t.Error("the D3 library is not pinned to its digest")
 	}
 
 	// no nodes: the page still carries a graph the script can read

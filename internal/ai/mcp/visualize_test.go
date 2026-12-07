@@ -16,6 +16,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/ai"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
+	"github.com/owasp-amass/amass/v5/internal/viz"
 )
 
 // namedGraph adds name lookups to a fixture.
@@ -149,7 +150,8 @@ func TestVisualizeCorrelationAndFormats(t *testing.T) {
 		!strings.Contains(resp.Header.Get("Content-Security-Policy"), "https://cdn.jsdelivr.net") {
 		t.Errorf("3D page = %d %s", resp.StatusCode, resp.Header.Get("Content-Security-Policy"))
 	}
-	if resp, body := get(out.Page2D); resp.StatusCode != 200 || !strings.Contains(body, "d3.v4") {
+	if resp, body := get(out.Page2D); resp.StatusCode != 200 || !strings.Contains(body, viz.D3Library) ||
+		!strings.Contains(body, viz.D3Integrity) {
 		t.Errorf("2D page = %d", resp.StatusCode)
 	}
 

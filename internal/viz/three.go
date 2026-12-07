@@ -14,12 +14,17 @@ import (
 // 3d-force-graph (MIT), which bundles three.js and d3-force-3d.
 const ThreeLibrary = "https://cdn.jsdelivr.net/npm/3d-force-graph@1.80.0/dist/3d-force-graph.min.js"
 
+// ThreeIntegrity is ThreeLibrary's subresource integrity: the browser runs
+// the file only when its SHA-384 digest is this one. A new release needs
+// both changed.
+const ThreeIntegrity = "sha384-Y7bC2PBKu8ujxtvo5+Z61OeGdSVRzFsYWBK4i5dnL/U6aFDTodk61qOUkTfInaxS"
+
 const threeTemplate = `<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <title>OWASP Amass {{ .Title }}</title>
-    <script src="{{ .Library }}"></script>
+    <script src="{{ .Library }}" integrity="{{ .Integrity }}" crossorigin="anonymous"></script>
     <style>
         html, body { height: 100%; }
         body { margin: 0; overflow: hidden; color: #e6e9ef;
@@ -312,8 +317,8 @@ func WriteThree(output io.Writer, nonce, title string, nodes []Node, edges []Edg
 		return err
 	}
 	return threePage.Execute(output, struct {
-		Nonce, Title, Library, Graph, Layers, TitleJSON string
-	}{nonce, safe(title), ThreeLibrary, string(data), string(ldata), string(tdata)})
+		Nonce, Title, Library, Integrity, Graph, Layers, TitleJSON string
+	}{nonce, safe(title), ThreeLibrary, ThreeIntegrity, string(data), string(ldata), string(tdata)})
 }
 
 var threePage = template.Must(template.New("three").Parse(threeTemplate))

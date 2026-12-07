@@ -187,11 +187,12 @@ file is written by `encoding/xml`.
 
 The page is served with a Content-Security-Policy (`viz.D3Policy`, set in
 `VizLinks.ServeHTTP`): its own script, which carries a nonce made for that
-response, and the D3 library from d3js.org may run, and nothing else: no
-inline event handler, no other script, no request to any other host. Checked
-in a browser: D3 4.13 loads and draws under the policy, a script without the
-nonce and an injected `onerror` handler do not run. The library itself is
-not pinned to a hash.
+response, and the D3 library from cdn.jsdelivr.net may run, and nothing
+else: no inline event handler, no other script, no request to any other
+host. Checked in a browser: D3 4.13 loads and draws under the policy, a
+script without the nonce and an injected `onerror` handler do not run. The library is pinned
+to D3 4.13.0 (`viz.D3Library`) and to its SHA-384 digest (`viz.D3Integrity`,
+the script tag's `integrity`): the browser refuses any other file.
 
 The 3D page (`internal/viz/three.go`) carries its graph the same way, as
 one JSON document inside its script. It never uses the library's tooltips
@@ -199,7 +200,8 @@ one JSON document inside its script. It never uses the library's tooltips
 `textContent`, and the legend is built from DOM nodes. It is served under
 `viz.ThreePolicy`: its own script with the response's nonce, and
 3d-force-graph from cdn.jsdelivr.net, pinned to one release
-(`viz.ThreeLibrary`) but not to a hash; images only from `data:` and
+(`viz.ThreeLibrary`) and to its SHA-384 digest (`viz.ThreeIntegrity`);
+images only from `data:` and
 `blob:`, for the WebGL textures. The DOT file escapes a label's quotes and
 backslashes and turns its control characters into spaces (`dotQuote`), so
 no label can end its string; GraphML is written by `encoding/xml` and the

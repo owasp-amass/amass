@@ -97,7 +97,8 @@ func TestWriteThree(t *testing.T) {
 	if strings.Contains(page, "</script><b>") || !strings.Contains(page, `</script>`) {
 		t.Error("a label can end the page's script")
 	}
-	if !strings.Contains(page, `<script nonce="n0nce">`) || !strings.Contains(page, ThreeLibrary) ||
+	if !strings.Contains(page, `<script nonce="n0nce">`) ||
+		!strings.Contains(page, `src="`+ThreeLibrary+`" integrity="`+ThreeIntegrity+`" crossorigin="anonymous"`) ||
 		!strings.Contains(page, "var layers = [];") {
 		t.Errorf("page:\n%s", page)
 	}
