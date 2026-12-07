@@ -152,7 +152,7 @@ func (k *KeyLinks) take(id string) (keyLink, bool) {
 
 var keyPage = template.Must(template.New("key").Parse(`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="no-referrer"><title>Amass data source key</title>
+<meta name="referrer" content="same-origin"><title>Amass data source key</title>
 <style>body{font:16px system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;color:#1d1d1f}
 label{display:block;margin:.8rem 0 .2rem}input{width:100%;padding:.5rem;font:inherit;box-sizing:border-box}
 button{margin-top:1.2rem;padding:.6rem 1.2rem;font:inherit}.note{color:#555;font-size:.9rem}</style></head>
