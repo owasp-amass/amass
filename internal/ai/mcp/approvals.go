@@ -5,9 +5,15 @@
 package mcp
 
 import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"html/template"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -17,13 +23,43 @@ import (
 // assistant cannot show an approval dialog. The assistant gets only a link;
 // nothing happens until the user opens it and presses Approve, which a model
 // fetching the page cannot do: approval is a form POST from a local page.
+//
+// With Path set, a link survives a restart of the server: each link's tool
+// call (ApprovalCall) is kept in that file, under a hash of the link's ID
+// (the ID itself, which grants the action, is never written), and a link the
+// restarted server does not hold in memory is carried out by Replay, which
+// makes the same tool call again and runs it only if it still asks the user
+// for the same thing.
 type ApprovalLinks struct {
 	BaseURL string
 	TTL     time.Duration
 	Now     func() time.Time
+	// Path is the file that keeps the links awaiting approval across a
+	// restart; empty keeps them in memory only.
+	Path string
 
 	mu      sync.Mutex
 	pending map[string]*pendingApproval
+	// replay carries out a kept link after a restart (SetReplay).
+	replay func(ctx context.Context, call ApprovalCall, message string) (string, error)
+	// kept are the links in Path, by key (keyOf), loaded once.
+	kept   map[string]keptApproval
+	loaded bool
+}
+
+// ApprovalCall is the tool call a link approves: the tool, its arguments
+// and the client that made the call.
+type ApprovalCall struct {
+	Tool   string          `json:"tool"`
+	Args   json.RawMessage `json:"args"`
+	Client string          `json:"client,omitempty"`
+}
+
+// keptApproval is a link as Path keeps it.
+type keptApproval struct {
+	Message string       `json:"message"`
+	Expires time.Time    `json:"expires"`
+	Call    ApprovalCall `json:"call"`
 }
 
 type pendingApproval struct {
@@ -36,6 +72,8 @@ const (
 	approvalPrefix     = "/approve/"
 	defaultApprovalTTL = 15 * time.Minute
 	maxApprovals       = 64
+	// replayTimeout bounds a kept link's tool call after a restart.
+	replayTimeout = 2 * time.Minute
 )
 
 func (a *ApprovalLinks) now() time.Time {
@@ -46,8 +84,33 @@ func (a *ApprovalLinks) now() time.Time {
 	return time.Now()
 }
 
-// New records an action awaiting approval and returns its link.
+// SetReplay sets how a link kept across a restart is carried out: the same
+// tool call is made again and runs only if its message is the one the link
+// showed.
+func (a *ApprovalLinks) SetReplay(replay func(ctx context.Context, call ApprovalCall, message string) (string,
+	error)) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.replay = replay
+}
+
+// keyOf is the key a link is kept under: a hash of its ID, so the file does
+// not hold what grants the action.
+func keyOf(id string) string {
+	sum := sha256.Sum256([]byte(id))
+	return hex.EncodeToString(sum[:])
+}
+
+// New records an action awaiting approval and returns its link. The link
+// lasts until the server restarts; NewCall keeps one across a restart.
 func (a *ApprovalLinks) New(message string, act func() (string, error)) (string, time.Time, error) {
+	return a.NewCall(message, nil, act)
+}
+
+// NewCall records an action awaiting approval and returns its link; with
+// call and Path, the link is also kept for after a restart.
+func (a *ApprovalLinks) NewCall(message string, call *ApprovalCall, act func() (string, error)) (string,
+	time.Time, error) {
 	if a.BaseURL == "" {
 		return "", time.Time{}, errors.New("the server does not know its public URL (AMASS_MCP_PUBLIC_URL)")
 	}
@@ -79,22 +142,105 @@ func (a *ApprovalLinks) New(message string, act func() (string, error)) (string,
 	}
 
 	a.pending[id] = &pendingApproval{message: message, act: act, expires: expires}
+	if call != nil && a.Path != "" {
+		a.loadKept()
+		a.kept[keyOf(id)] = keptApproval{Message: message, Expires: expires, Call: *call}
+		a.saveKept()
+	}
 	return strings.TrimSuffix(a.BaseURL, "/") + approvalPrefix + id, expires, nil
 }
 
 func (a *ApprovalLinks) get(id string, take bool) (*pendingApproval, bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	key := keyOf(id)
 	p, ok := a.pending[id]
+	if !ok {
+		p, ok = a.fromKept(key)
+	}
 	if take {
 		delete(a.pending, id)
+		a.forget(key)
 	}
 	if !ok || a.now().After(p.expires) {
 		delete(a.pending, id)
+		a.forget(key)
 		return nil, false
 	}
 
 	return p, true
+}
+
+// fromKept is a link the server kept from before it restarted, carried out
+// by replay. The caller holds a.mu.
+func (a *ApprovalLinks) fromKept(key string) (*pendingApproval, bool) {
+	if a.Path == "" {
+		return nil, false
+	}
+	a.loadKept()
+	k, ok := a.kept[key]
+	if !ok {
+		return nil, false
+	}
+
+	replay := a.replay
+	return &pendingApproval{message: k.Message, expires: k.Expires, act: func() (string, error) {
+		if replay == nil {
+			return "", errors.New("the server restarted since this link was given and cannot carry it out; " +
+				"nothing was done: ask your assistant again")
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), replayTimeout)
+		defer cancel()
+		return replay(ctx, k.Call, k.Message)
+	}}, true
+}
+
+// forget drops a kept link. The caller holds a.mu.
+func (a *ApprovalLinks) forget(key string) {
+	if a.Path == "" {
+		return
+	}
+	a.loadKept()
+	if _, ok := a.kept[key]; ok {
+		delete(a.kept, key)
+		a.saveKept()
+	}
+}
+
+// loadKept reads Path once. The caller holds a.mu.
+func (a *ApprovalLinks) loadKept() {
+	if a.loaded {
+		return
+	}
+	a.loaded = true
+	a.kept = map[string]keptApproval{}
+	data, err := os.ReadFile(a.Path)
+	if err != nil {
+		return
+	}
+	_ = json.Unmarshal(data, &a.kept)
+}
+
+// saveKept writes the links still awaiting approval to Path, readable by
+// this user only. The caller holds a.mu.
+func (a *ApprovalLinks) saveKept() {
+	for k, v := range a.kept {
+		if a.now().After(v.Expires) {
+			delete(a.kept, k)
+		}
+	}
+	data, err := json.Marshal(a.kept)
+	if err != nil {
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(a.Path), 0o700); err != nil {
+		return
+	}
+	tmp := a.Path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+		return
+	}
+	_ = os.Rename(tmp, a.Path)
 }
 
 var approvalPage = template.Must(template.New("approve").Parse(`<!doctype html>

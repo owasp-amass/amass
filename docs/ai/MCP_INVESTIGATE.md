@@ -171,7 +171,13 @@ preference:
    approval link (15 minutes) the assistant gives the user: the page shows
    the action and carries it out only when the user presses Approve, a form
    POST a model fetching the page cannot make (a client on the stdio relay
-   gets these too);
+   gets these too). A link survives a restart of the server: each one's
+   tool call is kept in `AMASS_MCP_APPROVALS` (by default `approvals.json`
+   beside `AMASS_MCP_RUN_JOURNAL`, readable by the server's user only)
+   under a hash of the link's ID, never the ID itself. Approving a link
+   after a restart makes the same call again and carries it out only if it
+   asks for exactly what the page showed; if the data changed since, the
+   page says so and nothing is done;
 3. otherwise (stdio) the client's own tool-call approval, helped by the
    tool annotations, unless `AMASS_MCP_REQUIRE_CONFIRMATION=true`, which
    refuses instead.

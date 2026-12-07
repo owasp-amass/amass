@@ -72,6 +72,7 @@ func registerCapabilities(server *mcp.Server, caps []capability, op *Operator) {
 			}
 
 			approve := c.approve
+			op.addApprover(c.tool.Name, approve)
 			server.AddTool(c.tool, func(ctx context.Context,
 				req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 				args := toolArgs(req)

@@ -91,6 +91,7 @@ func run() error {
 			RunJournal:          os.Getenv("AMASS_MCP_RUN_JOURNAL"),
 			WatchFile:           os.Getenv("AMASS_MCP_WATCHES"),
 			PublicURL:           os.Getenv("AMASS_MCP_PUBLIC_URL"),
+			ApprovalsFile:       os.Getenv("AMASS_MCP_APPROVALS"),
 			RequireConfirmation: os.Getenv("AMASS_MCP_REQUIRE_CONFIRMATION") == "true",
 		})
 		if err != nil {

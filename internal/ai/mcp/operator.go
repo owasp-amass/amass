@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -64,6 +65,59 @@ type Operator struct {
 	// return the statements it stored, quotes included.
 	Documents      *config.DocumentModelSettings
 	ShareDocuments bool
+
+	// approvers are the approval-gated tools' approve functions, by tool
+	// name, so a link kept across a restart can make its call again.
+	mu        sync.Mutex
+	approvers map[string]approveFunc
+}
+
+// approveFunc validates an approval-gated call and returns the message the
+// user approves and the act it runs (capability.approve).
+type approveFunc func(context.Context, *mcp.CallToolRequest, json.RawMessage) (string,
+	func(via string) (*mcp.CallToolResult, error), error)
+
+// addApprover records a tool's approve function for replay.
+func (op *Operator) addApprover(tool string, approve approveFunc) {
+	op.mu.Lock()
+	defer op.mu.Unlock()
+	if op.approvers == nil {
+		op.approvers = map[string]approveFunc{}
+	}
+	op.approvers[tool] = approve
+}
+
+// replayedClients names the client of a call replayed after a restart, by
+// the request replay made; a request from the network is never among them.
+var replayedClients sync.Map
+
+// replay carries out a link kept across a restart: the same tool call is
+// made again, and runs only if it asks the user for exactly what the link
+// showed; otherwise nothing is done.
+func (op *Operator) replay(ctx context.Context, call ApprovalCall, message string) (string, error) {
+	op.mu.Lock()
+	approve := op.approvers[call.Tool]
+	op.mu.Unlock()
+	if approve == nil {
+		return "", fmt.Errorf("%s cannot be approved here; nothing was done: ask your assistant again", call.Tool)
+	}
+
+	req := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: call.Tool, Arguments: call.Args}}
+	replayedClients.Store(req, call.Client)
+	defer replayedClients.Delete(req)
+	msg, act, err := approve(ctx, req, call.Args)
+	if err != nil {
+		return "", fmt.Errorf("%w; nothing was done: ask your assistant again", err)
+	}
+	if msg != message {
+		return "", errors.New("the action is no longer the one this link showed (the data changed since it " +
+			"was given); nothing was done: ask your assistant again")
+	}
+	res, err := act("approval link")
+	if err != nil {
+		return "", err
+	}
+	return resultText(res), nil
 }
 
 // Operator tool names.
@@ -141,7 +195,11 @@ func (op *Operator) gate(req *mcp.CallToolRequest, message string,
 		}}}, nil
 	}
 	if op.Approvals != nil {
-		link, expires, err := op.Approvals.New(message, func() (string, error) {
+		var call *ApprovalCall
+		if req != nil && req.Params != nil && req.Params.Name != "" {
+			call = &ApprovalCall{Tool: req.Params.Name, Args: toolArgs(req), Client: clientName(req)}
+		}
+		link, expires, err := op.Approvals.NewCall(message, call, func() (string, error) {
 			res, err := act("approval link")
 			if err != nil {
 				return "", err
@@ -196,6 +254,9 @@ func approver(req *mcp.CallToolRequest, via string) string {
 
 // clientName is the name the MCP client gave when it connected.
 func clientName(req *mcp.CallToolRequest) string {
+	if c, ok := replayedClients.Load(req); ok && c.(string) != "" {
+		return c.(string)
+	}
 	if req != nil && req.Session != nil {
 		if p := req.Session.InitializeParams(); p != nil && p.ClientInfo != nil && p.ClientInfo.Name != "" {
 			return p.ClientInfo.Name

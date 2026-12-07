@@ -155,6 +155,13 @@ func (s *HTTPServer) Handler() http.Handler {
 		mux.Handle(keyLinkPrefix, s.Operator.KeyLinks)
 	}
 	if s.Operator != nil && s.Operator.Approvals != nil {
+		// a link kept across a restart makes its call again through the
+		// operator tools, which are registered when they are first built
+		op := s.Operator
+		op.Approvals.SetReplay(func(ctx context.Context, call ApprovalCall, message string) (string, error) {
+			s.sdkHandler(true)
+			return op.replay(ctx, call, message)
+		})
 		mux.Handle(approvalPrefix, s.Operator.Approvals)
 	}
 	if s.Viz != nil {

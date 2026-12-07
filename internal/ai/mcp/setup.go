@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/config"
@@ -36,7 +37,11 @@ type OperatorOptions struct {
 	WatchFile string
 	// PublicURL is how a user's browser reaches the HTTP server, for
 	// data source key links; empty disables them.
-	PublicURL           string
+	PublicURL string
+	// ApprovalsFile keeps the approval links awaiting the user across a
+	// restart of the server; empty puts approvals.json beside RunJournal,
+	// and with neither the links live in memory only.
+	ApprovalsFile       string
 	RequireConfirmation bool
 	// IdleTimeout and MaxDuration bound enumerations; zero keeps the
 	// collect package's defaults.
@@ -141,7 +146,11 @@ func NewOperator(cfg *config.Config, g oamrepo.Adapter, opts OperatorOptions) (*
 		stopWatches = cancel
 	}
 	if opts.PublicURL != "" {
-		op.Approvals = &ApprovalLinks{BaseURL: opts.PublicURL}
+		path := opts.ApprovalsFile
+		if path == "" && opts.RunJournal != "" {
+			path = filepath.Join(filepath.Dir(opts.RunJournal), "approvals.json")
+		}
+		op.Approvals = &ApprovalLinks{BaseURL: opts.PublicURL, Path: path}
 	}
 	// credentials go to the store in the database when this server has the
 	// secrets key, so every engine on the database uses them
