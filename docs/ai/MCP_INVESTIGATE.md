@@ -80,7 +80,9 @@ registrant organization of a domain, which is then taken as its own): the
 organization, and its domains in rings: in scope, admitted by the scored
 scope expansion, left for review (with the domains the related-domains lens
 finds that no run has weighed yet) and rejected or retracted. Each domain
-is tied to the organization by one edge per signal that found it. The
+is tied to the organization by one edge per signal that found it; a domain
+in scope by one `own domain` edge, since it matches the organization's own
+signals (its analytics ID, its favicon) by being its own. The
 rings come from the review journal's scope expansions; without a journal
 the view draws the lens's domains only, and says so. The Mermaid diagram
 has one box per ring and one arrow per signal.

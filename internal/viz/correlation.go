@@ -29,7 +29,8 @@ type correlated struct {
 // scored expansion admitted; the candidates left for review, and the ones
 // the related-domains lens finds that no run has weighed yet; and the
 // candidates rejected or retracted. Each domain is tied to the organization
-// by one edge for each signal that found it.
+// by one edge for each signal that found it; its own domains by one "own
+// domain" edge each, whatever of its signals they match.
 //
 // report is the related-domains lens for the organization; expansions are
 // the review journal's scope expansions (the latest record of each), of
@@ -63,21 +64,24 @@ func CorrelationGraph(org graph.Asset, report lens.RelatedDomainsReport,
 		}
 		ring := expansionRing(e.Status)
 		c := get(e.Asset)
-		if ring == "" || c == nil {
+		if ring == "" || c == nil || c.ring == RingInScope {
+			// a domain in scope stays there, drawn as the organization's own
 			continue
 		}
 		c.signals = union(c.signals, e.SignalIDs)
 		c.score = max(c.score, e.Confidence)
-		// a domain in scope stays there; otherwise the latest decision
-		// places it
-		if c.ring != RingInScope && (c.ring == "" || !e.At.Before(c.at)) {
+		// the latest decision places it
+		if c.ring == "" || !e.At.Before(c.at) {
 			c.ring, c.at = ring, e.At
 		}
 	}
 
 	for _, d := range report.Domains {
 		c := get(d.Domain)
-		if c == nil {
+		// The organization's own domains match its own signals (the same
+		// analytics ID, the same favicon): they are drawn as its own, not
+		// as found by those signals.
+		if c == nil || c.ring == RingInScope {
 			continue
 		}
 		c.signals = union(c.signals, d.SignalIDs)
