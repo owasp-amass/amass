@@ -32,4 +32,9 @@ type Node struct {
 	Ring string
 	// Score is a candidate domain's confidence (0 to 100), when it has one.
 	Score int
+	// Layer places a node in the infrastructure view (LayerName,
+	// LayerAddress, ...), and Group names the party hosting it, which
+	// colors it.
+	Layer string
+	Group string
 }

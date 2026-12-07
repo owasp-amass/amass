@@ -70,6 +70,26 @@ type HostingShare struct {
 	Services []string `json:"services,omitempty"`
 }
 
+// HostingPath is how one of the subject's names reaches the party hosting
+// it: the aliases it follows (CNAME), the address it resolves to, the
+// network holding the address, the autonomous system announcing it and the
+// party holding the network. A name reached only through an alias to a
+// provider's name has no address.
+type HostingPath struct {
+	Name    string   `json:"name"`
+	Aliases []string `json:"aliases,omitempty"`
+	Address string   `json:"address,omitempty"`
+	CIDR    string   `json:"cidr,omitempty"`
+	ASN     string   `json:"asn,omitempty"`
+	Party   string   `json:"party"`
+	Own     bool     `json:"own,omitempty"`
+	Region  string   `json:"region,omitempty"`
+	Service string   `json:"service,omitempty"`
+}
+
+// maxHostingPaths bounds the paths a network report keeps for a drawing.
+const maxHostingPaths = 5000
+
 // NetworkReport is the result of the network infrastructure lens.
 type NetworkReport struct {
 	Root      graph.Asset    `json:"root"`
@@ -89,10 +109,14 @@ type NetworkReport struct {
 	Unused []string `json:"unused,omitempty"`
 	// Foreign are other domains' names on addresses in the subject's
 	// netblocks, by an address record or a pointer record.
-	Foreign   []ForeignNames `json:"foreign,omitempty"`
-	Reads     int            `json:"reads"`
-	Truncated bool           `json:"truncated"`
-	Reason    string         `json:"reason,omitempty"`
+	Foreign []ForeignNames `json:"foreign,omitempty"`
+	// Paths are each name's way to its hosting, for the infrastructure
+	// drawing (at most maxHostingPaths); they are not part of the lens's
+	// answer.
+	Paths     []HostingPath `json:"-"`
+	Reads     int           `json:"reads"`
+	Truncated bool          `json:"truncated"`
+	Reason    string        `json:"reason,omitempty"`
 }
 
 // netHostingExamples bounds the example names per hosting party.

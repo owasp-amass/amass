@@ -85,14 +85,23 @@ rings come from the review journal's scope expansions; without a journal
 the view draws the lens's domains only, and says so. The Mermaid diagram
 has one box per ring and one arrow per signal.
 
+`{"subject": "example.com", "view": "infrastructure"}` draws where the
+subject's names are hosted, from the network lens: the subject on top, then
+its names, the aliases they follow (CNAME), the addresses they resolve to,
+the networks holding those, the autonomous systems announcing them and the
+parties holding the networks (`own` for the subject's own space). Each node
+below the subject is colored by the party hosting it; crawled URLs and the
+rest of the footprint are left out. The Mermaid diagram has the subject and
+one box per party, with its names and networks.
+
 From the HTTP server, when `AMASS_MCP_PUBLIC_URL` is set, the tool also
 returns a link (valid for an hour, served on localhost) and its variants:
 
 | Link | What it serves |
 | --- | --- |
-| `interactive_url` | A footprint as a 2D D3 page; a correlation as a 3D page with its rings stacked in depth, the organization on top |
-| `page_2d_url`, `page_3d_url` | The 2D (D3) or 3D (3d-force-graph) page of either view: colors by asset type or ring, signals by color, hover for a label, click to fly to a node |
-| `downloads.graph_json` | `{"nodes", "links"}` with colors, rings, scores and signals, for any client to draw |
+| `interactive_url` | A footprint as a 2D D3 page; a correlation as a 3D page with its rings stacked in depth, the organization on top; an infrastructure drawing as a 3D page with its layers stacked, the subject on top |
+| `page_2d_url`, `page_3d_url` | The 2D (D3) or 3D (3d-force-graph) page of any view: colors by asset type, ring or hosting party, signals by color. The 3D page highlights a node's neighbors on hover, flies to a node on click, hides a legend entry's nodes on click, and has Flow (traffic along the links), Spin and Fit buttons |
+| `downloads.graph_json` | `{"nodes", "links"}` with colors, rings, scores, layers, hosting parties and signals, for any client to draw |
 | `downloads.cytoscape` | Cytoscape JSON (`.cyjs`) |
 | `downloads.graphml` | GraphML, for yEd, Cytoscape, Gephi and NetworkX |
 | `downloads.dot` | Graphviz DOT, for `dot -Tsvg` or `sfdp -Tpng` |

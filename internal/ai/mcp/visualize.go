@@ -12,6 +12,7 @@ import (
 	"io"
 	"net/http"
 	"path"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -24,7 +25,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/viz"
 )
 
-// ToolVisualize draws a subject's controlled footprint.
+// ToolVisualize draws a subject: its footprint, correlation or infrastructure.
 const ToolVisualize = "visualize"
 
 const (
@@ -45,7 +46,26 @@ const (
 	// ViewCorrelation is the horizontal correlation of the subject's
 	// organization: its domains by ring, tied to it by their signals.
 	ViewCorrelation = "correlation"
+	// ViewInfrastructure is where the subject's names are hosted (the
+	// network lens): names, aliases, addresses, networks, autonomous
+	// systems and the parties holding them, by layer.
+	ViewInfrastructure = "infrastructure"
 )
+
+// vizViews are the views the visualize tool draws.
+var vizViews = []string{ViewFootprint, ViewCorrelation, ViewInfrastructure}
+
+// viewLayers are the layers a view's 3D page stacks in depth, none for a
+// footprint.
+func viewLayers(view string) []string {
+	switch view {
+	case ViewCorrelation:
+		return viz.Rings
+	case ViewInfrastructure:
+		return viz.InfrastructureLayers
+	}
+	return nil
+}
 
 // vizDownload is a file a drawing link serves, by its suffix.
 type vizDownload struct {
@@ -118,9 +138,9 @@ func (v *VizLinks) New(subject, view string) (string, error) {
 }
 
 // ServeHTTP renders a link: a page (2D with D3, or 3D, chosen by ?view=2d
-// or ?view=3d; a footprint opens in 2D and a correlation in 3D, its rings
-// stacked in depth), or a file by its suffix (.json, .cyjs, .graphml, .dot,
-// .gexf).
+// or ?view=3d; a footprint opens in 2D, a correlation in 3D with its rings
+// stacked in depth and an infrastructure drawing in 3D with its layers
+// stacked), or a file by its suffix (.json, .cyjs, .graphml, .dot, .gexf).
 func (v *VizLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -172,11 +192,11 @@ func (v *VizLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "the drawing could not be prepared", http.StatusInternalServerError)
 		return
 	}
-	layered := l.view == ViewCorrelation
+	layers := viewLayers(l.view)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if page == "3d" || (page == "" && layered) {
+	if page == "3d" || (page == "" && layers != nil) {
 		w.Header().Set("Content-Security-Policy", viz.ThreePolicy(nonce))
-		_ = viz.WriteThree(w, nonce, d.title, d.nodes, d.edges, layered)
+		_ = viz.WriteThree(w, nonce, d.title, d.nodes, d.edges, layers)
 		return
 	}
 	w.Header().Set("Content-Security-Policy", viz.D3Policy(nonce))
@@ -192,6 +212,8 @@ type drawing struct {
 	footprint lens.ControlledReport
 	// org is the organization of a correlation drawing.
 	org graph.Asset
+	// network is the network lens's report of an infrastructure drawing.
+	network lens.NetworkReport
 }
 
 // drawSubject draws a view of a subject.
@@ -201,6 +223,11 @@ func drawSubject(ctx context.Context, runner ai.ToolRunner, journal *review.Jour
 		nodes, edges, org, err := correlation(ctx, runner, journal, subject)
 		return drawing{nodes: nodes, edges: edges, org: org,
 			title: "correlation of " + graph.AssetLabel(org)}, err
+	}
+	if view == ViewInfrastructure {
+		nodes, edges, report, err := infrastructure(ctx, runner, subject)
+		return drawing{nodes: nodes, edges: edges, network: report,
+			title: "infrastructure of " + graph.AssetLabel(report.Root)}, err
 	}
 
 	nodes, edges, report, err := footprint(ctx, runner, subject)
@@ -281,6 +308,27 @@ func footprint(ctx context.Context, runner ai.ToolRunner, subject string) ([]viz
 	}
 
 	nodes, edges := viz.FootprintGraph(report)
+	return nodes, edges, report, nil
+}
+
+// infrastructure computes the drawing of where a subject's names are hosted.
+func infrastructure(ctx context.Context, runner ai.ToolRunner, subject string) ([]viz.Node, []viz.Edge,
+	lens.NetworkReport, error) {
+	if runner.Graph == nil || runner.Catalog == nil {
+		return nil, nil, lens.NetworkReport{}, errors.New("no database is configured")
+	}
+
+	root, err := resolveSubject(ctx, runner.Graph, subject)
+	if err != nil {
+		return nil, nil, lens.NetworkReport{}, err
+	}
+
+	report, err := lens.FindNetworkInfrastructure(ctx, runner.Graph, runner.Catalog, root, lens.LensLimits{})
+	if err != nil {
+		return nil, nil, report, err
+	}
+
+	nodes, edges := viz.InfrastructureGraph(report)
 	return nodes, edges, report, nil
 }
 
@@ -377,21 +425,25 @@ func visualizeCapability(runner ai.ToolRunner, links *VizLinks, journal *review.
 		"controls: assets grouped by type with counts and the relations joining them, and every asset when " +
 		"there are few. view correlation draws the horizontal correlation of its organization: the domains " +
 		"in scope, admitted by scope expansion, left for review and rejected, each tied to the organization " +
-		"by the signals that found it. Show the mermaid text to the user in a mermaid code block."
+		"by the signals that found it. view infrastructure draws where its names are hosted: the names, " +
+		"the aliases they follow, their addresses, the networks and autonomous systems holding those and " +
+		"the parties holding the networks, colored by party. Show the mermaid text to the user in a " +
+		"mermaid code block."
 	if links != nil {
 		desc += " Also returns links, valid for an hour, to interactive 2D and 3D pages and to the drawing as " +
 			"graph JSON, Cytoscape JSON, GraphML, Graphviz DOT and GEXF files."
 	}
 
-	return capability{tier: tierRead, tool: &mcp.Tool{Name: ToolVisualize, Title: "Draw an Amass footprint or correlation",
+	return capability{tier: tierRead, tool: &mcp.Tool{Name: ToolVisualize, Title: "Draw an Amass footprint, correlation or infrastructure",
 		Description: desc,
 		InputSchema: map[string]any{"type": "object", "required": []string{"subject"}, "additionalProperties": false,
 			"properties": map[string]any{
 				"subject": map[string]any{"type": "string",
 					"description": "A domain such as example.com, or an organization's name"},
-				"view": map[string]any{"type": "string", "enum": []string{ViewFootprint, ViewCorrelation},
+				"view": map[string]any{"type": "string", "enum": vizViews,
 					"description": "footprint (default): what the subject controls; correlation: the domains " +
-						"tied to its organization, by ring and signal"}}},
+						"tied to its organization, by ring and signal; infrastructure: where its names are " +
+						"hosted, by layer and party"}}},
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: boolPtr(false)}},
 		handle: func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			var a struct{ Subject, View string }
@@ -403,8 +455,8 @@ func visualizeCapability(runner ai.ToolRunner, links *VizLinks, journal *review.
 			if a.View == "" {
 				a.View = ViewFootprint
 			}
-			if a.View != ViewFootprint && a.View != ViewCorrelation {
-				return errorResult(fmt.Errorf("view is %s or %s", ViewFootprint, ViewCorrelation)), nil
+			if !slices.Contains(vizViews, a.View) {
+				return errorResult(fmt.Errorf("view is one of %s", strings.Join(vizViews, ", "))), nil
 			}
 
 			ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
@@ -415,7 +467,20 @@ func visualizeCapability(runner ai.ToolRunner, links *VizLinks, journal *review.
 			}
 
 			out := map[string]any{"view": a.View}
-			if a.View == ViewCorrelation {
+			switch a.View {
+			case ViewInfrastructure:
+				layers := map[string]int{}
+				for _, n := range d.nodes {
+					layers[n.Layer]++
+				}
+				out["subject"], out["layers"] = graph.AssetLabel(d.network.Root), layers
+				out["resolved"], out["aliased"], out["unresolved"] = d.network.Resolved, d.network.Aliased,
+					d.network.Unresolved
+				out["mermaid"] = viz.MermaidInfrastructure(d.network)
+				if d.network.Truncated {
+					out["partial"] = d.network.Reason
+				}
+			case ViewCorrelation:
 				rings := map[string]int{}
 				for _, n := range d.nodes[1:] {
 					rings[n.Ring]++
@@ -426,7 +491,7 @@ func visualizeCapability(runner ai.ToolRunner, links *VizLinks, journal *review.
 					out["note"] = "no review journal is configured: only the domains the related-domains lens " +
 						"finds are drawn, as candidates"
 				}
-			} else {
+			default:
 				out["subject"], out["assets"], out["relations"] = graph.AssetLabel(d.footprint.Root), len(d.nodes),
 					len(d.edges)
 				out["mermaid"] = viz.MermaidSummary(d.nodes, d.edges)

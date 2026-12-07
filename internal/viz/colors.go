@@ -6,7 +6,9 @@ package viz
 
 import (
 	"hash/fnv"
+	"strings"
 
+	"github.com/owasp-amass/amass/v5/internal/lens"
 	oam "github.com/owasp-amass/open-asset-model"
 )
 
@@ -63,11 +65,41 @@ var ringColors = map[string]string{
 var signalPalette = []string{"#4e79a7", "#f28e2b", "#e15759", "#76b7b2", "#59a14f", "#edc948", "#b07aa1",
 	"#ff9da7", "#9c755f", "#bab0ac"}
 
+// groupPalette colors the parties hosting a subject in the infrastructure
+// view: twelve hues that stay apart on a dark background.
+var groupPalette = []string{"#f6a623", "#4fc3f7", "#ef5350", "#ab47bc", "#26a69a", "#ffee58", "#ec407a",
+	"#7e57c2", "#9ccc65", "#ff7043", "#29b6f6", "#d4e157"}
+
+// fixedGroupColors are the groups that mean the same in every drawing.
+var fixedGroupColors = map[string]string{
+	"own":                      "#2e7d32",
+	lens.PrivateAddresses:      "#9e9e9e",
+	lens.UnattributedAddresses: "#757575",
+}
+
+// GroupColor returns the color of a party hosting a subject, the same for
+// the party in every drawing.
+func GroupColor(group string) string {
+	if c, ok := fixedGroupColors[group]; ok {
+		return c
+	}
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(strings.ToLower(group)))
+	return groupPalette[h.Sum32()%uint32(len(groupPalette))]
+}
+
 // NodeColor returns a node's color: its ring's in the correlation view, its
+// hosting party's in the infrastructure view (the subject itself aqua), its
 // asset type's otherwise, and gray for a type with none.
 func NodeColor(n Node) string {
 	if c, ok := ringColors[n.Ring]; ok {
 		return c
+	}
+	if n.Group != "" {
+		return GroupColor(n.Group)
+	}
+	if n.Layer == LayerDomain {
+		return "aqua"
 	}
 	if c, ok := typeColors[n.Type]; ok {
 		return c

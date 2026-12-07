@@ -1,0 +1,147 @@
+// Copyright © by Jeff Foley 2017-2026. All rights reserved.
+// Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
+// SPDX-License-Identifier: Apache-2.0
+
+package viz
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+
+	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v5/internal/lens"
+)
+
+// The layers of the infrastructure view, from the subject down to the
+// parties hosting it.
+const (
+	LayerDomain   = "domain"
+	LayerName     = "name"
+	LayerAlias    = "alias"
+	LayerAddress  = "address"
+	LayerNetwork  = "network"
+	LayerSystem   = "autonomous_system"
+	LayerProvider = "provider"
+)
+
+// InfrastructureLayers lists the infrastructure view's layers in order.
+var InfrastructureLayers = []string{LayerDomain, LayerName, LayerAlias, LayerAddress, LayerNetwork, LayerSystem,
+	LayerProvider}
+
+// infraBuilder adds each node and edge of the infrastructure view once.
+type infraBuilder struct {
+	nodes []Node
+	edges []Edge
+	ids   map[string]int
+	seen  map[[2]int]bool
+}
+
+func (b *infraBuilder) node(layer, typ, label, group, title string) int {
+	key := layer + "\x00" + label
+	if i, ok := b.ids[key]; ok {
+		return i
+	}
+	i := len(b.nodes)
+	b.ids[key] = i
+	b.nodes = append(b.nodes, Node{ID: i, Type: typ, Label: label, Title: title, Layer: layer, Group: group})
+	return i
+}
+
+func (b *infraBuilder) edge(from, to int, label string) {
+	if from == to || b.seen[[2]int{from, to}] {
+		return
+	}
+	b.seen[[2]int{from, to}] = true
+	b.edges = append(b.edges, Edge{From: from, To: to, Label: label, Title: label})
+}
+
+// InfrastructureGraph draws where a domain's or organization's names are
+// hosted, from the network lens: the subject on top; its names; the aliases
+// they follow; the addresses they resolve to; the networks holding those,
+// the autonomous systems announcing them and the parties holding the
+// networks (the subject itself for its own space). Every node below the
+// subject carries the party hosting it as its group, so a drawing can color
+// the hosting by provider. Crawled URLs and the other assets of a footprint
+// are left out.
+func InfrastructureGraph(r lens.NetworkReport) ([]Node, []Edge) {
+	b := &infraBuilder{ids: map[string]int{}, seen: map[[2]int]bool{}}
+	rootLabel := graph.AssetLabel(r.Root)
+	if r.Root.Type == "FQDN" {
+		rootLabel = graph.FQDNName(r.Root)
+	}
+	root := b.node(LayerDomain, r.Root.Type, rootLabel, "", r.Root.Type+": "+rootLabel)
+
+	for _, p := range r.Paths {
+		party := p.Party
+		if p.Own {
+			party = "own"
+		}
+		cur := root
+		if !strings.EqualFold(p.Name, rootLabel) {
+			cur = b.node(LayerName, "FQDN", p.Name, party, "name: "+p.Name+" — "+party)
+			b.edge(root, cur, "node")
+		}
+		for _, a := range p.Aliases {
+			next := b.node(LayerAlias, "FQDN", a, party, "alias: "+a+" — "+party)
+			b.edge(cur, next, "cname")
+			cur = next
+		}
+
+		if p.Address != "" {
+			title := "address: " + p.Address + " — " + party
+			if p.Region != "" || p.Service != "" {
+				title += " (" + strings.TrimSpace(p.Region+" "+p.Service) + ")"
+			}
+			addr := b.node(LayerAddress, "IPAddress", p.Address, party, title)
+			b.edge(cur, addr, "resolves_to")
+			cur = addr
+		}
+		if p.CIDR != "" {
+			net := b.node(LayerNetwork, "Netblock", p.CIDR, party, "network: "+p.CIDR+" — "+party)
+			b.edge(cur, net, "contained_in")
+			cur = net
+		}
+		if p.ASN != "" {
+			as := b.node(LayerSystem, "AutonomousSystem", p.ASN, party, "autonomous system: "+p.ASN+" — "+party)
+			b.edge(cur, as, "announced_by")
+			cur = as
+		}
+		if party != "" {
+			prov := b.node(LayerProvider, "Organization", party, party, "hosted by: "+party)
+			b.edge(cur, prov, "held_by")
+		}
+	}
+
+	return b.nodes, b.edges
+}
+
+// MermaidInfrastructure summarizes the infrastructure view for a client
+// that draws Mermaid: the subject and the parties hosting its names, each
+// with how many names and networks.
+func MermaidInfrastructure(r lens.NetworkReport) string {
+	label := graph.AssetLabel(r.Root)
+	if r.Root.Type == "FQDN" {
+		label = graph.FQDNName(r.Root)
+	}
+
+	hosting := append([]lens.HostingShare(nil), r.Hosting...)
+	sort.SliceStable(hosting, func(i, j int) bool { return hosting[i].Names > hosting[j].Names })
+
+	var b strings.Builder
+	b.WriteString("flowchart LR\n")
+	fmt.Fprintf(&b, "  root[\"%s\"]\n", safe(label))
+	for i, h := range hosting {
+		party := h.Party
+		if h.Own {
+			party = "own networks"
+		}
+		box := safe(party)
+		if n := len(h.Networks); n > 0 {
+			box += fmt.Sprintf(" (%d network(s))", n)
+		}
+		fmt.Fprintf(&b, "  p%d[\"%s\"]\n", i, box)
+		fmt.Fprintf(&b, "  root -->|\"%d name(s)\"| p%d\n", h.Names, i)
+	}
+	return b.String()
+}

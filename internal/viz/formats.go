@@ -22,6 +22,8 @@ type DataNode struct {
 	Color  string `json:"color"`
 	Ring   string `json:"ring,omitempty"`
 	Score  int    `json:"score,omitempty"`
+	Layer  string `json:"layer,omitempty"`
+	Group  string `json:"group,omitempty"`
 	Degree int    `json:"degree"`
 }
 
@@ -48,7 +50,7 @@ func Data(nodes []Node, edges []Edge) GraphData {
 	d := GraphData{Nodes: make([]DataNode, 0, len(nodes)), Links: make([]DataLink, 0, len(edges))}
 	for i, n := range nodes {
 		d.Nodes = append(d.Nodes, DataNode{ID: i, Type: n.Type, Label: n.Label, Title: n.Title, Color: NodeColor(n),
-			Ring: n.Ring, Score: n.Score})
+			Ring: n.Ring, Score: n.Score, Layer: n.Layer, Group: n.Group})
 	}
 	for _, e := range edges {
 		if !validEdge(e, len(nodes)) {
@@ -93,6 +95,9 @@ func WriteCytoscape(w io.Writer, nodes []Node, edges []Edge) error {
 			"color": n.Color, "degree": n.Degree}
 		if n.Ring != "" {
 			data["ring"], data["score"] = n.Ring, n.Score
+		}
+		if n.Layer != "" {
+			data["layer"], data["group"] = n.Layer, n.Group
 		}
 		doc.Elements.Nodes = append(doc.Elements.Nodes, cyElement{Data: data})
 	}
@@ -154,6 +159,7 @@ func WriteGraphML(w io.Writer, nodes []Node, edges []Edge) error {
 		{"type", "node", "type", "string"}, {"label", "node", "label", "string"},
 		{"title", "node", "title", "string"}, {"color", "node", "color", "string"},
 		{"ring", "node", "ring", "string"}, {"score", "node", "score", "int"},
+		{"layer", "node", "layer", "string"}, {"group", "node", "group", "string"},
 		{"elabel", "edge", "label", "string"}, {"kind", "edge", "kind", "string"},
 	}}
 	doc.Graph.ID, doc.Graph.EdgeDefault = "amass", "directed"
@@ -161,6 +167,9 @@ func WriteGraphML(w io.Writer, nodes []Node, edges []Edge) error {
 		data := []graphmlData{{"type", n.Type}, {"label", n.Label}, {"title", n.Title}, {"color", n.Color}}
 		if n.Ring != "" {
 			data = append(data, graphmlData{"ring", n.Ring}, graphmlData{"score", fmt.Sprint(n.Score)})
+		}
+		if n.Layer != "" {
+			data = append(data, graphmlData{"layer", n.Layer}, graphmlData{"group", n.Group})
 		}
 		doc.Graph.Nodes = append(doc.Graph.Nodes, graphmlNode{ID: fmt.Sprintf("n%d", n.ID), Data: data})
 	}

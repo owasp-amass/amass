@@ -35,6 +35,8 @@ type networkScan struct {
 	// foreign collects other domains' names on the subject's addresses.
 	foreign     map[string]*ForeignNames
 	foreignSeen map[string]bool
+	// blockAS caches the autonomous system announcing each netblock.
+	blockAS map[string]string
 }
 
 func (n *networkScan) addNetwork(a graph.Asset) {
@@ -100,6 +102,7 @@ func (n *networkScan) resolve(name graph.Asset, out *NetworkReport) error {
 			party = vendorNameOf(graph.RegisteredDomain(graph.FQDNName(target)))
 		}
 		n.share(party, id, own, "", "", "", name)
+		n.path(out, HostingPath{Name: graph.FQDNName(name), Aliases: aliasNames(res), Party: party, Own: own})
 	default:
 		out.Unresolved++
 	}
@@ -118,10 +121,16 @@ func (n *networkScan) resolve(name graph.Asset, out *NetworkReport) error {
 			}
 			n.blockNames[net.ID][name.ID] = true
 			n.share("own", "", true, net.CIDR, "", "", name)
+			n.path(out, HostingPath{Name: graph.FQDNName(name), Aliases: aliasNames(res),
+				Address: graph.ContentString(addr, "address"), CIDR: net.CIDR, ASN: n.announcer(block),
+				Party: "own", Own: true})
 			continue
 		}
 		if ip, err := netip.ParseAddr(graph.ContentString(addr, "address")); err == nil && reservedAddress(ip) {
 			n.share(PrivateAddresses, "", false, graph.ContentString(block, "cidr"), "", "", name)
+			n.path(out, HostingPath{Name: graph.FQDNName(name), Aliases: aliasNames(res),
+				Address: graph.ContentString(addr, "address"), CIDR: graph.ContentString(block, "cidr"),
+				Party: PrivateAddresses})
 			continue
 		}
 
@@ -134,8 +143,55 @@ func (n *networkScan) resolve(name graph.Asset, out *NetworkReport) error {
 			region, service = graph.CloudMeta(n.w.ctx, n.w.graph, block.ID)
 		}
 		n.share(party, id, own, graph.ContentString(block, "cidr"), region, service, name)
+		n.path(out, HostingPath{Name: graph.FQDNName(name), Aliases: aliasNames(res),
+			Address: graph.ContentString(addr, "address"), CIDR: graph.ContentString(block, "cidr"),
+			ASN: n.announcer(block), Party: party, Own: own, Region: region, Service: service})
 	}
 	return nil
+}
+
+// path keeps one way a name reaches its hosting, up to maxHostingPaths.
+func (n *networkScan) path(out *NetworkReport, p HostingPath) {
+	if len(out.Paths) < maxHostingPaths {
+		out.Paths = append(out.Paths, p)
+	}
+}
+
+// aliasNames are the names of a resolution's alias chain, in order.
+func aliasNames(res resolution) []string {
+	var out []string
+	for _, a := range res.Aliases {
+		out = append(out, graph.FQDNName(a))
+	}
+	return out
+}
+
+// announcer returns the autonomous system announcing a netblock
+// (AutonomousSystem --announces--> Netblock), as "AS<number>", or "".
+func (n *networkScan) announcer(block graph.Asset) string {
+	if block.ID == "" {
+		return ""
+	}
+	if n.blockAS == nil {
+		n.blockAS = map[string]string{}
+	}
+	if as, ok := n.blockAS[block.ID]; ok {
+		return as
+	}
+
+	as := ""
+	if steps, err := n.w.steps(block); err == nil {
+		for _, s := range steps {
+			if !s.forward && s.other.Type == "AutonomousSystem" {
+				if num := graph.ContentString(s.other, "number"); num != "" {
+					as = "AS" + num
+					break
+				}
+			}
+		}
+	}
+	n.blockAS[block.ID] = as
+	return as
 }
 
 // blockOf returns the netblock a stored address is in, or an empty asset:

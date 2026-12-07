@@ -90,7 +90,7 @@ func TestDataFormats(t *testing.T) {
 // only when layered.
 func TestWriteThree(t *testing.T) {
 	var buf bytes.Buffer
-	if err := WriteThree(&buf, "n0nce", "footprint of owasp.org", hostileNodes(), testEdges(), false); err != nil {
+	if err := WriteThree(&buf, "n0nce", "footprint of owasp.org", hostileNodes(), testEdges(), nil); err != nil {
 		t.Fatal(err)
 	}
 	page := buf.String()
@@ -106,7 +106,7 @@ func TestWriteThree(t *testing.T) {
 	}
 
 	buf.Reset()
-	if err := WriteThree(&buf, "n0nce", "correlation", testNodes(), testEdges(), true); err != nil {
+	if err := WriteThree(&buf, "n0nce", "correlation", testNodes(), testEdges(), Rings); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(buf.String(), `var layers = ["organization","in_scope","admitted","candidate","rejected"];`) {
