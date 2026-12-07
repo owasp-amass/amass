@@ -138,9 +138,10 @@ func addScope(cfg *config.Config, e ScopeEntry) (oam.Asset, error) {
 
 	switch v := a.(type) {
 	case oamdns.FQDN:
-		n := len(cfg.Scope.Domains)
+		// AddDomain deduplicates the list, which does not keep its order:
+		// the domain is checked by membership, not by position
 		cfg.AddDomain(e.Value)
-		if len(cfg.Scope.Domains) != n+1 || cfg.Scope.Domains[n] != e.Value {
+		if !slices.Contains(cfg.Domains(), e.Value) {
 			return nil, errors.New("failed to set exact FQDN scope")
 		}
 	case oamnet.IPAddress:

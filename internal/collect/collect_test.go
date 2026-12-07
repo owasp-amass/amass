@@ -797,3 +797,36 @@ func TestStartKeepsTheRunHoldingTheSession(t *testing.T) {
 		t.Errorf("the first run was replaced: %+v", r)
 	}
 }
+
+// A plan with more domain targets puts each in the scope, whatever order the
+// configuration keeps its domains in.
+func TestConfigureSeveralDomains(t *testing.T) {
+	sel := graph.AssetSelector{Type: "FQDN", Field: "name", Value: "example.org"}
+	also := []graph.AssetSelector{
+		{Type: "FQDN", Field: "name", Value: "example.com"},
+		{Type: "FQDN", Field: "name", Value: "example.net"},
+		{Type: "FQDN", Field: "name", Value: "example.info"},
+		{Type: "FQDN", Field: "name", Value: "example.biz"},
+	}
+	plan := NewPlanWith(sel, Passive, Options{Also: also, Expand: true})
+	if !plan.Approvable() {
+		t.Fatalf("plan = %+v", plan)
+	}
+	// the configuration's domain list comes back in no fixed order, so one
+	// pass can succeed by chance
+	for range 20 {
+		cfg := config.NewConfig()
+		assets, err := configure(cfg, plan)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(assets) != 5 || len(cfg.Scope.Domains) != 5 {
+			t.Fatalf("assets %d, scope %v", len(assets), cfg.Scope.Domains)
+		}
+		for _, d := range []string{"example.org", "example.com", "example.net", "example.info", "example.biz"} {
+			if !slices.Contains(cfg.Scope.Domains, d) {
+				t.Fatalf("%s is not in the scope %v", d, cfg.Scope.Domains)
+			}
+		}
+	}
+}
