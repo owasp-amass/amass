@@ -445,6 +445,11 @@ func findRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 			if bounded, ok := g.(graph.BoundedGraph); ok {
 				fpReport := &ThirdPartyReport{Root: org, FootprintTypes: map[string]int{}}
 				w := newLensWalker(ctx, g, bounded, meaning, schema.Relations(), org, fpReport)
+				// the pivot reads the services of the footprint's hosts, never
+				// the pages under them, which are nearly all of a large site's
+				// footprint (owasp.org: 10626 of 10808 assets, most of the
+				// lens's time in the walk)
+				w.skipHostedURLs = true
 				sharedFingerprintPivot(ctx, g, w, org, skips, add)
 			}
 		}
