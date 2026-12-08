@@ -195,7 +195,7 @@ func (j *Journal) ScopeExpansions() ([]ScopeExpansion, error) {
 	for _, id := range order {
 		out = append(out, latest[id])
 	}
-	if err := supersedeMergedExpansions(hist, out); err != nil {
+	if err := settleMergedExpansions(hist, out); err != nil {
 		return nil, err
 	}
 

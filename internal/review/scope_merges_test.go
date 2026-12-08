@@ -23,7 +23,8 @@ func TestScopeExpansionOfAPendingMergeIsReviewedOnce(t *testing.T) {
 	}
 	for _, e := range []ScopeExpansion{
 		{OrgID: "1", Org: "acme university", Asset: "acmeathletics.example", Confidence: 50, Status: ProposalPending},
-		{OrgID: "2", Org: "acme college", Asset: "AcmeAthletics.example", Confidence: 50, Status: ProposalPending},
+		{OrgID: "2", Org: "acme college", Asset: "AcmeAthletics.example", Confidence: 50, Status: ProposalPending,
+			Advice: &ScopeAdvice{Model: "model m", Decision: ScopeAdviceAdmit, Confidence: 72}},
 		{OrgID: "2", Org: "acme college", Asset: "acmealumni.example", Confidence: 45, Status: ProposalPending},
 	} {
 		if err := j.RecordScopeExpansion(e); err != nil {
@@ -48,8 +49,14 @@ func TestScopeExpansionOfAPendingMergeIsReviewedOnce(t *testing.T) {
 		got["2 acmealumni.example"] != ProposalPending {
 		t.Fatalf("during the merge: %v", got)
 	}
-	if pending, err := j.PendingScopeExpansions(); err != nil || len(pending) != 2 {
-		t.Errorf("pending = %v, %v", pending, err)
+	pending, err := j.PendingScopeExpansions()
+	if err != nil || len(pending) != 2 {
+		t.Fatalf("pending = %v, %v", pending, err)
+	}
+	for _, e := range pending {
+		if e.OrgID == "1" && (e.Advice == nil || e.Advice.Confidence != 72) {
+			t.Errorf("the survivor's expansion lacks the set-aside one's advice: %+v", e.Advice)
+		}
 	}
 	dupID := ScopeExpansionID("2", "", "AcmeAthletics.example")
 	if _, err := DecideScopeExpansion(j, dupID, ProposalApplied, "jeff"); err == nil {
@@ -62,5 +69,60 @@ func TestScopeExpansionOfAPendingMergeIsReviewedOnce(t *testing.T) {
 	}
 	if got = status(); got["2 acmeathletics.example"] != ProposalPending {
 		t.Errorf("after the merge was rejected: %v", got)
+	}
+}
+
+// An applied merge moves the duplicate's expansions to the survivor: an
+// approved domain stays in its footprint, a pending one it already has is
+// set aside, and undoing the merge gives them back.
+func TestAppliedMergeMovesScopeExpansions(t *testing.T) {
+	j := &Journal{Path: filepath.Join(t.TempDir(), "review.jsonl")}
+	if _, err := j.SubmitDuplicates([]DuplicateProposal{{ID: "dup-acme", Survivor: "acme university",
+		SurvivorID: "1", Duplicate: "acme college", DuplicateID: "2", Score: 1, Decision: "propose",
+		CreatedAt: time.Now()}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range []ScopeExpansion{
+		{OrgID: "1", Org: "acme university", Asset: "acmeathletics.example", Confidence: 50, Status: ProposalPending},
+		{OrgID: "2", Org: "acme college", Asset: "acmeathletics.example", Confidence: 50, Status: ProposalPending},
+		{OrgID: "2", Org: "acme college", Asset: "acmealumni.example", Confidence: 80, Status: ProposalApplied,
+			Reviewer: "jeff"},
+	} {
+		if err := j.RecordScopeExpansion(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := j.RecordDuplicate(DuplicateOutcome{ProposalID: "dup-acme", Status: ProposalApplied, Reviewer: "jeff",
+		Merge: &MergeRecord{SurvivorID: "1", DuplicateID: "2"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	all, err := j.ScopeExpansions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range all {
+		if e.OrgID != "1" || e.Org != "acme university" {
+			t.Errorf("%s was not moved to the survivor: %s %s", e.Asset, e.OrgID, e.Org)
+		}
+	}
+	got := map[string]string{}
+	for _, e := range all {
+		got[e.ID] = e.Status
+	}
+	if got[ScopeExpansionID("2", "", "acmeathletics.example")] != ProposalSuperseded ||
+		got[ScopeExpansionID("1", "", "acmeathletics.example")] != ProposalPending {
+		t.Errorf("statuses = %v", got)
+	}
+	if admitted := j.AdmittedDomains()([]string{"1"}); len(admitted) != 1 || admitted[0] != "acmealumni.example" {
+		t.Errorf("survivor admits %v, want the duplicate's approved domain", admitted)
+	}
+
+	if err := j.RecordDuplicate(DuplicateOutcome{ProposalID: "dup-acme", Status: ProposalRetracted,
+		Reviewer: "jeff", RestoredID: "3"}); err != nil {
+		t.Fatal(err)
+	}
+	if admitted := j.AdmittedDomains()([]string{"3"}); len(admitted) != 1 {
+		t.Errorf("the restored organization admits %v", admitted)
 	}
 }
