@@ -158,7 +158,18 @@ func (j *Journal) SubmitOwnership(proposals []OwnershipProposal) ([]OwnershipPro
 		if p.ID == "" || p.Edge.FromID == "" || p.Edge.ToID == "" {
 			return added, errors.New("ownership proposal needs an ID and an edge")
 		}
-		if _, ok := state[p.ID]; ok {
+		if e, ok := state[p.ID]; ok {
+			// a pending proposal found again on stronger evidence carries
+			// it, so a person reviews what was found last
+			if e.Status != ProposalPending || !strongerOwnership(e.Proposal, p) {
+				continue
+			}
+			if !e.Proposal.CreatedAt.IsZero() {
+				p.CreatedAt = e.Proposal.CreatedAt
+			}
+			if err := j.append("ownership_proposal", p); err != nil {
+				return added, err
+			}
 			continue
 		}
 		if err := j.append("ownership_proposal", p); err != nil {
@@ -223,8 +234,11 @@ func (j *Journal) OwnershipState() (map[string]*OwnershipEntry, error) {
 			if err := json.Unmarshal(rec.Data, &p); err != nil {
 				return nil, err
 			}
-			if _, ok := state[p.ID]; !ok {
+			if e, ok := state[p.ID]; !ok {
 				state[p.ID] = &OwnershipEntry{Proposal: p, Status: ProposalPending}
+			} else if e.Status == ProposalPending {
+				// a pending proposal found again on stronger evidence
+				e.Proposal = p
 			}
 		case "ownership_outcome":
 			var o OwnershipOutcome
@@ -344,4 +358,23 @@ func FormatOwnershipEntries(entries []OwnershipEntry) string {
 	}
 
 	return strings.TrimRight(b.String(), "\n")
+}
+
+// strongerOwnership reports whether p, found again, rests on stronger
+// evidence than the recorded proposal: a stronger decision, a higher score,
+// or a signal the recorded one lacks.
+func strongerOwnership(recorded, p OwnershipProposal) bool {
+	rank := map[string]int{lens.GapWeak: 0, lens.GapReview: 1, lens.GapPropose: 2}
+	if rank[p.Decision] != rank[recorded.Decision] {
+		return rank[p.Decision] > rank[recorded.Decision]
+	}
+	if p.Score > recorded.Score {
+		return true
+	}
+	for _, id := range p.SignalIDs {
+		if !slices.Contains(recorded.SignalIDs, id) {
+			return true
+		}
+	}
+	return false
 }

@@ -207,7 +207,8 @@ func AttributeOwnership(ctx context.Context, g graph.Graph, schema graph.SchemaC
 			qualifies = prob >= policy.Model.Threshold()
 			_, rejects = policy.Model.RejectsAt(prob)
 		}
-		if !known {
+		if !known || e.Status == ProposalPending {
+			// a pending proposal takes evidence found since it was recorded
 			if _, err := j.SubmitOwnership([]OwnershipProposal{p}); err != nil {
 				return res, err
 			}
