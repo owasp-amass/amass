@@ -2371,6 +2371,32 @@
       }
     },
     {
+      "id": "links-to-organization",
+      "title": "Its homepage links to the organization's site",
+      "uses": {
+        "related-domain": {
+          "kind": "declaration",
+          "strength": "supporting",
+          "weight": 0.45,
+          "matcher": "links_to_organization",
+          "finds": "A candidate another signal already found whose own homepage, as crawled or as a web archive captured it, links to one of the organization's domains or a name below one (URL --file--> File --contains--> URL). The archived homepage of a candidate left for review is read while it is examined, from the archive and never from the candidate's servers.",
+          "rationale": "A site the organization runs, such as an athletics, alumni or event site, links back to the organization's main site from its header or footer. Paired with the organization's own site linking to the candidate, the two sides vouch for each other. It is supporting because sponsors, partners, news sites and fan sites also link to an organization.",
+          "asserted_by": "candidate",
+          "asserted_reason": "The candidate's own homepage links to the organization's site.",
+          "stale_after_days": 180,
+          "guards": [
+            "Only corroborates a candidate another signal found; a link to the organization never makes a candidate on its own.",
+            "Only the candidate's homepage counts, and the link must reach one of the organization's own domains or a name below one.",
+            "Never expands scope on its own."
+          ],
+          "counter_indications": [
+            "Booster clubs, vendors, sponsors and fan sites link to the institution they serve.",
+            "An archived homepage can be years old, from before the site changed hands."
+          ]
+        }
+      }
+    },
+    {
       "id": "code-host-website",
       "title": "Named by the organization's code-host organization",
       "uses": {

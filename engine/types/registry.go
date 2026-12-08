@@ -45,8 +45,8 @@ type Handler struct {
 	// name resolves to) or stands only within a wider reach.
 	Probes bool
 	// Examines marks a handler that learns about an asset and sends the
-	// asset nothing: it asks a registry or a resolver, or reads what the
-	// database holds. It also runs on a candidate the expansion is
+	// asset nothing: it asks a registry, a resolver or a web archive, or
+	// reads what the database holds. It also runs on a candidate the expansion is
 	// examining (StandingExamined) and on what hangs off one, unless the
 	// reach of its transformation is the scope alone.
 	Examines bool

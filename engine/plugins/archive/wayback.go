@@ -79,6 +79,9 @@ func (w *wayback) Start(r et.Registry) error {
 	}); err != nil {
 		return err
 	}
+	if err := w.registerExamine(r); err != nil {
+		return err
+	}
 
 	w.log.Info("Plugin started")
 	return nil

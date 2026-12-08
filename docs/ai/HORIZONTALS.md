@@ -58,6 +58,7 @@ Horizontal correlation associates more registered (apex) domains with a target o
 | [Linked from the organization's verified platform profile](#profile-website) | supporting | declaration | 0.40 | subject |
 | [Linked from the organization's homepage and named after it](#homepage-link-named) | supporting | declaration | 0.50 | subject |
 | [Linked from many of the organization's pages and named after it](#site-link-named) | supporting | declaration | 0.50 | subject |
+| [Its homepage links to the organization's site](#links-to-organization) | supporting | declaration | 0.45 | candidate |
 | [Named by the organization's code-host organization](#code-host-website) | supporting | declaration | 0.50 | subject |
 
 ## Who asserts the evidence
@@ -1177,6 +1178,30 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 - A site-wide footer can link a booster club, a foundation or a local business named after the town or the institution.
 - Pages crawled years apart can link a site that has since changed hands.
+
+<a id="links-to-organization"></a>
+## Its homepage links to the organization's site
+
+`links-to-organization`: supporting declaration signal, weight 0.45 (confidence 45).
+
+**Finds:** A candidate another signal already found whose own homepage, as crawled or as a web archive captured it, links to one of the organization's domains or a name below one (URL --file--> File --contains--> URL). The archived homepage of a candidate left for review is read while it is examined, from the archive and never from the candidate's servers.
+
+**Why it counts:** A site the organization runs, such as an athletics, alumni or event site, links back to the organization's main site from its header or footer. Paired with the organization's own site linking to the candidate, the two sides vouch for each other. It is supporting because sponsors, partners, news sites and fan sites also link to an organization.
+
+**Asserted by:** `candidate`. The candidate's own homepage links to the organization's site.
+
+**Goes stale:** when a record it rests on was not seen again within 180 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
+**Guards:**
+
+- Only corroborates a candidate another signal found; a link to the organization never makes a candidate on its own.
+- Only the candidate's homepage counts, and the link must reach one of the organization's own domains or a name below one.
+- Never expands scope on its own.
+
+**Can still mislead when:**
+
+- Booster clubs, vendors, sponsors and fan sites link to the institution they serve.
+- An archived homepage can be years old, from before the site changed hands.
 
 <a id="code-host-website"></a>
 ## Named by the organization's code-host organization

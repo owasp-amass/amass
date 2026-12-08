@@ -472,6 +472,13 @@ func findRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 		"shared DMARC reporting", dmarcHub, isPolicyProvider, nil, found)
 	policyReferencePivot(ctx, g, below[relSPFAuthorizes], relSPFAuthorizes, SigSPFAuthorizes, "SPF authorization",
 		spfHub, isPolicyProvider, ownDomains, found)
+	// the candidates' own homepages linking back to the organization's site
+	candidates := make([]string, 0, len(acc))
+	for apex := range acc {
+		candidates = append(candidates, apex)
+	}
+	sort.Strings(candidates)
+	linksBack(ctx, g, candidates, ownDomains, found)
 	// last: it corroborates the candidates the signals above found
 	corroborateResolving(resolving, acc, add)
 	// and what counts against one, once all that speaks for it is known

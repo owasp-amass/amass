@@ -103,3 +103,50 @@ func TestSiteLinkPivot(t *testing.T) {
 		t.Errorf("homepage and site links = (%d, %v): one observation, not strong", c, strong)
 	}
 }
+
+// A candidate whose own homepage links to the organization's site is
+// corroborated; one whose homepage links elsewhere is not, and a domain is
+// never made a candidate by linking to the organization.
+func TestLinksBack(t *testing.T) {
+	fg := graphtest.FakeGraph{Assets: map[string]graph.Asset{}}
+	add := func(id, typ string, content map[string]any) {
+		fg.Assets[id] = graph.Asset{ID: id, Type: typ, Key: id, Content: content}
+	}
+	link := func(from, label, to string) {
+		fg.Links = append(fg.Links, graph.Relation{ID: from + "-" + label + "-" + to, FromID: from, ToID: to,
+			Label: label, Type: "SimpleRelation"})
+	}
+	home := func(id, raw, host, linksTo, linkHost string) {
+		add(id, "URL", map[string]any{"url": raw, "host": host})
+		add(id+"-file", "File", map[string]any{"url": raw})
+		link(id, "file", id+"-file")
+		add(id+"-link", "URL", map[string]any{"url": linksTo, "host": linkHost})
+		link(id+"-file", "contains", id+"-link")
+	}
+	home("athletics", "https://www.exampleathletics.com/", "www.exampleathletics.com", "https://www.example.com/",
+		"www.example.com")
+	home("store", "https://examplestore.com/", "examplestore.com", "https://acme.com/", "acme.com")
+	home("news", "https://acmenews.com/", "acmenews.com", "https://example.com/", "example.com")
+
+	got := map[string]string{}
+	linksBack(context.Background(), namedGraph{fg}, []string{"exampleathletics.com", "examplestore.com"},
+		[]string{"example.com"}, func(apex, signal, _ string, w ...graph.WitnessEdge) {
+			if len(w) != 2 || w[0].Label != "file" || w[1].Label != "contains" {
+				t.Errorf("%s witness %+v", apex, w)
+			}
+			got[apex] = signal
+		})
+	if len(got) != 1 || got["exampleathletics.com"] != SigLinksToOrganization {
+		t.Errorf("corroborated = %v, want exampleathletics.com alone", got)
+	}
+
+	both := []string{SigHomepageLinkNamed, SigLinksToOrganization}
+	c, strong := HorizontalScore(both, nil)
+	one, _ := HorizontalScore(both[:1], nil)
+	if strong || c <= one {
+		t.Errorf("a homepage link both ways: confidence %d (strong %v), want above %d and not strong", c, strong, one)
+	}
+	if HorizontalAdmission(both, nil).Admits {
+		t.Error("a homepage link both ways admitted a domain without review")
+	}
+}

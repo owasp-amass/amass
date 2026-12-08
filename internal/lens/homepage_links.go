@@ -235,3 +235,60 @@ func siteLinks(ctx context.Context, g graph.Graph, pages []string, label string,
 		}
 	}
 }
+
+// linksBack adds, to each candidate already found, that its own homepage
+// links to one of the organization's domains (URL --file--> File --contains-->
+// URL), as the crawl read it or a web archive captured it: an athletics or
+// alumni site links back to the institution it belongs to. The candidate's
+// archived homepage is read while it is examined, so this needs no contact
+// with the candidate. It only corroborates: anyone can link to the
+// organization, so it never finds a candidate itself.
+func linksBack(ctx context.Context, g graph.Graph, candidates, ownDomains []string,
+	add func(string, string, string, ...graph.WitnessEdge)) {
+	resolver, ok := g.(graph.AssetResolver)
+	if !ok || len(ownDomains) == 0 {
+		return
+	}
+	for _, cand := range candidates {
+		if withinAny(cand, ownDomains) {
+			continue
+		}
+		for _, home := range homepageURLs(cand) {
+			res, err := resolver.ResolveAsset(ctx, graph.AssetSelector{Type: "URL", Field: "url", Value: home}, 2)
+			if err != nil || len(res.Candidates) == 0 {
+				continue
+			}
+			if linksTo(ctx, g, res.Candidates[0].Asset.ID, cand, ownDomains, add) {
+				break
+			}
+		}
+	}
+}
+
+// linksTo adds the first link of one homepage's files to an own domain, and
+// reports whether it found one.
+func linksTo(ctx context.Context, g graph.Graph, homeID, cand string, ownDomains []string,
+	add func(string, string, string, ...graph.WitnessEdge)) bool {
+	files, err := g.Edges(ctx, homeID, "out", "file", time.Time{})
+	if err != nil {
+		return false
+	}
+	for _, fe := range files {
+		links, err := g.Edges(ctx, fe.ToID, "out", "contains", time.Time{})
+		if err != nil {
+			continue
+		}
+		for _, le := range links {
+			target, err := g.GetAsset(ctx, le.ToID)
+			if err != nil || target.Type != "URL" {
+				continue
+			}
+			if host := strings.ToLower(graph.ContentString(target, "host")); host != "" && withinAny(host, ownDomains) {
+				add(cand, SigLinksToOrganization, "its homepage links to the organization's site",
+					witnessOf(fe, "URL", "File"), witnessOf(le, "File", "URL"))
+				return true
+			}
+		}
+	}
+	return false
+}
