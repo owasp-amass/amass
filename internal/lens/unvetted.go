@@ -116,3 +116,41 @@ func (s signalChains) unvetted(j *unvettedJudge, candidate string, ids []string,
 	}
 	return out
 }
+
+// vettedApexes are the organization's apex domains (by asset ID) that are
+// not among the unvetted domains: those the run started from, those a person
+// approved, and those whose registration names the organization.
+func vettedApexes(ctx context.Context, g graph.Graph, apexes, unvetted []string) []string {
+	if len(unvetted) == 0 {
+		return apexes
+	}
+	var out []string
+	for _, id := range apexes {
+		a, err := g.GetAsset(ctx, id)
+		if err != nil || !withinAny(graph.FQDNName(a), unvetted) {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// onlyUnvetted reports whether every signal of the candidate, strong or
+// not, rests only on unvetted domains: it was found through nothing but what
+// the expansion admitted by itself.
+func (s signalChains) onlyUnvetted(j *unvettedJudge, candidate string, ids []string) bool {
+	if j == nil || len(j.unvetted) == 0 || len(ids) == 0 {
+		return false
+	}
+	for _, id := range ids {
+		chains := s[candidate+"\x00"+id]
+		if len(chains) == 0 {
+			return false
+		}
+		for _, c := range chains {
+			if !j.unvettedOnly(c) {
+				return false
+			}
+		}
+	}
+	return true
+}

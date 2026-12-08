@@ -361,7 +361,9 @@ func HorizontalSignalsMarkdown() string {
 	b.WriteString("- A strong signal found only through domains the expansion admitted by itself, by the admission " +
 		"rule or a model with no person's approval, counts as supporting too: an admission that went wrong, such " +
 		"as a site a vendor hosts and tags with its own analytics containers, does not admit more on its own. " +
-		"The same signal through a domain the run started from, or one a person approved, stays strong.\n\n")
+		"The same signal through a domain the run started from, or one a person approved, stays strong. A " +
+		"candidate found only through such domains waits for a person, whatever a model makes of it, and a site " +
+		"named after the organization is one named after a domain the run started from or a person approved.\n\n")
 	b.WriteString("| Signal | Strength | Kind | Weight | Asserted by |\n| --- | --- | --- | --- | --- |\n")
 	for _, s := range c.Signals {
 		fmt.Fprintf(&b, "| [%s](#%s) | %s | %s | %.2f | %s |\n", s.Title, s.ID, s.Strength, s.Kind, s.Weight,

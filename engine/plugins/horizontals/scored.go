@@ -208,6 +208,14 @@ func (h *horizPlugin) scoreRelatedDomains(sess et.Session, orgEnt *dbt.Entity, e
 			}
 			continue
 		}
+		if d.UnvettedOnly {
+			// found only through domains the expansion admitted by itself:
+			// a person decides, not the classifier or a model, so one
+			// admission that went wrong does not grow the scope on its own
+			h.recordExpansion(j, orgEnt.ID, report.Org, d, review.ProposalPending, "", 0, nil)
+			h.forReview(sess, ev, j, orgEnt, report.Org, d)
+			continue
+		}
 		if scorer != nil {
 			prob, perr := scorer.Probability(d.SignalIDs, d.Confidence)
 			if conf, rejects := scorer.RejectsAt(prob); perr == nil && rejects {

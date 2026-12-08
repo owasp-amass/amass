@@ -59,3 +59,52 @@ func TestPendingOwnershipTakesStrongerEvidence(t *testing.T) {
 		t.Errorf("a rejected proposal changed: %+v, %v", state[first.ID], err)
 	}
 }
+
+// One recorded ownership counts for every record of an institution a
+// pending merge joins: the other records' proposals for the asset, waiting
+// or turned down by a model, are answered; a person's own decision stands.
+func TestOwnershipCountsForTheInstitution(t *testing.T) {
+	j := &Journal{Path: filepath.Join(t.TempDir(), "review.jsonl")}
+	if _, err := j.SubmitDuplicates([]DuplicateProposal{{ID: "dup-acme", Survivor: "acme university",
+		SurvivorID: "1", Duplicate: "acme college", DuplicateID: "2", Decision: "review",
+		CreatedAt: time.Now()}}); err != nil {
+		t.Fatal(err)
+	}
+	applied, waiting, byPerson, other := ownershipFor("1", "50"), ownershipFor("2", "50"), ownershipFor("2", "51"),
+		ownershipFor("9", "50")
+	modelNo := ownershipFor("1", "51")
+	for _, p := range []OwnershipProposal{applied, waiting, byPerson, other, modelNo} {
+		if _, err := j.SubmitOwnership([]OwnershipProposal{p}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, o := range []OwnershipOutcome{
+		{ProposalID: applied.ID, Status: ProposalApplied, Reviewer: AutomaticReviewer, EdgeID: "e1"},
+		{ProposalID: byPerson.ID, Status: ProposalApplied, Reviewer: "jeff", EdgeID: "e2"},
+		{ProposalID: modelNo.ID, Status: ProposalRejected, Reviewer: "amass-ai (model m)"},
+	} {
+		if err := j.RecordOwnership(o); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	state, err := j.OwnershipState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]string{
+		applied.ID:  ProposalApplied,
+		waiting.ID:  ProposalSuperseded,
+		byPerson.ID: ProposalApplied,
+		modelNo.ID:  ProposalSuperseded,
+		other.ID:    ProposalPending,
+	} {
+		if got := state[id].Status; got != want {
+			t.Errorf("%s (owner %s, asset %s): %s, want %s", id, state[id].Proposal.OwnerID,
+				state[id].Proposal.AssetID, got, want)
+		}
+	}
+	if r := state[waiting.ID].Outcome.Reviewer; r != DecidedForInstitution(applied.ID) {
+		t.Errorf("answered by %q", r)
+	}
+}

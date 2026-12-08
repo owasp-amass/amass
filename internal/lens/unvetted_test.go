@@ -73,3 +73,40 @@ func TestUnvettedSignals(t *testing.T) {
 		t.Errorf("unvetted = %v without a judge", got)
 	}
 }
+
+// A candidate found only through unvetted domains is one generation past
+// what anyone vouched for: it is never in the expand set, and the named-site
+// pivots read only vetted apexes.
+func TestOnlyUnvettedCandidates(t *testing.T) {
+	fg := graphtest.FakeGraph{Assets: map[string]graph.Asset{}}
+	for _, h := range []string{"acme.example", "acmeathletics.example"} {
+		fg.Assets[h] = graph.Asset{ID: h, Type: "FQDN", Key: h, Content: map[string]any{"name": h}}
+	}
+	judge := newUnvettedJudge(context.Background(), fg, []string{"acmeathletics.example"},
+		[]string{"acme.example", "acmeathletics.example"})
+	chains := signalChains{}
+	viaAthletics := []graph.WitnessEdge{{FromID: "acmeathletics.example", FromType: "FQDN", ToID: "x", ToType: "FQDN"}}
+	viaHome := []graph.WitnessEdge{{FromID: "acme.example", FromType: "FQDN", ToID: "x", ToType: "FQDN"}}
+	chains.add("cousin.example", SigSharedNameServer, viaAthletics)
+	chains.add("cousin.example", SigRedirectsOut, viaAthletics)
+	chains.add("sibling.example", SigSharedNameServer, viaAthletics)
+	chains.add("sibling.example", SigHomepageLink, viaHome)
+	if !chains.onlyUnvetted(judge, "cousin.example", []string{SigSharedNameServer, SigRedirectsOut}) {
+		t.Error("a candidate found only through an unvetted domain was not marked")
+	}
+	if chains.onlyUnvetted(judge, "sibling.example", []string{SigSharedNameServer, SigHomepageLink}) {
+		t.Error("a candidate a vetted domain also shows was marked")
+	}
+
+	expand, review := HorizontalExpansion(RelatedDomainsReport{Domains: []HorizontalDomain{
+		{Domain: "cousin.example", SignalIDs: []string{SigCertSubjectOrg, SigRegistrantOrg}, UnvettedOnly: true},
+	}})
+	if len(expand) != 0 || len(review) != 1 {
+		t.Errorf("an unvetted-only candidate: expand %v, review %v", expand, review)
+	}
+
+	if got := vettedApexes(context.Background(), fg, []string{"acme.example", "acmeathletics.example"},
+		[]string{"acmeathletics.example"}); !slices.Equal(got, []string{"acme.example"}) {
+		t.Errorf("vetted apexes %v", got)
+	}
+}

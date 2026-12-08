@@ -83,6 +83,12 @@ type HorizontalDomain struct {
 	// through domains the expansion admitted without a person
 	// (WithUnvetted). They score as supporting too.
 	UnvettedSignals []string `json:"unvetted_signals,omitempty"`
+	// UnvettedOnly reports that every signal was found only through domains
+	// the expansion admitted by itself: one generation past what a person
+	// or the run's own scope vouches for. Such a candidate waits for a
+	// person; neither the rule nor a model admits it, so one wrong admission
+	// cannot grow the scope on its own.
+	UnvettedOnly bool `json:"unvetted_only,omitempty"`
 	// Admission is what the admission rule makes of the signals
 	// (HorizontalAdmission): "alone" or "together" when they are enough to
 	// add the domain without a person, "review" when they wait for one.
@@ -391,8 +397,12 @@ func findRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 	bountyScopePivot(ctx, g, name, ownApexes, add)
 	packagePivot(ctx, g, ownApexes, ownDomains, add)
 	profilePivot(ctx, g, orgID, ownDomains, add)
-	homepageLinkPivot(ctx, g, ownApexes, ownDomains, add)
-	siteLinkPivot(ctx, g, ownApexes, ownDomains, add)
+	// a site named after the organization is named after a domain the run
+	// started from or a person approved: one the expansion admitted by
+	// itself (an athletics association's, a vendor's) names nobody's sites
+	vetted := vettedApexes(ctx, g, ownApexes, unvettedFor(ctx, orgID))
+	homepageLinkPivot(ctx, g, vetted, ownDomains, add)
+	siteLinkPivot(ctx, g, vetted, ownDomains, add)
 	adsSellerPivot(ctx, g, ownApexes, ownDomains, skips, add)
 	webFilePivot(ctx, g, ownApexes, ownDomains, skips, add)
 	identityPivot(ctx, g, ownApexes, ownDomains, skips, add)
@@ -497,7 +507,7 @@ func findRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 	for apex := range acc {
 		isFound[apex] = true
 	}
-	report.Leads = homepageLeads(ctx, g, isFound, ownApexes, ownDomains, names, add)
+	report.Leads = homepageLeads(ctx, g, isFound, vetted, ownDomains, names, add)
 	// last: it corroborates the candidates the signals above found
 	corroborateResolving(resolving, acc, add)
 	// and what counts against one, once all that speaks for it is known
@@ -511,6 +521,7 @@ func findRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 		d.ContributedSignals = witnesses.contributed(judge, d.Domain, d.SignalIDs, LookupHorizontalSignal)
 		d.StaleSignals = chains.stale(ages, d.Domain, d.SignalIDs, LookupHorizontalSignal)
 		d.UnvettedSignals = chains.unvetted(vetting, d.Domain, d.SignalIDs, LookupHorizontalSignal)
+		d.UnvettedOnly = chains.onlyUnvetted(vetting, d.Domain, d.SignalIDs)
 		// One confidence definition: the noisy-OR of the matched signals'
 		// catalog weights, so corroborating signals rank a domain higher.
 		d.Confidence, _ = HorizontalScore(d.SignalIDs, d.Lowered())
@@ -547,11 +558,13 @@ func (d HorizontalDomain) Lowered() []string {
 // rule says its signals are enough without a person (HorizontalAdmission): a
 // strong signal an authority or both sides assert, or a strong signal with a
 // second party's. One party's word waits, however strong, and so does a lone
-// weak signal such as a shared name server. A trained model and the main
-// model adjudicate the needs-review set.
+// weak signal such as a shared name server, and so does a candidate found
+// only through domains the expansion admitted by itself (UnvettedOnly). A
+// trained model and the main model adjudicate the needs-review set, except
+// those UnvettedOnly ones, which a person decides.
 func HorizontalExpansion(r RelatedDomainsReport) (expand, needsReview []HorizontalDomain) {
 	for _, d := range r.Domains {
-		if HorizontalAdmission(d.SignalIDs, d.Lowered()).Admits {
+		if !d.UnvettedOnly && HorizontalAdmission(d.SignalIDs, d.Lowered()).Admits {
 			expand = append(expand, d)
 		} else {
 			needsReview = append(needsReview, d)

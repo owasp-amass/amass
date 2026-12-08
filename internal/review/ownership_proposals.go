@@ -276,8 +276,89 @@ func (j *Journal) OwnershipState() (map[string]*OwnershipEntry, error) {
 		state[id].Outcome = &OwnershipOutcome{ProposalID: id, Status: ProposalSuperseded, Reviewer: SupersededBy(by),
 			At: at}
 	})
+	if err := ownedForInstitution(state, lines); err != nil {
+		return nil, err
+	}
 
 	return state, nil
+}
+
+// DecidedForInstitution is the reviewer shown on a proposal another record
+// of the same institution answered: the proposal that recorded it.
+func DecidedForInstitution(proposalID string) string {
+	return InferenceSource + " (institution, " + proposalID + ")"
+}
+
+// ownedForInstitution makes one recorded ownership count for every record of
+// an institution: the organizations a pending merge joins, which are one
+// organization recorded more than once. When a proposal that an asset is
+// owned was applied for one of them, the others' proposals for the same
+// asset that wait for review, or that a model or the rule turned down, are
+// set aside as answered: the asset is the institution's, and the merge moves
+// the recorded edge to the record that survives. A person's own decision on
+// a record stands.
+func ownedForInstitution(state map[string]*OwnershipEntry, lines []json.RawMessage) error {
+	dups, err := duplicateStateOf(lines)
+	if err != nil {
+		return err
+	}
+	parent := map[string]string{}
+	var root func(string) string
+	root = func(id string) string {
+		p, ok := parent[id]
+		if !ok || p == id {
+			return id
+		}
+		r := root(p)
+		parent[id] = r
+		return r
+	}
+	joined := false
+	for _, d := range dups {
+		p := d.Proposal
+		if d.Status != ProposalPending || p.SurvivorID == "" || p.DuplicateID == "" {
+			continue
+		}
+		if a, b := root(p.DuplicateID), root(p.SurvivorID); a != b {
+			parent[a] = b
+			joined = true
+		}
+	}
+	if !joined {
+		return nil
+	}
+
+	key := func(e *OwnershipEntry) string { return root(e.Proposal.OwnerID) + "\x00" + e.Proposal.AssetID }
+	yes := map[string]*OwnershipEntry{}
+	for _, e := range state {
+		if e.Status != ProposalApplied || e.Proposal.Kind != "" {
+			continue
+		}
+		k := key(e)
+		if y, ok := yes[k]; !ok || e.Proposal.ID < y.Proposal.ID {
+			yes[k] = e
+		}
+	}
+	for id, e := range state {
+		y, ok := yes[key(e)]
+		if !ok || e.Proposal.Kind != "" || e.Proposal.OwnerID == y.Proposal.OwnerID {
+			continue
+		}
+		decidedBy := ""
+		if e.Outcome != nil {
+			decidedBy = e.Outcome.Reviewer
+		}
+		held := decidedBy != "" && !IsAIReviewer(decidedBy)
+		if (e.Status == ProposalPending && !held) || (e.Status == ProposalRejected && IsAIReviewer(decidedBy)) {
+			e.Status = ProposalSuperseded
+			e.Outcome = &OwnershipOutcome{ProposalID: id, Status: ProposalSuperseded,
+				Reviewer: DecidedForInstitution(y.Proposal.ID)}
+			if y.Outcome != nil {
+				e.Outcome.At = y.Outcome.At
+			}
+		}
+	}
+	return nil
 }
 
 // OwnershipEntries lists the journal's ownership proposals, pending first,
