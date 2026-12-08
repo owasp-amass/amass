@@ -964,7 +964,8 @@
           "guards": [
             "A default or signal-free identifier value is skipped (internal/semantics/fingerprint_defaults.json).",
             "An identifier embedded on more distinct apex domains than the hub limit for its fingerprint type is treated as a shared marketing or agency account, not common ownership, and is skipped.",
-            "Only identifiers on the organization's own services are used as anchors."
+            "Only identifiers on the organization's own services are used as anchors.",
+            "An identifier that a party serving the organization's host (its name servers, or the target of its CNAME) also carries on its own site is that provider's tag, which it puts on every site it builds or hosts, and ties none of the sites that carry it."
           ],
           "counter_indications": [
             "A marketing agency can embed one analytics property across several unrelated clients.",

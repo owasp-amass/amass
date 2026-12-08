@@ -7,6 +7,7 @@ package lens
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
 )
@@ -32,10 +33,11 @@ func newUnvettedJudge(ctx context.Context, g graph.Graph, unvetted, own []string
 }
 
 // host is the host name an evidence asset stands for: a URL's host, an
-// FQDN's name, a domain registration's domain; empty for any other asset.
+// FQDN's name, a domain registration's domain, the name a service listens
+// on (FQDN --port--> Service); empty for any other asset.
 func (j *unvettedJudge) host(id, typ string) string {
 	switch typ {
-	case "URL", "FQDN", "DomainRecord":
+	case "URL", "FQDN", "DomainRecord", "Service":
 	default:
 		return ""
 	}
@@ -43,7 +45,16 @@ func (j *unvettedJudge) host(id, typ string) string {
 		return h
 	}
 	var h string
-	if a, err := j.g.GetAsset(j.ctx, id); err == nil {
+	if typ == "Service" {
+		if ports, err := j.g.Edges(j.ctx, id, "in", "port", time.Time{}); err == nil {
+			for _, pe := range ports {
+				if a, err := j.g.GetAsset(j.ctx, pe.FromID); err == nil && a.Type == "FQDN" {
+					h = graph.FQDNName(a)
+					break
+				}
+			}
+		}
+	} else if a, err := j.g.GetAsset(j.ctx, id); err == nil {
 		switch a.Type {
 		case "URL":
 			h = graph.ContentString(a, "host")

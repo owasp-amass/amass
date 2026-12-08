@@ -39,7 +39,8 @@ const (
 )
 
 const (
-	rrTypeMX = 15
+	rrTypeMX    = 15
+	rrTypeCNAME = 5
 )
 
 // relationRRType returns the DNS record type a stored relation carries, or 0.

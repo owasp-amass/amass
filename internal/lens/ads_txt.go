@@ -148,7 +148,7 @@ func adsAccounts(ctx context.Context, g graph.Graph, file graph.Asset, ownDomain
 			FromType: "URL", ToID: ident.ID, ToType: "Identifier", To: fingerprint.AdsSeller + ":" + value}
 		fingerprintSiblings(ctx, g, file.ID, ident.ID, SigSharedAdsSeller,
 			"same DIRECT ad seller account "+value, ownW, signalHub(ctx, g, relatedHub(SigSharedAdsSeller),
-				fingerprintSource(fingerprint.AdsSeller), "fingerprint "+fingerprint.AdsSeller, skips), add)
+				fingerprintSource(fingerprint.AdsSeller), "fingerprint "+fingerprint.AdsSeller, skips), nil, add)
 
 		system, _, _ := strings.Cut(value, ":")
 		host := webHost(sellerDomain)

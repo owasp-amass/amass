@@ -46,15 +46,17 @@ func (a *AdmissionModel) Name() string {
 // Decide implements et.AdmissionDecider. It takes a request with evidence
 // for an organization that the evidence rule does not settle: none of it
 // strong, or all of it one party's word (OneSided), which waits for review
-// however strong and takes the model's answer along as advice. Anything
-// else is left to the evidence rule.
+// however strong and takes the model's answer along as advice. It also
+// takes a request the rule would admit that asks to be checked (Check):
+// the model's admission admits it, and anything else leaves it for a
+// person. Anything else is left to the evidence rule.
 func (a *AdmissionModel) Decide(_ context.Context, _ et.Session, req *et.AdmissionRequest) (et.AdmissionVerdict,
 	bool, error) {
 	if a == nil || a.Model == nil || req == nil || req.For == nil || len(req.Evidence) == 0 || !a.Breaker.Allow() {
 		return et.AdmissionVerdict{}, false, nil
 	}
 	for _, ev := range req.Evidence {
-		if ev.Strength == et.StrengthStrong && !req.OneSided {
+		if ev.Strength == et.StrengthStrong && !req.OneSided && !req.Check {
 			return et.AdmissionVerdict{}, false, nil
 		}
 	}

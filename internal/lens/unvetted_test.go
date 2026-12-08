@@ -48,6 +48,22 @@ func TestUnvettedSignals(t *testing.T) {
 		t.Errorf("a vendor tag found only through an unvetted domain admitted it: %+v", v)
 	}
 
+	// a service's tag reaches its host through the port edge
+	fg.Assets["svc"] = graph.Asset{ID: "svc", Type: "Service", Key: "svc"}
+	fg.Assets["athletics-host"] = graph.Asset{ID: "athletics-host", Type: "FQDN", Key: "acmeathletics.example",
+		Content: map[string]any{"name": "acmeathletics.example"}}
+	fg.Links = append(fg.Links, graph.Relation{ID: "p1", FromID: "athletics-host", ToID: "svc", Label: "port",
+		Type: "PortRelation"})
+	judge = newUnvettedJudge(context.Background(), fg, []string{"acmeathletics.example"},
+		[]string{"acme.example", "acmeathletics.example"})
+	svcChains := signalChains{}
+	svcChains.add("vendor.example", SigSharedAnalyticsID, []graph.WitnessEdge{
+		{FromID: "svc", FromType: "Service", ToID: "tag", ToType: "Identifier", Label: "fingerprint"},
+		{FromID: "vendor", FromType: "URL", ToID: "tag", ToType: "Identifier", Label: "fingerprint"}})
+	if got := svcChains.unvetted(judge, "vendor.example", []string{SigSharedAnalyticsID}, LookupHorizontalSignal); len(got) != 1 {
+		t.Errorf("a tag on an unvetted domain's service: unvetted = %v", got)
+	}
+
 	// the same tag on a domain the caller named keeps the signal strong
 	chains.add("vendor.example", SigSharedAnalyticsID, chain("home"))
 	if got := chains.unvetted(judge, "vendor.example", []string{SigSharedAnalyticsID}, LookupHorizontalSignal); got != nil {

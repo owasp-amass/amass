@@ -132,6 +132,20 @@ func (h *horizPlugin) scoreRelatedDomains(sess et.Session, orgEnt *dbt.Entity, e
 			notAdded(d, declinedInReview)
 			continue
 		}
+		_, personApproved := approved[id]
+		if _, admittedBefore := earlier[id]; !personApproved && !admittedBefore {
+			// the rule would admit it: a model, when the session has one,
+			// confirms it first
+			switch added, why := h.admitChecked(ctx, sess, j, orgEnt, report.Org, d, ev); {
+			case added:
+				c.added++
+			case why == "":
+				c.inScope++
+			case why != forPerson:
+				notAdded(d, why)
+			}
+			continue
+		}
 		added, why := h.admitCandidate(ctx, sess, d.Domain, d.Confidence, domainEvidence(d)...)
 		if !added {
 			if why == "" {
@@ -361,6 +375,61 @@ func (h *horizPlugin) recordExpansion(j *review.Journal, orgID, org string, d le
 		Confidence: d.Confidence, Signals: d.Signals, SignalIDs: d.SignalIDs, Witness: d.Witness,
 		Status: status, Reviewer: reviewer, DecidedConfidence: decided, Advice: advice,
 	})
+}
+
+// forPerson is why admitChecked did not add a candidate it left for a
+// person: the model was asked, or is being asked.
+const forPerson = "left for a person"
+
+// admitChecked asks the scope to admit a candidate the admission rule would
+// admit on its own, flagged to be checked (et.AdmissionRequest.Check): when
+// the session has a model decider, the model is asked first, and its
+// admission admits the candidate while any other answer leaves it pending
+// for a person, with the answer as advice. Without a model the rule admits
+// it as before. It reports whether the candidate was admitted now, and why
+// not: empty when it stands in scope already, forPerson when it waits for a
+// person or for the model's answer.
+func (h *horizPlugin) admitChecked(ctx context.Context, sess et.Session, j *review.Journal, orgEnt *dbt.Entity,
+	org string, d lens.HorizontalDomain, ev *evaluation) (bool, string) {
+	ent, why := h.candidateEntity(ctx, sess, d.Domain)
+	if ent == nil {
+		return false, why
+	}
+	if standsInScope(sess, ent) {
+		return false, ""
+	}
+
+	req := &et.AdmissionRequest{Entity: ent, For: orgEnt, Via: h.name, Confidence: d.Confidence,
+		Evidence: domainEvidence(d), Source: h.source, Check: true,
+		OnDecided: func(dec *et.AdmissionDecision) {
+			byModel := strings.HasPrefix(dec.DecidedBy, "model ")
+			switch {
+			case dec.Outcome == et.Admitted:
+				reviewer, conf := review.AutomaticReviewer, 0
+				if byModel {
+					reviewer, conf = review.DeciderReviewer(dec.DecidedBy), dec.Confidence
+				}
+				sess.Log().Info("horizontal correlation widened scope", "domain", d.Domain, "org", org,
+					"confidence", d.Confidence, "signals", strings.Join(d.SignalIDs, ","),
+					"decided_by", dec.DecidedBy, slog.Group("plugin", "name", h.name))
+				h.recordExpansion(j, orgEnt.ID, org, d, review.ProposalApplied, reviewer, conf, nil)
+			case byModel:
+				// the model did not confirm what the rule would admit: a
+				// person decides, with its answer as advice
+				h.recordExpansion(j, orgEnt.ID, org, d, review.ProposalPending, "", 0, scopeAdvice(dec))
+				h.forReview(sess, ev, j, orgEnt, org, d)
+			}
+		}}
+	dec, err := sess.Scope().Admit(req)
+	switch {
+	case err != nil:
+		return false, err.Error()
+	case dec.Outcome == et.Admitted:
+		return true, ""
+	case dec.Outcome == et.Pending || strings.HasPrefix(dec.DecidedBy, "model "):
+		return false, forPerson
+	}
+	return false, strings.TrimSuffix(dec.DecidedBy+": "+dec.Rationale, ": ")
 }
 
 // scopeAdvice is a model's own answer on an admission it did not make, or

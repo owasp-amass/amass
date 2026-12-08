@@ -113,6 +113,11 @@ type AdmissionRequest struct {
 	// decider's admission of such a request is kept as its conclusion,
 	// advice for a reviewer, and the asset is not admitted on it.
 	OneSided bool
+	// Check marks a request the evidence rule would admit on its own: a
+	// model decider, when the session has one, is asked first, and admits
+	// the asset or leaves it for a person with its answer as advice. Without
+	// a model, or once the session stopped asking it, the rule decides.
+	Check bool
 	// OnDecided, when set, is called with the decision once it is made, so
 	// the requester can record it with its own details or act on it.
 	OnDecided func(*AdmissionDecision)

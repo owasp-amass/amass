@@ -149,6 +149,6 @@ func declaredApps(ctx context.Context, g graph.Graph, file graph.Asset, ownDomai
 		ownW := graph.WitnessEdge{EdgeID: fe.ID, Label: "fingerprint", RelationType: fe.Type, FromID: file.ID,
 			FromType: "URL", ToID: ident.ID, ToType: "Identifier", To: idType + ":" + value}
 		fingerprintSiblings(ctx, g, file.ID, ident.ID, signalID, label+" "+value, ownW,
-			signalHub(ctx, g, relatedHub(signalID), fingerprintSource(idType), "fingerprint "+idType, skips), add)
+			signalHub(ctx, g, relatedHub(signalID), fingerprintSource(idType), "fingerprint "+idType, skips), nil, add)
 	}
 }

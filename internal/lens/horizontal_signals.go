@@ -346,7 +346,9 @@ func HorizontalSignalsMarkdown() string {
 		"`mutual`, is enough alone. Any other strong signal needs a second party: one more signal, strong or " +
 		"supporting, asserted by someone else. One party's word, however many signals carry it, waits for " +
 		"review, and a model's opinion of it is kept as advice. A strong signal that rests on what an assistant " +
-		"contributed counts as supporting.\n")
+		"contributed counts as supporting. When a model decides admissions, it is asked about a candidate the " +
+		"rule would add, too: its admission adds the candidate, and any other answer leaves it for a person, " +
+		"with the answer as advice.\n")
 	b.WriteString("- A **negative** signal counts against a candidate: it lowers the confidence by its weight, and a " +
 		"candidate that has one is never added by a rule or a model. It waits for a person.\n")
 	b.WriteString("- Signals that read the same record share an **observation**, named with each of them below, " +

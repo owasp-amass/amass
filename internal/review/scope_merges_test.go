@@ -152,3 +152,59 @@ func TestUnvettedDomains(t *testing.T) {
 		t.Error("a missing journal gave unvetted domains")
 	}
 }
+
+// One admission counts for every record of an institution a pending merge
+// joins: the asset a model turned down for one record, or that waits for
+// review for another, reads as admitted; a person's own decision on a
+// record stands.
+func TestAdmissionCountsForTheInstitution(t *testing.T) {
+	j := &Journal{Path: filepath.Join(t.TempDir(), "review.jsonl")}
+	for _, p := range []DuplicateProposal{
+		{ID: "dup-a", Survivor: "acme university", SurvivorID: "1", Duplicate: "acme college", DuplicateID: "2",
+			Decision: "review", CreatedAt: time.Now()},
+		{ID: "dup-b", Survivor: "acme university", SurvivorID: "1", Duplicate: "acme univ", DuplicateID: "3",
+			Decision: "review", CreatedAt: time.Now()},
+	} {
+		if _, err := j.SubmitDuplicates([]DuplicateProposal{p}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, e := range []ScopeExpansion{
+		{OrgID: "2", Org: "acme college", Asset: "acmeathletics.example", Status: ProposalApplied,
+			Reviewer: "amass-ai (model m)", DecidedConfidence: 90},
+		{OrgID: "1", Org: "acme university", Asset: "acmeathletics.example", Status: ProposalRejected,
+			Reviewer: "amass-ai (model m)"},
+		{OrgID: "3", Org: "acme univ", Asset: "acmeathletics.example", Status: ProposalPending},
+		{OrgID: "1", Org: "acme university", Asset: "acmestore.example", Status: ProposalApplied, Reviewer: "jeff"},
+		{OrgID: "2", Org: "acme college", Asset: "acmestore.example", Status: ProposalRejected, Reviewer: "jeff"},
+		{OrgID: "9", Org: "widgets", Asset: "acmeathletics.example", Status: ProposalPending},
+	} {
+		if err := j.RecordScopeExpansion(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	all, err := j.ScopeExpansions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, e := range all {
+		got[e.OrgID+" "+e.Asset] = e.Status
+	}
+	for k, want := range map[string]string{
+		"1 acmeathletics.example": ProposalApplied,
+		"2 acmeathletics.example": ProposalApplied,
+		"3 acmeathletics.example": ProposalApplied,
+		"1 acmestore.example":     ProposalApplied,
+		"2 acmestore.example":     ProposalRejected,
+		"9 acmeathletics.example": ProposalPending,
+	} {
+		if got[k] != want {
+			t.Errorf("%s: %s, want %s", k, got[k], want)
+		}
+	}
+	if admitted := j.AdmittedDomains()([]string{"3"}); !slices.Contains(admitted, "acmeathletics.example") {
+		t.Errorf("record 3 admits %v", admitted)
+	}
+}

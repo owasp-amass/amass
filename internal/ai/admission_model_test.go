@@ -47,6 +47,13 @@ func TestAdmissionModelTakesOnlyOpenCases(t *testing.T) {
 	if v, ok, err := a.Decide(context.Background(), nil, own); err != nil || !ok || v.Outcome != et.Pending {
 		t.Errorf("one party's strong evidence: %+v, %v, %v", v, ok, err)
 	}
+	// strong evidence the rule would admit is checked by the model when
+	// the request asks
+	checked := admissionRequest(et.StrengthStrong)
+	checked.Check = true
+	if v, ok, err := a.Decide(context.Background(), nil, checked); err != nil || !ok || v.Outcome != et.Pending {
+		t.Errorf("a checked request: %+v, %v, %v", v, ok, err)
+	}
 }
 
 func TestAdmissionModelDecides(t *testing.T) {

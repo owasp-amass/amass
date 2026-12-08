@@ -6,6 +6,7 @@ package lens
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/internal/fingerprint"
@@ -50,6 +51,7 @@ func sharedFingerprintPivot(ctx context.Context, g graph.Graph, w *lensWalker, o
 	seenSvc := map[string]bool{}
 	for _, id := range order {
 		host := owned[id]
+		providers := providerApexes(ctx, g, host)
 		steps, err := w.steps(host)
 		if err != nil {
 			continue
@@ -83,7 +85,7 @@ func sharedFingerprintPivot(ctx context.Context, g graph.Graph, w *lensWalker, o
 					FromID: svc.ID, FromType: "Service", ToID: ident.ID, ToType: "Identifier", To: idType + ":" + value}
 				fingerprintSiblings(ctx, g, svc.ID, ident.ID, signalID, label, ownW,
 					signalHub(ctx, g, relatedHub(signalID), fingerprintSource(idType), "fingerprint "+idType, skips),
-					add)
+					providers, add)
 			}
 		}
 	}
@@ -94,8 +96,14 @@ func sharedFingerprintPivot(ctx context.Context, g graph.Graph, w *lensWalker, o
 // domain of each one's FQDN host, unless the Identifier is over the
 // shared-value cap. ownW is the witness for the organization's own carrier
 // (ownID) that holds the same Identifier.
+//
+// providers are the registered domains of the parties that serve the own
+// carrier's host (providerApexes): when one of them carries the Identifier
+// too, on its own site, it is the provider's tag, which it puts on every site
+// it builds or hosts (a sports-site vendor's tag manager container), and it
+// says nothing about who owns any of them.
 func fingerprintSiblings(ctx context.Context, g graph.Graph, ownID, identID, signalID, label string,
-	ownW graph.WitnessEdge, hub hubCheck, add func(string, string, string, ...graph.WitnessEdge)) {
+	ownW graph.WitnessEdge, hub hubCheck, providers map[string]bool, add func(string, string, string, ...graph.WitnessEdge)) {
 	carriers, err := g.Edges(ctx, identID, "in", "fingerprint", time.Time{})
 	if err != nil {
 		return
@@ -126,6 +134,12 @@ func fingerprintSiblings(ctx context.Context, g graph.Graph, ownID, identID, sig
 		// a shared default or CDN value, not ownership evidence
 		hub.record(assetName(ctx, g, identID), len(apexSet), false)
 		return
+	}
+	for apex := range apexSet {
+		if providers[apex] {
+			// the provider's own tag on the sites it serves
+			return
+		}
 	}
 	for _, sb := range sibs {
 		add(sb.apex, signalID, label, ownW, sb.fpW, sb.hostW)
@@ -219,4 +233,63 @@ func apexHosts(ctx context.Context, g graph.Graph, apexID string) []string {
 		}
 	}
 	return hosts
+}
+
+// providerApexes returns the registered domains of the parties that serve a
+// host of the organization: the name servers of the host and of its
+// registered domain (DNS NS records, and the registration's name servers),
+// and the targets of the host's CNAME records. The host's own registered
+// domain is not one.
+func providerApexes(ctx context.Context, g graph.Graph, host graph.Asset) map[string]bool {
+	if host.Type != "FQDN" {
+		return nil
+	}
+	name := graph.FQDNName(host)
+	own := graph.RegisteredDomain(name)
+	out := map[string]bool{}
+	add := func(id string) {
+		if a, err := g.GetAsset(ctx, id); err == nil && a.Type == "FQDN" {
+			if apex := graph.RegisteredDomain(graph.FQDNName(a)); apex != "" && apex != own {
+				out[apex] = true
+			}
+		}
+	}
+	records := func(id string, types ...int) {
+		edges, err := g.Edges(ctx, id, "out", "dns_record", time.Time{})
+		if err != nil {
+			return
+		}
+		for _, e := range edges {
+			if slices.Contains(types, relationRRType(e)) {
+				add(e.ToID)
+			}
+		}
+	}
+	records(host.ID, RRTypeNS, rrTypeCNAME)
+
+	apexID := host.ID
+	if own != "" && own != name {
+		apexID = ""
+		if r, ok := g.(graph.AssetResolver); ok {
+			if res, err := r.ResolveAsset(ctx, graph.AssetSelector{Type: "FQDN", Field: "name", Value: own}, 2); err == nil &&
+				len(res.Candidates) > 0 {
+				apexID = res.Candidates[0].Asset.ID
+			}
+		}
+		if apexID != "" {
+			records(apexID, RRTypeNS)
+		}
+	}
+	if apexID != "" {
+		if regs, err := g.Edges(ctx, apexID, "out", "registration", time.Time{}); err == nil {
+			for _, re := range regs {
+				if nss, err := g.Edges(ctx, re.ToID, "out", "name_server", time.Time{}); err == nil {
+					for _, ns := range nss {
+						add(ns.ToID)
+					}
+				}
+			}
+		}
+	}
+	return out
 }
