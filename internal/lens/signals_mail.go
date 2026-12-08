@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v5/internal/registrant"
 )
 
 // fingerprintSignals finds the assets that share a stored fingerprint (a
@@ -57,7 +58,7 @@ func (g *gapSearch) emailDomainSignals(rec graph.Asset) error {
 		}
 		domains, _ := g.w.contactEmailDomains(s.other)
 		for _, dom := range domains {
-			if dom != "" && !free[dom] {
+			if dom != "" && !free[dom] && !privateMailDomain(dom) {
 				owners[dom] = s.other
 			}
 		}
@@ -333,4 +334,12 @@ func (g *gapSearch) addSecurityTxtCandidates(apex graph.Asset, contacts []graph.
 		witness := append(g.pathTo(apex.ID), matched(apex, host, "security_txt_reference", detail))
 		g.add(host, def.ID, "FQDN security.txt FQDN", witness)
 	}
+}
+
+// privateMailDomain reports whether a registrant's mail domain is a privacy
+// service's (registrant privacy_services.json): the mailbox a registrar puts
+// in place of the registrant's own address, shared by every registration
+// it hides, so two registrations at it share a registrar, not an owner.
+func privateMailDomain(dom string) bool {
+	return registrant.IsPrivacyProxyName(dom)
 }

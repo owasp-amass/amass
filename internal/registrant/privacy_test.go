@@ -21,6 +21,10 @@ func TestDetectRegistrantPlaceholder(t *testing.T) {
 		{"perfect privacy", true},
 		{"contact privacy", true},
 		{"Private by Design, LLC", true},
+		// a registrar's privacy mailbox domain, which stands in for the
+		// registrant's own address
+		{"MaskedDetails", true},
+		{"abc123@maskeddetails.example", true},
 		// the pair rule: two of the words such services are named with
 		{"Example Privacy Protect, LLC (ExamplePrivacyProtect)", true},
 		{"example privacy protect", true},
