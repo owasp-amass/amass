@@ -54,3 +54,19 @@ func LoadOrganizationAliases(r io.Reader) ([]OrganizationAlias, error) {
 
 	return doc.Aliases, nil
 }
+
+// OrganizationAliasSource is a graph that holds curated aliases of
+// organizations (OrganizationAlias): documented trade or historic names,
+// each pointing at an organization's unique_id.
+type OrganizationAliasSource interface {
+	OrganizationAliases(org Asset) []string
+}
+
+// AliasesOf returns the curated aliases of org that g holds, or none when g
+// holds no alias list.
+func AliasesOf(g Graph, org Asset) []string {
+	if s, ok := g.(OrganizationAliasSource); ok {
+		return s.OrganizationAliases(org)
+	}
+	return nil
+}

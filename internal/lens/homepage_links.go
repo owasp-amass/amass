@@ -371,3 +371,111 @@ func namesPublisher(notices, orgNames, names []string) string {
 	}
 	return ""
 }
+
+// homepageLeadMax is the most domains the organization's homepages link to,
+// not named after it, that are read for corroboration in one search, and
+// the most of them handed to the caller to examine (RelatedDomainsReport.Leads).
+const homepageLeadMax = 20
+
+// unnamedHomepageLinks returns the other registered domains the homepages of
+// the organization's own domains link to, crawled or archived, that are not
+// named after the own domain (homepageLinkPivot counts those): a former or
+// differently named site of the organization, such as an athletics site
+// under the institution's old initials, among the sponsors, partners and
+// vendors a homepage also links. Shared platforms, registries and hosting
+// domains are left out. Each comes with the edges that witness the link.
+func unnamedHomepageLinks(ctx context.Context, g graph.Graph, ownApexes, ownDomains []string) ([]string,
+	map[string][]graph.WitnessEdge) {
+	resolver, ok := g.(graph.AssetResolver)
+	if !ok {
+		return nil, nil
+	}
+	witness := map[string][]graph.WitnessEdge{}
+	var order []string
+	for _, apexID := range ownApexes {
+		apex, err := g.GetAsset(ctx, apexID)
+		if err != nil {
+			continue
+		}
+		name := graph.FQDNName(apex)
+		label := domainLabel(name)
+		for _, home := range homepageURLs(name) {
+			res, err := resolver.ResolveAsset(ctx, graph.AssetSelector{Type: "URL", Field: "url", Value: home}, 2)
+			if err != nil || len(res.Candidates) == 0 {
+				continue
+			}
+			files, err := g.Edges(ctx, res.Candidates[0].Asset.ID, "out", "file", time.Time{})
+			if err != nil {
+				continue
+			}
+			for _, fe := range files {
+				links, err := g.Edges(ctx, fe.ToID, "out", "contains", time.Time{})
+				if err != nil {
+					continue
+				}
+				for _, le := range links {
+					target, err := g.GetAsset(ctx, le.ToID)
+					if err != nil || target.Type != "URL" {
+						continue
+					}
+					host := strings.ToLower(graph.ContentString(target, "host"))
+					cand := graph.RegisteredDomain(host)
+					if cand == "" || withinAny(host, ownDomains) || !publisherHost(host) ||
+						(utf8.RuneCountInString(label) >= homepageLabelMin && strings.Contains(domainLabel(cand), label)) {
+						continue
+					}
+					if _, ok := witness[cand]; !ok {
+						order = append(order, cand)
+						witness[cand] = []graph.WitnessEdge{witnessOf(fe, "URL", "File"), witnessOf(le, "File", "URL")}
+					}
+				}
+			}
+		}
+	}
+	return order, witness
+}
+
+// homepageLeads weighs the domains the organization's homepages link to that
+// are not named after it. One the other signals found already gets the
+// link as a signal of its own. Another becomes a candidate only when its own
+// homepage answers the link, linking back to the organization's site
+// (linksBack) or naming the organization as its publisher
+// (homepageNotices): an unnamed link alone is any sponsor's or vendor's.
+// The rest, up to homepageLeadMax, are returned as leads for the caller to
+// examine, which reads their archived homepages for a later search.
+func homepageLeads(ctx context.Context, g graph.Graph, found map[string]bool, ownApexes, ownDomains,
+	names []string, add func(string, string, string, ...graph.WitnessEdge)) []string {
+	linked, witness := unnamedHomepageLinks(ctx, g, ownApexes, ownDomains)
+	const label = "linked from the organization's homepage"
+
+	var leads []string
+	weighed := 0
+	for _, d := range linked {
+		if found[d] {
+			add(d, SigHomepageLink, label, witness[d]...)
+			continue
+		}
+		if weighed >= 2*homepageLeadMax {
+			continue
+		}
+		weighed++
+
+		var answers []func()
+		answer := func(apex, signalID, signal string, w ...graph.WitnessEdge) {
+			answers = append(answers, func() { add(apex, signalID, signal, w...) })
+		}
+		linksBack(ctx, g, []string{d}, ownDomains, answer)
+		homepageNotices(ctx, g, []string{d}, names, ownDomains, answer)
+		if len(answers) == 0 {
+			if len(leads) < homepageLeadMax {
+				leads = append(leads, d)
+			}
+			continue
+		}
+		add(d, SigHomepageLink, label, witness[d]...)
+		for _, a := range answers {
+			a()
+		}
+	}
+	return leads
+}

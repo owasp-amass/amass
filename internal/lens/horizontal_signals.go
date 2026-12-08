@@ -67,6 +67,10 @@ const (
 	// archived, names the organization in a copyright notice or schema.org
 	// Organization markup.
 	SigHomepageNamesOrg = "page-names-organization"
+	// SigHomepageLink is another apex the homepage of one of the
+	// organization's domains links to that is not named after it; it counts
+	// only beside what the other domain's own homepage answers.
+	SigHomepageLink = "homepage-link"
 	// SigSharedAdsSeller is another apex whose ads.txt lists one of the
 	// organization's DIRECT ad seller accounts; SigAdsSellerDomain the domain
 	// an ad system's sellers.json gives for such an account.
@@ -159,6 +163,7 @@ const (
 	matchHorSiteLink      = "site_link_named"
 	matchHorLinksBack     = "links_to_organization"
 	matchHorHomepageNames = "homepage_names_organization"
+	matchHorHomepageAny   = "homepage_link"
 	matchHorAdsSeller     = "shared_ads_seller"
 	matchHorAdsSellerDom  = "ads_seller_domain"
 	matchHorAdsOwnerDom   = "ads_owner_domain"
@@ -187,7 +192,7 @@ var horizontalMatchers = map[string]bool{matchHorRegistrantOrg: true, matchHorCe
 	matchHorNSOwn: true, matchHorMXOwn: true, matchHorSPFExclusive: true, matchHorPackageOrg: true,
 	matchHorPackageSite: true, matchHorAdsSeller: true, matchHorAdsSellerDom: true,
 	matchHorAdsOwnerDom: true, matchHorAdsOwnedBy: true, matchHorTenant: true,
-	matchHorSigningCert: true, matchHorCodeHostSite: true, matchHorProfileSite: true, matchHorHomepageLink: true, matchHorSiteLink: true, matchHorLinksBack: true, matchHorHomepageNames: true, matchHorSharedApp: true,
+	matchHorSigningCert: true, matchHorCodeHostSite: true, matchHorProfileSite: true, matchHorHomepageLink: true, matchHorSiteLink: true, matchHorLinksBack: true, matchHorHomepageNames: true, matchHorHomepageAny: true, matchHorSharedApp: true,
 	matchHorAppPublisher: true, matchHorVendorApp: true, matchHorSharedSignIn: true,
 	matchHorReverseDNS: true, matchHorHostInNetwork: true, matchHorSOAPrimary: true,
 	matchHorResolvesInto: true, matchHorLookalike: true, matchHorZoneAnswered: true, matchHorDMARCAccepted: true,

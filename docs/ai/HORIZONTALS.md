@@ -58,6 +58,7 @@ Horizontal correlation associates more registered (apex) domains with a target o
 | [Primary server of the organization's zone](#soa-primary-server) | supporting | dns | 0.45 | subject |
 | [Linked from the organization's verified platform profile](#profile-website) | supporting | declaration | 0.40 | subject |
 | [Linked from the organization's homepage and named after it](#homepage-link-named) | supporting | declaration | 0.50 | subject |
+| [Linked from the organization's homepage, and its homepage answers](#homepage-link) | supporting | declaration | 0.40 | subject |
 | [Linked from many of the organization's pages and named after it](#site-link-named) | supporting | declaration | 0.50 | subject |
 | [Its homepage links to the organization's site](#links-to-organization) | supporting | declaration | 0.45 | candidate |
 | [Named by the organization's code-host organization](#code-host-website) | supporting | declaration | 0.50 | subject |
@@ -1162,7 +1163,7 @@ The same evidence is also ownership evidence: see [Web page names the organizati
 
 **Asserted by:** `subject`. The organization's homepage links to the site.
 
-**Observation:** `own-site-link`, the record [Linked from many of the organization's pages and named after it](#site-link-named) also reads. Of these, the strongest one found for a candidate counts.
+**Observation:** `own-site-link`, the record [Linked from the organization's homepage, and its homepage answers](#homepage-link), [Linked from many of the organization's pages and named after it](#site-link-named) also reads. Of these, the strongest one found for a candidate counts.
 
 **Goes stale:** when a record it rests on was not seen again within 180 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 
@@ -1178,6 +1179,35 @@ The same evidence is also ownership evidence: see [Web page names the organizati
 - A homepage can link a booster club, a foundation or a local business named after the town or the institution.
 - An archived homepage can be years old, from before a site changed hands.
 
+<a id="homepage-link"></a>
+## Linked from the organization's homepage, and its homepage answers
+
+`homepage-link`: supporting declaration signal, weight 0.40 (confidence 40).
+
+**Finds:** Another registered domain that the homepage of one of the organization's domains links to, as crawled or as a web archive captured it (URL --file--> File --contains--> URL), whose label does not carry the own domain's label: a former or differently named site, such as an athletics site under the institution's old initials. It makes a candidate only when the other domain's own homepage answers the link, linking back to the organization's site or naming it as its publisher; otherwise the domain is examined, its archived homepage read for a later search, and nothing is proposed.
+
+**Why it counts:** An organization's homepage links to the sites it runs, whatever they are named, but also to sponsors, partners and vendors, so the link alone says little. When the other site's own homepage links back or names the organization in its copyright notice, both sides point at each other.
+
+**Asserted by:** `subject`. The organization's homepage links to the site.
+
+**Observation:** `own-site-link`, the record [Linked from the organization's homepage and named after it](#homepage-link-named), [Linked from many of the organization's pages and named after it](#site-link-named) also reads. Of these, the strongest one found for a candidate counts.
+
+**Goes stale:** when a record it rests on was not seen again within 180 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
+**Guards:**
+
+- Only links on the homepage of one of the organization's own domains count.
+- A domain named after the own domain is counted by homepage-link-named instead.
+- Shared platforms, social networks, registries, code hosts and cloud providers' hosting domains are never counted.
+- A domain no other signal found counts only beside links-to-organization or page-names-organization from its own homepage.
+- At most 20 such domains are examined from one search.
+- Never expands scope on its own.
+
+**Can still mislead when:**
+
+- A sponsor, partner or vendor can link back to the organization from its own homepage.
+- An archived homepage can be years old, from before a site changed hands.
+
 <a id="site-link-named"></a>
 ## Linked from many of the organization's pages and named after it
 
@@ -1189,7 +1219,7 @@ The same evidence is also ownership evidence: see [Web page names the organizati
 
 **Asserted by:** `subject`. The organization's own pages link to the site.
 
-**Observation:** `own-site-link`, the record [Linked from the organization's homepage and named after it](#homepage-link-named) also reads. Of these, the strongest one found for a candidate counts.
+**Observation:** `own-site-link`, the record [Linked from the organization's homepage and named after it](#homepage-link-named), [Linked from the organization's homepage, and its homepage answers](#homepage-link) also reads. Of these, the strongest one found for a candidate counts.
 
 **Goes stale:** when a record it rests on was not seen again within 180 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 

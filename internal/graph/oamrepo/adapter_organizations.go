@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -312,6 +313,26 @@ func (a Adapter) queryByNameClaim(ctx context.Context, name string, limit int,
 		}
 	}
 	return nil
+}
+
+// OrganizationAliases returns the curated aliases (Aliases) that point at
+// org's unique_id, each once.
+func (a Adapter) OrganizationAliases(org graph.Asset) []string {
+	uid := graph.ContentString(org, "unique_id")
+	if uid == "" {
+		uid = org.Key
+	}
+	var out []string
+	for _, alias := range a.Aliases {
+		name := strings.TrimSpace(alias.Alias)
+		if alias.UniqueID != uid || name == "" {
+			continue
+		}
+		if !slices.ContainsFunc(out, func(n string) bool { return strings.EqualFold(n, name) }) {
+			out = append(out, name)
+		}
+	}
+	return out
 }
 
 func queryByAlias(alias graph.OrganizationAlias,

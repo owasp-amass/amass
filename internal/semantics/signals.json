@@ -2362,6 +2362,36 @@
       }
     },
     {
+      "id": "homepage-link",
+      "title": "Linked from the organization's homepage, and its homepage answers",
+      "uses": {
+        "related-domain": {
+          "kind": "declaration",
+          "strength": "supporting",
+          "weight": 0.4,
+          "matcher": "homepage_link",
+          "finds": "Another registered domain that the homepage of one of the organization's domains links to, as crawled or as a web archive captured it (URL --file--> File --contains--> URL), whose label does not carry the own domain's label: a former or differently named site, such as an athletics site under the institution's old initials. It makes a candidate only when the other domain's own homepage answers the link, linking back to the organization's site or naming it as its publisher; otherwise the domain is examined, its archived homepage read for a later search, and nothing is proposed.",
+          "rationale": "An organization's homepage links to the sites it runs, whatever they are named, but also to sponsors, partners and vendors, so the link alone says little. When the other site's own homepage links back or names the organization in its copyright notice, both sides point at each other.",
+          "asserted_by": "subject",
+          "asserted_reason": "The organization's homepage links to the site.",
+          "stale_after_days": 180,
+          "observation": "own-site-link",
+          "guards": [
+            "Only links on the homepage of one of the organization's own domains count.",
+            "A domain named after the own domain is counted by homepage-link-named instead.",
+            "Shared platforms, social networks, registries, code hosts and cloud providers' hosting domains are never counted.",
+            "A domain no other signal found counts only beside links-to-organization or page-names-organization from its own homepage.",
+            "At most 20 such domains are examined from one search.",
+            "Never expands scope on its own."
+          ],
+          "counter_indications": [
+            "A sponsor, partner or vendor can link back to the organization from its own homepage.",
+            "An archived homepage can be years old, from before a site changed hands."
+          ]
+        }
+      }
+    },
+    {
       "id": "site-link-named",
       "title": "Linked from many of the organization's pages and named after it",
       "uses": {

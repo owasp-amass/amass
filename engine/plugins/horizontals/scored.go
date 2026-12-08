@@ -100,6 +100,12 @@ func (h *horizPlugin) scoreRelatedDomains(sess et.Session, orgEnt *dbt.Entity, e
 
 	expand, needsReview := lens.HorizontalExpansion(report)
 	c := countsOf(len(expand), len(needsReview))
+	// the domains the organization's homepages link to without its name are
+	// examined like a candidate left for review, so their archived
+	// homepages are read and a later pass can tell whether they answer
+	for _, d := range report.Leads {
+		h.examine(sess, orgEnt, report.Org, d)
+	}
 	notAdded := func(d lens.HorizontalDomain, reason string) {
 		h.say(sess, ev, d.Domain, "horizontal correlation did not add a candidate", reason,
 			"domain", d.Domain, "org", report.Org, "confidence", d.Confidence)

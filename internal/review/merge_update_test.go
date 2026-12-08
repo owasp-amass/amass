@@ -85,12 +85,29 @@ func TestPendingMergeTakesTheNewerSurvivor(t *testing.T) {
 		t.Errorf("pending proposal = %+v, want acme university kept", e.Proposal)
 	}
 
+	// the first choice found again on the same evidence does not turn it back
+	if _, err := j.SubmitDuplicates([]DuplicateProposal{old}); err != nil {
+		t.Fatal(err)
+	}
+	if state, _ = j.DuplicateState(); state["dup-acme"].Proposal.SurvivorID != "2" {
+		t.Error("the same evidence turned the merge back")
+	}
+	// new evidence for the first choice does
+	backed := old
+	backed.SignalIDs = []string{"shared_registry_identifier"}
+	if _, err := j.SubmitDuplicates([]DuplicateProposal{backed}); err != nil {
+		t.Fatal(err)
+	}
+	if state, _ = j.DuplicateState(); state["dup-acme"].Proposal.SurvivorID != "1" {
+		t.Error("new evidence did not turn the merge back")
+	}
+
 	weaker := old
 	weaker.Score = -1
 	if _, err := j.SubmitDuplicates([]DuplicateProposal{weaker}); err != nil {
 		t.Fatal(err)
 	}
-	if state, _ = j.DuplicateState(); state["dup-acme"].Proposal.SurvivorID != "2" {
+	if state, _ = j.DuplicateState(); state["dup-acme"].Proposal.SurvivorID != "1" {
 		t.Error("a weaker proposal turned the merge around again")
 	}
 }

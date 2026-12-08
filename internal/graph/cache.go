@@ -180,6 +180,9 @@ func (c *cachedGraph) ResolveOrganizations(ctx context.Context, q OrganizationQu
 	return c.inner.ResolveOrganizations(ctx, q, limit)
 }
 
+// OrganizationAliases passes on the inner graph's curated aliases.
+func (c *cachedGraph) OrganizationAliases(org Asset) []string { return AliasesOf(c.inner, org) }
+
 // ContributionsStrong passes on the inner graph's contribution policy.
 func (c *cachedGraph) ContributionsStrong() bool { return ContributionsStrong(c.inner) }
 

@@ -109,6 +109,12 @@ type RelatedDomainsReport struct {
 	// OwnFromWebsite reports that OwnDomains are the organization's
 	// official websites' domains, no registration naming it.
 	OwnFromWebsite bool `json:"own_from_website,omitempty"`
+	// Leads are domains the organization's homepages link to, not named
+	// after it, whose own homepages have not been read: neither a candidate
+	// nor evidence yet. The caller examines them (reads their registration
+	// and their archived homepages), so a later search can weigh whether
+	// they answer the link.
+	Leads []string `json:"leads,omitempty"`
 }
 
 // Without returns the report without the named domains, and without the
@@ -478,8 +484,16 @@ func findRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 		candidates = append(candidates, apex)
 	}
 	sort.Strings(candidates)
+	names := orgKnownNames(ctx, g, org)
 	linksBack(ctx, g, candidates, ownDomains, found)
-	homepageNotices(ctx, g, candidates, orgKnownNames(ctx, g, org), ownDomains, found)
+	homepageNotices(ctx, g, candidates, names, ownDomains, found)
+	// the domains its homepages link to that are not named after it: a
+	// candidate when its own homepage answers, else a lead to examine
+	isFound := make(map[string]bool, len(acc))
+	for apex := range acc {
+		isFound[apex] = true
+	}
+	report.Leads = homepageLeads(ctx, g, isFound, ownApexes, ownDomains, names, add)
 	// last: it corroborates the candidates the signals above found
 	corroborateResolving(resolving, acc, add)
 	// and what counts against one, once all that speaks for it is known

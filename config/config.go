@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/owasp-amass/amass/v5/internal/graph"
 	"gopkg.in/yaml.v3"
 )
 
@@ -83,6 +84,10 @@ type Config struct {
 
 	// The list of words to use when generating names
 	Wordlist []string `yaml:"-" json:"wordlist,omitempty"`
+
+	// OrganizationAliases are the curated organization aliases read from the
+	// file options.organization_aliases names (loadAliasSettings).
+	OrganizationAliases []graph.OrganizationAlias `yaml:"-" json:"organization_aliases,omitempty"`
 
 	// Will the enumeration including brute forcing techniques
 	BruteForcing bool `yaml:"-" json:"brute_force,omitempty"`
@@ -385,6 +390,7 @@ func (c *Config) LoadSettings(path string) error {
 		c.loadBackgroundSettings,
 		c.loadJobSettings,
 		c.loadHubSettings,
+		c.loadAliasSettings,
 		c.loadExamineSettings,
 		c.loadEvidenceAgeSettings,
 		c.loadSweepSettings,

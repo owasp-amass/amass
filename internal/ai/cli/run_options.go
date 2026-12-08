@@ -128,7 +128,8 @@ func newRunFlags(group string, errout io.Writer) (*flag.FlagSet, *runOptions) {
 		"Adjudicator kind for train and status: ownership, horizontal, name_kind or account_relevance (default: every kind)")
 	fs.StringVar(&o.candidatePath, "candidate", "", "JSON file with Candidate input for inference")
 	fs.StringVar(&o.aliasesPath, "organization-aliases", "",
-		"Optional JSON file with explicitly sourced organization alias mappings (read-only)")
+		"Optional JSON file with explicitly sourced organization alias mappings (read-only); "+
+			"in place of options.organization_aliases for this command")
 	fs.StringVar(&o.classifierPath, "classifier-model", "",
 		"Optional local linear model JSON (untrained weights should not be used for production decisions)")
 	fs.StringVar(&o.classifierEndpoint, "classifier-endpoint", "",

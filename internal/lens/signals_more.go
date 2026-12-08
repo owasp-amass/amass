@@ -359,7 +359,8 @@ func (g *gapSearch) knownNames() []string {
 }
 
 // orgKnownNames returns the names an organization is known by, each once:
-// the name it shows, its legal name, and the names it claims (Organization
+// the name it shows, its legal name, its curated aliases (graph.AliasesOf),
+// and the names it claims (Organization
 // --id--> Identifier of the org_name or legal_name type), such as a former
 // name or the one a merge kept beside the name it shows.
 func orgKnownNames(ctx context.Context, g graph.Graph, org graph.Asset) []string {
@@ -372,6 +373,10 @@ func orgKnownNames(ctx context.Context, g graph.Graph, org graph.Asset) []string
 	}
 	add(graph.AssetLabel(org))
 	add(graph.ContentString(org, "legal_name"))
+	// documented trade or historic names from a curated alias list
+	for _, alias := range graph.AliasesOf(g, org) {
+		add(alias)
+	}
 	if edges, err := g.Edges(ctx, org.ID, "out", "id", time.Time{}); err == nil {
 		for _, e := range edges {
 			id, err := g.GetAsset(ctx, e.ToID)

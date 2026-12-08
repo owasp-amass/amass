@@ -55,6 +55,7 @@ func New(repo repository.Repository, cfg *config.Config) Adapter {
 	a := Adapter{Repo: repo, Neo4jDatabase: Neo4jDatabaseName(cfg)}
 	if cfg != nil {
 		a.StrongContributions = cfg.AI.ContributionsStrong()
+		a.Aliases = cfg.OrganizationAliases
 		a.FixedHubs = !cfg.DerivesHubs()
 
 		apply, scale, days := cfg.EvidenceAging()

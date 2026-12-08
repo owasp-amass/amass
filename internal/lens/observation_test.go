@@ -53,7 +53,7 @@ func TestCatalogObservations(t *testing.T) {
 			"web-page":             {SigSharedAnalyticsID, SigSharedFavicon, SigSharedPageContent},
 			"app-association-file": {SigSharedApp, SigSharedAppPublisher, SigSharedVendorApp},
 			"ads-txt-file":         {SigAdsOwnedBy, SigSharedAdsSeller},
-			"own-site-link":        {SigHomepageLinkNamed, SigSiteLinkNamed},
+			"own-site-link":        {SigHomepageLinkNamed, SigSiteLinkNamed, SigHomepageLink},
 		}},
 	} {
 		if len(tc.got) != len(tc.want) {

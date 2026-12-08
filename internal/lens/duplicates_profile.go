@@ -88,6 +88,10 @@ func (s *dupSearch) profile(o graph.Asset) (*orgProfile, error) {
 		contactEdges: map[string][]string{}}
 	p.addName(graph.ContentString(o, "name"))
 	p.addName(graph.ContentString(o, "legal_name"))
+	// documented trade or historic names from a curated alias list
+	for _, alias := range graph.AliasesOf(s.graph, o) {
+		p.addName(alias)
+	}
 	p.jurisdiction = strings.ToUpper(strings.TrimSpace(graph.ContentString(o, "jurisdiction")))
 	p.registration = normRegistration(graph.ContentString(o, "registration_id"))
 

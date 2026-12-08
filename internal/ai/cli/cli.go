@@ -154,6 +154,10 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string) error
 	if err != nil {
 		return err
 	}
+	if o.aliasesPath == "" {
+		// the configuration's file, unless the flag names one for this run
+		aliases = cfg.OrganizationAliases
+	}
 	if operation == "read-documents" {
 		return e.readDocuments(repo, aliases)
 	}

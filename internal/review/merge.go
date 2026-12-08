@@ -107,6 +107,11 @@ type DuplicateProposal struct {
 	// review duplicate-signals` explains them.
 	SignalIDs []string  `json:"signal_ids,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
+	// TurnedOn is the evidence (evidenceKey) on which a pending proposal
+	// was last turned around to keep the other record; the same evidence
+	// does not turn it again, so two searches that weigh one pair alike but
+	// keep different records do not turn it on every run.
+	TurnedOn string `json:"turned_on,omitempty"`
 }
 
 // DuplicateOutcome records a decision on a merge proposal. An applied
@@ -198,7 +203,10 @@ func (j *Journal) SubmitDuplicates(proposals []DuplicateProposal) ([]DuplicatePr
 			if e.Status != ProposalPending || !strongerProposal(e.Proposal, p) {
 				continue
 			}
-			p.CreatedAt = e.Proposal.CreatedAt
+			p.CreatedAt, p.TurnedOn = e.Proposal.CreatedAt, e.Proposal.TurnedOn
+			if p.SurvivorID != e.Proposal.SurvivorID {
+				p.TurnedOn = evidenceKey(p)
+			}
 			if err := j.append("duplicate_proposal", p); err != nil {
 				return added, err
 			}
@@ -425,9 +433,10 @@ func strongerProposal(recorded, p DuplicateProposal) bool {
 	}
 	// the same pair found again on no weaker evidence, now choosing the
 	// other record to keep: the survivor rules changed since (a renamed
-	// organization keeps its current record), so the newer choice stands
-	if p.SurvivorID != recorded.SurvivorID && p.Score >= recorded.Score {
-		return true
+	// organization keeps its current record), so the newer choice stands,
+	// unless the proposal was turned around on this same evidence before
+	if p.SurvivorID != recorded.SurvivorID && p.Score == recorded.Score {
+		return evidenceKey(p) != recorded.TurnedOn
 	}
 	for _, id := range p.SignalIDs {
 		if !slices.Contains(recorded.SignalIDs, id) {
@@ -435,4 +444,14 @@ func strongerProposal(recorded, p DuplicateProposal) bool {
 		}
 	}
 	return false
+}
+
+// evidenceKey names the evidence a merge proposal rests on: its score, its
+// signals and what they say.
+func evidenceKey(p DuplicateProposal) string {
+	ids := slices.Clone(p.SignalIDs)
+	slices.Sort(ids)
+	said := slices.Clone(p.Signals)
+	slices.Sort(said)
+	return fmt.Sprintf("%.4f|%s|%s", p.Score, strings.Join(ids, ","), strings.Join(said, "\x00"))
 }
