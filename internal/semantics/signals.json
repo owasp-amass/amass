@@ -1342,7 +1342,7 @@
               "limit": 50
             }
           },
-          "finds": "A name or address the organization does not yet own whose web page carries a copyright notice for the organization, or describes the organization in its schema.org Organization markup.",
+          "finds": "A name or address the organization does not yet own whose web page carries a copyright notice for the organization, or describes the organization in its schema.org Organization markup, under any name it is known by: its name, its legal name, or a name it claims, such as a former one.",
           "rationale": "A site's footer and its structured data name whoever publishes it. A page that declares itself the organization's was usually published for the organization, though a vendor building a site for a client publishes the client's name too.",
           "asserted_by": "candidate",
           "asserted_reason": "The candidate's own page names the organization.",
@@ -1356,6 +1356,27 @@
           "counter_indications": [
             "A news site, directory or partner page can carry markup describing the organization.",
             "A site copied from a template can keep another organization's copyright line."
+          ]
+        },
+        "related-domain": {
+          "kind": "declaration",
+          "strength": "supporting",
+          "weight": 0.5,
+          "matcher": "homepage_names_organization",
+          "finds": "A candidate another signal already found whose own homepage, as crawled or as a web archive captured it, names the organization as its publisher: a copyright notice for one of the names the organization is known by (its name, its legal name, or a name it claims, such as a former one), or schema.org Organization markup with that name. The archived homepage of a candidate left for review is read while it is examined, from the archive and never from the candidate's servers, and only its notices are kept.",
+          "rationale": "A site's footer and its structured data name whoever publishes it, so an athletics, alumni or event site the organization runs names the organization. It is supporting because a vendor or an agency that builds a site for a client publishes the client's name too, and a template can keep another organization's copyright line.",
+          "asserted_by": "candidate",
+          "asserted_reason": "The candidate's own homepage names the organization as its publisher.",
+          "stale_after_days": 180,
+          "guards": [
+            "Only corroborates a candidate another signal found; a page naming the organization never makes a candidate on its own.",
+            "The name must follow a copyright marker (©, (c) or Copyright) or be the name of a schema.org Organization; a mention anywhere else on the page never counts.",
+            "Names shorter than six characters and placeholder organization names never count.",
+            "Never expands scope on its own."
+          ],
+          "counter_indications": [
+            "A booster club, foundation or fan site can carry the institution's name in its footer.",
+            "An archived homepage can be years old, from before the site changed hands."
           ]
         }
       }

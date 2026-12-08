@@ -42,7 +42,7 @@ func (w *wayback) analytics(ctx context.Context, e *et.Event, domain string) int
 	home := "https://" + domain + "/"
 
 	seen := map[string]bool{}
-	var ids, links []string
+	var ids, links, notices, orgNames []string
 	linked := map[string]bool{}
 	for _, years := range snapshotYearsAgo {
 		ts := time.Now().UTC().AddDate(-years, 0, 0).Format("20060102") + "000000"
@@ -63,8 +63,12 @@ func (w *wayback) analytics(ctx context.Context, e *et.Event, domain string) int
 				links = append(links, l)
 			}
 		}
+		// who the newest capture that says so names as its publisher
+		if len(notices) == 0 && len(orgNames) == 0 {
+			notices, orgNames = fingerprint.PageNotices(resp.Body)
+		}
 	}
-	if len(ids) == 0 && len(links) == 0 {
+	if len(ids) == 0 && len(links) == 0 && len(notices) == 0 && len(orgNames) == 0 {
 		return 0
 	}
 
@@ -90,7 +94,7 @@ func (w *wayback) analytics(ctx context.Context, e *et.Event, domain string) int
 			stored++
 		}
 	}
-	w.storeLinks(wctx, e, urlEnt, home, links)
+	w.storeHomepage(wctx, e, urlEnt, home, links, notices, orgNames)
 	return stored
 }
 
@@ -115,17 +119,26 @@ func offsiteLinks(home, domain, body string) []string {
 	return out
 }
 
-// storeLinks stores what the archived homepage links to the way the crawl
+// storeHomepage stores what the archived homepage links to the way the crawl
 // stores a page's links (URL --file--> File --contains--> URL), so the
-// related-domains lens reads a homepage's links alike, crawled or archived.
-func (w *wayback) storeLinks(ctx context.Context, e *et.Event, urlEnt *dbt.Entity, home string, links []string) {
-	if len(links) == 0 {
+// related-domains lens reads a homepage's links alike, crawled or archived,
+// and the publisher it names (its copyright notices and schema.org
+// Organization names) as properties of the File.
+func (w *wayback) storeHomepage(ctx context.Context, e *et.Event, urlEnt *dbt.Entity, home string,
+	links, notices, orgNames []string) {
+	if len(links) == 0 && len(notices) == 0 && len(orgNames) == 0 {
 		return
 	}
 	file := &oamfile.File{URL: home, Name: "/", Type: semantics.MediaType("text/html")}
 	fent := support.LinkAsset(ctx, e.Session, urlEnt, "file", file, w.source)
 	if fent == nil {
 		return
+	}
+	for _, n := range notices {
+		support.AddProperty(ctx, e.Session, fent, fingerprint.PropCopyrightNotice, n, w.source)
+	}
+	for _, n := range orgNames {
+		support.AddProperty(ctx, e.Session, fent, fingerprint.PropSchemaOrgName, n, w.source)
 	}
 	for _, l := range links {
 		if u := support.RawURLToOAM(l); u != nil {

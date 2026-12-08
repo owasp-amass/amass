@@ -5,6 +5,7 @@
 package lens
 
 import (
+	"context"
 	"encoding/json"
 	"net/url"
 	"slices"
@@ -353,6 +354,15 @@ func (g *gapSearch) knownNames() []string {
 	if g.ownerNames != nil {
 		return g.ownerNames
 	}
+	g.ownerNames = orgKnownNames(g.w.ctx, g.w.graph, g.owner)
+	return g.ownerNames
+}
+
+// orgKnownNames returns the names an organization is known by, each once:
+// the name it shows, its legal name, and the names it claims (Organization
+// --id--> Identifier of the org_name or legal_name type), such as a former
+// name or the one a merge kept beside the name it shows.
+func orgKnownNames(ctx context.Context, g graph.Graph, org graph.Asset) []string {
 	names := []string{}
 	add := func(n string) {
 		n = strings.TrimSpace(n)
@@ -360,11 +370,11 @@ func (g *gapSearch) knownNames() []string {
 			names = append(names, n)
 		}
 	}
-	add(graph.AssetLabel(g.owner))
-	add(graph.ContentString(g.owner, "legal_name"))
-	if edges, err := g.w.graph.Edges(g.w.ctx, g.owner.ID, "out", "id", time.Time{}); err == nil {
+	add(graph.AssetLabel(org))
+	add(graph.ContentString(org, "legal_name"))
+	if edges, err := g.Edges(ctx, org.ID, "out", "id", time.Time{}); err == nil {
 		for _, e := range edges {
-			id, err := g.w.graph.GetAsset(g.w.ctx, e.ToID)
+			id, err := g.GetAsset(ctx, e.ToID)
 			if err != nil || id.Type != "Identifier" {
 				continue
 			}
@@ -373,7 +383,6 @@ func (g *gapSearch) knownNames() []string {
 			}
 		}
 	}
-	g.ownerNames = names
 	return names
 }
 

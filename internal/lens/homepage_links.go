@@ -11,7 +11,9 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/owasp-amass/amass/v5/internal/fingerprint"
 	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v5/internal/semantics"
 )
 
 // homepageLabelMin is the shortest own-domain label a linked domain's label
@@ -291,4 +293,81 @@ func linksTo(ctx context.Context, g graph.Graph, homeID, cand string, ownDomains
 		}
 	}
 	return false
+}
+
+// homepageNameMin is the shortest organization name a candidate's homepage
+// notice is matched against: a shorter one is part of too many names.
+const homepageNameMin = 6
+
+// homepageNotices adds, to each candidate already found, that its own
+// homepage names the organization as its publisher: a copyright notice
+// (©, (c) or Copyright, then the name) or schema.org Organization markup
+// with the name, for any name the organization is known by (its name, legal
+// name, or a name it claims, such as a former one). The notices are File
+// properties the crawl or the web archive reader stored
+// (fingerprint.PropCopyrightNotice, fingerprint.PropSchemaOrgName). It only
+// corroborates: a news or partner page can name the organization too.
+func homepageNotices(ctx context.Context, g graph.Graph, candidates, names, ownDomains []string,
+	add func(string, string, string, ...graph.WitnessEdge)) {
+	resolver, ok := g.(graph.AssetResolver)
+	if !ok {
+		return
+	}
+	var usable []string
+	for _, n := range names {
+		if utf8.RuneCountInString(strings.TrimSpace(n)) >= homepageNameMin &&
+			!semantics.IsPlaceholderOrganization(n) {
+			usable = append(usable, n)
+		}
+	}
+	if len(usable) == 0 {
+		return
+	}
+
+	for _, cand := range candidates {
+		if withinAny(cand, ownDomains) {
+			continue
+		}
+	pages:
+		for _, home := range homepageURLs(cand) {
+			res, err := resolver.ResolveAsset(ctx, graph.AssetSelector{Type: "URL", Field: "url", Value: home}, 2)
+			if err != nil || len(res.Candidates) == 0 {
+				continue
+			}
+			files, err := g.Edges(ctx, res.Candidates[0].Asset.ID, "out", "file", time.Time{})
+			if err != nil {
+				continue
+			}
+			for _, fe := range files {
+				ev, err := g.Evidence(ctx, fe.ToID, allEvidence)
+				if err != nil {
+					continue
+				}
+				if how := namesPublisher(propertyValues(ev, fingerprint.PropCopyrightNotice),
+					propertyValues(ev, fingerprint.PropSchemaOrgName), usable); how != "" {
+					add(cand, SigHomepageNamesOrg, "its homepage names the organization: "+how,
+						witnessOf(fe, "URL", "File"))
+					break pages
+				}
+			}
+		}
+	}
+}
+
+// namesPublisher returns the notice or schema.org name that names one of
+// names as a page's publisher, or "".
+func namesPublisher(notices, orgNames, names []string) string {
+	for _, name := range names {
+		for _, n := range notices {
+			if how := pageNamesOrganization(n, name); how != "" {
+				return how
+			}
+		}
+		for _, n := range orgNames {
+			if strings.EqualFold(strings.TrimSpace(n), name) {
+				return "schema.org Organization " + n
+			}
+		}
+	}
+	return ""
 }

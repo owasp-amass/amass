@@ -24,6 +24,7 @@ Horizontal correlation associates more registered (apex) domains with a target o
 | [Shared analytics or tag identifier](#shared-analytics-id) | strong | identity | 0.70 | candidate |
 | [Shared favicon](#shared-favicon) | supporting | content | 0.60 | candidate |
 | [Shared page content](#shared-page-content) | supporting | content | 0.60 | candidate |
+| [Web page names the organization](#page-names-organization) | supporting | declaration | 0.50 | candidate |
 | [Shared registrant organization](#shared-registrant-org) | strong | identity | 0.70 | candidate |
 | [Shared certificate subject organization](#cert-subject-org) | strong | identity | 0.75 | authority |
 | [Shared name server](#shared-name-server) | supporting | infrastructure | 0.65 | candidate |
@@ -301,6 +302,33 @@ The same evidence is also ownership evidence: see [Shared favicon](SIGNALS.md#sh
 **Hub limit:** 25 until the database holds enough values of this kind to derive its own (internal/semantics/hubs.json; `options.hubs.derive`).
 
 The same evidence is also ownership evidence: see [Shared page content](SIGNALS.md#shared-page-content).
+
+<a id="page-names-organization"></a>
+## Web page names the organization
+
+`page-names-organization`: supporting declaration signal, weight 0.50 (confidence 50).
+
+**Finds:** A candidate another signal already found whose own homepage, as crawled or as a web archive captured it, names the organization as its publisher: a copyright notice for one of the names the organization is known by (its name, its legal name, or a name it claims, such as a former one), or schema.org Organization markup with that name. The archived homepage of a candidate left for review is read while it is examined, from the archive and never from the candidate's servers, and only its notices are kept.
+
+**Why it counts:** A site's footer and its structured data name whoever publishes it, so an athletics, alumni or event site the organization runs names the organization. It is supporting because a vendor or an agency that builds a site for a client publishes the client's name too, and a template can keep another organization's copyright line.
+
+**Asserted by:** `candidate`. The candidate's own homepage names the organization as its publisher.
+
+**Goes stale:** when a record it rests on was not seen again within 180 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
+**Guards:**
+
+- Only corroborates a candidate another signal found; a page naming the organization never makes a candidate on its own.
+- The name must follow a copyright marker (©, (c) or Copyright) or be the name of a schema.org Organization; a mention anywhere else on the page never counts.
+- Names shorter than six characters and placeholder organization names never count.
+- Never expands scope on its own.
+
+**Can still mislead when:**
+
+- A booster club, foundation or fan site can carry the institution's name in its footer.
+- An archived homepage can be years old, from before the site changed hands.
+
+The same evidence is also ownership evidence: see [Web page names the organization](SIGNALS.md#page-names-organization).
 
 <a id="shared-registrant-org"></a>
 ## Shared registrant organization

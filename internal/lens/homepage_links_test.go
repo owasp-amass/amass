@@ -8,6 +8,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/owasp-amass/amass/v5/internal/fingerprint"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
 )
@@ -149,4 +150,47 @@ func TestLinksBack(t *testing.T) {
 	if HorizontalAdmission(both, nil).Admits {
 		t.Error("a homepage link both ways admitted a domain without review")
 	}
+}
+
+// A candidate whose homepage notice names the organization, under any name
+// it is known by, is corroborated; a vendor's notice, a mention outside a
+// notice and a short name are not.
+func TestHomepageNotices(t *testing.T) {
+	fg := graphtest.FakeGraph{Assets: map[string]graph.Asset{}, EvidenceByID: map[string][]graph.Evidence{}}
+	home := func(id, raw, host string, props ...graph.Evidence) {
+		fg.Assets[id] = graph.Asset{ID: id, Type: "URL", Key: raw, Content: map[string]any{"url": raw, "host": host}}
+		fg.Assets[id+"-file"] = graph.Asset{ID: id + "-file", Type: "File", Key: raw}
+		fg.Links = append(fg.Links, graph.Relation{ID: id + "-file-edge", FromID: id, ToID: id + "-file",
+			Label: "file", Type: "SimpleRelation"})
+		fg.EvidenceByID[id+"-file"] = props
+	}
+	home("athletics", "https://acmeathletics.example/", "acmeathletics.example",
+		graphtest.SimpleProp(fingerprint.PropCopyrightNotice, "© 2025 Acme College"))
+	home("alumni", "https://www.acmealumni.example/", "www.acmealumni.example",
+		graphtest.SimpleProp(fingerprint.PropSchemaOrgName, "Acme University"))
+	home("store", "https://acmestore.example/", "acmestore.example",
+		graphtest.SimpleProp(fingerprint.PropCopyrightNotice, "© 2025 Example Retail LLC"),
+		graphtest.SimpleProp(fingerprint.PropSchemaOrgName, "Example Retail"))
+
+	got := map[string]string{}
+	names := []string{"Acme University", "Acme College", "Acme"}
+	homepageNotices(context.Background(), namedGraph{fg},
+		[]string{"acmeathletics.example", "acmealumni.example", "acmestore.example"}, names,
+		[]string{"acme.example"}, func(apex, signal, _ string, w ...graph.WitnessEdge) {
+			if len(w) != 1 || w[0].Label != "file" {
+				t.Errorf("%s witness %+v", apex, w)
+			}
+			got[apex] = signal
+		})
+	if len(got) != 2 || got["acmeathletics.example"] != SigHomepageNamesOrg ||
+		got["acmealumni.example"] != SigHomepageNamesOrg {
+		t.Errorf("corroborated = %v, want the athletics and alumni sites", got)
+	}
+
+	home("short", "https://acmeshort.example/", "acmeshort.example",
+		graphtest.SimpleProp(fingerprint.PropCopyrightNotice, "© 2025 Acme"))
+	homepageNotices(context.Background(), namedGraph{fg}, []string{"acmeshort.example"}, []string{"Acme"},
+		[]string{"acme.example"}, func(apex, _, _ string, _ ...graph.WitnessEdge) {
+			t.Errorf("%s matched a name too short to count", apex)
+		})
 }

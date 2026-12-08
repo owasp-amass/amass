@@ -314,7 +314,8 @@ func (g *gapSearch) pageOrganizationSignals() error {
 	}
 
 	seen := map[string]bool{}
-	for _, name := range []string{graph.ContentString(g.owner, "name"), graph.ContentString(g.owner, "legal_name")} {
+	// every name the organization is known by, a former or merged one too
+	for _, name := range g.knownNames() {
 		name = strings.TrimSpace(name)
 		key := semantics.OrgNameKey(name)
 		if len(name) < def.Params.MinLength || key == "" || seen[key] ||

@@ -479,6 +479,7 @@ func findRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 	}
 	sort.Strings(candidates)
 	linksBack(ctx, g, candidates, ownDomains, found)
+	homepageNotices(ctx, g, candidates, orgKnownNames(ctx, g, org), ownDomains, found)
 	// last: it corroborates the candidates the signals above found
 	corroborateResolving(resolving, acc, add)
 	// and what counts against one, once all that speaks for it is known

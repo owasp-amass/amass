@@ -873,7 +873,7 @@ The same evidence also ties other domains to the organization: see [Shared page 
 
 `page-names-organization`: supporting operation signal, weight 0.30.
 
-**Finds:** A name or address the organization does not yet own whose web page carries a copyright notice for the organization, or describes the organization in its schema.org Organization markup.
+**Finds:** A name or address the organization does not yet own whose web page carries a copyright notice for the organization, or describes the organization in its schema.org Organization markup, under any name it is known by: its name, its legal name, or a name it claims, such as a former one.
 
 **Why it counts:** A site's footer and its structured data name whoever publishes it. A page that declares itself the organization's was usually published for the organization, though a vendor building a site for a client publishes the client's name too.
 
@@ -894,6 +894,8 @@ The same evidence also ties other domains to the organization: see [Shared page 
 - A site copied from a template can keep another organization's copyright line.
 
 **Hub limit:** 50, fixed.
+
+The same evidence also ties other domains to the organization: see [Web page names the organization](HORIZONTALS.md#page-names-organization).
 
 <a id="page-references-bucket"></a>
 ## Organization's pages load from the bucket
