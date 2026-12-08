@@ -13,6 +13,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/aviato"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/censys"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/edgar"
+	"github.com/owasp-amass/amass/v5/engine/plugins/api/fcc"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/fofa"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/gleif"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/ocds"
@@ -153,6 +154,7 @@ var pluginNewFuncs = []func() et.Plugin{
 	scrape.NewSiteDossier,
 	ted.NewTED,
 	usaspending.NewUSASpending,
+	fcc.NewFCC,
 	usgrants.NewNSF,
 	usgrants.NewNIH,
 	usgrants.NewSBIR,
