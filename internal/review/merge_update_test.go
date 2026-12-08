@@ -60,3 +60,37 @@ func TestPendingMergeTakesStrongerEvidence(t *testing.T) {
 		t.Errorf("a rejected proposal changed: %+v, %v", state["dup-utica"], err)
 	}
 }
+
+// A pending merge found again choosing the other record to keep, on no
+// weaker evidence, takes the newer choice: a family proposal recorded before
+// a renamed institution's current record was preferred is turned around.
+func TestPendingMergeTakesTheNewerSurvivor(t *testing.T) {
+	j := &Journal{Path: filepath.Join(t.TempDir(), "review.jsonl")}
+	old := DuplicateProposal{ID: "dup-acme", Survivor: "acme college", SurvivorID: "1", Duplicate: "acme university",
+		DuplicateID: "2", Decision: "review", CreatedAt: time.Now().Add(-time.Hour)}
+	if _, err := j.SubmitDuplicates([]DuplicateProposal{old}); err != nil {
+		t.Fatal(err)
+	}
+	turned := old
+	turned.Survivor, turned.SurvivorID, turned.Duplicate, turned.DuplicateID = "acme university", "2", "acme college", "1"
+	turned.CreatedAt = time.Now()
+	if _, err := j.SubmitDuplicates([]DuplicateProposal{turned}); err != nil {
+		t.Fatal(err)
+	}
+	state, err := j.DuplicateState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e := state["dup-acme"]; e.Proposal.SurvivorID != "2" || !e.Proposal.CreatedAt.Equal(old.CreatedAt) {
+		t.Errorf("pending proposal = %+v, want acme university kept", e.Proposal)
+	}
+
+	weaker := old
+	weaker.Score = -1
+	if _, err := j.SubmitDuplicates([]DuplicateProposal{weaker}); err != nil {
+		t.Fatal(err)
+	}
+	if state, _ = j.DuplicateState(); state["dup-acme"].Proposal.SurvivorID != "2" {
+		t.Error("a weaker proposal turned the merge around again")
+	}
+}

@@ -416,11 +416,17 @@ func ApplyMerge(ctx context.Context, m OrganizationMerger, j *Journal, p Duplica
 	return rec, nil
 }
 
-// strongerProposal reports whether p, found again, rests on stronger
-// evidence than the recorded proposal: a higher score or a signal it did
-// not have.
+// strongerProposal reports whether p, found again, should replace the
+// recorded proposal: a higher score, the other record kept on no weaker
+// evidence, or a signal it did not have.
 func strongerProposal(recorded, p DuplicateProposal) bool {
 	if p.Score > recorded.Score {
+		return true
+	}
+	// the same pair found again on no weaker evidence, now choosing the
+	// other record to keep: the survivor rules changed since (a renamed
+	// organization keeps its current record), so the newer choice stands
+	if p.SurvivorID != recorded.SurvivorID && p.Score >= recorded.Score {
 		return true
 	}
 	for _, id := range p.SignalIDs {
