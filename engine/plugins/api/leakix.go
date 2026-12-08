@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	neturl "net/url"
 	"strings"
 	"time"
 
@@ -122,7 +123,7 @@ func (ix *leakix) query(e *et.Event, name string, keys []string) []*dbt.Entity {
 		defer cancel()
 
 		resp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().General, &amasshttp.Request{
-			URL:    "https://leakix.net/api/subdomains/" + name,
+			URL:    "https://leakix.net/api/subdomains/" + neturl.PathEscape(name),
 			Header: amasshttp.Header{"Accept": []string{"application/json"}, "api-key": []string{key}},
 		})
 		e.Session.NetSem().Release()

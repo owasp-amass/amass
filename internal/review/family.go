@@ -60,7 +60,7 @@ func FamilyProposals(r lens.FamilyReport) ([]OwnershipProposal, []DuplicatePropo
 			}
 			merges = append(merges, DuplicateProposal{ID: DuplicateProposalID(survivor, dup),
 				Survivor: graph.AssetLabel(survivor), SurvivorID: survivor.ID, Duplicate: graph.AssetLabel(dup), DuplicateID: dup.ID,
-				Decision: lens.GapReview, Signals: evidence, CreatedAt: now})
+				Score: m.Score, Decision: lens.GapReview, Signals: evidence, CreatedAt: now})
 		}
 	}
 

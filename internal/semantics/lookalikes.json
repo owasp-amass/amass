@@ -1,6 +1,6 @@
 {
   "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
-  "_about": "How Amass finds registered domains that look like a subject's. For each registered domain the collection checks, during enumeration, the names one typing mistake away from its first label under the same suffix, and the same label under the suffixes in tlds; a candidate is stored only when DNS delegates it (it has NS records). The typo models are those of Moore and Edelman (typo_source): one insertion, deletion, substitution or transposition, where an inserted or substituted character is next to its neighbor on a QWERTY keyboard (keyboard_rows) or repeats it. Labels shorter than min_label_length are not checked: one mistake away from a short name is mostly other organizations' ordinary names. The lookalike lens computes the same candidates and reports those stored. Add values here, not in Go code.",
+  "_about": "How Amass finds registered domains that look like a subject's. For each registered domain the collection checks, during enumeration, the names one typing mistake away from its first label under the same suffix, and the same label under the suffixes in tlds; a candidate is stored only when DNS delegates it (it has NS records). The typo models are those of Moore and Edelman (typo_source): one insertion, deletion, substitution or transposition, where an inserted or substituted character is next to its neighbor on a QWERTY keyboard (keyboard_rows) or repeats it. Labels shorter than min_label_length are not checked: one mistake away from a short name is mostly other organizations' ordinary names. The lookalike lens computes the same candidates and reports those stored. The impersonation guard of the horizontal scope expansion also reads two more models, for candidates only, which nothing collects: a look-alike character (homoglyphs: each pair is two spellings a reader takes for one another, from the ASCII confusables of Unicode's security mechanisms, homoglyph_source), one occurrence swapped either way, and a lure word (lure_words) added before or after the first label, with or without a hyphen, the combosquatting of Kintis et al. (combo_source). Add values here, not in Go code.",
   "typo_source": "https://community.icann.org/download/attachments/58727388/Measuring%20the%20Perpetrators%20and%20Funders%20of%20Typosquatting.pdf?api=v2",
   "keyboard_rows": [
     "1234567890",
@@ -20,5 +20,57 @@
   ],
   "tld_source": "https://www.iana.org/domains/root/db",
   "min_label_length": 4,
-  "max_candidates": 400
+  "max_candidates": 400,
+  "homoglyphs": [
+    [
+      "rn",
+      "m"
+    ],
+    [
+      "vv",
+      "w"
+    ],
+    [
+      "cl",
+      "d"
+    ],
+    [
+      "0",
+      "o"
+    ],
+    [
+      "1",
+      "l"
+    ],
+    [
+      "l",
+      "i"
+    ]
+  ],
+  "homoglyph_source": "https://www.unicode.org/Public/security/latest/confusables.txt",
+  "lure_words": [
+    "login",
+    "signin",
+    "secure",
+    "security",
+    "verify",
+    "account",
+    "accounts",
+    "support",
+    "help",
+    "helpdesk",
+    "portal",
+    "update",
+    "password",
+    "billing",
+    "pay",
+    "payment",
+    "auth",
+    "sso",
+    "mail",
+    "webmail",
+    "online",
+    "service"
+  ],
+  "combo_source": "https://arxiv.org/abs/1708.08519"
 }

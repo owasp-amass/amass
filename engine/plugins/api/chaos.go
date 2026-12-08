@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	neturl "net/url"
 	"strings"
 	"time"
 
@@ -122,7 +123,7 @@ func (c *chaos) query(e *et.Event, name string, keys []string) []*dbt.Entity {
 		defer cancel()
 
 		resp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().General, &amasshttp.Request{
-			URL:    "https://dns.projectdiscovery.io/dns/" + name + "/subdomains",
+			URL:    "https://dns.projectdiscovery.io/dns/" + neturl.PathEscape(name) + "/subdomains",
 			Header: amasshttp.Header{"Authorization": []string{key}},
 		})
 		e.Session.NetSem().Release()

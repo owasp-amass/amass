@@ -77,3 +77,19 @@ func TestScrubHandlerRemovesCredentials(t *testing.T) {
 		}
 	}
 }
+
+// The engine's own logger scrubs as a session's does, and is not wrapped twice.
+func TestScrubLogger(t *testing.T) {
+	var out bytes.Buffer
+	log := ScrubLogger(slog.New(slog.NewJSONHandler(&out, nil)))
+	log.Info("registry", "url", "https://api.example.com/q?api_key=k123")
+	if got := out.String(); strings.Contains(got, "k123") || !strings.Contains(got, "REDACTED") {
+		t.Errorf("the engine's log kept a credential: %s", got)
+	}
+	if again := ScrubLogger(log); again != log {
+		t.Error("a scrubbed logger was wrapped again")
+	}
+	if ScrubLogger(nil) != nil {
+		t.Error("a nil logger did not stay nil")
+	}
+}

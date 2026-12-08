@@ -207,6 +207,7 @@ func (s *familySearch) members(domain string, direct map[string][]string, dedica
 		case ok:
 			member.Relation, member.ByName = FamilySame, r.byName
 			member.Evidence = append(member.Evidence, r.why)
+			member.Score = s.pairScore(main, id)
 		case p.registers[domain] || s.websites[id] != "" || s.sharesWord(p, words):
 			member.Relation = FamilyAffiliate
 		default:
@@ -281,4 +282,21 @@ func (s *familySearch) providedNetwork(b string, dedicated map[string]bool) {
 			s.report.Networks[i].Dedicated = false
 		}
 	}
+}
+
+// pairScore scores the main organization and a same-institution member on
+// the duplicate catalog's signals, as the duplicate search scores a pair, so
+// a family's merge proposal weighs as much as the pair's evidence and not
+// nothing. A pair the catalog finds no signal for scores 0.
+func (s *familySearch) pairScore(main, id string) float64 {
+	a, b := s.profiles[main], s.profiles[id]
+	if a == nil || b == nil || a.orgProfile == nil || b.orgProfile == nil {
+		return 0
+	}
+	signals := pairSignals(a.orgProfile, b.orgProfile)
+	if len(signals) == 0 {
+		return 0
+	}
+
+	return ScoreSignals(UseDuplicate, signals, true).Score
 }

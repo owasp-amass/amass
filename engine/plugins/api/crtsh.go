@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	neturl "net/url"
 	"strings"
 	"time"
 
@@ -104,7 +105,7 @@ func (c *crtsh) query(e *et.Event, name string) []*dbt.Entity {
 	defer cancel()
 
 	resp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().General, &amasshttp.Request{
-		URL: "https://crt.sh/?CN=" + name + "&output=json&exclude=expired",
+		URL: "https://crt.sh/?CN=" + neturl.QueryEscape(name) + "&output=json&exclude=expired",
 	})
 	e.Session.NetSem().Release()
 	if err != nil {

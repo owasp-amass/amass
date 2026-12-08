@@ -521,4 +521,17 @@ func (t *tracker) recheck(ctx context.Context, adapter oamrepo.Adapter) {
 		t.sess.Log().Info("AI horizontal correlation reopened an asset for review: its evidence is gone",
 			"type", e.Kind(), "asset", e.Asset, "org", e.Org, slog.Group("plugin", "name", t.p.name))
 	}
+
+	// and an admitted domain that has since lapsed, gone on hold, been
+	// parked or been registered again waits for a person, out of scope
+	benched, err := review.RecheckBenchedExpansions(ctx, adapter, t.journal)
+	if err != nil {
+		t.sess.Log().Error("AI benched-domain re-check failed", "error", err,
+			slog.Group("plugin", "name", t.p.name))
+		return
+	}
+	for _, b := range benched {
+		t.sess.Log().Info("AI horizontal correlation reopened a benched domain for review", "domain", b.Expansion.Asset,
+			"org", b.Expansion.Org, "why", b.Why, slog.Group("plugin", "name", t.p.name))
+	}
 }

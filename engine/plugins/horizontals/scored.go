@@ -208,10 +208,12 @@ func (h *horizPlugin) scoreRelatedDomains(sess et.Session, orgEnt *dbt.Entity, e
 			}
 			continue
 		}
-		if d.UnvettedOnly {
-			// found only through domains the expansion admitted by itself:
-			// a person decides, not the classifier or a model, so one
-			// admission that went wrong does not grow the scope on its own
+		if d.UnvettedOnly || d.Benched != "" {
+			// found only through domains the expansion admitted by itself,
+			// or benched (expired, held, parked): a person decides, not the
+			// classifier or a model, so one admission that went wrong does
+			// not grow the scope on its own, and a name not in use is not
+			// added as the organization's
 			h.recordExpansion(j, orgEnt.ID, report.Org, d, review.ProposalPending, "", 0, nil)
 			h.forReview(sess, ev, j, orgEnt, report.Org, d)
 			continue

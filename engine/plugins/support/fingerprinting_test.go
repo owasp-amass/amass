@@ -115,6 +115,24 @@ func TestJARMStopsWhenTheRouteRefuses(t *testing.T) {
 	}
 }
 
+// An address refused as internal is refused to every probe, so the first
+// refusal stops the fingerprint instead of making ten attempts.
+func TestJARMStopsAtAnInternalAddress(t *testing.T) {
+	ip, port := tlsTarget(t)
+	var calls atomic.Int32
+	guard := func(_ context.Context, _, address string) (net.Conn, error) {
+		calls.Add(1)
+		return nil, fmt.Errorf("%w: %s", amassnet.ErrInternalAddress, address)
+	}
+
+	if hash, err := jarmFingerprint(context.Background(), guard, ip, port); !errors.Is(err, amassnet.ErrInternalAddress) {
+		t.Errorf("an internal address gave %q, %v; want ErrInternalAddress", hash, err)
+	}
+	if calls.Load() != 1 {
+		t.Errorf("probing went on after the address was refused: %d dials", calls.Load())
+	}
+}
+
 func TestJARMRejectsUnsupportedTargets(t *testing.T) {
 	if _, err := jarmFingerprint(context.Background(), plainDial, &oamdns.FQDN{Name: "example.com"},
 		&general.PortRelation{PortNumber: 0}); err == nil {

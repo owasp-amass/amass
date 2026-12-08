@@ -16,6 +16,7 @@ import (
 	amassdns "github.com/owasp-amass/amass/v5/internal/net/dns"
 	"github.com/owasp-amass/amass/v5/internal/registrant"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v5/internal/voices"
 )
 
 // Horizontal correlation associates more registered (apex) domains with a
@@ -89,6 +90,11 @@ type HorizontalDomain struct {
 	// person; neither the rule nor a model admits it, so one wrong admission
 	// cannot grow the scope on its own.
 	UnvettedOnly bool `json:"unvetted_only,omitempty"`
+	// Benched says why the domain is benched (BenchedDomain): its stored
+	// registration expired or is held, or its page is a parking or for-sale
+	// page. A benched domain is not in use as the organization's, so it
+	// waits for a person; neither the rule nor a model admits it.
+	Benched string `json:"benched,omitempty"`
 	// Admission is what the admission rule makes of the signals
 	// (HorizontalAdmission): "alone" or "together" when they are enough to
 	// add the domain without a person, "review" when they wait for one.
@@ -527,6 +533,11 @@ func findRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 		d.Confidence, _ = HorizontalScore(d.SignalIDs, d.Lowered())
 		v := HorizontalAdmission(d.SignalIDs, d.Lowered())
 		d.Admission, d.AdmissionReason = v.How, v.Reason
+		if why, err := BenchedDomain(ctx, g, d.Domain, time.Time{}); err == nil && why != "" {
+			d.Benched = why
+			d.Signals = append(d.Signals, BenchedSignalPrefix+why)
+			d.Admission, d.AdmissionReason = voices.Review, "the domain is benched: "+why
+		}
 		report.Domains = append(report.Domains, *d)
 	}
 	sort.Slice(report.Domains, func(i, j int) bool { return report.Domains[i].Domain < report.Domains[j].Domain })
@@ -559,12 +570,13 @@ func (d HorizontalDomain) Lowered() []string {
 // strong signal an authority or both sides assert, or a strong signal with a
 // second party's. One party's word waits, however strong, and so does a lone
 // weak signal such as a shared name server, and so does a candidate found
-// only through domains the expansion admitted by itself (UnvettedOnly). A
-// trained model and the main model adjudicate the needs-review set, except
-// those UnvettedOnly ones, which a person decides.
+// only through domains the expansion admitted by itself (UnvettedOnly), and
+// so does a benched one (Benched). A trained model and the main model
+// adjudicate the needs-review set, except those UnvettedOnly and Benched
+// ones, which a person decides.
 func HorizontalExpansion(r RelatedDomainsReport) (expand, needsReview []HorizontalDomain) {
 	for _, d := range r.Domains {
-		if !d.UnvettedOnly && HorizontalAdmission(d.SignalIDs, d.Lowered()).Admits {
+		if !d.UnvettedOnly && d.Benched == "" && HorizontalAdmission(d.SignalIDs, d.Lowered()).Admits {
 			expand = append(expand, d)
 		} else {
 			needsReview = append(needsReview, d)

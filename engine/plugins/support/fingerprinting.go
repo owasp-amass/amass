@@ -44,7 +44,8 @@ type dialFunc func(ctx context.Context, network, address string) (net.Conn, erro
 // failure does not void the fingerprint. Probes stop when the session ends.
 // They take the session's active route; a probe the route refuses (a Tor exit
 // policy, for one) stops the fingerprint, since its result would describe the
-// route rather than the service.
+// route rather than the service, and so does an address refused as internal,
+// which every later probe would be refused too.
 func JARMFingerprint(sess et.Session, target oam.Asset, portrel *general.PortRelation) (string, error) {
 	dial := amassnet.NewActiveDialContext(jarmIOTimeout)
 	return jarmFingerprint(sess.Ctx(), func(ctx context.Context, network, address string) (net.Conn, error) {
@@ -93,14 +94,16 @@ func jarmFingerprint(ctx context.Context, dial dialFunc, target oam.Asset, portr
 }
 
 // jarmProbe sends one probe and returns its result, or jarmFailedProbe. The
-// error is the active route's refusal, the one failure that is not the
-// service's answer.
+// error is the active route's refusal or the refusal of an internal address,
+// the failures that are not the service's answer.
 func jarmProbe(ctx context.Context, dial dialFunc, addr string, probe jarm.JarmProbeOptions) (string, error) {
 	pctx, cancel := context.WithTimeout(ctx, amassnet.ActiveTimeout(ctx, jarmProbeTimeout))
 	defer cancel()
 
 	c, err := dial(pctx, "tcp", addr)
-	if errors.Is(err, amassnet.ErrRouteRefused) {
+	if errors.Is(err, amassnet.ErrRouteRefused) || errors.Is(err, amassnet.ErrInternalAddress) {
+		// the route's refusal, or the guard's for an internal address: no
+		// later probe gets further, so the fingerprint stops at the first
 		return "", err
 	} else if err != nil {
 		return jarmFailedProbe, nil

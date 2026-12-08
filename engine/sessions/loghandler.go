@@ -19,6 +19,20 @@ import (
 // error that quotes one, may carry a key.
 type scrubHandler struct{ slog.Handler }
 
+// ScrubLogger returns a logger that writes what l does with the credentials
+// taken out, as a session's logger does. The engine's own log, outside any
+// session, takes it, so what the registry and the session manager log is
+// scrubbed too.
+func ScrubLogger(l *slog.Logger) *slog.Logger {
+	if l == nil {
+		return nil
+	}
+	if _, ok := l.Handler().(scrubHandler); ok {
+		return l
+	}
+	return slog.New(scrubHandler{l.Handler()})
+}
+
 func (h scrubHandler) Handle(ctx context.Context, r slog.Record) error {
 	out := slog.NewRecord(r.Time, r.Level, amasshttp.Scrub(r.Message), r.PC)
 	r.Attrs(func(a slog.Attr) bool {

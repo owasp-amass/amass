@@ -37,6 +37,7 @@ func NewEngine(l *slog.Logger) (*Engine, error) {
 	if l == nil {
 		l = slog.New(slog.NewTextHandler(os.Stdout, nil))
 	}
+	l = sessions.ScrubLogger(l)
 
 	reg := registry.NewRegistry(l)
 	mgr := sessions.NewManager(l, reg)

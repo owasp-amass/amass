@@ -2252,26 +2252,27 @@
     },
     {
       "id": "lookalike-name",
-      "title": "Name one typing mistake from the organization's domain",
+      "title": "Name that imitates the organization's domain",
       "uses": {
         "related-domain": {
           "kind": "name",
           "strength": "negative",
           "weight": 0.5,
           "matcher": "lookalike_name",
-          "finds": "A candidate domain whose name is one typing mistake away from one of the organization's registered domains, under the same suffix, when every other signal for it is asserted by the candidate alone: its pages, its DNS, its mail records.",
+          "finds": "A candidate domain whose name imitates one of the organization's registered domains under the same suffix (one typing mistake away, the same name with a look-alike spelling such as rn for m, or the name with a lure word such as login or secure added; see lookalikes.json), when every other signal for it is asserted by the candidate alone: its pages, its DNS, its mail records.",
           "rationale": "A domain that imitates the organization's name and that only its own records tie to the organization is more likely an impersonation than a sibling: whoever registered it chose the name, and can copy the organization's pages and point records at it. It counts against the candidate: the confidence is halved and no rule or model admits the domain, which waits for a person and is listed as a possible impersonation.",
           "asserted_by": "candidate",
           "asserted_reason": "Whoever registered the candidate chose its name.",
           "guards": [
-            "Only typing mistakes under the same suffix count; the same label under another suffix is common among an organization's real domains and is not one.",
+            "Only imitations under the same suffix count; the same label under another suffix is common among an organization's real domains and is not one.",
             "A signal asserted by the organization, an authority, a public source or both sides clears it: a defensive registration is usually tied to its owner by more than its own records.",
             "A domain taken as the organization's own, one in the run's scope or named with -d, is not a candidate. A registration that names the organization is the candidate's own word and clears nothing.",
             "The candidate is still examined: its registration and addresses are looked up, and nothing is sent to its hosts."
           ],
           "counter_indications": [
             "A defensive registration of a typo that only the candidate's own records tie to the organization so far.",
-            "Two unrelated organizations with names one letter apart."
+            "Two unrelated organizations with names one letter apart.",
+            "A real service domain of the organization named with a lure word (acme-support) that nothing but its own records ties to it yet."
           ]
         }
       }

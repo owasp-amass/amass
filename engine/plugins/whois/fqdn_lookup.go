@@ -7,6 +7,7 @@ package whois
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -106,8 +107,14 @@ func (r *fqdnLookup) query(e *et.Event, name string, fent *dbt.Entity, src *et.S
 
 	select {
 	case <-ctx.Done():
+		e.Session.Log().Error("failed to acquire the WHOIS record", "name", name, "error", ctx.Err(),
+			slog.Group("plugin", "name", r.plugin.name, "handler", r.name))
 		return nil, nil
 	case resp = <-ch:
+	}
+	if resp == "" {
+		// whoisRoutine logged why
+		return nil, nil
 	}
 
 	return r.store(e, resp, fent, src)
@@ -127,7 +134,7 @@ func (r *fqdnLookup) whoisRoutine(sess et.Session, name string, ch chan string) 
 	resp, err := client.Whois(name)
 	if err != nil {
 		resp = ""
-		sess.Log().Error("failed to acquire the WHOIS record", "name", name,
+		sess.Log().Error("failed to acquire the WHOIS record", "name", name, "error", err,
 			slog.Group("plugin", "name", r.plugin.name, "handler", r.name))
 	}
 	ch <- resp
@@ -137,8 +144,14 @@ func (r *fqdnLookup) store(e *et.Event, resp string, fent *dbt.Entity, src *et.S
 	fqdn := fent.Asset.(*oamdns.FQDN)
 
 	info, err := whoisparser.Parse(resp)
-	if err != nil || !strings.EqualFold(info.Domain.Domain, fqdn.Name) {
-		e.Session.Log().Error("failed to parse the WHOIS record", "name", fqdn.Name,
+	if err == nil && info.Domain == nil {
+		err = errors.New("the record names no domain")
+	}
+	if err == nil && !strings.EqualFold(info.Domain.Domain, fqdn.Name) {
+		err = fmt.Errorf("the record is for %s", info.Domain.Domain)
+	}
+	if err != nil {
+		e.Session.Log().Error("failed to parse the WHOIS record", "name", fqdn.Name, "error", err,
 			slog.Group("plugin", "name", r.plugin.name, "handler", r.name))
 		return nil, nil
 	}

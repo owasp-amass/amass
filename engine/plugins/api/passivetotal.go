@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	neturl "net/url"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/config"
@@ -116,7 +117,7 @@ loop:
 				continue
 			}
 
-			url := "https://api.riskiq.net/pt/v2/enrichment/subdomains?query=" + name
+			url := "https://api.riskiq.net/pt/v2/enrichment/subdomains?query=" + neturl.QueryEscape(name)
 			if lastid != "" {
 				url += "&lastId=" + lastid
 			}

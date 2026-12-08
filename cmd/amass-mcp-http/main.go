@@ -21,6 +21,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/ai/mcp"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
+	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
 	"github.com/owasp-amass/amass/v5/internal/review"
 	"github.com/owasp-amass/amass/v5/internal/tools"
 	"github.com/owasp-amass/amass/v5/internal/vuln"
@@ -28,7 +29,7 @@ import (
 
 func main() {
 	if err := run(); err != nil {
-		fmt.Fprintln(os.Stderr, "amass-mcp-http:", err)
+		fmt.Fprintln(os.Stderr, "amass-mcp-http:", amasshttp.Scrub(err.Error()))
 		os.Exit(1)
 	}
 }
@@ -163,6 +164,6 @@ const vulnRefreshEnv = "AMASS_MCP_VULN_REFRESH"
 // refreshed once a day, and when the catalog gains products.
 func refreshVulnerabilities(ctx context.Context, path string) {
 	vuln.KeepFresh(ctx, path, os.Getenv("NVD_API_KEY"), 24*time.Hour, func(format string, args ...any) {
-		fmt.Fprintf(os.Stderr, "mcp: "+format+"\n", args...)
+		fmt.Fprintln(os.Stderr, "mcp:", amasshttp.Scrub(fmt.Sprintf(format, args...)))
 	})
 }

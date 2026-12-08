@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	neturl "net/url"
 	"strings"
 	"time"
 
@@ -123,7 +124,7 @@ func (st *securityTrails) query(e *et.Event, name string, keys []string) []*dbt.
 		defer cancel()
 
 		resp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().General, &amasshttp.Request{
-			URL:    "https://api.securitytrails.com/v1/domain/" + name + "/subdomains",
+			URL:    "https://api.securitytrails.com/v1/domain/" + neturl.PathEscape(name) + "/subdomains",
 			Header: amasshttp.Header{"APIKEY": []string{key}},
 		})
 		e.Session.NetSem().Release()

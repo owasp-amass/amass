@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	neturl "net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -119,8 +120,8 @@ func (z *zetalytics) query(e *et.Event, name string, keys []string) []*dbt.Entit
 
 	for _, key := range keys {
 		start := time.Now().Add((time.Hour * 24) * -90).Unix() // The epoch 90 days ago
-		url := "https://zonecruncher.com/api/v1/subdomains?q=" + name +
-			"&token=" + key + "&tsfield=last_seen&start=" + strconv.FormatInt(start, 10)
+		url := "https://zonecruncher.com/api/v1/subdomains?q=" + neturl.QueryEscape(name) +
+			"&token=" + neturl.QueryEscape(key) + "&tsfield=last_seen&start=" + strconv.FormatInt(start, 10)
 
 		_ = support.WaitLimit(e.Session.Ctx(), z.rlimit)
 		e.Session.NetSem().Acquire()

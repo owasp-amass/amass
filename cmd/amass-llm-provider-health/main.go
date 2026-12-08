@@ -22,6 +22,7 @@ import (
 	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/internal/ai"
 	"github.com/owasp-amass/amass/v5/internal/ai/llm"
+	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
 )
 
 // freshFor is how long a successful probe keeps the provider ready; probes
@@ -45,7 +46,7 @@ type state struct {
 
 func main() {
 	if err := run(); err != nil {
-		fmt.Fprintln(os.Stderr, "amass-llm-provider-health:", err)
+		fmt.Fprintln(os.Stderr, "amass-llm-provider-health:", amasshttp.Scrub(err.Error()))
 		os.Exit(1)
 	}
 }
@@ -136,7 +137,7 @@ func (s *state) probe(ctx context.Context, t target) {
 	s.Unlock()
 
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "inference probe unsuccessful:", err)
+		fmt.Fprintln(os.Stderr, "inference probe unsuccessful:", amasshttp.Scrub(err.Error()))
 	} else {
 		fmt.Fprintln(os.Stderr, "inference model responded:", t.provider, t.modelName)
 	}

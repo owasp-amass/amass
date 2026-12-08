@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	neturl "net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -128,7 +129,7 @@ loop:
 
 			resp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().General, &amasshttp.Request{
 				Header: amasshttp.Header{"X-KEY": []string{key}},
-				URL:    "https://api.binaryedge.io/v2/query/domains/subdomain/" + name + "?page=" + strconv.Itoa(pagenum),
+				URL:    "https://api.binaryedge.io/v2/query/domains/subdomain/" + neturl.PathEscape(name) + "?page=" + strconv.Itoa(pagenum),
 			})
 			e.Session.NetSem().Release()
 			if err != nil || resp.Body == "" {

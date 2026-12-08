@@ -76,6 +76,9 @@ type FamilyMember struct {
 	// website, when it does: the name a site goes by now, which a merge of
 	// a renamed organization's records keeps.
 	Website string `json:"website,omitempty"`
+	// Score is a same-institution member's duplicate score with the main
+	// organization on the duplicate catalog's signals (0 when none match).
+	Score float64 `json:"score,omitempty"`
 }
 
 // FamilyNetwork is a network that serves the domain's names.

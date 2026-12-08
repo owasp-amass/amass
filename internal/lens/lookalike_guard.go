@@ -13,8 +13,11 @@ import (
 )
 
 // impersonationGuard adds the negative signal to each candidate whose name
-// is one typing mistake from one of the organization's registered domains
-// (ownDomains) and that only its own records tie to the organization: every
+// imitates one of the organization's registered domains (ownDomains): one
+// typing mistake from it, the same name with a look-alike spelling swapped
+// (rn for m), or the name with a lure word added (acme-login), as
+// lookalike.Rules.Imitations has them; and that only its own records tie to
+// the organization: every
 // signal it has is asserted by the candidate. Whoever registered such a
 // domain chose the name, and can copy the organization's pages and point
 // records at it, so it is more likely an impersonation than a sibling. A
@@ -35,14 +38,19 @@ func impersonationGuard(candidates map[string]*HorizontalDomain, ownDomains []st
 	for _, d := range ownDomains {
 		own[d] = true
 	}
-	// a typo -> the organization's domain it imitates, the first in order
-	typos := map[string]string{}
+	// an imitation -> the organization's domain it imitates, the first in
+	// order, and how
+	type imitating struct {
+		of string
+		lookalike.Imitation
+	}
+	imitations := map[string]imitating{}
 	sorted := append([]string(nil), ownDomains...)
 	sort.Strings(sorted)
 	for _, d := range sorted {
-		for _, t := range rules.Typos(d) {
-			if _, ok := typos[t]; !ok {
-				typos[t] = d
+		for name, im := range rules.Imitations(d) {
+			if _, ok := imitations[name]; !ok {
+				imitations[name] = imitating{of: d, Imitation: im}
 			}
 		}
 	}
@@ -53,11 +61,20 @@ func impersonationGuard(candidates map[string]*HorizontalDomain, ownDomains []st
 	}
 	sort.Strings(apexes)
 	for _, apex := range apexes {
-		imitates, typo := typos[apex]
-		if !typo || own[apex] || !assertedOnlyBy(candidates[apex].SignalIDs, AssertedByCandidate) {
+		im, ok := imitations[apex]
+		if !ok || own[apex] || !assertedOnlyBy(candidates[apex].SignalIDs, AssertedByCandidate) {
 			continue
 		}
-		add(apex, SigLookalikeName, fmt.Sprintf("possible impersonation: one typing mistake from the "+
-			"organization's domain %s, and only its own records tie it to the organization", imitates))
+		var how string
+		switch im.Kind {
+		case lookalike.ImitationHomoglyph:
+			how = fmt.Sprintf("the organization's domain %s with a look-alike spelling (%s)", im.of, im.Detail)
+		case lookalike.ImitationCombo:
+			how = fmt.Sprintf("the organization's domain %s with the lure word %q added", im.of, im.Detail)
+		default:
+			how = "one typing mistake from the organization's domain " + im.of
+		}
+		add(apex, SigLookalikeName, "possible impersonation: "+how+
+			", and only its own records tie it to the organization")
 	}
 }

@@ -25,6 +25,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/internal/ai/cli"
 	"github.com/owasp-amass/amass/v5/internal/ai/mcprelay"
+	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
 )
 
 func main() {
@@ -36,7 +37,7 @@ func main() {
 		err = cli.Run(os.Stdin, os.Stdout, os.Stderr, args)
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "amass-mcp:", err)
+		fmt.Fprintln(os.Stderr, "amass-mcp:", amasshttp.Scrub(err.Error()))
 		os.Exit(1)
 	}
 }

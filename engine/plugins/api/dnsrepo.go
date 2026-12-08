@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	neturl "net/url"
 	"time"
 
 	"github.com/caffix/stringset"
@@ -115,10 +116,10 @@ func (d *dnsrepo) query(e *et.Event, name string, keys []string) []*dbt.Entity {
 		var req *amasshttp.Request
 
 		if key == "" {
-			req = &amasshttp.Request{URL: "https://dnsrepo.noc.org/?domain=" + name}
+			req = &amasshttp.Request{URL: "https://dnsrepo.noc.org/?domain=" + neturl.QueryEscape(name)}
 		} else {
 			req = &amasshttp.Request{
-				URL: "https://dnsrepo.noc.org/api/?apikey=" + key + "&search=" + name + "&limit=5000",
+				URL: "https://dnsrepo.noc.org/api/?apikey=" + neturl.QueryEscape(key) + "&search=" + neturl.QueryEscape(name) + "&limit=5000",
 			}
 		}
 

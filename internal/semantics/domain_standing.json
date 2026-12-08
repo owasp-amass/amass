@@ -1,0 +1,14 @@
+{
+  "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
+  "_about": "How the horizontal scope expansion tells that a registered domain is benched: still a name the organization may hold, but not one in use that belongs in its footprint. A domain is benched when its stored registration record has an expiry field from expiry_fields in the past, when one of its registry statuses is in held_statuses (compared in lower case with everything but letters removed, so clientHold and client hold are the same, and a status's link to its explanation is ignored), or when its web page is a parking or for-sale page (the phrases of the parked-for-sale signal in signals.json). An admitted domain is also benched when a field from created_fields dates its registration after the day it was admitted: the name was dropped and registered again, perhaps by someone else. A benched candidate is never admitted without a person, and an admitted domain found benched is reopened for review, out of scope until a person approves it again. Add values here, not in Go code.",
+  "expiry_fields": ["expiration_date"],
+  "created_fields": ["created_date"],
+  "held_statuses": [
+    "client hold",
+    "server hold",
+    "pending delete",
+    "redemption period",
+    "pending restore",
+    "inactive"
+  ]
+}

@@ -398,3 +398,18 @@ func TestFamilyMergeKeepsTheRecordThatPublishesTheWebsite(t *testing.T) {
 		t.Errorf("both publish the website: merges = %+v, want the main record kept", merges)
 	}
 }
+
+// A family's merge proposal carries the pair's duplicate score, so it is
+// not listed as a merge with no evidence.
+func TestFamilyMergeCarriesThePairScore(t *testing.T) {
+	main := graph.Asset{ID: "1", Type: "Organization", Key: "acme college", Content: map[string]any{"name": "acme college"}}
+	other := graph.Asset{ID: "2", Type: "Organization", Key: "acme university",
+		Content: map[string]any{"name": "acme university"}}
+	r := lens.FamilyReport{Domain: "acme.example", Main: &main, Members: []lens.FamilyMember{
+		{Organization: main, Relation: lens.FamilySame, ByName: true},
+		{Organization: other, Relation: lens.FamilySame, ByName: true, Score: 0.4},
+	}}
+	if _, merges := FamilyProposals(r); len(merges) != 1 || merges[0].Score != 0.4 {
+		t.Fatalf("merges = %+v, want one merge scored 0.4", merges)
+	}
+}

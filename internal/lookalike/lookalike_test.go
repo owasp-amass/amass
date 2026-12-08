@@ -70,3 +70,28 @@ func TestTypos(t *testing.T) {
 		t.Errorf("a short label has typos: %v", got)
 	}
 }
+
+// The imitations the impersonation guard reads: typos, look-alike
+// spellings and lure words, under the domain's suffix only.
+func TestImitations(t *testing.T) {
+	r, err := LoadRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	im := r.Imitations("examplemail.com")
+	for name, want := range map[string]Imitation{
+		"examplemaill.com":      {Kind: ImitationTypo},
+		"examplernail.com":      {Kind: ImitationHomoglyph, Detail: "rn for m"},
+		"examplemail-login.com": {Kind: ImitationCombo, Detail: "login"},
+		"secureexamplemail.com": {Kind: ImitationCombo, Detail: "secure"},
+	} {
+		if got, ok := im[name]; !ok || got != want {
+			t.Errorf("%s: %+v, %v; want %+v", name, got, ok, want)
+		}
+	}
+	for _, not := range []string{"examplemail.com", "examplemail.org", "examplemail-login.net"} {
+		if _, ok := im[not]; ok {
+			t.Errorf("%s is listed as an imitation of examplemail.com", not)
+		}
+	}
+}

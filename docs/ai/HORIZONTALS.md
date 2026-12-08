@@ -55,7 +55,7 @@ Horizontal correlation associates more registered (apex) domains with a target o
 | [Zone answered by the organization's name server](#zone-on-own-name-server) | strong | dns | 0.85 | mutual |
 | [DMARC reports accepted by the organization's domain](#dmarc-reports-accepted) | strong | infrastructure | 0.85 | mutual |
 | [Resolves into the organization's network](#resolves-into-own-network) | supporting | dns | 0.30 | candidate |
-| [Name one typing mistake from the organization's domain](#lookalike-name) | negative | name | 0.50 | candidate |
+| [Name that imitates the organization's domain](#lookalike-name) | negative | name | 0.50 | candidate |
 | [Primary server of the organization's zone](#soa-primary-server) | supporting | dns | 0.45 | subject |
 | [Linked from the organization's verified platform profile](#profile-website) | supporting | declaration | 0.40 | subject |
 | [Linked from the organization's homepage and named after it](#homepage-link-named) | supporting | declaration | 0.50 | subject |
@@ -1081,11 +1081,11 @@ The same evidence is also ownership evidence: see [Web page names the organizati
 **Hub limit:** 10, fixed.
 
 <a id="lookalike-name"></a>
-## Name one typing mistake from the organization's domain
+## Name that imitates the organization's domain
 
 `lookalike-name`: negative name signal, weight 0.50 (confidence 50).
 
-**Finds:** A candidate domain whose name is one typing mistake away from one of the organization's registered domains, under the same suffix, when every other signal for it is asserted by the candidate alone: its pages, its DNS, its mail records.
+**Finds:** A candidate domain whose name imitates one of the organization's registered domains under the same suffix (one typing mistake away, the same name with a look-alike spelling such as rn for m, or the name with a lure word such as login or secure added; see lookalikes.json), when every other signal for it is asserted by the candidate alone: its pages, its DNS, its mail records.
 
 **Why it counts:** A domain that imitates the organization's name and that only its own records tie to the organization is more likely an impersonation than a sibling: whoever registered it chose the name, and can copy the organization's pages and point records at it. It counts against the candidate: the confidence is halved and no rule or model admits the domain, which waits for a person and is listed as a possible impersonation.
 
@@ -1093,7 +1093,7 @@ The same evidence is also ownership evidence: see [Web page names the organizati
 
 **Guards:**
 
-- Only typing mistakes under the same suffix count; the same label under another suffix is common among an organization's real domains and is not one.
+- Only imitations under the same suffix count; the same label under another suffix is common among an organization's real domains and is not one.
 - A signal asserted by the organization, an authority, a public source or both sides clears it: a defensive registration is usually tied to its owner by more than its own records.
 - A domain taken as the organization's own, one in the run's scope or named with -d, is not a candidate. A registration that names the organization is the candidate's own word and clears nothing.
 - The candidate is still examined: its registration and addresses are looked up, and nothing is sent to its hosts.
@@ -1102,6 +1102,7 @@ The same evidence is also ownership evidence: see [Web page names the organizati
 
 - A defensive registration of a typo that only the candidate's own records tie to the organization so far.
 - Two unrelated organizations with names one letter apart.
+- A real service domain of the organization named with a lure word (acme-support) that nothing but its own records ties to it yet.
 
 <a id="soa-primary-server"></a>
 ## Primary server of the organization's zone

@@ -7,7 +7,9 @@ package review
 import (
 	"context"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
 )
@@ -76,5 +78,75 @@ func TestScopeExpansionRedecidable(t *testing.T) {
 	}
 	if ScopeExpansionRedecidable(ProposalApplied, AutomaticReviewer) {
 		t.Error("an applied expansion is not awaiting a fresh decision")
+	}
+}
+
+// An admitted domain found benched is reopened for a person, whoever
+// admitted it, with why among its signals; networks are not read.
+func TestRecheckBenchedExpansions(t *testing.T) {
+	j := &Journal{Path: filepath.Join(t.TempDir(), "review.jsonl")}
+	seed := func(kind, asset, reviewer string) {
+		if err := j.RecordScopeExpansion(ScopeExpansion{OrgID: "org-1", Org: "Acme", AssetType: kind, Asset: asset,
+			Confidence: 80, Signals: []string{"shared registrant organization: acme"},
+			SignalIDs: []string{"shared-registrant-org"}, Status: ProposalApplied, Reviewer: reviewer}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seed("", "acme.com", AutomaticReviewer)
+	seed("", "acme.net", AutomaticReviewer)
+	seed("", "acme.org", "jeff")
+	seed("Netblock", "192.0.2.0/24", AutomaticReviewer)
+	// a person approved acme.info knowing it was benched
+	if err := j.RecordScopeExpansion(ScopeExpansion{OrgID: "org-1", Org: "Acme", Asset: "acme.info",
+		Signals: []string{BenchedSignalPrefix + "its registry status is client hold"},
+		Status:  ProposalApplied, Reviewer: "jeff"}); err != nil {
+		t.Fatal(err)
+	}
+
+	var asked []string
+	benched := func(domain string, admitted time.Time) (string, error) {
+		asked = append(asked, domain)
+		if admitted.IsZero() {
+			t.Errorf("%s: the admission's time was not passed", domain)
+		}
+		if domain == "acme.com" {
+			return "", nil
+		}
+		return "its registration expired 2020-03-01", nil
+	}
+
+	got, err := recheckBenchedExpansions(context.Background(), j, benched)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(asked) != 3 {
+		t.Errorf("asked about %v, want the three domains only", asked)
+	}
+	found := map[string]bool{}
+	for _, b := range got {
+		found[b.Expansion.Asset] = true
+	}
+	if len(got) != 2 || !found["acme.net"] || !found["acme.org"] {
+		t.Fatalf("benched = %+v, want acme.net and acme.org", got)
+	}
+
+	applied, err := j.AppliedScopeExpansions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(applied) != 3 {
+		t.Errorf("applied after re-check = %+v, want acme.com, acme.info and the netblock", applied)
+	}
+	pending, err := j.PendingScopeExpansions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pending) != 2 {
+		t.Fatalf("pending = %+v, want the two benched domains", pending)
+	}
+	for _, p := range pending {
+		if last := p.Signals[len(p.Signals)-1]; !strings.HasPrefix(last, "benched: its registration expired") {
+			t.Errorf("%s: signals %v do not say why it is benched", p.Asset, p.Signals)
+		}
 	}
 }

@@ -30,7 +30,14 @@ type Rules struct {
 	TLDSource      string   `json:"tld_source"`
 	MinLabelLength int      `json:"min_label_length"`
 	MaxCandidates  int      `json:"max_candidates"`
-	adjacent       map[rune]string
+	// Homoglyphs are pairs of spellings a reader takes for one another
+	// (rn and m), and LureWords the words a combosquat adds to a name
+	// (login, secure); only Imitations reads them.
+	Homoglyphs      [][2]string `json:"homoglyphs"`
+	HomoglyphSource string      `json:"homoglyph_source"`
+	LureWords       []string    `json:"lure_words"`
+	ComboSource     string      `json:"combo_source"`
+	adjacent        map[rune]string
 }
 
 // LoadRules returns the lookalike rules.
@@ -42,6 +49,15 @@ var LoadRules = sync.OnceValues(func() (Rules, error) {
 	if len(r.KeyboardRows) == 0 || r.MinLabelLength < 1 || r.MaxCandidates < 1 ||
 		!strings.HasPrefix(r.TypoSource, "https://") || !strings.HasPrefix(r.TLDSource, "https://") {
 		return r, errors.New("lookalikes.json: keyboard_rows, limits and sources are required")
+	}
+	if len(r.Homoglyphs) == 0 || len(r.LureWords) == 0 ||
+		!strings.HasPrefix(r.HomoglyphSource, "https://") || !strings.HasPrefix(r.ComboSource, "https://") {
+		return r, errors.New("lookalikes.json: homoglyphs, lure_words and their sources are required")
+	}
+	for _, h := range r.Homoglyphs {
+		if h[0] == "" || h[1] == "" || h[0] == h[1] {
+			return r, fmt.Errorf("lookalikes.json: homoglyph pair %q needs two different spellings", h)
+		}
 	}
 
 	r.adjacent = map[rune]string{}
@@ -107,6 +123,69 @@ func (r Rules) Candidates(domain string) []string {
 // sibling domains are often that.
 func (r Rules) Typos(domain string) []string {
 	return r.lookalikes(domain, false)
+}
+
+// The kinds of Imitation.
+const (
+	ImitationTypo      = "typo"
+	ImitationHomoglyph = "homoglyph"
+	ImitationCombo     = "combo"
+)
+
+// Imitation is a registered domain that imitates another: how (Kind), and
+// for a combosquat the lure word it adds (Detail), for a homoglyph the
+// spelling it swapped ("rn for m").
+type Imitation struct {
+	Kind   string
+	Detail string
+}
+
+// Imitations returns the registered domains under domain's suffix that
+// imitate it: its typos (Typos), its first label with one look-alike
+// spelling swapped (Homoglyphs, either way), and its first label with a
+// lure word before or after it, with or without a hyphen (LureWords). A
+// name that is more than one kind keeps the first, in that order. A label
+// shorter than the rules' minimum has none.
+func (r Rules) Imitations(domain string) map[string]Imitation {
+	label, suffix, ok := Split(domain)
+	if !ok || len([]rune(label)) < r.MinLabelLength || strings.HasPrefix(label, "xn--") {
+		return nil
+	}
+
+	out := map[string]Imitation{}
+	add := func(l, kind, detail string) {
+		if !validLabel(l) || l == label {
+			return
+		}
+		if _, ok := out[l+"."+suffix]; !ok {
+			out[l+"."+suffix] = Imitation{Kind: kind, Detail: detail}
+		}
+	}
+	for _, t := range r.Typos(domain) {
+		if l, _, ok := strings.Cut(t, "."); ok {
+			add(l, ImitationTypo, "")
+		}
+	}
+	for _, h := range r.Homoglyphs {
+		for _, swap := range [][2]string{{h[0], h[1]}, {h[1], h[0]}} {
+			for i := 0; ; {
+				j := strings.Index(label[i:], swap[0])
+				if j < 0 {
+					break
+				}
+				at := i + j
+				add(label[:at]+swap[1]+label[at+len(swap[0]):], ImitationHomoglyph, swap[1]+" for "+swap[0])
+				i = at + 1
+			}
+		}
+	}
+	for _, w := range r.LureWords {
+		for _, l := range []string{label + w, label + "-" + w, w + label, w + "-" + label} {
+			add(l, ImitationCombo, w)
+		}
+	}
+
+	return out
 }
 
 // lookalikes computes the typos of a domain and, with suffixes, the same

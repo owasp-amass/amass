@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	neturl "net/url"
 	"strings"
 	"time"
 
@@ -125,7 +126,7 @@ func (vt *virusTotal) query(e *et.Event, name string, keys []string) []*dbt.Enti
 		defer cancel()
 
 		resp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().General, &amasshttp.Request{
-			URL: "https://www.virustotal.com/vtapi/v2/domain/report?domain=" + name + "&apikey=" + key,
+			URL: "https://www.virustotal.com/vtapi/v2/domain/report?domain=" + neturl.QueryEscape(name) + "&apikey=" + neturl.QueryEscape(key),
 		})
 		e.Session.NetSem().Release()
 		if err != nil || resp.Body == "" {

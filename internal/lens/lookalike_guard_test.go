@@ -98,6 +98,35 @@ func TestTheImpersonationGuard(t *testing.T) {
 	}
 }
 
+// A candidate that adds a lure word to the organization's name is held back
+// as a typo is (look-alike spellings are tested in package lookalike).
+func TestTheImpersonationGuardBeyondTypos(t *testing.T) {
+	g := guardGraph()
+	for id, domain := range map[string]string{"dr_combo": "acme-login.com", "dr_combo2": "acmesecure.com"} {
+		g.Assets[id] = graph.Asset{ID: id, Type: "DomainRecord", Key: domain, Content: map[string]any{"domain": domain}}
+		g.Links = append(g.Links, graph.Relation{ID: "name_server" + id, FromID: id, ToID: "ns_own",
+			Label: "name_server", Type: "SimpleRelation"})
+	}
+	r, err := FindRelatedDomains(context.Background(), g, nil, "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	expand, review := HorizontalExpansion(r)
+	for domain, says := range map[string]string{"acme-login.com": `the lure word "login"`,
+		"acmesecure.com": `the lure word "secure"`} {
+		i := slices.IndexFunc(review, func(d HorizontalDomain) bool { return d.Domain == domain })
+		if i < 0 || slices.ContainsFunc(expand, func(d HorizontalDomain) bool { return d.Domain == domain }) {
+			t.Errorf("%s: expand %v, review %v; want it left for review", domain, expand, review)
+			continue
+		}
+		d := review[i]
+		if !slices.Contains(d.SignalIDs, SigLookalikeName) ||
+			!slices.ContainsFunc(d.Signals, func(s string) bool { return strings.Contains(s, says) }) {
+			t.Errorf("%s: signals %v %v; want the lookalike signal saying %s", domain, d.SignalIDs, d.Signals, says)
+		}
+	}
+}
+
 // loweredConfidence is the confidence of the own-name-server signal with
 // the lookalike signal against it, from the catalog's weights.
 func loweredConfidence(t *testing.T) int {
