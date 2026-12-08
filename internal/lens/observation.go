@@ -62,6 +62,49 @@ func validObservations(signals []OwnershipSignal) error {
 	return nil
 }
 
+// valueKeyed are the observations whose signals can match different values
+// of the one record, each saying something of its own: a registration
+// contact whose street address and whose mail domain both match the
+// organization's are two shared values, which rarely coincide, not one. For
+// each, the function names the value a finding matched (from its route);
+// findings of different values are different observations, and ones whose
+// value it cannot tell stay one.
+var valueKeyed = map[string]func(via string) string{
+	"registration-contact": registrationValue,
+}
+
+// registrationValue names the contact detail a registration-contact finding
+// matched, from a route such as "ContactRecord street_address StreetAddress"
+// or "ContactRecord email domain ContactRecord". An identifier is taken for
+// an email address, so an exact address and its mail domain stay one value.
+func registrationValue(via string) string {
+	f := strings.Fields(strings.SplitN(via, ",", 2)[0])
+	if len(f) < 3 || f[0] != "ContactRecord" {
+		return ""
+	}
+	switch label := f[1]; {
+	case label == "email" || label == "id" || strings.HasPrefix(label, "email_"):
+		return "email"
+	case label == "location" || strings.Contains(label, "address"):
+		return "address"
+	default:
+		return label
+	}
+}
+
+// observationOf is the observation a finding of signal def reads: its
+// catalog observation, narrowed to the value it matched where the
+// observation is value keyed.
+func observationOf(def OwnershipSignal, s GapSignal) string {
+	o := def.observation()
+	if value, ok := valueKeyed[o]; ok {
+		if v := value(s.Via); v != "" {
+			return o + ":" + v
+		}
+	}
+	return o
+}
+
 // countedWeight is what one finding of a signal adds to a candidate's
 // score: the catalog weight, or the finding's own when that is lower.
 func countedWeight(def OwnershipSignal, s GapSignal) float64 {
@@ -82,16 +125,19 @@ func speakers(signals []GapSignal, lookup func(string) (OwnershipSignal, bool)) 
 		found, strong int
 		score         float64
 	}
+	// tallied by signal and observation, as one signal can read several
+	// values of a value-keyed record
 	tallies := map[string]*tally{}
 	for _, s := range signals {
 		def, ok := lookup(s.Signal)
 		if !ok || def.Strength == StrengthNegative {
 			continue
 		}
-		t, ok := tallies[s.Signal]
+		k := s.Signal + "\x00" + observationOf(def, s)
+		t, ok := tallies[k]
 		if !ok {
 			t = &tally{}
-			tallies[s.Signal] = t
+			tallies[k] = t
 		}
 		t.found++
 		if def.Strength == StrengthStrong && !s.Lowered() {
@@ -104,18 +150,21 @@ func speakers(signals []GapSignal, lookup func(string) (OwnershipSignal, bool)) 
 
 	speaks := map[string]string{}
 	for _, s := range signals {
-		t, ok := tallies[s.Signal]
+		def, ok := lookup(s.Signal)
 		if !ok {
 			continue
 		}
-		def, _ := lookup(s.Signal)
-		o := def.observation()
+		o := observationOf(def, s)
+		t, ok := tallies[s.Signal+"\x00"+o]
+		if !ok {
+			continue
+		}
 		cur, ok := speaks[o]
 		if !ok {
 			speaks[o] = s.Signal
 			continue
 		}
-		if c := tallies[cur]; t.strong > c.strong || (t.strong == c.strong && t.score > c.score) {
+		if c := tallies[cur+"\x00"+o]; t.strong > c.strong || (t.strong == c.strong && t.score > c.score) {
 			speaks[o] = s.Signal
 		}
 	}

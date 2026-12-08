@@ -45,6 +45,12 @@ type Relay struct {
 	mu      sync.Mutex
 	session string
 	version string
+	// init and initialized are the client's initialize request and its
+	// initialized notification, sent again to open a new session when the
+	// server no longer knows the old one (it restarted).
+	init, initialized []byte
+	// reopen lets one request at a time open the new session.
+	reopen sync.Mutex
 }
 
 // envelope is what the relay reads of a message: whether it is a request
@@ -84,6 +90,7 @@ func (r *Relay) Run(ctx context.Context, in io.Reader, out io.Writer) error {
 			} else {
 				// initialize gives the session the later messages carry;
 				// notifications and replies keep their order
+				r.remember(msg, env)
 				r.forward(ctx, msg, env)
 			}
 		}
@@ -102,21 +109,103 @@ func isRequest(e envelope) bool {
 	return e.Method != "" && len(e.ID) > 0 && string(e.ID) != "null"
 }
 
-// forward sends one message and writes what the server answers.
-func (r *Relay) forward(ctx context.Context, msg []byte, env envelope) {
+// remember keeps the client's initialize request and initialized
+// notification, to open a new session with them later.
+func (r *Relay) remember(msg []byte, env envelope) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	switch env.Method {
+	case "initialize":
+		r.init = bytes.Clone(msg)
+	case "notifications/initialized":
+		r.initialized = bytes.Clone(msg)
+	}
+}
+
+// post sends one message with the session's headers.
+func (r *Relay) post(ctx context.Context, msg []byte) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, r.Endpoint, bytes.NewReader(msg))
 	if err != nil {
-		r.failed(env, err.Error())
-		return
+		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json, text/event-stream")
 	r.setHeaders(req)
+	return r.Client.Do(req)
+}
 
-	resp, err := r.Client.Do(req)
+// sessionGone reports whether the server answered that it does not know the
+// session the request carried: it restarted, or ended the session.
+func sessionGone(resp *http.Response, sent string) bool {
+	return resp.StatusCode == http.StatusNotFound && sent != ""
+}
+
+// reopenSession opens a new session with the client's own initialize request
+// and initialized notification, unless another request has already opened
+// one since stale was sent. The client is not told: to it the session
+// carries on.
+func (r *Relay) reopenSession(ctx context.Context, stale string) bool {
+	r.reopen.Lock()
+	defer r.reopen.Unlock()
+
+	r.mu.Lock()
+	if r.session != stale {
+		r.mu.Unlock()
+		return true
+	}
+	init, initialized := r.init, r.initialized
+	r.session = ""
+	r.mu.Unlock()
+	if init == nil {
+		return false
+	}
+
+	resp, err := r.post(ctx, init)
+	if err != nil {
+		return false
+	}
+	_, _ = io.Copy(io.Discard, resp.Body)
+	_ = resp.Body.Close()
+	id := resp.Header.Get(sessionHeader)
+	if resp.StatusCode >= 300 || id == "" {
+		return false
+	}
+	r.mu.Lock()
+	r.session = id
+	r.mu.Unlock()
+
+	if initialized != nil {
+		if resp, err := r.post(ctx, initialized); err == nil {
+			_, _ = io.Copy(io.Discard, resp.Body)
+			_ = resp.Body.Close()
+		}
+	}
+	return true
+}
+
+// forward sends one message and writes what the server answers. A message
+// the server refuses because it no longer knows the session (it restarted)
+// is sent once more in a new session.
+func (r *Relay) forward(ctx context.Context, msg []byte, env envelope) {
+	r.mu.Lock()
+	sent := r.session
+	r.mu.Unlock()
+
+	resp, err := r.post(ctx, msg)
 	if err != nil {
 		r.failed(env, fmt.Sprintf("relay: the MCP server did not answer: %v", err))
 		return
+	}
+	if env.Method != "initialize" && sessionGone(resp, sent) {
+		_ = resp.Body.Close()
+		if !r.reopenSession(ctx, sent) {
+			r.failed(env, "relay: the MCP server no longer knows this session, and a new one could not be opened")
+			return
+		}
+		if resp, err = r.post(ctx, msg); err != nil {
+			r.failed(env, fmt.Sprintf("relay: the MCP server did not answer: %v", err))
+			return
+		}
 	}
 	defer func() { _ = resp.Body.Close() }()
 

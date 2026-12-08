@@ -106,6 +106,7 @@ func (s *dupSearch) profile(o graph.Asset) (*orgProfile, error) {
 
 		if t, v, ok := p.addIdentifier(graph.ContentString(a, "id_type"), graph.ContentString(a, "id")); ok {
 			p.idEdges[t+"\x00"+v] = append(p.idEdges[t+"\x00"+v], e.ID)
+			p.noteRegistryStatus(graph.ContentString(a, "status"))
 		}
 	}
 
@@ -284,6 +285,28 @@ func (p *orgProfile) addIdentifier(idtype, value string) (string, string, bool) 
 
 	p.ids[idtype][value] = true
 	return idtype, value, true
+}
+
+// endedRegistryStatus are the identifier states that say a registry no
+// longer keeps the record current: a lapsed or retired LEI, one merged into
+// another, or an inactive or dissolved registration.
+var endedRegistryStatus = map[string]bool{
+	"lapsed": true, "retired": true, "merged": true, "annulled": true, "duplicate": true,
+	"inactive": true, "dissolved": true, "expired": true, "cancelled": true, "canceled": true,
+	"revoked": true, "struck off": true, "closed": true,
+}
+
+// noteRegistryStatus counts an identifier as ended or current by the status
+// its registry gave it; an identifier with no status is neither.
+func (p *orgProfile) noteRegistryStatus(status string) {
+	status = strings.ToLower(strings.TrimSpace(strings.ReplaceAll(status, "_", " ")))
+	switch {
+	case status == "":
+	case endedRegistryStatus[status]:
+		p.endedIDs++
+	default:
+		p.currentIDs++
+	}
 }
 
 func normRegistration(s string) string {

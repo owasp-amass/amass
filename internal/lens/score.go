@@ -121,7 +121,7 @@ func noisyORScore(signals []GapSignal, lookup func(string) (OwnershipSignal, boo
 		if s.Strength == StrengthStrong && !f.Lowered() {
 			strong = true
 		}
-		o := s.observation()
+		o := observationOf(s, f)
 		if _, ok := best[o]; !ok {
 			observed = append(observed, o)
 		}

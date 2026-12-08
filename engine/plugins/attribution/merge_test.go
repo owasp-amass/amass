@@ -22,6 +22,7 @@ import (
 	"github.com/owasp-amass/asset-db/repository"
 	"github.com/owasp-amass/asset-db/repository/sqlite3"
 	dbt "github.com/owasp-amass/asset-db/types"
+	"github.com/owasp-amass/open-asset-model/contact"
 	"github.com/owasp-amass/open-asset-model/general"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
 )
@@ -61,9 +62,19 @@ func seedDuplicates(t *testing.T, db repository.Repository) map[string]*dbt.Enti
 
 		ents[uid] = o
 	}
+	// the same name at one address is for review; a name alone proposes nothing
+	addr, err := db.CreateAsset(ctx, &contact.StreetAddress{Address: "1 Harbor St Ithaka NY US", City: "Ithaka",
+		Country: "US"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, uid := range []string{"ithaka:1", "ithaka:2"} {
 		o, err := db.CreateAsset(ctx, &oamorg.Organization{ID: uid, Name: "ithaka harbors"})
 		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.CreateEdge(ctx, &dbt.Edge{FromEntity: o, ToEntity: addr,
+			Relation: &general.SimpleRelation{Name: "legal_address"}}); err != nil {
 			t.Fatal(err)
 		}
 

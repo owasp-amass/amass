@@ -54,7 +54,7 @@ func corroborationScore(signals []GapSignal, attachable bool, lookup func(string
 
 		found[s.Signal] = true
 		// another signal speaks for the record this one reads
-		if speaks[def.observation()] != s.Signal {
+		if speaks[observationOf(def, s)] != s.Signal {
 			continue
 		}
 		count[s.Signal]++

@@ -240,15 +240,20 @@ func (j *Journal) RecordDuplicate(o DuplicateOutcome) error {
 // DuplicateState replays the journal into each merge proposal's current
 // status. A missing journal is empty.
 func (j *Journal) DuplicateState() (map[string]*DuplicateEntry, error) {
-	state := map[string]*DuplicateEntry{}
 	lines, err := j.History()
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return state, nil
+			return map[string]*DuplicateEntry{}, nil
 		}
 
 		return nil, err
 	}
+	return duplicateStateOf(lines)
+}
+
+// duplicateStateOf works out the merge proposals' state from journal lines.
+func duplicateStateOf(lines []json.RawMessage) (map[string]*DuplicateEntry, error) {
+	state := map[string]*DuplicateEntry{}
 	for _, line := range lines {
 		var rec struct {
 			Kind string          `json:"kind"`

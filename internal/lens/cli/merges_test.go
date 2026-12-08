@@ -18,6 +18,7 @@ import (
 	assetdb "github.com/owasp-amass/asset-db"
 	"github.com/owasp-amass/asset-db/repository/sqlite3"
 	dbt "github.com/owasp-amass/asset-db/types"
+	oamcontact "github.com/owasp-amass/open-asset-model/contact"
 	oamgen "github.com/owasp-amass/open-asset-model/general"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
 )
@@ -50,8 +51,19 @@ func TestMergeReviewFlow(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// the same name at one address is for review; a name alone proposes nothing
+	addr, err := repo.CreateAsset(ctx, &oamcontact.StreetAddress{Address: "1 Harbor St Ithaka NY US", City: "Ithaka",
+		Country: "US"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, uid := range []string{"ithaka:1", "ithaka:2"} {
-		if _, err := repo.CreateAsset(ctx, &oamorg.Organization{ID: uid, Name: "ithaka harbors"}); err != nil {
+		o, err := repo.CreateAsset(ctx, &oamorg.Organization{ID: uid, Name: "ithaka harbors"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := repo.CreateEdge(ctx, &dbt.Edge{FromEntity: o, ToEntity: addr,
+			Relation: &oamgen.SimpleRelation{Name: "legal_address"}}); err != nil {
 			t.Fatal(err)
 		}
 	}

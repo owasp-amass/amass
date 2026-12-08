@@ -327,17 +327,25 @@ func firstKey(m map[string]bool) string {
 	return keys[0]
 }
 
-// chooseSurvivor keeps the organization with more recorded evidence, then
-// the one with a registry identity, then the older one.
+// chooseSurvivor keeps the organization that is still current, then the one
+// with more recorded evidence, then the one with a registry identity, then
+// the older one. A record whose registry identifiers have all ended (a lapsed
+// LEI, say) is the former name of a renamed organization, however much was
+// recorded under it, so it never survives one that is not.
 func chooseSurvivor(a, b *orgProfile) (*orgProfile, *orgProfile) {
 	rank := func(p *orgProfile) []int {
+		current := 1
+		if p.endedIDs > 0 && p.currentIDs == 0 {
+			current = 0
+		}
+
 		registered := 0
 		if p.jurisdiction != "" || len(p.ids["lei"]) > 0 {
 			registered = 1
 		}
 
 		id, _ := strconv.Atoi(p.asset.ID)
-		return []int{p.evidence, registered, -id}
+		return []int{current, p.evidence, registered, -id}
 	}
 
 	if slices.Compare(rank(a), rank(b)) >= 0 {

@@ -293,7 +293,9 @@ func SignalsMarkdown() string {
 		"as the second signal that lets a strong signal propose.\n")
 	b.WriteString("- Signals that read the same record share an **observation**, named with each of them below. " +
 		"Toward a proposal and the score they count once, as the strongest of those found: a certificate's " +
-		"subject key identifier and the hash of its public key are one shared key, not two signals. Toward " +
+		"subject key identifier and the hash of its public key are one shared key, not two signals. A " +
+		"registration contact counts once for each different detail it shares: its street address and its mail " +
+		"domain are two shared values, while an email address and its own mail domain stay one. Toward " +
 		"**needs review** each still counts, so a person sees the candidate.\n")
 	b.WriteString("- Evidence **goes stale** when a record it rests on was not seen again although the asset it " +
 		"belongs to was, for longer than the signal allows (shown with each signal that ages). A strong signal " +

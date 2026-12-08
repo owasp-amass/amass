@@ -253,3 +253,40 @@ func TestMXRecordsAreOneObservation(t *testing.T) {
 	}
 	t.Errorf("acme-both.org is not a candidate: %+v", r.Domains)
 }
+
+// A registration contact that shares two different details with the
+// organization's (its street address and its mail domain) is two shared
+// values and may propose; an exact email address and its own mail domain
+// are one value and still need review.
+func TestRegistrationContactValuesCountApart(t *testing.T) {
+	address := GapSignal{Signal: "shared-registrant-details", Via: "ContactRecord street_address StreetAddress"}
+	email := GapSignal{Signal: "shared-registrant-details", Via: "ContactRecord id Identifier"}
+	domain := GapSignal{Signal: "shared-registrant-email-domain", Via: "ContactRecord email domain ContactRecord"}
+
+	if _, d := ScoreGap([]GapSignal{address, domain}, true); d != GapPropose {
+		t.Errorf("address and mail domain: %s, want propose", d)
+	}
+	if _, d := ScoreGap([]GapSignal{address, domain}, false); d != GapReview {
+		t.Errorf("address and mail domain with nothing to attach: %s, want review", d)
+	}
+	score, d := ScoreGap([]GapSignal{email, domain}, true)
+	if d != GapReview {
+		t.Errorf("email address and its mail domain: %s, want review", d)
+	}
+	if one, _ := ScoreGap([]GapSignal{email}, true); score != one {
+		t.Errorf("email address and its mail domain: score %v, want %v", score, one)
+	}
+
+	for via, want := range map[string]string{
+		"ContactRecord street_address StreetAddress":                 "address",
+		"ContactRecord phone Phone, the organization's in 2 sources": "phone",
+		"ContactRecord email domain ContactRecord":                   "email",
+		"ContactRecord id Identifier":                                "email",
+		"a":                                                          "",
+		"TLSCertificate subject_key_id TLSCertificate":               "",
+	} {
+		if got := registrationValue(via); got != want {
+			t.Errorf("registrationValue(%q) = %q, want %q", via, got, want)
+		}
+	}
+}

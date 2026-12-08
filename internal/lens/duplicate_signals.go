@@ -156,7 +156,8 @@ func DuplicateSignalsMarkdown() string {
 		"registered a domain and is often reused across a parent, its subsidiaries and the firms that register " +
 		"domains for them, so with only an address beside it the proposal waits for review.\n")
 	b.WriteString("- One strong signal, or two signals of any strength, **needs review**: it waits in the review " +
-		"journal for a person. A pair linked only by its name, with nothing against it, also needs review.\n")
+		"journal for a person. A pair linked only by a document's stated former name, with nothing against it, " +
+		"also needs review; a pair linked only by its name is not proposed.\n")
 	b.WriteString("- A **negative** signal lowers the score and keeps a pair from being merged automatically; without " +
 		"a strong signal it also keeps the pair out of review.\n")
 	b.WriteString("- A matching name is never strong: organizations in different jurisdictions often share a name and " +

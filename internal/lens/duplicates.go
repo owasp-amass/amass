@@ -45,6 +45,11 @@ type orgProfile struct {
 	// evidence counts the facts recorded for the organization, to choose
 	// which of two duplicates survives a merge.
 	evidence int
+	// endedIDs and currentIDs count the identifiers a registry marks as no
+	// longer kept current (lapsed, retired, merged, inactive) and as still
+	// kept; a record whose registry identity has only ended is the former
+	// one of a renamed or merged organization.
+	endedIDs, currentIDs int
 	// idEdges and contactEdges are the edges that record each identifier
 	// (by type and value) and each contact record, so a strong match can be
 	// judged on whether only contributions recorded it.
@@ -352,11 +357,12 @@ func (s *dupSearch) candidate(a, b *orgProfile) (DuplicateCandidate, bool) {
 		// evidence that the two are different companies.
 		decision = GapWeak
 	}
-	if decision == GapWeak && (hasKind(signals, "name") || hasKind(signals, DocumentSignalKind)) &&
-		!hasStrength(signals, StrengthNegative) {
-		// A shared name, or a document stating a former name, with nothing
-		// against it is for a person to decide: never merged automatically,
-		// but not left unseen.
+	if decision == GapWeak && hasKind(signals, DocumentSignalKind) && !hasStrength(signals, StrengthNegative) {
+		// A document stating a former name, with nothing against it, is for
+		// a person to decide: never merged automatically, but not left
+		// unseen. A shared name alone is not: vendors and providers are
+		// recorded under one name many times over, and the name only adds to
+		// other evidence.
 		decision = GapReview
 	}
 

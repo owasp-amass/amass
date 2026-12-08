@@ -154,7 +154,7 @@ func TestFindDuplicateOrganizations(t *testing.T) {
 			has: []string{"same_brand_name", "shared_location"}},
 		{name: "initials at one address", a: "2053", b: "2462", decision: GapReview,
 			has: []string{"name_abbreviation", "shared_location"}},
-		{name: "only the same name, nothing against it", a: "7001", b: "7002", decision: GapReview,
+		{name: "only the same name, nothing against it", a: "7001", b: "7002", decision: GapWeak,
 			has: []string{"same_brand_name"}},
 		{name: "same name, different jurisdictions", a: "6466", b: "9001", decision: GapWeak,
 			has: []string{"same_brand_name", "jurisdiction_conflict"}},
@@ -249,8 +249,12 @@ func TestDuplicatesDocIsCurrent(t *testing.T) {
 // into one survivor, not ten pairs.
 func TestDuplicateGroupsHaveOneSurvivor(t *testing.T) {
 	g := graphtest.NewOrgGraph()
+	// one headquarters beside the name: a name alone proposes nothing
+	g.Graph.Assets["hq"] = graph.Asset{ID: "hq", Type: "StreetAddress", Key: "hq"}
 	for i := 1; i <= 5; i++ {
-		g.Org(fmt.Sprintf("%d", i), "national aeronautics and space administration", "", "", "")
+		id := fmt.Sprintf("%d", i)
+		g.Org(id, "national aeronautics and space administration", "", "", "")
+		g.Link(id, "hq", "hq_address")
 	}
 	// The third record has the most evidence.
 	g.Contact("3", "cr-a", "")
