@@ -413,3 +413,47 @@ func TestFamilyMergeCarriesThePairScore(t *testing.T) {
 		t.Fatalf("merges = %+v, want one merge scored 0.4", merges)
 	}
 }
+
+// The family of a domain admitted for an organization proposes its
+// departments and the organizations whose official website it is as units
+// of that organization, and never a merge; a family whose main
+// organization is another one proposes nothing.
+func TestAdmittedFamilyProposals(t *testing.T) {
+	org := func(id, name string) graph.Asset {
+		return graph.Asset{ID: id, Type: "Organization", Key: name, Content: map[string]any{"name": name}}
+	}
+	main, radio, office, other, vendor := org("1", "acme college"), org("2", "acme radio"),
+		org("3", "acme college office of student media"), org("4", "acme university"), org("5", "acme hosting")
+	r := lens.FamilyReport{Domain: "acmeradio.example", Main: &main, Members: []lens.FamilyMember{
+		{Organization: main, Relation: lens.FamilySame, ByName: true},
+		{Organization: radio, Relation: lens.FamilyAffiliate, Website: "https://www.acmeradio.example/"},
+		{Organization: office, Relation: lens.FamilyDepartment},
+		{Organization: other, Relation: lens.FamilySame, ByName: true},
+		{Organization: vendor, Relation: lens.FamilyAffiliate, Website: "https://acmehosting.example/"},
+	}}
+
+	units := AdmittedFamilyProposals(r, "1", "acme college")
+	got := map[string]bool{}
+	for _, u := range units {
+		if u.OwnerID != "1" || u.Kind != ProposalKindOrgUnit {
+			t.Errorf("unexpected proposal %+v", u)
+		}
+		got[u.AssetID] = true
+	}
+	if len(units) != 2 || !got["2"] || !got["3"] {
+		t.Fatalf("units = %+v, want the radio station and the office", units)
+	}
+	for _, u := range units {
+		if u.AssetID == "2" && !strings.Contains(strings.Join(u.Evidence, "; "), "a domain admitted for acme college") {
+			t.Errorf("the radio station's evidence does not say why: %v", u.Evidence)
+		}
+	}
+
+	if units := AdmittedFamilyProposals(r, "9", "acme holdings"); units != nil {
+		t.Errorf("a family of another organization proposed %+v", units)
+	}
+	// by name, for another record of the same organization
+	if units := AdmittedFamilyProposals(r, "9", "Acme College"); len(units) != 2 {
+		t.Errorf("by name: %d units, want 2", len(units))
+	}
+}

@@ -6,6 +6,8 @@ package review
 
 import (
 	"fmt"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
@@ -82,4 +84,61 @@ func SubmitFamily(j *Journal, r lens.FamilyReport) (int, int, error) {
 	}
 
 	return len(addedUnits), len(addedMerges), nil
+}
+
+// AdmittedFamilyProposals turns the family of a domain the scope expansion
+// admitted for an organization into org_unit proposals for review. It is
+// read only when the family's main organization is the one the domain was
+// admitted for (admittedFor names it by ID or by name). Its departments are
+// proposed as FamilyProposals proposes them, and so is each affiliate that
+// publishes the domain as its official website: an organization whose own
+// site is a domain the organization holds is one of its units, such as a
+// college's radio station. No merge is proposed: an admitted domain's family
+// is a step further from what the run was given, and a merge, once
+// approved, joins a whole institution's records.
+func AdmittedFamilyProposals(r lens.FamilyReport, admittedForID, admittedFor string) []OwnershipProposal {
+	if r.Main == nil || (r.Main.ID != admittedForID && !strings.EqualFold(graph.AssetLabel(*r.Main), admittedFor)) {
+		return nil
+	}
+
+	adapted := r
+	adapted.Members = make([]lens.FamilyMember, 0, len(r.Members))
+	for _, m := range r.Members {
+		switch {
+		case m.Relation == lens.FamilyAffiliate && websiteOn(m.Website, r.Domain):
+			m.Relation = lens.FamilyDepartment
+			m.Evidence = append(append([]string(nil), m.Evidence...), fmt.Sprintf(
+				"publishes %s as its official website, a domain admitted for %s", m.Website, admittedFor))
+		case m.Relation == lens.FamilySame && m.Organization.ID != r.Main.ID:
+			// no merges from an admitted domain's family
+			continue
+		}
+		adapted.Members = append(adapted.Members, m)
+	}
+
+	units, _ := FamilyProposals(adapted)
+	return units
+}
+
+// websiteOn reports whether a website's host is the registered domain or
+// one of its names.
+func websiteOn(website, domain string) bool {
+	u, err := url.Parse(strings.TrimSpace(website))
+	if err != nil || u.Hostname() == "" || domain == "" {
+		return false
+	}
+	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
+	domain = strings.ToLower(domain)
+	return host == domain || strings.HasSuffix(host, "."+domain)
+}
+
+// SubmitAdmittedFamily records in j the org_unit proposals of an admitted
+// domain's family (AdmittedFamilyProposals) not already in the journal and
+// returns how many it added.
+func SubmitAdmittedFamily(j *Journal, r lens.FamilyReport, admittedForID, admittedFor string) (int, error) {
+	added, err := j.SubmitOwnership(AdmittedFamilyProposals(r, admittedForID, admittedFor))
+	if err != nil {
+		return 0, fmt.Errorf("record department proposals: %w", err)
+	}
+	return len(added), nil
 }
