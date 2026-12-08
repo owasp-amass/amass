@@ -6,6 +6,7 @@ package lens
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -83,6 +84,154 @@ func homepageLinks(ctx context.Context, g graph.Graph, homeID, label string, own
 			}
 			add(cand, SigHomepageLinkNamed, "linked from the organization's homepage and named after it",
 				witnessOf(fe, "URL", "File"), witnessOf(le, "File", "URL"))
+		}
+	}
+}
+
+// Site pages: a domain named after the organization that many of its own
+// pages link to, as a site-wide menu or footer links an athletics or alumni
+// site, also when the homepage does not (a homepage redesigned, or not
+// crawled).
+const (
+	// sitePagesPerHost is the most pages of one own host whose links are
+	// read.
+	sitePagesPerHost = 200
+	// sitePagesMax is the most pages read across the organization's hosts.
+	sitePagesMax = 2000
+	// siteLinkMinPages is how many distinct own pages must link a domain
+	// for the site signal: one page can link anything, a menu links from
+	// every page.
+	siteLinkMinPages = 3
+)
+
+// siteLinkPivot adds the other registered domains named after one of the
+// organization's domains that at least siteLinkMinPages of its crawled
+// pages link to (URL --file--> File --contains--> URL), read in step reads
+// for all the pages at once.
+func siteLinkPivot(ctx context.Context, g graph.Graph, ownApexes, ownDomains []string,
+	add func(string, string, string, ...graph.WitnessEdge)) {
+	for _, apexID := range ownApexes {
+		apex, err := g.GetAsset(ctx, apexID)
+		if err != nil {
+			continue
+		}
+		label := domainLabel(graph.FQDNName(apex))
+		if utf8.RuneCountInString(label) < homepageLabelMin {
+			continue
+		}
+		pages := ownPages(ctx, g, apexID)
+		if len(pages) == 0 {
+			continue
+		}
+		siteLinks(ctx, g, pages, label, ownDomains, add)
+	}
+}
+
+// ownPages are up to sitePagesMax pages (URLs) on the apex and the names
+// below it, at most sitePagesPerHost of each.
+func ownPages(ctx context.Context, g graph.Graph, apexID string) []string {
+	hosts := []string{apexID}
+	if nodes, err := g.Edges(ctx, apexID, "out", "node", time.Time{}); err == nil {
+		for _, n := range nodes {
+			hosts = append(hosts, n.ToID)
+		}
+	}
+	var pages []string
+	for _, h := range hosts {
+		if len(pages) >= sitePagesMax {
+			break
+		}
+		for _, pe := range firstEdges(ctx, g, h, "in", "domain", sitePagesPerHost) {
+			pages = append(pages, pe.FromID)
+		}
+	}
+	if len(pages) > sitePagesMax {
+		pages = pages[:sitePagesMax]
+	}
+	return pages
+}
+
+// firstEdges reads at most limit edges of an asset, in one bounded read
+// when the graph has one.
+func firstEdges(ctx context.Context, g graph.Graph, id, dir, label string, limit int) []graph.Relation {
+	if b, ok := g.(graph.BoundedGraph); ok {
+		edges, _, err := b.EdgesLimited(ctx, id, dir, label, time.Time{}, min(limit, graph.MaxEdgeRead))
+		if err != nil {
+			return nil
+		}
+		return edges
+	}
+	edges, err := g.Edges(ctx, id, dir, label, time.Time{})
+	if err != nil {
+		return nil
+	}
+	if len(edges) > limit {
+		edges = edges[:limit]
+	}
+	return edges
+}
+
+// siteLinks adds the domains named after label that at least
+// siteLinkMinPages of the pages link to.
+func siteLinks(ctx context.Context, g graph.Graph, pages []string, label string, ownDomains []string,
+	add func(string, string, string, ...graph.WitnessEdge)) {
+	fileEdges, err := graph.StepsFrom(ctx, g, pages, []graph.Step{{FromType: "URL", Label: "file",
+		RelationType: "SimpleRelation", ToType: "File", Forward: true}})
+	if err != nil || len(fileEdges) == 0 {
+		return
+	}
+	pageOf := map[string]graph.Relation{}
+	files := make([]string, 0, len(fileEdges))
+	for _, fe := range fileEdges {
+		if _, ok := pageOf[fe.ToID]; !ok {
+			pageOf[fe.ToID] = fe
+			files = append(files, fe.ToID)
+		}
+	}
+	linkEdges, err := graph.StepsFrom(ctx, g, files, []graph.Step{{FromType: "File", Label: "contains",
+		RelationType: "SimpleRelation", ToType: "URL", Forward: true}})
+	if err != nil {
+		return
+	}
+	var targetIDs []string
+	for _, le := range linkEdges {
+		targetIDs = append(targetIDs, le.ToID)
+	}
+	read, _ := graph.AssetsByID(ctx, g, targetIDs)
+
+	type tally struct {
+		pages  map[string]bool
+		fileW  graph.WitnessEdge
+		linkW  graph.WitnessEdge
+		domain string
+	}
+	found := map[string]*tally{}
+	var order []string
+	for _, le := range linkEdges {
+		target, err := graph.AssetFrom(ctx, g, read, le.ToID)
+		if err != nil || target.Type != "URL" {
+			continue
+		}
+		host := strings.ToLower(graph.ContentString(target, "host"))
+		cand := graph.RegisteredDomain(host)
+		if cand == "" || withinAny(host, ownDomains) || !publisherHost(host) ||
+			!strings.Contains(domainLabel(cand), label) {
+			continue
+		}
+		fe := pageOf[le.FromID]
+		t, ok := found[cand]
+		if !ok {
+			t = &tally{pages: map[string]bool{}, fileW: witnessOf(fe, "URL", "File"),
+				linkW: witnessOf(le, "File", "URL"), domain: cand}
+			found[cand] = t
+			order = append(order, cand)
+		}
+		t.pages[fe.FromID] = true
+	}
+	for _, cand := range order {
+		if t := found[cand]; len(t.pages) >= siteLinkMinPages {
+			add(cand, SigSiteLinkNamed, fmt.Sprintf("linked from %d of the organization's pages and named after it",
+				len(t.pages)), t.fileW, t.linkW)
 		}
 	}
 }

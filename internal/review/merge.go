@@ -179,7 +179,10 @@ func DuplicateProposals(r lens.DuplicateReport) []DuplicateProposal {
 }
 
 // SubmitDuplicates records proposals not already in the journal and
-// returns the ones it added.
+// returns the ones it added. A proposal still pending that a later search
+// finds on stronger evidence (a higher score or a signal it lacked) is
+// recorded again, so its evidence and score are the latest: an identifier
+// stored after the first search, such as a registry ID, is not lost.
 func (j *Journal) SubmitDuplicates(proposals []DuplicateProposal) ([]DuplicateProposal, error) {
 	state, err := j.DuplicateState()
 	if err != nil {
@@ -191,7 +194,14 @@ func (j *Journal) SubmitDuplicates(proposals []DuplicateProposal) ([]DuplicatePr
 		if p.ID == "" || p.SurvivorID == "" || p.DuplicateID == "" {
 			return added, errors.New("merge proposal needs an ID and two organizations")
 		}
-		if _, ok := state[p.ID]; ok {
+		if e, ok := state[p.ID]; ok {
+			if e.Status != ProposalPending || !strongerProposal(e.Proposal, p) {
+				continue
+			}
+			p.CreatedAt = e.Proposal.CreatedAt
+			if err := j.append("duplicate_proposal", p); err != nil {
+				return added, err
+			}
 			continue
 		}
 		if err := j.append("duplicate_proposal", p); err != nil {
@@ -253,8 +263,11 @@ func (j *Journal) DuplicateState() (map[string]*DuplicateEntry, error) {
 			if err := json.Unmarshal(rec.Data, &p); err != nil {
 				return nil, err
 			}
-			if _, ok := state[p.ID]; !ok {
+			if e, ok := state[p.ID]; !ok {
 				state[p.ID] = &DuplicateEntry{Proposal: p, Status: ProposalPending}
+			} else if e.Status == ProposalPending {
+				// a pending proposal found again on stronger evidence
+				e.Proposal = p
 			}
 		case "duplicate_outcome":
 			var o DuplicateOutcome
@@ -396,4 +409,19 @@ func ApplyMerge(ctx context.Context, m OrganizationMerger, j *Journal, p Duplica
 	}
 
 	return rec, nil
+}
+
+// strongerProposal reports whether p, found again, rests on stronger
+// evidence than the recorded proposal: a higher score or a signal it did
+// not have.
+func strongerProposal(recorded, p DuplicateProposal) bool {
+	if p.Score > recorded.Score {
+		return true
+	}
+	for _, id := range p.SignalIDs {
+		if !slices.Contains(recorded.SignalIDs, id) {
+			return true
+		}
+	}
+	return false
 }

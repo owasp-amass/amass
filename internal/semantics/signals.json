@@ -2326,6 +2326,7 @@
           "asserted_by": "subject",
           "asserted_reason": "The organization's homepage links to the site.",
           "stale_after_days": 180,
+          "observation": "own-site-link",
           "guards": [
             "Only links on the homepage of one of the organization's own domains count, not on its other pages.",
             "The candidate's label must contain the own domain's label of four or more letters, so a homepage's links to social networks, vendors and sponsors are not counted.",
@@ -2335,6 +2336,36 @@
           "counter_indications": [
             "A homepage can link a booster club, a foundation or a local business named after the town or the institution.",
             "An archived homepage can be years old, from before a site changed hands."
+          ]
+        }
+      }
+    },
+    {
+      "id": "site-link-named",
+      "title": "Linked from many of the organization's pages and named after it",
+      "uses": {
+        "related-domain": {
+          "kind": "declaration",
+          "strength": "supporting",
+          "weight": 0.5,
+          "matcher": "site_link_named",
+          "finds": "Another registered domain that at least three crawled pages on one of the organization's domains or the names below it link to (URL --file--> File --contains--> URL), as a site-wide menu or footer does, and whose label carries that domain's label.",
+          "rationale": "A site's menu and footer link the organization's other sites from every page, and one named after the organization's own domain is likelier its own than a partner's. It finds such a site when the homepage was redesigned or not crawled. It is supporting because a site-wide footer also links sponsors and associations that can carry the same name.",
+          "asserted_by": "subject",
+          "asserted_reason": "The organization's own pages link to the site.",
+          "stale_after_days": 180,
+          "observation": "own-site-link",
+          "guards": [
+            "Only pages on the organization's own domain and the names below it count, at most 200 of each host and 2,000 in all.",
+            "At least three distinct pages must link the domain; one page can link anything.",
+            "The candidate's label must contain the own domain's label of four or more letters.",
+            "Shared platforms, registries, code hosts and cloud providers' hosting domains are never counted.",
+            "Reads the same links as the homepage signal, so a domain both find counts once.",
+            "Never expands scope on its own."
+          ],
+          "counter_indications": [
+            "A site-wide footer can link a booster club, a foundation or a local business named after the town or the institution.",
+            "Pages crawled years apart can link a site that has since changed hands."
           ]
         }
       }

@@ -382,6 +382,7 @@ func findRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 	packagePivot(ctx, g, ownApexes, ownDomains, add)
 	profilePivot(ctx, g, orgID, ownDomains, add)
 	homepageLinkPivot(ctx, g, ownApexes, ownDomains, add)
+	siteLinkPivot(ctx, g, ownApexes, ownDomains, add)
 	adsSellerPivot(ctx, g, ownApexes, ownDomains, skips, add)
 	webFilePivot(ctx, g, ownApexes, ownDomains, skips, add)
 	identityPivot(ctx, g, ownApexes, ownDomains, skips, add)

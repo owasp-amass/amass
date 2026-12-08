@@ -57,6 +57,9 @@ const (
 	// organization's domains links to, crawled or archived, whose label
 	// carries that domain's label.
 	SigHomepageLinkNamed = "homepage-link-named"
+	// SigSiteLinkNamed is another apex at least three of the organization's
+	// crawled pages link to, whose label carries the own domain's label.
+	SigSiteLinkNamed = "site-link-named"
 	// SigSharedAdsSeller is another apex whose ads.txt lists one of the
 	// organization's DIRECT ad seller accounts; SigAdsSellerDomain the domain
 	// an ad system's sellers.json gives for such an account.
@@ -146,6 +149,7 @@ const (
 	matchHorCodeHostSite  = "code_host_website"
 	matchHorProfileSite   = "profile_website"
 	matchHorHomepageLink  = "homepage_link_named"
+	matchHorSiteLink      = "site_link_named"
 	matchHorAdsSeller     = "shared_ads_seller"
 	matchHorAdsSellerDom  = "ads_seller_domain"
 	matchHorAdsOwnerDom   = "ads_owner_domain"
@@ -174,7 +178,7 @@ var horizontalMatchers = map[string]bool{matchHorRegistrantOrg: true, matchHorCe
 	matchHorNSOwn: true, matchHorMXOwn: true, matchHorSPFExclusive: true, matchHorPackageOrg: true,
 	matchHorPackageSite: true, matchHorAdsSeller: true, matchHorAdsSellerDom: true,
 	matchHorAdsOwnerDom: true, matchHorAdsOwnedBy: true, matchHorTenant: true,
-	matchHorSigningCert: true, matchHorCodeHostSite: true, matchHorProfileSite: true, matchHorHomepageLink: true, matchHorSharedApp: true,
+	matchHorSigningCert: true, matchHorCodeHostSite: true, matchHorProfileSite: true, matchHorHomepageLink: true, matchHorSiteLink: true, matchHorSharedApp: true,
 	matchHorAppPublisher: true, matchHorVendorApp: true, matchHorSharedSignIn: true,
 	matchHorReverseDNS: true, matchHorHostInNetwork: true, matchHorSOAPrimary: true,
 	matchHorResolvesInto: true, matchHorLookalike: true, matchHorZoneAnswered: true, matchHorDMARCAccepted: true,

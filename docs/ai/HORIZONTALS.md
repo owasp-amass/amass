@@ -57,6 +57,7 @@ Horizontal correlation associates more registered (apex) domains with a target o
 | [Primary server of the organization's zone](#soa-primary-server) | supporting | dns | 0.45 | subject |
 | [Linked from the organization's verified platform profile](#profile-website) | supporting | declaration | 0.40 | subject |
 | [Linked from the organization's homepage and named after it](#homepage-link-named) | supporting | declaration | 0.50 | subject |
+| [Linked from many of the organization's pages and named after it](#site-link-named) | supporting | declaration | 0.50 | subject |
 | [Named by the organization's code-host organization](#code-host-website) | supporting | declaration | 0.50 | subject |
 
 ## Who asserts the evidence
@@ -1132,6 +1133,8 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 **Asserted by:** `subject`. The organization's homepage links to the site.
 
+**Observation:** `own-site-link`, the record [Linked from many of the organization's pages and named after it](#site-link-named) also reads. Of these, the strongest one found for a candidate counts.
+
 **Goes stale:** when a record it rests on was not seen again within 180 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 
 **Guards:**
@@ -1145,6 +1148,35 @@ The same evidence is also ownership evidence: see [Shared page content](SIGNALS.
 
 - A homepage can link a booster club, a foundation or a local business named after the town or the institution.
 - An archived homepage can be years old, from before a site changed hands.
+
+<a id="site-link-named"></a>
+## Linked from many of the organization's pages and named after it
+
+`site-link-named`: supporting declaration signal, weight 0.50 (confidence 50).
+
+**Finds:** Another registered domain that at least three crawled pages on one of the organization's domains or the names below it link to (URL --file--> File --contains--> URL), as a site-wide menu or footer does, and whose label carries that domain's label.
+
+**Why it counts:** A site's menu and footer link the organization's other sites from every page, and one named after the organization's own domain is likelier its own than a partner's. It finds such a site when the homepage was redesigned or not crawled. It is supporting because a site-wide footer also links sponsors and associations that can carry the same name.
+
+**Asserted by:** `subject`. The organization's own pages link to the site.
+
+**Observation:** `own-site-link`, the record [Linked from the organization's homepage and named after it](#homepage-link-named) also reads. Of these, the strongest one found for a candidate counts.
+
+**Goes stale:** when a record it rests on was not seen again within 180 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
+**Guards:**
+
+- Only pages on the organization's own domain and the names below it count, at most 200 of each host and 2,000 in all.
+- At least three distinct pages must link the domain; one page can link anything.
+- The candidate's label must contain the own domain's label of four or more letters.
+- Shared platforms, registries, code hosts and cloud providers' hosting domains are never counted.
+- Reads the same links as the homepage signal, so a domain both find counts once.
+- Never expands scope on its own.
+
+**Can still mislead when:**
+
+- A site-wide footer can link a booster club, a foundation or a local business named after the town or the institution.
+- Pages crawled years apart can link a site that has since changed hands.
 
 <a id="code-host-website"></a>
 ## Named by the organization's code-host organization

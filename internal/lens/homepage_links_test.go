@@ -57,3 +57,49 @@ func TestHomepageLinkPivot(t *testing.T) {
 		t.Error("a homepage link alone is strong")
 	}
 }
+
+// A domain named after the organization that three of its pages link to is
+// a candidate; one that two pages link to, or that is not named after it,
+// is not.
+func TestSiteLinkPivot(t *testing.T) {
+	fg := graphtest.FakeGraph{Assets: map[string]graph.Asset{}}
+	add := func(id, typ string, content map[string]any) {
+		fg.Assets[id] = graph.Asset{ID: id, Type: typ, Key: id, Content: content}
+	}
+	link := func(from, label, to string) {
+		fg.Links = append(fg.Links, graph.Relation{ID: from + "-" + label + "-" + to, FromID: from, ToID: to,
+			Label: label, Type: "SimpleRelation"})
+	}
+	target := func(id, raw, host string) {
+		add(id, "URL", map[string]any{"url": raw, "host": host})
+	}
+
+	add("example.com", "FQDN", map[string]any{"name": "example.com"})
+	add("www.example.com", "FQDN", map[string]any{"name": "www.example.com"})
+	link("example.com", "node", "www.example.com")
+	target("athletics", "https://exampleathletics.com/", "exampleathletics.com")
+	target("alumni", "https://examplealumni.org/", "examplealumni.org")
+	target("sponsor", "https://acme.com/", "acme.com")
+	for i, p := range []string{"p1", "p2", "p3"} {
+		target(p, "https://www.example.com/"+p, "www.example.com")
+		link(p, "domain", "www.example.com")
+		f := "f-" + p
+		add(f, "File", map[string]any{"url": "https://www.example.com/" + p})
+		link(p, "file", f)
+		link(f, "contains", "athletics")
+		link(f, "contains", "sponsor")
+		if i < 2 {
+			link(f, "contains", "alumni")
+		}
+	}
+
+	got := map[string]string{}
+	siteLinkPivot(context.Background(), fg, []string{"example.com"}, []string{"example.com"},
+		func(apex, signal, _ string, _ ...graph.WitnessEdge) { got[apex] = signal })
+	if len(got) != 1 || got["exampleathletics.com"] != SigSiteLinkNamed {
+		t.Errorf("candidates = %v, want exampleathletics.com alone", got)
+	}
+	if c, strong := HorizontalScore([]string{SigSiteLinkNamed, SigHomepageLinkNamed}, nil); strong || c > 60 {
+		t.Errorf("homepage and site links = (%d, %v): one observation, not strong", c, strong)
+	}
+}
