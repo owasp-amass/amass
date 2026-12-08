@@ -124,6 +124,9 @@ type Config struct {
 	// Examine is options.examine, nil when not set (ExamineLimits).
 	Examine *ExamineSettings `yaml:"-" json:"examine,omitempty"`
 
+	// Expansion is options.expansion, nil when not set (ExpansionLimits).
+	Expansion *ExpansionSettings `yaml:"-" json:"expansion,omitempty"`
+
 	// EvidenceAge is options.evidence_age, nil when not set (EvidenceAging).
 	EvidenceAge *EvidenceAgeSettings `yaml:"-" json:"evidence_age,omitempty"`
 
@@ -392,6 +395,7 @@ func (c *Config) LoadSettings(path string) error {
 		c.loadHubSettings,
 		c.loadAliasSettings,
 		c.loadExamineSettings,
+		c.loadExpansionSettings,
 		c.loadEvidenceAgeSettings,
 		c.loadSweepSettings,
 		c.loadSecretsSettings,

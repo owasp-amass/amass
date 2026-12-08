@@ -109,12 +109,12 @@ func TestMergeReviewFlow(t *testing.T) {
 	if err := rejectProposal(journal, name.ID, "caffix", &out); err != nil {
 		t.Fatal(err)
 	}
-	if err := approveMerge(ctx, graph, journal, name.ID, "caffix", &out); err == nil {
+	if err := approveMerge(ctx, graph, journal, name.ID, "caffix", false, &out); err == nil {
 		t.Fatal("a rejected merge was applied")
 	}
 
 	out.Reset()
-	if err := approveMerge(ctx, graph, journal, merge.ID, "caffix", &out); err != nil {
+	if err := approveMerge(ctx, graph, journal, merge.ID, "caffix", false, &out); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "Merged globalsign") {

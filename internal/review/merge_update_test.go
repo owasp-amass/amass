@@ -7,6 +7,7 @@ package review
 import (
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -109,5 +110,38 @@ func TestPendingMergeTakesTheNewerSurvivor(t *testing.T) {
 	}
 	if state, _ = j.DuplicateState(); state["dup-acme"].Proposal.SurvivorID != "1" {
 		t.Error("a weaker proposal turned the merge around again")
+	}
+}
+
+// The pending merges that join one institution's records are found from any
+// of its records, and the listing says they are approved together.
+func TestInstitutionMerges(t *testing.T) {
+	j := &Journal{Path: filepath.Join(t.TempDir(), "review.jsonl")}
+	if _, err := j.SubmitDuplicates([]DuplicateProposal{
+		{ID: "dup-a", Survivor: "acme university", SurvivorID: "1", Duplicate: "acme college", DuplicateID: "2",
+			Decision: "review", CreatedAt: time.Now()},
+		{ID: "dup-b", Survivor: "acme university", SurvivorID: "1", Duplicate: "acme univ", DuplicateID: "3",
+			Decision: "review", CreatedAt: time.Now()},
+		{ID: "dup-c", Survivor: "widgets", SurvivorID: "8", Duplicate: "widgets inc", DuplicateID: "9",
+			Decision: "review", CreatedAt: time.Now()},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, org := range []string{"1", "2", "3"} {
+		if got := InstitutionMerges(j, org); !slices.Equal(got, []string{"dup-a", "dup-b"}) {
+			t.Errorf("from %s: %v", org, got)
+		}
+	}
+	if got := InstitutionMerges(j, "8"); !slices.Equal(got, []string{"dup-c"}) {
+		t.Errorf("widgets: %v", got)
+	}
+
+	entries, err := j.DuplicateEntries()
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := FormatDuplicateEntries(entries)
+	if !strings.Contains(text, "and 1 more of the same institution, approved with it (-only for just this one): dup-b") {
+		t.Errorf("listing:\n%s", text)
 	}
 }

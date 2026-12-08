@@ -63,6 +63,9 @@ type horizPlugin struct {
 	// anchored keeps, by session and organization, the organizations
 	// outside the scope whose official website is in it (expandFromWebsite)
 	anchored map[string]bool
+	// budgets count, by session, what the expansion admitted by itself and
+	// how many candidates it asked the main model about (budget.go)
+	budgets map[string]*runBudget
 	// unlisten ends the plugin's hearing of what collectors store about
 	// organizations (support.OnOrgEvidence), and unlistenCandidates of what
 	// an examination stores about a candidate (support.OnCandidateEvidence)
@@ -91,6 +94,7 @@ func NewHorizontals() et.Plugin {
 		drainCheck: defaultDrainCheck,
 		examined:   make(map[string]*dbt.Entity),
 		anchored:   make(map[string]bool),
+		budgets:    make(map[string]*runBudget),
 	}
 }
 

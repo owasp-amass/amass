@@ -228,11 +228,12 @@ func (h *horizPlugin) scoreRelatedDomains(sess et.Session, orgEnt *dbt.Entity, e
 				continue
 			}
 			// one party's word alone is not admitted on a model's say-so
-			if perr == nil && prob >= scorer.Threshold() && !lens.OneSidedEvidence(d.SignalIDs) {
+			if perr == nil && prob >= scorer.Threshold() && !lens.OneSidedEvidence(d.SignalIDs) && h.mayAdmit(sess) {
 				ev := append(domainEvidence(d), et.AdmissionEvidence{
 					Signal: "horizontal-model", Strength: et.StrengthStrong,
 					Detail: fmt.Sprintf("model %s: probability %.2f", scorer.ModelName(), prob)})
 				if h.widenScopeToDomain(ctx, sess, d.Domain, int(prob*100), ev...) {
+					h.admittedOne(sess)
 					sess.Log().Info("horizontal correlation widened scope",
 						"domain", d.Domain, "org", report.Org, "probability", prob, "decided_by", "model",
 						slog.Group("plugin", "name", h.name))
@@ -298,6 +299,11 @@ func (h *horizPlugin) decideOpenCandidate(ctx context.Context, sess et.Session, 
 	if standsInScope(sess, ent) {
 		return
 	}
+	if !h.mayAsk(sess) || !h.mayAdmit(sess) {
+		// past the run's limits (options.expansion): a person decides
+		pending(nil)
+		return
+	}
 
 	// a candidate with a strong signal waits for a person whatever a model
 	// makes of it: the model's rejection is advice too
@@ -306,6 +312,9 @@ func (h *horizPlugin) decideOpenCandidate(ctx context.Context, sess et.Session, 
 		Evidence: domainEvidence(d), Source: h.source,
 		OneSided: lens.OneSidedEvidence(d.SignalIDs),
 		OnDecided: func(dec *et.AdmissionDecision) {
+			if strings.HasPrefix(dec.DecidedBy, "model ") {
+				h.askedOne(sess)
+			}
 			if dec.Outcome != et.Admitted {
 				// a model's answer goes with it, for the person and the
 				// horizontal classifier
@@ -325,6 +334,7 @@ func (h *horizPlugin) decideOpenCandidate(ctx context.Context, sess et.Session, 
 				pending(advice)
 				return
 			}
+			h.admittedOne(sess)
 			sess.Log().Info("horizontal correlation widened scope", "domain", d.Domain, "org", org,
 				"confidence", dec.Confidence, "reason", dec.Rationale, "decided_by", dec.DecidedBy,
 				slog.Group("plugin", "name", h.name))
@@ -406,13 +416,23 @@ func (h *horizPlugin) admitChecked(ctx context.Context, sess et.Session, j *revi
 	if standsInScope(sess, ent) {
 		return false, ""
 	}
+	if !h.mayAdmit(sess) || !h.mayAsk(sess) {
+		// past the run's limits (options.expansion): a person decides
+		h.recordExpansion(j, orgEnt.ID, org, d, review.ProposalPending, "", 0, nil)
+		h.forReview(sess, ev, j, orgEnt, org, d)
+		return false, forPerson
+	}
 
 	req := &et.AdmissionRequest{Entity: ent, For: orgEnt, Via: h.name, Confidence: d.Confidence,
 		Evidence: domainEvidence(d), Source: h.source, Check: true,
 		OnDecided: func(dec *et.AdmissionDecision) {
 			byModel := strings.HasPrefix(dec.DecidedBy, "model ")
+			if byModel {
+				h.askedOne(sess)
+			}
 			switch {
 			case dec.Outcome == et.Admitted:
+				h.admittedOne(sess)
 				reviewer, conf := review.AutomaticReviewer, 0
 				if byModel {
 					reviewer, conf = review.DeciderReviewer(dec.DecidedBy), dec.Confidence
@@ -546,10 +566,31 @@ func (h *horizPlugin) scoreRelatedInfrastructure(sess et.Session, orgEnt *dbt.En
 	j := h.journalFor(sess)
 	approved, declined, _ := support.PersonScopeDecisions(j)
 	rejected := support.ModelRejections(j)
+	applied := map[string]bool{}
+	if j != nil {
+		if all, err := j.AppliedScopeExpansions(); err == nil {
+			for _, e := range all {
+				applied[e.ID] = true
+			}
+		}
+	}
 	for _, a := range expand {
 		id := review.ScopeExpansionID(orgEnt.ID, a.AssetType, a.Asset)
 		if declined[id] {
 			notAdded(a, declinedInReview)
+			continue
+		}
+		if _, personApproved := approved[id]; !personApproved && !applied[id] {
+			// the rule would admit it: a model, when the session has one,
+			// confirms it first, as it does a domain
+			switch added, why := h.admitInfraChecked(ctx, sess, j, orgEnt, report.Org, a, ev); {
+			case added:
+				c.added++
+			case why == "":
+				c.inScope++
+			case why != forPerson:
+				notAdded(a, why)
+			}
 			continue
 		}
 		added, why := h.widenScopeToAsset(ctx, sess, a.AssetType, a.Asset, a.Confidence,
@@ -567,7 +608,7 @@ func (h *horizPlugin) scoreRelatedInfrastructure(sess et.Session, orgEnt *dbt.En
 			"type", a.AssetType, "asset", a.Asset, "org", report.Org, "confidence", a.Confidence,
 			"signals", strings.Join(a.SignalIDs, ","), slog.Group("plugin", "name", h.name))
 		if _, ok := approved[id]; !ok {
-			h.recordInfraExpansion(j, orgEnt.ID, report.Org, a, review.ProposalApplied, review.AutomaticReviewer)
+			h.recordInfraExpansion(j, orgEnt.ID, report.Org, a, review.ProposalApplied, review.AutomaticReviewer, 0, nil)
 		}
 	}
 	for _, a := range needsReview {
@@ -596,7 +637,7 @@ func (h *horizPlugin) scoreRelatedInfrastructure(sess et.Session, orgEnt *dbt.En
 			}
 			continue
 		}
-		h.recordInfraExpansion(j, orgEnt.ID, report.Org, a, review.ProposalPending, "")
+		h.recordInfraExpansion(j, orgEnt.ID, report.Org, a, review.ProposalPending, "", 0, nil)
 		h.say(sess, ev, a.AssetType+" "+a.Asset, "infrastructure correlation left a candidate for review", "",
 			"type", a.AssetType, "asset", a.Asset, "org", report.Org, "confidence", a.Confidence,
 			"signals", strings.Join(a.SignalIDs, ","), "recorded", j != nil)
@@ -606,15 +647,73 @@ func (h *horizPlugin) scoreRelatedInfrastructure(sess et.Session, orgEnt *dbt.En
 }
 
 func (h *horizPlugin) recordInfraExpansion(j *review.Journal, orgID, org string, a lens.InfrastructureAsset,
-	status, reviewer string) {
+	status, reviewer string, decided int, advice *review.ScopeAdvice) {
 	if j == nil {
 		return
 	}
 	_ = j.RecordScopeExpansion(review.ScopeExpansion{
 		OrgID: orgID, Org: org, AssetType: a.AssetType, Asset: a.Asset,
 		Confidence: a.Confidence, Signals: a.Signals, SignalIDs: a.SignalIDs, Witness: a.Witness,
-		Status: status, Reviewer: reviewer,
+		Status: status, Reviewer: reviewer, DecidedConfidence: decided, Advice: advice,
 	})
+}
+
+// admitInfraChecked is admitChecked for a netblock or autonomous system the
+// admission rule would admit on its own: when the session has a model
+// decider, the model's admission admits it and any other answer leaves it
+// pending for a person, with the answer as advice; without a model the rule
+// admits it as before.
+func (h *horizPlugin) admitInfraChecked(ctx context.Context, sess et.Session, j *review.Journal,
+	orgEnt *dbt.Entity, org string, a lens.InfrastructureAsset, ev *evaluation) (bool, string) {
+	ent := support.ScopeExpansionEntity(ctx, sess, a.AssetType, a.Asset)
+	if ent == nil {
+		return false, "the asset is not stored"
+	}
+	if standsInScope(sess, ent) {
+		return false, ""
+	}
+	if !h.mayAdmit(sess) || !h.mayAsk(sess) {
+		// past the run's limits (options.expansion): a person decides
+		h.recordInfraExpansion(j, orgEnt.ID, org, a, review.ProposalPending, "", 0, nil)
+		return false, forPerson
+	}
+
+	req := &et.AdmissionRequest{Entity: ent, For: orgEnt, Via: h.name, Confidence: a.Confidence,
+		Evidence: signalEvidence(a.SignalIDs, et.StrengthStrong, a.ContributedSignals...), Source: h.source,
+		Check: true,
+		OnDecided: func(dec *et.AdmissionDecision) {
+			byModel := strings.HasPrefix(dec.DecidedBy, "model ")
+			if byModel {
+				h.askedOne(sess)
+			}
+			switch {
+			case dec.Outcome == et.Admitted:
+				h.admittedOne(sess)
+				reviewer, conf := review.AutomaticReviewer, 0
+				if byModel {
+					reviewer, conf = review.DeciderReviewer(dec.DecidedBy), dec.Confidence
+				}
+				sess.Log().Info("infrastructure correlation widened scope", "type", a.AssetType, "asset", a.Asset,
+					"org", org, "confidence", a.Confidence, "signals", strings.Join(a.SignalIDs, ","),
+					"decided_by", dec.DecidedBy, slog.Group("plugin", "name", h.name))
+				h.recordInfraExpansion(j, orgEnt.ID, org, a, review.ProposalApplied, reviewer, conf, nil)
+			case byModel:
+				h.recordInfraExpansion(j, orgEnt.ID, org, a, review.ProposalPending, "", 0, scopeAdvice(dec))
+				h.say(sess, ev, a.AssetType+" "+a.Asset, "infrastructure correlation left a candidate for review", "",
+					"type", a.AssetType, "asset", a.Asset, "org", org, "confidence", a.Confidence,
+					"signals", strings.Join(a.SignalIDs, ","), "recorded", j != nil)
+			}
+		}}
+	dec, err := sess.Scope().Admit(req)
+	switch {
+	case err != nil:
+		return false, err.Error()
+	case dec.Outcome == et.Admitted:
+		return true, ""
+	case dec.Outcome == et.Pending || strings.HasPrefix(dec.DecidedBy, "model "):
+		return false, forPerson
+	}
+	return false, strings.TrimSuffix(dec.DecidedBy+": "+dec.Rationale, ": ")
 }
 
 // widenScopeToAsset asks the scope to admit a netblock (by CIDR) or

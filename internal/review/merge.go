@@ -351,10 +351,61 @@ func (j *Journal) DuplicateEntries() ([]DuplicateEntry, error) {
 	return out, nil
 }
 
+// InstitutionMerges returns the IDs of the pending organization merge
+// proposals that join orgID's records into one institution: those of the
+// pending merges linked to it, directly or through another record, sorted.
+// Approving one merge approves them with it (amass review approve, unless
+// -only).
+func InstitutionMerges(j *Journal, orgID string) []string {
+	state, err := j.DuplicateState()
+	if err != nil {
+		return nil
+	}
+	return institutionMerges(state, orgID)
+}
+
+func institutionMerges(state map[string]*DuplicateEntry, orgID string) []string {
+	parent := map[string]string{}
+	var root func(string) string
+	root = func(id string) string {
+		p, ok := parent[id]
+		if !ok || p == id {
+			return id
+		}
+		r := root(p)
+		parent[id] = r
+		return r
+	}
+	var pending []*DuplicateEntry
+	for id, e := range state {
+		p := e.Proposal
+		if e.Status != ProposalPending || IsPersonMerge(id) || p.SurvivorID == "" || p.DuplicateID == "" {
+			continue
+		}
+		pending = append(pending, e)
+		if a, b := root(p.DuplicateID), root(p.SurvivorID); a != b {
+			parent[a] = b
+		}
+	}
+	var out []string
+	for _, e := range pending {
+		if root(e.Proposal.SurvivorID) == root(orgID) {
+			out = append(out, e.Proposal.ID)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
 // FormatDuplicateEntries renders merge proposals for review.
 func FormatDuplicateEntries(entries []DuplicateEntry) string {
 	if len(entries) == 0 {
 		return "No merge proposals in the journal.\n"
+	}
+
+	byID := make(map[string]*DuplicateEntry, len(entries))
+	for i := range entries {
+		byID[entries[i].Proposal.ID] = &entries[i]
 	}
 
 	var b strings.Builder
@@ -366,6 +417,13 @@ func FormatDuplicateEntries(entries []DuplicateEntry) string {
 		p := e.Proposal
 		fmt.Fprintf(&b, "%s  %s (%s, score %.2f)\n", p.ID, strings.ToUpper(e.Status), p.Decision, p.Score)
 		fmt.Fprintf(&b, "  merge %s [%s] into %s [%s]\n", p.Duplicate, p.DuplicateID, p.Survivor, p.SurvivorID)
+		if e.Status == ProposalPending && !IsPersonMerge(p.ID) {
+			if more := slices.DeleteFunc(institutionMerges(byID, p.SurvivorID),
+				func(id string) bool { return id == p.ID }); len(more) > 0 {
+				fmt.Fprintf(&b, "  and %d more of the same institution, approved with it (-only for just this one): %s\n",
+					len(more), strings.Join(more, ", "))
+			}
+		}
 		for _, s := range p.Signals {
 			fmt.Fprintf(&b, "  - %s\n", s)
 		}

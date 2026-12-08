@@ -135,7 +135,9 @@ func (t *operatorTools) reviewTools() {
 			"For a person whose name the rules cannot split into a given and a family name (written without a "+
 			"space, say), name gives how it is written, as the user said; only spaces and punctuation may differ. "+
 			"Approving or rejecting one decides every pending proposal of the same name in the same field "+
-			"(the listing shows them under one ID), unless only is true. A contribution (ctb-...) was applied "+
+			"(the listing shows them under one ID), unless only is true. Approving a merge (dup-...) also applies "+
+			"the other pending merges that join the same institution's records into the record kept, unless only "+
+			"is true. A contribution (ctb-...) was applied "+
 			"when the user approved it, so it can only be retracted, which removes what only it recorded.",
 		obj([]string{"proposal_id", "decision"}, map[string]any{
 			"proposal_id": map[string]any{"type": "string"},
@@ -144,7 +146,8 @@ func (t *operatorTools) reviewTools() {
 			"as": map[string]any{"type": "string",
 				"enum": []string{review.NameKindPerson, review.NameKindOrganization}},
 			"only": map[string]any{"type": "boolean",
-				"description": "Decide just this name proposal, not the others of the same name"},
+				"description": "Decide just this name proposal, not the others of the same name; or approve just " +
+					"this merge, not the institution's other pending merges"},
 			"name": map[string]any{"type": "string", "maxLength": 200,
 				"description": "With as person: how the person's name is written, as the user gave it"},
 		}),

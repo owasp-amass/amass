@@ -242,7 +242,8 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string) error 
 		"cannot split into a given and a family name (\"GerryGall\" as \"Gerry Gall\"); only spaces and "+
 		"punctuation may differ")
 	fs.BoolVar(&only, "only", false, "Approve or reject just this name proposal (nk-...), not every pending one "+
-		"of the same name in the same field")
+		"of the same name in the same field; or approve just this merge (dup-...), not the institution's other "+
+		"pending merges")
 	fs.IntVar(&lensAssets, "max-assets", 0, "Optional limit on the controlled assets a lens follows "+
 		"(default: none; a lens reads the whole footprint, bounded by -investigation-timeout)")
 	fs.IntVar(&lensReads, "max-reads", 0, "Optional limit on the database reads of one lens run (default: none)")

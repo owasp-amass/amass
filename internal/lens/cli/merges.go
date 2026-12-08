@@ -60,7 +60,7 @@ func rejectMerge(j *review.Journal, id, reviewer string, out io.Writer) error {
 // approveMerge merges a pending proposal's duplicate into its survivor and
 // records everything the merge changed in the journal. The proposal ID says
 // whether it is an organization merge or a person merge.
-func approveMerge(ctx context.Context, m review.Merger, j *review.Journal, id, reviewer string,
+func approveMerge(ctx context.Context, m review.Merger, j *review.Journal, id, reviewer string, only bool,
 	out io.Writer) error {
 	if j == nil {
 		return errors.New("-journal required")
@@ -70,7 +70,36 @@ func approveMerge(ctx context.Context, m review.Merger, j *review.Journal, id, r
 	if err != nil {
 		return err
 	}
+	if err := applyOneMerge(ctx, m, j, id, p, reviewer, out); err != nil {
+		return err
+	}
+	if only || review.IsPersonMerge(id) {
+		return nil
+	}
 
+	// the institution's other records a pending merge joins it to go into
+	// the same record, approved once
+	for _, other := range review.InstitutionMerges(j, p.SurvivorID) {
+		op, err := pendingMerge(j, other, reviewer)
+		if err != nil {
+			continue
+		}
+		if op.DuplicateID == p.SurvivorID {
+			_, _ = fmt.Fprintf(out, "Left %s for review: it would merge %s [%s], the record kept, into %s [%s].\n",
+				other, op.Duplicate, op.DuplicateID, op.Survivor, op.SurvivorID)
+			continue
+		}
+		if err := applyOneMerge(ctx, m, j, other, op, reviewer, out); err != nil {
+			return fmt.Errorf("%s: %w", other, err)
+		}
+	}
+	return nil
+}
+
+// applyOneMerge applies one pending merge proposal and says what moved.
+func applyOneMerge(ctx context.Context, m review.Merger, j *review.Journal, id string, p review.DuplicateProposal,
+	reviewer string, out io.Writer) error {
+	var err error
 	var rec review.MergeRecord
 	if review.IsPersonMerge(id) {
 		rec, err = review.ApplyPersonMerge(ctx, m, j, p, reviewer)

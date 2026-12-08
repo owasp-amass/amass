@@ -75,8 +75,10 @@ func DecideNamed(ctx context.Context, g oamrepo.Adapter, j *review.Journal, deci
 	if review.IsContribution(id) && decision != DecisionRetract {
 		return "", errors.New("a contribution was applied when it was approved; retract it to undo it")
 	}
-	if only && (decision == DecisionRetract || !review.IsNameKindProposal(id)) {
-		return "", errors.New("-only is only for approving or rejecting a name proposal (nk-...)")
+	if only && (decision == DecisionRetract || (!review.IsNameKindProposal(id) && !isMergeProposal(id)) ||
+		(isMergeProposal(id) && decision != DecisionApprove)) {
+		return "", errors.New("-only is only for approving or rejecting a name proposal (nk-...) or approving a merge " +
+			"(dup-...)")
 	}
 
 	var out bytes.Buffer
@@ -102,7 +104,7 @@ func DecideNamed(ctx context.Context, g oamrepo.Adapter, j *review.Journal, deci
 		case isIdentityProposal(id):
 			err = approveIdentity(ctx, g, j, id, reviewer, &out)
 		case isMergeProposal(id):
-			err = approveMerge(ctx, g, j, id, reviewer, &out)
+			err = approveMerge(ctx, g, j, id, reviewer, only, &out)
 		case isAccountProposal(id):
 			err = approveAccount(ctx, g.Repo, j, id, reviewer, &out)
 		case isRelationProposal(id):
