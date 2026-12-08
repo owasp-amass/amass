@@ -72,6 +72,10 @@ type FamilyMember struct {
 	// ByName reports that a same-institution member's name is a variant of
 	// another's; only those are proposed for merging.
 	ByName bool `json:"by_name,omitempty"`
+	// Website is the URL the organization publishes as its official
+	// website, when it does: the name a site goes by now, which a merge of
+	// a renamed organization's records keeps.
+	Website string `json:"website,omitempty"`
 }
 
 // FamilyNetwork is a network that serves the domain's names.

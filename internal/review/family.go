@@ -23,6 +23,12 @@ func FamilyProposals(r lens.FamilyReport) ([]OwnershipProposal, []DuplicatePropo
 
 	now := time.Now().UTC()
 	main := *r.Main
+	mainSite := ""
+	for _, m := range r.Members {
+		if m.Organization.ID == main.ID {
+			mainSite = m.Website
+		}
+	}
 	var units []OwnershipProposal
 	var merges []DuplicateProposal
 	for _, m := range r.Members {
@@ -45,7 +51,13 @@ func FamilyProposals(r lens.FamilyReport) ([]OwnershipProposal, []DuplicatePropo
 				// A shared address alone is reported, never merged.
 				continue
 			}
+			// the record that publishes the domain's website goes by the
+			// name the institution uses now, so a renamed institution's
+			// former record is merged into it, not the other way
 			survivor, dup := main, m.Organization
+			if m.Website != "" && mainSite == "" {
+				survivor, dup = m.Organization, main
+			}
 			merges = append(merges, DuplicateProposal{ID: DuplicateProposalID(survivor, dup),
 				Survivor: graph.AssetLabel(survivor), SurvivorID: survivor.ID, Duplicate: graph.AssetLabel(dup), DuplicateID: dup.ID,
 				Decision: lens.GapReview, Signals: evidence, CreatedAt: now})

@@ -197,7 +197,7 @@ func (s *familySearch) members(domain string, direct map[string][]string, dedica
 	words := s.familyWords(main, same)
 	for id, why := range ties {
 		p := s.profiles[id]
-		member := FamilyMember{Organization: p.asset, Evidence: why}
+		member := FamilyMember{Organization: p.asset, Evidence: why, Website: s.websites[id]}
 		switch r, ok := same[id]; {
 		case id == main:
 			member.Relation, member.ByName = FamilySame, true

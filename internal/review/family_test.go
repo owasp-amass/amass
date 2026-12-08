@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
 	"github.com/owasp-amass/amass/v5/internal/lens"
 )
@@ -374,5 +375,26 @@ func TestFamilyReadsDoNotGrowWithUnrelatedOrganizations(t *testing.T) {
 
 	if few, many := reads(10), reads(1000); few != many {
 		t.Errorf("reads grew with unrelated organizations: %d with 10, %d with 1000", few, many)
+	}
+}
+
+// A renamed institution's two records are merged into the one that
+// publishes the domain's website, whichever the family's main one is.
+func TestFamilyMergeKeepsTheRecordThatPublishesTheWebsite(t *testing.T) {
+	former := graph.Asset{ID: "1", Type: "Organization", Key: "acme college", Content: map[string]any{"name": "acme college"}}
+	current := graph.Asset{ID: "2", Type: "Organization", Key: "acme university",
+		Content: map[string]any{"name": "acme university"}}
+	r := lens.FamilyReport{Domain: "acme.example", Main: &former, Members: []lens.FamilyMember{
+		{Organization: former, Relation: lens.FamilySame, ByName: true},
+		{Organization: current, Relation: lens.FamilySame, ByName: true, Website: "https://www.acme.example/"},
+	}}
+	_, merges := FamilyProposals(r)
+	if len(merges) != 1 || merges[0].SurvivorID != "2" || merges[0].DuplicateID != "1" {
+		t.Fatalf("merges = %+v, want acme college merged into acme university", merges)
+	}
+
+	r.Members[0].Website = "https://acme.example/"
+	if _, merges = FamilyProposals(r); len(merges) != 1 || merges[0].SurvivorID != "1" {
+		t.Errorf("both publish the website: merges = %+v, want the main record kept", merges)
 	}
 }
