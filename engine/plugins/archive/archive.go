@@ -279,6 +279,13 @@ func overloaded(status int) bool {
 // completed work item of the session, so a long reading shows progress.
 func request(ctx context.Context, e *et.Event, lim *rate.Limiter, backoff []time.Duration, timeout time.Duration,
 	u string) (*amasshttp.Response, error) {
+	return requestWith(ctx, e, support.BulkClient(e), lim, backoff, timeout, u)
+}
+
+// requestWith is request with the client given, such as one that answers
+// with a redirect instead of following it.
+func requestWith(ctx context.Context, e *et.Event, client *http.Client, lim *rate.Limiter,
+	backoff []time.Duration, timeout time.Duration, u string) (*amasshttp.Response, error) {
 	for attempt := 0; ; attempt++ {
 		if err := support.WaitLimit(ctx, lim); err != nil {
 			return nil, err
@@ -286,7 +293,7 @@ func request(ctx context.Context, e *et.Event, lim *rate.Limiter, backoff []time
 		e.Session.Stats().AddBackground(1)
 		e.Session.NetSem().Acquire()
 		rctx, cancel := context.WithTimeout(ctx, timeout)
-		resp, err := amasshttp.RequestWebPage(rctx, support.BulkClient(e), &amasshttp.Request{URL: u})
+		resp, err := amasshttp.RequestWebPage(rctx, client, &amasshttp.Request{URL: u})
 		cancel()
 		e.Session.NetSem().Release()
 		e.Session.Stats().DoneBackground(1)

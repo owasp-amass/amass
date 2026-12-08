@@ -8,6 +8,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -15,10 +16,12 @@ import (
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	"github.com/owasp-amass/amass/v5/internal/fingerprint"
 	"github.com/owasp-amass/amass/v5/internal/graph"
+	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	oamfile "github.com/owasp-amass/open-asset-model/file"
+	"golang.org/x/net/publicsuffix"
 )
 
 // snapshotYearsAgo are how far back the domain's archived homepage is read
@@ -42,12 +45,15 @@ func (w *wayback) analytics(ctx context.Context, e *et.Event, domain string) int
 	home := "https://" + domain + "/"
 
 	seen := map[string]bool{}
-	var ids, links, notices, orgNames []string
+	var ids, links, notices, orgNames, redirects []string
 	linked := map[string]bool{}
 	for _, years := range snapshotYearsAgo {
 		ts := time.Now().UTC().AddDate(-years, 0, 0).Format("20060102") + "000000"
-		resp, err := request(ctx, e, w.rlimit, w.backoff, snapshotTimeout, w.SnapshotURL+ts+"id_/"+home)
-		if err != nil || resp == nil || resp.StatusCode != http.StatusOK {
+		resp, away := w.snapshot(ctx, e, w.SnapshotURL+ts+"id_/"+home, domain)
+		if away != "" && !slices.Contains(redirects, away) {
+			redirects = append(redirects, away)
+		}
+		if resp == nil {
 			continue
 		}
 
@@ -68,7 +74,7 @@ func (w *wayback) analytics(ctx context.Context, e *et.Event, domain string) int
 			notices, orgNames = fingerprint.PageNotices(resp.Body)
 		}
 	}
-	if len(ids) == 0 && len(links) == 0 && len(notices) == 0 && len(orgNames) == 0 {
+	if len(ids) == 0 && len(links) == 0 && len(notices) == 0 && len(orgNames) == 0 && len(redirects) == 0 {
 		return 0
 	}
 
@@ -95,6 +101,7 @@ func (w *wayback) analytics(ctx context.Context, e *et.Event, domain string) int
 		}
 	}
 	w.storeHomepage(wctx, e, urlEnt, home, links, notices, orgNames)
+	w.storeRedirects(wctx, e, urlEnt, redirects)
 	return stored
 }
 
@@ -143,6 +150,114 @@ func (w *wayback) storeHomepage(ctx context.Context, e *et.Event, urlEnt *dbt.En
 	for _, l := range links {
 		if u := support.RawURLToOAM(l); u != nil {
 			_ = support.LinkAsset(ctx, e.Session, fent, "contains", u, w.source)
+		}
+	}
+}
+
+// snapshot reads one archived capture of a domain's homepage without
+// following the archive's redirects, so another site's page is never stored
+// as the domain's. A capture that was a redirect is replayed as one, to the
+// archived copy of where it went: one within the same registered domain (to
+// the www name, or from http to https) is followed, at most
+// support.MaxRedirects times; one to another site ends the read with that
+// site's URL (away) and no page. A refused or failed read returns neither.
+func (w *wayback) snapshot(ctx context.Context, e *et.Event, snap, domain string) (*amasshttp.Response, string) {
+	client := support.NoRedirects(support.BulkClient(e))
+	for range support.MaxRedirects + 1 {
+		resp, err := requestWith(ctx, e, client, w.rlimit, w.backoff, snapshotTimeout, snap)
+		if err != nil || resp == nil {
+			return nil, ""
+		}
+		switch {
+		case resp.StatusCode == http.StatusOK:
+			return resp, ""
+		case resp.StatusCode < 300 || resp.StatusCode > 399:
+			return nil, ""
+		}
+
+		next, original := archivedRedirect(snap, headerValue(resp.Header, "Location"))
+		if original == "" {
+			return nil, ""
+		}
+		u, err := url.Parse(original)
+		if err != nil || u.Hostname() == "" {
+			return nil, ""
+		}
+		if reg, err := publicsuffix.EffectiveTLDPlusOne(strings.ToLower(u.Hostname())); err != nil || reg != domain {
+			return nil, original
+		}
+		snap = next
+	}
+	return nil, ""
+}
+
+// archivedRedirect resolves the Location of a replayed redirect against the
+// capture asked for, and returns it with the original URL it is the archived
+// copy of (the URL after /web/<timestamp>[modifier]/); either is empty when
+// the Location is not an archived copy.
+func archivedRedirect(snap, location string) (string, string) {
+	base, err := url.Parse(snap)
+	if err != nil || location == "" {
+		return "", ""
+	}
+	loc, err := base.Parse(location)
+	if err != nil || loc.Host != base.Host {
+		return "", ""
+	}
+	rest, ok := strings.CutPrefix(loc.Path, "/web/")
+	if !ok {
+		return "", ""
+	}
+	_, original, ok := strings.Cut(rest, "/")
+	if !ok {
+		return "", ""
+	}
+	// the archive's path joins collapse the scheme's double slash
+	for _, scheme := range []string{"https:/", "http:/"} {
+		if strings.HasPrefix(original, scheme) && !strings.HasPrefix(original, scheme+"/") {
+			original = scheme + "/" + strings.TrimPrefix(original, scheme)
+		}
+	}
+	if !strings.HasPrefix(original, "http://") && !strings.HasPrefix(original, "https://") {
+		return "", ""
+	}
+	if loc.RawQuery != "" {
+		original += "?" + loc.RawQuery
+	}
+	return loc.String(), original
+}
+
+// headerValue is the first value of a response header, matched without
+// regard to case.
+func headerValue(h amasshttp.Header, name string) string {
+	for k, v := range h {
+		if strings.EqualFold(k, name) && len(v) > 0 {
+			return v[0]
+		}
+	}
+	return ""
+}
+
+// storeRedirects stores where the archived homepage redirected to another
+// site the way the crawl stores a redirect (URL --redirects_to--> URL, the
+// target joined to its host by domain), so the related-domains lens reads a
+// candidate whose site forwarded into the organization's, or an own site
+// that moved to another domain.
+func (w *wayback) storeRedirects(ctx context.Context, e *et.Event, urlEnt *dbt.Entity, redirects []string) {
+	for _, r := range redirects {
+		u := support.RawURLToOAM(r)
+		if u == nil {
+			continue
+		}
+		target, err := support.CreateAsset(ctx, e.Session, u, w.source)
+		if err != nil || target == nil {
+			continue
+		}
+		support.Link(ctx, e.Session, urlEnt, "redirects_to", target, w.source)
+		if host := strings.ToLower(u.Host); host != "" {
+			if fq, err := support.CreateAsset(ctx, e.Session, &oamdns.FQDN{Name: host}, w.source); err == nil && fq != nil {
+				support.Link(ctx, e.Session, target, "domain", fq, w.source)
+			}
 		}
 	}
 }
