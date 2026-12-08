@@ -19,6 +19,7 @@ Sources record one company several times: a certificate, an RDAP lookup and GLEI
 | [Same internet registry handle](#shared_network_handle) | strong | identity | 0.50 |
 | [Named by the same contact record](#shared_contact_record) | strong | identity | 0.45 |
 | [Same platform account](#shared_platform_account) | supporting | identity | 0.25 |
+| [Same official website](#shared_official_website) | supporting | identity | 0.25 |
 | [Same name](#same_brand_name) | supporting | name | 0.20 |
 | [Same address](#shared_location) | supporting | location | 0.15 |
 | [Name is the other's abbreviation](#name_abbreviation) | supporting (tiebreaker) | name | 0.10 |
@@ -117,6 +118,27 @@ Sources record one company several times: a certificate, an RDAP lookup and GLEI
 **Can still mislead when:**
 
 - A marketing agency's or a parent's account can be linked to every organization it runs it for.
+
+<a id="shared_official_website"></a>
+## Same official website
+
+`shared_official_website`: supporting identity signal, weight 0.25.
+
+**Finds:** Two organizations that both publish the same official website (Organization --website--> URL), compared by host without a leading www and by path, so http and https and a trailing slash do not keep them apart.
+
+**Why it counts:** A registry, a grants database and the organization's own pages each record an organization with the website it gives, and one company recorded from two sources, or under its former name and its current one, gives the same site in both. It is supporting rather than strong because a parent and its subsidiaries, or a group of schools, can give one shared site.
+
+**Guards:**
+
+- On its own, or with only a shared address, a pair waits for review; it is never merged automatically on websites.
+- A profile on a shared platform (a social network, a code host) or a page on a hosting provider's domain is never a website for this signal.
+- A department's page under the institution's site has its own path and does not match the institution's homepage.
+- A website more organizations give than the comparison's bucket limit is a shared one and pairs no one.
+- A parent and subsidiary linked in the graph are never merged automatically (see parent_or_subsidiary).
+
+**Can still mislead when:**
+
+- A group of related organizations, such as a foundation and its institution, can give one website.
 
 <a id="same_brand_name"></a>
 ## Same name

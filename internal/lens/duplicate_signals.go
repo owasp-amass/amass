@@ -23,6 +23,7 @@ const (
 	matchSharedRegistration   = "shared_registration"
 	matchSharedContactRecord  = "shared_contact_record"
 	matchSharedAccount        = "shared_account"
+	matchSharedWebsite        = "shared_website"
 	matchSameBrand            = "same_brand"
 	matchSharedLocation       = "shared_location"
 	matchAbbreviation         = "abbreviation"
@@ -32,7 +33,7 @@ const (
 )
 
 var duplicateMatchers = map[string]bool{matchSharedIdentifier: true, matchSharedRegistration: true,
-	matchSharedContactRecord: true, matchSharedAccount: true, matchSameBrand: true, matchSharedLocation: true,
+	matchSharedContactRecord: true, matchSharedAccount: true, matchSharedWebsite: true, matchSameBrand: true, matchSharedLocation: true,
 	matchAbbreviation: true, matchJurisdictionConflict: true, matchConflictingID: true, matchParentChild: true,
 	matchDocumentStatement: true}
 

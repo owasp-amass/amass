@@ -92,6 +92,26 @@
       ]
     },
     {
+      "id": "shared_official_website",
+      "title": "Same official website",
+      "kind": "identity",
+      "strength": "supporting",
+      "weight": 0.25,
+      "matcher": "shared_website",
+      "finds": "Two organizations that both publish the same official website (Organization --website--> URL), compared by host without a leading www and by path, so http and https and a trailing slash do not keep them apart.",
+      "rationale": "A registry, a grants database and the organization's own pages each record an organization with the website it gives, and one company recorded from two sources, or under its former name and its current one, gives the same site in both. It is supporting rather than strong because a parent and its subsidiaries, or a group of schools, can give one shared site.",
+      "guards": [
+        "On its own, or with only a shared address, a pair waits for review; it is never merged automatically on websites.",
+        "A profile on a shared platform (a social network, a code host) or a page on a hosting provider's domain is never a website for this signal.",
+        "A department's page under the institution's site has its own path and does not match the institution's homepage.",
+        "A website more organizations give than the comparison's bucket limit is a shared one and pairs no one.",
+        "A parent and subsidiary linked in the graph are never merged automatically (see parent_or_subsidiary)."
+      ],
+      "counter_indications": [
+        "A group of related organizations, such as a foundation and its institution, can give one website."
+      ]
+    },
+    {
       "id": "same_brand_name",
       "title": "Same name",
       "kind": "name",

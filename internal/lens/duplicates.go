@@ -33,6 +33,10 @@ type orgProfile struct {
 	// accountEdges the edges that link each.
 	accounts     map[string]bool
 	accountEdges map[string][]string
+	// websites are the official websites the organization publishes, by
+	// websiteKey, and websiteEdges the edges that record each.
+	websites     map[string]bool
+	websiteEdges map[string][]string
 	locations    map[string]bool
 	// addresses are the locations' normalized street addresses.
 	addresses map[string]bool

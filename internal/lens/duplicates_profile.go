@@ -83,6 +83,7 @@ func (s *dupSearch) asset(id string) (graph.Asset, error) {
 func (s *dupSearch) profile(o graph.Asset) (*orgProfile, error) {
 	p := &orgProfile{asset: o, brands: map[string]bool{}, ids: map[string]map[string]bool{},
 		contacts: map[string]bool{}, accounts: map[string]bool{}, accountEdges: map[string][]string{},
+		websites: map[string]bool{}, websiteEdges: map[string][]string{},
 		locations: map[string]bool{}, addresses: map[string]bool{},
 		related: map[string]bool{}, parents: map[string]bool{}, idEdges: map[string][]string{},
 		contactEdges: map[string][]string{}}
@@ -122,6 +123,23 @@ func (s *dupSearch) profile(o graph.Asset) (*orgProfile, error) {
 		for _, e := range accts {
 			p.accounts[e.ToID] = true
 			p.accountEdges[e.ToID] = append(p.accountEdges[e.ToID], e.ID)
+		}
+	}
+
+	if len(signalsOf(matchSharedWebsite)) > 0 {
+		sites, err := s.edges(o.ID, "out", "website")
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range sites {
+			u, err := s.asset(e.ToID)
+			if err != nil {
+				return nil, err
+			}
+			if k := websiteKey(u); k != "" {
+				p.websites[k] = true
+				p.websiteEdges[k] = append(p.websiteEdges[k], e.ID)
+			}
 		}
 	}
 
@@ -315,4 +333,23 @@ func (p *orgProfile) noteRegistryStatus(status string) {
 
 func normRegistration(s string) string {
 	return strings.ToUpper(strings.Join(strings.Fields(s), ""))
+}
+
+// websiteKey names an official website so the same site matches however it
+// was written: its host without a leading www, and its path without a
+// trailing slash, in lower case; a department's page under the
+// institution's site keeps its path and stays apart. A profile on a shared
+// platform or a page on a hosting provider's domain names no one's own site
+// and has no key.
+func websiteKey(u graph.Asset) string {
+	if u.Type != "URL" {
+		return ""
+	}
+	host := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(graph.ContentString(u, "host"))), ".")
+	if host == "" || !publisherHost(host) {
+		return ""
+	}
+	host = strings.TrimPrefix(host, "www.")
+	path := strings.TrimRight(strings.ToLower(graph.ContentString(u, "path")), "/")
+	return host + path
 }
