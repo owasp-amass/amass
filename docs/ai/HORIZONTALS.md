@@ -13,6 +13,7 @@ Horizontal correlation associates more registered (apex) domains with a target o
 - A **negative** signal counts against a candidate: it lowers the confidence by its weight, and a candidate that has one is never added by a rule or a model. It waits for a person.
 - Signals that read the same record share an **observation**, named with each of them below, and are one voice in the confidence, at the largest of their weights: a mail exchanger inside the organization's domain and a second, shared one are one set of MX records, not two findings.
 - Evidence **goes stale** when a record it rests on was not seen again although the asset it belongs to was, for longer than the signal allows (shown with each signal that ages). A strong signal whose evidence is stale counts as supporting, as one that rests on a contribution does: it is still a voice, and never the strong one.
+- A strong signal found only through domains the expansion admitted by itself, by the admission rule or a model with no person's approval, counts as supporting too: an admission that went wrong, such as a site a vendor hosts and tags with its own analytics containers, does not admit more on its own. The same signal through a domain the run started from, or one a person approved, stays strong.
 
 | Signal | Strength | Kind | Weight | Asserted by |
 | --- | --- | --- | --- | --- |

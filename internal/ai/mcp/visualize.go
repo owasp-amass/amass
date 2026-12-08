@@ -177,7 +177,8 @@ func (v *VizLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	d := l.drawing
 	if d == nil {
-		ctx, cancel := context.WithTimeout(lens.WithAdmitted(r.Context(), v.Journal.AdmittedDomains()), 2*time.Minute)
+		ctx, cancel := context.WithTimeout(lens.WithUnvetted(lens.WithAdmitted(r.Context(), v.Journal.AdmittedDomains()),
+			v.Journal.UnvettedDomains()), 2*time.Minute)
 		defer cancel()
 		drawn, err := drawSubject(ctx, v.Runner, v.Journal, l.subject, l.view)
 		if err != nil {
@@ -467,7 +468,8 @@ func visualizeCapability(runner ai.ToolRunner, links *VizLinks, journal *review.
 				return errorResult(fmt.Errorf("view is one of %s", strings.Join(vizViews, ", "))), nil
 			}
 
-			ctx, cancel := context.WithTimeout(lens.WithAdmitted(ctx, journal.AdmittedDomains()), 2*time.Minute)
+			ctx, cancel := context.WithTimeout(lens.WithUnvetted(lens.WithAdmitted(ctx, journal.AdmittedDomains()),
+				journal.UnvettedDomains()), 2*time.Minute)
 			defer cancel()
 			d, err := drawSubject(ctx, runner, journal, a.Subject, a.View)
 			if err != nil {

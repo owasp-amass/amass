@@ -1,0 +1,59 @@
+// Copyright © by Jeff Foley 2017-2026. All rights reserved.
+// Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
+// SPDX-License-Identifier: Apache-2.0
+
+package lens
+
+import (
+	"context"
+	"slices"
+	"testing"
+
+	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
+)
+
+// A strong signal found only through a domain the expansion admitted by
+// itself counts as supporting, so it admits nothing on its own; one that a
+// domain the caller named also shows stays strong.
+func TestUnvettedSignals(t *testing.T) {
+	fg := graphtest.FakeGraph{Assets: map[string]graph.Asset{}}
+	page := func(id, host string) {
+		fg.Assets[id] = graph.Asset{ID: id, Type: "URL", Key: "https://" + host + "/",
+			Content: map[string]any{"url": "https://" + host + "/", "host": host}}
+	}
+	page("athletics", "acmeathletics.example")
+	page("home", "www.acme.example")
+	page("vendor", "vendor.example")
+	fg.Assets["tag"] = graph.Asset{ID: "tag", Type: "Identifier", Key: "analytics_id:GTM-VENDOR1"}
+	chain := func(own string) []graph.WitnessEdge {
+		return []graph.WitnessEdge{{FromID: own, FromType: "URL", ToID: "tag", ToType: "Identifier", Label: "fingerprint"},
+			{FromID: "vendor", FromType: "URL", ToID: "tag", ToType: "Identifier", Label: "fingerprint"}}
+	}
+
+	judge := newUnvettedJudge(context.Background(), fg, []string{"acmeathletics.example"},
+		[]string{"acme.example", "acmeathletics.example"})
+	chains := signalChains{}
+	chains.add("vendor.example", SigSharedAnalyticsID, chain("athletics"))
+	chains.add("vendor.example", SigHomepageLink, chain("home"))
+	got := chains.unvetted(judge, "vendor.example", []string{SigSharedAnalyticsID, SigHomepageLink},
+		LookupHorizontalSignal)
+	if !slices.Equal(got, []string{SigSharedAnalyticsID}) {
+		t.Errorf("unvetted = %v, want the analytics identifier alone", got)
+	}
+
+	d := HorizontalDomain{Domain: "vendor.example", SignalIDs: []string{SigSharedAnalyticsID, SigHomepageLink},
+		UnvettedSignals: got}
+	if v := HorizontalAdmission(d.SignalIDs, d.Lowered()); v.Admits {
+		t.Errorf("a vendor tag found only through an unvetted domain admitted it: %+v", v)
+	}
+
+	// the same tag on a domain the caller named keeps the signal strong
+	chains.add("vendor.example", SigSharedAnalyticsID, chain("home"))
+	if got := chains.unvetted(judge, "vendor.example", []string{SigSharedAnalyticsID}, LookupHorizontalSignal); got != nil {
+		t.Errorf("unvetted = %v with a named domain's tag too", got)
+	}
+	if got := chains.unvetted(nil, "vendor.example", []string{SigSharedAnalyticsID}, LookupHorizontalSignal); got != nil {
+		t.Errorf("unvetted = %v without a judge", got)
+	}
+}

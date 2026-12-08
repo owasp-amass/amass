@@ -79,6 +79,10 @@ type HorizontalDomain struct {
 	// stale: a record it rests on was not seen again when its asset was.
 	// They score as supporting too (stalenessJudge).
 	StaleSignals []string `json:"stale_signals,omitempty"`
+	// UnvettedSignals are the strong signals among SignalIDs found only
+	// through domains the expansion admitted without a person
+	// (WithUnvetted). They score as supporting too.
+	UnvettedSignals []string `json:"unvetted_signals,omitempty"`
 	// Admission is what the admission rule makes of the signals
 	// (HorizontalAdmission): "alone" or "together" when they are enough to
 	// add the domain without a person, "review" when they wait for one.
@@ -502,9 +506,11 @@ func findRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 	report.Domains = make([]HorizontalDomain, 0, len(acc))
 	judge := newContributionJudge(ctx, g)
 	ages := newStalenessJudge(ctx, g)
+	vetting := newUnvettedJudge(ctx, g, unvettedFor(ctx, orgID), ownDomains)
 	for _, d := range acc {
 		d.ContributedSignals = witnesses.contributed(judge, d.Domain, d.SignalIDs, LookupHorizontalSignal)
 		d.StaleSignals = chains.stale(ages, d.Domain, d.SignalIDs, LookupHorizontalSignal)
+		d.UnvettedSignals = chains.unvetted(vetting, d.Domain, d.SignalIDs, LookupHorizontalSignal)
 		// One confidence definition: the noisy-OR of the matched signals'
 		// catalog weights, so corroborating signals rank a domain higher.
 		d.Confidence, _ = HorizontalScore(d.SignalIDs, d.Lowered())
@@ -518,14 +524,15 @@ func findRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 }
 
 // Lowered are the domain's strong signals that count as supporting: those
-// that rest on contributions and those whose evidence is stale.
+// that rest on contributions, those whose evidence is stale, and those found
+// only through domains admitted without a person.
 func (d HorizontalDomain) Lowered() []string {
-	if len(d.StaleSignals) == 0 {
+	if len(d.StaleSignals) == 0 && len(d.UnvettedSignals) == 0 {
 		return d.ContributedSignals
 	}
 
 	out := slices.Clone(d.ContributedSignals)
-	for _, id := range d.StaleSignals {
+	for _, id := range slices.Concat(d.StaleSignals, d.UnvettedSignals) {
 		if !slices.Contains(out, id) {
 			out = append(out, id)
 		}

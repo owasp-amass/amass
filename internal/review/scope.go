@@ -224,6 +224,31 @@ func keepsAdvice(prev, e ScopeExpansion) bool {
 	return slices.Equal(slices.Compact(a), slices.Compact(b))
 }
 
+// UnvettedDomains reads, for the related-domains search, the domains whose
+// scope expansion for the given organizations the admission rule or a model
+// applied with no person's approval (lens.WithUnvetted). One a person
+// approved, or approved again after the model, is not among them.
+func (j *Journal) UnvettedDomains() lens.UnvettedDomains {
+	if j == nil {
+		return nil
+	}
+	return func(orgIDs []string) []string {
+		applied, err := j.AppliedScopeExpansions()
+		if err != nil {
+			return nil
+		}
+		var out []string
+		for _, e := range applied {
+			if (e.AssetType == "" || e.AssetType == DefaultScopeAssetType) && IsAIReviewer(e.Reviewer) &&
+				slices.Contains(orgIDs, e.OrgID) && !slices.Contains(out, e.Asset) {
+				out = append(out, e.Asset)
+			}
+		}
+		sort.Strings(out)
+		return out
+	}
+}
+
 // IsScopeExpansion reports whether id names a scope-expansion record.
 func IsScopeExpansion(id string) bool {
 	return strings.HasPrefix(id, ScopeExpansionPrefix)

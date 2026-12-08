@@ -91,7 +91,10 @@ func (h *horizPlugin) scoreRelatedDomains(sess et.Session, orgEnt *dbt.Entity, e
 
 	adapter := oamrepo.New(sess.DB(), sess.Config())
 	// the domains in scope are the organization's own; a registrant's text
-	// alone makes a domain a candidate, not an anchor
+	// alone makes a domain a candidate, not an anchor. What only a domain the
+	// expansion admitted by itself vouches for is weighed as supporting, so a
+	// wrong admission does not admit more on its own.
+	ctx = lens.WithUnvetted(ctx, h.journalFor(sess).UnvettedDomains())
 	report, err := lens.FindRelatedDomainsAnchored(ctx, adapter, oamrepo.Catalog{}, orgEnt.ID, sess.Scope().Domains())
 	if err != nil {
 		sess.Log().Error("related domains could not be read", "error", err, slog.Group("plugin", "name", h.name))

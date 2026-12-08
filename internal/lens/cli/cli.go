@@ -395,7 +395,7 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string) error 
 	case "group-vendors":
 		return listGroupVendors(ctx, g, domainName, orgName, limits, format, true, out)
 	case "related-domains":
-		return listRelatedDomains(ctx, g, domainName, orgName, format, out)
+		return listRelatedDomains(lens.WithUnvetted(ctx, j.UnvettedDomains()), g, domainName, orgName, format, out)
 	case "related-infrastructure":
 		return listRelatedInfrastructure(ctx, g, domainName, orgName, format, out)
 	case "accounts":
@@ -438,7 +438,8 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string) error 
 		}
 
 		// the domains the journal admitted for the organization are its own
-		r, err := l.Find(lens.WithAdmitted(ctx, j.AdmittedDomains()), g, oamrepo.Catalog{}, root, opts)
+		r, err := l.Find(lens.WithUnvetted(lens.WithAdmitted(ctx, j.AdmittedDomains()), j.UnvettedDomains()), g,
+			oamrepo.Catalog{}, root, opts)
 		if err != nil {
 			return err
 		}

@@ -6,6 +6,7 @@ package review
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -124,5 +125,30 @@ func TestAppliedMergeMovesScopeExpansions(t *testing.T) {
 	}
 	if admitted := j.AdmittedDomains()([]string{"3"}); len(admitted) != 1 {
 		t.Errorf("the restored organization admits %v", admitted)
+	}
+}
+
+// The domains the expansion applied by itself are unvetted; those a person
+// approved are not.
+func TestUnvettedDomains(t *testing.T) {
+	j := &Journal{Path: filepath.Join(t.TempDir(), "review.jsonl")}
+	for _, e := range []ScopeExpansion{
+		{OrgID: "1", Asset: "acmeathletics.example", Status: ProposalApplied, Reviewer: AutomaticReviewer},
+		{OrgID: "1", Asset: "acmealumni.example", Status: ProposalApplied, Reviewer: "amass-ai (model m)"},
+		{OrgID: "1", Asset: "acmeevents.example", Status: ProposalApplied, Reviewer: "jeff"},
+		{OrgID: "1", Asset: "acmestore.example", Status: ProposalPending},
+		{OrgID: "2", Asset: "other.example", Status: ProposalApplied, Reviewer: AutomaticReviewer},
+	} {
+		if err := j.RecordScopeExpansion(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := j.UnvettedDomains()([]string{"1"})
+	if want := []string{"acmealumni.example", "acmeathletics.example"}; !slices.Equal(got, want) {
+		t.Errorf("unvetted = %v, want %v", got, want)
+	}
+	var none *Journal
+	if none.UnvettedDomains() != nil {
+		t.Error("a missing journal gave unvetted domains")
 	}
 }

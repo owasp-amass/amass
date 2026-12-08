@@ -355,7 +355,11 @@ func HorizontalSignalsMarkdown() string {
 	b.WriteString("- Evidence **goes stale** when a record it rests on was not seen again although the asset it " +
 		"belongs to was, for longer than the signal allows (shown with each signal that ages). A strong signal " +
 		"whose evidence is stale counts as supporting, as one that rests on a contribution does: it is still a " +
-		"voice, and never the strong one.\n\n")
+		"voice, and never the strong one.\n")
+	b.WriteString("- A strong signal found only through domains the expansion admitted by itself, by the admission " +
+		"rule or a model with no person's approval, counts as supporting too: an admission that went wrong, such " +
+		"as a site a vendor hosts and tags with its own analytics containers, does not admit more on its own. " +
+		"The same signal through a domain the run started from, or one a person approved, stays strong.\n\n")
 	b.WriteString("| Signal | Strength | Kind | Weight | Asserted by |\n| --- | --- | --- | --- | --- |\n")
 	for _, s := range c.Signals {
 		fmt.Fprintf(&b, "| [%s](#%s) | %s | %s | %.2f | %s |\n", s.Title, s.ID, s.Strength, s.Kind, s.Weight,

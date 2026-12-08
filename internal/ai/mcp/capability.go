@@ -121,7 +121,7 @@ func toolArgs(req *mcp.CallToolRequest) json.RawMessage {
 // error.
 func readCapabilities(runner ai.ToolRunner, model llm.Model, store *ai.EvidenceStore,
 	journal *review.Journal) []capability {
-	admitted := journal.AdmittedDomains()
+	admitted, unvetted := journal.AdmittedDomains(), journal.UnvettedDomains()
 	var caps []capability
 	for _, spec := range toolSpecs(runner) {
 		name := spec.Name
@@ -131,7 +131,8 @@ func readCapabilities(runner ai.ToolRunner, model llm.Model, store *ai.EvidenceS
 			handle: func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 				args := toolArgs(req)
 
-				ctx, cancel := context.WithTimeout(lens.WithAdmitted(ctx, admitted), ai.ToolTimeout(name))
+				ctx, cancel := context.WithTimeout(lens.WithUnvetted(lens.WithAdmitted(ctx, admitted), unvetted),
+					ai.ToolTimeout(name))
 				defer cancel()
 
 				result, err := runTool(ctx, runner, model, store, name, args)
