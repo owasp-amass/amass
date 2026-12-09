@@ -84,7 +84,9 @@ func pendingProposalsLive(j *review.Journal, exists EntityExists, out io.Writer)
 		return err
 	}
 
-	stale, total := 0, 0
+	// atRunEnd are the merges the enumeration applies when it ends: listed,
+	// but not counted as awaiting a person
+	stale, total, atRunEnd := 0, 0, 0
 	texts := make([]string, len(kinds))
 	for i := range kinds {
 		n := 0
@@ -93,6 +95,9 @@ func pendingProposalsLive(j *review.Journal, exists EntityExists, out io.Writer)
 			case !r.isPending():
 			case live(exists, r.entities...):
 				n++
+				if r.atRunEnd {
+					atRunEnd++
+				}
 			default:
 				stale++
 			}
@@ -102,6 +107,7 @@ func pendingProposalsLive(j *review.Journal, exists EntityExists, out io.Writer)
 		}
 		total += n
 	}
+	total -= atRunEnd
 	staleNote := func() error {
 		if stale == 0 {
 			return nil
@@ -112,14 +118,18 @@ func pendingProposalsLive(j *review.Journal, exists EntityExists, out io.Writer)
 		return err
 	}
 
-	if total == 0 {
+	if total == 0 && atRunEnd == 0 {
 		if _, err := fmt.Fprintln(out, "No proposals are awaiting review."); err != nil {
 			return err
 		}
 		return staleNote()
 	}
 
-	if _, err := fmt.Fprintf(out, "%d proposal(s) awaiting review:\n\n", total); err != nil {
+	heading := fmt.Sprintf("%d proposal(s) awaiting review", total)
+	if atRunEnd > 0 {
+		heading += fmt.Sprintf(", and %d merge(s) the enumeration applies when it ends", atRunEnd)
+	}
+	if _, err := fmt.Fprintf(out, "%s:\n\n", heading); err != nil {
 		return err
 	}
 	for i, k := range kinds {

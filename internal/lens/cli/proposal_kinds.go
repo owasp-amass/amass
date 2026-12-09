@@ -38,6 +38,10 @@ type record struct {
 	created, decided time.Time
 	// entities are the stored assets it is about.
 	entities []string
+	// atRunEnd marks a pending proposal the enumeration applies when it
+	// ends, which waits for the run and not for a person (a merge whose
+	// evidence allows it, review.DuplicateProposal.AtRunEnd).
+	atRunEnd bool
 }
 
 func (r record) isPending() bool { return r.status == review.ProposalPending }
@@ -135,7 +139,7 @@ var proposalKinds = []proposalKind{
 		read: func(j *review.Journal) (kindRecords, error) {
 			return readRecords(j.DuplicateEntries, func(e review.DuplicateEntry) record {
 				r := record{id: e.Proposal.ID, status: e.Status, created: e.Proposal.CreatedAt,
-					entities: []string{e.Proposal.SurvivorID, e.Proposal.DuplicateID}}
+					entities: []string{e.Proposal.SurvivorID, e.Proposal.DuplicateID}, atRunEnd: e.Proposal.AtRunEnd}
 				if e.Outcome != nil {
 					r.reviewer, r.decided = e.Outcome.Reviewer, e.Outcome.At
 				}

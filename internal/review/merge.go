@@ -107,6 +107,10 @@ type DuplicateProposal struct {
 	// review duplicate-signals` explains them.
 	SignalIDs []string  `json:"signal_ids,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
+	// AtRunEnd says the merge's evidence lets the enumeration apply it when
+	// it ends (lens.AutoMergeable), unless attribution is set to journal or
+	// off: it waits for the run, not for a person.
+	AtRunEnd bool `json:"at_run_end,omitempty"`
 	// TurnedOn is the evidence (evidenceKey) on which a pending proposal
 	// was last turned around to keep the other record; the same evidence
 	// does not turn it again, so two searches that weigh one pair alike but
@@ -168,7 +172,8 @@ func DuplicateProposals(r lens.DuplicateReport) []DuplicateProposal {
 
 		p := DuplicateProposal{ID: DuplicateProposalID(c.Survivor, c.Duplicate),
 			Survivor: graph.AssetLabel(c.Survivor), SurvivorID: c.Survivor.ID, Duplicate: graph.AssetLabel(c.Duplicate),
-			DuplicateID: c.Duplicate.ID, Score: c.Score, Decision: c.Decision, CreatedAt: now}
+			DuplicateID: c.Duplicate.ID, Score: c.Score, Decision: c.Decision, CreatedAt: now,
+			AtRunEnd: c.Decision == lens.GapPropose && lens.AutoMergeable(c.Signals)}
 		for _, s := range c.Signals {
 			def, _ := lens.DuplicateSignal(s.Signal)
 			p.Signals = append(p.Signals, def.Title+": "+s.Via)
@@ -431,6 +436,10 @@ func FormatDuplicateEntries(entries []DuplicateEntry) string {
 					len(more), strings.Join(more, ", "))
 			}
 		}
+		if e.Status == ProposalPending && p.AtRunEnd {
+			b.WriteString("  applied automatically when the enumeration ends (unless attribution is journal or off); " +
+				"approve or reject it to decide it now\n")
+		}
 		for _, s := range p.Signals {
 			fmt.Fprintf(&b, "  - %s\n", s)
 		}
@@ -493,7 +502,7 @@ func ApplyMerge(ctx context.Context, m OrganizationMerger, j *Journal, p Duplica
 // recorded proposal: a higher score, the other record kept on no weaker
 // evidence, or a signal it did not have.
 func strongerProposal(recorded, p DuplicateProposal) bool {
-	if p.Score > recorded.Score {
+	if p.Score > recorded.Score || p.AtRunEnd && !recorded.AtRunEnd {
 		return true
 	}
 	// the same pair found again on no weaker evidence, now choosing the

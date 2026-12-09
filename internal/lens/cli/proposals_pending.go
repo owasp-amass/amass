@@ -29,6 +29,10 @@ type PendingSummary struct {
 	Accounts    int `json:"accounts"`
 	Expansions  int `json:"scope_expansions"`
 	Total       int `json:"total"`
+	// MergesAtRunEnd are the pending merges the enumeration applies when it
+	// ends: they wait for the run, not for a person, and are not in Merges
+	// or Total.
+	MergesAtRunEnd int `json:"merges_at_run_end,omitempty"`
 }
 
 // PendingProposalsSummary counts, by kind, the journal's proposals that are
@@ -58,10 +62,15 @@ func PendingProposalsSince(j *review.Journal, since time.Time) (PendingSummary, 
 		}
 		n := s.counter(k.key)
 		for _, r := range recs[i].records() {
-			if r.isPending() && (since.IsZero() || !r.created.Before(since)) {
-				*n++
-				s.Total++
+			if !r.isPending() || (!since.IsZero() && r.created.Before(since)) {
+				continue
 			}
+			if r.atRunEnd {
+				s.MergesAtRunEnd++
+				continue
+			}
+			*n++
+			s.Total++
 		}
 	}
 	return s, nil
@@ -93,11 +102,16 @@ func (s *PendingSummary) counter(key string) *int {
 }
 
 // Line renders the summary as a single sentence that names the counts by kind
-// and points at the review command, or "" when nothing is pending (so a caller
-// can print it only when there is something to say).
+// and points at the review command, and says how many merges wait for the
+// enumeration to end, or "" when nothing is pending (so a caller can print it
+// only when there is something to say).
 func (s PendingSummary) Line() string {
+	atRunEnd := ""
+	if s.MergesAtRunEnd > 0 {
+		atRunEnd = fmt.Sprintf("%d merge(s) wait for the enumeration to end, which applies them", s.MergesAtRunEnd)
+	}
 	if s.Total == 0 {
-		return ""
+		return atRunEnd
 	}
 
 	var parts []string
@@ -109,6 +123,10 @@ func (s PendingSummary) Line() string {
 			parts = append(parts, part)
 		}
 	}
-	return fmt.Sprintf("%d proposal(s) awaiting review: %s — review with 'amass review proposals'",
+	line := fmt.Sprintf("%d proposal(s) awaiting review: %s — review with 'amass review proposals'",
 		s.Total, strings.Join(parts, ", "))
+	if atRunEnd != "" {
+		line += "; " + atRunEnd
+	}
+	return line
 }
