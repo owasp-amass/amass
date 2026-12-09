@@ -64,7 +64,7 @@ const threeTemplate = `<!DOCTYPE html>
     <div id="controls" class="panel">
         <button id="flow" type="button" title="Show traffic along every link">Flow</button>
         <button id="spin" type="button" title="Orbit the camera">Spin</button>
-        <button id="fit" type="button" title="Fit the drawing to the window">Fit</button>
+        <button id="fit" type="button" title="Fit the drawing to the window (arrow keys pan, Shift for bigger steps)">Fit</button>
     </div>
     <div id="info" class="panel"></div>
 <script nonce="{{ .Nonce }}">
@@ -360,6 +360,38 @@ spinButton.addEventListener('click', function () {
     }, 16);
 });
 document.getElementById('fit').addEventListener('click', function () { graph.zoomToFit(800, 60); });
+
+// The arrow keys pan the view: the camera and the point it looks at move
+// together, across the screen, by a twentieth of their distance a press
+// (a fifth with Shift held).
+function sub(a, b) { return { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z }; }
+function cross(a, b) {
+    return { x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x };
+}
+function unit(a) {
+    var l = Math.hypot(a.x, a.y, a.z) || 1;
+    return { x: a.x / l, y: a.y / l, z: a.z / l };
+}
+var panKeys = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
+window.addEventListener('keydown', function (ev) {
+    var dir = panKeys[ev.key];
+    if (!dir || ev.altKey || ev.ctrlKey || ev.metaKey) { return; }
+    ev.preventDefault();
+    var camera = graph.camera(), controls = graph.controls();
+    var target = controls.target;
+    var dist = Math.hypot(camera.position.x - target.x, camera.position.y - target.y,
+        camera.position.z - target.z) || 100;
+    var step = dist * (ev.shiftKey ? 0.2 : 0.05);
+    var forward = unit(sub(target, camera.position));
+    var right = unit(cross(forward, camera.up));
+    var up = unit(cross(right, forward));
+    var dx = (right.x * dir[0] + up.x * dir[1]) * step;
+    var dy = (right.y * dir[0] + up.y * dir[1]) * step;
+    var dz = (right.z * dir[0] + up.z * dir[1]) * step;
+    camera.position.set(camera.position.x + dx, camera.position.y + dy, camera.position.z + dz);
+    target.set(target.x + dx, target.y + dy, target.z + dz);
+    if (controls.update) { controls.update(); }
+});
 
 window.addEventListener('resize', function () {
     graph.width(window.innerWidth).height(window.innerHeight);
