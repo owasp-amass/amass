@@ -95,6 +95,8 @@ func (h *horizPlugin) scoreRelatedDomains(sess et.Session, orgEnt *dbt.Entity, e
 	// expansion admitted by itself vouches for is weighed as supporting, so a
 	// wrong admission does not admit more on its own.
 	ctx = lens.WithUnvetted(ctx, h.journalFor(sess).UnvettedDomains())
+	// a tag carried by a domain admitted for another organization is shared
+	ctx = lens.WithDomainOwners(ctx, h.journalFor(sess).DomainOwners())
 	report, err := lens.FindRelatedDomainsAnchored(ctx, adapter, oamrepo.Catalog{}, orgEnt.ID, sess.Scope().Domains())
 	if err != nil {
 		sess.Log().Error("related domains could not be read", "error", err, slog.Group("plugin", "name", h.name))

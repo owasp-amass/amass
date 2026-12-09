@@ -253,3 +253,35 @@ func TestScopeAdviceIsKept(t *testing.T) {
 		}
 	}
 }
+
+// The organizations a domain was admitted for are its owners, by name, case
+// aside; a netblock is no domain's.
+func TestDomainOwners(t *testing.T) {
+	j := &Journal{Path: filepath.Join(t.TempDir(), "review.jsonl")}
+	for _, e := range []ScopeExpansion{
+		{OrgID: "org-1", Org: "Acme College", Asset: "acme-athletics.example", Status: ProposalApplied, Reviewer: "jeff"},
+		{OrgID: "org-2", Org: "Acme University", Asset: "acme-athletics.example", Status: ProposalApplied,
+			Reviewer: AutomaticReviewer},
+		{OrgID: "org-3", Org: "Zenith University", Asset: "zenith.example", Status: ProposalPending},
+		{OrgID: "org-1", Org: "Acme College", AssetType: "Netblock", Asset: "192.0.2.0/24", Status: ProposalApplied,
+			Reviewer: "jeff"},
+	} {
+		if err := j.RecordScopeExpansion(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	owners := j.DomainOwners()
+	if got := owners("ACME-athletics.example"); len(got) != 2 {
+		t.Errorf("owners = %v, want both records of Acme", got)
+	}
+	if got := owners("zenith.example"); len(got) != 0 {
+		t.Errorf("a pending expansion made an owner: %v", got)
+	}
+	if got := owners("192.0.2.0/24"); len(got) != 0 {
+		t.Errorf("a netblock has owners: %v", got)
+	}
+	var none *Journal
+	if none.DomainOwners() != nil {
+		t.Error("a missing journal gave owners")
+	}
+}

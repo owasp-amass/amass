@@ -14,6 +14,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
@@ -246,6 +247,32 @@ func (j *Journal) UnvettedDomains() lens.UnvettedDomains {
 		}
 		sort.Strings(out)
 		return out
+	}
+}
+
+// DomainOwners returns where the related-domains search reads which
+// organizations a registered domain was admitted for, by name: the applied
+// domain expansions, read once, when first asked.
+func (j *Journal) DomainOwners() lens.DomainOwners {
+	if j == nil {
+		return nil
+	}
+	var once sync.Once
+	owners := map[string][]string{}
+	return func(domain string) []string {
+		once.Do(func() {
+			applied, err := j.AppliedScopeExpansions()
+			if err != nil {
+				return
+			}
+			for _, e := range applied {
+				d := strings.ToLower(e.Asset)
+				if e.Kind() == DefaultScopeAssetType && e.Org != "" && !slices.Contains(owners[d], e.Org) {
+					owners[d] = append(owners[d], e.Org)
+				}
+			}
+		})
+		return owners[strings.ToLower(domain)]
 	}
 }
 

@@ -141,6 +141,11 @@ func fingerprintSiblings(ctx context.Context, g graph.Graph, ownID, identID, sig
 			return
 		}
 	}
+	if sharedTag(ctx, g, apexSet) {
+		// a tag on the sites of unrelated organizations: a vendor's, a
+		// conference's or a platform's
+		return
+	}
 	for _, sb := range sibs {
 		add(sb.apex, signalID, label, ownW, sb.fpW, sb.hostW)
 	}
