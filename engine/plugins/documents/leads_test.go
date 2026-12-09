@@ -190,6 +190,23 @@ func TestIPAddressesSkipsSpecialPurpose(t *testing.T) {
 	}
 }
 
+// Section and version numbers are not addresses: one a word labels, one
+// part of a longer dotted number, and one under a heading the document
+// numbers with its first three parts. An address in the same document is
+// still read.
+func TestIPAddressesSkipsSectionNumbers(t *testing.T) {
+	text := "14.2.2 Conduct\n14.2.2.1 Students shall not misuse 8.8.4.4 or other systems.\n" +
+		"See Section 21.3.1.5 and § 22.4.1.2; installer v51.2.3.4; outline 31.1.1.1.2.\n" +
+		"Report incidents to 8.8.8.8."
+	var s []string
+	for _, a := range ipAddresses(text) {
+		s = append(s, a.String())
+	}
+	if !slices.Equal(s, []string{"8.8.4.4", "8.8.8.8"}) {
+		t.Errorf("addresses %v, want 8.8.4.4 and 8.8.8.8", s)
+	}
+}
+
 func TestPhoneNumbers(t *testing.T) {
 	got := phoneNumbers("Call (202) 555-0111 or +44 20 7946 0958; ref 2024-01-02, id 12345678901", "US")
 	var e164 []string

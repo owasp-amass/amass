@@ -334,13 +334,17 @@ var ipv4Re = regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}\b`)
 // ipAddresses returns the globally routable IPv4 addresses in s. Private,
 // loopback and other special-purpose addresses are left out: the same
 // 10.0.0.1 appears in every organization's documents, so it would link
-// unrelated targets to one asset.
+// unrelated targets to one asset. So is a dotted number that reads as a
+// section or version number (sectionNumber), such as a handbook's 14.2.2.1.
 func ipAddresses(s string) []netip.Addr {
 	var out []netip.Addr
 	seen := map[netip.Addr]bool{}
-	for _, m := range ipv4Re.FindAllString(s, -1) {
+	outline := outlineNumbers(s)
+	for _, loc := range ipv4Re.FindAllStringIndex(s, -1) {
+		m := s[loc[0]:loc[1]]
 		addr, err := netip.ParseAddr(m)
-		if err != nil || seen[addr] || !addr.IsGlobalUnicast() || addr.IsPrivate() {
+		if err != nil || seen[addr] || !addr.IsGlobalUnicast() || addr.IsPrivate() ||
+			sectionNumber(s, loc[0], loc[1], outline) {
 			continue
 		}
 		seen[addr] = true
@@ -350,6 +354,54 @@ func ipAddresses(s string) []netip.Addr {
 		}
 	}
 	return out
+}
+
+// shortDottedRe finds dotted numbers of two or three parts, such as the
+// headings 14.2 and 14.2.2 an outline numbers its sections with.
+var shortDottedRe = regexp.MustCompile(`\b\d{1,3}(?:\.\d{1,3}){1,2}\b`)
+
+// sectionLabelRe finds the word that labels a number as a section or a
+// version, just before it: "Section 14.2.2.1", "§ 3.1.4.2", "v1.2.3.4".
+var sectionLabelRe = regexp.MustCompile(`(?i)(?:\b(?:section|sec|sections|article|art|chapter|ch|clause|` +
+	`paragraph|para|part|appendix|item|step|rule|version|ver|release|rev|v)\.?|§+)\s*$`)
+
+// outlineNumbers returns the two- and three-part dotted numbers that stand
+// alone in s (not part of a longer dotted number).
+func outlineNumbers(s string) map[string]bool {
+	out := map[string]bool{}
+	for _, loc := range shortDottedRe.FindAllStringIndex(s, -1) {
+		if !inLongerDotted(s, loc[0], loc[1]) {
+			out[s[loc[0]:loc[1]]] = true
+		}
+	}
+	return out
+}
+
+// inLongerDotted reports whether the dotted number at s[start:end] is part
+// of a longer one: a dot and a digit right before or after it.
+func inLongerDotted(s string, start, end int) bool {
+	return (end+1 < len(s) && s[end] == '.' && isDigit(s[end+1])) ||
+		(start >= 2 && s[start-1] == '.' && isDigit(s[start-2]))
+}
+
+func isDigit(c byte) bool { return c >= '0' && c <= '9' }
+
+// sectionNumber reports whether the dotted quad at s[start:end] reads as a
+// section or version number rather than an address: it is part of a longer
+// dotted number (14.2.2.1.3), a word just before it labels it a section or
+// a version, or the document also numbers a heading with its first three
+// parts alone (14.2.2 beside 14.2.2.1), as an outline does.
+func sectionNumber(s string, start, end int, outline map[string]bool) bool {
+	if inLongerDotted(s, start, end) {
+		return true
+	}
+	lead := s[max(0, start-16):start]
+	if sectionLabelRe.MatchString(lead) {
+		return true
+	}
+	m := s[start:end]
+	prefix := m[:strings.LastIndexByte(m, '.')]
+	return outline[prefix]
 }
 
 // phoneRe finds phone numbers written as phone numbers: an international
