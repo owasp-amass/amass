@@ -2,9 +2,10 @@
 // Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
 // SPDX-License-Identifier: Apache-2.0
 
-// Package fcc reads who holds the license of a United States FM broadcast
-// station from the FCC's FM Query, for an Organization whose name is the
-// station's call sign (WXYZ-FM), and stores it as the FCC states it: the
+// Package fcc reads who holds the license of a United States broadcast
+// station from the FCC's AM, FM and TV Queries, for an Organization whose
+// name is the station's call sign and band (WXYZ-FM, WXYZ-AM, WXYZ-TV), and
+// stores it as the FCC states it: the
 // licensee Organization --org_unit--> the station, with the station's FCC
 // facility ID. A college's radio station is then placed under the
 // institution that holds its license, on an authority's word.
@@ -26,7 +27,6 @@ import (
 
 type fcc struct {
 	name     string
-	fmq      string
 	rlimit   *rate.Limiter
 	source   *et.Source
 	log      *slog.Logger
@@ -42,12 +42,11 @@ type licensee struct {
 func NewFCC() et.Plugin {
 	return &fcc{
 		name:   "FCC",
-		fmq:    loadRules().FMQueryURL,
 		rlimit: rate.NewLimiter(rate.Every(2*time.Second), 1),
 		source: &et.Source{
 			Name: "FCC",
 			// The regulator's own license record; the station is matched by
-			// its exact call sign.
+			// its exact call sign and band.
 			Confidence: 90,
 		},
 	}

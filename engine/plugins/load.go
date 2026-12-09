@@ -16,6 +16,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/fcc"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/fofa"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/gleif"
+	"github.com/owasp-amass/amass/v5/engine/plugins/api/ised"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/ocds"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/osm"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/peeringdb"
@@ -155,6 +156,7 @@ var pluginNewFuncs = []func() et.Plugin{
 	ted.NewTED,
 	usaspending.NewUSASpending,
 	fcc.NewFCC,
+	ised.NewISED,
 	usgrants.NewNSF,
 	usgrants.NewNIH,
 	usgrants.NewSBIR,

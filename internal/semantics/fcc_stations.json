@@ -1,11 +1,14 @@
 {
   "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
-  "_about": "How Amass reads the licensee of a United States FM broadcast station from the FCC's FM Query (fm_query_url, asked with call=<call sign>&list=4 for its pipe-delimited text output; the field key is at field_source). An Organization whose name is a call sign (call_sign_pattern, after spaces become hyphens and letters are made upper case) is looked up; the station's record is the one with that call sign whose status is in licensed_status and whose service is in services, and fields gives the position of each value read, counted from the empty field before the first pipe. The licensee is stored as the FCC states it: the licensee Organization --org_unit--> the station, with the station's facility ID as an Identifier of type fcc_facility_id. Add values here, not in Go code.",
-  "fm_query_url": "https://transition.fcc.gov/fcc-bin/fmq",
+  "_about": "How Amass reads the licensee of a United States broadcast station from the FCC's AM, FM and TV Queries (each band's query_url, asked with call=<call sign>&list=4 for the pipe-delimited text output; the field key is at field_source). An Organization whose name is a call sign with a band suffix (call_sign_pattern for the call sign, then a hyphen or space and one of a band's suffixes, such as WXYZ-FM or WXYZ AM) is looked up in that band's query by its call sign without the suffix, which the queries match as a prefix. The station's record is the one whose call sign is the name with or without the suffix, whose status is in licensed_status and whose service is in the band's services; a bare call sign is never looked up, since four letters are as often an acronym. fields gives the position of each value read, counted from the empty field before the first pipe; the three queries share them. The licensee is stored as the FCC states it: the licensee Organization --org_unit--> the station, with the station's facility ID as an Identifier of type fcc_facility_id. Add values here, not in Go code.",
   "field_source": "https://www.fcc.gov/media/radio/am-fm-tv-textlist-key",
-  "call_sign_pattern": "^[KW][A-Z]{2,3}-(FM|LP)$",
+  "call_sign_pattern": "^[KW][A-Z]{2,3}$",
   "licensed_status": ["LIC"],
-  "services": ["FM", "FL"],
+  "bands": [
+    {"band": "FM", "query_url": "https://transition.fcc.gov/fcc-bin/fmq", "suffixes": ["FM", "LP"], "services": ["FM", "FL"]},
+    {"band": "AM", "query_url": "https://transition.fcc.gov/fcc-bin/amq", "suffixes": ["AM"], "services": ["AM"]},
+    {"band": "TV", "query_url": "https://transition.fcc.gov/fcc-bin/tvq", "suffixes": ["TV", "DT", "LD", "CD", "CA"], "services": ["DTV", "DRT", "LD", "DC"]}
+  ],
   "fields": {
     "call_sign": 1,
     "service": 3,

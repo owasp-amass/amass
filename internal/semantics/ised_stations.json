@@ -1,0 +1,16 @@
+{
+  "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
+  "_about": "How Amass reads the licensee of a Canadian broadcast station from Innovation, Science and Economic Development Canada's broadcasting database extract (data_url, a ZIP of dBASE tables described at manual, kept for refresh_days and at most max_bytes). The station tables do not name the licensee: licensee_table does, in licensee_field, keyed by key_field, the call sign in its first call_sign_width characters followed by the station's banner (its status). Only a record whose banner is in operational_banners counts: FM and TV stations are banner OP when operational, AM stations O. An Organization whose name is a Canadian call sign (call_sign_pattern) with one of suffixes after a hyphen or a space (CXXX-FM, CXXX TV) is looked up by its call sign with the suffix, except a suffix in bare_suffixes, whose stations are listed by the call sign alone (AM stations); a bare call sign is never looked up, since four letters are as often an acronym. The licensee is stored as the regulator states it: the licensee Organization --org_unit--> the station. Add values here, not in Go code.",
+  "data_url": "https://www.ic.gc.ca/engineering/BC_DBF_FILES/baserad.zip",
+  "manual": "https://ised-isde.canada.ca/site/spectrum-management-system/sites/default/files/attachments/2022/Broadcast_Database_Extract_Manual.pdf",
+  "refresh_days": 7,
+  "max_bytes": 104857600,
+  "licensee_table": "comments.dbf",
+  "key_field": "CALLS_BANR",
+  "licensee_field": "NAME",
+  "call_sign_width": 12,
+  "operational_banners": ["OP", "O"],
+  "call_sign_pattern": "^C[BFHIJKY][A-Z]{1,2}$",
+  "suffixes": ["FM", "TV", "DT", "AM"],
+  "bare_suffixes": ["AM"]
+}
