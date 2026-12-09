@@ -77,3 +77,33 @@ func TestSharedTag(t *testing.T) {
 		t.Error("a domain admitted for another organization does not make the tag shared")
 	}
 }
+
+// The organization's own site counts among a tag's carriers: one other site
+// carrying its tag, registered to an unrelated institution, is not tied by
+// it; one registered to the same institution is.
+func TestOwnSiteCountsAmongTagCarriers(t *testing.T) {
+	for zenith, tied := range map[string]bool{"Zenith University": false, "Acme University": true} {
+		g := sharedTagGraph(zenith)
+		link := func(from, label, to string) {
+			g.Links = append(g.Links, graph.Relation{ID: from + "-" + label + "-" + to, FromID: from, ToID: to,
+				Label: label, Type: "SimpleRelation"})
+		}
+		g.Assets["tag"] = graph.Asset{ID: "tag", Type: "Identifier", Key: "favicon_mmh3:12345",
+			Content: map[string]any{"id_type": "favicon_mmh3", "id": "12345"}}
+		g.Assets["own"] = graph.Asset{ID: "own", Type: "Service", Key: "own"}
+		link("acme-athletics.example", "port", "own")
+		link("own", "fingerprint", "tag")
+		g.Assets["u-z"] = graph.Asset{ID: "u-z", Type: "URL", Key: "https://zenith-athletics.example/",
+			Content: map[string]any{"url": "https://zenith-athletics.example/"}}
+		link("u-z", "domain", "zenith-athletics.example")
+		link("u-z", "fingerprint", "tag")
+
+		got := map[string]bool{}
+		hub := hubCheck{rule: graph.HubRule{Limit: 25}, skips: &hubSkips{}}
+		fingerprintSiblings(context.Background(), g, "own", "tag", SigSharedFavicon, "shared favicon",
+			graph.WitnessEdge{}, hub, nil, func(apex, _, _ string, _ ...graph.WitnessEdge) { got[apex] = true })
+		if got["zenith-athletics.example"] != tied {
+			t.Errorf("registrant %s: tied %v, want %v", zenith, got, tied)
+		}
+	}
+}

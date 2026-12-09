@@ -128,6 +128,41 @@ func TestAppliedMergeMovesScopeExpansions(t *testing.T) {
 	}
 }
 
+// A survivor's own pending expansion of an asset the merge brought to it
+// applied is set aside: the asset is the survivor's already.
+func TestAppliedMergeSettlesTheSurvivorsPendingExpansion(t *testing.T) {
+	j := &Journal{Path: filepath.Join(t.TempDir(), "review.jsonl")}
+	if _, err := j.SubmitDuplicates([]DuplicateProposal{{ID: "dup-acme", Survivor: "acme university",
+		SurvivorID: "1", Duplicate: "acme college", DuplicateID: "2", Score: 1, Decision: "propose",
+		CreatedAt: time.Now()}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range []ScopeExpansion{
+		{OrgID: "1", Org: "acme university", Asset: "acmeathletics.example", Confidence: 50, Status: ProposalPending},
+		{OrgID: "2", Org: "acme college", Asset: "acmeathletics.example", Confidence: 86, Status: ProposalApplied,
+			Reviewer: "amass-ai (model m)"},
+	} {
+		if err := j.RecordScopeExpansion(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := j.RecordDuplicate(DuplicateOutcome{ProposalID: "dup-acme", Status: ProposalApplied, Reviewer: "jeff",
+		Merge: &MergeRecord{SurvivorID: "1", DuplicateID: "2"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	pending, err := j.PendingScopeExpansions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pending) != 0 {
+		t.Errorf("pending = %+v, want the survivor's own proposal set aside", pending)
+	}
+	if admitted := j.AdmittedDomains()([]string{"1"}); len(admitted) != 1 || admitted[0] != "acmeathletics.example" {
+		t.Errorf("survivor admits %v", admitted)
+	}
+}
+
 // The domains the expansion applied by itself are unvetted; those a person
 // approved are not.
 func TestUnvettedDomains(t *testing.T) {

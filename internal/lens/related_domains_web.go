@@ -6,6 +6,7 @@ package lens
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"time"
 
@@ -141,9 +142,18 @@ func fingerprintSiblings(ctx context.Context, g graph.Graph, ownID, identID, sig
 			return
 		}
 	}
-	if sharedTag(ctx, g, apexSet) {
+	// the organization's own site counts among the tag's carriers: a tag on
+	// its site and on the site of an unrelated organization is a template's
+	// or a vendor's, not a sign that the other site is the organization's
+	tagSites := maps.Clone(apexSet)
+	for _, h := range carrierHosts(ctx, g, ownID) {
+		if apex := graph.RegisteredDomain(graph.FQDNName(h.host)); apex != "" {
+			tagSites[apex] = true
+		}
+	}
+	if sharedTag(ctx, g, tagSites) {
 		// a tag on the sites of unrelated organizations: a vendor's, a
-		// conference's or a platform's
+		// conference's, a platform's or a template's
 		return
 	}
 	for _, sb := range sibs {

@@ -145,3 +145,31 @@ func TestInstitutionMerges(t *testing.T) {
 		t.Errorf("listing:\n%s", text)
 	}
 }
+
+// A pending merge whose duplicate an applied merge joined into another record
+// keeps that record: the other record joins it, not the other way, so an
+// institution's evidence is not merged into its smaller record.
+func TestPendingMergeKeepsTheRecordAMergeKept(t *testing.T) {
+	j := &Journal{Path: filepath.Join(t.TempDir(), "review.jsonl")}
+	if _, err := j.SubmitDuplicates([]DuplicateProposal{
+		{ID: "dup-a", Survivor: "acme college", SurvivorID: "1", Duplicate: "acme university", DuplicateID: "2",
+			Score: 1, Decision: "review", CreatedAt: time.Now()},
+		{ID: "dup-b", Survivor: "acme university", SurvivorID: "3", Duplicate: "acme university", DuplicateID: "2",
+			Score: 0.35, Decision: "review", CreatedAt: time.Now()},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := j.RecordDuplicate(DuplicateOutcome{ProposalID: "dup-a", Status: ProposalApplied, Reviewer: "jeff",
+		Merge: &MergeRecord{SurvivorID: "1", DuplicateID: "2"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	state, err := j.DuplicateState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := state["dup-b"]
+	if b == nil || b.Status != ProposalPending || b.Proposal.SurvivorID != "1" || b.Proposal.DuplicateID != "3" {
+		t.Fatalf("dup-b = %+v, want record 3 merged into the kept record 1", b)
+	}
+}

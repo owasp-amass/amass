@@ -309,7 +309,14 @@ func duplicateStateOf(lines []json.RawMessage) (map[string]*DuplicateEntry, erro
 			continue
 		}
 		p := &e.Proposal
+		dup, survivor := p.DuplicateID, p.SurvivorID
 		moved := r.redirected(&p.SurvivorID, &p.DuplicateID)
+		if p.DuplicateID != dup && p.SurvivorID == survivor {
+			// the duplicate was merged into a record an applied merge
+			// kept: that record stays, and the other joins it
+			p.SurvivorID, p.DuplicateID = p.DuplicateID, p.SurvivorID
+			p.Survivor, p.Duplicate = p.Duplicate, p.Survivor
+		}
 		pair := []string{p.SurvivorID, p.DuplicateID}
 		slices.Sort(pair)
 		items = append(items, pendingItem{id: id, key: strings.Join(pair, "|"),
