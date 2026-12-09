@@ -114,6 +114,17 @@ func TestWriteThree(t *testing.T) {
 		t.Error("a layered page does not stack the rings")
 	}
 
+	if !strings.Contains(buf.String(), "var dims = 3;") || !strings.Contains(buf.String(), `var typeColors = {`) {
+		t.Error("the page lacks its dimensions or its type colors")
+	}
+	buf.Reset()
+	if err := WritePage(&buf, "n0nce", "correlation", testNodes(), testEdges(), Rings, 2); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(buf.String(), "var dims = 2;") {
+		t.Error("a 2D page is not drawn flat")
+	}
+
 	policy := ThreePolicy("n0nce")
 	if !strings.Contains(policy, "script-src 'nonce-n0nce' https://cdn.jsdelivr.net;") ||
 		!strings.HasPrefix(policy, "default-src 'none';") || strings.Contains(policy, "unsafe-eval") {
@@ -136,5 +147,16 @@ func TestColors(t *testing.T) {
 	if NodeColor(Node{Type: "FQDN", Ring: RingCandidate}) != ringColors[RingCandidate] ||
 		NodeColor(Node{Type: "FQDN"}) != "green" || NodeColor(Node{Type: "Nothing"}) != "gray" {
 		t.Error("node colors")
+	}
+}
+
+// Each asset type has its own color, so the legend tells them apart.
+func TestTypeColorsAreDistinct(t *testing.T) {
+	seen := map[string]string{}
+	for typ, color := range typeColors {
+		if other, ok := seen[color]; ok {
+			t.Errorf("%s and %s are both %s", typ, other, color)
+		}
+		seen[color] = typ
 	}
 }

@@ -44,6 +44,7 @@ const threeTemplate = `<!DOCTYPE html>
                border-radius: 6px; cursor: pointer; user-select: none; }
         .row:hover { background: rgba(255, 255, 255, 0.06); }
         .row.off { opacity: .35; }
+        .row.sel { background: rgba(59, 111, 216, 0.35); }
         .row .count { margin-left: auto; color: #8d97a8; font-variant-numeric: tabular-nums; }
         .swatch { width: 10px; height: 10px; border-radius: 50%; flex: none;
                   box-shadow: 0 0 8px currentColor; }
@@ -70,6 +71,9 @@ const threeTemplate = `<!DOCTYPE html>
 /* global ForceGraph3D */
 var data = {{ .Graph }};
 var layers = {{ .Layers }};
+var typeColors = {{ .TypeColors }};
+var ringColors = {{ .RingColors }};
+var dims = {{ .Dims }};
 var title = {{ .TitleJSON }};
 var info = document.getElementById('info');
 var legend = document.getElementById('legend');
@@ -86,7 +90,7 @@ document.getElementById('counts').textContent =
 
 // a layered drawing stacks its layers in depth, the first on top
 function layerOf(n) { return n.layer || n.ring || ''; }
-if (layers.length > 0) {
+if (layers.length > 0 && dims === 3) {
     data.nodes.forEach(function (n) {
         var i = layers.indexOf(layerOf(n));
         if (i >= 0) { n.fz = -140 * i; }
@@ -103,27 +107,55 @@ data.links.forEach(function (l) {
     a.links.push(l); b.links.push(l);
 });
 
-// The legend groups the nodes by the party hosting them, else by layer or
-// ring, else by asset type; a click on an entry hides or shows its nodes.
+// Every node is colored by its asset type, each type its own color. The
+// legend lists the types (a click hides or shows their nodes), then the
+// parties hosting the names, the rings or the layers, and the signals; a
+// click on one of those lights its assets and the relations they take part
+// in, and dims the rest, until it is clicked again.
 var grouped = data.nodes.some(function (n) { return n.group; });
-function keyOf(n) {
-    if (grouped) { return n.group || layerOf(n) || n.type; }
-    return layers.length > 0 ? layerOf(n) : n.type;
+function groupOf(n) {
+    if (grouped) { return n.group || ''; }
+    return layers.length > 0 ? layerOf(n) : '';
 }
+function typeColor(t) { return typeColors[t] || '#9e9e9e'; }
+// distinct colors for a page's own entries (parties, signals), one per
+// entry: hues a golden angle apart
+function distinct(i) { return 'hsl(' + Math.round((i * 137.508) % 360) + ', 70%, 60%)'; }
+
 var hidden = {};
-var counts = {}, colors = {}, order = [];
+var typeCounts = {}, typeOrder = [];
+var groupCounts = {}, groupColors = {}, groupOrder = [];
 data.nodes.forEach(function (n) {
-    var k = keyOf(n);
-    if (!(k in counts)) { counts[k] = 0; colors[k] = n.color; order.push(k); }
-    counts[k]++;
+    n.color = typeColor(n.type);
+    if (!(n.type in typeCounts)) { typeCounts[n.type] = 0; typeOrder.push(n.type); }
+    typeCounts[n.type]++;
+    var g = groupOf(n);
+    if (g === '') { return; }
+    if (!(g in groupCounts)) { groupCounts[g] = 0; groupOrder.push(g); }
+    groupCounts[g]++;
 });
-if (grouped) { order.sort(function (a, b) { return counts[b] - counts[a]; }); }
+typeOrder.sort(function (a, b) { return typeCounts[b] - typeCounts[a] || (a < b ? -1 : 1); });
+if (grouped) {
+    groupOrder.sort(function (a, b) { return groupCounts[b] - groupCounts[a] || (a < b ? -1 : 1); });
+} else if (layers.length > 0) {
+    groupOrder.sort(function (a, b) { return layers.indexOf(a) - layers.indexOf(b); });
+}
+groupOrder.forEach(function (g, i) { groupColors[g] = (!grouped && ringColors[g]) || distinct(i); });
+
+var kindOrder = [];
+data.links.forEach(function (l) {
+    if (l.kind && kindOrder.indexOf(l.kind) < 0) { kindOrder.push(l.kind); }
+});
+var kindColors = {};
+kindOrder.forEach(function (k, i) { kindColors[k] = distinct(i + groupOrder.length); });
+data.links.forEach(function (l) { if (l.kind) { l.color = kindColors[l.kind]; } });
 
 function heading(text) {
     var h = document.createElement('h4');
     h.textContent = text;
     legend.appendChild(h);
 }
+var rows = [];
 function entry(color, text, count, line, onClick) {
     var row = document.createElement('div');
     row.className = 'row';
@@ -141,59 +173,108 @@ function entry(color, text, count, line, onClick) {
     }
     if (onClick) { row.addEventListener('click', function () { onClick(row); }); }
     legend.appendChild(row);
+    rows.push(row);
+    return row;
 }
 
-heading(grouped ? 'Hosted by' : (layers.length > 0 ? 'Rings' : 'Asset types'));
-order.forEach(function (k) {
-    entry(colors[k], k.replace(/_/g, ' '), counts[k], false, function (row) {
-        hidden[k] = !hidden[k];
-        row.classList.toggle('off', hidden[k]);
+heading('Asset types');
+typeOrder.forEach(function (t) {
+    entry(typeColor(t), t, typeCounts[t], false, function (row) {
+        hidden[t] = !hidden[t];
+        row.classList.toggle('off', hidden[t]);
         refresh();
     });
 });
-var kinds = {};
-data.links.forEach(function (l) {
-    if (l.kind && !kinds[l.kind]) {
-        if (Object.keys(kinds).length === 0) { heading('Signals'); }
-        kinds[l.kind] = true;
-        entry(l.color, l.kind, null, true, null);
-    }
-});
+
+// the selected party, ring, layer or signal
+var selected = null, selectedRow = null;
+function select(sel, row) {
+    var same = selected && sel && selected.what === sel.what && selected.key === sel.key;
+    if (selectedRow) { selectedRow.classList.remove('sel'); }
+    selected = same ? null : sel;
+    selectedRow = same ? null : row;
+    if (selectedRow) { selectedRow.classList.add('sel'); }
+    pinned = null;
+    focus = null;
+    light();
+}
+if (groupOrder.length > 0) {
+    heading(grouped ? 'Hosted by' : 'Rings');
+    groupOrder.forEach(function (g) {
+        entry(groupColors[g], g.replace(/_/g, ' '), groupCounts[g], false, function (row) {
+            select({ what: 'group', key: g }, row);
+        });
+    });
+}
+if (kindOrder.length > 0) {
+    heading('Signals');
+    kindOrder.forEach(function (k) {
+        entry(kindColors[k], k, null, true, function (row) { select({ what: 'kind', key: k }, row); });
+    });
+}
 if (grouped && layers.length > 0) {
     heading('Layers, top to bottom');
     layers.forEach(function (k) {
         if (data.nodes.some(function (n) { return layerOf(n) === k; })) {
-            entry('#8d97a8', k.replace(/_/g, ' '), null, true, null);
+            entry('#8d97a8', k.replace(/_/g, ' '), null, true, function (row) {
+                select({ what: 'layer', key: k }, row);
+            });
         }
     });
 }
 
-// highlight: the hovered or selected node, its neighbors and its links
-var focus = null;
+// highlight: the hovered or clicked node, its neighbors and its links; or
+// what the selected legend entry stands for, the nodes and the relations
+// they take part in, with the nodes at the other end of those
+var focus = null, pinned = null;
 var lit = new Set(), litLinks = new Set();
-function setFocus(n) {
-    focus = n;
+function endsOf(l) {
+    var a = typeof l.source === 'object' ? l.source : byId[l.source];
+    var b = typeof l.target === 'object' ? l.target : byId[l.target];
+    return [a, b];
+}
+function light() {
     lit.clear(); litLinks.clear();
-    if (n) {
-        lit.add(n);
-        n.neighbors.forEach(function (m) { lit.add(m); });
-        n.links.forEach(function (l) { litLinks.add(l); });
+    if (focus) {
+        lit.add(focus);
+        focus.neighbors.forEach(function (m) { lit.add(m); });
+        focus.links.forEach(function (l) { litLinks.add(l); });
+    } else if (selected) {
+        data.nodes.forEach(function (n) {
+            var match = (selected.what === 'group' && groupOf(n) === selected.key) ||
+                (selected.what === 'layer' && layerOf(n) === selected.key);
+            if (!match) { return; }
+            lit.add(n);
+            n.links.forEach(function (l) { litLinks.add(l); });
+        });
+        data.links.forEach(function (l) {
+            if (selected.what === 'kind' && l.kind === selected.key) { litLinks.add(l); }
+        });
+        litLinks.forEach(function (l) {
+            endsOf(l).forEach(function (m) { if (m) { lit.add(m); } });
+        });
     }
     refresh();
 }
-function visible(n) { return !hidden[keyOf(n)]; }
+function setFocus(n) {
+    focus = n;
+    light();
+}
+function dimming() { return focus !== null || selected !== null; }
+function visible(n) { return !hidden[n.type]; }
 function nodeColor(n) {
-    if (focus && !lit.has(n)) { return DIM; }
+    if (dimming() && !lit.has(n)) { return DIM; }
     return n.color;
 }
 function linkColor(l) {
-    if (focus) { return litLinks.has(l) ? (l.color || '#e6e9ef') : 'rgba(80, 90, 110, 0.12)'; }
+    if (dimming()) { return litLinks.has(l) ? (l.color || '#e6e9ef') : 'rgba(80, 90, 110, 0.12)'; }
     return l.color || 'rgba(170, 185, 210, 0.28)';
 }
 
 var flowing = false;
 var el = document.getElementById('graph');
-var graph = new ForceGraph3D(el, { controlType: 'orbit' })
+var graph = new ForceGraph3D(el, { controlType: dims === 2 ? 'trackball' : 'orbit' })
+    .numDimensions(dims)
     .backgroundColor('rgba(0, 0, 0, 0)')
     .nodeLabel(null)
     .linkLabel(null)
@@ -233,9 +314,14 @@ var graph = new ForceGraph3D(el, { controlType: 'orbit' })
         graph.cameraPosition({ x: (n.x || 0) * r, y: (n.y || 0) * r, z: (n.z || 0) * r }, n, 1000);
         show(n.title + (n.score ? ' (score ' + n.score + ')' : ''));
     })
-    .onBackgroundClick(function () { pinned = null; setFocus(null); show(''); })
+    .onBackgroundClick(function () {
+        pinned = null;
+        if (selectedRow) { selectedRow.classList.remove('sel'); }
+        selected = null; selectedRow = null;
+        setFocus(null);
+        show('');
+    })
     .graphData(data);
-var pinned = null;
 
 function refresh() {
     graph.nodeColor(graph.nodeColor())
@@ -298,6 +384,16 @@ func ThreePolicy(nonce string) string {
 // InfrastructureLayers. nonce marks the page's own script for ThreePolicy;
 // it is random for each page, of letters and digits.
 func WriteThree(output io.Writer, nonce, title string, nodes []Node, edges []Edge, layers []string) error {
+	return WritePage(output, nonce, title, nodes, edges, layers, 3)
+}
+
+// WritePage writes the interactive page of the drawing in dims dimensions,
+// 2 or 3 (anything else is 3), as WriteThree describes; in 2 the layers
+// are not stacked, since there is no depth to stack them in.
+func WritePage(output io.Writer, nonce, title string, nodes []Node, edges []Edge, layers []string, dims int) error {
+	if dims != 2 {
+		dims = 3
+	}
 	// The graph is written as one JSON document, which encoding/json makes
 	// safe inside a script element: it escapes <, > and &, so no label can
 	// end the script or the string it is in.
@@ -316,9 +412,19 @@ func WriteThree(output io.Writer, nonce, title string, nodes []Node, edges []Edg
 	if err != nil {
 		return err
 	}
+	tcolors, err := json.Marshal(typeColors)
+	if err != nil {
+		return err
+	}
+	rcolors, err := json.Marshal(ringColors)
+	if err != nil {
+		return err
+	}
 	return threePage.Execute(output, struct {
-		Nonce, Title, Library, Integrity, Graph, Layers, TitleJSON string
-	}{nonce, safe(title), ThreeLibrary, ThreeIntegrity, string(data), string(ldata), string(tdata)})
+		Nonce, Title, Library, Integrity, Graph, Layers, TitleJSON, TypeColors, RingColors string
+		Dims                                                                               int
+	}{nonce, safe(title), ThreeLibrary, ThreeIntegrity, string(data), string(ldata), string(tdata), string(tcolors),
+		string(rcolors), dims})
 }
 
 var threePage = template.Must(template.New("three").Parse(threeTemplate))

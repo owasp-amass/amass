@@ -153,8 +153,9 @@ func TestVisualizeCorrelationAndFormats(t *testing.T) {
 		!strings.Contains(resp.Header.Get("Content-Security-Policy"), "https://cdn.jsdelivr.net") {
 		t.Errorf("3D page = %d %s", resp.StatusCode, resp.Header.Get("Content-Security-Policy"))
 	}
-	if resp, body := get(out.Page2D); resp.StatusCode != 200 || !strings.Contains(body, viz.D3Library) ||
-		!strings.Contains(body, viz.D3Integrity) {
+	// the 2D page is the same page, drawn flat
+	if resp, body := get(out.Page2D); resp.StatusCode != 200 || !strings.Contains(body, viz.ThreeLibrary) ||
+		!strings.Contains(body, "var dims = 2;") {
 		t.Errorf("2D page = %d", resp.StatusCode)
 	}
 

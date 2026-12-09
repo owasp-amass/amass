@@ -141,7 +141,7 @@ func (v *VizLinks) New(subject, view string, d *drawing) (string, error) {
 	return strings.TrimSuffix(v.BaseURL, "/") + vizLinkPrefix + id, nil
 }
 
-// ServeHTTP renders a link: a page (2D with D3, or 3D, chosen by ?view=2d
+// ServeHTTP renders a link: a page (2D or 3D, chosen by ?view=2d
 // or ?view=3d; a footprint opens in 2D, a correlation in 3D with its rings
 // stacked in depth and an infrastructure drawing in 3D with its layers
 // stacked), or a file by its suffix (.json, .cyjs, .graphml, .dot, .gexf).
@@ -203,13 +203,12 @@ func (v *VizLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	layers := viewLayers(l.view)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	dims := 2
 	if page == "3d" || (page == "" && layers != nil) {
-		w.Header().Set("Content-Security-Policy", viz.ThreePolicy(nonce))
-		_ = viz.WriteThree(w, nonce, d.title, d.nodes, d.edges, layers)
-		return
+		dims = 3
 	}
-	w.Header().Set("Content-Security-Policy", viz.D3Policy(nonce))
-	_ = viz.WriteD3Data(w, nonce, d.nodes, d.edges)
+	w.Header().Set("Content-Security-Policy", viz.ThreePolicy(nonce))
+	_ = viz.WritePage(w, nonce, d.title, d.nodes, d.edges, layers, dims)
 }
 
 // drawing is a view of a subject, ready to write in any format.

@@ -12,32 +12,32 @@ import (
 	oam "github.com/owasp-amass/open-asset-model"
 )
 
-// typeColors are the colors of the asset types in every drawing (CSS color
-// names, which Graphviz reads in its svg color scheme).
+// typeColors are the colors of the asset types in every drawing, each type
+// its own (CSS color names, which Graphviz reads in its svg color scheme).
 var typeColors = map[string]string{
 	string(oam.Account):          "chocolate",
-	string(oam.AutnumRecord):     "yellow",
-	string(oam.AutonomousSystem): "blue",
+	string(oam.AutnumRecord):     "gold",
+	string(oam.AutonomousSystem): "royalblue",
 	string(oam.ContactRecord):    "cornsilk",
-	string(oam.DomainRecord):     "yellow",
-	string(oam.File):             "azure",
+	string(oam.DomainRecord):     "khaki",
+	string(oam.File):             "lavender",
 	string(oam.FQDN):             "green",
-	string(oam.FundsTransfer):    "red",
-	string(oam.GeoLocation):      "darkgray",
-	string(oam.Identifier):       "chocolate",
+	string(oam.FundsTransfer):    "crimson",
+	string(oam.GeoLocation):      "slategray",
+	string(oam.Identifier):       "peru",
 	string(oam.IPAddress):        "orange",
-	string(oam.IPNetRecord):      "yellow",
+	string(oam.IPNetRecord):      "palegoldenrod",
 	string(oam.StreetAddress):    "darkgray",
-	string(oam.Netblock):         "pink",
+	string(oam.Netblock):         "hotpink",
 	string(oam.Organization):     "aqua",
 	string(oam.Person):           "bisque",
 	string(oam.Phone):            "coral",
-	string(oam.Product):          "darkslategrey",
-	string(oam.ProductRelease):   "darkslategrey",
-	string(oam.Service):          "darkslategrey",
-	string(oam.StorageBucket):    "darkslategrey",
+	string(oam.Product):          "mediumpurple",
+	string(oam.ProductRelease):   "plum",
+	string(oam.Service):          "teal",
+	string(oam.StorageBucket):    "sienna",
 	string(oam.TLSCertificate):   "deeppink",
-	string(oam.URL):              "azure",
+	string(oam.URL):              "lightskyblue",
 }
 
 // The rings of the correlation view, from the organization outwards.
