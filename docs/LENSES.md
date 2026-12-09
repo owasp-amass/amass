@@ -1076,6 +1076,13 @@ proposal (`nk-`) is recorded in the review journal with the evidence weighed.
 A name holding a placeholder word (what software fills in when no one is
 named, such as "Windows User", or a piece of a web address) names no one and
 is not stored.
+Nor does punctuation alone (".."), a name made only of office words in any of
+the catalog's languages ("Dirección", `document_leads.json` generic_words),
+or given names alone that do not split as a person's name ("Alice",
+"Alice;Bob", `given_name_words`). A name written as one word whose letter
+case shows its joins (`semantics.SplitJoinedName`: "JDoe", "DoeJa") stays
+uncertain, its evidence says how it would be written apart, and approving
+it as a person writes it apart that way unless the reviewer gives `name`.
 The proposal ID is stable for a record, its field and the name, so a name
 seen again is not proposed twice, and a merge of the record moves the
 proposal to the record that holds it.

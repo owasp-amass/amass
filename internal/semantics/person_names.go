@@ -65,3 +65,27 @@ func isInitial(s string) bool {
 
 // tightCommaRe finds a comma with no space after it.
 var tightCommaRe = regexp.MustCompile(`,(\S)`)
+
+// initialThenNameRe is an initial joined to a family name ("JDoe");
+// nameThenInitialsRe is a family name joined to one or two letters of the
+// given name ("DoeJ", "DoeJa"), as account names are often made.
+var (
+	initialThenNameRe  = regexp.MustCompile(`^(\p{Lu})(\p{Lu}\p{Ll}{2,})$`)
+	nameThenInitialsRe = regexp.MustCompile(`^(\p{Lu}\p{Ll}{2,})(\p{Lu}\p{Ll}?)$`)
+)
+
+// SplitJoinedName returns how a person's name written as one word with its
+// parts joined would be written apart, when its letter case shows the
+// joins: an initial before a family name ("JDoe" is "J. Doe") or a family
+// name before one or two letters of the given name ("DoeJa" is "Doe, Ja").
+// Other joined words ("PowerPoint", "YouTube") are not taken.
+func SplitJoinedName(raw string) (string, bool) {
+	raw = strings.TrimSpace(raw)
+	if m := initialThenNameRe.FindStringSubmatch(raw); m != nil {
+		return m[1] + ". " + m[2], true
+	}
+	if m := nameThenInitialsRe.FindStringSubmatch(raw); m != nil {
+		return m[1] + ", " + m[2], true
+	}
+	return "", false
+}

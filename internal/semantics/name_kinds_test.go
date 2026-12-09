@@ -106,3 +106,46 @@ func TestParsePersonNameInitial(t *testing.T) {
 		t.Errorf("Dr. Jane Doe parsed as %+v (%v)", name, ok)
 	}
 }
+
+func TestGivenNamesAloneAreNoOne(t *testing.T) {
+	for _, raw := range []string{"Alice", "alice", "Alice;Bob", "..", "Anon", "Anonymous"} {
+		if kind, why := NameKindOf(raw, NameClues{}); kind != NameKindRole {
+			t.Errorf("%q is %s %v, want role (no one)", raw, kind, why)
+		}
+	}
+	// a given name with a family name, or with organization evidence, is still weighed
+	if kind, _ := NameKindOf("Alice Smith", NameClues{First: "Alice", Last: "Smith"}); kind != NameKindPerson {
+		t.Errorf("Alice Smith is %s, want person", kind)
+	}
+	if kind, _ := NameKindOf("Alice", NameClues{StoredOrg: true}); kind != NameKindOrganization {
+		t.Errorf("an organization stored as Alice is %s, want organization", kind)
+	}
+}
+
+func TestOfficeWordsInOtherLanguagesAreNoOne(t *testing.T) {
+	for _, raw := range []string{"DIRECCION", "Dirección", "Secretaría", "Sekretariat", "Secrétariat"} {
+		if kind, why := NameKindOf(raw, NameClues{}); kind != NameKindRole {
+			t.Errorf("%q is %s %v, want role (an office)", raw, kind, why)
+		}
+	}
+}
+
+func TestSplitJoinedName(t *testing.T) {
+	for raw, want := range map[string]string{"JDoe": "J. Doe", "DoeJa": "Doe, Ja", "DoeJ": "Doe, J"} {
+		if got, ok := SplitJoinedName(raw); !ok || got != want {
+			t.Errorf("%q splits as %q %v, want %q", raw, got, ok, want)
+		}
+		if _, ok := ParsePersonName(want); !ok {
+			t.Errorf("%q, the way %q is written apart, does not parse as a person's name", want, raw)
+		}
+	}
+	for _, raw := range []string{"PowerPoint", "YouTube", "WordPress", "GitHub", "PhD", "iOS", "Doe", "J Doe", "ACME"} {
+		if got, ok := SplitJoinedName(raw); ok {
+			t.Errorf("%q is not a joined name, split as %q", raw, got)
+		}
+	}
+	kind, why := NameKindOf("JDoe", NameClues{})
+	if kind != NameKindUncertain || len(why) == 0 || why[0] != "it reads as the joined name J. Doe" {
+		t.Errorf("JDoe is %s %v, want uncertain with how it splits", kind, why)
+	}
+}

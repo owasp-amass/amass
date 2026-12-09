@@ -56,6 +56,7 @@ Horizontal correlation associates more registered (apex) domains with a target o
 | [DMARC reports accepted by the organization's domain](#dmarc-reports-accepted) | strong | infrastructure | 0.85 | mutual |
 | [Resolves into the organization's network](#resolves-into-own-network) | supporting | dns | 0.30 | candidate |
 | [Name that imitates the organization's domain](#lookalike-name) | negative | name | 0.50 | candidate |
+| [Redirect target named for someone else](#partner-redirect-name) | negative | name | 0.50 | candidate |
 | [Primary server of the organization's zone](#soa-primary-server) | supporting | dns | 0.45 | subject |
 | [Linked from the organization's verified platform profile](#profile-website) | supporting | declaration | 0.40 | subject |
 | [Linked from the organization's homepage and named after it](#homepage-link-named) | supporting | declaration | 0.50 | subject |
@@ -1103,6 +1104,27 @@ The same evidence is also ownership evidence: see [Web page names the organizati
 - A defensive registration of a typo that only the candidate's own records tie to the organization so far.
 - Two unrelated organizations with names one letter apart.
 - A real service domain of the organization named with a lure word (acme-support) that nothing but its own records ties to it yet.
+
+<a id="partner-redirect-name"></a>
+## Redirect target named for someone else
+
+`partner-redirect-name`: negative name signal, weight 0.50 (confidence 50).
+
+**Finds:** A candidate domain that only the organization's own site redirecting to it ties to the organization (its only signal is The organization's site redirects to it) and whose name is not the organization's: it does not spell one of the organization's names or their initials, holds no distinctive word of them of four letters or more, and holds no label of the organization's own domains.
+
+**Why it counts:** An organization that moves its own site usually keeps its name in the new domain, while a home page forwarded to a domain named for someone else more often sends visitors to a partner's, a program's or an affiliate's own site. It counts against the candidate: the confidence is halved and no rule or model admits the domain, which waits for a person.
+
+**Asserted by:** `candidate`. Whoever registered the candidate chose its name.
+
+**Guards:**
+
+- Only a candidate with no signal but the organization's redirect gets it: any other evidence, such as the candidate's homepage naming the organization or linking back to it, a shared registrant or name server, leaves the redirect a voice of its own.
+- The organization's names include its legal name, documented aliases and the names its identifiers record, so a rebrand recorded as an alias is not counted against.
+
+**Can still mislead when:**
+
+- An organization that rebranded to a name not yet recorded among its names.
+- A campaign or product domain named for the product rather than the organization.
 
 <a id="soa-primary-server"></a>
 ## Primary server of the organization's zone

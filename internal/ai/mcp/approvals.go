@@ -47,6 +47,9 @@ type ApprovalLinks struct {
 	// kept are the links in Path, by key (keyOf), loaded once.
 	kept   map[string]keptApproval
 	loaded bool
+	// history is what became of the links given in the last week, by key
+	// (keyOf), loaded once (loadHistory).
+	history map[string]*LinkOutcome
 }
 
 // ApprovalCall is the tool call a link approves: the tool, its arguments
@@ -156,6 +159,7 @@ func (a *ApprovalLinks) NewCall(message string, call *ApprovalCall, act, decline
 	}
 
 	a.pending[id] = &pendingApproval{message: message, act: act, decline: decline, expires: expires}
+	a.given(id, message, expires)
 	if call != nil && a.Path != "" {
 		a.loadKept()
 		a.kept[keyOf(id)] = keptApproval{Message: message, Expires: expires, Call: *call}
@@ -323,12 +327,15 @@ func (a *ApprovalLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					page.Result = out
 				}
 			}
+			a.decided(id, LinkDeclined, page.Result)
 		default:
 			out, err := p.act()
 			if err != nil {
 				page.Title, page.Result = "Approved, but it failed", err.Error()
+				a.decided(id, LinkFailed, page.Result)
 			} else {
 				page.Title, page.Result = "Approved", out
+				a.decided(id, LinkApproved, out)
 			}
 		}
 	default:

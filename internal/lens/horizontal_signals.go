@@ -135,6 +135,10 @@ const (
 	// mistake from one of the organization's domains and that only its own
 	// records tie to the organization: a possible impersonation.
 	SigLookalikeName = "lookalike-name"
+	// SigPartnerRedirect counts against a candidate that only the
+	// organization's own site redirecting to it ties to the organization and
+	// whose name is not the organization's: more likely a partner's site.
+	SigPartnerRedirect = "partner-redirect-name"
 )
 
 // Horizontal signal matchers: how each signal is found in the graph.
@@ -179,6 +183,7 @@ const (
 	matchHorSOAPrimary    = "soa_primary_server"
 	matchHorResolvesInto  = "address_into_own_network"
 	matchHorLookalike     = "lookalike_name"
+	matchHorPartnerName   = "redirect_target_named_otherwise"
 	matchHorZoneAnswered  = "zone_answered_by_own_server"
 	matchHorDMARCAccepted = "dmarc_reports_accepted"
 	matchHorRedirectsIn   = "redirects_into_own_site"
@@ -196,7 +201,11 @@ var horizontalMatchers = map[string]bool{matchHorRegistrantOrg: true, matchHorCe
 	matchHorAppPublisher: true, matchHorVendorApp: true, matchHorSharedSignIn: true,
 	matchHorReverseDNS: true, matchHorHostInNetwork: true, matchHorSOAPrimary: true,
 	matchHorResolvesInto: true, matchHorLookalike: true, matchHorZoneAnswered: true, matchHorDMARCAccepted: true,
-	matchHorRedirectsIn: true, matchHorRedirectsOut: true}
+	matchHorRedirectsIn: true, matchHorRedirectsOut: true, matchHorPartnerName: true}
+
+// negativeMatchers are the matchers of the signals that count against a
+// candidate.
+var negativeMatchers = map[string]bool{matchHorLookalike: true, matchHorPartnerName: true}
 
 var loadHorizontalCatalog = sync.OnceValues(func() (signalCatalog, error) {
 	c, err := signalView(UseRelatedDomain)
@@ -220,8 +229,9 @@ func validateHorizontalSignals(signals []OwnershipSignal) error {
 			return fmt.Errorf("signal %s: title, kind, finds and rationale are required", s.ID)
 		case s.Strength != StrengthStrong && s.Strength != StrengthSupporting && s.Strength != StrengthNegative:
 			return fmt.Errorf("signal %s: strength must be strong, supporting or negative", s.ID)
-		case (s.Strength == StrengthNegative) != (s.Matcher == matchHorLookalike):
-			return fmt.Errorf("signal %s: only the %s matcher is negative", s.ID, matchHorLookalike)
+		case (s.Strength == StrengthNegative) != negativeMatchers[s.Matcher]:
+			return fmt.Errorf("signal %s: only the %s and %s matchers are negative", s.ID, matchHorLookalike,
+				matchHorPartnerName)
 		case s.Weight <= 0 || s.Weight > signalCatalogMaxWeight:
 			return fmt.Errorf("signal %s: weight must be in (0, 1]", s.ID)
 		case !horizontalMatchers[s.Matcher]:

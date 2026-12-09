@@ -150,3 +150,23 @@ func TestApplyNameKindWrittenAs(t *testing.T) {
 		t.Errorf("the kept name %q is still on its record", raw)
 	}
 }
+
+func TestJoinedNameIsWrittenApart(t *testing.T) {
+	// the initial keeps its period, as a name written "J. Doe" does
+	for raw, want := range map[string][2]string{"JDoe": {"J.", "Doe"}, "DoeJa": {"Ja", "Doe"}} {
+		p := review.NameKindProposal{Name: raw}
+		if err := CheckPersonName(p); err != nil {
+			t.Errorf("%q: %v, want it written apart", raw, err)
+			continue
+		}
+		name, _ := personName(p)
+		if name.First != want[0] || name.Last != want[1] {
+			t.Errorf("%q is %+v, want given %q and family %q", raw, name, want[0], want[1])
+		}
+	}
+	// what the reviewer wrote still wins
+	name, err := personName(review.NameKindProposal{Name: "JDoe", WrittenAs: "Jdoe"})
+	if err == nil {
+		t.Errorf("written as one word it does not split: %+v", name)
+	}
+}

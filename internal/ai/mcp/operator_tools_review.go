@@ -38,6 +38,9 @@ func (t *operatorTools) reviewTools() {
 				"description": "List only proposals that are still awaiting a decision."},
 			"applied": map[string]any{"type": "boolean",
 				"description": "List instead the changes the AI applied, and the proposals it rejected, automatically."},
+			"links": map[string]any{"type": "boolean",
+				"description": "List instead what became of the approval links given in the last week: approved " +
+					"(and whether it worked), declined, still awaiting or expired unused."},
 			"lead": map[string]any{"type": "string",
 				"description": "Show one document lead (doclead:<run>:<entity>, as applied lists them) instead: " +
 					"its document, how it settled and, when confirmed, each asset it led to."},
@@ -51,6 +54,7 @@ func (t *operatorTools) reviewTools() {
 				Pending bool   `json:"pending"`
 				Applied bool   `json:"applied"`
 				Lead    string `json:"lead"`
+				Links   bool   `json:"links"`
 			}
 			if len(raw) > 0 {
 				if err := json.Unmarshal(raw, &a); err != nil {
@@ -58,6 +62,13 @@ func (t *operatorTools) reviewTools() {
 				}
 			}
 
+			if a.Links {
+				if op.Approvals == nil {
+					return textResult("This server gives no approval links: its client shows approval " +
+						"dialogs, or it has no public URL."), nil
+				}
+				return textResult(OutcomesText(op.Approvals.Outcomes())), nil
+			}
 			if a.Lead != "" {
 				if runner.Graph == nil {
 					return nil, errors.New("no asset database is open")

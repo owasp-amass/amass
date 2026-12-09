@@ -115,7 +115,8 @@ func CheckPersonName(p review.NameKindProposal) error {
 
 // personName is the proposal's name as a person's: as the reviewer wrote it
 // when they did, which must hold the same letters in the same order (only
-// spaces and punctuation may differ), else as the record gave it.
+// spaces and punctuation may differ), else as the record gave it, with a
+// joined name written apart (semantics.SplitJoinedName).
 func personName(p review.NameKindProposal) (semantics.PersonName, error) {
 	raw := p.Name
 	if p.WrittenAs != "" {
@@ -124,6 +125,9 @@ func personName(p review.NameKindProposal) (semantics.PersonName, error) {
 				"punctuation may differ", p.WrittenAs, p.Name)
 		}
 		raw = p.WrittenAs
+	} else if written, ok := semantics.SplitJoinedName(raw); ok {
+		// a joined name ("JDoe") is written apart as its letter case shows
+		raw = written
 	}
 
 	name, ok := semantics.ParsePersonName(raw)

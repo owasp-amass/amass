@@ -50,10 +50,11 @@ type nameKindCatalog struct {
 	SurnameForms []string `json:"surname_forms"`
 	RoleWords    []string `json:"role_words"`
 	Placeholders []string `json:"placeholder_words"`
+	GivenNames   []string `json:"given_name_words"`
 }
 
 type nameKindWords struct {
-	titles, surnameForms, roles, placeholders map[string]bool
+	titles, surnameForms, roles, placeholders, givenNames map[string]bool
 }
 
 var loadNameKinds = sync.OnceValue(func() nameKindWords {
@@ -75,7 +76,7 @@ var loadNameKinds = sync.OnceValue(func() nameKindWords {
 		return m
 	}
 	return nameKindWords{titles: set(c.PersonTitles), surnameForms: set(c.SurnameForms), roles: set(c.RoleWords),
-		placeholders: set(c.Placeholders)}
+		placeholders: set(c.Placeholders), givenNames: set(c.GivenNames)}
 })
 
 // RoleWord reports whether a word is a role (name_kinds.json role_words),
@@ -85,22 +86,28 @@ func RoleWord(word string) bool { return loadNameKinds().roles[strings.ToLower(w
 // NameKindOf decides what a raw name found in a person's field names, and
 // gives the reasons (name_kinds.json). A role or placeholder word, a word
 // with digits, a name made only of office and service words
-// (GenericOrganizationName) or text that is not readable as a name
-// (readableName) makes it a role. Clear
+// (GenericOrganizationName), text that is not readable as a name
+// (readableName), or given names alone that do not split as a person's name
+// ("Alice", "Alice;Bob") make it a role. Clear
 // organization evidence (a legal form, an institution word, a governance
 // prefix, the record's own organization naming it, an organization stored
 // under it) makes it an organization, unless there is also clear person
 // evidence (a title, a middle initial, an email on the record whose mailbox
 // spells it), which leaves it uncertain. A name that does not split as a
 // person's, or that ends in an institution word that is also a family name,
-// is uncertain. Otherwise it is a person.
+// is uncertain, and one written as a joined name (SplitJoinedName) says how
+// it would split. Otherwise it is a person.
 func NameKindOf(raw string, c NameClues) (NameKind, []string) {
+	if strings.TrimSpace(raw) == "" {
+		return NameKindUncertain, []string{"no name"}
+	}
+	// punctuation alone ("..") is not readable either
+	if !readableName(raw) {
+		return NameKindRole, []string{"it is not readable text"}
+	}
 	words := nameWords(raw)
 	if len(words) == 0 {
 		return NameKindUncertain, []string{"no name"}
-	}
-	if !readableName(raw) {
-		return NameKindRole, []string{"it is not readable text"}
 	}
 
 	w := loadNameKinds()
@@ -160,6 +167,12 @@ func NameKindOf(raw string, c NameClues) (NameKind, []string) {
 	}
 
 	split := strings.TrimSpace(c.First) != "" && strings.TrimSpace(c.Last) != ""
+	if !split && len(org) == 0 && len(person) == 0 && allGivenNames(words) {
+		return NameKindRole, []string{"only a given name, which names no one in particular"}
+	}
+	if written, ok := SplitJoinedName(raw); ok && !split {
+		weak = append(weak, "it reads as the joined name "+written)
+	}
 	switch {
 	case len(org) > 0 && len(person) > 0:
 		return NameKindUncertain, append(org, person...)
@@ -176,12 +189,24 @@ func NameKindOf(raw string, c NameClues) (NameKind, []string) {
 	return NameKindPerson, person
 }
 
+// allGivenNames reports whether every word is a given name
+// (name_kinds.json given_name_words).
+func allGivenNames(words []string) bool {
+	g := loadNameKinds().givenNames
+	for _, w := range words {
+		if !g[w] {
+			return false
+		}
+	}
+	return len(words) > 0
+}
+
 // nameWords returns a name's words, lower-cased, without surrounding
-// punctuation.
+// punctuation. A semicolon separates words as a comma does ("Alice;Bob").
 func nameWords(s string) []string {
 	var out []string
 	for _, f := range strings.FieldsFunc(strings.ToLower(s), func(r rune) bool {
-		return unicode.IsSpace(r) || r == ','
+		return unicode.IsSpace(r) || r == ',' || r == ';'
 	}) {
 		if f = strings.Trim(f, ".;:'\"()-/"); f != "" {
 			out = append(out, f)

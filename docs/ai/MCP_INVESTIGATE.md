@@ -147,7 +147,7 @@ A server started with an operator configuration also offers tools that act:
 | `stop_watch` | Removes a watch. |
 | `read_documents` | With the user's approval, has the document model named in `options.ai.documents` read a domain's or organization's documents in full (fetched again; the database keeps no copy) and stores the validated findings: assets, relations and field values in OAM terms (at most 10 documents per call, default 2; each version is read once). Returns counts unless `options.ai.documents.share_with_assistants` is set. |
 | `contribute` | With the user's approval, writes up to 50 items an assistant found by other means into the Asset Database: assets, relations and properties, each checked against the OAM schema and carrying its evidence. A relation or property names an asset by an earlier item's index or by an exact type, field and value that matches one stored asset. Items are tagged with the source `amass-ai:<client>` and count like other stored data; new assets are also given to the running enumerations. |
-| `list_proposals` | Lists ownership, merge, identity, person-named and name (person or organization) proposals, and assistants' contributions (`ctb-`). |
+| `list_proposals` | Lists ownership, merge, identity, person-named and name (person or organization) proposals, and assistants' contributions (`ctb-`); with `links`, what became of the approval links given in the last week. |
 | `review_proposal` | Approves, rejects or retracts a proposal; approving and retracting write to the Asset Database after the user approves. Approving a name proposal (`nk-`) takes `as`: `person` or `organization`. A contribution can only be retracted. |
 | `data_sources` | Lists which data sources have credentials and where they come from (the datasources file, the environment or the database's encrypted store), never the credentials. |
 | `data_source_key_link` | Gives the user a one-time local link (15 minutes, single use) to a form that writes a data source's credentials to the database's encrypted store when the server has the secrets key (see [SECRETS.md](SECRETS.md)), otherwise to the datasources file; the key never passes through the assistant. |
@@ -179,7 +179,11 @@ preference:
    asks for exactly what the page showed; if the data changed since, the
    page says so and nothing is done. Declining to approve a proposal
    (review_proposal approve), on the page or in the dialog, rejects it, as
-   reject would; declining any other action only discards it;
+   reject would; declining any other action only discards it. What became
+   of each link given in the last week (approved and whether it worked,
+   declined, still awaiting, expired unused) is kept beside that file
+   (`approvals-history.json`, again without the IDs) and listed by
+   `list_proposals` with `links`;
 3. otherwise (stdio) the client's own tool-call approval, helped by the
    tool annotations, unless `AMASS_MCP_REQUIRE_CONFIRMATION=true`, which
    refuses instead.
