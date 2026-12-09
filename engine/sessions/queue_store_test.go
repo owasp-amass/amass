@@ -74,10 +74,15 @@ type flakyQueue struct {
 	repository.WorkQueue
 	reads atomic.Int32
 	fail  atomic.Bool
+	// failCounts fails the reads of the counts
+	failCounts atomic.Bool
 }
 
 func (f *flakyQueue) CountWorkByKind(ctx context.Context, queue string) (dbt.WorkByKind, error) {
 	f.reads.Add(1)
+	if f.failCounts.Load() {
+		return nil, errors.New("the database did not answer in time")
+	}
 	return f.WorkQueue.CountWorkByKind(ctx, queue)
 }
 
@@ -179,5 +184,35 @@ func TestQueueStoreRetriesFailedAcks(t *testing.T) {
 	qs.mu.Unlock()
 	if left != 0 {
 		t.Errorf("%d acks are still waiting", left)
+	}
+}
+
+// A failed read of the counts is reused for the fresh period, so every kind
+// asked about in turn does not wait on the database again.
+func TestQueueStoreCountsFailureReadOnce(t *testing.T) {
+	f := newFlakyQueue(t)
+	qs := newQueueStore(f, "job")
+	t.Cleanup(func() { _ = qs.Close() })
+	ctx := context.Background()
+	if err := qs.Enqueue(ctx, oam.FQDN, "1"); err != nil {
+		t.Fatal(err)
+	}
+
+	f.failCounts.Store(true)
+	for _, atype := range []oam.AssetType{oam.FQDN, oam.IPAddress, oam.Netblock} {
+		if _, _, _, err := qs.Counts(ctx, atype); err == nil {
+			t.Fatalf("%s counts were read from a database that did not answer", atype)
+		}
+	}
+	if n := f.reads.Load(); n != 1 {
+		t.Errorf("the failing counts were read %d times, want once", n)
+	}
+
+	f.failCounts.Store(false)
+	qs.mu.Lock()
+	qs.fresh = 0
+	qs.mu.Unlock()
+	if q, _, _, err := qs.Counts(ctx, oam.FQDN); err != nil || q != 1 {
+		t.Errorf("once the database answers, FQDN queued = %d, %v; want 1", q, err)
 	}
 }

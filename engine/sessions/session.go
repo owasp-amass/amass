@@ -36,29 +36,32 @@ import (
 )
 
 type Session struct {
-	id           uuid.UUID
-	mgr          *manager
-	ctx          context.Context
-	cancel       context.CancelFunc
-	log          *slog.Logger
-	rels         *relationshipCounts
-	dbstats      *dbStats
-	ps           *pubsub.Logger
-	cfg          *config.Config
-	scope        et.Scope
-	start        time.Time
-	db           repository.Repository
-	backlog      *sessionBacklog
-	pipelines    et.SessionPipelines
-	dsn          string
-	dbtype       string
-	clients      *Clients
-	ranger       cidranger.Ranger
-	tmpdir       string
-	stats        *et.SessionStats
-	done         chan struct{}
-	killOnce     sync.Once
-	endReason    atomic.Pointer[string]
+	id        uuid.UUID
+	mgr       *manager
+	ctx       context.Context
+	cancel    context.CancelFunc
+	log       *slog.Logger
+	rels      *relationshipCounts
+	dbstats   *dbStats
+	ps        *pubsub.Logger
+	cfg       *config.Config
+	scope     et.Scope
+	start     time.Time
+	db        repository.Repository
+	backlog   *sessionBacklog
+	pipelines et.SessionPipelines
+	dsn       string
+	dbtype    string
+	clients   *Clients
+	ranger    cidranger.Ranger
+	tmpdir    string
+	stats     *et.SessionStats
+	done      chan struct{}
+	killOnce  sync.Once
+	endReason atomic.Pointer[string]
+	// statsFailing is set while the backlog's counts cannot be read, so the
+	// failure is logged once for the streak
+	statsFailing atomic.Bool
 	numOfSess    int
 	netSemaphore *sessSemaphore
 	// nameKinds decides the names that may be a person's or an
@@ -519,15 +522,33 @@ func (s *Session) updateStats() {
 	}
 }
 
+// statsCountsTimeout bounds each read of the backlog's counts for the
+// session's stats. It is longer than the dispatcher's, since a busy
+// database can keep the read waiting behind the plugins' reads.
+const statsCountsTimeout = 10 * time.Second
+
+// calculateStats counts the session's work items. When a kind's count
+// cannot be read, the stats keep their last values: counting the rest alone
+// would make the session look finished (zero of zero) to the run's watcher
+// and to the plugins that wait for the other work to drain.
 func (s *Session) calculateStats() {
 	var completed, total int
 
 	for _, atype := range oam.AssetList {
-		if queued, leased, done, err := s.backlog.Counts(atype); err == nil {
-			comp := int(done)
-			completed += comp
-			total += comp + int(queued) + int(leased)
+		queued, leased, done, err := s.backlog.countsWithin(atype, statsCountsTimeout)
+		if err != nil {
+			if !s.statsFailing.Swap(true) && s.log != nil {
+				s.log.Warn("The work item counts could not be read; the session keeps its last counts",
+					"asset_type", string(atype), "error", err.Error())
+			}
+			return
 		}
+		comp := int(done)
+		completed += comp
+		total += comp + int(queued) + int(leased)
+	}
+	if s.statsFailing.Swap(false) && s.log != nil {
+		s.log.Info("The work item counts are read again")
 	}
 
 	ss := s.stats

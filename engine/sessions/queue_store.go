@@ -56,13 +56,15 @@ type queueStore struct {
 	// would otherwise be renewed for good and the run would never end.
 	unacked map[string]string
 	// counts are the queue's counts by kind, read at countsAt and reused
-	// for fresh.
-	counts   dbt.WorkByKind
-	countsAt time.Time
-	fresh    time.Duration
-	stop     chan struct{}
-	wg       sync.WaitGroup
-	once     sync.Once
+	// for fresh; countsErr is the read's failure, reused the same way, so
+	// a slow database is not asked again for every kind in turn.
+	counts    dbt.WorkByKind
+	countsErr error
+	countsAt  time.Time
+	fresh     time.Duration
+	stop      chan struct{}
+	wg        sync.WaitGroup
+	once      sync.Once
 	// keep leaves the queue in the database on Close, for the job's other
 	// workers.
 	keep atomic.Bool
@@ -174,17 +176,23 @@ func (qs *queueStore) Release(ctx context.Context, entityID, owner string) error
 // store's fresh period.
 func (qs *queueStore) Counts(ctx context.Context, atype oam.AssetType) (queued, leased, done int64, err error) {
 	qs.mu.Lock()
-	byKind := qs.counts
+	byKind, err := qs.counts, qs.countsErr
 	fresh := !qs.countsAt.IsZero() && time.Since(qs.countsAt) < qs.fresh
 	qs.mu.Unlock()
 	if !fresh {
 		read := time.Now()
-		if byKind, err = qs.q.CountWorkByKind(ctx, qs.queue); err != nil {
-			return 0, 0, 0, err
-		}
+		byKind, err = qs.q.CountWorkByKind(ctx, qs.queue)
 		qs.mu.Lock()
-		qs.counts, qs.countsAt = byKind, read
+		if err != nil {
+			// the last good counts stay, for when the database answers again
+			qs.countsErr, qs.countsAt = err, read
+		} else {
+			qs.counts, qs.countsErr, qs.countsAt = byKind, nil, read
+		}
 		qs.mu.Unlock()
+	}
+	if err != nil {
+		return 0, 0, 0, err
 	}
 
 	c := byKind[string(atype)]

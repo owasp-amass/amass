@@ -255,11 +255,16 @@ func (sb *sessionBacklog) Finished(ids ...string) map[string]bool {
 }
 
 func (sb *sessionBacklog) Counts(atype oam.AssetType) (queued, leased, done int64, err error) {
+	return sb.countsWithin(atype, 3*time.Second)
+}
+
+// countsWithin reads the counts of a kind's items, waiting at most timeout.
+func (sb *sessionBacklog) countsWithin(atype oam.AssetType, timeout time.Duration) (queued, leased, done int64, err error) {
 	if sb == nil || sb.db == nil {
 		return 0, 0, 0, errors.New("backlog is nil")
 	}
 
-	ctx, cancel := context.WithTimeout(sb.session.Ctx(), 3*time.Second)
+	ctx, cancel := context.WithTimeout(sb.session.Ctx(), timeout)
 	defer cancel()
 
 	return sb.db.Counts(ctx, atype)
