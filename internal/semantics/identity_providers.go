@@ -8,6 +8,7 @@ import (
 	"bytes"
 	_ "embed"
 	"encoding/json"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -59,6 +60,22 @@ var loadIdentityProviders = sync.OnceValue(func() IdentityProviders {
 	}
 	return c
 })
+
+// azureTenantType is the Identifier type of a Microsoft Entra tenant GUID
+// (OAM's general.AzureTenantID).
+const azureTenantType = "azure_tenant_id"
+
+// IdentityTenantTypes are the Identifier types an identity tenant is stored
+// as: an Entra tenant, and each provider's tenant_type.
+func IdentityTenantTypes() []string {
+	out := []string{azureTenantType}
+	for _, p := range loadIdentityProviders().Providers {
+		if p.TenantType != "" && !slices.Contains(out, p.TenantType) {
+			out = append(out, p.TenantType)
+		}
+	}
+	return out
+}
 
 // IdentityProviderCatalog returns the identity provider catalog.
 func IdentityProviderCatalog() IdentityProviders { return loadIdentityProviders() }

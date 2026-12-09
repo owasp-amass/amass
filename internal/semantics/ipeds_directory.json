@@ -1,0 +1,28 @@
+{
+  "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
+  "_about": "How Amass reads a US college's record from the Department of Education's IPEDS institutional directory (the HD file of each collection year, a ZIP holding one CSV, public domain, described at manual). data_url names the file with {year} for the collection year; the newest of the years_back years before the current one that can be had is used, kept for refresh_days and at most max_bytes. A record is a current institution when active_field is active_value and closed_field is open_value. An Organization known by the record's name_field or one of the aliases in alias_field (split at alias_separators; an alias of one word, such as a city's name or an abbreviation, is not used) is the institution only when exactly one current record has that name. Its identifiers (identifier_fields: the IPEDS unit ID, EIN, UEI and OPE ID, each stored under the Identifier type given) are stored; when the scope may widen, so are the web addresses in url_fields, each as one of the institution's websites, and the system it belongs to (system_type_field is system_member_value, named in system_name_field and coded in system_code_field), as the system --subsidiary--> the institution. Add values here, not in Go code.",
+  "data_url": "https://nces.ed.gov/ipeds/datacenter/data/HD{year}.zip",
+  "manual": "https://nces.ed.gov/ipeds/datacenter/DataFiles.aspx",
+  "years_back": 4,
+  "refresh_days": 30,
+  "max_bytes": 52428800,
+  "name_field": "INSTNM",
+  "alias_field": "IALIAS",
+  "alias_separators": ["|", ";", ","],
+  "active_field": "CYACTIVE",
+  "active_value": "1",
+  "closed_field": "CLOSEDAT",
+  "open_value": "-2",
+  "identifier_fields": {
+    "UNITID": "ipeds_unitid",
+    "EIN": "EIN",
+    "UEIS": "uei",
+    "OPEID": "opeid"
+  },
+  "url_fields": ["WEBADDR", "ADMINURL", "FAIDURL", "APPLURL", "NPRICURL", "VETURL", "ATHURL", "DISAURL"],
+  "system_type_field": "F1SYSTYP",
+  "system_member_value": "1",
+  "system_name_field": "F1SYSNAM",
+  "system_code_field": "F1SYSCOD",
+  "system_identifier": "ipeds_system"
+}

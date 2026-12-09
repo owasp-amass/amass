@@ -14,6 +14,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support/org"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v5/internal/graph"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	oamgen "github.com/owasp-amass/open-asset-model/general"
@@ -72,11 +73,48 @@ func (r *txtHandler) store(e *et.Event, records []string) []*dbt.Entity {
 				e.Session.Log().Info("site verification record found", "name", fqdn, "vendor", oasset.Name,
 					"record", txt, slog.Group("plugin", "name", r.plugin.name, "handler", r.name))
 			}
+			r.linkToken(e, txt, prefix)
 			break
 		}
 	}
 
 	return orgs
+}
+
+// minTokenLen is the shortest verification token value linked as an
+// Identifier: a shorter one can be typed alike by chance, or copied from a
+// vendor's documentation.
+const minTokenLen = 16
+
+// linkToken links the name to its verification record's token as an
+// Identifier (graph.AccountIDLabel, of type graph.VerificationTokenType): a vendor that issues one token
+// per customer account gives every domain that account verifies the same
+// value, and a vendor that issues one per domain gives no two the same.
+func (r *txtHandler) linkToken(e *et.Event, txt, prefix string) {
+	if verificationToken(txt, prefix) == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 10*time.Second)
+	defer cancel()
+	support.LinkAsset(ctx, e.Session, e.Entity, graph.AccountIDLabel, &oamgen.Identifier{
+		UniqueID: graph.VerificationTokenType + ":" + txt, ID: txt, Type: graph.VerificationTokenType,
+	}, r.plugin.source)
+}
+
+// verificationToken returns the token a verification record carries after
+// its prefix, or "" when it is shorter than minTokenLen letters and digits.
+func verificationToken(txt, prefix string) string {
+	token := strings.TrimSpace(strings.TrimPrefix(txt, prefix))
+	n := 0
+	for _, c := range token {
+		if c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' {
+			n++
+		}
+	}
+	if n < minTokenLen {
+		return ""
+	}
+	return token
 }
 
 func (r *txtHandler) process(e *et.Event, entities []*dbt.Entity) {

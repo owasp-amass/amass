@@ -21,6 +21,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	amassdb "github.com/owasp-amass/amass/v5/internal/db"
+	"github.com/owasp-amass/amass/v5/internal/graph"
 	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
@@ -165,7 +166,7 @@ func (p *identity) tenantOf(e *et.Event, from *dbt.Entity, prov semantics.Identi
 			}
 		}
 	}
-	_ = support.LinkAsset(ctx, e.Session, domain, "identity_tenant", &oamgen.Identifier{
+	_ = support.LinkAsset(ctx, e.Session, domain, graph.AccountIDLabel, &oamgen.Identifier{
 		UniqueID: prov.TenantType + ":" + meta.ID, ID: meta.ID, Type: prov.TenantType,
 	}, p.source)
 }

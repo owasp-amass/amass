@@ -36,3 +36,15 @@ func TestVerificationPrefixesNameOrganizations(t *testing.T) {
 		}
 	}
 }
+
+func TestVerificationToken(t *testing.T) {
+	const prefix = "atlassian-domain-verification="
+	if got := verificationToken(prefix+"Zx81Qp0Lm2Ns4Tv6Wy8", prefix); got != "Zx81Qp0Lm2Ns4Tv6Wy8" {
+		t.Errorf("token = %q", got)
+	}
+	for _, short := range []string{prefix + "abc123", prefix + "----------------", prefix} {
+		if got := verificationToken(short, prefix); got != "" {
+			t.Errorf("%q gave the token %q", short, got)
+		}
+	}
+}

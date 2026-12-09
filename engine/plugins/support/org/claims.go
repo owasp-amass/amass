@@ -123,6 +123,12 @@ func StoreMajorityIdentifier(sess et.Session, orgent *dbt.Entity, idType string,
 	return nil
 }
 
+// FindOrgByIdentifier returns the organization src recorded the identifier
+// of idType and value for.
+func FindOrgByIdentifier(sess et.Session, idType, value string, src *et.Source) (*dbt.Entity, error) {
+	return findOrgByIDClaim(sess, idType, strings.TrimSpace(value), src)
+}
+
 // FindOrgByUEI returns the organization src recorded the Unique Entity ID
 // uei for.
 func FindOrgByUEI(sess et.Session, uei string, src *et.Source) (*dbt.Entity, error) {

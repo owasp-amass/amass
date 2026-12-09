@@ -14,6 +14,10 @@
 // aggregate with no named funder, so it is recorded only when present. Keyless
 // and on by default, US nonprofits only (a target with no 990 matches nothing),
 // rate-limited, TTL cadence. See claude/government-funding-sources-spec.md.
+//
+// When the configuration allows the scope to widen, it also reads the
+// Schedule R of the organization's newest e-filed return for the related
+// organizations it controls (schedule_r.go).
 package propublica
 
 import (
@@ -33,6 +37,7 @@ const EINIdentifier = "EIN"
 type propublica struct {
 	name    string
 	api     string
+	site    string
 	rlimit  *rate.Limiter
 	source  *et.Source
 	log     *slog.Logger
@@ -49,6 +54,7 @@ func NewProPublica() et.Plugin {
 	return &propublica{
 		name:   "ProPublica",
 		api:    "https://projects.propublica.org/nonprofits/api/v2",
+		site:   "https://projects.propublica.org/nonprofits",
 		rlimit: rate.NewLimiter(rate.Every(time.Second), 1),
 		source: &et.Source{Name: "ProPublica", Confidence: 80},
 	}
@@ -67,6 +73,7 @@ func (p *propublica) Start(r et.Registry) error {
 		Exclusive:    false,
 		MaxInstances: support.MinHandlerInstances,
 		Transforms: []string{
+			string(oam.Organization),
 			string(oam.Identifier),
 			string(oam.ContactRecord),
 			string(oam.StreetAddress),

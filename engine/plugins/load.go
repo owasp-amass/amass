@@ -16,12 +16,15 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/fcc"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/fofa"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/gleif"
+	"github.com/owasp-amass/amass/v5/engine/plugins/api/ipeds"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/ised"
+	"github.com/owasp-amass/amass/v5/engine/plugins/api/mnemonic"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/ocds"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/osm"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/peeringdb"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/propublica"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/rdap"
+	"github.com/owasp-amass/amass/v5/engine/plugins/api/ror"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/schemaorg"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/shodan"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/ted"
@@ -142,6 +145,7 @@ var pluginNewFuncs = []func() et.Plugin{
 	routing.NewRIPEstat,
 	routing.NewRADb,
 	wikidata.NewWikidata,
+	ror.NewROR,
 	schemaorg.NewSchemaOrg,
 	shodan.NewShodan,
 	censys.NewCensys,
@@ -157,6 +161,8 @@ var pluginNewFuncs = []func() et.Plugin{
 	usaspending.NewUSASpending,
 	fcc.NewFCC,
 	ised.NewISED,
+	mnemonic.NewMnemonic,
+	ipeds.NewIPEDS,
 	usgrants.NewNSF,
 	usgrants.NewNIH,
 	usgrants.NewSBIR,

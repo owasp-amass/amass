@@ -14,6 +14,7 @@ import (
 	"github.com/miekg/dns"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
@@ -122,6 +123,7 @@ func (d *dnsCNAME) store(e *et.Event, fqdn *dbt.Entity, rr []dns.RR) []*relAlias
 			}, cname, d.source); err == nil {
 				alias = append(alias, &relAlias{alias: fqdn, target: cname})
 			}
+			linkServiceAccount(e, fqdn, semantics.DNSAccountCNAME, name, d.source, d.plugin.name)
 		}
 	}
 

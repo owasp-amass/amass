@@ -15,6 +15,20 @@ const (
 	DNSRecordProperty = "dns_record"
 )
 
+// The account identifiers a domain publishes, each stored as an Identifier
+// the domain links to (FQDN --account_id--> Identifier), told apart by its
+// type: a site-verification record's token, the ACME account a CAA record
+// binds issuance to, the customer accounts at mail and DMARC services its
+// CNAME, SPF and DMARC records name (semantics.DNSAccount), and its identity
+// tenant (semantics.IdentityTenantTypes). LegacyIdentityTenantLabel is the
+// relation an identity tenant was stored under before; it is still read.
+const (
+	AccountIDLabel            = "account_id"
+	LegacyIdentityTenantLabel = "identity_tenant"
+	VerificationTokenType     = "domain_verification"
+	ACMEAccountType           = "acme_account"
+)
+
 const (
 	RRTypeTXT = 16
 	RRTypeDS  = 43

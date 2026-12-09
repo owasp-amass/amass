@@ -1,0 +1,20 @@
+{
+  "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
+  "_about": "The customer accounts at mail and DMARC reporting services that a domain's own DNS records name. Each entry reads one kind of record value: a CNAME target (cname), a domain an SPF record includes (spf_include) or a DMARC record's rua or ruf mailbox (dmarc_mailbox). A value its pattern matches (case-insensitive, anchored) names the account in the pattern's first group; the account is stored as an Identifier of id_type (the provider and the account, as provider:account) that the domain's registered name links to with account_id. Patterns name only values the service issues to one customer: a provider's shared hosts (sendgrid.net itself, a DMARC service's generic mailbox) are not accounts. Add services here, not in Go code.",
+  "accounts": [
+    {"provider": "sendgrid", "record": "cname", "id_type": "service_account",
+     "pattern": "^(?:[a-z0-9-]+\\.)*u([0-9]{4,})\\.wl[0-9]*\\.sendgrid\\.net$"},
+    {"provider": "hubspot", "record": "spf_include", "id_type": "service_account",
+     "pattern": "^([0-9]{4,})\\.spf[0-9]*\\.hubspotemail\\.net$"},
+    {"provider": "cloudflare-dmarc", "record": "dmarc_mailbox", "id_type": "service_account",
+     "pattern": "^([0-9a-f]{32})@dmarc-reports\\.cloudflare\\.net$"},
+    {"provider": "postmark-dmarc", "record": "dmarc_mailbox", "id_type": "service_account",
+     "pattern": "^re\\+([a-z0-9]{8,})@dmarc\\.postmarkapp\\.com$"},
+    {"provider": "dmarcian", "record": "dmarc_mailbox", "id_type": "service_account",
+     "pattern": "^([a-z0-9]{6,})@ag\\.(?:[a-z]{2}\\.)?dmarcian\\.com$"},
+    {"provider": "ondmarc", "record": "dmarc_mailbox", "id_type": "service_account",
+     "pattern": "^([a-z0-9]{6,})@inbox\\.ondmarc\\.com$"},
+    {"provider": "easydmarc", "record": "dmarc_mailbox", "id_type": "service_account",
+     "pattern": "^([a-z0-9]{6,})@rua\\.easydmarc\\.(?:us|eu|com)$"}
+  ]
+}

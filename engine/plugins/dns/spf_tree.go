@@ -12,6 +12,7 @@ import (
 	"github.com/miekg/dns"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
 )
 
@@ -42,6 +43,11 @@ func (w *spfWalk) record(from *dbt.Entity, txt string, depth int) {
 		w.d.storeSPFRange(w.e, from, p)
 	}
 	for _, domain := range spfAuthorizedDomains(txt) {
+		// an account the domain's own record includes, not one an included
+		// provider's record does
+		if depth == 0 {
+			linkServiceAccount(w.e, from, semantics.DNSAccountSPFInclude, domain, w.d.plugin.source, w.d.plugin.name)
+		}
 		to, fresh := w.d.storeMailPolicyEdge(w.e, from, domain, relSPFAuthorizes)
 		if to == nil || !fresh || w.seen[domain] || depth+1 >= spfTreeMaxDepth || w.budget <= 0 {
 			continue

@@ -13,6 +13,7 @@ import (
 	"github.com/miekg/dns"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
@@ -139,6 +140,9 @@ func (d *dnsSubs) storeDMARCEdges(e *et.Event, apex *dbt.Entity, rr []dns.RR) {
 				d.confirmDMARCReports(e, apex, to, domain)
 			}
 		}
+		for _, mailbox := range dmarcReportMailboxes(txtData(t)) {
+			linkServiceAccount(e, apex, semantics.DNSAccountDMARCMailbox, mailbox, d.plugin.source, d.plugin.name)
+		}
 	}
 }
 
@@ -201,6 +205,18 @@ func spfAuthorizedDomains(txt string) []string {
 // to, from the mailto URIs of its rua and ruf tags (RFC 7489 section 6.3). An
 // optional "!size" suffix is dropped; the domain is the part after the "@".
 func dmarcReportDomains(txt string) []string {
+	var out []string
+	for _, addr := range dmarcReportMailboxes(txt) {
+		if _, domain, ok := strings.Cut(addr, "@"); ok {
+			out = appendDomain(out, domain)
+		}
+	}
+	return out
+}
+
+// dmarcReportMailboxes returns the lowercased mailboxes of a DMARC record's
+// rua and ruf mailto URIs, without an optional "!size" suffix.
+func dmarcReportMailboxes(txt string) []string {
 	t := strings.TrimSpace(txt)
 	if !strings.HasPrefix(strings.ToLower(t), "v=dmarc1") {
 		return nil
@@ -223,8 +239,8 @@ func dmarcReportDomains(txt string) []string {
 				continue
 			}
 			addr, _, _ = strings.Cut(addr, "!")
-			if _, domain, ok := strings.Cut(addr, "@"); ok {
-				out = appendDomain(out, domain)
+			if strings.Contains(addr, "@") {
+				out = append(out, addr)
 			}
 		}
 	}

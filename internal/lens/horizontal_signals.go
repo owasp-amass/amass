@@ -139,6 +139,15 @@ const (
 	// organization's own site redirecting to it ties to the organization and
 	// whose name is not the organization's: more likely a partner's site.
 	SigPartnerRedirect = "partner-redirect-name"
+	// SigSharedVerificationToken and SigSharedACMEAccount are another
+	// domain whose DNS names one of the accounts the organization's own
+	// domains name: the same site-verification token, or the same ACME
+	// account in its CAA policy.
+	SigSharedVerificationToken = "shared-verification-token"
+	SigSharedACMEAccount       = "shared-acme-account"
+	// SigSharedServiceAccount is another domain whose CNAME, SPF or DMARC
+	// records name the same customer account at a mail or DMARC service.
+	SigSharedServiceAccount = "shared-service-account"
 )
 
 // Horizontal signal matchers: how each signal is found in the graph.
@@ -184,6 +193,9 @@ const (
 	matchHorResolvesInto  = "address_into_own_network"
 	matchHorLookalike     = "lookalike_name"
 	matchHorPartnerName   = "redirect_target_named_otherwise"
+	matchHorVerifyToken   = "shared_verification_token"
+	matchHorACMEAccount   = "shared_acme_account"
+	matchHorServiceAcct   = "shared_service_account"
 	matchHorZoneAnswered  = "zone_answered_by_own_server"
 	matchHorDMARCAccepted = "dmarc_reports_accepted"
 	matchHorRedirectsIn   = "redirects_into_own_site"
@@ -201,7 +213,8 @@ var horizontalMatchers = map[string]bool{matchHorRegistrantOrg: true, matchHorCe
 	matchHorAppPublisher: true, matchHorVendorApp: true, matchHorSharedSignIn: true,
 	matchHorReverseDNS: true, matchHorHostInNetwork: true, matchHorSOAPrimary: true,
 	matchHorResolvesInto: true, matchHorLookalike: true, matchHorZoneAnswered: true, matchHorDMARCAccepted: true,
-	matchHorRedirectsIn: true, matchHorRedirectsOut: true, matchHorPartnerName: true}
+	matchHorRedirectsIn: true, matchHorRedirectsOut: true, matchHorPartnerName: true, matchHorVerifyToken: true,
+	matchHorACMEAccount: true, matchHorServiceAcct: true}
 
 // negativeMatchers are the matchers of the signals that count against a
 // candidate.
@@ -274,7 +287,8 @@ var horizontalHubMatchers = map[string]bool{matchHorCertOrg: true, matchHorNameS
 	matchHorDMARC: true, matchHorSPF: true, matchHorFingerprint: true, matchHorSOAShared: true,
 	matchHorAdsSeller: true, matchHorTenant: true, matchHorSigningCert: true, matchHorSharedApp: true,
 	matchHorAppPublisher: true, matchHorVendorApp: true, matchHorReverseDNS: true, matchHorHostInNetwork: true,
-	matchHorSOAPrimary: true, matchHorResolvesInto: true, matchHorRedirectsIn: true, matchHorRedirectsOut: true}
+	matchHorSOAPrimary: true, matchHorResolvesInto: true, matchHorRedirectsIn: true, matchHorRedirectsOut: true,
+	matchHorVerifyToken: true, matchHorACMEAccount: true, matchHorServiceAcct: true}
 
 // relatedHub is the hub limit of the related-domain signal with id.
 func relatedHub(id string) SignalHub {

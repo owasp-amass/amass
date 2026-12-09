@@ -6,32 +6,46 @@ package lens
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v5/internal/semantics"
 )
 
 // identityPivot ties other registered domains to the organization through
 // its identity system (engine/plugins/identity):
-//   - another domain whose identity_tenant is the same Identifier (an Entra
-//     tenant GUID or an Okta organization) as one of the organization's
-//     domains (SigSharedIdentityTenant);
+//   - another domain whose identity tenant is the same Identifier (an Entra
+//     tenant GUID or an Okta organization, FQDN --account_id--> Identifier of
+//     one of semantics.IdentityTenantTypes, or the identity_tenant relation it
+//     was stored under before) as one of the organization's domains
+//     (SigSharedIdentityTenant);
 //   - a domain signing in at a federation server whose token-signing
 //     certificate is also one of the organization's own federation servers'
 //     (SigSharedSigningCert).
 func identityPivot(ctx context.Context, g graph.Graph, ownApexes, ownDomains []string, skips *hubSkips,
 	add func(string, string, string, ...graph.WitnessEdge)) {
-	tenantHub := signalHub(ctx, g, relatedHub(SigSharedIdentityTenant), edgeSource("identity_tenant", "in"),
-		"identity tenant", skips)
+	hubs := map[string]hubCheck{}
+	tenantHub := func(idType string) hubCheck {
+		h, ok := hubs[idType]
+		if !ok {
+			h = signalHub(ctx, g, relatedHub(SigSharedIdentityTenant), graph.HubSource{Label: graph.AccountIDLabel,
+				Direction: "in", AssetType: "Identifier", Property: "id_type", Value: idType}, "identity tenant", skips)
+			hubs[idType] = h
+		}
+		return h
+	}
 	certHub := signalHub(ctx, g, relatedHub(SigSharedSigningCert), graph.HubSource{}, "signing certificate", skips)
 
 	seen := map[string]bool{}
 	for _, apexID := range ownApexes {
-		edges, _ := g.Edges(ctx, apexID, "out", "identity_tenant", time.Time{})
-		for _, te := range edges {
-			if !seen[te.ToID] {
-				seen[te.ToID] = true
-				sharedTenant(ctx, g, te, ownDomains, tenantHub, add)
+		for _, te := range tenantEdges(ctx, g, apexID, "out") {
+			if seen[te.ToID] {
+				continue
+			}
+			seen[te.ToID] = true
+			if ident, err := g.GetAsset(ctx, te.ToID); err == nil {
+				sharedTenant(ctx, g, te, ownDomains, tenantHub(graph.ContentString(ident, "id_type")), add)
 			}
 		}
 
@@ -49,10 +63,7 @@ func identityPivot(ctx context.Context, g graph.Graph, ownApexes, ownDomains []s
 // provider's or managed service's tenant).
 func sharedTenant(ctx context.Context, g graph.Graph, te graph.Relation, ownDomains []string, hub hubCheck,
 	add func(string, string, string, ...graph.WitnessEdge)) {
-	holders, err := g.Edges(ctx, te.ToID, "in", "identity_tenant", time.Time{})
-	if err != nil {
-		return
-	}
+	holders := tenantEdges(ctx, g, te.ToID, "in")
 	apexes := map[string]graph.Relation{}
 	for _, he := range holders {
 		if apex := apexOf(ctx, g, he.FromID); apex != "" {
@@ -101,6 +112,27 @@ func sharedSigningCerts(ctx context.Context, g graph.Graph, ie graph.Relation, o
 			}
 		}
 	}
+}
+
+// tenantEdges returns the identity tenant edges of the asset with id in
+// direction: the account_id edges to an Identifier of an identity tenant
+// type, and the identity_tenant edges an earlier version stored.
+func tenantEdges(ctx context.Context, g graph.Graph, id, direction string) []graph.Relation {
+	types := semantics.IdentityTenantTypes()
+	var out []graph.Relation
+	edges, _ := g.Edges(ctx, id, direction, graph.AccountIDLabel, time.Time{})
+	for _, e := range edges {
+		identID := e.ToID
+		if direction == "in" {
+			identID = id
+		}
+		if ident, err := g.GetAsset(ctx, identID); err == nil &&
+			slices.Contains(types, graph.ContentString(ident, "id_type")) {
+			out = append(out, e)
+		}
+	}
+	legacy, _ := g.Edges(ctx, id, direction, graph.LegacyIdentityTenantLabel, time.Time{})
+	return append(out, legacy...)
 }
 
 // hostOf is the name of the FQDN with id, or "".

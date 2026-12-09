@@ -128,6 +128,9 @@ func (h *filings) collect(e *et.Event, orgent *dbt.Entity, ein string) {
 	h.storeEIN(e, orgent, org)
 	h.storeContact(e, orgent, org)
 	h.storeFilings(e, orgent, org)
+	if e.Session.Config().Widens() {
+		h.storeScheduleR(e, orgent, ein)
+	}
 }
 
 func (h *filings) get(e *et.Event, u string) (string, error) {
