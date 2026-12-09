@@ -83,12 +83,16 @@ func (v *V1Handlers) PutAsset(ctx context.Context, sess et.Session, asset oam.As
 
 	var entity *dbt.Entity
 	ents, err := sess.DB().FindEntitiesByContent(ctx, asset.AssetType(), time.Time{}, 1, filter)
-	if err == nil {
+	if err == nil && len(ents) > 0 && ents[0] != nil {
 		entity = ents[0]
 	} else {
+		// CreateAsset returns a nil entity along with any error
 		entity, err = sess.DB().CreateAsset(ctx, asset)
 		if err != nil {
-			return entity.ID, err
+			return "", err
+		}
+		if entity == nil {
+			return "", errors.New("the asset was not created")
 		}
 	}
 
@@ -120,6 +124,7 @@ func (v *V1Handlers) PutAssets(ctx context.Context, sess et.Session, assets []oa
 	for range assets {
 		if err := <-ch; err != nil {
 			failed++
+			v.log.Debug("failed to ingest an asset", "error", err.Error())
 		}
 	}
 	close(ch)
