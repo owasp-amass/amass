@@ -38,6 +38,7 @@ type propublica struct {
 	name    string
 	api     string
 	site    string
+	returns string
 	rlimit  *rate.Limiter
 	source  *et.Source
 	log     *slog.Logger
@@ -52,11 +53,13 @@ type filings struct {
 // NewProPublica returns the ProPublica Nonprofit Explorer collector.
 func NewProPublica() et.Plugin {
 	return &propublica{
-		name:   "ProPublica",
-		api:    "https://projects.propublica.org/nonprofits/api/v2",
-		site:   "https://projects.propublica.org/nonprofits",
-		rlimit: rate.NewLimiter(rate.Every(time.Second), 1),
-		source: &et.Source{Name: "ProPublica", Confidence: 80},
+		name: "ProPublica",
+		api:  "https://projects.propublica.org/nonprofits/api/v2",
+		site: "https://projects.propublica.org/nonprofits",
+		// the GivingTuesday 990 data lake: each e-filed return's XML by object ID
+		returns: "https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/",
+		rlimit:  rate.NewLimiter(rate.Every(time.Second), 1),
+		source:  &et.Source{Name: "ProPublica", Confidence: 80},
 	}
 }
 

@@ -69,9 +69,11 @@ func TestScheduleR(t *testing.T) {
 		t.Errorf("scheduleR =\n%+v\nwant\n%+v", got, want)
 	}
 
-	if id := latestObjectID(`<a href="/nonprofits/download-xml?object_id=202341319349310404">XML</a>` +
-		`<a href="/nonprofits/download-xml?object_id=202231319349300203">XML</a>`); id != "202341319349310404" {
-		t.Errorf("latest object ID = %q", id)
+	ids := latestObjectIDs(`<a href="/nonprofits/download-xml?object_id=202341319349310404">XML</a>`+
+		`<a href="/nonprofits/download-xml?object_id=202341319349310404">XML</a>`+
+		`<a href="/nonprofits/download-xml?object_id=202231319349300203">XML</a>`, 3)
+	if !slices.Equal(ids, []string{"202341319349310404", "202231319349300203"}) {
+		t.Errorf("latest object IDs = %v", ids)
 	}
 	for in, want := range map[string]string{"990000001": "99-0000001", "10165097": "01-0165097", "x": "",
 		"1234567890": ""} {
@@ -92,8 +94,11 @@ func TestFilingsStoreScheduleR(t *testing.T) {
 	sess.Web().Reply("GET projects.propublica.org/nonprofits/api/v2/organizations/990000001.json", http.StatusOK,
 		`{"organization":{"ein":990000001,"strein":"99-0000001","name":"Utica University"},"filings_with_data":[]}`)
 	sess.Web().Reply("GET projects.propublica.org/nonprofits/organizations/990000001", http.StatusOK,
-		`<a href="/nonprofits/download-xml?object_id=202341319349310404">XML</a>`)
-	sess.Web().Reply("GET projects.propublica.org/nonprofits/download-xml", http.StatusOK, scheduleRReturn)
+		`<a href="/nonprofits/download-xml?object_id=202341319349310404">XML</a>`+
+			`<a href="/nonprofits/download-xml?object_id=202231319349300203">XML</a>`)
+	// the newest return is not in the data lake yet; the one before it is
+	sess.Web().Reply("GET gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202231319349300203_public.xml",
+		http.StatusOK, scheduleRReturn)
 
 	p := NewProPublica().(*propublica)
 	p.rlimit = rate.NewLimiter(rate.Inf, 1)

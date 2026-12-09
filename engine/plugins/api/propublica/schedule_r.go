@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -30,9 +31,11 @@ import (
 // entities it wholly owns that the IRS disregards as separate (Part I), and
 // its related tax-exempt organizations (Part II), partnerships (Part III) and
 // corporations and trusts (Part IV), each with its EIN and the entity that
-// directly controls it. The collector reads the Schedule R of the
-// organization's most recent e-filed return, the IRS's own XML as Nonprofit
-// Explorer serves it, and stores the control it states as subsidiary
+// directly controls it. The collector finds the organization's e-filed
+// returns on its Nonprofit Explorer page and reads the Schedule R of the
+// newest one the GivingTuesday 990 data lake holds (the IRS's own XML, by
+// object ID; Nonprofit Explorer's own download sits behind a security check),
+// and stores the control it states as subsidiary
 // relations: the filer --subsidiary--> an entity it disregards, or one whose
 // controlling entity is the filer or that it marks as a controlled entity, and
 // the named controlling entity --subsidiary--> any other. A related
@@ -42,6 +45,10 @@ import (
 // objectIDRe finds the object IDs of a nonprofit's e-filed returns on its
 // Nonprofit Explorer page, newest first, in its links to their XML.
 var objectIDRe = regexp.MustCompile(`download-xml\?object_id=(\d{12,24})`)
+
+// maxReturns is how many of the newest returns are tried, for one the data
+// lake does not hold yet.
+const maxReturns = 3
 
 // maxReturnBytes bounds one return's XML read.
 const maxReturnBytes = 16 << 20
@@ -55,13 +62,19 @@ type relatedOrg struct {
 	Part                  string
 }
 
-// latestObjectID returns the object ID of the newest e-filed return a
-// Nonprofit Explorer organization page links to, or "".
-func latestObjectID(page string) string {
-	if m := objectIDRe.FindStringSubmatch(page); m != nil {
-		return m[1]
+// latestObjectIDs returns the object IDs of the newest e-filed returns a
+// Nonprofit Explorer organization page links to, newest first, each once.
+func latestObjectIDs(page string, n int) []string {
+	var out []string
+	for _, m := range objectIDRe.FindAllStringSubmatch(page, -1) {
+		if !slices.Contains(out, m[1]) {
+			out = append(out, m[1])
+		}
+		if len(out) == n {
+			break
+		}
 	}
-	return ""
+	return out
 }
 
 // scheduleR reads the related organizations from a return's XML. The IRS
@@ -130,14 +143,19 @@ func (h *filings) storeScheduleR(e *et.Event, orgent *dbt.Entity, ein string) {
 		e.Session.Log().Info("Nonprofit Explorer page lookup failed", "ein", ein, "error", err.Error(), logged)
 		return
 	}
-	objectID := latestObjectID(page)
-	if objectID == "" {
-		return
+	var objectID string
+	var data []byte
+	for _, id := range latestObjectIDs(page, maxReturns) {
+		d, err := h.getLarge(e, h.plugin.returns+url.PathEscape(id)+"_public.xml")
+		if err != nil {
+			e.Session.Log().Info("Form 990 return lookup failed", "ein", ein, "object_id", id,
+				"error", err.Error(), logged)
+			continue
+		}
+		objectID, data = id, d
+		break
 	}
-	data, err := h.getLarge(e, h.plugin.site+"/download-xml?object_id="+url.QueryEscape(objectID))
-	if err != nil {
-		e.Session.Log().Info("Form 990 return lookup failed", "ein", ein, "object_id", objectID,
-			"error", err.Error(), logged)
+	if data == nil {
 		return
 	}
 
