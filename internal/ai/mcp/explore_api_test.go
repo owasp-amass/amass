@@ -179,3 +179,37 @@ func TestExploreFootprintRequest(t *testing.T) {
 		t.Errorf("footprint = %d %+v %v", rec.Code, v, err)
 	}
 }
+
+// A link overlays the correlation of an asset's organization: its domains
+// by ring, each with its stored asset when there is one.
+func TestExploreCorrelationRequest(t *testing.T) {
+	runner := ai.ToolRunner{Graph: namedGraph{graphtest.ServicesFixture()}, Limits: graph.DefaultLimits(),
+		Catalog: graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}}
+	links := &VizLinks{BaseURL: "http://127.0.0.1:18090", Runner: runner}
+	link, err := links.New("owasp.org", ViewCorrelation, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	links.ServeHTTP(rec, httptest.NewRequest(http.MethodGet,
+		strings.TrimPrefix(link, links.BaseURL)+"/api/correlation?id=owasp.org", nil))
+	var v correlationView
+	if err := json.Unmarshal(rec.Body.Bytes(), &v); err != nil || rec.Code != http.StatusOK {
+		t.Fatalf("correlation = %d %s %v", rec.Code, rec.Body, err)
+	}
+	if v.Org.Label != "OWASP Foundation" || v.Rings["in_scope"] != 1 {
+		t.Errorf("correlation = %+v", v)
+	}
+	for _, d := range v.Domains {
+		if d.Name == "owasp.org" && (d.ID == "" || d.Ring != "in_scope") {
+			t.Errorf("own domain = %+v", d)
+		}
+	}
+
+	rec = httptest.NewRecorder()
+	links.ServeHTTP(rec, httptest.NewRequest(http.MethodGet,
+		strings.TrimPrefix(link, links.BaseURL)+"/api/correlation", nil))
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("no ID = %d", rec.Code)
+	}
+}

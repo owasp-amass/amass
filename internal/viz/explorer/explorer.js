@@ -16,10 +16,14 @@
   const OWNER_COLORS = ['#e6194b', '#3cb44b', '#4363d8', '#f58231', '#911eb4', '#46a0a0', '#f032e6',
     '#9a6324', '#800000', '#808000', '#000075', '#bcbd22', '#17becf', '#ff7f0e'];
   const NO_OWNER = '#c8c8c8';
+  // the correlation's rings, innermost first, and their colours
+  const RINGS = [['in_scope', 'In scope', '#2e7d32'], ['admitted', 'Admitted by scope expansion', '#1565c0'],
+    ['candidate', 'Left for review', '#f9a825'], ['rejected', 'Rejected or retracted', '#c62828']];
+  const VIRTUAL = 'domain:';
 
   const state = {
     focus: '', trail: [], pinned: new Set(), hiddenTypes: new Set(), hiddenLabels: new Set(),
-    layout: 'force', limit: 1500, ownerColor: true, fill: '',
+    layout: 'force', limit: 1500, ownerColor: true, fill: '', overlays: new Set(),
     touched: new Map(), tick: 0,
     expansions: new Map(), // id -> {key -> {next, total}}
     ownership: new Map(), ownerColors: new Map(),
@@ -73,8 +77,14 @@
         'width': 1, 'line-color': '#b9b9b9', 'target-arrow-color': '#b9b9b9', 'target-arrow-shape': 'triangle',
         'arrow-scale': 0.6, 'curve-style': 'bezier', 'label': 'data(label)', 'font-size': 8,
         'min-zoomed-font-size': 10, 'color': '#777', 'text-rotation': 'autorotate' } },
+      { selector: 'edge.signal', style: { 'line-style': 'dashed', 'line-color': '#8e44ad',
+        'target-arrow-color': '#8e44ad', 'color': '#8e44ad', 'width': 1.5 } },
+      { selector: 'node.virtual', style: { 'background-opacity': 0.35, 'border-style': 'dotted' } },
+    ].concat(RINGS.map(([ring, , color]) => ({ selector: 'node.ring-' + ring, style: {
+      'underlay-color': color, 'underlay-opacity': 0.35, 'underlay-padding': 8, 'underlay-shape': 'ellipse' } })))
+      .concat([
       { selector: '.hidden', style: { 'display': 'none' } },
-    ],
+    ]),
   });
 
   function touch(id) { state.touched.set(id, ++state.tick); }
@@ -217,6 +227,7 @@
       $('fillNote').textContent = '';
       await expand(id);
     }
+    if (!opts.noOverlay) await refreshOverlays();
     if (!opts.keepLayout) arrange();
     select(id);
     saveHash();
@@ -231,6 +242,8 @@
       const dj = n.nonempty() ? cy.elements().dijkstra({ root: n, directed: false }) : null;
       options = { name: 'concentric', minNodeSpacing: 12, levelWidth: () => 1,
         concentric: (node) => {
+          const ring = node.data('ring');
+          if (ring) return 50 - RINGS.findIndex(([r]) => r === ring);
           if (!dj) return 0;
           const d = dj.distanceTo(node);
           return 100 - (isFinite(d) ? Math.min(d, 99) : 99);
@@ -280,6 +293,72 @@
     arrange();
     fetchOwners(v.nodes.map((n) => n.id));
     updateShown();
+  }
+
+  // ---- overlays ----
+
+  // correlation overlays the domains of the asset's organization, each
+  // haloed by its ring and tied to the organization by the signals that
+  // found it; a domain the database does not hold is drawn faintly.
+  async function correlation(id) {
+    clearCorrelation();
+    const note = $('corrNote');
+    note.textContent = 'Finding the organization\'s domains…';
+    let v;
+    try {
+      v = await api('correlation', { id });
+    } catch (err) {
+      note.textContent = String(err.message || err);
+      return;
+    }
+    const org = addNode(v.org, cy.getElementById(id), 0, 1);
+    v.domains.forEach((d, i) => {
+      const nid = d.id || VIRTUAL + d.name;
+      const node = addNode({ id: nid, type: 'FQDN', label: d.name }, org, i, v.domains.length);
+      if (!d.id) node.addClass('virtual');
+      node.addClass('ring-' + d.ring).addClass('correlated');
+      node.data('ring', d.ring);
+      const signals = d.signals && d.signals.length ? d.signals : ['own domain'];
+      signals.forEach((s) => {
+        const eid = 'sig:' + v.org.id + ':' + nid + ':' + s;
+        if (cy.getElementById(eid).empty()) {
+          cy.add({ group: 'edges', classes: 'signal', data: { id: eid, source: v.org.id, target: nid, label: s } });
+        }
+      });
+    });
+    makeRoom();
+    fetchOwners(v.domains.filter((d) => d.id).map((d) => d.id));
+    renderRings(v);
+    note.textContent = v.org.label + ': ' + v.domains.length.toLocaleString() + ' domains' +
+      (v.truncated ? ' (the first ones)' : '');
+    updateShown();
+  }
+
+  function clearCorrelation() {
+    cy.remove(cy.edges('.signal'));
+    cy.remove(cy.nodes('.virtual').filter((n) => n.id() !== state.focus));
+    RINGS.forEach(([ring]) => cy.nodes('.ring-' + ring).removeClass('ring-' + ring));
+    cy.nodes('.correlated').removeData('ring').removeClass('correlated');
+    $('rings').replaceChildren();
+    $('corrNote').textContent = '';
+    updateShown();
+  }
+
+  function renderRings(v) {
+    const list = $('rings');
+    list.replaceChildren();
+    RINGS.forEach(([ring, label, color]) => {
+      const n = (v.rings || {})[ring] || 0;
+      const li = el('li', null, n ? '' : 'empty');
+      const sw = el('span', null, 'swatch');
+      sw.style.background = color;
+      li.append(sw, el('span', label), el('span', n.toLocaleString(), 'count'));
+      list.append(li);
+    });
+  }
+
+  async function refreshOverlays() {
+    if (state.overlays.has('correlation') && state.focus) await correlation(state.focus);
   }
 
   // ---- owners ----
@@ -443,6 +522,14 @@
   async function select(id) {
     state.selected = id;
     touch(id);
+    if (id.startsWith(VIRTUAL)) {
+      const box = $('details');
+      box.replaceChildren(el('h2', id.slice(VIRTUAL.length)), el('div', 'FQDN', 'muted'),
+        el('p', 'The related-domains lens names this domain, and the database does not hold it yet.', 'hint'));
+      const n = cy.getElementById(id);
+      if (n.nonempty() && n.data('ring')) box.append(el('p', 'Ring: ' + n.data('ring').replace('_', ' ')));
+      return;
+    }
     let d;
     try {
       d = await api('asset', { id });
@@ -643,6 +730,7 @@
     if (state.hiddenLabels.size) p.set('hideRel', [...state.hiddenLabels].join(','));
     if (!state.ownerColor) p.set('owners', 'off');
     if (state.fill) p.set('fill', state.fill);
+    if (state.overlays.size) p.set('ov', [...state.overlays].join(','));
     history.replaceState(null, '', '#' + p.toString());
   }
 
@@ -656,6 +744,8 @@
     split(p.get('hideRel')).forEach((l) => state.hiddenLabels.add(l));
     state.ownerColor = p.get('owners') !== 'off';
     state.fill = p.get('fill') === 'footprint' ? 'footprint' : '';
+    split(p.get('ov')).filter((o) => o === 'correlation').forEach((o) => state.overlays.add(o));
+    $('ovCorrelation').checked = state.overlays.has('correlation');
     $('layout').value = state.layout;
     $('limit').value = state.limit;
     $('ownerColor').checked = state.ownerColor;
@@ -668,6 +758,16 @@
   cy.on('dbltap', 'node', (ev) => expand(ev.target.id()).catch(showError));
   $('layout').addEventListener('change', () => { state.layout = $('layout').value; arrange(); saveHash(); });
   $('arrange').addEventListener('click', arrange);
+  $('ovCorrelation').addEventListener('change', () => {
+    if ($('ovCorrelation').checked) {
+      state.overlays.add('correlation');
+      correlation(state.focus).then(arrange).catch(showError);
+    } else {
+      state.overlays.delete('correlation');
+      clearCorrelation();
+    }
+    saveHash();
+  });
   $('footprint').addEventListener('click', () => {
     if (state.focus) footprint(state.focus).catch(showError);
   });

@@ -21,7 +21,8 @@ import (
 )
 
 // exploreTimeout bounds one request of the explorer, and footprintTimeout
-// a footprint, which walks all an asset controls.
+// a footprint or a correlation, which walk all an asset controls or all its
+// organization's domains.
 const (
 	exploreTimeout   = time.Minute
 	footprintTimeout = 2 * time.Minute
@@ -58,6 +59,7 @@ func searchFieldsOf(catalog graph.SchemaCatalog) []graph.AssetSearchSchema {
 //	owners     ?ids=a,b   who owns each asset, and how
 //	search     ?q=&types=a,b
 //	footprint  ?id=&limit=   what an asset controls, from the controlled lens
+//	correlation ?id=   the domains of an asset's organization, by ring and signal
 func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLink, request string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'")
@@ -101,6 +103,15 @@ func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLin
 		var limit int
 		if limit, err = optionalInt(q.Get("limit")); err == nil {
 			out, err = e.Footprint(fctx, q.Get("id"), limit)
+		}
+	case "correlation":
+		fctx, fcancel := context.WithTimeout(lens.WithUnvetted(lens.WithAdmitted(r.Context(),
+			v.Journal.AdmittedDomains()), v.Journal.UnvettedDomains()), footprintTimeout)
+		defer fcancel()
+		if q.Get("id") == "" {
+			err = errors.New("an asset ID is required")
+		} else {
+			out, err = v.correlationOverlay(fctx, q.Get("id"))
 		}
 	case "search":
 		out, err = e.Search(ctx, q.Get("q"), commaList(q.Get("types")), searchFieldsOf(v.Runner.Catalog))

@@ -122,7 +122,13 @@ returns a link (valid for eight hours, served on localhost) and its variants:
 The explorer never draws the whole graph. Its window can also be filled
 with what the focus (or any asset, from its details) controls, the
 footprint view's assets: the drawing keeps only the pinned assets, and
-travelling goes on from there; the page's address keeps the choice. It starts at one asset, brings in
+travelling goes on from there; the page's address keeps the choice. The
+correlation overlay adds the domains of the focus's organization, each
+haloed by its ring (in scope, admitted by scope expansion, left for review,
+rejected or retracted) and tied to the organization by a dashed line for
+each signal that found it; a domain the database does not hold yet is drawn
+faintly. With the radial layout, the rings are drawn around the
+organization. The overlay follows the focus, and the address keeps it. It starts at one asset, brings in
 its neighbours a page at a time (double-click an asset, or choose a
 relation in its details), and lets the assets touched longest ago leave once
 the drawing limit is reached (1,500 by default; the focus, the selected
@@ -147,6 +153,7 @@ page's address, so a view can be reopened. The page and its graph library
 | `GET <link>/api/asset?id=` | An asset's properties, evidence, sources, relation counts and owner |
 | `GET <link>/api/owners?ids=` | The owners of up to 200 assets, each with the path to it |
 | `GET <link>/api/search?q=&types=` | Up to 50 assets whose searchable fields hold the text, or the asset with that ID |
+| `GET <link>/api/correlation?id=` | The correlation of the asset's organization (the organization itself, or a domain's), as the correlation view finds it: up to 1,000 domains, each with its ring, score, the signals that found it and its stored asset when there is one |
 | `GET <link>/api/footprint?id=&limit=` | What an asset controls, from the controlled-assets lens: up to `limit` assets (default 1,500, at most 3,000) and the relations that put each in the footprint, with the lens's total and counts by type |
 
 ## Configuration
