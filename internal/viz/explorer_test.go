@@ -84,3 +84,24 @@ func TestExplorerLibrariesMatchPackageJSON(t *testing.T) {
 		}
 	}
 }
+
+// The page writes collected text as text: never as markup, and the 3D
+// tooltips, which the library may show as markup, only escaped.
+func TestExplorerWritesTextAsText(t *testing.T) {
+	data, _, ok := ExplorerFile("explorer.js")
+	if !ok {
+		t.Fatal("explorer.js is not served")
+	}
+	js := string(data)
+	for _, unsafe := range []string{"innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval("} {
+		if strings.Contains(js, unsafe) {
+			t.Errorf("explorer.js uses %s", unsafe)
+		}
+	}
+	for _, call := range []string{".nodeLabel(", ".linkLabel("} {
+		i := strings.Index(js, call)
+		if i < 0 || !strings.Contains(js[i:min(len(js), i+80)], "escapeHTML(") {
+			t.Errorf("%s is not given escaped text", call)
+		}
+	}
+}

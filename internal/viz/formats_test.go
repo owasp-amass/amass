@@ -85,53 +85,6 @@ func TestDataFormats(t *testing.T) {
 	}
 }
 
-// The 3D page carries its graph as JSON that no label can break out of,
-// allows only its own script and the pinned library, and stacks the rings
-// only when layered.
-func TestWriteThree(t *testing.T) {
-	var buf bytes.Buffer
-	if err := WriteThree(&buf, "n0nce", "footprint of owasp.org", hostileNodes(), testEdges(), nil); err != nil {
-		t.Fatal(err)
-	}
-	page := buf.String()
-	if strings.Contains(page, "</script><b>") || !strings.Contains(page, `</script>`) {
-		t.Error("a label can end the page's script")
-	}
-	if !strings.Contains(page, `<script nonce="n0nce">`) ||
-		!strings.Contains(page, `src="`+ThreeLibrary+`" integrity="`+ThreeIntegrity+`" crossorigin="anonymous"`) ||
-		!strings.Contains(page, "var layers = [];") {
-		t.Errorf("page:\n%s", page)
-	}
-	if strings.Contains(page, ".nodeLabel('") || strings.Contains(page, "innerHTML") {
-		t.Error("the page inserts collected labels as HTML")
-	}
-
-	buf.Reset()
-	if err := WriteThree(&buf, "n0nce", "correlation", testNodes(), testEdges(), Rings); err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(buf.String(), `var layers = ["organization","in_scope","admitted","candidate","rejected"];`) {
-		t.Error("a layered page does not stack the rings")
-	}
-
-	if !strings.Contains(buf.String(), "var dims = 3;") || !strings.Contains(buf.String(), `var typeColors = {`) {
-		t.Error("the page lacks its dimensions or its type colors")
-	}
-	buf.Reset()
-	if err := WritePage(&buf, "n0nce", "correlation", testNodes(), testEdges(), Rings, 2); err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(buf.String(), "var dims = 2;") {
-		t.Error("a 2D page is not drawn flat")
-	}
-
-	policy := ThreePolicy("n0nce")
-	if !strings.Contains(policy, "script-src 'nonce-n0nce' https://cdn.jsdelivr.net;") ||
-		!strings.HasPrefix(policy, "default-src 'none';") || strings.Contains(policy, "unsafe-eval") {
-		t.Errorf("policy = %s", policy)
-	}
-}
-
 // A signal keeps its color in every drawing; a ring's color wins over its
 // node's type.
 func TestColors(t *testing.T) {

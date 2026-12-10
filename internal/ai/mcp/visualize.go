@@ -65,18 +65,6 @@ const (
 // vizViews are the views the visualize tool draws.
 var vizViews = []string{ViewFootprint, ViewCorrelation, ViewInfrastructure}
 
-// viewLayers are the layers a view's 3D page stacks in depth, none for a
-// footprint.
-func viewLayers(view string) []string {
-	switch view {
-	case ViewCorrelation:
-		return viz.Rings
-	case ViewInfrastructure:
-		return viz.InfrastructureLayers
-	}
-	return nil
-}
-
 // vizDownload is a file a drawing link serves, by its suffix.
 type vizDownload struct {
 	contentType string
@@ -153,10 +141,8 @@ func (v *VizLinks) New(subject, view string, d *drawing) (string, error) {
 
 // ServeHTTP renders a link: the explorer, starting at the link's subject
 // (by default, or ?view=explore), with its files (/static/) and requests
-// (/api/); the drawing as a 2D or 3D page (?view=2d or ?view=3d: a
-// correlation with its rings stacked in depth, an infrastructure drawing
-// with its layers stacked); or the drawing as a file by its suffix (.json,
-// .cyjs, .graphml, .dot, .gexf).
+// (/api/); or the drawing as a file by its suffix (.json, .cyjs, .graphml,
+// .dot, .gexf).
 func (v *VizLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -200,9 +186,8 @@ func (v *VizLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id = strings.TrimSuffix(id, ext)
-	page := r.URL.Query().Get("view")
-	if page != "" && page != "2d" && page != "3d" && page != ViewExplore {
-		http.Error(w, "view is 2d, 3d or explore", http.StatusBadRequest)
+	if page := r.URL.Query().Get("view"); page != "" && page != ViewExplore {
+		http.Error(w, "a link opens the explorer (view=explore) or serves a file", http.StatusBadRequest)
 		return
 	}
 	v.mu.Lock()
@@ -213,9 +198,8 @@ func (v *VizLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// a link opens the explorer, starting at its subject; the 2D and 3D
-	// pages draw what the call drew
-	if !isFile && (page == "" || page == ViewExplore) {
+	// a link opens the explorer, starting at its subject
+	if !isFile {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Content-Security-Policy", viz.ExplorerPolicy())
 		_ = viz.WriteExplorer(w, vizLinkPrefix+id)
@@ -238,28 +222,9 @@ func (v *VizLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		d = &drawn
 	}
-	if isFile {
-		w.Header().Set("Content-Type", download.contentType)
-		w.Header().Set("Content-Disposition", `attachment; filename="`+download.file+`"`)
-		_ = download.write(w, d.nodes, d.edges)
-		return
-	}
-
-	// the page shows collected names; it may run its own script and its
-	// graph library only
-	nonce := newSessionID()
-	if nonce == "" {
-		http.Error(w, "the drawing could not be prepared", http.StatusInternalServerError)
-		return
-	}
-	layers := viewLayers(l.view)
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	dims := 2
-	if page == "3d" {
-		dims = 3
-	}
-	w.Header().Set("Content-Security-Policy", viz.ThreePolicy(nonce))
-	_ = viz.WritePage(w, nonce, d.title, d.nodes, d.edges, layers, dims)
+	w.Header().Set("Content-Type", download.contentType)
+	w.Header().Set("Content-Disposition", `attachment; filename="`+download.file+`"`)
+	_ = download.write(w, d.nodes, d.edges)
 }
 
 // drawing is a view of a subject, ready to write in any format.
@@ -529,8 +494,8 @@ func visualizeCapability(runner ai.ToolRunner, links *VizLinks, journal *review.
 		desc += " Also returns interactive_url, valid for eight hours, the graph explorer starting at the " +
 			"subject, for the user to travel through the whole graph in a browser: a window of it at a time, " +
 			"with every asset type and relation, each asset's properties, evidence and sources, and who owns " +
-			"each asset; and links to the drawing as 2D and 3D pages and as graph JSON, Cytoscape JSON, " +
-			"GraphML, Graphviz DOT and GEXF files."
+			"each asset, in 2D or 3D, with the footprint, correlation and infrastructure views as choices; and " +
+			"links to the drawing as graph JSON, Cytoscape JSON, GraphML, Graphviz DOT and GEXF files."
 	}
 
 	return capability{tier: tierRead, tool: &mcp.Tool{Name: ToolVisualize, Title: "Draw an Amass footprint, correlation or infrastructure",
@@ -632,8 +597,6 @@ func visualizeCapability(runner ai.ToolRunner, links *VizLinks, journal *review.
 			if links != nil {
 				if link, err := links.New(start.ID, a.View, &d); err == nil {
 					out["interactive_url"] = link
-					out["page_2d_url"] = link + "?view=2d"
-					out["page_3d_url"] = link + "?view=3d"
 					out["gexf_url"] = link + ".gexf"
 					out["downloads"] = map[string]string{"graph_json": link + ".json",
 						"cytoscape": link + ".cyjs", "graphml": link + ".graphml", "dot": link + ".dot",

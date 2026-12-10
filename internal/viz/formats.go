@@ -13,7 +13,7 @@ import (
 	"unicode"
 )
 
-// DataNode is a node as the graph JSON and the 3D page carry it.
+// DataNode is a node as the graph JSON carries it.
 type DataNode struct {
 	ID     int    `json:"id"`
 	Type   string `json:"type"`
@@ -27,7 +27,7 @@ type DataNode struct {
 	Degree int    `json:"degree"`
 }
 
-// DataLink is an edge as the graph JSON and the 3D page carry it.
+// DataLink is an edge as the graph JSON carries it.
 type DataLink struct {
 	Source int    `json:"source"`
 	Target int    `json:"target"`

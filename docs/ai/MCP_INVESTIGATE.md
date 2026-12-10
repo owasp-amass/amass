@@ -110,7 +110,6 @@ returns a link (valid for eight hours, served on localhost) and its variants:
 | Link | What it serves |
 | --- | --- |
 | `interactive_url` | The graph explorer, starting at the subject (below) |
-| `page_2d_url`, `page_3d_url` | The drawing as a 2D (D3) or 3D (3d-force-graph) page: colors by asset type, ring or hosting party, signals by color; a correlation's 3D page stacks its rings in depth, an infrastructure drawing's its layers. The 3D page highlights a node's neighbors on hover, flies to a node on click, hides a legend entry's nodes on click, and has Flow (traffic along the links), Spin and Fit buttons. These pages are being folded into the explorer |
 | `downloads.graph_json` | `{"nodes", "links"}` with colors, rings, scores, layers, hosting parties and signals, for any client to draw |
 | `downloads.cytoscape` | Cytoscape JSON (`.cyjs`) |
 | `downloads.graphml` | GraphML, for yEd, Cytoscape, Gephi and NetworkX |

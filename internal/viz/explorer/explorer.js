@@ -309,10 +309,11 @@
     if (!fg) {
       fg = window.ForceGraph3D()(box)
         .backgroundColor('#fafafa')
-        .nodeLabel((n) => n.label + ' (' + n.type + ')')
+        // the library may show a tooltip as markup: a label is given escaped
+        .nodeLabel((n) => escapeHTML(n.label + ' (' + n.type + ')'))
         .nodeColor((n) => n.color)
         .nodeVal((n) => (n.id === state.focus ? 6 : 1))
-        .linkLabel((l) => l.label)
+        .linkLabel((l) => escapeHTML(l.label))
         .linkColor((l) => (l.signal ? '#8e44ad' : '#9a9a9a'))
         .linkDirectionalArrowLength(3)
         .linkDirectionalArrowRelPos(1)
@@ -903,6 +904,10 @@
       if (path) div.append(el('div', 'because ' + path, 'path'));
     });
     return div;
+  }
+
+  function escapeHTML(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   }
 
   function short(s) { return s.length > 500 ? s.slice(0, 499) + '…' : s; }

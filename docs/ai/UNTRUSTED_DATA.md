@@ -176,36 +176,27 @@ nothing that acts on collected data may use.
 
 ## Drawings
 
-The D3 page of the `visualize` tool (`internal/viz/d3.go`) shows asset
-labels: organization names, certificate subjects, whatever a registry or a
-page gave. `WriteD3Data` writes the nodes and edges as one JSON document
-inside the page's script; `encoding/json` escapes `<`, `>` and `&`, so no
-label can end the script or leave its string. The tooltip sets a label as
-text (`.text`), never as markup: it used `.html`, which ran a label holding
-markup as part of the page when the pointer came near its node. The GEXF
-file is written by `encoding/xml`.
+The graph explorer that the `visualize` tool's link opens
+(`internal/viz/explorer/`) shows asset labels: organization names,
+certificate subjects, whatever a registry or a page gave. The page carries
+no data of its own: it asks its link's requests (`/viz/<link>/api/...`) for
+JSON and writes every label, property and evidence value with
+`textContent`, never as markup. Cytoscape.js draws labels on a canvas. The
+3D layout's tooltips (3d-force-graph's `nodeLabel` and `linkLabel`, which
+may insert HTML) are given each label with its `&`, `<`, `>` and quotes
+escaped, so a label holding markup is shown as text.
 
-The page is served with a Content-Security-Policy (`viz.D3Policy`, set in
-`VizLinks.ServeHTTP`): its own script, which carries a nonce made for that
-response, and the D3 library from cdn.jsdelivr.net may run, and nothing
-else: no inline event handler, no other script, no request to any other
-host. Checked in a browser: D3 4.13 loads and draws under the policy, a
-script without the nonce and an injected `onerror` handler do not run. The library is pinned
-to D3 4.13.0 (`viz.D3Library`) and to its SHA-384 digest (`viz.D3Integrity`,
-the script tag's `integrity`): the browser refuses any other file.
-
-The 3D page (`internal/viz/three.go`) carries its graph the same way, as
-one JSON document inside its script. It never uses the library's tooltips
-(`nodeLabel`, `linkLabel`), which insert HTML: a label is shown with
-`textContent`, and the legend is built from DOM nodes. It is served under
-`viz.ThreePolicy`: its own script with the response's nonce, and
-3d-force-graph from cdn.jsdelivr.net, pinned to one release
-(`viz.ThreeLibrary`) and to its SHA-384 digest (`viz.ThreeIntegrity`);
-images only from `data:` and
-`blob:`, for the WebGL textures. The DOT file escapes a label's quotes and
-backslashes and turns its control characters into spaces (`dotQuote`), so
-no label can end its string; GraphML is written by `encoding/xml` and the
-JSON files by `encoding/json`.
+The page is served with a Content-Security-Policy (`viz.ExplorerPolicy`, set
+in `VizLinks.ServeHTTP`): only scripts and styles from its own server, and
+requests to its own server only (`connect-src 'self'`); no inline script
+runs, and no other host is reached. Its graph libraries are part of Amass
+(embedded with `go:embed`), at the releases `internal/viz/explorer/package.json`
+pins, and tested to be those releases; nothing is loaded from a CDN. The
+one request it posts, an export of the window, is accepted only from the
+page's own origin (`validOrigin`) and bounded in size. The DOT file escapes
+a label's quotes and backslashes and turns its control characters into
+spaces (`dotQuote`), so no label can end its string; GraphML and GEXF are
+written by `encoding/xml` and the JSON files by `encoding/json`.
 
 ## Terminals
 

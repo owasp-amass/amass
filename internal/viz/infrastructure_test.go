@@ -5,7 +5,6 @@
 package viz
 
 import (
-	"bytes"
 	"strings"
 	"testing"
 
@@ -83,28 +82,5 @@ func TestInfrastructureGraph(t *testing.T) {
 	if !strings.Contains(m, `root["acme.example"]`) || !strings.Contains(m, `p0["Example CDN (1 network(s))"]`) ||
 		!strings.Contains(m, `p1["own networks (1 network(s))"]`) || !strings.Contains(m, `root -->|"2 name(s)"| p0`) {
 		t.Errorf("mermaid:\n%s", m)
-	}
-}
-
-// The 3D page stacks the infrastructure layers and carries each node's
-// layer and group, and its title only as JSON.
-func TestWriteThreeInfrastructure(t *testing.T) {
-	nodes, edges := InfrastructureGraph(infraReport())
-	var buf bytes.Buffer
-	if err := WriteThree(&buf, "n0nce", "infrastructure of acme.example", nodes, edges,
-		InfrastructureLayers); err != nil {
-		t.Fatal(err)
-	}
-	page := buf.String()
-	for _, want := range []string{
-		`var layers = ["domain","name","alias","address","network","autonomous_system","provider"];`,
-		`"group":"Example CDN"`, `"layer":"address"`, `var title = "infrastructure of acme.example";`,
-	} {
-		if !strings.Contains(page, want) {
-			t.Errorf("page lacks %s", want)
-		}
-	}
-	if strings.Contains(page, "innerHTML") || strings.Contains(page, ".nodeLabel('") {
-		t.Error("the page inserts collected labels as HTML")
 	}
 }

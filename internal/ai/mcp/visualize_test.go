@@ -16,7 +16,6 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/ai"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
-	"github.com/owasp-amass/amass/v5/internal/viz"
 )
 
 // namedGraph adds name lookups to a fixture.
@@ -56,7 +55,6 @@ func TestVisualizeDrawsAndLinks(t *testing.T) {
 		Mermaid, MermaidDetail string
 		Assets                 int
 		URL                    string `json:"interactive_url"`
-		Page2D                 string `json:"page_2d_url"`
 		GEXF                   string `json:"gexf_url"`
 	}
 	if err := json.Unmarshal([]byte(text), &out); err != nil {
@@ -71,25 +69,18 @@ func TestVisualizeDrawsAndLinks(t *testing.T) {
 		!strings.Contains(resp.Header.Get("Content-Security-Policy"), "script-src 'self'") {
 		t.Errorf("explorer = %v %v", resp, err)
 	}
-	for _, link := range []string{out.Page2D, out.GEXF} {
-		resp, err := http.Get(link)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		body, _ := io.ReadAll(resp.Body)
-		_ = resp.Body.Close()
-		if resp.StatusCode != 200 || !strings.Contains(string(body), "owasp.org") {
-			t.Errorf("%s = %d", link, resp.StatusCode)
-		}
-		if link != out.Page2D {
-			continue
-		}
-		// the drawing may run its own script and nothing a label brings
-		csp := resp.Header.Get("Content-Security-Policy")
-		nonce, _, _ := strings.Cut(strings.TrimPrefix(csp, "default-src 'none'; script-src 'nonce-"), "'")
-		if nonce == "" || !strings.Contains(string(body), `<script nonce="`+nonce+`">`) {
-			t.Errorf("the drawing's policy %q does not name its script's nonce", csp)
+	resp, err := http.Get(out.GEXF)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	if resp.StatusCode != 200 || !strings.Contains(string(body), "owasp.org") {
+		t.Errorf("%s = %d", out.GEXF, resp.StatusCode)
+	}
+	for _, view := range []string{"2d", "3d"} {
+		if resp, err := http.Get(out.URL + "?view=" + view); err != nil || resp.StatusCode != 400 {
+			t.Errorf("the retired %s page = %v %v", view, resp, err)
 		}
 	}
 	if resp, err := http.Get(server.URL + vizLinkPrefix + "nope"); err != nil || resp.StatusCode != 404 {
@@ -128,7 +119,6 @@ func TestVisualizeCorrelationAndFormats(t *testing.T) {
 		Mermaid      string         `json:"mermaid"`
 		Note         string         `json:"note"`
 		URL          string         `json:"interactive_url"`
-		Page2D       string         `json:"page_2d_url"`
 		Downloads    map[string]string
 	}
 	if err := json.Unmarshal([]byte(text), &out); err != nil {
@@ -153,16 +143,9 @@ func TestVisualizeCorrelationAndFormats(t *testing.T) {
 		return resp, string(body)
 	}
 
-	// a correlation's 3D page has its rings stacked, under the 3D policy
-	resp, body := get(out.URL + "?view=3d")
-	if resp.StatusCode != 200 || !strings.Contains(body, `"in_scope"`) || !strings.Contains(body, "ForceGraph3D") ||
-		!strings.Contains(resp.Header.Get("Content-Security-Policy"), "https://cdn.jsdelivr.net") {
-		t.Errorf("3D page = %d %s", resp.StatusCode, resp.Header.Get("Content-Security-Policy"))
-	}
-	// the 2D page is the same page, drawn flat
-	if resp, body := get(out.Page2D); resp.StatusCode != 200 || !strings.Contains(body, viz.ThreeLibrary) ||
-		!strings.Contains(body, "var dims = 2;") {
-		t.Errorf("2D page = %d", resp.StatusCode)
+	// the graph JSON carries each domain's ring
+	if resp, body := get(out.Downloads["graph_json"]); resp.StatusCode != 200 || !strings.Contains(body, `"in_scope"`) {
+		t.Errorf("graph JSON = %d", resp.StatusCode)
 	}
 
 	for format, link := range out.Downloads {
@@ -181,14 +164,5 @@ func TestVisualizeCorrelationAndFormats(t *testing.T) {
 
 	if text, isErr := call(t, cs, ToolVisualize, map[string]any{"subject": "owasp.org", "view": "sideways"}); !isErr {
 		t.Errorf("an unknown view was drawn: %s", text)
-	}
-	// a footprint link opens in 3D on request
-	text, _ = call(t, cs, ToolVisualize, map[string]any{"subject": "owasp.org"})
-	var fp struct {
-		Page3D string `json:"page_3d_url"`
-	}
-	_ = json.Unmarshal([]byte(text), &fp)
-	if resp, body := get(fp.Page3D); resp.StatusCode != 200 || !strings.Contains(body, "var layers = [];") {
-		t.Errorf("footprint 3D page = %d", resp.StatusCode)
 	}
 }

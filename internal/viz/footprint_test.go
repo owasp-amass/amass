@@ -44,10 +44,7 @@ func TestFootprintDrawings(t *testing.T) {
 		t.Error("a large graph was drawn node by node")
 	}
 
-	var d3, gexf bytes.Buffer
-	if err := WriteD3Data(&d3, "n0nce", nodes, edges); err != nil || !strings.Contains(d3.String(), "owasp.org") {
-		t.Errorf("d3: %v", err)
-	}
+	var gexf bytes.Buffer
 	if err := WriteGEXFData(&gexf, nodes, edges); err != nil || !strings.Contains(gexf.String(), "<gexf") {
 		t.Errorf("gexf: %v", err)
 	}

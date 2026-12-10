@@ -2,12 +2,12 @@
 // Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
 // SPDX-License-Identifier: Apache-2.0
 
-// Package viz draws an organization for the visualize tool: its footprint
-// (the controlled-assets lens's assets and witness relations) or its
-// horizontal correlation (the domains tied to it, by ring), as nodes and
-// edges written as an interactive 2D (D3) or 3D page, a Mermaid diagram, or
-// a file for another tool: graph JSON, GraphML, Cytoscape JSON, Graphviz DOT
-// or GEXF.
+// Package viz draws for the visualize tool: an organization's footprint (the
+// controlled-assets lens's assets and witness relations), its horizontal
+// correlation (the domains tied to it, by ring) or its infrastructure, as
+// nodes and edges written as a Mermaid diagram or a file for another tool
+// (graph JSON, GraphML, Cytoscape JSON, Graphviz DOT or GEXF); and the graph
+// explorer page, which travels through the whole graph.
 package viz
 
 // Edge is a relation between two nodes of a drawing.

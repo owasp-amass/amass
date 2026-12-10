@@ -37,11 +37,12 @@ func TestVisualizeInfrastructure(t *testing.T) {
 		t.Fatal(text)
 	}
 	var out struct {
-		View    string
-		Subject string
-		Layers  map[string]int
-		Mermaid string
-		URL     string `json:"interactive_url"`
+		View      string
+		Subject   string
+		Layers    map[string]int
+		Mermaid   string
+		URL       string `json:"interactive_url"`
+		Downloads map[string]string
 	}
 	if err := json.Unmarshal([]byte(text), &out); err != nil {
 		t.Fatal(err)
@@ -50,15 +51,15 @@ func TestVisualizeInfrastructure(t *testing.T) {
 		t.Fatalf("infrastructure = %s", text)
 	}
 
-	resp, err := http.Get(out.URL + "?view=3d")
+	// the graph JSON carries each asset's layer and hosting party
+	resp, err := http.Get(out.Downloads["graph_json"])
 	if err != nil {
 		t.Fatal(err)
 	}
 	body, _ := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
-	if resp.StatusCode != 200 || !strings.Contains(string(body), "ForceGraph3D") ||
-		!strings.Contains(string(body), `var layers = ["domain","name","alias","address","network",`) {
-		t.Errorf("infrastructure page = %d", resp.StatusCode)
+	if resp.StatusCode != 200 || !strings.Contains(string(body), `"layer": "domain"`) {
+		t.Errorf("infrastructure graph JSON = %d", resp.StatusCode)
 	}
 
 	if text, isErr := call(t, cs, ToolVisualize, map[string]any{"subject": "owasp.org", "view": "sideways"}); !isErr ||
