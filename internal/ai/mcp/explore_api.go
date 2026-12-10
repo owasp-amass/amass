@@ -61,7 +61,16 @@ func searchFieldsOf(catalog graph.SchemaCatalog) []graph.AssetSearchSchema {
 //	footprint  ?id=&limit=   what an asset controls, from the controlled lens
 //	correlation ?id=   the domains of an asset's organization, by ring and signal
 //	infrastructure ?id=   where an asset's names are hosted, by layer and party
+//	export     POST   what the explorer shows, written as a file (serveExport)
 func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLink, request string) {
+	if request == "export" {
+		v.serveExport(w, r)
+		return
+	}
+	if r.Method != http.MethodGet {
+		http.Error(w, "not allowed", http.StatusForbidden)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'")
 	if v.Runner.Graph == nil {

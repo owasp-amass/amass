@@ -240,6 +240,39 @@
     saveHash();
   }
 
+  // ---- export ----
+
+  // exportWindow has the server write what is shown (the assets and
+  // relations the filters show) as a file for another tool.
+  async function exportWindow() {
+    const format = $('exportFormat').value;
+    const nodes = cy.nodes().not('.hidden').map((n) => {
+      const w = ownerOf(n.id());
+      return { id: n.id(), type: n.data('type'), label: n.data('label'), ring: n.data('ring') || '',
+        layer: n.data('layer') || '', party: n.data('party') || '', owner: w && !w.standIn ? (w.label || '') : '' };
+    });
+    const shown = new Set(nodes.map((n) => n.id));
+    const edges = cy.edges().not('.hidden')
+      .filter((e) => shown.has(e.data('source')) && shown.has(e.data('target')))
+      .map((e) => ({ from: e.data('source'), to: e.data('target'), label: e.data('label'),
+        kind: e.hasClass('signal') ? e.data('label') : '' }));
+    const resp = await fetch(base + '/api/export', { method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ format, nodes, edges }) });
+    if (!resp.ok) {
+      const body = await resp.json().catch(() => ({}));
+      throw new Error(body.error || resp.statusText);
+    }
+    const blob = await resp.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'amass-explorer.' + format;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+
   // ---- 3D ----
 
   // The 3D view draws the same window as the 2D one, with 3d-force-graph,
@@ -985,6 +1018,7 @@
     }
     saveHash();
   });
+  $('export').addEventListener('click', () => exportWindow().catch(showError));
   $('infrastructure').addEventListener('click', () => {
     if (state.focus) infrastructure(state.focus).catch(showError);
   });

@@ -244,3 +244,51 @@ func TestExploreInfrastructureRequest(t *testing.T) {
 		}
 	}
 }
+
+// What the explorer shows is written in each format a drawing link serves,
+// posted from the page's own origin only.
+func TestExploreExport(t *testing.T) {
+	links := &VizLinks{BaseURL: "http://127.0.0.1:18090",
+		Runner: ai.ToolRunner{Graph: graphtest.SampleGraph(),
+			Catalog: graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}}}
+	link, err := links.New("a", ViewFootprint, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := strings.TrimPrefix(link, links.BaseURL) + "/api/export"
+	post := func(body, origin string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+		if origin != "" {
+			req.Header.Set("Origin", origin)
+			req.Host = "127.0.0.1:18090"
+		}
+		rec := httptest.NewRecorder()
+		links.ServeHTTP(rec, req)
+		return rec
+	}
+	window := `"nodes":[{"id":"a","type":"Organization","label":"Acme"},{"id":"b","type":"FQDN","label":"acme.example","party":"own"},
+		{"id":"b","type":"FQDN","label":"twice"}],"edges":[{"from":"a","to":"b","label":"website"},{"from":"a","to":"z","label":"gone"}]}`
+	for _, format := range []string{"json", "cyjs", "graphml", "dot", "gexf"} {
+		rec := post(`{"format":"`+format+`",`+window, "")
+		body := rec.Body.String()
+		if rec.Code != http.StatusOK || !strings.Contains(body, "acme.example") || strings.Contains(body, "twice") ||
+			strings.Contains(body, "gone") || !strings.Contains(rec.Header().Get("Content-Disposition"), "amass-explorer") {
+			t.Errorf("%s = %d %q", format, rec.Code, body)
+		}
+	}
+	if rec := post(`{"format":"exe",`+window, ""); rec.Code != http.StatusBadRequest {
+		t.Errorf("an unknown format = %d", rec.Code)
+	}
+	if rec := post(`{"format":"dot",`+window, "https://elsewhere.example"); rec.Code != http.StatusForbidden {
+		t.Errorf("a post from another origin = %d", rec.Code)
+	}
+	if rec := post(`{"format":"dot",`+window, "http://127.0.0.1:18090"); rec.Code != http.StatusOK {
+		t.Errorf("a post from the page = %d", rec.Code)
+	}
+	req := httptest.NewRequest(http.MethodPost, strings.TrimPrefix(link, links.BaseURL)+"/api/summary", nil)
+	rec := httptest.NewRecorder()
+	links.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Errorf("a post of another request = %d", rec.Code)
+	}
+}

@@ -56,6 +56,19 @@
       <label class="row"><input id="ownerColor" type="checkbox" checked> Outline by owner</label>
     </section>
     <section>
+      <h2>Export what is shown</h2>
+      <div class="row">
+        <select id="exportFormat">
+          <option value="graphml">GraphML (yEd, Cytoscape, Gephi, NetworkX)</option>
+          <option value="gexf">GEXF (Gephi)</option>
+          <option value="dot">Graphviz DOT</option>
+          <option value="cyjs">Cytoscape JSON</option>
+          <option value="json">Graph JSON</option>
+        </select>
+        <button id="export" type="button">Export</button>
+      </div>
+    </section>
+    <section>
       <h2>Owners</h2>
       <ul id="owners" class="legend"></ul>
     </section>

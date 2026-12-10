@@ -161,7 +161,9 @@ func (v *VizLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Referrer-Policy", "no-referrer")
-	if r.Method != http.MethodGet || !validOrigin(r) {
+	// only an export, from the explorer on this origin, is posted
+	export := r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, exploreAPIPath+"export")
+	if (r.Method != http.MethodGet && !export) || !validOrigin(r) {
 		http.Error(w, "not allowed", http.StatusForbidden)
 		return
 	}
