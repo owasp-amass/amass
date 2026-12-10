@@ -213,3 +213,34 @@ func TestExploreCorrelationRequest(t *testing.T) {
 		t.Errorf("no ID = %d", rec.Code)
 	}
 }
+
+// A link fills the window with where an asset's names are hosted: each
+// asset in its layer with its hosting party, matched to the stored one.
+func TestExploreInfrastructureRequest(t *testing.T) {
+	runner := ai.ToolRunner{Graph: namedGraph{graphtest.ServicesFixture()}, Limits: graph.DefaultLimits(),
+		Catalog: graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}}
+	links := &VizLinks{BaseURL: "http://127.0.0.1:18090", Runner: runner}
+	link, err := links.New("owasp.org", ViewInfrastructure, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	links.ServeHTTP(rec, httptest.NewRequest(http.MethodGet,
+		strings.TrimPrefix(link, links.BaseURL)+"/api/infrastructure?id=owasp.org", nil))
+	var v infrastructureView
+	if err := json.Unmarshal(rec.Body.Bytes(), &v); err != nil || rec.Code != http.StatusOK {
+		t.Fatalf("infrastructure = %d %s %v", rec.Code, rec.Body, err)
+	}
+	if v.Root.ID != "owasp.org" || len(v.Nodes) == 0 || v.Nodes[0].Layer != "domain" || len(v.Layers) != 7 {
+		t.Errorf("infrastructure = %+v", v)
+	}
+	ids := map[string]bool{}
+	for _, n := range v.Nodes {
+		ids[n.ID] = true
+	}
+	for _, e := range v.Edges {
+		if !ids[e.From] || !ids[e.To] {
+			t.Errorf("edge %+v joins an asset not listed", e)
+		}
+	}
+}

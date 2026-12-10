@@ -20,10 +20,14 @@
   const RINGS = [['in_scope', 'In scope', '#2e7d32'], ['admitted', 'Admitted by scope expansion', '#1565c0'],
     ['candidate', 'Left for review', '#f9a825'], ['rejected', 'Rejected or retracted', '#c62828']];
   const VIRTUAL = 'domain:';
+  const INFRA = 'infra:';
+  const LAYER_NAMES = { domain: 'subject', name: 'name', alias: 'alias', address: 'address', network: 'network',
+    autonomous_system: 'autonomous system', provider: 'hosting party' };
 
   const state = {
     focus: '', trail: [], pinned: new Set(), hiddenTypes: new Set(), hiddenLabels: new Set(),
     layout: 'force', limit: 1500, ownerColor: true, fill: '', overlays: new Set(),
+    layers: [], partyColor: true, partyColors: new Map(),
     touched: new Map(), tick: 0,
     expansions: new Map(), // id -> {key -> {next, total}}
     ownership: new Map(), ownerColors: new Map(),
@@ -80,6 +84,8 @@
       { selector: 'edge.signal', style: { 'line-style': 'dashed', 'line-color': '#8e44ad',
         'target-arrow-color': '#8e44ad', 'color': '#8e44ad', 'width': 1.5 } },
       { selector: 'node.virtual', style: { 'background-opacity': 0.35, 'border-style': 'dotted' } },
+      { selector: 'node.byparty', style: { 'background-color': 'data(partyColor)' } },
+      { selector: 'edge.derived', style: { 'line-color': '#7a9cc6', 'target-arrow-color': '#7a9cc6' } },
     ].concat(RINGS.map(([ring, , color]) => ({ selector: 'node.ring-' + ring, style: {
       'underlay-color': color, 'underlay-opacity': 0.35, 'underlay-padding': 8, 'underlay-shape': 'ellipse' } })))
       .concat([
@@ -225,6 +231,7 @@
     if (!opts.noExpand) {
       state.fill = '';
       $('fillNote').textContent = '';
+      $('partyBox').hidden = true;
       await expand(id);
     }
     if (!opts.noOverlay) await refreshOverlays();
@@ -238,6 +245,8 @@
     let options;
     if (state.layout === 'hierarchy') {
       options = { name: 'breadthfirst', roots: n.nonempty() ? n : undefined, directed: false, spacingFactor: 1.2 };
+    } else if (state.layout === 'layers') {
+      options = layersLayout();
     } else if (state.layout === 'radial') {
       const dj = n.nonempty() ? cy.elements().dijkstra({ root: n, directed: false }) : null;
       options = { name: 'concentric', minNodeSpacing: 12, levelWidth: () => 1,
@@ -282,9 +291,12 @@
     cy.remove(cy.nodes().filter((n) => !state.pinned.has(n.id()) && n.id() !== v.root.id));
     state.expansions.clear();
     const r = addNode(v.root);
+    // what was brought in around it before is gone
+    r.data('display', display(r.data()));
     v.nodes.forEach((n, i) => addNode(n, r, i, v.nodes.length));
     v.edges.forEach(addEdge);
     state.fill = 'footprint';
+    $('partyBox').hidden = true;
     let text = 'What ' + v.root.label + ' controls: ' + v.nodes.length.toLocaleString() + ' of ' +
       v.total.toLocaleString() + ' assets shown';
     if (v.truncated && v.reason) text += ' (' + v.reason + ')';
@@ -293,6 +305,101 @@
     arrange();
     fetchOwners(v.nodes.map((n) => n.id));
     updateShown();
+  }
+
+  // infrastructure fills the window with where an asset's names are hosted,
+  // from the network lens: each name, alias, address, network, autonomous
+  // system and hosting party in its layer, coloured by the party hosting it.
+  async function infrastructure(id) {
+    const note = $('fillNote');
+    const root = cy.getElementById(id);
+    note.textContent = 'Finding where ' + (root.nonempty() ? root.data('label') : id) + '\'s names are hosted…';
+    let v;
+    try {
+      v = await api('infrastructure', { id });
+    } catch (err) {
+      note.textContent = '';
+      throw err;
+    }
+    cy.remove(cy.nodes().filter((n) => !state.pinned.has(n.id()) && n.id() !== v.root.id));
+    state.expansions.clear();
+    state.layers = v.layers || [];
+    const r = addNode(v.root);
+    // what was brought in around it before is gone
+    r.data('display', display(r.data()));
+    r.data('layer', 'domain');
+    v.nodes.forEach((n, i) => {
+      const node = addNode(n, r, i, v.nodes.length);
+      node.data('layer', n.layer);
+      if (n.party) node.data('party', n.party);
+      if (!n.stored) node.addClass('virtual');
+    });
+    v.edges.forEach((e) => {
+      const eid = 'inf:' + e.from + ':' + e.to + ':' + e.label;
+      if (cy.getElementById(eid).empty() && cy.getElementById(e.from).nonempty() && cy.getElementById(e.to).nonempty()) {
+        cy.add({ group: 'edges', classes: 'derived', data: { id: eid, source: e.from, target: e.to, label: e.label } });
+      }
+    });
+    state.fill = 'infrastructure';
+    let text = 'Where ' + v.root.label + '\'s names are hosted: ' + v.nodes.length.toLocaleString() + ' assets';
+    if (v.truncated && v.reason) text += ' (' + v.reason + ')';
+    note.textContent = text;
+    renderParties(v.parties || {});
+    applyParties();
+    state.layout = 'layers';
+    $('layout').value = 'layers';
+    await focus(v.root.id, { keepLayout: true, noExpand: true });
+    arrange();
+    fetchOwners(v.nodes.filter((n) => n.stored).map((n) => n.id));
+    updateShown();
+  }
+
+  function partyColor(party) {
+    if (!state.partyColors.has(party)) {
+      state.partyColors.set(party, party === 'own' ? '#2e7d32' : OWNER_COLORS[(state.partyColors.size + 3) % OWNER_COLORS.length]);
+    }
+    return state.partyColors.get(party);
+  }
+
+  function applyParties() {
+    cy.nodes().forEach((n) => {
+      const party = n.data('party');
+      n.toggleClass('byparty', !!(state.partyColor && party));
+      if (party) n.data('partyColor', partyColor(party));
+    });
+  }
+
+  function renderParties(parties) {
+    const list = $('parties');
+    list.replaceChildren();
+    Object.entries(parties).sort((a, b) => b[1] - a[1]).forEach(([party, n]) => {
+      const li = el('li');
+      const sw = el('span', null, 'swatch');
+      sw.style.background = partyColor(party);
+      li.append(sw, el('span', party === 'own' ? 'its own network' : party), el('span', n.toLocaleString(), 'count'));
+      list.append(li);
+    });
+    $('partyBox').hidden = Object.keys(parties).length === 0;
+  }
+
+  // layersLayout places each asset in its layer's row, the subject on top.
+  function layersLayout() {
+    const order = state.layers.length ? state.layers : Object.keys(LAYER_NAMES);
+    const rows = new Map();
+    cy.nodes().forEach((n) => {
+      let i = order.indexOf(n.data('layer'));
+      if (i < 0) i = order.length;
+      if (!rows.has(i)) rows.set(i, []);
+      rows.get(i).push(n);
+    });
+    const positions = {};
+    [...rows.entries()].forEach(([i, nodes]) => {
+      nodes.sort((a, b) => String(a.data('party') || '').localeCompare(String(b.data('party') || '')) ||
+        String(a.data('label')).localeCompare(String(b.data('label'))));
+      const gap = 120;
+      nodes.forEach((n, j) => { positions[n.id()] = { x: (j - (nodes.length - 1) / 2) * gap, y: i * 140 }; });
+    });
+    return { name: 'preset', positions: (n) => positions[n.id()] };
   }
 
   // ---- overlays ----
@@ -522,6 +629,15 @@
   async function select(id) {
     state.selected = id;
     touch(id);
+    if (id.startsWith(INFRA)) {
+      const n = cy.getElementById(id);
+      const box = $('details');
+      box.replaceChildren(el('h2', n.nonempty() ? n.data('label') : id), el('div', n.data('type') || '', 'muted'),
+        el('p', 'The network lens names this ' + (LAYER_NAMES[n.data('layer')] || 'asset') +
+          ', and the database holds no asset for it.', 'hint'));
+      if (n.data('party')) box.append(el('p', 'Hosted by: ' + (n.data('party') === 'own' ? 'its own network' : n.data('party'))));
+      return;
+    }
     if (id.startsWith(VIRTUAL)) {
       const box = $('details');
       box.replaceChildren(el('h2', id.slice(VIRTUAL.length)), el('div', 'FQDN', 'muted'),
@@ -549,6 +665,11 @@
     box.replaceChildren();
     const a = d.asset;
     box.append(el('h2', a.label), el('div', a.type + ' · ' + a.id, 'muted'));
+    const drawn = cy.getElementById(a.id);
+    if (drawn.nonempty() && drawn.data('party')) {
+      box.append(el('div', (LAYER_NAMES[drawn.data('layer')] || '') + ' · hosted by ' +
+        (drawn.data('party') === 'own' ? 'its own network' : drawn.data('party')), 'muted'));
+    }
 
     const actions = el('div', null, 'actions');
     const button = (text, fn) => {
@@ -560,6 +681,7 @@
     button('Make focus', () => focus(a.id));
     button('Bring in neighbours', () => expand(a.id));
     button('What it controls', () => footprint(a.id));
+    button('Where its names are hosted', () => infrastructure(a.id));
     button(state.pinned.has(a.id) ? 'Unpin' : 'Pin', () => {
       if (state.pinned.has(a.id)) state.pinned.delete(a.id); else state.pinned.add(a.id);
       cy.getElementById(a.id).toggleClass('pinned', state.pinned.has(a.id));
@@ -730,6 +852,7 @@
     if (state.hiddenLabels.size) p.set('hideRel', [...state.hiddenLabels].join(','));
     if (!state.ownerColor) p.set('owners', 'off');
     if (state.fill) p.set('fill', state.fill);
+    if (!state.partyColor) p.set('parties', 'off');
     if (state.overlays.size) p.set('ov', [...state.overlays].join(','));
     history.replaceState(null, '', '#' + p.toString());
   }
@@ -737,13 +860,15 @@
   function loadHash() {
     const p = new URLSearchParams(location.hash.slice(1));
     const split = (s) => (s ? s.split(',').filter(Boolean) : []);
-    state.layout = ['force', 'hierarchy', 'radial'].includes(p.get('layout')) ? p.get('layout') : 'force';
+    state.layout = ['force', 'hierarchy', 'radial', 'layers'].includes(p.get('layout')) ? p.get('layout') : 'force';
     const limit = parseInt(p.get('limit'), 10);
     if (limit >= 100 && limit <= 10000) state.limit = limit;
     split(p.get('hide')).forEach((t) => state.hiddenTypes.add(t));
     split(p.get('hideRel')).forEach((l) => state.hiddenLabels.add(l));
     state.ownerColor = p.get('owners') !== 'off';
-    state.fill = p.get('fill') === 'footprint' ? 'footprint' : '';
+    state.fill = ['footprint', 'infrastructure'].includes(p.get('fill')) ? p.get('fill') : '';
+    state.partyColor = p.get('parties') !== 'off';
+    $('partyColor').checked = state.partyColor;
     split(p.get('ov')).filter((o) => o === 'correlation').forEach((o) => state.overlays.add(o));
     $('ovCorrelation').checked = state.overlays.has('correlation');
     $('layout').value = state.layout;
@@ -766,6 +891,14 @@
       state.overlays.delete('correlation');
       clearCorrelation();
     }
+    saveHash();
+  });
+  $('infrastructure').addEventListener('click', () => {
+    if (state.focus) infrastructure(state.focus).catch(showError);
+  });
+  $('partyColor').addEventListener('change', () => {
+    state.partyColor = $('partyColor').checked;
+    applyParties();
     saveHash();
   });
   $('footprint').addEventListener('click', () => {
@@ -802,6 +935,7 @@
       renderSummary();
       const first = wanted || (await api('start')).id;
       if (state.fill === 'footprint') await footprint(first);
+      else if (state.fill === 'infrastructure') await infrastructure(first);
       else await focus(first);
     } catch (err) {
       showError(err);

@@ -29,7 +29,12 @@
     <section>
       <h2>Fill the window</h2>
       <button id="footprint" type="button">What the focus controls</button>
+      <button id="infrastructure" type="button">Where its names are hosted</button>
       <div id="fillNote" class="muted"></div>
+      <div id="partyBox" hidden>
+        <label class="row"><input id="partyColor" type="checkbox" checked> Colour by hosting party</label>
+        <ul id="parties" class="legend"></ul>
+      </div>
     </section>
     <section>
       <h2>Overlays</h2>
@@ -43,6 +48,7 @@
         <option value="force">Force-directed</option>
         <option value="hierarchy">Hierarchy</option>
         <option value="radial">Radial around the focus</option>
+        <option value="layers">Layers: names, addresses, networks, systems, parties</option>
       </select>
       <button id="arrange" type="button">Arrange again</button>
       <label class="row">Drawing limit <input id="limit" type="number" min="100" max="10000" step="100" value="1500"></label>

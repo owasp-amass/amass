@@ -122,7 +122,13 @@ returns a link (valid for eight hours, served on localhost) and its variants:
 The explorer never draws the whole graph. Its window can also be filled
 with what the focus (or any asset, from its details) controls, the
 footprint view's assets: the drawing keeps only the pinned assets, and
-travelling goes on from there; the page's address keeps the choice. The
+travelling goes on from there; the page's address keeps the choice. It
+can be filled instead with where the focus's names are hosted, the
+infrastructure view's assets: they are laid out in layers (the subject, its
+names, aliases, addresses, networks, autonomous systems and hosting
+parties), coloured by the party hosting them, with a legend of parties; what
+the database holds no asset for (a party known by name only) is drawn
+faintly. The layers are a layout of their own, for any window. The
 correlation overlay adds the domains of the focus's organization, each
 haloed by its ring (in scope, admitted by scope expansion, left for review,
 rejected or retracted) and tied to the organization by a dashed line for
@@ -154,6 +160,7 @@ page's address, so a view can be reopened. The page and its graph library
 | `GET <link>/api/owners?ids=` | The owners of up to 200 assets, each with the path to it |
 | `GET <link>/api/search?q=&types=` | Up to 50 assets whose searchable fields hold the text, or the asset with that ID |
 | `GET <link>/api/correlation?id=` | The correlation of the asset's organization (the organization itself, or a domain's), as the correlation view finds it: up to 1,000 domains, each with its ring, score, the signals that found it and its stored asset when there is one |
+| `GET <link>/api/infrastructure?id=` | Where the asset's names are hosted, as the infrastructure view finds it: up to 3,000 names, aliases, addresses, networks, autonomous systems and hosting parties, each in its layer with the party hosting it, matched to the stored asset when there is one, and the links between them |
 | `GET <link>/api/footprint?id=&limit=` | What an asset controls, from the controlled-assets lens: up to `limit` assets (default 1,500, at most 3,000) and the relations that put each in the footprint, with the lens's total and counts by type |
 
 ## Configuration
