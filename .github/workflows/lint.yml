@@ -9,7 +9,7 @@ jobs:
     name: Lint
     strategy:
       matrix:
-        os: [ "ubuntu-latest", "macos-latest", "windows-latest" ]
+        os: [ "ubuntu-latest", "macos-latest", "windows-latest", "windows-11-arm" ]
         go-version: [ "1.27.3" ]
     runs-on: ${{ matrix.os }}
     env:
