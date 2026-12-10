@@ -49,6 +49,7 @@
         <option value="hierarchy">Hierarchy</option>
         <option value="radial">Radial around the focus</option>
         <option value="layers">Layers: names, addresses, networks, systems, parties</option>
+        <option value="3d">3D</option>
       </select>
       <button id="arrange" type="button">Arrange again</button>
       <label class="row">Drawing limit <input id="limit" type="number" min="100" max="10000" step="100" value="1500"></label>
@@ -70,7 +71,8 @@
     </section>
   </aside>
   <div id="graph"></div>
-  <aside id="details"><p class="hint">Click an asset to see everything about it. Double-click to bring in more of its neighbours.</p></aside>
+  <div id="graph3d" hidden></div>
+  <aside id="details"><p class="hint">Click an asset to see everything about it. Double-click (in 3D, right-click) to bring in more of its neighbours.</p></aside>
 </main>
 <script src="{{.Base}}/static/cytoscape.min.js"></script>
 <script src="{{.Base}}/static/explorer.js"></script>

@@ -14,9 +14,13 @@ import (
 
 // The explorer page and what it loads are part of Amass: the page reaches
 // only the server that serves it, and works without the internet. Its graph
-// library is Cytoscape.js (MIT, explorer/LICENSE-cytoscape.txt).
+// libraries are Cytoscape.js and, for 3D, 3d-force-graph, at the releases
+// explorer/package.json pins (explorer/LICENSES.txt holds their licences and
+// those of what they bundle); explorer/update.sh copies those releases in.
 //
-//go:embed explorer/explorer.html explorer/explorer.js explorer/explorer.css explorer/cytoscape.min.js explorer/LICENSE-cytoscape.txt
+//go:generate sh explorer/update.sh
+//go:embed explorer/explorer.html explorer/explorer.js explorer/explorer.css explorer/cytoscape.min.js
+//go:embed explorer/3d-force-graph.min.js explorer/LICENSES.txt explorer/package.json
 var explorerFiles embed.FS
 
 var explorerPage = template.Must(template.ParseFS(explorerFiles, "explorer/explorer.html"))

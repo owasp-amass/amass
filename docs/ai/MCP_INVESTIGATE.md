@@ -148,8 +148,15 @@ assets are outlined in their owner's colour, with a legend of owners, and
 a registration privacy service is marked as such. A search finds any asset
 by its fields. The trail, the pinned assets, the layout (force-directed,
 hierarchy, or radial around the focus) and the filters are kept in the
-page's address, so a view can be reopened. The page and its graph library
-(Cytoscape.js) are served by Amass, and it asks only that server for data:
+page's address, so a view can be reopened. The 3D layout draws the same
+window in three dimensions (click an asset for its details, right-click it
+to bring in its neighbours); its library is loaded when 3D is first chosen.
+The page and its graph libraries (Cytoscape.js, and 3d-force-graph for 3D)
+are served by Amass, and it asks only that server for data. The libraries'
+releases are pinned in `internal/viz/explorer/package.json`, which
+Dependabot watches; a proposed update fails the tests until
+`go generate ./internal/viz/...` has copied the new release in (with the
+licences of everything it bundles, in `LICENSES.txt`):
 
 | Request | Answers |
 | --- | --- |

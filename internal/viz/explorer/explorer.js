@@ -240,7 +240,96 @@
     saveHash();
   }
 
+  // ---- 3D ----
+
+  // The 3D view draws the same window as the 2D one, with 3d-force-graph,
+  // loaded only when it is first chosen.
+  let fg = null;
+  let fgLoading = null;
+  let fgTimer = 0;
+  const fgNodes = new Map();
+
+  function load3D() {
+    if (window.ForceGraph3D) return Promise.resolve();
+    if (!fgLoading) {
+      fgLoading = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = base + '/static/3d-force-graph.min.js';
+        script.onload = resolve;
+        script.onerror = () => reject(new Error('the 3D library could not be loaded'));
+        document.head.append(script);
+      });
+    }
+    return fgLoading;
+  }
+
+  async function show3D(on) {
+    $('graph').hidden = on;
+    $('graph3d').hidden = !on;
+    if (!on) {
+      if (fg) fg.pauseAnimation();
+      cy.resize();
+      return;
+    }
+    await load3D();
+    const box = $('graph3d');
+    if (!fg) {
+      fg = window.ForceGraph3D()(box)
+        .backgroundColor('#fafafa')
+        .nodeLabel((n) => n.label + ' (' + n.type + ')')
+        .nodeColor((n) => n.color)
+        .nodeVal((n) => (n.id === state.focus ? 6 : 1))
+        .linkLabel((l) => l.label)
+        .linkColor((l) => (l.signal ? '#8e44ad' : '#9a9a9a'))
+        .linkDirectionalArrowLength(3)
+        .linkDirectionalArrowRelPos(1)
+        .onNodeClick((n) => select(n.id))
+        .onNodeRightClick((n) => expand(n.id).catch(showError));
+      window.addEventListener('resize', () => { if (state.layout === '3d') fg.width(box.clientWidth).height(box.clientHeight); });
+    }
+    fg.width(box.clientWidth).height(box.clientHeight).resumeAnimation();
+    sync3D();
+  }
+
+  // sync3D gives the 3D view what the 2D drawing shows, keeping the
+  // positions of the assets it already placed.
+  function sync3D() {
+    if (!fg || state.layout !== '3d') return;
+    const nodes = [];
+    const keep = new Set();
+    cy.nodes().not('.hidden').forEach((n) => {
+      const id = n.id();
+      keep.add(id);
+      let o = fgNodes.get(id);
+      if (!o) {
+        o = { id };
+        fgNodes.set(id, o);
+      }
+      o.label = n.data('label');
+      o.type = n.data('type');
+      o.color = n.hasClass('byparty') ? n.data('partyColor') : n.data('color');
+      nodes.push(o);
+    });
+    for (const id of [...fgNodes.keys()]) if (!keep.has(id)) fgNodes.delete(id);
+    const links = cy.edges().not('.hidden')
+      .filter((e) => keep.has(e.data('source')) && keep.has(e.data('target')))
+      .map((e) => ({ source: e.data('source'), target: e.data('target'), label: e.data('label'),
+        signal: e.hasClass('signal') }));
+    fg.graphData({ nodes, links });
+  }
+
+  function schedule3D() {
+    if (state.layout !== '3d') return;
+    clearTimeout(fgTimer);
+    fgTimer = setTimeout(sync3D, 200);
+  }
+
   function arrange() {
+    if (state.layout === '3d') {
+      show3D(true).catch(showError);
+      return;
+    }
+    if (!$('graph3d').hidden) show3D(false);
     const n = cy.getElementById(state.focus);
     let options;
     if (state.layout === 'hierarchy') {
@@ -367,6 +456,7 @@
       n.toggleClass('byparty', !!(state.partyColor && party));
       if (party) n.data('partyColor', partyColor(party));
     });
+    schedule3D();
   }
 
   function renderParties(parties) {
@@ -567,6 +657,7 @@
       box.addEventListener('change', () => {
         if (box.checked) hidden.delete(name); else hidden.add(name);
         cy.elements().forEach(applyFilter);
+        schedule3D();
         saveHash();
       });
       li.append(box);
@@ -860,7 +951,7 @@
   function loadHash() {
     const p = new URLSearchParams(location.hash.slice(1));
     const split = (s) => (s ? s.split(',').filter(Boolean) : []);
-    state.layout = ['force', 'hierarchy', 'radial', 'layers'].includes(p.get('layout')) ? p.get('layout') : 'force';
+    state.layout = ['force', 'hierarchy', 'radial', 'layers', '3d'].includes(p.get('layout')) ? p.get('layout') : 'force';
     const limit = parseInt(p.get('limit'), 10);
     if (limit >= 100 && limit <= 10000) state.limit = limit;
     split(p.get('hide')).forEach((t) => state.hiddenTypes.add(t));
@@ -880,6 +971,7 @@
   // ---- wiring ----
 
   cy.on('tap', 'node', (ev) => select(ev.target.id()));
+  cy.on('add remove', schedule3D);
   cy.on('dbltap', 'node', (ev) => expand(ev.target.id()).catch(showError));
   $('layout').addEventListener('change', () => { state.layout = $('layout').value; arrange(); saveHash(); });
   $('arrange').addEventListener('click', arrange);

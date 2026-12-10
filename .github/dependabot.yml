@@ -1,0 +1,11 @@
+# The explorer page bundles its graph libraries (internal/viz/explorer):
+# a proposed update changes their version in package.json, and its pull
+# request fails TestExplorerLibrariesMatchPackageJSON until
+# `go generate ./internal/viz/...` has copied the new releases in.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /internal/viz/explorer
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2

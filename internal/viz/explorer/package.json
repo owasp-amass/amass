@@ -1,0 +1,10 @@
+{
+  "name": "amass-explorer-libraries",
+  "private": true,
+  "description": "The graph libraries the Amass explorer page bundles. Their versions are pinned here so dependency updates are proposed for them; update.sh copies the pinned releases into this directory.",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "3d-force-graph": "1.80.3",
+    "cytoscape": "3.35.1"
+  }
+}

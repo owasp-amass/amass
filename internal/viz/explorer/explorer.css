@@ -12,7 +12,9 @@ header .search { position: relative; flex: 1; max-width: 40rem; }
 main { flex: 1; display: flex; min-height: 0; }
 #panel { width: 17rem; overflow: auto; border-right: 1px solid #ddd; background: #fff; padding: 0 .6rem; }
 #details { width: 24rem; overflow: auto; border-left: 1px solid #ddd; background: #fff; padding: .6rem; }
-#graph { flex: 1; min-width: 0; }
+#graph, #graph3d { flex: 1; min-width: 0; }
+#graph3d { position: relative; overflow: hidden; }
+[hidden] { display: none !important; }
 h2 { font-size: 13px; margin: .9rem 0 .4rem; text-transform: uppercase; letter-spacing: .04em; color: #444; }
 h3 { font-size: 12px; margin: .6rem 0 .3rem; color: #555; }
 small { font-weight: normal; color: #777; text-transform: none; }

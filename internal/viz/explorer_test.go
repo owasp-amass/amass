@@ -5,6 +5,7 @@
 package viz
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -27,17 +28,59 @@ func TestExplorerPage(t *testing.T) {
 		t.Error("the page loads something from elsewhere")
 	}
 
-	for _, name := range []string{"explorer.js", "explorer.css", "cytoscape.min.js", "LICENSE-cytoscape.txt"} {
+	for _, name := range []string{"explorer.js", "explorer.css", "cytoscape.min.js", "3d-force-graph.min.js", "LICENSES.txt"} {
 		if data, ctype, ok := ExplorerFile(name); !ok || len(data) == 0 || ctype == "" {
 			t.Errorf("%s is not served", name)
 		}
 	}
-	for _, name := range []string{"", "explorer.html", "../viz.go", "explorer/explorer.js", "missing.js"} {
+	for _, name := range []string{"", "explorer.html", "../viz.go", "explorer/explorer.js", "missing.js", "package.json"} {
 		if _, _, ok := ExplorerFile(name); ok {
 			t.Errorf("%q is served", name)
 		}
 	}
 	if p := ExplorerPolicy(); !strings.Contains(p, "script-src 'self'") || strings.Contains(p, "unsafe-eval") {
 		t.Errorf("policy = %s", p)
+	}
+}
+
+// The bundled libraries are the releases package.json pins: a version
+// changed there (by a proposed dependency update) fails here until
+// go generate ./internal/viz/... has copied the release in, and their
+// licences are bundled with them.
+func TestExplorerLibrariesMatchPackageJSON(t *testing.T) {
+	data, err := explorerFiles.ReadFile("explorer/package.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pkg struct {
+		Dependencies map[string]string `json:"dependencies"`
+	}
+	if err := json.Unmarshal(data, &pkg); err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]struct{ file, marker string }{
+		"cytoscape":      {"cytoscape.min.js", `"%s"`},
+		"3d-force-graph": {"3d-force-graph.min.js", "// Version %s "},
+	}
+	if len(pkg.Dependencies) != len(files) {
+		t.Errorf("package.json pins %v; the test knows %d libraries", pkg.Dependencies, len(files))
+	}
+	licences, _ := explorerFiles.ReadFile("explorer/LICENSES.txt")
+	for name, version := range pkg.Dependencies {
+		f, ok := files[name]
+		if !ok {
+			t.Errorf("%s is pinned, and the test does not know its file", name)
+			continue
+		}
+		lib, err := explorerFiles.ReadFile("explorer/" + f.file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(lib), strings.Replace(f.marker, "%s", version, 1)) {
+			t.Errorf("%s is not release %s: run go generate ./internal/viz/...", f.file, version)
+		}
+		if !strings.Contains(string(licences), "== "+name+"@"+version+" ") {
+			t.Errorf("LICENSES.txt lacks %s@%s: run go generate ./internal/viz/...", name, version)
+		}
 	}
 }
