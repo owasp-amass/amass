@@ -119,7 +119,10 @@ returns a link (valid for eight hours, served on localhost) and its variants:
 
 ### The explorer
 
-The explorer never draws the whole graph. It starts at one asset, brings in
+The explorer never draws the whole graph. Its window can also be filled
+with what the focus (or any asset, from its details) controls, the
+footprint view's assets: the drawing keeps only the pinned assets, and
+travelling goes on from there; the page's address keeps the choice. It starts at one asset, brings in
 its neighbours a page at a time (double-click an asset, or choose a
 relation in its details), and lets the assets touched longest ago leave once
 the drawing limit is reached (1,500 by default; the focus, the selected
@@ -144,6 +147,7 @@ page's address, so a view can be reopened. The page and its graph library
 | `GET <link>/api/asset?id=` | An asset's properties, evidence, sources, relation counts and owner |
 | `GET <link>/api/owners?ids=` | The owners of up to 200 assets, each with the path to it |
 | `GET <link>/api/search?q=&types=` | Up to 50 assets whose searchable fields hold the text, or the asset with that ID |
+| `GET <link>/api/footprint?id=&limit=` | What an asset controls, from the controlled-assets lens: up to `limit` assets (default 1,500, at most 3,000) and the relations that put each in the footprint, with the lens's total and counts by type |
 
 ## Configuration
 

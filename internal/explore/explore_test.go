@@ -252,3 +252,37 @@ func TestSearch(t *testing.T) {
 		t.Error("a one-letter search is run")
 	}
 }
+
+// A footprint fills the window with what an asset controls, joined to it by
+// the relations that put each asset there, up to the limit asked for.
+func TestFootprint(t *testing.T) {
+	e := Explorer{Graph: graphtest.ServicesFixture(), Schema: graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}}
+	ctx := context.Background()
+
+	v, err := e.Footprint(ctx, "owasp.org", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Root.ID != "owasp.org" || len(v.Nodes) < 2 || len(v.Edges) == 0 || v.Total < len(v.Nodes) {
+		t.Fatalf("footprint = %+v", v)
+	}
+	drawn := map[string]bool{"owasp.org": true}
+	for _, n := range v.Nodes {
+		if drawn[n.ID] {
+			t.Errorf("%s is listed twice", n.ID)
+		}
+		drawn[n.ID] = true
+	}
+	for _, r := range v.Edges {
+		if !drawn[r.From] || !drawn[r.To] {
+			t.Errorf("edge %s joins an asset not listed", r.ID)
+		}
+	}
+
+	if v, err := e.Footprint(ctx, "owasp.org", 1); err != nil || len(v.Nodes) != 1 || !v.Truncated {
+		t.Errorf("a footprint of one = %+v, %v", v, err)
+	}
+	if _, err := (Explorer{Graph: e.Graph}).Footprint(ctx, "owasp.org", 0); err == nil {
+		t.Error("a footprint without semantics was found")
+	}
+}

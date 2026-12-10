@@ -19,7 +19,7 @@
 
   const state = {
     focus: '', trail: [], pinned: new Set(), hiddenTypes: new Set(), hiddenLabels: new Set(),
-    layout: 'force', limit: 1500, ownerColor: true,
+    layout: 'force', limit: 1500, ownerColor: true, fill: '',
     touched: new Map(), tick: 0,
     expansions: new Map(), // id -> {key -> {next, total}}
     ownership: new Map(), ownerColors: new Map(),
@@ -212,7 +212,11 @@
     if (state.trail.length > 30) state.trail.shift();
     renderTrail();
     renderFocus();
-    await expand(id);
+    if (!opts.noExpand) {
+      state.fill = '';
+      $('fillNote').textContent = '';
+      await expand(id);
+    }
     if (!opts.keepLayout) arrange();
     select(id);
     saveHash();
@@ -244,6 +248,38 @@
       }
     });
     layout.run();
+  }
+
+  // ---- filling the window ----
+
+  // footprint fills the window with what an asset controls, from the
+  // controlled-assets lens, keeping the pinned assets; travelling goes on
+  // from there.
+  async function footprint(id) {
+    const note = $('fillNote');
+    const root = cy.getElementById(id);
+    note.textContent = 'Finding what ' + (root.nonempty() ? root.data('label') : id) + ' controls…';
+    let v;
+    try {
+      v = await api('footprint', { id, limit: state.limit });
+    } catch (err) {
+      note.textContent = '';
+      throw err;
+    }
+    cy.remove(cy.nodes().filter((n) => !state.pinned.has(n.id()) && n.id() !== v.root.id));
+    state.expansions.clear();
+    const r = addNode(v.root);
+    v.nodes.forEach((n, i) => addNode(n, r, i, v.nodes.length));
+    v.edges.forEach(addEdge);
+    state.fill = 'footprint';
+    let text = 'What ' + v.root.label + ' controls: ' + v.nodes.length.toLocaleString() + ' of ' +
+      v.total.toLocaleString() + ' assets shown';
+    if (v.truncated && v.reason) text += ' (' + v.reason + ')';
+    note.textContent = text;
+    await focus(v.root.id, { keepLayout: true, noExpand: true });
+    arrange();
+    fetchOwners(v.nodes.map((n) => n.id));
+    updateShown();
   }
 
   // ---- owners ----
@@ -436,6 +472,7 @@
     };
     button('Make focus', () => focus(a.id));
     button('Bring in neighbours', () => expand(a.id));
+    button('What it controls', () => footprint(a.id));
     button(state.pinned.has(a.id) ? 'Unpin' : 'Pin', () => {
       if (state.pinned.has(a.id)) state.pinned.delete(a.id); else state.pinned.add(a.id);
       cy.getElementById(a.id).toggleClass('pinned', state.pinned.has(a.id));
@@ -605,6 +642,7 @@
     if (state.hiddenTypes.size) p.set('hide', [...state.hiddenTypes].join(','));
     if (state.hiddenLabels.size) p.set('hideRel', [...state.hiddenLabels].join(','));
     if (!state.ownerColor) p.set('owners', 'off');
+    if (state.fill) p.set('fill', state.fill);
     history.replaceState(null, '', '#' + p.toString());
   }
 
@@ -617,6 +655,7 @@
     split(p.get('hide')).forEach((t) => state.hiddenTypes.add(t));
     split(p.get('hideRel')).forEach((l) => state.hiddenLabels.add(l));
     state.ownerColor = p.get('owners') !== 'off';
+    state.fill = p.get('fill') === 'footprint' ? 'footprint' : '';
     $('layout').value = state.layout;
     $('limit').value = state.limit;
     $('ownerColor').checked = state.ownerColor;
@@ -629,6 +668,9 @@
   cy.on('dbltap', 'node', (ev) => expand(ev.target.id()).catch(showError));
   $('layout').addEventListener('change', () => { state.layout = $('layout').value; arrange(); saveHash(); });
   $('arrange').addEventListener('click', arrange);
+  $('footprint').addEventListener('click', () => {
+    if (state.focus) footprint(state.focus).catch(showError);
+  });
   $('limit').addEventListener('change', () => {
     const v = parseInt($('limit').value, 10);
     if (v >= 100 && v <= 10000) { state.limit = v; makeRoom(); updateShown(); renderOwners(); saveHash(); }
@@ -659,7 +701,8 @@
       state.summary = await api('summary');
       renderSummary();
       const first = wanted || (await api('start')).id;
-      await focus(first);
+      if (state.fill === 'footprint') await footprint(first);
+      else await focus(first);
     } catch (err) {
       showError(err);
     }

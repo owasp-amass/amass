@@ -160,3 +160,22 @@ func TestExploreStart(t *testing.T) {
 		t.Errorf("neighbourhood = %+v, %v", d, err)
 	}
 }
+
+// A link answers what an asset controls.
+func TestExploreFootprintRequest(t *testing.T) {
+	links := &VizLinks{BaseURL: "http://127.0.0.1:18090",
+		Runner: ai.ToolRunner{Graph: graphtest.ServicesFixture(),
+			Catalog: graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}}}
+	link, err := links.New("owasp.org", ViewFootprint, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	links.ServeHTTP(rec, httptest.NewRequest(http.MethodGet,
+		strings.TrimPrefix(link, links.BaseURL)+"/api/footprint?id=owasp.org&limit=50", nil))
+	var v explore.FootprintView
+	if err := json.Unmarshal(rec.Body.Bytes(), &v); err != nil || rec.Code != http.StatusOK || v.Root.ID != "owasp.org" ||
+		len(v.Nodes) == 0 {
+		t.Errorf("footprint = %d %+v %v", rec.Code, v, err)
+	}
+}

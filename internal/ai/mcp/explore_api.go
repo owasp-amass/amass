@@ -17,10 +17,15 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/explore"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
+	"github.com/owasp-amass/amass/v5/internal/lens"
 )
 
-// exploreTimeout bounds one request of the explorer.
-const exploreTimeout = time.Minute
+// exploreTimeout bounds one request of the explorer, and footprintTimeout
+// a footprint, which walks all an asset controls.
+const (
+	exploreTimeout   = time.Minute
+	footprintTimeout = 2 * time.Minute
+)
 
 // exploreAPIPath separates a drawing link from its explorer requests:
 // /viz/<link>/api/<request>.
@@ -52,6 +57,7 @@ func searchFieldsOf(catalog graph.SchemaCatalog) []graph.AssetSearchSchema {
 //	asset      ?id=   everything the database holds about one asset
 //	owners     ?ids=a,b   who owns each asset, and how
 //	search     ?q=&types=a,b
+//	footprint  ?id=&limit=   what an asset controls, from the controlled lens
 func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLink, request string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'")
@@ -86,6 +92,16 @@ func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLin
 		out, err = e.Detail(ctx, q.Get("id"))
 	case "owners":
 		out, err = e.Owners(ctx, commaList(q.Get("ids")))
+	case "footprint":
+		// the lens counts the domains the review admitted as the
+		// organization's, as visualize does
+		fctx, fcancel := context.WithTimeout(lens.WithUnvetted(lens.WithAdmitted(r.Context(),
+			v.Journal.AdmittedDomains()), v.Journal.UnvettedDomains()), footprintTimeout)
+		defer fcancel()
+		var limit int
+		if limit, err = optionalInt(q.Get("limit")); err == nil {
+			out, err = e.Footprint(fctx, q.Get("id"), limit)
+		}
 	case "search":
 		out, err = e.Search(ctx, q.Get("q"), commaList(q.Get("types")), searchFieldsOf(v.Runner.Catalog))
 	default:
