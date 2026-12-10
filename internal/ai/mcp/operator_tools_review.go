@@ -32,7 +32,10 @@ func (t *operatorTools) reviewTools() {
 			"names to decide as a person or an organization, each with its ID, evidence and status, and the "+
 			"contributions assistants made with the contribute tool. Set "+
 			"\"pending\" to list only the proposals still awaiting a decision, so newly-proposed items can be "+
-			"surfaced for the user to decide on immediately.",
+			"surfaced for the user to decide on immediately. Set \"id\" to show one proposal in full, as the "+
+			"user is shown it when asked to approve it: its evidence and advice, what approving and declining "+
+			"do, and what the database holds about each asset it is about (what it is, its relationships and "+
+			"the sources that recorded it). Show the user that detail before asking them to decide.",
 		obj(nil, map[string]any{
 			"pending": map[string]any{"type": "boolean",
 				"description": "List only proposals that are still awaiting a decision."},
@@ -41,6 +44,8 @@ func (t *operatorTools) reviewTools() {
 			"links": map[string]any{"type": "boolean",
 				"description": "List instead what became of the approval links given in the last week: approved " +
 					"(and whether it worked), declined, still awaiting or expired unused."},
+			"id": map[string]any{"type": "string",
+				"description": "Show this one proposal in full, with what the database holds about its assets."},
 			"lead": map[string]any{"type": "string",
 				"description": "Show one document lead (doclead:<run>:<entity>, as applied lists them) instead: " +
 					"its document, how it settled and, when confirmed, each asset it led to."},
@@ -55,6 +60,7 @@ func (t *operatorTools) reviewTools() {
 				Applied bool   `json:"applied"`
 				Lead    string `json:"lead"`
 				Links   bool   `json:"links"`
+				ID      string `json:"id"`
 			}
 			if len(raw) > 0 {
 				if err := json.Unmarshal(raw, &a); err != nil {
@@ -68,6 +74,18 @@ func (t *operatorTools) reviewTools() {
 						"dialogs, or it has no public URL."), nil
 				}
 				return textResult(OutcomesText(op.Approvals.Outcomes())), nil
+			}
+			if a.ID != "" {
+				d, err := lenscli.ProposalDetailText(op.Journal, a.ID, assetContext(ctx, runner.Graph))
+				if err != nil {
+					return nil, err
+				}
+				text := d.Text
+				if d.Status == review.ProposalPending {
+					approve, decline := lenscli.ApprovalEffect(d.Kind, false, "")
+					text += "\n" + approve + "\n" + decline + "\n"
+				}
+				return textResult(text), nil
 			}
 			if a.Lead != "" {
 				if runner.Graph == nil {
@@ -220,6 +238,7 @@ func (t *operatorTools) reviewTools() {
 			}
 			msg := fmt.Sprintf("%s proposal %s? This changes the Asset Database.",
 				strings.ToUpper(a.Decision[:1])+a.Decision[1:], target)
+			msg += reviewDetail(ctx, op.Journal, runner.Graph, a.ProposalID, a.Decision, a.Only, a.As)
 			return op.gate(req, msg, decide)
 		})
 }
@@ -316,6 +335,25 @@ func (t *operatorTools) documentTools() {
 				return jsonResult(result), nil
 			}, nil
 		})
+}
+
+// reviewDetail is what the user is shown, below the question, when asked to
+// decide a proposal: the proposal with its evidence, what the database holds
+// about its assets, and what approving and declining do. It is empty when
+// the proposal cannot be read; the question still names it.
+func reviewDetail(ctx context.Context, j *review.Journal, g graph.Graph, id, decision string, only bool,
+	as string) string {
+	d, err := lenscli.ProposalDetailText(j, id, assetContext(ctx, g))
+	if err != nil {
+		return ""
+	}
+
+	approve, decline := lenscli.ApprovalEffect(d.Kind, only, as)
+	if decision == lenscli.DecisionRetract {
+		approve = "Approving undoes what the proposal recorded in the Asset Database."
+		decline = "Declining leaves it as it is."
+	}
+	return "\n\n" + approve + "\n" + decline + "\n\n" + d.Text
 }
 
 // declineReview records the user's no to approving a proposal: the proposal

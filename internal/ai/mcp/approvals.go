@@ -272,7 +272,7 @@ func (a *ApprovalLinks) saveKept() {
 var approvalPage = template.Must(template.New("approve").Parse(`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="same-origin"><title>Approve an Amass action</title>
-<style>body{font:16px system-ui,sans-serif;max-width:36rem;margin:3rem auto;padding:0 1rem;color:#1d1d1f}
+<style>body{font:16px system-ui,sans-serif;max-width:52rem;margin:3rem auto;padding:0 1rem;color:#1d1d1f}
 pre{white-space:pre-wrap;background:#f4f4f6;padding:1rem;border-radius:6px;font:inherit}
 button{margin:1rem .6rem 0 0;padding:.6rem 1.4rem;font:inherit}</style></head><body>
 {{if .Result}}<h1>{{.Title}}</h1><pre>{{.Result}}</pre><p>You can close this page and return to your assistant.</p>
