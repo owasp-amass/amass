@@ -1,0 +1,83 @@
+// Copyright © by Jeff Foley 2017-2026. All rights reserved.
+// Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
+// SPDX-License-Identifier: Apache-2.0
+
+package lens
+
+import (
+	"context"
+	"errors"
+
+	"github.com/owasp-amass/amass/v5/internal/graph"
+)
+
+// AssetOwner is an organization that controls an asset, with the
+// relationships from the asset that lead to it.
+type AssetOwner struct {
+	Org  graph.Asset         `json:"org"`
+	Path []graph.WitnessEdge `json:"path"`
+	// StandIn marks a registration privacy service or a placeholder: the
+	// registrant of record, which stands for many unrelated registrants, and
+	// not the owner.
+	StandIn bool `json:"stand_in,omitempty"`
+}
+
+// Ownership is what the owner search found for one asset.
+type Ownership struct {
+	Owners []AssetOwner `json:"owners,omitempty"`
+	// Self marks an organization: it is its own owner.
+	Self bool `json:"self,omitempty"`
+	// Undetermined marks a search the limits stopped, with paths left,
+	// before it found an owner.
+	Undetermined bool `json:"undetermined,omitempty"`
+}
+
+// OwnersOf finds the organizations that control each asset, the way the
+// lenses find an asset's controller: from the asset along the relationships
+// control passes over, to the closest organizations. The searches run
+// together, a round of every search in one read. An organization is its own
+// owner.
+func OwnersOf(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, assets []graph.Asset,
+	limits LensLimits) (map[string]Ownership, error) {
+	out := map[string]Ownership{}
+	if len(assets) == 0 {
+		return out, nil
+	}
+	if err := limits.Validate(); err != nil {
+		return nil, err
+	}
+	meaning := graph.MeaningsOf(schema)
+	if schema == nil || meaning == nil {
+		return nil, errors.New("finding owners requires relationship semantics")
+	}
+	bounded, ok := g.(graph.BoundedGraph)
+	if !ok {
+		return nil, errors.New("bounded graph reader required")
+	}
+
+	w := newLensWalker(ctx, g, bounded, meaning, schema.Relations(), assets[0],
+		&ThirdPartyReport{FootprintTypes: map[string]int{}})
+	w.limit(limits)
+	var search []graph.Asset
+	for _, a := range assets {
+		w.assets[a.ID] = a
+		if a.Type == "Organization" {
+			out[a.ID] = Ownership{Self: true}
+			continue
+		}
+		search = append(search, a)
+	}
+	if err := w.resolveControllers(search, nil); err != nil {
+		return nil, err
+	}
+
+	for _, a := range search {
+		c := w.controllers[a.ID]
+		o := Ownership{Undetermined: c.undetermined}
+		for _, org := range c.orgs {
+			o.Owners = append(o.Owners, AssetOwner{Org: org, Path: c.witness(org.ID, w.assets), StandIn: standIn(org)})
+		}
+		out[a.ID] = o
+	}
+	return out, nil
+}

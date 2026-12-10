@@ -155,6 +155,17 @@ func (v *VizLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	id := strings.TrimPrefix(r.URL.Path, vizLinkPrefix)
+	if link, request, ok := strings.Cut(id, exploreAPIPath); ok {
+		v.mu.Lock()
+		l, found := v.links[link]
+		v.mu.Unlock()
+		if !found || v.now().After(l.expires) {
+			http.Error(w, "this drawing link has expired; ask your assistant for a new one", http.StatusNotFound)
+			return
+		}
+		v.serveExplore(w, r, l, request)
+		return
+	}
 	ext := path.Ext(id)
 	download, isFile := vizDownloads[ext]
 	if ext != "" && !isFile {
