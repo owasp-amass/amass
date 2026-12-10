@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/owasp-amass/amass/v5/internal/ai"
 	"github.com/owasp-amass/amass/v5/internal/explore"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
@@ -25,15 +26,19 @@ const exploreTimeout = time.Minute
 // /viz/<link>/api/<request>.
 const exploreAPIPath = "/api/"
 
+// explorerStaticPath is where a link serves the explorer page's script,
+// styles and library: /viz/<link>/static/<file>.
+const explorerStaticPath = "/static/"
+
 // explorer answers a drawing link's explorer requests from the link's
 // database.
 func (v *VizLinks) explorer() explore.Explorer {
 	return explore.Explorer{Graph: v.Runner.Graph, Schema: v.Runner.Catalog}
 }
 
-// searchFields are the fields a search reads, by asset type.
-func (v *VizLinks) searchFields() []graph.AssetSearchSchema {
-	if c, ok := v.Runner.Catalog.(graph.AssetSearchCatalog); ok {
+// searchFieldsOf are the fields a search reads, by asset type.
+func searchFieldsOf(catalog graph.SchemaCatalog) []graph.AssetSearchSchema {
+	if c, ok := catalog.(graph.AssetSearchCatalog); ok {
 		return c.SearchFields()
 	}
 	return oamrepo.Catalog{}.SearchFields()
@@ -65,9 +70,7 @@ func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLin
 	switch request {
 	case "start":
 		var a graph.Asset
-		if a, err = e.Asset(ctx, l.subject); err != nil {
-			a, err = resolveSubject(ctx, v.Runner.Graph, l.subject)
-		}
+		a, err = resolveSubject(ctx, v.Runner.Graph, l.subject)
 		out = explore.NodeOf(a)
 	case "summary":
 		out, err = e.Summary(ctx)
@@ -84,7 +87,7 @@ func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLin
 	case "owners":
 		out, err = e.Owners(ctx, commaList(q.Get("ids")))
 	case "search":
-		out, err = e.Search(ctx, q.Get("q"), commaList(q.Get("types")), v.searchFields())
+		out, err = e.Search(ctx, q.Get("q"), commaList(q.Get("types")), searchFieldsOf(v.Runner.Catalog))
 	default:
 		writeExploreError(w, http.StatusNotFound, errors.New("no such explorer request"))
 		return
@@ -122,4 +125,39 @@ func optionalInt(s string) (int, error) {
 		return 0, errors.New("a whole number is expected: " + s)
 	}
 	return n, nil
+}
+
+// maxExploreCandidates is the most assets visualize lists when its subject
+// names several.
+const maxExploreCandidates = 10
+
+// findStart finds the asset a subject names: the asset with the ID, the
+// domain or organization named, or the one asset whose searchable fields hold
+// the text (a person's name, a street address, a phone number). Several such
+// assets are returned as candidates to choose from. A subject nothing names
+// fails with the reason the domain or organization lookup gave.
+func findStart(ctx context.Context, runner ai.ToolRunner, subject string) (graph.Asset, []explore.SearchHit, error) {
+	subject = strings.TrimSpace(subject)
+	if subject == "" {
+		return graph.Asset{}, nil, errors.New("a subject is required: an asset's ID, a domain, an organization's " +
+			"name or other text an asset holds")
+	}
+	if runner.Graph == nil {
+		return graph.Asset{}, nil, errors.New("no database is configured")
+	}
+	a, lookupErr := resolveSubject(ctx, runner.Graph, subject)
+	if lookupErr == nil {
+		return a, nil, nil
+	}
+
+	e := explore.Explorer{Graph: runner.Graph, Schema: runner.Catalog}
+	hits, err := e.Search(ctx, subject, nil, searchFieldsOf(runner.Catalog))
+	if err != nil || len(hits) == 0 {
+		return graph.Asset{}, nil, lookupErr
+	}
+	if len(hits) == 1 {
+		a, err := e.Asset(ctx, hits[0].ID)
+		return a, nil, err
+	}
+	return graph.Asset{}, hits[:min(len(hits), maxExploreCandidates)], nil
 }

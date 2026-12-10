@@ -5,6 +5,7 @@
 package mcp
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/internal/ai"
 	"github.com/owasp-amass/amass/v5/internal/explore"
+	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
 )
 
@@ -74,5 +76,87 @@ func TestExploreRequests(t *testing.T) {
 	now = now.Add(vizLinkTTL + time.Minute)
 	if code, _ := get(base + "/api/summary"); code != http.StatusNotFound {
 		t.Errorf("an expired link = %d", code)
+	}
+}
+
+// searchable finds the assets whose key holds the text, whatever the field.
+type searchable struct{ graphtest.FakeGraph }
+
+func (s searchable) FindByAttribute(_ context.Context, assetType, _, value string, _ bool,
+	_ int) ([]graph.Asset, bool, error) {
+	var out []graph.Asset
+	for _, a := range s.Assets {
+		if a.Type == assetType && strings.Contains(strings.ToLower(a.Key), strings.ToLower(value)) {
+			out = append(out, a)
+		}
+	}
+	return out, false, nil
+}
+
+// The explorer page and its files are served from the link, and nothing
+// else; an explorer link opens the explorer by default.
+func TestExplorerPageServed(t *testing.T) {
+	links := &VizLinks{BaseURL: "http://127.0.0.1:18090",
+		Runner: ai.ToolRunner{Graph: graphtest.SampleGraph(),
+			Catalog: graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}}}
+	link, err := links.New("a", ViewExplore, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := strings.TrimPrefix(link, links.BaseURL)
+	get := func(path string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		links.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		return rec
+	}
+
+	page := get(base)
+	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), base+"/static/explorer.js") ||
+		!strings.Contains(page.Header().Get("Content-Security-Policy"), "script-src 'self'") {
+		t.Errorf("page = %d %q", page.Code, page.Header())
+	}
+	if js := get(base + "/static/explorer.js"); js.Code != http.StatusOK ||
+		!strings.HasPrefix(js.Header().Get("Content-Type"), "text/javascript") {
+		t.Errorf("script = %d %q", js.Code, js.Header().Get("Content-Type"))
+	}
+	for _, p := range []string{base + "/static/explorer.html", base + "/static/viz.go", "/viz/nope/static/explorer.js"} {
+		if rec := get(p); rec.Code != http.StatusNotFound {
+			t.Errorf("%s = %d", p, rec.Code)
+		}
+	}
+	if rec := get(base + ".json"); rec.Code != http.StatusNotFound {
+		t.Errorf("a link with no drawing served a file: %d", rec.Code)
+	}
+	if rec := get(base + "?view=sideways"); rec.Code != http.StatusBadRequest {
+		t.Errorf("an unknown view = %d", rec.Code)
+	}
+}
+
+// The explorer starts at an asset given by its ID or found by its text, and
+// lists the assets to choose from when the text names several.
+func TestExploreStart(t *testing.T) {
+	g := graphtest.SampleGraph()
+	g.Assets["d"] = graph.Asset{ID: "d", Type: "FQDN", Key: "www.acme.example"}
+	runner := ai.ToolRunner{Graph: searchable{g}, Catalog: graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}}
+	ctx := context.Background()
+
+	if n, c, err := findStart(ctx, runner, "b"); err != nil || n.ID != "b" || len(c) != 0 {
+		t.Errorf("by ID = %+v %+v %v", n, c, err)
+	}
+	if n, c, err := findStart(ctx, runner, "www.acme"); err != nil || n.ID != "d" || len(c) != 0 {
+		t.Errorf("by text = %+v %+v %v", n, c, err)
+	}
+	if _, c, err := findStart(ctx, runner, "acme.example"); err != nil || len(c) != 2 {
+		t.Errorf("several = %+v %v", c, err)
+	}
+	if _, _, err := findStart(ctx, runner, "nothing-here"); err == nil {
+		t.Error("text no asset holds starts the explorer")
+	}
+
+	// an asset that is neither a domain nor an organization is drawn with
+	// its neighbours
+	d, err := drawNeighbors(ctx, runner, g.Assets["b"])
+	if err != nil || len(d.nodes) != 3 || len(d.edges) != 2 || d.nodes[0].Label != "acme.example" || d.more != 0 {
+		t.Errorf("neighbourhood = %+v, %v", d, err)
 	}
 }

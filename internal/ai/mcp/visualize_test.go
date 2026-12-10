@@ -56,6 +56,7 @@ func TestVisualizeDrawsAndLinks(t *testing.T) {
 		Mermaid, MermaidDetail string
 		Assets                 int
 		URL                    string `json:"interactive_url"`
+		Page2D                 string `json:"page_2d_url"`
 		GEXF                   string `json:"gexf_url"`
 	}
 	if err := json.Unmarshal([]byte(text), &out); err != nil {
@@ -65,7 +66,12 @@ func TestVisualizeDrawsAndLinks(t *testing.T) {
 		t.Fatalf("visualize = %s", text)
 	}
 
-	for _, link := range []string{out.URL, out.GEXF} {
+	// the link opens the explorer, its files and requests served by Amass
+	if resp, err := http.Get(out.URL); err != nil || resp.StatusCode != 200 ||
+		!strings.Contains(resp.Header.Get("Content-Security-Policy"), "script-src 'self'") {
+		t.Errorf("explorer = %v %v", resp, err)
+	}
+	for _, link := range []string{out.Page2D, out.GEXF} {
 		resp, err := http.Get(link)
 		if err != nil {
 			t.Fatal(err)
@@ -76,7 +82,7 @@ func TestVisualizeDrawsAndLinks(t *testing.T) {
 		if resp.StatusCode != 200 || !strings.Contains(string(body), "owasp.org") {
 			t.Errorf("%s = %d", link, resp.StatusCode)
 		}
-		if link != out.URL {
+		if link != out.Page2D {
 			continue
 		}
 		// the drawing may run its own script and nothing a label brings
@@ -147,8 +153,8 @@ func TestVisualizeCorrelationAndFormats(t *testing.T) {
 		return resp, string(body)
 	}
 
-	// a correlation opens in 3D, its rings stacked, under the 3D policy
-	resp, body := get(out.URL)
+	// a correlation's 3D page has its rings stacked, under the 3D policy
+	resp, body := get(out.URL + "?view=3d")
 	if resp.StatusCode != 200 || !strings.Contains(body, `"in_scope"`) || !strings.Contains(body, "ForceGraph3D") ||
 		!strings.Contains(resp.Header.Get("Content-Security-Policy"), "https://cdn.jsdelivr.net") {
 		t.Errorf("3D page = %d %s", resp.StatusCode, resp.Header.Get("Content-Security-Policy"))

@@ -1,0 +1,61 @@
+// Copyright © by Jeff Foley 2017-2026. All rights reserved.
+// Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
+// SPDX-License-Identifier: Apache-2.0
+
+package viz
+
+import (
+	"embed"
+	"html/template"
+	"io"
+	"path"
+	"strings"
+)
+
+// The explorer page and what it loads are part of Amass: the page reaches
+// only the server that serves it, and works without the internet. Its graph
+// library is Cytoscape.js (MIT, explorer/LICENSE-cytoscape.txt).
+//
+//go:embed explorer/explorer.html explorer/explorer.js explorer/explorer.css explorer/cytoscape.min.js explorer/LICENSE-cytoscape.txt
+var explorerFiles embed.FS
+
+var explorerPage = template.Must(template.ParseFS(explorerFiles, "explorer/explorer.html"))
+
+// explorerTypes are the content types of the files the explorer loads.
+var explorerTypes = map[string]string{
+	".js":  "text/javascript; charset=utf-8",
+	".css": "text/css; charset=utf-8",
+	".txt": "text/plain; charset=utf-8",
+}
+
+// WriteExplorer writes the explorer page of the link at base (its path,
+// such as /viz/<link>), which loads its script and styles from
+// base/static/ and asks base/api/ for the graph.
+func WriteExplorer(w io.Writer, base string) error {
+	return explorerPage.Execute(w, struct{ Base string }{Base: base})
+}
+
+// ExplorerFile returns a file the explorer page loads, by name
+// (explorer.js), and its content type.
+func ExplorerFile(name string) ([]byte, string, bool) {
+	if name == "" || name == "explorer.html" || strings.ContainsAny(name, `/\`) {
+		return nil, "", false
+	}
+	ctype, ok := explorerTypes[path.Ext(name)]
+	if !ok {
+		return nil, "", false
+	}
+	data, err := explorerFiles.ReadFile("explorer/" + name)
+	if err != nil {
+		return nil, "", false
+	}
+	return data, ctype, true
+}
+
+// ExplorerPolicy is the Content-Security-Policy of the explorer page: its
+// own script and styles, and requests to its own server only. Its library
+// sets styles on the elements it draws, which the styles allow.
+func ExplorerPolicy() string {
+	return "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; " +
+		"img-src 'self' data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+}

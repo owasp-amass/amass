@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Amass explorer</title>
+<link rel="stylesheet" href="{{.Base}}/static/explorer.css">
+</head>
+<body>
+<header>
+  <strong>Amass explorer</strong>
+  <div class="search">
+    <input id="search" type="search" placeholder="Search any asset: a name, domain, address, phone number, person…" autocomplete="off">
+    <ul id="results" hidden></ul>
+  </div>
+  <span id="shown"></span>
+</header>
+<main>
+  <aside id="panel">
+    <section>
+      <h2>Focus</h2>
+      <div id="focus"></div>
+      <h3>Trail</h3>
+      <ol id="trail"></ol>
+      <h3>Pinned</h3>
+      <ul id="pins"></ul>
+    </section>
+    <section>
+      <h2>Layout</h2>
+      <select id="layout">
+        <option value="force">Force-directed</option>
+        <option value="hierarchy">Hierarchy</option>
+        <option value="radial">Radial around the focus</option>
+      </select>
+      <button id="arrange" type="button">Arrange again</button>
+      <label class="row">Drawing limit <input id="limit" type="number" min="100" max="10000" step="100" value="1500"></label>
+      <label class="row"><input id="ownerColor" type="checkbox" checked> Outline by owner</label>
+    </section>
+    <section>
+      <h2>Owners</h2>
+      <ul id="owners" class="legend"></ul>
+    </section>
+    <section>
+      <h2>Asset types <small id="assetTotal"></small></h2>
+      <div class="bulk"><button type="button" data-all="types">All</button><button type="button" data-none="types">None</button></div>
+      <ul id="types" class="legend"></ul>
+    </section>
+    <section>
+      <h2>Relations <small id="relationTotal"></small></h2>
+      <div class="bulk"><button type="button" data-all="labels">All</button><button type="button" data-none="labels">None</button></div>
+      <ul id="labels" class="legend"></ul>
+    </section>
+  </aside>
+  <div id="graph"></div>
+  <aside id="details"><p class="hint">Click an asset to see everything about it. Double-click to bring in more of its neighbours.</p></aside>
+</main>
+<script src="{{.Base}}/static/cytoscape.min.js"></script>
+<script src="{{.Base}}/static/explorer.js"></script>
+</body>
+</html>

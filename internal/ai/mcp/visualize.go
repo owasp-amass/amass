@@ -19,6 +19,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/owasp-amass/amass/v5/internal/ai"
+	"github.com/owasp-amass/amass/v5/internal/explore"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/lens"
 	"github.com/owasp-amass/amass/v5/internal/review"
@@ -33,9 +34,10 @@ const (
 	vizMaxAssets = 3000
 	// vizDetailNodes is the largest graph drawn node by node in Mermaid.
 	vizDetailNodes = 40
-	vizLinkTTL     = time.Hour
-	vizLinkPrefix  = "/viz/"
-	maxVizLinks    = 128
+	// vizLinkTTL is how long a link lives: long enough to explore.
+	vizLinkTTL    = 8 * time.Hour
+	vizLinkPrefix = "/viz/"
+	maxVizLinks   = 128
 )
 
 // The views the visualize tool draws.
@@ -50,6 +52,14 @@ const (
 	// network lens): names, aliases, addresses, networks, autonomous
 	// systems and the parties holding them, by layer.
 	ViewInfrastructure = "infrastructure"
+	// ViewExplore names the explorer page (?view=explore), which every link
+	// opens by default: a window of the whole graph, starting at the
+	// subject, that the user moves through.
+	ViewExplore = "explore"
+	// ViewNeighbors is what a subject that is neither a domain nor an
+	// organization (a person, a street address, a phone number) is drawn
+	// as: the assets next to it.
+	ViewNeighbors = "neighbors"
 )
 
 // vizViews are the views the visualize tool draws.
@@ -141,10 +151,12 @@ func (v *VizLinks) New(subject, view string, d *drawing) (string, error) {
 	return strings.TrimSuffix(v.BaseURL, "/") + vizLinkPrefix + id, nil
 }
 
-// ServeHTTP renders a link: a page (2D or 3D, chosen by ?view=2d
-// or ?view=3d; a footprint opens in 2D, a correlation in 3D with its rings
-// stacked in depth and an infrastructure drawing in 3D with its layers
-// stacked), or a file by its suffix (.json, .cyjs, .graphml, .dot, .gexf).
+// ServeHTTP renders a link: the explorer, starting at the link's subject
+// (by default, or ?view=explore), with its files (/static/) and requests
+// (/api/); the drawing as a 2D or 3D page (?view=2d or ?view=3d: a
+// correlation with its rings stacked in depth, an infrastructure drawing
+// with its layers stacked); or the drawing as a file by its suffix (.json,
+// .cyjs, .graphml, .dot, .gexf).
 func (v *VizLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -166,6 +178,19 @@ func (v *VizLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		v.serveExplore(w, r, l, request)
 		return
 	}
+	if link, name, ok := strings.Cut(id, explorerStaticPath); ok {
+		v.mu.Lock()
+		_, found := v.links[link]
+		v.mu.Unlock()
+		data, ctype, known := viz.ExplorerFile(name)
+		if !found || !known {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", ctype)
+		_, _ = w.Write(data)
+		return
+	}
 	ext := path.Ext(id)
 	download, isFile := vizDownloads[ext]
 	if ext != "" && !isFile {
@@ -174,8 +199,8 @@ func (v *VizLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	id = strings.TrimSuffix(id, ext)
 	page := r.URL.Query().Get("view")
-	if page != "" && page != "2d" && page != "3d" {
-		http.Error(w, "view is 2d or 3d", http.StatusBadRequest)
+	if page != "" && page != "2d" && page != "3d" && page != ViewExplore {
+		http.Error(w, "view is 2d, 3d or explore", http.StatusBadRequest)
 		return
 	}
 	v.mu.Lock()
@@ -186,7 +211,20 @@ func (v *VizLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// a link opens the explorer, starting at its subject; the 2D and 3D
+	// pages draw what the call drew
+	if !isFile && (page == "" || page == ViewExplore) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Content-Security-Policy", viz.ExplorerPolicy())
+		_ = viz.WriteExplorer(w, vizLinkPrefix+id)
+		return
+	}
+
 	d := l.drawing
+	if d == nil && !slices.Contains(vizViews, l.view) {
+		http.Error(w, "this link has no drawing; open it as the explorer", http.StatusNotFound)
+		return
+	}
 	if d == nil {
 		ctx, cancel := context.WithTimeout(lens.WithUnvetted(lens.WithAdmitted(r.Context(), v.Journal.AdmittedDomains()),
 			v.Journal.UnvettedDomains()), 2*time.Minute)
@@ -215,7 +253,7 @@ func (v *VizLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	layers := viewLayers(l.view)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	dims := 2
-	if page == "3d" || (page == "" && layers != nil) {
+	if page == "3d" {
 		dims = 3
 	}
 	w.Header().Set("Content-Security-Policy", viz.ThreePolicy(nonce))
@@ -233,6 +271,8 @@ type drawing struct {
 	org graph.Asset
 	// network is the network lens's report of an infrastructure drawing.
 	network lens.NetworkReport
+	// more counts the neighbours a neighbourhood drawing leaves out.
+	more int
 }
 
 // drawSubject draws a view of a subject.
@@ -254,11 +294,42 @@ func drawSubject(ctx context.Context, runner ai.ToolRunner, journal *review.Jour
 		title: "footprint of " + graph.AssetLabel(report.Root)}, err
 }
 
-// resolveSubject finds the asset a user names: a domain or an organization.
+// drawNeighbors draws an asset with the assets next to it, the first
+// vizDetailNodes of them.
+func drawNeighbors(ctx context.Context, runner ai.ToolRunner, root graph.Asset) (drawing, error) {
+	page, err := explore.Explorer{Graph: runner.Graph, Schema: runner.Catalog}.Neighbors(ctx,
+		explore.NeighborQuery{ID: root.ID, Limit: vizDetailNodes})
+	if err != nil {
+		return drawing{}, err
+	}
+
+	index := map[string]int{root.ID: 0}
+	nodes := []viz.Node{{ID: 0, Type: root.Type, Label: graph.AssetLabel(root), Title: root.Type}}
+	for _, n := range page.Nodes {
+		index[n.ID] = len(nodes)
+		nodes = append(nodes, viz.Node{ID: len(nodes), Type: n.Type, Label: n.Label, Title: n.Type})
+	}
+	var edges []viz.Edge
+	for _, e := range page.Edges {
+		from, okf := index[e.From]
+		to, okt := index[e.To]
+		if okf && okt {
+			edges = append(edges, viz.Edge{From: from, To: to, Label: e.Label})
+		}
+	}
+	return drawing{nodes: nodes, edges: edges, title: "neighbourhood of " + graph.AssetLabel(root),
+		more: page.Total - len(page.Nodes)}, nil
+}
+
+// resolveSubject finds the asset a user names: an asset by its ID, a domain
+// or an organization.
 func resolveSubject(ctx context.Context, g graph.Graph, subject string) (graph.Asset, error) {
 	subject = strings.TrimSpace(subject)
 	if subject == "" {
 		return graph.Asset{}, errors.New("a subject (a domain or an organization's name) is required")
+	}
+	if a, err := g.GetAsset(ctx, subject); err == nil {
+		return a, nil
 	}
 	if !strings.ContainsAny(subject, " \t") && strings.Contains(strings.Trim(subject, "."), ".") {
 		resolver, ok := g.(graph.AssetResolver)
@@ -440,7 +511,11 @@ func registrantOrganization(ctx context.Context, g graph.Graph, domain graph.Ass
 // HTTP server to serve drawings, and journal is nil without a review
 // journal.
 func visualizeCapability(runner ai.ToolRunner, links *VizLinks, journal *review.Journal) capability {
-	desc := "Draw a domain or organization as a Mermaid diagram. view footprint (the default) draws what it " +
+	desc := "Draw any stored asset as a Mermaid diagram, and, from the HTTP server, open the graph explorer at it. " +
+		"subject is an asset's ID, a domain, an organization's name, or any text a stored asset holds (a person's " +
+		"name, a street address, a phone number); when it names several assets, they are listed to choose from " +
+		"by ID. A subject that is neither a domain nor an organization is drawn with the assets next to it. " +
+		"For a domain or an organization, view footprint (the default) draws what it " +
 		"controls: assets grouped by type with counts and the relations joining them, and every asset when " +
 		"there are few. view correlation draws the horizontal correlation of its organization: the domains " +
 		"in scope, admitted by scope expansion, left for review and rejected, each tied to the organization " +
@@ -449,8 +524,11 @@ func visualizeCapability(runner ai.ToolRunner, links *VizLinks, journal *review.
 		"the parties holding the networks, colored by party. Show the mermaid text to the user in a " +
 		"mermaid code block."
 	if links != nil {
-		desc += " Also returns links, valid for an hour, to interactive 2D and 3D pages and to the drawing as " +
-			"graph JSON, Cytoscape JSON, GraphML, Graphviz DOT and GEXF files."
+		desc += " Also returns interactive_url, valid for eight hours, the graph explorer starting at the " +
+			"subject, for the user to travel through the whole graph in a browser: a window of it at a time, " +
+			"with every asset type and relation, each asset's properties, evidence and sources, and who owns " +
+			"each asset; and links to the drawing as 2D and 3D pages and as graph JSON, Cytoscape JSON, " +
+			"GraphML, Graphviz DOT and GEXF files."
 	}
 
 	return capability{tier: tierRead, tool: &mcp.Tool{Name: ToolVisualize, Title: "Draw an Amass footprint, correlation or infrastructure",
@@ -458,7 +536,8 @@ func visualizeCapability(runner ai.ToolRunner, links *VizLinks, journal *review.
 		InputSchema: map[string]any{"type": "object", "required": []string{"subject"}, "additionalProperties": false,
 			"properties": map[string]any{
 				"subject": map[string]any{"type": "string",
-					"description": "A domain such as example.com, or an organization's name"},
+					"description": "An asset's ID, a domain such as example.com, an organization's name, or " +
+						"text a stored asset holds"},
 				"view": map[string]any{"type": "string", "enum": vizViews,
 					"description": "footprint (default): what the subject controls; correlation: the domains " +
 						"tied to its organization, by ring and signal; infrastructure: where its names are " +
@@ -471,7 +550,8 @@ func visualizeCapability(runner ai.ToolRunner, links *VizLinks, journal *review.
 					return errorResult(err), nil
 				}
 			}
-			if a.View == "" {
+			askedView := a.View != ""
+			if !askedView {
 				a.View = ViewFootprint
 			}
 			if !slices.Contains(vizViews, a.View) {
@@ -481,13 +561,38 @@ func visualizeCapability(runner ai.ToolRunner, links *VizLinks, journal *review.
 			ctx, cancel := context.WithTimeout(lens.WithUnvetted(lens.WithAdmitted(ctx, journal.AdmittedDomains()),
 				journal.UnvettedDomains()), 2*time.Minute)
 			defer cancel()
-			d, err := drawSubject(ctx, runner, journal, a.Subject, a.View)
+			start, candidates, err := findStart(ctx, runner, a.Subject)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			if len(candidates) > 0 {
+				return jsonResult(map[string]any{"candidates": candidates,
+					"next": "Several assets match; ask the user which one, then call visualize with its id."}), nil
+			}
+
+			var d drawing
+			if start.Type == "FQDN" || start.Type == "Organization" {
+				d, err = drawSubject(ctx, runner, journal, start.ID, a.View)
+			} else if askedView {
+				err = fmt.Errorf("the %s view draws a domain or an organization, and %s is a %s; call visualize "+
+					"without a view to draw the assets next to it", a.View, graph.AssetLabel(start), start.Type)
+			} else {
+				a.View = ViewNeighbors
+				d, err = drawNeighbors(ctx, runner, start)
+			}
 			if err != nil {
 				return errorResult(err), nil
 			}
 
 			out := map[string]any{"view": a.View}
 			switch a.View {
+			case ViewNeighbors:
+				out["subject"], out["type"], out["assets"], out["relations"] = graph.AssetLabel(start), start.Type,
+					len(d.nodes), len(d.edges)
+				out["mermaid"] = viz.MermaidDetail(d.nodes, d.edges, len(d.nodes))
+				if d.more > 0 {
+					out["partial"] = fmt.Sprintf("%d more neighbours are not drawn; the explorer shows them", d.more)
+				}
 			case ViewInfrastructure:
 				layers := map[string]int{}
 				for _, n := range d.nodes {
@@ -523,7 +628,7 @@ func visualizeCapability(runner ai.ToolRunner, links *VizLinks, journal *review.
 				}
 			}
 			if links != nil {
-				if link, err := links.New(a.Subject, a.View, &d); err == nil {
+				if link, err := links.New(start.ID, a.View, &d); err == nil {
 					out["interactive_url"] = link
 					out["page_2d_url"] = link + "?view=2d"
 					out["page_3d_url"] = link + "?view=3d"

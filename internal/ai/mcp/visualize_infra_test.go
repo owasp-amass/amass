@@ -50,7 +50,7 @@ func TestVisualizeInfrastructure(t *testing.T) {
 		t.Fatalf("infrastructure = %s", text)
 	}
 
-	resp, err := http.Get(out.URL)
+	resp, err := http.Get(out.URL + "?view=3d")
 	if err != nil {
 		t.Fatal(err)
 	}

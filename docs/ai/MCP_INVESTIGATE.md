@@ -69,6 +69,14 @@ name.
 
 ## visualize
 
+The subject is any stored asset: its ID, a domain, an organization's name,
+or any text an asset's searchable fields hold (a person's name, a street
+address, a phone number). When the text matches several assets, the tool
+lists up to ten to choose from, by ID. A subject that is neither a domain nor
+an organization is drawn with the assets next to it (`view` `neighbors`; the
+first 40, the rest left to the explorer); the views below draw a domain or
+an organization.
+
 `{"subject": "example.com"}` (or an organization's name) draws what the
 subject controls, from the controlled-assets lens: a Mermaid diagram of
 asset types with counts and the relations between them, and every asset as
@@ -97,17 +105,45 @@ rest of the footprint are left out. The Mermaid diagram has the subject and
 one box per party, with its names and networks.
 
 From the HTTP server, when `AMASS_MCP_PUBLIC_URL` is set, the tool also
-returns a link (valid for an hour, served on localhost) and its variants:
+returns a link (valid for eight hours, served on localhost) and its variants:
 
 | Link | What it serves |
 | --- | --- |
-| `interactive_url` | A footprint as a 2D D3 page; a correlation as a 3D page with its rings stacked in depth, the organization on top; an infrastructure drawing as a 3D page with its layers stacked, the subject on top |
-| `page_2d_url`, `page_3d_url` | The 2D (D3) or 3D (3d-force-graph) page of any view: colors by asset type, ring or hosting party, signals by color. The 3D page highlights a node's neighbors on hover, flies to a node on click, hides a legend entry's nodes on click, and has Flow (traffic along the links), Spin and Fit buttons |
+| `interactive_url` | The graph explorer, starting at the subject (below) |
+| `page_2d_url`, `page_3d_url` | The drawing as a 2D (D3) or 3D (3d-force-graph) page: colors by asset type, ring or hosting party, signals by color; a correlation's 3D page stacks its rings in depth, an infrastructure drawing's its layers. The 3D page highlights a node's neighbors on hover, flies to a node on click, hides a legend entry's nodes on click, and has Flow (traffic along the links), Spin and Fit buttons. These pages are being folded into the explorer |
 | `downloads.graph_json` | `{"nodes", "links"}` with colors, rings, scores, layers, hosting parties and signals, for any client to draw |
 | `downloads.cytoscape` | Cytoscape JSON (`.cyjs`) |
 | `downloads.graphml` | GraphML, for yEd, Cytoscape, Gephi and NetworkX |
 | `downloads.dot` | Graphviz DOT, for `dot -Tsvg` or `sfdp -Tpng` |
 | `downloads.gexf` (also `gexf_url`) | GEXF, for Gephi |
+
+### The explorer
+
+The explorer never draws the whole graph. It starts at one asset, brings in
+its neighbours a page at a time (double-click an asset, or choose a
+relation in its details), and lets the assets touched longest ago leave once
+the drawing limit is reached (1,500 by default; the focus, the selected
+asset and pinned assets stay). Its panel lists every Open Asset Model asset
+type and relation label with how many the database holds (types not yet
+stored are listed too), to show or hide; the header says how much of the
+graph is shown. Each asset's details give its properties, the evidence for
+it and the sources that recorded it, its relationships by label and
+direction, and who owns it, with the relationships that lead to the owner;
+assets are outlined in their owner's colour, with a legend of owners, and
+a registration privacy service is marked as such. A search finds any asset
+by its fields. The trail, the pinned assets, the layout (force-directed,
+hierarchy, or radial around the focus) and the filters are kept in the
+page's address, so a view can be reopened. The page and its graph library
+(Cytoscape.js) are served by Amass, and it asks only that server for data:
+
+| Request | Answers |
+| --- | --- |
+| `GET <link>/api/start` | The asset the link was made for |
+| `GET <link>/api/summary` | Every asset type and relation label, counted (`exact` false when the database cannot count: assets are then "at least") |
+| `GET <link>/api/neighbors?id=&direction=&types=&labels=&offset=&limit=` | A page (up to 500) of an asset's neighbours and the relations to them, with every neighbour counted by type and label; at most 5,000 relations are read in each direction |
+| `GET <link>/api/asset?id=` | An asset's properties, evidence, sources, relation counts and owner |
+| `GET <link>/api/owners?ids=` | The owners of up to 200 assets, each with the path to it |
+| `GET <link>/api/search?q=&types=` | Up to 50 assets whose searchable fields hold the text, or the asset with that ID |
 
 ## Configuration
 
