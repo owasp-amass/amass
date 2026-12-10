@@ -147,9 +147,14 @@ assets are outlined in their owner's colour, with a legend of owners, and
 a registration privacy service is marked as such. A search finds any asset
 by its fields. The trail, the pinned assets, the layout (force-directed,
 hierarchy, or radial around the focus) and the filters are kept in the
-page's address, so a view can be reopened. The 3D layout draws the same
-window in three dimensions (click an asset for its details, right-click it
-to bring in its neighbours); its library is loaded when 3D is first chosen.
+page's address, so a view can be reopened. Each asset type has its own
+colour and shape, an asset grows with how much of the window it joins, and
+hovering an asset lights it and its neighbours. The header switches between
+2D and 3D (the same window in three dimensions: click an asset for its
+details, right-click it to bring in its neighbours; the library is loaded
+when 3D is first chosen), between light and dark colours (Auto follows the
+system), and hides the panel or the details to give the graph the window;
+the panel's sections fold.
 What the window shows can be exported from the panel as a file for Gephi,
 Cytoscape, yEd, Graphviz or NetworkX.
 The page and its graph libraries (Cytoscape.js, and 3d-force-graph for 3D)

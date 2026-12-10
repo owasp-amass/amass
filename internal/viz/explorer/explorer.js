@@ -26,7 +26,8 @@
 
   const state = {
     focus: '', trail: [], pinned: new Set(), hiddenTypes: new Set(), hiddenLabels: new Set(),
-    layout: 'force', limit: 1500, ownerColor: true, fill: '', overlays: new Set(),
+    trailLabels: new Map(), layout: 'force', dims: 2, theme: 'auto', panel: true, details: true,
+    limit: 1500, ownerColor: true, fill: '', overlays: new Set(),
     layers: [], partyColor: true, partyColors: new Map(),
     touched: new Map(), tick: 0,
     expansions: new Map(), // id -> {key -> {next, total}}
@@ -61,36 +62,81 @@
 
   // ---- the drawing ----
 
+  // THEMES are the drawing's colours in each colour scheme.
+  const THEMES = {
+    light: { bg: '#fafafa', text: '#2b2d33', muted: '#6b7280', faint: '#9ca3af', edge: '#a9b0bc', link3d: '#9aa3b2',
+      accent: '#2563eb', derived: '#60a5fa' },
+    dark: { bg: '#15171c', text: '#e5e7eb', muted: '#9ca3af', faint: '#6b7280', edge: '#4b5563', link3d: '#64748b',
+      accent: '#60a5fa', derived: '#3b82f6' },
+  };
+
+  // TYPE_LOOK gives each asset type a colour and a shape, so a kind of asset
+  // is told apart at a glance: organizations and people stand out, the DNS
+  // and the network each have their own family of colours.
+  const TYPE_LOOK = {
+    Organization: ['#f59e0b', 'hexagon'], Person: ['#ec4899', 'ellipse'], ContactRecord: ['#fb7185', 'round-tag'],
+    Phone: ['#f472b6', 'round-tag'], StreetAddress: ['#fda4af', 'round-tag'], Account: ['#e879f9', 'round-diamond'],
+    FQDN: ['#22c55e', 'ellipse'], DomainRecord: ['#86efac', 'round-rectangle'], URL: ['#2dd4bf', 'ellipse'],
+    File: ['#5eead4', 'round-rectangle'], TLSCertificate: ['#a3e635', 'tag'],
+    IPAddress: ['#38bdf8', 'diamond'], Netblock: ['#3b82f6', 'round-rectangle'], IPNetRecord: ['#93c5fd', 'round-rectangle'],
+    AutonomousSystem: ['#6366f1', 'octagon'], AutnumRecord: ['#a5b4fc', 'octagon'], Service: ['#a78bfa', 'round-triangle'],
+    Product: ['#c084fc', 'round-pentagon'], ProductRelease: ['#d8b4fe', 'round-pentagon'],
+    Identifier: ['#94a3b8', 'round-diamond'], FundsTransfer: ['#eab308', 'barrel'], GeoLocation: ['#14b8a6', 'star'],
+    StorageBucket: ['#f97316', 'barrel'],
+  };
+
+  function typeShape(type) { return (TYPE_LOOK[type] || [])[1] || 'ellipse'; }
+
+  function styles(t) {
+    return [
+      { selector: 'node', style: {
+        'shape': 'data(shape)', 'background-color': 'data(color)', 'background-opacity': 0.95,
+        'width': 'data(size)', 'height': 'data(size)',
+        'border-width': 2.5, 'border-color': 'data(owner)', 'border-opacity': 0.9,
+        'label': 'data(display)', 'font-size': 10, 'font-weight': 500, 'min-zoomed-font-size': 8,
+        'text-valign': 'bottom', 'text-margin-y': 4, 'color': t.text,
+        'text-background-color': t.bg, 'text-background-opacity': 0.72, 'text-background-padding': 2,
+        'text-background-shape': 'round-rectangle', 'text-max-width': 180, 'text-wrap': 'ellipsis',
+        'transition-property': 'opacity, background-color, border-color, width, height',
+        'transition-duration': 180 } },
+      { selector: 'node.standin', style: { 'border-style': 'dashed' } },
+      { selector: 'node.nooutline', style: { 'border-color': t.faint, 'border-width': 1, 'border-opacity': 0.5 } },
+      { selector: 'node.focus', style: { 'font-size': 12, 'font-weight': 700, 'min-zoomed-font-size': 0,
+        'underlay-color': t.accent, 'underlay-opacity': 0.28, 'underlay-padding': 10, 'underlay-shape': 'ellipse',
+        'z-index': 20 } },
+      { selector: 'node.pinned', style: { 'border-style': 'double', 'border-width': 6 } },
+      { selector: 'node:selected', style: { 'overlay-color': t.accent, 'overlay-opacity': 0.22, 'overlay-padding': 7,
+        'min-zoomed-font-size': 0, 'z-index': 30 } },
+      { selector: 'edge', style: {
+        'width': 1, 'line-color': t.edge, 'line-opacity': 0.55, 'target-arrow-color': t.edge,
+        'target-arrow-shape': 'triangle', 'arrow-scale': 0.55, 'curve-style': 'bezier',
+        'label': 'data(label)', 'font-size': 8, 'min-zoomed-font-size': 11, 'color': t.muted,
+        'text-rotation': 'autorotate', 'text-background-color': t.bg, 'text-background-opacity': 0.7,
+        'text-background-padding': 1, 'transition-property': 'opacity, line-color, width', 'transition-duration': 180 } },
+      { selector: 'edge.signal', style: { 'line-style': 'dashed', 'line-dash-pattern': [6, 3], 'line-color': '#a855f7',
+        'target-arrow-color': '#a855f7', 'color': '#a855f7', 'width': 1.6, 'line-opacity': 0.85 } },
+      { selector: 'node.virtual', style: { 'background-opacity': 0.55, 'border-style': 'dotted', 'border-color': t.faint,
+        'border-width': 1.5 } },
+      { selector: 'node.byparty', style: { 'background-color': 'data(partyColor)' } },
+      { selector: 'edge.derived', style: { 'line-color': t.derived, 'target-arrow-color': t.derived, 'line-opacity': 0.8 } },
+    ].concat(RINGS.map(([ring, , color]) => ({ selector: 'node.ring-' + ring, style: {
+      'underlay-color': color, 'underlay-opacity': 0.4, 'underlay-padding': 9, 'underlay-shape': 'ellipse' } })))
+      .concat([
+        // hovering an asset lights it and its neighbours, and fades the rest
+        { selector: '.faded', style: { 'opacity': 0.12, 'text-opacity': 0 } },
+        { selector: 'node.lit', style: { 'min-zoomed-font-size': 0, 'z-index': 25 } },
+        { selector: 'edge.lit', style: { 'line-opacity': 1, 'width': 2, 'line-color': t.accent,
+          'target-arrow-color': t.accent, 'min-zoomed-font-size': 0, 'z-index': 25 } },
+        { selector: '.hidden', style: { 'display': 'none' } },
+      ]);
+  }
+
+
   const cy = cytoscape({
     container: $('graph'),
     minZoom: 0.05,
     maxZoom: 4,
-    style: [
-      { selector: 'node', style: {
-        'background-color': 'data(color)', 'border-width': 3, 'border-color': 'data(owner)',
-        'label': 'data(display)', 'font-size': 10, 'min-zoomed-font-size': 7, 'text-valign': 'bottom',
-        'text-margin-y': 3, 'width': 18, 'height': 18, 'color': '#333',
-        'text-outline-color': '#fafafa', 'text-outline-width': 2 } },
-      { selector: 'node.standin', style: { 'border-style': 'dashed' } },
-      { selector: 'node.nooutline', style: { 'border-color': '#888', 'border-width': 1 } },
-      { selector: 'node.focus', style: { 'width': 30, 'height': 30, 'font-size': 12, 'font-weight': 'bold',
-        'min-zoomed-font-size': 0 } },
-      { selector: 'node.pinned', style: { 'border-style': 'double', 'border-width': 6 } },
-      { selector: 'node:selected', style: { 'overlay-color': '#2456c7', 'overlay-opacity': 0.25, 'overlay-padding': 6 } },
-      { selector: 'edge', style: {
-        'width': 1, 'line-color': '#b9b9b9', 'target-arrow-color': '#b9b9b9', 'target-arrow-shape': 'triangle',
-        'arrow-scale': 0.6, 'curve-style': 'bezier', 'label': 'data(label)', 'font-size': 8,
-        'min-zoomed-font-size': 10, 'color': '#777', 'text-rotation': 'autorotate' } },
-      { selector: 'edge.signal', style: { 'line-style': 'dashed', 'line-color': '#8e44ad',
-        'target-arrow-color': '#8e44ad', 'color': '#8e44ad', 'width': 1.5 } },
-      { selector: 'node.virtual', style: { 'background-opacity': 0.35, 'border-style': 'dotted' } },
-      { selector: 'node.byparty', style: { 'background-color': 'data(partyColor)' } },
-      { selector: 'edge.derived', style: { 'line-color': '#7a9cc6', 'target-arrow-color': '#7a9cc6' } },
-    ].concat(RINGS.map(([ring, , color]) => ({ selector: 'node.ring-' + ring, style: {
-      'underlay-color': color, 'underlay-opacity': 0.35, 'underlay-padding': 8, 'underlay-shape': 'ellipse' } })))
-      .concat([
-      { selector: '.hidden', style: { 'display': 'none' } },
-    ]),
+    style: styles(THEMES.light),
   });
 
   function touch(id) { state.touched.set(id, ++state.tick); }
@@ -102,11 +148,20 @@
   }
 
   function typeColor(type) {
+    if (TYPE_LOOK[type]) return TYPE_LOOK[type][0];
     if (!state.typeColors.has(type)) {
       const n = state.typeColors.size;
-      state.typeColors.set(type, 'hsl(' + ((n * 137.5) % 360) + ',60%,58%)');
+      state.typeColors.set(type, 'hsl(' + ((n * 137.5) % 360) + ',65%,60%)');
     }
     return state.typeColors.get(type);
+  }
+
+  // sizeNodes makes an asset larger the more of the window it joins.
+  function sizeNodes(nodes) {
+    (nodes || cy.nodes()).forEach((n) => {
+      const d = n.degree(false);
+      n.data('size', Math.min(54, 16 + 4.5 * Math.sqrt(d)));
+    });
   }
 
   // addNode draws an asset if it is not drawn, near the asset it came from.
@@ -121,7 +176,7 @@
       pos = { x: p.x + r * Math.cos(a), y: p.y + r * Math.sin(a) };
     }
     node = cy.add({ group: 'nodes', data: { id: n.id, type: n.type, label: n.label, display: display(n),
-      color: typeColor(n.type), owner: NO_OWNER }, position: pos });
+      color: typeColor(n.type), shape: typeShape(n.type), size: 16, owner: NO_OWNER }, position: pos });
     applyOwner(node);
     applyFilter(node);
     touch(n.id);
@@ -225,6 +280,8 @@
     node.addClass('focus');
     state.focus = id;
     if (state.trail[state.trail.length - 1] !== id) state.trail.push(id);
+    // the trail names an asset after it has left the window
+    state.trailLabels.set(id, node.data('label') || id);
     if (state.trail.length > 30) state.trail.shift();
     renderTrail();
     renderFocus();
@@ -238,6 +295,40 @@
     if (!opts.keepLayout) arrange();
     select(id);
     saveHash();
+  }
+
+  // ---- the page: colour scheme, panels, 2D or 3D ----
+
+  const darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
+  function resolvedTheme() {
+    if (state.theme === 'dark' || state.theme === 'light') return state.theme;
+    return darkQuery && darkQuery.matches ? 'dark' : 'light';
+  }
+
+  function applyTheme() {
+    const t = resolvedTheme();
+    document.documentElement.dataset.theme = t;
+    cy.style(styles(THEMES[t]));
+    if (fg) fg.backgroundColor(THEMES[t].bg).linkColor((l) => (l.signal ? '#8e44ad' : THEMES[t].link3d));
+    $('theme').value = state.theme;
+  }
+
+  function applyPanels() {
+    $('panel').hidden = !state.panel;
+    $('details').hidden = !state.details;
+    $('togglePanel').setAttribute('aria-pressed', String(state.panel));
+    $('toggleDetails').setAttribute('aria-pressed', String(state.details));
+    cy.resize();
+    fit3D();
+  }
+
+  function setDims(d) {
+    state.dims = d;
+    $('dims2').setAttribute('aria-pressed', String(d === 2));
+    $('dims3').setAttribute('aria-pressed', String(d === 3));
+    $('layout').disabled = d === 3;
+    $('arrange').disabled = d === 3;
   }
 
   // ---- export ----
@@ -308,18 +399,25 @@
     const box = $('graph3d');
     if (!fg) {
       fg = window.ForceGraph3D()(box)
-        .backgroundColor('#fafafa')
+        .backgroundColor(THEMES[resolvedTheme()].bg)
         // the library may show a tooltip as markup: a label is given escaped
         .nodeLabel((n) => escapeHTML(n.label + ' (' + n.type + ')'))
         .nodeColor((n) => n.color)
-        .nodeVal((n) => (n.id === state.focus ? 6 : 1))
+        .nodeOpacity(0.95)
+        .nodeRelSize(3.2)
+        .linkOpacity(0.35)
+        .linkWidth((l) => (l.signal ? 1.2 : 0.4))
+        .linkDirectionalParticles((l) => (l.signal ? 2 : 0))
+        .linkDirectionalParticleWidth(1.6)
+        .linkDirectionalParticleColor(() => '#a855f7')
+        .nodeVal((n) => (n.id === state.focus ? 14 : Math.max(1, (n.size - 14) / 4)))
         .linkLabel((l) => escapeHTML(l.label))
-        .linkColor((l) => (l.signal ? '#8e44ad' : '#9a9a9a'))
+        .linkColor((l) => (l.signal ? '#8e44ad' : THEMES[resolvedTheme()].link3d))
         .linkDirectionalArrowLength(3)
         .linkDirectionalArrowRelPos(1)
         .onNodeClick((n) => select(n.id))
         .onNodeRightClick((n) => expand(n.id).catch(showError));
-      window.addEventListener('resize', () => { if (state.layout === '3d') fg.width(box.clientWidth).height(box.clientHeight); });
+      window.addEventListener('resize', fit3D);
     }
     fg.width(box.clientWidth).height(box.clientHeight).resumeAnimation();
     sync3D();
@@ -328,7 +426,7 @@
   // sync3D gives the 3D view what the 2D drawing shows, keeping the
   // positions of the assets it already placed.
   function sync3D() {
-    if (!fg || state.layout !== '3d') return;
+    if (!fg || state.dims !== 3) return;
     const nodes = [];
     const keep = new Set();
     cy.nodes().not('.hidden').forEach((n) => {
@@ -342,6 +440,7 @@
       o.label = n.data('label');
       o.type = n.data('type');
       o.color = n.hasClass('byparty') ? n.data('partyColor') : n.data('color');
+      o.size = n.data('size') || 16;
       nodes.push(o);
     });
     for (const id of [...fgNodes.keys()]) if (!keep.has(id)) fgNodes.delete(id);
@@ -353,13 +452,17 @@
   }
 
   function schedule3D() {
-    if (state.layout !== '3d') return;
+    if (state.dims !== 3) return;
     clearTimeout(fgTimer);
     fgTimer = setTimeout(sync3D, 200);
   }
 
+  function fit3D() {
+    if (fg && state.dims === 3) fg.width($('graph3d').clientWidth).height($('graph3d').clientHeight);
+  }
+
   function arrange() {
-    if (state.layout === '3d') {
+    if (state.dims === 3) {
       show3D(true).catch(showError);
       return;
     }
@@ -381,10 +484,13 @@
           return 100 - (isFinite(d) ? Math.min(d, 99) : 99);
         } };
     } else {
-      options = { name: 'cose', animate: false, randomize: false, nodeRepulsion: () => 6000,
-        idealEdgeLength: () => 60, numIter: 800 };
+      options = { name: 'cose', randomize: false, nodeRepulsion: () => 9000, idealEdgeLength: () => 70,
+        edgeElasticity: () => 80, gravity: 0.35, numIter: 1000, nodeOverlap: 8 };
     }
-    const layout = cy.layout(Object.assign({ fit: true, padding: 30 }, options));
+    // a window of moderate size settles in motion; a large one at once
+    const animate = cy.nodes().length <= 700 && options.name !== 'preset';
+    const layout = cy.layout(Object.assign({ fit: true, padding: 40, animate: animate ? (options.name === 'cose' ? 'end' : true) : false,
+      animationDuration: 550, animationEasing: 'ease-out-cubic' }, options));
     // a few assets are not blown up to fill the window
     layout.one('layoutstop', () => {
       if (cy.zoom() > 1.2) {
@@ -719,8 +825,7 @@
     const ol = $('trail');
     ol.replaceChildren();
     state.trail.forEach((id) => {
-      const n = cy.getElementById(id);
-      const b = el('button', n.nonempty() ? n.data('label') : id, 'link');
+      const b = el('button', state.trailLabels.get(id) || id, 'link');
       b.addEventListener('click', () => focus(id).catch(showError));
       const li = el('li');
       li.append(b);
@@ -976,6 +1081,10 @@
     const p = new URLSearchParams();
     if (state.focus) p.set('focus', state.focus);
     p.set('layout', state.layout);
+    if (state.dims === 3) p.set('dims', '3');
+    if (state.theme !== 'auto') p.set('theme', state.theme);
+    if (!state.panel) p.set('panel', 'off');
+    if (!state.details) p.set('details', 'off');
     p.set('limit', String(state.limit));
     if (state.hiddenTypes.size) p.set('hide', [...state.hiddenTypes].join(','));
     if (state.hiddenLabels.size) p.set('hideRel', [...state.hiddenLabels].join(','));
@@ -989,7 +1098,19 @@
   function loadHash() {
     const p = new URLSearchParams(location.hash.slice(1));
     const split = (s) => (s ? s.split(',').filter(Boolean) : []);
-    state.layout = ['force', 'hierarchy', 'radial', 'layers', '3d'].includes(p.get('layout')) ? p.get('layout') : 'force';
+    // a 3D layout in an older address is the 3D switch now
+    setDims(p.get('dims') === '3' || p.get('layout') === '3d' ? 3 : 2);
+    state.layout = ['force', 'hierarchy', 'radial', 'layers'].includes(p.get('layout')) ? p.get('layout') : 'force';
+    let saved = '';
+    try {
+      saved = localStorage.getItem('amass-explorer-theme') || '';
+    } catch (err) {
+      saved = '';
+    }
+    state.theme = ['auto', 'light', 'dark'].includes(p.get('theme')) ? p.get('theme') :
+      (['light', 'dark'].includes(saved) ? saved : 'auto');
+    state.panel = p.get('panel') !== 'off';
+    state.details = p.get('details') !== 'off';
     const limit = parseInt(p.get('limit'), 10);
     if (limit >= 100 && limit <= 10000) state.limit = limit;
     split(p.get('hide')).forEach((t) => state.hiddenTypes.add(t));
@@ -1010,8 +1131,37 @@
 
   cy.on('tap', 'node', (ev) => select(ev.target.id()));
   cy.on('add remove', schedule3D);
+  let sizeTimer = 0;
+  cy.on('add remove', 'edge', () => {
+    clearTimeout(sizeTimer);
+    sizeTimer = setTimeout(() => sizeNodes(), 60);
+  });
+  // hovering an asset lights it and what it joins, and fades the rest
+  cy.on('mouseover', 'node', (ev) => {
+    if (cy.nodes().length < 2) return;
+    cy.elements().addClass('faded');
+    ev.target.closedNeighborhood().removeClass('faded').addClass('lit');
+  });
+  cy.on('mouseout', 'node', () => cy.elements().removeClass('faded lit'));
   cy.on('dbltap', 'node', (ev) => expand(ev.target.id()).catch(showError));
   $('layout').addEventListener('change', () => { state.layout = $('layout').value; arrange(); saveHash(); });
+  $('dims2').addEventListener('click', () => { setDims(2); arrange(); saveHash(); });
+  $('dims3').addEventListener('click', () => { setDims(3); arrange(); saveHash(); });
+  $('theme').addEventListener('change', () => {
+    state.theme = $('theme').value;
+    try {
+      localStorage.setItem('amass-explorer-theme', state.theme);
+    } catch (err) {
+      // a browser that keeps nothing still shows the chosen scheme
+    }
+    applyTheme();
+    saveHash();
+  });
+  if (darkQuery && darkQuery.addEventListener) {
+    darkQuery.addEventListener('change', () => { if (state.theme === 'auto') applyTheme(); });
+  }
+  $('togglePanel').addEventListener('click', () => { state.panel = !state.panel; applyPanels(); saveHash(); });
+  $('toggleDetails').addEventListener('click', () => { state.details = !state.details; applyPanels(); saveHash(); });
   $('arrange').addEventListener('click', arrange);
   $('ovCorrelation').addEventListener('change', () => {
     if ($('ovCorrelation').checked) {
@@ -1061,6 +1211,8 @@
 
   async function start() {
     const wanted = loadHash();
+    applyTheme();
+    applyPanels();
     try {
       state.summary = await api('summary');
       renderSummary();

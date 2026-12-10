@@ -9,25 +9,36 @@
 </head>
 <body>
 <header>
-  <strong>Amass explorer</strong>
+  <button id="togglePanel" class="icon" type="button" title="Show or hide the panel" aria-pressed="true">☰</button>
+  <strong class="brand">Amass explorer</strong>
   <div class="search">
     <input id="search" type="search" placeholder="Search any asset: a name, domain, address, phone number, person…" autocomplete="off">
     <ul id="results" hidden></ul>
   </div>
+  <div class="segmented" role="group" aria-label="Dimensions">
+    <button id="dims2" type="button" aria-pressed="true">2D</button>
+    <button id="dims3" type="button" aria-pressed="false">3D</button>
+  </div>
+  <select id="theme" title="Colour scheme">
+    <option value="auto">Auto</option>
+    <option value="light">Light</option>
+    <option value="dark">Dark</option>
+  </select>
   <span id="shown"></span>
+  <button id="toggleDetails" class="icon" type="button" title="Show or hide the details" aria-pressed="true">ⓘ</button>
 </header>
 <main>
   <aside id="panel">
-    <section>
-      <h2>Focus</h2>
+    <details class="sect" open>
+      <summary>Focus</summary>
       <div id="focus"></div>
       <h3>Trail</h3>
       <ol id="trail"></ol>
       <h3>Pinned</h3>
       <ul id="pins"></ul>
-    </section>
-    <section>
-      <h2>Fill the window</h2>
+    </details>
+    <details class="sect" open>
+      <summary>Fill the window</summary>
       <button id="footprint" type="button">What the focus controls</button>
       <button id="infrastructure" type="button">Where its names are hosted</button>
       <div id="fillNote" class="muted"></div>
@@ -35,28 +46,27 @@
         <label class="row"><input id="partyColor" type="checkbox" checked> Colour by hosting party</label>
         <ul id="parties" class="legend"></ul>
       </div>
-    </section>
-    <section>
-      <h2>Overlays</h2>
+    </details>
+    <details class="sect" open>
+      <summary>Overlays</summary>
       <label class="row"><input id="ovCorrelation" type="checkbox"> Correlation: the focus's organization's domains by ring, with their signals</label>
       <ul id="rings" class="legend"></ul>
       <div id="corrNote" class="muted"></div>
-    </section>
-    <section>
-      <h2>Layout</h2>
+    </details>
+    <details class="sect" open>
+      <summary>Layout</summary>
       <select id="layout">
         <option value="force">Force-directed</option>
         <option value="hierarchy">Hierarchy</option>
         <option value="radial">Radial around the focus</option>
-        <option value="layers">Layers: names, addresses, networks, systems, parties</option>
-        <option value="3d">3D</option>
+        <option value="layers">Layers (hosting)</option>
       </select>
       <button id="arrange" type="button">Arrange again</button>
       <label class="row">Drawing limit <input id="limit" type="number" min="100" max="10000" step="100" value="1500"></label>
       <label class="row"><input id="ownerColor" type="checkbox" checked> Outline by owner</label>
-    </section>
-    <section>
-      <h2>Export what is shown</h2>
+    </details>
+    <details class="sect">
+      <summary>Export what is shown</summary>
       <div class="row">
         <select id="exportFormat">
           <option value="graphml">GraphML (yEd, Cytoscape, Gephi, NetworkX)</option>
@@ -67,21 +77,21 @@
         </select>
         <button id="export" type="button">Export</button>
       </div>
-    </section>
-    <section>
-      <h2>Owners</h2>
+    </details>
+    <details class="sect" open>
+      <summary>Owners</summary>
       <ul id="owners" class="legend"></ul>
-    </section>
-    <section>
-      <h2>Asset types <small id="assetTotal"></small></h2>
+    </details>
+    <details class="sect" open>
+      <summary>Asset types <small id="assetTotal"></small></summary>
       <div class="bulk"><button type="button" data-all="types">All</button><button type="button" data-none="types">None</button></div>
       <ul id="types" class="legend"></ul>
-    </section>
-    <section>
-      <h2>Relations <small id="relationTotal"></small></h2>
+    </details>
+    <details class="sect">
+      <summary>Relations <small id="relationTotal"></small></summary>
       <div class="bulk"><button type="button" data-all="labels">All</button><button type="button" data-none="labels">None</button></div>
       <ul id="labels" class="legend"></ul>
-    </section>
+    </details>
   </aside>
   <div id="graph"></div>
   <div id="graph3d" hidden></div>
