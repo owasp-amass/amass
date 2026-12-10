@@ -1696,9 +1696,11 @@
           "asserted_by": "authority",
           "asserted_reason": "The ad system's own sellers.json names the business behind the account.",
           "stale_after_days": 60,
+          "observation": "own-ads-txt-file",
           "guards": [
             "Accounts the ad system lists as INTERMEDIARY or keeps confidential are skipped.",
             "The ad system's own domain is skipped.",
+            "It counts once with the owner domain the same ads.txt names (ads-owner-domain): a sales house that runs a site's ads is usually both its OWNERDOMAIN and the seller behind its accounts, so the two are one finding.",
             "Never expands scope on its own."
           ],
           "counter_indications": [
@@ -1722,12 +1724,15 @@
           "asserted_by": "subject",
           "asserted_reason": "The organization's own ads.txt names the domain.",
           "stale_after_days": 60,
+          "observation": "own-ads-txt-file",
           "guards": [
             "Only the organization's own domains' files are read.",
+            "It counts once with the seller domains the ad systems give for the same file's accounts (ads-seller-domain): a sales house that runs a site's ads is usually both.",
             "Never expands scope on its own."
           ],
           "counter_indications": [
             "A parent company's domain names the owner of a brand that is run as a separate organization.",
+            "A sales house or media-rights company that runs a site's ads (a college athletics site's, say) can name itself as OWNERDOMAIN.",
             "An ads.txt template copied from another site can keep its OWNERDOMAIN."
           ]
         }

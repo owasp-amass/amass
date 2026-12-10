@@ -9,6 +9,8 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -205,5 +207,64 @@ func findStart(ctx context.Context, runner ai.ToolRunner, subject string) (graph
 		a, err := e.Asset(ctx, hits[0].ID)
 		return a, nil, err
 	}
+	// a name written as the subject is wins over text that only holds it:
+	// "Utica University" is the organization, not an account or a file
+	// that names it
+	rankHits(hits, subject)
+	if exact := exactHits(hits, subject); len(exact) == 1 {
+		a, err := e.Asset(ctx, exact[0].ID)
+		return a, nil, err
+	}
 	return graph.Asset{}, hits[:min(len(hits), maxExploreCandidates)], nil
+}
+
+// startTypes rank the kinds of asset a subject most likely means, first
+// first; any other type comes after them.
+var startTypes = []string{"Organization", "FQDN", "Person", "Phone", "StreetAddress", "Netblock", "IPAddress",
+	"AutonomousSystem"}
+
+// exactHits are the hits whose name is the subject, ignoring case, of the
+// types a subject most likely means when there are any, else of any type.
+func exactHits(hits []explore.SearchHit, subject string) []explore.SearchHit {
+	var preferred, all []explore.SearchHit
+	for _, h := range hits {
+		if !strings.EqualFold(strings.TrimSpace(h.Label), strings.TrimSpace(subject)) {
+			continue
+		}
+		all = append(all, h)
+		if slices.Contains(startTypes[:2], h.Type) {
+			preferred = append(preferred, h)
+		}
+	}
+	if len(preferred) > 0 {
+		return preferred
+	}
+	return all
+}
+
+// rankHits orders the candidates: a name that is the subject first, then by
+// how likely the type is meant, then by name.
+func rankHits(hits []explore.SearchHit, subject string) {
+	rank := func(h explore.SearchHit) (int, int) {
+		exact := 1
+		if strings.EqualFold(strings.TrimSpace(h.Label), strings.TrimSpace(subject)) {
+			exact = 0
+		}
+		t := slices.Index(startTypes, h.Type)
+		if t < 0 {
+			t = len(startTypes)
+		}
+		return exact, t
+	}
+	sort.SliceStable(hits, func(i, j int) bool {
+		ei, ti := rank(hits[i])
+		ej, tj := rank(hits[j])
+		if ei != ej {
+			return ei < ej
+		}
+		if ti != tj {
+			return ti < tj
+		}
+		return hits[i].Label < hits[j].Label
+	})
 }

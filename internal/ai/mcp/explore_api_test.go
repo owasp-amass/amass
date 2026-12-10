@@ -146,7 +146,10 @@ func TestExploreStart(t *testing.T) {
 	if n, c, err := findStart(ctx, runner, "www.acme"); err != nil || n.ID != "d" || len(c) != 0 {
 		t.Errorf("by text = %+v %+v %v", n, c, err)
 	}
-	if _, c, err := findStart(ctx, runner, "acme.example"); err != nil || len(c) != 2 {
+	if n, c, err := findStart(ctx, runner, "acme.example"); err != nil || n.ID != "b" || len(c) != 0 {
+		t.Errorf("a name that is the subject = %+v %+v %v; want the domain named so", n, c, err)
+	}
+	if _, c, err := findStart(ctx, runner, "acme.exa"); err != nil || len(c) != 2 || c[0].Type != "FQDN" {
 		t.Errorf("several = %+v %v", c, err)
 	}
 	if _, _, err := findStart(ctx, runner, "nothing-here"); err == nil {

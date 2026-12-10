@@ -586,12 +586,15 @@ The same evidence is also ownership evidence: see [Web page names the organizati
 
 **Asserted by:** `authority`. The ad system's own sellers.json names the business behind the account.
 
+**Observation:** `own-ads-txt-file`, the record [Owner domain named in the organization's ads.txt](#ads-owner-domain) also reads. Of these, the strongest one found for a candidate counts.
+
 **Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 
 **Guards:**
 
 - Accounts the ad system lists as INTERMEDIARY or keeps confidential are skipped.
 - The ad system's own domain is skipped.
+- It counts once with the owner domain the same ads.txt names (ads-owner-domain): a sales house that runs a site's ads is usually both its OWNERDOMAIN and the seller behind its accounts, so the two are one finding.
 - Never expands scope on its own.
 
 **Can still mislead when:**
@@ -610,16 +613,20 @@ The same evidence is also ownership evidence: see [Web page names the organizati
 
 **Asserted by:** `subject`. The organization's own ads.txt names the domain.
 
+**Observation:** `own-ads-txt-file`, the record [Domain an ad system gives for the organization's seller account](#ads-seller-domain) also reads. Of these, the strongest one found for a candidate counts.
+
 **Goes stale:** when a record it rests on was not seen again within 60 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 
 **Guards:**
 
 - Only the organization's own domains' files are read.
+- It counts once with the seller domains the ad systems give for the same file's accounts (ads-seller-domain): a sales house that runs a site's ads is usually both.
 - Never expands scope on its own.
 
 **Can still mislead when:**
 
 - A parent company's domain names the owner of a brand that is run as a separate organization.
+- A sales house or media-rights company that runs a site's ads (a college athletics site's, say) can name itself as OWNERDOMAIN.
 - An ads.txt template copied from another site can keep its OWNERDOMAIN.
 
 <a id="ads-owned-by"></a>

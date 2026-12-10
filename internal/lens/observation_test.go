@@ -53,6 +53,7 @@ func TestCatalogObservations(t *testing.T) {
 			"web-page":             {SigSharedAnalyticsID, SigSharedFavicon, SigSharedPageContent},
 			"app-association-file": {SigSharedApp, SigSharedAppPublisher, SigSharedVendorApp},
 			"ads-txt-file":         {SigAdsOwnedBy, SigSharedAdsSeller},
+			"own-ads-txt-file":     {SigAdsOwnerDomain, SigAdsSellerDomain},
 			"own-site-link":        {SigHomepageLinkNamed, SigSiteLinkNamed, SigHomepageLink},
 		}},
 	} {

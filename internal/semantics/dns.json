@@ -25,6 +25,12 @@
       "pattern": "^ns-cloud-[a-d][0-9]+\\.googledomains\\.com$",
       "source": "https://docs.cloud.google.com/dns/docs/update-name-servers",
       "assignment": "shared"
+    },
+    {
+      "provider": "Rackspace Cloud DNS",
+      "pattern": "^(ns2?\\.rackspace\\.com|dns[12]\\.stabletransit\\.com)$",
+      "source": "https://docs.rackspace.com/docs/migrate-your-dns-records",
+      "assignment": "shared"
     }
   ],
   "record_type_names": {
