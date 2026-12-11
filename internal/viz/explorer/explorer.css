@@ -122,6 +122,11 @@ a, .link { color: var(--link); cursor: pointer; text-decoration: none; backgroun
 #inside .k { color: var(--muted); font-size: 12px; }
 #inside .buttons { display: flex; gap: .3rem; flex-wrap: wrap; }
 #inside button.primary, button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+#minimap { position: absolute; left: 14px; bottom: 14px; width: 200px; height: 140px; z-index: 3; cursor: crosshair;
+  background: var(--glass); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid var(--border);
+  border-radius: 10px; box-shadow: var(--shadow); }
+pre.proposal { white-space: pre-wrap; word-break: break-word; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: var(--owner-box); border: 1px solid var(--border); border-radius: 8px; padding: .5rem .6rem; max-height: 50vh; overflow: auto; }
 #help { position: absolute; right: 14px; top: 14px; z-index: 5; width: 22rem; background: var(--glass); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: var(--shadow); }
 #help ul { margin: .4rem 0 .5rem; padding-left: 1rem; list-style: disc; }
 #help li { margin: .2rem 0; }

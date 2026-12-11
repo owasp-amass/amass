@@ -53,6 +53,7 @@
       <p class="help">An asset's outline is the colour of its owner. Click an owner to make it the focus.</p>
       <ul id="owners" class="legend"></ul>
       <label class="row"><input id="ownerColor" type="checkbox" checked> Outline by owner</label>
+      <label class="row"><input id="scopeDim" type="checkbox"> Dim what the focus's organization does not own</label>
     </details>
     <details class="sect" open>
       <summary>Signals</summary>
@@ -65,6 +66,27 @@
       <label class="row"><input id="sigWitness" type="checkbox" checked> Draw the relations the signals rest on</label>
       <ul id="rings" class="legend"></ul>
       <div id="corrNote" class="muted"></div>
+    </details>
+    <details class="sect">
+      <summary>Review</summary>
+      <p class="help">Proposals awaiting a decision, as amber dashed lines joining the assets each is about.
+        <b>Click one</b> to read it in full, as you are shown it to decide.</p>
+      <label class="row"><input id="ovProposals" type="checkbox"> Proposals awaiting a decision</label>
+      <div id="proposalNote" class="muted"></div>
+    </details>
+    <details class="sect">
+      <summary>Time</summary>
+      <p class="help">From when each asset was first stored and last seen: what is new gets a cyan ring, and what
+        was not seen lately fades.</p>
+      <label class="row">New since
+        <select id="newSince"><option value="">—</option><option value="1">a day ago</option>
+          <option value="7">a week ago</option><option value="30">30 days ago</option><option value="date">a date…</option></select>
+        <input id="newDate" type="date" hidden></label>
+      <label class="row">Fade if not seen since
+        <select id="staleSince"><option value="">—</option><option value="7">a week ago</option>
+          <option value="30">30 days ago</option><option value="90">90 days ago</option><option value="date">a date…</option></select>
+        <input id="staleDate" type="date" hidden></label>
+      <div id="timeNote" class="muted"></div>
     </details>
     <details class="sect">
       <summary>Replace the drawing with</summary>
@@ -91,6 +113,7 @@
         <option value="hierarchy">Hierarchy</option>
         <option value="radial">Radial around the focus</option>
         <option value="layers">Layers (hosting)</option>
+        <option value="owners">Grouped by owner</option>
       </select>
       <button id="arrange" type="button">Arrange again</button>
       <label class="row">Drawing limit <input id="limit" type="number" min="100" max="5000" step="100" value="800"></label>
@@ -116,6 +139,7 @@
     <div id="busy" hidden></div>
     <div id="inside" hidden></div>
     <div id="tip" hidden></div>
+    <canvas id="minimap" title="The whole drawing: click or drag to move the view (m hides it)"></canvas>
     <div id="nav" role="toolbar" aria-label="Move the view">
       <div class="pad">
         <button type="button" data-pan="up" class="up" title="Pan up (↑)">▲</button>
@@ -128,6 +152,7 @@
         <button type="button" data-nav="in" title="Zoom in (+)">+</button>
         <button type="button" data-nav="out" title="Zoom out (−)">−</button>
         <button type="button" data-nav="fit" title="Fit the drawing (0)">⤢</button>
+        <button type="button" data-nav="map" title="Show or hide the overview map (m)">▦</button>
         <button type="button" data-nav="help" title="How to explore (?)">?</button>
       </div>
     </div>
@@ -140,6 +165,7 @@
         <li>A <b>dashed bubble</b> such as “212 URL” stands for neighbours not drawn yet: double-click it to bring in the next ones, or click it and <b>Look inside</b> to see them one by one, choose which to bring out, and leave (Esc).</li>
         <li><b>+</b> beside a type in the panel brings in that type around the selected asset.</li>
         <li><b>Drag</b> the background, or use the arrows or the arrow keys, to pan; scroll, pinch or + and − to zoom.</li>
+        <li>The <b>overview map</b> (bottom left) shows the whole drawing and the part in view: click or drag on it to move there.</li>
         <li>The drawing holds at most the drawing limit: the assets looked at longest ago leave first. Pinned assets stay.</li>
       </ul>
       <button type="button" id="helpClose">Got it</button>

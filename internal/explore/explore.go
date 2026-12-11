@@ -55,6 +55,10 @@ type Node struct {
 	ID    string `json:"id"`
 	Type  string `json:"type"`
 	Label string `json:"label"`
+	// CreatedAt and LastSeen are when the asset was first stored and last
+	// seen, for the explorer's time view.
+	CreatedAt time.Time `json:"created_at,omitzero"`
+	LastSeen  time.Time `json:"last_seen,omitzero"`
 }
 
 // Edge is a relationship as the explorer draws it.
@@ -69,7 +73,7 @@ type Edge struct {
 
 // NodeOf is an asset as the explorer draws it.
 func NodeOf(a graph.Asset) Node {
-	return Node{ID: a.ID, Type: a.Type, Label: graph.AssetLabel(a)}
+	return Node{ID: a.ID, Type: a.Type, Label: graph.AssetLabel(a), CreatedAt: a.CreatedAt, LastSeen: a.LastSeen}
 }
 
 func edgeOf(r graph.Relation) Edge {

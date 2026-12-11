@@ -68,6 +68,8 @@ func searchFieldsOf(catalog graph.SchemaCatalog) []graph.AssetSearchSchema {
 //	signals    ?id=&family=   one family of signals for an asset's organization:
 //	           ownership, domains or networks (signalOverlay)
 //	signal_catalog   every signal, with what it finds and why it counts
+//	proposals  the proposals awaiting a decision, with the assets each is about
+//	proposal   ?id=   one proposal in full, as the user is shown it to decide
 //	export     POST   what the explorer shows, written as a file (serveExport)
 func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLink, request string) {
 	if request == "export" {
@@ -153,6 +155,10 @@ func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLin
 		}
 	case "signal_catalog":
 		out = signalCatalog()
+	case "proposals":
+		out, err = v.proposalsOverlay(ctx)
+	case "proposal":
+		out, err = v.proposalOverlayDetail(ctx, q.Get("id"))
 	case "infrastructure":
 		fctx, fcancel := context.WithTimeout(lens.WithUnvetted(lens.WithAdmitted(r.Context(),
 			v.Journal.AdmittedDomains()), v.Journal.UnvettedDomains()), footprintTimeout)

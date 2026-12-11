@@ -60,6 +60,12 @@
     // findings are the signal findings drawn, by asset; signalEdges each
     // signal line's finding and signal; signalViews each family's answer
     findings: new Map(), signalEdges: new Map(), signalViews: {}, catalog: null, witness: true,
+    // proposalEdges are the proposal lines drawn; proposalsView the answer
+    proposalEdges: new Map(), proposalsView: null,
+    // time marks what is new since newSince and fades what was not seen
+    // since staleSince (days back, or a date); scopeDim dims what the
+    // focus's organization does not own; minimap shows the overview map
+    newSince: '', staleSince: '', scopeDim: false, minimap: true,
     // target is the asset the panel's + buttons bring neighbours in around;
     // targetCounts its neighbours by type
     target: '', targetCounts: null, fast: false,
@@ -209,6 +215,16 @@
       { selector: 'node.insideparent', style: { 'font-size': 13, 'font-weight': 700, 'min-zoomed-font-size': 0 } },
       { selector: 'edge.groupedge', style: { 'line-style': 'dashed', 'line-dash-pattern': [3, 4],
         'target-arrow-shape': 'none', 'line-opacity': 0.45, 'label': '' } },
+      // the time view: what is new is ringed, what was not seen lately fades
+      { selector: 'node.newer', style: { 'outline-color': '#06b6d4', 'outline-width': 3, 'outline-offset': 3,
+        'outline-opacity': 1 } },
+      { selector: 'node.stale', style: { 'opacity': 0.3 } },
+      // what the focus's organization does not own, dimmed
+      { selector: 'node.outscope', style: { 'opacity': 0.22, 'text-opacity': 0.5 } },
+      // a proposal awaiting a decision
+      { selector: 'edge.proposal', style: { 'line-color': '#f59e0b', 'target-arrow-color': '#f59e0b', 'width': 2.6,
+        'line-style': 'dashed', 'line-dash-pattern': [4, 3], 'color': '#b45309', 'target-arrow-shape': 'none',
+        'line-opacity': 0.95, 'loop-direction': '-45deg', 'loop-sweep': '-60deg', 'control-point-step-size': 50 } },
       // a large window draws its relations as plain lines
       { selector: 'edge.fast', style: { 'curve-style': 'haystack', 'haystack-radius': 0, 'target-arrow-shape': 'none',
         'label': '', 'transition-duration': 0 } },
@@ -284,9 +300,11 @@
       pos = { x: p.x + r * Math.cos(a), y: p.y + r * Math.sin(a) };
     }
     node = cy.add({ group: 'nodes', data: { id: n.id, type: n.type, label: n.label, display: display(n),
-      color: typeColor(n.type), shape: typeShape(n.type), size: 16, owner: NO_OWNER }, position: pos });
+      color: typeColor(n.type), shape: typeShape(n.type), size: 16, owner: NO_OWNER,
+      created: n.created_at || '', seen: n.last_seen || '' }, position: pos });
     applyOwner(node);
     applyFilter(node);
+    applyTimeTo(node);
     touch(n.id);
     return node;
   }
@@ -555,6 +573,7 @@
     node.addClass('focus');
     state.focus = id;
     state.target = id;
+    setTimeout(applyScope, 0);
     if (state.trail[state.trail.length - 1] !== id) state.trail.push(id);
     // the trail names an asset after it has left the window
     state.trailLabels.set(id, node.data('label') || id);
@@ -745,6 +764,7 @@
   }
 
   function arrange() {
+    scheduleMap();
     if (state.dims === 3) {
       show3D(true).catch(showError);
       return;
@@ -756,6 +776,8 @@
       options = { name: 'breadthfirst', roots: n.nonempty() ? n : undefined, directed: false, spacingFactor: 1.2 };
     } else if (state.layout === 'layers') {
       options = layersLayout();
+    } else if (state.layout === 'owners') {
+      options = ownersLayout();
     } else if (state.layout === 'radial') {
       const dj = n.nonempty() ? cy.elements().dijkstra({ root: n, directed: false }) : null;
       options = { name: 'concentric', minNodeSpacing: 12, levelWidth: () => 1,
@@ -918,6 +940,269 @@
     return { name: 'preset', positions: (n) => positions[n.id()] };
   }
 
+  // ownersLayout gathers each owner's assets around it, an island per owner,
+  // the largest first; assets with no owner known gather on their own.
+  function ownersLayout() {
+    const islands = new Map();
+    const keyOf = (n) => {
+      if (n.hasClass('group')) {
+        const w = ownerOf(n.data('of'));
+        return w && w.id ? w.id : 'none';
+      }
+      const w = ownerOf(n.id());
+      if (w && w.id) return w.id;
+      return w && w.standIn ? 'standin' : 'none';
+    };
+    cy.nodes().forEach((n) => {
+      const k = keyOf(n);
+      if (!islands.has(k)) islands.set(k, []);
+      islands.get(k).push(n);
+    });
+    const golden = Math.PI * (3 - Math.sqrt(5));
+    const step = 46;
+    const list = [...islands.entries()].sort((a, b) => b[1].length - a[1].length);
+    const radius = (count) => step * Math.sqrt(count) + step;
+    const total = list.reduce((sum, [, ns]) => sum + Math.pow(2 * radius(ns.length), 2), 0);
+    const width = Math.max(600, Math.sqrt(total) * 1.25);
+    const positions = {};
+    let x = 0;
+    let y = 0;
+    let rowHeight = 0;
+    list.forEach(([key, nodes]) => {
+      const r = radius(nodes.length);
+      if (x > 0 && x + 2 * r > width) {
+        x = 0;
+        y += rowHeight + step;
+        rowHeight = 0;
+      }
+      const cx = x + r;
+      const cy0 = y + r;
+      // the owner, when drawn, in the middle of its island
+      const middle = nodes.find((n) => n.id() === key);
+      let i = 0;
+      if (middle) positions[middle.id()] = { x: cx, y: cy0 };
+      nodes.filter((n) => n !== middle).sort((a, b) => String(a.data('type')).localeCompare(String(b.data('type'))))
+        .forEach((n) => {
+          const d = step * Math.sqrt(i + (middle ? 1 : 0.5));
+          positions[n.id()] = { x: cx + d * Math.cos(i * golden), y: cy0 + d * Math.sin(i * golden) };
+          i++;
+        });
+      x += 2 * r + step;
+      rowHeight = Math.max(rowHeight, 2 * r);
+    });
+    return { name: 'preset', positions: (n) => positions[n.id()] };
+  }
+
+  // ---- time and scope ----
+
+  // timeLimit turns a choice (days back, or a date) into a time, or 0.
+  function timeLimit(choice, dateInput) {
+    if (!choice) return 0;
+    if (choice === 'date') {
+      const v = $(dateInput).value;
+      return v ? new Date(v + 'T00:00:00').getTime() : 0;
+    }
+    return Date.now() - Number(choice) * 86400000;
+  }
+
+  function applyTimeTo(n) {
+    if (n.hasClass('group')) return;
+    const newT = timeLimit(state.newSince, 'newDate');
+    const staleT = timeLimit(state.staleSince, 'staleDate');
+    const created = n.data('created') ? Date.parse(n.data('created')) : NaN;
+    const seen = n.data('seen') ? Date.parse(n.data('seen')) : NaN;
+    n.toggleClass('newer', !!newT && created >= newT);
+    n.toggleClass('stale', !!staleT && seen < staleT);
+  }
+
+  // applyTime marks the whole drawing, and says how much it marked.
+  function applyTime() {
+    cy.nodes().forEach(applyTimeTo);
+    const parts = [];
+    if (state.newSince) parts.push(cy.nodes('.newer').length.toLocaleString() + ' new');
+    if (state.staleSince) parts.push(cy.nodes('.stale').length.toLocaleString() + ' not seen since');
+    const undated = cy.nodes().not('.group').filter((n) => !n.data('created')).length;
+    if (parts.length && undated) parts.push(undated.toLocaleString() + ' without dates (drawn by an overlay)');
+    $('timeNote').textContent = parts.join(' · ');
+  }
+
+  // applyScope dims what the focus's organization does not own.
+  function applyScope() {
+    cy.nodes('.outscope').removeClass('outscope');
+    if (!state.scopeDim || !state.focus) return;
+    const f = cy.getElementById(state.focus);
+    const w = ownerOf(state.focus);
+    const org = f.nonempty() && f.data('type') === 'Organization' ? state.focus : (w && w.id) || '';
+    if (!org) return;
+    cy.nodes().forEach((n) => {
+      if (n.id() === org) return;
+      const id = n.hasClass('group') ? n.data('of') : n.id();
+      const o = ownerOf(id);
+      n.toggleClass('outscope', !(o && o.id === org));
+    });
+  }
+
+  // ---- proposals ----
+
+  // overlayProposals draws the proposals awaiting a decision: an amber
+  // dashed line joining the assets each is about (a loop when it is about
+  // one).
+  async function overlayProposals() {
+    if (state.inside) await leaveGroup();
+    clearProposals();
+    const note = $('proposalNote');
+    note.textContent = 'Reading the proposals…';
+    let v;
+    try {
+      v = await api('proposals', {});
+    } catch (err) {
+      note.textContent = String(err.message || err);
+      return;
+    }
+    if (!state.overlays.has('proposals')) return;
+    state.proposalsView = v;
+    const anchor = cy.getElementById(state.focus);
+    const ids = [];
+    v.proposals.forEach((p, i) => {
+      const nodes = p.assets.map((a, k) => {
+        const fresh = cy.getElementById(a.id).empty();
+        const n = addNode(a, k === 0 ? anchor : cy.getElementById(p.assets[0].id), k === 0 ? i : k, k === 0 ?
+          v.proposals.length : p.assets.length);
+        if (fresh) {
+          n.data('overlay', 'proposals');
+          ids.push(a.id);
+        }
+        return n;
+      });
+      if (!nodes.length) return;
+      const ends = nodes.length === 1 ? [nodes[0], nodes[0]] : [nodes[0], nodes[1]];
+      const eid = 'prop:' + p.id;
+      if (cy.getElementById(eid).empty()) {
+        cy.add({ group: 'edges', classes: 'proposal', data: { id: eid, source: ends[0].id(), target: ends[1].id(),
+          label: p.kind, overlay: 'proposals' } });
+      }
+      // a proposal about more than two assets joins the rest to the first
+      nodes.slice(2).forEach((n, k) => {
+        const more = eid + ':' + (k + 2);
+        if (cy.getElementById(more).empty()) {
+          cy.add({ group: 'edges', classes: 'proposal', data: { id: more, source: nodes[0].id(), target: n.id(),
+            label: p.kind, overlay: 'proposals' } });
+        }
+        state.proposalEdges.set(more, p);
+      });
+      state.proposalEdges.set(eid, p);
+    });
+    makeRoom();
+    fetchOwners(ids);
+    const kinds = Object.entries(v.kinds || {}).map(([k, n]) => n + ' ' + k).join(', ');
+    note.textContent = v.total ? v.total.toLocaleString() + ' awaiting a decision' + (kinds ? ': ' + kinds : '') +
+      (v.truncated ? ' (the first ' + v.proposals.length + ' drawn)' : '') : 'No proposals are awaiting a decision.';
+    updateShown();
+  }
+
+  function clearProposals() {
+    cy.remove(cy.elements().filter((x) => x.data('overlay') === 'proposals' && x.id() !== state.focus &&
+      !state.pinned.has(x.id())));
+    cy.remove(cy.edges('.proposal'));
+    state.proposalEdges.clear();
+    state.proposalsView = null;
+    $('proposalNote').textContent = '';
+    updateShown();
+  }
+
+  // renderProposal shows a proposal in full, as the user is shown it to
+  // decide, with what approving and declining do.
+  async function renderProposal(edge) {
+    const p = state.proposalEdges.get(edge.id());
+    if (!p) return;
+    const box = $('details');
+    box.replaceChildren(el('h2', p.heading), el('div', p.id + (p.at_run_end ? ' · applied when the enumeration ends' : ''),
+      'muted'));
+    const about = el('div', null, 'actions');
+    p.assets.forEach((a) => about.append(endLink(a.id, a.label, a.type)));
+    box.append(el('h3', 'About'), about, el('p', 'Reading the proposal…', 'hint'));
+    let d;
+    try {
+      d = await api('proposal', { id: p.id }, true);
+    } catch (err) {
+      if (state.selectedEdge === edge.id()) box.lastChild.replaceWith(el('p', String(err.message || err), 'error'));
+      return;
+    }
+    if (state.selectedEdge !== edge.id()) return;
+    box.lastChild.remove();
+    box.append(el('pre', d.text, 'proposal'));
+    if (d.approve) box.append(el('h3', 'Approving'), el('p', d.approve));
+    if (d.decline) box.append(el('h3', 'Declining'), el('p', d.decline));
+    box.append(el('p', 'Decide through your assistant, which gives you an approval link to confirm, or with ' +
+      'amass review.', 'hint'));
+  }
+
+  // ---- overview map ----
+
+  // the map shows the whole drawing and the part in view; clicking or
+  // dragging on it moves the view there
+  let mapTimer = 0;
+  let mapBox = null;
+  function scheduleMap() {
+    if (mapTimer) return;
+    mapTimer = setTimeout(() => { mapTimer = 0; drawMap(); }, 120);
+  }
+
+  function drawMap() {
+    const canvas = $('minimap');
+    const show = state.minimap && state.dims === 2 && cy.nodes().length > 0;
+    canvas.hidden = !show;
+    if (!show) return;
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    const ratio = window.devicePixelRatio || 1;
+    if (canvas.width !== w * ratio) {
+      canvas.width = w * ratio;
+      canvas.height = h * ratio;
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const nodes = cy.nodes().not('.hidden');
+    const ext = cy.extent();
+    const bb = nodes.boundingBox();
+    const x1 = Math.min(bb.x1, ext.x1);
+    const y1 = Math.min(bb.y1, ext.y1);
+    const x2 = Math.max(bb.x2, ext.x2);
+    const y2 = Math.max(bb.y2, ext.y2);
+    const pad = 6;
+    const k = Math.min((w - 2 * pad) / Math.max(1, x2 - x1), (h - 2 * pad - 14) / Math.max(1, y2 - y1));
+    const ox = pad + ((w - 2 * pad) - (x2 - x1) * k) / 2;
+    const oy = pad + ((h - 2 * pad - 14) - (y2 - y1) * k) / 2;
+    mapBox = { x1, y1, k, ox, oy };
+    nodes.forEach((n) => {
+      const p = n.position();
+      ctx.fillStyle = n.data('color') || '#888';
+      ctx.globalAlpha = n.hasClass('outscope') || n.hasClass('stale') ? 0.35 : 1;
+      const size = n.id() === state.focus ? 4 : 2.4;
+      ctx.fillRect(ox + (p.x - x1) * k - size / 2, oy + (p.y - y1) * k - size / 2, size, size);
+    });
+    ctx.globalAlpha = 1;
+    const css = getComputedStyle(document.documentElement);
+    ctx.strokeStyle = css.getPropertyValue('--accent').trim() || '#2563eb';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(ox + (ext.x1 - x1) * k, oy + (ext.y1 - y1) * k, (ext.x2 - ext.x1) * k, (ext.y2 - ext.y1) * k);
+    ctx.fillStyle = css.getPropertyValue('--muted').trim() || '#666';
+    ctx.font = '10px system-ui, sans-serif';
+    const total = state.summary ? state.summary.total_assets : 0;
+    const drawn = cy.nodes().not('.group').length;
+    ctx.fillText(drawn.toLocaleString() + (total ? ' of ' + total.toLocaleString() : '') + ' assets drawn', pad, h - 5);
+  }
+
+  function mapPan(ev) {
+    if (!mapBox) return;
+    const r = $('minimap').getBoundingClientRect();
+    const mx = mapBox.x1 + (ev.clientX - r.left - mapBox.ox) / mapBox.k;
+    const my = mapBox.y1 + (ev.clientY - r.top - mapBox.oy) / mapBox.k;
+    const g = $('graph');
+    cy.pan({ x: g.clientWidth / 2 - mx * cy.zoom(), y: g.clientHeight / 2 - my * cy.zoom() });
+  }
+
   // ---- overlays ----
 
   // ---- signals ----
@@ -1034,6 +1319,7 @@
 
   async function refreshOverlays() {
     if (!state.focus) return;
+    if (state.overlays.has('proposals') && !state.proposalsView) await overlayProposals();
     for (const [family] of FAMILIES) {
       if (state.overlays.has(family)) await overlaySignals(state.focus, family);
     }
@@ -1210,6 +1496,7 @@
 
   function renderOwners() {
     if (state.inside) return;
+    applyScope();
     const counts = new Map();
     let none = 0;
     let standIn = 0;
@@ -1811,6 +2098,11 @@
       await renderSignal(edge);
       return;
     }
+    if (edge.hasClass('proposal')) {
+      state.selectedEdge = id;
+      await renderProposal(edge);
+      return;
+    }
     if (edge.hasClass('derived')) {
       relationHead(box, label, 'Drawn by the hosting view', from, to);
       box.append(el('p', 'The hosting view joins these from the stored relations between them (a name\'s aliases ' +
@@ -1999,6 +2291,10 @@
     if (state.partyColor) p.set('parties', 'on');
     if (state.overlays.size) p.set('ov', [...state.overlays].join(','));
     if (!state.witness) p.set('witness', 'off');
+    if (state.newSince) p.set('new', state.newSince === 'date' ? $('newDate').value : state.newSince);
+    if (state.staleSince) p.set('stale', state.staleSince === 'date' ? $('staleDate').value : state.staleSince);
+    if (state.scopeDim) p.set('scope', 'dim');
+    if (!state.minimap) p.set('map', 'off');
     history.replaceState(null, '', '#' + p.toString());
   }
 
@@ -2028,7 +2324,27 @@
     $('partyColor').checked = state.partyColor;
     // correlation is the related domains' old name
     split(p.get('ov')).map((o) => (o === 'correlation' ? 'domains' : o))
-      .filter((o) => FAMILIES.some(([f]) => f === o)).forEach((o) => state.overlays.add(o));
+      .filter((o) => o === 'proposals' || FAMILIES.some(([f]) => f === o)).forEach((o) => state.overlays.add(o));
+    $('ovProposals').checked = state.overlays.has('proposals');
+    const timeChoice = (key, select, date) => {
+      const v = p.get(key) || '';
+      if (/^\d{4}-\d{2}-\d{2}$/.test(v)) {
+        $(date).value = v;
+        $(date).hidden = false;
+        $(select).value = 'date';
+        return 'date';
+      }
+      if ([...$(select).options].some((o) => o.value === v)) {
+        $(select).value = v;
+        return v;
+      }
+      return '';
+    };
+    state.newSince = timeChoice('new', 'newSince', 'newDate');
+    state.staleSince = timeChoice('stale', 'staleSince', 'staleDate');
+    state.scopeDim = p.get('scope') === 'dim';
+    $('scopeDim').checked = state.scopeDim;
+    state.minimap = p.get('map') !== 'off';
     if (p.get('witness') === 'off') state.witness = false;
     $('sigWitness').checked = state.witness;
     FAMILIES.forEach(([f]) => { $(SIGNAL_BOX[f]).checked = state.overlays.has(f); });
@@ -2113,6 +2429,12 @@
       $('help').hidden = !$('help').hidden;
       return;
     }
+    if (action === 'map') {
+      state.minimap = !state.minimap;
+      drawMap();
+      saveHash();
+      return;
+    }
     if (state.dims === 3) {
       nav3D(action);
       return;
@@ -2189,7 +2511,7 @@
     const tag = (ev.target && ev.target.tagName) || '';
     if (['INPUT', 'SELECT', 'TEXTAREA'].includes(tag) || ev.metaKey || ev.ctrlKey || ev.altKey) return;
     const keys = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', '+': 'in', '=': 'in',
-      '-': 'out', '0': 'fit', c: 'center', '?': 'help' };
+      '-': 'out', '0': 'fit', c: 'center', '?': 'help', m: 'map' };
     if (ev.key === 'Escape') {
       if (!$('help').hidden) $('help').hidden = true;
       else if (state.inside) leaveGroup().catch(showError);
@@ -2238,6 +2560,42 @@
       }
       saveHash();
     });
+  });
+  $('ovProposals').addEventListener('change', () => {
+    if ($('ovProposals').checked) {
+      state.overlays.add('proposals');
+      overlayProposals().then(arrange).catch(showError);
+    } else {
+      state.overlays.delete('proposals');
+      clearProposals();
+    }
+    saveHash();
+  });
+  [['newSince', 'newDate'], ['staleSince', 'staleDate']].forEach(([select, date]) => {
+    const changed = () => {
+      $(date).hidden = $(select).value !== 'date';
+      state[select] = $(select).value;
+      applyTime();
+      scheduleMap();
+      saveHash();
+    };
+    $(select).addEventListener('change', changed);
+    $(date).addEventListener('change', changed);
+  });
+  $('scopeDim').addEventListener('change', () => {
+    state.scopeDim = $('scopeDim').checked;
+    applyScope();
+    scheduleMap();
+    saveHash();
+  });
+  cy.on('render viewport', scheduleMap);
+  $('minimap').addEventListener('pointerdown', (ev) => {
+    ev.preventDefault();
+    mapPan(ev);
+    const move = (e2) => mapPan(e2);
+    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
   });
   $('sigWitness').addEventListener('change', () => {
     state.witness = $('sigWitness').checked;

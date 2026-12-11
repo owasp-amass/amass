@@ -1,0 +1,75 @@
+// Copyright © by Jeff Foley 2017-2026. All rights reserved.
+// Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
+// SPDX-License-Identifier: Apache-2.0
+
+package mcp
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/owasp-amass/amass/v5/internal/ai"
+	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
+	"github.com/owasp-amass/amass/v5/internal/review"
+)
+
+// A link overlays the proposals awaiting a decision, each with the assets it
+// is about, and shows one in full as the user is shown it to decide.
+func TestExploreProposalsRequest(t *testing.T) {
+	j := &review.Journal{Path: filepath.Join(t.TempDir(), "review.jsonl")}
+	if _, err := j.SubmitDuplicates([]review.DuplicateProposal{
+		{ID: "dup-a", Survivor: "acme", SurvivorID: "a", Duplicate: "acme.example", DuplicateID: "b",
+			Score: 0.6, Decision: "propose"},
+		{ID: "dup-b", Survivor: "acme", SurvivorID: "a", Duplicate: "svc", DuplicateID: "c",
+			Score: 0.6, Decision: "propose"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	links := &VizLinks{BaseURL: "http://127.0.0.1:18090", Journal: j,
+		Runner: ai.ToolRunner{Graph: graphtest.SampleGraph(),
+			Catalog: graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}}}
+	link, err := links.New("a", ViewExplore)
+	if err != nil {
+		t.Fatal(err)
+	}
+	get := func(request string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		links.ServeHTTP(rec, httptest.NewRequest(http.MethodGet,
+			strings.TrimPrefix(link, links.BaseURL)+"/api/"+request, nil))
+		return rec
+	}
+
+	rec := get("proposals")
+	var v proposalsView
+	if err := json.Unmarshal(rec.Body.Bytes(), &v); err != nil || rec.Code != http.StatusOK {
+		t.Fatalf("proposals = %d %s %v", rec.Code, rec.Body, err)
+	}
+	if v.Total != 2 || len(v.Proposals) != 2 || v.Kinds["merge"] != 2 || len(v.Proposals[0].Assets) != 2 ||
+		v.Proposals[0].Assets[0].ID != "a" {
+		t.Errorf("proposals = %+v", v)
+	}
+
+	rec = get("proposal?id=dup-a")
+	var d proposalDetail
+	if err := json.Unmarshal(rec.Body.Bytes(), &d); err != nil || rec.Code != http.StatusOK {
+		t.Fatalf("proposal = %d %s %v", rec.Code, rec.Body, err)
+	}
+	if d.Status != review.ProposalPending || d.Text == "" || d.Approve == "" || d.Decline == "" {
+		t.Errorf("proposal = %+v", d)
+	}
+	if rec := get("proposal?id=dup-missing"); rec.Code != http.StatusBadRequest {
+		t.Errorf("a missing proposal = %d", rec.Code)
+	}
+	if rec := get("proposal"); rec.Code != http.StatusBadRequest {
+		t.Errorf("no ID = %d", rec.Code)
+	}
+
+	links.Journal = nil
+	if rec := get("proposals"); rec.Code != http.StatusBadRequest {
+		t.Errorf("no journal = %d", rec.Code)
+	}
+}

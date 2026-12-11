@@ -141,7 +141,17 @@ signal shows what the catalog says of it (what it finds, why it counts, what
 stops it from misfiring, when it can still mislead, who asserts it), how it
 counts here, the relations it rests on (each selectable, and all lit up
 together on request) and the finding's decision, score, signals and notes;
-an asset's details list the findings it is part of. The overlay follows the focus, and the address keeps it. It starts at one asset, brings in
+an asset's details list the findings it is part of. The panel's Review section draws the proposals awaiting
+a decision as amber dashed lines joining the assets each is about (a loop
+for one about a single asset); clicking one shows it in full, as the user
+is shown it to decide. Its Time section rings in cyan what was first stored
+since a day, a week, 30 days or a date, and fades what was not seen since
+then (assets carry when they were first stored and last seen). The owners
+can dim what the focus's organization does not own, and the Grouped by
+owner layout gathers each owner's assets around it, an island per owner. An
+overview map in the corner shows the whole drawing and the part in view
+(click or drag on it to move there; m or its button hides it), with how
+many of the database's assets are drawn. The overlay follows the focus, and the address keeps it. It starts at one asset, brings in
 its neighbours a page at a time (double-click an asset, or choose a
 relation in its details), and lets the assets touched longest ago leave once
 the drawing limit is reached (800 by default, at most 5,000; the focus, the
@@ -207,6 +217,8 @@ licences of everything it bundles, in `LICENSES.txt`):
 | `GET <link>/api/owners?ids=` | The owners of up to 200 assets, each with the path to it |
 | `GET <link>/api/search?q=&types=` | Up to 50 assets whose searchable fields hold the text, or the asset with that ID |
 | `GET <link>/api/signals?id=&family=` | One family of signals for the asset's organization (the organization itself, or a domain's): `ownership` (assets not yet attributed that signals tie to it, each proposed, for review or weak), `domains` (its related domains, by ring) or `networks` (its related netblocks and autonomous systems, each to add to scope or for review). Each finding has its decision, score, signals (with why a strong one counts as supporting), notes, and the stored assets and relations its signals rest on; up to 300 findings |
+| `GET <link>/api/proposals` | The proposals awaiting a decision whose assets are all still stored, each with its kind and the assets it is about, counted by kind; up to 300 |
+| `GET <link>/api/proposal?id=` | One proposal in full, as the user is shown it to decide, with what approving and declining do (read only: deciding is done through the assistant's approval links or `amass review`) |
 | `GET <link>/api/signal_catalog` | Every signal of the three families: what it finds, why it counts, its guards, when it can mislead, who asserts it, its strength and weight |
 | `GET <link>/api/correlation?id=` | The correlation of the asset's organization (the organization itself, or a domain's), as the correlation view finds it: up to 1,000 domains, each with its ring, score, the signals that found it and its stored asset when there is one |
 | `GET <link>/api/infrastructure?id=` | Where the asset's names are hosted, as the infrastructure view finds it: up to 3,000 names, aliases, addresses, networks, autonomous systems and hosting parties, each in its layer with the party hosting it, matched to the stored asset when there is one, and the links between them |
