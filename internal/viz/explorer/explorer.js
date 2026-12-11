@@ -175,6 +175,13 @@
         'background-gradient-stop-positions': '0 50 100' } }));
   }
 
+  // A relation's width is given on the screen: zoomed out, a line keeps its
+  // width in pixels rather than thinning with the drawing, so it stays easy
+  // to see and to click. ew(px) is a width for the style; edgeZoom is the
+  // zoom the widths were last worked out for (see the zoom handler).
+  let edgeZoom = 1;
+  const ew = (px) => () => px / Math.min(1, edgeZoom);
+
   function styles(t) {
     return [
       { selector: 'node', style: {
@@ -196,13 +203,14 @@
       { selector: 'node:selected', style: { 'underlay-color': t.accent, 'underlay-opacity': 0.45, 'underlay-padding': 7,
         'underlay-shape': 'ellipse', 'border-width': 3.5, 'min-zoomed-font-size': 0, 'z-index': 30 } },
       { selector: 'edge', style: {
-        'width': 1.1, 'line-color': t.edge, 'line-opacity': 0.6, 'target-arrow-color': t.edge, 'line-cap': 'round',
-        'target-arrow-shape': 'triangle', 'arrow-scale': 0.6, 'curve-style': 'bezier',
+        'width': ew(2), 'line-color': t.edge, 'line-opacity': 0.7, 'target-arrow-color': t.edge, 'line-cap': 'round',
+        'target-arrow-shape': 'triangle', 'arrow-scale': 0.55, 'curve-style': 'bezier',
         'label': 'data(label)', 'font-size': 8, 'min-zoomed-font-size': 11, 'color': t.muted,
         'text-rotation': 'autorotate', 'text-outline-color': t.bg, 'text-outline-width': 2, 'text-outline-opacity': 0.9,
-        'transition-property': 'opacity, line-color, width', 'transition-duration': 180 } },
+        // width is left out: a zoom works the widths out again for every line
+        'transition-property': 'opacity, line-color', 'transition-duration': 180 } },
       { selector: 'edge.signal', style: { 'line-style': 'dashed', 'line-dash-pattern': [6, 3], 'line-color': '#a855f7',
-        'target-arrow-color': '#a855f7', 'color': '#a855f7', 'width': 1.6, 'line-opacity': 0.85 } },
+        'target-arrow-color': '#a855f7', 'color': '#a855f7', 'width': ew(2.6), 'line-opacity': 0.85 } },
       { selector: 'node.virtual', style: { 'background-opacity': 0.55, 'border-style': 'dotted', 'border-color': t.faint,
         'border-width': 1.5 } },
       { selector: 'node.byparty', style: { 'background-fill': 'solid', 'background-color': 'data(partyColor)' } },
@@ -225,11 +233,11 @@
       // what the focus's organization does not own, dimmed
       { selector: 'node.outscope', style: { 'opacity': 0.22, 'text-opacity': 0.5 } },
       // a proposal awaiting a decision
-      { selector: 'edge.proposal', style: { 'line-color': '#f59e0b', 'target-arrow-color': '#f59e0b', 'width': 2.6,
+      { selector: 'edge.proposal', style: { 'line-color': '#f59e0b', 'target-arrow-color': '#f59e0b', 'width': ew(3.2),
         'line-style': 'dashed', 'line-dash-pattern': [4, 3], 'color': '#b45309', 'target-arrow-shape': 'none',
         'line-opacity': 0.95, 'loop-direction': '-45deg', 'loop-sweep': '-60deg', 'control-point-step-size': 50 } },
       // an attack path: red arrows through the assets it uses
-      { selector: 'edge.attack', style: { 'line-color': '#ef4444', 'target-arrow-color': '#ef4444', 'width': 3.2,
+      { selector: 'edge.attack', style: { 'line-color': '#ef4444', 'target-arrow-color': '#ef4444', 'width': ew(3.8),
         'target-arrow-shape': 'triangle', 'arrow-scale': 1, 'color': '#dc2626', 'font-weight': 700, 'font-size': 9,
         'min-zoomed-font-size': 6, 'line-opacity': 0.95, 'curve-style': 'bezier', 'z-index': 35 } },
       { selector: 'node.attacknode', style: { 'underlay-color': '#ef4444', 'underlay-opacity': 0.3, 'underlay-padding': 8,
@@ -239,12 +247,12 @@
       // a large window draws its relations as plain lines
       { selector: 'edge.fast', style: { 'curve-style': 'haystack', 'haystack-radius': 0, 'target-arrow-shape': 'none',
         'label': '', 'transition-duration': 0 } },
-      { selector: 'edge.signal.strong', style: { 'width': 2.4, 'line-dash-pattern': [8, 3] } },
+      { selector: 'edge.signal.strong', style: { 'width': ew(3.2), 'line-dash-pattern': [8, 3] } },
       { selector: 'edge.signal.negative', style: { 'line-color': '#dc2626', 'target-arrow-color': '#dc2626',
         'color': '#dc2626', 'line-style': 'dotted' } },
-      { selector: 'edge.signal.lowered', style: { 'line-opacity': 0.5, 'width': 1.2 } },
+      { selector: 'edge.signal.lowered', style: { 'line-opacity': 0.5, 'width': ew(2) } },
       // the relations a signal rests on
-      { selector: 'edge.witness', style: { 'line-color': '#a855f7', 'target-arrow-color': '#a855f7', 'width': 2,
+      { selector: 'edge.witness', style: { 'line-color': '#a855f7', 'target-arrow-color': '#a855f7', 'width': ew(2.6),
         'line-opacity': 0.75 } },
     ]).concat(Object.entries(DECISIONS).flatMap(([family, list]) => list.map(([d, , color]) => ({
       selector: 'node.dec-' + family + '-' + d, style: {
@@ -253,20 +261,20 @@
         // hovering an asset lights it and its neighbours, and fades the rest
         { selector: '.faded', style: { 'opacity': 0.12, 'text-opacity': 0 } },
         { selector: 'node.lit', style: { 'min-zoomed-font-size': 0, 'z-index': 25 } },
-        { selector: 'edge.lit', style: { 'line-opacity': 1, 'width': 2.2, 'line-color': t.accent,
+        { selector: 'edge.lit', style: { 'line-opacity': 1, 'width': ew(3), 'line-color': t.accent,
           'target-arrow-color': t.accent, 'min-zoomed-font-size': 0, 'z-index': 25 } },
-        { selector: 'edge:selected', style: { 'line-color': t.accent, 'target-arrow-color': t.accent, 'width': 3.2,
+        { selector: 'edge:selected', style: { 'line-color': t.accent, 'target-arrow-color': t.accent, 'width': ew(4.2),
           'line-opacity': 1, 'min-zoomed-font-size': 0, 'color': t.accent, 'z-index': 40 } },
         // a spotlight (a hosting party, a signal, an attack path) keeps what
         // it names bright and dims the rest until it is cleared
         { selector: '.spotdim', style: { 'opacity': 0.1, 'text-opacity': 0 } },
         { selector: '.spotnear', style: { 'opacity': 0.45 } },
         { selector: 'node.spot', style: { 'min-zoomed-font-size': 0, 'z-index': 22 } },
-        { selector: 'edge.spot', style: { 'line-opacity': 1, 'width': 2.4, 'min-zoomed-font-size': 0, 'z-index': 22 } },
+        { selector: 'edge.spot', style: { 'line-opacity': 1, 'width': ew(3), 'min-zoomed-font-size': 0, 'z-index': 22 } },
         // the relation under the pointer, so it is plain which one a click takes
-        { selector: 'edge.hover', style: { 'line-color': t.accent, 'target-arrow-color': t.accent, 'width': 3.4,
+        { selector: 'edge.hover', style: { 'line-color': t.accent, 'target-arrow-color': t.accent, 'width': ew(4.6),
           'line-opacity': 1, 'opacity': 1, 'min-zoomed-font-size': 0, 'text-opacity': 1, 'color': t.accent, 'z-index': 45 } },
-        { selector: 'edge:selected', style: { 'line-color': t.accent, 'target-arrow-color': t.accent, 'width': 3.2,
+        { selector: 'edge:selected', style: { 'line-color': t.accent, 'target-arrow-color': t.accent, 'width': ew(4.2),
           'line-opacity': 1, 'opacity': 1, 'min-zoomed-font-size': 0, 'color': t.accent, 'z-index': 40 } },
         { selector: '.hidden', style: { 'display': 'none' } },
       ]);
@@ -2818,7 +2826,7 @@
   // its line, which a thin line at a low zoom makes hard to hit. A click on
   // empty space takes the nearest relation within EDGE_REACH pixels, and
   // the relation a click would take is lit as the pointer moves.
-  const EDGE_REACH = 14;
+  const EDGE_REACH = 20;
   let hoverEdge = null;
   let hoverFrame = 0;
   let hoverAt = null;
@@ -2918,6 +2926,18 @@
     cy.elements().removeClass('faded lit');
   });
   cy.on('pan zoom drag', () => { $('tip').hidden = true; });
+  // zoomed out, the relations' widths are worked out again for the new zoom
+  // once it settles, so lines keep their width on the screen
+  let widthTimer = 0;
+  cy.on('zoom', () => {
+    clearTimeout(widthTimer);
+    widthTimer = setTimeout(() => {
+      const z = cy.zoom();
+      if (Math.min(1, z) === Math.min(1, edgeZoom)) return;
+      edgeZoom = z;
+      cy.edges().updateStyle();
+    }, 120);
+  });
   cy.on('dbltap', 'node', (ev) => {
     const oe = ev.originalEvent;
     if (oe && oe.shiftKey && !state.inside) {
