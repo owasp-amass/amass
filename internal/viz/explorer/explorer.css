@@ -122,6 +122,13 @@ a, .link { color: var(--link); cursor: pointer; text-decoration: none; backgroun
 #inside .k { color: var(--muted); font-size: 12px; }
 #inside .buttons { display: flex; gap: .3rem; flex-wrap: wrap; }
 #inside button.primary, button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.badge { display: inline-block; color: #fff; font-size: 10.5px; font-weight: 700; padding: 0 6px; border-radius: 999px;
+  line-height: 1.6; vertical-align: 1px; }
+ol.paths { list-style: decimal; padding-left: 1.3rem; margin: .3rem 0; }
+ol.paths li { margin: .25rem 0; font-size: 12px; }
+ol.paths li.on > button { font-weight: 650; }
+ol.paths button.link { color: var(--fg); display: inline; text-align: left; line-height: 1.45; }
+ol.paths button.link:hover { color: var(--link); }
 #minimap { position: absolute; left: 14px; bottom: 14px; width: 200px; height: 140px; z-index: 3; cursor: crosshair;
   background: var(--glass); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid var(--border);
   border-radius: 10px; box-shadow: var(--shadow); }

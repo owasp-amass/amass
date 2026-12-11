@@ -62,6 +62,8 @@
     findings: new Map(), signalEdges: new Map(), signalViews: {}, catalog: null, witness: true,
     // proposalEdges are the proposal lines drawn; proposalsView the answer
     proposalEdges: new Map(), proposalsView: null,
+    // attack is the attack plan of the focus; attackPath the path drawn
+    attack: null, attackPath: 0,
     // time marks what is new since newSince and fades what was not seen
     // since staleSince (days back, or a date); scopeDim dims what the
     // focus's organization does not own; minimap shows the overview map
@@ -225,6 +227,14 @@
       { selector: 'edge.proposal', style: { 'line-color': '#f59e0b', 'target-arrow-color': '#f59e0b', 'width': 2.6,
         'line-style': 'dashed', 'line-dash-pattern': [4, 3], 'color': '#b45309', 'target-arrow-shape': 'none',
         'line-opacity': 0.95, 'loop-direction': '-45deg', 'loop-sweep': '-60deg', 'control-point-step-size': 50 } },
+      // an attack path: red arrows through the assets it uses
+      { selector: 'edge.attack', style: { 'line-color': '#ef4444', 'target-arrow-color': '#ef4444', 'width': 3.2,
+        'target-arrow-shape': 'triangle', 'arrow-scale': 1, 'color': '#dc2626', 'font-weight': 700, 'font-size': 9,
+        'min-zoomed-font-size': 6, 'line-opacity': 0.95, 'curve-style': 'bezier', 'z-index': 35 } },
+      { selector: 'node.attacknode', style: { 'underlay-color': '#ef4444', 'underlay-opacity': 0.3, 'underlay-padding': 8,
+        'underlay-shape': 'ellipse' } },
+      { selector: 'node.attackend', style: { 'shape': 'star', 'background-fill': 'solid', 'background-color': '#ef4444',
+        'width': 34, 'height': 34, 'font-weight': 700, 'text-max-width': 220 } },
       // a large window draws its relations as plain lines
       { selector: 'edge.fast', style: { 'curve-style': 'haystack', 'haystack-radius': 0, 'target-arrow-shape': 'none',
         'label': '', 'transition-duration': 0 } },
@@ -1137,6 +1147,261 @@
       'amass review.', 'hint'));
   }
 
+  // ---- attack paths ----
+
+  const LIKELY = { high: ['High', '#dc2626'], medium: ['Medium', '#f59e0b'], low: ['Low', '#94a3b8'] };
+  const GROUPS = { way_in: 'Way in', moving_on: 'Moving on', outcome: 'Outcome' };
+
+  // overlayAttack plans the focus's attack paths, lists them, and draws the
+  // first.
+  async function overlayAttack() {
+    if (state.inside) await leaveGroup();
+    clearAttack();
+    const note = $('attackNote');
+    note.textContent = 'Reading the lenses and chaining their findings (up to a few minutes)…';
+    let v;
+    try {
+      v = await api('attack_paths', { id: state.focus });
+    } catch (err) {
+      note.textContent = String(err.message || err);
+      return;
+    }
+    if (!state.overlays.has('attack')) return;
+    state.attack = v;
+    const failed = (v.lenses || []).filter((l) => l.error).map((l) => l.lens);
+    const cut = (v.lenses || []).filter((l) => l.truncated).map((l) => l.lens);
+    note.textContent = v.paths.length ? v.paths.length + ' paths of ' + v.subject.label + ', from ' +
+      v.findings.length + ' findings' : 'No attack paths: the lenses found nothing the rules chain.';
+    if (failed.length) note.textContent += ' · could not read: ' + failed.join(', ');
+    if (cut.length) note.textContent += ' · stopped early: ' + cut.join(', ');
+    renderAttackList();
+    if (v.paths.length) drawAttackPath(Math.min(state.attackPath, v.paths.length - 1));
+  }
+
+  function likelyBadge(level) {
+    const [name, color] = LIKELY[level] || ['?', '#999'];
+    const b = el('span', name, 'badge');
+    b.style.background = color;
+    return b;
+  }
+
+  // renderAttackList lists the paths, and the fixes that break the most.
+  function renderAttackList() {
+    const list = $('attackPaths');
+    const fixes = $('attackFixes');
+    list.replaceChildren();
+    fixes.replaceChildren();
+    const v = state.attack;
+    $('fixesHead').hidden = !v || !v.fixes.length;
+    if (!v) return;
+    v.paths.forEach((p, i) => {
+      const li = el('li', null, i === state.attackPath ? 'on' : '');
+      const b = el('button', null, 'link');
+      b.type = 'button';
+      b.append(likelyBadge(p.likelihood), document.createTextNode(' ' + p.summary));
+      b.title = (p.complete ? 'Reaches an outcome' : 'Goes no further than ' + (v.states[p.ends] || p.ends)) +
+        ' · click to draw it';
+      b.addEventListener('click', () => drawAttackPath(i));
+      li.append(b);
+      list.append(li);
+    });
+    v.fixes.slice(0, 10).forEach((f) => {
+      const li = el('li');
+      const b = el('button', null, 'link');
+      b.type = 'button';
+      b.append(el('strong', f.title), document.createTextNode(' breaks ' + f.paths + (f.paths === 1 ? ' path' : ' paths') +
+        ': ' + f.fix));
+      b.title = 'Draw the most likely path it breaks';
+      b.addEventListener('click', () => {
+        const i = v.paths.findIndex((p) => p.steps.includes(f.step));
+        if (i >= 0) drawAttackPath(i);
+      });
+      li.append(b);
+      fixes.append(li);
+    });
+  }
+
+  function clearAttackDrawing() {
+    cy.remove(cy.elements().filter((x) => x.data('overlay') === 'attack' && x.id() !== state.focus &&
+      !state.pinned.has(x.id())));
+    cy.remove(cy.edges('.attack'));
+    cy.nodes('.attacknode').removeClass('attacknode');
+  }
+
+  function clearAttack() {
+    clearAttackDrawing();
+    state.attack = null;
+    $('attackNote').textContent = '';
+    renderAttackList();
+    updateShown();
+  }
+
+  // attackType guesses a target's type from its name, for one not stored.
+  function attackType(t) {
+    if (t.type) return t.type;
+    if (t.name.includes('://')) return 'URL';
+    if (/^[0-9.:[\]]+$/.test(t.name)) return 'IPAddress';
+    return t.name.includes('.') ? 'FQDN' : 'Service';
+  }
+
+  // drawAttackPath draws one path: from the subject, a red arrow to the
+  // assets of each step in turn, and a star where it ends.
+  function drawAttackPath(index) {
+    const v = state.attack;
+    if (!v || !v.paths[index]) return;
+    clearAttackDrawing();
+    state.attackPath = index;
+    saveHash();
+    const path = v.paths[index];
+    const mark = (n, fresh) => {
+      if (fresh) n.data('overlay', 'attack');
+      n.addClass('attacknode');
+      return n;
+    };
+    const fresh = (id) => cy.getElementById(id).empty();
+    const subjectFresh = fresh(v.subject.id);
+    let prev = mark(addNode(v.subject, cy.getElementById(state.focus), 0, 1), subjectFresh);
+    const ids = [];
+    path.steps.forEach((si, k) => {
+      const st = v.steps[si];
+      let nodes = st.targets.slice(0, 3).map((t, j) => {
+        const id = t.id || 'atk:' + si + ':' + t.name;
+        const f = fresh(id);
+        const n = addNode({ id, type: attackType(t), label: t.name }, prev, j, Math.min(3, st.targets.length));
+        if (!t.id) n.addClass('virtual');
+        else if (f) ids.push(t.id);
+        return mark(n, f);
+      });
+      if (!nodes.length) {
+        // a step that names no asset (a sign-in, the people) is drawn as itself
+        const id = 'atk:step:' + si;
+        const f = fresh(id);
+        const label = st.rule === 'phishing-the-people' ? plainCount(st) : st.title;
+        const n = addNode({ id, type: st.rule === 'phishing-the-people' ? 'Person' : 'Account', label }, prev, 0, 1);
+        n.addClass('virtual');
+        nodes = [mark(n, f)];
+      }
+      nodes.forEach((n, j) => {
+        const eid = 'atk:' + path.id + ':' + k + ':' + j;
+        cy.add({ group: 'edges', classes: 'attack', data: { id: eid, source: prev.id(), target: n.id(),
+          label: (k + 1) + '. ' + st.techniques.map((t) => t.id).join(' '), overlay: 'attack', step: si, path: index } });
+      });
+      prev = nodes[0];
+    });
+    // where it ends
+    const endID = 'atk:end:' + path.id;
+    const endTitle = path.complete ? (v.outcomes[path.outcome] || {}).title : v.states[path.ends];
+    const end = addNode({ id: endID, type: 'Identifier', label: 'Someone ' + (endTitle || path.ends) }, prev, 0, 1);
+    end.addClass('attackend');
+    mark(end, true);
+    cy.add({ group: 'edges', classes: 'attack', data: { id: 'atk:' + path.id + ':end', source: prev.id(), target: endID,
+      label: path.complete ? 'outcome' : 'goes no further', overlay: 'attack', step: -1, path: index } });
+    makeRoom();
+    fetchOwners(ids);
+    renderAttackList();
+    updateShown();
+    arrange();
+  }
+
+  function plainCount(st) {
+    return st.count + (st.count === 1 ? ' person or mailbox' : ' people and mailboxes');
+  }
+
+  // renderAttackStep explains a step of the drawn path.
+  function renderAttackStep(edge) {
+    const v = state.attack;
+    if (!v) return;
+    const path = v.paths[edge.data('path')];
+    const si = edge.data('step');
+    const box = $('details');
+    box.replaceChildren();
+    if (!path) return;
+    if (si < 0) {
+      const endTitle = path.complete ? (v.outcomes[path.outcome] || {}).title : v.states[path.ends];
+      box.append(el('h2', 'Where it ends'), el('p', 'Someone ' + endTitle + '.'),
+        el('p', path.complete ? 'The path reaches an outcome.' : 'The rules chain this way in no further: it is listed ' +
+          'so that it is not lost.', 'hint'));
+      renderPathSteps(box, path);
+      return;
+    }
+    const st = v.steps[si];
+    const k = path.steps.indexOf(si);
+    box.append(el('h2', st.title), el('div', 'Step ' + (k + 1) + ' of ' + path.steps.length + ' · ' + (GROUPS[st.group] || st.group) +
+      ' · ' + st.tactic, 'muted'));
+    const t = el('table');
+    const row = (key, val) => {
+      const tr = el('tr');
+      const td = el('td');
+      if (val instanceof Node) td.append(val); else td.textContent = val;
+      tr.append(el('td', key), td);
+      t.append(tr);
+    };
+    row('how likely', likelyBadge(st.likelihood));
+    row('gives', v.states[st.leads_to] ? 'someone who ' + v.states[st.leads_to] :
+      'someone who ' + ((v.outcomes[st.leads_to] || {}).title || st.leads_to));
+    const techs = el('div');
+    st.techniques.forEach((tq) => {
+      const a = el('a', tq.id + ' ' + tq.name);
+      a.href = 'https://attack.mitre.org/' + (tq.id.startsWith('TA') ? 'tactics/' + tq.id : 'techniques/' +
+        tq.id.replace('.', '/')) + '/';
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      const line = el('div');
+      line.append(a);
+      techs.append(line);
+    });
+    row('ATT&CK', techs);
+    box.append(t, el('h3', 'What could happen'), el('p', st.plain));
+    if (st.targets.length) {
+      box.append(el('h3', 'What it rests on' + (st.count > st.targets.length ? ' (' + st.count + ' in all)' : '')));
+      const ul = el('ul', null, 'bullets');
+      st.targets.forEach((tg) => {
+        const li = el('li');
+        if (tg.id) li.append(endLink(tg.id, tg.name, tg.type)); else li.textContent = tg.name;
+        ul.append(li);
+      });
+      box.append(ul);
+    }
+    if (st.details && st.details.length) {
+      box.append(el('h3', 'The findings'));
+      const ul = el('ul', null, 'bullets');
+      st.details.slice(0, 10).forEach((d) => ul.append(el('li', d)));
+      box.append(ul);
+    }
+    box.append(el('h3', 'How to break this step'), el('p', st.fix));
+    if (st.misleads && st.misleads.length) {
+      box.append(el('h3', 'When it can be wrong'));
+      const ul = el('ul', null, 'bullets');
+      st.misleads.forEach((m) => ul.append(el('li', m)));
+      box.append(ul);
+    }
+    renderPathSteps(box, path);
+  }
+
+  // renderPathSteps lists a path's steps, each a link to its arrow.
+  function renderPathSteps(box, path) {
+    const v = state.attack;
+    box.append(el('h3', 'The whole path'));
+    const ol = el('ol', null, 'bullets');
+    path.steps.forEach((si, k) => {
+      const li = el('li');
+      const b = el('button', v.steps[si].title, 'link');
+      b.type = 'button';
+      b.addEventListener('click', () => {
+        const ed = cy.edges('.attack').filter((x) => x.data('step') === si && x.data('path') === state.attackPath)[0];
+        if (ed) {
+          cy.elements().unselect();
+          ed.select();
+          state.selectedEdge = ed.id();
+          renderAttackStep(ed);
+        }
+      });
+      li.append(b, document.createTextNode(' (' + v.steps[si].likelihood + ')'));
+      ol.append(li);
+    });
+    box.append(ol, el('p', 'Plan only: nothing was tested, probed or contacted to make this path.', 'hint'));
+  }
+
   // ---- overview map ----
 
   // the map shows the whole drawing and the part in view; clicking or
@@ -1320,6 +1585,10 @@
   async function refreshOverlays() {
     if (!state.focus) return;
     if (state.overlays.has('proposals') && !state.proposalsView) await overlayProposals();
+    if (state.overlays.has('attack') && (!state.attack || state.attack.subject.id !== state.focus)) {
+      state.attackPath = 0;
+      await overlayAttack();
+    }
     for (const [family] of FAMILIES) {
       if (state.overlays.has(family)) await overlaySignals(state.focus, family);
     }
@@ -2103,6 +2372,11 @@
       await renderProposal(edge);
       return;
     }
+    if (edge.hasClass('attack')) {
+      state.selectedEdge = id;
+      renderAttackStep(edge);
+      return;
+    }
     if (edge.hasClass('derived')) {
       relationHead(box, label, 'Drawn by the hosting view', from, to);
       box.append(el('p', 'The hosting view joins these from the stored relations between them (a name\'s aliases ' +
@@ -2295,6 +2569,7 @@
     if (state.staleSince) p.set('stale', state.staleSince === 'date' ? $('staleDate').value : state.staleSince);
     if (state.scopeDim) p.set('scope', 'dim');
     if (!state.minimap) p.set('map', 'off');
+    if (state.overlays.has('attack') && state.attackPath) p.set('ap', String(state.attackPath));
     history.replaceState(null, '', '#' + p.toString());
   }
 
@@ -2324,8 +2599,11 @@
     $('partyColor').checked = state.partyColor;
     // correlation is the related domains' old name
     split(p.get('ov')).map((o) => (o === 'correlation' ? 'domains' : o))
-      .filter((o) => o === 'proposals' || FAMILIES.some(([f]) => f === o)).forEach((o) => state.overlays.add(o));
+      .filter((o) => o === 'proposals' || o === 'attack' || FAMILIES.some(([f]) => f === o))
+      .forEach((o) => state.overlays.add(o));
     $('ovProposals').checked = state.overlays.has('proposals');
+    $('ovAttack').checked = state.overlays.has('attack');
+    state.attackPath = Math.max(0, parseInt(p.get('ap') || '0', 10) || 0);
     const timeChoice = (key, select, date) => {
       const v = p.get(key) || '';
       if (/^\d{4}-\d{2}-\d{2}$/.test(v)) {
@@ -2560,6 +2838,16 @@
       }
       saveHash();
     });
+  });
+  $('ovAttack').addEventListener('change', () => {
+    if ($('ovAttack').checked) {
+      state.overlays.add('attack');
+      overlayAttack().catch(showError);
+    } else {
+      state.overlays.delete('attack');
+      clearAttack();
+    }
+    saveHash();
   });
   $('ovProposals').addEventListener('change', () => {
     if ($('ovProposals').checked) {

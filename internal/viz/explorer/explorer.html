@@ -67,6 +67,17 @@
       <ul id="rings" class="legend"></ul>
       <div id="corrNote" class="muted"></div>
     </details>
+    <details class="sect" open>
+      <summary>Attack paths</summary>
+      <p class="help">What an attacker could do with what Amass found, step by step, from a way in to an outcome,
+        with each step's ATT&amp;CK technique. Plan only: nothing is tested. <b>Click a path</b> to draw it, and
+        <b>click a red arrow</b> to see the step, what it rests on and how to break it.</p>
+      <label class="row"><input id="ovAttack" type="checkbox"> Attack paths of the focus</label>
+      <div id="attackNote" class="muted"></div>
+      <ol id="attackPaths" class="paths"></ol>
+      <h3 id="fixesHead" hidden>Fixes that break the most paths</h3>
+      <ol id="attackFixes" class="paths"></ol>
+    </details>
     <details class="sect">
       <summary>Review</summary>
       <p class="help">Proposals awaiting a decision, as amber dashed lines joining the assets each is about.

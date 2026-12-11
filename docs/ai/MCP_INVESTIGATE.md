@@ -151,7 +151,12 @@ can dim what the focus's organization does not own, and the Grouped by
 owner layout gathers each owner's assets around it, an island per owner. An
 overview map in the corner shows the whole drawing and the part in view
 (click or drag on it to move there; m or its button hides it), with how
-many of the database's assets are drawn. The overlay follows the focus, and the address keeps it. It starts at one asset, brings in
+many of the database's assets are drawn. The Attack paths section plans the focus's attack paths
+from what the lenses found, lists them (most likely first, with a fix list
+of what breaks the most), and draws the chosen one as red arrows from the
+subject through the assets each step uses to a star where it ends; clicking
+an arrow shows the step in plain language, its ATT&CK techniques (linked to
+MITRE's pages), what it rests on, how to break it and when it can be wrong. The overlay follows the focus, and the address keeps it. It starts at one asset, brings in
 its neighbours a page at a time (double-click an asset, or choose a
 relation in its details), and lets the assets touched longest ago leave once
 the drawing limit is reached (800 by default, at most 5,000; the focus, the
@@ -217,6 +222,7 @@ licences of everything it bundles, in `LICENSES.txt`):
 | `GET <link>/api/owners?ids=` | The owners of up to 200 assets, each with the path to it |
 | `GET <link>/api/search?q=&types=` | Up to 50 assets whose searchable fields hold the text, or the asset with that ID |
 | `GET <link>/api/signals?id=&family=` | One family of signals for the asset's organization (the organization itself, or a domain's): `ownership` (assets not yet attributed that signals tie to it, each proposed, for review or weak), `domains` (its related domains, by ring) or `networks` (its related netblocks and autonomous systems, each to add to scope or for review). Each finding has its decision, score, signals (with why a strong one counts as supporting), notes, and the stored assets and relations its signals rest on; up to 300 findings |
+| `GET <link>/api/attack_paths?id=` | The attack paths of an organization or a domain (ATTACK_PATHS_DESIGN.md): the steps its lens findings support, the paths they make (ranked, up to 50), the fixes that break the most paths, and how each of the ten lenses read; plan only, it tests nothing |
 | `GET <link>/api/proposals` | The proposals awaiting a decision whose assets are all still stored, each with its kind and the assets it is about, counted by kind; up to 300 |
 | `GET <link>/api/proposal?id=` | One proposal in full, as the user is shown it to decide, with what approving and declining do (read only: deciding is done through the assistant's approval links or `amass review`) |
 | `GET <link>/api/signal_catalog` | Every signal of the three families: what it finds, why it counts, its guards, when it can mislead, who asserts it, its strength and weight |

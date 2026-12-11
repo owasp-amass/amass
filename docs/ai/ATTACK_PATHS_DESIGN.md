@@ -1,7 +1,16 @@
 # Attack paths: design and first rule catalog (for review)
 
-Status: proposed. Nothing here is built yet. This document is for review
-before any code is written.
+Status: approved and built (internal/attack, internal/semantics/attack_rules.json,
+the explorer's Attack paths section). The rules are documented in
+ATTACK_RULES.md, generated from the catalog.
+
+Decisions made in review: all twenty rules; people are counted, never
+named; a path is as likely as its weakest step, ranked by likelihood, then
+impact; a CVE in CISA's known-exploited catalog rates high (Amass's
+vulnerability data already marks those). In building, exposed login pages
+and webmail joined rule 7 (they are the most common exposed logins), each
+rule became one step gathering all its findings (so the paths stay few),
+and rule 19 reads a domain that is both unlocked and expiring.
 
 ## What it is
 
@@ -120,18 +129,3 @@ shown).
 
 Rule 20 marks where the graph stops being able to say more: Amass sees the
 outside of the network, so a path that reaches inside ends there, saying so.
-
-## Decisions for you
-
-1. **The first rule set.** Keep all twenty, or start smaller (for example
-   rules 1 to 3, 5, 6, 8, 10, 13 and 16, the ones with the strongest
-   evidence)?
-2. **People in paths.** Rule 16 uses the people and mailboxes the database
-   holds. Should a path name them, or only count them ("40 staff mailboxes")?
-   Counting is the more careful default.
-3. **Scoring.** Is "a path is as likely as its weakest step, ranked by
-   likelihood then impact" the right model, or should impact lead?
-4. **Known-exploited CVEs.** Rule 8 rates a CVE high when it is known to be
-   exploited. That needs a list of known-exploited CVEs (such as CISA's KEV
-   catalog) kept with Amass's vulnerability data. Add it, or rate every CVE
-   medium for now?

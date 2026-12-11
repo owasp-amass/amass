@@ -1,0 +1,364 @@
+// Copyright © by Jeff Foley 2017-2026. All rights reserved.
+// Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
+// SPDX-License-Identifier: Apache-2.0
+
+package attack
+
+import (
+	"context"
+	"fmt"
+	"net/netip"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v5/internal/lens"
+)
+
+// LensRun is how one lens's reading went: how many findings it gave the
+// rules, and whether it stopped early or failed.
+type LensRun struct {
+	Lens      string `json:"lens"`
+	Findings  int    `json:"findings"`
+	Truncated bool   `json:"truncated,omitempty"`
+	Error     string `json:"error,omitempty"`
+}
+
+// Report is the attack paths of a subject: the steps its findings support,
+// the paths they make (ranked), and the fixes that break the most paths.
+type Report struct {
+	Root     graph.Asset `json:"root"`
+	Steps    []Step      `json:"steps"`
+	Paths    []Path      `json:"paths"`
+	Fixes    []Fix       `json:"fixes"`
+	Findings []Finding   `json:"findings"`
+	Lenses   []LensRun   `json:"lenses"`
+	// States and Outcomes name what the paths move between.
+	States   map[string]string  `json:"states"`
+	Outcomes map[string]Outcome `json:"outcomes"`
+}
+
+// Plan reads the lenses for root (an organization, or a domain), and
+// chains their findings into attack paths. It reads only. A lens that fails
+// is reported in Lenses and the rest go on.
+func Plan(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
+	limits lens.LensLimits) (Report, error) {
+	c, err := Rules()
+	if err != nil {
+		return Report{}, err
+	}
+	g = graph.Cached(g)
+	findings, runs := gather(ctx, g, schema, root, limits)
+	steps, paths, fixes := Chain(c, findings)
+	resolveTargets(ctx, g, steps)
+	// the lists are never null, for a reader that counts them
+	if paths == nil {
+		paths = []Path{}
+	}
+	if fixes == nil {
+		fixes = []Fix{}
+	}
+	if findings == nil {
+		findings = []Finding{}
+	}
+	return Report{Root: root, Steps: steps, Paths: paths, Fixes: fixes, Findings: findings, Lenses: runs,
+		States: c.States, Outcomes: c.Outcomes}, nil
+}
+
+// gather runs the lenses the rules read and turns their answers into
+// findings.
+func gather(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
+	limits lens.LensLimits) ([]Finding, []LensRun) {
+	var all []Finding
+	var runs []LensRun
+	run := func(name string, truncated bool, err error, found []Finding) {
+		r := LensRun{Lens: name, Findings: len(found), Truncated: truncated}
+		if err != nil {
+			r.Error = err.Error()
+		}
+		runs = append(runs, r)
+		all = append(all, found...)
+	}
+
+	if r, err := lens.FindDanglingDNS(ctx, g, schema, root, limits); err != nil {
+		run("dangling", false, err, nil)
+	} else {
+		var found []Finding
+		for _, f := range r.Findings {
+			found = append(found, Finding{Lens: "dangling", Kind: f.Kind, Detail: f.Detail,
+				Targets: []Target{{Type: "FQDN", Name: f.Name, ID: f.NameID}}})
+		}
+		run("dangling", r.Truncated, nil, found)
+	}
+
+	if r, err := lens.FindDomains(ctx, g, schema, root, limits); err != nil {
+		run("domains", false, err, nil)
+	} else {
+		var found []Finding
+		kinds := map[string][]string{}
+		for _, f := range r.Findings {
+			kinds[f.Domain] = append(kinds[f.Domain], f.Kind)
+			found = append(found, Finding{Lens: "domains", Kind: f.Kind, Detail: f.Detail,
+				Targets: []Target{{Type: "FQDN", Name: f.Domain}}})
+		}
+		// a domain both unlocked and expiring can be lost
+		for d, ks := range kinds {
+			if slices.Contains(ks, lens.DomainUnlocked) && slices.Contains(ks, lens.DomainExpiring) {
+				found = append(found, Finding{Lens: "domains", Kind: kindUnlockedExpiring,
+					Detail: d + " has no transfer lock and expires soon", Targets: []Target{{Type: "FQDN", Name: d}}})
+			}
+		}
+		run("domains", r.Truncated, nil, found)
+	}
+
+	if r, err := lens.FindEmailSecurity(ctx, g, schema, root, limits); err != nil {
+		run("email", false, err, nil)
+	} else {
+		var found []Finding
+		for _, f := range r.Findings {
+			found = append(found, Finding{Lens: "email", Kind: f.Kind, Detail: f.Detail,
+				Targets: []Target{{Type: "FQDN", Name: f.Domain}}})
+		}
+		run("email", r.Truncated, nil, found)
+	}
+
+	if r, err := lens.FindLookalikes(ctx, g, schema, root, limits); err != nil {
+		run("lookalikes", false, err, nil)
+	} else {
+		var found []Finding
+		for _, l := range r.Lookalikes {
+			if l.Owner != lens.LookalikeOther {
+				continue
+			}
+			kind, detail := lens.LookalikeOther, l.Domain+" imitates "+l.Imitates
+			switch {
+			case l.LikelyClone:
+				kind, detail = kindClone, detail+" and copies its pages"
+			case l.Mail:
+				kind, detail = kindLookalikeMail, detail+" and receives mail"
+			}
+			found = append(found, Finding{Lens: "lookalikes", Kind: kind, Detail: detail,
+				Targets: []Target{{Type: "FQDN", Name: l.Domain}}})
+		}
+		run("lookalikes", r.Truncated, nil, found)
+	}
+
+	// endpoints are the internet-facing systems a foothold or a login could
+	// be on, for the own-network check
+	var endpoints []Target
+	if r, err := lens.FindExposure(ctx, g, schema, root, limits); err != nil {
+		run("exposure", false, err, nil)
+	} else {
+		var found []Finding
+		for _, c := range r.Classes {
+			if c.Count == 0 {
+				continue
+			}
+			f := Finding{Lens: "exposure", Kind: c.Name, Count: c.Count, Detail: c.Title}
+			for _, e := range c.Examples {
+				f.Targets = append(f.Targets, Target{Name: e})
+			}
+			if slices.Contains([]string{"remote_access", "network_gateways", "management", "ci_cd", "hosting_panels",
+				"login_pages", "webmail", lens.ExposureUnsupported}, c.Name) {
+				endpoints = append(endpoints, f.Targets...)
+			}
+			found = append(found, f)
+		}
+		run("exposure", r.Truncated, nil, found)
+	}
+
+	if r, err := lens.FindVulnerable(ctx, g, schema, root, limits); err != nil {
+		run("vulnerable", false, err, nil)
+	} else {
+		var found []Finding
+		for _, s := range r.Software {
+			if len(s.CVEs) == 0 {
+				continue
+			}
+			kind := kindCVE
+			var ids []string
+			for _, m := range s.CVEs {
+				if m.KEV {
+					kind = kindKnownExploited
+				}
+				if len(ids) < 5 {
+					ids = append(ids, m.CVE)
+				}
+			}
+			f := Finding{Lens: "vulnerable", Kind: kind,
+				Detail: strings.TrimSpace(s.Product+" "+s.Version) + ": " + strings.Join(ids, ", ")}
+			for _, e := range s.Endpoints {
+				f.Targets = append(f.Targets, Target{Name: e})
+			}
+			endpoints = append(endpoints, f.Targets...)
+			found = append(found, f)
+		}
+		run("vulnerable", r.Truncated, nil, found)
+	}
+
+	if r, err := lens.FindHeaders(ctx, g, schema, root, limits); err != nil {
+		run("headers", false, err, nil)
+	} else {
+		var found []Finding
+		for _, f := range r.Findings {
+			found = append(found, Finding{Lens: "headers", Kind: f.Kind, Detail: f.Detail,
+				Targets: []Target{{Name: f.Host}}})
+		}
+		run("headers", r.Truncated, nil, found)
+	}
+
+	if r, err := lens.FindCertificates(ctx, g, schema, root, limits); err != nil {
+		run("certificates", false, err, nil)
+	} else {
+		var found []Finding
+		for _, f := range r.Findings {
+			found = append(found, Finding{Lens: "certificates", Kind: f.Kind, Detail: f.Detail,
+				Targets: []Target{{Type: "TLSCertificate", Name: f.Subject, ID: f.ID}}})
+		}
+		run("certificates", r.Truncated, nil, found)
+	}
+
+	// the people are counted, never named
+	if r, err := lens.FindContacts(ctx, g, schema, root, limits); err != nil {
+		run("contacts", false, err, nil)
+	} else {
+		var found []Finding
+		if n := len(r.People) + len(r.Emails); n > 0 {
+			found = append(found, Finding{Lens: "contacts", Kind: kindPeople, Count: n,
+				Detail: fmt.Sprintf("%d people and %d mailboxes", len(r.People), len(r.Emails))})
+		}
+		run("contacts", r.Truncated, nil, found)
+	}
+
+	if r, err := lens.FindNetworkInfrastructure(ctx, g, schema, root, limits); err != nil {
+		run("network", false, err, nil)
+	} else {
+		var found []Finding
+		if inside := ownEndpoints(ctx, g, r.Networks, endpoints); len(inside) > 0 {
+			var cidrs []string
+			for _, n := range r.Networks {
+				cidrs = append(cidrs, n.CIDR)
+			}
+			found = append(found, Finding{Lens: "network", Kind: kindOwnNetwork, Targets: inside,
+				Detail: "in the organization's own address space: " + strings.Join(cidrs[:min(3, len(cidrs))], ", ")})
+		}
+		run("network", r.Truncated, nil, found)
+	}
+	return all, runs
+}
+
+// ownEndpoints are the endpoints whose address is in one of the
+// organization's own networks: an address given as such, or a name whose
+// stored addresses are.
+func ownEndpoints(ctx context.Context, g graph.Graph, networks []lens.OwnNetwork, endpoints []Target) []Target {
+	var prefixes []netip.Prefix
+	for _, n := range networks {
+		if p, err := netip.ParsePrefix(n.CIDR); err == nil {
+			prefixes = append(prefixes, p)
+		}
+	}
+	if len(prefixes) == 0 {
+		return nil
+	}
+	inside := func(a netip.Addr) bool {
+		return slices.ContainsFunc(prefixes, func(p netip.Prefix) bool { return p.Contains(a) })
+	}
+	resolver, _ := g.(graph.AssetResolver)
+
+	var out []Target
+	for _, e := range endpoints {
+		host := endpointHost(e.Name)
+		if host == "" || slices.ContainsFunc(out, func(t Target) bool { return t.Name == e.Name }) {
+			continue
+		}
+		if a, err := netip.ParseAddr(host); err == nil {
+			if inside(a) {
+				out = append(out, Target{Type: "IPAddress", Name: e.Name})
+			}
+			continue
+		}
+		if resolver == nil {
+			continue
+		}
+		res, err := resolver.ResolveAsset(ctx, graph.AssetSelector{Type: "FQDN", Field: "name", Value: host}, 1)
+		if err != nil || len(res.Candidates) == 0 {
+			continue
+		}
+		rels, err := g.Edges(ctx, res.Candidates[0].Asset.ID, "out", "dns_record", time.Time{})
+		if err != nil {
+			continue
+		}
+		for _, r := range rels {
+			ip, err := g.GetAsset(ctx, r.ToID)
+			if err != nil || ip.Type != "IPAddress" {
+				continue
+			}
+			if a, err := netip.ParseAddr(graph.ContentString(ip, "address")); err == nil && inside(a) {
+				out = append(out, Target{Type: "FQDN", Name: e.Name, ID: res.Candidates[0].Asset.ID})
+				break
+			}
+		}
+	}
+	return out
+}
+
+// resolveTargets finds the stored asset each step's target names, for a
+// reader that draws the steps: a name, an address or a URL.
+func resolveTargets(ctx context.Context, g graph.Graph, steps []Step) {
+	resolver, ok := g.(graph.AssetResolver)
+	if !ok {
+		return
+	}
+	find := func(typ, field, value string) (graph.Asset, bool) {
+		res, err := resolver.ResolveAsset(ctx, graph.AssetSelector{Type: typ, Field: field, Value: value}, 1)
+		if err != nil || len(res.Candidates) == 0 {
+			return graph.Asset{}, false
+		}
+		return res.Candidates[0].Asset, true
+	}
+	for i := range steps {
+		for k, t := range steps[i].Targets {
+			if t.ID != "" {
+				continue
+			}
+			var a graph.Asset
+			var found bool
+			if strings.Contains(t.Name, "://") {
+				a, found = find("URL", "url", t.Name)
+			}
+			host := endpointHost(t.Name)
+			if !found && host != "" {
+				if _, err := netip.ParseAddr(host); err == nil {
+					a, found = find("IPAddress", "address", host)
+				} else {
+					a, found = find("FQDN", "name", host)
+				}
+			}
+			if found {
+				steps[i].Targets[k].ID, steps[i].Targets[k].Type = a.ID, a.Type
+			}
+		}
+	}
+}
+
+// endpointHost is the host of an endpoint as the lenses write it: a name,
+// an address, host:port, or a URL.
+func endpointHost(s string) string {
+	s = strings.TrimSpace(s)
+	if i := strings.Index(s, "://"); i >= 0 {
+		s = s[i+3:]
+	}
+	if i := strings.IndexAny(s, "/?# "); i >= 0 {
+		s = s[:i]
+	}
+	if strings.HasPrefix(s, "[") {
+		if i := strings.Index(s, "]"); i > 0 {
+			return s[1:i]
+		}
+	}
+	if strings.Count(s, ":") == 1 {
+		s = s[:strings.Index(s, ":")]
+	}
+	return strings.ToLower(s)
+}

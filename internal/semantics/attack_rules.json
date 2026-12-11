@@ -1,0 +1,238 @@
+{
+  "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
+  "_about": "The attack-path rules (docs/ai/ATTACK_PATHS_DESIGN.md). Each rule turns findings the lenses already make (reads: a lens and its finding kinds, with how likely each makes the step) into a step of an attack path: what the attacker must already have (needs_all, every state; needs_any, at least one), and what the step gives them (leads_to, a state or an outcome). A rule with no reads joins states the path already holds. plain is the step in plain language ({examples} becomes what the finding names); fix is what removes the step; misleads says when the step can be wrong. Techniques are MITRE ATT&CK's (https://attack.mitre.org). The paths only describe: nothing here tests, probes or contacts anything. Add rules here, not in Go code.",
+  "states": {
+    "recon": "knows more of the organization's layout than it publishes",
+    "trusted-name": "controls content on a name the organization's users trust",
+    "mail-as-org": "can send mail that passes as the organization's",
+    "phishing-domain": "holds a domain that passes for the organization's",
+    "credentials": "holds working credentials for an account",
+    "login-surface": "can reach an interface that accepts credentials",
+    "foothold": "runs code on, or controls, an internet-facing system"
+  },
+  "outcomes": {
+    "data": {"title": "reads data the organization holds", "impact": 3},
+    "infrastructure": {"title": "controls the organization's systems or names", "impact": 3},
+    "people": {"title": "deceives staff, students or customers in the organization's name", "impact": 2}
+  },
+  "state_impact": {
+    "foothold": 2, "credentials": 1.5, "trusted-name": 1.5, "mail-as-org": 1.5, "phishing-domain": 1,
+    "login-surface": 1, "recon": 0.5
+  },
+  "rules": [
+    {
+      "id": "claimable-alias", "number": 1, "title": "Claimable alias", "group": "way_in",
+      "tactic": "Resource Development",
+      "techniques": [{"id": "T1584.001", "name": "Compromise Infrastructure: Domains"}],
+      "reads": [{"lens": "dangling", "kinds": ["confirmed_takeover"], "likelihood": "high"},
+        {"lens": "dangling", "kinds": ["claimable_alias"], "likelihood": "medium"}],
+      "leads_to": "trusted-name",
+      "plain": "An alias of {examples} points at a service account nobody holds: whoever claims that account serves their own content on the organization's name.",
+      "fix": "Remove the alias records, or claim the service account back, for each name listed.",
+      "misleads": ["The service may have reserved the name although its page reads as unclaimed.", "The alias may be kept on purpose while a service is moved."]
+    },
+    {
+      "id": "expired-domain-in-use", "number": 2, "title": "Expired domain still in use", "group": "way_in",
+      "tactic": "Resource Development",
+      "techniques": [{"id": "T1583.001", "name": "Acquire Infrastructure: Domains"}],
+      "reads": [{"lens": "dangling", "kinds": ["expired_domain"], "likelihood": "high"},
+        {"lens": "dangling", "kinds": ["expiring_domain"], "likelihood": "low"},
+        {"lens": "domains", "kinds": ["expired"], "likelihood": "medium"}],
+      "leads_to": "trusted-name",
+      "plain": "{examples} lapsed (or is about to) while the organization's names, mail or name servers still rely on it: anyone who registers it inherits that trust.",
+      "fix": "Renew the domain, or remove every record that still points at it.",
+      "misleads": ["The registry may still hold the domain in its grace period, so only the owner can renew it for now.", "The registration date stored may be older than the registry's."]
+    },
+    {
+      "id": "mail-anyone-can-send", "number": 3, "title": "Mail anyone can send", "group": "way_in",
+      "tactic": "Initial Access",
+      "techniques": [{"id": "T1566", "name": "Phishing"}, {"id": "T1656", "name": "Impersonation"}],
+      "reads": [{"lens": "email", "kinds": ["no_dmarc", "spf_allows_anyone"], "likelihood": "high"},
+        {"lens": "email", "kinds": ["dmarc_monitor_only", "no_spf"], "likelihood": "medium"}],
+      "leads_to": "mail-as-org",
+      "plain": "{examples} sends mail without a policy that makes receivers reject forgeries: a message forged in its name is likely to be delivered.",
+      "fix": "Publish SPF and DKIM for every sending service, then move DMARC to p=quarantine or p=reject.",
+      "misleads": ["Some receivers filter forgeries on their own, whatever the domain publishes."]
+    },
+    {
+      "id": "unprotected-non-mail-domain", "number": 4, "title": "Unprotected domain that sends no mail", "group": "way_in",
+      "tactic": "Initial Access",
+      "techniques": [{"id": "T1566", "name": "Phishing"}],
+      "reads": [{"lens": "email", "kinds": ["unprotected_non_mail_domain"], "likelihood": "low"}],
+      "leads_to": "mail-as-org",
+      "plain": "{examples} sends no mail but does not say so: mail forged in its name is not refused.",
+      "fix": "Publish \"v=spf1 -all\" and a DMARC record with p=reject for each domain that sends no mail.",
+      "misleads": ["A domain nobody recognizes makes a poor disguise, so the step is rated low."]
+    },
+    {
+      "id": "lookalike-held-by-other", "number": 5, "title": "Lookalike held by someone else", "group": "way_in",
+      "tactic": "Resource Development",
+      "techniques": [{"id": "T1583.001", "name": "Acquire Infrastructure: Domains"}],
+      "reads": [{"lens": "lookalikes", "kinds": ["clone"], "likelihood": "high"},
+        {"lens": "lookalikes", "kinds": ["mail"], "likelihood": "medium"},
+        {"lens": "lookalikes", "kinds": ["other"], "likelihood": "low"}],
+      "leads_to": "phishing-domain",
+      "plain": "{examples} reads as the organization's domain but is held by another party.",
+      "fix": "Have the registrar or a takedown service act on the lookalikes that copy the organization's pages or receive mail, and register the most convincing ones yourself.",
+      "misleads": ["A lookalike can be another legitimate organization's own name."]
+    },
+    {
+      "id": "exposed-remote-access", "number": 6, "title": "Exposed remote access", "group": "way_in",
+      "tactic": "Initial Access",
+      "techniques": [{"id": "T1133", "name": "External Remote Services"}],
+      "reads": [{"lens": "exposure", "kinds": ["remote_access", "network_gateways"], "likelihood": "medium"}],
+      "leads_to": "login-surface",
+      "plain": "Remote shells, VPN gateways or network devices answer from the internet: {examples}.",
+      "fix": "Put remote access behind a VPN or an identity-aware proxy, and require multi-factor sign-in.",
+      "misleads": ["A gateway may already require multi-factor sign-in, which the stored answers cannot show."]
+    },
+    {
+      "id": "exposed-management-and-logins", "number": 7, "title": "Exposed management, build systems and logins", "group": "way_in",
+      "tactic": "Initial Access",
+      "techniques": [{"id": "T1133", "name": "External Remote Services"}, {"id": "T1078", "name": "Valid Accounts"}],
+      "reads": [{"lens": "exposure", "kinds": ["management", "ci_cd", "hosting_panels"], "likelihood": "medium"},
+        {"lens": "exposure", "kinds": ["monitoring", "login_pages", "webmail"], "likelihood": "low"}],
+      "leads_to": "login-surface",
+      "plain": "Interfaces that accept a sign-in answer from the internet: {examples}.",
+      "fix": "Keep management, monitoring and build systems off the internet; require multi-factor sign-in on the logins that must stay.",
+      "misleads": ["A login page is meant to be reachable; it matters when credentials for it leak or it is weakly protected."]
+    },
+    {
+      "id": "known-vulnerable-software", "number": 8, "title": "Software with known vulnerabilities", "group": "way_in",
+      "tactic": "Initial Access",
+      "techniques": [{"id": "T1190", "name": "Exploit Public-Facing Application"}],
+      "reads": [{"lens": "vulnerable", "kinds": ["known_exploited"], "likelihood": "high"},
+        {"lens": "vulnerable", "kinds": ["cve"], "likelihood": "medium"}],
+      "leads_to": "foothold",
+      "plain": "Internet-facing software runs versions with published vulnerabilities: {examples}.",
+      "fix": "Update the software listed, first where a CVE is in CISA's known-exploited catalog.",
+      "misleads": ["The version is read from what the service announces; a distribution may have patched it without changing the number."]
+    },
+    {
+      "id": "unsupported-software", "number": 9, "title": "Unsupported software", "group": "way_in",
+      "tactic": "Initial Access",
+      "techniques": [{"id": "T1190", "name": "Exploit Public-Facing Application"}],
+      "reads": [{"lens": "exposure", "kinds": ["unsupported_software"], "likelihood": "low"}],
+      "leads_to": "foothold",
+      "plain": "Software past its maker's end of support answers from the internet: {examples}.",
+      "fix": "Move the software listed to a supported release line.",
+      "misleads": ["A distribution may still backport fixes to the release line."]
+    },
+    {
+      "id": "leaked-credentials", "number": 10, "title": "Leaked credentials", "group": "way_in",
+      "tactic": "Credential Access",
+      "techniques": [{"id": "T1078", "name": "Valid Accounts"}, {"id": "T1552", "name": "Unsecured Credentials"}],
+      "reads": [{"lens": "exposure", "kinds": ["leaked_credentials", "url_credentials"], "likelihood": "high"}],
+      "leads_to": "credentials",
+      "plain": "Keys, tokens or passwords of the organization are published: {examples}.",
+      "fix": "Rotate every credential listed, then find and close how it was published.",
+      "misleads": ["A credential may have been rotated already; the finding cannot test it, by design."]
+    },
+    {
+      "id": "exposed-files", "number": 11, "title": "Exposed files", "group": "way_in",
+      "tactic": "Credential Access",
+      "techniques": [{"id": "T1552.001", "name": "Unsecured Credentials: Credentials In Files"}],
+      "reads": [{"lens": "exposure", "kinds": ["exposed_files"], "likelihood": "low"}],
+      "leads_to": "credentials",
+      "plain": "Source control, environment or configuration files are served to anyone: {examples}.",
+      "fix": "Stop serving the files listed, and rotate any secret they held.",
+      "misleads": ["A file may hold no secret; the step is rated low until one is found in it."]
+    },
+    {
+      "id": "dns-tells-too-much", "number": 12, "title": "DNS that tells too much", "group": "way_in",
+      "tactic": "Reconnaissance",
+      "techniques": [{"id": "T1590.002", "name": "Gather Victim Network Information: DNS"}],
+      "reads": [{"lens": "domains", "kinds": ["zone_transfer"], "likelihood": "high"},
+        {"lens": "exposure", "kinds": ["internal_details_in_dns"], "likelihood": "medium"}],
+      "leads_to": "recon",
+      "plain": "DNS gives away more of the organization's layout than it publishes: {examples}.",
+      "fix": "Refuse zone transfers to anyone but the secondary name servers, and remove internal details from public TXT records.",
+      "misleads": []
+    },
+    {
+      "id": "credentials-meet-a-login", "number": 13, "title": "Credentials meet a login", "group": "moving_on",
+      "tactic": "Initial Access",
+      "techniques": [{"id": "T1078", "name": "Valid Accounts"}],
+      "needs_all": ["credentials", "login-surface"],
+      "leads_to": "foothold",
+      "plain": "With those credentials and that exposed login, someone could sign in as the organization's own user.",
+      "fix": "Rotate the leaked credentials and require multi-factor sign-in on the exposed login: either breaks this step.",
+      "misleads": ["The credentials may belong to a different system than the login."]
+    },
+    {
+      "id": "weak-login-page", "number": 14, "title": "Weak login page", "group": "moving_on",
+      "tactic": "Credential Access",
+      "techniques": [{"id": "T1557", "name": "Adversary-in-the-Middle"}],
+      "needs_all": ["login-surface"],
+      "reads": [{"lens": "headers", "kinds": ["login_page_unhardened", "no_https_redirect", "insecure_cookie"], "likelihood": "low"},
+        {"lens": "exposure", "kinds": ["plaintext_forms"], "likelihood": "medium"}],
+      "leads_to": "credentials",
+      "plain": "Sign-ins can be caught on their way: {examples}.",
+      "fix": "Serve logins over HTTPS only, with HSTS, and mark session cookies Secure and HttpOnly.",
+      "misleads": ["Catching traffic needs a position on the network path, so the step is rated low."]
+    },
+    {
+      "id": "certificate-users-click-past", "number": 15, "title": "Certificate users click past", "group": "moving_on",
+      "tactic": "Credential Access",
+      "techniques": [{"id": "T1557", "name": "Adversary-in-the-Middle"}],
+      "needs_all": ["login-surface"],
+      "reads": [{"lens": "certificates", "kinds": ["expired", "self_issued", "name_mismatch"], "likelihood": "low"}],
+      "leads_to": "credentials",
+      "plain": "Certificates that browsers warn about teach users to click past warnings: {examples}.",
+      "fix": "Replace the certificates listed with valid ones from a public authority.",
+      "misleads": ["The certificate may be on an internal service users never reach."]
+    },
+    {
+      "id": "phishing-the-people", "number": 16, "title": "Phishing the organization's people", "group": "outcome",
+      "tactic": "Initial Access",
+      "techniques": [{"id": "T1566.001", "name": "Phishing: Spearphishing Attachment"}, {"id": "T1566.002", "name": "Phishing: Spearphishing Link"}, {"id": "T1598", "name": "Phishing for Information"}],
+      "needs_any": ["mail-as-org", "phishing-domain", "trusted-name"],
+      "reads": [{"lens": "contacts", "kinds": ["people"], "likelihood": "high"}],
+      "leads_to": "people",
+      "plain": "The database knows {examples} of the organization: a message or page in its name could reach them.",
+      "fix": "Break the step before this one (mail policy, the lookalike, the claimable name), and train staff on the lure it allows.",
+      "misleads": ["Known mailboxes may be role addresses that filter mail more strictly."]
+    },
+    {
+      "id": "open-bucket", "number": 17, "title": "Data in an open bucket", "group": "outcome",
+      "tactic": "Collection",
+      "techniques": [{"id": "T1530", "name": "Data from Cloud Storage"}],
+      "reads": [{"lens": "exposure", "kinds": ["public_bucket"], "likelihood": "high"}],
+      "leads_to": "data",
+      "plain": "Storage buckets of the organization are publicly readable: {examples}.",
+      "fix": "Make the buckets listed private, and serve what must be public through a CDN.",
+      "misleads": ["A bucket may be public on purpose, to serve a site's files."]
+    },
+    {
+      "id": "exposed-databases", "number": 18, "title": "Exposed databases", "group": "outcome",
+      "tactic": "Initial Access",
+      "techniques": [{"id": "T1190", "name": "Exploit Public-Facing Application"}],
+      "reads": [{"lens": "exposure", "kinds": ["databases", "file_sharing"], "likelihood": "medium"}],
+      "leads_to": "data",
+      "plain": "Databases or file-sharing services answer from the internet: {examples}.",
+      "fix": "Keep the databases listed off the internet, reachable only from the systems that use them.",
+      "misleads": ["A service may require authentication the stored answer cannot show."]
+    },
+    {
+      "id": "taking-over-names", "number": 19, "title": "Taking over the organization's names", "group": "outcome",
+      "tactic": "Resource Development",
+      "techniques": [{"id": "T1584.001", "name": "Compromise Infrastructure: Domains"}],
+      "reads": [{"lens": "domains", "kinds": ["unlocked_expiring"], "likelihood": "low"}],
+      "leads_to": "infrastructure",
+      "plain": "{examples} has no transfer lock and is about to expire: a lapse or a fraudulent transfer would hand over its names.",
+      "fix": "Turn on the registrar's transfer lock and renew the domain, ideally on auto-renewal.",
+      "misleads": ["A registrar may lock transfers in ways the registration record does not show."]
+    },
+    {
+      "id": "foothold-to-systems", "number": 20, "title": "Foothold to systems", "group": "outcome",
+      "tactic": "Lateral Movement",
+      "techniques": [{"id": "TA0008", "name": "Lateral Movement"}],
+      "needs_all": ["foothold"],
+      "reads": [{"lens": "network", "kinds": ["own_network"], "likelihood": "medium"}],
+      "leads_to": "infrastructure",
+      "plain": "The system is in the organization's own network ({examples}), not a hosting provider's: a foothold there is a foothold inside. Amass sees only the outside, so the path ends here.",
+      "fix": "Segment internet-facing systems from the internal network.",
+      "misleads": ["The network may already be segmented; Amass cannot see inside it."]
+    }
+  ]
+}
