@@ -61,6 +61,7 @@ type subDesc struct {
 var subcommands = []subDesc{
 	{"ai", aicli.Description},
 	{"assoc", assoc.Description},
+	{"completion", completionDescription},
 	{"db", lenscli.DBDescription},
 	{"engine", ae.Description},
 	{"enum", enum.Description},
@@ -106,6 +107,10 @@ func main() {
 
 	if len(os.Args) < 2 {
 		usage()
+		return
+	}
+	// completion writes nothing and needs no output directory
+	if runCompletion(os.Args[1:]) {
 		return
 	}
 	if err := fs.Parse(os.Args[1:]); err != nil {

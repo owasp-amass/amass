@@ -35,6 +35,35 @@ const Description = "Ask questions with a language model, MCP tools, and model-a
 var operations = []string{"ask", "plan", "eval", "mcp", "infer", "scan", "search", "collect-plan", "collect",
 	"train", "status", "review", "config", "read-documents"}
 
+// commandHelp says in a line what each amass ai subcommand does, for the
+// shell's completion.
+var commandHelp = map[string]string{
+	"ask":            "Answer a question over the Asset Database, with the evidence behind the answer",
+	"plan":           "Compile a question into a query, without running it",
+	"eval":           "Measure the configured model against the Asset Database",
+	"mcp":            "Serve the read-only MCP tools on standard input and output",
+	"infer":          "Classify an evidence-backed candidate file with the model",
+	"scan":           "Pick candidates from the database and have the model triage them into proposals",
+	"search":         "Show the stored paths between assets, without a model",
+	"collect-plan":   "Plan a collection for an exact subject, for review",
+	"collect":        "Run a reviewed collection plan (needs its confirmation ID)",
+	"train":          "Train the local classifiers on your review decisions",
+	"status":         "Show which models are trained and how many decisions are on hand",
+	"review":         "Ask the model for advice on the pending proposals",
+	"config":         "Have the model suggest a configuration, shown as a diff before it is written",
+	"read-documents": "Have the document model read a domain's or organization's documents",
+}
+
+// Commands lists the amass ai subcommands, each with what it does, for
+// the shell's completion.
+func Commands() [][2]string {
+	out := make([][2]string, 0, len(operations))
+	for _, op := range operations {
+		out = append(out, [2]string{op, commandHelp[op]})
+	}
+	return out
+}
+
 func CLIWorkflow(_ string, args []string) {
 	if err := Run(os.Stdin, os.Stdout, os.Stderr, args); err != nil {
 		fmt.Fprintln(os.Stderr, "amass ai:", err)

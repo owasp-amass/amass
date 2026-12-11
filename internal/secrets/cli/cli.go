@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"regexp"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -35,6 +36,26 @@ const usage = "usage: amass secrets <set|list|delete|rotate|found|new-key> [flag
 	"  rotate                   re-encrypt every credential under a new key read from standard input\n" +
 	"  found <kind>:<hash>      print the value of a credential found exposed (an exposed_secret Identifier)\n" +
 	"  new-key                  print a new key for " + secrets.KeyEnv
+
+// usageLine is one command of the usage: its name, its arguments, and its
+// help after a gap of two or more spaces.
+var usageLine = regexp.MustCompile(`^  (\S+)(?: \S+)*\s{2,}(\S.*)$`)
+
+// Commands lists the amass secrets commands, each with what it does, read
+// from the usage, for the shell's completion.
+func Commands() [][2]string {
+	var out [][2]string
+	for _, line := range strings.Split(usage, "\n")[1:] {
+		// "  name <args>  help": the help follows the first gap of two or
+		// more spaces; a continued line is indented further
+		m := usageLine.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		out = append(out, [2]string{m[1], m[2]})
+	}
+	return out
+}
 
 // OpenStore opens the secret store of the database the configuration in
 // dir or configPath names, under key, and returns a function closing it.

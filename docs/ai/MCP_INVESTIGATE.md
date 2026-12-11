@@ -105,10 +105,21 @@ rest of the footprint are left out. The Mermaid diagram has the subject and
 one box per party, with its names and networks.
 
 From the HTTP server, when `AMASS_MCP_PUBLIC_URL` is set, the tool also
-returns one link, `interactive_url` (valid for eight hours, served on
-localhost): the graph explorer, starting at the subject (below). Files for
-other tools (Graph JSON, Cytoscape JSON, GraphML, DOT, GEXF) are exported
-from the explorer, of what it shows.
+returns a link (valid for eight hours, served on localhost) and the
+drawing's files:
+
+| Link | What it serves |
+| --- | --- |
+| `interactive_url` | The graph explorer, starting at the subject and opened on the view drawn: the footprint fills the window with what the subject controls, the correlation adds its organization's related domains by ring, the infrastructure fills it with where its names are hosted, in layers (below) |
+| `downloads.graph_json` | `{"nodes", "links"}` with colors, rings, scores, layers, hosting parties and signals, for any client to draw |
+| `downloads.cytoscape` | Cytoscape JSON (`.cyjs`) |
+| `downloads.graphml` | GraphML, for yEd, Cytoscape, Gephi and NetworkX |
+| `downloads.dot` | Graphviz DOT, for `dot -Tsvg` or `sfdp -Tpng` |
+| `downloads.gexf` | GEXF, for Gephi |
+
+The explorer shows every view from one link, so an assistant gives one
+link per answer rather than one for each view; the explorer's panel also
+exports what its window shows, in the same formats.
 
 ### The explorer
 
@@ -230,6 +241,34 @@ licences of everything it bundles, in `LICENSES.txt`):
 | `GET <link>/api/infrastructure?id=` | Where the asset's names are hosted, as the infrastructure view finds it: up to 3,000 names, aliases, addresses, networks, autonomous systems and hosting parties, each in its layer with the party hosting it, matched to the stored asset when there is one, and the links between them |
 | `POST <link>/api/export` | What the explorer shows (the assets and relations its filters show, with their rings, layers, hosting parties and owners), written as GraphML, GEXF, Graphviz DOT, Cytoscape JSON or graph JSON; posted only from the page's own origin |
 | `GET <link>/api/footprint?id=&limit=` | What an asset controls, from the controlled-assets lens: up to `limit` assets (default 1,500, at most 3,000) and the relations that put each in the footprint, with the lens's total and counts by type |
+
+## attack_paths
+
+`{"subject": "example.com"}` (or an organization's name, or an asset's ID)
+plans what an attacker could do with what Amass found
+(ATTACK_PATHS_DESIGN.md, rules in ATTACK_RULES.md). It reads ten lenses over
+the subject's footprint, so it can take a few minutes, and returns:
+
+| Field | What it holds |
+| --- | --- |
+| `paths` | The ten most likely paths, each with its likelihood, where it ends, a one-line summary and its steps (rule, title, likelihood, ATT&CK techniques, what could happen, fix) |
+| `fixes_that_break_the_most` | The five fixes that break the most paths |
+| `mermaid` | The top three paths as a flowchart |
+| `lenses_not_read`, `lenses_stopped_early` | The lenses that failed or stopped early, so a partial plan says so |
+| `interactive_url` | The explorer with the paths drawn (from the HTTP server) |
+
+`{"subject": "example.com", "path": 2}` gives one path in full: what each
+step rests on, its findings and when it can be wrong. The plan only
+describes: nothing is tested, probed or contacted, it gives no exploit
+detail, and people are counted, never named.
+
+The same plan is on the command line:
+
+```
+amass lens attack-paths -d example.com
+amass lens attack-paths -org "Example Inc" -path 2
+amass lens attack-paths -d example.com -format json
+```
 
 ## Configuration
 

@@ -31,7 +31,7 @@ import (
 // LensDescription, DBDescription and ReviewDescription describe the amass
 // lens, amass db and amass review commands.
 const (
-	LensDescription   = "Read-only views of the Asset Database: organization families, corporate groups (org-group), vendors, vendors across a group (group-vendors), domains related to an organization (related-domains), exposed services, network infrastructure, dangling DNS, and recent changes"
+	LensDescription   = "Read-only views of the Asset Database: organization families, corporate groups (org-group), vendors, vendors across a group (group-vendors), domains related to an organization (related-domains), exposed services, network infrastructure, dangling DNS, recent changes, and attack paths (what an attacker could do with what was found)"
 	DBDescription     = "Database hygiene: scan the whole Asset Database for records to correct — duplicate organizations, contradicted legal identities, organizations that are really people, people that are really organizations (org-named), and organizations that are units of a parent (org-units) — and record each fix as a review proposal"
 	ReviewDescription = "Review and apply inferred changes: ownership, merges of duplicates, identity corrections, and inferred relationships (org-units and other correlations)"
 )
@@ -46,6 +46,7 @@ var lensOps = map[string]string{
 	"vendors":                "vendors",
 	"related-domains":        "related-domains",
 	"related-infrastructure": "related-infrastructure",
+	"attack-paths":           "attack-paths",
 }
 
 // dbOps are the amass db commands, by name, and the operation that runs each.
@@ -220,6 +221,7 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string) error 
 	var lensAssets, lensReads, ownerSteps, ownerDepth int
 	var readStats, fixedHubs bool
 	var vulnData, output string
+	var pathNumber int
 	var timeout time.Duration
 	fs.StringVar(&dir, "dir", "", "Amass data directory")
 	fs.StringVar(&configPath, "config", "", "Amass configuration file")
@@ -254,6 +256,7 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string) error 
 	fs.StringVar(&vulnData, "vuln-data", "", "Vulnerability data file the vulnerable lens reads "+
 		"(default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)")
 	fs.StringVar(&output, "output", "", "File export-journal writes the review journal to")
+	fs.IntVar(&pathNumber, "path", 0, "attack-paths: show this path (its number in the listing) in full")
 	fs.BoolVar(&readStats, "read-stats", false,
 		"Print the database reads the run made and their time to standard error")
 	fs.BoolVar(&fixedHubs, "fixed-hubs", false, "Use the fixed hub limits in signals.json, not the limits the "+
@@ -401,6 +404,10 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string) error 
 		return listRelatedInfrastructure(ctx, g, domainName, orgName, format, out)
 	case "accounts":
 		return listAccounts(ctx, g, domainName, orgName, j, format, out, errout)
+	case "attack-paths":
+		useVulnData(vulnData)
+		return listAttackPaths(lens.WithUnvetted(lens.WithAdmitted(ctx, j.AdmittedDomains()), j.UnvettedDomains()),
+			g, domainName, orgName, limits, pathNumber, format, out)
 	case "applied":
 		return listApplied(j, format, out)
 	case "lead":

@@ -46,7 +46,7 @@ func TestVisualizeInfrastructure(t *testing.T) {
 		t.Fatal(err)
 	}
 	if out.View != "infrastructure" || out.Layers["domain"] != 1 || !strings.Contains(out.Mermaid, `root["owasp.org"]`) ||
-		out.URL == "" {
+		!strings.Contains(out.URL, "fill=infrastructure") {
 		t.Fatalf("infrastructure = %s", text)
 	}
 

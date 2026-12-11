@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"path"
 	"slices"
 	"strings"
@@ -100,6 +101,10 @@ type vizLink struct {
 	subject string
 	view    string
 	expires time.Time
+	// drawing is what the visualize call drew, which the link serves as
+	// files by suffix (.json, .cyjs, .graphml, .dot, .gexf); nil for a link
+	// that only opens the explorer
+	drawing *drawing
 }
 
 func (v *VizLinks) now() time.Time {
@@ -112,6 +117,12 @@ func (v *VizLinks) now() time.Time {
 
 // New issues a link that opens the explorer at a subject.
 func (v *VizLinks) New(subject, view string) (string, error) {
+	return v.NewDrawing(subject, view, nil)
+}
+
+// NewDrawing issues a link that opens the explorer at a subject and serves
+// a drawing of it as files.
+func (v *VizLinks) NewDrawing(subject, view string, d *drawing) (string, error) {
 	id := newSessionID()
 	if id == "" || v.BaseURL == "" {
 		return "", errors.New("links are not available")
@@ -131,12 +142,14 @@ func (v *VizLinks) New(subject, view string) (string, error) {
 		return "", errors.New("too many open drawing links; wait for them to expire")
 	}
 
-	v.links[id] = vizLink{subject: subject, view: view, expires: v.now().Add(vizLinkTTL)}
+	v.links[id] = vizLink{subject: subject, view: view, expires: v.now().Add(vizLinkTTL), drawing: d}
 	return strings.TrimSuffix(v.BaseURL, "/") + vizLinkPrefix + id, nil
 }
 
 // ServeHTTP renders a link: the explorer, starting at the link's subject,
-// with its files (/static/) and requests (/api/).
+// with its files (/static/) and requests (/api/); or the drawing the
+// visualize call made, as a file by its suffix (.json, .cyjs, .graphml,
+// .dot, .gexf).
 func (v *VizLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -173,11 +186,14 @@ func (v *VizLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(data)
 		return
 	}
-	// a link is the explorer; what it shows is exported from it
-	if path.Ext(id) != "" {
-		http.Error(w, "a link opens the explorer; export files from its panel", http.StatusNotFound)
+	// a link opens the explorer, or serves its drawing as a file by suffix
+	ext := path.Ext(id)
+	download, isFile := vizDownloads[ext]
+	if ext != "" && !isFile {
+		http.Error(w, "no such drawing format", http.StatusNotFound)
 		return
 	}
+	id = strings.TrimSuffix(id, ext)
 	if page := r.URL.Query().Get("view"); page != "" && page != ViewExplore {
 		http.Error(w, "a link opens the explorer", http.StatusBadRequest)
 		return
@@ -189,10 +205,42 @@ func (v *VizLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "this link has expired; ask your assistant for a new one", http.StatusNotFound)
 		return
 	}
+	if isFile {
+		if l.drawing == nil {
+			http.Error(w, "this link has no drawing; export files from the explorer's panel", http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", download.contentType)
+		w.Header().Set("Content-Disposition", `attachment; filename="`+download.file+`"`)
+		_ = download.write(w, l.drawing.nodes, l.drawing.edges)
+		return
+	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Content-Security-Policy", viz.ExplorerPolicy())
 	_ = viz.WriteExplorer(w, vizLinkPrefix+id)
+}
+
+// viewHash opens the explorer on a view: the footprint fills it with what
+// the subject controls, the correlation adds its organization's related
+// domains, and the infrastructure fills it with where its names are hosted,
+// in layers. The neighbours view is the explorer as it opens.
+func viewHash(id, view string) string {
+	q := url.Values{}
+	q.Set("focus", id)
+	switch view {
+	case ViewFootprint:
+		q.Set("fill", "footprint")
+	case ViewCorrelation:
+		q.Set("ov", "domains")
+		q.Set("layout", "radial")
+	case ViewInfrastructure:
+		q.Set("fill", "infrastructure")
+		q.Set("layout", "layers")
+	default:
+		return ""
+	}
+	return "#" + q.Encode()
 }
 
 // drawing is a view of a subject, ready to write in any format.
@@ -481,8 +529,11 @@ func visualizeCapability(runner ai.ToolRunner, links *VizLinks, journal *review.
 		desc += " Also returns interactive_url, valid for eight hours, the graph explorer starting at the " +
 			"subject, for the user to travel through the whole graph in a browser: a window of it at a time, " +
 			"with every asset type and relation, each asset's properties, evidence and sources, and who owns " +
-			"each asset, in 2D or 3D, with the footprint, correlation and infrastructure views as choices; and " +
-			"links to the drawing as graph JSON, Cytoscape JSON, GraphML, Graphviz DOT and GEXF files."
+			"each asset, in 2D or 3D, with the footprint, correlation and infrastructure views, the signals, " +
+			"the proposals awaiting review and the attack paths as choices; it opens on the view asked for. " +
+			"Also returns downloads: the drawing as graph JSON, Cytoscape JSON, GraphML, Graphviz DOT and GEXF " +
+			"files for other tools. The explorer shows every view from one link: give the user one link per " +
+			"answer, not one for each view."
 	}
 
 	return capability{tier: tierRead, tool: &mcp.Tool{Name: ToolVisualize, Title: "Draw an Amass footprint, correlation or infrastructure",
@@ -582,8 +633,12 @@ func visualizeCapability(runner ai.ToolRunner, links *VizLinks, journal *review.
 				}
 			}
 			if links != nil {
-				if link, err := links.New(start.ID, a.View); err == nil {
-					out["interactive_url"] = link
+				if link, err := links.NewDrawing(start.ID, a.View, &d); err == nil {
+					// the explorer opens on the view drawn; the drawing is
+					// also served as files for other tools
+					out["interactive_url"] = link + viewHash(start.ID, a.View)
+					out["downloads"] = map[string]string{"graph_json": link + ".json", "cytoscape": link + ".cyjs",
+						"graphml": link + ".graphml", "dot": link + ".dot", "gexf": link + ".gexf"}
 				}
 			}
 
