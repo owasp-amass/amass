@@ -63,6 +63,9 @@
     findings: new Map(), signalEdges: new Map(), signalViews: {}, catalog: null, witness: true,
     // proposalEdges are the proposal lines drawn; proposalsView the answer
     proposalEdges: new Map(), proposalsView: null,
+    // review is whether this link may decide proposals (and why not), ticked
+    // the proposals ticked in the Review list, reviewKind its kind filter
+    review: null, ticked: new Set(), reviewKind: '',
     // attack is the attack plan of the focus; attackPath the path drawn
     attack: null, attackPath: 0,
     // time marks what is new since newSince and fades what was not seen
@@ -105,6 +108,15 @@
     } finally {
       if (msg) busy(msg, false);
     }
+  }
+
+  // apiPost posts JSON to the server, for what changes something.
+  async function apiPost(request, body) {
+    const resp = await fetch(base + '/api/' + request, { method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const out = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(out.error || resp.statusText);
+    return out;
   }
 
   async function apiCall(request, params) {
@@ -1239,6 +1251,7 @@
     note.textContent = v.total ? v.total.toLocaleString() + ' awaiting a decision' + (kinds ? ': ' + kinds : '') +
       (v.truncated ? ' (the first ' + v.proposals.length + ' drawn)' : '') : 'No proposals are awaiting a decision.';
     updateShown();
+    renderProposalList();
   }
 
   function clearProposals() {
@@ -1249,6 +1262,301 @@
     state.proposalsView = null;
     $('proposalNote').textContent = '';
     updateShown();
+    renderProposalList();
+  }
+
+  // ---- review: deciding proposals ----
+
+  const NAME_KIND = /^nk-/;
+  const MERGE = /^dup-/;
+
+  // renderProposalList lists the proposals the overlay drew, by kind, each
+  // a link to its details; where the link may decide, each can be ticked
+  // and the ticked decided together.
+  function renderProposalList() {
+    const v = state.proposalsView;
+    const box = $('reviewBox');
+    box.hidden = !v || !v.proposals.length;
+    if (box.hidden) return;
+    const can = !!(state.review && state.review.can_decide);
+    const kinds = $('proposalKind');
+    const keep = state.reviewKind;
+    kinds.replaceChildren(el('option', 'Every kind (' + v.proposals.length.toLocaleString() + ')'));
+    kinds.firstChild.value = '';
+    Object.entries(v.kinds || {}).sort((a, b) => b[1] - a[1]).forEach(([k, n]) => {
+      const o = el('option', k + ' (' + n.toLocaleString() + ')');
+      o.value = k;
+      kinds.append(o);
+    });
+    kinds.value = keep;
+    const list = $('proposalList');
+    list.replaceChildren();
+    shownProposals().forEach((p) => {
+      const li = el('li');
+      li.dataset.proposal = p.id;
+      if (can) {
+        const tick = el('input');
+        tick.type = 'checkbox';
+        tick.checked = state.ticked.has(p.id);
+        tick.title = 'Tick to decide it with the others ticked';
+        tick.addEventListener('change', () => {
+          if (tick.checked) state.ticked.add(p.id); else state.ticked.delete(p.id);
+          renderReviewActions();
+        });
+        li.append(tick);
+      }
+      const b = el('button', null, 'link');
+      b.type = 'button';
+      b.append(el('span', p.kind, 'badge kindbadge'), document.createTextNode(' ' + p.heading));
+      b.title = p.id + ' · click to show it and read it in full';
+      b.addEventListener('click', () => showProposal(p.id));
+      li.append(b);
+      list.append(li);
+    });
+    $('reviewReason').hidden = can;
+    $('reviewReason').textContent = can ? '' : (state.review && state.review.reason) ||
+      'Decide through your assistant, which gives you an approval link to confirm, or with amass review.';
+    renderReviewActions();
+  }
+
+  function shownProposals() {
+    const v = state.proposalsView;
+    if (!v) return [];
+    return v.proposals.filter((p) => !state.reviewKind || p.kind === state.reviewKind);
+  }
+
+  function renderReviewActions() {
+    const can = !!(state.review && state.review.can_decide);
+    $('reviewActions').hidden = !can;
+    const n = [...state.ticked].filter((id) => proposalByID(id)).length;
+    $('batchApprove').disabled = n === 0;
+    $('batchReject').disabled = n === 0;
+    $('batchApprove').textContent = 'Approve ' + (n ? n.toLocaleString() + ' ' : '') + 'ticked…';
+    $('batchReject').textContent = 'Reject ' + (n ? n.toLocaleString() + ' ' : '') + 'ticked…';
+  }
+
+  function proposalByID(id) {
+    return state.proposalsView ? state.proposalsView.proposals.find((p) => p.id === id) : null;
+  }
+
+  // showProposal selects a proposal's line, brings it into view and shows
+  // it in full.
+  function showProposal(id) {
+    const edge = cy.getElementById('prop:' + id);
+    if (edge.empty()) return;
+    cy.elements(':selected').unselect();
+    edge.select();
+    if (state.dims !== 3) cy.animate({ center: { eles: edge.connectedNodes() } }, { duration: 300 });
+    selectEdge(edge).catch(showError);
+  }
+
+  // decisionControls are a proposal's Approve and Reject, with what a name
+  // proposal or a merge also asks.
+  function decisionControls(p) {
+    const wrap = el('div', null, 'decide');
+    wrap.append(el('h3', 'Decide'));
+    let as = null;
+    let name = null;
+    let only = null;
+    if (NAME_KIND.test(p.id)) {
+      const row = el('label', null, 'row');
+      as = el('select');
+      [['', 'Approving: is the name a person or an organization?'], ['person', 'A person'],
+        ['organization', 'An organization']].forEach(([v, t]) => {
+        const o = el('option', t);
+        o.value = v;
+        as.append(o);
+      });
+      row.append(as);
+      wrap.append(row);
+      const nameRow = el('label', null, 'row');
+      name = el('input');
+      name.type = 'text';
+      name.maxLength = 200;
+      name.placeholder = 'How the person\'s full name is written (only if the rules cannot split it)';
+      nameRow.append(name);
+      nameRow.hidden = true;
+      as.addEventListener('change', () => { nameRow.hidden = as.value !== 'person'; });
+      wrap.append(nameRow);
+    }
+    if (NAME_KIND.test(p.id) || MERGE.test(p.id)) {
+      const row = el('label', null, 'row');
+      only = el('input');
+      only.type = 'checkbox';
+      row.append(only, document.createTextNode(NAME_KIND.test(p.id) ? ' Only this proposal, not the others of ' +
+        'the same name' : ' Approve only this merge, not the institution\'s other pending merges'));
+      wrap.append(row);
+    }
+    const actions = el('div', null, 'actions');
+    const go = (decision) => {
+      const d = { id: p.id, decision };
+      if (as && decision === 'approve') d.as = as.value;
+      if (name && decision === 'approve' && as.value === 'person' && name.value.trim()) d.name = name.value.trim();
+      if (only && only.checked && (decision === 'approve' || NAME_KIND.test(p.id))) d.only = true;
+      confirmDecisions([d]).catch(showError);
+    };
+    const approve = el('button', 'Approve…', 'primary');
+    approve.type = 'button';
+    approve.addEventListener('click', () => go('approve'));
+    const reject = el('button', 'Reject…');
+    reject.type = 'button';
+    reject.addEventListener('click', () => go('reject'));
+    actions.append(approve, reject);
+    wrap.append(actions);
+    return wrap;
+  }
+
+  // confirmDecisions asks, in the details, what the approval page asks: each
+  // decision's question in full, then Confirm. A name approved without
+  // saying whether it is a person or an organization asks that first.
+  async function confirmDecisions(decisions) {
+    const box = $('details');
+    const n = decisions.length;
+    box.replaceChildren(el('h2', n === 1 ? 'Confirm the decision' : 'Confirm ' + n.toLocaleString() + ' decisions'),
+      el('p', 'Nothing is decided until you press Confirm.', 'hint'));
+    const items = decisions.map((d) => ({ d, ok: false }));
+    const confirm = el('button', 'Confirm', 'primary');
+    confirm.type = 'button';
+    confirm.disabled = true;
+    const update = () => {
+      const ready = items.filter((x) => x.ok).length;
+      confirm.disabled = ready === 0;
+      confirm.textContent = ready === items.length ? 'Confirm' : 'Confirm ' + ready + ' of ' + items.length;
+    };
+    const list = el('div', null, 'confirms');
+    box.append(list);
+    for (const x of items) {
+      const p = proposalByID(x.d.id);
+      const card = el('div', null, 'confirm');
+      card.append(el('h3', (x.d.decision === 'approve' ? 'Approve ' : 'Reject ') + x.d.id +
+        (p ? ' · ' + p.heading : '')));
+      const msg = el('pre', 'Reading the question…', 'proposal');
+      const ask = async () => {
+        x.ok = false;
+        update();
+        try {
+          const c = await api('confirm', { id: x.d.id, decision: x.d.decision, as: x.d.as, name: x.d.name,
+            only: x.d.only ? 'true' : '' }, true);
+          msg.textContent = c.message;
+          msg.classList.remove('error');
+          x.ok = true;
+        } catch (err) {
+          msg.textContent = String(err.message || err) + ' This one will not be decided.';
+          msg.classList.add('error');
+        }
+        update();
+      };
+      if (x.d.decision === 'approve' && NAME_KIND.test(x.d.id) && !x.d.as) {
+        const as = el('select');
+        [['', 'Is the name a person or an organization?'], ['person', 'A person'],
+          ['organization', 'An organization']].forEach(([v, t]) => {
+          const o = el('option', t);
+          o.value = v;
+          as.append(o);
+        });
+        as.addEventListener('change', () => {
+          x.d.as = as.value;
+          if (as.value) ask(); else { x.ok = false; msg.textContent = 'Choose first.'; update(); }
+        });
+        msg.textContent = 'Choose whether the name is a person or an organization.';
+        card.append(as);
+      } else {
+        ask();
+      }
+      card.append(msg);
+      list.append(card);
+    }
+    const cancel = el('button', 'Cancel');
+    cancel.type = 'button';
+    cancel.addEventListener('click', () => box.replaceChildren(el('p', 'Nothing was decided.', 'hint')));
+    confirm.addEventListener('click', () => {
+      const ready = items.filter((x) => x.ok).map((x) => x.d);
+      confirm.disabled = true;
+      cancel.disabled = true;
+      decide(ready).catch(showError);
+    });
+    const actions = el('div', null, 'actions');
+    actions.append(confirm, cancel);
+    box.append(actions);
+  }
+
+  // decide carries out the confirmed decisions, shows what became of each,
+  // and draws what they changed.
+  async function decide(decisions) {
+    const box = $('details');
+    box.replaceChildren(el('h2', 'Deciding…'));
+    busy('Deciding…', true);
+    let ans;
+    try {
+      ans = await apiPost('decide', { decisions });
+    } finally {
+      busy('Deciding…', false);
+    }
+    const ok = ans.results.filter((r) => r.ok).length;
+    box.replaceChildren(el('h2', ok === ans.results.length ? 'Decided' : ok + ' of ' + ans.results.length + ' decided'));
+    const ul = el('ul', null, 'results');
+    ans.results.forEach((r) => {
+      const li = el('li', null, r.ok ? 'ok' : 'failed');
+      li.append(el('strong', (r.ok ? '✓ ' : '✗ ') + (r.decision === 'approve' ? 'Approved ' : 'Rejected ') + r.id),
+        document.createTextNode(': ' + (r.ok ? r.text || 'done' : r.error)));
+      ul.append(li);
+    });
+    box.append(ul);
+    const others = (ans.decided || []).filter((id) => !ans.results.some((r) => r.id === id));
+    if (others.length) {
+      box.append(el('p', 'Decided with them: ' + others.join(', ') + ' (the other proposals of the same name).',
+        'hint'));
+    }
+    (ans.decided || []).forEach((id) => state.ticked.delete(id));
+    await drawDecided(ans);
+    if (ans.changed.length || ans.gone.length) {
+      box.append(el('p', 'The drawing shows what changed: ' + ans.changed.length.toLocaleString() +
+        (ans.changed.length === 1 ? ' asset' : ' assets') + ' drawn again' + (ans.gone.length ? ', ' +
+        ans.gone.length.toLocaleString() + ' no longer stored and taken away' : '') +
+        '. Press Esc or Clear to undim the rest.', 'hint'));
+    }
+  }
+
+  // drawDecided takes away the assets the decisions removed (a merge's
+  // joined record), reads the proposals again, and draws the relations the
+  // decisions wrote between assets already drawn; what changed is lit.
+  async function drawDecided(ans) {
+    ans.gone.forEach((id) => {
+      if (id !== state.focus) cy.remove(cy.getElementById(id));
+    });
+    // an asset the proposals overlay brought in stays when its proposal is
+    // decided, so what the decision changed can be seen
+    ans.changed.forEach((id) => {
+      const n = cy.getElementById(id);
+      if (n.nonempty() && n.data('overlay') === 'proposals') n.data('overlay', '');
+    });
+    if (state.overlays.has('proposals')) await overlayProposals();
+    const changed = ans.changed.filter((id) => cy.getElementById(id).nonempty()).slice(0, 50);
+    const before = new Set(cy.edges().map((e) => e.id()));
+    for (const id of changed) {
+      try {
+        const page = await api('neighbors', { id, limit: 500 }, true);
+        page.edges.forEach(addEdge);
+        const d = await api('asset', { id }, true);
+        const n = cy.getElementById(id);
+        if (n.nonempty() && d.asset) {
+          n.data('label', d.asset.label);
+          n.data('display', display(d.asset));
+        }
+      } catch (err) {
+        // an asset that cannot be read is left as it is drawn
+      }
+    }
+    fetchOwners(changed);
+    updateShown();
+    if (changed.length) {
+      spotlight('decided:' + Date.now(), 'What your decisions changed', () => {
+        let c = cy.collection();
+        changed.forEach((id) => { c = c.union(cy.getElementById(id)); });
+        c = c.union(cy.edges().filter((e) => !before.has(e.id())));
+        return { main: c, near: c.nodes().connectedEdges() };
+      });
+    }
   }
 
   // renderProposal shows a proposal in full, as the user is shown it to
@@ -1274,8 +1582,12 @@
     box.append(el('pre', d.text, 'proposal'));
     if (d.approve) box.append(el('h3', 'Approving'), el('p', d.approve));
     if (d.decline) box.append(el('h3', 'Declining'), el('p', d.decline));
-    box.append(el('p', 'Decide through your assistant, which gives you an approval link to confirm, or with ' +
-      'amass review.', 'hint'));
+    if (d.status === 'proposed' && state.review && state.review.can_decide) {
+      box.append(decisionControls(p));
+    } else if (d.status === 'proposed') {
+      box.append(el('p', (state.review && state.review.reason ? state.review.reason + ' ' : '') +
+        'Decide through your assistant, which gives you an approval link to confirm, or with amass review.', 'hint'));
+    }
   }
 
   // ---- attack paths ----
@@ -3162,6 +3474,26 @@
     }
     saveHash();
   });
+  $('proposalKind').addEventListener('change', () => {
+    state.reviewKind = $('proposalKind').value;
+    renderProposalList();
+  });
+  $('tickAll').addEventListener('click', () => {
+    const shown = shownProposals();
+    const all = shown.every((p) => state.ticked.has(p.id));
+    shown.forEach((p) => { if (all) state.ticked.delete(p.id); else state.ticked.add(p.id); });
+    renderProposalList();
+  });
+  const batch = (decision) => {
+    const ids = [...state.ticked].filter((id) => proposalByID(id));
+    if (ids.length > 100) {
+      showError(new Error('At most 100 proposals are decided at once; untick some.'));
+      return;
+    }
+    confirmDecisions(ids.map((id) => ({ id, decision }))).catch(showError);
+  };
+  $('batchApprove').addEventListener('click', () => batch('approve'));
+  $('batchReject').addEventListener('click', () => batch('reject'));
   $('ovProposals').addEventListener('change', () => {
     if ($('ovProposals').checked) {
       state.overlays.add('proposals');
@@ -3251,6 +3583,11 @@
     }
     try {
       state.summary = await api('summary');
+      // whether this link may decide proposals
+      api('review', {}, true).then((a) => {
+        state.review = a;
+        renderProposalList();
+      }).catch(() => {});
       state.palette = state.summary.colors || {};
       renderSummary();
       const first = wanted || (await api('start')).id;

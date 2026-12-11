@@ -154,8 +154,20 @@ counts here, the relations it rests on (each selectable, and all lit up
 together on request) and the finding's decision, score, signals and notes;
 an asset's details list the findings it is part of. The panel's Review section draws the proposals awaiting
 a decision as amber dashed lines joining the assets each is about (a loop
-for one about a single asset); clicking one shows it in full, as the user
-is shown it to decide. Its Time section rings in cyan what was first stored
+for one about a single asset), and lists them by kind; clicking one, on the
+drawing or in the list, shows it in full, as the user is shown it to decide.
+An explorer opened through the operator's connection (VizLinks.Operator set,
+the link drawn with review on) also decides them: Approve or Reject on a
+proposal, or several ticked in the list (at most 100), asks the approval
+page's question for each (`/api/confirm`), and the user's Confirm posts them
+as JSON (`/api/decide`, refused from another origin or as a form), decided
+as review_proposal decides them, recorded as `mcp:explorer (confirmed in
+the explorer)`. The answer names every proposal decided (a name's others
+too) and the assets they were about, still stored or not; the explorer
+takes away those no longer stored, draws the relations the decisions wrote
+and lights what changed. A link drawn through a read-only connection says
+why it cannot decide (`/api/review`). Retracting stays with amass review
+and review_proposal. Its Time section rings in cyan what was first stored
 since a day, a week, 30 days or a date, and fades what was not seen since
 then (assets carry when they were first stored and last seen). The owners
 can dim what the focus's organization does not own, and the Grouped by

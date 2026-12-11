@@ -82,9 +82,20 @@
     <details class="sect">
       <summary>Review</summary>
       <p class="help">Proposals awaiting a decision, as amber dashed lines joining the assets each is about.
-        <b>Click one</b> to read it in full, as you are shown it to decide.</p>
+        <b>Click one</b>, on the drawing or in the list, to read it in full and decide it. <b>Tick several</b>
+        to decide them together. What a decision changes is drawn again.</p>
       <label class="row"><input id="ovProposals" type="checkbox"> Proposals awaiting a decision</label>
       <div id="proposalNote" class="muted"></div>
+      <div id="reviewBox" hidden>
+        <label class="row"><select id="proposalKind"></select></label>
+        <ul id="proposalList" class="legend plist"></ul>
+        <div id="reviewActions" class="actions" hidden>
+          <button id="tickAll" type="button">Tick all shown</button>
+          <button id="batchApprove" type="button" class="primary">Approve ticked…</button>
+          <button id="batchReject" type="button">Reject ticked…</button>
+        </div>
+        <p id="reviewReason" class="hint" hidden></p>
+      </div>
     </details>
     <details class="sect">
       <summary>Time</summary>

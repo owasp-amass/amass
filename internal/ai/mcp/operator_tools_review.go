@@ -213,17 +213,8 @@ func (t *operatorTools) reviewTools() {
 
 			// A name that cannot be written as a person's fails only after the
 			// user approves; say so now, before asking them.
-			if review.IsNameKindProposal(a.ProposalID) && a.Decision == lenscli.DecisionApprove &&
-				a.As == review.NameKindPerson {
-				if p, err := op.Journal.PendingNameKind(a.ProposalID); err == nil {
-					p.WrittenAs = a.Name
-					if err := oamrepo.CheckPersonName(p); err != nil {
-						return nil, fmt.Errorf("%w: a person is written with a given and a family name, and one "+
-							"given name alone would join everyone of that name into one person. Reject the "+
-							"proposal to keep the name on its record, or give how the full name is written (name), "+
-							"with the same letters", err)
-					}
-				}
+			if err := personNameProblem(op.Journal, a.ProposalID, a.Decision, a.As, a.Name); err != nil {
+				return nil, err
 			}
 
 			target := a.ProposalID
@@ -354,6 +345,27 @@ func reviewDetail(ctx context.Context, j *review.Journal, g graph.Graph, id, dec
 		decline = "Declining leaves it as it is."
 	}
 	return "\n\n" + approve + "\n" + decline + "\n\n" + d.Text
+}
+
+// personNameProblem is why approving a name proposal as a person would fail
+// after the user approved it, said before they are asked: one given name
+// alone would join everyone of that name into one person.
+func personNameProblem(j *review.Journal, id, decision, as, name string) error {
+	if !review.IsNameKindProposal(id) || decision != lenscli.DecisionApprove || as != review.NameKindPerson {
+		return nil
+	}
+	p, err := j.PendingNameKind(id)
+	if err != nil {
+		return nil
+	}
+	p.WrittenAs = name
+	if err := oamrepo.CheckPersonName(p); err != nil {
+		return fmt.Errorf("%w: a person is written with a given and a family name, and one "+
+			"given name alone would join everyone of that name into one person. Reject the "+
+			"proposal to keep the name on its record, or give how the full name is written (name), "+
+			"with the same letters", err)
+	}
+	return nil
 }
 
 // declineReview records the user's no to approving a proposal: the proposal

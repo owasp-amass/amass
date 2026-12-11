@@ -55,7 +55,7 @@ type attackPathView struct {
 // attackPathsCapability is the read-only attack-path tool; links is nil
 // without an HTTP server to open the explorer, journal nil without a
 // review journal.
-func attackPathsCapability(runner ai.ToolRunner, links *VizLinks, journal *review.Journal) capability {
+func attackPathsCapability(runner ai.ToolRunner, links *VizLinks, journal *review.Journal, decide bool) capability {
 	desc := "Plan what an attacker could do with what Amass found about an organization or a domain: attack paths " +
 		"that chain the lenses' findings (claimable aliases, mail anyone can send, exposed remote access, " +
 		"vulnerable software, leaked credentials, open buckets and more) step by step, from a way in to an " +
@@ -116,7 +116,7 @@ func attackPathsCapability(runner ai.ToolRunner, links *VizLinks, journal *revie
 			}
 			out := attackToolAnswer(r, a.Path)
 			if links != nil {
-				if link, err := links.New(root.ID, ViewExplore); err == nil {
+				if link, err := links.newLink(root.ID, ViewExplore, nil, decide); err == nil {
 					// the explorer opens with the paths drawn
 					hash := "#focus=" + root.ID + "&ov=attack"
 					if a.Path > 1 && a.Path <= len(r.Paths) {

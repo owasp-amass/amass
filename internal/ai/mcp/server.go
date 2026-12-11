@@ -115,8 +115,9 @@ func newSDKServer(runner ai.ToolRunner, model llm.Model, store *ai.EvidenceStore
 	}
 	caps := readCapabilities(runner, model, store, journal)
 	if runner.Catalog != nil {
-		caps = append(caps, visualizeCapability(runner, links, journal))
-		caps = append(caps, attackPathsCapability(runner, links, journal))
+		// a link drawn through the operator's connection may decide proposals
+		caps = append(caps, visualizeCapability(runner, links, journal, op != nil))
+		caps = append(caps, attackPathsCapability(runner, links, journal, op != nil))
 	}
 	caps = append(caps, configAssistCapabilities(configFile)...)
 	if op != nil {

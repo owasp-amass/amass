@@ -72,9 +72,16 @@ func searchFieldsOf(catalog graph.SchemaCatalog) []graph.AssetSearchSchema {
 //	proposals  the proposals awaiting a decision, with the assets each is about
 //	proposal   ?id=   one proposal in full, as the user is shown it to decide
 //	export     POST   what the explorer shows, written as a file (serveExport)
+//	review     whether the link may decide proposals, and why not
+//	confirm    ?id=&decision=&as=&name=&only=   the question a decision asks
+//	decide     POST   the decisions the user confirmed (serveDecide)
 func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLink, request string) {
-	if request == "export" {
+	switch request {
+	case "export":
 		v.serveExport(w, r)
+		return
+	case "decide":
+		v.serveDecide(w, r, l)
 		return
 	}
 	if r.Method != http.MethodGet {
@@ -169,6 +176,11 @@ func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLin
 		out, err = v.proposalsOverlay(ctx)
 	case "proposal":
 		out, err = v.proposalOverlayDetail(ctx, q.Get("id"))
+	case "review":
+		out = v.reviewAccess(l)
+	case "confirm":
+		out, err = v.confirmDecision(ctx, exploreDecision{ID: q.Get("id"), Decision: q.Get("decision"),
+			As: q.Get("as"), Name: q.Get("name"), Only: q.Get("only") == "true"})
 	case "infrastructure":
 		fctx, fcancel := context.WithTimeout(lens.WithUnvetted(lens.WithAdmitted(r.Context(),
 			v.Journal.AdmittedDomains()), v.Journal.UnvettedDomains()), footprintTimeout)

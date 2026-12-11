@@ -101,6 +101,11 @@ func run() error {
 
 		defer release()
 		server.OperatorToken, server.Operator = opToken, op
+		// the explorer decides proposals a user confirms there, for links
+		// drawn through the operator's connection
+		if server.Viz != nil {
+			server.Viz.Operator = op
+		}
 		fmt.Fprintln(os.Stderr, "mcp: operator mode enabled for the operator token")
 		if cfg.AI.DocumentModelEnabled() {
 			go func() {

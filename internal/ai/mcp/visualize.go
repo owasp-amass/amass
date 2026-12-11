@@ -92,6 +92,9 @@ type VizLinks struct {
 	// lens finds.
 	Journal *review.Journal
 	Now     func() time.Time
+	// Operator decides the proposals a user confirms in the explorer, for
+	// links drawn through the operator's connection; nil in read-only mode.
+	Operator *Operator
 
 	mu    sync.Mutex
 	links map[string]vizLink
@@ -105,6 +108,9 @@ type vizLink struct {
 	// files by suffix (.json, .cyjs, .graphml, .dot, .gexf); nil for a link
 	// that only opens the explorer
 	drawing *drawing
+	// review is set for a link drawn through the operator's connection,
+	// whose explorer may decide proposals (serveDecide)
+	review bool
 }
 
 func (v *VizLinks) now() time.Time {
@@ -123,6 +129,12 @@ func (v *VizLinks) New(subject, view string) (string, error) {
 // NewDrawing issues a link that opens the explorer at a subject and serves
 // a drawing of it as files.
 func (v *VizLinks) NewDrawing(subject, view string, d *drawing) (string, error) {
+	return v.newLink(subject, view, d, false)
+}
+
+// newLink issues a link; review lets its explorer decide proposals, for a
+// link drawn through the operator's connection.
+func (v *VizLinks) newLink(subject, view string, d *drawing, review bool) (string, error) {
 	id := newSessionID()
 	if id == "" || v.BaseURL == "" {
 		return "", errors.New("links are not available")
@@ -142,7 +154,7 @@ func (v *VizLinks) NewDrawing(subject, view string, d *drawing) (string, error) 
 		return "", errors.New("too many open drawing links; wait for them to expire")
 	}
 
-	v.links[id] = vizLink{subject: subject, view: view, expires: v.now().Add(vizLinkTTL), drawing: d}
+	v.links[id] = vizLink{subject: subject, view: view, expires: v.now().Add(vizLinkTTL), drawing: d, review: review}
 	return strings.TrimSuffix(v.BaseURL, "/") + vizLinkPrefix + id, nil
 }
 
@@ -154,9 +166,11 @@ func (v *VizLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Referrer-Policy", "no-referrer")
-	// only an export, from the explorer on this origin, is posted
-	export := r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, exploreAPIPath+"export")
-	if (r.Method != http.MethodGet && !export) || !validOrigin(r) {
+	// only an export and a decision, from the explorer on this origin, are
+	// posted
+	posted := r.Method == http.MethodPost && (strings.HasSuffix(r.URL.Path, exploreAPIPath+"export") ||
+		strings.HasSuffix(r.URL.Path, exploreAPIPath+"decide"))
+	if (r.Method != http.MethodGet && !posted) || !validOrigin(r) {
 		http.Error(w, "not allowed", http.StatusForbidden)
 		return
 	}
@@ -512,7 +526,7 @@ func registrantOrganization(ctx context.Context, g graph.Graph, domain graph.Ass
 // visualizeCapability is the read-only drawing tool; links is nil without an
 // HTTP server to serve drawings, and journal is nil without a review
 // journal.
-func visualizeCapability(runner ai.ToolRunner, links *VizLinks, journal *review.Journal) capability {
+func visualizeCapability(runner ai.ToolRunner, links *VizLinks, journal *review.Journal, decide bool) capability {
 	desc := "Draw any stored asset as a Mermaid diagram, and, from the HTTP server, open the graph explorer at it. " +
 		"subject is an asset's ID, a domain, an organization's name, or any text a stored asset holds (a person's " +
 		"name, a street address, a phone number); when it names several assets, they are listed to choose from " +
@@ -633,7 +647,7 @@ func visualizeCapability(runner ai.ToolRunner, links *VizLinks, journal *review.
 				}
 			}
 			if links != nil {
-				if link, err := links.NewDrawing(start.ID, a.View, &d); err == nil {
+				if link, err := links.newLink(start.ID, a.View, &d, decide); err == nil {
 					// the explorer opens on the view drawn; the drawing is
 					// also served as files for other tools
 					out["interactive_url"] = link + viewHash(start.ID, a.View)
