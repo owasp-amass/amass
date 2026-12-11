@@ -49,6 +49,7 @@
     autonomous_system: 'autonomous system', provider: 'hosting party' };
 
   const state = {
+    spot: null, // the spotlight on: { key, label, collect }
     focus: '', trail: [], pinned: new Set(), hiddenTypes: new Set(), hiddenLabels: new Set(),
     trailLabels: new Map(), layout: 'force', dims: 2, theme: 'auto', panel: true, details: true,
     limit: 800, ownerColor: true, fill: '', overlays: new Set(),
@@ -256,6 +257,17 @@
           'target-arrow-color': t.accent, 'min-zoomed-font-size': 0, 'z-index': 25 } },
         { selector: 'edge:selected', style: { 'line-color': t.accent, 'target-arrow-color': t.accent, 'width': 3.2,
           'line-opacity': 1, 'min-zoomed-font-size': 0, 'color': t.accent, 'z-index': 40 } },
+        // a spotlight (a hosting party, a signal, an attack path) keeps what
+        // it names bright and dims the rest until it is cleared
+        { selector: '.spotdim', style: { 'opacity': 0.1, 'text-opacity': 0 } },
+        { selector: '.spotnear', style: { 'opacity': 0.45 } },
+        { selector: 'node.spot', style: { 'min-zoomed-font-size': 0, 'z-index': 22 } },
+        { selector: 'edge.spot', style: { 'line-opacity': 1, 'width': 2.4, 'min-zoomed-font-size': 0, 'z-index': 22 } },
+        // the relation under the pointer, so it is plain which one a click takes
+        { selector: 'edge.hover', style: { 'line-color': t.accent, 'target-arrow-color': t.accent, 'width': 3.4,
+          'line-opacity': 1, 'opacity': 1, 'min-zoomed-font-size': 0, 'text-opacity': 1, 'color': t.accent, 'z-index': 45 } },
+        { selector: 'edge:selected', style: { 'line-color': t.accent, 'target-arrow-color': t.accent, 'width': 3.2,
+          'line-opacity': 1, 'opacity': 1, 'min-zoomed-font-size': 0, 'color': t.accent, 'z-index': 40 } },
         { selector: '.hidden', style: { 'display': 'none' } },
       ]);
   }
@@ -707,17 +719,18 @@
         .backgroundColor(THEMES[resolvedTheme()].bg)
         // the library may show a tooltip as markup: a label is given escaped
         .nodeLabel((n) => escapeHTML(n.label + ' (' + n.type + ')'))
-        .nodeColor((n) => n.color)
+        .nodeColor((n) => (n.dim ? THEMES[resolvedTheme()].link3d : n.color))
         .nodeOpacity(0.95)
         .nodeRelSize(3.2)
         .linkOpacity(0.35)
-        .linkWidth((l) => (l.signal ? 1.2 : 0.4))
+        .linkWidth((l) => (l.lit ? 1.4 : l.signal ? 1.2 : 0.4))
         .linkDirectionalParticles((l) => (l.signal ? 2 : 0))
         .linkDirectionalParticleWidth(1.6)
         .linkDirectionalParticleColor(() => '#a855f7')
         .nodeVal((n) => (n.id === state.focus ? 14 : Math.max(1, (n.size - 14) / 4)))
         .linkLabel((l) => escapeHTML(l.label))
-        .linkColor((l) => (l.signal ? '#8e44ad' : THEMES[resolvedTheme()].link3d))
+        .linkVisibility((l) => !l.dim)
+        .linkColor((l) => (l.signal ? '#8e44ad' : l.lit ? THEMES[resolvedTheme()].accent || '#2563eb' : THEMES[resolvedTheme()].link3d))
         .linkDirectionalArrowLength(3)
         .linkDirectionalArrowRelPos(1)
         .onNodeClick((n) => select(n.id))
@@ -752,6 +765,7 @@
       o.label = n.hasClass('group') ? n.data('display') + ' not drawn yet' : n.data('label');
       o.type = n.data('type');
       o.color = n.hasClass('byparty') ? n.data('partyColor') : n.data('color');
+      o.dim = n.hasClass('spotdim');
       o.size = n.data('size') || 16;
       nodes.push(o);
     });
@@ -759,7 +773,7 @@
     const links = cy.edges().not('.hidden')
       .filter((e) => keep.has(e.data('source')) && keep.has(e.data('target')))
       .map((e) => ({ id: e.id(), source: e.data('source'), target: e.data('target'), label: e.data('label'),
-        signal: e.hasClass('signal') }));
+        signal: e.hasClass('signal'), dim: e.hasClass('spotdim'), lit: e.hasClass('spot') }));
     fg.graphData({ nodes, links });
   }
 
@@ -924,10 +938,117 @@
       const li = el('li');
       const sw = el('span', null, 'swatch');
       sw.style.background = partyColor(party);
-      li.append(sw, el('span', party === 'own' ? 'its own network' : party), el('span', n.toLocaleString(), 'count'));
+      const name = party === 'own' ? 'its own network' : party;
+      li.append(sw, el('span', name), el('span', n.toLocaleString(), 'count'));
+      li.dataset.spot = 'party:' + party;
+      li.classList.add('spotable');
+      li.title = 'Click to light what ' + name + ' hosts and dim the rest; click again to clear';
+      li.addEventListener('click', () => spotlight('party:' + party, 'Hosted by ' + name, () => {
+        const hosted = cy.nodes().filter((x) => x.data('party') === party);
+        return { main: hosted.union(hosted.edgesWith(hosted)), near: hosted.connectedEdges() };
+      }));
       list.append(li);
     });
     $('partyBox').hidden = Object.keys(parties).length === 0;
+    markSpotLegend();
+  }
+
+  // ---- spotlight ----
+
+  // spotlight lights what collect names (main, with near drawn half bright)
+  // and dims everything else, until it is cleared: by clicking the same
+  // thing again, the bar's Clear, a click on empty space or Esc. collect is
+  // asked again whenever the drawing changes, so what is brought in later
+  // is lit or dimmed as well. keep leaves a spotlight already on unchanged.
+  function spotlight(key, label, collect, keep) {
+    if (state.spot && state.spot.key === key) {
+      if (!keep) clearSpot();
+      return;
+    }
+    state.spot = { key, label, collect };
+    applySpot();
+  }
+
+  function applySpot() {
+    const spot = state.spot;
+    cy.batch(() => {
+      cy.elements().removeClass('spot spotnear spotdim');
+      if (!spot) return;
+      const got = spot.collect() || {};
+      let main = got.main || cy.collection();
+      main = main.union(main.edges().connectedNodes());
+      let near = (got.near || cy.collection()).difference(main);
+      near = near.union(near.edges().connectedNodes().difference(main));
+      if (main.empty()) return;
+      main.addClass('spot');
+      near.addClass('spotnear');
+      cy.elements().difference(main).difference(near).addClass('spotdim');
+    });
+    if (spot && cy.elements('.spot').empty()) {
+      state.spot = null;
+    }
+    const bar = $('spotBar');
+    bar.hidden = !state.spot;
+    if (state.spot) {
+      $('spotLabel').textContent = state.spot.label;
+    }
+    markSpotLegend();
+    schedule3D();
+  }
+
+  function clearSpot() {
+    if (!state.spot) return;
+    state.spot = null;
+    applySpot();
+  }
+
+  // markSpotLegend marks the legend entry or path that is lit.
+  function markSpotLegend() {
+    const key = state.spot ? state.spot.key : '';
+    document.querySelectorAll('[data-spot]').forEach((x) => x.classList.toggle('lit', x.dataset.spot === key));
+  }
+
+  // findingSpot is what lights a finding: it, the signal lines to it and the
+  // relations they rest on.
+  function findingParts(family, f, nid) {
+    let c = cy.getElementById(nid);
+    c = c.union(c.connectedEdges('.sig-' + family));
+    (f.edges || []).forEach((ed) => { c = c.union(cy.getElementById(edgeID(ed.id))); });
+    (f.nodes || []).forEach((n) => { c = c.union(cy.getElementById(n.id)); });
+    return c;
+  }
+
+  function spotFinding(family, f, nid, keep) {
+    spotlight('finding:' + family + ':' + nid, 'Signals to ' + (f.name || nid),
+      () => ({ main: findingParts(family, f, nid) }), keep);
+  }
+
+  // spotDecision lights every finding of a family given one decision.
+  function spotDecision(family, decision, label) {
+    spotlight('decision:' + family + ':' + decision, label, () => {
+      let c = cy.collection();
+      state.findings.forEach((list, nid) => list.forEach((x) => {
+        if (x.family === family && x.f.decision === decision) c = c.union(findingParts(family, x.f, nid));
+      }));
+      return { main: c };
+    });
+  }
+
+  function spotFamily(family, label) {
+    spotlight('family:' + family, label, () => {
+      let c = cy.collection();
+      state.findings.forEach((list, nid) => list.forEach((x) => {
+        if (x.family === family) c = c.union(findingParts(family, x.f, nid));
+      }));
+      return { main: c };
+    });
+  }
+
+  function spotPath(index, keep) {
+    const v = state.attack;
+    if (!v || !v.paths[index]) return;
+    spotlight('path:' + index, 'Attack path ' + (index + 1) + ': ' + v.paths[index].summary,
+      () => ({ main: cy.edges('.attack').filter((e) => e.data('path') === index) }), keep);
   }
 
   // layersLayout places each asset in its layer's row, the subject on top.
@@ -1196,12 +1317,20 @@
     if (!v) return;
     v.paths.forEach((p, i) => {
       const li = el('li', null, i === state.attackPath ? 'on' : '');
+      li.dataset.spot = 'path:' + i;
       const b = el('button', null, 'link');
       b.type = 'button';
       b.append(likelyBadge(p.likelihood), document.createTextNode(' ' + p.summary));
       b.title = (p.complete ? 'Reaches an outcome' : 'Goes no further than ' + (v.states[p.ends] || p.ends)) +
-        ' · click to draw it';
-      b.addEventListener('click', () => drawAttackPath(i));
+        ' · click to draw it and dim the rest; click again to clear the dimming';
+      b.addEventListener('click', () => {
+        if (i === state.attackPath && cy.edges('.attack').nonempty()) {
+          spotPath(i);
+          return;
+        }
+        drawAttackPath(i);
+        spotPath(i, true);
+      });
       li.append(b);
       list.append(li);
     });
@@ -1214,7 +1343,10 @@
       b.title = 'Draw the most likely path it breaks';
       b.addEventListener('click', () => {
         const i = v.paths.findIndex((p) => p.steps.includes(f.step));
-        if (i >= 0) drawAttackPath(i);
+        if (i >= 0) {
+          drawAttackPath(i);
+          spotPath(i, true);
+        }
       });
       li.append(b);
       fixes.append(li);
@@ -1301,6 +1433,7 @@
     renderAttackList();
     updateShown();
     arrange();
+    markSpotLegend();
   }
 
   function plainCount(st) {
@@ -1569,6 +1702,10 @@
       if (!v) return;
       const head = el('li', null, 'head');
       head.append(el('strong', name + ' of ' + v.org.label), el('span', v.findings.length.toLocaleString(), 'count'));
+      head.dataset.spot = 'family:' + family;
+      head.classList.add('spotable');
+      head.title = 'Click to light every finding and signal here and dim the rest; click again to clear';
+      head.addEventListener('click', () => spotFamily(family, name + ' of ' + v.org.label));
       list.append(head);
       DECISIONS[family].forEach(([d, label, color]) => {
         const n = (v.decisions || {})[d] || 0;
@@ -1576,10 +1713,17 @@
         const sw = el('span', null, 'ring');
         sw.style.borderColor = color;
         li.append(sw, el('span', label), el('span', n.toLocaleString(), 'count'));
+        if (n) {
+          li.dataset.spot = 'decision:' + family + ':' + d;
+          li.classList.add('spotable');
+          li.title = 'Click to light these findings and their signals and dim the rest; click again to clear';
+          li.addEventListener('click', () => spotDecision(family, d, name + ': ' + label));
+        }
         list.append(li);
       });
       if (v.truncated) list.append(el('li', 'The first ' + v.findings.length + (v.reason ? ' (' + v.reason + ')' : ''), 'muted'));
     });
+    markSpotLegend();
   }
 
   async function refreshOverlays() {
@@ -1680,17 +1824,11 @@
     if (rels.length) {
       const show = el('button', 'Light up these relations');
       show.type = 'button';
-      show.addEventListener('click', () => {
-        cy.elements().addClass('faded');
-        const lit = cy.collection();
-        rels.forEach((r) => {
-          const ed = cy.getElementById(edgeID(r.id));
-          if (ed.nonempty()) lit.merge(ed).merge(ed.connectedNodes());
-        });
-        lit.merge(edge).merge(edge.connectedNodes());
-        lit.removeClass('faded').addClass('lit');
-        setTimeout(() => cy.elements().removeClass('faded lit'), 4000);
-      });
+      show.addEventListener('click', () => spotlight('rels:' + edge.id(), 'What ' + sg.title + ' rests on', () => {
+        let lit = edge;
+        rels.forEach((r) => { lit = lit.union(cy.getElementById(edgeID(r.id))); });
+        return { main: lit };
+      }));
       box.append(show);
     }
     box.append(el('h3', 'The finding'));
@@ -2210,6 +2348,42 @@
     box.append(actions);
   }
 
+  // drawnRelations lists the relations drawn to and from an asset, each a
+  // link to its details, which is easier than finding a thin line.
+  function drawnRelations(box, id) {
+    const n = cy.getElementById(id);
+    if (n.empty()) return;
+    const edges = n.connectedEdges().not('.hidden, .groupedge');
+    if (edges.empty()) return;
+    const det = el('details', null, 'drawnrels');
+    det.open = edges.length <= 12;
+    det.append(el('summary', 'Drawn relations (' + edges.length.toLocaleString() + ')'));
+    const ul = el('ul', null, 'rels');
+    edges.sort((x, y) => String(x.data('label')).localeCompare(String(y.data('label')))).slice(0, 200).forEach((e) => {
+      const out = e.data('source') === id;
+      const other = cy.getElementById(out ? e.data('target') : e.data('source'));
+      const li = el('li');
+      const b = el('button', null, 'link');
+      b.type = 'button';
+      b.append(el('span', (out ? '→ ' : '← ') + (e.data('label') || 'relation'), 'rel'),
+        document.createTextNode(' ' + (other.nonempty() ? other.data('label') || other.id() : '')));
+      b.title = 'Show this relation\'s details';
+      b.addEventListener('mouseenter', () => setHoverFromList(e));
+      b.addEventListener('mouseleave', () => setHoverFromList(null));
+      b.addEventListener('click', () => pickEdge(e));
+      li.append(b);
+      ul.append(li);
+    });
+    if (edges.length > 200) ul.append(el('li', 'and ' + (edges.length - 200).toLocaleString() + ' more', 'muted'));
+    det.append(ul);
+    box.append(det);
+  }
+
+  function setHoverFromList(e) {
+    cy.edges('.hover').removeClass('hover');
+    if (e && e.inside()) e.addClass('hover');
+  }
+
   function renderDetails(d) {
     const box = $('details');
     box.replaceChildren();
@@ -2280,6 +2454,7 @@
     box.append(actions);
 
     box.append(ownerBlock(a, d.ownership || {}));
+    drawnRelations(box, a.id);
     const found = state.findings.get(a.id) || [];
     if (found.length) {
       box.append(el('h3', 'Signals'));
@@ -2364,6 +2539,8 @@
     }
     if (edge.hasClass('signal')) {
       state.selectedEdge = id;
+      const sv = state.signalEdges.get(id);
+      if (sv) spotFinding(sv.family, sv.f, sv.nid, true);
       await renderSignal(edge);
       return;
     }
@@ -2374,6 +2551,7 @@
     }
     if (edge.hasClass('attack')) {
       state.selectedEdge = id;
+      spotPath(edge.data('path'), true);
       renderAttackStep(edge);
       return;
     }
@@ -2635,10 +2813,94 @@
   // ---- wiring ----
 
   cy.on('tap', 'node', (ev) => select(ev.target.id()));
-  cy.on('tap', 'edge', (ev) => selectEdge(ev.target).catch(showError));
-  cy.on('mouseover', 'edge', () => { $('graph').style.cursor = 'pointer'; });
-  cy.on('mouseout', 'edge', () => { $('graph').style.cursor = ''; });
+  cy.on('tap', 'edge', (ev) => pickEdge(ev.target));
+  // Cytoscape takes a click as a relation's only within about 8 pixels of
+  // its line, which a thin line at a low zoom makes hard to hit. A click on
+  // empty space takes the nearest relation within EDGE_REACH pixels, and
+  // the relation a click would take is lit as the pointer moves.
+  const EDGE_REACH = 14;
+  let hoverEdge = null;
+  let hoverFrame = 0;
+  let hoverAt = null;
+  function setHover(edge) {
+    if (hoverEdge === edge) return;
+    if (hoverEdge && hoverEdge.inside()) hoverEdge.removeClass('hover');
+    hoverEdge = edge;
+    if (edge) edge.addClass('hover');
+    $('graph').style.cursor = edge ? 'pointer' : '';
+  }
+  function segDist(px, py, ax, ay, bx, by) {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len = dx * dx + dy * dy;
+    let k = len ? ((px - ax) * dx + (py - ay) * dy) / len : 0;
+    k = Math.max(0, Math.min(1, k));
+    return Math.hypot(px - (ax + k * dx), py - (ay + k * dy));
+  }
+  // nearestEdge is the drawn relation nearest a point on the screen, within
+  // reach, preferring those a spotlight keeps bright.
+  function nearestEdge(pos, reach) {
+    let best = null;
+    let bestD = reach;
+    cy.edges(':visible').forEach((e) => {
+      if (e.hasClass('spotdim') || e.hasClass('faded')) return;
+      const s = e.renderedSourceEndpoint();
+      const t = e.renderedTargetEndpoint();
+      if (!s || !t || !isFinite(s.x) || !isFinite(t.x)) return;
+      if (Math.min(s.x, t.x) - reach > pos.x || Math.max(s.x, t.x) + reach < pos.x ||
+          Math.min(s.y, t.y) - reach > pos.y || Math.max(s.y, t.y) + reach < pos.y) {
+        // a curved relation can bow outside its ends' box: check its middle too
+        const m = e.renderedMidpoint();
+        if (!m || Math.hypot(m.x - pos.x, m.y - pos.y) > reach + Math.hypot(t.x - s.x, t.y - s.y) / 2) return;
+      }
+      const m = e.renderedMidpoint() || { x: (s.x + t.x) / 2, y: (s.y + t.y) / 2 };
+      const d = Math.min(segDist(pos.x, pos.y, s.x, s.y, m.x, m.y), segDist(pos.x, pos.y, m.x, m.y, t.x, t.y));
+      if (d < bestD) {
+        bestD = d;
+        best = e;
+      }
+    });
+    return best;
+  }
+  // pickEdge selects a relation and shows its details. A click on empty
+  // space unselects everything after its tap handlers run, so the selection
+  // waits for that.
+  function pickEdge(edge) {
+    setTimeout(() => {
+      if (!edge.inside()) return;
+      cy.elements(':selected').unselect();
+      edge.select();
+    }, 0);
+    selectEdge(edge).catch(showError);
+  }
+  cy.on('mouseover', 'edge', (ev) => setHover(ev.target));
+  cy.on('mouseout', 'edge', () => setHover(null));
+  cy.on('mousemove', (ev) => {
+    if (ev.target !== cy) return;
+    hoverAt = ev.renderedPosition;
+    if (hoverFrame) return;
+    hoverFrame = requestAnimationFrame(() => {
+      hoverFrame = 0;
+      if (hoverAt) setHover(nearestEdge(hoverAt, EDGE_REACH));
+    });
+  });
+  cy.on('mouseover', 'node', () => setHover(null));
+  $('graph').addEventListener('mouseleave', () => { hoverAt = null; setHover(null); });
+  cy.on('tap', (ev) => {
+    if (ev.target !== cy) return;
+    const near = nearestEdge(ev.renderedPosition, EDGE_REACH);
+    if (near) pickEdge(near);
+    else clearSpot();
+  });
+  cy.on('remove', 'edge', (ev) => { if (ev.target === hoverEdge) setHover(null); });
   cy.on('add remove', schedule3D);
+  // a spotlight takes in what the drawing gains or loses
+  let spotTimer = 0;
+  cy.on('add remove', () => {
+    if (!state.spot) return;
+    clearTimeout(spotTimer);
+    spotTimer = setTimeout(applySpot, 80);
+  });
   let sizeTimer = 0;
   cy.on('add remove', 'edge', () => {
     clearTimeout(sizeTimer);
@@ -2647,7 +2909,7 @@
   // hovering an asset lights it and what it joins, and fades the rest
   cy.on('mouseover', 'node', (ev) => {
     showTip(ev.target, ev.renderedPosition);
-    if (cy.nodes().length < 2 || cy.nodes().length > 1500) return;
+    if (state.spot || cy.nodes().length < 2 || cy.nodes().length > 1500) return;
     cy.elements().addClass('faded');
     ev.target.closedNeighborhood().removeClass('faded').addClass('lit');
   });
@@ -2792,6 +3054,7 @@
       '-': 'out', '0': 'fit', c: 'center', '?': 'help', m: 'map' };
     if (ev.key === 'Escape') {
       if (!$('help').hidden) $('help').hidden = true;
+      else if (state.spot) clearSpot();
       else if (state.inside) leaveGroup().catch(showError);
       return;
     }
@@ -2800,6 +3063,7 @@
       nav(keys[ev.key]);
     }
   });
+  $('spotClear').addEventListener('click', clearSpot);
   $('helpClose').addEventListener('click', () => {
     $('help').hidden = true;
     try {

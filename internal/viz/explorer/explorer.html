@@ -59,7 +59,8 @@
       <summary>Signals</summary>
       <p class="help">What ties assets to the focus's organization, from the lenses. Each finding is haloed by its
         decision; a purple dashed line is a signal, and the purple relations are the stored evidence it rests on.
-        <b>Click a signal</b> to see what it finds, why it counts and what can mislead it.</p>
+        <b>Click a signal</b> to see what it finds, why it counts and what can mislead it, and <b>click a
+        heading or decision below</b> to light those findings and dim the rest.</p>
       <label class="row"><input id="sigOwnership" type="checkbox"> Assets not yet attributed that signals tie to it</label>
       <label class="row"><input id="ovCorrelation" type="checkbox"> Related domains, by ring</label>
       <label class="row"><input id="sigNetworks" type="checkbox"> Related networks</label>
@@ -107,6 +108,7 @@
       <div id="fillNote" class="muted"></div>
       <div id="partyBox" hidden>
         <label class="row"><input id="partyColor" type="checkbox"> Colour by hosting party</label>
+        <p class="help"><b>Click a party</b> to light what it hosts and dim the rest.</p>
         <ul id="parties" class="legend"></ul>
       </div>
     </details>
@@ -150,6 +152,8 @@
     <div id="busy" hidden></div>
     <div id="inside" hidden></div>
     <div id="tip" hidden></div>
+    <div id="spotBar" hidden><span class="k">Lit:</span> <span id="spotLabel" class="t"></span>
+      <button id="spotClear" type="button" title="Clear the dimming (Esc)">Clear</button></div>
     <canvas id="minimap" title="The whole drawing: click or drag to move the view (m hides it)"></canvas>
     <div id="nav" role="toolbar" aria-label="Move the view">
       <div class="pad">
@@ -171,6 +175,8 @@
       <strong>How to explore</strong>
       <ul>
         <li><b>Click</b> an asset or a relation: everything about it (its properties, when it was seen, who recorded it and the evidence), on the right.</li>
+        <li>A relation lights up as the pointer nears it; a click near the line takes it. An asset's details also list its <b>drawn relations</b>, each a link.</li>
+        <li><b>Click</b> a hosting party, a signal heading or decision, or an attack path in the panel: light it and dim the rest. Click it again, press <b>Esc</b>, click empty space or <b>Clear</b> to undo.</li>
         <li><b>Double-click</b> an asset (in 3D, right-click): bring in its neighbours.</li>
         <li><b>Shift-double-click</b> it, or <b>Put away</b> in its details: remove what it brought in.</li>
         <li>A <b>dashed bubble</b> such as “212 URL” stands for neighbours not drawn yet: double-click it to bring in the next ones, or click it and <b>Look inside</b> to see them one by one, choose which to bring out, and leave (Esc).</li>

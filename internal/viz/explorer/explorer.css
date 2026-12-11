@@ -138,3 +138,19 @@ pre.proposal { white-space: pre-wrap; word-break: break-word; font: 12px/1.45 ui
 #help ul { margin: .4rem 0 .5rem; padding-left: 1rem; list-style: disc; }
 #help li { margin: .2rem 0; }
 @media (max-width: 1100px) { #details { width: 18rem; } #panel { width: 15rem; } .brand { display: none; } }
+
+/* the spotlight bar, and legend entries that light part of the drawing */
+#spotBar { position: absolute; top: 12px; right: 12px; z-index: 4; display: flex; gap: .45rem; align-items: center;
+  max-width: min(60%, 40rem); padding: .35rem .5rem .35rem .8rem; border-radius: 999px; background: var(--glass);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid var(--accent); box-shadow: var(--shadow); font-size: 12px; }
+#spotBar .t { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#spotBar .k { color: var(--muted); }
+#spotBar button { padding: .15rem .6rem; border-radius: 999px; font-size: 12px; }
+.legend li.spotable { cursor: pointer; }
+.legend li.lit, .paths li.lit { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+details.drawnrels { margin-top: .6rem; }
+details.drawnrels summary { cursor: pointer; font-weight: 650; }
+ul.rels { list-style: none; margin: .3rem 0 0; padding: 0; max-height: 16rem; overflow: auto; }
+ul.rels li { padding: 1px 0; }
+ul.rels button.link { text-align: left; word-break: break-word; }
+ul.rels .rel { color: var(--accent); font-weight: 600; }
