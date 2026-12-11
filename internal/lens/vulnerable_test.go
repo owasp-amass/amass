@@ -7,6 +7,7 @@ package lens
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -59,6 +60,11 @@ func TestFindVulnerable(t *testing.T) {
 	if s.Product != "nginx" || s.Version != "1.18.0" || len(s.CVEs) != 2 || s.KEV != 1 ||
 		s.CVEs[0].CVE != "CVE-2099-0002" || s.CVEs[1].CVE != "CVE-2021-23017" {
 		t.Errorf("nginx 1.18.0: %+v", s)
+	}
+	// the attack paths draw the software on its stored service and product
+	if len(s.Services) != 1 || s.Services[0].ServiceID != "svc-web" || s.Services[0].ProductID != "nginx" ||
+		!slices.Contains(s.Endpoints, s.Services[0].Endpoint) {
+		t.Errorf("services of nginx 1.18.0: %+v (endpoints %v)", s.Services, s.Endpoints)
 	}
 
 	text := r.Text()

@@ -103,7 +103,7 @@ func writePath(b *strings.Builder, r Report, i int, full bool) {
 			if len(st.Targets) > 0 {
 				var names []string
 				for _, t := range st.Targets {
-					names = append(names, t.Name)
+					names = append(names, t.Where())
 				}
 				fmt.Fprintf(b, "      Rests on: %s", strings.Join(names, ", "))
 				if st.Count > len(st.Targets) {

@@ -240,6 +240,8 @@
       { selector: 'edge.attack', style: { 'line-color': '#ef4444', 'target-arrow-color': '#ef4444', 'width': ew(3.8),
         'target-arrow-shape': 'triangle', 'arrow-scale': 1, 'color': '#dc2626', 'font-weight': 700, 'font-size': 9,
         'min-zoomed-font-size': 6, 'line-opacity': 0.95, 'curve-style': 'bezier', 'z-index': 35 } },
+      { selector: 'edge.attackvia', style: { 'width': ew(2.4), 'line-style': 'dashed', 'line-dash-pattern': [6, 3],
+        'font-weight': 400 } },
       { selector: 'node.attacknode', style: { 'underlay-color': '#ef4444', 'underlay-opacity': 0.3, 'underlay-padding': 8,
         'underlay-shape': 'ellipse' } },
       { selector: 'node.attackend', style: { 'shape': 'star', 'background-fill': 'solid', 'background-color': '#ef4444',
@@ -1404,13 +1406,26 @@
     const ids = [];
     path.steps.forEach((si, k) => {
       const st = v.steps[si];
-      let nodes = st.targets.slice(0, 3).map((t, j) => {
-        const id = t.id || 'atk:' + si + ':' + t.name;
+      // a target reached through other assets (vulnerable software: its
+      // host, then the service) is drawn at the end of a chain of them
+      const via = [];
+      const place = (t, near, j, of) => {
+        const id = t.id || 'atk:' + si + ':' + (t.type || '') + ':' + t.name;
         const f = fresh(id);
-        const n = addNode({ id, type: attackType(t), label: t.name }, prev, j, Math.min(3, st.targets.length));
+        const n = addNode({ id, type: attackType(t), label: t.name }, near, j, of);
         if (!t.id) n.addClass('virtual');
         else if (f) ids.push(t.id);
         return mark(n, f);
+      };
+      let nodes = st.targets.slice(0, 3).map((t, j) => {
+        const of = Math.min(3, st.targets.length);
+        if (!t.via || !t.via.length) return place(t, prev, j, of);
+        const chain = t.via.map((v) => v);
+        chain.push(t);
+        const drawn = [];
+        chain.forEach((c, i) => drawn.push(place(c, i ? drawn[i - 1] : prev, i ? 0 : j, i ? 1 : of)));
+        via.push(drawn);
+        return drawn[0];
       });
       if (!nodes.length) {
         // a step that names no asset (a sign-in, the people) is drawn as itself
@@ -1426,7 +1441,19 @@
         cy.add({ group: 'edges', classes: 'attack', data: { id: eid, source: prev.id(), target: n.id(),
           label: (k + 1) + '. ' + st.techniques.map((t) => t.id).join(' '), overlay: 'attack', step: si, path: index } });
       });
-      prev = nodes[0];
+      // the chains: host to service ('listens on'), service to the software
+      // it runs ('runs')
+      via.forEach((drawn, j) => {
+        for (let i = 1; i < drawn.length; i++) {
+          const eid = 'atk:' + path.id + ':' + k + ':' + j + ':via:' + i;
+          if (cy.getElementById(eid).nonempty()) continue;
+          cy.add({ group: 'edges', classes: 'attack attackvia', data: { id: eid, source: drawn[i - 1].id(),
+            target: drawn[i].id(), label: i === drawn.length - 1 ? 'runs' : 'listens on', overlay: 'attack', step: si,
+            path: index } });
+        }
+      });
+      // the path goes on from where the step's first target ends
+      prev = via.length && st.targets[0].via && st.targets[0].via.length ? via[0][via[0].length - 1] : nodes[0];
     });
     // where it ends
     const endID = 'atk:end:' + path.id;
@@ -1498,7 +1525,9 @@
       const ul = el('ul', null, 'bullets');
       st.targets.forEach((tg) => {
         const li = el('li');
-        if (tg.id) li.append(endLink(tg.id, tg.name, tg.type)); else li.textContent = tg.name;
+        const part = (x) => (x.id ? endLink(x.id, x.name, x.type) : document.createTextNode(x.name));
+        li.append(part(tg));
+        (tg.via || []).slice().reverse().forEach((v, i) => li.append(document.createTextNode(i ? ' at ' : ' on '), part(v)));
         ul.append(li);
       });
       box.append(ul);

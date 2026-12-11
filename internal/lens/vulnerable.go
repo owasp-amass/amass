@@ -48,17 +48,40 @@ const vulnerableExamples = 5
 // those a distribution update fixes, and Settled those the distribution
 // says do not affect it or are fixed in its package.
 type VulnerableSoftware struct {
-	Product      string       `json:"product"`
-	Version      string       `json:"version"`
-	Distribution string       `json:"distribution,omitempty"`
-	Package      string       `json:"package,omitempty"`
-	Releases     []string     `json:"distribution_releases,omitempty"`
-	DistroNote   string       `json:"distribution_note,omitempty"`
-	Endpoints    []string     `json:"endpoints"`
-	CVEs         []vuln.Match `json:"cves"`
-	Update       []vuln.Match `json:"fixed_by_update,omitempty"`
-	Settled      []vuln.Match `json:"settled,omitempty"`
-	KEV          int          `json:"kev"`
+	Product      string              `json:"product"`
+	Version      string              `json:"version"`
+	Distribution string              `json:"distribution,omitempty"`
+	Package      string              `json:"package,omitempty"`
+	Releases     []string            `json:"distribution_releases,omitempty"`
+	DistroNote   string              `json:"distribution_note,omitempty"`
+	Endpoints    []string            `json:"endpoints"`
+	Services     []VulnerableService `json:"services,omitempty"`
+	CVEs         []vuln.Match        `json:"cves"`
+	Update       []vuln.Match        `json:"fixed_by_update,omitempty"`
+	Settled      []vuln.Match        `json:"settled,omitempty"`
+	KEV          int                 `json:"kev"`
+}
+
+// VulnerableService is a stored service the software was identified on:
+// where it listens, the service's ID, and the Product stored for the service
+// that names the software, when there is one.
+type VulnerableService struct {
+	Endpoint  string `json:"endpoint"`
+	ServiceID string `json:"service_id"`
+	ProductID string `json:"product_id,omitempty"`
+	Product   string `json:"product,omitempty"`
+}
+
+// storedProduct is the Product stored for a service whose name holds the
+// identified product's name, if any.
+func storedProduct(s ExposedService, product string) (graph.Asset, bool) {
+	want := strings.ToLower(product)
+	for _, a := range s.stored {
+		if want != "" && strings.Contains(strings.ToLower(graph.AssetLabel(a)), want) {
+			return a, true
+		}
+	}
+	return graph.Asset{}, false
 }
 
 // label names the software as the report does.
@@ -138,6 +161,7 @@ func FindVulnerable(ctx context.Context, g graph.Graph, schema graph.SchemaCatal
 
 	type key struct{ product, version, distro, family, pkg string }
 	endpoints := map[key][]string{}
+	onServices := map[key][]VulnerableService{}
 	var order []key
 	for _, s := range services.Services {
 		for _, p := range s.Identified {
@@ -152,6 +176,13 @@ func FindVulnerable(ctx context.Context, g graph.Graph, schema graph.SchemaCatal
 			}
 
 			endpoints[k] = list
+			if len(s.Endpoints) > 0 && s.Service.ID != "" {
+				vs := VulnerableService{Endpoint: s.Endpoints[0], ServiceID: s.Service.ID}
+				if a, ok := storedProduct(s, p.Product); ok {
+					vs.ProductID, vs.Product = a.ID, graph.AssetLabel(a)
+				}
+				onServices[k] = append(onServices[k], vs)
+			}
 		}
 	}
 
@@ -219,7 +250,7 @@ func FindVulnerable(ctx context.Context, g graph.Graph, schema graph.SchemaCatal
 		}
 
 		v := VulnerableSoftware{Product: k.product, Version: k.version, Distribution: k.distro, Package: k.pkg,
-			Endpoints: endpoints[k], CVEs: ranged}
+			Endpoints: endpoints[k], Services: onServices[k], CVEs: ranged}
 		judgeByDistribution(&v, data, k.family)
 
 		if len(v.CVEs)+len(v.Update) == 0 {

@@ -79,6 +79,10 @@ type ExposedService struct {
 	// Unsupported are identified products in release lines their makers
 	// no longer support (software_lifecycle.json).
 	Unsupported []UnsupportedRelease `json:"unsupported,omitempty"`
+
+	// stored are the Product assets stored for the service, which Products
+	// names; the vulnerable software lens points at them.
+	stored []graph.Asset
 }
 
 // ServicesReport is the result of the services lens.
@@ -324,6 +328,7 @@ func describeService(w *lensWalker, svc graph.Asset, rules serviceRules) (*Expos
 			out.Certificates = append(out.Certificates, certificateOf(s.other, rules.CertWarningDays))
 		case s.purpose == rules.ProductPurpose:
 			graph.AddUnique(&out.Products, graph.AssetLabel(s.other))
+			out.stored = append(out.stored, s.other)
 		case s.edge.Label == "fingerprint" &&
 			graph.ContentString(s.other, "id_type") == fingerprint.NodeInfoSoftware:
 			// the server software its NodeInfo document names

@@ -146,7 +146,7 @@ func attackToolAnswer(r attack.Report, path int) map[string]any {
 			}
 			if full {
 				for _, t := range st.Targets {
-					sv.Targets = append(sv.Targets, t.Name)
+					sv.Targets = append(sv.Targets, t.Where())
 				}
 				sv.Findings, sv.Misleads = st.Details, st.Misleads
 			}

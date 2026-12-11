@@ -10,6 +10,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/owasp-amass/amass/v5/internal/lens"
+	"github.com/owasp-amass/amass/v5/internal/vuln"
 )
 
 // The catalog loads, with its twenty rules numbered in order.
@@ -211,5 +214,27 @@ func TestRulesDocIsCurrent(t *testing.T) {
 	if string(got) != want {
 		t.Error("docs/ai/ATTACK_RULES.md is out of date; regenerate it with AMASS_UPDATE_ATTACK_DOC=1 go test " +
 			"-run TestRulesDocIsCurrent ./internal/attack/")
+	}
+}
+
+// Vulnerable software on a stored service is drawn as its product, reached
+// through the host and the service, and named with where it runs.
+func TestSoftwareTarget(t *testing.T) {
+	s := lens.VulnerableSoftware{Product: "nginx", Version: "1.18.0",
+		CVEs: []vuln.Match{{CVE: "CVE-2099-0001"}, {CVE: "CVE-2099-0002", KEV: true}}}
+	got := softwareTarget(s, lens.VulnerableService{Endpoint: "www.acme.example:443", ServiceID: "svc-1",
+		ProductID: "prod-1"})
+	if got.Type != "Product" || got.ID != "prod-1" || got.Name != "nginx 1.18.0 · 2 CVEs, 1 known exploited" {
+		t.Errorf("target = %+v", got)
+	}
+	if len(got.Via) != 2 || got.Via[0].Name != "www.acme.example" || got.Via[1].Type != "Service" ||
+		got.Via[1].ID != "svc-1" || got.Via[1].Name != "www.acme.example:443" {
+		t.Errorf("via = %+v", got.Via)
+	}
+	if w := got.Where(); w != "nginx 1.18.0 · 2 CVEs, 1 known exploited on www.acme.example:443" {
+		t.Errorf("where = %q", w)
+	}
+	if w := (Target{Name: "acme.example"}).Where(); w != "acme.example" {
+		t.Errorf("where = %q", w)
 	}
 }

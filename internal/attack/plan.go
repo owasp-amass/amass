@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -188,10 +189,20 @@ func gather(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root
 			}
 			f := Finding{Lens: "vulnerable", Kind: kind,
 				Detail: strings.TrimSpace(s.Product+" "+s.Version) + ": " + strings.Join(ids, ", ")}
-			for _, e := range s.Endpoints {
-				f.Targets = append(f.Targets, Target{Name: e})
+			// the software on each stored service, reached through its host
+			// and the service; an endpoint with no stored service (a site's
+			// application, a crawled page) is named as it is
+			onService := map[string]bool{}
+			for _, sv := range s.Services {
+				onService[sv.Endpoint] = true
+				f.Targets = append(f.Targets, softwareTarget(s, sv))
 			}
-			endpoints = append(endpoints, f.Targets...)
+			for _, e := range s.Endpoints {
+				endpoints = append(endpoints, Target{Name: e})
+				if !onService[e] {
+					f.Targets = append(f.Targets, Target{Name: e})
+				}
+			}
 			found = append(found, f)
 		}
 		run("vulnerable", r.Truncated, nil, found)
@@ -305,6 +316,24 @@ func ownEndpoints(ctx context.Context, g graph.Graph, networks []lens.OwnNetwork
 
 // resolveTargets finds the stored asset each step's target names, for a
 // reader that draws the steps: a name, an address or a URL.
+// softwareTarget is vulnerable software on one stored service: the Product
+// stored for the service when one names it, else the software as identified,
+// reached through the service's host and the service.
+func softwareTarget(s lens.VulnerableSoftware, sv lens.VulnerableService) Target {
+	kev := 0
+	for _, m := range s.CVEs {
+		if m.KEV {
+			kev++
+		}
+	}
+	name := strings.TrimSpace(s.Product+" "+s.Version) + " · " + plural(len(s.CVEs), "CVE", "CVEs")
+	if kev > 0 {
+		name += ", " + strconv.Itoa(kev) + " known exploited"
+	}
+	return Target{Type: "Product", Name: name, ID: sv.ProductID,
+		Via: []Target{{Name: endpointHost(sv.Endpoint)}, {Type: "Service", Name: sv.Endpoint, ID: sv.ServiceID}}}
+}
+
 func resolveTargets(ctx context.Context, g graph.Graph, steps []Step) {
 	resolver, ok := g.(graph.AssetResolver)
 	if !ok {
@@ -317,27 +346,35 @@ func resolveTargets(ctx context.Context, g graph.Graph, steps []Step) {
 		}
 		return res.Candidates[0].Asset, true
 	}
+	var resolve func(t *Target)
+	resolve = func(t *Target) {
+		for k := range t.Via {
+			resolve(&t.Via[k])
+		}
+		// a product is named for the reader, not by a stored field
+		if t.ID != "" || t.Type == "Product" {
+			return
+		}
+		var a graph.Asset
+		var found bool
+		if strings.Contains(t.Name, "://") {
+			a, found = find("URL", "url", t.Name)
+		}
+		host := endpointHost(t.Name)
+		if !found && host != "" {
+			if _, err := netip.ParseAddr(host); err == nil {
+				a, found = find("IPAddress", "address", host)
+			} else {
+				a, found = find("FQDN", "name", host)
+			}
+		}
+		if found {
+			t.ID, t.Type = a.ID, a.Type
+		}
+	}
 	for i := range steps {
-		for k, t := range steps[i].Targets {
-			if t.ID != "" {
-				continue
-			}
-			var a graph.Asset
-			var found bool
-			if strings.Contains(t.Name, "://") {
-				a, found = find("URL", "url", t.Name)
-			}
-			host := endpointHost(t.Name)
-			if !found && host != "" {
-				if _, err := netip.ParseAddr(host); err == nil {
-					a, found = find("IPAddress", "address", host)
-				} else {
-					a, found = find("FQDN", "name", host)
-				}
-			}
-			if found {
-				steps[i].Targets[k].ID, steps[i].Targets[k].Type = a.ID, a.Type
-			}
+		for k := range steps[i].Targets {
+			resolve(&steps[i].Targets[k])
 		}
 	}
 }

@@ -13,10 +13,22 @@ import (
 )
 
 // Target is an asset a finding names. ID is the stored asset's, when known.
+// Via are the assets it is reached through, nearest the step first: for
+// vulnerable software, the host and the service it runs on.
 type Target struct {
-	Type string `json:"type,omitempty"`
-	Name string `json:"name"`
-	ID   string `json:"id,omitempty"`
+	Type string   `json:"type,omitempty"`
+	Name string   `json:"name"`
+	ID   string   `json:"id,omitempty"`
+	Via  []Target `json:"via,omitempty"`
+}
+
+// Where names a target with the asset it is reached through last, such as
+// "nginx 1.18.0 on www.acme.example:443".
+func (t Target) Where() string {
+	if len(t.Via) == 0 {
+		return t.Name
+	}
+	return t.Name + " on " + t.Via[len(t.Via)-1].Name
 }
 
 // Finding is one finding of a lens, as the rules read it. Count is how many
@@ -116,7 +128,7 @@ func buildSteps(c Catalog, findings []Finding) []Step {
 			}
 			for _, t := range f.Targets {
 				if len(st.Targets) < maxStepTargets && !slices.ContainsFunc(st.Targets, func(x Target) bool {
-					return x.Name == t.Name && x.Type == t.Type
+					return x.Where() == t.Where() && x.Type == t.Type
 				}) {
 					st.Targets = append(st.Targets, t)
 				}
@@ -169,7 +181,7 @@ func examples(st Step) string {
 	}
 	var names []string
 	for _, t := range st.Targets[:min(3, len(st.Targets))] {
-		names = append(names, t.Name)
+		names = append(names, t.Where())
 	}
 	text := strings.Join(names, ", ")
 	if more := st.Count - len(names); more > 0 {
