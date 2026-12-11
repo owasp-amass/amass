@@ -13,8 +13,14 @@ import (
 	"strings"
 )
 
-// installMarker marks the line Install adds, so a second run finds it.
-const installMarker = "# amass shell completion"
+// The block Install writes in a profile, between these lines; the Docker
+// Compose directory's amass command writes the same block, so whichever
+// runs last replaces it. legacyMarker began the earlier, single-line block.
+const (
+	blockBegin   = "# >>> amass shell completion >>>"
+	blockEnd     = "# <<< amass shell completion <<<"
+	legacyMarker = "# amass shell completion"
+)
 
 // ShellOf is the shell a SHELL value names ("/bin/zsh" is zsh), or "".
 func ShellOf(shellEnv string) string {
@@ -47,33 +53,59 @@ var powershellProfiles = func() []string {
 	return out
 }
 
-// appendOnce adds the completion's line to a profile file, after the
-// marker, unless the marker is there already; it reports whether it added
-// it.
-func appendOnce(file, line string) (bool, error) {
+// writeBlock puts the completion's lines in a profile file between the
+// block's markers, in place of the block there (written by this or by the
+// Compose directory's amass command, or the earlier single-line block) or at
+// its end. It reports "added", "updated" or "unchanged".
+func writeBlock(file string, lines []string) (string, error) {
 	b, err := os.ReadFile(file)
 	if err != nil && !os.IsNotExist(err) {
-		return false, err
+		return "", err
 	}
-	if strings.Contains(string(b), installMarker) {
-		return false, nil
+	text := string(b)
+	block := blockBegin + "\n" + strings.Join(lines, "\n") + "\n" + blockEnd + "\n"
+	rows := strings.SplitAfter(text, "\n")
+	if len(rows) > 0 && rows[len(rows)-1] == "" {
+		rows = rows[:len(rows)-1]
+	}
+	start, end := -1, -1
+	for i, row := range rows {
+		r := strings.TrimSpace(row)
+		if r == blockBegin && start < 0 {
+			start = i
+		} else if r == blockEnd && start >= 0 {
+			end = i + 1
+			break
+		} else if r == legacyMarker && start < 0 {
+			// the earlier block: the marker and the lines after it that load
+			// the completion
+			start, end = i, i+1
+			for end < len(rows) && (strings.Contains(rows[end], "amass") || strings.Contains(rows[end], "compinit")) {
+				end++
+			}
+			break
+		}
+	}
+	status := "added"
+	if start >= 0 && end > start {
+		if strings.Join(rows[start:end], "") == block {
+			return "unchanged", nil
+		}
+		rows = append(rows[:start], append([]string{block}, rows[end:]...)...)
+		status = "updated"
+	} else {
+		if text != "" && !strings.HasSuffix(text, "\n") {
+			rows = append(rows, "\n")
+		}
+		if text != "" {
+			block = "\n" + block
+		}
+		rows = append(rows, block)
 	}
 	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
-		return false, err
+		return "", err
 	}
-	f, err := os.OpenFile(file, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
-	if err != nil {
-		return false, err
-	}
-	text := "\n" + installMarker + "\n" + line + "\n"
-	if len(b) > 0 && !strings.HasSuffix(string(b), "\n") {
-		text = "\n" + text
-	}
-	if _, err := f.WriteString(text); err != nil {
-		_ = f.Close()
-		return false, err
-	}
-	return true, f.Close()
+	return status, os.WriteFile(file, []byte(strings.Join(rows, "")), 0o644)
 }
 
 // Install sets a shell up to complete prog, under the home directory home:
@@ -113,15 +145,15 @@ func Install(shell, prog, home string) (string, error) {
 			// macOS ships
 			line = fmt.Sprintf("command -v %s >/dev/null && eval \"$(%s completion bash)\"", prog, prog)
 		}
-		added, err := appendOnce(rc, line)
+		status, err := writeBlock(rc, []string{line})
 		if err != nil {
 			return "", err
 		}
-		if !added {
+		if status == "unchanged" {
 			return "Completion for " + shell + " is already set up in " + rc + ".", nil
 		}
-		return fmt.Sprintf("Added the %s completion to %s; it works in new %s sessions (or run: source %s).", shell,
-			rc, shell, rc), nil
+		return fmt.Sprintf("%s the %s completion in %s; it works in new %s sessions (or run: source %s).",
+			strings.ToUpper(status[:1])+status[1:], shell, rc, shell, rc), nil
 	case "powershell":
 		profiles := powershellProfiles()
 		if len(profiles) == 0 {
@@ -130,14 +162,14 @@ func Install(shell, prog, home string) (string, error) {
 		}
 		var msgs []string
 		for _, profile := range profiles {
-			added, err := appendOnce(profile, powershellLine(prog))
+			status, err := writeBlock(profile, []string{powershellLine(prog)})
 			if err != nil {
 				return "", err
 			}
-			if added {
-				msgs = append(msgs, "Added the PowerShell completion to "+profile+".")
-			} else {
+			if status == "unchanged" {
 				msgs = append(msgs, "Completion for PowerShell is already set up in "+profile+".")
+			} else {
+				msgs = append(msgs, strings.ToUpper(status[:1])+status[1:]+" the PowerShell completion in "+profile+".")
 			}
 		}
 		return strings.Join(msgs, " ") + " It works in new PowerShell sessions (or run: . $PROFILE).", nil

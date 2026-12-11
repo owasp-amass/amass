@@ -32,7 +32,7 @@ func TestInstall(t *testing.T) {
 		}
 	}
 	zshrc, _ := os.ReadFile(filepath.Join(home, ".zshrc"))
-	if !strings.HasPrefix(string(zshrc), "export EDITOR=vi\n") || strings.Count(string(zshrc), installMarker) != 1 ||
+	if !strings.HasPrefix(string(zshrc), "export EDITOR=vi\n") || strings.Count(string(zshrc), blockBegin) != 1 || strings.Count(string(zshrc), blockEnd) != 1 ||
 		!strings.Contains(string(zshrc), "amass completion zsh") {
 		t.Errorf(".zshrc = %q", zshrc)
 	}
@@ -47,7 +47,7 @@ func TestInstall(t *testing.T) {
 	}
 	ps, _ := os.ReadFile(profile)
 	if !strings.Contains(string(ps), "amass completion powershell | Out-String | Invoke-Expression") ||
-		strings.Count(string(ps), installMarker) != 1 {
+		strings.Count(string(ps), blockBegin) != 1 {
 		t.Errorf("PowerShell profile = %q", ps)
 	}
 	powershellProfiles = func() []string { return nil }
@@ -56,6 +56,24 @@ func TestInstall(t *testing.T) {
 	}
 	if _, err := Install("tcsh", "amass", home); err == nil {
 		t.Error("an unknown shell was set up")
+	}
+	// the block another install wrote is replaced in place: the earlier
+	// single-line block, and the Compose directory's
+	rc := filepath.Join(home, ".zshrc")
+	legacy := "export EDITOR=vi\n\n" + legacyMarker + "\n(( $+functions[compdef] )) || { autoload -Uz compinit && " +
+		"compinit }; command -v amass >/dev/null && source <(amass completion zsh)\nalias ll='ls -l'\n"
+	for _, before := range []string{legacy, "export EDITOR=vi\n" + blockBegin + "\nexport PATH=/x/bin:$PATH\n" +
+		blockEnd + "\nalias ll='ls -l'\n"} {
+		if err := os.WriteFile(rc, []byte(before), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		msg, err := Install("zsh", "amass", home)
+		after, _ := os.ReadFile(rc)
+		if err != nil || !strings.HasPrefix(msg, "Updated") || !strings.HasPrefix(string(after), "export EDITOR=vi\n") ||
+			!strings.HasSuffix(string(after), "alias ll='ls -l'\n") || strings.Count(string(after), blockBegin) != 1 ||
+			strings.Contains(string(after), "/x/bin") || strings.Count(string(after), "amass completion zsh") != 1 {
+			t.Errorf("replacing %q: %q %v\n%s", before, msg, err, after)
+		}
 	}
 	if ShellOf("/bin/zsh") != "zsh" || ShellOf("/usr/bin/tcsh") != "" || ShellOf("pwsh.exe") != "powershell" {
 		t.Error("ShellOf")
