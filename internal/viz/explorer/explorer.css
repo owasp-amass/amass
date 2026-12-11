@@ -66,6 +66,10 @@ ol#trail { padding-left: 1.2rem; list-style: decimal; }
 .legend li { display: flex; align-items: center; gap: .4rem; padding: 2px 3px; border-radius: 6px; }
 .legend li:hover { background: var(--hover); }
 .legend li.empty { color: var(--faint); }
+.legend li.head { margin-top: .35rem; }
+ul.bullets { list-style: disc; padding-left: 1.1rem; margin: .2rem 0 .4rem; }
+ul.bullets li { margin: .15rem 0; }
+#details p { margin: .25rem 0 .45rem; }
 .legend .count { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 12px; white-space: nowrap; }
 .legend .count b { color: var(--fg); font-weight: 600; }
 .types .bring { padding: 0 6px; min-width: 2.6rem; font-size: 11.5px; border-radius: 999px; line-height: 1.5; font-variant-numeric: tabular-nums; }

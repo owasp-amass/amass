@@ -364,27 +364,48 @@ func infrastructure(ctx context.Context, runner ai.ToolRunner, subject string) (
 // takes the domains in its scope.
 func correlation(ctx context.Context, runner ai.ToolRunner, journal *review.Journal, subject string) ([]viz.Node,
 	[]viz.Edge, graph.Asset, error) {
-	if runner.Graph == nil || runner.Catalog == nil {
-		return nil, nil, graph.Asset{}, errors.New("no database is configured")
-	}
-
-	root, err := resolveSubject(ctx, runner.Graph, subject)
+	org, report, expansions, err := correlationReport(ctx, runner, journal, subject)
 	if err != nil {
-		return nil, nil, graph.Asset{}, err
+		return nil, nil, org, err
 	}
+	nodes, edges := viz.CorrelationGraph(org, report, expansions)
+	return nodes, edges, org, nil
+}
 
-	org, own := root, []string(nil)
-	if root.Type != "Organization" {
-		domain := graph.ContentString(root, "name")
-		if apex := graph.RegisteredDomain(domain); apex != "" && apex != domain {
-			if a, err := resolveSubject(ctx, runner.Graph, apex); err == nil {
-				root, domain = a, apex
-			}
+// subjectOrganization is the organization a subject stands for: the
+// subject itself, or the organization registering a domain (its registered
+// domain then given as own, the domain the organization is known by).
+func subjectOrganization(ctx context.Context, g graph.Graph, subject string) (graph.Asset, []string, error) {
+	root, err := resolveSubject(ctx, g, subject)
+	if err != nil {
+		return graph.Asset{}, nil, err
+	}
+	if root.Type == "Organization" {
+		return root, nil, nil
+	}
+	domain := graph.ContentString(root, "name")
+	if apex := graph.RegisteredDomain(domain); apex != "" && apex != domain {
+		if a, err := resolveSubject(ctx, g, apex); err == nil {
+			root, domain = a, apex
 		}
-		if org, err = registrantOrganization(ctx, runner.Graph, root); err != nil {
-			return nil, nil, graph.Asset{}, err
-		}
-		own = []string{domain}
+	}
+	org, err := registrantOrganization(ctx, g, root)
+	if err != nil {
+		return graph.Asset{}, nil, err
+	}
+	return org, []string{domain}, nil
+}
+
+// correlationReport runs the horizontal lens for a subject's organization,
+// with the scope expansions the review journal holds.
+func correlationReport(ctx context.Context, runner ai.ToolRunner, journal *review.Journal, subject string) (graph.Asset,
+	lens.RelatedDomainsReport, []review.ScopeExpansion, error) {
+	if runner.Graph == nil || runner.Catalog == nil {
+		return graph.Asset{}, lens.RelatedDomainsReport{}, nil, errors.New("no database is configured")
+	}
+	org, own, err := subjectOrganization(ctx, runner.Graph, subject)
+	if err != nil {
+		return graph.Asset{}, lens.RelatedDomainsReport{}, nil, err
 	}
 
 	var report lens.RelatedDomainsReport
@@ -394,18 +415,16 @@ func correlation(ctx context.Context, runner ai.ToolRunner, journal *review.Jour
 		report, err = lens.FindRelatedDomains(ctx, runner.Graph, runner.Catalog, org.ID)
 	}
 	if err != nil {
-		return nil, nil, org, err
+		return org, report, nil, err
 	}
 
 	var expansions []review.ScopeExpansion
 	if journal != nil {
 		if expansions, err = journal.ScopeExpansions(); err != nil {
-			return nil, nil, org, err
+			return org, report, nil, err
 		}
 	}
-
-	nodes, edges := viz.CorrelationGraph(org, report, expansions)
-	return nodes, edges, org, nil
+	return org, report, expansions, nil
 }
 
 // registrantOrganization returns the organization a domain's registration

@@ -65,6 +65,9 @@ func searchFieldsOf(catalog graph.SchemaCatalog) []graph.AssetSearchSchema {
 //	footprint  ?id=&limit=   what an asset controls, from the controlled lens
 //	correlation ?id=   the domains of an asset's organization, by ring and signal
 //	infrastructure ?id=   where an asset's names are hosted, by layer and party
+//	signals    ?id=&family=   one family of signals for an asset's organization:
+//	           ownership, domains or networks (signalOverlay)
+//	signal_catalog   every signal, with what it finds and why it counts
 //	export     POST   what the explorer shows, written as a file (serveExport)
 func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLink, request string) {
 	if request == "export" {
@@ -137,6 +140,19 @@ func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLin
 		} else {
 			out, err = v.correlationOverlay(fctx, q.Get("id"))
 		}
+	case "signals":
+		// a lens over the organization's whole footprint takes as long as a
+		// footprint
+		fctx, fcancel := context.WithTimeout(lens.WithUnvetted(lens.WithAdmitted(r.Context(),
+			v.Journal.AdmittedDomains()), v.Journal.UnvettedDomains()), footprintTimeout)
+		defer fcancel()
+		if q.Get("id") == "" {
+			err = errors.New("an asset ID is required")
+		} else {
+			out, err = v.signalOverlay(fctx, q.Get("id"), q.Get("family"))
+		}
+	case "signal_catalog":
+		out = signalCatalog()
 	case "infrastructure":
 		fctx, fcancel := context.WithTimeout(lens.WithUnvetted(lens.WithAdmitted(r.Context(),
 			v.Journal.AdmittedDomains()), v.Journal.UnvettedDomains()), footprintTimeout)

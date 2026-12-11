@@ -19,6 +19,18 @@
   // the correlation's rings, innermost first, and their colours
   const RINGS = [['in_scope', 'In scope', '#2e7d32'], ['admitted', 'Admitted by scope expansion', '#1565c0'],
     ['candidate', 'Left for review', '#f9a825'], ['rejected', 'Rejected or retracted', '#c62828']];
+  // DECISIONS are what the ownership and network lenses decide of a
+  // finding, with their colours; a related domain's decision is its ring
+  const DECISIONS = {
+    ownership: [['propose', 'Proposed: enough to record the owner', '#2e7d32'],
+      ['review', 'Needs review by a person', '#f9a825'], ['weak', 'Weak: reported only', '#90a4ae']],
+    domains: RINGS,
+    networks: [['expand', 'A strong signal: add to scope', '#2e7d32'], ['review', 'Needs review by a person', '#f9a825']],
+  };
+  // SIGNAL_BOX is each family's switch in the panel
+  const SIGNAL_BOX = { ownership: 'sigOwnership', domains: 'ovCorrelation', networks: 'sigNetworks' };
+  const FAMILIES = [['ownership', 'Assets not yet attributed'], ['domains', 'Related domains'],
+    ['networks', 'Related networks']];
   const VIRTUAL = 'domain:';
   const INFRA = 'infra:';
   // a group stands for an asset's neighbours of one type not drawn yet
@@ -45,6 +57,9 @@
     expansions: new Map(), // id -> {key -> {next, total}}
     ownership: new Map(), ownerColors: new Map(),
     typeColors: new Map(), palette: {}, summary: null, selected: '',
+    // findings are the signal findings drawn, by asset; signalEdges each
+    // signal line's finding and signal; signalViews each family's answer
+    findings: new Map(), signalEdges: new Map(), signalViews: {}, catalog: null, witness: true,
     // target is the asset the panel's + buttons bring neighbours in around;
     // targetCounts its neighbours by type
     target: '', targetCounts: null, fast: false,
@@ -197,8 +212,16 @@
       // a large window draws its relations as plain lines
       { selector: 'edge.fast', style: { 'curve-style': 'haystack', 'haystack-radius': 0, 'target-arrow-shape': 'none',
         'label': '', 'transition-duration': 0 } },
-    ]).concat(RINGS.map(([ring, , color]) => ({ selector: 'node.ring-' + ring, style: {
-      'underlay-color': color, 'underlay-opacity': 0.4, 'underlay-padding': 9, 'underlay-shape': 'ellipse' } })))
+      { selector: 'edge.signal.strong', style: { 'width': 2.4, 'line-dash-pattern': [8, 3] } },
+      { selector: 'edge.signal.negative', style: { 'line-color': '#dc2626', 'target-arrow-color': '#dc2626',
+        'color': '#dc2626', 'line-style': 'dotted' } },
+      { selector: 'edge.signal.lowered', style: { 'line-opacity': 0.5, 'width': 1.2 } },
+      // the relations a signal rests on
+      { selector: 'edge.witness', style: { 'line-color': '#a855f7', 'target-arrow-color': '#a855f7', 'width': 2,
+        'line-opacity': 0.75 } },
+    ]).concat(Object.entries(DECISIONS).flatMap(([family, list]) => list.map(([d, , color]) => ({
+      selector: 'node.dec-' + family + '-' + d, style: {
+        'underlay-color': color, 'underlay-opacity': 0.4, 'underlay-padding': 9, 'underlay-shape': 'ellipse' } }))))
       .concat([
         // hovering an asset lights it and its neighbours, and fades the rest
         { selector: '.faded', style: { 'opacity': 0.12, 'text-opacity': 0 } },
@@ -737,7 +760,8 @@
       const dj = n.nonempty() ? cy.elements().dijkstra({ root: n, directed: false }) : null;
       options = { name: 'concentric', minNodeSpacing: 12, levelWidth: () => 1,
         concentric: (node) => {
-          const ring = node.data('ring');
+          const ring = node.hasClass('fam-domains') ? (state.findings.get(node.id()) || [])
+            .filter((x) => x.family === 'domains').map((x) => x.f.decision)[0] : '';
           if (ring) return 50 - RINGS.findIndex(([r]) => r === ring);
           if (!dj) return 0;
           const d = dj.distanceTo(node);
@@ -896,71 +920,243 @@
 
   // ---- overlays ----
 
-  // correlation overlays the domains of the asset's organization, each
-  // haloed by its ring and tied to the organization by the signals that
-  // found it; a domain the database does not hold is drawn faintly.
-  async function correlation(id) {
+  // ---- signals ----
+
+  // overlaySignals draws one family of signals for the asset's
+  // organization: each finding haloed by its decision, a line from the
+  // organization for each signal, and the stored relations the signals rest
+  // on.
+  async function overlaySignals(id, family) {
     if (state.inside) await leaveGroup();
-    clearCorrelation();
+    clearSignals(family);
     const note = $('corrNote');
-    note.textContent = 'Finding the organization\'s domains…';
+    const name = FAMILIES.find(([f]) => f === family)[1];
+    note.textContent = name + ': finding them…';
     let v;
     try {
-      v = await api('correlation', { id });
+      v = await api('signals', { id, family });
     } catch (err) {
-      note.textContent = String(err.message || err);
+      note.textContent = name + ': ' + String(err.message || err);
       return;
     }
+    if (!state.overlays.has(family)) return;
+    state.signalViews[family] = v;
+    const mark = (ele) => { if (!ele.data('overlay')) ele.data('overlay', family); };
+    const isNew = (nid) => cy.getElementById(nid).empty();
+    const orgNew = isNew(v.org.id);
     const org = addNode(v.org, cy.getElementById(id), 0, 1);
-    v.domains.forEach((d, i) => {
-      const nid = d.id || VIRTUAL + d.name;
-      const node = addNode({ id: nid, type: 'FQDN', label: d.name }, org, i, v.domains.length);
-      if (!d.id) node.addClass('virtual');
-      node.addClass('ring-' + d.ring).addClass('correlated');
-      node.data('ring', d.ring);
-      if (d.score !== undefined) node.data('score', d.score);
-      node.data('signals', (d.signals || []).slice());
-      const signals = d.signals && d.signals.length ? d.signals : ['own domain'];
-      signals.forEach((s) => {
-        const eid = 'sig:' + v.org.id + ':' + nid + ':' + s;
+    if (orgNew) mark(org);
+    const ids = [];
+    v.findings.forEach((f, i) => {
+      const nid = f.id || VIRTUAL + family + ':' + f.name;
+      const fresh = isNew(nid);
+      const node = addNode({ id: nid, type: f.type, label: f.name }, org, i, v.findings.length);
+      if (fresh) mark(node);
+      if (!f.id) node.addClass('virtual');
+      else ids.push(f.id);
+      node.addClass('finding fam-' + family + ' dec-' + family + '-' + f.decision);
+      state.findings.set(nid, (state.findings.get(nid) || []).filter((x) => x.family !== family).concat([{ family, f }]));
+      if (state.witness) {
+        f.nodes.forEach((n, k) => {
+          const wfresh = isNew(n.id);
+          const w = addNode(n, node, k, f.nodes.length);
+          if (wfresh) mark(w);
+        });
+        f.edges.forEach((ed) => {
+          const eid = edgeID(ed.id);
+          const efresh = isNew(eid);
+          addEdge(ed);
+          const edge = cy.getElementById(eid);
+          if (efresh) mark(edge);
+          edge.addClass('witness wit-' + family);
+        });
+      }
+      const signals = f.signals.length ? f.signals :
+        [{ id: '', title: f.decision === 'in_scope' ? 'own domain' : 'found', strength: '' }];
+      signals.forEach((sg) => {
+        const eid = 'sig:' + family + ':' + v.org.id + ':' + nid + ':' + (sg.id || sg.title);
         if (cy.getElementById(eid).empty()) {
-          cy.add({ group: 'edges', classes: 'signal', data: { id: eid, source: v.org.id, target: nid, label: s } });
+          cy.add({ group: 'edges', classes: 'signal sig-' + family + (sg.strength ? ' ' + sg.strength : '') +
+            (sg.lowered ? ' lowered' : ''), data: { id: eid, source: v.org.id, target: nid, label: sg.title, overlay: family } });
         }
+        state.signalEdges.set(eid, { family, f, signal: sg, nid, org: v.org });
       });
     });
     makeRoom();
-    fetchOwners(v.domains.filter((d) => d.id).map((d) => d.id));
-    renderRings(v);
-    note.textContent = v.org.label + ': ' + v.domains.length.toLocaleString() + ' domains' +
-      (v.truncated ? ' (the first ones)' : '');
+    updateFast();
+    fetchOwners(ids);
+    renderSignalLegend();
+    note.textContent = '';
     updateShown();
   }
 
-  function clearCorrelation() {
-    cy.remove(cy.edges('.signal'));
-    cy.remove(cy.nodes('.virtual').filter((n) => n.id() !== state.focus));
-    RINGS.forEach(([ring]) => cy.nodes('.ring-' + ring).removeClass('ring-' + ring));
-    cy.nodes('.correlated').removeData('ring').removeClass('correlated');
-    $('rings').replaceChildren();
-    $('corrNote').textContent = '';
+  // clearSignals takes one family's signals off the drawing, with what only
+  // they brought in.
+  function clearSignals(family) {
+    cy.remove(cy.elements().filter((x) => x.data('overlay') === family && x.id() !== state.focus &&
+      !state.pinned.has(x.id())));
+    cy.edges('.wit-' + family).removeClass('wit-' + family).filter((x) => !FAMILIES.some(([f]) => x.hasClass('wit-' + f)))
+      .removeClass('witness');
+    (DECISIONS[family] || []).forEach(([d]) => cy.nodes('.dec-' + family + '-' + d).removeClass('dec-' + family + '-' + d));
+    cy.nodes('.fam-' + family).removeClass('fam-' + family);
+    state.findings.forEach((list, nid) => {
+      const rest = list.filter((x) => x.family !== family);
+      if (rest.length) state.findings.set(nid, rest); else state.findings.delete(nid);
+    });
+    cy.nodes('.finding').filter((n) => !state.findings.has(n.id())).removeClass('finding');
+    state.signalEdges.forEach((v, eid) => { if (v.family === family) state.signalEdges.delete(eid); });
+    delete state.signalViews[family];
+    renderSignalLegend();
     updateShown();
   }
 
-  function renderRings(v) {
+  // renderSignalLegend lists each family drawn, by decision, with counts.
+  function renderSignalLegend() {
     const list = $('rings');
     list.replaceChildren();
-    RINGS.forEach(([ring, label, color]) => {
-      const n = (v.rings || {})[ring] || 0;
-      const li = el('li', null, n ? '' : 'empty');
-      const sw = el('span', null, 'swatch');
-      sw.style.background = color;
-      li.append(sw, el('span', label), el('span', n.toLocaleString(), 'count'));
-      list.append(li);
+    FAMILIES.forEach(([family, name]) => {
+      const v = state.signalViews[family];
+      if (!v) return;
+      const head = el('li', null, 'head');
+      head.append(el('strong', name + ' of ' + v.org.label), el('span', v.findings.length.toLocaleString(), 'count'));
+      list.append(head);
+      DECISIONS[family].forEach(([d, label, color]) => {
+        const n = (v.decisions || {})[d] || 0;
+        const li = el('li', null, n ? '' : 'empty');
+        const sw = el('span', null, 'ring');
+        sw.style.borderColor = color;
+        li.append(sw, el('span', label), el('span', n.toLocaleString(), 'count'));
+        list.append(li);
+      });
+      if (v.truncated) list.append(el('li', 'The first ' + v.findings.length + (v.reason ? ' (' + v.reason + ')' : ''), 'muted'));
     });
   }
 
   async function refreshOverlays() {
-    if (state.overlays.has('correlation') && state.focus) await correlation(state.focus);
+    if (!state.focus) return;
+    for (const [family] of FAMILIES) {
+      if (state.overlays.has(family)) await overlaySignals(state.focus, family);
+    }
+  }
+
+  // signalCatalog reads, once, what every signal finds and why it counts.
+  async function signalCatalog() {
+    if (!state.catalog) state.catalog = await api('signal_catalog', {}, true);
+    return state.catalog;
+  }
+
+  // renderSignal explains a signal line: the catalog's account of the
+  // signal, how it counts here, the relations it rests on, and the finding.
+  async function renderSignal(edge) {
+    const box = $('details');
+    const v = state.signalEdges.get(edge.id());
+    if (!v) return;
+    const sg = v.signal;
+    relationHead(box, sg.title, 'A signal · ' + FAMILIES.find(([f]) => f === v.family)[1].toLowerCase(),
+      endOf(edge.data('source')), endOf(edge.data('target')));
+    let def = null;
+    try {
+      def = sg.id ? (await signalCatalog())[sg.id] : null;
+    } catch (err) {
+      def = null;
+    }
+    if (state.selectedEdge !== edge.id()) return;
+    const t = el('table');
+    const row = (k, val) => {
+      if (val === undefined || val === null || val === '') return;
+      const tr = el('tr');
+      tr.append(el('td', k), el('td', String(val)));
+      t.append(tr);
+    };
+    if (def) {
+      row('strength', def.strength + (def.tiebreaker ? ' (tiebreaker)' : '') + ' · ' + def.kind + ' · weight ' + def.weight);
+    }
+    row('counts here as', sg.lowered ? 'supporting: ' + ({ stale: 'its evidence is stale', contributed:
+      'it rests on what assistants contributed', unvetted: 'found only through domains admitted without a person' })[sg.lowered] :
+      (sg.strength || ''));
+    row('found through', sg.via);
+    if (def) {
+      row('asserted by', def.asserted_by + (def.asserted_reason ? ': ' + def.asserted_reason : ''));
+      row('goes stale', def.stale_after_days ? 'after ' + def.stale_after_days + ' days unseen' : '');
+    }
+    box.append(t);
+    if (def) {
+      box.append(el('h3', 'What it finds'), el('p', def.finds), el('h3', 'Why it counts'), el('p', def.rationale));
+      if (def.guards && def.guards.length) {
+        box.append(el('h3', 'What stops it from misfiring'));
+        const ul = el('ul', null, 'bullets');
+        def.guards.forEach((g) => ul.append(el('li', g)));
+        box.append(ul);
+      }
+      if (def.counter_indications && def.counter_indications.length) {
+        box.append(el('h3', 'When it can still mislead'));
+        const ul = el('ul', null, 'bullets');
+        def.counter_indications.forEach((g) => ul.append(el('li', g)));
+        box.append(ul);
+      }
+    }
+    // the relations this signal rests on (all the finding's, when the lens
+    // keeps them together)
+    const rels = (sg.edges && sg.edges.length ? v.f.edges.filter((x) => sg.edges.includes(x.id)) : v.f.edges);
+    box.append(el('h3', 'The relations it rests on'));
+    if (!rels.length) box.append(el('p', 'None are stored as relations: the lens read it from the assets themselves.', 'hint'));
+    const names = new Map(v.f.nodes.map((n) => [n.id, n]));
+    const ul = el('ul', null, 'bullets');
+    rels.forEach((r) => {
+      const li = el('li');
+      const from = names.get(r.from) || { id: r.from, label: r.from };
+      const to = names.get(r.to) || { id: r.to, label: r.to };
+      const link = el('button', r.label + (r.detail ? ' (' + r.detail + ')' : ''), 'link');
+      link.type = 'button';
+      link.title = 'Select the relation';
+      link.addEventListener('click', () => {
+        const ed = cy.getElementById(edgeID(r.id));
+        if (ed.nonempty()) {
+          cy.elements().unselect();
+          ed.select();
+          selectEdge(ed).catch(showError);
+        }
+      });
+      li.append(endLink(from.id, from.label, from.type), el('span', ' → '), link, el('span', ' → '),
+        endLink(to.id, to.label, to.type));
+      ul.append(li);
+    });
+    box.append(ul);
+    if (rels.length) {
+      const show = el('button', 'Light up these relations');
+      show.type = 'button';
+      show.addEventListener('click', () => {
+        cy.elements().addClass('faded');
+        const lit = cy.collection();
+        rels.forEach((r) => {
+          const ed = cy.getElementById(edgeID(r.id));
+          if (ed.nonempty()) lit.merge(ed).merge(ed.connectedNodes());
+        });
+        lit.merge(edge).merge(edge.connectedNodes());
+        lit.removeClass('faded').addClass('lit');
+        setTimeout(() => cy.elements().removeClass('faded lit'), 4000);
+      });
+      box.append(show);
+    }
+    box.append(el('h3', 'The finding'));
+    box.append(findingBlock(v.family, v.f));
+  }
+
+  // findingBlock is a finding's decision, score, signals and notes.
+  function findingBlock(family, f) {
+    const div = el('div', null, 'owner');
+    const dec = (DECISIONS[family] || []).find(([d]) => d === f.decision);
+    const line = el('div');
+    const ring = el('span', null, 'ring');
+    ring.style.borderColor = dec ? dec[2] : '#999';
+    ring.style.display = 'inline-block';
+    ring.style.verticalAlign = 'middle';
+    line.append(ring, el('span', ' ' + (dec ? dec[1] : f.decision) + (f.score ? ' · score ' + f.score : '')));
+    div.append(line);
+    const names = f.signals.map((sg) => sg.title + (sg.lowered ? ' (' + sg.lowered + ')' : ''));
+    if (names.length) div.append(el('div', 'Signals: ' + names.join(', '), 'path'));
+    (f.notes || []).forEach((n) => div.append(el('div', n, 'path')));
+    return div;
   }
 
   // ---- owners ----
@@ -1528,6 +1724,15 @@
     box.append(actions);
 
     box.append(ownerBlock(a, d.ownership || {}));
+    const found = state.findings.get(a.id) || [];
+    if (found.length) {
+      box.append(el('h3', 'Signals'));
+      found.forEach(({ family, f }) => {
+        const name = FAMILIES.find(([x]) => x === family)[1];
+        box.append(el('div', name + ' of ' + (state.signalViews[family] ? state.signalViews[family].org.label : ''), 'muted'),
+          findingBlock(family, f));
+      });
+    }
 
     if (d.relations && d.relations.length) {
       box.append(el('h3', 'Relations' + (d.capped ? ' (the first ' + d.relations.reduce((n, r) => n + r.count, 0).toLocaleString() + ' read)' : '')));
@@ -1602,19 +1807,8 @@
       return;
     }
     if (edge.hasClass('signal')) {
-      const d = cy.getElementById(edge.data('target'));
-      relationHead(box, label, 'A correlation signal', from, to);
-      const t = el('table');
-      const add = (k, v) => {
-        if (v === undefined || v === '' || v === null) return;
-        const tr = el('tr');
-        tr.append(el('td', k), el('td', String(v)));
-        t.append(tr);
-      };
-      add('ring', d.data('ring'));
-      add('score', d.data('score'));
-      add('all its signals', (d.data('signals') || []).join(', '));
-      box.append(el('p', 'The correlation found ' + to.label + ' for ' + from.label + ' through this signal.', 'hint'), t);
+      state.selectedEdge = id;
+      await renderSignal(edge);
       return;
     }
     if (edge.hasClass('derived')) {
@@ -1804,6 +1998,7 @@
     if (state.fill) p.set('fill', state.fill);
     if (state.partyColor) p.set('parties', 'on');
     if (state.overlays.size) p.set('ov', [...state.overlays].join(','));
+    if (!state.witness) p.set('witness', 'off');
     history.replaceState(null, '', '#' + p.toString());
   }
 
@@ -1831,8 +2026,12 @@
     state.fill = ['footprint', 'infrastructure'].includes(p.get('fill')) ? p.get('fill') : '';
     state.partyColor = p.get('parties') === 'on';
     $('partyColor').checked = state.partyColor;
-    split(p.get('ov')).filter((o) => o === 'correlation').forEach((o) => state.overlays.add(o));
-    $('ovCorrelation').checked = state.overlays.has('correlation');
+    // correlation is the related domains' old name
+    split(p.get('ov')).map((o) => (o === 'correlation' ? 'domains' : o))
+      .filter((o) => FAMILIES.some(([f]) => f === o)).forEach((o) => state.overlays.add(o));
+    if (p.get('witness') === 'off') state.witness = false;
+    $('sigWitness').checked = state.witness;
+    FAMILIES.forEach(([f]) => { $(SIGNAL_BOX[f]).checked = state.overlays.has(f); });
     $('layout').value = state.layout;
     $('limit').value = state.limit;
     $('ownerColor').checked = state.ownerColor;
@@ -2028,15 +2227,22 @@
   $('togglePanel').addEventListener('click', () => { state.panel = !state.panel; applyPanels(); saveHash(); });
   $('toggleDetails').addEventListener('click', () => { state.details = !state.details; applyPanels(); saveHash(); });
   $('arrange').addEventListener('click', arrange);
-  $('ovCorrelation').addEventListener('change', () => {
-    if ($('ovCorrelation').checked) {
-      state.overlays.add('correlation');
-      correlation(state.focus).then(arrange).catch(showError);
-    } else {
-      state.overlays.delete('correlation');
-      clearCorrelation();
-    }
+  FAMILIES.forEach(([family]) => {
+    $(SIGNAL_BOX[family]).addEventListener('change', () => {
+      if ($(SIGNAL_BOX[family]).checked) {
+        state.overlays.add(family);
+        overlaySignals(state.focus, family).then(arrange).catch(showError);
+      } else {
+        state.overlays.delete(family);
+        clearSignals(family);
+      }
+      saveHash();
+    });
+  });
+  $('sigWitness').addEventListener('change', () => {
+    state.witness = $('sigWitness').checked;
     saveHash();
+    refreshOverlays().then(arrange).catch(showError);
   });
   $('export').addEventListener('click', () => exportWindow().catch(showError));
   $('infrastructure').addEventListener('click', () => {

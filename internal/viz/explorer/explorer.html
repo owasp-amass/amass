@@ -55,8 +55,14 @@
       <label class="row"><input id="ownerColor" type="checkbox" checked> Outline by owner</label>
     </details>
     <details class="sect" open>
-      <summary>Add to the drawing</summary>
-      <label class="row"><input id="ovCorrelation" type="checkbox"> The focus's organization's domains, by ring, with the signals that found them</label>
+      <summary>Signals</summary>
+      <p class="help">What ties assets to the focus's organization, from the lenses. Each finding is haloed by its
+        decision; a purple dashed line is a signal, and the purple relations are the stored evidence it rests on.
+        <b>Click a signal</b> to see what it finds, why it counts and what can mislead it.</p>
+      <label class="row"><input id="sigOwnership" type="checkbox"> Assets not yet attributed that signals tie to it</label>
+      <label class="row"><input id="ovCorrelation" type="checkbox"> Related domains, by ring</label>
+      <label class="row"><input id="sigNetworks" type="checkbox"> Related networks</label>
+      <label class="row"><input id="sigWitness" type="checkbox" checked> Draw the relations the signals rest on</label>
       <ul id="rings" class="legend"></ul>
       <div id="corrNote" class="muted"></div>
     </details>
