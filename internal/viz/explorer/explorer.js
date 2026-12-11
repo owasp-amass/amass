@@ -1753,32 +1753,38 @@
     }
   }
 
-  // nav3D moves the 3D camera: the arrows turn around the drawing.
+  // nav3D moves the 3D camera: the arrows pan it (dragging turns it), and
+  // zooming moves it towards what it looks at.
   function nav3D(action) {
     if (!fg) return;
     const c = fg.cameraPosition();
+    const controls = fg.controls();
+    const t = controls && controls.target ? controls.target : { x: 0, y: 0, z: 0 };
+    const look = { x: t.x, y: t.y, z: t.z };
+    const away = { x: c.x - look.x, y: c.y - look.y, z: c.z - look.z };
+    const dist = Math.max(1, Math.hypot(away.x, away.y, away.z));
     if (action === 'fit') {
       fg.zoomToFit(400, 40);
     } else if (action === 'in' || action === 'out') {
       const f = action === 'in' ? 0.75 : 1.33;
-      fg.cameraPosition({ x: c.x * f, y: c.y * f, z: c.z * f }, undefined, 200);
+      fg.cameraPosition({ x: look.x + away.x * f, y: look.y + away.y * f, z: look.z + away.z * f }, look, 200);
     } else if (action === 'center') {
       const n = fgNodes.get(state.focus);
       if (n && n.x !== undefined) {
-        const ratio = 1 + 140 / Math.max(1, Math.hypot(n.x, n.y, n.z));
-        fg.cameraPosition({ x: n.x * ratio, y: n.y * ratio, z: n.z * ratio }, n, 600);
+        const r = Math.min(dist, 300) / dist;
+        fg.cameraPosition({ x: n.x + away.x * r, y: n.y + away.y * r, z: n.z + away.z * r }, { x: n.x, y: n.y, z: n.z }, 600);
       }
     } else if (PAN[action]) {
-      const turn = 0.25;
-      if (action === 'left' || action === 'right') {
-        const a = action === 'left' ? -turn : turn;
-        fg.cameraPosition({ x: c.x * Math.cos(a) - c.z * Math.sin(a), y: c.y, z: c.x * Math.sin(a) + c.z * Math.cos(a) },
-          undefined, 200);
-      } else {
-        const r = Math.hypot(c.x, c.y, c.z);
-        fg.cameraPosition({ x: c.x, y: Math.max(-r * 0.95, Math.min(r * 0.95, c.y + (action === 'up' ? 1 : -1) * r * 0.2)), z: c.z },
-          undefined, 200);
-      }
+      // the camera's own right and up, from its world matrix
+      const m = fg.camera().matrixWorld.elements;
+      const right = { x: m[0], y: m[1], z: m[2] };
+      const up = { x: m[4], y: m[5], z: m[6] };
+      const step = dist * 0.15;
+      // PAN gives the direction the drawing moves; the camera goes the other way
+      const dx = -PAN[action][0] * step;
+      const dy = PAN[action][1] * step;
+      const d = { x: right.x * dx + up.x * dy, y: right.y * dx + up.y * dy, z: right.z * dx + up.z * dy };
+      fg.cameraPosition({ x: c.x + d.x, y: c.y + d.y, z: c.z + d.z }, { x: look.x + d.x, y: look.y + d.y, z: look.z + d.z }, 150);
     }
   }
 

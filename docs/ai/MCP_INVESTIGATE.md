@@ -146,8 +146,8 @@ The panel lists every asset type with how many are drawn and stored, a box
 to show or hide it, and a button that brings in the selected asset's
 neighbours of that type (with how many are not drawn yet); hovering an
 asset says what clicking and double-clicking it do. Arrows over the drawing
-(and the arrow keys) pan it, beside zoom, fit and centre buttons; in 3D they
-turn the camera around the drawing. Its panel lists every Open Asset Model asset
+(and the arrow keys) pan it, beside zoom, fit and centre buttons, in 2D and 3D alike
+(in 3D, dragging turns the camera). Its panel lists every Open Asset Model asset
 type and relation label with how many the database holds (types not yet
 stored are listed too), to show or hide; the header says how much of the
 graph is shown. Each asset's details give its properties, the evidence for
