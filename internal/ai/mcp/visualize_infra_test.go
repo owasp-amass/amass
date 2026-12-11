@@ -6,7 +6,6 @@ package mcp
 
 import (
 	"encoding/json"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -37,29 +36,18 @@ func TestVisualizeInfrastructure(t *testing.T) {
 		t.Fatal(text)
 	}
 	var out struct {
-		View      string
-		Subject   string
-		Layers    map[string]int
-		Mermaid   string
-		URL       string `json:"interactive_url"`
-		Downloads map[string]string
+		View    string
+		Subject string
+		Layers  map[string]int
+		Mermaid string
+		URL     string `json:"interactive_url"`
 	}
 	if err := json.Unmarshal([]byte(text), &out); err != nil {
 		t.Fatal(err)
 	}
-	if out.View != "infrastructure" || out.Layers["domain"] != 1 || !strings.Contains(out.Mermaid, `root["owasp.org"]`) {
+	if out.View != "infrastructure" || out.Layers["domain"] != 1 || !strings.Contains(out.Mermaid, `root["owasp.org"]`) ||
+		out.URL == "" {
 		t.Fatalf("infrastructure = %s", text)
-	}
-
-	// the graph JSON carries each asset's layer and hosting party
-	resp, err := http.Get(out.Downloads["graph_json"])
-	if err != nil {
-		t.Fatal(err)
-	}
-	body, _ := io.ReadAll(resp.Body)
-	_ = resp.Body.Close()
-	if resp.StatusCode != 200 || !strings.Contains(string(body), `"layer": "domain"`) {
-		t.Errorf("infrastructure graph JSON = %d", resp.StatusCode)
 	}
 
 	if text, isErr := call(t, cs, ToolVisualize, map[string]any{"subject": "owasp.org", "view": "sideways"}); !isErr ||

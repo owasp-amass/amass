@@ -105,16 +105,10 @@ rest of the footprint are left out. The Mermaid diagram has the subject and
 one box per party, with its names and networks.
 
 From the HTTP server, when `AMASS_MCP_PUBLIC_URL` is set, the tool also
-returns a link (valid for eight hours, served on localhost) and its variants:
-
-| Link | What it serves |
-| --- | --- |
-| `interactive_url` | The graph explorer, starting at the subject (below) |
-| `downloads.graph_json` | `{"nodes", "links"}` with colors, rings, scores, layers, hosting parties and signals, for any client to draw |
-| `downloads.cytoscape` | Cytoscape JSON (`.cyjs`) |
-| `downloads.graphml` | GraphML, for yEd, Cytoscape, Gephi and NetworkX |
-| `downloads.dot` | Graphviz DOT, for `dot -Tsvg` or `sfdp -Tpng` |
-| `downloads.gexf` (also `gexf_url`) | GEXF, for Gephi |
+returns one link, `interactive_url` (valid for eight hours, served on
+localhost): the graph explorer, starting at the subject (below). Files for
+other tools (Graph JSON, Cytoscape JSON, GraphML, DOT, GEXF) are exported
+from the explorer, of what it shows.
 
 ### The explorer
 
@@ -136,8 +130,24 @@ faintly. With the radial layout, the rings are drawn around the
 organization. The overlay follows the focus, and the address keeps it. It starts at one asset, brings in
 its neighbours a page at a time (double-click an asset, or choose a
 relation in its details), and lets the assets touched longest ago leave once
-the drawing limit is reached (1,500 by default; the focus, the selected
-asset and pinned assets stay). Its panel lists every Open Asset Model asset
+the drawing limit is reached (800 by default, at most 5,000; the focus, the
+selected asset and pinned assets stay). An asset with more than 40
+neighbours has them summarised: the types with eight or fewer are drawn, and
+each other type is a group, a dashed bubble such as "212 URL" that brings in
+50 more each time it is double-clicked, so one asset's thousands of names
+never flood the window. A group can also be looked inside (click it, then
+Look inside): the drawing is set aside and the group's assets are drawn one
+by one around the asset they are linked to, 100 at a time with previous and
+next; each can be opened for its details and chosen to bring out
+(double-click, or from its details). Leaving (or Esc) puts the drawing back
+as it was, with the chosen assets brought out beside the group, which then
+counts the rest; making one of them the focus leaves too. Past 1,200 relations they are drawn as plain lines.
+The panel lists every asset type with how many are drawn and stored, a box
+to show or hide it, and a button that brings in the selected asset's
+neighbours of that type (with how many are not drawn yet); hovering an
+asset says what clicking and double-clicking it do. Arrows over the drawing
+(and the arrow keys) pan it, beside zoom, fit and centre buttons; in 3D they
+turn the camera around the drawing. Its panel lists every Open Asset Model asset
 type and relation label with how many the database holds (types not yet
 stored are listed too), to show or hide; the header says how much of the
 graph is shown. Each asset's details give its properties, the evidence for
@@ -148,7 +158,8 @@ a registration privacy service is marked as such. A search finds any asset
 by its fields. The trail, the pinned assets, the layout (force-directed,
 hierarchy, or radial around the focus) and the filters are kept in the
 page's address, so a view can be reopened. Each asset type has its own
-colour and shape, an asset grows with how much of the window it joins, and
+colour, the same as in every Amass drawing (the summary request gives them),
+shaded, and its own shape, an asset grows with how much of the window it joins, and
 hovering an asset lights it and its neighbours. The header switches between
 2D and 3D (the same window in three dimensions: click an asset for its
 details, right-click it to bring in its neighbours; the library is loaded
@@ -167,7 +178,7 @@ licences of everything it bundles, in `LICENSES.txt`):
 | Request | Answers |
 | --- | --- |
 | `GET <link>/api/start` | The asset the link was made for |
-| `GET <link>/api/summary` | Every asset type and relation label, counted (`exact` false when the database cannot count: assets are then "at least") |
+| `GET <link>/api/summary` | Every asset type and relation label, counted (`exact` false when the database cannot count: assets are then "at least"), and each type's colour |
 | `GET <link>/api/neighbors?id=&direction=&types=&labels=&offset=&limit=` | A page (up to 500) of an asset's neighbours and the relations to them, with every neighbour counted by type and label; at most 5,000 relations are read in each direction |
 | `GET <link>/api/asset?id=` | An asset's properties, evidence, sources, relation counts and owner |
 | `GET <link>/api/owners?ids=` | The owners of up to 200 assets, each with the path to it |

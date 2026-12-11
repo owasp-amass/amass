@@ -21,18 +21,35 @@
     ['candidate', 'Left for review', '#f9a825'], ['rejected', 'Rejected or retracted', '#c62828']];
   const VIRTUAL = 'domain:';
   const INFRA = 'infra:';
+  // a group stands for an asset's neighbours of one type not drawn yet
+  const GROUP = 'group:';
+  // an asset with more neighbours than GROUP_AT has them summarised by type;
+  // a type with SMALL_TYPE or fewer is drawn, and a group opens GROUP_PAGE at
+  // a time
+  const GROUP_AT = 40;
+  const SMALL_TYPE = 8;
+  const GROUP_PAGE = 50;
+  // looking inside a group shows INSIDE_PAGE of its assets at a time
+  const INSIDE_PAGE = 100;
+  // past FAST_EDGES relations, they are drawn as plain lines
+  const FAST_EDGES = 1200;
   const LAYER_NAMES = { domain: 'subject', name: 'name', alias: 'alias', address: 'address', network: 'network',
     autonomous_system: 'autonomous system', provider: 'hosting party' };
 
   const state = {
     focus: '', trail: [], pinned: new Set(), hiddenTypes: new Set(), hiddenLabels: new Set(),
     trailLabels: new Map(), layout: 'force', dims: 2, theme: 'auto', panel: true, details: true,
-    limit: 1500, ownerColor: true, fill: '', overlays: new Set(),
+    limit: 800, ownerColor: true, fill: '', overlays: new Set(),
     layers: [], partyColor: true, partyColors: new Map(),
     touched: new Map(), tick: 0,
     expansions: new Map(), // id -> {key -> {next, total}}
     ownership: new Map(), ownerColors: new Map(),
-    typeColors: new Map(), summary: null, selected: '',
+    typeColors: new Map(), palette: {}, summary: null, selected: '',
+    // target is the asset the panel's + buttons bring neighbours in around;
+    // targetCounts its neighbours by type
+    target: '', targetCounts: null, fast: false,
+    // inside is the group being looked inside, with the drawing set aside
+    inside: null,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -43,7 +60,30 @@
     return e;
   };
 
-  async function api(request, params) {
+  // BUSY says what the explorer is waiting for, over the drawing
+  const BUSY = { neighbors: 'Bringing in neighbours…', footprint: 'Finding what it controls…',
+    infrastructure: 'Finding where its names are hosted…', correlation: 'Finding the organization\'s domains…',
+    summary: 'Counting the database…', asset: 'Reading the asset…' };
+  let busyCount = 0;
+
+  function busy(text, on) {
+    busyCount = Math.max(0, busyCount + (on ? 1 : -1));
+    const b = $('busy');
+    if (on) b.textContent = text;
+    b.hidden = busyCount === 0;
+  }
+
+  async function api(request, params, quiet) {
+    const msg = quiet ? '' : BUSY[request];
+    if (msg) busy(msg, true);
+    try {
+      return await apiCall(request, params);
+    } finally {
+      if (msg) busy(msg, false);
+    }
+  }
+
+  async function apiCall(request, params) {
     const q = new URLSearchParams();
     for (const [k, v] of Object.entries(params || {})) {
       if (v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0)) continue;
@@ -64,68 +104,106 @@
 
   // THEMES are the drawing's colours in each colour scheme.
   const THEMES = {
-    light: { bg: '#fafafa', text: '#2b2d33', muted: '#6b7280', faint: '#9ca3af', edge: '#a9b0bc', link3d: '#9aa3b2',
-      accent: '#2563eb', derived: '#60a5fa' },
-    dark: { bg: '#15171c', text: '#e5e7eb', muted: '#9ca3af', faint: '#6b7280', edge: '#4b5563', link3d: '#64748b',
-      accent: '#60a5fa', derived: '#3b82f6' },
+    light: { bg: '#f6f7f9', text: '#23262d', muted: '#6b7280', faint: '#9ca3af', edge: '#9aa3b2', link3d: '#9aa3b2',
+      accent: '#2563eb', derived: '#60a5fa', rim: '#6b7280' },
+    dark: { bg: '#12141a', text: '#e6e8ee', muted: '#9ca3af', faint: '#6b7280', edge: '#566074', link3d: '#64748b',
+      accent: '#60a5fa', derived: '#3b82f6', rim: '#0b0c10' },
   };
 
-  // TYPE_LOOK gives each asset type a colour and a shape, so a kind of asset
-  // is told apart at a glance: organizations and people stand out, the DNS
-  // and the network each have their own family of colours.
-  const TYPE_LOOK = {
-    Organization: ['#f59e0b', 'hexagon'], Person: ['#ec4899', 'ellipse'], ContactRecord: ['#fb7185', 'round-tag'],
-    Phone: ['#f472b6', 'round-tag'], StreetAddress: ['#fda4af', 'round-tag'], Account: ['#e879f9', 'round-diamond'],
-    FQDN: ['#22c55e', 'ellipse'], DomainRecord: ['#86efac', 'round-rectangle'], URL: ['#2dd4bf', 'ellipse'],
-    File: ['#5eead4', 'round-rectangle'], TLSCertificate: ['#a3e635', 'tag'],
-    IPAddress: ['#38bdf8', 'diamond'], Netblock: ['#3b82f6', 'round-rectangle'], IPNetRecord: ['#93c5fd', 'round-rectangle'],
-    AutonomousSystem: ['#6366f1', 'octagon'], AutnumRecord: ['#a5b4fc', 'octagon'], Service: ['#a78bfa', 'round-triangle'],
-    Product: ['#c084fc', 'round-pentagon'], ProductRelease: ['#d8b4fe', 'round-pentagon'],
-    Identifier: ['#94a3b8', 'round-diamond'], FundsTransfer: ['#eab308', 'barrel'], GeoLocation: ['#14b8a6', 'star'],
-    StorageBucket: ['#f97316', 'barrel'],
+  // TYPE_SHAPES gives the asset types their shapes; their colours come from
+  // Amass, the same in every drawing.
+  const TYPE_SHAPES = {
+    Organization: 'hexagon', Person: 'ellipse', ContactRecord: 'round-tag', Phone: 'round-tag',
+    StreetAddress: 'round-tag', Account: 'round-diamond', FQDN: 'ellipse', DomainRecord: 'round-rectangle',
+    URL: 'ellipse', File: 'round-rectangle', TLSCertificate: 'tag', IPAddress: 'diamond',
+    Netblock: 'round-rectangle', IPNetRecord: 'round-rectangle', AutonomousSystem: 'octagon',
+    AutnumRecord: 'octagon', Service: 'round-triangle', Product: 'round-pentagon', ProductRelease: 'round-pentagon',
+    Identifier: 'round-diamond', FundsTransfer: 'barrel', GeoLocation: 'star', StorageBucket: 'barrel',
   };
 
-  function typeShape(type) { return (TYPE_LOOK[type] || [])[1] || 'ellipse'; }
+  function typeShape(type) { return TYPE_SHAPES[type] || 'ellipse'; }
+
+  // toHex turns any CSS colour (Amass names its colours) into #rrggbb.
+  const probe = document.createElement('canvas').getContext('2d');
+  function toHex(c) {
+    probe.fillStyle = '#888888';
+    probe.fillStyle = c;
+    return probe.fillStyle;
+  }
+
+  // mix blends a colour towards another, for the shading.
+  function mix(hex, to, f) {
+    const p = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
+    if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
+    const a = p(hex);
+    const b = p(to);
+    return '#' + a.map((v, k) => Math.round(v + (b[k] - v) * f).toString(16).padStart(2, '0')).join('');
+  }
+
+  // shades are a type's colour lit from the middle: light, the colour, dark.
+  function shades(color) { return [mix(color, '#ffffff', 0.55), color, mix(color, '#000000', 0.35)]; }
+
+  // typeStyles shades each type's assets, so they look round and lit.
+  function typeStyles() {
+    return [...state.typeColors.entries()].map(([type, color]) => ({
+      selector: 'node[type = "' + type.replace(/["\\]/g, '') + '"]',
+      style: { 'background-fill': 'radial-gradient', 'background-gradient-stop-colors': shades(color).join(' '),
+        'background-gradient-stop-positions': '0 50 100' } }));
+  }
 
   function styles(t) {
     return [
       { selector: 'node', style: {
-        'shape': 'data(shape)', 'background-color': 'data(color)', 'background-opacity': 0.95,
+        'shape': 'data(shape)', 'background-color': 'data(color)', 'background-opacity': 1,
         'width': 'data(size)', 'height': 'data(size)',
-        'border-width': 2.5, 'border-color': 'data(owner)', 'border-opacity': 0.9,
-        'label': 'data(display)', 'font-size': 10, 'font-weight': 500, 'min-zoomed-font-size': 8,
+        'border-width': 2.5, 'border-color': 'data(owner)', 'border-opacity': 0.95,
+        'label': 'data(display)', 'font-size': 10, 'font-weight': 600, 'min-zoomed-font-size': 8,
         'text-valign': 'bottom', 'text-margin-y': 4, 'color': t.text,
-        'text-background-color': t.bg, 'text-background-opacity': 0.72, 'text-background-padding': 2,
-        'text-background-shape': 'round-rectangle', 'text-max-width': 180, 'text-wrap': 'ellipsis',
-        'transition-property': 'opacity, background-color, border-color, width, height',
-        'transition-duration': 180 } },
+        'text-outline-color': t.bg, 'text-outline-width': 2.2, 'text-outline-opacity': 0.92,
+        'text-max-width': 180, 'text-wrap': 'ellipsis',
+        'transition-property': 'opacity, border-color, width, height', 'transition-duration': 180 } },
+    ].concat(typeStyles()).concat([
       { selector: 'node.standin', style: { 'border-style': 'dashed' } },
-      { selector: 'node.nooutline', style: { 'border-color': t.faint, 'border-width': 1, 'border-opacity': 0.5 } },
-      { selector: 'node.focus', style: { 'font-size': 12, 'font-weight': 700, 'min-zoomed-font-size': 0,
-        'underlay-color': t.accent, 'underlay-opacity': 0.28, 'underlay-padding': 10, 'underlay-shape': 'ellipse',
+      { selector: 'node.nooutline', style: { 'border-color': t.rim, 'border-width': 1, 'border-opacity': 0.6 } },
+      { selector: 'node.focus', style: { 'font-size': 12.5, 'font-weight': 700, 'min-zoomed-font-size': 0,
+        'underlay-color': t.accent, 'underlay-opacity': 0.25, 'underlay-padding': 12, 'underlay-shape': 'ellipse',
         'z-index': 20 } },
       { selector: 'node.pinned', style: { 'border-style': 'double', 'border-width': 6 } },
-      { selector: 'node:selected', style: { 'overlay-color': t.accent, 'overlay-opacity': 0.22, 'overlay-padding': 7,
-        'min-zoomed-font-size': 0, 'z-index': 30 } },
+      { selector: 'node:selected', style: { 'underlay-color': t.accent, 'underlay-opacity': 0.45, 'underlay-padding': 7,
+        'underlay-shape': 'ellipse', 'border-width': 3.5, 'min-zoomed-font-size': 0, 'z-index': 30 } },
       { selector: 'edge', style: {
-        'width': 1, 'line-color': t.edge, 'line-opacity': 0.55, 'target-arrow-color': t.edge,
-        'target-arrow-shape': 'triangle', 'arrow-scale': 0.55, 'curve-style': 'bezier',
+        'width': 1.1, 'line-color': t.edge, 'line-opacity': 0.6, 'target-arrow-color': t.edge, 'line-cap': 'round',
+        'target-arrow-shape': 'triangle', 'arrow-scale': 0.6, 'curve-style': 'bezier',
         'label': 'data(label)', 'font-size': 8, 'min-zoomed-font-size': 11, 'color': t.muted,
-        'text-rotation': 'autorotate', 'text-background-color': t.bg, 'text-background-opacity': 0.7,
-        'text-background-padding': 1, 'transition-property': 'opacity, line-color, width', 'transition-duration': 180 } },
+        'text-rotation': 'autorotate', 'text-outline-color': t.bg, 'text-outline-width': 2, 'text-outline-opacity': 0.9,
+        'transition-property': 'opacity, line-color, width', 'transition-duration': 180 } },
       { selector: 'edge.signal', style: { 'line-style': 'dashed', 'line-dash-pattern': [6, 3], 'line-color': '#a855f7',
         'target-arrow-color': '#a855f7', 'color': '#a855f7', 'width': 1.6, 'line-opacity': 0.85 } },
       { selector: 'node.virtual', style: { 'background-opacity': 0.55, 'border-style': 'dotted', 'border-color': t.faint,
         'border-width': 1.5 } },
-      { selector: 'node.byparty', style: { 'background-color': 'data(partyColor)' } },
+      { selector: 'node.byparty', style: { 'background-fill': 'solid', 'background-color': 'data(partyColor)' } },
       { selector: 'edge.derived', style: { 'line-color': t.derived, 'target-arrow-color': t.derived, 'line-opacity': 0.8 } },
-    ].concat(RINGS.map(([ring, , color]) => ({ selector: 'node.ring-' + ring, style: {
+      // a group: the neighbours of one type not drawn yet
+      { selector: 'node.group', style: { 'background-fill': 'solid', 'background-opacity': 0.28,
+        'border-color': 'data(color)', 'border-style': 'dashed', 'border-width': 2, 'border-opacity': 1,
+        'font-weight': 700, 'color': t.text, 'min-zoomed-font-size': 6 } },
+      // inside a group: what is chosen to bring out, what is drawn already
+      { selector: 'node.chosen', style: { 'underlay-color': '#16a34a', 'underlay-opacity': 0.5, 'underlay-padding': 8,
+        'underlay-shape': 'ellipse', 'font-weight': 700 } },
+      { selector: 'node.already', style: { 'background-opacity': 0.4, 'border-style': 'dotted' } },
+      { selector: 'node.insideparent', style: { 'font-size': 13, 'font-weight': 700, 'min-zoomed-font-size': 0 } },
+      { selector: 'edge.groupedge', style: { 'line-style': 'dashed', 'line-dash-pattern': [3, 4],
+        'target-arrow-shape': 'none', 'line-opacity': 0.45, 'label': '' } },
+      // a large window draws its relations as plain lines
+      { selector: 'edge.fast', style: { 'curve-style': 'haystack', 'haystack-radius': 0, 'target-arrow-shape': 'none',
+        'label': '', 'transition-duration': 0 } },
+    ]).concat(RINGS.map(([ring, , color]) => ({ selector: 'node.ring-' + ring, style: {
       'underlay-color': color, 'underlay-opacity': 0.4, 'underlay-padding': 9, 'underlay-shape': 'ellipse' } })))
       .concat([
         // hovering an asset lights it and its neighbours, and fades the rest
         { selector: '.faded', style: { 'opacity': 0.12, 'text-opacity': 0 } },
         { selector: 'node.lit', style: { 'min-zoomed-font-size': 0, 'z-index': 25 } },
-        { selector: 'edge.lit', style: { 'line-opacity': 1, 'width': 2, 'line-color': t.accent,
+        { selector: 'edge.lit', style: { 'line-opacity': 1, 'width': 2.2, 'line-color': t.accent,
           'target-arrow-color': t.accent, 'min-zoomed-font-size': 0, 'z-index': 25 } },
         { selector: '.hidden', style: { 'display': 'none' } },
       ]);
@@ -134,7 +212,7 @@
 
   const cy = cytoscape({
     container: $('graph'),
-    minZoom: 0.05,
+    minZoom: 0.03,
     maxZoom: 4,
     style: styles(THEMES.light),
   });
@@ -147,11 +225,15 @@
     return label;
   }
 
+  // typeColor is a type's colour from Amass; a type Amass gives none gets
+  // one of its own, and the drawing is restyled to shade it.
+  let restyle = 0;
   function typeColor(type) {
-    if (TYPE_LOOK[type]) return TYPE_LOOK[type][0];
     if (!state.typeColors.has(type)) {
       const n = state.typeColors.size;
-      state.typeColors.set(type, 'hsl(' + ((n * 137.5) % 360) + ',65%,60%)');
+      state.typeColors.set(type, toHex(state.palette[type] || 'hsl(' + ((n * 137.5) % 360) + ',60%,55%)'));
+      clearTimeout(restyle);
+      restyle = setTimeout(applyTheme, 0);
     }
     return state.typeColors.get(type);
   }
@@ -159,6 +241,7 @@
   // sizeNodes makes an asset larger the more of the window it joins.
   function sizeNodes(nodes) {
     (nodes || cy.nodes()).forEach((n) => {
+      if (n.hasClass('group')) return;
       const d = n.degree(false);
       n.data('size', Math.min(54, 16 + 4.5 * Math.sqrt(d)));
     });
@@ -196,7 +279,71 @@
 
   function applyFilter(ele) {
     if (ele.isNode()) ele.toggleClass('hidden', state.hiddenTypes.has(ele.data('type')));
-    else ele.toggleClass('hidden', state.hiddenLabels.has(ele.data('label')));
+    else {
+      ele.toggleClass('hidden', !ele.hasClass('groupedge') && state.hiddenLabels.has(ele.data('label')));
+      ele.toggleClass('fast', state.fast);
+    }
+  }
+
+  // updateFast draws the relations as plain lines once there are many.
+  function updateFast() {
+    const fast = cy.edges().length > FAST_EDGES;
+    if (fast === state.fast) return;
+    state.fast = fast;
+    cy.edges().toggleClass('fast', fast);
+  }
+
+  // ---- groups ----
+
+  // addGroup draws a group for count neighbours of a type not drawn yet.
+  function addGroup(of, type, count, index, total) {
+    const id = GROUP + of + ':' + type;
+    let g = cy.getElementById(id);
+    const display = count.toLocaleString() + ' ' + type;
+    const size = Math.min(70, 28 + 11 * Math.log10(count + 1));
+    if (g.nonempty()) {
+      g.data({ count, display, size });
+      return g;
+    }
+    const near = cy.getElementById(of);
+    const p = near.nonempty() ? near.position() : { x: 0, y: 0 };
+    const r = 150 + 8 * total;
+    const a = (2 * Math.PI * index) / Math.max(total, 1) + Math.PI / 7;
+    g = cy.add({ group: 'nodes', classes: 'group', data: { id, of, type, count, label: display, display,
+      color: typeColor(type), shape: typeShape(type), size, owner: typeColor(type) },
+    position: { x: p.x + r * Math.cos(a), y: p.y + r * Math.sin(a) } });
+    cy.add({ group: 'edges', classes: 'groupedge', data: { id: 'gedge:' + id, source: of, target: id, label: '' } });
+    applyFilter(g);
+    touch(id);
+    return g;
+  }
+
+  // openGroup brings in the next page of a group's neighbours, beside it.
+  async function openGroup(id) {
+    const g = cy.getElementById(id);
+    if (g.empty()) return;
+    const of = g.data('of');
+    const type = g.data('type');
+    if (cy.getElementById(of).empty()) {
+      cy.remove(g);
+      return;
+    }
+    state.hiddenTypes.delete(type);
+    const r = await expand(of, { types: [type], labels: filterLabels(), limit: GROUP_PAGE, near: id });
+    const left = r.next ? r.total - r.shown : 0;
+    if (left <= 0) {
+      if (state.selected === id) state.selected = '';
+      cy.remove(g);
+    } else {
+      g.data({ count: left, display: left.toLocaleString() + ' more ' + type, label: left + ' more ' + type });
+    }
+    renderTypes();
+    updateShown();
+  }
+
+  // pruneGroups removes the groups whose asset left the drawing.
+  function pruneGroups() {
+    cy.remove(cy.nodes('.group').filter((g) => cy.getElementById(g.data('of')).empty()));
   }
 
   // makeRoom lets the assets touched longest ago leave until the drawing is
@@ -211,11 +358,24 @@
       .slice(0, over);
     old.forEach((n) => { state.touched.delete(n.id()); state.expansions.delete(n.id()); });
     cy.remove(old);
+    pruneGroups();
+    // the relations are held within a few times the limit too
+    const edges = cy.edges();
+    const extra = edges.length - state.limit * 4;
+    if (extra > 0) {
+      const age = (e) => Math.max(state.touched.get(e.data('source')) || 0, state.touched.get(e.data('target')) || 0);
+      cy.remove(edges.sort((a, b) => age(a) - age(b)).slice(0, extra));
+    }
   }
 
   function updateShown() {
+    if (state.inside) {
+      const i = state.inside;
+      $('shown').textContent = 'Inside a group: ' + i.shown.toLocaleString() + ' of ' + i.total.toLocaleString() + ' ' + i.type;
+      return;
+    }
     const s = state.summary;
-    let text = 'Showing ' + cy.nodes().length.toLocaleString() + ' assets, ' + cy.edges().length.toLocaleString() + ' relations';
+    let text = 'Showing ' + cy.nodes().not('.group').length.toLocaleString() + ' assets, ' + cy.edges().length.toLocaleString() + ' relations';
     if (s) text += ' of ' + (s.exact ? '' : 'at least ') + s.total_assets.toLocaleString() + ' assets' +
       (s.exact ? ', ' + s.total_relations.toLocaleString() + ' relations' : '');
     $('shown').textContent = text;
@@ -225,29 +385,45 @@
 
   function filterKey(f) { return JSON.stringify([f.direction || '', f.types || [], f.labels || []]); }
 
+  // filterTypes and filterLabels are what the filters show: nothing is
+  // sent when nothing is hidden.
+  function filterTypes() {
+    return allOrList(visible(state.summary ? state.summary.assets.map((c) => c.type) : [], state.hiddenTypes),
+      state.hiddenTypes);
+  }
+
+  function filterLabels() {
+    return allOrList(visible(state.summary ? state.summary.relations.map((c) => c.label) : [], state.hiddenLabels),
+      state.hiddenLabels);
+  }
+
   // expand brings in the next page of an asset's neighbours, those the
-  // filters show unless f names its own.
+  // filters show unless f names its own. An asset with many neighbours has
+  // them summarised: the types with a few are drawn, and each other type is
+  // a group, opened a page at a time.
   async function expand(id, f) {
     f = f || {};
-    // the filters' own choice sends nothing when nothing is hidden; a
-    // filter given here is sent as it is
-    const types = f.types !== undefined ? f.types : allOrList(
-      visible(state.summary ? state.summary.assets.map((c) => c.type) : [], state.hiddenTypes), state.hiddenTypes);
-    const labels = f.labels !== undefined ? f.labels : allOrList(
-      visible(state.summary ? state.summary.relations.map((c) => c.label) : [], state.hiddenLabels), state.hiddenLabels);
+    const explicit = f.types !== undefined || f.labels !== undefined || !!f.direction;
+    const types = f.types !== undefined ? f.types : filterTypes();
+    const labels = f.labels !== undefined ? f.labels : filterLabels();
     const key = filterKey({ direction: f.direction, types, labels });
     const done = state.expansions.get(id) || new Map();
     const at = done.get(key);
     if (at && at.next === 0) return at;
     const near = cy.getElementById(id);
+    const anchor = f.near ? cy.getElementById(f.near) : near;
+    if (!explicit && !at) {
+      const peek = await api('neighbors', { id, types, labels, limit: 1 });
+      if (peek.total > GROUP_AT) return expandGrouped(id, peek, labels, key);
+    }
     // a page whose assets are all drawn already brings nothing new: read on,
     // a few pages at most
     let offset = at ? at.next : 0;
     let page;
     for (let tries = 0; tries < 5; tries++) {
-      page = await api('neighbors', { id, direction: f.direction, types, labels, offset, limit: PAGE });
+      page = await api('neighbors', { id, direction: f.direction, types, labels, offset, limit: f.limit || PAGE });
       const fresh = page.nodes.filter((n) => cy.getElementById(n.id).empty()).length;
-      page.nodes.forEach((n, i) => addNode(n, near, i, page.nodes.length));
+      page.nodes.forEach((n, i) => addNode(n, anchor, i, page.nodes.length));
       page.edges.forEach(addEdge);
       offset += page.nodes.length;
       if (fresh > 0 || !page.next) break;
@@ -257,11 +433,40 @@
     done.set(key, result);
     state.expansions.set(id, done);
     touch(id);
-    near.data('display', display(near.data()) + (result.next ? '  +' + (result.total - shown) : ''));
-    makeRoom();
-    fetchOwners(page.nodes.map((n) => n.id));
-    updateShown();
+    if (!explicit) near.data('display', display(near.data()) + (result.next ? '  +' + (result.total - shown) : ''));
+    afterAdding(page.nodes.map((n) => n.id));
     return result;
+  }
+
+  // expandGrouped draws the few of each small type and a group for each
+  // large one.
+  async function expandGrouped(id, peek, labels, key) {
+    const node = cy.getElementById(id);
+    const drawn = new Map();
+    node.neighborhood('node').not('.group').forEach((n) => drawn.set(n.data('type'), (drawn.get(n.data('type')) || 0) + 1));
+    const counts = Object.entries(peek.by_type || {}).filter(([t]) => !state.hiddenTypes.has(t))
+      .map(([t, n]) => [t, Math.max(0, n - (drawn.get(t) || 0))]).filter(([, n]) => n > 0);
+    const small = counts.filter(([, n]) => n <= SMALL_TYPE).map(([t]) => t);
+    const large = counts.filter(([, n]) => n > SMALL_TYPE).sort((a, b) => b[1] - a[1]);
+    if (small.length) await expand(id, { types: small, labels });
+    large.forEach(([t, n], i) => addGroup(id, t, n, i, large.length));
+    const result = { next: 0, total: peek.total, shown: peek.total };
+    const done = state.expansions.get(id) || new Map();
+    done.set(key, result);
+    state.expansions.set(id, done);
+    node.data('display', display(node.data()));
+    touch(id);
+    afterAdding([]);
+    return result;
+  }
+
+  // afterAdding keeps the drawing within its limit and the panel current.
+  function afterAdding(ids) {
+    makeRoom();
+    updateFast();
+    if (ids.length) fetchOwners(ids);
+    scheduleTypes();
+    updateShown();
   }
 
   function visible(all, hidden) { return all.filter((v) => !hidden.has(v)); }
@@ -270,6 +475,7 @@
 
   async function focus(id, opts) {
     opts = opts || {};
+    if (state.inside) await leaveGroup();
     let node = cy.getElementById(id);
     if (node.empty()) {
       const d = await api('asset', { id });
@@ -279,6 +485,7 @@
     cy.nodes().removeClass('focus');
     node.addClass('focus');
     state.focus = id;
+    state.target = id;
     if (state.trail[state.trail.length - 1] !== id) state.trail.push(id);
     // the trail names an asset after it has left the window
     state.trailLabels.set(id, node.data('label') || id);
@@ -337,7 +544,7 @@
   // relations the filters show) as a file for another tool.
   async function exportWindow() {
     const format = $('exportFormat').value;
-    const nodes = cy.nodes().not('.hidden').map((n) => {
+    const nodes = cy.nodes().not('.hidden, .group').map((n) => {
       const w = ownerOf(n.id());
       return { id: n.id(), type: n.data('type'), label: n.data('label'), ring: n.data('ring') || '',
         layer: n.data('layer') || '', party: n.data('party') || '', owner: w && !w.standIn ? (w.label || '') : '' };
@@ -416,11 +623,14 @@
         .linkDirectionalArrowLength(3)
         .linkDirectionalArrowRelPos(1)
         .onNodeClick((n) => select(n.id))
-        .onNodeRightClick((n) => expand(n.id).catch(showError));
+        .onNodeRightClick((n) => bringIn(n.id).catch(showError));
       window.addEventListener('resize', fit3D);
     }
+    const first = !fg.graphData().nodes.length;
     fg.width(box.clientWidth).height(box.clientHeight).resumeAnimation();
     sync3D();
+    // the first time, the camera comes in to fit the drawing once it settles
+    if (first) setTimeout(() => { if (state.dims === 3) fg.zoomToFit(600, 40); }, 1800);
   }
 
   // sync3D gives the 3D view what the 2D drawing shows, keeping the
@@ -437,7 +647,7 @@
         o = { id };
         fgNodes.set(id, o);
       }
-      o.label = n.data('label');
+      o.label = n.hasClass('group') ? n.data('display') + ' not drawn yet' : n.data('label');
       o.type = n.data('type');
       o.color = n.hasClass('byparty') ? n.data('partyColor') : n.data('color');
       o.size = n.data('size') || 16;
@@ -485,10 +695,10 @@
         } };
     } else {
       options = { name: 'cose', randomize: false, nodeRepulsion: () => 9000, idealEdgeLength: () => 70,
-        edgeElasticity: () => 80, gravity: 0.35, numIter: 1000, nodeOverlap: 8 };
+        edgeElasticity: () => 80, gravity: 0.35, numIter: cy.nodes().length > 1500 ? 300 : 1000, nodeOverlap: 8 };
     }
     // a window of moderate size settles in motion; a large one at once
-    const animate = cy.nodes().length <= 700 && options.name !== 'preset';
+    const animate = cy.nodes().length <= 400 && options.name !== 'preset';
     const layout = cy.layout(Object.assign({ fit: true, padding: 40, animate: animate ? (options.name === 'cose' ? 'end' : true) : false,
       animationDuration: 550, animationEasing: 'ease-out-cubic' }, options));
     // a few assets are not blown up to fill the window
@@ -507,6 +717,7 @@
   // controlled-assets lens, keeping the pinned assets; travelling goes on
   // from there.
   async function footprint(id) {
+    if (state.inside) await leaveGroup();
     const note = $('fillNote');
     const root = cy.getElementById(id);
     note.textContent = 'Finding what ' + (root.nonempty() ? root.data('label') : id) + ' controls…';
@@ -540,6 +751,7 @@
   // from the network lens: each name, alias, address, network, autonomous
   // system and hosting party in its layer, coloured by the party hosting it.
   async function infrastructure(id) {
+    if (state.inside) await leaveGroup();
     const note = $('fillNote');
     const root = cy.getElementById(id);
     note.textContent = 'Finding where ' + (root.nonempty() ? root.data('label') : id) + '\'s names are hosted…';
@@ -638,6 +850,7 @@
   // haloed by its ring and tied to the organization by the signals that
   // found it; a domain the database does not hold is drawn faintly.
   async function correlation(id) {
+    if (state.inside) await leaveGroup();
     clearCorrelation();
     const note = $('corrNote');
     note.textContent = 'Finding the organization\'s domains…';
@@ -748,11 +961,12 @@
   }
 
   function renderOwners() {
+    if (state.inside) return;
     const counts = new Map();
     let none = 0;
     let standIn = 0;
     const names = new Map();
-    cy.nodes().forEach((n) => {
+    cy.nodes().not('.group').forEach((n) => {
       const w = ownerOf(n.id());
       if (!w) none++;
       else if (w.standIn) standIn++;
@@ -811,10 +1025,268 @@
     });
   }
 
+  // swatch is a type's colour, shaded as in the drawing.
+  function swatch(color) {
+    const sw = el('span', null, 'swatch');
+    const [light, base, dark] = shades(color);
+    sw.style.background = 'radial-gradient(circle at 50% 50%, ' + light + ', ' + base + ' 50%, ' + dark + ')';
+    return sw;
+  }
+
+  // renderTypes lists every type in the database: how many are drawn and
+  // stored, a box to show or hide them, and a button to bring in those linked
+  // to the target.
+  function renderTypes() {
+    const s = state.summary;
+    if (!s || state.inside) return;
+    const drawn = new Map();
+    cy.nodes().not('.group').forEach((n) => drawn.set(n.data('type'), (drawn.get(n.data('type')) || 0) + 1));
+    const target = cy.getElementById(state.target || state.focus);
+    const targetName = target.nonempty() ? target.data('label') : 'the focus';
+    $('target').textContent = targetName;
+    const near = new Map();
+    if (target.nonempty()) {
+      target.neighborhood('node').not('.group').forEach((n) => near.set(n.data('type'), (near.get(n.data('type')) || 0) + 1));
+    }
+    const list = $('types');
+    list.replaceChildren();
+    s.assets.forEach((c) => {
+      const type = c.type;
+      const li = el('li', null, c.count ? '' : 'empty');
+      const box = el('input');
+      box.type = 'checkbox';
+      box.checked = !state.hiddenTypes.has(type);
+      box.title = (box.checked ? 'Hide ' : 'Show ') + type + ' in the drawing';
+      box.addEventListener('change', () => {
+        if (box.checked) state.hiddenTypes.delete(type); else state.hiddenTypes.add(type);
+        cy.elements().forEach(applyFilter);
+        schedule3D();
+        renderTypes();
+        saveHash();
+      });
+      const count = el('span', null, 'count');
+      count.append(el('b', (drawn.get(type) || 0).toLocaleString()), document.createTextNode(' / ' + c.count.toLocaleString()));
+      count.title = (drawn.get(type) || 0).toLocaleString() + ' drawn of ' + c.count.toLocaleString() + ' stored';
+      li.append(box, swatch(typeColor(type)), el('span', type), count);
+      // + brings in the target's neighbours of this type not drawn yet
+      const counts = state.targetCounts && state.targetCounts.id === (state.target || state.focus) ? state.targetCounts.byType : null;
+      const left = counts ? Math.max(0, (counts[type] || 0) - (near.get(type) || 0)) : null;
+      const plus = el('button', left === null ? '+' : '+' + left.toLocaleString(), 'bring' + (left ? ' some' : ''));
+      plus.type = 'button';
+      plus.disabled = left === 0;
+      plus.title = left === null ? 'Bring in the ' + type + ' assets linked to ' + targetName :
+        left ? 'Bring in the ' + left.toLocaleString() + ' ' + type + ' linked to ' + targetName + ' that are not drawn' :
+          'Nothing more of this type is linked to ' + targetName;
+      plus.addEventListener('click', () => bringType(type).catch(showError));
+      if (left === 0 || !c.count) plus.style.visibility = 'hidden';
+      li.append(plus);
+      list.append(li);
+    });
+  }
+
+  let typesTimer = 0;
+  function scheduleTypes() {
+    clearTimeout(typesTimer);
+    typesTimer = setTimeout(renderTypes, 120);
+  }
+
+  // bringType brings in the target's neighbours of a type, through its
+  // group when it has one.
+  async function bringType(type) {
+    if (state.inside) await leaveGroup();
+    const id = state.target || state.focus;
+    if (!id) return;
+    state.hiddenTypes.delete(type);
+    cy.elements().forEach(applyFilter);
+    const group = GROUP + id + ':' + type;
+    if (cy.getElementById(group).nonempty()) await openGroup(group);
+    else await expand(id, { types: [type], labels: filterLabels(), limit: GROUP_PAGE });
+    renderTypes();
+    saveHash();
+  }
+
+  // bringIn is what a double-click does: a group opens, an asset brings in
+  // its neighbours.
+  function bringIn(id) {
+    if (state.inside) {
+      if (id !== state.inside.of) toggleChosen(id);
+      return Promise.resolve();
+    }
+    return id.startsWith(GROUP) ? openGroup(id) : expand(id);
+  }
+
+  // ---- looking inside a group ----
+
+  // enterGroup sets the drawing aside and draws the group's assets one by
+  // one, a page at a time, around the asset they are linked to.
+  async function enterGroup(gid) {
+    const g = cy.getElementById(gid);
+    if (g.empty()) return;
+    const of = cy.getElementById(g.data('of'));
+    if (of.empty()) return;
+    const type = g.data('type');
+    state.hiddenTypes.delete(type);
+    state.inside = { gid, of: of.id(), type, parent: { id: of.id(), type: of.data('type'), label: of.data('label') },
+      offset: 0, total: 0, shown: 0, next: 0, chosen: new Map(), edges: new Map(), nodes: new Map(),
+      viewport: { zoom: cy.zoom(), pan: Object.assign({}, cy.pan()) }, saved: null };
+    $('tip').hidden = true;
+    state.inside.saved = cy.elements().remove();
+    try {
+      await insidePage(0);
+    } catch (err) {
+      await leaveGroup();
+      throw err;
+    }
+  }
+
+  // insidePage draws one page of the group's assets.
+  async function insidePage(offset) {
+    const s = state.inside;
+    if (!s) return;
+    const page = await api('neighbors', { id: s.of, types: [s.type], labels: filterLabels(), offset, limit: INSIDE_PAGE });
+    if (state.inside !== s) return;
+    cy.elements().remove();
+    const p = addNode(s.parent);
+    p.addClass('insideparent');
+    page.nodes.forEach((n, i) => {
+      s.nodes.set(n.id, n);
+      const node = addNode(n, p, i, page.nodes.length);
+      node.toggleClass('chosen', s.chosen.has(n.id));
+      node.toggleClass('already', s.saved.getElementById(n.id).nonempty());
+    });
+    page.edges.forEach((ed) => {
+      addEdge(ed);
+      s.edges.set(ed.from === s.of ? ed.to : ed.from, ed);
+    });
+    Object.assign(s, { offset, total: page.total, shown: page.nodes.length, next: page.next || 0 });
+    // rings around the asset, each a little larger than the one inside it
+    const ring = new Map();
+    let k = 0;
+    let room = 14;
+    page.nodes.forEach((n) => {
+      if (room === 0) { k++; room = 14 + 8 * k; }
+      ring.set(n.id, k);
+      room--;
+    });
+    cy.layout({ name: 'concentric', concentric: (n) => (n.id() === s.of ? 1000 : 999 - (ring.get(n.id()) || 0)),
+      levelWidth: () => 1, minNodeSpacing: 34, fit: true, padding: 40, animate: false }).run();
+    fetchOwners(page.nodes.map((n) => n.id));
+    renderInside();
+    updateShown();
+    $('details').replaceChildren(el('p', 'Click an asset to see everything about it. Double-click it (in 3D, ' +
+      'right-click) to choose it to bring out when you leave.', 'hint'));
+  }
+
+  // toggleChosen marks an asset inside the group to bring out, or not.
+  function toggleChosen(id) {
+    const s = state.inside;
+    if (!s || !s.nodes.has(id)) return;
+    if (s.chosen.has(id)) s.chosen.delete(id);
+    else s.chosen.set(id, { node: s.nodes.get(id), edge: s.edges.get(id) });
+    cy.getElementById(id).toggleClass('chosen', s.chosen.has(id));
+    renderInside();
+  }
+
+  // leaveGroup puts the drawing back as it was, with the chosen assets
+  // brought out beside the group, which keeps the rest.
+  async function leaveGroup() {
+    const s = state.inside;
+    if (!s) return;
+    state.inside = null;
+    $('inside').hidden = true;
+    $('tip').hidden = true;
+    cy.elements().remove();
+    s.saved.restore();
+    const g = cy.getElementById(s.gid);
+    const near = g.nonempty() ? g : cy.getElementById(s.of);
+    const ids = [];
+    let i = 0;
+    s.chosen.forEach(({ node, edge }, id) => {
+      if (cy.getElementById(id).empty()) {
+        addNode(node, near, i++, s.chosen.size);
+        ids.push(id);
+      }
+      if (edge) addEdge(edge);
+    });
+    if (g.nonempty() && ids.length) {
+      const left = g.data('count') - ids.length;
+      if (left <= 0) cy.remove(g);
+      else g.data({ count: left, display: left.toLocaleString() + ' more ' + s.type, label: left + ' more ' + s.type });
+    }
+    cy.elements().forEach(applyFilter);
+    cy.viewport({ zoom: s.viewport.zoom, pan: s.viewport.pan });
+    afterAdding(ids);
+    // what was brought out finds its place among the rest
+    if (ids.length) arrange();
+    renderOwners();
+    renderTypes();
+    if (ids.length === 1) {
+      cy.getElementById(ids[0]).select();
+      await select(ids[0]);
+    } else {
+      state.selected = '';
+      $('details').replaceChildren(el('p', ids.length ? ids.length + ' assets were brought out of the group.' :
+        'Click an asset to see everything about it.', 'hint'));
+    }
+  }
+
+  // renderInside is the bar over the drawing while inside a group.
+  function renderInside() {
+    const s = state.inside;
+    const bar = $('inside');
+    if (!s) {
+      bar.hidden = true;
+      return;
+    }
+    bar.replaceChildren();
+    const where = el('div', null, 'where');
+    where.append(el('div', 'Inside a group', 'eyebrow'),
+      el('div', s.total.toLocaleString() + ' ' + s.type + ' linked to ' + s.parent.label, 't'),
+      el('div', (s.shown ? (s.offset + 1).toLocaleString() + '–' + (s.offset + s.shown).toLocaleString() : '0') +
+        ' shown · ' + s.chosen.size.toLocaleString() + ' chosen to bring out', 'k'));
+    const btn = (text, title, fn, cls) => {
+      const b = el('button', text, cls);
+      b.type = 'button';
+      b.title = title;
+      b.addEventListener('click', () => Promise.resolve(fn()).catch(showError));
+      return b;
+    };
+    const prev = btn('◀', 'The previous ' + INSIDE_PAGE, () => insidePage(Math.max(0, s.offset - INSIDE_PAGE)));
+    prev.disabled = s.offset === 0;
+    const next = btn('▶', 'The next ' + INSIDE_PAGE, () => insidePage(s.next));
+    next.disabled = !s.next;
+    const all = btn('Choose all shown', 'Bring out every asset on this page when leaving', () => {
+      s.nodes.forEach((n, id) => {
+        if (cy.getElementById(id).nonempty() && !s.chosen.has(id)) toggleChosen(id);
+      });
+    });
+    const leave = btn(s.chosen.size ? 'Leave, bringing ' + s.chosen.size + ' out' : 'Leave', 'Back to the drawing (Esc)',
+      leaveGroup, 'primary');
+    const row = el('div', null, 'buttons');
+    row.append(prev, next, all, leave);
+    bar.append(where, row);
+    bar.hidden = false;
+  }
+
+  // targetOn makes an asset the target of the + buttons, and counts its
+  // neighbours by type.
+  async function targetOn(id) {
+    state.target = id;
+    renderTypes();
+    try {
+      const peek = await api('neighbors', { id, limit: 1 }, true);
+      state.targetCounts = { id, byType: peek.by_type || {} };
+    } catch (err) {
+      state.targetCounts = null;
+    }
+    if (state.target === id) renderTypes();
+  }
+
   function renderSummary() {
     const s = state.summary;
     s.assets.forEach((c) => typeColor(c.type));
-    renderLegend('types', s.assets.map((c) => ({ name: c.type, count: c.count })), state.hiddenTypes, typeColor);
+    applyTheme();
+    renderTypes();
     renderLegend('labels', s.relations.map((c) => ({ name: c.label, count: c.count })), state.hiddenLabels);
     $('assetTotal').textContent = (s.exact ? '' : '≥ ') + s.total_assets.toLocaleString();
     $('relationTotal').textContent = s.exact ? s.total_relations.toLocaleString() : 'not counted';
@@ -838,7 +1310,12 @@
     const f = $('focus');
     f.replaceChildren();
     if (n.empty()) return;
-    f.append(el('div', n.data('label')), el('div', n.data('type'), 'muted'));
+    const line = el('div');
+    line.append(swatch(n.data('color')));
+    line.firstChild.style.display = 'inline-block';
+    line.firstChild.style.marginRight = '.35rem';
+    line.append(document.createTextNode(n.data('label')));
+    f.append(line, el('div', n.data('type'), 'muted'));
   }
 
   function renderPins() {
@@ -859,6 +1336,10 @@
   async function select(id) {
     state.selected = id;
     touch(id);
+    if (id.startsWith(GROUP)) {
+      renderGroup(id);
+      return;
+    }
     if (id.startsWith(INFRA)) {
       const n = cy.getElementById(id);
       const box = $('details');
@@ -888,6 +1369,39 @@
     const node = cy.getElementById(id);
     if (node.nonempty()) applyOwner(node);
     renderDetails(d);
+    targetOn(id);
+  }
+
+  // renderGroup says what a group stands for and opens it.
+  function renderGroup(id) {
+    const g = cy.getElementById(id);
+    const box = $('details');
+    if (g.empty()) return;
+    const of = cy.getElementById(g.data('of'));
+    const name = of.nonempty() ? of.data('label') : g.data('of');
+    box.replaceChildren(el('h2', g.data('count').toLocaleString() + ' ' + g.data('type')), el('div', 'Not drawn yet', 'muted'),
+      el('p', 'These ' + g.data('type') + ' assets are linked to ' + name + '. They are summarised so the drawing ' +
+        'stays readable. Look inside to see them one by one and choose which to bring out, or bring them in ' +
+        'a page at a time (double-clicking the group does that too).', 'hint'));
+    const actions = el('div', null, 'actions');
+    const look = el('button', 'Look inside', 'primary');
+    look.type = 'button';
+    look.title = 'See these assets one by one, and choose which to bring out';
+    look.addEventListener('click', () => enterGroup(id).catch(showError));
+    actions.append(look);
+    const open = el('button', 'Bring in the next ' + Math.min(GROUP_PAGE, g.data('count')).toLocaleString());
+    open.type = 'button';
+    open.addEventListener('click', () => openGroup(id).then(() => {
+      if (cy.getElementById(id).nonempty()) renderGroup(id);
+    }).catch(showError));
+    const back = el('button', 'Select ' + name);
+    back.type = 'button';
+    back.addEventListener('click', () => { cy.getElementById(g.data('of')).select(); select(g.data('of')); });
+    const drop = el('button', 'Remove the group');
+    drop.type = 'button';
+    drop.addEventListener('click', () => { cy.remove(cy.getElementById(id)); box.replaceChildren(); updateShown(); });
+    actions.append(open, back, drop);
+    box.append(actions);
   }
 
   function renderDetails(d) {
@@ -908,8 +1422,29 @@
       b.addEventListener('click', () => Promise.resolve(fn()).catch(showError));
       actions.append(b);
     };
-    button('Make focus', () => focus(a.id));
+    if (state.inside) {
+      const s = state.inside;
+      if (a.id !== s.of && s.nodes.has(a.id)) {
+        button(s.chosen.has(a.id) ? 'Leave it in the group' : 'Bring out when leaving', () => {
+          toggleChosen(a.id);
+          renderDetails(d);
+        });
+        actions.lastChild.className = 'primary';
+        button('Leave and make it the focus', async () => {
+          if (!s.chosen.has(a.id)) toggleChosen(a.id);
+          await leaveGroup();
+          await focus(a.id);
+        });
+      }
+      button('Leave the group', () => leaveGroup());
+      box.append(actions);
+      box.append(ownerBlock(a, d.ownership || {}));
+      renderProperties(box, d, a);
+      return;
+    }
     button('Bring in neighbours', () => expand(a.id));
+    actions.lastChild.className = 'primary';
+    button('Make focus', () => focus(a.id));
     button('What it controls', () => footprint(a.id));
     button('Where its names are hosted', () => infrastructure(a.id));
     button(state.pinned.has(a.id) ? 'Unpin' : 'Pin', () => {
@@ -922,6 +1457,7 @@
       if (a.id === state.focus) return;
       state.pinned.delete(a.id);
       cy.remove(cy.getElementById(a.id));
+      pruneGroups();
       renderPins();
       updateShown();
       renderOwners();
@@ -946,6 +1482,11 @@
       box.append(t);
     }
 
+    renderProperties(box, d, a);
+  }
+
+  // renderProperties lists an asset's properties, sources and evidence.
+  function renderProperties(box, d) {
     box.append(el('h3', 'Properties'));
     const props = el('table');
     flatten(d.properties, '').forEach(([k, v]) => {
@@ -1112,7 +1653,7 @@
     state.panel = p.get('panel') !== 'off';
     state.details = p.get('details') !== 'off';
     const limit = parseInt(p.get('limit'), 10);
-    if (limit >= 100 && limit <= 10000) state.limit = limit;
+    if (limit >= 100 && limit <= 5000) state.limit = limit;
     split(p.get('hide')).forEach((t) => state.hiddenTypes.add(t));
     split(p.get('hideRel')).forEach((l) => state.hiddenLabels.add(l));
     state.ownerColor = p.get('owners') !== 'off';
@@ -1134,16 +1675,152 @@
   let sizeTimer = 0;
   cy.on('add remove', 'edge', () => {
     clearTimeout(sizeTimer);
-    sizeTimer = setTimeout(() => sizeNodes(), 60);
+    sizeTimer = setTimeout(() => { sizeNodes(); updateFast(); }, 60);
   });
   // hovering an asset lights it and what it joins, and fades the rest
   cy.on('mouseover', 'node', (ev) => {
-    if (cy.nodes().length < 2) return;
+    showTip(ev.target, ev.renderedPosition);
+    if (cy.nodes().length < 2 || cy.nodes().length > 1500) return;
     cy.elements().addClass('faded');
     ev.target.closedNeighborhood().removeClass('faded').addClass('lit');
   });
-  cy.on('mouseout', 'node', () => cy.elements().removeClass('faded lit'));
-  cy.on('dbltap', 'node', (ev) => expand(ev.target.id()).catch(showError));
+  cy.on('mouseout', 'node', () => {
+    $('tip').hidden = true;
+    cy.elements().removeClass('faded lit');
+  });
+  cy.on('pan zoom drag', () => { $('tip').hidden = true; });
+  cy.on('dbltap', 'node', (ev) => bringIn(ev.target.id()).catch(showError));
+  cy.on('add remove', 'node', scheduleTypes);
+
+  // showTip says what an asset is and what clicking it does.
+  function showTip(n, at) {
+    const tip = $('tip');
+    tip.replaceChildren();
+    if (n.hasClass('group')) {
+      const of = cy.getElementById(n.data('of'));
+      tip.append(el('div', n.data('display'), 't'),
+        el('div', 'linked to ' + (of.nonempty() ? of.data('label') : '') + ', not drawn yet', 'k'),
+        el('div', 'Click: details, to look inside · Double-click: bring in the next ' + Math.min(GROUP_PAGE, n.data('count')), 'a'));
+    } else {
+      tip.append(el('div', n.data('label'), 't'));
+      const w = ownerOf(n.id());
+      tip.append(el('div', n.data('type') + (w && w.label ? ' · owned by ' + w.label : ''), 'k'));
+      let left = 0;
+      (state.expansions.get(n.id()) || new Map()).forEach((r) => { if (r.next) left = Math.max(left, r.total - r.shown); });
+      const groups = cy.nodes('.group').filter((g) => g.data('of') === n.id()).length;
+      if (state.inside) {
+        tip.append(el('div', n.id() === state.inside.of ? 'The asset the group is linked to' :
+          'Click: details · Double-click: ' + (state.inside.chosen.has(n.id()) ? 'leave it in the group' :
+            'bring it out when leaving') + (n.hasClass('already') ? ' · already in the drawing' : ''), 'a'));
+      } else tip.append(el('div', 'Click: details · Double-click: bring in neighbours' +
+        (left ? ' (' + left.toLocaleString() + ' more)' : '') + (groups ? ' · ' + groups + ' groups not drawn' : ''), 'a'));
+    }
+    const stage = $('stage');
+    tip.hidden = false;
+    const x = Math.min(at.x + 16, stage.clientWidth - tip.offsetWidth - 8);
+    const y = Math.min(at.y + 16, stage.clientHeight - tip.offsetHeight - 8);
+    tip.style.left = Math.max(8, x) + 'px';
+    tip.style.top = Math.max(8, y) + 'px';
+  }
+
+  // ---- moving the view: arrows, zoom, keys ----
+
+  const PAN = { up: [0, 1], down: [0, -1], left: [1, 0], right: [-1, 0] };
+
+  function nav(action) {
+    if (action === 'help') {
+      $('help').hidden = !$('help').hidden;
+      return;
+    }
+    if (state.dims === 3) {
+      nav3D(action);
+      return;
+    }
+    const box = $('graph');
+    const middle = { x: box.clientWidth / 2, y: box.clientHeight / 2 };
+    const opts = { duration: 160, easing: 'ease-out-cubic' };
+    if (PAN[action]) {
+      const step = Math.max(60, Math.min(box.clientWidth, box.clientHeight) * 0.2);
+      cy.stop(true, true).animate({ panBy: { x: PAN[action][0] * step, y: PAN[action][1] * step } }, opts);
+    } else if (action === 'in' || action === 'out') {
+      const level = Math.max(cy.minZoom(), Math.min(cy.maxZoom(), cy.zoom() * (action === 'in' ? 1.3 : 1 / 1.3)));
+      cy.stop(true, true).animate({ zoom: { level, renderedPosition: middle } }, opts);
+    } else if (action === 'fit') {
+      cy.animate({ fit: { eles: cy.elements().not('.hidden'), padding: 40 } }, { duration: 300 });
+    } else if (action === 'center') {
+      const n = cy.getElementById(state.focus);
+      if (n.nonempty()) cy.animate({ center: { eles: n }, zoom: Math.max(cy.zoom(), 0.9) }, { duration: 300 });
+    }
+  }
+
+  // nav3D moves the 3D camera: the arrows turn around the drawing.
+  function nav3D(action) {
+    if (!fg) return;
+    const c = fg.cameraPosition();
+    if (action === 'fit') {
+      fg.zoomToFit(400, 40);
+    } else if (action === 'in' || action === 'out') {
+      const f = action === 'in' ? 0.75 : 1.33;
+      fg.cameraPosition({ x: c.x * f, y: c.y * f, z: c.z * f }, undefined, 200);
+    } else if (action === 'center') {
+      const n = fgNodes.get(state.focus);
+      if (n && n.x !== undefined) {
+        const ratio = 1 + 140 / Math.max(1, Math.hypot(n.x, n.y, n.z));
+        fg.cameraPosition({ x: n.x * ratio, y: n.y * ratio, z: n.z * ratio }, n, 600);
+      }
+    } else if (PAN[action]) {
+      const turn = 0.25;
+      if (action === 'left' || action === 'right') {
+        const a = action === 'left' ? -turn : turn;
+        fg.cameraPosition({ x: c.x * Math.cos(a) - c.z * Math.sin(a), y: c.y, z: c.x * Math.sin(a) + c.z * Math.cos(a) },
+          undefined, 200);
+      } else {
+        const r = Math.hypot(c.x, c.y, c.z);
+        fg.cameraPosition({ x: c.x, y: Math.max(-r * 0.95, Math.min(r * 0.95, c.y + (action === 'up' ? 1 : -1) * r * 0.2)), z: c.z },
+          undefined, 200);
+      }
+    }
+  }
+
+  // holding an arrow keeps the view moving
+  let navTimer = 0;
+  document.querySelectorAll('#nav button').forEach((b) => {
+    const action = b.dataset.pan || b.dataset.nav;
+    b.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      nav(action);
+      if (b.dataset.pan || action === 'in' || action === 'out') {
+        clearInterval(navTimer);
+        navTimer = setInterval(() => nav(action), 170);
+      }
+    });
+    // a key on the button, not a pointer, also moves the view
+    b.addEventListener('click', (ev) => { if (ev.detail === 0) nav(action); });
+  });
+  ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach((t) => window.addEventListener(t, () => clearInterval(navTimer)));
+  document.addEventListener('keydown', (ev) => {
+    const tag = (ev.target && ev.target.tagName) || '';
+    if (['INPUT', 'SELECT', 'TEXTAREA'].includes(tag) || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    const keys = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', '+': 'in', '=': 'in',
+      '-': 'out', '0': 'fit', c: 'center', '?': 'help' };
+    if (ev.key === 'Escape') {
+      if (!$('help').hidden) $('help').hidden = true;
+      else if (state.inside) leaveGroup().catch(showError);
+      return;
+    }
+    if (keys[ev.key]) {
+      ev.preventDefault();
+      nav(keys[ev.key]);
+    }
+  });
+  $('helpClose').addEventListener('click', () => {
+    $('help').hidden = true;
+    try {
+      localStorage.setItem('amass-explorer-help', 'seen');
+    } catch (err) {
+      // the help shows again next time
+    }
+  });
   $('layout').addEventListener('change', () => { state.layout = $('layout').value; arrange(); saveHash(); });
   $('dims2').addEventListener('click', () => { setDims(2); arrange(); saveHash(); });
   $('dims3').addEventListener('click', () => { setDims(3); arrange(); saveHash(); });
@@ -1187,7 +1864,7 @@
   });
   $('limit').addEventListener('change', () => {
     const v = parseInt($('limit').value, 10);
-    if (v >= 100 && v <= 10000) { state.limit = v; makeRoom(); updateShown(); renderOwners(); saveHash(); }
+    if (v >= 100 && v <= 5000) { state.limit = v; makeRoom(); updateShown(); renderOwners(); renderTypes(); saveHash(); }
   });
   $('ownerColor').addEventListener('change', () => {
     state.ownerColor = $('ownerColor').checked;
@@ -1205,6 +1882,7 @@
       }
       renderSummary();
       cy.elements().forEach(applyFilter);
+      schedule3D();
       saveHash();
     });
   });
@@ -1214,7 +1892,13 @@
     applyTheme();
     applyPanels();
     try {
+      $('help').hidden = localStorage.getItem('amass-explorer-help') === 'seen';
+    } catch (err) {
+      $('help').hidden = true;
+    }
+    try {
       state.summary = await api('summary');
+      state.palette = state.summary.colors || {};
       renderSummary();
       const first = wanted || (await api('start')).id;
       if (state.fill === 'footprint') await footprint(first);

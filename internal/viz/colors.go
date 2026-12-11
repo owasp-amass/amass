@@ -40,6 +40,16 @@ var typeColors = map[string]string{
 	string(oam.URL):              "lightskyblue",
 }
 
+// TypeColors gives each asset type its color in every drawing, as a CSS
+// color name; the explorer paints with the same colors.
+func TypeColors() map[string]string {
+	out := make(map[string]string, len(typeColors))
+	for t, c := range typeColors {
+		out[t] = c
+	}
+	return out
+}
+
 // The rings of the correlation view, from the organization outwards.
 const (
 	RingOrganization = "organization"

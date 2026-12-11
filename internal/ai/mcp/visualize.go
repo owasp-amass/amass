@@ -65,7 +65,7 @@ const (
 // vizViews are the views the visualize tool draws.
 var vizViews = []string{ViewFootprint, ViewCorrelation, ViewInfrastructure}
 
-// vizDownload is a file a drawing link serves, by its suffix.
+// vizDownload is a file the explorer exports, by its suffix.
 type vizDownload struct {
 	contentType string
 	file        string
@@ -100,10 +100,6 @@ type vizLink struct {
 	subject string
 	view    string
 	expires time.Time
-	// drawing is what the visualize call drew: its pages and files are
-	// served from it, not drawn again for each (a correlation takes about a
-	// minute to draw on a large organization)
-	drawing *drawing
 }
 
 func (v *VizLinks) now() time.Time {
@@ -114,8 +110,8 @@ func (v *VizLinks) now() time.Time {
 	return time.Now()
 }
 
-// New issues a link for a view of a subject.
-func (v *VizLinks) New(subject, view string, d *drawing) (string, error) {
+// New issues a link that opens the explorer at a subject.
+func (v *VizLinks) New(subject, view string) (string, error) {
 	id := newSessionID()
 	if id == "" || v.BaseURL == "" {
 		return "", errors.New("links are not available")
@@ -135,14 +131,12 @@ func (v *VizLinks) New(subject, view string, d *drawing) (string, error) {
 		return "", errors.New("too many open drawing links; wait for them to expire")
 	}
 
-	v.links[id] = vizLink{subject: subject, view: view, expires: v.now().Add(vizLinkTTL), drawing: d}
+	v.links[id] = vizLink{subject: subject, view: view, expires: v.now().Add(vizLinkTTL)}
 	return strings.TrimSuffix(v.BaseURL, "/") + vizLinkPrefix + id, nil
 }
 
-// ServeHTTP renders a link: the explorer, starting at the link's subject
-// (by default, or ?view=explore), with its files (/static/) and requests
-// (/api/); or the drawing as a file by its suffix (.json, .cyjs, .graphml,
-// .dot, .gexf).
+// ServeHTTP renders a link: the explorer, starting at the link's subject,
+// with its files (/static/) and requests (/api/).
 func (v *VizLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -179,52 +173,26 @@ func (v *VizLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(data)
 		return
 	}
-	ext := path.Ext(id)
-	download, isFile := vizDownloads[ext]
-	if ext != "" && !isFile {
-		http.Error(w, "no such drawing format", http.StatusNotFound)
+	// a link is the explorer; what it shows is exported from it
+	if path.Ext(id) != "" {
+		http.Error(w, "a link opens the explorer; export files from its panel", http.StatusNotFound)
 		return
 	}
-	id = strings.TrimSuffix(id, ext)
 	if page := r.URL.Query().Get("view"); page != "" && page != ViewExplore {
-		http.Error(w, "a link opens the explorer (view=explore) or serves a file", http.StatusBadRequest)
+		http.Error(w, "a link opens the explorer", http.StatusBadRequest)
 		return
 	}
 	v.mu.Lock()
 	l, ok := v.links[id]
 	v.mu.Unlock()
 	if !ok || v.now().After(l.expires) {
-		http.Error(w, "this drawing link has expired; ask your assistant for a new one", http.StatusNotFound)
+		http.Error(w, "this link has expired; ask your assistant for a new one", http.StatusNotFound)
 		return
 	}
 
-	// a link opens the explorer, starting at its subject
-	if !isFile {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("Content-Security-Policy", viz.ExplorerPolicy())
-		_ = viz.WriteExplorer(w, vizLinkPrefix+id)
-		return
-	}
-
-	d := l.drawing
-	if d == nil && !slices.Contains(vizViews, l.view) {
-		http.Error(w, "this link has no drawing; open it as the explorer", http.StatusNotFound)
-		return
-	}
-	if d == nil {
-		ctx, cancel := context.WithTimeout(lens.WithUnvetted(lens.WithAdmitted(r.Context(), v.Journal.AdmittedDomains()),
-			v.Journal.UnvettedDomains()), 2*time.Minute)
-		defer cancel()
-		drawn, err := drawSubject(ctx, v.Runner, v.Journal, l.subject, l.view)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		d = &drawn
-	}
-	w.Header().Set("Content-Type", download.contentType)
-	w.Header().Set("Content-Disposition", `attachment; filename="`+download.file+`"`)
-	_ = download.write(w, d.nodes, d.edges)
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Content-Security-Policy", viz.ExplorerPolicy())
+	_ = viz.WriteExplorer(w, vizLinkPrefix+id)
 }
 
 // drawing is a view of a subject, ready to write in any format.
@@ -595,12 +563,8 @@ func visualizeCapability(runner ai.ToolRunner, links *VizLinks, journal *review.
 				}
 			}
 			if links != nil {
-				if link, err := links.New(start.ID, a.View, &d); err == nil {
+				if link, err := links.New(start.ID, a.View); err == nil {
 					out["interactive_url"] = link
-					out["gexf_url"] = link + ".gexf"
-					out["downloads"] = map[string]string{"graph_json": link + ".json",
-						"cytoscape": link + ".cyjs", "graphml": link + ".graphml", "dot": link + ".dot",
-						"gexf": link + ".gexf"}
 				}
 			}
 

@@ -20,6 +20,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
 	"github.com/owasp-amass/amass/v5/internal/lens"
+	"github.com/owasp-amass/amass/v5/internal/viz"
 )
 
 // exploreTimeout bounds one request of the explorer, and footprintTimeout
@@ -93,7 +94,15 @@ func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLin
 		a, err = resolveSubject(ctx, v.Runner.Graph, l.subject)
 		out = explore.NodeOf(a)
 	case "summary":
-		out, err = e.Summary(ctx)
+		// with the colors of the types, the same in the explorer as in
+		// every other drawing
+		var s explore.Summary
+		if s, err = e.Summary(ctx); err == nil {
+			out = struct {
+				explore.Summary
+				Colors map[string]string `json:"colors"`
+			}{s, viz.TypeColors()}
+		}
 	case "neighbors":
 		nq := explore.NeighborQuery{ID: q.Get("id"), Direction: q.Get("direction"), Types: commaList(q.Get("types")),
 			Labels: commaList(q.Get("labels"))}

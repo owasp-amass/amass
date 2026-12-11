@@ -7,6 +7,7 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -26,7 +27,7 @@ func TestExploreRequests(t *testing.T) {
 	links := &VizLinks{BaseURL: "http://127.0.0.1:18090", Now: func() time.Time { return now },
 		Runner: ai.ToolRunner{Graph: graphtest.SampleGraph(),
 			Catalog: graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}}}
-	link, err := links.New("a", ViewFootprint, nil)
+	link, err := links.New("a", ViewFootprint)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +48,8 @@ func TestExploreRequests(t *testing.T) {
 	if code, out := get(base + "/api/neighbors?id=b&limit=10"); code != http.StatusOK || out["total"] != float64(2) {
 		t.Errorf("neighbors = %d %v", code, out)
 	}
-	if code, out := get(base + "/api/summary"); code != http.StatusOK || out["total_assets"] != float64(3) {
+	if code, out := get(base + "/api/summary"); code != http.StatusOK || out["total_assets"] != float64(3) ||
+		!strings.Contains(fmt.Sprint(out["colors"]), "FQDN:green") {
 		t.Errorf("summary = %d %v", code, out)
 	}
 	if code, out := get(base + "/api/asset?id=b"); code != http.StatusOK || out["asset"] == nil {
@@ -99,7 +101,7 @@ func TestExplorerPageServed(t *testing.T) {
 	links := &VizLinks{BaseURL: "http://127.0.0.1:18090",
 		Runner: ai.ToolRunner{Graph: graphtest.SampleGraph(),
 			Catalog: graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}}}
-	link, err := links.New("a", ViewExplore, nil)
+	link, err := links.New("a", ViewExplore)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +127,7 @@ func TestExplorerPageServed(t *testing.T) {
 		}
 	}
 	if rec := get(base + ".json"); rec.Code != http.StatusNotFound {
-		t.Errorf("a link with no drawing served a file: %d", rec.Code)
+		t.Errorf("a link served a file: %d", rec.Code)
 	}
 	if rec := get(base + "?view=sideways"); rec.Code != http.StatusBadRequest {
 		t.Errorf("an unknown view = %d", rec.Code)
@@ -169,7 +171,7 @@ func TestExploreFootprintRequest(t *testing.T) {
 	links := &VizLinks{BaseURL: "http://127.0.0.1:18090",
 		Runner: ai.ToolRunner{Graph: graphtest.ServicesFixture(),
 			Catalog: graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}}}
-	link, err := links.New("owasp.org", ViewFootprint, nil)
+	link, err := links.New("owasp.org", ViewFootprint)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,7 +191,7 @@ func TestExploreCorrelationRequest(t *testing.T) {
 	runner := ai.ToolRunner{Graph: namedGraph{graphtest.ServicesFixture()}, Limits: graph.DefaultLimits(),
 		Catalog: graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}}
 	links := &VizLinks{BaseURL: "http://127.0.0.1:18090", Runner: runner}
-	link, err := links.New("owasp.org", ViewCorrelation, nil)
+	link, err := links.New("owasp.org", ViewCorrelation)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,7 +225,7 @@ func TestExploreInfrastructureRequest(t *testing.T) {
 	runner := ai.ToolRunner{Graph: namedGraph{graphtest.ServicesFixture()}, Limits: graph.DefaultLimits(),
 		Catalog: graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}}
 	links := &VizLinks{BaseURL: "http://127.0.0.1:18090", Runner: runner}
-	link, err := links.New("owasp.org", ViewInfrastructure, nil)
+	link, err := links.New("owasp.org", ViewInfrastructure)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,13 +250,13 @@ func TestExploreInfrastructureRequest(t *testing.T) {
 	}
 }
 
-// What the explorer shows is written in each format a drawing link serves,
+// What the explorer shows is written in each format the explorer exports,
 // posted from the page's own origin only.
 func TestExploreExport(t *testing.T) {
 	links := &VizLinks{BaseURL: "http://127.0.0.1:18090",
 		Runner: ai.ToolRunner{Graph: graphtest.SampleGraph(),
 			Catalog: graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}}}
-	link, err := links.New("a", ViewFootprint, nil)
+	link, err := links.New("a", ViewFootprint)
 	if err != nil {
 		t.Fatal(err)
 	}

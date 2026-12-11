@@ -55,7 +55,6 @@ func TestVisualizeDrawsAndLinks(t *testing.T) {
 		Mermaid, MermaidDetail string
 		Assets                 int
 		URL                    string `json:"interactive_url"`
-		GEXF                   string `json:"gexf_url"`
 	}
 	if err := json.Unmarshal([]byte(text), &out); err != nil {
 		t.Fatal(err)
@@ -69,14 +68,12 @@ func TestVisualizeDrawsAndLinks(t *testing.T) {
 		!strings.Contains(resp.Header.Get("Content-Security-Policy"), "script-src 'self'") {
 		t.Errorf("explorer = %v %v", resp, err)
 	}
-	resp, err := http.Get(out.GEXF)
-	if err != nil {
-		t.Fatal(err)
+	// one link: the explorer exports the files
+	if strings.Contains(text, "gexf_url") || strings.Contains(text, "downloads") {
+		t.Errorf("visualize gave more than the one link: %s", text)
 	}
-	body, _ := io.ReadAll(resp.Body)
-	_ = resp.Body.Close()
-	if resp.StatusCode != 200 || !strings.Contains(string(body), "owasp.org") {
-		t.Errorf("%s = %d", out.GEXF, resp.StatusCode)
+	if resp, err := http.Get(out.URL + ".gexf"); err != nil || resp.StatusCode != 404 {
+		t.Errorf("a link served a file: %v %v", resp, err)
 	}
 	for _, view := range []string{"2d", "3d"} {
 		if resp, err := http.Get(out.URL + "?view=" + view); err != nil || resp.StatusCode != 400 {
@@ -94,9 +91,8 @@ func TestVisualizeDrawsAndLinks(t *testing.T) {
 }
 
 // The correlation view draws the domain's registrant organization with the
-// domain in scope, as a 3D page with its rings stacked, and every link
-// serves the drawing in each file format.
-func TestVisualizeCorrelationAndFormats(t *testing.T) {
+// domain in scope, and gives one link, to the explorer.
+func TestVisualizeCorrelation(t *testing.T) {
 	runner := ai.ToolRunner{Graph: namedGraph{graphtest.ServicesFixture()}, Limits: graph.DefaultLimits(),
 		Catalog: graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}}
 	svc := NewHTTPServer(runner, readerToken)
@@ -119,19 +115,15 @@ func TestVisualizeCorrelationAndFormats(t *testing.T) {
 		Mermaid      string         `json:"mermaid"`
 		Note         string         `json:"note"`
 		URL          string         `json:"interactive_url"`
-		Downloads    map[string]string
 	}
 	if err := json.Unmarshal([]byte(text), &out); err != nil {
 		t.Fatal(err)
 	}
 	if out.Organization != "OWASP Foundation" || out.Rings["in_scope"] != 1 || out.Note == "" ||
-		!strings.Contains(out.Mermaid, `in_scope["in scope (1)"]`) || len(out.Downloads) != 5 {
+		!strings.Contains(out.Mermaid, `in_scope["in scope (1)"]`) || out.URL == "" ||
+		strings.Contains(text, "downloads") {
 		t.Fatalf("correlation = %s", text)
 	}
-	// the links serve what the call drew: no page or file below draws again,
-	// so none needs the graph
-	svc.Viz.Runner = ai.ToolRunner{}
-
 	get := func(link string) (*http.Response, string) {
 		t.Helper()
 		resp, err := http.Get(link)
@@ -143,20 +135,10 @@ func TestVisualizeCorrelationAndFormats(t *testing.T) {
 		return resp, string(body)
 	}
 
-	// the graph JSON carries each domain's ring
-	if resp, body := get(out.Downloads["graph_json"]); resp.StatusCode != 200 || !strings.Contains(body, `"in_scope"`) {
-		t.Errorf("graph JSON = %d", resp.StatusCode)
-	}
-
-	for format, link := range out.Downloads {
-		resp, body := get(link)
-		if resp.StatusCode != 200 || !strings.Contains(body, "owasp.org") ||
-			!strings.Contains(resp.Header.Get("Content-Disposition"), "attachment") {
-			t.Errorf("%s = %d %q", format, resp.StatusCode, resp.Header.Get("Content-Type"))
+	for _, suffix := range []string{".json", ".gexf", ".exe"} {
+		if resp, _ := get(strings.TrimSuffix(out.URL, "/") + suffix); resp.StatusCode != 404 {
+			t.Errorf("a link served a %s file: %d", suffix, resp.StatusCode)
 		}
-	}
-	if resp, _ := get(strings.TrimSuffix(out.URL, "/") + ".exe"); resp.StatusCode != 404 {
-		t.Errorf("an unknown format was served: %d", resp.StatusCode)
 	}
 	if resp, _ := get(out.URL + "?view=4d"); resp.StatusCode != 400 {
 		t.Errorf("an unknown view was served: %d", resp.StatusCode)

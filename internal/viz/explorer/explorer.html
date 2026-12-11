@@ -10,9 +10,9 @@
 <body>
 <header>
   <button id="togglePanel" class="icon" type="button" title="Show or hide the panel" aria-pressed="true">☰</button>
-  <strong class="brand">Amass explorer</strong>
+  <span class="brand"><span class="mark" aria-hidden="true"></span>Amass <span>explorer</span></span>
   <div class="search">
-    <input id="search" type="search" placeholder="Search any asset: a name, domain, address, phone number, person…" autocomplete="off">
+    <input id="search" type="search" placeholder="Search any asset and make it the focus: a name, domain, address, phone number, person…" autocomplete="off">
     <ul id="results" hidden></ul>
   </div>
   <div class="segmented" role="group" aria-label="Dimensions">
@@ -29,16 +29,40 @@
 </header>
 <main>
   <aside id="panel">
-    <details class="sect" open>
-      <summary>Focus</summary>
+    <section class="card focuscard">
+      <div class="eyebrow">Focus</div>
       <div id="focus"></div>
-      <h3>Trail</h3>
-      <ol id="trail"></ol>
-      <h3>Pinned</h3>
-      <ul id="pins"></ul>
+      <p class="help">The drawing grows out from the focus. Search above, or use <b>Make focus</b> on any asset, to start somewhere else.</p>
+    </section>
+    <details class="sect" open>
+      <summary>Asset types <small id="assetTotal"></small></summary>
+      <p class="help">Each row is a type in the database, <b>drawn</b> / <b>stored</b>.
+        The box shows or hides that type in the drawing.
+        <b>+</b> brings in that type's assets linked to <b id="target">the focus</b>.</p>
+      <div class="bulk"><button type="button" data-all="types">Show all</button><button type="button" data-none="types">Hide all</button></div>
+      <ul id="types" class="legend types"></ul>
+    </details>
+    <details class="sect">
+      <summary>Relations <small id="relationTotal"></small></summary>
+      <p class="help">The box shows or hides relations with that label.</p>
+      <div class="bulk"><button type="button" data-all="labels">Show all</button><button type="button" data-none="labels">Hide all</button></div>
+      <ul id="labels" class="legend"></ul>
     </details>
     <details class="sect" open>
-      <summary>Fill the window</summary>
+      <summary>Owners</summary>
+      <p class="help">An asset's outline is the colour of its owner. Click an owner to make it the focus.</p>
+      <ul id="owners" class="legend"></ul>
+      <label class="row"><input id="ownerColor" type="checkbox" checked> Outline by owner</label>
+    </details>
+    <details class="sect" open>
+      <summary>Add to the drawing</summary>
+      <label class="row"><input id="ovCorrelation" type="checkbox"> The focus's organization's domains, by ring, with the signals that found them</label>
+      <ul id="rings" class="legend"></ul>
+      <div id="corrNote" class="muted"></div>
+    </details>
+    <details class="sect">
+      <summary>Replace the drawing with</summary>
+      <p class="help">These clear the drawing (pinned assets stay) and draw a whole view of the focus.</p>
       <button id="footprint" type="button">What the focus controls</button>
       <button id="infrastructure" type="button">Where its names are hosted</button>
       <div id="fillNote" class="muted"></div>
@@ -47,14 +71,15 @@
         <ul id="parties" class="legend"></ul>
       </div>
     </details>
-    <details class="sect" open>
-      <summary>Overlays</summary>
-      <label class="row"><input id="ovCorrelation" type="checkbox"> Correlation: the focus's organization's domains by ring, with their signals</label>
-      <ul id="rings" class="legend"></ul>
-      <div id="corrNote" class="muted"></div>
+    <details class="sect">
+      <summary>Trail and pins</summary>
+      <h3>Where you have been</h3>
+      <ol id="trail"></ol>
+      <h3>Pinned (they never leave the drawing)</h3>
+      <ul id="pins"></ul>
     </details>
-    <details class="sect" open>
-      <summary>Layout</summary>
+    <details class="sect">
+      <summary>Arrange</summary>
       <select id="layout">
         <option value="force">Force-directed</option>
         <option value="hierarchy">Hierarchy</option>
@@ -62,8 +87,8 @@
         <option value="layers">Layers (hosting)</option>
       </select>
       <button id="arrange" type="button">Arrange again</button>
-      <label class="row">Drawing limit <input id="limit" type="number" min="100" max="10000" step="100" value="1500"></label>
-      <label class="row"><input id="ownerColor" type="checkbox" checked> Outline by owner</label>
+      <label class="row">Drawing limit <input id="limit" type="number" min="100" max="5000" step="100" value="800"></label>
+      <p class="help">The drawing never holds more assets than this: the ones you looked at longest ago leave to make room.</p>
     </details>
     <details class="sect">
       <summary>Export what is shown</summary>
@@ -78,23 +103,41 @@
         <button id="export" type="button">Export</button>
       </div>
     </details>
-    <details class="sect" open>
-      <summary>Owners</summary>
-      <ul id="owners" class="legend"></ul>
-    </details>
-    <details class="sect" open>
-      <summary>Asset types <small id="assetTotal"></small></summary>
-      <div class="bulk"><button type="button" data-all="types">All</button><button type="button" data-none="types">None</button></div>
-      <ul id="types" class="legend"></ul>
-    </details>
-    <details class="sect">
-      <summary>Relations <small id="relationTotal"></small></summary>
-      <div class="bulk"><button type="button" data-all="labels">All</button><button type="button" data-none="labels">None</button></div>
-      <ul id="labels" class="legend"></ul>
-    </details>
   </aside>
-  <div id="graph"></div>
-  <div id="graph3d" hidden></div>
+  <div id="stage">
+    <div id="graph"></div>
+    <div id="graph3d" hidden></div>
+    <div id="busy" hidden></div>
+    <div id="inside" hidden></div>
+    <div id="tip" hidden></div>
+    <div id="nav" role="toolbar" aria-label="Move the view">
+      <div class="pad">
+        <button type="button" data-pan="up" class="up" title="Pan up (↑)">▲</button>
+        <button type="button" data-pan="left" class="left" title="Pan left (←)">◀</button>
+        <button type="button" data-nav="center" class="mid" title="Centre on the focus (c)">◎</button>
+        <button type="button" data-pan="right" class="right" title="Pan right (→)">▶</button>
+        <button type="button" data-pan="down" class="down" title="Pan down (↓)">▼</button>
+      </div>
+      <div class="zoom">
+        <button type="button" data-nav="in" title="Zoom in (+)">+</button>
+        <button type="button" data-nav="out" title="Zoom out (−)">−</button>
+        <button type="button" data-nav="fit" title="Fit the drawing (0)">⤢</button>
+        <button type="button" data-nav="help" title="How to explore (?)">?</button>
+      </div>
+    </div>
+    <div id="help" class="card" hidden>
+      <strong>How to explore</strong>
+      <ul>
+        <li><b>Click</b> an asset: everything about it, on the right.</li>
+        <li><b>Double-click</b> an asset (in 3D, right-click): bring in its neighbours.</li>
+        <li>A <b>dashed bubble</b> such as “212 URL” stands for neighbours not drawn yet: double-click it to bring in the next ones, or click it and <b>Look inside</b> to see them one by one, choose which to bring out, and leave (Esc).</li>
+        <li><b>+</b> beside a type in the panel brings in that type around the selected asset.</li>
+        <li><b>Drag</b> the background, or use the arrows or the arrow keys, to pan; scroll, pinch or + and − to zoom.</li>
+        <li>The drawing holds at most the drawing limit: the assets looked at longest ago leave first. Pinned assets stay.</li>
+      </ul>
+      <button type="button" id="helpClose">Got it</button>
+    </div>
+  </div>
   <aside id="details"><p class="hint">Click an asset to see everything about it. Double-click (in 3D, right-click) to bring in more of its neighbours.</p></aside>
 </main>
 <script src="{{.Base}}/static/cytoscape.min.js"></script>
