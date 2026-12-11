@@ -40,7 +40,7 @@
     focus: '', trail: [], pinned: new Set(), hiddenTypes: new Set(), hiddenLabels: new Set(),
     trailLabels: new Map(), layout: 'force', dims: 2, theme: 'auto', panel: true, details: true,
     limit: 800, ownerColor: true, fill: '', overlays: new Set(),
-    layers: [], partyColor: true, partyColors: new Map(),
+    layers: [], partyColor: false, partyColors: new Map(),
     touched: new Map(), tick: 0,
     expansions: new Map(), // id -> {key -> {next, total}}
     ownership: new Map(), ownerColors: new Map(),
@@ -341,6 +341,45 @@
     updateShown();
   }
 
+  // broughtBy is what an asset brought into the drawing, and what those
+  // brought in after them, with its groups: all that putting it away removes.
+  // The focus, pinned assets and the asset itself stay.
+  function broughtBy(id) {
+    const out = new Set();
+    const walk = (of) => {
+      cy.nodes().forEach((n) => {
+        if (out.has(n.id())) return;
+        if (n.data('via') === of || (n.hasClass('group') && n.data('of') === of)) {
+          if (n.id() === state.focus || state.pinned.has(n.id()) || n.id() === id) return;
+          out.add(n.id());
+          walk(n.id());
+        }
+      });
+    };
+    walk(id);
+    return out;
+  }
+
+  // putAway removes what an asset brought in, so it can be brought in again.
+  function putAway(id) {
+    const gone = broughtBy(id);
+    if (!gone.size) return 0;
+    cy.remove(cy.nodes().filter((n) => gone.has(n.id())));
+    gone.forEach((g) => { state.touched.delete(g); state.expansions.delete(g); });
+    state.expansions.delete(id);
+    const n = cy.getElementById(id);
+    if (n.nonempty() && !n.hasClass('group')) n.data('display', display(n.data()));
+    if (gone.has(state.selected)) state.selected = '';
+    pruneGroups();
+    updateFast();
+    sizeNodes();
+    renderOwners();
+    scheduleTypes();
+    updateShown();
+    schedule3D();
+    return gone.size;
+  }
+
   // pruneGroups removes the groups whose asset left the drawing.
   function pruneGroups() {
     cy.remove(cy.nodes('.group').filter((g) => cy.getElementById(g.data('of')).empty()));
@@ -423,7 +462,12 @@
     for (let tries = 0; tries < 5; tries++) {
       page = await api('neighbors', { id, direction: f.direction, types, labels, offset, limit: f.limit || PAGE });
       const fresh = page.nodes.filter((n) => cy.getElementById(n.id).empty()).length;
-      page.nodes.forEach((n, i) => addNode(n, anchor, i, page.nodes.length));
+      page.nodes.forEach((n, i) => {
+        const isNew = cy.getElementById(n.id).empty();
+        const node = addNode(n, anchor, i, page.nodes.length);
+        // what an asset brought in can be put away again
+        if (isNew && node && node.nonempty()) node.data('via', id);
+      });
       page.edges.forEach(addEdge);
       offset += page.nodes.length;
       if (fresh > 0 || !page.next) break;
@@ -1203,7 +1247,8 @@
     let i = 0;
     s.chosen.forEach(({ node, edge }, id) => {
       if (cy.getElementById(id).empty()) {
-        addNode(node, near, i++, s.chosen.size);
+        const added = addNode(node, near, i++, s.chosen.size);
+        if (added && added.nonempty()) added.data('via', s.of);
         ids.push(id);
       }
       if (edge) addEdge(edge);
@@ -1444,6 +1489,15 @@
     }
     button('Bring in neighbours', () => expand(a.id));
     actions.lastChild.className = 'primary';
+    // the drawing changes after the details are written, so what it brought
+    // in is counted when the button is pressed
+    button('Put away what it brought in', () => {
+      const gone = putAway(a.id);
+      const b = [...actions.children].find((x) => x.dataset.putaway);
+      if (b) b.textContent = gone ? 'Put away ' + gone.toLocaleString() : 'Nothing it brought in is drawn';
+    });
+    actions.lastChild.dataset.putaway = '1';
+    actions.lastChild.title = 'Remove the assets this one brought into the drawing, and what they brought in (Shift-double-click)';
     button('Make focus', () => focus(a.id));
     button('What it controls', () => footprint(a.id));
     button('Where its names are hosted', () => infrastructure(a.id));
@@ -1631,7 +1685,7 @@
     if (state.hiddenLabels.size) p.set('hideRel', [...state.hiddenLabels].join(','));
     if (!state.ownerColor) p.set('owners', 'off');
     if (state.fill) p.set('fill', state.fill);
-    if (!state.partyColor) p.set('parties', 'off');
+    if (state.partyColor) p.set('parties', 'on');
     if (state.overlays.size) p.set('ov', [...state.overlays].join(','));
     history.replaceState(null, '', '#' + p.toString());
   }
@@ -1658,7 +1712,7 @@
     split(p.get('hideRel')).forEach((l) => state.hiddenLabels.add(l));
     state.ownerColor = p.get('owners') !== 'off';
     state.fill = ['footprint', 'infrastructure'].includes(p.get('fill')) ? p.get('fill') : '';
-    state.partyColor = p.get('parties') !== 'off';
+    state.partyColor = p.get('parties') === 'on';
     $('partyColor').checked = state.partyColor;
     split(p.get('ov')).filter((o) => o === 'correlation').forEach((o) => state.overlays.add(o));
     $('ovCorrelation').checked = state.overlays.has('correlation');
@@ -1689,7 +1743,14 @@
     cy.elements().removeClass('faded lit');
   });
   cy.on('pan zoom drag', () => { $('tip').hidden = true; });
-  cy.on('dbltap', 'node', (ev) => bringIn(ev.target.id()).catch(showError));
+  cy.on('dbltap', 'node', (ev) => {
+    const oe = ev.originalEvent;
+    if (oe && oe.shiftKey && !state.inside) {
+      putAway(ev.target.id());
+      return;
+    }
+    bringIn(ev.target.id()).catch(showError);
+  });
   cy.on('add remove', 'node', scheduleTypes);
 
   // showTip says what an asset is and what clicking it does.
@@ -1713,6 +1774,7 @@
           'Click: details · Double-click: ' + (state.inside.chosen.has(n.id()) ? 'leave it in the group' :
             'bring it out when leaving') + (n.hasClass('already') ? ' · already in the drawing' : ''), 'a'));
       } else tip.append(el('div', 'Click: details · Double-click: bring in neighbours' +
+        (broughtBy(n.id()).size ? ' · Shift-double-click: put them away' : '') +
         (left ? ' (' + left.toLocaleString() + ' more)' : '') + (groups ? ' · ' + groups + ' groups not drawn' : ''), 'a'));
     }
     const stage = $('stage');

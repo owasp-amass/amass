@@ -119,7 +119,8 @@ travelling goes on from there; the page's address keeps the choice. It
 can be filled instead with where the focus's names are hosted, the
 infrastructure view's assets: they are laid out in layers (the subject, its
 names, aliases, addresses, networks, autonomous systems and hosting
-parties), coloured by the party hosting them, with a legend of parties; what
+parties), with a legend of the parties hosting them (colouring by party is a choice
+in the panel; assets are coloured by type unless it is chosen); what
 the database holds no asset for (a party known by name only) is drawn
 faintly. The layers are a layout of their own, for any window. The
 correlation overlay adds the domains of the focus's organization, each
@@ -141,7 +142,9 @@ by one around the asset they are linked to, 100 at a time with previous and
 next; each can be opened for its details and chosen to bring out
 (double-click, or from its details). Leaving (or Esc) puts the drawing back
 as it was, with the chosen assets brought out beside the group, which then
-counts the rest; making one of them the focus leaves too. Past 1,200 relations they are drawn as plain lines.
+counts the rest; making one of them the focus leaves too. What an asset brought in (and what those
+brought in after them, with its groups) can be put away again from its
+details, or by Shift-double-clicking it; the focus and pinned assets stay. Past 1,200 relations they are drawn as plain lines.
 The panel lists every asset type with how many are drawn and stored, a box
 to show or hide it, and a button that brings in the selected asset's
 neighbours of that type (with how many are not drawn yet); hovering an
