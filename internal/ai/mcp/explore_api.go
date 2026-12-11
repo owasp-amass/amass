@@ -59,6 +59,7 @@ func searchFieldsOf(catalog graph.SchemaCatalog) []graph.AssetSearchSchema {
 //	summary    every asset type and relation label, counted
 //	neighbors  ?id=&direction=&types=a,b&labels=a,b&offset=&limit=
 //	asset      ?id=   everything the database holds about one asset
+//	relation   ?id=&from=&label=   everything the database holds about one relation
 //	owners     ?ids=a,b   who owns each asset, and how
 //	search     ?q=&types=a,b
 //	footprint  ?id=&limit=   what an asset controls, from the controlled lens
@@ -113,6 +114,8 @@ func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLin
 		}
 	case "asset":
 		out, err = e.Detail(ctx, q.Get("id"))
+	case "relation":
+		out, err = e.Relation(ctx, q.Get("id"), q.Get("from"), q.Get("label"))
 	case "owners":
 		out, err = e.Owners(ctx, commaList(q.Get("ids")))
 	case "footprint":

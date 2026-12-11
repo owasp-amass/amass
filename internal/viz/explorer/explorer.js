@@ -205,6 +205,8 @@
         { selector: 'node.lit', style: { 'min-zoomed-font-size': 0, 'z-index': 25 } },
         { selector: 'edge.lit', style: { 'line-opacity': 1, 'width': 2.2, 'line-color': t.accent,
           'target-arrow-color': t.accent, 'min-zoomed-font-size': 0, 'z-index': 25 } },
+        { selector: 'edge:selected', style: { 'line-color': t.accent, 'target-arrow-color': t.accent, 'width': 3.2,
+          'line-opacity': 1, 'min-zoomed-font-size': 0, 'color': t.accent, 'z-index': 40 } },
         { selector: '.hidden', style: { 'display': 'none' } },
       ]);
   }
@@ -667,6 +669,10 @@
         .linkDirectionalArrowLength(3)
         .linkDirectionalArrowRelPos(1)
         .onNodeClick((n) => select(n.id))
+        .onLinkClick((l) => {
+          const edge = cy.getElementById(l.id);
+          if (edge.nonempty()) selectEdge(edge).catch(showError);
+        })
         .onNodeRightClick((n) => bringIn(n.id).catch(showError));
       window.addEventListener('resize', fit3D);
     }
@@ -700,7 +706,7 @@
     for (const id of [...fgNodes.keys()]) if (!keep.has(id)) fgNodes.delete(id);
     const links = cy.edges().not('.hidden')
       .filter((e) => keep.has(e.data('source')) && keep.has(e.data('target')))
-      .map((e) => ({ source: e.data('source'), target: e.data('target'), label: e.data('label'),
+      .map((e) => ({ id: e.id(), source: e.data('source'), target: e.data('target'), label: e.data('label'),
         signal: e.hasClass('signal') }));
     fg.graphData({ nodes, links });
   }
@@ -912,6 +918,8 @@
       if (!d.id) node.addClass('virtual');
       node.addClass('ring-' + d.ring).addClass('correlated');
       node.data('ring', d.ring);
+      if (d.score !== undefined) node.data('score', d.score);
+      node.data('signals', (d.signals || []).slice());
       const signals = d.signals && d.signals.length ? d.signals : ['own domain'];
       signals.forEach((s) => {
         const eid = 'sig:' + v.org.id + ':' + nid + ':' + s;
@@ -1380,6 +1388,7 @@
 
   async function select(id) {
     state.selected = id;
+    state.selectedEdge = '';
     touch(id);
     if (id.startsWith(GROUP)) {
       renderGroup(id);
@@ -1539,10 +1548,114 @@
     renderProperties(box, d, a);
   }
 
+  // ---- a relation's details ----
+
+  // endLink names one end of a relation: clicking it selects that asset.
+  function endLink(id, label, type) {
+    const b = el('button', label || id, 'link');
+    b.type = 'button';
+    b.title = (type ? type + ': ' : '') + 'select it';
+    b.addEventListener('click', () => {
+      const n = cy.getElementById(id);
+      cy.elements().unselect();
+      if (n.nonempty()) n.select();
+      select(id).catch(showError);
+    });
+    return b;
+  }
+
+  // relationHead is a relation's label, and the assets it joins.
+  function relationHead(box, label, kind, from, to) {
+    box.replaceChildren(el('h2', label), el('div', kind, 'muted'));
+    const ends = el('table');
+    const row = (k, node) => {
+      const tr = el('tr');
+      const td = el('td');
+      td.append(endLink(node.id, node.label, node.type));
+      if (node.type) td.append(el('span', ' · ' + node.type, 'muted'));
+      tr.append(el('td', k), td);
+      ends.append(tr);
+    };
+    row('from', from);
+    row('to', to);
+    box.append(ends);
+  }
+
+  function endOf(id) {
+    const n = cy.getElementById(id);
+    return n.nonempty() ? { id, label: n.data('label'), type: n.data('type') } : { id, label: id };
+  }
+
+  // selectEdge shows what a relation is: a stored relation's properties and
+  // evidence, from the database; a signal or a view's relation, from what
+  // drew it.
+  let edgeSeq = 0;
+  async function selectEdge(edge) {
+    const box = $('details');
+    const id = edge.id();
+    const label = edge.data('label');
+    const from = endOf(edge.data('source'));
+    const to = endOf(edge.data('target'));
+    state.selected = '';
+    if (edge.hasClass('groupedge')) {
+      select(edge.data('target'));
+      return;
+    }
+    if (edge.hasClass('signal')) {
+      const d = cy.getElementById(edge.data('target'));
+      relationHead(box, label, 'A correlation signal', from, to);
+      const t = el('table');
+      const add = (k, v) => {
+        if (v === undefined || v === '' || v === null) return;
+        const tr = el('tr');
+        tr.append(el('td', k), el('td', String(v)));
+        t.append(tr);
+      };
+      add('ring', d.data('ring'));
+      add('score', d.data('score'));
+      add('all its signals', (d.data('signals') || []).join(', '));
+      box.append(el('p', 'The correlation found ' + to.label + ' for ' + from.label + ' through this signal.', 'hint'), t);
+      return;
+    }
+    if (edge.hasClass('derived')) {
+      relationHead(box, label, 'Drawn by the hosting view', from, to);
+      box.append(el('p', 'The hosting view joins these from the stored relations between them (a name\'s aliases ' +
+        'followed to its addresses, an address to its network, and so on); it is not one stored relation.', 'hint'));
+      return;
+    }
+    if (!id.startsWith('rel:')) {
+      relationHead(box, label, 'Relation', from, to);
+      return;
+    }
+    relationHead(box, label, 'Relation', from, to);
+    box.append(el('p', 'Reading the relation…', 'hint'));
+    // a later click wins over an answer still on its way
+    const seq = ++edgeSeq;
+    state.selectedEdge = id;
+    let d;
+    try {
+      d = await api('relation', { id: id.slice(4), from: from.id, label }, true);
+    } catch (err) {
+      if (seq === edgeSeq && state.selectedEdge === id) box.append(el('p', String(err.message || err), 'error'));
+      return;
+    }
+    if (seq !== edgeSeq || state.selectedEdge !== id) return;
+    const rel = d.relation || {};
+    relationHead(box, rel.label || label, 'Relation' + (rel.type ? ' · ' + rel.type : ''),
+      { id: d.from.id, label: d.from.label, type: d.from.type }, { id: d.to.id, label: d.to.label, type: d.to.type });
+    if (rel.detail) box.append(el('p', rel.detail, 'hint'));
+    renderProperties(box, d);
+  }
+
   // renderProperties lists an asset's properties, sources and evidence.
   function renderProperties(box, d) {
     box.append(el('h3', 'Properties'));
     const props = el('table');
+    if (!flatten(d.properties, '').length) {
+      const tr = el('tr');
+      tr.append(el('td', 'none'), el('td', 'it has no fields of its own'));
+      props.append(tr);
+    }
     flatten(d.properties, '').forEach(([k, v]) => {
       const tr = el('tr');
       tr.append(el('td', k), el('td', v));
@@ -1566,7 +1679,11 @@
       const t = el('table');
       d.evidence.forEach((ev) => {
         const tr = el('tr');
-        tr.append(el('td', ev.source || ev.kind), el('td', ev.property ? short(JSON.stringify(ev.property)) : ev.kind));
+        const cell = el('td');
+        const fields = ev.property ? flatten(ev.property, '') : [];
+        if (!fields.length) cell.textContent = ev.kind;
+        fields.forEach(([k, v]) => cell.append(el('div', k + ': ' + v)));
+        tr.append(el('td', ev.source || ev.kind), cell);
         t.append(tr);
       });
       det.append(t);
@@ -1725,6 +1842,9 @@
   // ---- wiring ----
 
   cy.on('tap', 'node', (ev) => select(ev.target.id()));
+  cy.on('tap', 'edge', (ev) => selectEdge(ev.target).catch(showError));
+  cy.on('mouseover', 'edge', () => { $('graph').style.cursor = 'pointer'; });
+  cy.on('mouseout', 'edge', () => { $('graph').style.cursor = ''; });
   cy.on('add remove', schedule3D);
   let sizeTimer = 0;
   cy.on('add remove', 'edge', () => {

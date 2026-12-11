@@ -211,6 +211,47 @@ func TestDetail(t *testing.T) {
 	}
 }
 
+// A relation's details give its two ends, its own fields and the evidence
+// for it, read as a relation's evidence.
+func TestRelation(t *testing.T) {
+	g := exploreGraph()
+	var link graph.Relation
+	for _, r := range g.Links {
+		if r.Label == "a_record" {
+			link = r
+		}
+	}
+	if link.ID == "" {
+		t.Fatal("the test graph has no a_record relation")
+	}
+	link.Content = map[string]any{"rrtype": 1}
+	for i := range g.Links {
+		if g.Links[i].ID == link.ID {
+			g.Links[i] = link
+		}
+	}
+	if g.EvidenceByID == nil {
+		g.EvidenceByID = map[string][]graph.Evidence{}
+	}
+	g.EvidenceByID[link.ID] = []graph.Evidence{{ID: "t1", SubjectID: link.ID, SourceID: "DNS", Kind: "SourceProperty"}}
+	e := Explorer{Graph: g, Schema: graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}}
+
+	d, err := e.Relation(context.Background(), link.ID, link.FromID, link.Label)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Relation.ID != link.ID || d.From.ID != link.FromID || d.To.ID != link.ToID || d.Properties == nil ||
+		len(d.Evidence) != 1 || strings.Join(d.Sources, ",") != "DNS" {
+		t.Errorf("relation = %+v", d)
+	}
+	if _, err := e.Relation(context.Background(), "missing", link.FromID, link.Label); err == nil {
+		t.Error("a missing relation was found")
+	}
+	if _, err := e.Relation(context.Background(), link.ID, "", ""); err == nil {
+		t.Error("a relation was read without the asset it leaves")
+	}
+}
+
 // valueGraph searches attribute values.
 type valueGraph struct{ graphtest.FakeGraph }
 

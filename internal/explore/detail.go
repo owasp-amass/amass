@@ -102,6 +102,100 @@ func (e Explorer) Detail(ctx context.Context, id string) (AssetDetail, error) {
 	return d, nil
 }
 
+// RelationDetail is everything the database holds about one relation: its
+// two ends, its own fields (such as a port relation's port and protocol),
+// when it was first and last seen, and the evidence for it.
+type RelationDetail struct {
+	Relation   Edge           `json:"relation"`
+	From       Node           `json:"from"`
+	To         Node           `json:"to"`
+	Properties any            `json:"properties,omitempty"`
+	CreatedAt  time.Time      `json:"created_at,omitzero"`
+	LastSeen   time.Time      `json:"last_seen,omitzero"`
+	Evidence   []EvidenceItem `json:"evidence"`
+	Sources    []string       `json:"sources"`
+}
+
+// Relation reads everything the database holds about the relation with the
+// ID, found among the relations with its label leaving the asset from (the
+// explorer knows both from the drawing).
+func (e Explorer) Relation(ctx context.Context, id, from, label string) (RelationDetail, error) {
+	if e.Graph == nil {
+		return RelationDetail{}, errors.New("no database is open")
+	}
+	if id == "" || from == "" {
+		return RelationDetail{}, errors.New("a relation and the asset it leaves are needed")
+	}
+	r, err := e.findRelation(ctx, id, from, label)
+	if err != nil {
+		return RelationDetail{}, err
+	}
+
+	d := RelationDetail{Relation: edgeOf(r), Properties: r.Content, CreatedAt: r.CreatedAt, LastSeen: r.LastSeen,
+		Evidence: []EvidenceItem{}, Sources: []string{}}
+	ends := e.assets(ctx, []string{r.FromID, r.ToID})
+	d.From = NodeOf(ends[r.FromID])
+	d.To = NodeOf(ends[r.ToID])
+	if d.From.ID == "" {
+		d.From = Node{ID: r.FromID, Label: r.FromID}
+	}
+	if d.To.ID == "" {
+		d.To = Node{ID: r.ToID, Label: r.ToID}
+	}
+	// a relation's tags are read as a relation's: its ID can be an asset's too
+	if er, ok := e.Graph.(graph.EdgeEvidenceReader); ok {
+		if ev, err := er.EdgeEvidence(ctx, r.ID, MaxEvidence); err == nil {
+			for _, v := range ev {
+				src := v.Collector
+				if src == "" {
+					src = v.SourceID
+				}
+				d.Evidence = append(d.Evidence, EvidenceItem{Source: src, Kind: v.Kind, Property: v.Property,
+					CreatedAt: v.CreatedAt, LastSeen: v.LastSeen})
+				if src != "" && !slices.Contains(d.Sources, src) {
+					d.Sources = append(d.Sources, src)
+				}
+			}
+		}
+	}
+	return d, nil
+}
+
+// findRelation reads the relations with the label leaving from, a page at a
+// time where the database pages them, until it finds the one with the ID.
+func (e Explorer) findRelation(ctx context.Context, id, from, label string) (graph.Relation, error) {
+	if p, ok := e.Graph.(graph.PagedGraph); ok {
+		cursor := ""
+		for read := 0; read < MaxNeighborEdges; {
+			edges, next, err := p.EdgesPage(ctx, from, "out", label, time.Time{}, cursor, edgePage)
+			if err != nil {
+				return graph.Relation{}, err
+			}
+			for _, r := range edges {
+				if r.ID == id {
+					return r, nil
+				}
+			}
+			read += len(edges)
+			if next == "" || len(edges) == 0 {
+				break
+			}
+			cursor = next
+		}
+		return graph.Relation{}, errors.New("no such relation")
+	}
+	edges, err := e.Graph.Edges(ctx, from, "out", label, time.Time{})
+	if err != nil {
+		return graph.Relation{}, err
+	}
+	for _, r := range edges {
+		if r.ID == id {
+			return r, nil
+		}
+	}
+	return graph.Relation{}, errors.New("no such relation")
+}
+
 // Owners finds the organizations owning each of the assets (at most
 // MaxOwnerAssets), with the relationships that lead to each.
 func (e Explorer) Owners(ctx context.Context, ids []string) (map[string]lens.Ownership, error) {

@@ -144,7 +144,13 @@ next; each can be opened for its details and chosen to bring out
 as it was, with the chosen assets brought out beside the group, which then
 counts the rest; making one of them the focus leaves too. What an asset brought in (and what those
 brought in after them, with its groups) can be put away again from its
-details, or by Shift-double-clicking it; the focus and pinned assets stay. Past 1,200 relations they are drawn as plain lines.
+details, or by Shift-double-clicking it; the focus and pinned assets stay. Clicking a relation (in 2D or 3D) shows
+its details too: the assets it joins (each a link to its own details), its
+own fields (such as a port relation's port and protocol), when it was first
+stored and last seen, who recorded it and the evidence, every field of each
+piece of evidence shown. A correlation signal shows the domain's ring, score
+and all its signals; a relation the hosting view drew says what it stands
+for. Past 1,200 relations they are drawn as plain lines.
 The panel lists every asset type with how many are drawn and stored, a box
 to show or hide it, and a button that brings in the selected asset's
 neighbours of that type (with how many are not drawn yet); hovering an
@@ -184,6 +190,7 @@ licences of everything it bundles, in `LICENSES.txt`):
 | `GET <link>/api/summary` | Every asset type and relation label, counted (`exact` false when the database cannot count: assets are then "at least"), and each type's colour |
 | `GET <link>/api/neighbors?id=&direction=&types=&labels=&offset=&limit=` | A page (up to 500) of an asset's neighbours and the relations to them, with every neighbour counted by type and label; at most 5,000 relations are read in each direction |
 | `GET <link>/api/asset?id=` | An asset's properties, evidence, sources, relation counts and owner |
+| `GET <link>/api/relation?id=&from=&label=` | A relation's two ends, its own fields, when it was first stored and last seen, and its evidence and sources (found among the relations with its label leaving `from`) |
 | `GET <link>/api/owners?ids=` | The owners of up to 200 assets, each with the path to it |
 | `GET <link>/api/search?q=&types=` | Up to 50 assets whose searchable fields hold the text, or the asset with that ID |
 | `GET <link>/api/correlation?id=` | The correlation of the asset's organization (the organization itself, or a domain's), as the correlation view finds it: up to 1,000 domains, each with its ring, score, the signals that found it and its stored asset when there is one |
