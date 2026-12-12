@@ -189,6 +189,14 @@ func gather(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root
 			}
 			f := Finding{Lens: "vulnerable", Kind: kind,
 				Detail: strings.TrimSpace(s.Product+" "+s.Version) + ": " + strings.Join(ids, ", ")}
+			where := strings.Join(s.Endpoints[:min(3, len(s.Endpoints))], ", ")
+			if len(s.Endpoints) > 3 {
+				where += " and " + strconv.Itoa(len(s.Endpoints)-3) + " more"
+			}
+			for _, m := range s.CVEs {
+				f.Vulns = append(f.Vulns, Vuln{ID: m.CVE, Score: m.Score, Severity: m.Severity, KEV: m.KEV,
+					KEVAdded: m.KEVAdded, Software: strings.TrimSpace(s.Product + " " + s.Version), Where: where})
+			}
 			// the software on each stored service, reached through its host
 			// and the service; an endpoint with no stored service (a site's
 			// application, a crawled page) is named as it is
@@ -201,6 +209,14 @@ func gather(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root
 				endpoints = append(endpoints, Target{Name: e})
 				if !onService[e] {
 					f.Targets = append(f.Targets, Target{Name: e})
+				}
+			}
+			found = append(found, f)
+		}
+		for _, f := range storedFindings(r.Stored) {
+			for _, t := range f.Targets {
+				if len(t.Via) > 0 {
+					endpoints = append(endpoints, Target{Name: t.Via[len(t.Via)-1].Name})
 				}
 			}
 			found = append(found, f)
@@ -316,6 +332,63 @@ func ownEndpoints(ctx context.Context, g graph.Graph, networks []lens.OwnNetwork
 
 // resolveTargets finds the stored asset each step's target names, for a
 // reader that draws the steps: a name, an address or a URL.
+// storedFindings are the vulnerabilities stored in the database, one finding
+// for each asset they are stored on: the service, or the product it runs,
+// reached through its host and the service.
+func storedFindings(stored []lens.StoredVulnerability) []Finding {
+	var order []string
+	byAsset := map[string]*Finding{}
+	for _, v := range stored {
+		f, ok := byAsset[v.AssetID]
+		if !ok {
+			f = &Finding{Lens: "vulnerable", Kind: kindCVE, Targets: []Target{storedTarget(v)}}
+			byAsset[v.AssetID] = f
+			order = append(order, v.AssetID)
+		}
+		if v.KEV {
+			f.Kind = kindKnownExploited
+		}
+		where := v.Endpoint
+		if where == "" {
+			where = v.Asset
+		}
+		f.Vulns = append(f.Vulns, Vuln{ID: v.ID, Score: v.Score, Severity: v.Severity, KEV: v.KEV, Where: where,
+			Stored: true, StoredBy: v.Source, Description: v.Description, Reference: v.Reference})
+	}
+	out := make([]Finding, 0, len(order))
+	for _, id := range order {
+		f := byAsset[id]
+		var ids []string
+		for _, v := range f.Vulns[:min(5, len(f.Vulns))] {
+			ids = append(ids, v.ID)
+		}
+		f.Detail = "stored on " + f.Targets[0].Where() + ": " + strings.Join(ids, ", ")
+		out = append(out, *f)
+	}
+	return out
+}
+
+// storedTarget is the asset a stored vulnerability is on: a service,
+// reached through its host, or the product a service runs, reached through
+// the host and the service.
+func storedTarget(v lens.StoredVulnerability) Target {
+	var via []Target
+	if v.Endpoint != "" {
+		via = append(via, Target{Name: endpointHost(v.Endpoint)})
+	}
+	if v.AssetID == v.ServiceID {
+		name := v.Endpoint
+		if name == "" {
+			name = v.Asset
+		}
+		return Target{Type: "Service", Name: name, ID: v.AssetID, Via: via}
+	}
+	if v.ServiceID != "" {
+		via = append(via, Target{Type: "Service", Name: v.Endpoint, ID: v.ServiceID})
+	}
+	return Target{Type: v.AssetType, Name: v.Asset + " · stored vulnerabilities", ID: v.AssetID, Via: via}
+}
+
 // softwareTarget is vulnerable software on one stored service: the Product
 // stored for the service when one names it, else the software as identified,
 // reached through the service's host and the service.

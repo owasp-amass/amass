@@ -238,3 +238,50 @@ func TestSoftwareTarget(t *testing.T) {
 		t.Errorf("where = %q", w)
 	}
 }
+
+// The vulnerabilities stored in the database become findings of their own,
+// one for each asset they are on, reached through the host and the service.
+func TestStoredFindings(t *testing.T) {
+	got := storedFindings([]lens.StoredVulnerability{
+		{ID: "CVE-2099-0003", KEV: true, Score: 8.1, Severity: "HIGH", AssetID: "prod-1", AssetType: "Product",
+			Asset: "nginx", Endpoint: "www.acme.example:443", ServiceID: "svc-1", Source: "scanner"},
+		{ID: "EXAMPLE-2026-0002", AssetID: "prod-1", AssetType: "Product", Asset: "nginx",
+			Endpoint: "www.acme.example:443", ServiceID: "svc-1"},
+		{ID: "EXAMPLE-2026-0001", AssetID: "svc-2", AssetType: "Service", Asset: "svc-2",
+			Endpoint: "mail.acme.example:25", ServiceID: "svc-2"},
+	})
+	if len(got) != 2 {
+		t.Fatalf("findings = %+v", got)
+	}
+	prod, svc := got[0], got[1]
+	if prod.Kind != kindKnownExploited || len(prod.Vulns) != 2 || !prod.Vulns[0].Stored ||
+		prod.Targets[0].ID != "prod-1" || len(prod.Targets[0].Via) != 2 || prod.Targets[0].Via[1].ID != "svc-1" {
+		t.Errorf("on the product = %+v", prod)
+	}
+	if svc.Kind != kindCVE || svc.Targets[0].Type != "Service" || svc.Targets[0].ID != "svc-2" ||
+		len(svc.Targets[0].Via) != 1 || svc.Targets[0].Via[0].Name != "mail.acme.example" {
+		t.Errorf("on the service = %+v", svc)
+	}
+	if l := VulnLine(prod.Vulns[0]); l != "CVE-2099-0003 (8.1 HIGH), known exploited on www.acme.example:443; "+
+		"stored in the database by scanner" {
+		t.Errorf("line = %q", l)
+	}
+
+	// a step gathers its findings' vulnerabilities, known exploited first
+	c, err := Rules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	steps, _, _ := Chain(c, append(got, Finding{Lens: "vulnerable", Kind: kindCVE,
+		Vulns: []Vuln{{ID: "CVE-2099-0009", Score: 9.9}}}))
+	for _, st := range steps {
+		if st.Rule != "known-vulnerable-software" {
+			continue
+		}
+		if len(st.Vulns) != 4 || st.Vulns[0].ID != "CVE-2099-0003" || st.Vulns[1].ID != "CVE-2099-0009" {
+			t.Errorf("step vulns = %+v", st.Vulns)
+		}
+		return
+	}
+	t.Errorf("no known-vulnerable-software step in %+v", steps)
+}

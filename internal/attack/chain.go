@@ -31,6 +31,23 @@ func (t Target) Where() string {
 	return t.Name + " on " + t.Via[len(t.Via)-1].Name
 }
 
+// Vuln is one vulnerability a finding rests on: matched from the local data
+// against an identified version, or stored in the database (Stored) by
+// another tool or a contribution.
+type Vuln struct {
+	ID          string  `json:"id"`
+	Score       float64 `json:"score,omitempty"`
+	Severity    string  `json:"severity,omitempty"`
+	KEV         bool    `json:"kev,omitempty"`
+	KEVAdded    string  `json:"kev_added,omitempty"`
+	Software    string  `json:"software,omitempty"`
+	Where       string  `json:"where,omitempty"`
+	Stored      bool    `json:"stored,omitempty"`
+	StoredBy    string  `json:"stored_by,omitempty"`
+	Description string  `json:"description,omitempty"`
+	Reference   string  `json:"reference,omitempty"`
+}
+
 // Finding is one finding of a lens, as the rules read it. Count is how many
 // it stands for, when more than its targets (a lens shows a few examples of
 // many).
@@ -40,6 +57,7 @@ type Finding struct {
 	Targets []Target `json:"targets,omitempty"`
 	Count   int      `json:"count,omitempty"`
 	Detail  string   `json:"detail,omitempty"`
+	Vulns   []Vuln   `json:"vulns,omitempty"`
 }
 
 // Step is a rule applied to the findings it reads: one step however many
@@ -62,6 +80,9 @@ type Step struct {
 	Targets []Target `json:"targets"`
 	Count   int      `json:"count"`
 	Details []string `json:"details,omitempty"`
+	// Vulns are the vulnerabilities its findings rest on, known exploited
+	// first, then by score (at most maxStepVulns).
+	Vulns []Vuln `json:"vulns,omitempty"`
 }
 
 // Path is a chain of steps (indexes into Report.Steps) from a way in to an
@@ -91,6 +112,7 @@ type Fix struct {
 // Bounds of a plan.
 const (
 	maxStepTargets = 20
+	maxStepVulns   = 200
 	maxPathSteps   = 5
 	MaxPaths       = 50
 )
@@ -137,7 +159,21 @@ func buildSteps(c Catalog, findings []Finding) []Step {
 			if f.Detail != "" && len(st.Details) < maxStepTargets {
 				st.Details = append(st.Details, f.Detail)
 			}
+			for _, v := range f.Vulns {
+				if len(st.Vulns) < maxStepVulns && !slices.ContainsFunc(st.Vulns, func(x Vuln) bool {
+					return x.ID == v.ID && x.Software == v.Software && x.Where == v.Where && x.Stored == v.Stored
+				}) {
+					st.Vulns = append(st.Vulns, v)
+				}
+			}
 		}
+		sort.SliceStable(st.Vulns, func(i, j int) bool {
+			a, b := st.Vulns[i], st.Vulns[j]
+			if a.KEV != b.KEV {
+				return a.KEV
+			}
+			return a.Score > b.Score
+		})
 		if best == 0 {
 			continue
 		}

@@ -114,10 +114,44 @@ func writePath(b *strings.Builder, r Report, i int, full bool) {
 			for _, d := range st.Details {
 				fmt.Fprintf(b, "      Finding: %s\n", d)
 			}
+			for _, v := range st.Vulns {
+				fmt.Fprintf(b, "      Vulnerability: %s\n", VulnLine(v))
+			}
 			for _, m := range st.Misleads {
 				fmt.Fprintf(b, "      Can be wrong: %s\n", m)
 			}
 		}
 		fmt.Fprintf(b, "      Fix: %s\n", st.Fix)
 	}
+}
+
+// VulnLine is one vulnerability in a line: its ID, score, whether it is
+// known exploited, the software and where it is, and who stored it.
+func VulnLine(v Vuln) string {
+	line := v.ID
+	if v.Score > 0 {
+		line += fmt.Sprintf(" (%.1f %s)", v.Score, v.Severity)
+	}
+	if v.KEV {
+		line += ", known exploited"
+		if v.KEVAdded != "" {
+			line += " since " + v.KEVAdded
+		}
+	}
+	if v.Software != "" {
+		line += ", " + v.Software
+	}
+	if v.Where != "" {
+		line += " on " + v.Where
+	}
+	if v.Stored {
+		line += "; stored in the database"
+		if v.StoredBy != "" {
+			line += " by " + v.StoredBy
+		}
+	}
+	if v.Description != "" {
+		line += ": " + v.Description
+	}
+	return line
 }

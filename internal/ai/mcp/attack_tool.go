@@ -39,6 +39,7 @@ type attackStepView struct {
 	// the full detail, for one path asked for by its number
 	Targets  []string `json:"rests_on,omitempty"`
 	Findings []string `json:"findings,omitempty"`
+	Vulns    []string `json:"vulnerabilities,omitempty"`
 	Misleads []string `json:"when_it_can_be_wrong,omitempty"`
 }
 
@@ -149,6 +150,9 @@ func attackToolAnswer(r attack.Report, path int) map[string]any {
 					sv.Targets = append(sv.Targets, t.Where())
 				}
 				sv.Findings, sv.Misleads = st.Details, st.Misleads
+				for _, vu := range st.Vulns {
+					sv.Vulns = append(sv.Vulns, attack.VulnLine(vu))
+				}
 			}
 			v.Steps = append(v.Steps, sv)
 		}

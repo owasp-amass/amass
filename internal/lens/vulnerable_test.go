@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
 	"github.com/owasp-amass/amass/v5/internal/vuln"
 )
@@ -177,5 +178,52 @@ func TestFindVulnerableByDistribution(t *testing.T) {
 	if len(r.Software) != 1 || len(r.Software[0].CVEs) != 3 ||
 		!strings.Contains(r.Text(), "Rocky Linux backports fixes") {
 		t.Errorf("Rocky Linux: %+v\n%s", r.Software, r.Text())
+	}
+}
+
+// A vulnerability stored on a service or on the product a service runs is
+// reported with where it is, and the local data's score and KEV mark when it
+// holds the ID.
+func TestFindVulnerableReadsStoredVulnerabilities(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "vulnerabilities.json")
+	defer func(f func() string) { VulnDataPath = f }(VulnDataPath)
+	VulnDataPath = func() string { return path }
+	d := &vuln.Data{UpdatedAt: time.Date(2026, 11, 15, 0, 0, 0, 0, time.UTC),
+		Products: map[string]*vuln.ProductData{"cpe:2.3:a:f5:nginx": {CVEs: map[string]*vuln.CVE{
+			"CVE-2099-0003": {ID: "CVE-2099-0003", Score: 8.1, Severity: "HIGH",
+				Ranges: []vuln.Range{{Version: "9.9.9"}}},
+		}}},
+		KEV: map[string]vuln.KEVEntry{"CVE-2099-0003": {Name: "Example exploited flaw", DateAdded: "2026-01-02"}}}
+	if err := d.Save(path); err != nil {
+		t.Fatal(err)
+	}
+
+	g := graphtest.ServicesFixture()
+	vulnProp := func(id, desc string) graph.Evidence {
+		return graph.Evidence{Kind: "VulnProperty", Collector: "scanner",
+			Property: map[string]any{"id": id, "desc": desc, "ref": "https://vulns.example/" + id}}
+	}
+	g.EvidenceByID = map[string][]graph.Evidence{
+		"svc-ssh": {vulnProp("EXAMPLE-2026-0001", "weak key exchange")},
+		"nginx":   {vulnProp("CVE-2099-0003", "request smuggling"), {Kind: "SimpleProperty"}},
+	}
+	r, err := FindVulnerable(context.Background(), g, postureCatalog(), g.Assets["owasp.org"], LensLimits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Stored) != 2 {
+		t.Fatalf("stored = %+v", r.Stored)
+	}
+	kev, other := r.Stored[0], r.Stored[1]
+	if kev.ID != "CVE-2099-0003" || !kev.KEV || kev.Score != 8.1 || kev.AssetID != "nginx" ||
+		kev.ServiceID != "svc-web" || kev.Endpoint == "" || kev.Source != "scanner" || kev.Reference == "" {
+		t.Errorf("stored on the product = %+v", kev)
+	}
+	if other.ID != "EXAMPLE-2026-0001" || other.KEV || other.AssetID != "svc-ssh" || other.ServiceID != "svc-ssh" {
+		t.Errorf("stored on the service = %+v", other)
+	}
+	if text := r.Text(); !strings.Contains(text, "Stored in the database (2)") ||
+		!strings.Contains(text, "CVE-2099-0003 on ") || !strings.Contains(text, "known exploited") {
+		t.Errorf("report:\n%s", text)
 	}
 }

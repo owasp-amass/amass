@@ -168,3 +168,11 @@ ul.plist button.link { text-align: left; word-break: break-word; }
 .confirms .confirm h3 { margin-top: 0; }
 .confirms pre.error { color: #dc2626; white-space: pre-wrap; }
 ul.results li.failed { color: #dc2626; }
+
+/* a step's vulnerabilities */
+table.vulns td { vertical-align: top; padding: 3px 6px 3px 0; }
+table.vulns td:first-child { white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+table.vulns td:nth-child(2) { white-space: nowrap; }
+table.vulns tr.kev td:first-child a { color: #dc2626; font-weight: 700; }
+.kevbadge { background: #dc2626; margin-left: 4px; }
+.storedbadge { background: #6366f1; margin-left: 4px; }

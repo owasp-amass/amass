@@ -1788,6 +1788,57 @@
   }
 
   // renderAttackStep explains a step of the drawn path.
+  // vulnLink is where to read about a vulnerability: the reference it was
+  // stored with (a web address only), else NVD's page for a CVE.
+  function vulnLink(v) {
+    if (v.reference && /^https?:\/\//i.test(v.reference)) return v.reference;
+    if (/^CVE-\d{4}-\d+$/i.test(v.id)) return 'https://nvd.nist.gov/vuln/detail/' + v.id.toUpperCase();
+    return '';
+  }
+
+  // renderVulns lists every vulnerability a step rests on: known exploited
+  // first, each with its score, the software and where it runs, and whether
+  // it was matched from the local data or stored in the database.
+  function renderVulns(box, vulns) {
+    const kev = vulns.filter((v) => v.kev).length;
+    const stored = vulns.filter((v) => v.stored).length;
+    box.append(el('h3', 'Vulnerabilities (' + vulns.length.toLocaleString() + ')'));
+    const parts = [];
+    if (kev) parts.push(kev + ' known exploited (CISA KEV)');
+    if (stored) parts.push(stored + ' stored in the database');
+    if (vulns.length - stored) parts.push((vulns.length - stored) + ' matched by version from the local data');
+    box.append(el('p', parts.join(' · '), 'hint'));
+    const t = el('table', null, 'vulns');
+    vulns.forEach((v) => {
+      const tr = el('tr', null, v.kev ? 'kev' : '');
+      const id = el('td');
+      const href = vulnLink(v);
+      if (href) {
+        const a = el('a', v.id);
+        a.href = href;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        id.append(a);
+      } else {
+        id.textContent = v.id;
+      }
+      if (v.kev) id.append(el('span', 'KEV', 'badge kevbadge'));
+      if (v.stored) id.append(el('span', 'stored', 'badge storedbadge'));
+      const score = el('td', v.score ? v.score.toFixed(1) + (v.severity ? ' ' + v.severity.toLowerCase() : '') : '');
+      const what = el('td');
+      const bits = [];
+      if (v.software) bits.push(v.software);
+      if (v.where) bits.push('on ' + v.where);
+      if (v.kev && v.kev_added) bits.push('known exploited since ' + v.kev_added);
+      if (v.stored && v.stored_by) bits.push('stored by ' + v.stored_by);
+      what.textContent = bits.join(' · ');
+      if (v.description) what.append(el('div', v.description, 'muted'));
+      tr.append(id, score, what);
+      t.append(tr);
+    });
+    box.append(t);
+  }
+
   function renderAttackStep(edge) {
     const v = state.attack;
     if (!v) return;
@@ -1850,6 +1901,7 @@
       st.details.slice(0, 10).forEach((d) => ul.append(el('li', d)));
       box.append(ul);
     }
+    if (st.vulns && st.vulns.length) renderVulns(box, st.vulns);
     box.append(el('h3', 'How to break this step'), el('p', st.fix));
     if (st.misleads && st.misleads.length) {
       box.append(el('h3', 'When it can be wrong'));
