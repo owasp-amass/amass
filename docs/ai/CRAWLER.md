@@ -136,7 +136,7 @@ the same interface.
   the target joined to its host (`URL --domain--> FQDN`), as the HTTP probe
   records a service's redirect; an in-scope host found this way is
   dispatched. The crawl's log line counts them (`redirects`). The
-  related-domains lens reads them both ways (`web-redirect-to-organization`,
+  related lens reads them both ways (`web-redirect-to-organization`,
   `organization-redirects-to`), and so do the ownership signal
   `web-redirect-to-organization` and the org-units domain link.
 - Every answer (pages, redirects, errors): an OAM `HTTPResponseProperty`

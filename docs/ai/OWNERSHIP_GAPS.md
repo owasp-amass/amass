@@ -53,7 +53,7 @@ signal's fixed limit, and whether the database may derive one for it, is
 the `hub` parameter of its entry in `internal/semantics/signals.json`.
 `options.hubs.derive: false`, or the lens `-fixed-hubs` flag, keeps every
 limit fixed. The text answer names up to three of them. The
-related-domains lens reports its own skips the same way (`lens.HubSkip`,
+related lens reports its own skips the same way (`lens.HubSkip`,
 `hubCheck` in `internal/lens/hub_skips.go`).
 
 ## Scoring

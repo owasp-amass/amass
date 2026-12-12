@@ -806,7 +806,7 @@ amass lens group-vendors -d uticaproducts.com
 ```
 
 Runs the vendors walk for each organization of the corporate group the
-org-group lens finds, and, with `-d`, for the domain, then merges the outside
+group lens finds, and, with `-d`, for the domain, then merges the outside
 parties: each is listed once, with how many of the group's organizations use
 it, which ones, and for what. The most widely used come first. Each
 organization is scanned on its own (a parent's scan does not follow its
@@ -1142,6 +1142,7 @@ disagreement is kept as advice for a person.
 
 ## Earlier command names
 
+<!-- docscheck:off -->
 These commands were first released under `amass ai`, which no longer runs
 them: `amass ai family` is `amass lens family`, `amass ai identity-conflicts`
 is `amass db identity`, and `amass ai proposals`, `approve`, `reject`,
@@ -1150,3 +1151,4 @@ is `amass db identity`, and `amass ai proposals`, `approve`, `reject`,
 `related-nets`; `amass db dup-orgs`, `dup-people`, `orgs-as-people`,
 `people-as-orgs`; `amass review signals duplicates|domains|nets` and
 `precision`), and a proposal's ID now follows the review command.
+<!-- docscheck:on -->

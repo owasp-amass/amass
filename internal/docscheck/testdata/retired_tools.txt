@@ -1,0 +1,17 @@
+# Names MCP tools once had. A page that still names one in code fails
+# TestDocumentationNamesWhatExists. Add a tool's old name here when it is
+# renamed or removed.
+#
+# Not listed, because the same words still name something else: attack_paths
+# (the explorer's own request) and data_sources (a configuration key).
+get_edge_evidence        # get_relation_evidence
+render_graph             # diagram_neighbors
+find_assets              # list_assets
+describe_asset_selectors # list_asset_fields
+lookup_organization      # removed: resolve_organization takes a name
+scope_view               # enumeration_scope
+watch_target             # schedule_enumeration
+list_watches             # list_schedules
+stop_watch               # stop_schedule
+watch_decisions          # wait_for_proposals
+data_source_key_link     # add_data_source_key

@@ -81,7 +81,7 @@ organization's `social_media_profile` and `website` URLs on those hosts.
 
 `namespace_domain` is an `attribute` relation in `oam_relations.yaml`, so
 control does not flow through it in the controlled-footprint walk. The
-evidence comes from the related-domains lens instead (`lens.packagePivot`):
+evidence comes from the related lens instead (`lens.packagePivot`):
 from each own apex through `namespace_domain`, `package` and `website`, the
 organization URL of a Maven package is `package-publisher-site` (strong); any
 other package URL is `package-website` (supporting). URLs on shared platforms,

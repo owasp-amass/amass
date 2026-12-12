@@ -1,0 +1,8 @@
+# Names lenses once had as commands. A page that still says "the <name>
+# lens" fails TestDocumentationNamesWhatExists. Add a lens's old command
+# name here when it is renamed, unless the name is still its answer kind
+# (certificates, identifiers), which pages may rightly use.
+attack-paths           # attack
+org-group              # group
+related-domains        # related
+related-infrastructure # related-nets

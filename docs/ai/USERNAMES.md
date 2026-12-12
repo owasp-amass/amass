@@ -147,7 +147,7 @@ as `verified_confidence`.
   not asked about further. An unverified profile's links are ignored.
 - Up to 20 of its links to other sites (`siteLinks`: off-platform, not a
   platform profile, not the footprint website) are stored as its `website`
-  URLs, without being enumerated. The related-domains lens reads them for the
+  URLs, without being enumerated. The related lens reads them for the
   `profile-website` signal once the profile is linked to the organization; a
   lead the judge links stores them too.
 
@@ -184,7 +184,7 @@ configured and attribution isn't `off`, set in `setupMainModel`):
 - **Recorded:** `relevance`, `relevance_by`, `relevance_confidence`,
   `relevance_reason` and `relevance_cites` (the cited facts) on the account.
   The accounts lens shows the judgment on each lead it leaves a lead.
-- An organization's leads become review proposals through `amass review
+- An organization's leads become review proposals through `amass lens
   accounts` (`docs/LENSES.md`), with this judgment as their advice. The
   `account_relevance` classifier kind (`internal/ai/account_relevance_adjudicator.go`)
   learns from people's decisions on them (approved is positive, rejected or

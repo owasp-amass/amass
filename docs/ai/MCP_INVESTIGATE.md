@@ -86,7 +86,7 @@ well when there are at most 40. Drawings cover up to 3,000 assets.
 correlation of the subject's organization (an organization named, or the
 registrant organization of a domain, which is then taken as its own): the
 organization, and its domains in rings: in scope, admitted by the scored
-scope expansion, left for review (with the domains the related-domains lens
+scope expansion, left for review (with the domains the related lens
 finds that no run has weighed yet) and rejected or retracted. Each domain
 is tied to the organization by one edge per signal that found it; a domain
 in scope by one `own domain` edge, since it matches the organization's own

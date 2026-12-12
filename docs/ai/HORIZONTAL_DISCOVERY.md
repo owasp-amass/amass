@@ -5,7 +5,7 @@ in scope, when the expansion policy lets the scope widen
 (`Config.Widens`). It has two parts: collectors that ask outside sources
 about the organization and store what they answer, and the scored expansion
 (`engine/plugins/horizontals`, `scored.go`), which reads what is stored
-about the organization through the related-domains lens and asks the scope
+about the organization through the related lens and asks the scope
 to admit the candidates with strong evidence. The signals and their weights
 are in [HORIZONTALS.md](HORIZONTALS.md).
 
