@@ -128,3 +128,29 @@ func TestReviewCommandsTakeAWord(t *testing.T) {
 		t.Error("a lens took a word")
 	}
 }
+
+// Each group takes its own flags: a lens has no reviewer, a review no
+// subject, and a database scan neither a reviewer nor a lens's limits.
+func TestGroupsTakeTheirOwnFlags(t *testing.T) {
+	for _, c := range []struct {
+		run  func([]string) error
+		args []string
+	}{
+		{func(a []string) error { return RunLens(nil, &bytes.Buffer{}, &bytes.Buffer{}, a) },
+			[]string{"family", "-reviewer", "me"}},
+		{func(a []string) error { return RunLens(nil, &bytes.Buffer{}, &bytes.Buffer{}, a) },
+			[]string{"family", "-only"}},
+		{func(a []string) error { return RunDB(nil, &bytes.Buffer{}, &bytes.Buffer{}, a) },
+			[]string{"dup-orgs", "-max-assets", "5"}},
+		{func(a []string) error { return RunDB(nil, &bytes.Buffer{}, &bytes.Buffer{}, a) },
+			[]string{"dup-orgs", "-reviewer", "me"}},
+		{func(a []string) error { return RunReview(nil, &bytes.Buffer{}, &bytes.Buffer{}, a) },
+			[]string{"proposals", "-d", "acme.example"}},
+		{func(a []string) error { return RunReview(nil, &bytes.Buffer{}, &bytes.Buffer{}, a) },
+			[]string{"proposals", "-with-org", "Acme"}},
+	} {
+		if err := c.run(c.args); err == nil || !strings.Contains(err.Error(), "not defined") {
+			t.Errorf("%v was accepted: %v", c.args, err)
+		}
+	}
+}

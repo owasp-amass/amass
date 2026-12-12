@@ -211,40 +211,47 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 	fs.StringVar(&journalPath, "journal", "",
 		"Review journal path (default: the attribution journal, review.jsonl in the output directory)")
 	fs.StringVar(&outputFormat, "format", "text", "Output format: text or json (signals: text, json or markdown)")
-	fs.StringVar(&domainName, "domain", "",
-		"Enumerated domain the lens starts from (related-domains: the domains in scope already, to leave out)")
-	fs.StringVar(&domainName, "d", "", "Enumerated domain the lens starts from (same as -domain)")
-	fs.StringVar(&orgName, "org", "",
-		"Organization the lens starts from (or use -d for a domain)")
-	fs.StringVar(&since, "since", "",
-		"Start of the changes lens window: a date (2026-11-01), an RFC 3339 time, or an age such as 7d or 72h (default 30d)")
-	fs.StringVar(&withDomain, "with", "", "Second domain for the compare lens")
-	fs.StringVar(&withOrg, "with-org", "", "Second organization for the compare lens")
-	fs.StringVar(&reviewer, "reviewer", "", "Name recorded with an approve, reject or retract decision")
-	fs.StringVar(&as, "as", "", "What an approved name proposal (nk-...) names: person or organization")
-	fs.StringVar(&writtenAs, "name", "", "With -as person: how the person's name is written, for a name the rules "+
-		"cannot split into a given and a family name (\"GerryGall\" as \"Gerry Gall\"); only spaces and "+
-		"punctuation may differ")
-	fs.BoolVar(&only, "only", false, "Approve or reject just this name proposal (nk-...), not every pending one "+
-		"of the same name in the same field; or approve just this merge (dup-...), not the institution's other "+
-		"pending merges")
-	fs.IntVar(&lensAssets, "max-assets", 0, "Optional limit on the controlled assets a lens follows "+
-		"(default: none; a lens reads the whole footprint, bounded by -timeout)")
-	fs.IntVar(&lensReads, "max-reads", 0, "Optional limit on the database reads of one lens run (default: none)")
-	fs.IntVar(&ownerSteps, "owner-steps", 0, fmt.Sprintf("Assets the search for an asset's owner visits before "+
-		"giving up (default: %d)", lens.DefaultOwnerSteps))
-	fs.IntVar(&ownerDepth, "owner-depth", 0, fmt.Sprintf("Levels the search for the subject's own owner climbs "+
-		"(default: %d)", lens.DefaultOwnerDepth))
-	fs.StringVar(&vulnData, "vuln-data", "", "Vulnerability data file the vulnerable lens reads "+
-		"(default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)")
-	fs.StringVar(&output, "output", "", "File export-journal writes the review journal to")
-	fs.IntVar(&pathNumber, "path", 0, "attack: show this path (its number in the listing) in full")
+	// each group takes the flags its commands read, and no others
+	if group == "lens" || group == "db" {
+		fs.StringVar(&domainName, "domain", "",
+			"Enumerated domain the command starts from (related: the domains in scope already, to leave out)")
+		fs.StringVar(&domainName, "d", "", "Enumerated domain the command starts from (same as -domain)")
+		fs.StringVar(&orgName, "org", "",
+			"Organization the command starts from (or use -d for a domain)")
+	}
+	if group == "lens" {
+		fs.StringVar(&since, "since", "",
+			"Start of the changes lens window: a date (2026-11-01), an RFC 3339 time, or an age such as 7d or 72h (default 30d)")
+		fs.StringVar(&withDomain, "with", "", "Second domain for the compare lens")
+		fs.StringVar(&withOrg, "with-org", "", "Second organization for the compare lens")
+		fs.IntVar(&lensAssets, "max-assets", 0, "Optional limit on the controlled assets a lens follows "+
+			"(default: none; a lens reads the whole footprint, bounded by -timeout)")
+		fs.IntVar(&lensReads, "max-reads", 0, "Optional limit on the database reads of one lens run (default: none)")
+		fs.IntVar(&ownerSteps, "owner-steps", 0, fmt.Sprintf("Assets the search for an asset's owner visits before "+
+			"giving up (default: %d)", lens.DefaultOwnerSteps))
+		fs.IntVar(&ownerDepth, "owner-depth", 0, fmt.Sprintf("Levels the search for the subject's own owner climbs "+
+			"(default: %d)", lens.DefaultOwnerDepth))
+		fs.StringVar(&vulnData, "vuln-data", "", "Vulnerability data file the vulns lens reads "+
+			"(default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)")
+		fs.IntVar(&pathNumber, "path", 0, "attack: show this path (its number in the listing) in full")
+	}
+	if group == "review" {
+		fs.StringVar(&reviewer, "reviewer", "", "Name recorded with an approve, reject or retract decision")
+		fs.StringVar(&as, "as", "", "What an approved name proposal (nk-...) names: person or organization")
+		fs.StringVar(&writtenAs, "name", "", "With -as person: how the person's name is written, for a name the rules "+
+			"cannot split into a given and a family name (\"GerryGall\" as \"Gerry Gall\"); only spaces and "+
+			"punctuation may differ")
+		fs.BoolVar(&only, "only", false, "Approve or reject just this name proposal (nk-...), not every pending one "+
+			"of the same name in the same field; or approve just this merge (dup-...), not the institution's other "+
+			"pending merges")
+		fs.StringVar(&output, "output", "", "File export-journal writes the review journal to")
+	}
 	fs.BoolVar(&readStats, "read-stats", false,
 		"Print the database reads the run made and their time to standard error")
 	fs.BoolVar(&fixedHubs, "fixed-hubs", false, "Use the fixed hub limits in signals.json, not the limits the "+
 		"database's data derives (as options.hubs.derive false does)")
 	fs.DurationVar(&timeout, "timeout", 8*time.Minute,
-		"Maximum time for one lens or review run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)")
+		"Maximum time for one run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}

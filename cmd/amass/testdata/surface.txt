@@ -210,54 +210,26 @@ amass db
     people-as-orgs
         Find people stored as organizations
   flags:
-    -as
-        <string> What an approved name proposal (nk-...) names: person or organization
     -config
         <string> Amass configuration file
     -d
-        <string> Enumerated domain the lens starts from (same as -domain)
+        <string> Enumerated domain the command starts from (same as -domain)
     -dir
         <string> Amass data directory
     -domain
-        <string> Enumerated domain the lens starts from (related-domains: the domains in scope already, to leave out)
+        <string> Enumerated domain the command starts from (related: the domains in scope already, to leave out)
     -fixed-hubs
         Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
     -format
         <string> Output format: text or json (signals: text, json or markdown)
     -journal
         <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
-    -max-assets
-        <int> Optional limit on the controlled assets a lens follows (default: none; a lens reads the whole footprint, bounded by -timeout)
-    -max-reads
-        <int> Optional limit on the database reads of one lens run (default: none)
-    -name
-        <string> With -as person: how the person's name is written, for a name the rules cannot split into a given and a family name ("GerryGall" as "Gerry Gall"); only spaces and punctuation may differ
-    -only
-        Approve or reject just this name proposal (nk-...), not every pending one of the same name in the same field; or approve just this merge (dup-...), not the institution's other pending merges
     -org
-        <string> Organization the lens starts from (or use -d for a domain)
-    -output
-        <string> File export-journal writes the review journal to
-    -owner-depth
-        <int> Levels the search for the subject's own owner climbs (default: 8)
-    -owner-steps
-        <int> Assets the search for an asset's owner visits before giving up (default: 100)
-    -path
-        <int> attack: show this path (its number in the listing) in full
+        <string> Organization the command starts from (or use -d for a domain)
     -read-stats
         Print the database reads the run made and their time to standard error
-    -reviewer
-        <string> Name recorded with an approve, reject or retract decision
-    -since
-        <string> Start of the changes lens window: a date (2026-11-01), an RFC 3339 time, or an age such as 7d or 72h
     -timeout
-        <duration> Maximum time for one lens or review run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)
-    -vuln-data
-        <string> Vulnerability data file the vulnerable lens reads (default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)
-    -with
-        <string> Second domain for the compare lens
-    -with-org
-        <string> Second organization for the compare lens
+        <duration> Maximum time for one run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)
 
 amass engine
     Run the Amass collection engine to populate the OAM database
@@ -461,16 +433,14 @@ amass lens
     web
         List the web presence of a domain or organization: its website URLs and endpoints, the host and address each reaches, the web applications recognized on them, and the outside domains its crawled pages load scripts from. Read-only
   flags:
-    -as
-        <string> What an approved name proposal (nk-...) names: person or organization
     -config
         <string> Amass configuration file
     -d
-        <string> Enumerated domain the lens starts from (same as -domain)
+        <string> Enumerated domain the command starts from (same as -domain)
     -dir
         <string> Amass data directory
     -domain
-        <string> Enumerated domain the lens starts from (related-domains: the domains in scope already, to leave out)
+        <string> Enumerated domain the command starts from (related: the domains in scope already, to leave out)
     -fixed-hubs
         Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
     -format
@@ -481,14 +451,8 @@ amass lens
         <int> Optional limit on the controlled assets a lens follows (default: none; a lens reads the whole footprint, bounded by -timeout)
     -max-reads
         <int> Optional limit on the database reads of one lens run (default: none)
-    -name
-        <string> With -as person: how the person's name is written, for a name the rules cannot split into a given and a family name ("GerryGall" as "Gerry Gall"); only spaces and punctuation may differ
-    -only
-        Approve or reject just this name proposal (nk-...), not every pending one of the same name in the same field; or approve just this merge (dup-...), not the institution's other pending merges
     -org
-        <string> Organization the lens starts from (or use -d for a domain)
-    -output
-        <string> File export-journal writes the review journal to
+        <string> Organization the command starts from (or use -d for a domain)
     -owner-depth
         <int> Levels the search for the subject's own owner climbs (default: 8)
     -owner-steps
@@ -497,14 +461,12 @@ amass lens
         <int> attack: show this path (its number in the listing) in full
     -read-stats
         Print the database reads the run made and their time to standard error
-    -reviewer
-        <string> Name recorded with an approve, reject or retract decision
     -since
         <string> Start of the changes lens window: a date (2026-11-01), an RFC 3339 time, or an age such as 7d or 72h
     -timeout
-        <duration> Maximum time for one lens or review run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)
+        <duration> Maximum time for one run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)
     -vuln-data
-        <string> Vulnerability data file the vulnerable lens reads (default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)
+        <string> Vulnerability data file the vulns lens reads (default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)
     -with
         <string> Second domain for the compare lens
     -with-org
@@ -542,50 +504,26 @@ amass review
         <string> What an approved name proposal (nk-...) names: person or organization
     -config
         <string> Amass configuration file
-    -d
-        <string> Enumerated domain the lens starts from (same as -domain)
     -dir
         <string> Amass data directory
-    -domain
-        <string> Enumerated domain the lens starts from (related-domains: the domains in scope already, to leave out)
     -fixed-hubs
         Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
     -format
         <string> Output format: text or json (signals: text, json or markdown)
     -journal
         <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
-    -max-assets
-        <int> Optional limit on the controlled assets a lens follows (default: none; a lens reads the whole footprint, bounded by -timeout)
-    -max-reads
-        <int> Optional limit on the database reads of one lens run (default: none)
     -name
         <string> With -as person: how the person's name is written, for a name the rules cannot split into a given and a family name ("GerryGall" as "Gerry Gall"); only spaces and punctuation may differ
     -only
         Approve or reject just this name proposal (nk-...), not every pending one of the same name in the same field; or approve just this merge (dup-...), not the institution's other pending merges
-    -org
-        <string> Organization the lens starts from (or use -d for a domain)
     -output
         <string> File export-journal writes the review journal to
-    -owner-depth
-        <int> Levels the search for the subject's own owner climbs (default: 8)
-    -owner-steps
-        <int> Assets the search for an asset's owner visits before giving up (default: 100)
-    -path
-        <int> attack: show this path (its number in the listing) in full
     -read-stats
         Print the database reads the run made and their time to standard error
     -reviewer
         <string> Name recorded with an approve, reject or retract decision
-    -since
-        <string> Start of the changes lens window: a date (2026-11-01), an RFC 3339 time, or an age such as 7d or 72h
     -timeout
-        <duration> Maximum time for one lens or review run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)
-    -vuln-data
-        <string> Vulnerability data file the vulnerable lens reads (default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)
-    -with
-        <string> Second domain for the compare lens
-    -with-org
-        <string> Second organization for the compare lens
+        <duration> Maximum time for one run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)
 
 amass secrets
     Keep data source credentials encrypted in the Asset Database, shared by every engine on it
