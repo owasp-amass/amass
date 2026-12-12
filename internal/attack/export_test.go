@@ -69,3 +69,24 @@ func TestExportFindings(t *testing.T) {
 		t.Errorf("a finding no rule reads: %+v", p)
 	}
 }
+
+// The rules name the techniques they cite, for an export that writes a
+// technique as more than its ID.
+func TestTechniqueNames(t *testing.T) {
+	c := Catalog{Rules: []Rule{
+		{ID: "exploit", Techniques: []Technique{{ID: "T1190", Name: "Exploit Public-Facing Application"}, {ID: "T1210"}}},
+		{ID: "remote", Techniques: []Technique{{ID: "T1133", Name: "External Remote Services"}}},
+	}}
+	names := c.TechniqueNames()
+	if len(names) != 2 || names["T1190"] != "Exploit Public-Facing Application" ||
+		names["T1133"] != "External Remote Services" {
+		t.Errorf("technique names: %v", names)
+	}
+	rules, err := Rules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rules.TechniqueNames()) == 0 {
+		t.Error("the rules name no technique")
+	}
+}

@@ -16,6 +16,8 @@ import (
 	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/internal/attack"
 	"github.com/owasp-amass/amass/v5/internal/export"
+	"github.com/owasp-amass/amass/v5/internal/export/stix"
+	"github.com/owasp-amass/amass/v5/internal/export/taxii"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
 	"github.com/owasp-amass/amass/v5/internal/lens"
@@ -111,6 +113,10 @@ type exportRequest struct {
 	// system is the system of record the inventory is read from, put
 	// into or written files for, when one is
 	system inventorySystem
+	// stix: the mark the bundle carries, what it holds, and the TAXII
+	// server it is added to, when one is
+	tlp, include string
+	push         bundlePusher
 }
 
 // check refuses a request that asks for what its export does not do.
@@ -119,7 +125,14 @@ func (req exportRequest) check(d delivery) error {
 	reconcile := req.operation == "export-reconcile"
 	toSystem, filesFor := knownSystem(d.to), knownSystem(d.format)
 	systems := strings.Join(systemNames(), ", ")
+	bundle, toTAXII := req.operation == "export-stix", strings.EqualFold(d.to, taxii.Name)
 	switch {
+	case bundle && d.to != "" && !toTAXII:
+		return fmt.Errorf("a STIX bundle goes to a file (-o) or a TAXII server (-to %s), not to %s", taxii.Name, d.to)
+	case toTAXII && !bundle:
+		return fmt.Errorf("only amass export stix goes to a TAXII server (-to %s)", taxii.Name)
+	case !bundle && (req.tlp != "" || req.include != ""):
+		return errors.New("-tlp and -include are for amass export stix")
 	case toSystem && !isInventory:
 		return fmt.Errorf("only amass export inventory goes to %s (-to %s)", d.to, d.to)
 	case req.apply && !toSystem:
@@ -139,6 +152,12 @@ func (req exportRequest) check(d delivery) error {
 	}
 	if filesFor {
 		return nil
+	}
+	if bundle {
+		if d.format != export.FormatJSONL && d.format != "json" {
+			return errors.New("a STIX bundle is JSON: -format is not for amass export stix")
+		}
+		return stix.Options{TLP: req.tlp, Include: req.include}.Check()
 	}
 	return d.check()
 }
@@ -165,6 +184,8 @@ func runExport(ctx context.Context, g groupGraph, req exportRequest, d delivery)
 		return err
 	}
 	switch req.operation {
+	case "export-stix":
+		return exportSTIX(ctx, g, oamrepo.Catalog{}, root, req, d)
 	case "export-changes":
 		return exportChanges(ctx, g, oamrepo.Catalog{}, root, since, req.limits, d)
 	case "export-inventory":

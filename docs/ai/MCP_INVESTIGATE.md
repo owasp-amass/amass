@@ -376,6 +376,20 @@ name points at that the subject does not hold) is not given. There is no
 tool for `amass export reconcile`: it compares with a file on the
 operator's disk.
 
+## export_stix
+
+`{"subject": "example.com", "include": "assets", "tlp": "green"}` gives the
+subject's assets and findings as the STIX 2.1 bundle `amass export stix`
+writes (EXPORT.md): `lens.FindInventory`, asked for origins
+(`lens.WithOrigins`), and `attack.Plan` give the records and `stix.Build`
+makes the bundle. It returns `bundle` (its objects up to `limit`, default
+100, at most 500), `total` and `by_type` (of the whole bundle), `more` when
+the bundle was cut short and so is not whole, `empty` when nothing is held,
+and `partial` when the inventory lens stopped early. `include` is `all`,
+`assets` or `findings`; `tlp` is `white`, `clear`, `green`, `amber`, `red`
+or `none`, and `amber` when not given. It is read-only: adding a bundle to
+a TAXII server is the operator's, with `amass export stix -to taxii`.
+
 ## Configuration
 
 Two read-only tools let the assistant read and check the Amass

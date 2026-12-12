@@ -121,6 +121,7 @@ func newSDKServer(runner ai.ToolRunner, model llm.Model, store *ai.EvidenceStore
 		caps = append(caps, exportFindingsCapability(runner, journal))
 		caps = append(caps, exportChangesCapability(runner, journal))
 		caps = append(caps, exportInventoryCapability(runner, journal))
+		caps = append(caps, exportSTIXCapability(runner, journal))
 	}
 	caps = append(caps, configAssistCapabilities(configFile)...)
 	if op != nil {

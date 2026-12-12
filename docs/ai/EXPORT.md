@@ -116,6 +116,35 @@ User documentation is in the docs repository (`usage/export.md`).
   `Snapshot.Missing` keeps what has no object; `Client.Apply` posts
   `object/create`, one object a request. An object type's ID must be a
   number, since it is written into the query.
+- `internal/export/stix` writes a subject's asset and finding records as
+  one STIX 2.1 bundle (`stix.Build`), on the standard library alone. An
+  observable's ID is the version 5 UUID STIX 2.1 defines for it, over the
+  canonical JSON of its ID-contributing properties in the observables'
+  namespace; `TestObservableIDs` holds values made with the OASIS reference
+  library (`stix2`). Every other ID is a version 5 UUID in Amass's own
+  namespace (`derivedID`), so that a second export is the same objects; the
+  OASIS validator warns that such an ID is not version 4, which the
+  standard only recommends. `kindOfType` says which asset types have an
+  object: a type that is not there is never named. A finding names a
+  service by its port and the host it is reached through, and
+  `serviceLabel` writes that as the inventory writes a service. To check a
+  change against the validator:
+  `AMASS_STIX_SAMPLE=/tmp/b.json go test -run TestSample ./internal/export/stix`,
+  then `stix2_validator /tmp/b.json` (pip package `stix2-validator`).
+- `lens.WithOrigins` asks `FindInventory` for the autonomous system that
+  announces each address and network (`InventoryReport.Origins`), which
+  the bundle writes as `belongs-to`. It costs a read or two for each, so
+  only the bundle asks.
+- `internal/export/taxii` adds a bundle's objects to a TAXII 2.1
+  collection (`Client.Add`): it asks the API root for `max_content_length`,
+  packs the objects into envelopes no larger, and reads each status
+  resource for what was stored, pending and refused. The command side is
+  `internal/lens/cli/export_stix.go` (`exportSTIX`, `stixPusher`,
+  `delivery.deliverBundle`); `-to taxii` is not a `Sender`, which sends
+  records.
+- TLP:AMBER+STRICT and TLP:CLEAR are marks of TLP 2.0, which STIX 2.1
+  carries only through an extension; neither is written (`clear` is
+  written as the standard's `white`).
 - Every setting of `options.export` has a commented example in
   `resources/config.yaml` and an entry in
   `internal/semantics/config_catalog.json`, which

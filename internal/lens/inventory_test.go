@@ -78,3 +78,34 @@ func TestFindInventory(t *testing.T) {
 		t.Errorf("%d names exported", names)
 	}
 }
+
+// The inventory says which autonomous system announces each address and
+// network only when it is asked to: a network's by the announcement
+// stored, an address's by the network that contains it, and so also for an
+// address a name points at that the subject does not hold. The reads it
+// costs are counted.
+func TestInventoryOrigins(t *testing.T) {
+	g := graphtest.ServicesFixture()
+	catalog := graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}
+	plain, err := FindInventory(context.Background(), g, catalog, g.Assets["owasp.org"], LensLimits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plain.Origins != nil {
+		t.Errorf("origins were read without being asked for: %v", plain.Origins)
+	}
+	r, err := FindInventory(WithOrigins(context.Background()), g, catalog, g.Assets["owasp.org"], LensLimits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for written, want := range map[string]string{"203.0.113.0/24": "64500", "203.0.113.11": "64500",
+		"151.101.1.1": "54113"} {
+		if got := r.Origins[written]; got != want {
+			t.Errorf("%s is announced by %q, want %s (origins %v)", written, got, want, r.Origins)
+		}
+	}
+	if r.Reads <= plain.Reads || len(r.Held.Items) != len(plain.Held.Items) {
+		t.Errorf("%d reads with origins and %d without; %d items and %d", r.Reads, plain.Reads, len(r.Held.Items),
+			len(plain.Held.Items))
+	}
+}

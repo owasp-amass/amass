@@ -441,6 +441,56 @@
         "title": "Export the Amass inventory"
       },
       {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Give what an organization or a domain holds, and what Amass found about it, as a STIX 2.1 bundle, the same bundle amass export stix writes for a threat intelligence platform: names, addresses, networks, autonomous systems, web addresses, certificates and software as observables; services and storage buckets as infrastructure; how they relate (a name resolves to an address, an address belongs to the autonomous system that announces it, a service consists of its host); the organizations the assets are attributed to as identities; and the findings as notes, with vulnerabilities and MITRE ATT&CK techniques, all gathered in one report. Use it when the user wants the attack surface in STIX: to import into a platform, to hand to another team, or to see how Amass would write it. It only reads the Asset Database and returns the bundle to you: nothing is sent to a TAXII server or anywhere else (the operator does that with amass export stix -to taxii). Only organizations are identities: no person is written. Every object carries the sharing mark tlp names, TLP:AMBER unless another is asked for; say which mark the bundle carries when you hand it on. include narrows the bundle to the assets or the findings; limit is the most objects given, and a bundle cut short by it is not whole, so say so.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "include": {
+              "description": "What the bundle holds: the assets, the findings, or both (default: all)",
+              "enum": [
+                "all",
+                "assets",
+                "findings"
+              ],
+              "type": "string"
+            },
+            "limit": {
+              "description": "The most objects to give (default 100)",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "subject": {
+              "description": "An organization's name, a domain such as example.com, or an asset's ID",
+              "type": "string"
+            },
+            "tlp": {
+              "description": "The sharing mark every object carries (default: amber); clear is written as white, and none leaves the bundle unmarked",
+              "enum": [
+                "white",
+                "clear",
+                "green",
+                "amber",
+                "red",
+                "none"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "subject"
+          ],
+          "type": "object"
+        },
+        "name": "export_stix",
+        "title": "Export a STIX bundle from Amass"
+      },
+      {
         "description": "Retrieve one asset by its database ID",
         "inputSchema": {
           "additionalProperties": false,
@@ -2041,6 +2091,56 @@
         },
         "name": "export_inventory",
         "title": "Export the Amass inventory"
+      },
+      {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Give what an organization or a domain holds, and what Amass found about it, as a STIX 2.1 bundle, the same bundle amass export stix writes for a threat intelligence platform: names, addresses, networks, autonomous systems, web addresses, certificates and software as observables; services and storage buckets as infrastructure; how they relate (a name resolves to an address, an address belongs to the autonomous system that announces it, a service consists of its host); the organizations the assets are attributed to as identities; and the findings as notes, with vulnerabilities and MITRE ATT&CK techniques, all gathered in one report. Use it when the user wants the attack surface in STIX: to import into a platform, to hand to another team, or to see how Amass would write it. It only reads the Asset Database and returns the bundle to you: nothing is sent to a TAXII server or anywhere else (the operator does that with amass export stix -to taxii). Only organizations are identities: no person is written. Every object carries the sharing mark tlp names, TLP:AMBER unless another is asked for; say which mark the bundle carries when you hand it on. include narrows the bundle to the assets or the findings; limit is the most objects given, and a bundle cut short by it is not whole, so say so.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "include": {
+              "description": "What the bundle holds: the assets, the findings, or both (default: all)",
+              "enum": [
+                "all",
+                "assets",
+                "findings"
+              ],
+              "type": "string"
+            },
+            "limit": {
+              "description": "The most objects to give (default 100)",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "subject": {
+              "description": "An organization's name, a domain such as example.com, or an asset's ID",
+              "type": "string"
+            },
+            "tlp": {
+              "description": "The sharing mark every object carries (default: amber); clear is written as white, and none leaves the bundle unmarked",
+              "enum": [
+                "white",
+                "clear",
+                "green",
+                "amber",
+                "red",
+                "none"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "subject"
+          ],
+          "type": "object"
+        },
+        "name": "export_stix",
+        "title": "Export a STIX bundle from Amass"
       },
       {
         "description": "Retrieve one asset by its database ID",

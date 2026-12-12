@@ -67,6 +67,20 @@ func (r Report) ExportFindings(c Catalog, at time.Time) []export.Finding {
 	return out
 }
 
+// TechniqueNames gives the name of each ATT&CK technique the rules cite,
+// by its ID.
+func (c Catalog) TechniqueNames() map[string]string {
+	out := map[string]string{}
+	for _, rule := range c.Rules {
+		for _, t := range rule.Techniques {
+			if t.Name != "" {
+				out[t.ID] = t.Name
+			}
+		}
+	}
+	return out
+}
+
 // reader is the first rule that reads the finding, with how it reads it.
 func (c Catalog) reader(f Finding) (Rule, Read, bool) {
 	for _, rule := range c.Rules {

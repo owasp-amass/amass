@@ -22,6 +22,8 @@ import (
 
 	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/internal/export"
+	"github.com/owasp-amass/amass/v5/internal/export/stix"
+	"github.com/owasp-amass/amass/v5/internal/export/taxii"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
 	"github.com/owasp-amass/amass/v5/internal/inventory"
@@ -75,6 +77,7 @@ var exportOps = map[string]string{
 	"changes":   "export-changes",
 	"inventory": "export-inventory",
 	"reconcile": "export-reconcile",
+	"stix":      "export-stix",
 }
 
 // The registered subject lenses are amass lens commands too.
@@ -233,6 +236,7 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 	var readStats, fixedHubs bool
 	var vulnData, output, sendTo, inventoryPath, columns, retired, readFrom string
 	var apply bool
+	var tlp, include string
 	var pathNumber int
 	var timeout time.Duration
 	fs.StringVar(&dir, "dir", "", "Amass data directory")
@@ -240,7 +244,8 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 	fs.StringVar(&journalPath, "journal", "",
 		"Review journal path (default: the attribution journal, review.jsonl in the output directory)")
 	fs.StringVar(&outputFormat, "format", "text", "Output format: text or json (signals: text, json or markdown; "+
-		"export: jsonl or csv, jsonl when none is named; inventory also netbox or servicenow, the files that system imports, with -o <directory>)")
+		"export: jsonl or csv, jsonl when none is named; inventory also netbox or servicenow, the files that system imports, with -o <directory>; "+
+		"a stix bundle is always JSON)")
 	// each group takes the flags its commands read, and no others
 	if group == "lens" || group == "db" || group == "export" {
 		fs.StringVar(&domainName, "domain", "",
@@ -281,11 +286,15 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 		fs.StringVar(&sendTo, "to", "", "System the records are sent to: "+strings.Join(export.Destinations(), ", ")+
 			" (where it is comes from options.export in the configuration, its token or key from amass secrets); "+
 			"inventory also takes "+strings.Join(systemNames(), " or ")+", which shows what that system lacks and "+
-			"creates it only with -apply")
+			"creates it only with -apply; stix takes "+taxii.Name+", a TAXII server's collection")
 		fs.StringVar(&readFrom, "from", "", "reconcile: read the inventory from a system in place of a file: "+
 			strings.Join(systemNames(), ", "))
 		fs.BoolVar(&apply, "apply", false, "inventory -to a system: create there what it lacks (without it, only "+
 			"what would be done is shown)")
+		fs.StringVar(&tlp, "tlp", "", "stix: the sharing mark every object carries: "+
+			strings.Join(stix.TLPNames(), ", ")+" (default "+stix.DefaultTLP+")")
+		fs.StringVar(&include, "include", "", "stix: what the bundle holds: "+strings.Join(stix.Includes(), ", ")+
+			" (default "+stix.IncludeAll+")")
 	}
 	if group == "review" {
 		fs.StringVar(&reviewer, "reviewer", "", "Name recorded with an approve, reject or retract decision")
@@ -459,11 +468,12 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 		return listRelatedInfrastructure(ctx, g, domainName, orgName, format, out)
 	case "accounts":
 		return listAccounts(ctx, g, domainName, orgName, j, format, out, errout)
-	case "export-findings", "export-changes", "export-inventory", "export-reconcile":
+	case "export-findings", "export-changes", "export-inventory", "export-reconcile", "export-stix":
 		// a system that is not set up is refused before the database is read
 		d := delivery{format: format, path: output, to: sendTo, out: out, errout: errout}
 		req := exportRequest{operation: operation, domain: domainName, org: orgName, since: since, limits: limits,
-			inventory: inventoryPath, columns: columns, retired: retired, from: strings.ToLower(readFrom), apply: apply}
+			inventory: inventoryPath, columns: columns, retired: retired, from: strings.ToLower(readFrom), apply: apply,
+			tlp: tlp, include: include}
 		// a system of record takes no records: the inventory is read from
 		// it, put into it, or written as the files its import reads
 		target, files := strings.ToLower(sendTo), strings.ToLower(format)
@@ -483,7 +493,18 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 			}
 			req.system = made
 		}
-		if sendTo != "" && !knownSystem(target) {
+		switch {
+		case operation == "export-stix" || target == taxii.Name:
+			// a bundle goes to a TAXII server and nothing else does: any
+			// other pairing is refused when the request is checked
+			if operation == "export-stix" && target == taxii.Name {
+				push, err := stixPusher(cfg, repo, os.LookupEnv, os.Environ())
+				if err != nil {
+					return err
+				}
+				req.push = push
+			}
+		case sendTo != "" && !knownSystem(target):
 			sender, err := exportSender(cfg, repo, sendTo, os.LookupEnv, os.Environ())
 			if err != nil {
 				return err

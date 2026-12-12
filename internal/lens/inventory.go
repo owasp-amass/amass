@@ -23,7 +23,11 @@ type InventoryReport struct {
 	// Held is the subject's assets, its domains and networks and the
 	// organizations they are attributed to, as inventory.Reconcile
 	// compares them with an inventory.
-	Held      inventory.Held
+	Held inventory.Held
+	// Origins says which autonomous system announces an address or a
+	// network: its number, by the address or the range as written and as
+	// matched. It is filled only when the context asks (WithOrigins).
+	Origins   map[string]string
 	Reads     int
 	Truncated bool
 	Reason    string
@@ -138,6 +142,12 @@ func FindInventory(ctx context.Context, g graph.Graph, schema graph.SchemaCatalo
 					}
 				}
 			}
+		}
+	}
+
+	if ctx.Value(originsKey{}) != nil {
+		if out.Origins, err = w.origins(out.Held.Items); err != nil {
+			return out, err
 		}
 	}
 

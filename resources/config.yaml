@@ -115,6 +115,13 @@ options:
   #     tenant: "00000000-0000-0000-0000-000000000000"
   #     client_id: "00000000-0000-0000-0000-000000000000"
   #     changes_stream: "Custom-AmassChanges_CL"   # needed to send changes
+  #   # A TAXII 2.1 server that 'amass export stix -to taxii' adds the
+  #   # objects of a STIX bundle to: url is the server's API root, and
+  #   # collection the ID of the collection they are added to.
+  #   # Secret: TAXII apikey (a token), or TAXII username and password.
+  #   taxii:
+  #     url: "https://taxii.example.com/taxii2/root/"
+  #     collection: "00000000-0000-0000-0000-000000000000"
   #   # Systems of record that 'amass export reconcile -from' compares with
   #   # what Amass holds, and that 'amass export inventory -to' shows what
   #   # they lack, creating it there only with -apply.
