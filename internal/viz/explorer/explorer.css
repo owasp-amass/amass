@@ -176,3 +176,9 @@ table.vulns td:nth-child(2) { white-space: nowrap; }
 table.vulns tr.kev td:first-child a { color: #dc2626; font-weight: 700; }
 .kevbadge { background: #dc2626; margin-left: 4px; }
 .storedbadge { background: #6366f1; margin-left: 4px; }
+
+/* the name classifier in the Review section */
+.advice { display: inline-block; margin-left: 6px; font-size: 11px; color: var(--muted); border: 1px solid var(--border);
+  border-radius: 999px; padding: 0 6px; }
+#namesBox { border-top: 1px solid var(--border); margin-top: .5rem; padding-top: .4rem; }
+#namesBox .actions { flex-wrap: wrap; }

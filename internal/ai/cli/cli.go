@@ -33,7 +33,7 @@ const Description = "Ask questions with a language model, MCP tools, and model-a
 // review (package internal/lens/cli); amass ai still runs them by their old
 // names, with a note.
 var operations = []string{"ask", "plan", "eval", "mcp", "infer", "scan", "search", "collect-plan", "collect",
-	"train", "status", "review", "config", "read-documents"}
+	"train", "status", "review", "decide-names", "config", "read-documents"}
 
 // commandHelp says in a line what each amass ai subcommand does, for the
 // shell's completion.
@@ -52,6 +52,7 @@ var commandHelp = map[string]string{
 	"review":         "Ask the model for advice on the pending proposals",
 	"config":         "Have the model suggest a configuration, shown as a diff before it is written",
 	"read-documents": "Have the document model read a domain's or organization's documents",
+	"decide-names":   "Have the trained name classifier decide the pending person-or-organization name proposals",
 }
 
 // Commands lists the amass ai subcommands, each with what it does, for
@@ -179,6 +180,11 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string) error
 
 	defer func() { _ = repo.Close() }()
 	e.journal = review.OpenJournal(o.journalPath, repo)
+	if operation == "decide-names" {
+		ctx, cancel := context.WithTimeout(context.Background(), o.investigationTimeout)
+		defer cancel()
+		return decideNames(ctx, oamrepo.New(repo, cfg), e.journal, o.effective.ClassifierApplies, e.out)
+	}
 	aliases, err := loadAliases(o.aliasesPath)
 	if err != nil {
 		return err

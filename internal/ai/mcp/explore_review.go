@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/owasp-amass/amass/v5/internal/ai"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	lenscli "github.com/owasp-amass/amass/v5/internal/lens/cli"
 	"github.com/owasp-amass/amass/v5/internal/review"
@@ -36,10 +37,35 @@ const (
 	decideTimeout   = 5 * time.Minute
 )
 
-// reviewAccess says whether a link may decide proposals, and why not.
+// reviewAccess says whether a link may decide proposals, and why not, with
+// how far the name-kind classifier is.
 type reviewAccess struct {
 	CanDecide bool   `json:"can_decide"`
 	Reason    string `json:"reason,omitempty"`
+	// Names is the name-kind classifier's status, and whether it may decide
+	// the pending name proposals it is sure of (Applies).
+	Names *namesStatus `json:"names,omitempty"`
+}
+
+type namesStatus struct {
+	ai.NameKindStatus
+	Applies bool `json:"applies"`
+}
+
+// reviewStatus is reviewAccess with the classifier's status.
+func (v *VizLinks) reviewStatus(l vizLink) reviewAccess {
+	out := v.reviewAccess(l)
+	j := v.Journal
+	if v.Operator != nil && v.Operator.Journal != nil {
+		j = v.Operator.Journal
+	}
+	if j == nil {
+		return out
+	}
+	if st, err := ai.NameKindTrainingStatus(j); err == nil {
+		out.Names = &namesStatus{NameKindStatus: st, Applies: v.Operator != nil && v.Operator.ClassifierApplies}
+	}
+	return out
 }
 
 func (v *VizLinks) reviewAccess(l vizLink) reviewAccess {
@@ -141,20 +167,7 @@ type decisionResult struct {
 // Each is decided as review_proposal decides it, and one that fails does not
 // stop the others.
 func (v *VizLinks) serveDecide(w http.ResponseWriter, r *http.Request, l vizLink) {
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'")
-	if r.Method != http.MethodPost {
-		writeExploreError(w, http.StatusMethodNotAllowed, errors.New("a decision is posted"))
-		return
-	}
-	// a form another page posts cannot carry JSON without the browser
-	// asking this server first, which it never allows
-	if ct, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || ct != "application/json" {
-		writeExploreError(w, http.StatusUnsupportedMediaType, errors.New("a decision is posted as JSON"))
-		return
-	}
-	if access := v.reviewAccess(l); !access.CanDecide {
-		writeExploreError(w, http.StatusForbidden, errors.New(access.Reason))
+	if !v.operatorPost(w, r, l) {
 		return
 	}
 
@@ -181,12 +194,7 @@ func (v *VizLinks) serveDecide(w http.ResponseWriter, r *http.Request, l vizLink
 	defer cancel()
 	// what each pending proposal is about, to tell the explorer what the
 	// decisions changed (a decision can decide others: a name's proposals)
-	before := map[string][]string{}
-	if recs, err := lenscli.PendingRecords(op.Journal, nil); err == nil {
-		for _, rec := range recs {
-			before[rec.ID] = rec.Entities
-		}
-	}
+	before := pendingEntities(op.Journal)
 	results := make([]decisionResult, 0, len(req.Decisions))
 	for _, d := range req.Decisions {
 		res := decisionResult{ID: d.ID, Decision: d.Decision}
@@ -208,6 +216,106 @@ func (v *VizLinks) serveDecide(w http.ResponseWriter, r *http.Request, l vizLink
 	}
 	_ = json.NewEncoder(w).Encode(decideAnswer{Results: results, Decided: decided(op.Journal, before),
 		Changed: []string{}, Gone: []string{}}.affected(ctx, v.Runner.Graph, before))
+}
+
+// operatorPost answers what is not a decision the link may post: anything
+// but a JSON POST, or a link that may not decide. It reports whether the
+// request may go on.
+func (v *VizLinks) operatorPost(w http.ResponseWriter, r *http.Request, l vizLink) bool {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'")
+	if r.Method != http.MethodPost {
+		writeExploreError(w, http.StatusMethodNotAllowed, errors.New("a decision is posted"))
+		return false
+	}
+	// a form another page posts cannot carry JSON without the browser
+	// asking this server first, which it never allows
+	if ct, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || ct != "application/json" {
+		writeExploreError(w, http.StatusUnsupportedMediaType, errors.New("a decision is posted as JSON"))
+		return false
+	}
+	if access := v.reviewAccess(l); !access.CanDecide {
+		writeExploreError(w, http.StatusForbidden, errors.New(access.Reason))
+		return false
+	}
+	return true
+}
+
+// serveTrain trains the name-kind classifier on the decisions on hand, as
+// amass ai train -kind name_kind does, and keeps it where the engine and the
+// review read it from.
+func (v *VizLinks) serveTrain(w http.ResponseWriter, r *http.Request, l vizLink) {
+	if !v.operatorPost(w, r, l) {
+		return
+	}
+	m, metrics, err := ai.TrainNameKind(v.Operator.Journal, v.now())
+	if err != nil {
+		writeExploreError(w, http.StatusBadRequest, fmt.Errorf("the name classifier was not trained: %w", err))
+		return
+	}
+	_ = json.NewEncoder(w).Encode(map[string]any{"model": m.ModelID,
+		"text": fmt.Sprintf("Trained %s from %d of your decisions (%d held out to check it): precision %.2f, "+
+			"recall %.2f. It decides %s.", m.ModelID, metrics.TrainingExamples+metrics.HoldoutExamples,
+			metrics.HoldoutExamples, metrics.HoldoutPotentialPrecision, metrics.HoldoutPotentialRecall,
+			ai.NameKindKind.Thresholds(m))})
+}
+
+// serveClassifyNames has the trained name-kind classifier decide the
+// pending name proposals it is sure of, when the configuration lets it
+// (classifier_applies) and the user confirmed it in the explorer. Each is
+// recorded as the classifier's decision, never a training label, and can
+// be retracted.
+func (v *VizLinks) serveClassifyNames(w http.ResponseWriter, r *http.Request, l vizLink) {
+	if !v.operatorPost(w, r, l) {
+		return
+	}
+	op := v.Operator
+	if !op.ClassifierApplies {
+		writeExploreError(w, http.StatusForbidden, errors.New("the classifier only advises: set "+
+			"options.ai.classifier_applies (or AMASS_AI_CLASSIFIER_APPLIES) to let it decide"))
+		return
+	}
+	answers, err := ai.NameKindPendingAnswers(op.Journal)
+	if err != nil {
+		writeExploreError(w, http.StatusBadRequest, err)
+		return
+	}
+	ids := make([]string, 0, len(answers))
+	for id := range answers {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), decideTimeout)
+	defer cancel()
+	before := pendingEntities(op.Journal)
+	results := make([]decisionResult, 0, len(ids))
+	for _, id := range ids {
+		a := answers[id]
+		res := decisionResult{ID: id, Decision: lenscli.DecisionApprove}
+		text, err := lenscli.DecideNamed(ctx, op.Graph, op.Journal, lenscli.DecisionApprove, id, a.Kind, "",
+			review.ClassifierReviewer(a.Model), true)
+		if err != nil {
+			res.Error = a.Name + ": " + err.Error()
+		} else {
+			res.OK = true
+			res.Text = fmt.Sprintf("%s: %s (%d). %s", a.Name, a.Kind, a.Confidence, strings.TrimSpace(text))
+		}
+		results = append(results, res)
+	}
+	_ = json.NewEncoder(w).Encode(decideAnswer{Results: results, Decided: decided(op.Journal, before),
+		Changed: []string{}, Gone: []string{}}.affected(ctx, v.Runner.Graph, before))
+}
+
+// pendingEntities is what each pending proposal is about, by ID.
+func pendingEntities(j *review.Journal) map[string][]string {
+	out := map[string][]string{}
+	if recs, err := lenscli.PendingRecords(j, nil); err == nil {
+		for _, rec := range recs {
+			out[rec.ID] = rec.Entities
+		}
+	}
+	return out
 }
 
 // decideAnswer is what the decisions did: each one's result, every proposal

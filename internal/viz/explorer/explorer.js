@@ -1308,6 +1308,9 @@
       const b = el('button', null, 'link');
       b.type = 'button';
       b.append(el('span', p.kind, 'badge kindbadge'), document.createTextNode(' ' + p.heading));
+      if (p.advice) {
+        b.append(el('span', 'classifier: ' + p.advice.kind + ' ' + p.advice.confidence, 'advice'));
+      }
       b.title = p.id + ' · click to show it and read it in full';
       b.addEventListener('click', () => showProposal(p.id));
       li.append(b);
@@ -1317,6 +1320,106 @@
     $('reviewReason').textContent = can ? '' : (state.review && state.review.reason) ||
       'Decide through your assistant, which gives you an approval link to confirm, or with amass review.';
     renderReviewActions();
+    renderNamesBox();
+  }
+
+  // renderNamesBox shows how far the name classifier is (whether a name in
+  // a person's field is a person's or an organization's) and what it can do
+  // with the name proposals waiting: train it, tick its answers to approve
+  // them yourself, or, where the configuration lets it, have it decide.
+  function renderNamesBox() {
+    const names = state.review && state.review.names;
+    const can = !!(state.review && state.review.can_decide);
+    const v = state.proposalsView;
+    const box = $('namesBox');
+    const waiting = v ? v.proposals.filter((p) => NAME_KIND.test(p.id)).length : 0;
+    box.hidden = !names || (!waiting && !names.model);
+    if (box.hidden) return;
+    const sure = v ? v.proposals.filter((p) => p.advice).length : 0;
+    let text = 'Name classifier: ';
+    if (names.model) {
+      text += names.model + ', from ' + names.people.toLocaleString() + ' decisions. ' + (waiting ?
+        'It is sure of ' + sure.toLocaleString() + ' of the ' + waiting.toLocaleString() + ' name proposals waiting' +
+        (names.applies ? '.' : ', as advice only (options.ai.classifier_applies lets it decide).') :
+        'No name proposals are waiting.');
+    } else {
+      text += 'not trained: ' + Math.min(names.people, names.needed) + ' of the ' + names.needed +
+        ' decisions on name proposals it needs. Decide some as a person or an organization' +
+        (names.people >= names.needed ? ', then train it.' : '.');
+    }
+    $('namesStatus').textContent = text;
+    $('trainNames').hidden = !can || names.people < names.needed;
+    $('trainNames').textContent = names.model ? 'Train it again' : 'Train it';
+    $('tickAdvice').hidden = !can || !sure;
+    $('tickAdvice').textContent = 'Tick its ' + sure.toLocaleString() + ' answers';
+    $('classifyNames').hidden = !can || !sure || !names.applies;
+    $('classifyNames').textContent = 'Let it decide ' + sure.toLocaleString() + '…';
+  }
+
+  async function refreshReview() {
+    try {
+      state.review = await api('review', {}, true);
+    } catch (err) {
+      return;
+    }
+    renderProposalList();
+  }
+
+  async function trainNames() {
+    const box = $('details');
+    box.replaceChildren(el('h2', 'Training the name classifier…'));
+    busy('Training…', true);
+    let out;
+    try {
+      out = await apiPost('train', {});
+    } catch (err) {
+      box.replaceChildren(el('h2', 'Not trained'), el('p', String(err.message || err), 'error'));
+      return;
+    } finally {
+      busy('Training…', false);
+    }
+    box.replaceChildren(el('h2', 'Name classifier trained'), el('p', out.text),
+      el('p', 'Its answers are shown on the name proposals waiting, and the engine uses it from the next run.',
+        'hint'));
+    if (state.overlays.has('proposals')) await overlayProposals();
+    await refreshReview();
+  }
+
+  // classifyNames asks first, listing what the classifier would decide,
+  // then has it decide them.
+  function classifyNames() {
+    const v = state.proposalsView;
+    const sure = v ? v.proposals.filter((p) => p.advice) : [];
+    const box = $('details');
+    box.replaceChildren(el('h2', 'Let the name classifier decide ' + sure.length.toLocaleString() + ' names?'),
+      el('p', 'Each is approved as the classifier answers, recorded as its decision (never as one of yours to ' +
+        'learn from), and can be retracted with amass review. Nothing is decided until you press Confirm.', 'hint'));
+    const ul = el('ul', null, 'results');
+    sure.forEach((p) => ul.append(el('li', p.advice.name + ': ' + p.advice.kind + ' (' + p.advice.confidence + ')')));
+    box.append(ul);
+    const confirm = el('button', 'Confirm', 'primary');
+    confirm.type = 'button';
+    const cancel = el('button', 'Cancel');
+    cancel.type = 'button';
+    cancel.addEventListener('click', () => box.replaceChildren(el('p', 'Nothing was decided.', 'hint')));
+    confirm.addEventListener('click', async () => {
+      confirm.disabled = true;
+      cancel.disabled = true;
+      busy('Deciding…', true);
+      let ans;
+      try {
+        ans = await apiPost('classify_names', {});
+      } catch (err) {
+        showError(err);
+        return;
+      } finally {
+        busy('Deciding…', false);
+      }
+      await showDecided(ans, 'The classifier decided');
+    });
+    const actions = el('div', null, 'actions');
+    actions.append(confirm, cancel);
+    box.append(actions);
   }
 
   function shownProposals() {
@@ -1378,6 +1481,12 @@
       nameRow.hidden = true;
       as.addEventListener('change', () => { nameRow.hidden = as.value !== 'person'; });
       wrap.append(nameRow);
+      if (p.advice) {
+        as.value = p.advice.kind;
+        nameRow.hidden = as.value !== 'person';
+        wrap.insertBefore(el('p', 'The name classifier answers ' + p.advice.kind + ' (' + p.advice.confidence +
+          '), learned from your decisions.', 'hint'), row);
+      }
     }
     if (NAME_KIND.test(p.id) || MERGE.test(p.id)) {
       const row = el('label', null, 'row');
@@ -1492,8 +1601,15 @@
     } finally {
       busy('Deciding…', false);
     }
+    await showDecided(ans, 'Decided');
+  }
+
+  // showDecided shows what became of each decision and draws what they
+  // changed.
+  async function showDecided(ans, title) {
+    const box = $('details');
     const ok = ans.results.filter((r) => r.ok).length;
-    box.replaceChildren(el('h2', ok === ans.results.length ? 'Decided' : ok + ' of ' + ans.results.length + ' decided'));
+    box.replaceChildren(el('h2', ok === ans.results.length ? title : title + ': ' + ok + ' of ' + ans.results.length));
     const ul = el('ul', null, 'results');
     ans.results.forEach((r) => {
       const li = el('li', null, r.ok ? 'ok' : 'failed');
@@ -1509,6 +1625,7 @@
     }
     (ans.decided || []).forEach((id) => state.ticked.delete(id));
     await drawDecided(ans);
+    refreshReview();
     if (ans.changed.length || ans.gone.length) {
       box.append(el('p', 'The drawing shows what changed: ' + ans.changed.length.toLocaleString() +
         (ans.changed.length === 1 ? ' asset' : ' assets') + ' drawn again' + (ans.gone.length ? ', ' +
@@ -3542,8 +3659,20 @@
       showError(new Error('At most 100 proposals are decided at once; untick some.'));
       return;
     }
-    confirmDecisions(ids.map((id) => ({ id, decision }))).catch(showError);
+    confirmDecisions(ids.map((id) => {
+      const d = { id, decision };
+      const p = proposalByID(id);
+      // a name ticked from the classifier's answers is approved as it answers
+      if (decision === 'approve' && NAME_KIND.test(id) && p && p.advice) d.as = p.advice.kind;
+      return d;
+    })).catch(showError);
   };
+  $('trainNames').addEventListener('click', () => trainNames().catch(showError));
+  $('tickAdvice').addEventListener('click', () => {
+    shownProposals().forEach((p) => { if (p.advice) state.ticked.add(p.id); });
+    renderProposalList();
+  });
+  $('classifyNames').addEventListener('click', classifyNames);
   $('batchApprove').addEventListener('click', () => batch('approve'));
   $('batchReject').addEventListener('click', () => batch('reject'));
   $('ovProposals').addEventListener('change', () => {

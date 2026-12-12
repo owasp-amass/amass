@@ -167,7 +167,14 @@ too) and the assets they were about, still stored or not; the explorer
 takes away those no longer stored, draws the relations the decisions wrote
 and lights what changed. A link drawn through a read-only connection says
 why it cannot decide (`/api/review`). Retracting stays with amass review
-and review_proposal. Its Time section rings in cyan what was first stored
+and review_proposal. The name-kind classifier (ai.NameKindKind) is part of
+the Review section: `/api/review` gives its status (model, people's
+decisions on hand, how many it needs, whether classifier_applies lets it
+decide), each pending name proposal carries its answer as advice
+(ai.NameKindPendingAnswers), POST `/api/train` trains it as `amass ai train
+-kind name_kind` does, and POST `/api/classify_names` has it decide the
+pending names it is sure of when classifier_applies is on, recorded as
+review.ClassifierReviewer (never a label), as `amass ai decide-names` does. Its Time section rings in cyan what was first stored
 since a day, a week, 30 days or a date, and fades what was not seen since
 then (assets carry when they were first stored and last seen). The owners
 can dim what the focus's organization does not own, and the Grouped by

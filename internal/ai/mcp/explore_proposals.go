@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/owasp-amass/amass/v5/internal/ai"
 	"github.com/owasp-amass/amass/v5/internal/explore"
 	lenscli "github.com/owasp-amass/amass/v5/internal/lens/cli"
 	"github.com/owasp-amass/amass/v5/internal/review"
@@ -33,6 +34,9 @@ type exploreProposal struct {
 	Heading  string         `json:"heading"`
 	Assets   []explore.Node `json:"assets"`
 	AtRunEnd bool           `json:"at_run_end,omitempty"`
+	// Advice is the trained name-kind classifier's answer for a name
+	// proposal it is sure of.
+	Advice *ai.NameKindPendingAnswer `json:"advice,omitempty"`
 }
 
 // proposalsOverlay lists the proposals awaiting a decision whose assets are
@@ -46,6 +50,9 @@ func (v *VizLinks) proposalsOverlay(ctx context.Context) (proposalsView, error) 
 		return proposalsView{}, err
 	}
 
+	// a classifier that cannot be read gives no advice; the proposals are
+	// still listed
+	advice, _ := ai.NameKindPendingAnswers(v.Journal)
 	out := proposalsView{Proposals: []exploreProposal{}, Kinds: map[string]int{}, Total: len(recs)}
 	for _, r := range recs {
 		out.Kinds[r.Kind]++
@@ -54,6 +61,9 @@ func (v *VizLinks) proposalsOverlay(ctx context.Context) (proposalsView, error) 
 			continue
 		}
 		p := exploreProposal{ID: r.ID, Kind: r.Kind, Heading: r.Heading, Assets: []explore.Node{}, AtRunEnd: r.AtRunEnd}
+		if a, ok := advice[r.ID]; ok {
+			p.Advice = &a
+		}
 		for _, id := range r.Entities {
 			if v.Runner.Graph == nil {
 				break

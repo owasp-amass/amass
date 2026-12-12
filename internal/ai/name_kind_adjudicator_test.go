@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	"github.com/owasp-amass/amass/v5/internal/lens"
@@ -331,5 +332,55 @@ func TestOrgNamedAdvice(t *testing.T) {
 	}
 	if a := candidates[2].Advice; a != nil {
 		t.Errorf("advice with no evidence = %+v", a)
+	}
+}
+
+// Once trained, the classifier answers the name proposals already waiting:
+// those it is sure of, by ID, and none before it is trained.
+func TestNameKindPendingAnswers(t *testing.T) {
+	j := &review.Journal{Path: filepath.Join(t.TempDir(), "review.jsonl")}
+	org := review.NameKindProposal{ID: review.NameKindProposalID("rec-2", "person", "Widgets LLC"),
+		RecordID: "rec-2", RecordType: "ContactRecord", Label: "person", Name: "Widgets LLC", Reasons: orgReasons}
+	person := review.NameKindProposal{ID: review.NameKindProposalID("rec-2", "person", "Ann Q Smith"),
+		RecordID: "rec-2", RecordType: "ContactRecord", Label: "person", Name: "Ann Q Smith",
+		Reasons: personReasons}
+	unsure := review.NameKindProposal{ID: review.NameKindProposalID("rec-2", "person", "Zz"), RecordID: "rec-2",
+		RecordType: "ContactRecord", Label: "person", Name: "Zz"}
+	if _, err := j.SubmitNameKinds([]review.NameKindProposal{org, person, unsure}); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, err := NameKindPendingAnswers(j); err != nil || len(got) != 0 {
+		t.Fatalf("answers before training: %+v, %v", got, err)
+	}
+	st, err := NameKindTrainingStatus(j)
+	if err != nil || st.Model != "" || st.People != 0 || st.Needed != NameKindKind.MinExamples {
+		t.Fatalf("status before training: %+v, %v", st, err)
+	}
+
+	namesDecided(t, j, 60)
+	m, _, err := TrainNameKind(j, time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.ModelID != "name_kind-20261211-000000" {
+		t.Errorf("model = %s", m.ModelID)
+	}
+	if st, err = NameKindTrainingStatus(j); err != nil || st.Model != m.ModelID || st.People != 60 {
+		t.Errorf("status after training: %+v, %v", st, err)
+	}
+	got, err := NameKindPendingAnswers(j)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a := got[org.ID]; a.Kind != et.NameKindOrganization || a.Model != m.ModelID || a.Confidence < 90 ||
+		a.Name != "Widgets LLC" {
+		t.Errorf("organization = %+v", a)
+	}
+	if a := got[person.ID]; a.Kind != et.NameKindPerson {
+		t.Errorf("person = %+v", a)
+	}
+	if _, ok := got[unsure.ID]; ok {
+		t.Errorf("an answer for a name with no evidence: %+v", got[unsure.ID])
 	}
 }

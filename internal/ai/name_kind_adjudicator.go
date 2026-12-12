@@ -11,6 +11,7 @@ import (
 	"hash/fnv"
 	"math"
 	"strings"
+	"time"
 	"unicode"
 
 	et "github.com/owasp-amass/amass/v5/engine/types"
@@ -322,6 +323,89 @@ func NameKindClassified(m *classify.LinearModel, features map[string]float64) (k
 		return et.NameKindOrganization, confidence, true
 	}
 	return et.NameKindPerson, confidence, true
+}
+
+// NameKindPendingAnswer is the trained name-kind classifier's answer for a
+// name proposal awaiting a decision.
+type NameKindPendingAnswer struct {
+	ProposalID string `json:"proposal_id"`
+	Name       string `json:"name"`
+	Kind       string `json:"kind"`
+	Confidence int    `json:"confidence"`
+	Model      string `json:"model"`
+}
+
+// NameKindPendingAnswers asks the journal's newest name-kind classifier
+// (NameKindKind.LoadFor) about every name proposal awaiting a decision, with
+// the evidence the engine gave it, and gives the answers it is sure of, by
+// proposal ID. It gives none when no classifier is trained.
+func NameKindPendingAnswers(j *review.Journal) (map[string]NameKindPendingAnswer, error) {
+	out := map[string]NameKindPendingAnswer{}
+	if j == nil {
+		return out, nil
+	}
+	m, err := NameKindKind.LoadFor(j)
+	if err != nil || m == nil {
+		return out, err
+	}
+	entries, err := j.NameKindEntries()
+	if err != nil {
+		return out, err
+	}
+	for _, e := range entries {
+		if e.Status != review.ProposalPending {
+			continue
+		}
+		p := e.Proposal
+		kind, confidence, ok := NameKindClassified(m, NameKindFeatures(p.Name, p.Label, p.RecordType, p.Reasons))
+		if ok {
+			out[p.ID] = NameKindPendingAnswer{ProposalID: p.ID, Name: p.Name, Kind: kind, Confidence: confidence,
+				Model: m.ModelID}
+		}
+	}
+	return out, nil
+}
+
+// NameKindStatus is how far the name-kind classifier is: the model trained,
+// if any, people's decisions on hand and how many training needs.
+type NameKindStatus struct {
+	Model  string `json:"model,omitempty"`
+	People int    `json:"people"`
+	Needed int    `json:"needed"`
+}
+
+// NameKindTrainingStatus reads the name-kind classifier's status from the
+// journal.
+func NameKindTrainingStatus(j *review.Journal) (NameKindStatus, error) {
+	out := NameKindStatus{Needed: NameKindKind.MinExamples}
+	if j == nil {
+		return out, nil
+	}
+	positive, negative, model, err := NameKindKind.LabelCounts(j)
+	if err != nil {
+		return out, err
+	}
+	out.People = positive + negative + model
+	m, err := NameKindKind.LoadFor(j)
+	if err != nil {
+		return out, err
+	}
+	if m != nil {
+		out.Model = m.ModelID
+	}
+	return out, nil
+}
+
+// TrainNameKind trains the name-kind classifier on the journal's decisions
+// and keeps it where the engine loads it from, as amass ai train -kind
+// name_kind does.
+func TrainNameKind(j *review.Journal, now time.Time) (*classify.LinearModel, classify.TrainingMetrics, error) {
+	k := NameKindKind
+	m, metrics, err := k.TrainFromJournal(j, k.Name+"-"+now.UTC().Format("20060102-150405"))
+	if err != nil {
+		return nil, metrics, err
+	}
+	return m, metrics, k.Keep(j, m)
 }
 
 // OrgNamedFeatures describes a person stored under an organization's name

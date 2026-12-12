@@ -129,6 +129,13 @@ func NewOperator(cfg *config.Config, g oamrepo.Adapter, opts OperatorOptions) (*
 	if cfg.AI != nil {
 		op.Documents, op.ShareDocuments = cfg.AI.Documents, cfg.AI.DocumentsShared()
 	}
+	var base config.AISettings
+	if cfg.AI != nil {
+		base = *cfg.AI
+	}
+	if settings, err := config.ResolveAISettings(base, os.LookupEnv); err == nil {
+		op.ClassifierApplies = settings.ClassifierApplies
+	}
 	stopWatches := func() {}
 	if opts.WatchFile != "" {
 		runner := ai.ToolRunner{Graph: g, Catalog: oamrepo.Catalog{}, Limits: graph.DefaultLimits()}

@@ -60,6 +60,10 @@ type Operator struct {
 	// RequireConfirmation refuses actions when the client cannot show an
 	// approval dialog.
 	RequireConfirmation bool
+	// ClassifierApplies lets the trained name-kind classifier decide the
+	// pending name proposals it is sure of (options.ai.classifier_applies),
+	// as it may in the engine.
+	ClassifierApplies bool
 	// Documents is the document model the user named (options.ai.documents); nil
 	// means no model reads documents. ShareDocuments lets read_documents
 	// return the statements it stored, quotes included.

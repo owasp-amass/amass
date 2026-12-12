@@ -75,6 +75,8 @@ func searchFieldsOf(catalog graph.SchemaCatalog) []graph.AssetSearchSchema {
 //	review     whether the link may decide proposals, and why not
 //	confirm    ?id=&decision=&as=&name=&only=   the question a decision asks
 //	decide     POST   the decisions the user confirmed (serveDecide)
+//	train      POST   train the name-kind classifier (serveTrain)
+//	classify_names POST   the classifier decides the pending names it is sure of
 func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLink, request string) {
 	switch request {
 	case "export":
@@ -82,6 +84,12 @@ func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLin
 		return
 	case "decide":
 		v.serveDecide(w, r, l)
+		return
+	case "train":
+		v.serveTrain(w, r, l)
+		return
+	case "classify_names":
+		v.serveClassifyNames(w, r, l)
 		return
 	}
 	if r.Method != http.MethodGet {
@@ -177,7 +185,7 @@ func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLin
 	case "proposal":
 		out, err = v.proposalOverlayDetail(ctx, q.Get("id"))
 	case "review":
-		out = v.reviewAccess(l)
+		out = v.reviewStatus(l)
 	case "confirm":
 		out, err = v.confirmDecision(ctx, exploreDecision{ID: q.Get("id"), Decision: q.Get("decision"),
 			As: q.Get("as"), Name: q.Get("name"), Only: q.Get("only") == "true"})

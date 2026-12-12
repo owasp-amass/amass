@@ -144,4 +144,31 @@ func TestExploreDecidesProposals(t *testing.T) {
 	if rec := get(operator, "proposals"); json.Unmarshal(rec.Body.Bytes(), &v) != nil || v.Total != 0 {
 		t.Errorf("the rejected proposal still awaits a decision: %s", rec.Body)
 	}
+
+	// the name classifier: its status, training refused without enough
+	// decisions, and deciding only when the configuration lets it
+	if a := access(operator); a.Names == nil || a.Names.Model != "" || a.Names.Needed != ai.NameKindKind.MinExamples ||
+		a.Names.Applies {
+		t.Errorf("names = %+v", a.Names)
+	}
+	postTo := func(request string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, strings.TrimPrefix(operator, links.BaseURL)+"/api/"+request,
+			strings.NewReader("{}"))
+		req.Header.Set("Content-Type", "application/json")
+		links.ServeHTTP(rec, req)
+		return rec
+	}
+	if rec := postTo("train"); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "needed") {
+		t.Errorf("train with no decisions = %d %s", rec.Code, rec.Body)
+	}
+	if rec := postTo("classify_names"); rec.Code != http.StatusForbidden {
+		t.Errorf("the classifier decided without classifier_applies: %d %s", rec.Code, rec.Body)
+	}
+	links.Operator.ClassifierApplies = true
+	var none decideAnswer
+	if rec := postTo("classify_names"); rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &none) != nil ||
+		len(none.Results) != 0 {
+		t.Errorf("no classifier: %d %s", rec.Code, rec.Body)
+	}
 }
