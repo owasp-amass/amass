@@ -18,9 +18,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/export"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
-	"github.com/owasp-amass/amass/v5/internal/inventory/netbox"
 	"github.com/owasp-amass/amass/v5/internal/lens"
-	"github.com/owasp-amass/amass/v5/internal/secrets"
 	"github.com/owasp-amass/asset-db/repository"
 )
 
@@ -37,12 +35,11 @@ type recordSender interface {
 // secret is left in a shell's history.
 func exportSender(cfg *config.Config, repo repository.Repository, to string, lookup func(string) (string, bool),
 	environ []string) (*export.Sender, error) {
-	key, err := secrets.LoadKey(lookup)
+	secretOf, err := exportSecrets(repo, lookup, environ)
 	if err != nil {
 		return nil, err
 	}
-	secret, _, err := secrets.Value(secrets.Open(repo, key), environ, export.CredentialSet,
-		export.CredentialSource(to), export.CredentialField(to))
+	secret, err := secretOf(export.CredentialSource(to), export.CredentialField(to))
 	if err != nil {
 		return nil, err
 	}
@@ -111,35 +108,36 @@ type exportRequest struct {
 	// a file; apply lets the inventory be put into NetBox
 	from  string
 	apply bool
-	// netbox is the NetBox read or written, when one is, and
-	// netboxOptions how objects are written there
-	netbox        netboxAPI
-	netboxOptions netbox.Options
+	// system is the system of record the inventory is read from, put
+	// into or written files for, when one is
+	system inventorySystem
 }
 
 // check refuses a request that asks for what its export does not do.
 func (req exportRequest) check(d delivery) error {
 	isInventory := req.operation == "export-inventory"
 	reconcile := req.operation == "export-reconcile"
+	toSystem, filesFor := knownSystem(d.to), knownSystem(d.format)
+	systems := strings.Join(systemNames(), ", ")
 	switch {
-	case d.to == netboxName && !isInventory:
-		return errors.New("only amass export inventory goes to NetBox (-to netbox)")
-	case req.apply && d.to != netboxName:
-		return errors.New("-apply is for amass export inventory -to netbox")
-	case d.format == netboxName && (!isInventory || d.to != "" || d.path == ""):
-		return errors.New("-format netbox writes the files NetBox imports: use it with amass export inventory " +
-			"and -o <directory>")
+	case toSystem && !isInventory:
+		return fmt.Errorf("only amass export inventory goes to %s (-to %s)", d.to, d.to)
+	case req.apply && !toSystem:
+		return errors.New("-apply is for amass export inventory -to a system: " + systems)
+	case filesFor && (!isInventory || d.to != "" || d.path == ""):
+		return fmt.Errorf("-format %s writes the files that system imports: use it with amass export inventory "+
+			"and -o <directory>", d.format)
 	case req.from != "" && !reconcile:
 		return errors.New("-from is for amass export reconcile")
-	case req.from != "" && req.from != netboxName:
-		return fmt.Errorf("-from %q: an inventory can be read from %s", req.from, netboxName)
+	case req.from != "" && !knownSystem(req.from):
+		return fmt.Errorf("-from %q: an inventory can be read from %s", req.from, systems)
 	case req.from != "" && req.inventory != "":
-		return errors.New("use -inventory <file> or -from " + netboxName + ", not both")
+		return errors.New("use -inventory <file> or -from <system>, not both")
 	case reconcile && req.inventory == "" && req.from == "":
 		return errors.New("amass export reconcile needs the inventory to compare with: -inventory <file>, or -from " +
-			netboxName)
+			"one of " + systems)
 	}
-	if d.format == netboxName {
+	if filesFor {
 		return nil
 	}
 	return d.check()
@@ -171,10 +169,10 @@ func runExport(ctx context.Context, g groupGraph, req exportRequest, d delivery)
 		return exportChanges(ctx, g, oamrepo.Catalog{}, root, since, req.limits, d)
 	case "export-inventory":
 		switch {
-		case d.to == netboxName:
-			return exportToNetBox(ctx, g, oamrepo.Catalog{}, root, req, d)
-		case d.format == netboxName:
-			return exportNetBoxFiles(ctx, g, oamrepo.Catalog{}, root, req, d)
+		case knownSystem(d.to):
+			return exportToSystem(ctx, g, oamrepo.Catalog{}, root, req, d)
+		case knownSystem(d.format):
+			return exportSystemFiles(ctx, g, oamrepo.Catalog{}, root, req, d)
 		}
 		return exportInventory(ctx, g, oamrepo.Catalog{}, root, req.limits, d)
 	}

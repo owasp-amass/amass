@@ -240,7 +240,7 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 	fs.StringVar(&journalPath, "journal", "",
 		"Review journal path (default: the attribution journal, review.jsonl in the output directory)")
 	fs.StringVar(&outputFormat, "format", "text", "Output format: text or json (signals: text, json or markdown; "+
-		"export: jsonl or csv, jsonl when none is named; inventory also netbox, the files NetBox imports, with -o <directory>)")
+		"export: jsonl or csv, jsonl when none is named; inventory also netbox or servicenow, the files that system imports, with -o <directory>)")
 	// each group takes the flags its commands read, and no others
 	if group == "lens" || group == "db" || group == "export" {
 		fs.StringVar(&domainName, "domain", "",
@@ -280,10 +280,12 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 		fs.StringVar(&output, "o", "", "File the records are written to (default: standard output)")
 		fs.StringVar(&sendTo, "to", "", "System the records are sent to: "+strings.Join(export.Destinations(), ", ")+
 			" (where it is comes from options.export in the configuration, its token or key from amass secrets); "+
-			"inventory also takes netbox, which shows what NetBox lacks and creates it only with -apply")
-		fs.StringVar(&readFrom, "from", "", "reconcile: read the inventory from a system in place of a file: netbox")
-		fs.BoolVar(&apply, "apply", false, "inventory -to netbox: create in NetBox what it lacks and set the DNS "+
-			"names it has left empty (without it, only what would be done is shown)")
+			"inventory also takes "+strings.Join(systemNames(), " or ")+", which shows what that system lacks and "+
+			"creates it only with -apply")
+		fs.StringVar(&readFrom, "from", "", "reconcile: read the inventory from a system in place of a file: "+
+			strings.Join(systemNames(), ", "))
+		fs.BoolVar(&apply, "apply", false, "inventory -to a system: create there what it lacks (without it, only "+
+			"what would be done is shown)")
 	}
 	if group == "review" {
 		fs.StringVar(&reviewer, "reviewer", "", "Name recorded with an approve, reject or retract decision")
@@ -462,19 +464,26 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 		d := delivery{format: format, path: output, to: sendTo, out: out, errout: errout}
 		req := exportRequest{operation: operation, domain: domainName, org: orgName, since: since, limits: limits,
 			inventory: inventoryPath, columns: columns, retired: retired, from: strings.ToLower(readFrom), apply: apply}
-		req.netboxOptions = netboxOptions(cfg)
-		// NetBox takes no records: it is read, or given the inventory
-		toNetBox := strings.EqualFold(sendTo, netboxName)
-		if toNetBox || req.from == netboxName {
-			client, err := netboxClient(cfg, repo, os.LookupEnv, os.Environ())
+		// a system of record takes no records: the inventory is read from
+		// it, put into it, or written as the files its import reads
+		target, files := strings.ToLower(sendTo), strings.ToLower(format)
+		system, connect := "", true
+		switch {
+		case knownSystem(target):
+			system, d.to = target, target
+		case knownSystem(req.from):
+			system = req.from
+		case knownSystem(files):
+			system, connect, d.format = files, false, files
+		}
+		if system != "" {
+			made, err := newInventorySystem(system, cfg, repo, os.LookupEnv, os.Environ(), connect)
 			if err != nil {
 				return err
 			}
-			req.netbox = client
+			req.system = made
 		}
-		if toNetBox {
-			d.to = netboxName
-		} else if sendTo != "" {
+		if sendTo != "" && !knownSystem(target) {
 			sender, err := exportSender(cfg, repo, sendTo, os.LookupEnv, os.Environ())
 			if err != nil {
 				return err

@@ -91,6 +91,22 @@ User documentation is in the docs repository (`usage/export.md`).
   `Bearer`, any other as `Token`. The command side is
   `internal/lens/cli/export_netbox.go`; `exportRequest.check` refuses the
   combinations that make no sense before anything is read.
+- `internal/inventory/servicenow` is the ServiceNow connector, on the
+  standard library alone. `Client.Read` pages through the Table API
+  (`cmdb_ci` unless tables are named) in the order of `sys_id`, with
+  references as display values, into a `Snapshot`; `Plan.Missing` keeps
+  the names, addresses and networks no record has; `Client.Apply` gives
+  them to the Identification and Reconciliation Engine
+  (`identifyreconcile`), each with `sys_object_source_info`, and counts the
+  operations the engine reports. There is no Table API write: it would
+  skip identification. The class names are defaults nobody has run
+  against a live instance here; they are settings for that reason.
+- A system of record is an `inventorySystem` in
+  `internal/lens/cli/export_systems.go` (`read`, `writeFiles`, `push`),
+  listed in `inventorySystems` by the name `-from`, `-to` and `-format`
+  take. `netboxSystem` and `servicenowSystem` adapt the two packages. A
+  new system is a pure package, an adapter and an entry in that map; its
+  tests run the adapter against an `httptest` stand-in.
 - A new kind of asset is an entry in `inventory.kinds` with its key
   function, a case in `inventoryCollector.asset`, and a row in the user
   documentation's tables.

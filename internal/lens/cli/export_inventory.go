@@ -56,13 +56,12 @@ func exportReconcile(ctx context.Context, g graph.Graph, schema graph.SchemaCata
 
 	source := req.inventory
 	var inv inventory.File
-	if req.from == netboxName {
-		source = "NetBox"
-		snapshot, err := req.netbox.Read(ctx)
-		if err != nil {
-			return err
+	if req.from != "" {
+		if req.system == nil {
+			return fmt.Errorf("%s is not set up", req.from)
 		}
-		if inv, err = snapshot.Inventory(); err != nil {
+		source = req.system.label()
+		if inv, err = req.system.read(ctx); err != nil {
 			return err
 		}
 	} else if inv, err = readInventoryFile(req.inventory, columns); err != nil {

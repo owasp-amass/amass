@@ -68,9 +68,9 @@ func TestExportNetBoxFiles(t *testing.T) {
 
 	var out, errout bytes.Buffer
 	d := delivery{format: netboxName, path: dir, out: &out, errout: &errout}
-	req := exportRequest{operation: "export-inventory", netboxOptions: netbox.Options{
-		Description: netbox.DefaultDescription}}
-	if err := exportNetBoxFiles(context.Background(), g, catalog, g.Assets["owasp.org"], req, d); err != nil {
+	req := exportRequest{operation: "export-inventory", system: netboxSystem{opt: netbox.Options{
+		Description: netbox.DefaultDescription}}}
+	if err := exportSystemFiles(context.Background(), g, catalog, g.Assets["owasp.org"], req, d); err != nil {
 		t.Fatal(err)
 	}
 	addresses, err := os.ReadFile(filepath.Join(dir, netbox.FileAddresses))
@@ -102,9 +102,9 @@ func TestExportToNetBox(t *testing.T) {
 	stub := &netboxStub{}
 	var out, errout bytes.Buffer
 	d := delivery{format: export.FormatJSONL, to: netboxName, out: &out, errout: &errout}
-	req := exportRequest{operation: "export-inventory", netbox: stubClient(t, stub),
-		netboxOptions: netbox.Options{Tag: netbox.DefaultTag, Description: netbox.DefaultDescription}}
-	if err := exportToNetBox(ctx, g, catalog, root, req, d); err != nil {
+	opt := netbox.Options{Tag: netbox.DefaultTag, Description: netbox.DefaultDescription}
+	req := exportRequest{operation: "export-inventory", system: netboxSystem{api: stubClient(t, stub), opt: opt}}
+	if err := exportToSystem(ctx, g, catalog, root, req, d); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "create address 203.0.113.11/24 (portal.owasp.org)") ||
@@ -115,7 +115,7 @@ func TestExportToNetBox(t *testing.T) {
 
 	out.Reset()
 	req.apply = true
-	if err := exportToNetBox(ctx, g, catalog, root, req, d); err != nil {
+	if err := exportToSystem(ctx, g, catalog, root, req, d); err != nil {
 		t.Fatal(err)
 	}
 	changed := strings.Join(stub.changes, "\n")
@@ -128,9 +128,9 @@ func TestExportToNetBox(t *testing.T) {
 	// an address NetBox holds with no DNS name is given its name, and one
 	// it holds is not created again
 	stub = &netboxStub{addresses: []map[string]any{{"id": 4, "address": "203.0.113.11/24", "dns_name": ""}}}
-	req.netbox, req.apply = stubClient(t, stub), false
+	req.system, req.apply = netboxSystem{api: stubClient(t, stub), opt: opt}, false
 	out.Reset()
-	if err := exportToNetBox(ctx, g, catalog, root, req, d); err != nil {
+	if err := exportToSystem(ctx, g, catalog, root, req, d); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "set DNS name portal.owasp.org on 203.0.113.11/24") ||
@@ -151,7 +151,8 @@ func TestReconcileFromNetBox(t *testing.T) {
 
 	var out, errout bytes.Buffer
 	d := delivery{format: export.FormatJSONL, out: &out, errout: &errout}
-	req := exportRequest{operation: "export-reconcile", from: netboxName, netbox: stubClient(t, stub)}
+	req := exportRequest{operation: "export-reconcile", from: netboxName,
+		system: netboxSystem{api: stubClient(t, stub)}}
 	if err := exportReconcile(context.Background(), g, catalog, g.Assets["owasp.org"], req, time.Time{}, d); err != nil {
 		t.Fatal(err)
 	}
@@ -202,26 +203,49 @@ func TestNetBoxRequests(t *testing.T) {
 		}
 	}
 
-	cfg := config.NewConfig()
-	none := func(string) (string, bool) { return "", false }
-	if _, err := netboxClient(cfg, nil, none, nil); err == nil || !strings.Contains(err.Error(), "lacks url") {
+	noSecret := func(string, string) (string, error) { return "", nil }
+	token := func(source, field string) (string, error) {
+		if source == netboxSource && field == "apikey" {
+			return "nbt_key.token", nil
+		}
+		return "", nil
+	}
+	if _, err := newNetBoxSystem(nil, token, true); err == nil || !strings.Contains(err.Error(), "lacks url") {
 		t.Errorf("no settings: %v", err)
 	}
-	cfg.Options[config.ExportOption] = map[string]interface{}{
-		netboxName: map[string]interface{}{"url": "https://netbox.example", "rir": "ARIN", "tag": "found"}}
-	if _, err := netboxClient(cfg, nil, none, nil); err == nil ||
+	settings := map[string]string{"url": "https://netbox.example", "rir": "ARIN", "tag": "found"}
+	if _, err := newNetBoxSystem(settings, noSecret, true); err == nil ||
 		!strings.Contains(err.Error(), "amass secrets set -set export NetBox apikey") {
 		t.Errorf("no token: %v", err)
 	}
-	if _, err := netboxClient(cfg, nil, none, []string{"AMASS_SECRET_NETBOX_APIKEY=t"}); err != nil {
-		t.Errorf("a token in the environment: %v", err)
+	made, err := newNetBoxSystem(settings, token, true)
+	if err != nil {
+		t.Fatalf("a token: %v", err)
 	}
-	if opt := netboxOptions(cfg); opt.RIR != "ARIN" || opt.Tag != "found" || !opt.TagInFiles {
-		t.Errorf("options: %+v", opt)
+	if nb := made.(netboxSystem); nb.opt.RIR != "ARIN" || nb.opt.Tag != "found" || !nb.opt.TagInFiles || nb.api == nil {
+		t.Errorf("made: %+v", nb)
+	}
+	// files need no token
+	if made, err := newNetBoxSystem(settings, noSecret, false); err != nil || made.(netboxSystem).api != nil {
+		t.Errorf("for files: %+v, %v", made, err)
+	}
+	if _, err := newNetBoxSystem(map[string]string{"url": "https://netbox.example", "site": "x"}, token, true); err == nil ||
+		!strings.Contains(err.Error(), "not site") {
+		t.Errorf("a setting it does not have: %v", err)
+	}
+
+	// the systems are made from the configuration, by name
+	cfg := config.NewConfig()
+	none := func(string) (string, bool) { return "", false }
+	if _, err := newInventorySystem("sheet", cfg, nil, none, nil, true); err == nil {
+		t.Error("a system that is not one was made")
 	}
 	cfg.Options[config.ExportOption] = map[string]interface{}{
-		netboxName: map[string]interface{}{"url": "https://netbox.example", "site": "x"}}
-	if _, err := netboxClient(cfg, nil, none, nil); err == nil || !strings.Contains(err.Error(), "not site") {
-		t.Errorf("a setting it does not have: %v", err)
+		netboxName: map[string]interface{}{"url": "https://netbox.example"}}
+	if _, err := newInventorySystem(netboxName, cfg, nil, none, []string{"AMASS_SECRET_NETBOX_APIKEY=t"}, true); err != nil {
+		t.Errorf("a token in the environment: %v", err)
+	}
+	if strings.Join(systemNames(), " ") != "netbox servicenow" || !knownSystem(servicenowName) || knownSystem("") {
+		t.Errorf("systems: %v", systemNames())
 	}
 }
