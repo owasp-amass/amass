@@ -476,6 +476,7 @@
                 "clear",
                 "green",
                 "amber",
+                "amber+strict",
                 "red",
                 "none"
               ],
@@ -2128,6 +2129,7 @@
                 "clear",
                 "green",
                 "amber",
+                "amber+strict",
                 "red",
                 "none"
               ],

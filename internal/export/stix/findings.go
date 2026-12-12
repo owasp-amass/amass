@@ -22,11 +22,11 @@ const attackChain = "mitre-attack"
 // is then about the subject.
 func (b *builder) finding(f export.Finding) {
 	asset := ""
-	kind, nameable := kindOfType[f.AssetType]
+	kind, nameable := export.TypeKind(f.AssetType)
 	if nameable {
 		written := f.Asset
 		if kind == "service" {
-			written = serviceLabel(f.Asset, f.Via)
+			written = export.ServiceLabel(f.Asset, f.Via)
 		}
 		asset = b.object(kind, written, "", "")
 	}
@@ -125,32 +125,6 @@ func (b *builder) technique(id, tactic string) string {
 		o.KillChainPhases = []KillChainPhase{{KillChainName: attackChain, PhaseName: phase}}
 	}
 	return b.put(o)
-}
-
-// serviceLabel is a service a finding names, written as the inventory
-// writes one: host:port, with the protocol between when it is not TCP. A
-// finding names a service by its port and protocol (3389/tcp) and the
-// host it is reached through; without the host there is no saying which
-// service it is, and "" is returned.
-func serviceLabel(service, host string) string {
-	if isService(service) {
-		return service
-	}
-	port, protocol, _ := strings.Cut(strings.TrimSpace(service), "/")
-	if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
-		return ""
-	}
-	host = strings.Trim(strings.TrimSpace(host), "[]")
-	if host == "" || isService(host) || strings.ContainsAny(host, " /") {
-		return ""
-	}
-	if strings.Contains(host, ":") {
-		host = "[" + host + "]"
-	}
-	if protocol = strings.ToLower(protocol); protocol != "" && protocol != "tcp" {
-		return host + ":" + protocol + ":" + port
-	}
-	return host + ":" + port
 }
 
 // typeOf is the type of the object an identifier names.

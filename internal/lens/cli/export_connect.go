@@ -1,0 +1,68 @@
+// Copyright © by Jeff Foley 2017-2026. All rights reserved.
+// Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
+// SPDX-License-Identifier: Apache-2.0
+
+package cli
+
+import (
+	"strings"
+
+	"github.com/owasp-amass/amass/v5/config"
+	"github.com/owasp-amass/amass/v5/internal/export/defectdojo"
+	"github.com/owasp-amass/amass/v5/internal/export/taxii"
+	"github.com/owasp-amass/asset-db/repository"
+)
+
+// connectExport makes what an export reads an inventory from and what it
+// sends to, from the configuration and the stored credentials, so that a
+// system that is not set up is refused before the database is read. A
+// system of record takes no records: the inventory is read from it, put
+// into it, or written as the files its import reads. A STIX bundle goes
+// to a TAXII server and a SARIF log to DefectDojo, and nothing else goes
+// to either: any other pairing is left for the request's check to refuse.
+// Records go to the system -to names.
+func connectExport(req *exportRequest, d *delivery, cfg *config.Config, repo repository.Repository,
+	lookup func(string) (string, bool), environ []string) error {
+	target, files := strings.ToLower(d.to), strings.ToLower(d.format)
+	system, connect := "", true
+	switch {
+	case knownSystem(target):
+		system, d.to = target, target
+	case knownSystem(req.from):
+		system = req.from
+	case knownSystem(files):
+		system, connect, d.format = files, false, files
+	}
+	if system != "" {
+		made, err := newInventorySystem(system, cfg, repo, lookup, environ, connect)
+		if err != nil {
+			return err
+		}
+		req.system = made
+	}
+
+	bundle, log := req.operation == "export-stix", req.operation == "export-sarif"
+	switch {
+	case bundle && target == taxii.Name:
+		push, err := stixPusher(cfg, repo, lookup, environ)
+		if err != nil {
+			return err
+		}
+		req.push = push
+	case log && target == defectdojo.Name:
+		report, err := sarifPusher(cfg, repo, lookup, environ)
+		if err != nil {
+			return err
+		}
+		req.report = report
+	case bundle, log, target == taxii.Name, target == defectdojo.Name:
+		// a pairing the request's check refuses: nothing is made for it
+	case d.to != "" && !knownSystem(target):
+		sender, err := exportSender(cfg, repo, d.to, lookup, environ)
+		if err != nil {
+			return err
+		}
+		d.send = sender
+	}
+	return nil
+}

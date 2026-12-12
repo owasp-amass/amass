@@ -16,6 +16,7 @@ import (
 	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/internal/attack"
 	"github.com/owasp-amass/amass/v5/internal/export"
+	"github.com/owasp-amass/amass/v5/internal/export/defectdojo"
 	"github.com/owasp-amass/amass/v5/internal/export/stix"
 	"github.com/owasp-amass/amass/v5/internal/export/taxii"
 	"github.com/owasp-amass/amass/v5/internal/graph"
@@ -117,6 +118,8 @@ type exportRequest struct {
 	// server it is added to, when one is
 	tlp, include string
 	push         bundlePusher
+	// sarif: the system the log is given to, when one is
+	report reportPusher
 }
 
 // check refuses a request that asks for what its export does not do.
@@ -126,7 +129,12 @@ func (req exportRequest) check(d delivery) error {
 	toSystem, filesFor := knownSystem(d.to), knownSystem(d.format)
 	systems := strings.Join(systemNames(), ", ")
 	bundle, toTAXII := req.operation == "export-stix", strings.EqualFold(d.to, taxii.Name)
+	sarifLog, toDojo := req.operation == "export-sarif", strings.EqualFold(d.to, defectdojo.Name)
 	switch {
+	case sarifLog && d.to != "" && !toDojo:
+		return fmt.Errorf("a SARIF log goes to a file (-o) or to DefectDojo (-to %s), not to %s", defectdojo.Name, d.to)
+	case toDojo && !sarifLog:
+		return fmt.Errorf("only amass export sarif goes to DefectDojo (-to %s)", defectdojo.Name)
 	case bundle && d.to != "" && !toTAXII:
 		return fmt.Errorf("a STIX bundle goes to a file (-o) or a TAXII server (-to %s), not to %s", taxii.Name, d.to)
 	case toTAXII && !bundle:
@@ -153,9 +161,12 @@ func (req exportRequest) check(d delivery) error {
 	if filesFor {
 		return nil
 	}
-	if bundle {
+	if bundle || sarifLog {
 		if d.format != export.FormatJSONL && d.format != "json" {
-			return errors.New("a STIX bundle is JSON: -format is not for amass export stix")
+			return errors.New("a STIX bundle and a SARIF log are JSON: -format is not for them")
+		}
+		if sarifLog {
+			return nil
 		}
 		return stix.Options{TLP: req.tlp, Include: req.include}.Check()
 	}
@@ -186,6 +197,8 @@ func runExport(ctx context.Context, g groupGraph, req exportRequest, d delivery)
 	switch req.operation {
 	case "export-stix":
 		return exportSTIX(ctx, g, oamrepo.Catalog{}, root, req, d)
+	case "export-sarif":
+		return exportSARIF(ctx, g, oamrepo.Catalog{}, root, req, d)
 	case "export-changes":
 		return exportChanges(ctx, g, oamrepo.Catalog{}, root, since, req.limits, d)
 	case "export-inventory":

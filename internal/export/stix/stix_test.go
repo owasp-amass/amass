@@ -315,6 +315,14 @@ func TestBuildOptions(t *testing.T) {
 			t.Error("the report of the findings alone is the report of the assets alone")
 		}
 	}
+	// amber+strict is the mark the TLP 2.0 extension defines, by its ID
+	strict, _ := build(t, sampleInput(), Options{TLP: "TLP:AMBER+STRICT"})
+	if m := strict.Objects[0]; m.ID != "marking-definition--939a9414-2ddd-4d32-a0cd-375ea402b003" ||
+		m.Name != "TLP:AMBER+STRICT" || m.Created != "2022-10-01T00:00:00.000Z" || m.DefinitionType != "" ||
+		m.Extensions["extension-definition--60a3c5c5-0d10-413e-aab3-9e08dde9e88d"]["tlp_2_0"] != "amber+strict" ||
+		strict.Objects[1].ObjectMarkingRefs[0] != m.ID {
+		t.Errorf("amber+strict is written as %+v", m)
+	}
 	unmarked, _ := build(t, sampleInput(), Options{TLP: "none"})
 	for _, o := range unmarked.Objects {
 		if o.Type == typeMarking || len(o.ObjectMarkingRefs) != 0 {
@@ -347,10 +355,9 @@ func TestBuildOptions(t *testing.T) {
 		t.Error("a part that is not one passed the check")
 	}
 	for name, err := range map[string]error{
-		"a mark that is not one":  buildError(sampleInput(), Options{TLP: "purple"}),
-		"a part that is not one":  buildError(sampleInput(), Options{Include: "people"}),
-		"a bundle about nothing":  buildError(Input{}, Options{}),
-		"amber+strict (not here)": buildError(sampleInput(), Options{TLP: "amber+strict"}),
+		"a mark that is not one": buildError(sampleInput(), Options{TLP: "purple"}),
+		"a part that is not one": buildError(sampleInput(), Options{Include: "people"}),
+		"a bundle about nothing": buildError(Input{}, Options{}),
 	} {
 		if err == nil {
 			t.Errorf("%s was not refused", name)
@@ -372,28 +379,8 @@ func assetsReport(b Bundle) string {
 	return ""
 }
 
-// What reads as a service, and what something a finding only names
-// becomes.
+// Something a finding only names becomes the object it reads as, or none.
 func TestNamed(t *testing.T) {
-	for written, want := range map[string]bool{"www.acme.example:443": true, "www.acme.example:udp:53": true,
-		"[2001:db8::10]:443": true, "2001:db8::10": false, "www.acme.example": false, "svc-web": false,
-		"https://www.acme.example:8443/x": false, "www.acme.example:https": false, "198.51.100.10:22": true} {
-		if got := isService(written); got != want {
-			t.Errorf("isService(%q) = %v", written, got)
-		}
-	}
-	for want, got := range map[string]string{
-		"198.51.100.7:3389":       serviceLabel("3389/tcp", "198.51.100.7"),
-		"www.acme.example:udp:53": serviceLabel("53/UDP", "www.acme.example"),
-		"[2001:db8::10]:443":      serviceLabel("443", "2001:db8::10"),
-		"www.acme.example:8443":   serviceLabel("www.acme.example:8443", "198.51.100.7"),
-		"": serviceLabel("3389/tcp", "") + serviceLabel("svc-web", "www.acme.example") +
-			serviceLabel("443/tcp", "www.acme.example:8443"),
-	} {
-		if got != want {
-			t.Errorf("serviceLabel gave %q, want %q", got, want)
-		}
-	}
 	b := &builder{index: map[string]int{}, labels: map[string]string{}, stamp: "2026-12-12T18:00:00.000Z"}
 	for written, want := range map[string]string{"198.51.100.10": typeIPv4, "2001:db8::10": typeIPv6,
 		"www.acme.example:443": typeInfra, "www.acme.example": typeDomain, "nginx": "", "svc-web": "", "": "",
@@ -438,7 +425,7 @@ func TestSample(t *testing.T) {
 	if path == "" {
 		t.Skip("no sample asked for")
 	}
-	b, _ := build(t, sampleInput(), Options{})
+	b, _ := build(t, sampleInput(), Options{TLP: os.Getenv("AMASS_STIX_SAMPLE_TLP")})
 	var out bytes.Buffer
 	if err := b.Write(&out); err != nil {
 		t.Fatal(err)

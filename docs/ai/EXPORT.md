@@ -143,8 +143,43 @@ User documentation is in the docs repository (`usage/export.md`).
   `delivery.deliverBundle`); `-to taxii` is not a `Sender`, which sends
   records.
 - TLP:AMBER+STRICT and TLP:CLEAR are marks of TLP 2.0, which STIX 2.1
-  carries only through an extension; neither is written (`clear` is
-  written as the standard's `white`).
+  carries through the extension OASIS publishes
+  (`extension-definition--60a3c5c5-...`, in its common objects
+  repository, where the marks' IDs were read). `amber+strict` is written
+  as that extension's marking definition; `clear` is written as the
+  standard's own `white`, which every platform reads.
+- `internal/export/naming.go` holds what the formats that name a
+  finding's asset share: `TypeKind` (the types that may be named at all;
+  a person's is not), `ServiceLabel` (a finding names a service by its
+  port and the host it is reached through; this writes it as the
+  inventory does), `IsService`, `ServiceHost` and `WrittenKind`.
+- `internal/export/sarif` writes findings as a SARIF 2.1.0 log
+  (`sarif.Build`), on the standard library alone: a rule for each
+  lens/kind and for each CVE (a CVE as the rule's ID is what importers
+  read as a vulnerability ID), a result for each record, located at the
+  asset as a URI reference (`assetURI`) and named as a logical location,
+  with a `partialFingerprints` entry `amassFinding/v1`. `security-severity`
+  is set only from a CVSS score. A `fix` object needs a change to a file,
+  so the fix is in the rule's help and full description. To check a
+  change against the schema:
+  `AMASS_SARIF_SAMPLE=/tmp/a.sarif go test -run TestSample ./internal/export/sarif`,
+  then validate it with `sarif-schema-2.1.0.json` of the OASIS
+  repository, formats checked.
+- `internal/export/defectdojo` imports a log (`Client.Import`): it posts
+  `reimport-scan` with the product's and engagement's names and the test
+  title `OWASP Amass: <subject>`, and on 404 (no such test) posts
+  `import-scan`, which makes the test. It always sends
+  `close_old_findings`, since DefectDojo's reimport closes by default,
+  and sends `auto_create_context` only when `create` is set. What is here
+  was written against DefectDojo's source (its SARIF parser and import
+  serializers), not a running instance: the parser takes a finding's
+  title from the result's message, its severity from the level (`note` is
+  Info, anything unknown Medium), its file path from the location's URI
+  and its unique ID from the fingerprint. The command side is
+  `internal/lens/cli/export_sarif.go`.
+- `connectExport` (`internal/lens/cli/export_connect.go`) makes what an
+  export sends to and reads from before the database is read; a new
+  destination is a case there and a check in `exportRequest.check`.
 - Every setting of `options.export` has a commented example in
   `resources/config.yaml` and an entry in
   `internal/semantics/config_catalog.json`, which

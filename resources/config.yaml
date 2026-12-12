@@ -122,6 +122,22 @@ options:
   #   taxii:
   #     url: "https://taxii.example.com/taxii2/root/"
   #     collection: "00000000-0000-0000-0000-000000000000"
+  #   # A DefectDojo that 'amass export sarif -to defectdojo' gives the
+  #   # findings to, as a SARIF log imported again into the subject's test:
+  #   # url is where it is, and product and engagement the names of the
+  #   # product and the engagement the findings are kept in. An import adds
+  #   # findings and updates them, and no more, unless it is allowed to:
+  #   # create lets it make a product or an engagement that is missing, and
+  #   # close lets it close the findings Amass no longer reports.
+  #   # Secret: DefectDojo apikey, an API v2 key.
+  #   defectdojo:
+  #     url: "https://defectdojo.example.com"
+  #     product: "Attack Surface"
+  #     engagement: "Amass"
+  #     product_type: "Security"     # optional: needed to create a product
+  #     environment: "Production"    # optional
+  #     create: "false"              # optional
+  #     close: "false"               # optional
   #   # Systems of record that 'amass export reconcile -from' compares with
   #   # what Amass holds, and that 'amass export inventory -to' shows what
   #   # they lack, creating it there only with -apply.

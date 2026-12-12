@@ -86,6 +86,8 @@ type Object struct {
 
 	DefinitionType string            `json:"definition_type,omitempty"`
 	Definition     map[string]string `json:"definition,omitempty"`
+	// a marking definition an extension defines says what it is here
+	Extensions map[string]map[string]string `json:"extensions,omitempty"`
 
 	ObjectMarkingRefs []string `json:"object_marking_refs,omitempty"`
 }

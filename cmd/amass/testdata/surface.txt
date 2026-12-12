@@ -221,7 +221,7 @@ amass db
     -fixed-hubs
         Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
     -format
-        <string> Output format: text or json (signals: text, json or markdown; export: jsonl or csv, jsonl when none is named; inventory also netbox or servicenow, the files that system imports, with -o <directory>; a stix bundle is always JSON)
+        <string> Output format: text or json (signals: text, json or markdown; export: jsonl or csv, jsonl when none is named; inventory also netbox or servicenow, the files that system imports, with -o <directory>; a stix bundle and a sarif log are always JSON)
     -journal
         <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
     -org
@@ -372,6 +372,8 @@ amass export
         The assets of a domain or an organization as an asset inventory lists them, one record for each: names, addresses, networks, domains, certificates, services and more
     reconcile
         How an inventory file (-inventory) differs from what Amass holds: what the file does not list, what Amass has not seen, and where the two disagree
+    sarif
+        The findings of a domain or an organization as one SARIF 2.1.0 log, for a vulnerability management tool: to a file, or into DefectDojo with -to defectdojo
     stix
         The assets and the findings of a domain or an organization as one STIX 2.1 bundle, for a threat intelligence platform: to a file, or to a TAXII server with -to taxii
   flags:
@@ -390,7 +392,7 @@ amass export
     -fixed-hubs
         Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
     -format
-        <string> Output format: text or json (signals: text, json or markdown; export: jsonl or csv, jsonl when none is named; inventory also netbox or servicenow, the files that system imports, with -o <directory>; a stix bundle is always JSON)
+        <string> Output format: text or json (signals: text, json or markdown; export: jsonl or csv, jsonl when none is named; inventory also netbox or servicenow, the files that system imports, with -o <directory>; a stix bundle and a sarif log are always JSON)
     -from
         <string> reconcile: read the inventory from a system in place of a file: jira-assets, netbox, servicenow
     -include
@@ -420,9 +422,9 @@ amass export
     -timeout
         <duration> Maximum time for one run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)
     -tlp
-        <string> stix: the sharing mark every object carries: white, clear, green, amber, red, none
+        <string> stix: the sharing mark every object carries: white, clear, green, amber, amber+strict, red, none
     -to
-        <string> System the records are sent to: elastic, sentinel, splunk (where it is comes from options.export in the configuration, its token or key from amass secrets); inventory also takes jira-assets or netbox or servicenow, which shows what that system lacks and creates it only with -apply; stix takes taxii, a TAXII server's collection
+        <string> System the records are sent to: elastic, sentinel, splunk (where it is comes from options.export in the configuration, its token or key from amass secrets); inventory also takes jira-assets or netbox or servicenow, which shows what that system lacks and creates it only with -apply; stix takes taxii, a TAXII server's collection, and sarif defectdojo
     -vuln-data
         <string> Vulnerability data file the vulns lens reads (default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)
 
@@ -509,7 +511,7 @@ amass lens
     -fixed-hubs
         Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
     -format
-        <string> Output format: text or json (signals: text, json or markdown; export: jsonl or csv, jsonl when none is named; inventory also netbox or servicenow, the files that system imports, with -o <directory>; a stix bundle is always JSON)
+        <string> Output format: text or json (signals: text, json or markdown; export: jsonl or csv, jsonl when none is named; inventory also netbox or servicenow, the files that system imports, with -o <directory>; a stix bundle and a sarif log are always JSON)
     -journal
         <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
     -max-assets
@@ -574,7 +576,7 @@ amass review
     -fixed-hubs
         Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
     -format
-        <string> Output format: text or json (signals: text, json or markdown; export: jsonl or csv, jsonl when none is named; inventory also netbox or servicenow, the files that system imports, with -o <directory>; a stix bundle is always JSON)
+        <string> Output format: text or json (signals: text, json or markdown; export: jsonl or csv, jsonl when none is named; inventory also netbox or servicenow, the files that system imports, with -o <directory>; a stix bundle and a sarif log are always JSON)
     -journal
         <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
     -name

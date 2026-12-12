@@ -22,6 +22,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/internal/export"
+	"github.com/owasp-amass/amass/v5/internal/export/defectdojo"
 	"github.com/owasp-amass/amass/v5/internal/export/stix"
 	"github.com/owasp-amass/amass/v5/internal/export/taxii"
 	"github.com/owasp-amass/amass/v5/internal/graph"
@@ -78,6 +79,7 @@ var exportOps = map[string]string{
 	"inventory": "export-inventory",
 	"reconcile": "export-reconcile",
 	"stix":      "export-stix",
+	"sarif":     "export-sarif",
 }
 
 // The registered subject lenses are amass lens commands too.
@@ -245,7 +247,7 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 		"Review journal path (default: the attribution journal, review.jsonl in the output directory)")
 	fs.StringVar(&outputFormat, "format", "text", "Output format: text or json (signals: text, json or markdown; "+
 		"export: jsonl or csv, jsonl when none is named; inventory also netbox or servicenow, the files that system imports, with -o <directory>; "+
-		"a stix bundle is always JSON)")
+		"a stix bundle and a sarif log are always JSON)")
 	// each group takes the flags its commands read, and no others
 	if group == "lens" || group == "db" || group == "export" {
 		fs.StringVar(&domainName, "domain", "",
@@ -286,7 +288,8 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 		fs.StringVar(&sendTo, "to", "", "System the records are sent to: "+strings.Join(export.Destinations(), ", ")+
 			" (where it is comes from options.export in the configuration, its token or key from amass secrets); "+
 			"inventory also takes "+strings.Join(systemNames(), " or ")+", which shows what that system lacks and "+
-			"creates it only with -apply; stix takes "+taxii.Name+", a TAXII server's collection")
+			"creates it only with -apply; stix takes "+taxii.Name+", a TAXII server's collection, and sarif "+
+			defectdojo.Name)
 		fs.StringVar(&readFrom, "from", "", "reconcile: read the inventory from a system in place of a file: "+
 			strings.Join(systemNames(), ", "))
 		fs.BoolVar(&apply, "apply", false, "inventory -to a system: create there what it lacks (without it, only "+
@@ -468,48 +471,14 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 		return listRelatedInfrastructure(ctx, g, domainName, orgName, format, out)
 	case "accounts":
 		return listAccounts(ctx, g, domainName, orgName, j, format, out, errout)
-	case "export-findings", "export-changes", "export-inventory", "export-reconcile", "export-stix":
+	case "export-findings", "export-changes", "export-inventory", "export-reconcile", "export-stix", "export-sarif":
 		// a system that is not set up is refused before the database is read
 		d := delivery{format: format, path: output, to: sendTo, out: out, errout: errout}
 		req := exportRequest{operation: operation, domain: domainName, org: orgName, since: since, limits: limits,
 			inventory: inventoryPath, columns: columns, retired: retired, from: strings.ToLower(readFrom), apply: apply,
 			tlp: tlp, include: include}
-		// a system of record takes no records: the inventory is read from
-		// it, put into it, or written as the files its import reads
-		target, files := strings.ToLower(sendTo), strings.ToLower(format)
-		system, connect := "", true
-		switch {
-		case knownSystem(target):
-			system, d.to = target, target
-		case knownSystem(req.from):
-			system = req.from
-		case knownSystem(files):
-			system, connect, d.format = files, false, files
-		}
-		if system != "" {
-			made, err := newInventorySystem(system, cfg, repo, os.LookupEnv, os.Environ(), connect)
-			if err != nil {
-				return err
-			}
-			req.system = made
-		}
-		switch {
-		case operation == "export-stix" || target == taxii.Name:
-			// a bundle goes to a TAXII server and nothing else does: any
-			// other pairing is refused when the request is checked
-			if operation == "export-stix" && target == taxii.Name {
-				push, err := stixPusher(cfg, repo, os.LookupEnv, os.Environ())
-				if err != nil {
-					return err
-				}
-				req.push = push
-			}
-		case sendTo != "" && !knownSystem(target):
-			sender, err := exportSender(cfg, repo, sendTo, os.LookupEnv, os.Environ())
-			if err != nil {
-				return err
-			}
-			d.send = sender
+		if err := connectExport(&req, &d, cfg, repo, os.LookupEnv, os.Environ()); err != nil {
+			return err
 		}
 		useVulnData(vulnData)
 		return runExport(lens.WithUnvetted(lens.WithAdmitted(ctx, j.AdmittedDomains()), j.UnvettedDomains()), g, req, d)

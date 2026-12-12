@@ -8,24 +8,9 @@ import (
 	"net/netip"
 	"strconv"
 	"strings"
-)
 
-// kindOfType is the inventory kind an asset of a type in the Asset
-// Database is written as. A type that is not here has no object: a
-// person, a contact, a phone number and a street address among them, so
-// none of those is ever named.
-var kindOfType = map[string]string{
-	"FQDN":             "name",
-	"IPAddress":        "address",
-	"Netblock":         "network",
-	"AutonomousSystem": "asn",
-	"URL":              "url",
-	"Service":          "service",
-	"StorageBucket":    "bucket",
-	"Product":          "software",
-	"ProductRelease":   "software",
-	"Organization":     "organization",
-}
+	"github.com/owasp-amass/amass/v5/internal/export"
+)
 
 // object adds the object of an asset of an inventory kind, as written,
 // and returns its identifier; "" when the kind has no object or the asset
@@ -66,8 +51,8 @@ func (b *builder) object(kind, written, first, last string) string {
 	case "service":
 		id = b.put(Object{Type: typeInfra, ID: derivedID(typeInfra, "service", strings.ToLower(written)),
 			Name: written, Labels: []string{"service"}, Created: first, FirstSeen: first, LastSeen: last})
-		if isService(written) {
-			if host, ok := b.host(serviceHost(written)); ok {
+		if export.IsService(written) {
+			if host, ok := b.host(export.ServiceHost(written)); ok {
 				b.relate(id, relConsistsOf, host, "")
 			}
 		}
@@ -110,42 +95,6 @@ func (b *builder) address(v4 bool, value string) string {
 	return b.put(Object{Type: t, ID: observableID(t, map[string]any{"value": value}), Value: value})
 }
 
-// serviceHost is the host of a service as the inventory writes one:
-// host:port, host:protocol:port, or [address]:port for a version 6
-// address.
-func serviceHost(service string) string {
-	if strings.HasPrefix(service, "[") {
-		if end := strings.Index(service, "]"); end > 0 {
-			return service[1:end]
-		}
-		return ""
-	}
-	host, _, _ := strings.Cut(service, ":")
-	return host
-}
-
-// isService reports whether written reads as a service: a host, then a
-// port, with or without a protocol between. An address alone is not one.
-func isService(written string) bool {
-	if _, err := netip.ParseAddr(written); err == nil {
-		return false
-	}
-	rest := written
-	if strings.HasPrefix(written, "[") {
-		end := strings.Index(written, "]:")
-		if end < 0 {
-			return false
-		}
-		rest = "host" + written[end+1:]
-	}
-	at := strings.LastIndex(rest, ":")
-	if at <= 0 || strings.ContainsAny(rest, "/ ") {
-		return false
-	}
-	port, err := strconv.Atoi(rest[at+1:])
-	return err == nil && port > 0 && port < 65536
-}
-
 // named finds the object of something a finding names without saying
 // what it is (what an asset is reached through): the object an asset so
 // written already became, or else an address, a service or a host name
@@ -160,14 +109,8 @@ func (b *builder) named(written string) string {
 			return id
 		}
 	}
-	if _, err := netip.ParseAddr(written); err == nil {
-		return b.object("address", written, "", "")
-	}
-	if isService(written) {
-		return b.object("service", written, "", "")
-	}
-	if strings.Contains(written, ".") && !strings.Contains(written, "://") {
-		return b.object("name", written, "", "")
+	if kind := export.WrittenKind(written); kind != "" {
+		return b.object(kind, written, "", "")
 	}
 	return ""
 }

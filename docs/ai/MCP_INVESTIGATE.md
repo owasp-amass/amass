@@ -386,8 +386,9 @@ makes the bundle. It returns `bundle` (its objects up to `limit`, default
 100, at most 500), `total` and `by_type` (of the whole bundle), `more` when
 the bundle was cut short and so is not whole, `empty` when nothing is held,
 and `partial` when the inventory lens stopped early. `include` is `all`,
-`assets` or `findings`; `tlp` is `white`, `clear`, `green`, `amber`, `red`
-or `none`, and `amber` when not given. It is read-only: adding a bundle to
+`assets` or `findings`; `tlp` is `white`, `clear`, `green`, `amber`,
+`amber+strict`, `red` or `none`, and `amber` when not given. There is no
+tool for `amass export sarif`: `export_findings` gives the same findings. It is read-only: adding a bundle to
 a TAXII server is the operator's, with `amass export stix -to taxii`.
 
 ## Configuration
