@@ -14,6 +14,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -337,7 +338,10 @@ func TestWriteFiles(t *testing.T) {
 		strings.Join(rows[1], ",") != "198.51.100.7/24,active,app.acme.example,"+DefaultDescription {
 		t.Errorf("addresses: %v", rows)
 	}
-	if info, err := os.Stat(filepath.Join(dir, FileAddresses)); err != nil || info.Mode().Perm() != 0o600 {
+	// only its owner reads it, where the system keeps such a mode (Windows
+	// keeps none: every file there reports the same one)
+	info, err := os.Stat(filepath.Join(dir, FileAddresses))
+	if err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o600) {
 		t.Errorf("the file's mode: %v, %v", info, err)
 	}
 
