@@ -172,6 +172,7 @@ type fakeEngine struct {
 	terminated []uuid.UUID
 	seedErr    error
 	listErr    error
+	configs    []*config.Config
 	// reuse, when set, is the session NewSession gives, as the engine does
 	// when one of its sessions already works on the scope's job
 	reuse uuid.UUID
@@ -179,9 +180,10 @@ type fakeEngine struct {
 
 func newFake() *fakeEngine { return &fakeEngine{sessions: map[uuid.UUID]*et.SessionStats{}} }
 
-func (f *fakeEngine) NewSession(context.Context, *config.Config) (*client.CreateSessionResponse, error) {
+func (f *fakeEngine) NewSession(_ context.Context, cfg *config.Config) (*client.CreateSessionResponse, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.configs = append(f.configs, cfg)
 	if f.reuse != uuid.Nil {
 		return &client.CreateSessionResponse{SessionToken: f.reuse.String(), JobID: f.reuse.String(), Joined: true},
 			nil

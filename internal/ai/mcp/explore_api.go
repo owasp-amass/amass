@@ -91,6 +91,9 @@ func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLin
 	case "classify_names":
 		v.serveClassifyNames(w, r, l)
 		return
+	case "lookup":
+		v.serveLookup(w, r, l)
+		return
 	}
 	if r.Method != http.MethodGet {
 		http.Error(w, "not allowed", http.StatusForbidden)

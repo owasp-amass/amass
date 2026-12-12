@@ -166,10 +166,10 @@ func (v *VizLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Referrer-Policy", "no-referrer")
-	// only an export and a decision, from the explorer on this origin, are
-	// posted
+	// only an export, a decision and an owner lookup, from the explorer on
+	// this origin, are posted
 	posted := r.Method == http.MethodPost && slices.ContainsFunc([]string{"export", "decide", "train",
-		"classify_names"}, func(request string) bool { return strings.HasSuffix(r.URL.Path, exploreAPIPath+request) })
+		"classify_names", "lookup"}, func(request string) bool { return strings.HasSuffix(r.URL.Path, exploreAPIPath+request) })
 	if (r.Method != http.MethodGet && !posted) || !validOrigin(r) {
 		http.Error(w, "not allowed", http.StatusForbidden)
 		return

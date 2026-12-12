@@ -45,6 +45,10 @@ type reviewAccess struct {
 	// Names is the name-kind classifier's status, and whether it may decide
 	// the pending name proposals it is sure of (Applies).
 	Names *namesStatus `json:"names,omitempty"`
+	// CanLookUp is whether the link may ask the engine for an owner lookup
+	// (serveLookup), and LookUpReason why not.
+	CanLookUp    bool   `json:"can_look_up"`
+	LookUpReason string `json:"look_up_reason,omitempty"`
 }
 
 type namesStatus struct {
@@ -55,6 +59,7 @@ type namesStatus struct {
 // reviewStatus is reviewAccess with the classifier's status.
 func (v *VizLinks) reviewStatus(l vizLink) reviewAccess {
 	out := v.reviewAccess(l)
+	out.CanLookUp, out.LookUpReason = v.lookupAccess(l)
 	j := v.Journal
 	if v.Operator != nil && v.Operator.Journal != nil {
 		j = v.Operator.Journal

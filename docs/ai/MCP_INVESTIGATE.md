@@ -146,6 +146,21 @@ AS announcing them), and, with no owner, what is missing and the
 registration lookup that would name one (OwnerLookup: domain, netblock or
 asn).
 
+
+The "Look up the owner" button (explore_lookup.go, POST /api/lookup with
+{"id"}, for a link drawn through the operator's connection, the same
+access as deciding proposals; GET /api/review says can_look_up) runs
+collect.Manager.LookupOwner on the asset's Hosting.Lookup: a session of
+its own with no scope, joining no job, passive, marked owner_lookup
+(config.OwnerLookup; the RDAP plugin then runs no owner pass), whose only
+transformations are the RDAP ones (Netblock, AutonomousSystem and FQDN to
+RDAP, the three record types to RDAP and to the record targets; for a bare
+address also IPAddress to BGP.Tools, Team-Cymru and IP-Netblock), each
+reach any and ttl one minute, with WHOIS, Wikidata, SchemaOrg and
+Horizontals turned off on the record types. It waits until the session's
+work is done (two polls in a row; two minutes at most), ends it, and
+answers with the asset's details read again.
+
 The explorer never draws the whole graph. Its window can also be filled
 with what the focus (or any asset, from its details) controls, the
 footprint view's assets: the drawing keeps only the pinned assets, and

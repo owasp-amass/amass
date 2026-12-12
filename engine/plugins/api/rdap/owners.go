@@ -56,6 +56,11 @@ func (rd *rdapPlugin) trackSession(e *et.Event) {
 	if e == nil || e.Session == nil || e.Dispatcher == nil {
 		return
 	}
+	// an owner lookup's session asks about its one asset, and is ended as
+	// soon as that is done
+	if e.Session.Config().OwnerLookup() {
+		return
+	}
 	rd.mu.Lock()
 	if rd.sessions == nil {
 		rd.sessions = map[uuid.UUID]bool{}

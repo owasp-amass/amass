@@ -3207,12 +3207,47 @@
     div.append(box);
   }
 
-  // lookupControl says which registration would name the owner.
-  function lookupControl(lk) {
+  // lookupControl says which registration would name the owner and, for a
+  // link the operator's connection drew, asks the engine to read it: a
+  // session of its own that does only that lookup.
+  function lookupControl(lk, a) {
     const KIND = { domain: 'the registration of the domain', netblock: 'the registration of the address block',
       asn: 'the registration of AS' };
     const wrap = el('div', null, 'lookup');
     wrap.append(el('span', 'Reading ' + (KIND[lk.kind] || lk.kind) + ' ' + lk.value + ' would name it.', 'hint'));
+    const access = state.review || {};
+    if (!access.can_look_up) {
+      if (access.look_up_reason) wrap.title = access.look_up_reason;
+      return wrap;
+    }
+    const b = el('button', 'Look up the owner');
+    b.type = 'button';
+    b.title = 'Ask the registry now, through the engine (a few seconds; up to two minutes)';
+    const said = el('div', null, 'path');
+    b.addEventListener('click', async () => {
+      b.disabled = true;
+      b.textContent = 'Asking the registry…';
+      try {
+        const ans = await apiPost('lookup', { id: a.id });
+        // what has no owner drawn may have one now: the block and the
+        // addresses in it
+        const stale = cy.nodes().not('.group').filter((n) => !ownerOf(n.id())).map((n) => n.id());
+        stale.forEach((id) => state.ownership.delete(id));
+        state.ownership.delete(a.id);
+        await fetchOwners(stale.concat([a.id]));
+        if (ans.asset && state.selected === a.id) {
+          renderDetails(ans.asset);
+          if (ans.text) $('details').prepend(el('p', ans.text, 'lookedup'));
+        } else {
+          said.textContent = ans.text || '';
+        }
+      } catch (err) {
+        b.disabled = false;
+        b.textContent = 'Look up the owner';
+        said.textContent = 'The lookup failed: ' + err.message;
+      }
+    });
+    wrap.append(' ', b, said);
     return wrap;
   }
 
