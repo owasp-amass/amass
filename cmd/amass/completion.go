@@ -42,7 +42,7 @@ func completionSource() completion.Source {
 	}
 	commands := func(sub string) [][2]string {
 		switch sub {
-		case "lens", "db", "review":
+		case "lens", "db", "review", "export":
 			return lenscli.Commands(sub)
 		case "secrets":
 			return secretscli.Commands()
@@ -77,7 +77,7 @@ func completionSource() completion.Source {
 			}
 			// lens, db and review share one set of flags, which a command
 			// shows (the group alone shows its usage)
-			if command == "" && (sub == "lens" || sub == "db" || sub == "review") {
+			if command == "" && (sub == "lens" || sub == "db" || sub == "review" || sub == "export") {
 				if list := commands(sub); len(list) > 0 {
 					command = list[0][0]
 				}

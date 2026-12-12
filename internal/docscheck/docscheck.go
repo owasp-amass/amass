@@ -123,7 +123,7 @@ var (
 
 // composeServices are the Compose services that run an amass subcommand of
 // their own name: docker compose run --rm lens family.
-var composeServices = map[string]bool{"lens": true, "db": true, "review": true}
+var composeServices = map[string]bool{"lens": true, "db": true, "review": true, "export": true}
 
 // Off and On are the comments between which a page is not checked: where it
 // names what no longer exists on purpose, as a list of earlier names does.

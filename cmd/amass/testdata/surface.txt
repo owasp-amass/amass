@@ -221,7 +221,7 @@ amass db
     -fixed-hubs
         Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
     -format
-        <string> Output format: text or json (signals: text, json or markdown)
+        <string> Output format: text or json (signals: text, json or markdown; export: jsonl or csv, jsonl when none is named)
     -journal
         <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
     -org
@@ -361,6 +361,45 @@ amass enum
     -wm
         <value> "hashcat-style" wordlist masks for DNS brute forcing
 
+amass export
+    Write what was found as records other systems read: findings as JSON Lines or CSV for a SIEM
+  commands:
+    findings
+        The findings of a domain or an organization, one record for each asset: JSON Lines or CSV, for a SIEM
+  flags:
+    -config
+        <string> Amass configuration file
+    -d
+        <string> Enumerated domain the command starts from (same as -domain)
+    -dir
+        <string> Amass data directory
+    -domain
+        <string> Enumerated domain the command starts from (related: the domains in scope already, to leave out)
+    -fixed-hubs
+        Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
+    -format
+        <string> Output format: text or json (signals: text, json or markdown; export: jsonl or csv, jsonl when none is named)
+    -journal
+        <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
+    -max-assets
+        <int> Optional limit on the controlled assets a lens follows (default: none; a lens reads the whole footprint, bounded by -timeout)
+    -max-reads
+        <int> Optional limit on the database reads of one lens run (default: none)
+    -o
+        <string> File the records are written to (default: standard output)
+    -org
+        <string> Organization the command starts from (or use -d for a domain)
+    -owner-depth
+        <int> Levels the search for the subject's own owner climbs (default: 8)
+    -owner-steps
+        <int> Assets the search for an asset's owner visits before giving up (default: 100)
+    -read-stats
+        Print the database reads the run made and their time to standard error
+    -timeout
+        <duration> Maximum time for one run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)
+    -vuln-data
+        <string> Vulnerability data file the vulns lens reads (default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)
+
 amass lens
     Read-only views of the Asset Database: organization families, corporate groups (group), vendors, vendors across a group (group-vendors), domains related to an organization (related), exposed services, network infrastructure, dangling DNS, recent changes, and attack paths (what an attacker could do with what was found)
   commands:
@@ -444,7 +483,7 @@ amass lens
     -fixed-hubs
         Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
     -format
-        <string> Output format: text or json (signals: text, json or markdown)
+        <string> Output format: text or json (signals: text, json or markdown; export: jsonl or csv, jsonl when none is named)
     -journal
         <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
     -max-assets
@@ -509,7 +548,7 @@ amass review
     -fixed-hubs
         Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
     -format
-        <string> Output format: text or json (signals: text, json or markdown)
+        <string> Output format: text or json (signals: text, json or markdown; export: jsonl or csv, jsonl when none is named)
     -journal
         <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
     -name

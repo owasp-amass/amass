@@ -45,7 +45,7 @@ import (
 )
 
 const (
-	usageMsg string = "[ai|assoc|db|engine|enum|lens|review|secrets|vuln-update] [options]"
+	usageMsg string = "[ai|assoc|completion|db|engine|enum|export|lens|review|secrets|vuln-update] [options]"
 )
 
 type Args struct {
@@ -65,6 +65,7 @@ var subcommands = []subDesc{
 	{"db", lenscli.DBDescription},
 	{"engine", ae.Description},
 	{"enum", enum.Description},
+	{"export", lenscli.ExportDescription},
 	{"lens", lenscli.LensDescription},
 	{"review", lenscli.ReviewDescription},
 	{"secrets", secretscli.Description},
@@ -176,6 +177,8 @@ func main() {
 		enum.CLIWorkflow(cmdName, os.Args[2:])
 	case "db":
 		lenscli.DBWorkflow(cmdName, os.Args[2:])
+	case "export":
+		lenscli.ExportWorkflow(cmdName, os.Args[2:])
 	case "lens":
 		lenscli.LensWorkflow(cmdName, os.Args[2:])
 	case "review":

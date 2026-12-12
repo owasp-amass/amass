@@ -84,7 +84,7 @@ func TestSubcommandsAreDescribed(t *testing.T) {
 // in the case of their letters or in - and _: such names are mistyped.
 func TestCommandNamesAreDistinct(t *testing.T) {
 	fold := func(s string) string { return strings.ToLower(strings.ReplaceAll(s, "_", "-")) }
-	for _, group := range []string{"lens", "db", "review", "ai", "secrets"} {
+	for _, group := range []string{"lens", "db", "review", "export", "ai", "secrets"} {
 		seen := map[string]string{}
 		for _, c := range groupCommands(group) {
 			if other, ok := seen[fold(c[0])]; ok {
@@ -102,7 +102,7 @@ func TestCommandNamesAreDistinct(t *testing.T) {
 // completion offers them.
 func groupCommands(group string) [][2]string {
 	switch group {
-	case "lens", "db", "review":
+	case "lens", "db", "review", "export":
 		return lenscli.Commands(group)
 	case "ai":
 		return aicli.Commands()
@@ -170,6 +170,8 @@ func subcommandFlags(t *testing.T, sub string) [][2]string {
 		err = lenscli.RunDB(nil, &bytes.Buffer{}, &help, []string{firstCommand(t, sub), "-h"})
 	case "review":
 		err = lenscli.RunReview(nil, &bytes.Buffer{}, &help, []string{firstCommand(t, sub), "-h"})
+	case "export":
+		err = lenscli.RunExport(nil, &bytes.Buffer{}, &help, []string{firstCommand(t, sub), "-h"})
 	case "ai":
 		err = aicli.Run(nil, &bytes.Buffer{}, &help, []string{"-h"})
 	case "secrets":

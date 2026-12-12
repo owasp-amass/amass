@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/owasp-amass/amass/v5/config"
+	"github.com/owasp-amass/amass/v5/internal/export"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
 	"github.com/owasp-amass/amass/v5/internal/lens"
@@ -33,6 +34,7 @@ import (
 const (
 	LensDescription   = "Read-only views of the Asset Database: organization families, corporate groups (group), vendors, vendors across a group (group-vendors), domains related to an organization (related), exposed services, network infrastructure, dangling DNS, recent changes, and attack paths (what an attacker could do with what was found)"
 	DBDescription     = "Database hygiene: scan the whole Asset Database for records to correct — duplicate organizations, contradicted legal identities, organizations stored as people (orgs-as-people), people stored as organizations (people-as-orgs), and organizations that are units of a parent (org-units) — and record each fix as a review proposal"
+	ExportDescription = "Write what was found as records other systems read: findings as JSON Lines or CSV for a SIEM"
 	ReviewDescription = "Review and apply inferred changes: ownership, merges of duplicates, identity corrections, and inferred relationships (org-units and other correlations)"
 )
 
@@ -61,6 +63,13 @@ var dbOps = map[string]string{
 	"people-as-orgs": "org-named",
 	"org-units":      "org-units",
 	"doc-relations":  "doc-relations",
+}
+
+// exportOps are the amass export commands, by name, and the operation that
+// runs each. An export reads the Asset Database and writes records another
+// system reads.
+var exportOps = map[string]string{
+	"findings": "export-findings",
 }
 
 // The registered subject lenses are amass lens commands too.
@@ -113,6 +122,19 @@ func ReviewWorkflow(_ string, args []string) {
 		fmt.Fprintln(os.Stderr, "amass review:", err)
 		os.Exit(1)
 	}
+}
+
+// ExportWorkflow runs amass export.
+func ExportWorkflow(_ string, args []string) {
+	if err := RunExport(os.Stdin, os.Stdout, os.Stderr, args); err != nil {
+		fmt.Fprintln(os.Stderr, "amass export:", err)
+		os.Exit(1)
+	}
+}
+
+// RunExport runs one export: amass export <kind> [flags].
+func RunExport(in io.Reader, out, errout io.Writer, args []string) error {
+	return runGroup("export", exportOps, in, out, errout, args)
 }
 
 // RunLens runs one lens: amass lens <name> [flags].
@@ -210,9 +232,10 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 	fs.StringVar(&configPath, "config", "", "Amass configuration file")
 	fs.StringVar(&journalPath, "journal", "",
 		"Review journal path (default: the attribution journal, review.jsonl in the output directory)")
-	fs.StringVar(&outputFormat, "format", "text", "Output format: text or json (signals: text, json or markdown)")
+	fs.StringVar(&outputFormat, "format", "text", "Output format: text or json (signals: text, json or markdown; "+
+		"export: jsonl or csv, jsonl when none is named)")
 	// each group takes the flags its commands read, and no others
-	if group == "lens" || group == "db" {
+	if group == "lens" || group == "db" || group == "export" {
 		fs.StringVar(&domainName, "domain", "",
 			"Enumerated domain the command starts from (related: the domains in scope already, to leave out)")
 		fs.StringVar(&domainName, "d", "", "Enumerated domain the command starts from (same as -domain)")
@@ -224,6 +247,9 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 			"Start of the changes lens window: a date (2026-11-01), an RFC 3339 time, or an age such as 7d or 72h (default 30d)")
 		fs.StringVar(&withDomain, "with", "", "Second domain for the compare lens")
 		fs.StringVar(&withOrg, "with-org", "", "Second organization for the compare lens")
+		fs.IntVar(&pathNumber, "path", 0, "attack: show this path (its number in the listing) in full")
+	}
+	if group == "lens" || group == "export" {
 		fs.IntVar(&lensAssets, "max-assets", 0, "Optional limit on the controlled assets a lens follows "+
 			"(default: none; a lens reads the whole footprint, bounded by -timeout)")
 		fs.IntVar(&lensReads, "max-reads", 0, "Optional limit on the database reads of one lens run (default: none)")
@@ -233,7 +259,9 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 			"(default: %d)", lens.DefaultOwnerDepth))
 		fs.StringVar(&vulnData, "vuln-data", "", "Vulnerability data file the vulns lens reads "+
 			"(default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)")
-		fs.IntVar(&pathNumber, "path", 0, "attack: show this path (its number in the listing) in full")
+	}
+	if group == "export" {
+		fs.StringVar(&output, "o", "", "File the records are written to (default: standard output)")
 	}
 	if group == "review" {
 		fs.StringVar(&reviewer, "reviewer", "", "Name recorded with an approve, reject or retract decision")
@@ -261,7 +289,15 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 	// a text report prints stored text, without the control characters it
 	// may hold (plainWriter); a JSON encoder escapes them itself
 	errout = &plainWriter{w: errout}
-	if outputFormat != "json" {
+	// an export's records are another program's to read: text is escaped
+	// as its format says, and jsonl is its format unless one is named
+	if group == "export" {
+		named := false
+		fs.Visit(func(f *flag.Flag) { named = named || f.Name == "format" })
+		if !named {
+			outputFormat = export.FormatJSONL
+		}
+	} else if outputFormat != "json" {
 		out = &plainWriter{w: out}
 	}
 
@@ -399,6 +435,10 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 		return listRelatedInfrastructure(ctx, g, domainName, orgName, format, out)
 	case "accounts":
 		return listAccounts(ctx, g, domainName, orgName, j, format, out, errout)
+	case "export-findings":
+		useVulnData(vulnData)
+		return exportFindings(lens.WithUnvetted(lens.WithAdmitted(ctx, j.AdmittedDomains()), j.UnvettedDomains()),
+			g, domainName, orgName, limits, format, output, out)
 	case "attack-paths":
 		useVulnData(vulnData)
 		return listAttackPaths(lens.WithUnvetted(lens.WithAdmitted(ctx, j.AdmittedDomains()), j.UnvettedDomains()),

@@ -1,0 +1,71 @@
+// Copyright © by Jeff Foley 2017-2026. All rights reserved.
+// Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
+// SPDX-License-Identifier: Apache-2.0
+
+package attack
+
+import (
+	"testing"
+	"time"
+
+	"github.com/owasp-amass/amass/v5/internal/export"
+	"github.com/owasp-amass/amass/v5/internal/graph"
+)
+
+// A finding becomes a record for each vulnerability, else for each asset
+// with the rest counted, else one record; a rule that reads it gives its
+// severity, step, techniques and fix.
+func TestExportFindings(t *testing.T) {
+	c := Catalog{Rules: []Rule{
+		{ID: "exploit", Title: "Exploit the software", Tactic: "Initial Access", Fix: "Update it",
+			Techniques: []Technique{{ID: "T1190"}, {ID: "T1210"}},
+			Reads:      []Read{{Lens: "vulnerable", Kinds: []string{"known_exploited"}, Likelihood: High}}},
+		{ID: "any-exposure", Title: "Reach a service", Reads: []Read{{Lens: "exposure", Likelihood: Medium}}},
+	}}
+	r := Report{Root: graph.Asset{ID: "d", Type: "FQDN", Key: "acme.example",
+		Content: map[string]any{"name": "acme.example"}},
+		Findings: []Finding{
+			{Lens: "vulnerable", Kind: "known_exploited", Targets: []Target{{Name: "Example Server 1.0"}},
+				Vulns: []Vuln{{ID: "CVE-2026-0001", Score: 9.8, KEV: true, Software: "Example Server 1.0",
+					Where: "vpn.acme.example", Description: "A made-up flaw"}, {ID: "CVE-2026-0002", Software: "Example Server 1.0"}}},
+			{Lens: "exposure", Kind: "remote_access", Count: 5, Targets: []Target{
+				{Name: "vpn.acme.example", Type: "FQDN", ID: "7"},
+				{Name: "3389/tcp", Type: "Service", Via: []Target{{Name: "198.51.100.7", Type: "IPAddress", ID: "9"}}}}},
+			{Lens: "contacts", Kind: "people", Count: 3, Detail: "counted, never named"},
+		}}
+	at := time.Date(2026, 12, 12, 1, 2, 3, 0, time.FixedZone("EST", -5*3600))
+
+	got := r.ExportFindings(c, at)
+	if len(got) != 6 {
+		t.Fatalf("%d records: %+v", len(got), got)
+	}
+	for i, rec := range got {
+		if rec.Schema != export.FindingSchema || rec.Time != "2026-12-12T06:02:03Z" || rec.Subject != "acme.example" ||
+			rec.SubjectType != "FQDN" || rec.Title == "" {
+			t.Errorf("record %d: %+v", i, rec)
+		}
+	}
+	if v := got[0]; v.Vulnerability != "CVE-2026-0001" || v.CVSS != 9.8 || !v.KnownExploited ||
+		v.Asset != "Example Server 1.0" || v.Via != "vpn.acme.example" || v.Severity != export.SeverityHigh ||
+		v.AttackStep != "Exploit the software" || v.Tactic != "Initial Access" || v.Fix != "Update it" ||
+		len(v.Techniques) != 2 || v.Techniques[1] != "T1210" || v.Detail != "A made-up flaw" {
+		t.Errorf("a vulnerability's record: %+v", v)
+	}
+	if got[1].Vulnerability != "CVE-2026-0002" || got[1].KnownExploited {
+		t.Errorf("the second vulnerability: %+v", got[1])
+	}
+	if a := got[2]; a.Asset != "vpn.acme.example" || a.AssetID != "7" || a.AssetType != "FQDN" || a.Via != "" ||
+		a.Severity != export.SeverityMedium || a.AttackStep != "Reach a service" || a.Count != 0 {
+		t.Errorf("an asset's record: %+v", a)
+	}
+	if a := got[3]; a.Asset != "3389/tcp" || a.Via != "198.51.100.7" || a.AssetID != "" {
+		t.Errorf("a service's record: %+v", a)
+	}
+	if rest := got[4]; rest.Asset != "" || rest.Count != 3 || rest.Kind != "remote_access" {
+		t.Errorf("the assets not named: %+v", rest)
+	}
+	if p := got[5]; p.Count != 3 || p.Severity != export.SeverityInfo || p.AttackStep != "" || p.Asset != "" ||
+		p.Detail != "counted, never named" {
+		t.Errorf("a finding no rule reads: %+v", p)
+	}
+}

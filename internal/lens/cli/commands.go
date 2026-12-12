@@ -31,6 +31,8 @@ var commandHelp = map[string]string{
 	"people-as-orgs": "Find people stored as organizations",
 	"org-units":      "Find organizations that are units of a parent",
 	"doc-relations":  "Find the relationships documents state",
+	// export
+	"findings": "The findings of a domain or an organization, one record for each asset: JSON Lines or CSV, for a SIEM",
 	// review
 	"proposals":         "List the proposals awaiting review",
 	"approve":           "Approve a proposal: amass review approve <ID>",
@@ -57,6 +59,8 @@ func Commands(group string) [][2]string {
 		ops = dbOps
 	case "review":
 		ops = reviewOps
+	case "export":
+		ops = exportOps
 	default:
 		return nil
 	}
