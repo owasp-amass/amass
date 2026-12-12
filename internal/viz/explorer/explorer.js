@@ -861,6 +861,9 @@
   async function footprint(id) {
     if (state.inside) await leaveGroup();
     const note = $('fillNote');
+    // the view's note (and, for hosting, its key) are in the panel
+    $('fillSect').open = true;
+    $('fillSect').scrollIntoView({ block: 'start' });
     const root = cy.getElementById(id);
     note.textContent = 'Finding what ' + (root.nonempty() ? root.data('label') : id) + ' controls…';
     let v;
@@ -895,6 +898,8 @@
   async function infrastructure(id) {
     if (state.inside) await leaveGroup();
     const note = $('fillNote');
+    $('fillSect').open = true;
+    $('fillSect').scrollIntoView({ block: 'start' });
     const root = cy.getElementById(id);
     note.textContent = 'Finding where ' + (root.nonempty() ? root.data('label') : id) + '\'s names are hosted…';
     let v;
@@ -3789,16 +3794,10 @@
     refreshOverlays().then(arrange).catch(showError);
   });
   $('export').addEventListener('click', () => exportWindow().catch(showError));
-  $('infrastructure').addEventListener('click', () => {
-    if (state.focus) infrastructure(state.focus).catch(showError);
-  });
   $('partyColor').addEventListener('change', () => {
     state.partyColor = $('partyColor').checked;
     applyParties();
     saveHash();
-  });
-  $('footprint').addEventListener('click', () => {
-    if (state.focus) footprint(state.focus).catch(showError);
   });
   $('limit').addEventListener('change', () => {
     const v = parseInt($('limit').value, 10);

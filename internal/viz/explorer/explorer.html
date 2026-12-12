@@ -119,11 +119,10 @@
         <input id="staleDate" type="date" hidden></label>
       <div id="timeNote" class="muted"></div>
     </details>
-    <details class="sect">
-      <summary>Replace the drawing with</summary>
-      <p class="help">These clear the drawing (pinned assets stay) and draw a whole view of the focus.</p>
-      <button id="footprint" type="button">What the focus controls</button>
-      <button id="infrastructure" type="button">Where its names are hosted</button>
+    <details class="sect" id="fillSect">
+      <summary>Whole views</summary>
+      <p class="help">An asset's details draw a whole view of it in place of the drawing (pinned assets stay):
+        <b>What it controls</b> and <b>Where its names are hosted</b>. What the view holds, and its key, show here.</p>
       <div id="fillNote" class="muted"></div>
       <div id="partyBox" hidden>
         <label class="row"><input id="partyColor" type="checkbox"> Colour by hosting party</label>

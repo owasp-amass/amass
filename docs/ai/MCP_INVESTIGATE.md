@@ -161,11 +161,13 @@ Horizontals turned off on the record types. It waits until the session's
 work is done (two polls in a row; two minutes at most), ends it, and
 answers with the asset's details read again.
 
-The explorer never draws the whole graph. Its window can also be filled
-with what the focus (or any asset, from its details) controls, the
+The explorer never draws the whole graph. Its window can also be filled,
+from an asset's details (the only place these two buttons are; the
+panel's "Whole views" section opens with the view's note and key), with
+what the asset controls, the
 footprint view's assets: the drawing keeps only the pinned assets, and
 travelling goes on from there; the page's address keeps the choice. It
-can be filled instead with where the focus's names are hosted, the
+can be filled instead with where the asset's names are hosted, the
 infrastructure view's assets: they are laid out in layers (the subject, its
 names, aliases, addresses, networks, autonomous systems and hosting
 parties), with a legend of the parties hosting them (colouring by party is a choice
