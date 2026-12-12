@@ -52,7 +52,7 @@ func listPersonNamed(ctx context.Context, graph graph.Graph, j *review.Journal, 
 
 func pendingPersonNamed(j *review.Journal, id, reviewer string) (lens.PersonNamedOrg, error) {
 	if id == "" || reviewer == "" {
-		return lens.PersonNamedOrg{}, errors.New("-proposal and -reviewer required")
+		return lens.PersonNamedOrg{}, errors.New("the proposal's ID and -reviewer are required")
 	}
 
 	state, err := j.PersonNamedState()
@@ -101,7 +101,7 @@ func approvePersonNamed(ctx context.Context, r review.EntityRemover, j *review.J
 	}
 
 	_, err = fmt.Fprintf(out, "Removed organization %q [%s] and its %d relationship(s); the person %q [%s] is kept. "+
-		"Undo with `amass review retract -proposal %s`.\n", p.Organization, p.OrgID, len(rec.Edges), p.Person,
+		"Undo with `amass review retract %s`.\n", p.Organization, p.OrgID, len(rec.Edges), p.Person,
 		p.PersonID, id)
 	return err
 }
@@ -112,7 +112,7 @@ func retractPersonNamed(ctx context.Context, r review.EntityRemover, j *review.J
 		return errors.New("-journal required")
 	}
 	if id == "" || reviewer == "" {
-		return errors.New("-proposal and -reviewer required")
+		return errors.New("the proposal's ID and -reviewer are required")
 	}
 
 	state, err := j.PersonNamedState()

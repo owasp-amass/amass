@@ -141,7 +141,7 @@ func listOrgUnits(ctx context.Context, g graph.Graph, j *review.Journal, format 
 		}
 
 		_, _ = fmt.Fprintf(errout, "%d new org-unit proposal(s) recorded in %s; review with "+
-			"`amass review proposals` and accept with `amass review approve -proposal <id> -reviewer <you>`\n",
+			"`amass review proposals` and accept with `amass review approve <id> -reviewer <you>`\n",
 			len(added), j.Name())
 	}
 
@@ -179,7 +179,7 @@ func listDocRelations(ctx context.Context, g oamrepo.Adapter, domain, org string
 		}
 
 		_, _ = fmt.Fprintf(errout, "%d new document relation proposal(s) recorded in %s; review with "+
-			"`amass review proposals` and accept with `amass review approve -proposal <id> -reviewer <you>`\n",
+			"`amass review proposals` and accept with `amass review approve <id> -reviewer <you>`\n",
 			len(added), j.Name())
 	}
 
@@ -202,7 +202,7 @@ func approveRelation(ctx context.Context, w review.RelationApplier, j *review.Jo
 		return errors.New("-journal required")
 	}
 	if id == "" || reviewer == "" {
-		return errors.New("-proposal and -reviewer required")
+		return errors.New("the proposal's ID and -reviewer are required")
 	}
 
 	p, err := j.PendingRelation(id)
@@ -216,7 +216,7 @@ func approveRelation(ctx context.Context, w review.RelationApplier, j *review.Jo
 	}
 
 	_, err = fmt.Fprintf(out, "Linked %s --%s--> %s as edge %s (source %s, confidence %d). Undo with "+
-		"`amass review retract -proposal %s -reviewer %s`.\n", p.From, p.Label, p.To, edgeID,
+		"`amass review retract %s -reviewer %s`.\n", p.From, p.Label, p.To, edgeID,
 		review.InferenceSource, p.Confidence, id, reviewer)
 	return err
 }
@@ -229,7 +229,7 @@ func retractRelation(ctx context.Context, d review.RelationDeleter, j *review.Jo
 		return errors.New("-journal required")
 	}
 	if id == "" || reviewer == "" {
-		return errors.New("-proposal and -reviewer required")
+		return errors.New("the proposal's ID and -reviewer are required")
 	}
 
 	p, _, err := j.AppliedRelation(id)

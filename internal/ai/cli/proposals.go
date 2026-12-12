@@ -78,6 +78,6 @@ func reviewProposals(ctx context.Context, agent ai.Agent, model string, j *revie
 	}
 
 	_, err = fmt.Fprintf(out, "Advised on %d proposal(s). Advice is a recommendation only: approve or reject with "+
-		"-proposal ID -reviewer NAME.\n", reviewed)
+		"amass review approve ID or amass review reject ID, and -reviewer NAME.\n", reviewed)
 	return err
 }

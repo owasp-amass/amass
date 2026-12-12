@@ -47,13 +47,13 @@ evidence does and nothing is left behind to clean up.
 | `amass db orgs-as-people` | Organizations recorded under a person's name, recorded as removal proposals |
 | `amass db people-as-orgs` | People recorded under an organization's name, recorded as conversion proposals |
 | `amass review proposals` | Every proposal in the journal and its status |
-| `amass review approve -proposal <id> -reviewer <name>` | Apply a proposal |
-| `amass review approve -proposal nk-<id> -as person\|organization -reviewer <name>` | Decide what a kept name names |
-| `amass review reject -proposal <id> -reviewer <name>` | Decline a proposal; it is never applied automatically |
-| `amass review retract -proposal <id> -reviewer <name>` | Undo an applied proposal |
+| `amass review approve <id> -reviewer <name>` | Apply a proposal |
+| `amass review approve nk-<id> -as person\|organization -reviewer <name>` | Decide what a kept name names |
+| `amass review reject <id> -reviewer <name>` | Decline a proposal; it is never applied automatically |
+| `amass review retract <id> -reviewer <name>` | Undo an applied proposal |
 | `amass review signals` | Why each ownership signal counts ([SIGNALS.md](ai/SIGNALS.md)) |
-| `amass review duplicate-signals` | Why each duplicate signal counts ([DUPLICATES.md](ai/DUPLICATES.md)) |
-| `amass review signal-precision` | How people judged the decisions each signal stood behind, in four lists: ownership proposals (ownership signals), scope expansions to a domain (related-domain signals), to a netblock or autonomous system (infrastructure signals), and the scope expansions an ownership brought (ownership signals again, judged by the scope decision; `ScopeExpansion.Ownership` names the proposal). Each signal is shown with its catalog weight and its precision, applied over applied plus rejected, counting a person's decisions only: an approval is applied; a rejection, or a person's retraction of what a rule or a model had applied, is rejected. What a rule or a model decided and nobody reviewed is counted as automatic, and what a re-check or a merge took back as retracted; neither enters the precision. Signals with fewer than 5 decisions by a person are flagged. A scope expansion that names no signal, or one no catalog has, is left out, with a count (`internal/review/precision.go`). `-format json` gives one object with a list per kind |
+| `amass review signals duplicates` | Why each duplicate signal counts ([DUPLICATES.md](ai/DUPLICATES.md)) |
+| `amass review precision` | How people judged the decisions each signal stood behind, in four lists: ownership proposals (ownership signals), scope expansions to a domain (related-domain signals), to a netblock or autonomous system (infrastructure signals), and the scope expansions an ownership brought (ownership signals again, judged by the scope decision; `ScopeExpansion.Ownership` names the proposal). Each signal is shown with its catalog weight and its precision, applied over applied plus rejected, counting a person's decisions only: an approval is applied; a rejection, or a person's retraction of what a rule or a model had applied, is rejected. What a rule or a model decided and nobody reviewed is counted as automatic, and what a re-check or a merge took back as retracted; neither enters the precision. Signals with fewer than 5 decisions by a person are flagged. A scope expansion that names no signal, or one no catalog has, is left out, with a count (`internal/review/precision.go`). `-format json` gives one object with a list per kind |
 | `amass review migrate-signals` | Once, after upgrading past the merged signal catalog: renames the ownership signals in the review journal's records to the catalog's hyphenated IDs, keeping the journal as it was beside it; retrain with `amass ai train -kind ownership` afterwards |
 | `amass review keep-merged-names` | Once, after upgrading to merges that keep every name: for each merge applied before, shows the more complete of the two names on the merged record and keeps the other as a name claim (organizations) or an `also_known_as` property (people). Undoing such a merge removes them and gives the record its name back |
 
@@ -379,7 +379,7 @@ lookup against the platform.
 
 To persist an account, run the lens through review: `amass review accounts -d
 <domain> -journal <path>` records each computed account as a proposal, and
-`amass review approve -proposal <id> -journal <path>` writes it as an
+`amass review approve <id> -journal <path>` writes it as an
 `Account` asset the organization controls (`Organization --account-->
 Account`), tagged `amass-ai` and reversible with `amass review retract`. So a
 computed conclusion becomes a stored observation only after a human accepts
@@ -954,8 +954,8 @@ outlive the service.
 ```bash
 amass db dup-orgs
 amass review proposals
-amass review approve -proposal dup-<id> -reviewer jeff
-amass review retract -proposal dup-<id> -reviewer jeff
+amass review approve dup-<id> -reviewer jeff
+amass review retract dup-<id> -reviewer jeff
 ```
 
 The rules are in [DUPLICATES.md](ai/DUPLICATES.md). A matching name is never
@@ -983,7 +983,7 @@ records naming them give one email address or phone).
 
 ```bash
 amass db identity
-amass review approve -proposal idc-<id> -reviewer jeff
+amass review approve idc-<id> -reviewer jeff
 ```
 
 An enrichment source that looks companies up by name, such as GLEIF, can
@@ -999,8 +999,8 @@ they record are in `internal/semantics/identity_checks.json`.
 
 ```bash
 amass db orgs-as-people
-amass review approve -proposal pno-<id> -reviewer jeff
-amass review retract -proposal pno-<id> -reviewer jeff
+amass review approve pno-<id> -reviewer jeff
+amass review retract pno-<id> -reviewer jeff
 ```
 
 A WHOIS contact with no organization was once stored with the person's name
@@ -1017,9 +1017,9 @@ relationships and their sources. Removals are never applied automatically.
 
 ```bash
 amass db people-as-orgs
-amass review approve -proposal onp-<id> -reviewer jeff
-amass review reject -proposal onp-<id> -reviewer jeff
-amass review retract -proposal onp-<id> -reviewer jeff
+amass review approve onp-<id> -reviewer jeff
+amass review reject onp-<id> -reviewer jeff
+amass review retract onp-<id> -reviewer jeff
 ```
 
 The reverse mistake: a contact's person field held an organization's name,
@@ -1052,12 +1052,12 @@ organization's name, a rejected one a person's, and the reverse for `pno-`.
 
 ```bash
 amass review proposals
-amass review approve -proposal nk-<id> -as person -reviewer jeff
-amass review approve -proposal nk-<id> -as organization -reviewer jeff
-amass review approve -proposal nk-<id> -as person -only -reviewer jeff
-amass review approve -proposal nk-<id> -as person -name "Pat Lee" -reviewer jeff
-amass review reject -proposal nk-<id> -reviewer jeff
-amass review retract -proposal nk-<id> -reviewer jeff
+amass review approve nk-<id> -as person -reviewer jeff
+amass review approve nk-<id> -as organization -reviewer jeff
+amass review approve nk-<id> -as person -only -reviewer jeff
+amass review approve nk-<id> -as person -name "Pat Lee" -reviewer jeff
+amass review reject nk-<id> -reviewer jeff
+amass review retract nk-<id> -reviewer jeff
 ```
 
 `-name` says how a person's name is written when the rules cannot split it

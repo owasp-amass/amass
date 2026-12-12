@@ -23,7 +23,7 @@ func isMergeProposal(id string) bool {
 // pendingMerge finds a merge proposal that has not been reviewed.
 func pendingMerge(j *review.Journal, id, reviewer string) (review.DuplicateProposal, error) {
 	if id == "" || reviewer == "" {
-		return review.DuplicateProposal{}, errors.New("-proposal and -reviewer required")
+		return review.DuplicateProposal{}, errors.New("the proposal's ID and -reviewer are required")
 	}
 
 	state, err := j.DuplicateState()
@@ -118,7 +118,7 @@ func applyOneMerge(ctx context.Context, m review.Merger, j *review.Journal, id s
 	}
 
 	_, err = fmt.Fprintf(out, "Merged %s [%s] into %s [%s]: %d relationship(s) moved (source %s, confidence %d). "+
-		"Undo with `amass review retract -proposal %s`.\n", p.Duplicate, p.DuplicateID, p.Survivor, p.SurvivorID, moved,
+		"Undo with `amass review retract %s`.\n", p.Duplicate, p.DuplicateID, p.Survivor, p.SurvivorID, moved,
 		review.InferenceSource, review.MergeConfidence(p), id)
 	return err
 }
@@ -131,7 +131,7 @@ func retractMerge(ctx context.Context, m review.OrganizationMerger, j *review.Jo
 		return errors.New("-journal required")
 	}
 	if id == "" || reviewer == "" {
-		return errors.New("-proposal and -reviewer required")
+		return errors.New("the proposal's ID and -reviewer are required")
 	}
 
 	state, err := j.DuplicateState()

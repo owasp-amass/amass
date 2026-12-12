@@ -41,7 +41,7 @@ func listAccounts(ctx context.Context, g oamrepo.Adapter, domain, org string, j 
 		}
 		if len(added) > 0 {
 			_, _ = fmt.Fprintf(errout, "Recorded %d account proposal(s); review with `amass review proposals` "+
-				"and accept with `amass review approve -proposal <id>`.\n", len(added))
+				"and accept with `amass review approve <id>`.\n", len(added))
 		}
 	}
 
@@ -75,7 +75,7 @@ func approveAccount(ctx context.Context, repo review.AccountApplier, j *review.J
 	}
 
 	_, err = fmt.Fprintf(out, "Recorded %s account %q for %s as edge %s. Undo with "+
-		"`amass review retract -proposal %s`.\n", p.Platform, p.Handle, p.Owner, o.EdgeID, id)
+		"`amass review retract %s`.\n", p.Platform, p.Handle, p.Owner, o.EdgeID, id)
 	return err
 }
 
@@ -110,7 +110,7 @@ func retractAccount(ctx context.Context, d review.AccountDeleter, j *review.Jour
 			return err
 		}
 		_, err = fmt.Fprintf(out, "Retracted the automatic rejection of %s: it waits for review again. Approve "+
-			"it with `amass review approve -proposal %s`.\n", id, id)
+			"it with `amass review approve %s`.\n", id, id)
 		return err
 	}
 

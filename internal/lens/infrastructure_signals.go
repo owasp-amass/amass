@@ -163,11 +163,11 @@ func InfrastructureSignalsMarkdown() string {
 	var b strings.Builder
 	b.WriteString("# Infrastructure correlation\n\n")
 	b.WriteString("<!-- Generated from internal/semantics/infrastructure_signals.json by `amass review " +
-		"infrastructure-signals -format markdown`. Edit that file, not this one. -->\n\n")
+		"signals nets -format markdown`. Edit that file, not this one. -->\n\n")
 	b.WriteString("Infrastructure correlation associates more netblocks and autonomous systems with a target " +
 		"organization, so an enumeration's scope can be made more complete. Each kind of evidence is a signal, listed " +
 		"here with why it counts, what stops it from misfiring, and when it can still mislead. The same text is shown " +
-		"by `amass review infrastructure-signals`.\n\n")
+		"by `amass review signals nets`.\n\n")
 	b.WriteString("## How signals decide\n\n")
 	b.WriteString("- The scope-expansion decision scores a candidate over these signals, with privacy-proxy registrant " +
 		"organizations excluded and a name match never sufficient on its own; a strong signal (an RIR registration " +

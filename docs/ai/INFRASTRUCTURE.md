@@ -1,8 +1,8 @@
 # Infrastructure correlation
 
-<!-- Generated from internal/semantics/infrastructure_signals.json by `amass review infrastructure-signals -format markdown`. Edit that file, not this one. -->
+<!-- Generated from internal/semantics/infrastructure_signals.json by `amass review signals nets -format markdown`. Edit that file, not this one. -->
 
-Infrastructure correlation associates more netblocks and autonomous systems with a target organization, so an enumeration's scope can be made more complete. Each kind of evidence is a signal, listed here with why it counts, what stops it from misfiring, and when it can still mislead. The same text is shown by `amass review infrastructure-signals`.
+Infrastructure correlation associates more netblocks and autonomous systems with a target organization, so an enumeration's scope can be made more complete. Each kind of evidence is a signal, listed here with why it counts, what stops it from misfiring, and when it can still mislead. The same text is shown by `amass review signals nets`.
 
 ## How signals decide
 

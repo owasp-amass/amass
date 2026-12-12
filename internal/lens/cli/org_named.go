@@ -81,7 +81,7 @@ func approveOrgNamed(ctx context.Context, w review.PersonConverter, j *review.Jo
 			len(rec.Dropped))
 	}
 	if err == nil {
-		_, err = fmt.Fprintf(out, ". Undo with `amass review retract -proposal %s -reviewer %s`.\n", id, reviewer)
+		_, err = fmt.Fprintf(out, ". Undo with `amass review retract %s -reviewer %s`.\n", id, reviewer)
 	}
 	return err
 }
@@ -89,7 +89,7 @@ func approveOrgNamed(ctx context.Context, w review.PersonConverter, j *review.Jo
 // rejectOrgNamed records that a pending proposal's person is a person.
 func rejectOrgNamed(j *review.Journal, id, reviewer string, out io.Writer) error {
 	if id == "" || reviewer == "" {
-		return errors.New("-proposal and -reviewer required")
+		return errors.New("the proposal's ID and -reviewer are required")
 	}
 	if err := review.RejectOrgNamed(j, id, reviewer); err != nil {
 		return err
@@ -106,7 +106,7 @@ func retractOrgNamed(ctx context.Context, w review.PersonConverter, j *review.Jo
 		return errors.New("-journal required")
 	}
 	if id == "" || reviewer == "" {
-		return errors.New("-proposal and -reviewer required")
+		return errors.New("the proposal's ID and -reviewer are required")
 	}
 
 	restored, err := review.RetractOrgNamed(ctx, w, j, id, reviewer)

@@ -37,7 +37,7 @@ func approveNameKind(ctx context.Context, w review.NameKindApplier, j *review.Jo
 		if o.Created {
 			verb = "Created the"
 		}
-		if _, werr := fmt.Fprintf(out, "%s %s [%s] for %s. Undo with `amass review retract -proposal %s`.\n",
+		if _, werr := fmt.Fprintf(out, "%s %s [%s] for %s. Undo with `amass review retract %s`.\n",
 			verb, as, o.EntityID, o.ProposalID, o.ProposalID); werr != nil && err == nil {
 			err = werr
 		}
@@ -66,7 +66,7 @@ func retractNameKind(ctx context.Context, w review.NameKindApplier, j *review.Jo
 		return errors.New("-journal required")
 	}
 	if id == "" || reviewer == "" {
-		return errors.New("-proposal and -reviewer required")
+		return errors.New("the proposal's ID and -reviewer are required")
 	}
 
 	if err := review.RetractNameKind(ctx, w, j, id, reviewer); err != nil {

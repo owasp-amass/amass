@@ -53,7 +53,7 @@ func listIdentityConflicts(ctx context.Context, graph graph.Graph, j *review.Jou
 
 func pendingIdentity(j *review.Journal, id, reviewer string) (lens.IdentityConflict, error) {
 	if id == "" || reviewer == "" {
-		return lens.IdentityConflict{}, errors.New("-proposal and -reviewer required")
+		return lens.IdentityConflict{}, errors.New("the proposal's ID and -reviewer are required")
 	}
 
 	state, err := j.IdentityState()
@@ -109,7 +109,7 @@ func approveIdentity(ctx context.Context, c review.IdentityCorrector, j *review.
 	}
 
 	_, err = fmt.Fprintf(out, "Removed legal identity %q (%s) from %s [%s]: %d relationship(s) deleted, %d kept "+
-		"with their other sources. Undo with `amass review retract -proposal %s`.\n", p.LegalName, p.Jurisdiction, p.Organization,
+		"with their other sources. Undo with `amass review retract %s`.\n", p.LegalName, p.Jurisdiction, p.Organization,
 		p.OrgID, deleted, len(rec.Edges)-deleted, id)
 	return err
 }
@@ -120,7 +120,7 @@ func retractIdentity(ctx context.Context, c review.IdentityCorrector, j *review.
 		return errors.New("-journal required")
 	}
 	if id == "" || reviewer == "" {
-		return errors.New("-proposal and -reviewer required")
+		return errors.New("the proposal's ID and -reviewer are required")
 	}
 
 	state, err := j.IdentityState()

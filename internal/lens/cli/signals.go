@@ -84,7 +84,7 @@ func listInfrastructureSignals(format string, explicit bool, out io.Writer) erro
 }
 
 // listSignalPrecision reports how people judged the decisions each signal
-// stood behind (amass review signal-precision): ownership proposals, and
+// stood behind (amass review precision): ownership proposals, and
 // the scope expansions to domains, netblocks and autonomous systems, each
 // signal with its catalog weight, so one that misleads can be found and
 // tuned in internal/semantics.

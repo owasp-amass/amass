@@ -1,8 +1,8 @@
 # Duplicate organizations
 
-<!-- Generated from internal/semantics/duplicate_signals.json by `amass review duplicate-signals -format markdown`. Edit that file, not this one. -->
+<!-- Generated from internal/semantics/duplicate_signals.json by `amass review signals duplicates -format markdown`. Edit that file, not this one. -->
 
-Sources record one company several times: a certificate, an RDAP lookup and GLEIF can each create an organization under a different spelling. Amass proposes merging two stored organizations only from stored evidence. Each kind of evidence is a signal, listed here with why it counts, what stops it from misfiring, and when it can still mislead. The same text is shown by `amass review duplicate-signals`.
+Sources record one company several times: a certificate, an RDAP lookup and GLEIF can each create an organization under a different spelling. Amass proposes merging two stored organizations only from stored evidence. Each kind of evidence is a signal, listed here with why it counts, what stops it from misfiring, and when it can still mislead. The same text is shown by `amass review signals duplicates`.
 
 ## How signals decide
 
@@ -10,7 +10,7 @@ Sources record one company several times: a certificate, an RDAP lookup and GLEI
 - One strong signal, or two signals of any strength, **needs review**: it waits in the review journal for a person. A pair linked only by a document's stated former name, with nothing against it, also needs review; a pair linked only by its name is not proposed.
 - A **negative** signal lowers the score and keeps a pair from being merged automatically; without a strong signal it also keeps the pair out of review.
 - A matching name is never strong: organizations in different jurisdictions often share a name and are different companies.
-- A merge moves the duplicate's properties and relationships onto the organization that has more recorded evidence, then deletes the duplicate. Fields the kept organization lacks, such as its legal name, jurisdiction or registration number, are filled from the duplicate; a value is never replaced. The journal records everything the merge changed, so `amass review retract -proposal <id> -reviewer <name>` restores the duplicate and removes the relationships, properties and filled fields the merge added. A filled field that has changed since the merge is kept.
+- A merge moves the duplicate's properties and relationships onto the organization that has more recorded evidence, then deletes the duplicate. Fields the kept organization lacks, such as its legal name, jurisdiction or registration number, are filled from the duplicate; a value is never replaced. The journal records everything the merge changed, so `amass review retract <id> -reviewer <name>` restores the duplicate and removes the relationships, properties and filled fields the merge added. A filled field that has changed since the merge is kept.
 
 | Signal | Strength | Kind | Weight |
 | --- | --- | --- | --- |

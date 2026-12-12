@@ -31,8 +31,8 @@ import (
 // LensDescription, DBDescription and ReviewDescription describe the amass
 // lens, amass db and amass review commands.
 const (
-	LensDescription   = "Read-only views of the Asset Database: organization families, corporate groups (org-group), vendors, vendors across a group (group-vendors), domains related to an organization (related-domains), exposed services, network infrastructure, dangling DNS, recent changes, and attack paths (what an attacker could do with what was found)"
-	DBDescription     = "Database hygiene: scan the whole Asset Database for records to correct — duplicate organizations, contradicted legal identities, organizations that are really people, people that are really organizations (org-named), and organizations that are units of a parent (org-units) — and record each fix as a review proposal"
+	LensDescription   = "Read-only views of the Asset Database: organization families, corporate groups (group), vendors, vendors across a group (group-vendors), domains related to an organization (related), exposed services, network infrastructure, dangling DNS, recent changes, and attack paths (what an attacker could do with what was found)"
+	DBDescription     = "Database hygiene: scan the whole Asset Database for records to correct — duplicate organizations, contradicted legal identities, organizations stored as people (orgs-as-people), people stored as organizations (people-as-orgs), and organizations that are units of a parent (org-units) — and record each fix as a review proposal"
 	ReviewDescription = "Review and apply inferred changes: ownership, merges of duplicates, identity corrections, and inferred relationships (org-units and other correlations)"
 )
 
@@ -77,38 +77,18 @@ func init() {
 // export-journal writes the database's journal to a file it can be imported
 // from.
 var reviewOps = map[string]string{
-	"proposals":              "proposals",
-	"approve":                "approve",
-	"reject":                 "reject",
-	"retract":                "retract",
-	"signals":                "signals",
-	"duplicate-signals":      "duplicate-signals",
-	"horizontal-signals":     "horizontal-signals",
-	"infrastructure-signals": "infrastructure-signals",
-	"applied":                "applied",
-	"signal-precision":       "signal-precision",
-	"migrate-signals":        "migrate-signals",
-	"keep-merged-names":      "keep-merged-names",
-	"import-journal":         "import-journal",
-	"export-journal":         "export-journal",
-	"lead":                   "lead",
-}
-
-// Operations maps each operation this package runs, by the name amass ai
-// used for it, to the command that runs it now ("amass db identity").
-func Operations() map[string]string {
-	out := map[string]string{}
-	for name, op := range lensOps {
-		out[op] = "amass lens " + name
-	}
-	for name, op := range dbOps {
-		out[op] = "amass db " + name
-	}
-	for name, op := range reviewOps {
-		out[op] = "amass review " + name
-	}
-
-	return out
+	"proposals":         "proposals",
+	"approve":           "approve",
+	"reject":            "reject",
+	"retract":           "retract",
+	"signals":           "signals",
+	"applied":           "applied",
+	"precision":         "signal-precision",
+	"migrate-signals":   "migrate-signals",
+	"keep-merged-names": "keep-merged-names",
+	"import-journal":    "import-journal",
+	"export-journal":    "export-journal",
+	"lead":              "lead",
 }
 
 // LensWorkflow runs amass lens.
@@ -150,27 +130,6 @@ func RunReview(in io.Reader, out, errout io.Writer, args []string) error {
 	return runGroup("review", reviewOps, in, out, errout, args)
 }
 
-// RunOperation runs an operation by the name amass ai used for it, such as
-// identity-conflicts, with its flags in args.
-func RunOperation(op string, in io.Reader, out, errout io.Writer, args []string) error {
-	group := "lens"
-	if _, ok := Operations()[op]; !ok {
-		return fmt.Errorf("unknown operation %q", op)
-	}
-	for _, o := range dbOps {
-		if o == op {
-			group = "db"
-		}
-	}
-	for _, o := range reviewOps {
-		if o == op {
-			group = "review"
-		}
-	}
-
-	return run(group, in, out, errout, append(append([]string{}, args...), op))
-}
-
 func runGroup(group string, ops map[string]string, in io.Reader, out, errout io.Writer, args []string) error {
 	names := make([]string, 0, len(ops))
 	for n := range ops {
@@ -204,14 +163,38 @@ func runGroup(group string, ops map[string]string, in io.Reader, out, errout io.
 	}
 
 	rest := append(append([]string{}, args[:at]...), args[at+1:]...)
-	return run(group, in, out, errout, append(rest, op))
+	// the word that follows some review commands: the ID of the proposal to
+	// approve, reject or retract, or of the lead to show, and the kind of
+	// signals to document
+	word := ""
+	if group == "review" && takesWord[op] {
+		for i := 0; i < len(rest); i++ {
+			a := rest[i]
+			if !strings.HasPrefix(a, "-") {
+				word = a
+				rest = append(rest[:i:i], rest[i+1:]...)
+				break
+			}
+			if !strings.Contains(a, "=") && !boolFlags[strings.TrimLeft(a, "-")] {
+				i++
+			}
+		}
+	}
+	return run(group, in, out, errout, append(rest, op), word)
 }
 
 // boolFlags are the flags that take no value.
-var boolFlags = map[string]bool{"h": true, "help": true, "read-stats": true}
+var boolFlags = map[string]bool{"h": true, "help": true, "read-stats": true, "only": true, "fixed-hubs": true}
 
-// run parses the flags and runs op, the last argument.
-func run(group string, _ io.Reader, out, errout io.Writer, args []string) error {
+// takesWord are the review operations a word follows.
+var takesWord = map[string]bool{"approve": true, "reject": true, "retract": true, "lead": true, "signals": true}
+
+// signalKinds are the kinds of signals amass review signals documents.
+const signalKinds = "ownership, duplicates, domains or nets"
+
+// run parses the flags and runs op, the last argument. word is the word
+// that followed a review command (takesWord).
+func run(group string, _ io.Reader, out, errout io.Writer, args []string, word string) error {
 	fs := flag.NewFlagSet(group, flag.ContinueOnError)
 	fs.SetOutput(errout)
 	var dir, configPath, journalPath, outputFormat, domainName, orgName, proposalID, reviewer, since, as string
@@ -237,7 +220,6 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string) error 
 		"Start of the changes lens window: a date (2026-11-01), an RFC 3339 time, or an age such as 7d or 72h (default 30d)")
 	fs.StringVar(&withDomain, "with", "", "Second domain for the compare lens")
 	fs.StringVar(&withOrg, "with-org", "", "Second organization for the compare lens")
-	fs.StringVar(&proposalID, "proposal", "", "Proposal ID for approve, reject, retract or lead")
 	fs.StringVar(&reviewer, "reviewer", "", "Name recorded with an approve, reject or retract decision")
 	fs.StringVar(&as, "as", "", "What an approved name proposal (nk-...) names: person or organization")
 	fs.StringVar(&writtenAs, "name", "", "With -as person: how the person's name is written, for a name the rules "+
@@ -292,6 +274,9 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string) error 
 
 	format := outputFormat
 	operation := fs.Arg(0)
+	if operation != "signals" {
+		proposalID = word
+	}
 
 	cfg := config.NewConfig()
 	if err := config.AcquireConfig(dir, configPath, cfg); err != nil && configPath != "" {
@@ -308,15 +293,18 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string) error 
 	}
 
 	// These read and append to the journal only.
-	switch operation {
-	case "signals":
-		return listSignals(format, true, out)
-	case "duplicate-signals":
-		return listDuplicateSignals(format, true, out)
-	case "horizontal-signals":
-		return listHorizontalSignals(format, true, out)
-	case "infrastructure-signals":
-		return listInfrastructureSignals(format, true, out)
+	if operation == "signals" {
+		switch word {
+		case "", "ownership":
+			return listSignals(format, true, out)
+		case "duplicates":
+			return listDuplicateSignals(format, true, out)
+		case "domains":
+			return listHorizontalSignals(format, true, out)
+		case "nets":
+			return listInfrastructureSignals(format, true, out)
+		}
+		return fmt.Errorf("unknown signals %q: use %s", word, signalKinds)
 	}
 
 	repo := tools.OpenGraphDatabase(cfg)
@@ -412,7 +400,7 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string) error 
 		return listApplied(j, format, out)
 	case "lead":
 		if proposalID == "" {
-			return errors.New("-proposal required: the document lead's ID (doclead:<run>:<entity>)")
+			return errors.New("usage: amass review lead <the document lead's ID> (doclead:<run>:<entity>)")
 		}
 		text, err := LeadFootprintText(j, proposalID, func(id string) (graph.Asset, bool) {
 			a, err := g.GetAsset(ctx, id)

@@ -151,7 +151,7 @@ func pendingProposalsLive(j *review.Journal, exists EntityExists, out io.Writer)
 // pending, or one the trained model rejected on its own.
 func pendingProposal(j *review.Journal, id, reviewer string) (review.OwnershipProposal, error) {
 	if id == "" || reviewer == "" {
-		return review.OwnershipProposal{}, errors.New("-proposal and -reviewer required")
+		return review.OwnershipProposal{}, errors.New("the proposal's ID and -reviewer are required")
 	}
 
 	state, err := j.OwnershipState()
@@ -259,7 +259,7 @@ func retractProposal(ctx context.Context, r ownershipRetractor, j *review.Journa
 		return errors.New("-journal required")
 	}
 	if id == "" || reviewer == "" {
-		return errors.New("-proposal and -reviewer required")
+		return errors.New("the proposal's ID and -reviewer are required")
 	}
 
 	state, err := j.OwnershipState()
@@ -278,7 +278,7 @@ func retractProposal(ctx context.Context, r ownershipRetractor, j *review.Journa
 			return err
 		}
 		_, err = fmt.Fprintf(out, "Retracted the automatic rejection of %s: it waits for review again, and no "+
-			"model decides it. Approve it with `amass review approve -proposal %s`.\n", id, id)
+			"model decides it. Approve it with `amass review approve %s`.\n", id, id)
 		return err
 	}
 	if e.Status != review.ProposalApplied || e.Outcome == nil || e.Outcome.EdgeID == "" {

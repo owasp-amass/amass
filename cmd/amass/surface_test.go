@@ -146,17 +146,6 @@ func commandLineSurface(t *testing.T) string {
 		}
 	}
 
-	// the names amass ai still runs for what moved to lens, db and review
-	moved := lenscli.Operations()
-	names := make([]string, 0, len(moved))
-	for old := range moved {
-		names = append(names, old)
-	}
-	sort.Strings(names)
-	b.WriteString("\namass ai, earlier names still run\n")
-	for _, old := range names {
-		fmt.Fprintf(&b, "    amass ai %s -> %s\n", old, moved[old])
-	}
 	return b.String()
 }
 

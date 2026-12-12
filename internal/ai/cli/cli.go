@@ -21,7 +21,6 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/ai/llm"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
-	lenscli "github.com/owasp-amass/amass/v5/internal/lens/cli"
 	"github.com/owasp-amass/amass/v5/internal/review"
 	"github.com/owasp-amass/amass/v5/internal/tools"
 )
@@ -30,8 +29,7 @@ const Description = "Ask questions with a language model, MCP tools, and model-a
 
 // operations are the amass ai subcommands. The lenses, the database-hygiene
 // scans and the review of their proposals are amass lens, amass db and amass
-// review (package internal/lens/cli); amass ai still runs them by their old
-// names, with a note.
+// review (package internal/lens/cli).
 var operations = []string{"ask", "plan", "eval", "mcp", "infer", "scan", "search", "enum-plan", "enum-run",
 	"train", "status", "review", "decide-names", "config", "read-docs"}
 
@@ -72,21 +70,8 @@ func CLIWorkflow(_ string, args []string) {
 	}
 }
 
-// Run runs amass ai. Operations that moved to amass lens, amass db or amass
-// review still run, with a note naming the new command.
+// Run runs amass ai.
 func Run(in io.Reader, out, errout io.Writer, args []string) error {
-	moved := lenscli.Operations()
-	for _, at := range []int{0, len(args) - 1} {
-		if at < 0 || at >= len(args) {
-			continue
-		}
-		if now, ok := moved[args[at]]; ok {
-			_, _ = fmt.Fprintf(errout, "note: amass ai %s is now %s\n", args[at], now)
-			rest := append(append([]string{}, args[:at]...), args[at+1:]...)
-			return lenscli.RunOperation(args[at], in, out, errout, rest)
-		}
-	}
-
 	return run("ai", in, out, errout, args)
 }
 

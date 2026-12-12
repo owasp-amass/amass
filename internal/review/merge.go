@@ -104,7 +104,7 @@ type DuplicateProposal struct {
 	Decision    string   `json:"decision"`
 	Signals     []string `json:"signals"`
 	// SignalIDs are the catalog signals behind Signals, each once; `amass
-	// review duplicate-signals` explains them.
+	// review signals duplicates` explains them.
 	SignalIDs []string  `json:"signal_ids,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	// AtRunEnd says the merge's evidence lets the enumeration apply it when

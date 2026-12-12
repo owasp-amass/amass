@@ -78,3 +78,53 @@ func TestParseSince(t *testing.T) {
 		t.Error("an unreadable -since was accepted")
 	}
 }
+
+// A review command's word follows it: the kind of signals to document, or
+// the ID of the proposal or lead, with flags before or after it.
+func TestReviewCommandsTakeAWord(t *testing.T) {
+	for _, kind := range []string{"ownership", "duplicates", "domains", "nets"} {
+		var out, errout bytes.Buffer
+		if err := RunReview(nil, &out, &errout, []string{"signals", kind, "-format", "text"}); err != nil ||
+			out.Len() == 0 {
+			t.Errorf("review signals %s: %v", kind, err)
+		}
+	}
+	var out, errout bytes.Buffer
+	if err := RunReview(nil, &out, &errout, []string{"signals", "others"}); err == nil ||
+		!strings.Contains(err.Error(), signalKinds) {
+		t.Errorf("an unknown kind of signals: %v", err)
+	}
+	for _, gone := range []string{"duplicate-signals", "horizontal-signals", "infrastructure-signals",
+		"signal-precision"} {
+		if err := RunReview(nil, &out, &errout, []string{gone}); err == nil ||
+			!strings.Contains(err.Error(), "unknown review") {
+			t.Errorf("amass review %s still runs: %v", gone, err)
+		}
+	}
+
+	dir := t.TempDir()
+	journal := filepath.Join(dir, "review.jsonl")
+	err := RunReview(nil, &out, &errout, []string{"lead", "-dir", dir, "-journal", journal})
+	if err == nil || !strings.Contains(err.Error(), "usage: amass review lead") {
+		t.Errorf("a lead with no ID: %v", err)
+	}
+	// the ID is taken wherever it stands among the flags
+	for _, args := range [][]string{
+		{"lead", "doclead:run:1", "-dir", dir, "-journal", journal},
+		{"lead", "-dir", dir, "doclead:run:1", "-journal", journal},
+		{"-dir", dir, "-journal", journal, "lead", "doclead:run:1"},
+	} {
+		err := RunReview(nil, &out, &errout, args)
+		if err != nil && (strings.Contains(err.Error(), "usage:") || strings.Contains(err.Error(), "not defined")) {
+			t.Errorf("%v: the ID was not taken: %v", args, err)
+		}
+	}
+	// the flag the ID replaced is gone, and a lens takes no word
+	if err := RunReview(nil, &out, &errout, []string{"approve", "-proposal", "own-1"}); err == nil ||
+		!strings.Contains(err.Error(), "not defined") {
+		t.Errorf("-proposal is still a flag: %v", err)
+	}
+	if err := RunLens(nil, &out, &errout, []string{"family", "stray"}); err == nil {
+		t.Error("a lens took a word")
+	}
+}

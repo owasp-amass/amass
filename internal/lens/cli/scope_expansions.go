@@ -21,7 +21,7 @@ func retractScopeExpansion(j *review.Journal, id, reviewer string, out io.Writer
 		return errors.New("-journal required")
 	}
 	if id == "" || reviewer == "" {
-		return errors.New("-proposal and -reviewer required")
+		return errors.New("the proposal's ID and -reviewer are required")
 	}
 
 	all, err := j.ScopeExpansions()
@@ -40,7 +40,7 @@ func retractScopeExpansion(j *review.Journal, id, reviewer string, out io.Writer
 				return err
 			}
 			_, err = fmt.Fprintf(out, "Retracted the automatic rejection of %s %s for %s: it waits for review "+
-				"again. Approve it with `amass review approve -proposal %s`.\n", e.Kind(), e.Asset, e.Org, e.ID)
+				"again. Approve it with `amass review approve %s`.\n", e.Kind(), e.Asset, e.Org, e.ID)
 			return err
 		}
 		if e.Status != review.ProposalApplied {
@@ -66,7 +66,7 @@ func decideScopeExpansion(j *review.Journal, id, status, reviewer string, out io
 		return errors.New("-journal required")
 	}
 	if id == "" || reviewer == "" {
-		return errors.New("-proposal and -reviewer required")
+		return errors.New("the proposal's ID and -reviewer are required")
 	}
 
 	e, err := review.DecideScopeExpansion(j, id, status, reviewer)
@@ -79,7 +79,7 @@ func decideScopeExpansion(j *review.Journal, id, status, reviewer string, out io
 		return err
 	}
 	_, err = fmt.Fprintf(out, "Approved the scope expansion of %s %s for %s: the next enumeration that finds it "+
-		"again admits it into scope. Undo with `amass review retract -proposal %s -reviewer %s`.\n",
+		"again admits it into scope. Undo with `amass review retract %s -reviewer %s`.\n",
 		e.Kind(), e.Asset, e.Org, id, reviewer)
 	return err
 }

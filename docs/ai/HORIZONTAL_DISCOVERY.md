@@ -263,7 +263,7 @@ the organization's domain and a second, shared one scores 70, as
 | `ads-txt-file` | `shared-ads-seller`, `ads-owned-by` |
 
 Whether a weight is right is checked against decisions:
-`amass review signal-precision` lists, for each related-domain and
+`amass review precision` lists, for each related-domain and
 infrastructure signal, its weight beside how people decided the scope
 expansions it stood behind (`review.ScopeSignalPrecisions`). Only a
 person's decision counts there, since a rule that admits on a signal would

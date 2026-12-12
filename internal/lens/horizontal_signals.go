@@ -355,11 +355,11 @@ func HorizontalSignalsMarkdown() string {
 	var b strings.Builder
 	b.WriteString("# Horizontal domain correlation\n\n")
 	b.WriteString("<!-- Generated from internal/semantics/signals.json (related-domain uses) by `amass review " +
-		"horizontal-signals -format markdown`. Edit that file, not this one. -->\n\n")
+		"signals domains -format markdown`. Edit that file, not this one. -->\n\n")
 	b.WriteString("Horizontal correlation associates more registered (apex) domains with a target organization, so an " +
 		"enumeration's scope can be made more complete. Each kind of evidence is a signal, listed here with why it " +
 		"counts, what stops it from misfiring, and when it can still mislead. The same text is shown by `amass review " +
-		"horizontal-signals`.\n\n")
+		"signals domains`.\n\n")
 	b.WriteString("## How signals decide\n\n")
 	b.WriteString("- The `related` lens surfaces a candidate apex domain for every signal that supports it, " +
 		"recording the strongest signal's confidence (its weight times 100) and the evidence; it never changes scope " +

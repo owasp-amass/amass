@@ -230,7 +230,7 @@ includes one of the enumeration's domains (`-d`), and then:
   stored and not yet in scope (`admitApproved`). The record names the
   ownership proposal that brought the asset (`ScopeExpansion.Ownership`),
   which `amass review proposals` shows and which tells
-  `amass review signal-precision` that its signals are ownership signals:
+  `amass review precision` that its signals are ownership signals:
   they are judged there in a list of their own, by what people decided
   about the scope expansion. Assets of other types (an address, a
   registration or contact record, a certificate) that the scope leaves
@@ -279,9 +279,9 @@ proposal; its ID is a hash of the relationship it would write.
 amass ai -model qwen3:8b \
   -question "Which assets probably belong to OWASP Foundation but are not attributed to it?" ask
 amass review proposals
-amass review approve -proposal own-1a2b3c4d5e6f7a8b -reviewer jeff
-amass review reject -proposal own-1a2b3c4d5e6f7a8b -reviewer jeff
-amass review retract -proposal own-1a2b3c4d5e6f7a8b -reviewer jeff
+amass review approve own-1a2b3c4d5e6f7a8b -reviewer jeff
+amass review reject own-1a2b3c4d5e6f7a8b -reviewer jeff
+amass review retract own-1a2b3c4d5e6f7a8b -reviewer jeff
 ```
 
 `approve` re-reads both entities, checks that their types still match the

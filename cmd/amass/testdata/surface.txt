@@ -193,7 +193,7 @@ amass completion
         Print the completion script for zsh
 
 amass db
-    Database hygiene: scan the whole Asset Database for records to correct — duplicate organizations, contradicted legal identities, organizations that are really people, people that are really organizations (org-named), and organizations that are units of a parent (org-units) — and record each fix as a review proposal
+    Database hygiene: scan the whole Asset Database for records to correct — duplicate organizations, contradicted legal identities, organizations stored as people (orgs-as-people), people stored as organizations (people-as-orgs), and organizations that are units of a parent (org-units) — and record each fix as a review proposal
   commands:
     doc-relations
         Find the relationships documents state
@@ -244,8 +244,6 @@ amass db
         <int> Assets the search for an asset's owner visits before giving up (default: 100)
     -path
         <int> attack: show this path (its number in the listing) in full
-    -proposal
-        <string> Proposal ID for approve, reject, retract or lead
     -read-stats
         Print the database reads the run made and their time to standard error
     -reviewer
@@ -392,7 +390,7 @@ amass enum
         <value> "hashcat-style" wordlist masks for DNS brute forcing
 
 amass lens
-    Read-only views of the Asset Database: organization families, corporate groups (org-group), vendors, vendors across a group (group-vendors), domains related to an organization (related-domains), exposed services, network infrastructure, dangling DNS, recent changes, and attack paths (what an attacker could do with what was found)
+    Read-only views of the Asset Database: organization families, corporate groups (group), vendors, vendors across a group (group-vendors), domains related to an organization (related), exposed services, network infrastructure, dangling DNS, recent changes, and attack paths (what an attacker could do with what was found)
   commands:
     accounts
         List the platform accounts (code hosts, social media and the like) a domain or organization has: those computed from the profile URLs stored for it, and the profiles the collectors stored, verified or leads. Read-only
@@ -497,8 +495,6 @@ amass lens
         <int> Assets the search for an asset's owner visits before giving up (default: 100)
     -path
         <int> attack: show this path (its number in the listing) in full
-    -proposal
-        <string> Proposal ID for approve, reject, retract or lead
     -read-stats
         Print the database reads the run made and their time to standard error
     -reviewer
@@ -520,33 +516,27 @@ amass review
     applied
         List what the AI applied or rejected on its own
     approve
-        Approve a proposal (-proposal)
-    duplicate-signals
-        Document the duplicate signals
+        Approve a proposal: amass review approve <ID>
     export-journal
         Write the database's review journal to a file (-output)
-    horizontal-signals
-        Document the related-domain signals
     import-journal
         Move a file review journal into the database's journal
-    infrastructure-signals
-        Document the related-infrastructure signals
     keep-merged-names
         Give earlier merges the names they dropped
     lead
-        Show a document lead and what it led to (-proposal)
+        Show a document lead and what it led to: amass review lead <ID>
     migrate-signals
         Rename old signal IDs in the review journal
+    precision
+        How often each signal's proposals were approved
     proposals
         List the proposals awaiting review
     reject
-        Reject a proposal (-proposal)
+        Reject a proposal: amass review reject <ID>
     retract
-        Undo an approved proposal (-proposal)
-    signal-precision
-        How often each signal's proposals were approved
+        Undo an approved proposal: amass review retract <ID>
     signals
-        Document the ownership signals
+        Document the signals: ownership (when none is named), duplicates, domains or nets
   flags:
     -as
         <string> What an approved name proposal (nk-...) names: person or organization
@@ -582,8 +572,6 @@ amass review
         <int> Assets the search for an asset's owner visits before giving up (default: 100)
     -path
         <int> attack: show this path (its number in the listing) in full
-    -proposal
-        <string> Proposal ID for approve, reject, retract or lead
     -read-stats
         Print the database reads the run made and their time to standard error
     -reviewer
@@ -635,61 +623,3 @@ amass vuln-update
         <duration> Maximum time for one update
     -vuln-data
         <string> Vulnerability data file (default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)
-
-amass ai, earlier names still run
-    amass ai accounts -> amass lens accounts
-    amass ai affiliation -> amass lens affiliation
-    amass ai applied -> amass review applied
-    amass ai approve -> amass review approve
-    amass ai attack-paths -> amass lens attack
-    amass ai certs -> amass lens certs
-    amass ai changes -> amass lens changes
-    amass ai cloud -> amass lens cloud
-    amass ai compare -> amass lens compare
-    amass ai concentration -> amass lens concentration
-    amass ai contacts -> amass lens contacts
-    amass ai coverage -> amass lens coverage
-    amass ai dangling -> amass lens dangling
-    amass ai disclosure -> amass lens disclosure
-    amass ai doc-relations -> amass db doc-relations
-    amass ai documents -> amass lens documents
-    amass ai domains -> amass lens domains
-    amass ai duplicate-signals -> amass review duplicate-signals
-    amass ai duplicates -> amass db dup-orgs
-    amass ai email -> amass lens email
-    amass ai export-journal -> amass review export-journal
-    amass ai exposure -> amass lens exposure
-    amass ai family -> amass lens family
-    amass ai funding -> amass lens funding
-    amass ai geography -> amass lens geography
-    amass ai group-funding -> amass lens group-funding
-    amass ai group-vendors -> amass lens group-vendors
-    amass ai headers -> amass lens headers
-    amass ai horizontal-signals -> amass review horizontal-signals
-    amass ai identity-conflicts -> amass db identity
-    amass ai ids -> amass lens ids
-    amass ai import-journal -> amass review import-journal
-    amass ai infrastructure-signals -> amass review infrastructure-signals
-    amass ai keep-merged-names -> amass review keep-merged-names
-    amass ai lead -> amass review lead
-    amass ai lookalikes -> amass lens lookalikes
-    amass ai migrate-signals -> amass review migrate-signals
-    amass ai network -> amass lens network
-    amass ai org-group -> amass lens group
-    amass ai org-named -> amass db people-as-orgs
-    amass ai org-units -> amass db org-units
-    amass ai person-duplicates -> amass db dup-people
-    amass ai person-named -> amass db orgs-as-people
-    amass ai proposals -> amass review proposals
-    amass ai reject -> amass review reject
-    amass ai related-domains -> amass lens related
-    amass ai related-infrastructure -> amass lens related-nets
-    amass ai report -> amass lens report
-    amass ai retract -> amass review retract
-    amass ai services -> amass lens services
-    amass ai signal-precision -> amass review signal-precision
-    amass ai signals -> amass review signals
-    amass ai subdomains -> amass lens subdomains
-    amass ai vendors -> amass lens vendors
-    amass ai vulns -> amass lens vulns
-    amass ai web -> amass lens web
