@@ -49,18 +49,40 @@ func CredentialSource(destination string) string {
 }
 
 // settingNames are each destination's settings in the configuration: those
-// it needs, then those it can do without.
-var settingNames = map[string][2][]string{
-	Splunk:   {{"url"}, {"index", "sourcetype", "changes_sourcetype"}},
-	Elastic:  {{"url"}, {"index", "changes_index"}},
-	Sentinel: {{"endpoint", "rule", "stream", "tenant", "client_id"}, {"changes_stream", "authority", "scope"}},
+// it needs, those it can do without, and the one that says where records
+// of a kind go. Findings go where that setting says; each other kind has
+// the setting under its own name (changes_index), so that kinds are kept
+// apart.
+var settingNames = map[string][3][]string{
+	Splunk:   {{"url"}, {"index"}, {"sourcetype"}},
+	Elastic:  {{"url"}, nil, {"index"}},
+	Sentinel: {{"endpoint", "rule", "tenant", "client_id"}, {"authority", "scope"}, {"stream"}},
 }
+
+// otherKinds are the kinds of record other than findings.
+var otherKinds = []string{Change{}.name(), Difference{}.name(), Asset{}.name()}
 
 // Settings names a destination's settings (options.export.<destination> in
 // the configuration): required, then optional. None of them is a secret.
 func Settings(destination string) (required, optional []string) {
 	n := settingNames[destination]
-	return n[0], n[1]
+	if n[0] == nil {
+		return nil, nil
+	}
+	required = append(required, n[0]...)
+	optional = append(optional, n[1]...)
+	for _, perKind := range n[2] {
+		// Sentinel has no place for findings unless one is named
+		if destination == Sentinel {
+			required = append(required, perKind)
+		} else {
+			optional = append(optional, perKind)
+		}
+		for _, kind := range otherKinds {
+			optional = append(optional, kind+"s_"+perKind)
+		}
+	}
+	return required, optional
 }
 
 // CredentialField is the credential field a destination's one secret is

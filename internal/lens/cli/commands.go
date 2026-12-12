@@ -50,6 +50,10 @@ var commandHelp = map[string]string{
 // have a lens's name (changes), so its help is kept apart.
 var exportHelp = map[string]string{
 	"findings": "The findings of a domain or an organization, one record for each asset: JSON Lines or CSV, for a SIEM",
+	"inventory": "The assets of a domain or an organization as an asset inventory lists them, one record for each: " +
+		"names, addresses, networks, domains, certificates, services and more",
+	"reconcile": "How an inventory file (-inventory) differs from what Amass holds: what the file does not list, " +
+		"what Amass has not seen, and where the two disagree",
 	"changes": "What appeared and what went quiet in a domain or an organization since a time (-since), one record " +
 		"for each asset, relation and changed page: JSON Lines or CSV, for a SIEM",
 }

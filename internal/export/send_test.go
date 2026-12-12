@@ -285,7 +285,7 @@ func TestNewSender(t *testing.T) {
 		t.Errorf("missing settings: %v", err)
 	}
 	_, err = NewSender(Elastic, map[string]string{"url": "https://elastic.example:9200", "indx": "a"}, "k")
-	if err == nil || !strings.Contains(err.Error(), "options.export.elastic accepts url, index, changes_index, not indx") {
+	if err == nil || !strings.Contains(err.Error(), "options.export.elastic accepts url, index, changes_index, differences_index, assets_index, not indx") {
 		t.Errorf("a setting it does not have: %v", err)
 	}
 	for _, address := range []string{"http://splunk.example:8088", "splunk.example", "ftp://splunk.example", ""} {

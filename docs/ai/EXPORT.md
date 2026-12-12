@@ -48,6 +48,37 @@ User documentation is in the docs repository (`usage/export.md`).
   `changes_sourcetype`, `changes_stream`): `Sender.setting`. Sentinel
   refuses changes without `changes_stream`, because a stream feeds one
   table.
+- `internal/inventory` reads an asset inventory and compares it with what
+  Amass holds. It imports only `internal/export`, so it knows assets as
+  kinds and keys. `kinds` is the table: each kind's OAM type, the headers
+  that name its column, whether it is matched by name (`approximate`) and
+  the function that turns a value into its key (`NameKey`, `AddressKey`,
+  `ServiceKey` and so on). `Read` reads CSV or JSON, finds the columns
+  (`findColumns`; `-columns` overrides) and turns each row into items
+  (`rowItems`). `Reconcile` compares a `File` with a `Held` and returns
+  `export.Difference` records and a `Summary`. Its rules: a kind is compared
+  only when the file lists it; a name and a domain with one key are one
+  asset; a located kind (name, address, network, service, URL) that Amass
+  does not hold and that is under none of the subject's domains or networks
+  is outside the subject; an asset known only through another
+  (`Item.Derived`) can be matched and is never reported as the subject's.
+- `lens.FindInventory` (`internal/lens/inventory.go`) says what Amass holds:
+  it walks the controlled footprint as the changes lens does and maps each
+  asset to an item by its type. Services are not in the footprint (a port
+  relation does not pass control), so each host's own `dns_record` and
+  `port` relations are read for where a name points and what listens, and
+  each service's `certificate` and `product_used` relations for what is
+  behind it. People, contacts, phones and street addresses are never
+  mapped; an account is taken by its number, never a user name.
+  `InventoryReport.ExportAssets` makes the `export.Asset` records.
+- `amass export inventory` and `amass export reconcile` are in
+  `internal/lens/cli/export_inventory.go`; `runExport` in `export.go` reads
+  the request for every export. The reconcile summary goes to the error
+  stream. A test writes an inventory and reconciles it with itself: it
+  must report nothing.
+- A new kind of asset is an entry in `inventory.kinds` with its key
+  function, a case in `inventoryCollector.asset`, and a row in the user
+  documentation's tables.
 
 A new kind of export is an entry in `exportOps`, its help in `commandHelp`,
 a case in `run`, and its record or format in `internal/export`. A new

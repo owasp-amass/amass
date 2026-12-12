@@ -6,9 +6,11 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/config"
@@ -93,6 +95,53 @@ func (d delivery) deliver(ctx context.Context, columns []string, records []expor
 	}
 	_, err = fmt.Fprintf(d.out, "Sent %d %s to %s\n", sent, noun, d.to)
 	return err
+}
+
+// exportRequest is what an export was asked for.
+type exportRequest struct {
+	operation   string
+	domain, org string
+	since       string
+	limits      lens.LensLimits
+	// reconcile: the inventory file, the columns the user named and the
+	// statuses that say an asset is out of use
+	inventory, columns, retired string
+}
+
+// runExport runs one export. The subject is resolved as a lens resolves
+// it; a time is read as the changes lens reads -since.
+func runExport(ctx context.Context, g groupGraph, req exportRequest, d delivery) error {
+	if err := d.check(); err != nil {
+		return err
+	}
+	if req.operation == "export-findings" {
+		return exportFindings(ctx, g, req.domain, req.org, req.limits, d)
+	}
+	if req.operation == "export-reconcile" && req.inventory == "" {
+		return errors.New("amass export reconcile needs the inventory to compare with: -inventory <file>")
+	}
+	all := req.operation == "export-reconcile" && strings.EqualFold(strings.TrimSpace(req.since), "all")
+	var since time.Time
+	if !all {
+		var err error
+		if since, err = parseSince(req.since, time.Now()); err != nil {
+			return err
+		}
+	}
+	root, err := groupRoot(ctx, g, req.domain, req.org)
+	if err != nil {
+		return err
+	}
+	switch req.operation {
+	case "export-changes":
+		return exportChanges(ctx, g, oamrepo.Catalog{}, root, since, req.limits, d)
+	case "export-inventory":
+		return exportInventory(ctx, g, oamrepo.Catalog{}, root, req.limits, d)
+	}
+	if since.IsZero() && !all {
+		since = lens.DefaultChangesSince()
+	}
+	return exportReconcile(ctx, g, oamrepo.Catalog{}, root, req, since, d)
 }
 
 // exportFindings delivers the findings of a domain (-d) or an organization

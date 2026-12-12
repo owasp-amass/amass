@@ -362,13 +362,19 @@ amass enum
         <value> "hashcat-style" wordlist masks for DNS brute forcing
 
 amass export
-    Write what was found as records other systems read: findings and changes as JSON Lines or CSV for a SIEM
+    Write what was found as records other systems read: findings and changes for a SIEM, the inventory for an asset inventory, and how an inventory file differs from it
   commands:
     changes
         What appeared and what went quiet in a domain or an organization since a time (-since), one record for each asset, relation and changed page: JSON Lines or CSV, for a SIEM
     findings
         The findings of a domain or an organization, one record for each asset: JSON Lines or CSV, for a SIEM
+    inventory
+        The assets of a domain or an organization as an asset inventory lists them, one record for each: names, addresses, networks, domains, certificates, services and more
+    reconcile
+        How an inventory file (-inventory) differs from what Amass holds: what the file does not list, what Amass has not seen, and where the two disagree
   flags:
+    -columns
+        <string> reconcile: the inventory's columns, when their headers are not recognized: what each holds, =, and its header, such as name=Host,owner=Dept (what a column can hold: name, address, network, domain, asn, certificate, service, url, bucket, account, software, organization, port, protocol, version, owner, status, kind, asset)
     -config
         <string> Amass configuration file
     -d
@@ -381,6 +387,8 @@ amass export
         Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
     -format
         <string> Output format: text or json (signals: text, json or markdown; export: jsonl or csv, jsonl when none is named)
+    -inventory
+        <string> reconcile: the inventory file to compare with what Amass holds (CSV with a header row, or JSON)
     -journal
         <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
     -max-assets
@@ -397,8 +405,10 @@ amass export
         <int> Assets the search for an asset's owner visits before giving up (default: 100)
     -read-stats
         Print the database reads the run made and their time to standard error
+    -retired
+        <string> reconcile: the statuses that say an asset is out of use, separated by commas (default: retired,decommissioned,decommissioning,disposed,removed,deprecated,absent,stolen)
     -since
-        <string> changes: the time to compare with: a date (2026-11-01), an RFC 3339 time, or an age such as 7d or 72h
+        <string> changes, reconcile: the time to compare with: a date (2026-11-01), an RFC 3339 time, or an age such as 7d or 72h (default 30d); reconcile also takes all, for everything stored
     -timeout
         <duration> Maximum time for one run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)
     -to
