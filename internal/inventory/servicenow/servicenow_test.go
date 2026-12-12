@@ -47,6 +47,8 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		all := f.tables[strings.TrimPrefix(path, "table/")]
 		limit, _ := strconv.Atoi(r.URL.Query().Get("sysparm_limit"))
 		offset, _ := strconv.Atoi(r.URL.Query().Get("sysparm_offset"))
+		// this instance gives two records a page, whatever is asked for
+		limit = min(limit, 2)
 		page := []map[string]any{}
 		if offset < len(all) {
 			page = all[offset:min(offset+limit, len(all))]

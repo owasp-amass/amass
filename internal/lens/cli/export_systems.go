@@ -51,6 +51,7 @@ type systemMaker func(settings map[string]string, secret secretOf, connect bool)
 // inventorySystems are the systems of record, by the name each is given
 // in -from, -to and -format.
 var inventorySystems = map[string]systemMaker{
+	jiraAssetsName: newJiraAssetsSystem,
 	netboxName:     newNetBoxSystem,
 	servicenowName: newServiceNowSystem,
 }

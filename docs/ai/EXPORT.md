@@ -107,6 +107,19 @@ User documentation is in the docs repository (`usage/export.md`).
   take. `netboxSystem` and `servicenowSystem` adapt the two packages. A
   new system is a pure package, an adapter and an entry in that map; its
   tests run the adapter against an `httptest` stand-in.
+- `internal/inventory/jiraassets` is the Jira Service Management Assets
+  connector (the cloud API), on the standard library alone. A `Mapping`
+  says which object type, by number, holds a kind and which attribute
+  names it. `Client.Read` looks the attributes' numbers up
+  (`objecttype/{id}/attributes`), pages through the type's objects
+  (`object/aql`) and gives them as rows of `kind` and `asset`;
+  `Snapshot.Missing` keeps what has no object; `Client.Apply` posts
+  `object/create`, one object a request. An object type's ID must be a
+  number, since it is written into the query.
+- Every setting of `options.export` has a commented example in
+  `resources/config.yaml` and an entry in
+  `internal/semantics/config_catalog.json`, which
+  `TestCatalogCoversTheConfig` asks for by name. A new system adds both.
 - A new kind of asset is an entry in `inventory.kinds` with its key
   function, a case in `inventoryCollector.asset`, and a row in the user
   documentation's tables.

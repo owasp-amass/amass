@@ -140,7 +140,7 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 // displays.
 func (c *Client) table(ctx context.Context, name string, fields []string) ([]map[string]any, error) {
 	var out []map[string]any
-	for offset := 0; offset < maxRecords; offset += pageSize {
+	for offset := 0; offset < maxRecords; {
 		query := url.Values{
 			"sysparm_fields":                 {strings.Join(fields, ",")},
 			"sysparm_display_value":          {"true"},
@@ -159,10 +159,13 @@ func (c *Client) table(ctx context.Context, name string, fields []string) ([]map
 		if err := json.Unmarshal(answer, &page); err != nil {
 			return nil, fmt.Errorf("servicenow's answer for the table %s is not a list of records: %w", name, err)
 		}
-		out = append(out, page.Result...)
-		if len(page.Result) < pageSize {
+		// an instance may give fewer records a page than were asked for,
+		// so only a page with none is the end
+		if len(page.Result) == 0 {
 			break
 		}
+		out = append(out, page.Result...)
+		offset += len(page.Result)
 	}
 	return out, nil
 }

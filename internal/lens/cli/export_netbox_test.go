@@ -245,7 +245,7 @@ func TestNetBoxRequests(t *testing.T) {
 	if _, err := newInventorySystem(netboxName, cfg, nil, none, []string{"AMASS_SECRET_NETBOX_APIKEY=t"}, true); err != nil {
 		t.Errorf("a token in the environment: %v", err)
 	}
-	if strings.Join(systemNames(), " ") != "netbox servicenow" || !knownSystem(servicenowName) || knownSystem("") {
+	if !knownSystem(netboxName) || !knownSystem(servicenowName) || knownSystem("") {
 		t.Errorf("systems: %v", systemNames())
 	}
 }

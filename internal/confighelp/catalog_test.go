@@ -69,7 +69,8 @@ func TestCatalogCoversTheConfig(t *testing.T) {
 		"active_route", "active_udp_route", "bruteforce", "alterations",
 		"probe_pace_ms", "probe_jitter_ms", "background_hold", "secrets.set", "secrets.fallback", "secrets.sources",
 		"examine.candidates", "examine.names", "sweep_probes", "sweep_first_ports", "sweep_first_pace_ms",
-		"evidence_age.apply", "evidence_age.scale", "evidence_age.days", "organization_aliases", "expansion.admissions", "expansion.model_decisions"} {
+		"evidence_age.apply", "evidence_age.scale", "evidence_age.days", "organization_aliases", "expansion.admissions", "expansion.model_decisions",
+		"export.splunk", "export.elastic", "export.sentinel", "export.netbox", "export.servicenow", "export.jira-assets"} {
 		has("options." + key)
 	}
 

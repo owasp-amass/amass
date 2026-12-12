@@ -85,6 +85,69 @@ options:
   #   fallback: shared
   #   sources:
   #     Shodan: acme-trial
+  # export: the systems 'amass export' sends records to and reads inventories
+  # from. A system named here is used only when a command names it (-to or
+  # -from). No token, key or password belongs in this file, and a setting
+  # named like one is refused: store each in the encrypted store's export
+  # credential set
+  # ('amass secrets set -set export Splunk apikey'),
+  # or give it in the environment as AMASS_SECRET_<SYSTEM>_<FIELD>.
+  # export:
+  #   # SIEMs that findings, changes, differences and assets are sent to
+  #   # with -to. Findings go where sourcetype, index and stream say; each
+  #   # other kind of record has a setting of its own (changes_index,
+  #   # differences_stream, assets_sourcetype and so on).
+  #   # Secret: Splunk apikey, the HTTP Event Collector's token.
+  #   splunk:
+  #     url: "https://splunk.example.com:8088"
+  #     index: "security"             # optional
+  #     sourcetype: "amass:finding"   # optional
+  #   # Secret: Elastic apikey, an API key in its encoded form.
+  #   elastic:
+  #     url: "https://elastic.example.com:9200"
+  #     index: "amass-findings"       # optional
+  #   # Secret: Sentinel secret, the client secret of an application
+  #   # registered in Microsoft Entra ID that may write to the rule.
+  #   sentinel:
+  #     endpoint: "https://example.eastus-1.ingest.monitor.azure.com"
+  #     rule: "dcr-00000000000000000000000000000000"
+  #     stream: "Custom-AmassFindings_CL"
+  #     tenant: "00000000-0000-0000-0000-000000000000"
+  #     client_id: "00000000-0000-0000-0000-000000000000"
+  #     changes_stream: "Custom-AmassChanges_CL"   # needed to send changes
+  #   # Systems of record that 'amass export reconcile -from' compares with
+  #   # what Amass holds, and that 'amass export inventory -to' shows what
+  #   # they lack, creating it there only with -apply.
+  #   # Secret: NetBox apikey, an API token.
+  #   netbox:
+  #     url: "https://netbox.example.com"
+  #     rir: "ARIN"    # the registry AS numbers are filed under in NetBox;
+  #                    # without it they are left out
+  #     tag: "amass"   # optional: the tag on what Amass creates
+  #   # Secrets: ServiceNow username and password, or apikey (an OAuth
+  #   # access token).
+  #   servicenow:
+  #     url: "https://example.service-now.com"
+  #     tables: "cmdb_ci"                    # optional: tables read
+  #     source: "Amass"                      # optional: discovery source
+  #     name_class: "cmdb_ci_dns_name"       # optional; none leaves names out
+  #     address_class: "cmdb_ci_ip_address"  # optional
+  #     network_class: "cmdb_ci_ip_network"  # optional
+  #   # Secrets: Jira-Assets username (the account's email address) and
+  #   # apikey (an API token of the account). Assets has no layout of its
+  #   # own, so name the object type, by its number, that holds each kind
+  #   # (<kind>_type) and the attribute that names it there
+  #   # (<kind>_attribute, Name when not given). The kinds are name,
+  #   # address, network, domain, asn, certificate, service, url, bucket,
+  #   # account, software and organization.
+  #   jira-assets:
+  #     url: "https://api.atlassian.com/jsm/assets/workspace/<id>/v1"
+  #     name_type: "23"
+  #     address_type: "24"
+  #     address_attribute: "IP Address"
+  #     status_attribute: "Status"    # optional: read as an object's status
+  #     owner_attribute: "Owner"      # optional: read as its owner
+  #     source_attribute: "Source"    # optional: set on what Amass creates
   # engine: "http://127.0.0.1:4000"
   # database: "bolt://neo4j:amass4OWASP@neo4j:7687/neo4j"
   # database: "postgres://amass:amass4OWASP@assetdb:5432/assetdb"
