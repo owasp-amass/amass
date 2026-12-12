@@ -2026,18 +2026,57 @@
           "strength": "strong",
           "weight": 0.8,
           "matcher": "official_website",
-          "finds": "A domain the organization publishes as its own website (Organization --website--> URL --domain--> FQDN), for example recorded by the Wikidata official-website collector.",
+          "params": {
+            "hub": {
+              "limit": 5
+            }
+          },
+          "finds": "A domain the organization publishes as its own website (Organization --website--> URL --domain--> FQDN): the front page of a site, for example recorded by the Wikidata official-website collector or as the home page of a college's IPEDS record.",
           "rationale": "An official website recorded for an organization is a curated, third-party-asserted claim that the organization owns that domain, so it is the strongest of the current horizontal signals.",
           "asserted_by": "public",
           "asserted_reason": "The website is named by a public knowledge base that anyone can edit.",
           "stale_after_days": 180,
           "guards": [
             "Only a website edge on the subject organization itself is used.",
-            "The apex (registered domain) of the website host is taken, not the full host name."
+            "The apex (registered domain) of the website host is taken, not the full host name.",
+            "Only a site's front page counts (no path, or a language root such as /en/); a page deep in a site, or one a source marks as an office's page (website_page), is the weaker website-page signal.",
+            "A host of a web service that hosts pages for many organizations (shared_web_services.json) never counts.",
+            "A host that more organizations than the hub limit list as their website is a shared service and never counts."
           ],
           "counter_indications": [
             "A curated source can record a campaign or microsite domain hosted by a third party as an official website.",
             "An out-of-date record can name a domain the organization no longer controls."
+          ]
+        }
+      }
+    },
+    {
+      "id": "website-page",
+      "title": "A page the organization lists",
+      "uses": {
+        "related-domain": {
+          "kind": "identity",
+          "strength": "supporting",
+          "weight": 0.3,
+          "matcher": "website_page",
+          "params": {
+            "hub": {
+              "limit": 5
+            }
+          },
+          "finds": "Another registered domain holding a page the organization lists as one of its websites that is not a site's front page (Organization --website--> URL --domain--> FQDN): a page deep in a site, or an office's page a source marks as such (the admissions, financial aid, athletics or other offices' pages of a college's IPEDS record).",
+          "rationale": "An organization lists the pages of its offices, some on domains of their own (an athletics site), but also pages that services it uses host for it (a hosted net price calculator or application portal), so a listed page corroborates a domain other signals found and never finds one alone.",
+          "asserted_by": "public",
+          "asserted_reason": "A directory or knowledge base lists the page as the organization's; the domain may belong to a service the organization uses.",
+          "stale_after_days": 180,
+          "guards": [
+            "It only adds to a domain another signal found; it never makes a candidate.",
+            "A host of a web service that hosts pages for many organizations (shared_web_services.json) never counts.",
+            "A host that more organizations than the hub limit list as their website is a shared service and never counts."
+          ],
+          "counter_indications": [
+            "A page hosted for the organization by a service it uses (a calculator, a portal, a ticketing or donation site) sits on the service's domain, not the organization's.",
+            "An out-of-date record can name a page that has moved."
           ]
         }
       }

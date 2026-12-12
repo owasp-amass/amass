@@ -104,15 +104,22 @@ func WebsiteOrganizations(ctx context.Context, g graph.Graph, domain graph.Asset
 }
 
 // websiteDomains are the registered domains of an organization's official
-// websites (Organization --website--> URL --domain--> FQDN), sorted.
+// websites (Organization --website--> URL --domain--> FQDN), sorted: a
+// site's front page only, never a page it lists, nor a host of a service
+// that hosts pages for many organizations (sharedWebsiteHost).
 func websiteDomains(ctx context.Context, g graph.Graph, orgID string) []string {
 	sites, err := g.Edges(ctx, orgID, "out", "website", time.Time{})
 	if err != nil {
 		return nil
 	}
 
+	er, _ := g.(graph.EdgeEvidenceReader)
+	hub := signalHub(ctx, g, relatedHub(SigOfficialWebsite), graph.HubSource{}, "website host", nil)
 	var out []string
 	for _, we := range sites {
+		if link, ok := readWebsiteLink(ctx, g, er, we); !ok || link.page != "" {
+			continue
+		}
 		doms, err := g.Edges(ctx, we.ToID, "out", "domain", time.Time{})
 		if err != nil {
 			continue
@@ -122,7 +129,11 @@ func websiteDomains(ctx context.Context, g graph.Graph, orgID string) []string {
 			if err != nil {
 				continue
 			}
-			if apex := graph.RegisteredDomain(graph.FQDNName(fq)); apex != "" && !slices.Contains(out, apex) {
+			host := graph.FQDNName(fq)
+			if sharedWebsiteHost(ctx, g, fq.ID, host, nil, hub) {
+				continue
+			}
+			if apex := graph.RegisteredDomain(host); apex != "" && !slices.Contains(out, apex) {
 				out = append(out, apex)
 			}
 		}

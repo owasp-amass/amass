@@ -7,7 +7,8 @@
 // the name of exactly one current institution, it stores the institution's
 // IPEDS unit ID, EIN, UEI and OPE ID, and, when the scope may widen, the web
 // addresses the institution reports (its home page and its admissions,
-// financial aid, athletics and other offices' pages) as its websites and the
+// financial aid, athletics and other offices' pages, each marked as an office's
+// page) as its websites and the
 // system it belongs to as the system --subsidiary--> the institution, which is
 // dispatched. The institution reports these to the Department itself.
 //
@@ -137,8 +138,10 @@ func (p *ipeds) store(e *et.Event, orgent *dbt.Entity, in *institution, logged s
 	if !e.Session.Config().Widens() {
 		return
 	}
+	// the home page is the institution's website; each office's page is
+	// marked as a page, which only corroborates a domain
 	for _, u := range in.URLs {
-		org.LinkWebsite(e.Session, orgent, u, support.URLHost(u), p.source)
+		org.LinkWebsitePage(e.Session, orgent, u, support.URLHost(u), in.Pages[u], p.source)
 	}
 	p.storeSystem(e, orgent, in, logged)
 }

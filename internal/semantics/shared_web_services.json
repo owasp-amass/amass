@@ -1,0 +1,12 @@
+{
+  "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
+  "_about": "Web services that host pages for many organizations, so a link an organization lists to a page on one (a college's net price calculator, its application, a federal student aid page) says nothing about who owns the service's domain. A website link whose host is one of these hosts, or a name below one, never counts as the organization's official website or as one of its pages, unless the organization's own domains include the service's registered domain (the service's own organization). Each entry gives the host and what the service is. Add hosts here, not in Go code.",
+  "services": [
+    {"host": "npc.collegeboard.org", "what": "College Board's hosted net price calculator, used by many colleges"},
+    {"host": "netpricecalculator.collegeboard.org", "what": "College Board's hosted net price calculator, used by many colleges"},
+    {"host": "apply.commonapp.org", "what": "the Common Application, the application portal of many colleges"},
+    {"host": "studentaid.gov", "what": "the US Department of Education's Federal Student Aid site, which every college's aid pages link to"},
+    {"host": "fafsa.gov", "what": "the US Department of Education's FAFSA site, which every college's aid pages link to"},
+    {"host": "va.gov", "what": "the US Department of Veterans Affairs, which every college's veterans pages link to"}
+  ]
+}

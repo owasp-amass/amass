@@ -60,6 +60,15 @@ var (
 	relatedWebsiteConfidence = HorizontalConfidence(SigOfficialWebsite)
 )
 
+// websitePageHit is a page an organization lists as a website, on another
+// registered domain, which corroborates that domain when another signal
+// found it.
+type websitePageHit struct {
+	apex    string
+	page    string
+	witness []graph.WitnessEdge
+}
+
 // HorizontalDomain is a registered (apex) domain a horizontal signal ties to
 // the subject organization, with the evidence and confidence behind it.
 // Confidence is the noisy-OR combination of the matched signals' catalog
@@ -442,9 +451,20 @@ func findRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 		isPolicyProvider, ownDomains, add)
 
 	// Official website: domains the organization publishes as its own site
-	// (Organization --website--> URL --domain--> FQDN).
+	// (Organization --website--> URL --domain--> FQDN). Only a site's front
+	// page is its official website; a page it lists (an office's page, a
+	// page deep in a site) only corroborates a domain the other signals
+	// find (pages, read below), and a host of a service that hosts pages for
+	// many organizations never counts.
+	var pages []websitePageHit
 	if websites, err := g.Edges(ctx, orgID, "out", "website", time.Time{}); err == nil {
+		er, _ := g.(graph.EdgeEvidenceReader)
+		siteHub := signalHub(ctx, g, relatedHub(SigOfficialWebsite), graph.HubSource{}, "website host", skips)
 		for _, we := range websites {
+			link, ok := readWebsiteLink(ctx, g, er, we)
+			if !ok {
+				continue
+			}
 			doms, err := g.Edges(ctx, we.ToID, "out", "domain", time.Time{})
 			if err != nil {
 				continue
@@ -454,11 +474,21 @@ func findRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 				if err != nil {
 					continue
 				}
-				apex := graph.RegisteredDomain(graph.FQDNName(fq))
+				host := graph.FQDNName(fq)
+				apex := graph.RegisteredDomain(host)
+				ownApex := slices.Contains(ownDomains, apex)
+				if !ownApex && sharedWebsiteHost(ctx, g, fq.ID, host, ownDomains, siteHub) {
+					continue
+				}
 				webW := graph.WitnessEdge{EdgeID: we.ID, Label: "website", RelationType: we.Type,
 					FromID: we.FromID, FromType: "Organization", ToID: we.ToID, ToType: "URL"}
 				domW := graph.WitnessEdge{EdgeID: de.ID, Label: "domain", RelationType: de.Type,
 					FromID: de.FromID, FromType: "URL", ToID: de.ToID, ToType: "FQDN", To: apex}
+				if link.page != "" && !ownApex {
+					pages = append(pages, websitePageHit{apex: apex, page: link.page, witness: []graph.WitnessEdge{webW,
+						domW}})
+					continue
+				}
 				add(apex, SigOfficialWebsite, "official website", webW, domW)
 			}
 		}
@@ -499,6 +529,10 @@ func findRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 		"shared DMARC reporting", dmarcHub, isPolicyProvider, nil, found)
 	policyReferencePivot(ctx, g, below[relSPFAuthorizes], relSPFAuthorizes, SigSPFAuthorizes, "SPF authorization",
 		spfHub, isPolicyProvider, ownDomains, found)
+	// the pages the organization lists, on the domains found
+	for _, p := range pages {
+		found(p.apex, SigWebsitePage, "a page the organization lists ("+p.page+")", p.witness...)
+	}
 	// the candidates' own homepages linking back to the organization's site
 	candidates := make([]string, 0, len(acc))
 	for apex := range acc {

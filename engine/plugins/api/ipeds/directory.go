@@ -39,6 +39,7 @@ type directoryRules struct {
 	OpenValue         string            `json:"open_value"`
 	IdentifierFields  map[string]string `json:"identifier_fields"`
 	URLFields         []string          `json:"url_fields"`
+	PageFields        map[string]string `json:"page_fields"`
 	SystemTypeField   string            `json:"system_type_field"`
 	SystemMemberValue string            `json:"system_member_value"`
 	SystemNameField   string            `json:"system_name_field"`
@@ -61,11 +62,14 @@ var loadRules = sync.OnceValue(func() directoryRules {
 	return r
 })
 
-// institution is one current institution of the directory.
+// institution is one current institution of the directory. Pages says, for
+// each of its URLs that is an office's page rather than its home page, what
+// the page is (page_fields).
 type institution struct {
 	Name        string
 	Identifiers map[string]string // by Identifier type
 	URLs        []string
+	Pages       map[string]string
 	SystemName  string
 	SystemCode  string
 }
@@ -169,6 +173,12 @@ func parseDirectory(body []byte) (*directory, error) {
 		for _, f := range r.URLFields {
 			if u := webAddress(field(rec, f)); u != "" && !slices.Contains(in.URLs, u) {
 				in.URLs = append(in.URLs, u)
+				if page := r.PageFields[f]; page != "" {
+					if in.Pages == nil {
+						in.Pages = map[string]string{}
+					}
+					in.Pages[u] = page
+				}
 			}
 		}
 		if field(rec, r.SystemTypeField) == r.SystemMemberValue {

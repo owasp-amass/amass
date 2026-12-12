@@ -20,7 +20,9 @@ import (
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
+	oamgen "github.com/owasp-amass/open-asset-model/general"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
+	oamurl "github.com/owasp-amass/open-asset-model/url"
 )
 
 const directoryCSV = "\xef\xbb\xbfUNITID,INSTNM,IALIAS,EIN,UEIS,OPEID,WEBADDR,ATHURL,CYACTIVE,CLOSEDAT,F1SYSTYP,F1SYSNAM,F1SYSCOD\r\n" +
@@ -53,6 +55,10 @@ func TestDirectoryLookup(t *testing.T) {
 	if in == nil || in.Identifiers["ipeds_unitid"] != "100001" || in.SystemName != "Acme University System" ||
 		len(in.URLs) != 2 || in.URLs[0] != "https://www.acme.edu/" {
 		t.Fatalf("Acme University = %+v", in)
+	}
+	// the athletics page is an office's page; the home page is not marked
+	if in.Pages[in.URLs[1]] != "athletics page" || in.Pages[in.URLs[0]] != "" {
+		t.Errorf("pages = %v", in.Pages)
 	}
 	if d.lookup("Acme U") != in {
 		t.Error("the alias does not name the institution")
@@ -100,6 +106,26 @@ func TestIPEDSStoresTheInstitution(t *testing.T) {
 		if err != nil || len(ents) != 1 {
 			t.Errorf("the website host %s was not stored: %v", host, err)
 		}
+	}
+	// the office's page is marked on its website relation, the home page not
+	sites, _ := sess.DB().OutgoingEdges(context.Background(), orgent, time.Time{}, "website")
+	marked := map[string]string{}
+	for _, se := range sites {
+		to, err := sess.DB().FindEntityById(context.Background(), se.ToEntity.ID)
+		if err != nil {
+			continue
+		}
+		u, _ := to.Asset.(*oamurl.URL)
+		tags, _ := sess.DB().FindEdgeTags(context.Background(), se, time.Time{})
+		for _, tag := range tags {
+			if sp, ok := tag.Property.(*oamgen.SimpleProperty); ok && sp.PropertyName == org.WebsitePageProperty &&
+				u != nil {
+				marked[u.Host] = sp.PropertyValue
+			}
+		}
+	}
+	if len(sites) != 2 || marked["acmeathletics.com"] != "athletics page" || marked["www.acme.edu"] != "" {
+		t.Errorf("website pages marked = %v of %d websites", marked, len(sites))
 	}
 	edges, _ := sess.DB().IncomingEdges(context.Background(), orgent, time.Time{}, "subsidiary")
 	if len(edges) != 1 {

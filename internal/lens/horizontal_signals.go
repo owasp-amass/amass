@@ -103,6 +103,9 @@ const (
 	SigDMARCReportsTo  = "dmarc-reports-to"
 	SigSPFAuthorizes   = "spf-authorizes"
 	SigOfficialWebsite = "official-website"
+	// SigWebsitePage is a page the organization lists as a website that is
+	// not a site's front page; it only corroborates.
+	SigWebsitePage = "website-page"
 	// Shared service fingerprints: another apex whose service carries the
 	// same distinctive fingerprint Identifier as one of the org's services.
 	SigSharedAnalyticsID = "shared-analytics-id"
@@ -159,6 +162,7 @@ const (
 	matchHorDMARC         = "dmarc_reports_to"
 	matchHorSPF           = "spf_authorizes"
 	matchHorWebsite       = "official_website"
+	matchHorWebsitePage   = "website_page"
 	matchHorFingerprint   = "shared_service_fingerprint"
 	matchHorDelegationSet = "provider_delegation_set"
 	matchHorAllowedOrigin = "allowed_origin"
@@ -204,7 +208,7 @@ const (
 
 var horizontalMatchers = map[string]bool{matchHorRegistrantOrg: true, matchHorCertOrg: true,
 	matchHorNameServer: true, matchHorMX: true, matchHorDMARC: true, matchHorSPF: true, matchHorWebsite: true,
-	matchHorFingerprint: true, matchHorDelegationSet: true, matchHorAllowedOrigin: true,
+	matchHorWebsitePage: true, matchHorFingerprint: true, matchHorDelegationSet: true, matchHorAllowedOrigin: true,
 	matchHorBountyScope: true, matchHorSOAOwn: true, matchHorSOAShared: true,
 	matchHorNSOwn: true, matchHorMXOwn: true, matchHorSPFExclusive: true, matchHorPackageOrg: true,
 	matchHorPackageSite: true, matchHorAdsSeller: true, matchHorAdsSellerDom: true,
@@ -288,7 +292,8 @@ var horizontalHubMatchers = map[string]bool{matchHorCertOrg: true, matchHorNameS
 	matchHorAdsSeller: true, matchHorTenant: true, matchHorSigningCert: true, matchHorSharedApp: true,
 	matchHorAppPublisher: true, matchHorVendorApp: true, matchHorReverseDNS: true, matchHorHostInNetwork: true,
 	matchHorSOAPrimary: true, matchHorResolvesInto: true, matchHorRedirectsIn: true, matchHorRedirectsOut: true,
-	matchHorVerifyToken: true, matchHorACMEAccount: true, matchHorServiceAcct: true}
+	matchHorVerifyToken: true, matchHorACMEAccount: true, matchHorServiceAcct: true, matchHorWebsite: true,
+	matchHorWebsitePage: true}
 
 // relatedHub is the hub limit of the related-domain signal with id.
 func relatedHub(id string) SignalHub {

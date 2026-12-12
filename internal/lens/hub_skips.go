@@ -31,10 +31,18 @@ type HubSkip struct {
 	// the database derived it (internal/hubs) or the fixed limit applied.
 	Limit   int  `json:"limit"`
 	Derived bool `json:"derived"`
+	// Listed, for a value a data file lists as shared rather than one
+	// counted, is what the value is (a web service that hosts pages for
+	// many organizations).
+	Listed string `json:"listed,omitempty"`
 }
 
 // String describes the skip in a sentence.
 func (h HubSkip) String() string {
+	if h.Listed != "" {
+		return fmt.Sprintf("%s is a shared service (%s), listed in shared_web_services.json, so it does not count as "+
+			"a %s", h.Value, h.Listed, h.Kind)
+	}
 	holders := fmt.Sprint(h.Holders)
 	if h.More {
 		// a search cut short at the limit and one more: more than the limit

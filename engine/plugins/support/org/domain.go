@@ -77,6 +77,19 @@ func OrgForControlledDomain(sess et.Session, domain string) *dbt.Entity {
 // as the source of the URL, the FQDN and both edges. host is the name the
 // website is for. It reports whether the chain was stored.
 func LinkWebsite(sess et.Session, orgent *dbt.Entity, rawURL, host string, src *et.Source) bool {
+	return LinkWebsitePage(sess, orgent, rawURL, host, "", src)
+}
+
+// WebsitePageProperty is the property on an Organization --website--> URL
+// edge that marks the URL as a page the organization lists rather than its
+// home page, saying what the page is. The official-website signal counts
+// only a home page; a marked page only corroborates.
+const WebsitePageProperty = "website_page"
+
+// LinkWebsitePage is LinkWebsite for a page that is not the organization's
+// home page: page, when not empty, says what it is (an admissions office's
+// page) and is stored on the website edge as WebsitePageProperty.
+func LinkWebsitePage(sess et.Session, orgent *dbt.Entity, rawURL, host, page string, src *et.Source) bool {
 	u := support.RawURLToOAM(rawURL)
 	host = strings.ToLower(strings.TrimSpace(host))
 	if u == nil || host == "" {
@@ -90,8 +103,12 @@ func LinkWebsite(sess et.Session, orgent *dbt.Entity, rawURL, host string, src *
 	if err != nil || urlent == nil {
 		return false
 	}
-	if _, err := support.Relate(ctx, sess, orgent, &oamgen.SimpleRelation{Name: "website"}, urlent, src); err != nil {
+	edge, err := support.Relate(ctx, sess, orgent, &oamgen.SimpleRelation{Name: "website"}, urlent, src)
+	if err != nil {
 		return false
+	}
+	if page != "" {
+		support.AddEdgeProperty(ctx, sess, edge, WebsitePageProperty, page, src)
 	}
 
 	fq, err := support.CreateAsset(ctx, sess, &oamdns.FQDN{Name: host}, src)

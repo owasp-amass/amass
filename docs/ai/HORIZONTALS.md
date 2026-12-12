@@ -48,6 +48,7 @@ Horizontal correlation associates more registered (apex) domains with a target o
 | [Shared mail exchanger](#shared-mx) | supporting | infrastructure | 0.60 | candidate |
 | [DMARC reports to the organization](#dmarc-reports-to) | strong | infrastructure | 0.70 | candidate |
 | [Official website](#official-website) | strong | identity | 0.80 | public |
+| [A page the organization lists](#website-page) | supporting | identity | 0.30 | public |
 | [Shared identity tenant](#shared-identity-tenant) | strong | identity | 0.75 | authority |
 | [Shared site-verification token](#shared-verification-token) | strong | dns | 0.65 | candidate |
 | [Shared certificate-authority account](#shared-acme-account) | strong | dns | 0.70 | candidate |
@@ -890,7 +891,7 @@ The same evidence is also ownership evidence: see [Web page names the organizati
 
 `official-website`: strong identity signal, weight 0.80 (confidence 80).
 
-**Finds:** A domain the organization publishes as its own website (Organization --website--> URL --domain--> FQDN), for example recorded by the Wikidata official-website collector.
+**Finds:** A domain the organization publishes as its own website (Organization --website--> URL --domain--> FQDN): the front page of a site, for example recorded by the Wikidata official-website collector or as the home page of a college's IPEDS record.
 
 **Why it counts:** An official website recorded for an organization is a curated, third-party-asserted claim that the organization owns that domain, so it is the strongest of the current horizontal signals.
 
@@ -902,11 +903,42 @@ The same evidence is also ownership evidence: see [Web page names the organizati
 
 - Only a website edge on the subject organization itself is used.
 - The apex (registered domain) of the website host is taken, not the full host name.
+- Only a site's front page counts (no path, or a language root such as /en/); a page deep in a site, or one a source marks as an office's page (website_page), is the weaker website-page signal.
+- A host of a web service that hosts pages for many organizations (shared_web_services.json) never counts.
+- A host that more organizations than the hub limit list as their website is a shared service and never counts.
 
 **Can still mislead when:**
 
 - A curated source can record a campaign or microsite domain hosted by a third party as an official website.
 - An out-of-date record can name a domain the organization no longer controls.
+
+**Hub limit:** 5, fixed.
+
+<a id="website-page"></a>
+## A page the organization lists
+
+`website-page`: supporting identity signal, weight 0.30 (confidence 30).
+
+**Finds:** Another registered domain holding a page the organization lists as one of its websites that is not a site's front page (Organization --website--> URL --domain--> FQDN): a page deep in a site, or an office's page a source marks as such (the admissions, financial aid, athletics or other offices' pages of a college's IPEDS record).
+
+**Why it counts:** An organization lists the pages of its offices, some on domains of their own (an athletics site), but also pages that services it uses host for it (a hosted net price calculator or application portal), so a listed page corroborates a domain other signals found and never finds one alone.
+
+**Asserted by:** `public`. A directory or knowledge base lists the page as the organization's; the domain may belong to a service the organization uses.
+
+**Goes stale:** when a record it rests on was not seen again within 180 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
+
+**Guards:**
+
+- It only adds to a domain another signal found; it never makes a candidate.
+- A host of a web service that hosts pages for many organizations (shared_web_services.json) never counts.
+- A host that more organizations than the hub limit list as their website is a shared service and never counts.
+
+**Can still mislead when:**
+
+- A page hosted for the organization by a service it uses (a calculator, a portal, a ticketing or donation site) sits on the service's domain, not the organization's.
+- An out-of-date record can name a page that has moved.
+
+**Hub limit:** 5, fixed.
 
 <a id="shared-identity-tenant"></a>
 ## Shared identity tenant
