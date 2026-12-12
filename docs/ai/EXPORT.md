@@ -33,6 +33,9 @@ User documentation is in the docs repository (`usage/export.md`).
   set keeps it out of `secrets.Fill`, which gives enumerations the shared
   set's credentials. `exportSender` in `internal/lens/cli/export.go` joins
   the two before the database is read.
+- `internal/ai/mcp/export_tool.go` is the assistants' tool,
+  `export_findings`: the same records, most severe first and bounded,
+  returned to the assistant. It is read-only and has no sender.
 
 A new kind of export is an entry in `exportOps`, its help in `commandHelp`,
 a case in `run`, and its record or format in `internal/export`. A new

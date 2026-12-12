@@ -320,6 +320,45 @@
         "title": "Amass enumeration status"
       },
       {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Give what Amass found about an organization or a domain as finding records, the same records amass export findings writes for a SIEM (schema amass.finding/1): one for each asset a finding is about (an exposed remote-access service, a name that can be taken over, software with a known vulnerability, mail anyone can send as the domain), each with its severity, the attack step that uses it, its MITRE ATT&CK tactic and techniques, and the fix. Use it when the user wants the findings as data: to list or count them, to put them in a ticket, a report or a spreadsheet, or to hand them to another tool. It only reads the Asset Database and returns the records to you: nothing is sent to a SIEM or anywhere else (the operator does that with amass export findings -to), nothing is tested, and people are counted, never named. The severity is how likely the attack rules rate an attacker to use the finding, not a measured risk. Records come most severe first; total says how many there are, and min_severity and limit narrow the answer. It reads ten lenses over the footprint, so it can take a few minutes. Say which lenses could not be read or stopped early.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "limit": {
+              "description": "The most records to give (default 100)",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "min_severity": {
+              "description": "Leave out the findings less severe than this (default: info, every finding)",
+              "enum": [
+                "high",
+                "medium",
+                "low",
+                "info"
+              ],
+              "type": "string"
+            },
+            "subject": {
+              "description": "An organization's name, a domain such as example.com, or an asset's ID",
+              "type": "string"
+            }
+          },
+          "required": [
+            "subject"
+          ],
+          "type": "object"
+        },
+        "name": "export_findings",
+        "title": "Export Amass findings"
+      },
+      {
         "description": "Retrieve one asset by its database ID",
         "inputSchema": {
           "additionalProperties": false,
@@ -1799,6 +1838,45 @@
         },
         "name": "diagram_neighbors",
         "title": "Draw an Amass asset's neighbors"
+      },
+      {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Give what Amass found about an organization or a domain as finding records, the same records amass export findings writes for a SIEM (schema amass.finding/1): one for each asset a finding is about (an exposed remote-access service, a name that can be taken over, software with a known vulnerability, mail anyone can send as the domain), each with its severity, the attack step that uses it, its MITRE ATT&CK tactic and techniques, and the fix. Use it when the user wants the findings as data: to list or count them, to put them in a ticket, a report or a spreadsheet, or to hand them to another tool. It only reads the Asset Database and returns the records to you: nothing is sent to a SIEM or anywhere else (the operator does that with amass export findings -to), nothing is tested, and people are counted, never named. The severity is how likely the attack rules rate an attacker to use the finding, not a measured risk. Records come most severe first; total says how many there are, and min_severity and limit narrow the answer. It reads ten lenses over the footprint, so it can take a few minutes. Say which lenses could not be read or stopped early.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "limit": {
+              "description": "The most records to give (default 100)",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "min_severity": {
+              "description": "Leave out the findings less severe than this (default: info, every finding)",
+              "enum": [
+                "high",
+                "medium",
+                "low",
+                "info"
+              ],
+              "type": "string"
+            },
+            "subject": {
+              "description": "An organization's name, a domain such as example.com, or an asset's ID",
+              "type": "string"
+            }
+          },
+          "required": [
+            "subject"
+          ],
+          "type": "object"
+        },
+        "name": "export_findings",
+        "title": "Export Amass findings"
       },
       {
         "description": "Retrieve one asset by its database ID",

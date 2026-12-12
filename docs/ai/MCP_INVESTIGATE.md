@@ -329,6 +329,26 @@ amass lens attack -org "Example Inc" -path 2
 amass lens attack -d example.com -format json
 ```
 
+## export_findings
+
+`{"subject": "example.com"}` (or an organization's name, or an asset's ID)
+gives the subject's findings as the records `amass export findings` writes
+(EXPORT.md): the same plan is read, and `attack.Report.ExportFindings` makes
+the records. It returns:
+
+| Field | What it holds |
+| --- | --- |
+| `findings` | The records, most severe first (`export.MostSevere`), up to `limit` (default 100, at most 500) |
+| `total`, `by_severity` | How many records there are at `min_severity` or above, and how many of each severity |
+| `more` | How many records were not given, when `limit` left some out |
+| `lenses_not_read`, `lenses_stopped_early` | The lenses that failed or stopped early |
+
+`min_severity` (`high`, `medium`, `low` or `info`) leaves out the less
+severe. The tool is read-only: it returns records to the assistant and sends
+nothing to another system. Sending is the operator's, with
+`amass export findings -to`, so that an assistant cannot move findings out
+by a tool call.
+
 ## Configuration
 
 Two read-only tools let the assistant read and check the Amass
