@@ -82,26 +82,56 @@ var findingColumns = []string{"schema", "time", "subject", "subject_type", "lens
 	"asset", "asset_type", "asset_id", "via", "count", "detail", "vulnerability", "cvss", "known_exploited",
 	"software", "attack_step", "tactic", "techniques", "fix"}
 
+// Record is a record of this package: a Finding or a Change.
+type Record interface {
+	// name is the record's kind in a word: finding, change.
+	name() string
+	// stamp is when the record was made.
+	stamp() string
+	// columns are the record's CSV columns, and row its cells.
+	columns() []string
+	row() []string
+}
+
+// Records gives records of one kind as records of any, to write or send.
+func Records[T Record](records []T) []Record {
+	out := make([]Record, len(records))
+	for i, r := range records {
+		out[i] = r
+	}
+	return out
+}
+
 // WriteFindings writes the findings in the format: one JSON object a line
 // (jsonl), or CSV with a header row.
 func WriteFindings(w io.Writer, format string, findings []Finding) error {
+	return Write(w, format, findingColumns, Records(findings))
+}
+
+// Write writes records of one kind in the format: one JSON object a line
+// (jsonl), or CSV with a header row of the columns given.
+func Write(w io.Writer, format string, columns []string, records []Record) error {
 	switch format {
 	case FormatJSONL:
 		enc := json.NewEncoder(w)
 		enc.SetEscapeHTML(false)
-		for _, f := range findings {
-			if err := enc.Encode(f); err != nil {
+		for _, r := range records {
+			if err := enc.Encode(r); err != nil {
 				return err
 			}
 		}
 		return nil
 	case FormatCSV:
 		cw := csv.NewWriter(w)
-		if err := cw.Write(findingColumns); err != nil {
+		if err := cw.Write(columns); err != nil {
 			return err
 		}
-		for _, f := range findings {
-			if err := cw.Write(f.row()); err != nil {
+		for _, r := range records {
+			row := r.row()
+			for i, cell := range row {
+				row[i] = safeCell(cell)
+			}
+			if err := cw.Write(row); err != nil {
 				return err
 			}
 		}
@@ -110,6 +140,13 @@ func WriteFindings(w io.Writer, format string, findings []Finding) error {
 	}
 	return fmt.Errorf("export format %q: use %s or %s", format, FormatJSONL, FormatCSV)
 }
+
+// FindingColumns are the CSV columns of findings, in order.
+func FindingColumns() []string { return append([]string{}, findingColumns...) }
+
+func (f Finding) name() string      { return "finding" }
+func (f Finding) stamp() string     { return f.Time }
+func (f Finding) columns() []string { return findingColumns }
 
 func (f Finding) row() []string {
 	count, cvss, kev := "", "", ""
@@ -122,13 +159,9 @@ func (f Finding) row() []string {
 	if f.KnownExploited {
 		kev = "true"
 	}
-	row := []string{f.Schema, f.Time, f.Subject, f.SubjectType, f.Lens, f.Kind, f.Title, f.Severity, f.Asset,
+	return []string{f.Schema, f.Time, f.Subject, f.SubjectType, f.Lens, f.Kind, f.Title, f.Severity, f.Asset,
 		f.AssetType, f.AssetID, f.Via, count, f.Detail, f.Vulnerability, cvss, kev, f.Software, f.AttackStep,
 		f.Tactic, strings.Join(f.Techniques, " "), f.Fix}
-	for i, cell := range row {
-		row[i] = safeCell(cell)
-	}
-	return row
 }
 
 // safeCell keeps a spreadsheet from running a cell as a formula: text a

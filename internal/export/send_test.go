@@ -32,12 +32,24 @@ func (r *received) record(req *http.Request) string {
 	return string(body)
 }
 
-func many(n int) []Finding {
-	out := make([]Finding, n)
+func many(n int) []Record {
+	out := make([]Record, n)
 	for i := range out {
 		out[i] = sample()[i%3]
 	}
 	return out
+}
+
+// changed is two changes, as records to send.
+func changed() []Record {
+	return Records([]Change{
+		{Schema: ChangeSchema, Time: "2026-12-12T06:00:00Z", Subject: "acme.example", SubjectType: "FQDN",
+			Since: "2026-12-05T06:00:00Z", Change: ChangeNew, Object: ObjectAsset, Type: "FQDN",
+			Asset: "vpn.acme.example", AssetID: "7"},
+		{Schema: ChangeSchema, Time: "2026-12-12T06:00:00Z", Subject: "acme.example", SubjectType: "FQDN",
+			Since: "2026-12-05T06:00:00Z", Change: ChangeQuiet, Object: ObjectRelation, Type: "dns",
+			Asset: "www.acme.example", Relation: "dns_record", To: "198.51.100.7", ToType: "IPAddress"},
+	})
 }
 
 // Splunk is sent event objects one after another at the collector's event
@@ -81,7 +93,7 @@ func TestSendSplunk(t *testing.T) {
 		t.Fatal(err)
 	}
 	if event.Time != 1797055200 || event.Index != "security" || event.Source != "amass" ||
-		event.Sourcetype != defaultSourcetype || event.Event.Schema != FindingSchema || event.Event.Lens == "" {
+		event.Sourcetype != "amass:finding" || event.Event.Schema != FindingSchema || event.Event.Lens == "" {
 		t.Errorf("event = %+v", event)
 	}
 }
@@ -101,11 +113,11 @@ func TestSendElastic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n, err := s.Send(context.Background(), sample()); err != nil || n != 3 {
+	if n, err := s.Send(context.Background(), Records(sample())); err != nil || n != 3 {
 		t.Fatalf("sent %d: %v", n, err)
 	}
 	req := got.requests[0]
-	if req.URL.Path != "/"+defaultIndex+"/_bulk" || req.Header.Get("Authorization") != "ApiKey key-1" ||
+	if req.URL.Path != "/amass-findings/_bulk" || req.Header.Get("Authorization") != "ApiKey key-1" ||
 		req.Header.Get("Content-Type") != "application/x-ndjson" || !strings.Contains(req.URL.RawQuery, "filter_path") {
 		t.Errorf("request: %s?%s %q", req.URL.Path, req.URL.RawQuery, req.Header.Get("Authorization"))
 	}
@@ -116,12 +128,12 @@ func TestSendElastic(t *testing.T) {
 	}
 
 	reply = `{"errors":true,"items":[{"create":{}},{"create":{"error":{"type":"mapper_parsing_exception","reason":"bad field"}}}]}`
-	n, err := s.Send(context.Background(), sample())
+	n, err := s.Send(context.Background(), Records(sample()))
 	if err == nil || n != 0 || !strings.Contains(err.Error(), "mapper_parsing_exception: bad field") {
 		t.Errorf("a refused document: %d, %v", n, err)
 	}
 	reply = `not json`
-	if _, err := s.Send(context.Background(), sample()); err == nil {
+	if _, err := s.Send(context.Background(), Records(sample())); err == nil {
 		t.Error("an answer that cannot be read was taken for success")
 	}
 }
@@ -151,7 +163,7 @@ func TestSendSentinel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n, err := s.Send(context.Background(), sample()); err != nil || n != 3 {
+	if n, err := s.Send(context.Background(), Records(sample())); err != nil || n != 3 {
 		t.Fatalf("sent %d: %v", n, err)
 	}
 	if len(got.requests) != 2 || got.requests[0].URL.Path != "/t-1/oauth2/v2.0/token" {
@@ -170,7 +182,7 @@ func TestSendSentinel(t *testing.T) {
 
 	// a sign-in refused sends no findings, and its secret is not repeated
 	s, _ = NewSender(Sentinel, settings, "wrong-secret")
-	n, err := s.Send(context.Background(), sample())
+	n, err := s.Send(context.Background(), Records(sample()))
 	if err == nil || n != 0 || !strings.Contains(err.Error(), "sign-in") || strings.Contains(err.Error(), "wrong-secret") {
 		t.Errorf("a refused sign-in: %d, %v", n, err)
 	}
@@ -178,6 +190,56 @@ func TestSendSentinel(t *testing.T) {
 	before := len(got.requests)
 	if n, err := s.Send(context.Background(), nil); err != nil || n != 0 || len(got.requests) != before {
 		t.Errorf("no findings: %d, %v", n, err)
+	}
+}
+
+// Changes go where the settings for changes say, or to their own defaults,
+// never among the findings: a Sentinel stream feeds one table.
+func TestSendChanges(t *testing.T) {
+	var got received
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got.record(r)
+		_, _ = io.WriteString(w, `{"errors":false,"access_token":"b"}`)
+	}))
+	defer srv.Close()
+	ctx := context.Background()
+
+	splunk, _ := NewSender(Splunk, map[string]string{"url": srv.URL, "sourcetype": "custom:finding"}, "t")
+	elastic, _ := NewSender(Elastic, map[string]string{"url": srv.URL, "changes_index": "surface-changes"}, "k")
+	if n, err := splunk.Send(ctx, changed()); err != nil || n != 2 {
+		t.Fatalf("splunk: %d, %v", n, err)
+	}
+	if n, err := elastic.Send(ctx, changed()); err != nil || n != 2 {
+		t.Fatalf("elastic: %d, %v", n, err)
+	}
+	if !strings.Contains(got.bodies[0], `"sourcetype":"amass:change"`) ||
+		!strings.Contains(got.bodies[0], `"schema":"amass.change/1"`) {
+		t.Errorf("splunk was sent %s", got.bodies[0])
+	}
+	if got.requests[1].URL.Path != "/surface-changes/_bulk" ||
+		!strings.Contains(got.bodies[1], `{"@timestamp":"2026-12-12T06:00:00Z","schema":"amass.change/1"`) {
+		t.Errorf("elastic was sent %s %s", got.requests[1].URL.Path, got.bodies[1])
+	}
+
+	settings := map[string]string{"endpoint": srv.URL, "rule": "dcr-1", "stream": "Custom-Findings_CL", "tenant": "t-1",
+		"client_id": "app-1", "authority": srv.URL}
+	sentinel, _ := NewSender(Sentinel, settings, "s")
+	before := len(got.requests)
+	if n, err := sentinel.Send(ctx, changed()); err == nil || n != 0 || len(got.requests) != before ||
+		!strings.Contains(err.Error(), "options.export.sentinel lacks changes_stream") {
+		t.Errorf("changes with no stream for them: %d, %v", n, err)
+	}
+	settings["changes_stream"] = "Custom-Changes_CL"
+	sentinel, _ = NewSender(Sentinel, settings, "s")
+	if n, err := sentinel.Send(ctx, changed()); err != nil || n != 2 {
+		t.Fatalf("sentinel: %d, %v", n, err)
+	}
+	last := len(got.requests) - 1
+	var rows []map[string]any
+	if err := json.Unmarshal([]byte(got.bodies[last]), &rows); err != nil || len(rows) != 2 ||
+		rows[1]["TimeGenerated"] != "2026-12-12T06:00:00Z" || rows[1]["change"] != ChangeQuiet ||
+		!strings.HasSuffix(got.requests[last].URL.Path, "/streams/Custom-Changes_CL") {
+		t.Errorf("sentinel was sent %s %s, %v", got.requests[last].URL.Path, got.bodies[last], err)
 	}
 }
 
@@ -223,7 +285,7 @@ func TestNewSender(t *testing.T) {
 		t.Errorf("missing settings: %v", err)
 	}
 	_, err = NewSender(Elastic, map[string]string{"url": "https://elastic.example:9200", "indx": "a"}, "k")
-	if err == nil || !strings.Contains(err.Error(), "options.export.elastic accepts url, index, not indx") {
+	if err == nil || !strings.Contains(err.Error(), "options.export.elastic accepts url, index, changes_index, not indx") {
 		t.Errorf("a setting it does not have: %v", err)
 	}
 	for _, address := range []string{"http://splunk.example:8088", "splunk.example", "ftp://splunk.example", ""} {

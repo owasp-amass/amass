@@ -31,8 +31,6 @@ var commandHelp = map[string]string{
 	"people-as-orgs": "Find people stored as organizations",
 	"org-units":      "Find organizations that are units of a parent",
 	"doc-relations":  "Find the relationships documents state",
-	// export
-	"findings": "The findings of a domain or an organization, one record for each asset: JSON Lines or CSV, for a SIEM",
 	// review
 	"proposals":         "List the proposals awaiting review",
 	"approve":           "Approve a proposal: amass review approve <ID>",
@@ -48,8 +46,16 @@ var commandHelp = map[string]string{
 	"lead":              "Show a document lead and what it led to: amass review lead <ID>",
 }
 
-// Commands lists the commands of amass lens, db or review, each with what
-// it does.
+// exportHelp says what each amass export command writes. An export can
+// have a lens's name (changes), so its help is kept apart.
+var exportHelp = map[string]string{
+	"findings": "The findings of a domain or an organization, one record for each asset: JSON Lines or CSV, for a SIEM",
+	"changes": "What appeared and what went quiet in a domain or an organization since a time (-since), one record " +
+		"for each asset, relation and changed page: JSON Lines or CSV, for a SIEM",
+}
+
+// Commands lists the commands of amass lens, db, review or export, each
+// with what it does.
 func Commands(group string) [][2]string {
 	var ops map[string]string
 	switch group {
@@ -67,7 +73,9 @@ func Commands(group string) [][2]string {
 	var out [][2]string
 	for name := range ops {
 		help := commandHelp[name]
-		if l, ok := lens.SubjectLensNamed(name); ok && help == "" {
+		if group == "export" {
+			help = exportHelp[name]
+		} else if l, ok := lens.SubjectLensNamed(name); ok && help == "" {
 			help = l.Description
 		}
 		out = append(out, [2]string{name, help})

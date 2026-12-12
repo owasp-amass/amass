@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/internal/export"
@@ -33,8 +34,10 @@ func TestExportFindings(t *testing.T) {
 	ctx := context.Background()
 
 	var out bytes.Buffer
-	if err := exportFindings(ctx, g, "acme.example", "", lens.LensLimits{}, export.FormatJSONL, "", nil, "",
-		&out); err != nil {
+	to := func(format, path string) delivery {
+		return delivery{format: format, path: path, out: &out, errout: &out}
+	}
+	if err := exportFindings(ctx, g, "acme.example", "", lens.LensLimits{}, to(export.FormatJSONL, "")); err != nil {
 		t.Fatal(err)
 	}
 	for _, line := range strings.Split(strings.TrimSpace(out.String()), "\n") {
@@ -50,8 +53,7 @@ func TestExportFindings(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "findings.csv")
 	out.Reset()
-	if err := exportFindings(ctx, g, "acme.example", "", lens.LensLimits{}, export.FormatCSV, path, nil, "",
-		&out); err != nil {
+	if err := exportFindings(ctx, g, "acme.example", "", lens.LensLimits{}, to(export.FormatCSV, path)); err != nil {
 		t.Fatal(err)
 	}
 	if out.Len() != 0 {
@@ -67,9 +69,9 @@ func TestExportFindings(t *testing.T) {
 	}
 
 	for name, err := range map[string]error{
-		"no subject": exportFindings(ctx, g, "", "", lens.LensLimits{}, export.FormatJSONL, "", nil, "", &out),
-		"not stored": exportFindings(ctx, g, "missing.example", "", lens.LensLimits{}, export.FormatJSONL, "", nil, "", &out),
-		"text":       exportFindings(ctx, g, "acme.example", "", lens.LensLimits{}, "text", "", nil, "", &out),
+		"no subject": exportFindings(ctx, g, "", "", lens.LensLimits{}, to(export.FormatJSONL, "")),
+		"not stored": exportFindings(ctx, g, "missing.example", "", lens.LensLimits{}, to(export.FormatJSONL, "")),
+		"text":       exportFindings(ctx, g, "acme.example", "", lens.LensLimits{}, to("text", "")),
 	} {
 		if err == nil {
 			t.Errorf("%s was not refused", name)
@@ -77,13 +79,13 @@ func TestExportFindings(t *testing.T) {
 	}
 }
 
-// fakeSender takes findings as a system would, or refuses them.
+// fakeSender takes records as a system would, or refuses them.
 type fakeSender struct {
-	got []export.Finding
+	got []export.Record
 	err error
 }
 
-func (f *fakeSender) Send(_ context.Context, findings []export.Finding) (int, error) {
+func (f *fakeSender) Send(_ context.Context, findings []export.Record) (int, error) {
 	if f.err != nil {
 		return 0, f.err
 	}
@@ -103,8 +105,8 @@ func TestExportFindingsSent(t *testing.T) {
 	var out bytes.Buffer
 	send := &fakeSender{}
 	path := filepath.Join(t.TempDir(), "findings.jsonl")
-	if err := exportFindings(ctx, g, "acme.example", "", lens.LensLimits{}, export.FormatJSONL, path, send, "splunk",
-		&out); err != nil {
+	d := delivery{format: export.FormatJSONL, path: path, send: send, to: "splunk", out: &out, errout: &out}
+	if err := exportFindings(ctx, g, "acme.example", "", lens.LensLimits{}, d); err != nil {
 		t.Fatal(err)
 	}
 	if want := fmt.Sprintf("Sent %d findings to splunk\n", len(send.got)); out.String() != want {
@@ -120,9 +122,66 @@ func TestExportFindingsSent(t *testing.T) {
 
 	out.Reset()
 	send.err = errors.New("splunk took 0 of 3 findings: refused")
-	if err := exportFindings(ctx, g, "acme.example", "", lens.LensLimits{}, export.FormatJSONL, "", send, "splunk",
-		&out); err == nil || out.Len() != 0 {
+	d.path = ""
+	if err := exportFindings(ctx, g, "acme.example", "", lens.LensLimits{}, d); err == nil || out.Len() != 0 {
 		t.Errorf("a refusal: %v, printed %q", err, out.String())
+	}
+}
+
+// amass export changes writes each asset and relation that appeared since
+// a time as a record, or sends them, and refuses a format it does not
+// write.
+func TestExportChanges(t *testing.T) {
+	g := graphtest.VendorFixture()
+	stored := time.Date(2026, 11, 5, 0, 0, 0, 0, time.UTC)
+	for id, a := range g.Assets {
+		a.CreatedAt, a.LastSeen = stored, stored
+		g.Assets[id] = a
+	}
+	for i := range g.Links {
+		g.Links[i].CreatedAt, g.Links[i].LastSeen = stored, stored
+	}
+	catalog := graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}
+	root, since := g.Assets["owasp.org"], stored.AddDate(0, 0, -7)
+	ctx := context.Background()
+
+	var out, errout bytes.Buffer
+	d := delivery{format: export.FormatJSONL, out: &out, errout: &errout}
+	if err := exportChanges(ctx, g, catalog, root, since, lens.LensLimits{}, d); err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	assets, relations := 0, 0
+	for _, line := range lines {
+		var rec export.Change
+		if err := json.Unmarshal([]byte(line), &rec); err != nil || rec.Schema != export.ChangeSchema ||
+			rec.Subject != "owasp.org" || rec.Change != export.ChangeNew || rec.Since != "2026-10-29T00:00:00Z" {
+			t.Fatalf("record %s: %v", line, err)
+		}
+		switch {
+		case rec.Object == export.ObjectAsset && rec.Asset != "" && rec.AssetID != "":
+			assets++
+		case rec.Object == export.ObjectRelation && rec.Relation != "" && rec.To != "":
+			relations++
+		}
+	}
+	if assets == 0 || relations == 0 {
+		t.Errorf("%d assets and %d relations named in %d records", assets, relations, len(lines))
+	}
+
+	out.Reset()
+	send := &fakeSender{}
+	d.send, d.to = send, "elastic"
+	if err := exportChanges(ctx, g, catalog, root, since, lens.LensLimits{}, d); err != nil {
+		t.Fatal(err)
+	}
+	if want := fmt.Sprintf("Sent %d changes to elastic\n", len(lines)); out.String() != want || len(send.got) != len(lines) {
+		t.Errorf("printed %q, want %q", out.String(), want)
+	}
+
+	d.format = "text"
+	if err := exportChanges(ctx, g, catalog, root, since, lens.LensLimits{}, d); err == nil {
+		t.Error("a format changes are not written in was accepted")
 	}
 }
 
@@ -160,6 +219,10 @@ func TestExportCommand(t *testing.T) {
 	}
 	if err := RunExport(nil, &out, &errout, []string{"family"}); err == nil {
 		t.Error("amass export ran a lens")
+	}
+	if err := RunExport(nil, &out, &errout, []string{"changes", "-with", "acme.example"}); err == nil ||
+		!strings.Contains(err.Error(), "not defined") {
+		t.Errorf("amass export took a lens's flag: %v", err)
 	}
 	if err := RunExport(nil, &out, &errout, []string{"findings", "-reviewer", "me"}); err == nil ||
 		!strings.Contains(err.Error(), "not defined") {

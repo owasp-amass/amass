@@ -325,6 +325,41 @@
           "openWorldHint": false,
           "readOnlyHint": true
         },
+        "description": "Give what changed in what an organization or a domain controls as change records, the same records amass export changes writes for a SIEM (schema amass.change/1): one for each asset and relation first stored in the last since_days days (new), one for each not seen again in that time though the subject was (quiet), and one for each crawled page that answers differently (answer_changed). Use it when the user wants the changes as data: to list or count them, to put them in a ticket, a report or a spreadsheet, or to hand them to another tool; for a summary of what changed, the changes lens of investigate is shorter. Quiet means not observed again, not proven removed. It only reads the Asset Database and returns the records to you: nothing is sent to a SIEM or anywhere else (the operator does that with amass export changes -to). People and their mail addresses are counted, never named. total says how many records there are, and limit narrows the answer. Say so when the answer is partial.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "limit": {
+              "description": "The most records to give (default 100)",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "since_days": {
+              "description": "How many days back to compare with (default 30)",
+              "maximum": 3650,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "subject": {
+              "description": "An organization's name, a domain such as example.com, or an asset's ID",
+              "type": "string"
+            }
+          },
+          "required": [
+            "subject"
+          ],
+          "type": "object"
+        },
+        "name": "export_changes",
+        "title": "Export Amass changes"
+      },
+      {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
         "description": "Give what Amass found about an organization or a domain as finding records, the same records amass export findings writes for a SIEM (schema amass.finding/1): one for each asset a finding is about (an exposed remote-access service, a name that can be taken over, software with a known vulnerability, mail anyone can send as the domain), each with its severity, the attack step that uses it, its MITRE ATT&CK tactic and techniques, and the fix. Use it when the user wants the findings as data: to list or count them, to put them in a ticket, a report or a spreadsheet, or to hand them to another tool. It only reads the Asset Database and returns the records to you: nothing is sent to a SIEM or anywhere else (the operator does that with amass export findings -to), nothing is tested, and people are counted, never named. The severity is how likely the attack rules rate an attacker to use the finding, not a measured risk. Records come most severe first; total says how many there are, and min_severity and limit narrow the answer. It reads ten lenses over the footprint, so it can take a few minutes. Say which lenses could not be read or stopped early.",
         "inputSchema": {
           "additionalProperties": false,
@@ -1838,6 +1873,41 @@
         },
         "name": "diagram_neighbors",
         "title": "Draw an Amass asset's neighbors"
+      },
+      {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Give what changed in what an organization or a domain controls as change records, the same records amass export changes writes for a SIEM (schema amass.change/1): one for each asset and relation first stored in the last since_days days (new), one for each not seen again in that time though the subject was (quiet), and one for each crawled page that answers differently (answer_changed). Use it when the user wants the changes as data: to list or count them, to put them in a ticket, a report or a spreadsheet, or to hand them to another tool; for a summary of what changed, the changes lens of investigate is shorter. Quiet means not observed again, not proven removed. It only reads the Asset Database and returns the records to you: nothing is sent to a SIEM or anywhere else (the operator does that with amass export changes -to). People and their mail addresses are counted, never named. total says how many records there are, and limit narrows the answer. Say so when the answer is partial.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "limit": {
+              "description": "The most records to give (default 100)",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "since_days": {
+              "description": "How many days back to compare with (default 30)",
+              "maximum": 3650,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "subject": {
+              "description": "An organization's name, a domain such as example.com, or an asset's ID",
+              "type": "string"
+            }
+          },
+          "required": [
+            "subject"
+          ],
+          "type": "object"
+        },
+        "name": "export_changes",
+        "title": "Export Amass changes"
       },
       {
         "annotations": {

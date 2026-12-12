@@ -51,9 +51,9 @@ func CredentialSource(destination string) string {
 // settingNames are each destination's settings in the configuration: those
 // it needs, then those it can do without.
 var settingNames = map[string][2][]string{
-	Splunk:   {{"url"}, {"index", "sourcetype"}},
-	Elastic:  {{"url"}, {"index"}},
-	Sentinel: {{"endpoint", "rule", "stream", "tenant", "client_id"}, {"authority", "scope"}},
+	Splunk:   {{"url"}, {"index", "sourcetype", "changes_sourcetype"}},
+	Elastic:  {{"url"}, {"index", "changes_index"}},
+	Sentinel: {{"endpoint", "rule", "stream", "tenant", "client_id"}, {"changes_stream", "authority", "scope"}},
 }
 
 // Settings names a destination's settings (options.export.<destination> in
@@ -87,14 +87,16 @@ const (
 	maxReply   = 1 << 20
 	maxRefusal = 500
 
-	defaultSourcetype = "amass:finding"
-	defaultIndex      = "amass-findings"
+	// a record's kind ends the Splunk source type, and its plural the
+	// Elastic index, unless the settings name others
+	defaultSourcetype = "amass:"
+	defaultIndex      = "amass-"
 	defaultAuthority  = "https://login.microsoftonline.com"
 	sentinelAPI       = "2023-01-01"
 	sentinelScope     = "https://monitor.azure.com/.default"
 )
 
-// Sender sends findings to one system.
+// Sender sends records to one system.
 type Sender struct {
 	destination string
 	settings    map[string]string
@@ -167,15 +169,33 @@ func safeAddress(raw string) error {
 	return errors.New("the address must be https, so the token is not sent in the clear")
 }
 
-// Send sends the findings, a batch at a time, and reports how many the
-// system took. It stops at the first batch refused.
-func (s *Sender) Send(ctx context.Context, findings []Finding) (int, error) {
+// setting is the setting records of a kind are sent with: findings with
+// the setting named, any other kind with its own (changes_<name>).
+func (s *Sender) setting(kind, name string) string {
+	if kind != (Finding{}).name() {
+		return s.settings[kind+"s_"+name]
+	}
+	return s.settings[name]
+}
+
+// Send sends records of one kind, a batch at a time, and reports how many
+// the system took. It stops at the first batch refused.
+func (s *Sender) Send(ctx context.Context, findings []Record) (int, error) {
+	if len(findings) == 0 {
+		return 0, nil
+	}
+	kind := findings[0].name()
+	if s.destination == Sentinel && s.setting(kind, "stream") == "" {
+		// a stream feeds one table, whose columns are one kind's
+		return 0, fmt.Errorf("%s is not set up for %ss: the configuration's options.export.%s lacks %ss_stream",
+			s.destination, kind, s.destination, kind)
+	}
 	client := s.Client
 	if client == nil {
 		client = &http.Client{Timeout: sendTimeout}
 	}
 	bearer := ""
-	if s.destination == Sentinel && len(findings) > 0 {
+	if s.destination == Sentinel {
 		token, err := s.sentinelToken(ctx, client)
 		if err != nil {
 			return 0, err
@@ -189,14 +209,14 @@ func (s *Sender) Send(ctx context.Context, findings []Finding) (int, error) {
 		var err error
 		switch s.destination {
 		case Splunk:
-			err = s.sendSplunk(ctx, client, batch)
+			err = s.sendSplunk(ctx, client, kind, batch)
 		case Elastic:
-			err = s.sendElastic(ctx, client, batch)
+			err = s.sendElastic(ctx, client, kind, batch)
 		case Sentinel:
-			err = s.sendSentinel(ctx, client, bearer, batch)
+			err = s.sendSentinel(ctx, client, bearer, kind, batch)
 		}
 		if err != nil {
-			return sent, fmt.Errorf("%s took %d of %d findings: %w", s.destination, sent, len(findings), err)
+			return sent, fmt.Errorf("%s took %d of %d %ss: %w", s.destination, sent, len(findings), kind, err)
 		}
 		sent += len(batch)
 	}
@@ -205,21 +225,21 @@ func (s *Sender) Send(ctx context.Context, findings []Finding) (int, error) {
 
 // sendSplunk posts events to the HTTP Event Collector: event objects one
 // after another, each with its time.
-func (s *Sender) sendSplunk(ctx context.Context, client *http.Client, batch []Finding) error {
+func (s *Sender) sendSplunk(ctx context.Context, client *http.Client, kind string, batch []Record) error {
 	address := s.settings["url"]
 	if !strings.Contains(address, "/services/collector") {
 		address += "/services/collector/event"
 	}
-	sourcetype := s.settings["sourcetype"]
+	sourcetype := s.setting(kind, "sourcetype")
 	if sourcetype == "" {
-		sourcetype = defaultSourcetype
+		sourcetype = defaultSourcetype + kind
 	}
 	var body bytes.Buffer
 	enc := json.NewEncoder(&body)
 	enc.SetEscapeHTML(false)
 	for _, f := range batch {
 		event := map[string]any{"source": "amass", "sourcetype": sourcetype, "event": f}
-		if at, err := time.Parse(time.RFC3339, f.Time); err == nil {
+		if at, err := time.Parse(time.RFC3339, f.stamp()); err == nil {
 			event["time"] = at.Unix()
 		}
 		if index := s.settings["index"]; index != "" {
@@ -234,19 +254,20 @@ func (s *Sender) sendSplunk(ctx context.Context, client *http.Client, batch []Fi
 }
 
 // sendElastic posts documents to the bulk API, each after its action.
-func (s *Sender) sendElastic(ctx context.Context, client *http.Client, batch []Finding) error {
-	index := s.settings["index"]
+func (s *Sender) sendElastic(ctx context.Context, client *http.Client, kind string, batch []Record) error {
+	index := s.setting(kind, "index")
 	if index == "" {
-		index = defaultIndex
+		index = defaultIndex + kind + "s"
 	}
 	var body bytes.Buffer
-	enc := json.NewEncoder(&body)
-	enc.SetEscapeHTML(false)
 	for _, f := range batch {
 		body.WriteString("{\"create\":{}}\n")
-		if err := enc.Encode(stamped{Finding: f, Timestamp: f.Time}); err != nil {
+		doc, err := stamped(f, "@timestamp")
+		if err != nil {
 			return err
 		}
+		body.Write(doc)
+		body.WriteByte('\n')
 	}
 	reply, err := post(ctx, client, s.settings["url"]+"/"+url.PathEscape(index)+"/_bulk?filter_path=errors,items.*.error",
 		"application/x-ndjson",
@@ -280,11 +301,25 @@ func (s *Sender) sendElastic(ctx context.Context, client *http.Client, batch []F
 	return nil
 }
 
-// stamped is a finding with the time fields Elastic and Azure Monitor read.
-type stamped struct {
-	Finding
-	Timestamp     string `json:"@timestamp,omitempty"`
-	TimeGenerated string `json:"TimeGenerated,omitempty"`
+// stamped is a record as JSON with its time in one more field, first: the
+// field Elastic (@timestamp) or Azure Monitor (TimeGenerated) reads.
+func stamped(r Record, field string) ([]byte, error) {
+	var doc bytes.Buffer
+	enc := json.NewEncoder(&doc)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(r); err != nil {
+		return nil, err
+	}
+	body := bytes.TrimSpace(doc.Bytes())
+	at, err := json.Marshal(r.stamp())
+	if err != nil || len(body) < 2 || body[0] != '{' {
+		return nil, errors.New("a record that is not a JSON object")
+	}
+	out := append([]byte(`{"`+field+`":`), at...)
+	if len(body) > 2 {
+		out = append(out, ',')
+	}
+	return append(out, body[1:]...), nil
 }
 
 // sentinelToken asks Microsoft Entra for a token for Azure Monitor, as the
@@ -318,19 +353,22 @@ func (s *Sender) sentinelToken(ctx context.Context, client *http.Client) (string
 
 // sendSentinel posts a JSON array to the Logs Ingestion API, for the
 // stream of the data collection rule.
-func (s *Sender) sendSentinel(ctx context.Context, client *http.Client, bearer string, batch []Finding) error {
-	rows := make([]stamped, 0, len(batch))
-	for _, f := range batch {
-		rows = append(rows, stamped{Finding: f, TimeGenerated: f.Time})
-	}
+func (s *Sender) sendSentinel(ctx context.Context, client *http.Client, bearer, kind string, batch []Record) error {
 	var body bytes.Buffer
-	enc := json.NewEncoder(&body)
-	enc.SetEscapeHTML(false)
-	if err := enc.Encode(rows); err != nil {
-		return err
+	body.WriteByte('[')
+	for i, f := range batch {
+		row, err := stamped(f, "TimeGenerated")
+		if err != nil {
+			return err
+		}
+		if i > 0 {
+			body.WriteByte(',')
+		}
+		body.Write(row)
 	}
+	body.WriteByte(']')
 	address := s.settings["endpoint"] + "/dataCollectionRules/" + url.PathEscape(s.settings["rule"]) + "/streams/" +
-		url.PathEscape(s.settings["stream"]) + "?api-version=" + sentinelAPI
+		url.PathEscape(s.setting(kind, "stream")) + "?api-version=" + sentinelAPI
 	_, err := post(ctx, client, address, "application/json", "Bearer "+bearer, &body)
 	return err
 }

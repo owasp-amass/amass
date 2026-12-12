@@ -34,7 +34,7 @@ import (
 const (
 	LensDescription   = "Read-only views of the Asset Database: organization families, corporate groups (group), vendors, vendors across a group (group-vendors), domains related to an organization (related), exposed services, network infrastructure, dangling DNS, recent changes, and attack paths (what an attacker could do with what was found)"
 	DBDescription     = "Database hygiene: scan the whole Asset Database for records to correct — duplicate organizations, contradicted legal identities, organizations stored as people (orgs-as-people), people stored as organizations (people-as-orgs), and organizations that are units of a parent (org-units) — and record each fix as a review proposal"
-	ExportDescription = "Write what was found as records other systems read: findings as JSON Lines or CSV for a SIEM"
+	ExportDescription = "Write what was found as records other systems read: findings and changes as JSON Lines or CSV for a SIEM"
 	ReviewDescription = "Review and apply inferred changes: ownership, merges of duplicates, identity corrections, and inferred relationships (org-units and other correlations)"
 )
 
@@ -70,6 +70,7 @@ var dbOps = map[string]string{
 // system reads.
 var exportOps = map[string]string{
 	"findings": "export-findings",
+	"changes":  "export-changes",
 }
 
 // The registered subject lenses are amass lens commands too.
@@ -261,6 +262,8 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 			"(default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)")
 	}
 	if group == "export" {
+		fs.StringVar(&since, "since", "", "changes: the time to compare with: a date (2026-11-01), an RFC 3339 time, "+
+			"or an age such as 7d or 72h (default 30d)")
 		fs.StringVar(&output, "o", "", "File the records are written to (default: standard output)")
 		fs.StringVar(&sendTo, "to", "", "System the records are sent to: "+strings.Join(export.Destinations(), ", ")+
 			" (where it is comes from options.export in the configuration, its token or key from amass secrets)")
@@ -437,19 +440,30 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 		return listRelatedInfrastructure(ctx, g, domainName, orgName, format, out)
 	case "accounts":
 		return listAccounts(ctx, g, domainName, orgName, j, format, out, errout)
-	case "export-findings":
-		useVulnData(vulnData)
+	case "export-findings", "export-changes":
 		// a system that is not set up is refused before the database is read
-		var send findingSender
+		d := delivery{format: format, path: output, to: sendTo, out: out, errout: errout}
 		if sendTo != "" {
 			sender, err := exportSender(cfg, repo, sendTo, os.LookupEnv, os.Environ())
 			if err != nil {
 				return err
 			}
-			send = sender
+			d.send = sender
 		}
-		return exportFindings(lens.WithUnvetted(lens.WithAdmitted(ctx, j.AdmittedDomains()), j.UnvettedDomains()),
-			g, domainName, orgName, limits, format, output, send, sendTo, out)
+		ctx = lens.WithUnvetted(lens.WithAdmitted(ctx, j.AdmittedDomains()), j.UnvettedDomains())
+		if operation == "export-findings" {
+			useVulnData(vulnData)
+			return exportFindings(ctx, g, domainName, orgName, limits, d)
+		}
+		from, err := parseSince(since, time.Now())
+		if err != nil {
+			return err
+		}
+		root, err := groupRoot(ctx, g, domainName, orgName)
+		if err != nil {
+			return err
+		}
+		return exportChanges(ctx, g, oamrepo.Catalog{}, root, from, limits, d)
 	case "attack-paths":
 		useVulnData(vulnData)
 		return listAttackPaths(lens.WithUnvetted(lens.WithAdmitted(ctx, j.AdmittedDomains()), j.UnvettedDomains()),

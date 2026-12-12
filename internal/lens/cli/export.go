@@ -14,16 +14,17 @@ import (
 	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/internal/attack"
 	"github.com/owasp-amass/amass/v5/internal/export"
+	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
 	"github.com/owasp-amass/amass/v5/internal/lens"
 	"github.com/owasp-amass/amass/v5/internal/secrets"
 	"github.com/owasp-amass/asset-db/repository"
 )
 
-// findingSender sends findings to another system and reports how many it
+// recordSender sends records to another system and reports how many it
 // took (export.Sender).
-type findingSender interface {
-	Send(ctx context.Context, findings []export.Finding) (int, error)
+type recordSender interface {
+	Send(ctx context.Context, records []export.Record) (int, error)
 }
 
 // exportSender makes the sender for the system -to names, from where the
@@ -45,19 +46,66 @@ func exportSender(cfg *config.Config, repo repository.Repository, to string, loo
 	return export.NewSender(to, cfg.ExportSettings(to), secret)
 }
 
-// exportFindings writes the findings of a domain (-d) or an organization
+// delivery is where an export's records go: the file named, which only
+// its owner can read (the records say where an organization is weak), and
+// the system send sends to (to names it in what is printed); with
+// neither, out.
+type delivery struct {
+	format, path string
+	send         recordSender
+	to           string
+	out, errout  io.Writer
+}
+
+// check refuses a format records are not written in.
+func (d delivery) check() error {
+	if d.format != export.FormatJSONL && d.format != export.FormatCSV {
+		return fmt.Errorf("export format %q: use %s or %s", d.format, export.FormatJSONL, export.FormatCSV)
+	}
+	return nil
+}
+
+// deliver writes or sends the records, of one kind: columns are its CSV
+// columns, and noun what it is called in what is printed (findings).
+func (d delivery) deliver(ctx context.Context, columns []string, records []export.Record, noun string) error {
+	if d.path == "" && d.send == nil {
+		return export.Write(d.out, d.format, columns, records)
+	}
+	if d.path != "" {
+		file, err := os.OpenFile(d.path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+		if err != nil {
+			return err
+		}
+		if err := export.Write(file, d.format, columns, records); err != nil {
+			_ = file.Close()
+			return err
+		}
+		if err := file.Close(); err != nil {
+			return err
+		}
+	}
+	if d.send == nil {
+		return nil
+	}
+	sent, err := d.send.Send(ctx, records)
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(d.out, "Sent %d %s to %s\n", sent, noun, d.to)
+	return err
+}
+
+// exportFindings delivers the findings of a domain (-d) or an organization
 // (-org) as records, one for each asset: the findings the lenses give the
 // attack-path planner, each with the attack step that uses it. It reads
-// only. The records go to the file named, which only its owner can read
-// (they say where an organization is weak), and to the system send sends
-// to; with neither, to out. to names that system in what is printed.
-func exportFindings(ctx context.Context, g groupGraph, domain, org string, limits lens.LensLimits, format,
-	path string, send findingSender, to string, out io.Writer) error {
+// only.
+func exportFindings(ctx context.Context, g groupGraph, domain, org string, limits lens.LensLimits,
+	d delivery) error {
 	if err := limits.Validate(); err != nil {
 		return err
 	}
-	if format != export.FormatJSONL && format != export.FormatCSV {
-		return fmt.Errorf("export format %q: use %s or %s", format, export.FormatJSONL, export.FormatCSV)
+	if err := d.check(); err != nil {
+		return err
 	}
 	root, err := groupRoot(ctx, g, domain, org)
 	if err != nil {
@@ -72,35 +120,28 @@ func exportFindings(ctx context.Context, g groupGraph, domain, org string, limit
 		return err
 	}
 	records := r.ExportFindings(c, time.Now())
-
-	if path == "" && send == nil {
-		return export.WriteFindings(out, format, records)
-	}
-	if path != "" {
-		if err := writeFindingsFile(path, format, records); err != nil {
-			return err
-		}
-	}
-	if send == nil {
-		return nil
-	}
-	sent, err := send.Send(ctx, records)
-	if err != nil {
-		return err
-	}
-	_, err = fmt.Fprintf(out, "Sent %d findings to %s\n", sent, to)
-	return err
+	return d.deliver(ctx, export.FindingColumns(), export.Records(records), "findings")
 }
 
-// writeFindingsFile writes the records to a file only its owner can read.
-func writeFindingsFile(path, format string, records []export.Finding) error {
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+// exportChanges delivers what changed in what root controls since a time
+// (the lens's default window when it is zero) as records: one for each
+// asset and relation that appeared or went quiet, and each crawled page
+// that answers differently. It reads only, and says when the lens stopped
+// early, since a feed that is partial looks like one that is whole.
+func exportChanges(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset, since time.Time,
+	limits lens.LensLimits, d delivery) error {
+	if err := d.check(); err != nil {
+		return err
+	}
+	r, err := lens.FindChanges(lens.WithEveryChange(ctx), g, schema, root, since, limits)
 	if err != nil {
 		return err
 	}
-	if err := export.WriteFindings(file, format, records); err != nil {
-		_ = file.Close()
-		return err
+	if r.Truncated {
+		_, _ = fmt.Fprintf(d.errout, "The changes are partial: the lens stopped early (%s)\n", r.Reason)
 	}
-	return file.Close()
+	if r.AnswersCut {
+		_, _ = fmt.Fprintf(d.errout, "Only the newest %d changed pages are given\n", len(r.Answers))
+	}
+	return d.deliver(ctx, export.ChangeColumns(), export.Records(r.ExportChanges(time.Now())), "changes")
 }

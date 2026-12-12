@@ -33,9 +33,21 @@ User documentation is in the docs repository (`usage/export.md`).
   set keeps it out of `secrets.Fill`, which gives enumerations the shared
   set's credentials. `exportSender` in `internal/lens/cli/export.go` joins
   the two before the database is read.
-- `internal/ai/mcp/export_tool.go` is the assistants' tool,
-  `export_findings`: the same records, most severe first and bounded,
-  returned to the assistant. It is read-only and has no sender.
+- `internal/ai/mcp/export_tool.go` holds the assistants' tools,
+  `export_findings` and `export_changes`: the same records, bounded,
+  returned to the assistant. They are read-only and have no sender.
+- `Change` is the change record (`ChangeSchema`, `amass.change/1`), in
+  `internal/export/change.go`. The changes lens counts changes in groups and
+  keeps a few examples; asked to (`lens.WithEveryChange`), it also keeps
+  every change in `ChangesReport.All`, and `ChangesReport.ExportChanges`
+  (`internal/lens/changes_export.go`) makes the records. People and mail
+  addresses are counted there, never named (`namesAPerson`).
+- `Record` is what `Finding` and `Change` have in common, so that one
+  writer (`Write`) and one sender serve both. A sender sends a kind other
+  than findings with that kind's own settings (`changes_index`,
+  `changes_sourcetype`, `changes_stream`): `Sender.setting`. Sentinel
+  refuses changes without `changes_stream`, because a stream feeds one
+  table.
 
 A new kind of export is an entry in `exportOps`, its help in `commandHelp`,
 a case in `run`, and its record or format in `internal/export`. A new

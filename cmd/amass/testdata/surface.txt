@@ -362,8 +362,10 @@ amass enum
         <value> "hashcat-style" wordlist masks for DNS brute forcing
 
 amass export
-    Write what was found as records other systems read: findings as JSON Lines or CSV for a SIEM
+    Write what was found as records other systems read: findings and changes as JSON Lines or CSV for a SIEM
   commands:
+    changes
+        What appeared and what went quiet in a domain or an organization since a time (-since), one record for each asset, relation and changed page: JSON Lines or CSV, for a SIEM
     findings
         The findings of a domain or an organization, one record for each asset: JSON Lines or CSV, for a SIEM
   flags:
@@ -395,6 +397,8 @@ amass export
         <int> Assets the search for an asset's owner visits before giving up (default: 100)
     -read-stats
         Print the database reads the run made and their time to standard error
+    -since
+        <string> changes: the time to compare with: a date (2026-11-01), an RFC 3339 time, or an age such as 7d or 72h
     -timeout
         <duration> Maximum time for one run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)
     -to

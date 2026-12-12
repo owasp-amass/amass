@@ -349,6 +349,19 @@ nothing to another system. Sending is the operator's, with
 `amass export findings -to`, so that an assistant cannot move findings out
 by a tool call.
 
+## export_changes
+
+`{"subject": "example.com", "since_days": 7}` gives what changed in what
+the subject controls as the records `amass export changes` writes: the
+changes lens is run keeping every change (`lens.WithEveryChange`), and
+`lens.ChangesReport.ExportChanges` makes the records. It returns `changes`
+(up to `limit`, default 100, at most 500), `total`, `by_change` (`new`,
+`quiet`, `answer_changed`), `more`, and `partial`, `pages_cut` or
+`nothing_quiet` when the lens stopped early, listed only the newest changed
+pages, or no enumeration has seen the subject in that time. People and their
+mail addresses are counted in one record for each kind of change and group,
+never named. Like `export_findings`, it is read-only and sends nothing.
+
 ## Configuration
 
 Two read-only tools let the assistant read and check the Amass

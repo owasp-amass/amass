@@ -54,10 +54,47 @@ type ChangesReport struct {
 	// Run is the latest finished collection run since then that covered the
 	// subject, when one is recorded: quiet then means that run did not see
 	// it.
-	Run       *graph.CollectionRun `json:"run,omitempty"`
-	Reads     int                  `json:"reads"`
-	Truncated bool                 `json:"truncated"`
-	Reason    string               `json:"reason,omitempty"`
+	Run *graph.CollectionRun `json:"run,omitempty"`
+	// All is every changed asset and relation the groups count, in the
+	// order found, when the context asked for them (WithEveryChange). The
+	// lens's own report gives the groups and a few examples of each.
+	All       []Change `json:"-"`
+	Reads     int      `json:"reads"`
+	Truncated bool     `json:"truncated"`
+	Reason    string   `json:"reason,omitempty"`
+}
+
+// The kinds of change a report groups.
+const (
+	ChangeNewAssets      = "new_assets"
+	ChangeNewRelations   = "new_relations"
+	ChangeQuietAssets    = "quiet_assets"
+	ChangeQuietRelations = "quiet_relations"
+)
+
+// Change is one changed asset or relation.
+type Change struct {
+	// Kind is one of the kinds of change, and Key the group it is counted
+	// in: the asset's type, or what the relation is for.
+	Kind string
+	Key  string
+	// Asset is the asset, or the relation's source; To and Label are the
+	// relation's target and label.
+	Asset graph.Asset
+	To    graph.Asset
+	Label string
+	// FirstStored and LastSeen are the asset's or the relation's.
+	FirstStored time.Time
+	LastSeen    time.Time
+}
+
+type everyChangeKey struct{}
+
+// WithEveryChange returns ctx asking the changes lens to keep every change
+// it counts (ChangesReport.All), as a feed of changes needs, and not only
+// the examples its report shows.
+func WithEveryChange(ctx context.Context) context.Context {
+	return context.WithValue(ctx, everyChangeKey{}, true)
 }
 
 var changesJSON = semantics.File("changes.json")
@@ -151,13 +188,22 @@ func FindChanges(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog,
 	}
 
 	c := changeTally{examples: loadChangesRules().Examples, groups: map[string]map[string]*ChangeGroup{}}
+	every, _ := ctx.Value(everyChangeKey{}).(bool)
+	keep := func(kind, key string, a, to graph.Asset, label string, first, last time.Time) {
+		if every {
+			out.All = append(out.All, Change{Kind: kind, Key: key, Asset: a, To: to, Label: label,
+				FirstStored: first, LastSeen: last})
+		}
+	}
 	for _, id := range order {
 		a := owned[id]
 		label := graph.AssetLabel(a)
 		if a.CreatedAt.After(since) {
-			c.add("new_assets", a.Type, label)
+			c.add(ChangeNewAssets, a.Type, label)
+			keep(ChangeNewAssets, a.Type, a, graph.Asset{}, "", a.CreatedAt, a.LastSeen)
 		} else if seenSince && !a.LastSeen.IsZero() && a.LastSeen.Before(quietBefore) {
-			c.add("quiet_assets", a.Type, label)
+			c.add(ChangeQuietAssets, a.Type, label)
+			keep(ChangeQuietAssets, a.Type, a, graph.Asset{}, "", a.CreatedAt, a.LastSeen)
 		}
 	}
 
@@ -193,16 +239,18 @@ func FindChanges(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog,
 			example := fmt.Sprintf("%s --%s--> %s", graph.AssetLabel(from), s.edge.Label, graph.AssetLabel(to))
 			switch {
 			case s.edge.CreatedAt.After(since):
-				c.add("new_relations", key, example)
+				c.add(ChangeNewRelations, key, example)
+				keep(ChangeNewRelations, key, from, to, s.edge.Label, s.edge.CreatedAt, s.edge.LastSeen)
 			case seenSince && !s.edge.LastSeen.IsZero() && s.edge.LastSeen.Before(quietBefore):
-				c.add("quiet_relations", key, example)
+				c.add(ChangeQuietRelations, key, example)
+				keep(ChangeQuietRelations, key, from, to, s.edge.Label, s.edge.CreatedAt, s.edge.LastSeen)
 			}
 		}
 	}
 
 	out.Answers, out.AnswersCut = answerChanges(ctx, g, owned, order, since)
-	out.NewAssets, out.QuietAssets = c.list("new_assets"), c.list("quiet_assets")
-	out.NewRelations, out.QuietRelations = c.list("new_relations"), c.list("quiet_relations")
+	out.NewAssets, out.QuietAssets = c.list(ChangeNewAssets), c.list(ChangeQuietAssets)
+	out.NewRelations, out.QuietRelations = c.list(ChangeNewRelations), c.list(ChangeQuietRelations)
 	out.Reads = report.Reads
 	out.Truncated, out.Reason = report.Truncated, report.Reason
 	return out, nil
