@@ -34,8 +34,9 @@ User documentation is in the docs repository (`usage/export.md`).
   set's credentials. `exportSender` in `internal/lens/cli/export.go` joins
   the two before the database is read.
 - `internal/ai/mcp/export_tool.go` holds the assistants' tools,
-  `export_findings` and `export_changes`: the same records, bounded,
-  returned to the assistant. They are read-only and have no sender.
+  `export_findings` and `export_changes`, and `export_inventory_tool.go`
+  holds `export_inventory`: the same records, bounded, returned to the
+  assistant. They are read-only and have no sender.
 - `Change` is the change record (`ChangeSchema`, `amass.change/1`), in
   `internal/export/change.go`. The changes lens counts changes in groups and
   keeps a few examples; asked to (`lens.WithEveryChange`), it also keeps

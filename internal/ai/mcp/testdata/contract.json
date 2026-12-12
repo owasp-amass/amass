@@ -394,6 +394,53 @@
         "title": "Export Amass findings"
       },
       {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Give the assets an organization or a domain holds as asset records, the same records amass export inventory writes for an asset inventory or a CMDB (schema amass.asset/1): one for each asset, by kind (name, address, network, domain, asn, certificate, service, url, bucket, account, software, organization), with what names it, its type and ID in the Asset Database, the addresses a name points at, the organization the assets are attributed to and when it was last seen. Use it when the user wants what is held as a list or a count: every certificate, every service by host, how many names, or a table to put in a report or a spreadsheet. It only reads the Asset Database and returns the records to you: nothing is sent anywhere. People, phone numbers and street addresses are never listed. total and by_kind count everything held; kind gives one kind only and limit narrows the answer. An address a name points at that the subject does not hold (a provider's) is not listed as its own. Say so when the answer is partial.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "description": "Give the assets of this kind only (default: every kind)",
+              "enum": [
+                "name",
+                "address",
+                "network",
+                "domain",
+                "asn",
+                "certificate",
+                "service",
+                "url",
+                "bucket",
+                "account",
+                "software",
+                "organization"
+              ],
+              "type": "string"
+            },
+            "limit": {
+              "description": "The most records to give (default 100)",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "subject": {
+              "description": "An organization's name, a domain such as example.com, or an asset's ID",
+              "type": "string"
+            }
+          },
+          "required": [
+            "subject"
+          ],
+          "type": "object"
+        },
+        "name": "export_inventory",
+        "title": "Export the Amass inventory"
+      },
+      {
         "description": "Retrieve one asset by its database ID",
         "inputSchema": {
           "additionalProperties": false,
@@ -1947,6 +1994,53 @@
         },
         "name": "export_findings",
         "title": "Export Amass findings"
+      },
+      {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Give the assets an organization or a domain holds as asset records, the same records amass export inventory writes for an asset inventory or a CMDB (schema amass.asset/1): one for each asset, by kind (name, address, network, domain, asn, certificate, service, url, bucket, account, software, organization), with what names it, its type and ID in the Asset Database, the addresses a name points at, the organization the assets are attributed to and when it was last seen. Use it when the user wants what is held as a list or a count: every certificate, every service by host, how many names, or a table to put in a report or a spreadsheet. It only reads the Asset Database and returns the records to you: nothing is sent anywhere. People, phone numbers and street addresses are never listed. total and by_kind count everything held; kind gives one kind only and limit narrows the answer. An address a name points at that the subject does not hold (a provider's) is not listed as its own. Say so when the answer is partial.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "description": "Give the assets of this kind only (default: every kind)",
+              "enum": [
+                "name",
+                "address",
+                "network",
+                "domain",
+                "asn",
+                "certificate",
+                "service",
+                "url",
+                "bucket",
+                "account",
+                "software",
+                "organization"
+              ],
+              "type": "string"
+            },
+            "limit": {
+              "description": "The most records to give (default 100)",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "subject": {
+              "description": "An organization's name, a domain such as example.com, or an asset's ID",
+              "type": "string"
+            }
+          },
+          "required": [
+            "subject"
+          ],
+          "type": "object"
+        },
+        "name": "export_inventory",
+        "title": "Export the Amass inventory"
       },
       {
         "description": "Retrieve one asset by its database ID",

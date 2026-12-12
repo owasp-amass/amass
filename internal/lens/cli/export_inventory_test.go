@@ -126,7 +126,7 @@ func TestExportReconcile(t *testing.T) {
 	}
 
 	for name, req := range map[string]exportRequest{
-		"no file":          {inventory: filepath.Join(t.TempDir(), "none.csv")},
+		"no file":           {inventory: filepath.Join(t.TempDir(), "none.csv")},
 		"an unknown column": {inventory: path, columns: "name=Nope"},
 		"a bad column":      {inventory: path, columns: "colour=Host"},
 	} {

@@ -362,6 +362,20 @@ pages, or no enumeration has seen the subject in that time. People and their
 mail addresses are counted in one record for each kind of change and group,
 never named. Like `export_findings`, it is read-only and sends nothing.
 
+## export_inventory
+
+`{"subject": "example.com", "kind": "certificate"}` gives the assets the
+subject holds as the records `amass export inventory` writes:
+`lens.FindInventory` gathers them and `InventoryReport.ExportAssets` makes
+the records (EXPORT.md). It returns `assets` (up to `limit`, default 100, at
+most 500), `total` (of the kind asked for, or of every kind), `by_kind`
+(everything held, whatever kind was asked for), `more`, and `partial` when
+the lens stopped early. `kind` is one of the twelve kinds of
+`internal/inventory`. An asset known only through another (an address a
+name points at that the subject does not hold) is not given. There is no
+tool for `amass export reconcile`: it compares with a file on the
+operator's disk.
+
 ## Configuration
 
 Two read-only tools let the assistant read and check the Amass
