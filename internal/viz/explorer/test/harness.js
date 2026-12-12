@@ -231,4 +231,11 @@ async function open(page, world, hash) {
   return problems;
 }
 
-module.exports = { World, open, ORIGIN, BASE };
+// openSection opens a section of the panel by its heading, whether it
+// starts open or closed.
+async function openSection(page, name) {
+  const sect = page.locator('#panel details.sect').filter({ has: page.locator('summary', { hasText: name }) });
+  if (!(await sect.first().evaluate((d) => d.open))) await sect.first().locator('summary').click();
+}
+
+module.exports = { World, open, openSection, ORIGIN, BASE };

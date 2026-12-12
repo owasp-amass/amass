@@ -69,6 +69,9 @@ func (l *Logger) Close() {
 	for _, ch := range l.subscribed {
 		close(ch)
 	}
+	// a message the broadcaster had already taken from the queue finds no
+	// subscriber left, and is not sent on a closed channel
+	l.subscribed = nil
 }
 
 func (l *Logger) broadcastMessages() {

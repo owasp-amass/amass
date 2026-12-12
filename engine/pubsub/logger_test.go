@@ -106,3 +106,17 @@ func TestConcurrentSubscribeAndPublish(t *testing.T) {
 	}
 	<-done
 }
+
+// Closing while the broadcaster still holds messages sends none of them on
+// a closed subscription: a message taken from the queue before the close
+// finds no subscriber left.
+func TestCloseWhileMessagesWait(t *testing.T) {
+	for i := 0; i < 300; i++ {
+		l := NewLogger()
+		_ = l.Subscribe()
+		for j := 0; j < 20; j++ {
+			l.Publish("tick")
+		}
+		l.Close()
+	}
+}
