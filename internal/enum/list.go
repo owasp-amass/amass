@@ -33,7 +33,7 @@ func NeedsEngine(clArgs []string) bool {
 		return false
 	}
 
-	args := newArgs()
+	args := NewArgs()
 	fs := NewFlagset(&args, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	if err := fs.Parse(clArgs); err != nil {

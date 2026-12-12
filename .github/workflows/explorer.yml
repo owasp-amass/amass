@@ -1,0 +1,35 @@
+name: explorer
+
+# The explorer page is tested in a headless browser: the page's own files,
+# with canned answers in place of the server (internal/viz/explorer/test).
+on:
+  push:
+    branches: [ "main", "develop", "feature/ai-investigation-inference" ]
+  pull_request:
+
+jobs:
+  browser:
+    name: Explorer browser tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: internal/viz/explorer/test
+    steps:
+      -
+        name: checkout
+        uses: actions/checkout@v7
+      -
+        name: setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      -
+        name: install the test runner
+        run: npm ci
+      -
+        name: install the browser
+        run: npx playwright install --with-deps chromium
+      -
+        name: test the explorer
+        run: npx playwright test

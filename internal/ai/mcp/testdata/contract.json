@@ -1,0 +1,2764 @@
+{
+  "operator": {
+    "tools": [
+      {
+        "annotations": {
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": false,
+          "title": "Apply an Amass configuration"
+        },
+        "description": "Write a complete configuration draft to the Amass configuration file; the user is asked to approve the change first and sees the exact difference. Validate it with validate_config first. Never include data source credentials.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "content": {
+              "description": "The complete configuration file, in YAML",
+              "type": "string"
+            },
+            "rationale": {
+              "description": "Why the change is made and its trade-offs",
+              "type": "string"
+            },
+            "summary": {
+              "description": "A one-line description of the change",
+              "type": "string"
+            }
+          },
+          "required": [
+            "content"
+          ],
+          "type": "object"
+        },
+        "name": "apply_config",
+        "title": "Apply an Amass configuration"
+      },
+      {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Plan what an attacker could do with what Amass found about an organization or a domain: attack paths that chain the lenses' findings (claimable aliases, mail anyone can send, exposed remote access, vulnerable software, leaked credentials, open buckets and more) step by step, from a way in to an outcome, each step with its MITRE ATT&CK techniques, what it rests on and the fix that breaks it. Paths are ranked most likely first; a path is as likely as its weakest step. It only plans: nothing is tested, probed or contacted, and it gives no exploit detail. People are counted, never named. It reads ten lenses over the footprint, so it can take a few minutes. Present each path to the user as a short plain-language story with its techniques and likelihood, then the fixes that break the most paths; set path to give one path in full (what each step rests on, the findings, when it can be wrong). Say which lenses could not be read or stopped early.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "description": "Give this path (its number in a previous answer) in full",
+              "minimum": 1,
+              "type": "integer"
+            },
+            "subject": {
+              "description": "An organization's name, a domain such as example.com, or an asset's ID",
+              "type": "string"
+            }
+          },
+          "required": [
+            "subject"
+          ],
+          "type": "object"
+        },
+        "name": "attack_paths",
+        "title": "Plan Amass attack paths"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": false,
+          "title": "Contribute to the Amass Asset Database"
+        },
+        "description": "Add what you found by other means (a search, a document, another tool) to the Asset Database as OAM assets, relations between assets and properties of assets, up to 50 items, each checked against the OAM schema and saying where it came from. They are recorded under the source amass-ai:<your client name> and count like any other stored data; an enumeration running now is given the assets to investigate. The user approves the whole contribution first, and can undo it with review_proposal (retract).",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "items": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "asset_type": {
+                    "description": "asset: the OAM asset type, as describe_oam_schema lists them",
+                    "type": "string"
+                  },
+                  "confidence": {
+                    "description": "How sure you are, 1..100 (default 50)",
+                    "maximum": 100,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "evidence": {
+                    "description": "Where it came from: a URL, a document, a tool and what it returned",
+                    "type": "string"
+                  },
+                  "fields": {
+                    "description": "asset: the asset's OAM fields; relation: the relation's fields besides its label (such as a DNS record header); property: the property's fields (a SimpleProperty's property_name and property_value)",
+                    "type": "object"
+                  },
+                  "from": {
+                    "additionalProperties": false,
+                    "description": "An asset item of this call (item, counted from 0) or a stored asset by an exact field (type, field, value), as find_assets and resolve_asset name them",
+                    "properties": {
+                      "field": {
+                        "type": "string"
+                      },
+                      "item": {
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "type": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "kind": {
+                    "enum": [
+                      "asset",
+                      "relation",
+                      "property"
+                    ],
+                    "type": "string"
+                  },
+                  "label": {
+                    "description": "relation: its OAM label",
+                    "type": "string"
+                  },
+                  "property_type": {
+                    "description": "property: its OAM type (default SimpleProperty)",
+                    "enum": [
+                      "SimpleProperty",
+                      "DNSRecordProperty",
+                      "VulnProperty"
+                    ],
+                    "type": "string"
+                  },
+                  "relation_type": {
+                    "description": "relation: its OAM type (default SimpleRelation)",
+                    "type": "string"
+                  },
+                  "target": {
+                    "additionalProperties": false,
+                    "description": "An asset item of this call (item, counted from 0) or a stored asset by an exact field (type, field, value), as find_assets and resolve_asset name them",
+                    "properties": {
+                      "field": {
+                        "type": "string"
+                      },
+                      "item": {
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "type": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "to": {
+                    "additionalProperties": false,
+                    "description": "An asset item of this call (item, counted from 0) or a stored asset by an exact field (type, field, value), as find_assets and resolve_asset name them",
+                    "properties": {
+                      "field": {
+                        "type": "string"
+                      },
+                      "item": {
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "type": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "evidence"
+                ],
+                "type": "object"
+              },
+              "maxItems": 50,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          "required": [
+            "items"
+          ],
+          "type": "object"
+        },
+        "name": "contribute",
+        "title": "Contribute to the Amass Asset Database"
+      },
+      {
+        "annotations": {
+          "idempotentHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": false,
+          "title": "Link to add a data source key"
+        },
+        "description": "Create a one-time local link where the user enters credentials for one data source. The credentials go straight from the user's browser to the database's encrypted store, never through this conversation.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "set": {
+              "description": "The credential set to store them in, such as one client's (lower-case letters, digits, '-' and '_'); shared when not given",
+              "type": "string"
+            },
+            "source": {
+              "description": "The data source name as data_sources lists it",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source"
+          ],
+          "type": "object"
+        },
+        "name": "data_source_key_link",
+        "title": "Link to add a data source key"
+      },
+      {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true,
+          "title": "Amass data sources"
+        },
+        "description": "List the data sources that need credentials, where each has them (the environment and the credential sets in the database's encrypted store) and the fields each needs. Never shows the credentials.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {},
+          "type": "object"
+        },
+        "name": "data_sources",
+        "title": "Amass data sources"
+      },
+      {
+        "description": "List all OAM asset types and their supported indexed exact-match fields (entity_id works for every type).",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {},
+          "required": [],
+          "type": "object"
+        },
+        "name": "describe_asset_selectors"
+      },
+      {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true,
+          "title": "Describe the Amass configuration"
+        },
+        "description": "Explain the Amass configuration schema so you can read or write one: the sections, every field with its type, default, description and an example, the current configuration (data source credentials masked) and a commented template to start a new file from. Pass section to narrow it.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "section": {
+              "description": "Limit the fields to one section: seed, scope, options, transformations or ai",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "name": "describe_config",
+        "title": "Describe the Amass configuration"
+      },
+      {
+        "description": "List supported OAM relations, labels, relation types, and valid source/destination types. Use before choosing graph relationship labels.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "source_type": {
+              "description": "Optional source asset type, e.g. Organization",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "name": "describe_oam_schema"
+      },
+      {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true,
+          "title": "Amass enumeration status"
+        },
+        "description": "Show the enumerations this server started: state, progress and, for a finished run, what it found. A run that joined another engine's enumeration of the same scope shows its job and joined, and its progress is the whole job's. With run_id, a running run also lists the job's workers (engine sessions): whether each is still there, its background work, the items it holds and did, and modelCalls, the requests its main model was sent; model_calls is the job's total. Without run_id, lists every run.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "run_id": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "name": "enumeration_status",
+        "title": "Amass enumeration status"
+      },
+      {
+        "description": "List assets by an exact OAM asset type and optional RFC3339 last-seen lower bound",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "limit": {
+              "description": "Maximum results",
+              "type": "integer"
+            },
+            "since": {
+              "description": "RFC3339 lower bound, not first-seen",
+              "type": "string"
+            },
+            "type": {
+              "description": "e.g. Organization, FQDN, Service",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        "name": "find_assets"
+      },
+      {
+        "description": "Retrieve one asset by its database ID",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "description": "OAM database asset ID",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "type": "object"
+        },
+        "name": "get_asset"
+      },
+      {
+        "description": "Retrieve source and property tags for an exact OAM relation ID; never confuses an edge ID with an asset ID",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "description": "Exact OAM edge ID",
+              "type": "string"
+            },
+            "limit": {
+              "description": "Maximum provenance records",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "type": "object"
+        },
+        "name": "get_edge_evidence"
+      },
+      {
+        "description": "Retrieve tags/properties for an asset ID or relation ID",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "description": "Asset or edge ID",
+              "type": "string"
+            },
+            "limit": {
+              "description": "Maximum evidence records",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "type": "object"
+        },
+        "name": "get_evidence"
+      },
+      {
+        "description": "Answer a structured question from the Amass Asset Database and return the computed answer with numbered evidence (E1, E2, ...) to cite. Choose answer:\n- paths (any subject type; target_types the asset types the answer is about, or [] to explore): Explore stored relationships from the subject and choose the witnessed paths that answer the question. Use for connectivity, specific relationships and highest parent questions. Examples: How is <asset> connected to <organization>? | What is the highest parent organization of <asset>? | Which URLs are linked to <hostname> via domain relationships?\n- hierarchy (subject FQDN; target_types [\"FQDN\"]): List every name below the subject in the stored DNS name hierarchy (subdomain inventories). Examples: What subdomains does <domain> have? | List the hostnames in <organization>'s DNS namespace.\n- controlled (subject Organization or FQDN; target_types the asset types to list, or [] for all controlled assets): List the assets the subject owns or controls (networks, autonomous systems, domains, certificates, accounts), attributed through registration, contact, website and subsidiary relationships. Examples: Which ASN is associated with <organization>? | What netblocks does <organization> have? | Which domains belong to <organization>?\n- third_party (subject Organization or FQDN; target_types []): List the outside parties the subject's controlled assets depend on: vendors, suppliers, service providers, registrars, DNS and hosting networks, certificate authorities and software. Examples: Which vendors does <organization> use? | Who hosts or provides services for <domain>?\n- table (subject Organization or FQDN; target_types exactly one row type: the kind of asset each row is (URL for websites, FQDN for host names, Netblock for networks), never the subject's own type or a column's type): Build a table with one row per asset of the single target type that the subject controls and one column per entry of columns. Columns form a chain: the first follows from the row asset and each later one from the previous column. {\"type\":T,\"role\":\"\"} is the nearest asset of type T (for example the IP address of a URL or FQDN); {\"type\":\"Organization\",\"role\":\"controller\"} is the organization that controls or operates the previous column's asset (for example the hosting provider of an IP address). Examples: Table of each website of <organization> with its IP address and hosting provider -> target_types [\"URL\"], columns [{\"type\":\"IPAddress\",\"role\":\"\"},{\"type\":\"Organization\",\"role\":\"controller\"}] | For each domain <organization> owns, show its IP addresses\n- family (subject FQDN; target_types []): Show the organization family of an enumerated domain: the organizations that are its institution (name variants and departments) or affiliates, each with the evidence tying it to the domain, the networks serving the domain's names, and other registered domains those networks serve. Read-only; nothing is written. Examples: Which organizations make up <domain>'s institution? | What departments and affiliates does <domain> have? | Which other domains belong to the same institution as <domain>?\n- org_group (subject Organization or FQDN; target_types []): Show the corporate group of an organization: its ultimate parent company and every subsidiary and organizational unit below it, from stored corporate relationships, with each organization's jurisdiction and registration. From a domain, the group of its main organization. Read-only; nothing is written. Examples: Who owns <organization>? | What companies are part of <organization>'s corporate group? | What is the parent company of the organization behind <domain>?\n- group_vendors (subject Organization or FQDN; target_types []): List the outside parties a whole corporate group depends on: the vendors of each organization in the group (parent, subsidiaries and units) merged, with how many and which group organizations use each, and services one group organization provides another set apart. From a domain, the group of its main organization. Read-only; nothing is written. Examples: Which vendors does <organization>'s corporate group depend on? | What third parties do <organization> and its subsidiaries use?\n- ownership_gaps (subject Organization or FQDN; target_types []): Find assets with no documented owner that share identity (contact details), hosting (resolving into its networks) or certificate signals with what the subject controls, each scored, with the OAM relationship that would record the subject as owner. Proposals only; nothing is written. Examples: What assets might <organization> own that are not attributed to it? | Which domains look like they belong to <organization> but have no documented owner?\n- subdomains (subject Organization or FQDN; target_types []): List the subdomains (FQDNs) a domain or organization controls, each with its stored IP addresses, and a summary of how many names fall into each autonomous system and netblock. Read-only Examples: List the subdomains of <domain> | Which names does <organization> have and where do they resolve? | How many of <domain>'s names are in each netblock?\n- services (subject Organization or FQDN; target_types []): List the services stored for what a domain or organization controls: where each listens, the software it names, its certificates and what stands out. From past probes, not a live scan. Read-only Examples: What services does <domain> expose? | Which software and versions run on <organization>'s servers? | Does <domain> have expired certificates or services on unusual ports?\n- network (subject Organization or FQDN; target_types []): Show the network infrastructure of what a domain or organization controls: its netblocks and autonomous systems, where its names are hosted, unused space, other domains in its space. Read-only Examples: What network infrastructure does <organization> have? | Which IP ranges and autonomous systems belong to <domain>? | Where is <domain> hosted: its own networks or a cloud provider?\n- cloud (subject Organization or FQDN; target_types []): Show the public cloud and CDN providers hosting a domain or organization's names, by provider, region and service, from the providers' own published IP ranges. Read-only Examples: What cloud providers host <domain>? | Which of <organization>'s names are on AWS, and in which regions? | Is <domain> all in one cloud region?\n- web (subject Organization or FQDN; target_types []): List the web presence of a domain or organization: its website URLs and endpoints, the host and address each reaches, the web applications recognized on them, and the outside domains its crawled pages load scripts from. Read-only Examples: What web endpoints does <domain> expose? | Which web applications run on <organization>'s sites? | What are <domain>'s websites and where do they point? | Which third parties serve scripts on <organization>'s sites?\n- documents (subject Organization or FQDN; target_types []): List the documents a domain or organization publishes (PDF, Office): who wrote them, the software that made them, the user accounts and the names, addresses and contacts they reveal. Read-only Examples: What documents does <domain> publish? | Which usernames or authors do <organization>'s documents reveal? | What software made <domain>'s PDFs?\n- dangling_dns (subject Organization or FQDN; target_types []): Find DNS records of what a domain or organization controls that may point at something it no longer holds: aliases to deleted cloud resources (takeover), lapsed domains, stale addresses. Read-only Examples: Does <domain> have dangling DNS records? | Which of <organization>'s subdomains could be taken over? | Do any of <domain>'s CNAMEs point at deleted cloud resources?\n- changes (subject Organization or FQDN; target_types []): Show what changed recently in what a domain or organization controls: records first stored in the last 30 days, and records later enumerations stopped seeing. Read-only Examples: What changed recently for <domain>? | What new assets does <organization> have this month? | Which of <domain>'s records disappeared lately?\n- vulnerable_software (subject Organization or FQDN; target_types []): List the software versions identified on what a domain or organization controls that NVD says have vulnerabilities, known exploited ones (CISA KEV) first. Matched by version; read-only Examples: Does <domain> run software with known vulnerabilities? | Which of <organization>'s servers run software with exploited CVEs? | What CVEs affect the software on <domain>?\n- lookalike_domains (subject Organization or FQDN; target_types []): List stored domains one typo from a domain's or organization's, or under another suffix, whether each looks like its own or another party's, and profiles under its handles that others hold. Read-only Examples: Are there lookalike domains of <domain>? | Is anyone holding <organization>'s handle on social platforms? | Has anyone registered typosquatting domains of <organization>? | Which domains imitating <domain> can receive mail?\n- certificates (subject Organization or FQDN; target_types []): Show the certificates of what a domain or organization controls: which expire soon or have expired, weak or overlong ones, wildcards and the hosts they cover, and the authorities relied on. Read-only Examples: Which of <domain>'s certificates expire this month? | Which certificate authorities does <organization> use?\n- domains (subject Organization or FQDN; target_types []): List the registered domains of a domain or organization: registrar, expiry, transfer lock, DNSSEC and DNS providers, with those expiring soon or unlocked first. Read-only Examples: Which of <organization>'s domains expire soon? | Which registrars does <domain> use?\n- email (subject Organization or FQDN; target_types []): Show the mail security of a domain or organization's domains: mail providers, SPF and DMARC policies and DKIM keys, and which domains can be spoofed. Read-only Examples: Can <domain> be spoofed in email? | Who handles <organization>'s mail?\n- disclosure (subject Organization or FQDN; target_types []): Show how a domain or organization invites vulnerability reports: the security.txt security contacts, policy and encryption links, and which files are expired. Read-only Examples: Who do I contact about security at <organization>? | Which of <domain>'s security.txt files have expired?\n- headers (subject Organization or FQDN; target_types []): Show the HTTP security headers of a domain or organization's sites and crawled pages: HSTS, CSP, clickjacking and sniffing protection, cookie flags, redirects, unhardened sign-in pages and the software named. Read-only Examples: Does <domain> set HSTS and a content security policy? | Which of <organization>'s sites set insecure cookies?\n- exposure (subject Organization or FQDN; target_types []): Summarize what a domain or organization exposes that deserves attention: remote access, databases, file sharing, management interfaces, login pages, unusual ports, bad certificates. Read-only Examples: What does <domain> expose that it shouldn't? | Does <organization> expose databases or RDP?\n- concentration (subject Organization or FQDN; target_types []): Show how much a domain or organization relies on single providers for DNS, registration, certificates, hosting and mail, and which are single points of failure. Read-only Examples: What breaks for <domain> if one provider goes down? | Is <organization>'s DNS concentrated on one provider?\n- coverage (subject Organization or FQDN; target_types []): Show how complete the stored data about a domain or organization is: assets by type, unresolved names, missing registrations, stale assets, and what collection would fill each gap. Read-only Examples: How complete is our data on <domain>? | What is missing about <organization>?\n- geography (subject Organization or FQDN; target_types []): Show where a domain or organization is: the countries of its stored addresses and registrations, and the countries its hosting providers are registered in, by names hosted. Read-only Examples: Which countries is <domain> hosted in? | Where are <organization>'s offices registered?\n- identifiers (subject Organization or FQDN; target_types []): List the registered identifiers of a domain or organization — LEI, tax, company and registry numbers and handles — attached to what it controls, grouped by type. Read-only Examples: What identifiers are on record for <organization>? | Does <organization> have an LEI or company number? | Which registry handles are tied to <domain>?\n- accounts (subject Organization or FQDN; target_types []): List the platform accounts (code hosts, social media and the like) a domain or organization has: those computed from the profile URLs stored for it, and the profiles the collectors stored, verified or leads. Read-only Examples: What accounts does <organization> have? | Is <organization> on GitHub, and under what handle? | Which social-media accounts are tied to <domain>?\n- funding (subject Organization or FQDN; target_types []): Show the funding a domain or organization has received: the rounds, their amounts and dates, and the investors behind them. Read-only Examples: What funding has <organization> raised? | Who are <organization>'s investors? | When did <domain>'s company last raise money?\n- group_funding (subject Organization or FQDN; target_types []): Show funding across an organization's corporate group: rounds, amounts, dates and investors for it and each parent, subsidiary and unit, merged, noting which one received each. From a domain, its main organization's group. Read-only. Examples: What funding has <organization>'s corporate group raised? | How much have <organization> and its subsidiaries received, and from whom?\n- contacts (subject Organization or FQDN; target_types []): Show the contact details of a domain or organization: phone numbers, email addresses, contact people and postal addresses, from stored contact records, mailboxes found at its domains and its documents. Read-only Examples: What are <organization>'s contact phone numbers? | Who are the contacts for <domain>? | What addresses and emails are on record for <organization>?\n- affiliation (subject Organization or FQDN; target_types []): Show the organizations a domain or organization is affiliated with — tied by a shared phone, person, funder or address — with the signals and a confidence. Read-only Examples: Which organizations are affiliated with <organization>? | Who shares a phone, office or backer with <domain>'s organization? | What companies are connected to <organization> through people or funders?\n- report (subject Organization or FQDN; target_types []): Write an attack surface report for a domain or organization: key findings first (takeovers, exposed services, unsupported software, expired domains and certificates, email spoofing), then each lens's results. Read-only Examples: Write an attack surface report for <domain> | Summarize the security posture of <organization>\n- route (target_types: the last hop's type): follow exactly the listed hops from the subject.\nThe paths answer needs a model configured on the Amass side; the others do not.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "answer": {
+              "enum": [
+                "paths",
+                "hierarchy",
+                "controlled",
+                "third_party",
+                "table",
+                "family",
+                "org_group",
+                "group_vendors",
+                "ownership_gaps",
+                "subdomains",
+                "services",
+                "network",
+                "cloud",
+                "web",
+                "documents",
+                "dangling_dns",
+                "changes",
+                "vulnerable_software",
+                "lookalike_domains",
+                "certificates",
+                "domains",
+                "email",
+                "disclosure",
+                "headers",
+                "exposure",
+                "concentration",
+                "coverage",
+                "geography",
+                "identifiers",
+                "accounts",
+                "funding",
+                "group_funding",
+                "contacts",
+                "affiliation",
+                "report",
+                "route"
+              ],
+              "type": "string"
+            },
+            "columns": {
+              "items": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "role": {
+                        "enum": [
+                          ""
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "enum": [
+                          "FQDN"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "role"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "role": {
+                        "enum": [
+                          "controller"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "enum": [
+                          "Organization"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "role"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "maxItems": 5,
+              "type": "array"
+            },
+            "hops": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "destination_type": {
+                    "description": "OAM asset type reached by the hop",
+                    "type": "string"
+                  },
+                  "direction": {
+                    "enum": [
+                      "out",
+                      "in"
+                    ],
+                    "type": "string"
+                  },
+                  "label": {
+                    "description": "Exact OAM relation label",
+                    "type": "string"
+                  },
+                  "relation_type": {
+                    "description": "Exact OAM relation type, e.g. SimpleRelation",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "direction",
+                  "label",
+                  "relation_type",
+                  "destination_type"
+                ],
+                "type": "object"
+              },
+              "maxItems": 3,
+              "type": "array"
+            },
+            "max_assets": {
+              "description": "An optional limit on the assets a lens reads from the footprint, for a quick, partial answer; by default it reads the whole footprint, bounded only by time",
+              "minimum": 1,
+              "type": "integer"
+            },
+            "owner_depth": {
+              "description": "How many levels the search for the subject's own owner climbs (default 8); raise it when the subject's owner is not found",
+              "minimum": 1,
+              "type": "integer"
+            },
+            "owner_steps": {
+              "description": "How many assets the search for an asset's owner visits before giving up (default 100). It stops at the nearest organization, so raise it only when an answer reports assets with no owner found",
+              "minimum": 1,
+              "type": "integer"
+            },
+            "purpose": {
+              "enum": [
+                "connected",
+                "ultimate_parent"
+              ],
+              "type": "string"
+            },
+            "subject": {
+              "additionalProperties": false,
+              "properties": {
+                "entity_id": {
+                  "type": "string"
+                },
+                "field": {
+                  "type": "string"
+                },
+                "jurisdiction": {
+                  "type": "string"
+                },
+                "legal_name": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "registration_id": {
+                  "type": "string"
+                },
+                "type": {
+                  "enum": [
+                    "FQDN"
+                  ],
+                  "type": "string"
+                },
+                "unique_id": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "type": "object"
+            },
+            "target_types": {
+              "items": {
+                "enum": [
+                  "FQDN"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "subject",
+            "answer"
+          ],
+          "type": "object"
+        },
+        "name": "investigate"
+      },
+      {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true,
+          "title": "Amass review proposals"
+        },
+        "description": "List the proposals awaiting review: ownership relationships, organization merges, identity corrections, organizations recorded under a person's name, people recorded under an organization's name and names to decide as a person or an organization, each with its ID, evidence and status, and the contributions assistants made with the contribute tool. Set \"pending\" to list only the proposals still awaiting a decision, so newly-proposed items can be surfaced for the user to decide on immediately. Set \"id\" to show one proposal in full, as the user is shown it when asked to approve it: its evidence and advice, what approving and declining do, and what the database holds about each asset it is about (what it is, its relationships and the sources that recorded it). Show the user that detail before asking them to decide.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "applied": {
+              "description": "List instead the changes the AI applied, and the proposals it rejected, automatically.",
+              "type": "boolean"
+            },
+            "id": {
+              "description": "Show this one proposal in full, with what the database holds about its assets.",
+              "type": "string"
+            },
+            "lead": {
+              "description": "Show one document lead (doclead:<run>:<entity>, as applied lists them) instead: its document, how it settled and, when confirmed, each asset it led to.",
+              "type": "string"
+            },
+            "links": {
+              "description": "List instead what became of the approval links given in the last week: approved (and whether it worked), declined, still awaiting or expired unused.",
+              "type": "boolean"
+            },
+            "pending": {
+              "description": "List only proposals that are still awaiting a decision.",
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        },
+        "name": "list_proposals",
+        "title": "Amass review proposals"
+      },
+      {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true,
+          "title": "Amass watches"
+        },
+        "description": "List the scheduled enumerations: their scope, schedule, next run, and what the last finished run found.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {},
+          "type": "object"
+        },
+        "name": "list_watches",
+        "title": "Amass watches"
+      },
+      {
+        "description": "Look up an Organization asset by its exact display name (case handling depends on the repository); returns multiple matches for disambiguation",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "limit": {
+              "description": "Maximum matches (1-10)",
+              "type": "integer"
+            },
+            "name": {
+              "description": "Exact organization name, e.g. Acme Holdings Inc.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        },
+        "name": "lookup_organization"
+      },
+      {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true,
+          "title": "Plan an Amass enumeration"
+        },
+        "description": "Show what an enumeration would do, without starting it: the scope (one target, any more targets in also, and whether it may expand), the methods, their effects, and the plan_id that start_enumeration needs. Instead of a target you may give a phone or address to pivot from: the plan then lists the organizations the seed resolved to and enumerates their registered domains.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "active_route": {
+              "description": "Route for the run's active traffic (active mode only): an interface on the engine's host, or a proxy URL such as socks5h://tor:9050 (socks5h, socks5 or http CONNECT). Active traffic never falls back to a direct connection. Never include a password; that belongs in the configuration. Only when the user asks.",
+              "maxLength": 256,
+              "type": "string"
+            },
+            "active_udp_route": {
+              "description": "Interface for active UDP when active_route is a proxy, which carries TCP only. Only when the user asks.",
+              "maxLength": 64,
+              "type": "string"
+            },
+            "address": {
+              "description": "Pivot from a street address instead of a target: resolve the organizations at it and enumerate their registered domains. A shared or registered-agent address is held for review, not enumerated. Give one of target, phone or address.",
+              "type": "string"
+            },
+            "also": {
+              "description": "More targets in scope for the same run, each a domain, an IP address, a CIDR range or an AS number, such as the organization's own netblocks and AS",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 25,
+              "type": "array"
+            },
+            "alterations": {
+              "description": "Turn on name alterations: permute discovered names to find more (active mode only, default false). Off unless the user asks for it.",
+              "type": "boolean"
+            },
+            "brute_force": {
+              "description": "Turn on DNS brute forcing: guess subdomain names from a wordlist (active mode only, default false). Off unless the user asks for it; it greatly increases the work and the queries sent.",
+              "type": "boolean"
+            },
+            "expand": {
+              "description": "Allow scope expansion: domains, netblocks and ASes the engine attributes to the targets' organization while it runs are collected too (default false: only the listed targets)",
+              "type": "boolean"
+            },
+            "interface": {
+              "description": "Network interface on the engine's host for the run's traffic: an interface name such as eth0, or one of the host's IP addresses (default: the engine's own setting). Only when the user asks.",
+              "maxLength": 64,
+              "type": "string"
+            },
+            "mode": {
+              "description": "passive (default) queries data sources only; active also probes the target's hosts",
+              "enum": [
+                "passive",
+                "active"
+              ],
+              "type": "string"
+            },
+            "phone": {
+              "description": "Pivot from a phone number instead of a target: resolve the organizations tied to it and enumerate their registered domains. Give one of target, phone or address.",
+              "type": "string"
+            },
+            "target": {
+              "description": "The exact target: a domain (example.com), an IP address, a CIDR range or an AS number (AS15169)",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "name": "plan_enumeration",
+        "title": "Plan an Amass enumeration"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": true,
+          "readOnlyHint": false,
+          "title": "Read documents with the document model"
+        },
+        "description": "Have the document model named in the options.ai.documents configuration read the documents a domain or organization publishes, all of each document's text (fetched again, from the archive copy the engine read when it read one; the database keeps no copy), and store what they state in Open Asset Model terms (assets, relations, field values) as amass-ai observations, undoable. Each finding is checked against the text: its quote is in the document, its names are written there, its types and relations are ones OAM allows, and a relation is not negated. Each version of a document is read once. Reads at most max_documents (default 2) per call; call again while remaining is above zero. The document text goes to that model only; the result holds counts unless the configuration shares documents with assistants.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "domain": {
+              "description": "The domain whose documents are read",
+              "type": "string"
+            },
+            "dry_run": {
+              "description": "Read and validate without storing anything",
+              "type": "boolean"
+            },
+            "max_documents": {
+              "description": "Most documents read in this call (default 2)",
+              "maximum": 10,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "organization": {
+              "description": "Instead of a domain, the exact name of a stored organization",
+              "type": "string"
+            },
+            "reread": {
+              "description": "Read documents again even when their version was read, undoing the earlier findings",
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        },
+        "name": "read_documents",
+        "title": "Read documents with the document model"
+      },
+      {
+        "description": "Generate a Mermaid diagram for a bounded OAM neighborhood",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "depth": {
+              "description": "Graph hops",
+              "type": "integer"
+            },
+            "direction": {
+              "description": "in, out or both",
+              "type": "string"
+            },
+            "label": {
+              "description": "Optional relation label",
+              "type": "string"
+            },
+            "since": {
+              "description": "RFC3339 lower bound",
+              "type": "string"
+            },
+            "start_id": {
+              "description": "Root asset ID",
+              "type": "string"
+            }
+          },
+          "required": [
+            "start_id"
+          ],
+          "type": "object"
+        },
+        "name": "render_graph"
+      },
+      {
+        "description": "Resolve any OAM asset type by field/value or explicit entity_id; returns candidates and ambiguity.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "entity_id": {
+              "description": "Exact database entity id",
+              "type": "string"
+            },
+            "field": {
+              "description": "Indexed field for type",
+              "type": "string"
+            },
+            "limit": {
+              "description": "Maximum candidates 1-10",
+              "type": "integer"
+            },
+            "type": {
+              "description": "Exact OAM asset type",
+              "type": "string"
+            },
+            "value": {
+              "description": "Exact field value",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        "name": "resolve_asset"
+      },
+      {
+        "description": "Resolve a company by one asserted name, legal_name, unique_id, or jurisdiction-scoped registration_id. Returns match sources and ambiguity.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "jurisdiction": {
+              "description": "Jurisdiction qualifier, required for registration_id",
+              "type": "string"
+            },
+            "legal_name": {
+              "description": "Registered legal name",
+              "type": "string"
+            },
+            "limit": {
+              "description": "Maximum candidates (1-10)",
+              "type": "integer"
+            },
+            "name": {
+              "description": "Display or trade name",
+              "type": "string"
+            },
+            "registration_id": {
+              "description": "Registration identifier",
+              "type": "string"
+            },
+            "unique_id": {
+              "description": "OAM unique_id",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "name": "resolve_organization"
+      },
+      {
+        "annotations": {
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": false,
+          "title": "Review an Amass proposal"
+        },
+        "description": "Approve, reject or retract one proposal by ID. Approving writes its relationship, merge or correction to the Asset Database and retracting removes it; the user is asked first. Rejecting only records the decision. Approving a name proposal (nk-...) needs as: whether the name is a person or an organization. For a person whose name the rules cannot split into a given and a family name (written without a space, say), name gives how it is written, as the user said; only spaces and punctuation may differ. Approving or rejecting one decides every pending proposal of the same name in the same field (the listing shows them under one ID), unless only is true. Approving a merge (dup-...) also applies the other pending merges that join the same institution's records into the record kept, unless only is true. A contribution (ctb-...) was applied when the user approved it, so it can only be retracted, which removes what only it recorded.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "as": {
+              "enum": [
+                "person",
+                "organization"
+              ],
+              "type": "string"
+            },
+            "decision": {
+              "enum": [
+                "approve",
+                "reject",
+                "retract"
+              ],
+              "type": "string"
+            },
+            "name": {
+              "description": "With as person: how the person's name is written, as the user gave it",
+              "maxLength": 200,
+              "type": "string"
+            },
+            "only": {
+              "description": "Decide just this name proposal, not the others of the same name; or approve just this merge, not the institution's other pending merges",
+              "type": "boolean"
+            },
+            "proposal_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "proposal_id",
+            "decision"
+          ],
+          "type": "object"
+        },
+        "name": "review_proposal",
+        "title": "Review an Amass proposal"
+      },
+      {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true,
+          "title": "Amass enumeration scope"
+        },
+        "description": "Show a running enumeration's scope: the organizations in it, and how many domains, IP addresses, netblocks, autonomous systems and street addresses it holds. With asset_id, also explain where that stored asset stands: what the expansion policy's gate sees (standing), what the asset stands as by itself (own), the scope entry it matches exactly (match) or only nearly (near_match, which the gate does not count), the admission decision made about it, and whether the gate holds it (held: handlers the gate kept from it run only when an admission grows the scope to take it in). Use it to find out why a collector did or did not run on an asset.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "asset_id": {
+              "description": "A stored asset's database ID, to explain where it stands",
+              "type": "string"
+            },
+            "run_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "run_id"
+          ],
+          "type": "object"
+        },
+        "name": "scope_view",
+        "title": "Amass enumeration scope"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": true,
+          "readOnlyHint": false,
+          "title": "Start an Amass enumeration"
+        },
+        "description": "Start the enumeration a plan_enumeration call described. Collects data from the Internet about the target and stores it in the Asset Database; the user is asked to approve it first.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "active_route": {
+              "description": "Route for the run's active traffic (active mode only): an interface on the engine's host, or a proxy URL such as socks5h://tor:9050 (socks5h, socks5 or http CONNECT). Active traffic never falls back to a direct connection. Never include a password; that belongs in the configuration. Only when the user asks.",
+              "maxLength": 256,
+              "type": "string"
+            },
+            "active_udp_route": {
+              "description": "Interface for active UDP when active_route is a proxy, which carries TCP only. Only when the user asks.",
+              "maxLength": 64,
+              "type": "string"
+            },
+            "address": {
+              "description": "Pivot from a street address instead of a target: resolve the organizations at it and enumerate their registered domains. A shared or registered-agent address is held for review, not enumerated. Give one of target, phone or address.",
+              "type": "string"
+            },
+            "also": {
+              "description": "More targets in scope for the same run, each a domain, an IP address, a CIDR range or an AS number, such as the organization's own netblocks and AS",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 25,
+              "type": "array"
+            },
+            "alterations": {
+              "description": "Turn on name alterations: permute discovered names to find more (active mode only, default false). Off unless the user asks for it.",
+              "type": "boolean"
+            },
+            "brute_force": {
+              "description": "Turn on DNS brute forcing: guess subdomain names from a wordlist (active mode only, default false). Off unless the user asks for it; it greatly increases the work and the queries sent.",
+              "type": "boolean"
+            },
+            "expand": {
+              "description": "Allow scope expansion: domains, netblocks and ASes the engine attributes to the targets' organization while it runs are collected too (default false: only the listed targets)",
+              "type": "boolean"
+            },
+            "interface": {
+              "description": "Network interface on the engine's host for the run's traffic: an interface name such as eth0, or one of the host's IP addresses (default: the engine's own setting). Only when the user asks.",
+              "maxLength": 64,
+              "type": "string"
+            },
+            "mode": {
+              "description": "passive (default) queries data sources only; active also probes the target's hosts",
+              "enum": [
+                "passive",
+                "active"
+              ],
+              "type": "string"
+            },
+            "phone": {
+              "description": "Pivot from a phone number instead of a target: resolve the organizations tied to it and enumerate their registered domains. Give one of target, phone or address.",
+              "type": "string"
+            },
+            "plan_id": {
+              "description": "The plan_id plan_enumeration returned",
+              "type": "string"
+            },
+            "target": {
+              "description": "The exact target: a domain (example.com), an IP address, a CIDR range or an AS number (AS15169)",
+              "type": "string"
+            }
+          },
+          "required": [
+            "plan_id"
+          ],
+          "type": "object"
+        },
+        "name": "start_enumeration",
+        "title": "Start an Amass enumeration"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": false,
+          "title": "Stop an Amass enumeration"
+        },
+        "description": "End a running enumeration and its engine session. When the run joined an enumeration other engines share, they carry on with it.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "run_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "run_id"
+          ],
+          "type": "object"
+        },
+        "name": "stop_enumeration",
+        "title": "Stop an Amass enumeration"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": false,
+          "title": "Stop an Amass watch"
+        },
+        "description": "Remove a scheduled enumeration; a run it started finishes on its own.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "watch_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "watch_id"
+          ],
+          "type": "object"
+        },
+        "name": "stop_watch",
+        "title": "Stop an Amass watch"
+      },
+      {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true,
+          "title": "Validate an Amass configuration"
+        },
+        "description": "Check a complete configuration draft with the real Amass loader and show how it differs from the current one (credentials masked), without changing anything. Use it to get a draft right before apply_config.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "content": {
+              "description": "The complete configuration file to check, in YAML",
+              "type": "string"
+            }
+          },
+          "required": [
+            "content"
+          ],
+          "type": "object"
+        },
+        "name": "validate_config",
+        "title": "Validate an Amass configuration"
+      },
+      {
+        "description": "Check prose against the evidence of an earlier investigate call: every sentence must cite evidence items like [E1], every cited item must exist, assets named in a sentence must appear in its cited items, and hostnames or IP addresses must come from the evidence.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "investigation_id": {
+              "description": "The investigation_id returned by investigate",
+              "type": "string"
+            },
+            "text": {
+              "description": "The prose to verify",
+              "type": "string"
+            }
+          },
+          "required": [
+            "investigation_id",
+            "text"
+          ],
+          "type": "object"
+        },
+        "name": "verify_citations"
+      },
+      {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Draw any stored asset as a Mermaid diagram, and, from the HTTP server, open the graph explorer at it. subject is an asset's ID, a domain, an organization's name, or any text a stored asset holds (a person's name, a street address, a phone number); when it names several assets, they are listed to choose from by ID. A subject that is neither a domain nor an organization is drawn with the assets next to it. For a domain or an organization, view footprint (the default) draws what it controls: assets grouped by type with counts and the relations joining them, and every asset when there are few. view correlation draws the horizontal correlation of its organization: the domains in scope, admitted by scope expansion, left for review and rejected, each tied to the organization by the signals that found it. view infrastructure draws where its names are hosted: the names, the aliases they follow, their addresses, the networks and autonomous systems holding those and the parties holding the networks, colored by party. Show the mermaid text to the user in a mermaid code block.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "subject": {
+              "description": "An asset's ID, a domain such as example.com, an organization's name, or text a stored asset holds",
+              "type": "string"
+            },
+            "view": {
+              "description": "footprint (default): what the subject controls; correlation: the domains tied to its organization, by ring and signal; infrastructure: where its names are hosted, by layer and party",
+              "enum": [
+                "footprint",
+                "correlation",
+                "infrastructure"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "subject"
+          ],
+          "type": "object"
+        },
+        "name": "visualize",
+        "title": "Draw an Amass footprint, correlation or infrastructure"
+      },
+      {
+        "description": "Bounded graph traversal from a known asset ID",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "depth": {
+              "description": "Graph hops",
+              "type": "integer"
+            },
+            "direction": {
+              "description": "in, out, or both",
+              "type": "string"
+            },
+            "label": {
+              "description": "Exact relation label, optional",
+              "type": "string"
+            },
+            "since": {
+              "description": "RFC3339 last-seen lower bound",
+              "type": "string"
+            },
+            "start_id": {
+              "description": "Root asset ID",
+              "type": "string"
+            }
+          },
+          "required": [
+            "start_id"
+          ],
+          "type": "object"
+        },
+        "name": "walk_relations"
+      },
+      {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true,
+          "title": "Watch Amass decisions"
+        },
+        "description": "Wait for new review items while an enumeration runs: proposals that now await the user's decision and changes the AI applied on its own (ownership edges, organization merges, identity corrections, names, platform accounts, scope expansions, document leads) and proposals it rejected on its own. Call it first without a cursor to start from now; then pass the cursor it returns. Each call returns as soon as new items are written, or after wait_seconds with none, with the cursor for the next call. Reads the review journal only; it changes nothing.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "cursor": {
+              "description": "The cursor a previous call returned; omit to start from now.",
+              "type": "string"
+            },
+            "wait_seconds": {
+              "description": "How long to wait for new items (default 25, at most 50).",
+              "maximum": 50,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "name": "watch_decisions",
+        "title": "Watch Amass decisions"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": true,
+          "readOnlyHint": false,
+          "title": "Watch a target with Amass"
+        },
+        "description": "Re-run the enumeration a plan_enumeration call described on a schedule, so changes to the target are collected without asking each time. The user approves the watch once; it runs until stop_watch.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "active_route": {
+              "description": "Route for the run's active traffic (active mode only): an interface on the engine's host, or a proxy URL such as socks5h://tor:9050 (socks5h, socks5 or http CONNECT). Active traffic never falls back to a direct connection. Never include a password; that belongs in the configuration. Only when the user asks.",
+              "maxLength": 256,
+              "type": "string"
+            },
+            "active_udp_route": {
+              "description": "Interface for active UDP when active_route is a proxy, which carries TCP only. Only when the user asks.",
+              "maxLength": 64,
+              "type": "string"
+            },
+            "also": {
+              "description": "More targets in scope for the same run, each a domain, an IP address, a CIDR range or an AS number, such as the organization's own netblocks and AS",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 25,
+              "type": "array"
+            },
+            "alterations": {
+              "description": "Turn on name alterations: permute discovered names to find more (active mode only, default false). Off unless the user asks for it.",
+              "type": "boolean"
+            },
+            "brute_force": {
+              "description": "Turn on DNS brute forcing: guess subdomain names from a wordlist (active mode only, default false). Off unless the user asks for it; it greatly increases the work and the queries sent.",
+              "type": "boolean"
+            },
+            "every_hours": {
+              "description": "Hours between runs, such as 24 for daily or 168 for weekly",
+              "maximum": 2160,
+              "minimum": 6,
+              "type": "integer"
+            },
+            "expand": {
+              "description": "Allow scope expansion: domains, netblocks and ASes the engine attributes to the targets' organization while it runs are collected too (default false: only the listed targets)",
+              "type": "boolean"
+            },
+            "interface": {
+              "description": "Network interface on the engine's host for the run's traffic: an interface name such as eth0, or one of the host's IP addresses (default: the engine's own setting). Only when the user asks.",
+              "maxLength": 64,
+              "type": "string"
+            },
+            "mode": {
+              "description": "passive (default) queries data sources only; active also probes the target's hosts",
+              "enum": [
+                "passive",
+                "active"
+              ],
+              "type": "string"
+            },
+            "plan_id": {
+              "description": "The plan_id plan_enumeration returned",
+              "type": "string"
+            },
+            "target": {
+              "description": "The exact target: a domain (example.com), an IP address, a CIDR range or an AS number (AS15169)",
+              "type": "string"
+            }
+          },
+          "required": [
+            "target",
+            "plan_id",
+            "every_hours"
+          ],
+          "type": "object"
+        },
+        "name": "watch_target",
+        "title": "Watch a target with Amass"
+      }
+    ],
+    "prompts": [
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "List the platform accounts (code hosts, social media and the like) a domain or organization has: those computed from the profile URLs stored for it, and the profiles the collectors stored, verified or leads",
+        "name": "amass_accounts",
+        "title": "Amass: accounts"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Show the organizations a domain or organization is affiliated with — tied by a shared phone, person, funder or address — with the signals and a confidence",
+        "name": "amass_affiliation",
+        "title": "Amass: affiliation"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Summarize a domain's or organization's stored attack surface across several lenses",
+        "name": "amass_attack_surface_overview",
+        "title": "Amass: attack surface overview"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Show the certificates of what a domain or organization controls: which expire soon or have expired, weak or overlong ones, wildcards and the hosts they cover, and the authorities relied on",
+        "name": "amass_certificates",
+        "title": "Amass: certificates"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Show what changed recently in what a domain or organization controls: records first stored in the last 30 days, and records later enumerations stopped seeing",
+        "name": "amass_changes",
+        "title": "Amass: changes"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Show the public cloud and CDN providers hosting a domain or organization's names, by provider, region and service, from the providers' own published IP ranges",
+        "name": "amass_cloud",
+        "title": "Amass: cloud"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Show how much a domain or organization relies on single providers for DNS, registration, certificates, hosting and mail, and which are single points of failure",
+        "name": "amass_concentration",
+        "title": "Amass: concentration"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Show the contact details of a domain or organization: phone numbers, email addresses, contact people and postal addresses, from stored contact records, mailboxes found at its domains and its documents",
+        "name": "amass_contacts",
+        "title": "Amass: contacts"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Show how complete the stored data about a domain or organization is: assets by type, unresolved names, missing registrations, stale assets, and what collection would fill each gap",
+        "name": "amass_coverage",
+        "title": "Amass: coverage"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Find DNS records of what a domain or organization controls that may point at something it no longer holds: aliases to deleted cloud resources (takeover), lapsed domains, stale addresses",
+        "name": "amass_dangling_dns",
+        "title": "Amass: dangling dns"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Show how a domain or organization invites vulnerability reports: the security.txt security contacts, policy and encryption links, and which files are expired",
+        "name": "amass_disclosure",
+        "title": "Amass: disclosure"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "List the documents a domain or organization publishes (PDF, Office): who wrote them, the software that made them, the user accounts and the names, addresses and contacts they reveal",
+        "name": "amass_documents",
+        "title": "Amass: documents"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "List the registered domains of a domain or organization: registrar, expiry, transfer lock, DNSSEC and DNS providers, with those expiring soon or unlocked first",
+        "name": "amass_domains",
+        "title": "Amass: domains"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Show the mail security of a domain or organization's domains: mail providers, SPF and DMARC policies and DKIM keys, and which domains can be spoofed",
+        "name": "amass_email",
+        "title": "Amass: email"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Summarize what a domain or organization exposes that deserves attention: remote access, databases, file sharing, management interfaces, login pages, unusual ports, bad certificates",
+        "name": "amass_exposure",
+        "title": "Amass: exposure"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Show the organization family of an enumerated domain: the organizations that are its institution (name variants and departments) or affiliates, each with the evidence tying it to the domain, the networks serving the domain's names, and other registered domains those networks serve",
+        "name": "amass_family",
+        "title": "Amass: family"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Show the funding a domain or organization has received: the rounds, their amounts and dates, and the investors behind them",
+        "name": "amass_funding",
+        "title": "Amass: funding"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Show where a domain or organization is: the countries of its stored addresses and registrations, and the countries its hosting providers are registered in, by names hosted",
+        "name": "amass_geography",
+        "title": "Amass: geography"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Show funding across an organization's corporate group: rounds, amounts, dates and investors for it and each parent, subsidiary and unit, merged, noting which one received each",
+        "name": "amass_group_funding",
+        "title": "Amass: group funding"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "List the outside parties a whole corporate group depends on: the vendors of each organization in the group (parent, subsidiaries and units) merged, with how many and which group organizations use each, and services one group organization provides another set apart",
+        "name": "amass_group_vendors",
+        "title": "Amass: group vendors"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Show the HTTP security headers of a domain or organization's sites and crawled pages: HSTS, CSP, clickjacking and sniffing protection, cookie flags, redirects, unhardened sign-in pages and the software named",
+        "name": "amass_headers",
+        "title": "Amass: headers"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "List the registered identifiers of a domain or organization — LEI, tax, company and registry numbers and handles — attached to what it controls, grouped by type",
+        "name": "amass_identifiers",
+        "title": "Amass: identifiers"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "List stored domains one typo from a domain's or organization's, or under another suffix, whether each looks like its own or another party's, and profiles under its handles that others hold",
+        "name": "amass_lookalike_domains",
+        "title": "Amass: lookalike domains"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Show the network infrastructure of what a domain or organization controls: its netblocks and autonomous systems, where its names are hosted, unused space, other domains in its space",
+        "name": "amass_network",
+        "title": "Amass: network"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Show the corporate group of an organization: its ultimate parent company and every subsidiary and organizational unit below it, from stored corporate relationships, with each organization's jurisdiction and registration",
+        "name": "amass_org_group",
+        "title": "Amass: org group"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Find assets with no documented owner that share identity (contact details), hosting (resolving into its networks) or certificate signals with what the subject controls, each scored, with the OAM relationship that would record the subject as owner",
+        "name": "amass_ownership_gaps",
+        "title": "Amass: ownership gaps"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Write an attack surface report for a domain or organization: key findings first (takeovers, exposed services, unsupported software, expired domains and certificates, email spoofing), then each lens's results",
+        "name": "amass_report",
+        "title": "Amass: report"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "List the services stored for what a domain or organization controls: where each listens, the software it names, its certificates and what stands out",
+        "name": "amass_services",
+        "title": "Amass: services"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "List the subdomains (FQDNs) a domain or organization controls, each with its stored IP addresses, and a summary of how many names fall into each autonomous system and netblock",
+        "name": "amass_subdomains",
+        "title": "Amass: subdomains"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "List the outside parties the subject's controlled assets depend on: vendors, suppliers, service providers, registrars, DNS and hosting networks, certificate authorities and software",
+        "name": "amass_third_party",
+        "title": "Amass: third party"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "List the software versions identified on what a domain or organization controls that NVD says have vulnerabilities, known exploited ones (CISA KEV) first",
+        "name": "amass_vulnerable_software",
+        "title": "Amass: vulnerable software"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "List the web presence of a domain or organization: its website URLs and endpoints, the host and address each reaches, the web applications recognized on them, and the outside domains its crawled pages load scripts from",
+        "name": "amass_web",
+        "title": "Amass: web"
+      }
+    ]
+  },
+  "read_only": {
+    "tools": [
+      {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Plan what an attacker could do with what Amass found about an organization or a domain: attack paths that chain the lenses' findings (claimable aliases, mail anyone can send, exposed remote access, vulnerable software, leaked credentials, open buckets and more) step by step, from a way in to an outcome, each step with its MITRE ATT&CK techniques, what it rests on and the fix that breaks it. Paths are ranked most likely first; a path is as likely as its weakest step. It only plans: nothing is tested, probed or contacted, and it gives no exploit detail. People are counted, never named. It reads ten lenses over the footprint, so it can take a few minutes. Present each path to the user as a short plain-language story with its techniques and likelihood, then the fixes that break the most paths; set path to give one path in full (what each step rests on, the findings, when it can be wrong). Say which lenses could not be read or stopped early.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "description": "Give this path (its number in a previous answer) in full",
+              "minimum": 1,
+              "type": "integer"
+            },
+            "subject": {
+              "description": "An organization's name, a domain such as example.com, or an asset's ID",
+              "type": "string"
+            }
+          },
+          "required": [
+            "subject"
+          ],
+          "type": "object"
+        },
+        "name": "attack_paths",
+        "title": "Plan Amass attack paths"
+      },
+      {
+        "description": "List all OAM asset types and their supported indexed exact-match fields (entity_id works for every type).",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {},
+          "required": [],
+          "type": "object"
+        },
+        "name": "describe_asset_selectors"
+      },
+      {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true,
+          "title": "Describe the Amass configuration"
+        },
+        "description": "Explain the Amass configuration schema so you can read or write one: the sections, every field with its type, default, description and an example, the current configuration (data source credentials masked) and a commented template to start a new file from. Pass section to narrow it.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "section": {
+              "description": "Limit the fields to one section: seed, scope, options, transformations or ai",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "name": "describe_config",
+        "title": "Describe the Amass configuration"
+      },
+      {
+        "description": "List supported OAM relations, labels, relation types, and valid source/destination types. Use before choosing graph relationship labels.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "source_type": {
+              "description": "Optional source asset type, e.g. Organization",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "name": "describe_oam_schema"
+      },
+      {
+        "description": "List assets by an exact OAM asset type and optional RFC3339 last-seen lower bound",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "limit": {
+              "description": "Maximum results",
+              "type": "integer"
+            },
+            "since": {
+              "description": "RFC3339 lower bound, not first-seen",
+              "type": "string"
+            },
+            "type": {
+              "description": "e.g. Organization, FQDN, Service",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        "name": "find_assets"
+      },
+      {
+        "description": "Retrieve one asset by its database ID",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "description": "OAM database asset ID",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "type": "object"
+        },
+        "name": "get_asset"
+      },
+      {
+        "description": "Retrieve source and property tags for an exact OAM relation ID; never confuses an edge ID with an asset ID",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "description": "Exact OAM edge ID",
+              "type": "string"
+            },
+            "limit": {
+              "description": "Maximum provenance records",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "type": "object"
+        },
+        "name": "get_edge_evidence"
+      },
+      {
+        "description": "Retrieve tags/properties for an asset ID or relation ID",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "description": "Asset or edge ID",
+              "type": "string"
+            },
+            "limit": {
+              "description": "Maximum evidence records",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "type": "object"
+        },
+        "name": "get_evidence"
+      },
+      {
+        "description": "Answer a structured question from the Amass Asset Database and return the computed answer with numbered evidence (E1, E2, ...) to cite. Choose answer:\n- paths (any subject type; target_types the asset types the answer is about, or [] to explore): Explore stored relationships from the subject and choose the witnessed paths that answer the question. Use for connectivity, specific relationships and highest parent questions. Examples: How is <asset> connected to <organization>? | What is the highest parent organization of <asset>? | Which URLs are linked to <hostname> via domain relationships?\n- hierarchy (subject FQDN; target_types [\"FQDN\"]): List every name below the subject in the stored DNS name hierarchy (subdomain inventories). Examples: What subdomains does <domain> have? | List the hostnames in <organization>'s DNS namespace.\n- controlled (subject Organization or FQDN; target_types the asset types to list, or [] for all controlled assets): List the assets the subject owns or controls (networks, autonomous systems, domains, certificates, accounts), attributed through registration, contact, website and subsidiary relationships. Examples: Which ASN is associated with <organization>? | What netblocks does <organization> have? | Which domains belong to <organization>?\n- third_party (subject Organization or FQDN; target_types []): List the outside parties the subject's controlled assets depend on: vendors, suppliers, service providers, registrars, DNS and hosting networks, certificate authorities and software. Examples: Which vendors does <organization> use? | Who hosts or provides services for <domain>?\n- table (subject Organization or FQDN; target_types exactly one row type: the kind of asset each row is (URL for websites, FQDN for host names, Netblock for networks), never the subject's own type or a column's type): Build a table with one row per asset of the single target type that the subject controls and one column per entry of columns. Columns form a chain: the first follows from the row asset and each later one from the previous column. {\"type\":T,\"role\":\"\"} is the nearest asset of type T (for example the IP address of a URL or FQDN); {\"type\":\"Organization\",\"role\":\"controller\"} is the organization that controls or operates the previous column's asset (for example the hosting provider of an IP address). Examples: Table of each website of <organization> with its IP address and hosting provider -> target_types [\"URL\"], columns [{\"type\":\"IPAddress\",\"role\":\"\"},{\"type\":\"Organization\",\"role\":\"controller\"}] | For each domain <organization> owns, show its IP addresses\n- family (subject FQDN; target_types []): Show the organization family of an enumerated domain: the organizations that are its institution (name variants and departments) or affiliates, each with the evidence tying it to the domain, the networks serving the domain's names, and other registered domains those networks serve. Read-only; nothing is written. Examples: Which organizations make up <domain>'s institution? | What departments and affiliates does <domain> have? | Which other domains belong to the same institution as <domain>?\n- org_group (subject Organization or FQDN; target_types []): Show the corporate group of an organization: its ultimate parent company and every subsidiary and organizational unit below it, from stored corporate relationships, with each organization's jurisdiction and registration. From a domain, the group of its main organization. Read-only; nothing is written. Examples: Who owns <organization>? | What companies are part of <organization>'s corporate group? | What is the parent company of the organization behind <domain>?\n- group_vendors (subject Organization or FQDN; target_types []): List the outside parties a whole corporate group depends on: the vendors of each organization in the group (parent, subsidiaries and units) merged, with how many and which group organizations use each, and services one group organization provides another set apart. From a domain, the group of its main organization. Read-only; nothing is written. Examples: Which vendors does <organization>'s corporate group depend on? | What third parties do <organization> and its subsidiaries use?\n- ownership_gaps (subject Organization or FQDN; target_types []): Find assets with no documented owner that share identity (contact details), hosting (resolving into its networks) or certificate signals with what the subject controls, each scored, with the OAM relationship that would record the subject as owner. Proposals only; nothing is written. Examples: What assets might <organization> own that are not attributed to it? | Which domains look like they belong to <organization> but have no documented owner?\n- subdomains (subject Organization or FQDN; target_types []): List the subdomains (FQDNs) a domain or organization controls, each with its stored IP addresses, and a summary of how many names fall into each autonomous system and netblock. Read-only Examples: List the subdomains of <domain> | Which names does <organization> have and where do they resolve? | How many of <domain>'s names are in each netblock?\n- services (subject Organization or FQDN; target_types []): List the services stored for what a domain or organization controls: where each listens, the software it names, its certificates and what stands out. From past probes, not a live scan. Read-only Examples: What services does <domain> expose? | Which software and versions run on <organization>'s servers? | Does <domain> have expired certificates or services on unusual ports?\n- network (subject Organization or FQDN; target_types []): Show the network infrastructure of what a domain or organization controls: its netblocks and autonomous systems, where its names are hosted, unused space, other domains in its space. Read-only Examples: What network infrastructure does <organization> have? | Which IP ranges and autonomous systems belong to <domain>? | Where is <domain> hosted: its own networks or a cloud provider?\n- cloud (subject Organization or FQDN; target_types []): Show the public cloud and CDN providers hosting a domain or organization's names, by provider, region and service, from the providers' own published IP ranges. Read-only Examples: What cloud providers host <domain>? | Which of <organization>'s names are on AWS, and in which regions? | Is <domain> all in one cloud region?\n- web (subject Organization or FQDN; target_types []): List the web presence of a domain or organization: its website URLs and endpoints, the host and address each reaches, the web applications recognized on them, and the outside domains its crawled pages load scripts from. Read-only Examples: What web endpoints does <domain> expose? | Which web applications run on <organization>'s sites? | What are <domain>'s websites and where do they point? | Which third parties serve scripts on <organization>'s sites?\n- documents (subject Organization or FQDN; target_types []): List the documents a domain or organization publishes (PDF, Office): who wrote them, the software that made them, the user accounts and the names, addresses and contacts they reveal. Read-only Examples: What documents does <domain> publish? | Which usernames or authors do <organization>'s documents reveal? | What software made <domain>'s PDFs?\n- dangling_dns (subject Organization or FQDN; target_types []): Find DNS records of what a domain or organization controls that may point at something it no longer holds: aliases to deleted cloud resources (takeover), lapsed domains, stale addresses. Read-only Examples: Does <domain> have dangling DNS records? | Which of <organization>'s subdomains could be taken over? | Do any of <domain>'s CNAMEs point at deleted cloud resources?\n- changes (subject Organization or FQDN; target_types []): Show what changed recently in what a domain or organization controls: records first stored in the last 30 days, and records later enumerations stopped seeing. Read-only Examples: What changed recently for <domain>? | What new assets does <organization> have this month? | Which of <domain>'s records disappeared lately?\n- vulnerable_software (subject Organization or FQDN; target_types []): List the software versions identified on what a domain or organization controls that NVD says have vulnerabilities, known exploited ones (CISA KEV) first. Matched by version; read-only Examples: Does <domain> run software with known vulnerabilities? | Which of <organization>'s servers run software with exploited CVEs? | What CVEs affect the software on <domain>?\n- lookalike_domains (subject Organization or FQDN; target_types []): List stored domains one typo from a domain's or organization's, or under another suffix, whether each looks like its own or another party's, and profiles under its handles that others hold. Read-only Examples: Are there lookalike domains of <domain>? | Is anyone holding <organization>'s handle on social platforms? | Has anyone registered typosquatting domains of <organization>? | Which domains imitating <domain> can receive mail?\n- certificates (subject Organization or FQDN; target_types []): Show the certificates of what a domain or organization controls: which expire soon or have expired, weak or overlong ones, wildcards and the hosts they cover, and the authorities relied on. Read-only Examples: Which of <domain>'s certificates expire this month? | Which certificate authorities does <organization> use?\n- domains (subject Organization or FQDN; target_types []): List the registered domains of a domain or organization: registrar, expiry, transfer lock, DNSSEC and DNS providers, with those expiring soon or unlocked first. Read-only Examples: Which of <organization>'s domains expire soon? | Which registrars does <domain> use?\n- email (subject Organization or FQDN; target_types []): Show the mail security of a domain or organization's domains: mail providers, SPF and DMARC policies and DKIM keys, and which domains can be spoofed. Read-only Examples: Can <domain> be spoofed in email? | Who handles <organization>'s mail?\n- disclosure (subject Organization or FQDN; target_types []): Show how a domain or organization invites vulnerability reports: the security.txt security contacts, policy and encryption links, and which files are expired. Read-only Examples: Who do I contact about security at <organization>? | Which of <domain>'s security.txt files have expired?\n- headers (subject Organization or FQDN; target_types []): Show the HTTP security headers of a domain or organization's sites and crawled pages: HSTS, CSP, clickjacking and sniffing protection, cookie flags, redirects, unhardened sign-in pages and the software named. Read-only Examples: Does <domain> set HSTS and a content security policy? | Which of <organization>'s sites set insecure cookies?\n- exposure (subject Organization or FQDN; target_types []): Summarize what a domain or organization exposes that deserves attention: remote access, databases, file sharing, management interfaces, login pages, unusual ports, bad certificates. Read-only Examples: What does <domain> expose that it shouldn't? | Does <organization> expose databases or RDP?\n- concentration (subject Organization or FQDN; target_types []): Show how much a domain or organization relies on single providers for DNS, registration, certificates, hosting and mail, and which are single points of failure. Read-only Examples: What breaks for <domain> if one provider goes down? | Is <organization>'s DNS concentrated on one provider?\n- coverage (subject Organization or FQDN; target_types []): Show how complete the stored data about a domain or organization is: assets by type, unresolved names, missing registrations, stale assets, and what collection would fill each gap. Read-only Examples: How complete is our data on <domain>? | What is missing about <organization>?\n- geography (subject Organization or FQDN; target_types []): Show where a domain or organization is: the countries of its stored addresses and registrations, and the countries its hosting providers are registered in, by names hosted. Read-only Examples: Which countries is <domain> hosted in? | Where are <organization>'s offices registered?\n- identifiers (subject Organization or FQDN; target_types []): List the registered identifiers of a domain or organization — LEI, tax, company and registry numbers and handles — attached to what it controls, grouped by type. Read-only Examples: What identifiers are on record for <organization>? | Does <organization> have an LEI or company number? | Which registry handles are tied to <domain>?\n- accounts (subject Organization or FQDN; target_types []): List the platform accounts (code hosts, social media and the like) a domain or organization has: those computed from the profile URLs stored for it, and the profiles the collectors stored, verified or leads. Read-only Examples: What accounts does <organization> have? | Is <organization> on GitHub, and under what handle? | Which social-media accounts are tied to <domain>?\n- funding (subject Organization or FQDN; target_types []): Show the funding a domain or organization has received: the rounds, their amounts and dates, and the investors behind them. Read-only Examples: What funding has <organization> raised? | Who are <organization>'s investors? | When did <domain>'s company last raise money?\n- group_funding (subject Organization or FQDN; target_types []): Show funding across an organization's corporate group: rounds, amounts, dates and investors for it and each parent, subsidiary and unit, merged, noting which one received each. From a domain, its main organization's group. Read-only. Examples: What funding has <organization>'s corporate group raised? | How much have <organization> and its subsidiaries received, and from whom?\n- contacts (subject Organization or FQDN; target_types []): Show the contact details of a domain or organization: phone numbers, email addresses, contact people and postal addresses, from stored contact records, mailboxes found at its domains and its documents. Read-only Examples: What are <organization>'s contact phone numbers? | Who are the contacts for <domain>? | What addresses and emails are on record for <organization>?\n- affiliation (subject Organization or FQDN; target_types []): Show the organizations a domain or organization is affiliated with — tied by a shared phone, person, funder or address — with the signals and a confidence. Read-only Examples: Which organizations are affiliated with <organization>? | Who shares a phone, office or backer with <domain>'s organization? | What companies are connected to <organization> through people or funders?\n- report (subject Organization or FQDN; target_types []): Write an attack surface report for a domain or organization: key findings first (takeovers, exposed services, unsupported software, expired domains and certificates, email spoofing), then each lens's results. Read-only Examples: Write an attack surface report for <domain> | Summarize the security posture of <organization>\n- route (target_types: the last hop's type): follow exactly the listed hops from the subject.\nThe paths answer needs a model configured on the Amass side; the others do not.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "answer": {
+              "enum": [
+                "paths",
+                "hierarchy",
+                "controlled",
+                "third_party",
+                "table",
+                "family",
+                "org_group",
+                "group_vendors",
+                "ownership_gaps",
+                "subdomains",
+                "services",
+                "network",
+                "cloud",
+                "web",
+                "documents",
+                "dangling_dns",
+                "changes",
+                "vulnerable_software",
+                "lookalike_domains",
+                "certificates",
+                "domains",
+                "email",
+                "disclosure",
+                "headers",
+                "exposure",
+                "concentration",
+                "coverage",
+                "geography",
+                "identifiers",
+                "accounts",
+                "funding",
+                "group_funding",
+                "contacts",
+                "affiliation",
+                "report",
+                "route"
+              ],
+              "type": "string"
+            },
+            "columns": {
+              "items": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "role": {
+                        "enum": [
+                          ""
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "enum": [
+                          "FQDN"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "role"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "role": {
+                        "enum": [
+                          "controller"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "enum": [
+                          "Organization"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "role"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "maxItems": 5,
+              "type": "array"
+            },
+            "hops": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "destination_type": {
+                    "description": "OAM asset type reached by the hop",
+                    "type": "string"
+                  },
+                  "direction": {
+                    "enum": [
+                      "out",
+                      "in"
+                    ],
+                    "type": "string"
+                  },
+                  "label": {
+                    "description": "Exact OAM relation label",
+                    "type": "string"
+                  },
+                  "relation_type": {
+                    "description": "Exact OAM relation type, e.g. SimpleRelation",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "direction",
+                  "label",
+                  "relation_type",
+                  "destination_type"
+                ],
+                "type": "object"
+              },
+              "maxItems": 3,
+              "type": "array"
+            },
+            "max_assets": {
+              "description": "An optional limit on the assets a lens reads from the footprint, for a quick, partial answer; by default it reads the whole footprint, bounded only by time",
+              "minimum": 1,
+              "type": "integer"
+            },
+            "owner_depth": {
+              "description": "How many levels the search for the subject's own owner climbs (default 8); raise it when the subject's owner is not found",
+              "minimum": 1,
+              "type": "integer"
+            },
+            "owner_steps": {
+              "description": "How many assets the search for an asset's owner visits before giving up (default 100). It stops at the nearest organization, so raise it only when an answer reports assets with no owner found",
+              "minimum": 1,
+              "type": "integer"
+            },
+            "purpose": {
+              "enum": [
+                "connected",
+                "ultimate_parent"
+              ],
+              "type": "string"
+            },
+            "subject": {
+              "additionalProperties": false,
+              "properties": {
+                "entity_id": {
+                  "type": "string"
+                },
+                "field": {
+                  "type": "string"
+                },
+                "jurisdiction": {
+                  "type": "string"
+                },
+                "legal_name": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "registration_id": {
+                  "type": "string"
+                },
+                "type": {
+                  "enum": [
+                    "FQDN"
+                  ],
+                  "type": "string"
+                },
+                "unique_id": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "type": "object"
+            },
+            "target_types": {
+              "items": {
+                "enum": [
+                  "FQDN"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "subject",
+            "answer"
+          ],
+          "type": "object"
+        },
+        "name": "investigate"
+      },
+      {
+        "description": "Look up an Organization asset by its exact display name (case handling depends on the repository); returns multiple matches for disambiguation",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "limit": {
+              "description": "Maximum matches (1-10)",
+              "type": "integer"
+            },
+            "name": {
+              "description": "Exact organization name, e.g. Acme Holdings Inc.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        },
+        "name": "lookup_organization"
+      },
+      {
+        "description": "Generate a Mermaid diagram for a bounded OAM neighborhood",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "depth": {
+              "description": "Graph hops",
+              "type": "integer"
+            },
+            "direction": {
+              "description": "in, out or both",
+              "type": "string"
+            },
+            "label": {
+              "description": "Optional relation label",
+              "type": "string"
+            },
+            "since": {
+              "description": "RFC3339 lower bound",
+              "type": "string"
+            },
+            "start_id": {
+              "description": "Root asset ID",
+              "type": "string"
+            }
+          },
+          "required": [
+            "start_id"
+          ],
+          "type": "object"
+        },
+        "name": "render_graph"
+      },
+      {
+        "description": "Resolve any OAM asset type by field/value or explicit entity_id; returns candidates and ambiguity.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "entity_id": {
+              "description": "Exact database entity id",
+              "type": "string"
+            },
+            "field": {
+              "description": "Indexed field for type",
+              "type": "string"
+            },
+            "limit": {
+              "description": "Maximum candidates 1-10",
+              "type": "integer"
+            },
+            "type": {
+              "description": "Exact OAM asset type",
+              "type": "string"
+            },
+            "value": {
+              "description": "Exact field value",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        "name": "resolve_asset"
+      },
+      {
+        "description": "Resolve a company by one asserted name, legal_name, unique_id, or jurisdiction-scoped registration_id. Returns match sources and ambiguity.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "jurisdiction": {
+              "description": "Jurisdiction qualifier, required for registration_id",
+              "type": "string"
+            },
+            "legal_name": {
+              "description": "Registered legal name",
+              "type": "string"
+            },
+            "limit": {
+              "description": "Maximum candidates (1-10)",
+              "type": "integer"
+            },
+            "name": {
+              "description": "Display or trade name",
+              "type": "string"
+            },
+            "registration_id": {
+              "description": "Registration identifier",
+              "type": "string"
+            },
+            "unique_id": {
+              "description": "OAM unique_id",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "name": "resolve_organization"
+      },
+      {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true,
+          "title": "Validate an Amass configuration"
+        },
+        "description": "Check a complete configuration draft with the real Amass loader and show how it differs from the current one (credentials masked), without changing anything. Use it to get a draft right before apply_config.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "content": {
+              "description": "The complete configuration file to check, in YAML",
+              "type": "string"
+            }
+          },
+          "required": [
+            "content"
+          ],
+          "type": "object"
+        },
+        "name": "validate_config",
+        "title": "Validate an Amass configuration"
+      },
+      {
+        "description": "Check prose against the evidence of an earlier investigate call: every sentence must cite evidence items like [E1], every cited item must exist, assets named in a sentence must appear in its cited items, and hostnames or IP addresses must come from the evidence.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "investigation_id": {
+              "description": "The investigation_id returned by investigate",
+              "type": "string"
+            },
+            "text": {
+              "description": "The prose to verify",
+              "type": "string"
+            }
+          },
+          "required": [
+            "investigation_id",
+            "text"
+          ],
+          "type": "object"
+        },
+        "name": "verify_citations"
+      },
+      {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Draw any stored asset as a Mermaid diagram, and, from the HTTP server, open the graph explorer at it. subject is an asset's ID, a domain, an organization's name, or any text a stored asset holds (a person's name, a street address, a phone number); when it names several assets, they are listed to choose from by ID. A subject that is neither a domain nor an organization is drawn with the assets next to it. For a domain or an organization, view footprint (the default) draws what it controls: assets grouped by type with counts and the relations joining them, and every asset when there are few. view correlation draws the horizontal correlation of its organization: the domains in scope, admitted by scope expansion, left for review and rejected, each tied to the organization by the signals that found it. view infrastructure draws where its names are hosted: the names, the aliases they follow, their addresses, the networks and autonomous systems holding those and the parties holding the networks, colored by party. Show the mermaid text to the user in a mermaid code block.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "subject": {
+              "description": "An asset's ID, a domain such as example.com, an organization's name, or text a stored asset holds",
+              "type": "string"
+            },
+            "view": {
+              "description": "footprint (default): what the subject controls; correlation: the domains tied to its organization, by ring and signal; infrastructure: where its names are hosted, by layer and party",
+              "enum": [
+                "footprint",
+                "correlation",
+                "infrastructure"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "subject"
+          ],
+          "type": "object"
+        },
+        "name": "visualize",
+        "title": "Draw an Amass footprint, correlation or infrastructure"
+      },
+      {
+        "description": "Bounded graph traversal from a known asset ID",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "depth": {
+              "description": "Graph hops",
+              "type": "integer"
+            },
+            "direction": {
+              "description": "in, out, or both",
+              "type": "string"
+            },
+            "label": {
+              "description": "Exact relation label, optional",
+              "type": "string"
+            },
+            "since": {
+              "description": "RFC3339 last-seen lower bound",
+              "type": "string"
+            },
+            "start_id": {
+              "description": "Root asset ID",
+              "type": "string"
+            }
+          },
+          "required": [
+            "start_id"
+          ],
+          "type": "object"
+        },
+        "name": "walk_relations"
+      }
+    ],
+    "prompts": [
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "List the platform accounts (code hosts, social media and the like) a domain or organization has: those computed from the profile URLs stored for it, and the profiles the collectors stored, verified or leads",
+        "name": "amass_accounts",
+        "title": "Amass: accounts"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Show the organizations a domain or organization is affiliated with — tied by a shared phone, person, funder or address — with the signals and a confidence",
+        "name": "amass_affiliation",
+        "title": "Amass: affiliation"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Summarize a domain's or organization's stored attack surface across several lenses",
+        "name": "amass_attack_surface_overview",
+        "title": "Amass: attack surface overview"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Show the certificates of what a domain or organization controls: which expire soon or have expired, weak or overlong ones, wildcards and the hosts they cover, and the authorities relied on",
+        "name": "amass_certificates",
+        "title": "Amass: certificates"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Show what changed recently in what a domain or organization controls: records first stored in the last 30 days, and records later enumerations stopped seeing",
+        "name": "amass_changes",
+        "title": "Amass: changes"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Show the public cloud and CDN providers hosting a domain or organization's names, by provider, region and service, from the providers' own published IP ranges",
+        "name": "amass_cloud",
+        "title": "Amass: cloud"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Show how much a domain or organization relies on single providers for DNS, registration, certificates, hosting and mail, and which are single points of failure",
+        "name": "amass_concentration",
+        "title": "Amass: concentration"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Show the contact details of a domain or organization: phone numbers, email addresses, contact people and postal addresses, from stored contact records, mailboxes found at its domains and its documents",
+        "name": "amass_contacts",
+        "title": "Amass: contacts"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Show how complete the stored data about a domain or organization is: assets by type, unresolved names, missing registrations, stale assets, and what collection would fill each gap",
+        "name": "amass_coverage",
+        "title": "Amass: coverage"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Find DNS records of what a domain or organization controls that may point at something it no longer holds: aliases to deleted cloud resources (takeover), lapsed domains, stale addresses",
+        "name": "amass_dangling_dns",
+        "title": "Amass: dangling dns"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Show how a domain or organization invites vulnerability reports: the security.txt security contacts, policy and encryption links, and which files are expired",
+        "name": "amass_disclosure",
+        "title": "Amass: disclosure"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "List the documents a domain or organization publishes (PDF, Office): who wrote them, the software that made them, the user accounts and the names, addresses and contacts they reveal",
+        "name": "amass_documents",
+        "title": "Amass: documents"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "List the registered domains of a domain or organization: registrar, expiry, transfer lock, DNSSEC and DNS providers, with those expiring soon or unlocked first",
+        "name": "amass_domains",
+        "title": "Amass: domains"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Show the mail security of a domain or organization's domains: mail providers, SPF and DMARC policies and DKIM keys, and which domains can be spoofed",
+        "name": "amass_email",
+        "title": "Amass: email"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Summarize what a domain or organization exposes that deserves attention: remote access, databases, file sharing, management interfaces, login pages, unusual ports, bad certificates",
+        "name": "amass_exposure",
+        "title": "Amass: exposure"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Show the organization family of an enumerated domain: the organizations that are its institution (name variants and departments) or affiliates, each with the evidence tying it to the domain, the networks serving the domain's names, and other registered domains those networks serve",
+        "name": "amass_family",
+        "title": "Amass: family"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Show the funding a domain or organization has received: the rounds, their amounts and dates, and the investors behind them",
+        "name": "amass_funding",
+        "title": "Amass: funding"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Show where a domain or organization is: the countries of its stored addresses and registrations, and the countries its hosting providers are registered in, by names hosted",
+        "name": "amass_geography",
+        "title": "Amass: geography"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Show funding across an organization's corporate group: rounds, amounts, dates and investors for it and each parent, subsidiary and unit, merged, noting which one received each",
+        "name": "amass_group_funding",
+        "title": "Amass: group funding"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "List the outside parties a whole corporate group depends on: the vendors of each organization in the group (parent, subsidiaries and units) merged, with how many and which group organizations use each, and services one group organization provides another set apart",
+        "name": "amass_group_vendors",
+        "title": "Amass: group vendors"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Show the HTTP security headers of a domain or organization's sites and crawled pages: HSTS, CSP, clickjacking and sniffing protection, cookie flags, redirects, unhardened sign-in pages and the software named",
+        "name": "amass_headers",
+        "title": "Amass: headers"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "List the registered identifiers of a domain or organization — LEI, tax, company and registry numbers and handles — attached to what it controls, grouped by type",
+        "name": "amass_identifiers",
+        "title": "Amass: identifiers"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "List stored domains one typo from a domain's or organization's, or under another suffix, whether each looks like its own or another party's, and profiles under its handles that others hold",
+        "name": "amass_lookalike_domains",
+        "title": "Amass: lookalike domains"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Show the network infrastructure of what a domain or organization controls: its netblocks and autonomous systems, where its names are hosted, unused space, other domains in its space",
+        "name": "amass_network",
+        "title": "Amass: network"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Show the corporate group of an organization: its ultimate parent company and every subsidiary and organizational unit below it, from stored corporate relationships, with each organization's jurisdiction and registration",
+        "name": "amass_org_group",
+        "title": "Amass: org group"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Find assets with no documented owner that share identity (contact details), hosting (resolving into its networks) or certificate signals with what the subject controls, each scored, with the OAM relationship that would record the subject as owner",
+        "name": "amass_ownership_gaps",
+        "title": "Amass: ownership gaps"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "Write an attack surface report for a domain or organization: key findings first (takeovers, exposed services, unsupported software, expired domains and certificates, email spoofing), then each lens's results",
+        "name": "amass_report",
+        "title": "Amass: report"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "List the services stored for what a domain or organization controls: where each listens, the software it names, its certificates and what stands out",
+        "name": "amass_services",
+        "title": "Amass: services"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "List the subdomains (FQDNs) a domain or organization controls, each with its stored IP addresses, and a summary of how many names fall into each autonomous system and netblock",
+        "name": "amass_subdomains",
+        "title": "Amass: subdomains"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "List the outside parties the subject's controlled assets depend on: vendors, suppliers, service providers, registrars, DNS and hosting networks, certificate authorities and software",
+        "name": "amass_third_party",
+        "title": "Amass: third party"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "List the software versions identified on what a domain or organization controls that NVD says have vulnerabilities, known exploited ones (CISA KEV) first",
+        "name": "amass_vulnerable_software",
+        "title": "Amass: vulnerable software"
+      },
+      {
+        "arguments": [
+          {
+            "description": "A registered domain such as example.com, or an organization's name",
+            "name": "subject",
+            "required": true,
+            "title": "Domain or organization"
+          }
+        ],
+        "description": "List the web presence of a domain or organization: its website URLs and endpoints, the host and address each reaches, the web applications recognized on them, and the outside domains its crawled pages load scripts from",
+        "name": "amass_web",
+        "title": "Amass: web"
+      }
+    ]
+  }
+}

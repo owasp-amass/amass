@@ -18,8 +18,8 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/afmt"
 )
 
-// newArgs returns Args with its sets ready for the flags to fill.
-func newArgs() Args {
+// NewArgs returns Args with its sets ready for the flags to fill.
+func NewArgs() Args {
 	return Args{
 		AltWordList:       stringset.New(),
 		AltWordListMask:   stringset.New(),
@@ -36,7 +36,7 @@ func newArgs() Args {
 }
 
 func argsAndConfig(cmdName string, clArgs []string) (*config.Config, *Args) {
-	args := newArgs()
+	args := NewArgs()
 	fs := NewFlagset(&args, flag.ContinueOnError)
 	// set up the flag set to write errors to a buffer
 	enumBuf := new(bytes.Buffer)

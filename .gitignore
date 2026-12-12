@@ -21,3 +21,9 @@
 
 # Jetbrains IDE configuration files
 .idea
+
+# The explorer's browser tests (internal/viz/explorer/test): what npm
+# installs and what a run leaves behind
+node_modules/
+test-results/
+playwright-report/

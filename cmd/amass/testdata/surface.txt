@@ -1,0 +1,695 @@
+# The amass command line: every subcommand, command and flag, with its help.
+# Written by: go test ./cmd/amass -run TestCommandLineSurface -update
+
+amass ai
+    Ask questions with a language model, MCP tools, and model-assisted review
+  commands:
+    ask
+        Answer a question over the Asset Database, with the evidence behind the answer
+    collect
+        Run a reviewed collection plan (needs its confirmation ID)
+    collect-plan
+        Plan a collection for an exact subject, for review
+    config
+        Have the model suggest a configuration, shown as a diff before it is written
+    decide-names
+        Have the trained name classifier decide the pending person-or-organization name proposals
+    eval
+        Measure the configured model against the Asset Database
+    infer
+        Classify an evidence-backed candidate file with the model
+    mcp
+        Serve the read-only MCP tools on standard input and output
+    plan
+        Compile a question into a query, without running it
+    read-documents
+        Have the document model read a domain's or organization's documents
+    review
+        Ask the model for advice on the pending proposals
+    scan
+        Pick candidates from the database and have the model triage them into proposals
+    search
+        Show the stored paths between assets, without a model
+    status
+        Show which models are trained and how many decisions are on hand
+    train
+        Train the local classifiers on your review decisions
+  flags:
+    -allow-http
+        Explicitly allow plaintext HTTP inference for a trusted internal endpoint
+    -api-key-env
+        <string> Name of environment variable containing provider key
+    -approve-collection
+        <string> Confirmation: the exact plan ID returned by collect-plan for the reviewed scope (not a secret)
+    -approve-config
+        config: write the suggested configuration to -config without prompting (otherwise it is only shown, or you are asked at an interactive terminal)
+    -candidate
+        <string> JSON file with Candidate input for inference
+    -classifier-endpoint
+        <string> Provider-neutral classifier service URL, e.g., http://classifier:8092
+    -classifier-model
+        <string> Optional local linear model JSON (untrained weights should not be used for production decisions)
+    -classifier-review
+        Enable default OAM evidence-first classifier review triage; never inserts OAM edges
+    -config
+        <string> Amass configuration file
+    -context-tokens
+        <int> Ollama context window in tokens (0 = 16384)
+    -d
+        <string> read-documents: the domain whose stored documents are read (same as -domain)
+    -depth
+        <int> Maximum path length for graph search (default 16 with target types, otherwise 1)
+    -dir
+        <string> Amass data directory
+    -direction
+        <string> Stored graph edge direction: in, out, or both
+    -domain
+        <string> read-documents: the domain whose stored documents are read
+    -dry-run
+        read-documents: read and validate, but store nothing
+    -endpoint
+        <string> Provider endpoint (defaults depend on provider)
+    -eval-cases
+        <string> Question evaluation set JSON for eval (default: the embedded set of reported questions)
+    -format
+        <string> Output format: json, text or mermaid (search); text, json or markdown (signals)
+    -guidance-rounds
+        <int> Maximum intermediate model navigation rounds (0 disables; default 2; max 3)
+    -investigation-timeout
+        <duration> Maximum total time for a single investigation
+    -journal
+        <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
+    -kind
+        <string> Adjudicator kind for train and status: ownership, horizontal, name_kind or account_relevance (default: every kind)
+    -max-documents
+        <int> read-documents: most documents the document model reads in one run
+    -max-expansions
+        <int> Maximum guided path expansions (bounded by global policy)
+    -max-matches
+        <int> Maximum graph path matches to return
+    -max-names
+        <int> Maximum names listed by an FQDN or subdomain inventory (not sent to the model)
+    -max-paths-per-asset
+        <int> Maximum witnessed simple paths retained per asset (1..8)
+    -max-tokens
+        <int> Maximum tokens per model reply (0 = provider default; Anthropic default 4096)
+    -model
+        <string> Model name; required for ask/infer
+    -model-output
+        <string> Where train writes the -kind model file (default: the Asset Database when the journal is kept there, otherwise the kind's file beside the journal)
+    -model-timeout
+        <duration> Maximum time per model request (e.g., 4m for local Ollama)
+    -narrate
+        After ask, have the model write a short cited summary, verified against the answer's evidence
+    -operator
+        mcp: also offer the operator tools (start enumerations, review proposals, manage data sources)
+    -org
+        <string> read-documents: the organization whose stored documents are read
+    -organization-aliases
+        <string> Optional JSON file with explicitly sourced organization alias mappings (read-only); in place of options.organization_aliases for this command
+    -proposal
+        <string> Ownership proposal ID to ask model advice on (review)
+    -provider
+        <string> Model provider: ollama (native API), compatible (OpenAI-style) or anthropic
+    -query
+        <string> JSON Query file to execute with ask ("-" reads stdin); route and hierarchy queries need no model
+    -question
+        <string> Natural-language question
+    -reread
+        read-documents: read documents again even when their version was read, undoing the earlier readings
+    -scan-limit
+        <int> Maximum candidate pairs to infer, or proposals to review
+    -since
+        <string> Only graph edges last seen since this RFC3339 timestamp
+    -subject-field
+        <string> Indexed OAM field used to resolve the subject
+    -subject-id
+        <string> Database entity ID, alternative to indexed subject lookup
+    -subject-type
+        <string> Starting OAM asset type (FQDN, IPAddress, Organization, etc.)
+    -subject-value
+        <string> Exact subject identifier
+    -target-types
+        <string> Comma-separated destination OAM asset types; empty discovers any type
+    -temperature
+        <string> Model temperature 0..2 (empty = provider default; 0 is most reproducible)
+    -think
+        Let an Ollama reasoning model think before answering (slower; off by default)
+    -trace
+        Print stage timings and model usage to stderr after ask
+    -undo
+        <string> read-documents: undo a stored reading by its journal ID (doc:...), removing its statements
+
+amass assoc
+    Query the OAM along the walk defined by the triples
+  flags:
+    -config
+        <string> Path to the YAML configuration file
+    -dir
+        <string> Path to the directory containing the graph database
+    -h
+        Show the program usage message
+    -help
+        Show the program usage message
+    -nocolor
+        Disable colorized output
+    -silent
+        Disable all output during execution
+    -t1
+        <string> 1st triple to use for the association walk
+    -t10
+        <string> 10th triple to use for the association walk
+    -t2
+        <string> 2nd triple to use for the association walk
+    -t3
+        <string> 3rd triple to use for the association walk
+    -t4
+        <string> 4th triple to use for the association walk
+    -t5
+        <string> 5th triple to use for the association walk
+    -t6
+        <string> 6th triple to use for the association walk
+    -t7
+        <string> 7th triple to use for the association walk
+    -t8
+        <string> 8th triple to use for the association walk
+    -t9
+        <string> 9th triple to use for the association walk
+    -tf
+        <string> Path to a file containing a triples list
+
+amass completion
+    Print a script that completes amass commands and flags with Tab, with their help: amass completion install, or amass completion bash|zsh|fish|powershell
+  commands:
+    bash
+        Print the completion script for bash
+    fish
+        Print the completion script for fish
+    install
+        Set up completion in your shell's profile
+    powershell
+        Print the completion script for powershell
+    zsh
+        Print the completion script for zsh
+
+amass db
+    Database hygiene: scan the whole Asset Database for records to correct — duplicate organizations, contradicted legal identities, organizations that are really people, people that are really organizations (org-named), and organizations that are units of a parent (org-units) — and record each fix as a review proposal
+  commands:
+    doc-relations
+        Find the relationships documents state
+    duplicates
+        Find organizations stored more than once, and propose merges
+    identity
+        Find contradicted legal identities, and propose corrections
+    org-named
+        Find organizations that are really people
+    org-units
+        Find organizations that are units of a parent
+    person-duplicates
+        Find people stored more than once, and propose merges
+    person-named
+        Find people recorded under an organization's name
+  flags:
+    -as
+        <string> What an approved name proposal (nk-...) names: person or organization
+    -config
+        <string> Amass configuration file
+    -d
+        <string> Enumerated domain the lens starts from (same as -domain)
+    -dir
+        <string> Amass data directory
+    -domain
+        <string> Enumerated domain the lens starts from (related-domains: the domains in scope already, to leave out)
+    -fixed-hubs
+        Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
+    -format
+        <string> Output format: text or json (signals: text, json or markdown)
+    -investigation-timeout
+        <duration> Maximum time for one lens or review run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)
+    -journal
+        <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
+    -max-assets
+        <int> Optional limit on the controlled assets a lens follows (default: none; a lens reads the whole footprint, bounded by -investigation-timeout)
+    -max-reads
+        <int> Optional limit on the database reads of one lens run (default: none)
+    -name
+        <string> With -as person: how the person's name is written, for a name the rules cannot split into a given and a family name ("GerryGall" as "Gerry Gall"); only spaces and punctuation may differ
+    -only
+        Approve or reject just this name proposal (nk-...), not every pending one of the same name in the same field; or approve just this merge (dup-...), not the institution's other pending merges
+    -org
+        <string> Organization the lens starts from (or use -d for a domain)
+    -output
+        <string> File export-journal writes the review journal to
+    -owner-depth
+        <int> Levels the search for the subject's own owner climbs (default: 8)
+    -owner-steps
+        <int> Assets the search for an asset's owner visits before giving up (default: 100)
+    -path
+        <int> attack-paths: show this path (its number in the listing) in full
+    -proposal
+        <string> Proposal ID for approve, reject, retract or lead
+    -read-stats
+        Print the database reads the run made and their time to standard error
+    -reviewer
+        <string> Name recorded with an approve, reject or retract decision
+    -since
+        <string> Start of the changes lens window: a date (2026-11-01), an RFC 3339 time, or an age such as 7d or 72h
+    -vuln-data
+        <string> Vulnerability data file the vulnerable lens reads (default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)
+    -with
+        <string> Second domain for the compare lens
+    -with-org
+        <string> Second organization for the compare lens
+
+amass engine
+    Run the Amass collection engine to populate the OAM database
+  flags:
+    -active-route
+        <string> Route for active traffic: an interface, or a proxy URL (socks5h://, socks5://, http://), unless an enumeration names its own (default $AMASS_ACTIVE_ROUTE)
+    -active-udp-route
+        <string> Interface for active UDP when the active route is a proxy (default $AMASS_ACTIVE_UDP_ROUTE)
+    -config
+        <string> Path to the YAML configuration file a pool worker takes its database and data source credentials from
+    -dir
+        <string> Path to the directory containing the output files
+    -egress
+        <string> The engine's public IP address, which keeps a second engine on the same address from working with the same database (default: asked of OpenDNS's name servers at startup, or $AMASS_EGRESS)
+    -h
+        Show the program usage message
+    -help
+        Show the program usage message
+    -iface
+        <string> Network interface (name or IP address) the engine's traffic leaves through, unless an enumeration names its own (default $AMASS_IFACE)
+    -log-dir
+        <string> path to the log directory
+    -nocolor
+        Disable colorized output
+    -probe-per-address
+        <int> Active probes in flight at once to one IP address, such as a CDN's edge; 0 for no limit (default 8, or $AMASS_PROBE_PER_ADDRESS)
+    -probe-per-domain
+        <int> Active probes in flight at once to one registered domain, across all enumerations; 0 for no limit (default 16, or $AMASS_PROBE_PER_DOMAIN)
+    -probe-per-name
+        <int> Active probes in flight at once to one host name; 0 for no limit (default 4, or $AMASS_PROBE_PER_NAME)
+    -resolver-qps
+        <int> Queries per second sent to each DNS resolver, across all enumerations; 0 for no limit (default 15, or $AMASS_RESOLVER_QPS)
+    -silent
+        Disable all output during execution
+    -worker
+        Join running enumerations on the configuration's database as a pool worker, taking work from them when idle
+    -worker-sessions
+        <int> Running enumerations a pool worker joins at once, one session for each (default 5, or $AMASS_WORKER_SESSIONS)
+
+amass enum
+    Interface with the engine that performs enumerations
+  flags:
+    -active
+        Attempt zone transfers and certificate name grabs
+    -active-route
+        <string> Route for active traffic: an interface on the engine host, or a proxy URL (socks5h://, socks5://, http://)
+    -active-udp-route
+        <string> Interface on the engine host for active UDP when the active route is a proxy
+    -addr
+        <value> IPs and ranges (192.168.1.1-254) separated by commas
+    -address
+        <string> Pivot from a street address: enumerate the registered domains of the organizations at it (a shared or registered-agent address is reported, not enumerated)
+    -alts
+        Enable generation of altered names
+    -asn
+        <value> ASNs separated by commas (can be used multiple times)
+    -aw
+        <value> Path to a different wordlist file for alterations
+    -awm
+        <value> "hashcat-style" wordlist masks for name alterations
+    -bl
+        <value> Blacklist of subdomain names that will not be investigated
+    -blf
+        <string> Path to a file providing blacklisted subdomains
+    -brute
+        Execute brute forcing after searches
+    -cidr
+        <value> CIDRs separated by commas (can be used multiple times)
+    -config
+        <string> Path to the YAML configuration file. Additional details below
+    -d
+        <value> Domain names separated by commas (can be used multiple times)
+    -df
+        <value> Path to a file providing root domain names
+    -dir
+        <string> Path to the directory containing the output files
+    -engine
+        <string> URL for the collection engine (Default: http://127.0.0.1:4000)
+    -exclude
+        <value> Data source names separated by commas to be excluded
+    -h
+        Show the program usage message
+    -help
+        Show the program usage message
+    -iface
+        <string> Network interface (name or IP address) on the engine host to send traffic through
+    -include
+        <value> Data source names separated by commas to be included
+    -list
+        List the enumerations running on the engine (-engine, or the configuration's engine_api)
+    -list-sources
+        Print the names of all available data sources, and the credentials those that need them read
+    -log
+        <string> Path to the log file where errors will be written
+    -max-depth
+        <int> Maximum number of subdomain labels for brute forcing
+    -min-for-recursive
+        <int> Subdomain labels seen before recursive brute forcing (Default: 1)
+    -nf
+        <value> Path to a file providing already known subdomain names (from other tools/sources)
+    -no-join
+        Start a new enumeration even when other engines on the database are already enumerating this scope, instead of joining theirs
+    -nocolor
+        Disable colorized output
+    -norecursive
+        Turn off recursive brute forcing
+    -oA
+        <string> Path prefix used for naming all output files
+    -p
+        <value> Ports separated by commas (default: the FTP, SSH and mail ports and common web and management API ports)
+    -passive
+        Deprecated since passive is the default setting
+    -phone
+        <string> Pivot from a phone number: enumerate the registered domains of the organizations tied to it
+    -r
+        <value> IP addresses of untrusted DNS resolvers (can be used multiple times)
+    -rf
+        <value> Path to a file providing untrusted DNS resolvers
+    -silent
+        Disable all output during execution
+    -timeout
+        <int> Minutes to run without progress before terminating (Default: 30)
+    -tr
+        <value> IP addresses of trusted DNS resolvers (can be used multiple times)
+    -v
+        Output status / debug / troubleshooting info
+    -w
+        <value> Path to a different wordlist file for brute forcing
+    -wm
+        <value> "hashcat-style" wordlist masks for DNS brute forcing
+
+amass lens
+    Read-only views of the Asset Database: organization families, corporate groups (org-group), vendors, vendors across a group (group-vendors), domains related to an organization (related-domains), exposed services, network infrastructure, dangling DNS, recent changes, and attack paths (what an attacker could do with what was found)
+  commands:
+    accounts
+        List the platform accounts (code hosts, social media and the like) a domain or organization has: those computed from the profile URLs stored for it, and the profiles the collectors stored, verified or leads. Read-only
+    affiliation
+        Show the organizations a domain or organization is affiliated with — tied by a shared phone, person, funder or address — with the signals and a confidence. Read-only
+    attack-paths
+        What an attacker could do with what was found, step by step (a plan only)
+    certificates
+        Show the certificates of what a domain or organization controls: which expire soon or have expired, weak or overlong ones, wildcards and the hosts they cover, and the authorities relied on. Read-only
+    changes
+        Show what changed recently in what a domain or organization controls: records first stored in the last 30 days, and records later enumerations stopped seeing. Read-only
+    cloud
+        Show the public cloud and CDN providers hosting a domain or organization's names, by provider, region and service, from the providers' own published IP ranges. Read-only
+    compare
+        Compare two subjects: what they share and what sets them apart (-with or -with-org)
+    concentration
+        Show how much a domain or organization relies on single providers for DNS, registration, certificates, hosting and mail, and which are single points of failure. Read-only
+    contacts
+        Show the contact details of a domain or organization: phone numbers, email addresses, contact people and postal addresses, from stored contact records, mailboxes found at its domains and its documents. Read-only
+    coverage
+        Show how complete the stored data about a domain or organization is: assets by type, unresolved names, missing registrations, stale assets, and what collection would fill each gap. Read-only
+    dangling
+        Find DNS records of what a domain or organization controls that may point at something it no longer holds: aliases to deleted cloud resources (takeover), lapsed domains, stale addresses. Read-only
+    disclosure
+        Show how a domain or organization invites vulnerability reports: the security.txt security contacts, policy and encryption links, and which files are expired. Read-only
+    documents
+        List the documents a domain or organization publishes (PDF, Office): who wrote them, the software that made them, the user accounts and the names, addresses and contacts they reveal. Read-only
+    domains
+        List the registered domains of a domain or organization: registrar, expiry, transfer lock, DNSSEC and DNS providers, with those expiring soon or unlocked first. Read-only
+    email
+        Show the mail security of a domain or organization's domains: mail providers, SPF and DMARC policies and DKIM keys, and which domains can be spoofed. Read-only
+    exposure
+        Summarize what a domain or organization exposes that deserves attention: remote access, databases, file sharing, management interfaces, login pages, unusual ports, bad certificates. Read-only
+    family
+        Organizations tied to a domain, how each relates to its main one, and their networks and domains
+    funding
+        Show the funding a domain or organization has received: the rounds, their amounts and dates, and the investors behind them. Read-only
+    geography
+        Show where a domain or organization is: the countries of its stored addresses and registrations, and the countries its hosting providers are registered in, by names hosted. Read-only
+    group-funding
+        Show funding across an organization's corporate group: rounds, amounts, dates and investors for it and each parent, subsidiary and unit, merged, noting which one received each. From a domain, its main organization's group. Read-only.
+    group-vendors
+        The vendors across an organization's corporate group
+    headers
+        Show the HTTP security headers of a domain or organization's sites and crawled pages: HSTS, CSP, clickjacking and sniffing protection, cookie flags, redirects, unhardened sign-in pages and the software named. Read-only
+    identifiers
+        List the registered identifiers of a domain or organization — LEI, tax, company and registry numbers and handles — attached to what it controls, grouped by type. Read-only
+    lookalikes
+        List stored domains one typo from a domain's or organization's, or under another suffix, whether each looks like its own or another party's, and profiles under its handles that others hold. Read-only
+    network
+        Show the network infrastructure of what a domain or organization controls: its netblocks and autonomous systems, where its names are hosted, unused space, other domains in its space. Read-only
+    org-group
+        The corporate group of an organization
+    related-domains
+        Domains signals tie to an organization (horizontal correlation)
+    related-infrastructure
+        Netblocks and autonomous systems signals tie to an organization
+    report
+        Write an attack surface report for a domain or organization: key findings first (takeovers, exposed services, unsupported software, expired domains and certificates, email spoofing), then each lens's results. Read-only
+    services
+        List the services stored for what a domain or organization controls: where each listens, the software it names, its certificates and what stands out. From past probes, not a live scan. Read-only
+    subdomains
+        List the subdomains (FQDNs) a domain or organization controls, each with its stored IP addresses, and a summary of how many names fall into each autonomous system and netblock. Read-only
+    vendors
+        The vendors a domain's records reveal
+    vulnerable
+        List the software versions identified on what a domain or organization controls that NVD says have vulnerabilities, known exploited ones (CISA KEV) first. Matched by version; read-only
+    web
+        List the web presence of a domain or organization: its website URLs and endpoints, the host and address each reaches, the web applications recognized on them, and the outside domains its crawled pages load scripts from. Read-only
+  flags:
+    -as
+        <string> What an approved name proposal (nk-...) names: person or organization
+    -config
+        <string> Amass configuration file
+    -d
+        <string> Enumerated domain the lens starts from (same as -domain)
+    -dir
+        <string> Amass data directory
+    -domain
+        <string> Enumerated domain the lens starts from (related-domains: the domains in scope already, to leave out)
+    -fixed-hubs
+        Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
+    -format
+        <string> Output format: text or json (signals: text, json or markdown)
+    -investigation-timeout
+        <duration> Maximum time for one lens or review run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)
+    -journal
+        <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
+    -max-assets
+        <int> Optional limit on the controlled assets a lens follows (default: none; a lens reads the whole footprint, bounded by -investigation-timeout)
+    -max-reads
+        <int> Optional limit on the database reads of one lens run (default: none)
+    -name
+        <string> With -as person: how the person's name is written, for a name the rules cannot split into a given and a family name ("GerryGall" as "Gerry Gall"); only spaces and punctuation may differ
+    -only
+        Approve or reject just this name proposal (nk-...), not every pending one of the same name in the same field; or approve just this merge (dup-...), not the institution's other pending merges
+    -org
+        <string> Organization the lens starts from (or use -d for a domain)
+    -output
+        <string> File export-journal writes the review journal to
+    -owner-depth
+        <int> Levels the search for the subject's own owner climbs (default: 8)
+    -owner-steps
+        <int> Assets the search for an asset's owner visits before giving up (default: 100)
+    -path
+        <int> attack-paths: show this path (its number in the listing) in full
+    -proposal
+        <string> Proposal ID for approve, reject, retract or lead
+    -read-stats
+        Print the database reads the run made and their time to standard error
+    -reviewer
+        <string> Name recorded with an approve, reject or retract decision
+    -since
+        <string> Start of the changes lens window: a date (2026-11-01), an RFC 3339 time, or an age such as 7d or 72h
+    -vuln-data
+        <string> Vulnerability data file the vulnerable lens reads (default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)
+    -with
+        <string> Second domain for the compare lens
+    -with-org
+        <string> Second organization for the compare lens
+
+amass review
+    Review and apply inferred changes: ownership, merges of duplicates, identity corrections, and inferred relationships (org-units and other correlations)
+  commands:
+    applied
+        List what the AI applied or rejected on its own
+    approve
+        Approve a proposal (-proposal)
+    duplicate-signals
+        Document the duplicate signals
+    export-journal
+        Write the database's review journal to a file (-output)
+    horizontal-signals
+        Document the related-domain signals
+    import-journal
+        Move a file review journal into the database's journal
+    infrastructure-signals
+        Document the related-infrastructure signals
+    keep-merged-names
+        Give earlier merges the names they dropped
+    lead
+        Show a document lead and what it led to (-proposal)
+    migrate-signals
+        Rename old signal IDs in the review journal
+    proposals
+        List the proposals awaiting review
+    reject
+        Reject a proposal (-proposal)
+    retract
+        Undo an approved proposal (-proposal)
+    signal-precision
+        How often each signal's proposals were approved
+    signals
+        Document the ownership signals
+  flags:
+    -as
+        <string> What an approved name proposal (nk-...) names: person or organization
+    -config
+        <string> Amass configuration file
+    -d
+        <string> Enumerated domain the lens starts from (same as -domain)
+    -dir
+        <string> Amass data directory
+    -domain
+        <string> Enumerated domain the lens starts from (related-domains: the domains in scope already, to leave out)
+    -fixed-hubs
+        Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
+    -format
+        <string> Output format: text or json (signals: text, json or markdown)
+    -investigation-timeout
+        <duration> Maximum time for one lens or review run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)
+    -journal
+        <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
+    -max-assets
+        <int> Optional limit on the controlled assets a lens follows (default: none; a lens reads the whole footprint, bounded by -investigation-timeout)
+    -max-reads
+        <int> Optional limit on the database reads of one lens run (default: none)
+    -name
+        <string> With -as person: how the person's name is written, for a name the rules cannot split into a given and a family name ("GerryGall" as "Gerry Gall"); only spaces and punctuation may differ
+    -only
+        Approve or reject just this name proposal (nk-...), not every pending one of the same name in the same field; or approve just this merge (dup-...), not the institution's other pending merges
+    -org
+        <string> Organization the lens starts from (or use -d for a domain)
+    -output
+        <string> File export-journal writes the review journal to
+    -owner-depth
+        <int> Levels the search for the subject's own owner climbs (default: 8)
+    -owner-steps
+        <int> Assets the search for an asset's owner visits before giving up (default: 100)
+    -path
+        <int> attack-paths: show this path (its number in the listing) in full
+    -proposal
+        <string> Proposal ID for approve, reject, retract or lead
+    -read-stats
+        Print the database reads the run made and their time to standard error
+    -reviewer
+        <string> Name recorded with an approve, reject or retract decision
+    -since
+        <string> Start of the changes lens window: a date (2026-11-01), an RFC 3339 time, or an age such as 7d or 72h
+    -vuln-data
+        <string> Vulnerability data file the vulnerable lens reads (default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)
+    -with
+        <string> Second domain for the compare lens
+    -with-org
+        <string> Second organization for the compare lens
+
+amass secrets
+    Keep data source credentials encrypted in the Asset Database, shared by every engine on it
+  commands:
+    delete
+        delete a source's credential, or all of them without a field
+    found
+        print the value of a credential found exposed (an exposed_secret Identifier)
+    list
+        list the stored credentials, never their values
+    new-key
+        print a new key for AMASS_SECRETS_KEY
+    rotate
+        re-encrypt every credential under a new key read from standard input
+    set
+        store a credential read from standard input (fields: apikey, secret, username, password)
+  flags:
+    -config
+        <string> Amass configuration file
+    -dir
+        <string> Amass data directory
+    -format
+        <string> Output format of list: text or json
+    -set
+        <string> Credential set: set and delete use shared without one, and list shows every set
+
+amass vuln-update
+    Fetch or refresh the vulnerability data (NVD CVEs and CISA KEV) for identified software
+  flags:
+    -dir
+        <string> Amass data directory that holds vulnerabilities.json
+    -every
+        <duration> Keep running, updating the data once it is this old (at least 2h, as NVD asks), or when the catalog gains products; zero updates once
+    -timeout
+        <duration> Maximum time for one update
+    -vuln-data
+        <string> Vulnerability data file (default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)
+
+amass ai, earlier names still run
+    amass ai accounts -> amass lens accounts
+    amass ai affiliation -> amass lens affiliation
+    amass ai applied -> amass review applied
+    amass ai approve -> amass review approve
+    amass ai attack-paths -> amass lens attack-paths
+    amass ai certificates -> amass lens certificates
+    amass ai changes -> amass lens changes
+    amass ai cloud -> amass lens cloud
+    amass ai compare -> amass lens compare
+    amass ai concentration -> amass lens concentration
+    amass ai contacts -> amass lens contacts
+    amass ai coverage -> amass lens coverage
+    amass ai dangling -> amass lens dangling
+    amass ai disclosure -> amass lens disclosure
+    amass ai doc-relations -> amass db doc-relations
+    amass ai documents -> amass lens documents
+    amass ai domains -> amass lens domains
+    amass ai duplicate-signals -> amass review duplicate-signals
+    amass ai duplicates -> amass db duplicates
+    amass ai email -> amass lens email
+    amass ai export-journal -> amass review export-journal
+    amass ai exposure -> amass lens exposure
+    amass ai family -> amass lens family
+    amass ai funding -> amass lens funding
+    amass ai geography -> amass lens geography
+    amass ai group-funding -> amass lens group-funding
+    amass ai group-vendors -> amass lens group-vendors
+    amass ai headers -> amass lens headers
+    amass ai horizontal-signals -> amass review horizontal-signals
+    amass ai identifiers -> amass lens identifiers
+    amass ai identity-conflicts -> amass db identity
+    amass ai import-journal -> amass review import-journal
+    amass ai infrastructure-signals -> amass review infrastructure-signals
+    amass ai keep-merged-names -> amass review keep-merged-names
+    amass ai lead -> amass review lead
+    amass ai lookalikes -> amass lens lookalikes
+    amass ai migrate-signals -> amass review migrate-signals
+    amass ai network -> amass lens network
+    amass ai org-group -> amass lens org-group
+    amass ai org-named -> amass db org-named
+    amass ai org-units -> amass db org-units
+    amass ai person-duplicates -> amass db person-duplicates
+    amass ai person-named -> amass db person-named
+    amass ai proposals -> amass review proposals
+    amass ai reject -> amass review reject
+    amass ai related-domains -> amass lens related-domains
+    amass ai related-infrastructure -> amass lens related-infrastructure
+    amass ai report -> amass lens report
+    amass ai retract -> amass review retract
+    amass ai services -> amass lens services
+    amass ai signal-precision -> amass review signal-precision
+    amass ai signals -> amass review signals
+    amass ai subdomains -> amass lens subdomains
+    amass ai vendors -> amass lens vendors
+    amass ai vulnerable -> amass lens vulnerable
+    amass ai web -> amass lens web

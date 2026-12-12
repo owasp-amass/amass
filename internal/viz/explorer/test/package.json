@@ -1,0 +1,12 @@
+{
+  "name": "amass-explorer-tests",
+  "private": true,
+  "description": "Browser tests of the Amass explorer page: the page's own files, served to a headless browser with canned answers in place of the server.",
+  "license": "Apache-2.0",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}
