@@ -225,7 +225,7 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 	var withDomain, withOrg string
 	var lensAssets, lensReads, ownerSteps, ownerDepth int
 	var readStats, fixedHubs bool
-	var vulnData, output string
+	var vulnData, output, sendTo string
 	var pathNumber int
 	var timeout time.Duration
 	fs.StringVar(&dir, "dir", "", "Amass data directory")
@@ -262,6 +262,8 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 	}
 	if group == "export" {
 		fs.StringVar(&output, "o", "", "File the records are written to (default: standard output)")
+		fs.StringVar(&sendTo, "to", "", "System the records are sent to: "+strings.Join(export.Destinations(), ", ")+
+			" (where it is comes from options.export in the configuration, its token or key from amass secrets)")
 	}
 	if group == "review" {
 		fs.StringVar(&reviewer, "reviewer", "", "Name recorded with an approve, reject or retract decision")
@@ -437,8 +439,17 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 		return listAccounts(ctx, g, domainName, orgName, j, format, out, errout)
 	case "export-findings":
 		useVulnData(vulnData)
+		// a system that is not set up is refused before the database is read
+		var send findingSender
+		if sendTo != "" {
+			sender, err := exportSender(cfg, repo, sendTo, os.LookupEnv, os.Environ())
+			if err != nil {
+				return err
+			}
+			send = sender
+		}
 		return exportFindings(lens.WithUnvetted(lens.WithAdmitted(ctx, j.AdmittedDomains()), j.UnvettedDomains()),
-			g, domainName, orgName, limits, format, output, out)
+			g, domainName, orgName, limits, format, output, send, sendTo, out)
 	case "attack-paths":
 		useVulnData(vulnData)
 		return listAttackPaths(lens.WithUnvetted(lens.WithAdmitted(ctx, j.AdmittedDomains()), j.UnvettedDomains()),

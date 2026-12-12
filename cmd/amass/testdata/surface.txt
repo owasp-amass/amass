@@ -397,6 +397,8 @@ amass export
         Print the database reads the run made and their time to standard error
     -timeout
         <duration> Maximum time for one run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)
+    -to
+        <string> System the records are sent to: elastic, sentinel, splunk (where it is comes from options.export in the configuration, its token or key from amass secrets)
     -vuln-data
         <string> Vulnerability data file the vulns lens reads (default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)
 

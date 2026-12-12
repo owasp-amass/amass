@@ -9,11 +9,14 @@ import (
 	"context"
 	"encoding/csv"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/internal/export"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
@@ -30,7 +33,8 @@ func TestExportFindings(t *testing.T) {
 	ctx := context.Background()
 
 	var out bytes.Buffer
-	if err := exportFindings(ctx, g, "acme.example", "", lens.LensLimits{}, export.FormatJSONL, "", &out); err != nil {
+	if err := exportFindings(ctx, g, "acme.example", "", lens.LensLimits{}, export.FormatJSONL, "", nil, "",
+		&out); err != nil {
 		t.Fatal(err)
 	}
 	for _, line := range strings.Split(strings.TrimSpace(out.String()), "\n") {
@@ -46,7 +50,8 @@ func TestExportFindings(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "findings.csv")
 	out.Reset()
-	if err := exportFindings(ctx, g, "acme.example", "", lens.LensLimits{}, export.FormatCSV, path, &out); err != nil {
+	if err := exportFindings(ctx, g, "acme.example", "", lens.LensLimits{}, export.FormatCSV, path, nil, "",
+		&out); err != nil {
 		t.Fatal(err)
 	}
 	if out.Len() != 0 {
@@ -62,13 +67,87 @@ func TestExportFindings(t *testing.T) {
 	}
 
 	for name, err := range map[string]error{
-		"no subject": exportFindings(ctx, g, "", "", lens.LensLimits{}, export.FormatJSONL, "", &out),
-		"not stored": exportFindings(ctx, g, "missing.example", "", lens.LensLimits{}, export.FormatJSONL, "", &out),
-		"text":       exportFindings(ctx, g, "acme.example", "", lens.LensLimits{}, "text", "", &out),
+		"no subject": exportFindings(ctx, g, "", "", lens.LensLimits{}, export.FormatJSONL, "", nil, "", &out),
+		"not stored": exportFindings(ctx, g, "missing.example", "", lens.LensLimits{}, export.FormatJSONL, "", nil, "", &out),
+		"text":       exportFindings(ctx, g, "acme.example", "", lens.LensLimits{}, "text", "", nil, "", &out),
 	} {
 		if err == nil {
 			t.Errorf("%s was not refused", name)
 		}
+	}
+}
+
+// fakeSender takes findings as a system would, or refuses them.
+type fakeSender struct {
+	got []export.Finding
+	err error
+}
+
+func (f *fakeSender) Send(_ context.Context, findings []export.Finding) (int, error) {
+	if f.err != nil {
+		return 0, f.err
+	}
+	f.got = append(f.got, findings...)
+	return len(findings), nil
+}
+
+// Findings sent to a system are not printed: what is printed says how
+// many it took. A file named as well is written, and a refusal is the
+// command's error.
+func TestExportFindingsSent(t *testing.T) {
+	g := graphtest.PlannedGraph{FakeGraph: graphtest.FakeGraph{Assets: map[string]graph.Asset{
+		"d": {ID: "d", Type: "FQDN", Key: "acme.example", Content: map[string]any{"name": "acme.example"}},
+	}}}
+	ctx := context.Background()
+
+	var out bytes.Buffer
+	send := &fakeSender{}
+	path := filepath.Join(t.TempDir(), "findings.jsonl")
+	if err := exportFindings(ctx, g, "acme.example", "", lens.LensLimits{}, export.FormatJSONL, path, send, "splunk",
+		&out); err != nil {
+		t.Fatal(err)
+	}
+	if want := fmt.Sprintf("Sent %d findings to splunk\n", len(send.got)); out.String() != want {
+		t.Errorf("printed %q, want %q", out.String(), want)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lines := strings.Count(string(data), "\n"); lines != len(send.got) {
+		t.Errorf("the file has %d records and %d were sent", lines, len(send.got))
+	}
+
+	out.Reset()
+	send.err = errors.New("splunk took 0 of 3 findings: refused")
+	if err := exportFindings(ctx, g, "acme.example", "", lens.LensLimits{}, export.FormatJSONL, "", send, "splunk",
+		&out); err == nil || out.Len() != 0 {
+		t.Errorf("a refusal: %v, printed %q", err, out.String())
+	}
+}
+
+// The sender of the system -to names is made from the configuration's
+// options.export and the export credential set, or the environment; a
+// system that is not set up is refused, and says what it lacks.
+func TestExportSender(t *testing.T) {
+	cfg := config.NewConfig()
+	none := func(string) (string, bool) { return "", false }
+	if _, err := exportSender(cfg, nil, "splunk", none, nil); err == nil ||
+		!strings.Contains(err.Error(), "options.export.splunk lacks url") {
+		t.Errorf("no settings: %v", err)
+	}
+	cfg.Options[config.ExportOption] = map[string]interface{}{
+		"splunk": map[string]interface{}{"url": "https://splunk.example:8088"},
+	}
+	if _, err := exportSender(cfg, nil, "splunk", none, nil); err == nil ||
+		!strings.Contains(err.Error(), "amass secrets set -set export Splunk apikey") {
+		t.Errorf("no token: %v", err)
+	}
+	if _, err := exportSender(cfg, nil, "splunk", none, []string{"AMASS_SECRET_SPLUNK_APIKEY=t"}); err != nil {
+		t.Errorf("a token in the environment: %v", err)
+	}
+	if _, err := exportSender(cfg, nil, "syslog", none, nil); err == nil {
+		t.Error("a system amass does not send to was accepted")
 	}
 }
 
@@ -85,6 +164,10 @@ func TestExportCommand(t *testing.T) {
 	if err := RunExport(nil, &out, &errout, []string{"findings", "-reviewer", "me"}); err == nil ||
 		!strings.Contains(err.Error(), "not defined") {
 		t.Errorf("amass export took a review flag: %v", err)
+	}
+	if err := RunLens(nil, &out, &errout, []string{"family", "-to", "splunk"}); err == nil ||
+		!strings.Contains(err.Error(), "not defined") {
+		t.Errorf("amass lens took an export flag: %v", err)
 	}
 	if err := RunLens(nil, &out, &errout, []string{"family", "-o", "x"}); err == nil ||
 		!strings.Contains(err.Error(), "not defined") {

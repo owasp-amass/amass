@@ -399,6 +399,7 @@ func (c *Config) LoadSettings(path string) error {
 		c.loadEvidenceAgeSettings,
 		c.loadSweepSettings,
 		c.loadSecretsSettings,
+		c.loadExportSettings,
 		c.loadDispatchSettings,
 		c.refuseRemovedSettings,
 	}
