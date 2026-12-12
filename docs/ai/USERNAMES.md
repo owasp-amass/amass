@@ -132,7 +132,7 @@ as `verified_confidence`.
   asking again.
 - The accounts lens (`internal/lens/accounts_stored.go`) lists these with the
   accounts it derives from profile URLs. It shows leads apart, keeps them out of
-  the platform counts. Run through `amass review accounts`, it proposes the
+  the platform counts. Run as `amass lens accounts`, it proposes the
   organization's leads for review, with the model's judgment as advice
   (`docs/LENSES.md`); verified accounts and people's leads aren't proposed.
 - The source's confidence is 80 for a verified profile and 30 for a lead.

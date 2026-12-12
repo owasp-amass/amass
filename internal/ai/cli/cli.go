@@ -77,8 +77,8 @@ func Run(in io.Reader, out, errout io.Writer, args []string) error {
 
 func run(group string, in io.Reader, out, errout io.Writer, args []string) error {
 	fs, o := newRunFlags(group, errout)
-	// The operation may come first (amass ai family -d owasp.org) or last
-	// (amass ai -d owasp.org family).
+	// The operation may come first (amass ai read-docs -d owasp.org) or last
+	// (amass ai -d owasp.org read-docs).
 	if len(args) > 1 && slices.Contains(operations, args[0]) {
 		args = append(append([]string{}, args[1:]...), args[0])
 	}

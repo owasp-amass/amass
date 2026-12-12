@@ -377,7 +377,7 @@ documentation. These accounts are derived from stored URLs with the URL as
 the evidence — a computed view, not written to the database, and not a live
 lookup against the platform.
 
-To persist an account, run the lens through review: `amass review accounts -d
+To persist an account, run the lens with a journal: `amass lens accounts -d
 <domain> -journal <path>` records each computed account as a proposal, and
 `amass review approve <id> -journal <path>` writes it as an
 `Account` asset the organization controls (`Organization --account-->
@@ -1142,8 +1142,11 @@ disagreement is kept as advice for a person.
 
 ## Earlier command names
 
-These commands were first released under `amass ai`, which still runs them
-and prints the new name: `amass ai family` is `amass lens family`, `amass ai
-identity-conflicts` is `amass db identity`, and `amass ai proposals`,
-`approve`, `reject`, `retract`, `signals` and `duplicate-signals` are under
-`amass review`.
+These commands were first released under `amass ai`, which no longer runs
+them: `amass ai family` is `amass lens family`, `amass ai identity-conflicts`
+is `amass db identity`, and `amass ai proposals`, `approve`, `reject`,
+`retract` and `signals` are under `amass review`. Several were renamed since
+(`amass lens attack`, `certs`, `ids`, `vulns`, `group`, `related`,
+`related-nets`; `amass db dup-orgs`, `dup-people`, `orgs-as-people`,
+`people-as-orgs`; `amass review signals duplicates|domains|nets` and
+`precision`), and a proposal's ID now follows the review command.
