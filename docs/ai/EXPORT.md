@@ -77,6 +77,20 @@ User documentation is in the docs repository (`usage/export.md`).
   the request for every export. The reconcile summary goes to the error
   stream. A test writes an inventory and reconciles it with itself: it
   must report nothing.
+- `internal/inventory/netbox` is the NetBox connector, on the standard
+  library alone. `Client.Read` pages through `ipam/ip-addresses`,
+  `ipam/prefixes` and `ipam/asns` by offset (never by the `next` address
+  NetBox names, so a request only goes to the address configured) into a
+  `Snapshot`; `Snapshot.Inventory` gives it to the same reader a file
+  goes through, with only the fields compared (NetBox's own `url` field
+  would read as a web address). `Wanted` turns an `inventory.Held` into a
+  `Plan`; `Plan.Missing` keeps what NetBox lacks and adds the DNS names
+  to fill; `WriteFiles` writes the import CSVs and `Client.Apply` posts
+  the creations and patches the fills, a hundred a request. There is no
+  code path that deletes or replaces. A token beginning `nbt_` is sent as
+  `Bearer`, any other as `Token`. The command side is
+  `internal/lens/cli/export_netbox.go`; `exportRequest.check` refuses the
+  combinations that make no sense before anything is read.
 - A new kind of asset is an entry in `inventory.kinds` with its key
   function, a case in `inventoryCollector.asset`, and a row in the user
   documentation's tables.

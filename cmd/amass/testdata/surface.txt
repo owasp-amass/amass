@@ -221,7 +221,7 @@ amass db
     -fixed-hubs
         Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
     -format
-        <string> Output format: text or json (signals: text, json or markdown; export: jsonl or csv, jsonl when none is named)
+        <string> Output format: text or json (signals: text, json or markdown; export: jsonl or csv, jsonl when none is named; inventory also netbox, the files NetBox imports, with -o <directory>)
     -journal
         <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
     -org
@@ -373,6 +373,8 @@ amass export
     reconcile
         How an inventory file (-inventory) differs from what Amass holds: what the file does not list, what Amass has not seen, and where the two disagree
   flags:
+    -apply
+        inventory -to netbox: create in NetBox what it lacks and set the DNS names it has left empty (without it, only what would be done is shown)
     -columns
         <string> reconcile: the inventory's columns, when their headers are not recognized: what each holds, =, and its header, such as name=Host,owner=Dept (what a column can hold: name, address, network, domain, asn, certificate, service, url, bucket, account, software, organization, port, protocol, version, owner, status, kind, asset)
     -config
@@ -386,9 +388,11 @@ amass export
     -fixed-hubs
         Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
     -format
-        <string> Output format: text or json (signals: text, json or markdown; export: jsonl or csv, jsonl when none is named)
+        <string> Output format: text or json (signals: text, json or markdown; export: jsonl or csv, jsonl when none is named; inventory also netbox, the files NetBox imports, with -o <directory>)
+    -from
+        <string> reconcile: read the inventory from a system in place of a file: netbox
     -inventory
-        <string> reconcile: the inventory file to compare with what Amass holds (CSV with a header row, or JSON)
+        <string> reconcile: the inventory file to compare with what Amass holds (CSV with a header row, or JSON); or read one with -from
     -journal
         <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
     -max-assets
@@ -412,7 +416,7 @@ amass export
     -timeout
         <duration> Maximum time for one run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)
     -to
-        <string> System the records are sent to: elastic, sentinel, splunk (where it is comes from options.export in the configuration, its token or key from amass secrets)
+        <string> System the records are sent to: elastic, sentinel, splunk (where it is comes from options.export in the configuration, its token or key from amass secrets); inventory also takes netbox, which shows what NetBox lacks and creates it only with -apply
     -vuln-data
         <string> Vulnerability data file the vulns lens reads (default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)
 
@@ -499,7 +503,7 @@ amass lens
     -fixed-hubs
         Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
     -format
-        <string> Output format: text or json (signals: text, json or markdown; export: jsonl or csv, jsonl when none is named)
+        <string> Output format: text or json (signals: text, json or markdown; export: jsonl or csv, jsonl when none is named; inventory also netbox, the files NetBox imports, with -o <directory>)
     -journal
         <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
     -max-assets
@@ -564,7 +568,7 @@ amass review
     -fixed-hubs
         Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
     -format
-        <string> Output format: text or json (signals: text, json or markdown; export: jsonl or csv, jsonl when none is named)
+        <string> Output format: text or json (signals: text, json or markdown; export: jsonl or csv, jsonl when none is named; inventory also netbox, the files NetBox imports, with -o <directory>)
     -journal
         <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
     -name

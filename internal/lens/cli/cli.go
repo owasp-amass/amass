@@ -211,7 +211,8 @@ func runGroup(group string, ops map[string]string, in io.Reader, out, errout io.
 }
 
 // boolFlags are the flags that take no value.
-var boolFlags = map[string]bool{"h": true, "help": true, "read-stats": true, "only": true, "fixed-hubs": true}
+var boolFlags = map[string]bool{"h": true, "help": true, "read-stats": true, "only": true, "fixed-hubs": true,
+	"apply": true}
 
 // takesWord are the review operations a word follows.
 var takesWord = map[string]bool{"approve": true, "reject": true, "retract": true, "lead": true, "signals": true}
@@ -230,7 +231,8 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 	var withDomain, withOrg string
 	var lensAssets, lensReads, ownerSteps, ownerDepth int
 	var readStats, fixedHubs bool
-	var vulnData, output, sendTo, inventoryPath, columns, retired string
+	var vulnData, output, sendTo, inventoryPath, columns, retired, readFrom string
+	var apply bool
 	var pathNumber int
 	var timeout time.Duration
 	fs.StringVar(&dir, "dir", "", "Amass data directory")
@@ -238,7 +240,7 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 	fs.StringVar(&journalPath, "journal", "",
 		"Review journal path (default: the attribution journal, review.jsonl in the output directory)")
 	fs.StringVar(&outputFormat, "format", "text", "Output format: text or json (signals: text, json or markdown; "+
-		"export: jsonl or csv, jsonl when none is named)")
+		"export: jsonl or csv, jsonl when none is named; inventory also netbox, the files NetBox imports, with -o <directory>)")
 	// each group takes the flags its commands read, and no others
 	if group == "lens" || group == "db" || group == "export" {
 		fs.StringVar(&domainName, "domain", "",
@@ -269,7 +271,7 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 		fs.StringVar(&since, "since", "", "changes, reconcile: the time to compare with: a date (2026-11-01), an RFC 3339 "+
 			"time, or an age such as 7d or 72h (default 30d); reconcile also takes all, for everything stored")
 		fs.StringVar(&inventoryPath, "inventory", "", "reconcile: the inventory file to compare with what Amass holds "+
-			"(CSV with a header row, or JSON)")
+			"(CSV with a header row, or JSON); or read one with -from")
 		fs.StringVar(&columns, "columns", "", "reconcile: the inventory's columns, when their headers are not "+
 			"recognized: what each holds, =, and its header, such as name=Host,owner=Dept (what a column can hold: "+
 			strings.Join(inventory.Roles(), ", ")+")")
@@ -277,7 +279,11 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 			"commas (default: "+strings.Join(inventory.DefaultRetired, ",")+")")
 		fs.StringVar(&output, "o", "", "File the records are written to (default: standard output)")
 		fs.StringVar(&sendTo, "to", "", "System the records are sent to: "+strings.Join(export.Destinations(), ", ")+
-			" (where it is comes from options.export in the configuration, its token or key from amass secrets)")
+			" (where it is comes from options.export in the configuration, its token or key from amass secrets); "+
+			"inventory also takes netbox, which shows what NetBox lacks and creates it only with -apply")
+		fs.StringVar(&readFrom, "from", "", "reconcile: read the inventory from a system in place of a file: netbox")
+		fs.BoolVar(&apply, "apply", false, "inventory -to netbox: create in NetBox what it lacks and set the DNS "+
+			"names it has left empty (without it, only what would be done is shown)")
 	}
 	if group == "review" {
 		fs.StringVar(&reviewer, "reviewer", "", "Name recorded with an approve, reject or retract decision")
@@ -454,7 +460,21 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 	case "export-findings", "export-changes", "export-inventory", "export-reconcile":
 		// a system that is not set up is refused before the database is read
 		d := delivery{format: format, path: output, to: sendTo, out: out, errout: errout}
-		if sendTo != "" {
+		req := exportRequest{operation: operation, domain: domainName, org: orgName, since: since, limits: limits,
+			inventory: inventoryPath, columns: columns, retired: retired, from: strings.ToLower(readFrom), apply: apply}
+		req.netboxOptions = netboxOptions(cfg)
+		// NetBox takes no records: it is read, or given the inventory
+		toNetBox := strings.EqualFold(sendTo, netboxName)
+		if toNetBox || req.from == netboxName {
+			client, err := netboxClient(cfg, repo, os.LookupEnv, os.Environ())
+			if err != nil {
+				return err
+			}
+			req.netbox = client
+		}
+		if toNetBox {
+			d.to = netboxName
+		} else if sendTo != "" {
 			sender, err := exportSender(cfg, repo, sendTo, os.LookupEnv, os.Environ())
 			if err != nil {
 				return err
@@ -462,9 +482,7 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 			d.send = sender
 		}
 		useVulnData(vulnData)
-		return runExport(lens.WithUnvetted(lens.WithAdmitted(ctx, j.AdmittedDomains()), j.UnvettedDomains()), g,
-			exportRequest{operation: operation, domain: domainName, org: orgName, since: since, limits: limits,
-				inventory: inventoryPath, columns: columns, retired: retired}, d)
+		return runExport(lens.WithUnvetted(lens.WithAdmitted(ctx, j.AdmittedDomains()), j.UnvettedDomains()), g, req, d)
 	case "attack-paths":
 		useVulnData(vulnData)
 		return listAttackPaths(lens.WithUnvetted(lens.WithAdmitted(ctx, j.AdmittedDomains()), j.UnvettedDomains()),

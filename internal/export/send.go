@@ -164,7 +164,7 @@ func NewSender(destination string, settings map[string]string, secret string) (*
 	}
 	for _, name := range []string{"url", "endpoint", "authority"} {
 		if v := clean[name]; v != "" {
-			if err := safeAddress(v); err != nil {
+			if err := SafeAddress(v); err != nil {
 				return nil, fmt.Errorf("%s %s: %w", destination, name, err)
 			}
 			clean[name] = strings.TrimRight(v, "/")
@@ -173,8 +173,9 @@ func NewSender(destination string, settings map[string]string, secret string) (*
 	return &Sender{destination: destination, settings: clean, secret: secret}, nil
 }
 
-// safeAddress accepts an https address, or an http one on this machine.
-func safeAddress(raw string) error {
+// SafeAddress accepts an https address, or an http one on this machine: an
+// address a token may be sent to without being read on the way.
+func SafeAddress(raw string) error {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" {
 		return errors.New("not an address (https://host...)")

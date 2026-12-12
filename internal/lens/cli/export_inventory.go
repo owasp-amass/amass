@@ -54,21 +54,19 @@ func exportReconcile(ctx context.Context, g graph.Graph, schema graph.SchemaCata
 		}
 	}
 
-	file, err := os.Open(req.inventory)
-	if err != nil {
+	source := req.inventory
+	var inv inventory.File
+	if req.from == netboxName {
+		source = "NetBox"
+		snapshot, err := req.netbox.Read(ctx)
+		if err != nil {
+			return err
+		}
+		if inv, err = snapshot.Inventory(); err != nil {
+			return err
+		}
+	} else if inv, err = readInventoryFile(req.inventory, columns); err != nil {
 		return err
-	}
-	format := ""
-	switch strings.ToLower(filepath.Ext(req.inventory)) {
-	case ".csv":
-		format = inventory.FormatCSV
-	case ".json", ".jsonl", ".ndjson":
-		format = inventory.FormatJSON
-	}
-	inv, err := inventory.Read(file, format, columns)
-	_ = file.Close()
-	if err != nil {
-		return fmt.Errorf("%s: %w", req.inventory, err)
 	}
 
 	r, err := lens.FindInventory(ctx, g, schema, root, req.limits)
@@ -82,12 +80,34 @@ func exportReconcile(ctx context.Context, g graph.Graph, schema graph.SchemaCata
 		differences[i].SubjectType = root.Type
 	}
 
-	writeReconcileSummary(d.errout, req.inventory, graph.AssetLabel(root), since, inv, sum)
+	writeReconcileSummary(d.errout, source, graph.AssetLabel(root), since, inv, sum)
 	if r.Truncated {
 		_, _ = fmt.Fprintf(d.errout, "What Amass holds was read in part: the lens stopped early (%s), so some of "+
 			"what is called not seen may be held\n", r.Reason)
 	}
 	return d.deliver(ctx, export.DifferenceColumns(), export.Records(differences), "differences")
+}
+
+// readInventoryFile reads an inventory file, in the format its name says
+// or, when it says none, the one the file begins as.
+func readInventoryFile(path string, columns map[string]string) (inventory.File, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return inventory.File{}, err
+	}
+	format := ""
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".csv":
+		format = inventory.FormatCSV
+	case ".json", ".jsonl", ".ndjson":
+		format = inventory.FormatJSON
+	}
+	inv, err := inventory.Read(file, format, columns)
+	_ = file.Close()
+	if err != nil {
+		return inv, fmt.Errorf("%s: %w", path, err)
+	}
+	return inv, nil
 }
 
 // writeReconcileSummary says in a few lines what a comparison read and

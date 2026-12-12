@@ -18,6 +18,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/export"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
+	"github.com/owasp-amass/amass/v5/internal/inventory/netbox"
 	"github.com/owasp-amass/amass/v5/internal/lens"
 	"github.com/owasp-amass/amass/v5/internal/secrets"
 	"github.com/owasp-amass/asset-db/repository"
@@ -106,19 +107,52 @@ type exportRequest struct {
 	// reconcile: the inventory file, the columns the user named and the
 	// statuses that say an asset is out of use
 	inventory, columns, retired string
+	// from is the system reconcile reads the inventory from, in place of
+	// a file; apply lets the inventory be put into NetBox
+	from  string
+	apply bool
+	// netbox is the NetBox read or written, when one is, and
+	// netboxOptions how objects are written there
+	netbox        netboxAPI
+	netboxOptions netbox.Options
+}
+
+// check refuses a request that asks for what its export does not do.
+func (req exportRequest) check(d delivery) error {
+	isInventory := req.operation == "export-inventory"
+	reconcile := req.operation == "export-reconcile"
+	switch {
+	case d.to == netboxName && !isInventory:
+		return errors.New("only amass export inventory goes to NetBox (-to netbox)")
+	case req.apply && d.to != netboxName:
+		return errors.New("-apply is for amass export inventory -to netbox")
+	case d.format == netboxName && (!isInventory || d.to != "" || d.path == ""):
+		return errors.New("-format netbox writes the files NetBox imports: use it with amass export inventory " +
+			"and -o <directory>")
+	case req.from != "" && !reconcile:
+		return errors.New("-from is for amass export reconcile")
+	case req.from != "" && req.from != netboxName:
+		return fmt.Errorf("-from %q: an inventory can be read from %s", req.from, netboxName)
+	case req.from != "" && req.inventory != "":
+		return errors.New("use -inventory <file> or -from " + netboxName + ", not both")
+	case reconcile && req.inventory == "" && req.from == "":
+		return errors.New("amass export reconcile needs the inventory to compare with: -inventory <file>, or -from " +
+			netboxName)
+	}
+	if d.format == netboxName {
+		return nil
+	}
+	return d.check()
 }
 
 // runExport runs one export. The subject is resolved as a lens resolves
 // it; a time is read as the changes lens reads -since.
 func runExport(ctx context.Context, g groupGraph, req exportRequest, d delivery) error {
-	if err := d.check(); err != nil {
+	if err := req.check(d); err != nil {
 		return err
 	}
 	if req.operation == "export-findings" {
 		return exportFindings(ctx, g, req.domain, req.org, req.limits, d)
-	}
-	if req.operation == "export-reconcile" && req.inventory == "" {
-		return errors.New("amass export reconcile needs the inventory to compare with: -inventory <file>")
 	}
 	all := req.operation == "export-reconcile" && strings.EqualFold(strings.TrimSpace(req.since), "all")
 	var since time.Time
@@ -136,6 +170,12 @@ func runExport(ctx context.Context, g groupGraph, req exportRequest, d delivery)
 	case "export-changes":
 		return exportChanges(ctx, g, oamrepo.Catalog{}, root, since, req.limits, d)
 	case "export-inventory":
+		switch {
+		case d.to == netboxName:
+			return exportToNetBox(ctx, g, oamrepo.Catalog{}, root, req, d)
+		case d.format == netboxName:
+			return exportNetBoxFiles(ctx, g, oamrepo.Catalog{}, root, req, d)
+		}
 		return exportInventory(ctx, g, oamrepo.Catalog{}, root, req.limits, d)
 	}
 	if since.IsZero() && !all {
