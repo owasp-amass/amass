@@ -182,3 +182,7 @@ table.vulns tr.kev td:first-child a { color: #dc2626; font-weight: 700; }
   border-radius: 999px; padding: 0 6px; }
 #namesBox { border-top: 1px solid var(--border); margin-top: .5rem; padding-top: .4rem; }
 #namesBox .actions { flex-wrap: wrap; }
+
+/* who hosts or runs an asset, apart from its owner */
+.owner .hosts { margin-top: .4rem; }
+.owner .lookup { margin-top: .3rem; }

@@ -20,6 +20,9 @@ type AssetOwner struct {
 	// registrant of record, which stands for many unrelated registrants, and
 	// not the owner.
 	StandIn bool `json:"stand_in,omitempty"`
+	// Basis says how the owner was found when it is not along the
+	// relationships control passes over: BasisProviderRange.
+	Basis string `json:"basis,omitempty"`
 }
 
 // Ownership is what the owner search found for one asset.
@@ -76,6 +79,13 @@ func OwnersOf(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, as
 		o := Ownership{Undetermined: c.undetermined}
 		for _, org := range c.orgs {
 			o.Owners = append(o.Owners, AssetOwner{Org: org, Path: c.witness(org.ID, w.assets), StandIn: standIn(org)})
+		}
+		// an address or block with no registration on record, in a cloud or
+		// CDN provider's published ranges: the provider holds the space
+		if len(o.Owners) == 0 {
+			if p := providerOwners(ctx, g, a); len(p) > 0 {
+				o.Owners, o.Undetermined = p, false
+			}
 		}
 		out[a.ID] = o
 	}

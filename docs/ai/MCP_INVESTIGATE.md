@@ -123,6 +123,16 @@ exports what its window shows, in the same formats.
 
 ### The explorer
 
+Owners and hosts: an asset's owners are found by lens.OwnersOf (the owner
+walk); an address or block with none, in a cloud provider's published
+ranges (Netblock --provider--> Organization), is given the provider as the
+holder of its address space (AssetOwner.Basis provider_range), never the
+names hosted there. An asset's details add lens.HostingOf: who hosts or runs
+it (the owners of the addresses it resolves into or listens on, and of the
+AS announcing them), and, with no owner, what is missing and the
+registration lookup that would name one (OwnerLookup: domain, netblock or
+asn).
+
 The explorer never draws the whole graph. Its window can also be filled
 with what the focus (or any asset, from its details) controls, the
 footprint view's assets: the drawing keeps only the pinned assets, and

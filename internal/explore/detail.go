@@ -39,6 +39,9 @@ type AssetDetail struct {
 	// reads: the counts are of those read.
 	Capped    bool           `json:"capped,omitempty"`
 	Ownership lens.Ownership `json:"ownership"`
+	// Hosting is who hosts or runs the asset, and, with no owner, what is
+	// missing and the lookup that would find one.
+	Hosting lens.Hosting `json:"hosting"`
 }
 
 // EvidenceItem is one piece of evidence for an asset: a source that
@@ -98,6 +101,9 @@ func (e Explorer) Detail(ctx context.Context, id string) (AssetDetail, error) {
 
 	if owners, err := e.Owners(ctx, []string{id}); err == nil {
 		d.Ownership = owners[id]
+		if e.Schema != nil {
+			d.Hosting = lens.HostingOf(ctx, e.Graph, e.Schema, a, d.Ownership)
+		}
 	}
 	return d, nil
 }

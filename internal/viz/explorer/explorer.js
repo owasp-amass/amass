@@ -2936,7 +2936,7 @@
       }
       button('Leave the group', () => leaveGroup());
       box.append(actions);
-      box.append(ownerBlock(a, d.ownership || {}));
+      box.append(ownerBlock(a, d.ownership || {}, d.hosting || {}));
       renderProperties(box, d, a);
       return;
     }
@@ -2971,7 +2971,7 @@
     });
     box.append(actions);
 
-    box.append(ownerBlock(a, d.ownership || {}));
+    box.append(ownerBlock(a, d.ownership || {}, d.hosting || {}));
     drawnRelations(box, a.id);
     const found = state.findings.get(a.id) || [];
     if (found.length) {
@@ -3147,7 +3147,7 @@
     }
   }
 
-  function ownerBlock(a, o) {
+  function ownerBlock(a, o, hosting) {
     const div = el('div', null, 'owner');
     if (o.self) {
       div.append(el('div', 'An organization: its own owner.'));
@@ -3156,6 +3156,9 @@
     const owners = o.owners || [];
     if (!owners.length) {
       div.append(el('div', o.undetermined ? 'No owner was found within the search limits.' : 'No owner is recorded.'));
+      if (hosting && hosting.missing) div.append(el('div', hosting.missing, 'path'));
+      if (hosting && hosting.lookup) div.append(lookupControl(hosting.lookup, a));
+      hostsBlock(div, hosting);
       return div;
     }
     owners.forEach((w) => {
@@ -3170,13 +3173,44 @@
         ring.style.verticalAlign = 'middle';
         const name = el('button', orgLabel(w.org), 'link');
         name.addEventListener('click', () => focus(w.org.id).catch(showError));
-        line.append(ring, el('span', ' Owned by '), name);
+        line.append(ring, el('span', w.basis === 'provider_range' ? ' Address space held by ' : ' Owned by '), name);
+        if (w.basis === 'provider_range') {
+          line.append(el('span', ' (in its published IP ranges)', 'muted'));
+        }
       }
       div.append(line);
       const path = (w.path || []).map((p) => p.from + ' —' + p.label + '→ ' + p.to).join('  ·  ');
       if (path) div.append(el('div', 'because ' + path, 'path'));
     });
+    hostsBlock(div, hosting);
     return div;
+  }
+
+  // hostsBlock lists who hosts or runs an asset, apart from who owns it:
+  // the holder of the address space it is on and the network announcing it.
+  function hostsBlock(div, hosting) {
+    const hosts = (hosting && hosting.hosts) || [];
+    if (!hosts.length) return;
+    const ROLE = { 'address space': 'Address space of', network: 'Network of', 'cloud provider': 'Cloud provider' };
+    const box = el('div', null, 'hosts');
+    box.append(el('div', 'Hosted or run by', 'muted'));
+    hosts.forEach((h) => {
+      const line = el('div');
+      const name = el('button', orgLabel(h.org), 'link');
+      name.addEventListener('click', () => focus(h.org.id).catch(showError));
+      line.append(el('span', (ROLE[h.role] || h.role) + ' '), name, el('span', ' · ' + h.via, 'muted'));
+      box.append(line);
+    });
+    div.append(box);
+  }
+
+  // lookupControl says which registration would name the owner.
+  function lookupControl(lk) {
+    const KIND = { domain: 'the registration of the domain', netblock: 'the registration of the address block',
+      asn: 'the registration of AS' };
+    const wrap = el('div', null, 'lookup');
+    wrap.append(el('span', 'Reading ' + (KIND[lk.kind] || lk.kind) + ' ' + lk.value + ' would name it.', 'hint'));
+    return wrap;
   }
 
   function escapeHTML(s) {
