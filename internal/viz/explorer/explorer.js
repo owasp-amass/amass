@@ -3176,6 +3176,9 @@
         line.append(ring, el('span', w.basis === 'provider_range' ? ' Address space held by ' : ' Owned by '), name);
         if (w.basis === 'provider_range') {
           line.append(el('span', ' (in its published IP ranges)', 'muted'));
+        } else if (w.basis === 'covering_block') {
+          const wide = ((w.path || [])[0] || {}).to;
+          line.append(el('span', ' (registered for ' + (wide || 'a wider block') + ', which holds it)', 'muted'));
         }
       }
       div.append(line);

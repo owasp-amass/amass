@@ -93,3 +93,84 @@ func TestOwnersAndHosting(t *testing.T) {
 		t.Errorf("an organization's hosting = %+v", h)
 	}
 }
+
+// A block stored as routed, inside an allocation whose registration is on
+// record, has the allocation's owner, and so do the addresses in it.
+func TestOwnersOfCoveringBlock(t *testing.T) {
+	g := graphtest.PlannedGraph{FakeGraph: ownerTestGraph()}
+	add := func(id, typ string, content map[string]any) {
+		g.Assets[id] = graph.Asset{ID: id, Type: typ, Key: id, Content: content}
+	}
+	link := func(from, label, to string) {
+		g.Links = append(g.Links, graph.Relation{ID: from + "-" + label + "-" + to, FromID: from, ToID: to,
+			Label: label, Type: "SimpleRelation"})
+	}
+	add("wide", "Netblock", map[string]any{"cidr": "198.51.0.0/16"})
+	add("wrec", "IPNetRecord", map[string]any{"cidr": "198.51.0.0/16"})
+	add("wcr", "ContactRecord", map[string]any{"discovered_at": "rdap"})
+	add("vendor", "Organization", map[string]any{"name": "Example Vendor"})
+	link("wide", "registration", "wrec")
+	link("wrec", "registrant", "wcr")
+	link("wcr", "organization", "vendor")
+	add("routed", "Netblock", map[string]any{"cidr": "198.51.100.0/24"})
+	add("ipv", "IPAddress", map[string]any{"address": "198.51.100.20"})
+	link("routed", "contains", "ipv")
+	add("stray", "IPAddress", map[string]any{"address": "203.0.113.50"})
+	// a customer's block: its own registration names nobody
+	add("cust", "Netblock", map[string]any{"cidr": "198.51.101.0/24"})
+	add("crec", "IPNetRecord", map[string]any{"cidr": "198.51.101.0/24"})
+	add("ipc", "IPAddress", map[string]any{"address": "198.51.101.9"})
+	link("cust", "contains", "ipc")
+	link("cust", "registration", "crec")
+	// a block the registry has not answered about yet
+	add("fresh", "Netblock", map[string]any{"cidr": "198.51.102.0/24"})
+	g.EvidenceByID = map[string][]graph.Evidence{
+		"routed": {graphtest.SimpleProp("last_monitored", "RDAP")},
+		"cust":   {graphtest.SimpleProp("last_monitored", "RDAP")},
+	}
+	catalog := graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}
+
+	owners, err := OwnersOf(context.Background(), g, catalog,
+		[]graph.Asset{g.Assets["ipv"], g.Assets["routed"], g.Assets["stray"], g.Assets["ip1"]}, LensLimits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"ipv", "routed"} {
+		o := owners[id]
+		if len(o.Owners) != 1 || o.Owners[0].Org.ID != "vendor" || o.Owners[0].Basis != BasisCoveringBlock ||
+			len(o.Owners[0].Path) == 0 || o.Owners[0].Path[0].Label != "inside" ||
+			o.Owners[0].Path[0].ToID != "wide" {
+			t.Errorf("%s = %+v, want the vendor, by the block holding it", id, o)
+		}
+	}
+	if o := owners["stray"]; len(o.Owners) != 0 {
+		t.Errorf("an address in no stored block = %+v", o)
+	}
+	if o := owners["ip1"]; len(o.Owners) != 1 || o.Owners[0].Org.ID != "acme" || o.Owners[0].Basis != "" {
+		t.Errorf("an address with its own registration = %+v", o)
+	}
+
+	// a narrower record naming nobody, or one not yet asked for, borrows no
+	// owner: the wider block's holder is shown holding the space
+	ctx := context.Background()
+	more, err := OwnersOf(ctx, g, catalog, []graph.Asset{g.Assets["ipc"], g.Assets["fresh"]}, LensLimits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]string{"ipc": "names no organization", "fresh": "not been looked up"} {
+		if o := more[id]; len(o.Owners) != 0 {
+			t.Errorf("%s borrowed an owner: %+v", id, o)
+		}
+		h := HostingOf(ctx, g, catalog, g.Assets[id], more[id])
+		if !strings.Contains(h.Missing, want) ||
+			!slices.ContainsFunc(h.Hosts, func(x AssetHost) bool {
+				return x.Org.ID == "vendor" && x.Role == "address space" && strings.HasPrefix(x.Via, "198.51.0.0/16")
+			}) {
+			t.Errorf("%s hosting = %+v, want the vendor holding the space and %q", id, h, want)
+		}
+	}
+	if h := HostingOf(ctx, g, catalog, g.Assets["fresh"], more["fresh"]); h.Lookup == nil ||
+		h.Lookup.Value != "198.51.102.0/24" {
+		t.Errorf("the lookup for a block not yet asked for = %+v", h.Lookup)
+	}
+}

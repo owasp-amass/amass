@@ -12,9 +12,11 @@ import (
 	"net/http"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/caffix/stringset"
+	"github.com/google/uuid"
 	"github.com/openrdap/rdap"
 	"github.com/openrdap/rdap/bootstrap"
 	"github.com/openrdap/rdap/bootstrap/cache"
@@ -48,6 +50,11 @@ type rdapPlugin struct {
 	domain   *domain
 	domrec   *recordDetail
 	source   *et.Source
+
+	// sessions are the sessions whose owner pass is waiting or running
+	// (trackSession)
+	mu       sync.Mutex
+	sessions map[uuid.UUID]bool
 }
 
 func NewRDAP() et.Plugin {

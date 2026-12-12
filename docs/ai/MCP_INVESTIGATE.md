@@ -127,7 +127,20 @@ Owners and hosts: an asset's owners are found by lens.OwnersOf (the owner
 walk); an address or block with none, in a cloud provider's published
 ranges (Netblock --provider--> Organization), is given the provider as the
 holder of its address space (AssetOwner.Basis provider_range), never the
-names hosted there. An asset's details add lens.HostingOf: who hosts or runs
+names hosted there. One with no owner at all, inside a wider stored block
+whose owner is known, is given that block's owners (Basis covering_block,
+the witness path starting with an `inside` step; the narrowest such block,
+looked up by cidr at the prefix lengths registries allocate, at most 50
+searches per call), but only when lens.ownRecord finds nothing narrower:
+its blocks carry no registration edge and were answered by the registry
+(last_monitored RDAP or RDAP-Owner-Pass). A registration naming nobody
+(perhaps a customer's) or a block never answered borrows no owner;
+HostingOf then lists the wider block's holder as holding the address space,
+with Missing saying which. The engine's RDAP plugin fills the gaps at the end of a
+run: engine/plugins/api/rdap/owners.go looks up the registrations of the
+domains (apexes out of scope), netblocks and AS numbers stored that run with
+none, and a failed lookup is logged and not marked as looked up. An asset's
+details add lens.HostingOf: who hosts or runs
 it (the owners of the addresses it resolves into or listens on, and of the
 AS announcing them), and, with no owner, what is missing and the
 registration lookup that would name one (OwnerLookup: domain, netblock or

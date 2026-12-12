@@ -97,3 +97,50 @@ func TestGetJSONLink(t *testing.T) {
 		t.Errorf("a link that is not RDAP JSON was used: %+v", u)
 	}
 }
+
+// A registry answers a block with the allocation holding it: the record
+// keeps the allocation's own range, and every block it holds links to the
+// one record.
+func TestNetblockStoreKeepsTheRecordsRange(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	nb := &netblock{name: "RDAP-Netblock-Handler", plugin: NewRDAP().(*rdapPlugin)}
+	e := &et.Event{Session: sess}
+	wide := ipNetwork()
+	wide.StartAddress, wide.EndAddress = "192.0.0.0", "192.0.3.255"
+
+	var recs []string
+	for _, cidr := range []string{"192.0.2.0/24", "192.0.1.0/24"} {
+		block := sess.Asset(t, &network.Netblock{CIDR: netip.MustParsePrefix(cidr), Type: "IPv4"})
+		rec := nb.store(e, wide, block)
+		if rec == nil {
+			t.Fatalf("%s: the answer was not stored", cidr)
+		}
+		if r := rec.Asset.(*oamreg.IPNetRecord); r.CIDR.String() != "192.0.0.0/22" {
+			t.Errorf("%s: the record's range is %s, want the allocation's", cidr, r.CIDR)
+		}
+		recs = append(recs, rec.ID)
+	}
+	if recs[0] != recs[1] {
+		t.Errorf("two records for one allocation: %v", recs)
+	}
+}
+
+func TestRangePrefix(t *testing.T) {
+	for _, c := range []struct {
+		start, end, want string
+	}{
+		{"13.35.0.0", "13.35.255.255", "13.35.0.0/16"},
+		{"192.0.2.0", "192.0.2.255", "192.0.2.0/24"},
+		{"192.0.2.7", "192.0.2.7", "192.0.2.7/32"},
+		{"2001:db8::", "2001:db8::ffff:ffff:ffff:ffff:ffff", "2001:db8::/48"},
+		{"192.0.2.0", "192.0.3.127", ""},
+	} {
+		got := ""
+		if p, ok := rangePrefix(netip.MustParseAddr(c.start), netip.MustParseAddr(c.end)); ok {
+			got = p.String()
+		}
+		if got != c.want {
+			t.Errorf("%s-%s = %q, want %q", c.start, c.end, got, c.want)
+		}
+	}
+}

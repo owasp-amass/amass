@@ -42,6 +42,13 @@ type Ownership struct {
 // owner.
 func OwnersOf(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, assets []graph.Asset,
 	limits LensLimits) (map[string]Ownership, error) {
+	return ownersOf(ctx, g, schema, assets, limits, true)
+}
+
+// ownersOf is OwnersOf; covering looks, for an address or block left with no
+// owner, for the owner of a stored block holding it.
+func ownersOf(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, assets []graph.Asset,
+	limits LensLimits, covering bool) (map[string]Ownership, error) {
 	out := map[string]Ownership{}
 	if len(assets) == 0 {
 		return out, nil
@@ -74,6 +81,7 @@ func OwnersOf(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, as
 		return nil, err
 	}
 
+	fallbacks := 0
 	for _, a := range search {
 		c := w.controllers[a.ID]
 		o := Ownership{Undetermined: c.undetermined}
@@ -85,6 +93,19 @@ func OwnersOf(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, as
 		if len(o.Owners) == 0 {
 			if p := providerOwners(ctx, g, a); len(p) > 0 {
 				o.Owners, o.Undetermined = p, false
+			}
+		}
+		// one with none at all, held by a wider block stored with an owner
+		// (a block is often stored as routed, inside the allocation its
+		// registration covers),
+		// only with nothing narrower on record: a narrower record, even one
+		// naming nobody, may be a customer's
+		if len(o.Owners) == 0 && covering && fallbacks < maxCoveringSearches {
+			fallbacks++
+			if state, _ := ownRecord(ctx, g, a); state == recordNone {
+				if p := coveringOwners(ctx, g, schema, a); len(p) > 0 {
+					o.Owners, o.Undetermined = p, false
+				}
 			}
 		}
 		out[a.ID] = o

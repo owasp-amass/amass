@@ -46,7 +46,9 @@ func (g PlannedGraph) ResolveAsset(_ context.Context, selector graph.AssetSelect
 		}
 		if selector.EntityID == asset.ID ||
 			selector.Type == "URL" && selector.Field == "url" && selector.Value == asset.Key ||
-			selector.Type == "FQDN" && selector.Field == "name" && selector.Value == asset.Key {
+			selector.Type == "FQDN" && selector.Field == "name" && selector.Value == asset.Key ||
+			selector.Type == "Netblock" && selector.Field == "cidr" &&
+				selector.Value == graph.ContentString(asset, "cidr") {
 			result.Candidates = append(result.Candidates,
 				graph.OrganizationCandidate{
 					Asset:   asset,

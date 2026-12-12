@@ -6,6 +6,7 @@ package rdap
 
 import (
 	"cmp"
+	"errors"
 	"strings"
 
 	"github.com/openrdap/rdap"
@@ -46,19 +47,29 @@ func (d *domain) check(e *et.Event) error {
 	}
 
 	return d.plugin.checkRegistration(e, d.name, oam.DomainRecord, dbt.ContentFilters{"domain": name},
-		func() (*dbt.Entity, any) { return d.query(e, name, e.Entity) })
+		func() (*dbt.Entity, any, error) { return d.query(e, name, e.Entity) })
 }
 
-func (d *domain) query(e *et.Event, name string, asset *dbt.Entity) (*dbt.Entity, any) {
+func (d *domain) query(e *et.Event, name string, asset *dbt.Entity) (*dbt.Entity, any, error) {
 	_ = support.WaitLimit(e.Session.Ctx(), d.plugin.rlimit)
 
 	record, err := d.plugin.client.QueryDomain(name)
-	if err != nil || record == nil {
-		return nil, nil
+	if notFound(err) {
+		return nil, nil, nil
+	} else if err != nil {
+		return nil, nil, lookupError("the registry did not answer", err)
+	} else if record == nil {
+		return nil, nil, errors.New("the registry's answer is empty")
 	}
 	// a registry that keeps no registrant links to the registrar, which does
 	d.addRegistrar(e, name, record)
-	return d.store(e, record, asset), record
+	// an answer that carries no more than the name is not kept, and counts
+	// as answered
+	stored := d.store(e, record, asset)
+	if stored == nil {
+		return nil, nil, nil
+	}
+	return stored, record, nil
 }
 
 // store builds the DomainRecord from the RDAP response and links the domain

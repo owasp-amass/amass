@@ -38,10 +38,10 @@ func (nb *netblock) check(e *et.Event) error {
 	}
 
 	return nb.plugin.checkRegistration(e, nb.name, oam.IPNetRecord, dbt.ContentFilters{"cidr": n.CIDR.String()},
-		func() (*dbt.Entity, any) { return nb.query(e, e.Entity) })
+		func() (*dbt.Entity, any, error) { return nb.query(e, e.Entity) })
 }
 
-func (nb *netblock) query(e *et.Event, asset *dbt.Entity) (*dbt.Entity, any) {
+func (nb *netblock) query(e *et.Event, asset *dbt.Entity) (*dbt.Entity, any, error) {
 	_ = support.WaitLimit(e.Session.Ctx(), nb.plugin.rlimit)
 
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 3*time.Minute)
@@ -50,20 +50,27 @@ func (nb *netblock) query(e *et.Event, asset *dbt.Entity) (*dbt.Entity, any) {
 	n := asset.Asset.(*network.Netblock)
 	_, ipnet, err := net.ParseCIDR(n.CIDR.String())
 	if err != nil {
-		return nil, nil
+		return nil, nil, lookupError("the block is not a CIDR", err)
 	}
 	req := rdap.NewIPNetRequest(ipnet).WithContext(ctx)
 
 	resp, err := nb.plugin.client.Do(req)
-	if err != nil {
-		return nil, nil
+	if notFound(err) {
+		return nil, nil, nil
+	} else if err != nil {
+		return nil, nil, lookupError("the registry did not answer", err)
 	}
 
 	record, ok := resp.Object.(*rdap.IPNetwork)
 	if !ok || record == nil {
-		return nil, nil
+		return nil, nil, errors.New("the registry's answer is not an IP network record")
 	}
-	return nb.store(e, record, asset), record
+	stored := nb.store(e, record, asset)
+	if stored == nil {
+		return nil, nil, errors.New("the registry's answer could not be stored (no address range, registration or " +
+			"last-changed date, or the database refused it)")
+	}
+	return stored, record, nil
 }
 
 func (nb *netblock) store(e *et.Event, resp *rdap.IPNetwork, asset *dbt.Entity) *dbt.Entity {
@@ -79,8 +86,15 @@ func (nb *netblock) store(e *et.Event, resp *rdap.IPNetwork, asset *dbt.Entity) 
 		return nil
 	}
 
+	// the record's own range: a registry answers a block with the
+	// allocation holding it, often wider, and the record is one asset
+	// however many blocks it holds
+	cidr := n.CIDR
+	if p, ok := rangePrefix(start, end); ok {
+		cidr = p
+	}
 	ipnetrec := &oamreg.IPNetRecord{
-		CIDR:         n.CIDR,
+		CIDR:         cidr,
 		Handle:       resp.Handle,
 		StartAddress: start,
 		EndAddress:   end,
@@ -101,4 +115,35 @@ func (nb *netblock) store(e *et.Event, resp *rdap.IPNetwork, asset *dbt.Entity) 
 	ipnetrec.UpdatedDate = dates.changed
 
 	return nb.plugin.storeRecord(e, asset, ipnetrec)
+}
+
+// rangePrefix is the CIDR prefix whose first and last addresses are start
+// and end, when the range is one.
+func rangePrefix(start, end netip.Addr) (netip.Prefix, bool) {
+	if !start.IsValid() || !end.IsValid() || start.Is4() != end.Is4() {
+		return netip.Prefix{}, false
+	}
+	for bits := 0; bits <= start.BitLen(); bits++ {
+		p, err := start.Prefix(bits)
+		if err != nil || p.Addr() != start {
+			continue
+		}
+		if lastAddr(p) == end {
+			return p, true
+		}
+	}
+	return netip.Prefix{}, false
+}
+
+// lastAddr is the last address of a prefix.
+func lastAddr(p netip.Prefix) netip.Addr {
+	b := p.Addr().AsSlice()
+	host := p.Addr().BitLen() - p.Bits()
+	for i := len(b) - 1; i >= 0 && host > 0; i-- {
+		n := min(host, 8)
+		b[i] |= byte(1<<n - 1)
+		host -= n
+	}
+	a, _ := netip.AddrFromSlice(b)
+	return a
 }

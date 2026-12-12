@@ -36,10 +36,10 @@ func (r *autsys) check(e *et.Event) error {
 	}
 
 	return r.plugin.checkRegistration(e, r.name, oam.AutnumRecord, dbt.ContentFilters{"number": as.Number},
-		func() (*dbt.Entity, any) { return r.query(e, e.Entity) })
+		func() (*dbt.Entity, any, error) { return r.query(e, e.Entity) })
 }
 
-func (r *autsys) query(e *et.Event, asset *dbt.Entity) (*dbt.Entity, any) {
+func (r *autsys) query(e *et.Event, asset *dbt.Entity) (*dbt.Entity, any, error) {
 	_ = support.WaitLimit(e.Session.Ctx(), r.plugin.rlimit)
 
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 3*time.Minute)
@@ -47,15 +47,22 @@ func (r *autsys) query(e *et.Event, asset *dbt.Entity) (*dbt.Entity, any) {
 
 	as := asset.Asset.(*network.AutonomousSystem)
 	resp, err := r.plugin.client.Do(rdap.NewAutnumRequest(uint32(as.Number)).WithContext(ctx))
-	if err != nil {
-		return nil, nil
+	if notFound(err) {
+		return nil, nil, nil
+	} else if err != nil {
+		return nil, nil, lookupError("the registry did not answer", err)
 	}
 
 	record, ok := resp.Object.(*rdap.Autnum)
 	if !ok || record == nil {
-		return nil, nil
+		return nil, nil, errors.New("the registry's answer is not an autnum record")
 	}
-	return r.store(e, record, asset), record
+	stored := r.store(e, record, asset)
+	if stored == nil {
+		return nil, nil, errors.New("the registry's answer could not be stored (no registration or last-changed date, " +
+			"or the database refused it)")
+	}
+	return stored, record, nil
 }
 
 // store records the AutnumRecord of a response that carries its registration
