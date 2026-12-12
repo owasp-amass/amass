@@ -2253,7 +2253,9 @@
     if (!state.focus) return;
     if (state.overlays.has('proposals') && !state.proposalsView) await overlayProposals();
     if (state.overlays.has('attack') && (!state.attack || state.attack.subject.id !== state.focus)) {
-      state.attackPath = 0;
+      // another subject's paths start at its first; on a first load the
+      // path the address names is kept
+      if (state.attack) state.attackPath = 0;
       await overlayAttack();
     }
     for (const [family] of FAMILIES) {

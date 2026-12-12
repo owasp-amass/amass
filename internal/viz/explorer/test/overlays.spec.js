@@ -168,3 +168,71 @@ test('a pinned asset is listed, and unpinned from its details', async ({ page })
   await expect(page.locator('#pins')).not.toContainText('acme.example');
   expect(problems).toEqual([]);
 });
+
+// networkSignals is the related-networks view as the server writes it: one
+// block a strong signal ties to the organization, one left for review.
+function networkSignals(w) {
+  return {
+    org: w.nodes.get('org1'),
+    decisions: { expand: 1, review: 1 },
+    findings: [
+      { id: 'nb1', name: '198.51.100.0/24', type: 'Netblock', decision: 'expand', score: 90,
+        signals: [{ id: 'registered-to-organization', title: 'Registered to the organization', strength: 'strong' }],
+        nodes: [w.nodes.get('ip1')], edges: [{ id: 'e3', from: 'nb1', to: 'ip1', label: 'contains' }], notes: [] },
+      { name: '203.0.113.0/24', type: 'Netblock', decision: 'review', score: 40,
+        signals: [{ id: 'reverse-dns', title: 'Reverse DNS names its domain', strength: 'supporting' }],
+        nodes: [], edges: [], notes: ['one supporting signal'] },
+    ],
+  };
+}
+
+test('a signals overlay lists its findings by decision, and is taken away again', async ({ page }) => {
+  const w = new World();
+  w.answers.signals = (call, world) => networkSignals(world);
+  const problems = await open(page, w);
+
+  await openSection(page, 'Signals');
+  await page.locator('#sigNetworks').check();
+  const legend = page.locator('#rings');
+  await expect(legend.locator('li.head')).toHaveText(/Related networks of Acme Example\s*2/);
+  await expect(legend).toContainText('A strong signal: add to scope');
+  await expect(legend.locator('li', { hasText: 'A strong signal: add to scope' }).locator('.count')).toHaveText('1');
+  await expect(legend.locator('li', { hasText: 'Needs review by a person' }).locator('.count')).toHaveText('1');
+  await expect(page.locator('#corrNote')).toHaveText('');
+  const call = w.called('signals')[0];
+  expect(call.query.get('id')).toBe('d1');
+  expect(call.query.get('family')).toBe('networks');
+  await expect.poll(() => hash(page).get('ov')).toBe('networks');
+
+  // lighting a decision and clearing it leaves the page working
+  await legend.locator('li', { hasText: 'Needs review by a person' }).click();
+  await page.keyboard.press('Escape');
+
+  await page.locator('#sigNetworks').uncheck();
+  await expect(legend.locator('li')).toHaveCount(0);
+  await expect.poll(() => hash(page).get('ov')).toBeNull();
+  expect(problems).toEqual([]);
+});
+
+test('signals that cannot be read say which and why', async ({ page }) => {
+  const w = new World();
+  w.answers.signals = { status: 400, json: { error: 'the asset has no organization' } };
+  await open(page, w);
+
+  await openSection(page, 'Signals');
+  await page.locator('#ovCorrelation').check();
+  await expect(page.locator('#corrNote')).toHaveText('Related domains: the asset has no organization');
+});
+
+test('the overlays in the address are drawn again on a reload', async ({ page }) => {
+  const w = new World();
+  w.answers.signals = (call, world) => networkSignals(world);
+  w.answers.attack_paths = (call, world) => attackPlan(world);
+  const problems = await open(page, w, 'focus=d1&ov=networks,attack&ap=1');
+
+  await expect(page.locator('#sigNetworks')).toBeChecked();
+  await expect(page.locator('#ovAttack')).toBeChecked();
+  await expect(page.locator('#rings li.head')).toContainText('Related networks of Acme Example');
+  await expect(page.locator('#attackPaths li').nth(1)).toHaveClass(/on/);
+  expect(problems).toEqual([]);
+});
