@@ -121,7 +121,7 @@ func (a Agent) Ask(ctx context.Context, question string) (Investigation, error) 
 					// Retry once with an explicit tool instruction; Ollama's
 					// OpenAI-compatible endpoint does not support tool_choice.
 					transcript = append(transcript, llm.Message{Role: "user",
-						Text: "Your previous answer did not inspect the database and cannot be accepted. You MUST call an available graph tool now before answering. For an organization named in the question, use lookup_organization to resolve its ID, then walk_relations to inspect its relationships. Do not answer from memory."})
+						Text: "Your previous answer did not inspect the database and cannot be accepted. You MUST call an available graph tool now before answering. For an organization named in the question, use resolve_organization with its name to resolve its ID, then walk_relations to inspect its relationships. Do not answer from memory."})
 					continue
 				}
 

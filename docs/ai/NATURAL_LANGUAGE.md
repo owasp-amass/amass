@@ -79,7 +79,7 @@ a future design may integrate persistent alias evidence and automated
 identity-candidate generation with analyst review.
 
 For MCP clients, `describe_oam_schema` exposes valid OAM relationships,
-`describe_asset_selectors` exposes indexed search fields for every registered
+`list_asset_fields` exposes indexed search fields for every registered
 asset type, and `resolve_asset` performs bounded, type-checked lookup.
 `resolve_organization` remains available for entity names and aliases.
 

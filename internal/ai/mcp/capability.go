@@ -115,6 +115,23 @@ func toolArgs(req *mcp.CallToolRequest) json.RawMessage {
 	return args
 }
 
+// readToolTitles are the titles clients show for the graph and
+// investigation tools.
+var readToolTitles = map[string]string{
+	"get_asset":             "Read one Amass asset",
+	"describe_oam_schema":   "Describe the Amass relations",
+	"list_asset_fields":     "List Amass asset types and their search fields",
+	"resolve_asset":         "Find an Amass asset by a field's value",
+	"resolve_organization":  "Find an Amass organization",
+	"list_assets":           "List Amass assets of a type",
+	"walk_relations":        "Walk the Amass relations from an asset",
+	"get_evidence":          "Read the evidence of an Amass asset or relation",
+	"get_relation_evidence": "Read the evidence of an Amass relation",
+	"diagram_neighbors":     "Draw an Amass asset's neighbors",
+	"investigate":           "Answer a question from the Amass database",
+	"verify_citations":      "Check an answer's citations",
+}
+
 // readCapabilities are the read-only tools: the graph and investigation
 // tools dispatched by name, each run under its own timeout, with a tool
 // failure returned as a result the model can read rather than a protocol
@@ -126,7 +143,8 @@ func readCapabilities(runner ai.ToolRunner, model llm.Model, store *ai.EvidenceS
 	for _, spec := range toolSpecs(runner) {
 		name := spec.Name
 		caps = append(caps, capability{
-			tool: &mcp.Tool{Name: name, Description: spec.Description, InputSchema: spec.Parameters},
+			tool: &mcp.Tool{Name: name, Title: readToolTitles[name], Description: spec.Description,
+				InputSchema: spec.Parameters},
 			tier: tierRead,
 			handle: func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 				args := toolArgs(req)

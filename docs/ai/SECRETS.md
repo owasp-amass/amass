@@ -60,9 +60,9 @@ Each data source that needs credentials implements `et.CredentialedPlugin`:
 collects them from the engine's plugin list, and the tools use it:
 - `amass enum -list-sources` marks each keyed source with the fields it needs,
   or says the environment gives them;
-- the MCP `data_sources` tool lists the keyed sources with and without
+- the MCP `list_data_sources` tool lists the keyed sources with and without
   credentials, and the fields each needs;
-- `data_source_key_link` issues a link only for a keyed source, and its page
+- `add_data_source_key` issues a link only for a keyed source, and its page
   asks for that source's fields alone. Key pages need the server's secrets key;
   without it, the tool says how to make one.
 
@@ -105,9 +105,9 @@ Without the master key, or on a database without the store (Neo4j),
   under the key on standard input. Give every engine and tool the new key
   afterwards.
 
-The MCP server's `data_source_key_link` page writes to the store when the
+The MCP server's `add_data_source_key` page writes to the store when the
 server has the master key, into `shared` or the `set` the tool names, and the
-page says which. `data_sources` reports, for each source, the providers that
+page says which. `list_data_sources` reports, for each source, the providers that
 have its credentials (`credentials_from`: `environment`, then set names).
 
 ## Keys in logs

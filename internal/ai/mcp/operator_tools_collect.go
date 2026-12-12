@@ -263,7 +263,7 @@ func (t *operatorTools) collectionTools() {
 
 	t.approveAction(ToolWatchTarget, "Watch a target with Amass",
 		"Re-run the enumeration a plan_enumeration call described on a schedule, so changes to the target are "+
-			"collected without asking each time. The user approves the watch once; it runs until stop_watch.",
+			"collected without asking each time. The user approves the watch once; it runs until stop_schedule.",
 		obj([]string{"target", "plan_id", "every_hours"}, map[string]any{"target": target, "mode": mode,
 			"also": also, "expand": expand, "brute_force": bruteForce, "alterations": alterations,
 			"interface": iface, "active_route": activeRoute, "active_udp_route": activeUDPRoute,
@@ -310,7 +310,7 @@ func (t *operatorTools) collectionTools() {
 				}
 
 				return jsonResult(map[string]any{"watch": w,
-					"next": "The first run starts within a minute. list_watches shows what each run found."}), nil
+					"next": "The first run starts within a minute. list_schedules shows what each run found."}), nil
 			}, nil
 		})
 

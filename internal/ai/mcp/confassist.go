@@ -42,7 +42,7 @@ func configAssistCapabilities(configFile string) []capability {
 // configNote tells the assistant how the config tools fit together.
 const configNote = "Draft a complete configuration (start from template for a new one), check it with " +
 	"validate_config, then call apply_config with the same content; the user approves the change. Never set data " +
-	"source API keys here — they are entered by the operator through data_source_key_link."
+	"source API keys here — they are entered by the operator through add_data_source_key."
 
 func describeConfigCapability(configFile string) capability {
 	return capability{tier: tierRead,
@@ -141,7 +141,7 @@ func validateConfigCapability(configFile string) capability {
 			if confighelp.ContainsSecrets(a.Content) {
 				out["contains_secrets"] = true
 				out["note"] = "Remove the data source credentials: apply_config will refuse them. The operator " +
-					"adds keys through data_source_key_link."
+					"adds keys through add_data_source_key."
 			}
 			if diff := configDiff(configFile, a.Content); diff != "" {
 				out["diff"] = diff
@@ -179,7 +179,7 @@ func applyConfigCapability(configFile string) capability {
 			}
 			if confighelp.ContainsSecrets(a.Content) {
 				return "", nil, errors.New("the configuration sets data source credentials; remove them and have " +
-					"the operator add keys through data_source_key_link")
+					"the operator add keys through add_data_source_key")
 			}
 
 			edit := confighelp.ProposedEdit{Summary: a.Summary, Rationale: a.Rationale, Content: a.Content}

@@ -17,7 +17,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
 )
 
-// The attack_paths tool plans the paths of a domain, says it is a plan
+// The plan_attack_paths tool plans the paths of a domain, says it is a plan
 // only, and gives the explorer with the paths drawn.
 func TestAttackPathsTool(t *testing.T) {
 	runner := ai.ToolRunner{Graph: namedGraph{graphtest.ServicesFixture()}, Limits: graph.DefaultLimits(),
@@ -47,7 +47,7 @@ func TestAttackPathsTool(t *testing.T) {
 	}
 	if out.Subject != "owasp.org" || !strings.Contains(out.Note, "plan only") || out.Paths == nil ||
 		!strings.Contains(out.URL, "ov=attack") {
-		t.Errorf("attack_paths = %s", text)
+		t.Errorf("plan_attack_paths = %s", text)
 	}
 
 	if text, isErr := call(t, cs, ToolAttackPaths, map[string]any{"subject": "owasp.org", "path": 99}); isErr ||

@@ -54,7 +54,7 @@ func TestOllamaRequestShapeAndToolCalls(t *testing.T) {
 		{Role: "user", Text: "q"},
 		{
 			Role:  "assistant",
-			Calls: []Call{{ID: "c1", Name: "find_assets", Arguments: json.RawMessage(`{"type":"FQDN"}`)}},
+			Calls: []Call{{ID: "c1", Name: "list_assets", Arguments: json.RawMessage(`{"type":"FQDN"}`)}},
 		},
 		{Role: "tool", ToolCallID: "c1", Text: "[]"},
 	}
@@ -85,7 +85,7 @@ func TestOllamaRequestShapeAndToolCalls(t *testing.T) {
 
 	msgs, _ := req["messages"].([]any)
 	tool, _ := msgs[3].(map[string]any)
-	if tool["role"] != "tool" || tool["tool_name"] != "find_assets" {
+	if tool["role"] != "tool" || tool["tool_name"] != "list_assets" {
 		t.Fatalf("tool result must name its call: %v", tool)
 	}
 

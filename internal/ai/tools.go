@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/lens"
@@ -84,7 +83,7 @@ func (r ToolRunner) Run(ctx context.Context, name string, args json.RawMessage) 
 
 		result = relations
 
-	case "describe_asset_selectors":
+	case "list_asset_fields":
 		var a struct{}
 		if err := graph.DecodeStrict(args, &a); err != nil {
 			return nil, err
@@ -165,41 +164,7 @@ func (r ToolRunner) Run(ctx context.Context, name string, args json.RawMessage) 
 		}
 
 		result = v
-	case "lookup_organization":
-		var a struct {
-			Name  string `json:"name"`
-			Limit int    `json:"limit"`
-		}
-		if err := graph.DecodeStrict(args, &a); err != nil {
-			return nil, err
-		}
-
-		a.Name = strings.TrimSpace(a.Name)
-		if a.Name == "" || len(a.Name) > 256 {
-			return nil, errors.New("organization name must be 1..256 bytes")
-		}
-		if a.Limit == 0 {
-			a.Limit = 10
-		}
-		if a.Limit < 1 || a.Limit > 10 || a.Limit > r.Limits.MaxFind {
-			return nil, errors.New("organization lookup limit exceeds policy")
-		}
-
-		lookup, ok := r.Graph.(graph.OrganizationLookup)
-		if !ok {
-			return nil, errors.New("graph does not support exact organization lookup")
-		}
-
-		v, err := lookup.LookupOrganizations(ctx, a.Name, a.Limit)
-		if err != nil {
-			return nil, err
-		}
-		if len(v) > a.Limit {
-			return nil, errors.New("organization lookup exceeded result limit")
-		}
-
-		result = v
-	case "find_assets":
+	case "list_assets":
 		var a struct {
 			Type  string `json:"type"`
 			Since string `json:"since"`
@@ -241,7 +206,7 @@ func (r ToolRunner) Run(ctx context.Context, name string, args json.RawMessage) 
 		}
 
 		result = v
-	case "render_graph":
+	case "diagram_neighbors":
 		var a graph.WalkRequest
 		if err := graph.DecodeStrict(args, &a); err != nil {
 			return nil, err
@@ -253,7 +218,7 @@ func (r ToolRunner) Run(ctx context.Context, name string, args json.RawMessage) 
 		}
 
 		result = map[string]any{"mermaid": Mermaid(v), "truncated": v.Truncated, "reason": v.Reason}
-	case "get_edge_evidence":
+	case "get_relation_evidence":
 		var a struct {
 			ID    string `json:"id"`
 			Limit int    `json:"limit"`

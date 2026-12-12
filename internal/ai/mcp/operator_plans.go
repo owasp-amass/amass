@@ -241,14 +241,14 @@ func foundSince(ctx context.Context, runner ai.ToolRunner, run collect.Run) any 
 	return lens.FormatChangesReport(report)
 }
 
-// Bounds of a watch_decisions call: long enough to save the assistant most
+// Bounds of a wait_for_proposals call: long enough to save the assistant most
 // polls, short enough to stay under MCP clients' request timeouts.
 const (
 	defaultDecisionWait = 25
 	maxDecisionWait     = 50
 )
 
-// decisionPoll is how often a waiting watch_decisions call checks the journal;
+// decisionPoll is how often a waiting wait_for_proposals call checks the journal;
 // a check that finds nothing appended costs one stat.
 var decisionPoll = time.Second
 

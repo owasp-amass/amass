@@ -20,7 +20,7 @@ import (
 
 // ToolAttackPaths plans what an attacker could do with what the lenses
 // found.
-const ToolAttackPaths = "attack_paths"
+const ToolAttackPaths = "plan_attack_paths"
 
 // Bounds of the tool's answer.
 const (
@@ -99,7 +99,7 @@ func attackPathsCapability(runner ai.ToolRunner, links *VizLinks, journal *revie
 			}
 			if len(candidates) > 0 {
 				return jsonResult(map[string]any{"candidates": candidates,
-					"next": "Several assets match; ask the user which one, then call attack_paths with its id."}), nil
+					"next": "Several assets match; ask the user which one, then call plan_attack_paths with its id."}), nil
 			}
 			root := start
 			if root.Type != "Organization" && root.Type != "FQDN" {

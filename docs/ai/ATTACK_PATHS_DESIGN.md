@@ -1,7 +1,7 @@
 # Attack paths: design and first rule catalog (for review)
 
 Status: approved and built (internal/attack, internal/semantics/attack_rules.json,
-the explorer's Attack paths section, the attack_paths MCP tool and
+the explorer's Attack paths section, the plan_attack_paths MCP tool and
 `amass lens attack`). The rules are documented in
 ATTACK_RULES.md, generated from the catalog.
 

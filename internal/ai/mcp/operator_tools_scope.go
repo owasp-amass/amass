@@ -16,7 +16,7 @@ import (
 	oamorg "github.com/owasp-amass/open-asset-model/org"
 )
 
-// scopeViewMaxOrgs bounds the organization names one scope_view answer
+// scopeViewMaxOrgs bounds the organization names one enumeration_scope answer
 // lists.
 const scopeViewMaxOrgs = 100
 

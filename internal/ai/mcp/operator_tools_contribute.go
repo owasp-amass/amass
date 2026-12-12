@@ -24,7 +24,7 @@ func (t *operatorTools) contributeTools() {
 	op := t.op
 	ref := map[string]any{"type": "object", "additionalProperties": false,
 		"description": "An asset item of this call (item, counted from 0) or a stored asset by an exact field " +
-			"(type, field, value), as find_assets and resolve_asset name them",
+			"(type, field, value), as list_assets and resolve_asset name them",
 		"properties": map[string]any{
 			"item":  map[string]any{"type": "integer", "minimum": 0},
 			"type":  map[string]any{"type": "string"},

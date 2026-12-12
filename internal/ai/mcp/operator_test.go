@@ -542,7 +542,7 @@ func TestReviewToolsReadTheJournal(t *testing.T) {
 	}
 }
 
-// watch_decisions starts from now, then returns a proposal written while it
+// wait_for_proposals starts from now, then returns a proposal written while it
 // waits; with announcements off it says so instead of watching.
 func TestWatchDecisionsReturnsItemsWrittenWhileWaiting(t *testing.T) {
 	defer func(d time.Duration) { decisionPoll = d }(decisionPoll)

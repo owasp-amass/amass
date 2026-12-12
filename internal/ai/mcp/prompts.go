@@ -22,7 +22,7 @@ const serverInstructions = `Amass MCP server: access to an OWASP Amass Asset Dat
 
 How to answer questions:
 1. Prefer the investigate tool. Pass a subject (a domain as {"type":"FQDN","field":"name","value":"example.com"}, or an organization as {"type":"Organization","name":"Example Inc"}) and the answer kind that fits the question; its description lists every kind. It returns the computed answer with numbered evidence items E1, E2, ...
-2. Use the graph tools (resolve_asset, resolve_organization, find_assets, walk_relations and the others) to find the exact name of a subject, or to look at specific assets and relationships the answer kinds do not cover.
+2. Use the graph tools (resolve_asset, resolve_organization, list_assets, walk_relations and the others) to find the exact name of a subject, or to look at specific assets and relationships the answer kinds do not cover.
 3. Cite evidence items like [E1] for every claim, and run verify_citations on your final prose with the investigation_id before presenting it.
 4. To show how an asset connects (a domain, an organization, a person, an address, a phone number), call visualize and put its mermaid text in a mermaid code block; give the user its interactive link, which opens the graph explorer, when there is one. To show what an attacker could do with what Amass found about an organization or a domain, call attack_paths and present its paths as short plain-language stories with their ATT&CK techniques, then the fixes that break the most; it only plans and never gives exploit detail.
 5. Report only what the database stores. Results come from past enumerations, not live scans; say so. A lens reads the whole footprint, bounded only by time (or by an optional max_assets); when a result is partial (it says why: the time limit or a limit asked for), say so and offer to run it again with more time or without the limit. When an answer finds no owner for the subject or for assets that should have one, offer to run it again with a larger owner_depth or owner_steps. An answer names the shared values that did not count because too many assets hold them (a provider's phone or certificate, say), with the limit and whether the database derived it; when the user asks why a value was ignored, explain that.
@@ -104,8 +104,22 @@ func addPrompts(server *mcp.Server) {
 	})
 }
 
+// promptLensNames are the answer kinds whose prompt is named as the lens's
+// command is (amass lens vulns), not as the kind.
+var promptLensNames = map[string]string{
+	"dangling_dns":        "dangling",
+	"lookalike_domains":   "lookalikes",
+	"vulnerable_software": "vulns",
+	"certificates":        "certs",
+	"identifiers":         "ids",
+	"org_group":           "group",
+}
+
 // promptName is the MCP prompt name of an answer kind.
 func promptName(kind string) string {
+	if short, ok := promptLensNames[kind]; ok {
+		kind = short
+	}
 	return promptPrefix + strings.NewReplacer("-", "_", " ", "_").Replace(kind)
 }
 

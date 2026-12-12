@@ -301,7 +301,7 @@ licences of everything it bundles, in `LICENSES.txt`):
 | `POST <link>/api/export` | What the explorer shows (the assets and relations its filters show, with their rings, layers, hosting parties and owners), written as GraphML, GEXF, Graphviz DOT, Cytoscape JSON or graph JSON; posted only from the page's own origin |
 | `GET <link>/api/footprint?id=&limit=` | What an asset controls, from the controlled-assets lens: up to `limit` assets (default 1,500, at most 3,000) and the relations that put each in the footprint, with the lens's total and counts by type |
 
-## attack_paths
+## plan_attack_paths
 
 `{"subject": "example.com"}` (or an organization's name, or an asset's ID)
 plans what an attacker could do with what Amass found
@@ -344,7 +344,7 @@ needs operator mode (`apply_config`, below).
 Data source credentials never pass through the assistant: they are masked
 in what `describe_config` returns and in every diff, and `apply_config`
 refuses a draft that sets any. Keys are entered by the operator through
-`data_source_key_link`.
+`add_data_source_key`.
 
 A terminal user gets the same help from the locally configured model with
 `amass ai config -question "..." -config <file>`, which shows the proposed
@@ -361,16 +361,16 @@ A server started with an operator configuration also offers tools that act:
 | `start_enumeration` | Starts the planned enumeration, with the same `target`, `mode`, `also`, `expand`, `brute_force`, `alterations` and `interface`, after the user approves it. When another engine on the database is enumerating the same scope, the engine's session joins that job (the run records `job` and `joined`, and the result tells the assistant to say so). |
 | `enumeration_status` | Lists runs, or shows one with its progress (the whole job's, for a run that joined one), the job's workers while it runs (`GET /sessions/{token}/workers`: live, background work, items leased and done), and, once finished, what the changes lens finds since it started. |
 | `stop_enumeration` | Ends a run and its engine session; other engines' workers on the same job carry on. |
-| `scope_view` | Shows a running run's scope (`GET /sessions/{token}/scope/{type}`): its organizations and how many domains, addresses, netblocks, ASes and street addresses it holds. With `asset_id`, explains where a stored asset stands (`GET /sessions/{token}/standing/{id}`, `scope.Explain`): the gate's standing (`StandingOf`), its own (`Standing`), the scope entry it matches exactly or only nearly (accuracy below 100, which the gate does not count), its admission decision, and whether the gate holds it. Read-only. |
-| `watch_target` | Re-runs a planned enumeration every N hours (at least 6) after one approval, until stopped; a due run joins the scope's job when another engine is running it. |
-| `list_watches` | Lists watches with their schedule, next run and what the last finished run found (the changes lens since it started). |
-| `stop_watch` | Removes a watch. |
+| `enumeration_scope` | Shows a running run's scope (`GET /sessions/{token}/scope/{type}`): its organizations and how many domains, addresses, netblocks, ASes and street addresses it holds. With `asset_id`, explains where a stored asset stands (`GET /sessions/{token}/standing/{id}`, `scope.Explain`): the gate's standing (`StandingOf`), its own (`Standing`), the scope entry it matches exactly or only nearly (accuracy below 100, which the gate does not count), its admission decision, and whether the gate holds it. Read-only. |
+| `schedule_enumeration` | Re-runs a planned enumeration every N hours (at least 6) after one approval, until stopped; a due run joins the scope's job when another engine is running it. |
+| `list_schedules` | Lists watches with their schedule, next run and what the last finished run found (the changes lens since it started). |
+| `stop_schedule` | Removes a watch. |
 | `read_documents` | With the user's approval, has the document model named in `options.ai.documents` read a domain's or organization's documents in full (fetched again; the database keeps no copy) and stores the validated findings: assets, relations and field values in OAM terms (at most 10 documents per call, default 2; each version is read once). Returns counts unless `options.ai.documents.share_with_assistants` is set. |
 | `contribute` | With the user's approval, writes up to 50 items an assistant found by other means into the Asset Database: assets, relations and properties, each checked against the OAM schema and carrying its evidence. A relation or property names an asset by an earlier item's index or by an exact type, field and value that matches one stored asset. Items are tagged with the source `amass-ai:<client>` and count like other stored data; new assets are also given to the running enumerations. |
 | `list_proposals` | Lists ownership, merge, identity, person-named and name (person or organization) proposals, and assistants' contributions (`ctb-`); with `links`, what became of the approval links given in the last week; with `id`, one proposal in full, as the user is shown it when asked to decide it. |
 | `review_proposal` | Approves, rejects or retracts a proposal; approving and retracting write to the Asset Database after the user approves. The approval shows what approving and declining do, the proposal's evidence and advice, and what the database holds about each asset it is about: what it is, its relationships and the sources that recorded it. Approving a name proposal (`nk-`) takes `as`: `person` or `organization`. A contribution can only be retracted. |
-| `data_sources` | Lists which data sources have credentials and where they come from (the datasources file, the environment or the database's encrypted store), never the credentials. |
-| `data_source_key_link` | Gives the user a one-time local link (15 minutes, single use) to a form that writes a data source's credentials to the database's encrypted store when the server has the secrets key (see [SECRETS.md](SECRETS.md)), otherwise to the datasources file; the key never passes through the assistant. |
+| `list_data_sources` | Lists which data sources have credentials and where they come from (the datasources file, the environment or the database's encrypted store), never the credentials. |
+| `add_data_source_key` | Gives the user a one-time local link (15 minutes, single use) to a form that writes a data source's credentials to the database's encrypted store when the server has the secrets key (see [SECRETS.md](SECRETS.md)), otherwise to the datasources file; the key never passes through the assistant. |
 | `apply_config` | Writes a complete configuration draft (see `describe_config` and `validate_config`) to the configuration file after the user approves it and sees the exact masked diff. Refuses a draft that sets data source credentials. |
 
 Over HTTP the operator tools are offered only to clients that present

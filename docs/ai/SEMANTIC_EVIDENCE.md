@@ -55,7 +55,7 @@ edges have many tags. `evidence_incomplete` is independent of graph
 `incomplete`.
 
 Edge ID and asset ID strings may overlap. The new
-`EdgeEvidenceReader` and `get_edge_evidence` tool query the exact
+`EdgeEvidenceReader` and `get_relation_evidence` tool query the exact
 edge namespace rather than using an ambiguous entity-first lookup.
 
 The dossier limits itself to 40 edge lookups and 8 tags per edge.

@@ -102,7 +102,7 @@ func (t *operatorTools) dataSourceTools() {
 		"Create a one-time local link where the user enters credentials for one data source. The credentials go "+
 			"straight from the user's browser to the database's encrypted store, never through this conversation.",
 		obj([]string{"source"}, map[string]any{"source": map[string]any{"type": "string",
-			"description": "The data source name as data_sources lists it"},
+			"description": "The data source name as list_data_sources lists it"},
 			"set": map[string]any{"type": "string", "description": "The credential set to store them in, such as " +
 				"one client's (lower-case letters, digits, '-' and '_'); shared when not given"}}),
 		&mcp.ToolAnnotations{OpenWorldHint: boolPtr(false)},
@@ -153,7 +153,7 @@ func dataSourceStatus(op *Operator) (*mcp.CallToolResult, error) {
 
 	return jsonResult(map[string]any{"configured": with, "credentials_from": credFrom,
 		"without_credentials": without, "fields_needed": needs,
-		"note": "Sources without credentials are skipped. Use data_source_key_link to let the user add a key. A " +
+		"note": "Sources without credentials are skipped. Use add_data_source_key to let the user add a key. A " +
 			"session takes a source's credentials from the sets its configuration names (options.secrets), then " +
 			"the environment, then the shared set."}), nil
 }

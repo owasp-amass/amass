@@ -38,7 +38,7 @@ func Specs() []ToolSpec {
 				map[string]any{"source_type": StringProp("Optional source asset type, e.g. Organization")}),
 		},
 		{
-			"describe_asset_selectors",
+			"list_asset_fields",
 			"List all OAM asset types and their supported indexed exact-match fields (entity_id works for every type).",
 			ObjectSchema([]string{}, map[string]any{}),
 		},
@@ -68,16 +68,7 @@ func Specs() []ToolSpec {
 				}),
 		},
 		{
-			"lookup_organization",
-			"Look up an Organization asset by its exact display name (case handling depends on the repository); returns multiple matches for disambiguation",
-			ObjectSchema([]string{"name"},
-				map[string]any{
-					"name":  StringProp("Exact organization name, e.g. Acme Holdings Inc."),
-					"limit": integerProp("Maximum matches (1-10)"),
-				}),
-		},
-		{
-			"find_assets",
+			"list_assets",
 			"List assets by an exact OAM asset type and optional RFC3339 last-seen lower bound",
 			ObjectSchema([]string{"type"},
 				map[string]any{
@@ -105,7 +96,7 @@ func Specs() []ToolSpec {
 				map[string]any{"id": StringProp("Asset or edge ID"), "limit": integerProp("Maximum evidence records")}),
 		},
 		{
-			"get_edge_evidence",
+			"get_relation_evidence",
 			"Retrieve source and property tags for an exact OAM relation ID; never confuses an edge ID with an asset ID",
 			ObjectSchema([]string{"id"},
 				map[string]any{
@@ -114,7 +105,7 @@ func Specs() []ToolSpec {
 				}),
 		},
 		{
-			"render_graph",
+			"diagram_neighbors",
 			"Generate a Mermaid diagram for a bounded OAM neighborhood",
 			ObjectSchema([]string{"start_id"},
 				map[string]any{

@@ -74,7 +74,7 @@ func (k *KeyLinks) New(source, set string) (string, time.Time, error) {
 	}
 	name, fields, ok := k.keyed(source)
 	if !ok {
-		return "", time.Time{}, fmt.Errorf("%s is not a data source that needs credentials; data_sources lists them",
+		return "", time.Time{}, fmt.Errorf("%s is not a data source that needs credentials; list_data_sources lists them",
 			source)
 	}
 	if k.Store == nil {

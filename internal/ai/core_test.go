@@ -183,7 +183,7 @@ func (g collidingEvidenceGraph) EdgeEvidence(ctx context.Context, id string, lim
 
 func TestGetEdgeEvidenceUsesExactRelationNamespace(t *testing.T) {
 	runner := ToolRunner{Graph: collidingEvidenceGraph{FakeGraph: graphtest.SampleGraph()}, Limits: graph.DefaultLimits()}
-	raw, err := runner.Run(context.Background(), "get_edge_evidence", json.RawMessage(`{"id":"1","limit":8}`))
+	raw, err := runner.Run(context.Background(), "get_relation_evidence", json.RawMessage(`{"id":"1","limit":8}`))
 	if err != nil {
 		t.Fatal(err)
 	}
