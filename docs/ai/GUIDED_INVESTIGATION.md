@@ -97,7 +97,7 @@ set -o pipefail
 "$AI_TEST_ROOT/bin/amass" ai \
   -config "$AI_TEST_ROOT/config.yaml" \
   -model qwen3:8b \
-  -model-timeout 4m -investigation-timeout 12m \
+  -model-timeout 4m -timeout 12m \
   -question "Which organizations are associated with tech.acme.example?" \
   -depth 8 \
   -max-paths-per-asset 3 \
@@ -132,7 +132,7 @@ For the ultimate-parent question:
 "$AI_TEST_ROOT/bin/amass" ai \
   -config "$AI_TEST_ROOT/config.yaml" \
   -model qwen3:8b \
-  -model-timeout 4m -investigation-timeout 12m \
+  -model-timeout 4m -timeout 12m \
   -question "What is the highest parent organization associated with tech.acme.example?" \
   -depth 8 -max-paths-per-asset 3 \
   -max-expansions 120 -guidance-rounds 2 \
@@ -162,7 +162,7 @@ Set a deliberately small expansion budget. This test performs only
 "$AI_TEST_ROOT/bin/amass" ai \
   -config "$AI_TEST_ROOT/config.yaml" \
   -model qwen3:8b \
-  -model-timeout 4m -investigation-timeout 12m \
+  -model-timeout 4m -timeout 12m \
   -question "Which organizations are associated with tech.acme.example?" \
   -depth 8 -max-expansions 1 -guidance-rounds 0 \
   -format json ask |

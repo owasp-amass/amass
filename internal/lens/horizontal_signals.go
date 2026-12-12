@@ -361,7 +361,7 @@ func HorizontalSignalsMarkdown() string {
 		"counts, what stops it from misfiring, and when it can still mislead. The same text is shown by `amass review " +
 		"horizontal-signals`.\n\n")
 	b.WriteString("## How signals decide\n\n")
-	b.WriteString("- The `related-domains` lens surfaces a candidate apex domain for every signal that supports it, " +
+	b.WriteString("- The `related` lens surfaces a candidate apex domain for every signal that supports it, " +
 		"recording the strongest signal's confidence (its weight times 100) and the evidence; it never changes scope " +
 		"itself.\n")
 	b.WriteString("- During enumeration the scope-expansion decision scores a candidate over its signals, with " +

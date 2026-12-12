@@ -246,7 +246,7 @@ func (t *tracker) mergeDuplicates(write bool) {
 // rather than a whole-database scan, so its cost tracks the enumeration's own
 // size: a session that brings in a handful of organizations reads a handful of
 // buckets, whatever the size of the database. The whole-database sweep remains
-// available on demand as the `amass db duplicates` operation. A signal shared
+// available on demand as the `amass db dup-orgs` operation. A signal shared
 // by more than lens.GapMaxShared organizations is too common to be meaningful,
 // so that bucket is skipped, matching the sweep's handling of an over-full
 // bucket and keeping the candidate set bounded.

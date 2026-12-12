@@ -23,7 +23,7 @@ const LensCertificates = "certificates"
 
 var certificatesLens = SubjectLens{
 	Name:    LensCertificates,
-	Command: "certificates",
+	Command: "certs",
 	Description: "Show the certificates of what a domain or organization controls: which expire soon or have " +
 		"expired, weak or overlong ones, wildcards and the hosts they cover, and the authorities relied on. Read-only",
 	Examples: []string{"Which of <domain>'s certificates expire this month?",

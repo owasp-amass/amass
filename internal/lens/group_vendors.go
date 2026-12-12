@@ -205,7 +205,7 @@ func FormatGroupVendorReport(r GroupVendorReport) string {
 		"(%d reads).\n", subject, len(r.Group.Members), len(r.Scopes), r.Reads)
 	if len(r.Group.Members) <= 1 {
 		b.WriteString("No parent, subsidiary or unit is stored, so this covers the one organization; " +
-			"`amass lens org-group` shows what the group links are.\n")
+			"`amass lens group` shows what the group links are.\n")
 	}
 
 	write := func(uses []GroupVendorUse) {

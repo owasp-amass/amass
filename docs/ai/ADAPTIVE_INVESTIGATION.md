@@ -67,7 +67,7 @@ AMASS="$AI_TEST_ROOT/bin/amass"
 CFG="$AI_TEST_ROOT/config.yaml"
 
 "$AMASS" ai -config "$CFG" -model qwen3:8b \
-  -model-timeout 4m -investigation-timeout 12m \
+  -model-timeout 4m -timeout 12m \
   -question "Which organizations are associated with tech.acme.example?" \
   -depth 8 -format json ask |
   tee "$AI_TEST_ROOT/qa/adaptive-organizations.json" |
@@ -76,7 +76,7 @@ CFG="$AI_TEST_ROOT/config.yaml"
        incomplete, searched:.search.visited_nodes, truncated:.search.truncated}'
 
 "$AMASS" ai -config "$CFG" -model qwen3:8b \
-  -model-timeout 4m -investigation-timeout 12m \
+  -model-timeout 4m -timeout 12m \
   -question "What is the highest parent organization associated with tech.acme.example?" \
   -depth 8 -format json ask |
   tee "$AI_TEST_ROOT/qa/adaptive-ultimate-parent.json" |
@@ -85,12 +85,12 @@ CFG="$AI_TEST_ROOT/config.yaml"
        incomplete, truncated:.search.truncated}'
 
 "$AMASS" ai -config "$CFG" -model qwen3:8b \
-  -model-timeout 4m -investigation-timeout 12m \
+  -model-timeout 4m -timeout 12m \
   -question "What is the highest parent organization associated with tech.acme.example?" \
   -depth 8 -format text ask
 
 "$AMASS" ai -config "$CFG" -model qwen3:8b \
-  -model-timeout 4m -investigation-timeout 12m \
+  -model-timeout 4m -timeout 12m \
   -question "What is the highest parent organization associated with tech.acme.example?" \
   -depth 8 -format mermaid ask
 ```
@@ -107,12 +107,12 @@ missing data.
 
 ```bash
 "$AMASS" ai -config "$CFG" -model qwen3:8b \
-  -model-timeout 4m -investigation-timeout 12m \
+  -model-timeout 4m -timeout 12m \
   -question "What organizations are associated with the URL https://tech.acme.example/?" \
   -depth 8 -format text ask
 
 "$AMASS" ai -config "$CFG" -model qwen3:8b \
-  -model-timeout 4m -investigation-timeout 12m \
+  -model-timeout 4m -timeout 12m \
   -question "What FQDN assets are associated with Acme Technologies Ltd.?" \
   -depth 8 -format json ask | jq '{goal,answer,depths:[.matches[]|(.edges|length)],incomplete}'
 ```
@@ -126,7 +126,7 @@ or user-supplied database entity IDs can be safely resolved.
 
 ```bash
 "$AMASS" ai -config "$CFG" -model qwen3:8b \
-  -model-timeout 4m -investigation-timeout 12m \
+  -model-timeout 4m -timeout 12m \
   -question "Which organizations are associated with nonexistent-subdomain.example.org?" \
   -depth 8 -format json ask |
   jq '{goal, answer, incomplete, collection, tool_calls}'

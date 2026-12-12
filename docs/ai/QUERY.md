@@ -61,7 +61,7 @@ meaning rather than by wording rules:
 | `table` | Organization or FQDN | table lens (rows of one controlled type, a chain of columns) |
 | `ownership_gaps` | Organization or FQDN | ownership gaps lens |
 | `family` | FQDN | organization family lens (`amass lens family`) |
-| `org_group` | Organization or FQDN | corporate group lens (`amass lens org-group`) |
+| `org_group` | Organization or FQDN | corporate group lens (`amass lens group`) |
 | `services` | Organization or FQDN | services lens (`amass lens services`): services, identified software, certificates |
 | `network` | Organization or FQDN | network lens (`amass lens network`): netblocks, autonomous systems, hosting, unused space |
 | `certificates`, `domains`, `email`, `exposure`, `concentration`, `coverage`, `geography` | Organization or FQDN | the registered lenses of the same names (`amass lens <name>`) |
@@ -139,7 +139,7 @@ Questions such as "Which organizations make up utica.edu's institution?" reach
 it through the planner's `family` answer kind. Nothing is written.
 
 `"lens": "org_group"` (subject an Organization, or an FQDN for its main
-organization) answers with the corporate group, as `amass lens org-group` does:
+organization) answers with the corporate group, as `amass lens group` does:
 the ultimate parent and every subsidiary and unit below it. Questions such as
 "Who owns Utica Products USA Inc.?" reach it through the planner's `org_group`
 answer kind. Nothing is written.

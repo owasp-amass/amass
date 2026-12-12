@@ -283,7 +283,7 @@ The rule is applied twice, by the same function:
 
 - `lens.HorizontalAdmission` gives each candidate of the report its
   verdict (`HorizontalDomain.Admission`, `AdmissionReason`), which
-  `HorizontalExpansion` partitions on and `amass lens related-domains`
+  `HorizontalExpansion` partitions on and `amass lens related`
   prints under each domain: `enough alone`, `enough together` or
   `waits for review`, with the reason.
 - The scope's evidence rule (`Scope.evidenceVerdict`) weighs the strong
@@ -361,7 +361,7 @@ says so (`FindRelatedDomainsAnchored`, `namedAnchors`,
   (`sess.Scope().Domains()`), which grow as domains are admitted. A domain
   whose registration names the organization and that is not in scope is
   a candidate, with `shared-registrant-org` as its own word.
-- `amass lens related-domains -d` takes the named domains as the
+- `amass lens related -d` takes the named domains as the
   organization's own and leaves them out of the list. Without `-d` the
   lens falls back to the registrations that name the organization
   (`registrantAnchors`), and the report says which domains it took
@@ -800,7 +800,7 @@ for each 1,000 or so.
 
 ## Reading the candidates
 
-`amass lens related-domains -org <name>` prints what the expansion scores:
+`amass lens related -org <name>` prints what the expansion scores:
 every domain the stored evidence ties to the organization. That includes
 the domains a run was given, since the same evidence ties them to it, and
 the database does not record what a run had in scope. `-d` names the

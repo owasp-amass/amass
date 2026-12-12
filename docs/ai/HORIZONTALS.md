@@ -6,7 +6,7 @@ Horizontal correlation associates more registered (apex) domains with a target o
 
 ## How signals decide
 
-- The `related-domains` lens surfaces a candidate apex domain for every signal that supports it, recording the strongest signal's confidence (its weight times 100) and the evidence; it never changes scope itself.
+- The `related` lens surfaces a candidate apex domain for every signal that supports it, recording the strongest signal's confidence (its weight times 100) and the evidence; it never changes scope itself.
 - During enumeration the scope-expansion decision scores a candidate over its signals, with provider- and proxy-owned shared values excluded and a name match never sufficient on its own, and is reevaluated as new evidence arrives. The classifier reads the same catalog.
 - A **strong** signal is direct ownership evidence (a shared registrant or certificate-subject organization, an official website); a **supporting** signal (a shared name server) corroborates but can be shared infrastructure.
 - A candidate is added without a person only when who is speaking allows it ([Who asserts the evidence](#who-asserts-the-evidence)). A strong signal asserted by an `authority`, or `mutual`, is enough alone. Any other strong signal needs a second party: one more signal, strong or supporting, asserted by someone else. One party's word, however many signals carry it, waits for review, and a model's opinion of it is kept as advice. A strong signal that rests on what an assistant contributed counts as supporting. When a model decides admissions, it is asked about a candidate the rule would add, too: its admission adds the candidate, and any other answer leaves it for a person, with the answer as advice.

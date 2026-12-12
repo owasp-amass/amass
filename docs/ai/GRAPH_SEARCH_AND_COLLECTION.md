@@ -11,7 +11,7 @@ but does NOT yet replace, the existing fixed-hop `amass ai ask` planner.
   OAM directions are preserved in text and Mermaid. `exhausted` only applies
   to the explored bounded neighborhood; it is not a claim about the complete
   database. All edges must be present in the OAM schema catalog.
-- `amass ai ... collect-plan`: **read-only**, proposes an explicit collection
+- `amass ai ... enum-plan`: **read-only**, proposes an explicit collection
   scope and a deterministic approval identifier; does not contact the Internet.
 - `amass ai ... collect`: starts a **single passive** session through the
   configured Amass engine, only after the matching plan identifier is supplied.
@@ -19,7 +19,7 @@ but does NOT yet replace, the existing fixed-hop `amass ai ask` planner.
   forcing, alterations, recursion, and scope expansion. The resulting session
   token is returned. It does NOT automatically resume an AI investigation.
 
-All commands use the configured Asset Database, except that `collect-plan`
+All commands use the configured Asset Database, except that `enum-plan`
 does not inspect it. The CLI still initializes the configured database before
 dispatching these operations. None of these commands requires an LLM model.
 
@@ -110,7 +110,7 @@ Preview a plan, without network enumeration:
 
 ```bash
 "$AMASS" ai -config "$CFG" \
-  -subject-type FQDN -subject-field name -subject-value owasp.org collect-plan |
+  -subject-type FQDN -subject-field name -subject-value owasp.org enum-plan |
   jq .
 ```
 
@@ -119,7 +119,7 @@ Attempt an unapproved launch. It **must fail**:
 ```bash
 "$AMASS" ai -config "$CFG" \
   -subject-type FQDN -subject-field name -subject-value owasp.org \
-  -approve-collection incorrect-token collect
+  -approve-enum incorrect-token collect
 ```
 
 To test a **real authorized collection**, ensure the engine is running, use a
@@ -128,7 +128,7 @@ Then capture the precise plan identifier:
 
 ```bash
 PLAN_ID=$("$AMASS" ai -config "$CFG" \
-  -subject-type FQDN -subject-field name -subject-value owasp.org collect-plan |
+  -subject-type FQDN -subject-field name -subject-value owasp.org enum-plan |
   jq -r '.plan.id')
 printf 'Exact passive collection approval: %s\n' "$PLAN_ID"
 
@@ -136,7 +136,7 @@ printf 'Exact passive collection approval: %s\n' "$PLAN_ID"
 # authorized target when you intend to initiate real enumeration:
 "$AMASS" ai -config "$CFG" \
   -subject-type FQDN -subject-field name -subject-value owasp.org \
-  -approve-collection "$PLAN_ID" collect
+  -approve-enum "$PLAN_ID" collect
 ```
 
 Expected success: JSON with `status: "started"` and `session_token`.
@@ -144,11 +144,11 @@ Expected success: JSON with `status: "started"` and `session_token`.
 The plan ID is a deterministic confirmation ID: a SHA-256 digest of the scope
 type, scope value and method. It proves the caller passed the scope they
 reviewed, not that they are authorized; anyone who knows the scope can compute
-it. Control who may run `amass ai collect` (and reach the engine API) to
+it. Control who may run `amass ai enum-run` (and reach the engine API) to
 control who may start collection. The read-only MCP tools and the model's
 own tools cannot start collection; the MCP operator tools can, behind the
 operator token and the user's approval (see `MCP_INVESTIGATE.md`), and they
-supervise each run until it finishes. `amass ai collect` starts a session
+supervise each run until it finishes. `amass ai enum-run` starts a session
 and returns its token without supervising it; automatic investigation
 resumption and full provenance reports are **not implemented yet**.
 

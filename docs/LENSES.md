@@ -18,12 +18,12 @@ evidence does and nothing is left behind to clean up.
 | `amass lens subdomains -d <domain>` or `-org <name>` | The names it controls, each with its stored IP addresses, and how many names fall into each autonomous system and netblock |
 | `amass lens family -d <domain>` | The organizations behind an enumerated domain, the networks and other registered domains that serve it |
 | `amass lens vendors -d <domain>` | The outside parties the domain and its organization's assets depend on |
-| `amass lens org-group -org <name>` or `-d <domain>` | An organization's corporate group: its ultimate parent and every subsidiary and unit |
+| `amass lens group -org <name>` or `-d <domain>` | An organization's corporate group: its ultimate parent and every subsidiary and unit |
 | `amass lens services -d <domain>` or `-org <name>` | The services stored for what the domain or organization controls: ports, software, certificates, products, and what stands out |
 | `amass lens network -d <domain>` or `-org <name>` | The netblocks and autonomous systems registered to it, where its names are hosted, address space none of its names use, and other domains in its space |
 | `amass lens cloud -d <domain>` or `-org <name>` | The public cloud and CDN providers hosting its names, by provider, region and service, from the providers' own published IP ranges |
 | `amass lens web -d <domain>` or `-org <name>` | Its web presence: the URLs it controls, the host and address each reaches, off-domain URLs (social profiles, third-party pages), and the web applications recognized on its sites |
-| `amass lens identifiers -d <domain>` or `-org <name>` | The registered identifiers attached to what it controls — LEI, tax, company and registry numbers and handles — grouped by type |
+| `amass lens ids -d <domain>` or `-org <name>` | The registered identifiers attached to what it controls — LEI, tax, company and registry numbers and handles — grouped by type |
 | `amass lens accounts -d <domain>` or `-org <name>` | The platform accounts (code hosts, social media) it has, computed from its stored profile URLs, with the handle on each |
 | `amass lens funding -d <domain>` or `-org <name>` | The funding rounds its company has received — amount, date and stage — and the investors behind them |
 | `amass lens group-funding -org <name>` or `-d <domain>` | Funding across a whole corporate group — each parent, subsidiary and unit — merged, with which one received each round |
@@ -31,7 +31,7 @@ evidence does and nothing is left behind to clean up.
 | `amass lens affiliation -d <domain>` or `-org <name>` | Other organizations tied to it by a shared phone, person, funder or address, scored by confidence |
 | `amass lens dangling -d <domain>` or `-org <name>` | DNS records that may point at something it no longer holds: confirmed and possible subdomain takeovers, lapsed domains, stale addresses |
 | `amass lens changes -d <domain>` or `-org <name>` `[-since 2026-11-01\|7d]` | What appeared since a time, and what later enumerations stopped seeing |
-| `amass lens certificates -d <domain>` or `-org <name>` | Its certificates: expired, expiring, mismatched, weak, self-issued or overlong ones, wildcards, and the authorities it relies on |
+| `amass lens certs -d <domain>` or `-org <name>` | Its certificates: expired, expiring, mismatched, weak, self-issued or overlong ones, wildcards, and the authorities it relies on |
 | `amass lens domains -d <domain>` or `-org <name>` | Its registered domains: registrar, expiry, transfer lock, DNSSEC and DNS providers |
 | `amass lens email -d <domain>` or `-org <name>` | Its mail providers and SPF, DMARC and DKIM records, and which domains can be spoofed |
 | `amass lens disclosure -d <domain>` or `-org <name>` | How it invites vulnerability reports: security.txt contacts, policy and encryption links, and which files have expired |
@@ -42,10 +42,10 @@ evidence does and nothing is left behind to clean up.
 | `amass lens geography -d <domain>` or `-org <name>` | The countries of its stored addresses and of the parties hosting its names |
 | `amass lens compare -d <domain>` or `-org <name>`, `-with <domain>` or `-with-org <name>` | What two domains or organizations share: assets and outside parties |
 | `amass lens group-vendors -org <name>` or `-d <domain>` | The outside parties a whole corporate group depends on, and which of its organizations use each |
-| `amass db duplicates` | Organizations stored more than once, recorded as merge proposals |
+| `amass db dup-orgs` | Organizations stored more than once, recorded as merge proposals |
 | `amass db identity` | Organizations whose legal identity contradicts their own evidence, recorded as correction proposals |
-| `amass db person-named` | Organizations recorded under a person's name, recorded as removal proposals |
-| `amass db org-named` | People recorded under an organization's name, recorded as conversion proposals |
+| `amass db orgs-as-people` | Organizations recorded under a person's name, recorded as removal proposals |
+| `amass db people-as-orgs` | People recorded under an organization's name, recorded as conversion proposals |
 | `amass review proposals` | Every proposal in the journal and its status |
 | `amass review approve -proposal <id> -reviewer <name>` | Apply a proposal |
 | `amass review approve -proposal nk-<id> -as person\|organization -reviewer <name>` | Decide what a kept name names |
@@ -182,8 +182,8 @@ in `internal/semantics/address_terms.json`.
 ## Corporate group
 
 ```bash
-amass lens org-group -org "Utica Products USA Inc."
-amass lens org-group -d uticaproducts.com
+amass lens group -org "Utica Products USA Inc."
+amass lens group -d uticaproducts.com
 ```
 
 Climbs from an organization to the organizations with no stored parent above
@@ -337,8 +337,8 @@ HTTP or without an integrity hash (Subresource Integrity).
 ## Identifiers
 
 ```bash
-amass lens identifiers -d owasp.org
-amass lens identifiers -org "OWASP Foundation"
+amass lens ids -d owasp.org
+amass lens ids -org "OWASP Foundation"
 ```
 
 Lists the registered identifiers attached to what the domain or organization
@@ -543,7 +543,7 @@ too). A page that lost hardening is a fact (`answer_lost_hardening`).
 ## Certificates
 
 ```bash
-amass lens certificates -d owasp.org
+amass lens certs -d owasp.org
 ```
 
 Lists the certificates presented by the services, or covering the names,
@@ -579,7 +579,7 @@ DNSSEC; a record that does not say shows DNSSEC as not stated
 
 ```bash
 amass vuln-update                 # fetch or refresh the vulnerability data
-amass lens vulnerable -d example.com
+amass lens vulns -d example.com
 ```
 
 Checks the software versions the services lens identifies against NVD's CVE
@@ -913,7 +913,7 @@ lens's own reads, and reports the result as partial ("time limit").
 Automatic attribution (`review.AttributeOwnership`) treats a partial
 ownership-gap search as incomplete: it records its proposals for review and
 applies none (`AttributionResult.Partial`).
-`-investigation-timeout` is 8 minutes by default, up to 30. `-max-assets`
+`-timeout` is 8 minutes by default, up to 30. `-max-assets`
 and `-max-reads` (MCP `investigate`'s `max_assets`) are optional limits for
 a quick, partial answer; a run they stop says so. `-owner-steps` (default
 100) bounds the best-first search for an asset's controller, which stops
@@ -928,7 +928,7 @@ autonomous systems, so it reads less; the domains and certificates lenses
 are focused the same way. Focusing does not change what a lens reports.
 
 ```bash
-amass lens vendors -d utica.edu -investigation-timeout 20m
+amass lens vendors -d utica.edu -timeout 20m
 ```
 
 `-read-stats` prints, after the result, how many database reads of each kind
@@ -952,7 +952,7 @@ outlive the service.
 ## Duplicates and merges
 
 ```bash
-amass db duplicates
+amass db dup-orgs
 amass review proposals
 amass review approve -proposal dup-<id> -reviewer jeff
 amass review retract -proposal dup-<id> -reviewer jeff
@@ -998,7 +998,7 @@ they record are in `internal/semantics/identity_checks.json`.
 ## Organizations recorded under a person's name
 
 ```bash
-amass db person-named
+amass db orgs-as-people
 amass review approve -proposal pno-<id> -reviewer jeff
 amass review retract -proposal pno-<id> -reviewer jeff
 ```
@@ -1016,7 +1016,7 @@ relationships and their sources. Removals are never applied automatically.
 ## People recorded under an organization's name
 
 ```bash
-amass db org-named
+amass db people-as-orgs
 amass review approve -proposal onp-<id> -reviewer jeff
 amass review reject -proposal onp-<id> -reviewer jeff
 amass review retract -proposal onp-<id> -reviewer jeff

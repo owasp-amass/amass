@@ -77,7 +77,7 @@ type Document struct {
 	Photographers []string `json:"photographers,omitempty"`
 	Cameras       []string `json:"cameras,omitempty"`
 	// Statements counts the findings the document model read from it
-	// (amass ai read-documents, or during an enumeration).
+	// (amass ai read-docs, or during an enumeration).
 	Statements int `json:"statements,omitempty"`
 	// Copies are the other URLs serving the same bytes (the same content
 	// hash).

@@ -40,13 +40,13 @@ const (
 // each. Lenses read the Asset Database; family also records its findings in
 // the review journal.
 var lensOps = map[string]string{
-	"family":                 "family",
-	"org-group":              "org-group",
-	"group-vendors":          "group-vendors",
-	"vendors":                "vendors",
-	"related-domains":        "related-domains",
-	"related-infrastructure": "related-infrastructure",
-	"attack-paths":           "attack-paths",
+	"family":        "family",
+	"group":         "org-group",
+	"group-vendors": "group-vendors",
+	"vendors":       "vendors",
+	"related":       "related-domains",
+	"related-nets":  "related-infrastructure",
+	"attack":        "attack-paths",
 }
 
 // dbOps are the amass db commands, by name, and the operation that runs each.
@@ -54,13 +54,13 @@ var lensOps = map[string]string{
 // and record their findings in the review journal, so they are not read-only
 // views and are not lenses.
 var dbOps = map[string]string{
-	"duplicates":        "duplicates",
-	"person-duplicates": "person-duplicates",
-	"identity":          "identity-conflicts",
-	"person-named":      "person-named",
-	"org-named":         "org-named",
-	"org-units":         "org-units",
-	"doc-relations":     "doc-relations",
+	"dup-orgs":       "duplicates",
+	"dup-people":     "person-duplicates",
+	"identity":       "identity-conflicts",
+	"orgs-as-people": "person-named",
+	"people-as-orgs": "org-named",
+	"org-units":      "org-units",
+	"doc-relations":  "doc-relations",
 }
 
 // The registered subject lenses are amass lens commands too.
@@ -247,7 +247,7 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string) error 
 		"of the same name in the same field; or approve just this merge (dup-...), not the institution's other "+
 		"pending merges")
 	fs.IntVar(&lensAssets, "max-assets", 0, "Optional limit on the controlled assets a lens follows "+
-		"(default: none; a lens reads the whole footprint, bounded by -investigation-timeout)")
+		"(default: none; a lens reads the whole footprint, bounded by -timeout)")
 	fs.IntVar(&lensReads, "max-reads", 0, "Optional limit on the database reads of one lens run (default: none)")
 	fs.IntVar(&ownerSteps, "owner-steps", 0, fmt.Sprintf("Assets the search for an asset's owner visits before "+
 		"giving up (default: %d)", lens.DefaultOwnerSteps))
@@ -256,12 +256,12 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string) error 
 	fs.StringVar(&vulnData, "vuln-data", "", "Vulnerability data file the vulnerable lens reads "+
 		"(default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)")
 	fs.StringVar(&output, "output", "", "File export-journal writes the review journal to")
-	fs.IntVar(&pathNumber, "path", 0, "attack-paths: show this path (its number in the listing) in full")
+	fs.IntVar(&pathNumber, "path", 0, "attack: show this path (its number in the listing) in full")
 	fs.BoolVar(&readStats, "read-stats", false,
 		"Print the database reads the run made and their time to standard error")
 	fs.BoolVar(&fixedHubs, "fixed-hubs", false, "Use the fixed hub limits in signals.json, not the limits the "+
 		"database's data derives (as options.hubs.derive false does)")
-	fs.DurationVar(&timeout, "investigation-timeout", 8*time.Minute,
+	fs.DurationVar(&timeout, "timeout", 8*time.Minute,
 		"Maximum time for one lens or review run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -277,7 +277,7 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string) error 
 	}
 
 	explicit := false
-	fs.Visit(func(f *flag.Flag) { explicit = explicit || f.Name == "investigation-timeout" })
+	fs.Visit(func(f *flag.Flag) { explicit = explicit || f.Name == "timeout" })
 	if v, ok := os.LookupEnv("AMASS_LLM_INVESTIGATION_TIMEOUT"); ok && !explicit {
 		d, err := time.ParseDuration(v)
 		if err != nil {

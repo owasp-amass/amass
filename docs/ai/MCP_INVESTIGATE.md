@@ -324,9 +324,9 @@ detail, and people are counted, never named.
 The same plan is on the command line:
 
 ```
-amass lens attack-paths -d example.com
-amass lens attack-paths -org "Example Inc" -path 2
-amass lens attack-paths -d example.com -format json
+amass lens attack -d example.com
+amass lens attack -org "Example Inc" -path 2
+amass lens attack -d example.com -format json
 ```
 
 ## Configuration

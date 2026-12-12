@@ -116,8 +116,8 @@ func newRunFlags(group string, errout io.Writer) (*flag.FlagSet, *runOptions) {
 	fs.StringVar(&o.graphSince, "since", "", "Only graph edges last seen since this RFC3339 timestamp")
 	fs.StringVar(&o.outputFormat, "format", "json",
 		"Output format: json, text or mermaid (search); text, json or markdown (signals)")
-	fs.StringVar(&o.collectionApproval, "approve-collection", "",
-		"Confirmation: the exact plan ID returned by collect-plan for the reviewed scope (not a secret)")
+	fs.StringVar(&o.collectionApproval, "approve-enum", "",
+		"Confirmation: the exact plan ID returned by enum-plan for the reviewed scope (not a secret)")
 	fs.StringVar(&o.journalPath, "journal", "",
 		"Review journal path (default: the attribution journal, review.jsonl in the output directory)")
 	fs.StringVar(&o.proposalID, "proposal", "", "Ownership proposal ID to ask model advice on (review)")
@@ -151,18 +151,18 @@ func newRunFlags(group string, errout io.Writer) (*flag.FlagSet, *runOptions) {
 			"you are asked at an interactive terminal)")
 	fs.BoolVar(&o.narrate, "narrate", false,
 		"After ask, have the model write a short cited summary, verified against the answer's evidence")
-	fs.StringVar(&o.docDomain, "domain", "", "read-documents: the domain whose stored documents are read")
-	fs.StringVar(&o.docDomain, "d", "", "read-documents: the domain whose stored documents are read (same as -domain)")
-	fs.StringVar(&o.docOrg, "org", "", "read-documents: the organization whose stored documents are read")
-	fs.IntVar(&o.docMax, "max-documents", 25, "read-documents: most documents the document model reads in one run")
+	fs.StringVar(&o.docDomain, "domain", "", "read-docs: the domain whose stored documents are read")
+	fs.StringVar(&o.docDomain, "d", "", "read-docs: the domain whose stored documents are read (same as -domain)")
+	fs.StringVar(&o.docOrg, "org", "", "read-docs: the organization whose stored documents are read")
+	fs.IntVar(&o.docMax, "max-documents", 25, "read-docs: most documents the document model reads in one run")
 	fs.BoolVar(&o.docReread, "reread", false,
-		"read-documents: read documents again even when their version was read, undoing the earlier readings")
-	fs.BoolVar(&o.docDryRun, "dry-run", false, "read-documents: read and validate, but store nothing")
+		"read-docs: read documents again even when their version was read, undoing the earlier readings")
+	fs.BoolVar(&o.docDryRun, "dry-run", false, "read-docs: read and validate, but store nothing")
 	fs.StringVar(&o.docUndo, "undo", "",
-		"read-documents: undo a stored reading by its journal ID (doc:...), removing its statements")
+		"read-docs: undo a stored reading by its journal ID (doc:...), removing its statements")
 	fs.DurationVar(&o.modelTimeout, "model-timeout", 3*time.Minute,
 		"Maximum time per model request (e.g., 4m for local Ollama)")
-	fs.DurationVar(&o.investigationTimeout, "investigation-timeout", 8*time.Minute,
+	fs.DurationVar(&o.investigationTimeout, "timeout", 8*time.Minute,
 		"Maximum total time for a single investigation")
 	return fs, o
 }
@@ -266,7 +266,7 @@ func (o *runOptions) resolve(fs *flag.FlagSet, cfg *config.Config) error {
 
 		o.modelTimeout = value
 	}
-	if !explicitFlags["investigation-timeout"] && effective.InvestigationTimeout != "" {
+	if !explicitFlags["timeout"] && effective.InvestigationTimeout != "" {
 		value, err := time.ParseDuration(effective.InvestigationTimeout)
 		if err != nil {
 			return err

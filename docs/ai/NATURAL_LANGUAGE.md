@@ -136,7 +136,7 @@ authoritative validator's exact OAM checks.
 You can increase both bounded durations for slower local inference:
 
 ```sh
-amass ai -model qwen3:8b -model-timeout 4m -investigation-timeout 12m \
+amass ai -model qwen3:8b -model-timeout 4m -timeout 12m \
   -question "Which URL assets are related to tech.acme.example?" ask
 ```
 

@@ -6,14 +6,14 @@ amass ai
   commands:
     ask
         Answer a question over the Asset Database, with the evidence behind the answer
-    collect
-        Run a reviewed collection plan (needs its confirmation ID)
-    collect-plan
-        Plan a collection for an exact subject, for review
     config
         Have the model suggest a configuration, shown as a diff before it is written
     decide-names
         Have the trained name classifier decide the pending person-or-organization name proposals
+    enum-plan
+        Plan an enumeration of an exact subject, for review
+    enum-run
+        Run a reviewed enumeration plan (needs its confirmation ID)
     eval
         Measure the configured model against the Asset Database
     infer
@@ -22,7 +22,7 @@ amass ai
         Serve the read-only MCP tools on standard input and output
     plan
         Compile a question into a query, without running it
-    read-documents
+    read-docs
         Have the document model read a domain's or organization's documents
     review
         Ask the model for advice on the pending proposals
@@ -39,10 +39,10 @@ amass ai
         Explicitly allow plaintext HTTP inference for a trusted internal endpoint
     -api-key-env
         <string> Name of environment variable containing provider key
-    -approve-collection
-        <string> Confirmation: the exact plan ID returned by collect-plan for the reviewed scope (not a secret)
     -approve-config
         config: write the suggested configuration to -config without prompting (otherwise it is only shown, or you are asked at an interactive terminal)
+    -approve-enum
+        <string> Confirmation: the exact plan ID returned by enum-plan for the reviewed scope (not a secret)
     -candidate
         <string> JSON file with Candidate input for inference
     -classifier-endpoint
@@ -56,7 +56,7 @@ amass ai
     -context-tokens
         <int> Ollama context window in tokens (0 = 16384)
     -d
-        <string> read-documents: the domain whose stored documents are read (same as -domain)
+        <string> read-docs: the domain whose stored documents are read (same as -domain)
     -depth
         <int> Maximum path length for graph search (default 16 with target types, otherwise 1)
     -dir
@@ -64,9 +64,9 @@ amass ai
     -direction
         <string> Stored graph edge direction: in, out, or both
     -domain
-        <string> read-documents: the domain whose stored documents are read
+        <string> read-docs: the domain whose stored documents are read
     -dry-run
-        read-documents: read and validate, but store nothing
+        read-docs: read and validate, but store nothing
     -endpoint
         <string> Provider endpoint (defaults depend on provider)
     -eval-cases
@@ -75,14 +75,12 @@ amass ai
         <string> Output format: json, text or mermaid (search); text, json or markdown (signals)
     -guidance-rounds
         <int> Maximum intermediate model navigation rounds (0 disables; default 2; max 3)
-    -investigation-timeout
-        <duration> Maximum total time for a single investigation
     -journal
         <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
     -kind
         <string> Adjudicator kind for train and status: ownership, horizontal, name_kind or account_relevance (default: every kind)
     -max-documents
-        <int> read-documents: most documents the document model reads in one run
+        <int> read-docs: most documents the document model reads in one run
     -max-expansions
         <int> Maximum guided path expansions (bounded by global policy)
     -max-matches
@@ -104,7 +102,7 @@ amass ai
     -operator
         mcp: also offer the operator tools (start enumerations, review proposals, manage data sources)
     -org
-        <string> read-documents: the organization whose stored documents are read
+        <string> read-docs: the organization whose stored documents are read
     -organization-aliases
         <string> Optional JSON file with explicitly sourced organization alias mappings (read-only); in place of options.organization_aliases for this command
     -proposal
@@ -116,7 +114,7 @@ amass ai
     -question
         <string> Natural-language question
     -reread
-        read-documents: read documents again even when their version was read, undoing the earlier readings
+        read-docs: read documents again even when their version was read, undoing the earlier readings
     -scan-limit
         <int> Maximum candidate pairs to infer, or proposals to review
     -since
@@ -135,10 +133,12 @@ amass ai
         <string> Model temperature 0..2 (empty = provider default; 0 is most reproducible)
     -think
         Let an Ollama reasoning model think before answering (slower; off by default)
+    -timeout
+        <duration> Maximum total time for a single investigation
     -trace
         Print stage timings and model usage to stderr after ask
     -undo
-        <string> read-documents: undo a stored reading by its journal ID (doc:...), removing its statements
+        <string> read-docs: undo a stored reading by its journal ID (doc:...), removing its statements
 
 amass assoc
     Query the OAM along the walk defined by the triples
@@ -197,18 +197,18 @@ amass db
   commands:
     doc-relations
         Find the relationships documents state
-    duplicates
+    dup-orgs
         Find organizations stored more than once, and propose merges
+    dup-people
+        Find people stored more than once, and propose merges
     identity
         Find contradicted legal identities, and propose corrections
-    org-named
-        Find organizations that are really people
     org-units
         Find organizations that are units of a parent
-    person-duplicates
-        Find people stored more than once, and propose merges
-    person-named
-        Find people recorded under an organization's name
+    orgs-as-people
+        Find organizations stored as people: a person record under an organization's name
+    people-as-orgs
+        Find people stored as organizations
   flags:
     -as
         <string> What an approved name proposal (nk-...) names: person or organization
@@ -224,12 +224,10 @@ amass db
         Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
     -format
         <string> Output format: text or json (signals: text, json or markdown)
-    -investigation-timeout
-        <duration> Maximum time for one lens or review run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)
     -journal
         <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
     -max-assets
-        <int> Optional limit on the controlled assets a lens follows (default: none; a lens reads the whole footprint, bounded by -investigation-timeout)
+        <int> Optional limit on the controlled assets a lens follows (default: none; a lens reads the whole footprint, bounded by -timeout)
     -max-reads
         <int> Optional limit on the database reads of one lens run (default: none)
     -name
@@ -245,7 +243,7 @@ amass db
     -owner-steps
         <int> Assets the search for an asset's owner visits before giving up (default: 100)
     -path
-        <int> attack-paths: show this path (its number in the listing) in full
+        <int> attack: show this path (its number in the listing) in full
     -proposal
         <string> Proposal ID for approve, reject, retract or lead
     -read-stats
@@ -254,6 +252,8 @@ amass db
         <string> Name recorded with an approve, reject or retract decision
     -since
         <string> Start of the changes lens window: a date (2026-11-01), an RFC 3339 time, or an age such as 7d or 72h
+    -timeout
+        <duration> Maximum time for one lens or review run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)
     -vuln-data
         <string> Vulnerability data file the vulnerable lens reads (default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)
     -with
@@ -398,9 +398,9 @@ amass lens
         List the platform accounts (code hosts, social media and the like) a domain or organization has: those computed from the profile URLs stored for it, and the profiles the collectors stored, verified or leads. Read-only
     affiliation
         Show the organizations a domain or organization is affiliated with — tied by a shared phone, person, funder or address — with the signals and a confidence. Read-only
-    attack-paths
+    attack
         What an attacker could do with what was found, step by step (a plan only)
-    certificates
+    certs
         Show the certificates of what a domain or organization controls: which expire soon or have expired, weak or overlong ones, wildcards and the hosts they cover, and the authorities relied on. Read-only
     changes
         Show what changed recently in what a domain or organization controls: records first stored in the last 30 days, and records later enumerations stopped seeing. Read-only
@@ -432,23 +432,23 @@ amass lens
         Show the funding a domain or organization has received: the rounds, their amounts and dates, and the investors behind them. Read-only
     geography
         Show where a domain or organization is: the countries of its stored addresses and registrations, and the countries its hosting providers are registered in, by names hosted. Read-only
+    group
+        The corporate group of an organization
     group-funding
         Show funding across an organization's corporate group: rounds, amounts, dates and investors for it and each parent, subsidiary and unit, merged, noting which one received each. From a domain, its main organization's group. Read-only.
     group-vendors
         The vendors across an organization's corporate group
     headers
         Show the HTTP security headers of a domain or organization's sites and crawled pages: HSTS, CSP, clickjacking and sniffing protection, cookie flags, redirects, unhardened sign-in pages and the software named. Read-only
-    identifiers
+    ids
         List the registered identifiers of a domain or organization — LEI, tax, company and registry numbers and handles — attached to what it controls, grouped by type. Read-only
     lookalikes
         List stored domains one typo from a domain's or organization's, or under another suffix, whether each looks like its own or another party's, and profiles under its handles that others hold. Read-only
     network
         Show the network infrastructure of what a domain or organization controls: its netblocks and autonomous systems, where its names are hosted, unused space, other domains in its space. Read-only
-    org-group
-        The corporate group of an organization
-    related-domains
+    related
         Domains signals tie to an organization (horizontal correlation)
-    related-infrastructure
+    related-nets
         Netblocks and autonomous systems signals tie to an organization
     report
         Write an attack surface report for a domain or organization: key findings first (takeovers, exposed services, unsupported software, expired domains and certificates, email spoofing), then each lens's results. Read-only
@@ -458,7 +458,7 @@ amass lens
         List the subdomains (FQDNs) a domain or organization controls, each with its stored IP addresses, and a summary of how many names fall into each autonomous system and netblock. Read-only
     vendors
         The vendors a domain's records reveal
-    vulnerable
+    vulns
         List the software versions identified on what a domain or organization controls that NVD says have vulnerabilities, known exploited ones (CISA KEV) first. Matched by version; read-only
     web
         List the web presence of a domain or organization: its website URLs and endpoints, the host and address each reaches, the web applications recognized on them, and the outside domains its crawled pages load scripts from. Read-only
@@ -477,12 +477,10 @@ amass lens
         Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
     -format
         <string> Output format: text or json (signals: text, json or markdown)
-    -investigation-timeout
-        <duration> Maximum time for one lens or review run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)
     -journal
         <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
     -max-assets
-        <int> Optional limit on the controlled assets a lens follows (default: none; a lens reads the whole footprint, bounded by -investigation-timeout)
+        <int> Optional limit on the controlled assets a lens follows (default: none; a lens reads the whole footprint, bounded by -timeout)
     -max-reads
         <int> Optional limit on the database reads of one lens run (default: none)
     -name
@@ -498,7 +496,7 @@ amass lens
     -owner-steps
         <int> Assets the search for an asset's owner visits before giving up (default: 100)
     -path
-        <int> attack-paths: show this path (its number in the listing) in full
+        <int> attack: show this path (its number in the listing) in full
     -proposal
         <string> Proposal ID for approve, reject, retract or lead
     -read-stats
@@ -507,6 +505,8 @@ amass lens
         <string> Name recorded with an approve, reject or retract decision
     -since
         <string> Start of the changes lens window: a date (2026-11-01), an RFC 3339 time, or an age such as 7d or 72h
+    -timeout
+        <duration> Maximum time for one lens or review run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)
     -vuln-data
         <string> Vulnerability data file the vulnerable lens reads (default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)
     -with
@@ -562,12 +562,10 @@ amass review
         Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
     -format
         <string> Output format: text or json (signals: text, json or markdown)
-    -investigation-timeout
-        <duration> Maximum time for one lens or review run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)
     -journal
         <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
     -max-assets
-        <int> Optional limit on the controlled assets a lens follows (default: none; a lens reads the whole footprint, bounded by -investigation-timeout)
+        <int> Optional limit on the controlled assets a lens follows (default: none; a lens reads the whole footprint, bounded by -timeout)
     -max-reads
         <int> Optional limit on the database reads of one lens run (default: none)
     -name
@@ -583,7 +581,7 @@ amass review
     -owner-steps
         <int> Assets the search for an asset's owner visits before giving up (default: 100)
     -path
-        <int> attack-paths: show this path (its number in the listing) in full
+        <int> attack: show this path (its number in the listing) in full
     -proposal
         <string> Proposal ID for approve, reject, retract or lead
     -read-stats
@@ -592,6 +590,8 @@ amass review
         <string> Name recorded with an approve, reject or retract decision
     -since
         <string> Start of the changes lens window: a date (2026-11-01), an RFC 3339 time, or an age such as 7d or 72h
+    -timeout
+        <duration> Maximum time for one lens or review run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)
     -vuln-data
         <string> Vulnerability data file the vulnerable lens reads (default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)
     -with
@@ -641,8 +641,8 @@ amass ai, earlier names still run
     amass ai affiliation -> amass lens affiliation
     amass ai applied -> amass review applied
     amass ai approve -> amass review approve
-    amass ai attack-paths -> amass lens attack-paths
-    amass ai certificates -> amass lens certificates
+    amass ai attack-paths -> amass lens attack
+    amass ai certs -> amass lens certs
     amass ai changes -> amass lens changes
     amass ai cloud -> amass lens cloud
     amass ai compare -> amass lens compare
@@ -655,7 +655,7 @@ amass ai, earlier names still run
     amass ai documents -> amass lens documents
     amass ai domains -> amass lens domains
     amass ai duplicate-signals -> amass review duplicate-signals
-    amass ai duplicates -> amass db duplicates
+    amass ai duplicates -> amass db dup-orgs
     amass ai email -> amass lens email
     amass ai export-journal -> amass review export-journal
     amass ai exposure -> amass lens exposure
@@ -666,8 +666,8 @@ amass ai, earlier names still run
     amass ai group-vendors -> amass lens group-vendors
     amass ai headers -> amass lens headers
     amass ai horizontal-signals -> amass review horizontal-signals
-    amass ai identifiers -> amass lens identifiers
     amass ai identity-conflicts -> amass db identity
+    amass ai ids -> amass lens ids
     amass ai import-journal -> amass review import-journal
     amass ai infrastructure-signals -> amass review infrastructure-signals
     amass ai keep-merged-names -> amass review keep-merged-names
@@ -675,15 +675,15 @@ amass ai, earlier names still run
     amass ai lookalikes -> amass lens lookalikes
     amass ai migrate-signals -> amass review migrate-signals
     amass ai network -> amass lens network
-    amass ai org-group -> amass lens org-group
-    amass ai org-named -> amass db org-named
+    amass ai org-group -> amass lens group
+    amass ai org-named -> amass db people-as-orgs
     amass ai org-units -> amass db org-units
-    amass ai person-duplicates -> amass db person-duplicates
-    amass ai person-named -> amass db person-named
+    amass ai person-duplicates -> amass db dup-people
+    amass ai person-named -> amass db orgs-as-people
     amass ai proposals -> amass review proposals
     amass ai reject -> amass review reject
-    amass ai related-domains -> amass lens related-domains
-    amass ai related-infrastructure -> amass lens related-infrastructure
+    amass ai related-domains -> amass lens related
+    amass ai related-infrastructure -> amass lens related-nets
     amass ai report -> amass lens report
     amass ai retract -> amass review retract
     amass ai services -> amass lens services
@@ -691,5 +691,5 @@ amass ai, earlier names still run
     amass ai signals -> amass review signals
     amass ai subdomains -> amass lens subdomains
     amass ai vendors -> amass lens vendors
-    amass ai vulnerable -> amass lens vulnerable
+    amass ai vulns -> amass lens vulns
     amass ai web -> amass lens web

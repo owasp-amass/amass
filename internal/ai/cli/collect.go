@@ -36,7 +36,7 @@ func collectTarget(ctx context.Context, cfg *config.Config, plan ai.CollectionPl
 		return fmt.Errorf("unsupported collection target: %s", plan.Reason)
 	}
 	if approved == "" || approved != plan.ID {
-		return errors.New("collection requires -approve-collection matching the exact plan id")
+		return errors.New("collection requires -approve-enum matching the exact plan id")
 	}
 
 	asset, err := collect.Configure(cfg, plan)

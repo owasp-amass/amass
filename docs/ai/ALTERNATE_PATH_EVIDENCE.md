@@ -97,7 +97,7 @@ set -o pipefail
 "$AI_TEST_ROOT/bin/amass" ai \
   -config "$AI_TEST_ROOT/config.yaml" \
   -model qwen3:8b \
-  -model-timeout 4m -investigation-timeout 12m \
+  -model-timeout 4m -timeout 12m \
   -question "What is the highest parent organization associated with tech.acme.example?" \
   -depth 8 -max-paths-per-asset 3 \
   -format json ask |
@@ -143,7 +143,7 @@ cd ../amass
 "$AI_TEST_ROOT/bin/amass" ai \
   -dir "$AI_SEMANTIC_ROOT" \
   -model qwen3:8b -model-timeout 4m \
-  -investigation-timeout 12m \
+  -timeout 12m \
   -question "Which organization is connected to tech.acme.example through website and domain relationships, and which witnessed route has better named source-tag coverage?" \
   -depth 8 -max-paths-per-asset 3 \
   -format json ask |

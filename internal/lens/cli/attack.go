@@ -50,7 +50,7 @@ func listAttackPaths(ctx context.Context, g groupGraph, domain, org string, limi
 		}
 		return writeJSON(out, r)
 	}
-	return fmt.Errorf("attack-paths format %q: use text or json", format)
+	return fmt.Errorf("attack format %q: use text or json", format)
 }
 
 // pathSteps are the steps of one path, in order.

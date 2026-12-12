@@ -93,7 +93,7 @@ set -o pipefail
 "$AI_TEST_ROOT/bin/amass" ai \
   -config "$AI_TEST_ROOT/config.yaml" \
   -model qwen3:8b \
-  -model-timeout 4m -investigation-timeout 12m \
+  -model-timeout 4m -timeout 12m \
   -question "What is the highest parent organization associated with tech.acme.example?" \
   -depth 8 -format json ask |
   tee "$AI_TEST_ROOT/qa/semantic-parent.json"
@@ -146,7 +146,7 @@ settings override this local-only configuration.
 "$AI_TEST_ROOT/bin/amass" ai \
   -dir "$AI_SEMANTIC_ROOT" \
   -model qwen3:8b \
-  -model-timeout 4m -investigation-timeout 12m \
+  -model-timeout 4m -timeout 12m \
   -question "Which organizations are connected to tech.acme.example by website and domain relationships?" \
   -depth 8 -max-paths-per-asset 3 -guidance-rounds 2 \
   -format json ask |
@@ -179,7 +179,7 @@ in **declared source tags**, not verified independent corroboration.
 "$AI_TEST_ROOT/bin/amass" ai \
   -dir "$AI_SEMANTIC_ROOT" \
   -model qwen3:8b \
-  -model-timeout 4m -investigation-timeout 12m \
+  -model-timeout 4m -timeout 12m \
   -question "Starting from tech.acme.example, which organizations are connected through the stored domain, then website, then subsidiary relationships, in that traversal order?" \
   -depth 8 -max-paths-per-asset 3 -format json ask |
   tee "$AI_SEMANTIC_ROOT/semantic-ordered.json"

@@ -149,7 +149,7 @@ options:
   #   #   claude-haiku-5-5 (hosted) the whole 44-part catalog; the most
   #   #              accurate findings, at a cost per token
   #   # A hosted model takes the work off the machine, at a cost per token,
-  #   # and the documents' text leaves it. "amass ai read-documents -domain
+  #   # and the documents' text leaves it. "amass ai read-docs -domain
   #   # <domain> -max-documents 6 -reread -dry-run" compares models on your
   #   # own documents without storing anything.
   #   documents:

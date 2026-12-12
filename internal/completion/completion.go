@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package completion completes amass command lines in the shell: the
-// subcommands, their commands (amass lens attack-paths) and their flags,
+// subcommands, their commands (amass lens attack) and their flags,
 // each with its help, so pressing Tab shows what can come next and what it
 // does. amass completion <shell> prints the script a shell loads once; the
 // script asks amass __complete for the candidates. The flags are read from

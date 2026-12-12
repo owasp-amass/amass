@@ -24,7 +24,7 @@ const LensVulnerable = "vulnerable_software"
 
 var vulnerableLens = SubjectLens{
 	Name:    LensVulnerable,
-	Command: "vulnerable",
+	Command: "vulns",
 	Description: "List the software versions identified on what a domain or organization controls that NVD " +
 		"says have vulnerabilities, known exploited ones (CISA KEV) first. Matched by version; read-only",
 	Examples: []string{"Does <domain> run software with known vulnerabilities?",

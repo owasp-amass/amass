@@ -282,7 +282,7 @@ func (b lensBase) partialNote() string {
 func partialAdvice(reason string) string {
 	switch reason {
 	case "time limit":
-		return "; give the run a longer -investigation-timeout to cover more."
+		return "; give the run a longer -timeout to cover more."
 	case "controlled asset limit":
 		return "; raise or drop -max-assets to cover more."
 	case "database read limit":

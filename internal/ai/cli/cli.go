@@ -32,27 +32,27 @@ const Description = "Ask questions with a language model, MCP tools, and model-a
 // scans and the review of their proposals are amass lens, amass db and amass
 // review (package internal/lens/cli); amass ai still runs them by their old
 // names, with a note.
-var operations = []string{"ask", "plan", "eval", "mcp", "infer", "scan", "search", "collect-plan", "collect",
-	"train", "status", "review", "decide-names", "config", "read-documents"}
+var operations = []string{"ask", "plan", "eval", "mcp", "infer", "scan", "search", "enum-plan", "enum-run",
+	"train", "status", "review", "decide-names", "config", "read-docs"}
 
 // commandHelp says in a line what each amass ai subcommand does, for the
 // shell's completion.
 var commandHelp = map[string]string{
-	"ask":            "Answer a question over the Asset Database, with the evidence behind the answer",
-	"plan":           "Compile a question into a query, without running it",
-	"eval":           "Measure the configured model against the Asset Database",
-	"mcp":            "Serve the read-only MCP tools on standard input and output",
-	"infer":          "Classify an evidence-backed candidate file with the model",
-	"scan":           "Pick candidates from the database and have the model triage them into proposals",
-	"search":         "Show the stored paths between assets, without a model",
-	"collect-plan":   "Plan a collection for an exact subject, for review",
-	"collect":        "Run a reviewed collection plan (needs its confirmation ID)",
-	"train":          "Train the local classifiers on your review decisions",
-	"status":         "Show which models are trained and how many decisions are on hand",
-	"review":         "Ask the model for advice on the pending proposals",
-	"config":         "Have the model suggest a configuration, shown as a diff before it is written",
-	"read-documents": "Have the document model read a domain's or organization's documents",
-	"decide-names":   "Have the trained name classifier decide the pending person-or-organization name proposals",
+	"ask":          "Answer a question over the Asset Database, with the evidence behind the answer",
+	"plan":         "Compile a question into a query, without running it",
+	"eval":         "Measure the configured model against the Asset Database",
+	"mcp":          "Serve the read-only MCP tools on standard input and output",
+	"infer":        "Classify an evidence-backed candidate file with the model",
+	"scan":         "Pick candidates from the database and have the model triage them into proposals",
+	"search":       "Show the stored paths between assets, without a model",
+	"enum-plan":    "Plan an enumeration of an exact subject, for review",
+	"enum-run":     "Run a reviewed enumeration plan (needs its confirmation ID)",
+	"train":        "Train the local classifiers on your review decisions",
+	"status":       "Show which models are trained and how many decisions are on hand",
+	"review":       "Ask the model for advice on the pending proposals",
+	"config":       "Have the model suggest a configuration, shown as a diff before it is written",
+	"read-docs":    "Have the document model read a domain's or organization's documents",
+	"decide-names": "Have the trained name classifier decide the pending person-or-organization name proposals",
 }
 
 // Commands lists the amass ai subcommands, each with what it does, for
@@ -193,7 +193,7 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string) error
 		// the configuration's file, unless the flag names one for this run
 		aliases = cfg.OrganizationAliases
 	}
-	if operation == "read-documents" {
+	if operation == "read-docs" {
 		return e.readDocuments(repo, aliases)
 	}
 
@@ -224,14 +224,14 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string) error
 			SubjectID: o.subjectID, TargetTypes: o.targetTypes, Direction: o.graphDirection,
 			MaxDepth: o.graphDepth, MaxMatches: o.graphMatches, Since: o.graphSince, Format: o.outputFormat,
 		}, out)
-	case "collect-plan", "collect":
+	case "enum-plan", "enum-run":
 		if o.subjectID != "" || o.subjectType == "" || o.subjectField == "" || o.subjectValue == "" {
 			return errors.New("collection requires exact -subject-type, -subject-field and -subject-value (not -subject-id)")
 		}
 
 		plan := ai.PlanCollection(graph.AssetSelector{Type: o.subjectType, Field: o.subjectField,
 			Value: o.subjectValue})
-		return collectTarget(ctx, cfg, plan, o.collectionApproval, operation == "collect", out)
+		return collectTarget(ctx, cfg, plan, o.collectionApproval, operation == "enum-run", out)
 	}
 
 	localClassifier, err := o.classifier()

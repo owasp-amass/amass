@@ -16,7 +16,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/lens"
 )
 
-// amass lens attack-paths plans the paths of a stored domain, as text or
+// amass lens attack plans the paths of a stored domain, as text or
 // JSON, and refuses a subject it cannot find, a path number below 1 and an
 // unknown format.
 func TestListAttackPaths(t *testing.T) {
