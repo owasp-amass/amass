@@ -62,6 +62,9 @@ var exportHelp = map[string]string{
 		"tool: to a file, or into DefectDojo with -to defectdojo",
 	"stix": "The assets and the findings of a domain or an organization as one STIX 2.1 bundle, for a threat " +
 		"intelligence platform: to a file, or to a TAXII server with -to taxii",
+	"targets": "The names of a domain or an organization, a line each, to aim another tool with; -include lists " +
+		"addresses, networks, urls or services (host:port) instead, and -scope holds the list to an engagement's " +
+		"scope file",
 	"changes": "What appeared and what went quiet in a domain or an organization since a time (-since), one record " +
 		"for each asset, relation and changed page: JSON Lines or CSV, for a SIEM",
 }

@@ -6,6 +6,7 @@ package cli
 
 import (
 	"strings"
+	"time"
 
 	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/internal/export/defectdojo"
@@ -25,6 +26,11 @@ import (
 func connectExport(req *exportRequest, d *delivery, cfg *config.Config, repo repository.Repository,
 	lookup func(string) (string, bool), environ []string) error {
 	target, files := strings.ToLower(d.to), strings.ToLower(d.format)
+	if req.operation == "export-targets" {
+		// a target list is sent nowhere: its scope file is read, and an
+		// engagement outside its dates refused, before the database is
+		return req.readScope(cfg, time.Now())
+	}
 	if req.operation == "export-tickets" {
 		// a ticket system is made for a preview too: a preview asks it
 		// what it holds. Its name may also be a system of record's, which

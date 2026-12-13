@@ -5,6 +5,7 @@
 package config
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -41,5 +42,40 @@ func TestLoadExportSettingsRefusals(t *testing.T) {
 		if err := c.loadExportSettings(c); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%v: %v", bad, err)
 		}
+	}
+}
+
+// options.export.scope names the engagement's scope file: a path beside
+// the configuration file unless it is absolute, and never an object.
+func TestExportScope(t *testing.T) {
+	c := NewConfig()
+	if c.ExportScope() != "" {
+		t.Fatal("a configuration without options.export names a scope file")
+	}
+	c.Filepath = filepath.Join("etc", "amass", "config.yaml")
+	c.Options[ExportOption] = map[string]interface{}{
+		"scope":  " scope.yaml ",
+		"splunk": map[string]interface{}{"url": "https://splunk.example:8088"},
+	}
+	if err := c.loadExportSettings(c); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.ExportScope(); got != filepath.Join("etc", "amass", "scope.yaml") {
+		t.Errorf("a scope file beside the configuration: %q", got)
+	}
+	if c.ExportSettings("scope") != nil || c.ExportSettings("splunk")["url"] == "" {
+		t.Error("the scope file is read as a system, or a system is not read")
+	}
+	absolute, err := filepath.Abs(filepath.Join("srv", "scope.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Options[ExportOption] = map[string]interface{}{"scope": absolute}
+	if got := c.ExportScope(); got != absolute {
+		t.Errorf("an absolute scope file: %q", got)
+	}
+	c.Options[ExportOption] = map[string]interface{}{"scope": map[string]interface{}{"file": "scope.yaml"}}
+	if err := c.loadExportSettings(c); err == nil || !strings.Contains(err.Error(), "the path of a scope file") {
+		t.Errorf("a scope that is not a path: %v", err)
 	}
 }

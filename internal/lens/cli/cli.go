@@ -25,6 +25,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/export/alert"
 	"github.com/owasp-amass/amass/v5/internal/export/defectdojo"
 	"github.com/owasp-amass/amass/v5/internal/export/stix"
+	"github.com/owasp-amass/amass/v5/internal/export/targets"
 	"github.com/owasp-amass/amass/v5/internal/export/taxii"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
@@ -40,7 +41,7 @@ const (
 	LensDescription   = "Read-only views of the Asset Database: organization families, corporate groups (group), vendors, vendors across a group (group-vendors), domains related to an organization (related), exposed services, network infrastructure, dangling DNS, recent changes, and attack paths (what an attacker could do with what was found)"
 	DBDescription     = "Database hygiene: scan the whole Asset Database for records to correct — duplicate organizations, contradicted legal identities, organizations stored as people (orgs-as-people), people stored as organizations (people-as-orgs), and organizations that are units of a parent (org-units) — and record each fix as a review proposal"
 	ExportDescription = "Write what was found as records other systems read: findings and changes for a SIEM, the inventory for an " +
-		"asset inventory, and how an inventory file differs from it"
+		"asset inventory, how an inventory file differs from it, and the target lists other tools are aimed with"
 	ReviewDescription = "Review and apply inferred changes: ownership, merges of duplicates, identity corrections, and inferred relationships (org-units and other correlations)"
 )
 
@@ -83,6 +84,7 @@ var exportOps = map[string]string{
 	"sarif":     "export-sarif",
 	"alerts":    "export-alerts",
 	"tickets":   "export-tickets",
+	"targets":   "export-targets",
 }
 
 // The registered subject lenses are amass lens commands too.
@@ -220,7 +222,7 @@ func runGroup(group string, ops map[string]string, in io.Reader, out, errout io.
 
 // boolFlags are the flags that take no value.
 var boolFlags = map[string]bool{"h": true, "help": true, "read-stats": true, "only": true, "fixed-hubs": true,
-	"apply": true}
+	"apply": true, "own": true}
 
 // takesWord are the review operations a word follows.
 var takesWord = map[string]bool{"approve": true, "reject": true, "retract": true, "lead": true, "signals": true}
@@ -240,8 +242,8 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 	var lensAssets, lensReads, ownerSteps, ownerDepth int
 	var readStats, fixedHubs bool
 	var vulnData, output, sendTo, inventoryPath, columns, retired, readFrom string
-	var apply bool
-	var tlp, include, minSeverity string
+	var apply, own bool
+	var tlp, include, minSeverity, scopePath string
 	var pathNumber int
 	var timeout time.Duration
 	fs.StringVar(&dir, "dir", "", "Amass data directory")
@@ -279,7 +281,8 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 	}
 	if group == "export" {
 		fs.StringVar(&since, "since", "", "changes, reconcile: the time to compare with: a date (2026-11-01), an RFC 3339 "+
-			"time, or an age such as 7d or 72h (default 30d); reconcile also takes all, for everything stored")
+			"time, or an age such as 7d or 72h (default 30d); reconcile also takes all, for everything stored; "+
+			"targets: a service last seen before it is left out (default 30d; all keeps every service)")
 		fs.StringVar(&inventoryPath, "inventory", "", "reconcile: the inventory file to compare with what Amass holds "+
 			"(CSV with a header row, or JSON); or read one with -from")
 		fs.StringVar(&columns, "columns", "", "reconcile: the inventory's columns, when their headers are not "+
@@ -303,7 +306,12 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 		fs.StringVar(&tlp, "tlp", "", "stix: the sharing mark every object carries: "+
 			strings.Join(stix.TLPNames(), ", ")+" (default "+stix.DefaultTLP+")")
 		fs.StringVar(&include, "include", "", "stix: what the bundle holds: "+strings.Join(stix.Includes(), ", ")+
-			" (default "+stix.IncludeAll+")")
+			" (default "+stix.IncludeAll+"); targets: what the list holds, separated by commas: "+
+			strings.Join(targets.Kinds(), ", ")+" (default "+targets.Names+")")
+		fs.StringVar(&scopePath, "scope", "", "targets: the engagement's scope file, which says what a test may touch "+
+			"and when; only what it allows is written (default: the file options.export.scope names)")
+		fs.BoolVar(&own, "own", false, "targets: leave out an address a name points at that the subject does not hold, "+
+			"such as a provider's")
 	}
 	if group == "review" {
 		fs.StringVar(&reviewer, "reviewer", "", "Name recorded with an approve, reject or retract decision")
@@ -478,12 +486,13 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 	case "accounts":
 		return listAccounts(ctx, g, domainName, orgName, j, format, out, errout)
 	case "export-findings", "export-changes", "export-inventory", "export-reconcile", "export-stix", "export-sarif",
-		"export-alerts", "export-tickets":
+		"export-alerts", "export-tickets", "export-targets":
 		// a system that is not set up is refused before the database is read
 		d := delivery{format: format, path: output, to: sendTo, out: out, errout: errout}
 		req := exportRequest{operation: operation, domain: domainName, org: orgName, since: since, limits: limits,
 			inventory: inventoryPath, columns: columns, retired: retired, from: strings.ToLower(readFrom), apply: apply,
-			tlp: tlp, include: include, minSeverity: minSeverity, memory: alertMemoryPath(journalPath)}
+			tlp: tlp, include: include, minSeverity: minSeverity, memory: alertMemoryPath(journalPath),
+			scopePath: scopePath, own: own}
 		if err := connectExport(&req, &d, cfg, repo, os.LookupEnv, os.Environ()); err != nil {
 			return err
 		}

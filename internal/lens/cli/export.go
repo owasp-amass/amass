@@ -17,7 +17,9 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/attack"
 	"github.com/owasp-amass/amass/v5/internal/export"
 	"github.com/owasp-amass/amass/v5/internal/export/defectdojo"
+	"github.com/owasp-amass/amass/v5/internal/export/engagement"
 	"github.com/owasp-amass/amass/v5/internal/export/stix"
+	"github.com/owasp-amass/amass/v5/internal/export/targets"
 	"github.com/owasp-amass/amass/v5/internal/export/taxii"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
@@ -126,6 +128,12 @@ type exportRequest struct {
 	alerter             alerter
 	// tickets: the system they are kept in
 	ticketer ticketer
+	// targets: the engagement's scope file as it was named, the scope
+	// read from it, and whether a list holds only the subject's own
+	// addresses. include is also what a target list holds.
+	scopePath string
+	scope     *engagement.Scope
+	own       bool
 }
 
 // check refuses a request that asks for what its export does not do.
@@ -140,7 +148,12 @@ func (req exportRequest) check(d delivery) error {
 	bundle, toTAXII := req.operation == "export-stix", strings.EqualFold(d.to, taxii.Name)
 	sarifLog, toDojo := req.operation == "export-sarif", strings.EqualFold(d.to, defectdojo.Name)
 	alerts, toAlert := req.operation == "export-alerts", knownAlert(strings.ToLower(d.to))
+	list := req.operation == "export-targets"
 	switch {
+	case list && d.to != "":
+		return fmt.Errorf("a target list goes to a file (-o) or to standard output, not to %s", d.to)
+	case !list && (req.scopePath != "" || req.own):
+		return errors.New("-scope and -own are for amass export targets")
 	case tickets && !toTicket:
 		return errors.New("amass export tickets needs where to keep them: -to " + strings.Join(ticketNames(), ", "))
 	case toTicket && !tickets && !toSystem:
@@ -164,8 +177,10 @@ func (req exportRequest) check(d delivery) error {
 		return fmt.Errorf("a STIX bundle goes to a file (-o) or a TAXII server (-to %s), not to %s", taxii.Name, d.to)
 	case toTAXII && !bundle:
 		return fmt.Errorf("only amass export stix goes to a TAXII server (-to %s)", taxii.Name)
-	case !bundle && (req.tlp != "" || req.include != ""):
-		return errors.New("-tlp and -include are for amass export stix")
+	case !bundle && req.tlp != "":
+		return errors.New("-tlp is for amass export stix")
+	case !bundle && !list && req.include != "":
+		return errors.New("-include is for amass export stix and amass export targets")
 	case toSystem && !isInventory:
 		return fmt.Errorf("only amass export inventory goes to %s (-to %s)", d.to, d.to)
 	case req.apply && !toSystem && !alerts && !tickets:
@@ -191,6 +206,13 @@ func (req exportRequest) check(d delivery) error {
 		_, err := export.MostSevere(nil, req.minSeverity)
 		return err
 	}
+	if list {
+		if d.format != export.FormatJSONL {
+			return errors.New("a target list is plain lines: -format is not for it")
+		}
+		_, err := targets.Options{Include: req.include}.Included()
+		return err
+	}
 	if bundle || sarifLog {
 		if d.format != export.FormatJSONL && d.format != "json" {
 			return errors.New("a STIX bundle and a SARIF log are JSON: -format is not for them")
@@ -212,7 +234,10 @@ func runExport(ctx context.Context, g groupGraph, req exportRequest, d delivery)
 	if req.operation == "export-findings" {
 		return exportFindings(ctx, g, req.domain, req.org, req.limits, d)
 	}
-	all := req.operation == "export-reconcile" && strings.EqualFold(strings.TrimSpace(req.since), "all")
+	// all is everything stored, whatever its age: reconcile compares with
+	// it, and a target list keeps every service
+	list := req.operation == "export-targets"
+	all := (req.operation == "export-reconcile" || list) && strings.EqualFold(strings.TrimSpace(req.since), "all")
 	var since time.Time
 	if !all {
 		var err error
@@ -246,6 +271,9 @@ func runExport(ctx context.Context, g groupGraph, req exportRequest, d delivery)
 	}
 	if since.IsZero() && !all {
 		since = lens.DefaultChangesSince()
+	}
+	if list {
+		return exportTargets(ctx, g, oamrepo.Catalog{}, root, req, since, d)
 	}
 	return exportReconcile(ctx, g, oamrepo.Catalog{}, root, req, since, d)
 }

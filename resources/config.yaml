@@ -197,6 +197,19 @@ options:
   #     status_attribute: "Status"    # optional: read as an object's status
   #     owner_attribute: "Owner"      # optional: read as its owner
   #     source_attribute: "Source"    # optional: set on what Amass creates
+  #   # scope: the engagement's scope file, for the exports that aim other
+  #   # tools at a subject ('amass export targets'): what a test may touch
+  #   # (in), what it may not (out), and between which dates (from, until).
+  #   # Only what the file allows is written, and a run outside the dates
+  #   # is refused. -scope names another file for one run. A path that is
+  #   # not absolute is beside this file. This is not the scope section
+  #   # above, which says what an enumeration may investigate. The file:
+  #   #   name: Q1 external test
+  #   #   from: 2026-12-01
+  #   #   until: 2026-12-19
+  #   #   in: ["owasp.org", "*.owasp.org", "192.0.2.0/24", "AS64496"]
+  #   #   out: ["dev.owasp.org", "192.0.2.128/25"]
+  #   scope: "scope.yaml"
   # engine: "http://127.0.0.1:4000"
   # database: "bolt://neo4j:amass4OWASP@neo4j:7687/neo4j"
   # database: "postgres://amass:amass4OWASP@assetdb:5432/assetdb"

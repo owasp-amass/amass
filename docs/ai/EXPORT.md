@@ -216,6 +216,24 @@ User documentation is in the docs repository (`usage/export.md`).
   what the memory holds (`alert.Memory.Value`), takes a ticket it has no
   memory of as it is, and comments once when a rule's findings are gone.
   A new ticket system is a `ticketer` and an entry in `ticketMakers`.
+- `internal/export/engagement` reads an engagement's scope file
+  (`engagement.Read`, YAML with `name`, `from`, `until`, `in`, `out`; an
+  unknown key is refused) and gives a verdict on a host name, an address
+  and a network (`Scope.Host`, `Address`, `Network`: `In`, `Out` or
+  `Unlisted`). A nil `Scope` allows everything; `Open` refuses a time
+  outside the dates. `internal/export/targets` turns the inventory lens's
+  items (`inventory.Held`) into a target list (`targets.Build`): the
+  kinds `-include` names, an address the subject does not hold left out
+  with `Options.Own`, a service by its last-seen time, each held to the
+  scope, and a count of what was left out by reason. Both packages are
+  pure. The command side is `internal/lens/cli/export_targets.go`:
+  `exportRequest.readScope` reads the file `-scope` names, or else
+  `config.ExportScope` (`options.export.scope`, the one setting there
+  that is not a system), in `connectExport`, before the database is
+  read; `exportTargets` asks the inventory for origins only when the
+  scope names an autonomous system. Only the exports that aim other
+  tools at a subject read the scope: an export that takes it is a case
+  in `connectExport` and in `exportRequest.check`.
 - `connectExport` (`internal/lens/cli/export_connect.go`) makes what an
   export sends to and reads from before the database is read; a new
   destination is a case there and a check in `exportRequest.check`.

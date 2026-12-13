@@ -6,6 +6,7 @@ package config
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 )
 
@@ -15,6 +16,11 @@ import (
 // holds where each system is, never its token or key: those are kept in
 // the encrypted store or given in the environment.
 const ExportOption = "export"
+
+// exportScope is the one setting of options.export that is not a system:
+// the path of the engagement's scope file, which says what the exports
+// that aim other tools at a subject may write (amass export targets).
+const exportScope = "scope"
 
 // secretSettings are setting names that would hold a secret, which
 // options.export refuses so that none is written into a file.
@@ -40,8 +46,24 @@ func (c *Config) ExportSettings(system string) map[string]string {
 	return out
 }
 
+// ExportScope returns the path of the scope file options.export.scope
+// names, or "" when it names none. A path that is not absolute is beside
+// the configuration file.
+func (c *Config) ExportScope() string {
+	if c == nil || c.Options == nil {
+		return ""
+	}
+	raw, _ := c.Options[ExportOption].(map[string]interface{})
+	path, _ := raw[exportScope].(string)
+	if path = strings.TrimSpace(path); path == "" || filepath.IsAbs(path) || c.Filepath == "" {
+		return path
+	}
+	return filepath.Join(filepath.Dir(c.Filepath), path)
+}
+
 // loadExportSettings checks options.export: systems by name, each with
-// settings that are text, none of them a secret.
+// settings that are text, none of them a secret, and the scope file's
+// path.
 func (c *Config) loadExportSettings(_ *Config) error {
 	raw, ok := c.Options[ExportOption]
 	if !ok {
@@ -52,6 +74,12 @@ func (c *Config) loadExportSettings(_ *Config) error {
 		return fmt.Errorf("%s must be an object of systems, such as {splunk: {url: ...}}", ExportOption)
 	}
 	for system, v := range systems {
+		if system == exportScope {
+			if _, ok := v.(string); !ok {
+				return fmt.Errorf("%s.%s must be the path of a scope file", ExportOption, system)
+			}
+			continue
+		}
 		settings, ok := v.(map[string]interface{})
 		if !ok {
 			return fmt.Errorf("%s.%s must be an object of settings, such as {url: ...}", ExportOption, system)
