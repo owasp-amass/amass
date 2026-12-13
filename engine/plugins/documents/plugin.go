@@ -28,6 +28,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/engine/plugins/archive"
 	"github.com/owasp-amass/amass/v5/engine/plugins/leaks"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
@@ -109,11 +110,14 @@ func (d *documents) Name() string {
 func (d *documents) Start(r et.Registry) error {
 	d.log = r.Log().WithGroup("plugin").With("name", d.name)
 
+	// the handler runs up to config.MaxDocumentReads callbacks; each session
+	// reads up to its options.document_reads documents at once (acquireRead),
+	// and each host's requests are still spaced by the probe pacer
 	if err := r.RegisterHandler(&et.Handler{
 		Plugin:       d,
 		Name:         d.name + "-Handler",
 		Position:     20,
-		MaxInstances: 2,
+		MaxInstances: config.MaxDocumentReads,
 		Transforms: []string{string(oam.File), string(oam.Identifier), string(oam.Person),
 			string(oam.Organization), string(oam.Product), string(oam.ProductRelease), string(oam.FQDN),
 			string(oam.URL), string(oam.IPAddress), string(oam.Phone), string(oam.Account)},
@@ -176,6 +180,12 @@ func (d *documents) check(e *et.Event) error {
 		return nil
 	}
 	support.MarkAssetMonitored(e.Session, e.Entity, d.source)
+
+	release, ok := acquireRead(e.Session)
+	if !ok {
+		return nil
+	}
+	defer release()
 
 	from, data, err := d.retrieve(e, u, dt, rules.MaxBytes)
 	if err != nil {

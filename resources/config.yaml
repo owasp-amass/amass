@@ -264,6 +264,10 @@ options:
   # such as the web archives' slow queries, once its other work is done.
   # 0 waits for none: the archives are read only while the run has other work.
   background_hold: 20m
+  # document_reads: how many documents (PDF and Office files) a run reads at
+  # once, from 1 to 16. Requests to one host are still spaced apart
+  # (probe_pace_ms), so a higher number does not send a burst to a site.
+  # document_reads: 6
   # examine: a domain the run leaves for review, as a possible domain of the
   # organization, is looked at once more: its registration is looked up and
   # its name resolved, and nothing is sent to the domain's own hosts.

@@ -153,3 +153,26 @@ func TestEmailDomainTagged(t *testing.T) {
 		}
 	}
 }
+
+func TestContactURL(t *testing.T) {
+	for raw, want := range map[string]string{
+		"https://www.registrar.example/": "https://www.registrar.example/",
+		"www.registrar.example":          "http://www.registrar.example",
+		" registrar.example/whois ":      "http://registrar.example/whois",
+		"//registrar.example":            "http://registrar.example",
+	} {
+		u := contactURL(raw)
+		if u == nil {
+			t.Errorf("%q gave no URL", raw)
+			continue
+		}
+		if u.Raw != want || u.Scheme == "" || u.Host == "" {
+			t.Errorf("%q gave %q (scheme %q, host %q), want %q", raw, u.Raw, u.Scheme, u.Host, want)
+		}
+	}
+	for _, raw := range []string{"", "   ", "http://"} {
+		if u := contactURL(raw); u != nil {
+			t.Errorf("%q should give no URL, gave %q", raw, u.Raw)
+		}
+	}
+}

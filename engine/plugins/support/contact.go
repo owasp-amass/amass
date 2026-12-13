@@ -17,6 +17,7 @@ import (
 	"github.com/owasp-amass/open-asset-model/contact"
 	"github.com/owasp-amass/open-asset-model/general"
 	oampeop "github.com/owasp-amass/open-asset-model/people"
+	oamurl "github.com/owasp-amass/open-asset-model/url"
 )
 
 // LinkAsset creates asset with src as its source and links it from from with
@@ -161,11 +162,30 @@ func StoreContact(ctx context.Context, sess et.Session, cr *dbt.Entity, c Contac
 		}
 	}
 	if m.IsMatch(string(oam.URL)) {
-		if u := RawURLToOAM(strings.TrimSpace(c.URL)); u != nil {
+		if u := contactURL(c.URL); u != nil {
 			LinkAsset(ctx, sess, cr, "url", u, src)
 		}
 	}
 	return addr
+}
+
+// contactURL is the website a contact names. Registries often give it with
+// no scheme ("www.registrar.example"), which the database refuses, so such
+// a value is read as an http URL. A value that still has no host is not a
+// URL and gives nil.
+func contactURL(raw string) *oamurl.URL {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil
+	}
+	if !strings.Contains(raw, "://") {
+		raw = "http://" + strings.TrimPrefix(raw, "//")
+	}
+	u := RawURLToOAM(raw)
+	if u == nil || u.Scheme == "" || u.Host == "" {
+		return nil
+	}
+	return u
 }
 
 // LinkContactPerson creates the Person a contact names, linked from its

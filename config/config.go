@@ -121,6 +121,10 @@ type Config struct {
 	// (BackgroundHoldDuration).
 	BackgroundHold *time.Duration `yaml:"-" json:"background_hold,omitempty"`
 
+	// DocumentReads is options.document_reads, nil when not set
+	// (DocumentReadLimit).
+	DocumentReads *int `yaml:"-" json:"document_reads,omitempty"`
+
 	// Examine is options.examine, nil when not set (ExamineLimits).
 	Examine *ExamineSettings `yaml:"-" json:"examine,omitempty"`
 
@@ -391,6 +395,7 @@ func (c *Config) LoadSettings(path string) error {
 		c.loadEngineSettings,
 		c.loadActiveSettings,
 		c.loadBackgroundSettings,
+		c.loadDocumentSettings,
 		c.loadJobSettings,
 		c.loadHubSettings,
 		c.loadAliasSettings,
