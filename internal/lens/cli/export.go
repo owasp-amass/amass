@@ -145,7 +145,8 @@ func (req exportRequest) check(d delivery) error {
 	case aim && d.to != "":
 		return fmt.Errorf("what aims another tool goes to a file (-o) or to standard output, not to %s", d.to)
 	case !aim && (req.scopePath != "" || req.own):
-		return errors.New("-scope and -own are for amass export targets, nmap, burp and zap")
+		return errors.New("-scope and -own are for the exports that aim other tools: targets, nmap, burp, zap, " +
+			"navigator")
 	case tickets && !toTicket:
 		return errors.New("amass export tickets needs where to keep them: -to " + strings.Join(ticketNames(), ", "))
 	case toTicket && !tickets && !toSystem:
@@ -200,7 +201,7 @@ func (req exportRequest) check(d delivery) error {
 	}
 	if aim {
 		if d.format != export.FormatJSONL {
-			return errors.New("-format is not for amass export targets, nmap, burp or zap: each writes one format")
+			return errors.New("-format is not for an export that aims another tool: each writes one format")
 		}
 		return req.checkKinds()
 	}
@@ -249,6 +250,8 @@ func runExport(ctx context.Context, g groupGraph, req exportRequest, d delivery)
 		return exportAlerts(ctx, g, oamrepo.Catalog{}, root, req, d)
 	case "export-tickets":
 		return exportTickets(ctx, g, oamrepo.Catalog{}, root, req, d)
+	case "export-navigator":
+		return exportNavigator(ctx, g, oamrepo.Catalog{}, root, req, d)
 	case "export-changes":
 		return exportChanges(ctx, g, oamrepo.Catalog{}, root, since, req.limits, d)
 	case "export-inventory":

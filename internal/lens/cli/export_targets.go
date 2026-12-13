@@ -25,11 +25,12 @@ import (
 )
 
 // aimedOps are the exports that aim other tools at a subject: a target
-// list, an Nmap XML file, a Burp scope and a ZAP context. Each is written
-// to a file or to standard output and sent nowhere, and each is held to
-// the engagement's scope file when there is one.
+// list, an Nmap XML file, a Burp scope, a ZAP context and an ATT&CK
+// Navigator layer. Each is written to a file or to standard output and
+// sent nowhere, and each is held to the engagement's scope file when
+// there is one.
 var aimedOps = map[string]bool{"export-targets": true, "export-nmap": true, "export-burp": true,
-	"export-zap": true}
+	"export-zap": true, "export-navigator": true}
 
 // readScope reads the engagement's scope file for an export that aims
 // other tools at a subject: the file -scope names, or else the one the
@@ -53,7 +54,8 @@ func (req *exportRequest) readScope(cfg *config.Config, now time.Time) error {
 
 // checkKinds refuses what -include asks for that the export does not
 // hold: a target list holds every kind, a Burp scope and a ZAP context
-// names and addresses, and an Nmap file services and nothing else.
+// names and addresses, an Nmap file services and nothing else, and a
+// Navigator layer techniques.
 func (req exportRequest) checkKinds() error {
 	kinds, err := targets.Options{Include: req.include}.Included()
 	if err != nil {
@@ -63,6 +65,10 @@ func (req exportRequest) checkKinds() error {
 	case "export-nmap":
 		if req.include != "" {
 			return errors.New("an Nmap file holds services: -include is not for it")
+		}
+	case "export-navigator":
+		if req.include != "" || req.own {
+			return errors.New("an ATT&CK Navigator layer holds techniques: -include and -own are not for it")
 		}
 	case "export-burp", "export-zap":
 		for _, kind := range kinds {
@@ -136,11 +142,7 @@ func exportTargets(ctx context.Context, g graph.Graph, schema graph.SchemaCatalo
 			"expressions %d", subject, len(c.Includes()), len(c.Excludes())),
 			notes: unwritten(c.Unwritten, "no expression says")}
 	}
-	out.summarize(d.errout, req, list.Left)
-	if d.path == "" {
-		return out.write(d.out)
-	}
-	return writeOwnerFile(d.path, out.write)
+	return out.deliver(d, req, list.Left)
 }
 
 // nmapFile makes the Nmap XML file of the list's services, each with
@@ -185,6 +187,16 @@ func unwritten(n int, why string) []string {
 	}
 	return []string{fmt.Sprintf("%d out entries of the scope are not exclude rules: %s them. What they put out is "+
 		"not included either way.", n, why)}
+}
+
+// deliver says what was written and writes it: to the file named, which
+// only its owner can read, or else to out.
+func (a aimed) deliver(d delivery, req exportRequest, left []targets.Left) error {
+	a.summarize(d.errout, req, left)
+	if d.path == "" {
+		return a.write(d.out)
+	}
+	return writeOwnerFile(d.path, a.write)
 }
 
 // summarize says in a few lines what was written, the scope it was held

@@ -246,6 +246,18 @@ User documentation is in the docs repository (`usage/export.md`).
   ZAP's own export writes), and `engagement.Scope.Excluded` into exclude
   rules. A new format for other tools is a package, an entry in
   `aimedOps` and a case in `exportTargets` and `checkKinds`.
+- `amass export navigator` writes the findings as an ATT&CK Navigator
+  layer (`internal/export/navigator`, layer format 4.5): an entry for
+  each technique, scored by its most severe finding, with no tactic of
+  its own, since a technique's tactics change between ATT&CK versions
+  and an entry under a tactic the technique has left is not shown. Load
+  a sample with MITRE's library to check it:
+  `AMASS_NAVIGATOR_SAMPLE=/tmp/l.json go test -run TestWrite ./internal/export/navigator`,
+  then `Layer().from_file("/tmp/l.json")` of `mitreattack.navlayers`.
+  `scopedFindings` (`export_navigator.go`) holds findings to the scope:
+  `export.HostOf` gives the host a finding is about and
+  `targets.NewJudge` the scope's verdict on it, with what the inventory
+  knows of where names point; a finding about no host is kept.
 - `connectExport` (`internal/lens/cli/export_connect.go`) makes what an
   export sends to and reads from before the database is read; a new
   destination is a case there and a check in `exportRequest.check`.

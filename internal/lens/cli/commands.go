@@ -71,6 +71,8 @@ var exportHelp = map[string]string{
 		"-include adds addresses, and the out entries of -scope are its exclude rules",
 	"zap": "The names of a domain or an organization as a ZAP context file; -include adds addresses, and the out " +
 		"entries of -scope are what it excludes",
+	"navigator": "The findings of a domain or an organization as a layer of the MITRE ATT&CK Navigator: the " +
+		"techniques that what was found opens up, each scored by its most severe finding, and held to -scope",
 	"changes": "What appeared and what went quiet in a domain or an organization since a time (-since), one record " +
 		"for each asset, relation and changed page: JSON Lines or CSV, for a SIEM",
 }

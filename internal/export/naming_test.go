@@ -83,3 +83,30 @@ func TestIdentify(t *testing.T) {
 		t.Error("two subjects share a fingerprint")
 	}
 }
+
+// The host a finding is held to a scope by is its asset, the host of its
+// service or web address, or what it is reached through; a finding about
+// no host has none.
+func TestHostOf(t *testing.T) {
+	findings := []Finding{
+		{Asset: "vpn.acme.example", AssetType: "FQDN"},
+		{Asset: "198.51.100.7", AssetType: "IPAddress"},
+		{Asset: "3389/tcp", AssetType: "Service", Via: "rdp.acme.example"},
+		{Asset: "443/tcp", AssetType: "Service", Via: "2001:db8::10"},
+		{Asset: "https://Shop.acme.example:8443/cart", AssetType: "URL"},
+		{Asset: "nginx 1.18.0", AssetType: "Product", Via: "www.acme.example:443"},
+		{Asset: "OpenSSH 8.9", AssetType: "Product", Via: "198.51.100.9"},
+		{Asset: "Acme Example", AssetType: "Organization"},
+		{Asset: "a person", AssetType: "Person", Via: "files.acme.example"},
+		{Count: 12},
+		{Asset: "acme-backups", AssetType: "StorageBucket", Via: "a bucket nobody holds"},
+	}
+	want := []string{"vpn.acme.example", "198.51.100.7", "rdp.acme.example", "2001:db8::10", "shop.acme.example",
+		"www.acme.example", "198.51.100.9", "", "files.acme.example", "", ""}
+	named := Identify("Organization", "Acme Example", findings)
+	for i, f := range findings {
+		if got := HostOf(named[i], f); got != want[i] {
+			t.Errorf("the host of %+v: %q, want %q", f, got, want[i])
+		}
+	}
+}

@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"net/netip"
+	"net/url"
 	"strconv"
 	"strings"
 )
@@ -166,6 +167,31 @@ func Identify(subjectType, subject string, findings []Finding) []Named {
 		out[i] = n
 	}
 	return out
+}
+
+// HostOf is the host a finding is about, a name or an address, for what
+// holds findings to an engagement's scope: the asset itself, the host of
+// a service or of a web address, or else what the asset is reached
+// through. It is "" for a finding about no host, such as one about an
+// organization or a count of people.
+func HostOf(n Named, f Finding) string {
+	switch n.Kind {
+	case "name", "address":
+		return n.Asset
+	case "service":
+		return ServiceHost(n.Asset)
+	case "url":
+		if u, err := url.Parse(n.Asset); err == nil {
+			return strings.ToLower(u.Hostname())
+		}
+	}
+	switch WrittenKind(f.Via) {
+	case "name", "address":
+		return strings.TrimSpace(f.Via)
+	case "service":
+		return ServiceHost(strings.TrimSpace(f.Via))
+	}
+	return ""
 }
 
 // RuleOf is what a finding is a case of: the vulnerability it rests on,

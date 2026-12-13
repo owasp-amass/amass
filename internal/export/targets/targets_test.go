@@ -231,3 +231,29 @@ func TestEndpoints(t *testing.T) {
 		t.Errorf("in scope by the system that announces it: %+v", l.Endpoints)
 	}
 }
+
+// A judge gives the scope's verdict on a host as a list does: a name by
+// the entries that name it and by where it points, an address by the
+// entries that cover it.
+func TestJudge(t *testing.T) {
+	j := NewJudge(held(t), Options{Scope: scope(t), Origins: map[string]string{"203.0.113.9": "64496"}})
+	for host, want := range map[string]engagement.Verdict{
+		"www.owasp.org":  engagement.In,
+		"WWW.OWASP.ORG":  engagement.In,
+		"dev.owasp.org":  engagement.Out,
+		"app.owasp.org":  engagement.Out,
+		"utica.edu":      engagement.Unlisted,
+		"192.0.2.10":     engagement.In,
+		"192.0.2.130":    engagement.Out,
+		"203.0.113.9":    engagement.In,
+		"[2001:db8::1]":  engagement.Unlisted,
+		" 198.51.100.7 ": engagement.Unlisted,
+	} {
+		if got := j.Host(host); got != want {
+			t.Errorf("%q: %d, want %d", host, got, want)
+		}
+	}
+	if NewJudge(held(t), Options{}).Host("utica.edu") != engagement.In {
+		t.Error("no scope refused a host")
+	}
+}

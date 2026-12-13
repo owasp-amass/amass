@@ -147,13 +147,23 @@ type builder struct {
 	left  map[string]int
 }
 
-// Build makes the list of what held holds that opt asks for and allows.
-func Build(held inventory.Held, opt Options) (List, error) {
-	included, err := opt.Included()
-	if err != nil {
-		return List{}, err
-	}
-	b := builder{opt: opt, pointsAt: map[string][]engagement.Address{}, left: map[string]int{},
+// Judge gives the scope's verdict on a host of a subject, knowing the
+// addresses its names point at and what announces them.
+type Judge struct{ b *builder }
+
+// NewJudge makes the judge of what held holds, for opt's scope.
+func NewJudge(held inventory.Held, opt Options) Judge { return Judge{b: newBuilder(held, opt)} }
+
+// Host is the verdict on a host, a name or an address. A name is out
+// when an address it points at is.
+func (j Judge) Host(host string) engagement.Verdict {
+	return j.b.host(strings.Trim(strings.TrimSpace(host), "[]"))
+}
+
+// newBuilder reads what a list is judged by: where each name points and
+// which addresses the subject does not hold.
+func newBuilder(held inventory.Held, opt Options) *builder {
+	b := &builder{opt: opt, pointsAt: map[string][]engagement.Address{}, left: map[string]int{},
 		provider: map[netip.Addr]bool{}, endpoints: map[string]Endpoint{}}
 	if !opt.Since.IsZero() {
 		b.stale = leftStale + opt.Since.UTC().Format("2006-01-02")
@@ -171,7 +181,16 @@ func Build(held inventory.Held, opt Options) (List, error) {
 			}
 		}
 	}
+	return b
+}
 
+// Build makes the list of what held holds that opt asks for and allows.
+func Build(held inventory.Held, opt Options) (List, error) {
+	included, err := opt.Included()
+	if err != nil {
+		return List{}, err
+	}
+	b := newBuilder(held, opt)
 	out := List{Kinds: included, Count: map[string]int{}}
 	for _, kind := range included {
 		lines := b.lines(kind, held.Items)

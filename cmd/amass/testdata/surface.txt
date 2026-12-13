@@ -362,7 +362,7 @@ amass enum
         <value> "hashcat-style" wordlist masks for DNS brute forcing
 
 amass export
-    Write what was found as records other systems read: findings and changes for a SIEM, the inventory for an asset inventory, how an inventory file differs from it, and what other tools are aimed with: target lists, Nmap XML, a Burp scope and a ZAP context
+    Write what was found as records other systems read: findings and changes for a SIEM, the inventory for an asset inventory, how an inventory file differs from it, and what other tools are aimed with: target lists, Nmap XML, a Burp scope, a ZAP context and an ATT&CK Navigator layer
   commands:
     alerts
         The findings of a domain or an organization that a chat channel or a paging service was not told of before, sent there with -to slack, teams or pagerduty and -apply; without -apply, what would be sent
@@ -374,6 +374,8 @@ amass export
         The findings of a domain or an organization, one record for each asset: JSON Lines or CSV, for a SIEM
     inventory
         The assets of a domain or an organization as an asset inventory lists them, one record for each: names, addresses, networks, domains, certificates, services and more
+    navigator
+        The findings of a domain or an organization as a layer of the MITRE ATT&CK Navigator: the techniques that what was found opens up, each scored by its most severe finding, and held to -scope
     nmap
         The services of a domain or an organization as Nmap XML, for the tools that import it: each under the addresses it is reached at, open when Amass last saw it (-since), and held to -scope
     reconcile
@@ -434,7 +436,7 @@ amass export
     -retired
         <string> reconcile: the statuses that say an asset is out of use, separated by commas (default: retired,decommissioned,decommissioning,disposed,removed,deprecated,absent,stolen)
     -scope
-        <string> targets, nmap, burp, zap: the engagement's scope file, which says what a test may touch and when; only what it allows is written (default: the file options.export.scope names)
+        <string> targets, nmap, burp, zap, navigator: the engagement's scope file, which says what a test may touch and when; only what it allows is written (default: the file options.export.scope names)
     -since
         <string> changes, reconcile: the time to compare with: a date (2026-11-01), an RFC 3339 time, or an age such as 7d or 72h (default 30d); reconcile also takes all, for everything stored; targets, nmap: a service last seen before it is left out (default 30d; all keeps every service)
     -timeout
