@@ -144,3 +144,49 @@ func TestRangePrefix(t *testing.T) {
 		}
 	}
 }
+
+// A range that is not one prefix is kept as its widest prefix, with its
+// start and end, whichever block of the range was asked about.
+func TestWidestPrefix(t *testing.T) {
+	for _, c := range []struct {
+		start, end, want string
+	}{
+		{"192.0.0.0", "192.0.2.255", "192.0.0.0/23"},
+		{"198.51.96.0", "198.51.115.255", "198.51.96.0/20"},
+		{"198.51.100.128", "198.51.101.255", "198.51.101.0/24"},
+		{"2001:db8::", "2001:db8:2::ffff", "2001:db8::/47"},
+		{"192.0.2.9", "192.0.2.1", ""},
+		{"192.0.2.0", "2001:db8::", ""},
+	} {
+		got := ""
+		if p, ok := widestPrefix(netip.MustParseAddr(c.start), netip.MustParseAddr(c.end)); ok {
+			got = p.String()
+		}
+		if got != c.want {
+			t.Errorf("%s-%s: %q, want %q", c.start, c.end, got, c.want)
+		}
+	}
+
+	sess := plugintest.NewSession(t)
+	nb := &netblock{name: "RDAP-Netblock-Handler", plugin: NewRDAP().(*rdapPlugin)}
+	e := &et.Event{Session: sess}
+	split := ipNetwork()
+	split.StartAddress, split.EndAddress = "192.0.0.0", "192.0.2.255"
+	var recs []string
+	for _, cidr := range []string{"192.0.2.0/24", "192.0.0.0/24"} {
+		block := sess.Asset(t, &network.Netblock{CIDR: netip.MustParsePrefix(cidr), Type: "IPv4"})
+		rec := nb.store(e, split, block)
+		if rec == nil {
+			t.Fatalf("%s: the answer was not stored", cidr)
+		}
+		r := rec.Asset.(*oamreg.IPNetRecord)
+		if r.CIDR.String() != "192.0.0.0/23" || r.StartAddress.String() != "192.0.0.0" ||
+			r.EndAddress.String() != "192.0.1.255" {
+			t.Errorf("%s: the record is %s from %s to %s", cidr, r.CIDR, r.StartAddress, r.EndAddress)
+		}
+		recs = append(recs, rec.ID)
+	}
+	if recs[0] != recs[1] {
+		t.Errorf("two records for one allocation: %v", recs)
+	}
+}

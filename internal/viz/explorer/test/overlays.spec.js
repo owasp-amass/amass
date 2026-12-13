@@ -14,7 +14,7 @@ const hash = (page) => new URLSearchParams(new URL(page.url()).hash.slice(1));
 function attackPlan(w) {
   return {
     subject: w.nodes.get('d1'),
-    lenses: [{ lens: 'exposure', findings: 2 }, { lens: 'vulnerable', error: 'no vulnerability data' },
+    lenses: [{ lens: 'exposure', findings: 2 }, { lens: 'vulns', error: 'no vulnerability data' },
       { lens: 'email', truncated: true }],
     findings: [{ lens: 'exposure', kind: 'admin_panel' }, { lens: 'exposure', kind: 'remote_access' }],
     states: { foothold: 'has a foothold', credentials: 'holds credentials' },
@@ -48,7 +48,7 @@ test('attack paths are listed with what could not be read, and a path is drawn w
   await openSection(page, 'Attack paths');
   await page.locator('#ovAttack').check();
   await expect(page.locator('#attackNote')).toHaveText(
-    '2 paths of acme.example, from 2 findings · could not read: vulnerable · stopped early: email');
+    '2 paths of acme.example, from 2 findings · could not read: vulns · stopped early: email');
   const paths = page.locator('#attackPaths li');
   await expect(paths).toHaveCount(2);
   await expect(paths.first()).toContainText('High Admin panel, then the vulnerable server');

@@ -20,13 +20,13 @@ func TestExportFindings(t *testing.T) {
 	c := Catalog{Rules: []Rule{
 		{ID: "exploit", Title: "Exploit the software", Tactic: "Initial Access", Fix: "Update it",
 			Techniques: []Technique{{ID: "T1190"}, {ID: "T1210"}},
-			Reads:      []Read{{Lens: "vulnerable", Kinds: []string{"known_exploited"}, Likelihood: High}}},
+			Reads:      []Read{{Lens: "vulns", Kinds: []string{"known_exploited"}, Likelihood: High}}},
 		{ID: "any-exposure", Title: "Reach a service", Reads: []Read{{Lens: "exposure", Likelihood: Medium}}},
 	}}
 	r := Report{Root: graph.Asset{ID: "d", Type: "FQDN", Key: "acme.example",
 		Content: map[string]any{"name": "acme.example"}},
 		Findings: []Finding{
-			{Lens: "vulnerable", Kind: "known_exploited", Targets: []Target{{Name: "Example Server 1.0"}},
+			{Lens: "vulns", Kind: "known_exploited", Targets: []Target{{Name: "Example Server 1.0"}},
 				Vulns: []Vuln{{ID: "CVE-2026-0001", Score: 9.8, KEV: true, Software: "Example Server 1.0",
 					Where: "vpn.acme.example", Description: "A made-up flaw"}, {ID: "CVE-2026-0002", Software: "Example Server 1.0"}}},
 			{Lens: "exposure", Kind: "remote_access", Count: 5, Targets: []Target{

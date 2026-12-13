@@ -69,7 +69,7 @@ func fixtureFindings() []Finding {
 		{Lens: "exposure", Kind: "webmail", Count: 1, Targets: []Target{{Name: "mail.acme.example"}}},
 		{Lens: "exposure", Kind: "leaked_credentials", Count: 2, Targets: []Target{{Name: "https://www.acme.example/app.js"}}},
 		{Lens: "exposure", Kind: "public_bucket", Count: 1, Targets: []Target{{Name: "acme-files"}}},
-		{Lens: "vulnerable", Kind: kindKnownExploited, Targets: []Target{{Name: "vpn.acme.example"}}},
+		{Lens: "vulns", Kind: kindKnownExploited, Targets: []Target{{Name: "vpn.acme.example"}}},
 		{Lens: "network", Kind: kindOwnNetwork, Targets: []Target{{Type: "FQDN", Name: "vpn.acme.example"}}},
 		{Lens: "domains", Kind: "zone_transfer", Targets: []Target{{Type: "FQDN", Name: "acme.example"}}},
 	}
@@ -272,7 +272,7 @@ func TestStoredFindings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	steps, _, _ := Chain(c, append(got, Finding{Lens: "vulnerable", Kind: kindCVE,
+	steps, _, _ := Chain(c, append(got, Finding{Lens: "vulns", Kind: kindCVE,
 		Vulns: []Vuln{{ID: "CVE-2099-0009", Score: 9.9}}}))
 	for _, st := range steps {
 		if st.Rule != "known-vulnerable-software" {

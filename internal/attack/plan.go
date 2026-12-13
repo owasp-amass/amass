@@ -170,7 +170,7 @@ func gather(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root
 	}
 
 	if r, err := lens.FindVulnerable(ctx, g, schema, root, limits); err != nil {
-		run("vulnerable", false, err, nil)
+		run("vulns", false, err, nil)
 	} else {
 		var found []Finding
 		for _, s := range r.Software {
@@ -187,7 +187,7 @@ func gather(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root
 					ids = append(ids, m.CVE)
 				}
 			}
-			f := Finding{Lens: "vulnerable", Kind: kind,
+			f := Finding{Lens: "vulns", Kind: kind,
 				Detail: strings.TrimSpace(s.Product+" "+s.Version) + ": " + strings.Join(ids, ", ")}
 			where := strings.Join(s.Endpoints[:min(3, len(s.Endpoints))], ", ")
 			if len(s.Endpoints) > 3 {
@@ -221,7 +221,7 @@ func gather(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root
 			}
 			found = append(found, f)
 		}
-		run("vulnerable", r.Truncated, nil, found)
+		run("vulns", r.Truncated, nil, found)
 	}
 
 	if r, err := lens.FindHeaders(ctx, g, schema, root, limits); err != nil {
@@ -236,14 +236,14 @@ func gather(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root
 	}
 
 	if r, err := lens.FindCertificates(ctx, g, schema, root, limits); err != nil {
-		run("certificates", false, err, nil)
+		run("certs", false, err, nil)
 	} else {
 		var found []Finding
 		for _, f := range r.Findings {
-			found = append(found, Finding{Lens: "certificates", Kind: f.Kind, Detail: f.Detail,
+			found = append(found, Finding{Lens: "certs", Kind: f.Kind, Detail: f.Detail,
 				Targets: []Target{{Type: "TLSCertificate", Name: f.Subject, ID: f.ID}}})
 		}
-		run("certificates", r.Truncated, nil, found)
+		run("certs", r.Truncated, nil, found)
 	}
 
 	// the people are counted, never named
@@ -341,7 +341,7 @@ func storedFindings(stored []lens.StoredVulnerability) []Finding {
 	for _, v := range stored {
 		f, ok := byAsset[v.AssetID]
 		if !ok {
-			f = &Finding{Lens: "vulnerable", Kind: kindCVE, Targets: []Target{storedTarget(v)}}
+			f = &Finding{Lens: "vulns", Kind: kindCVE, Targets: []Target{storedTarget(v)}}
 			byAsset[v.AssetID] = f
 			order = append(order, v.AssetID)
 		}

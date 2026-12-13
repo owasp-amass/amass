@@ -114,6 +114,12 @@ func (rd *rdapPlugin) storeRecord(e *et.Event, registered *dbt.Entity, rec oam.A
 
 	record, err := support.CreateAsset(ctx, e.Session, rec, rd.source)
 	if err != nil || record == nil {
+		reason := "the database answered nothing"
+		if err != nil {
+			reason = err.Error()
+		}
+		e.Session.Log().Info("registration record not stored", "record", rec.Key(), "type", string(rec.AssetType()),
+			"error", reason, slog.Group("plugin", "name", rd.name))
 		return nil
 	}
 

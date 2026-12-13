@@ -73,7 +73,7 @@ func TestAttackToolAnswer(t *testing.T) {
 	steps, paths, fixes := attack.Chain(c, findings)
 	r := attack.Report{Root: graph.Asset{ID: "d", Type: "FQDN", Content: map[string]any{"name": "acme.example"}},
 		Steps: steps, Paths: paths, Fixes: fixes, Findings: findings, States: c.States, Outcomes: c.Outcomes,
-		Lenses: []attack.LensRun{{Lens: "vulnerable", Error: "no data"}}}
+		Lenses: []attack.LensRun{{Lens: "vulns", Error: "no data"}}}
 
 	brief := attackToolAnswer(r, 0)
 	list, _ := brief["paths"].([]attackPathView)

@@ -92,6 +92,14 @@ func (nb *netblock) store(e *et.Event, resp *rdap.IPNetwork, asset *dbt.Entity) 
 	cidr := n.CIDR
 	if p, ok := rangePrefix(start, end); ok {
 		cidr = p
+	} else if p, ok := widestPrefix(start, end); ok {
+		// a range that is not one prefix (52.96.0.0 to 52.115.255.255,
+		// say) is kept as its widest prefix, the same whichever block was
+		// asked about: the database stores a record only when its start
+		// and end lie inside its CIDR, and a wider CIDR would claim space
+		// the allocation does not hold. Every block of the range still
+		// links to the record.
+		cidr, start, end = p, p.Addr(), lastAddr(p)
 	}
 	ipnetrec := &oamreg.IPNetRecord{
 		CIDR:         cidr,
@@ -133,6 +141,34 @@ func rangePrefix(start, end netip.Addr) (netip.Prefix, bool) {
 		}
 	}
 	return netip.Prefix{}, false
+}
+
+// widestPrefix is the widest of the fewest prefixes that cover the range
+// from start to end, the first of them when two are as wide.
+func widestPrefix(start, end netip.Addr) (netip.Prefix, bool) {
+	if !start.IsValid() || !end.IsValid() || start.Is4() != end.Is4() || start.Compare(end) > 0 {
+		return netip.Prefix{}, false
+	}
+	var widest netip.Prefix
+	for from := start; ; {
+		bits := from.BitLen()
+		for bits > 0 {
+			wider, err := from.Prefix(bits - 1)
+			if err != nil || wider.Addr() != from || lastAddr(wider).Compare(end) > 0 {
+				break
+			}
+			bits--
+		}
+		p := netip.PrefixFrom(from, bits)
+		if !widest.IsValid() || p.Bits() < widest.Bits() {
+			widest = p
+		}
+		last := lastAddr(p)
+		if last.Compare(end) >= 0 || !last.Next().IsValid() {
+			return widest, true
+		}
+		from = last.Next()
+	}
 }
 
 // lastAddr is the last address of a prefix.

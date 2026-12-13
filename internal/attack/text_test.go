@@ -21,7 +21,7 @@ func fixtureReport(t *testing.T) Report {
 	steps, paths, fixes := Chain(c, findings)
 	return Report{Root: graph.Asset{ID: "d", Type: "FQDN", Content: map[string]any{"name": "acme.example"}},
 		Steps: steps, Paths: paths, Fixes: fixes, Findings: findings, States: c.States, Outcomes: c.Outcomes,
-		Lenses: []LensRun{{Lens: "email", Findings: 1}, {Lens: "vulnerable", Error: "no vulnerability data"},
+		Lenses: []LensRun{{Lens: "email", Findings: 1}, {Lens: "vulns", Error: "no vulnerability data"},
 			{Lens: "exposure", Truncated: true}}}
 }
 
@@ -32,7 +32,7 @@ func TestFormatReport(t *testing.T) {
 	r := fixtureReport(t)
 	text := FormatReport(r, 0)
 	for _, want := range []string{"Attack paths of acme.example", "A plan only", "1. [high]", "T1566 Phishing",
-		"Fix: ", "Fixes that break the most paths:", "Lenses not read: vulnerable (no vulnerability data)",
+		"Fix: ", "Fixes that break the most paths:", "Lenses not read: vulns (no vulnerability data)",
 		"stopped early (their findings are partial): exposure", "-path <number>", "40 people and mailboxes"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the report lacks %q:\n%s", want, text)

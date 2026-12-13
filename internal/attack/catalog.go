@@ -101,11 +101,11 @@ var knownKinds = map[string][]string{
 		"login_pages", "webmail", "databases", "file_sharing", "url_credentials", "internal_details_in_dns",
 		lens.ExposureUnsupported, lens.ExposurePublicBucket, lens.ExposureFiles, lens.ExposureLeaked,
 		lens.ExposurePlaintextForm},
-	"vulnerable":   {kindKnownExploited, kindCVE},
-	"headers":      {lens.HeaderLoginUnhardened, lens.HeaderNoHTTPSRedirect, lens.HeaderInsecureCookie},
-	"certificates": {lens.CertExpired, lens.CertSelfIssued, lens.CertMismatch},
-	"contacts":     {kindPeople},
-	"network":      {kindOwnNetwork},
+	"vulns":    {kindKnownExploited, kindCVE},
+	"headers":  {lens.HeaderLoginUnhardened, lens.HeaderNoHTTPSRedirect, lens.HeaderInsecureCookie},
+	"certs":    {lens.CertExpired, lens.CertSelfIssued, lens.CertMismatch},
+	"contacts": {kindPeople},
+	"network":  {kindOwnNetwork},
 }
 
 // The kinds the engine derives from the lenses' answers.

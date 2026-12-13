@@ -153,9 +153,9 @@ Amass chains the findings its lenses already make into attack paths: what an att
 
 `known-vulnerable-software` · Initial Access · T1190 Exploit Public-Facing Application
 
-**Reads:** the vulnerable lens's `known_exploited` (high)
+**Reads:** the vulns lens's `known_exploited` (high)
 
-**Reads:** the vulnerable lens's `cve` (medium)
+**Reads:** the vulns lens's `cve` (medium)
 
 **Leads to:** `foothold`
 
@@ -273,7 +273,7 @@ Amass chains the findings its lenses already make into attack paths: what an att
 
 **Needs:** `login-surface`
 
-**Reads:** the certificates lens's `expired`, `self_issued`, `name_mismatch` (low)
+**Reads:** the certs lens's `expired`, `self_issued`, `name_mismatch` (low)
 
 **Leads to:** `credentials`
 

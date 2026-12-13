@@ -9,3 +9,23 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 2
+  # The explorer's browser tests (internal/viz/explorer/test) pin their
+  # test runner; a proposed update is tested by the explorer workflow.
+  - package-ecosystem: npm
+    directory: /internal/viz/explorer/test
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+  # Go modules: a proposed update is built and tested by the tests and
+  # lint workflows.
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  # The actions the workflows use.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2

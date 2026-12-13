@@ -71,7 +71,7 @@ func TestExportToolAnswer(t *testing.T) {
 			{Lens: "email", Kind: "no_dmarc", Targets: []attack.Target{{Type: "FQDN", Name: "acme.example"}}},
 			{Lens: "unheard-of", Kind: "nothing", Count: 1},
 		},
-		Lenses: []attack.LensRun{{Lens: "vulnerable", Error: "no data"}}}
+		Lenses: []attack.LensRun{{Lens: "vulns", Error: "no data"}}}
 	at := time.Date(2026, 12, 12, 6, 0, 0, 0, time.UTC)
 
 	all, err := exportToolAnswer(r, c, "", exportToolDefault, at)
