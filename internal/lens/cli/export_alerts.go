@@ -13,11 +13,13 @@ import (
 
 	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/internal/attack"
+	"github.com/owasp-amass/amass/v5/internal/export"
 	"github.com/owasp-amass/amass/v5/internal/export/alert"
 	"github.com/owasp-amass/amass/v5/internal/export/alert/pagerduty"
 	"github.com/owasp-amass/amass/v5/internal/export/alert/slack"
 	"github.com/owasp-amass/amass/v5/internal/export/alert/teams"
 	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v5/internal/lens"
 	"github.com/owasp-amass/asset-db/repository"
 )
 
@@ -133,32 +135,42 @@ func alertMemoryPath(journal string) string {
 // was sent, prints what it would send, and sends and remembers nothing.
 func exportAlerts(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
 	req exportRequest, d delivery) error {
-	r, err := attack.Plan(ctx, g, schema, root, req.limits)
+	findings, partial, err := subjectFindings(ctx, g, schema, root, req.limits)
 	if err != nil {
 		return err
 	}
-	rules, err := attack.Rules()
-	if err != nil {
+	run := alertRun{subject: graph.AssetLabel(root), subjectType: root.Type, at: time.Now(), partial: partial,
+		apply: req.apply, to: req.alerter}
+	if run.items, run.all, err = alert.Items(root.Type, run.subject, findings, req.minSeverity); err != nil {
 		return err
-	}
-	run := alertRun{subject: graph.AssetLabel(root), subjectType: root.Type, at: time.Now(), apply: req.apply,
-		to: req.alerter}
-	if run.items, run.all, err = alert.Items(root.Type, run.subject, r.ExportFindings(rules, run.at),
-		req.minSeverity); err != nil {
-		return err
-	}
-	// a lens that did not finish reports fewer findings: none is then
-	// taken to be gone
-	for _, lens := range r.Lenses {
-		if lens.Truncated || lens.Error != "" {
-			run.partial = lens.Lens
-			break
-		}
 	}
 	if run.memory, err = alert.Open(req.memory); err != nil {
 		return err
 	}
 	return run.announce(ctx, d)
+}
+
+// subjectFindings reads the findings of root, as amass export findings
+// writes them, and names a lens that did not finish when one did not: it
+// reports fewer findings, so none is then taken to be gone.
+func subjectFindings(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
+	limits lens.LensLimits) ([]export.Finding, string, error) {
+	r, err := attack.Plan(ctx, g, schema, root, limits)
+	if err != nil {
+		return nil, "", err
+	}
+	rules, err := attack.Rules()
+	if err != nil {
+		return nil, "", err
+	}
+	partial := ""
+	for _, run := range r.Lenses {
+		if run.Truncated || run.Error != "" {
+			partial = run.Lens
+			break
+		}
+	}
+	return r.ExportFindings(rules, time.Now()), partial, nil
 }
 
 // alertRun is one run of amass export alerts for one subject.

@@ -23,10 +23,16 @@ const servicenowName = "servicenow"
 // OAuth token as apikey.
 const servicenowSource = "ServiceNow"
 
+// servicenowTicketTable is the setting that names the table amass export
+// tickets keeps tickets in (incident when it is not set).
+const servicenowTicketTable = "ticket_table"
+
 // servicenowSettings are the settings of options.export.servicenow: where
 // the instance is, the tables read, the discovery source items are given
-// under, and the class each kind is created in.
-var servicenowSettings = []string{"url", "tables", "source", "name_class", "address_class", "network_class"}
+// under, the class each kind is created in, and the table tickets are
+// kept in.
+var servicenowSettings = []string{"url", "tables", "source", "name_class", "address_class", "network_class",
+	servicenowTicketTable}
 
 // servicenowAPI is the ServiceNow read or written (servicenow.Client).
 type servicenowAPI interface {
@@ -57,6 +63,18 @@ func newServiceNowSystem(settings map[string]string, secret secretOf, connect bo
 	if !connect {
 		return s, nil
 	}
+	client, err := connectServiceNow(settings, secret)
+	if err != nil {
+		return nil, err
+	}
+	s.api = client
+	return s, nil
+}
+
+// connectServiceNow makes the client of the instance the settings name,
+// with its stored credentials: an OAuth token, or a user's name and
+// password.
+func connectServiceNow(settings map[string]string, secret secretOf) (*servicenow.Client, error) {
 	var auth servicenow.Auth
 	var err error
 	if auth.Token, err = secret(servicenowSource, "apikey"); err != nil {
@@ -68,12 +86,7 @@ func newServiceNowSystem(settings map[string]string, secret secretOf, connect bo
 	if auth.Password, err = secret(servicenowSource, "password"); err != nil {
 		return nil, err
 	}
-	client, err := servicenow.New(settings["url"], auth)
-	if err != nil {
-		return nil, err
-	}
-	s.api = client
-	return s, nil
+	return servicenow.New(settings["url"], auth)
 }
 
 func (s servicenowSystem) label() string { return "ServiceNow" }

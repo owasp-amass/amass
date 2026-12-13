@@ -378,9 +378,11 @@ amass export
         The findings of a domain or an organization as one SARIF 2.1.0 log, for a vulnerability management tool: to a file, or into DefectDojo with -to defectdojo
     stix
         The assets and the findings of a domain or an organization as one STIX 2.1 bundle, for a threat intelligence platform: to a file, or to a TAXII server with -to taxii
+    tickets
+        A ticket for each kind of finding of a domain or an organization, kept in Jira or ServiceNow with -to jira or servicenow: created and commented on with -apply; without it, what would be done
   flags:
     -apply
-        inventory -to a system: create there what it lacks; alerts: send them (without it, only what would be done is shown)
+        inventory -to a system: create there what it lacks; alerts: send them; tickets: create and comment on them (without it, only what would be done is shown)
     -columns
         <string> reconcile: the inventory's columns, when their headers are not recognized: what each holds, =, and its header, such as name=Host,owner=Dept (what a column can hold: name, address, network, domain, asn, certificate, service, url, bucket, account, software, organization, port, protocol, version, owner, status, kind, asset)
     -config
@@ -408,7 +410,7 @@ amass export
     -max-reads
         <int> Optional limit on the database reads of one lens run (default: none)
     -min-severity
-        <string> alerts: the least severe finding sent: high, medium, low or info
+        <string> alerts, tickets: the least severe finding sent or ticketed: high, medium, low or info
     -o
         <string> File the records are written to (default: standard output)
     -org
@@ -428,7 +430,7 @@ amass export
     -tlp
         <string> stix: the sharing mark every object carries: white, clear, green, amber, amber+strict, red, none
     -to
-        <string> System the records are sent to: elastic, sentinel, splunk (where it is comes from options.export in the configuration, its token or key from amass secrets); inventory also takes jira-assets or netbox or servicenow, which shows what that system lacks and creates it only with -apply; stix takes taxii, a TAXII server's collection, sarif defectdojo, and alerts pagerduty, slack, teams
+        <string> System the records are sent to: elastic, sentinel, splunk (where it is comes from options.export in the configuration, its token or key from amass secrets); inventory also takes jira-assets or netbox or servicenow, which shows what that system lacks and creates it only with -apply; stix takes taxii, a TAXII server's collection, sarif defectdojo, alerts pagerduty, slack, teams, and tickets jira, servicenow
     -vuln-data
         <string> Vulnerability data file the vulns lens reads (default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)
 

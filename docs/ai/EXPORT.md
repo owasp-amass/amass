@@ -198,6 +198,24 @@ User documentation is in the docs repository (`usage/export.md`).
   without `-apply`, sends at most `maxAlerts` a run, marks what went as it
   goes, and takes nothing to be gone when a lens did not finish. A new
   destination is a package and an entry in `alertMakers`.
+- `internal/export/ticket` groups the findings into tickets, one a rule
+  (`ticket.Tickets`): `Key` is `amass-` and a hash of the subject and the
+  rule, `State` a hash of the affected assets. `ticket/jira` keeps them
+  as Jira Cloud issues: it finds the issue labeled with the key
+  (`POST /rest/api/3/search/jql`; the older search is removed, and the new
+  one can lag a write by a moment), creates it (`POST /rest/api/3/issue`,
+  the description in Atlassian's document format with every piece as
+  plain text) and comments (`.../comment`). `servicenow.Tickets`
+  (`internal/inventory/servicenow/incident.go`, on the CMDB connector's
+  client) keeps them as records of a table, by default `incident`, found
+  by `correlation_id`, with changes as `work_notes`. Neither edits, moves
+  or closes anything, and a test of each lists the only requests made.
+  The command side is `internal/lens/cli/export_tickets.go`:
+  `ticketRun.keep` asks the system for each ticket (a preview too),
+  creates at most `maxTickets` a run, comments when `State` differs from
+  what the memory holds (`alert.Memory.Value`), takes a ticket it has no
+  memory of as it is, and comments once when a rule's findings are gone.
+  A new ticket system is a `ticketer` and an entry in `ticketMakers`.
 - `connectExport` (`internal/lens/cli/export_connect.go`) makes what an
   export sends to and reads from before the database is read; a new
   destination is a case there and a check in `exportRequest.check`.

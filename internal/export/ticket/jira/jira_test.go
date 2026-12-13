@@ -1,0 +1,184 @@
+// Copyright © by Jeff Foley 2017-2026. All rights reserved.
+// Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
+// SPDX-License-Identifier: Apache-2.0
+
+package jira
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/owasp-amass/amass/v5/internal/export/ticket"
+)
+
+// site is a Jira that keeps issues with their labels and comments.
+type site struct {
+	mu       sync.Mutex
+	issues   []map[string]any
+	comments map[string][]string
+	done     map[string]bool
+	requests []string
+}
+
+func (s *site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	// email:token as Basic
+	if r.Header.Get("Authorization") != "Basic c2VjQGFjbWUuZXhhbXBsZTp0MGtlbg==" {
+		http.Error(w, `{"errorMessages":["You are not authenticated"]}`, http.StatusUnauthorized)
+		return
+	}
+	raw, _ := io.ReadAll(r.Body)
+	s.requests = append(s.requests, r.Method+" "+r.URL.Path)
+	w.Header().Set("Content-Type", "application/json")
+	switch {
+	case r.Method == http.MethodPost && r.URL.Path == "/rest/api/3/search/jql":
+		var q struct {
+			JQL string `json:"jql"`
+		}
+		_ = json.Unmarshal(raw, &q)
+		var found []map[string]any
+		for _, issue := range s.issues {
+			for _, label := range issue["labels"].([]string) {
+				if strings.Contains(q.JQL, `labels = "`+label+`"`) && strings.Contains(q.JQL, `project = "SEC"`) {
+					category := "new"
+					if s.done[issue["key"].(string)] {
+						category = "done"
+					}
+					found = append(found, map[string]any{"key": issue["key"], "fields": map[string]any{
+						"status": map[string]any{"statusCategory": map[string]string{"key": category}}}})
+				}
+			}
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"issues": found})
+	case r.Method == http.MethodPost && r.URL.Path == "/rest/api/3/issue":
+		var in struct {
+			Fields struct {
+				Project     map[string]string `json:"project"`
+				Type        map[string]string `json:"issuetype"`
+				Summary     string            `json:"summary"`
+				Labels      []string          `json:"labels"`
+				Description json.RawMessage   `json:"description"`
+			} `json:"fields"`
+		}
+		if err := json.Unmarshal(raw, &in); err != nil || in.Fields.Project["key"] != "SEC" || in.Fields.Summary == "" {
+			http.Error(w, `{"errors":{"project":"project is required"}}`, http.StatusBadRequest)
+			return
+		}
+		key := fmt.Sprintf("SEC-%d", len(s.issues)+1)
+		s.issues = append(s.issues, map[string]any{"key": key, "labels": in.Fields.Labels, "summary": in.Fields.Summary,
+			"type": in.Fields.Type["name"], "description": string(in.Fields.Description)})
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(map[string]string{"id": "10001", "key": key})
+	case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/comment"):
+		key := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/rest/api/3/issue/"), "/comment")
+		s.comments[key] = append(s.comments[key], string(raw))
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte(`{"id":"1"}`))
+	default:
+		http.NotFound(w, r)
+	}
+}
+
+// A ticket's issue is found by its key, created when there is none, with
+// what it says as plain text, and commented on; nothing else is done to
+// an issue.
+func TestTickets(t *testing.T) {
+	s := &site{comments: map[string][]string{}, done: map[string]bool{}}
+	ts := httptest.NewServer(s)
+	defer ts.Close()
+	settings := map[string]string{"url": ts.URL + "/", "project": "SEC"}
+	ctx := context.Background()
+	c, err := New(settings, Auth{Email: "sec@acme.example", Token: "t0ken"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tk := ticket.Ticket{Key: ticket.Key("Organization", "Acme Example", "exposure/remote_access"), Subject: "Acme Example",
+		Rule: "exposure/remote_access", Title: "Remote access open to the Internet", Severity: "high",
+		Fix: "Put it behind a gateway", Assets: []string{"198.51.100.7:3389", "[click](https://evil.acme.example)"}}
+
+	if id, _, _, err := c.Find(ctx, tk.Key); err != nil || id != "" {
+		t.Fatalf("an issue that is not there: %q, %v", id, err)
+	}
+	id, shown, err := c.Create(ctx, tk)
+	if err != nil || id != "SEC-1" || shown != "SEC-1" {
+		t.Fatalf("created %q shown as %q, %v", id, shown, err)
+	}
+	issue := s.issues[0]
+	description := issue["description"].(string)
+	if issue["summary"] != "Remote access open to the Internet (Acme Example)" || issue["type"] != "Task" ||
+		strings.Join(issue["labels"].([]string), " ") != "amass "+tk.Key ||
+		!strings.Contains(description, `"type":"doc"`) || !strings.Contains(description, `"type":"bulletList"`) ||
+		!strings.Contains(description, `"text":"[click](https://evil.acme.example)"`) ||
+		!strings.Contains(description, "Fix: Put it behind a gateway") || !strings.Contains(description, tk.Key) ||
+		strings.Contains(description, `"text":""`) {
+		t.Errorf("the issue: %v", issue)
+	}
+	found, _, closed, err := c.Find(ctx, tk.Key)
+	if err != nil || found != "SEC-1" || closed {
+		t.Errorf("the issue found: %q closed %v, %v", found, closed, err)
+	}
+	s.done["SEC-1"] = true
+	if _, _, closed, _ := c.Find(ctx, tk.Key); !closed {
+		t.Error("an issue that is done is not said to be")
+	}
+	if err := c.Note(ctx, "SEC-1", tk.Changed(), tk.Listed()); err != nil || len(s.comments["SEC-1"]) != 1 ||
+		!strings.Contains(s.comments["SEC-1"][0], "the affected assets changed. Affected: 2.") ||
+		!strings.Contains(s.comments["SEC-1"][0], "198.51.100.7:3389") {
+		t.Errorf("the comment: %v, %v", s.comments, err)
+	}
+	if err := c.Note(ctx, "SEC-1", ticket.Gone, nil); err != nil || strings.Contains(s.comments["SEC-1"][1], "bulletList") {
+		t.Errorf("a comment with no list: %v, %v", s.comments["SEC-1"], err)
+	}
+	for _, req := range s.requests {
+		if !strings.HasPrefix(req, "POST /rest/api/3/search/jql") && req != "POST /rest/api/3/issue" &&
+			req != "POST /rest/api/3/issue/SEC-1/comment" {
+			t.Errorf("a request that edits, moves or deletes: %s", req)
+		}
+	}
+	if _, _, _, err := c.Find(ctx, `x" OR project = "OTHER`); err == nil {
+		t.Error("a key that is not one was put into a query")
+	}
+
+	settings["issue_type"] = "Bug"
+	other, _ := New(settings, Auth{Email: "sec@acme.example", Token: "t0ken"})
+	if _, _, err := other.Create(ctx, tk); err != nil || s.issues[1]["type"] != "Bug" {
+		t.Errorf("an issue of the type named: %v", err)
+	}
+	wrong, _ := New(settings, Auth{Email: "sec@acme.example", Token: "s3cret-wrong"})
+	if _, _, _, err := wrong.Find(ctx, tk.Key); err == nil || !strings.Contains(err.Error(), "401") ||
+		strings.Contains(err.Error(), "s3cret") {
+		t.Errorf("a wrong token: %v", err)
+	}
+	for name, err := range map[string]error{
+		"no settings":             newError(nil, Auth{Email: "a", Token: "b"}),
+		"a project with a quote":  newError(map[string]string{"url": ts.URL, "project": `SEC" OR 1=1`}, Auth{Email: "a", Token: "b"}),
+		"a project in lower case": newError(map[string]string{"url": ts.URL, "project": "sec"}, Auth{Email: "a", Token: "b"}),
+		"no token":                newError(settings, Auth{Email: "sec@acme.example"}),
+		"in the clear": newError(map[string]string{"url": "http://jira.acme.example", "project": "SEC"},
+			Auth{Email: "a", Token: "b"}),
+	} {
+		if err == nil {
+			t.Errorf("%s was not refused", name)
+		}
+	}
+	if err := newError(nil, Auth{}); err == nil || !strings.Contains(err.Error(), "options.export.jira lacks url and project") {
+		t.Errorf("no settings: %v", err)
+	}
+	if err := newError(settings, Auth{}); err == nil ||
+		!strings.Contains(err.Error(), "amass secrets set -set export Jira username") {
+		t.Errorf("no credentials: %v", err)
+	}
+}
+
+func newError(settings map[string]string, auth Auth) error {
+	_, err := New(settings, auth)
+	return err
+}

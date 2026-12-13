@@ -25,6 +25,20 @@ import (
 func connectExport(req *exportRequest, d *delivery, cfg *config.Config, repo repository.Repository,
 	lookup func(string) (string, bool), environ []string) error {
 	target, files := strings.ToLower(d.to), strings.ToLower(d.format)
+	if req.operation == "export-tickets" {
+		// a ticket system is made for a preview too: a preview asks it
+		// what it holds. Its name may also be a system of record's, which
+		// tickets do not use.
+		if !knownTicket(target) {
+			return nil
+		}
+		to, err := newTicketer(target, cfg, repo, lookup, environ)
+		if err != nil {
+			return err
+		}
+		req.ticketer, d.to = to, target
+		return nil
+	}
 	system, connect := "", true
 	switch {
 	case knownSystem(target):
@@ -67,8 +81,8 @@ func connectExport(req *exportRequest, d *delivery, cfg *config.Config, repo rep
 			return err
 		}
 		req.report = report
-	case bundle, log, req.operation == "export-alerts", knownAlert(target), target == taxii.Name,
-		target == defectdojo.Name:
+	case bundle, log, req.operation == "export-alerts", knownAlert(target), knownTicket(target),
+		target == taxii.Name, target == defectdojo.Name:
 		// a pairing the request's check refuses: nothing is made for it
 	case d.to != "" && !knownSystem(target):
 		sender, err := exportSender(cfg, repo, d.to, lookup, environ)

@@ -174,13 +174,23 @@ func (m *Memory) Gone(key string, current map[string]bool) []string {
 	return out
 }
 
-// Mark records that a destination was told of the items at a time.
-func (m *Memory) Mark(key string, items []Item, at time.Time) {
+// Value is what is kept under an identifier for a destination and
+// subject: when a fingerprint was sent, or what a ticket last said; ""
+// when nothing is.
+func (m *Memory) Value(key, id string) string { return m.data.Sent[key][id] }
+
+// Set keeps a value under an identifier for a destination and subject.
+func (m *Memory) Set(key, id, value string) {
 	if m.data.Sent[key] == nil {
 		m.data.Sent[key] = map[string]string{}
 	}
+	m.data.Sent[key][id] = value
+}
+
+// Mark records that a destination was told of the items at a time.
+func (m *Memory) Mark(key string, items []Item, at time.Time) {
 	for _, it := range items {
-		m.data.Sent[key][it.Fingerprint] = at.UTC().Format(time.RFC3339)
+		m.Set(key, it.Fingerprint, at.UTC().Format(time.RFC3339))
 	}
 }
 

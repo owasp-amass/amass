@@ -82,6 +82,7 @@ var exportOps = map[string]string{
 	"stix":      "export-stix",
 	"sarif":     "export-sarif",
 	"alerts":    "export-alerts",
+	"tickets":   "export-tickets",
 }
 
 // The registered subject lenses are amass lens commands too.
@@ -291,13 +292,14 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 			" (where it is comes from options.export in the configuration, its token or key from amass secrets); "+
 			"inventory also takes "+strings.Join(systemNames(), " or ")+", which shows what that system lacks and "+
 			"creates it only with -apply; stix takes "+taxii.Name+", a TAXII server's collection, sarif "+
-			defectdojo.Name+", and alerts "+strings.Join(alertNames(), ", "))
+			defectdojo.Name+", alerts "+strings.Join(alertNames(), ", ")+", and tickets "+
+			strings.Join(ticketNames(), ", "))
 		fs.StringVar(&readFrom, "from", "", "reconcile: read the inventory from a system in place of a file: "+
 			strings.Join(systemNames(), ", "))
-		fs.BoolVar(&apply, "apply", false, "inventory -to a system: create there what it lacks; alerts: send them "+
-			"(without it, only what would be done is shown)")
-		fs.StringVar(&minSeverity, "min-severity", "", "alerts: the least severe finding sent: high, medium, low or "+
-			"info (default "+alert.DefaultSeverity+")")
+		fs.BoolVar(&apply, "apply", false, "inventory -to a system: create there what it lacks; alerts: send them; "+
+			"tickets: create and comment on them (without it, only what would be done is shown)")
+		fs.StringVar(&minSeverity, "min-severity", "", "alerts, tickets: the least severe finding sent or ticketed: "+
+			"high, medium, low or info (default "+alert.DefaultSeverity+")")
 		fs.StringVar(&tlp, "tlp", "", "stix: the sharing mark every object carries: "+
 			strings.Join(stix.TLPNames(), ", ")+" (default "+stix.DefaultTLP+")")
 		fs.StringVar(&include, "include", "", "stix: what the bundle holds: "+strings.Join(stix.Includes(), ", ")+
@@ -476,7 +478,7 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 	case "accounts":
 		return listAccounts(ctx, g, domainName, orgName, j, format, out, errout)
 	case "export-findings", "export-changes", "export-inventory", "export-reconcile", "export-stix", "export-sarif",
-		"export-alerts":
+		"export-alerts", "export-tickets":
 		// a system that is not set up is refused before the database is read
 		d := delivery{format: format, path: output, to: sendTo, out: out, errout: errout}
 		req := exportRequest{operation: operation, domain: domainName, org: orgName, since: since, limits: limits,

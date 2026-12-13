@@ -149,6 +149,19 @@ options:
   #   pagerduty:
   #     url: "https://events.eu.pagerduty.com/v2/enqueue"   # optional
   #     resolve: "false"                                    # optional
+  #   # Where 'amass export tickets -to' keeps a ticket for each kind of
+  #   # finding: it creates the tickets the system lacks and comments on
+  #   # one whose affected assets changed, only with -apply, and never
+  #   # edits, moves or closes a ticket. For Jira: url is the site, project
+  #   # the key of the project issues are created in, and issue_type the
+  #   # type of issue (Task when not given). ServiceNow tickets use the
+  #   # servicenow settings below.
+  #   # Secrets: Jira username (the account's email address) and apikey
+  #   # (an API token of the account).
+  #   jira:
+  #     url: "https://example.atlassian.net"
+  #     project: "SEC"
+  #     issue_type: "Task"   # optional
   #   # Systems of record that 'amass export reconcile -from' compares with
   #   # what Amass holds, and that 'amass export inventory -to' shows what
   #   # they lack, creating it there only with -apply.
@@ -167,6 +180,8 @@ options:
   #     name_class: "cmdb_ci_dns_name"       # optional; none leaves names out
   #     address_class: "cmdb_ci_ip_address"  # optional
   #     network_class: "cmdb_ci_ip_network"  # optional
+  #     ticket_table: "incident"             # optional: where
+  #                                          # 'amass export tickets' keeps them
   #   # Secrets: Jira-Assets username (the account's email address) and
   #   # apikey (an API token of the account). Assets has no layout of its
   #   # own, so name the object type, by its number, that holds each kind
