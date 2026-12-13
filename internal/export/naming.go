@@ -51,6 +51,31 @@ func ServiceHost(service string) string {
 	return host
 }
 
+// ServiceParts splits a service as the inventory writes one into its
+// host, its protocol (tcp when none is written) and its port. What does
+// not read as a service is not split.
+func ServiceParts(written string) (host, protocol string, port int, ok bool) {
+	written = strings.TrimSpace(written)
+	if !IsService(written) {
+		return "", "", 0, false
+	}
+	host = ServiceHost(written)
+	rest := written[len(host):]
+	if strings.HasPrefix(written, "[") {
+		rest = written[len(host)+2:]
+	}
+	parts := strings.Split(strings.TrimPrefix(rest, ":"), ":")
+	protocol = "tcp"
+	if len(parts) == 2 {
+		protocol = strings.ToLower(parts[0])
+	}
+	port, err := strconv.Atoi(parts[len(parts)-1])
+	if host == "" || len(parts) > 2 || protocol == "" || err != nil {
+		return "", "", 0, false
+	}
+	return host, protocol, port, true
+}
+
 // IsService reports whether written reads as a service: a host, then a
 // port, with or without a protocol between. An address alone is not one.
 func IsService(written string) bool {

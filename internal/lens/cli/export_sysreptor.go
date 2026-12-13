@@ -13,6 +13,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/internal/aim"
+	"github.com/owasp-amass/amass/v5/internal/export/faraday"
 	"github.com/owasp-amass/amass/v5/internal/export/sysreptor"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/asset-db/repository"
@@ -22,7 +23,7 @@ import (
 // pentest report tool, and the name -to gives that tool. Each is also
 // one of aimedOps: held to the engagement's scope, and written to a file
 // or to standard output unless -to names its own tool.
-var reportOps = map[string]string{"export-sysreptor": sysreptor.Name}
+var reportOps = map[string]string{"export-sysreptor": sysreptor.Name, "export-faraday": faraday.Name}
 
 // reportNames lists the report tools findings are written for.
 func reportNames() []string {

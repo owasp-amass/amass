@@ -171,6 +171,17 @@ options:
   #   sysreptor:
   #     url: "https://sysreptor.example.com"
   #     project: "00000000-0000-0000-0000-000000000000"
+  #   # A Faraday workspace that 'amass export faraday -to faraday' sends a
+  #   # subject's findings to, each a vulnerability of its host or its
+  #   # service, and only with -apply: url is where Faraday is, and
+  #   # workspace the workspace's name. Faraday takes them as an import:
+  #   # it creates what it does not hold, and opens again a vulnerability
+  #   # it holds that was closed.
+  #   # Secrets: Faraday username and password, of an account that signs
+  #   # in without a second factor.
+  #   faraday:
+  #     url: "https://faraday.example.com"
+  #     workspace: "q1_external"
   #   # Systems of record that 'amass export reconcile -from' compares with
   #   # what Amass holds, and that 'amass export inventory -to' shows what
   #   # they lack, creating it there only with -apply.

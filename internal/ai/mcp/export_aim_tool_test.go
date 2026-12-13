@@ -6,6 +6,7 @@ package mcp
 
 import (
 	"context"
+	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"io"
@@ -189,6 +190,11 @@ func TestExportAimTools(t *testing.T) {
 		if f.Data.Severity != "high" {
 			t.Errorf("a finding at high that is %s: %s", f.Data.Severity, f.Data.Title)
 		}
+	}
+	s, file = ask(ToolExportReport, map[string]any{"subject": "owasp.org", "tool": "faraday"})
+	if rows, err := csv.NewReader(strings.NewReader(file)).ReadAll(); err != nil || len(rows) < 2 || rows[0][0] != "target" ||
+		s.FileName != "faraday.csv" || !strings.HasPrefix(s.Holds, "Faraday CSV for owasp.org: hosts ") {
+		t.Errorf("the findings for Faraday: %v, %+v\n%s", err, s, file)
 	}
 	// a report tool must be named, by the schema or by the tool
 	if res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: ToolExportReport,

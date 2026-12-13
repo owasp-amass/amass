@@ -26,6 +26,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/export/bloodhound"
 	"github.com/owasp-amass/amass/v5/internal/export/burp"
 	"github.com/owasp-amass/amass/v5/internal/export/engagement"
+	"github.com/owasp-amass/amass/v5/internal/export/faraday"
 	"github.com/owasp-amass/amass/v5/internal/export/navigator"
 	"github.com/owasp-amass/amass/v5/internal/export/nmap"
 	"github.com/owasp-amass/amass/v5/internal/export/sysreptor"
@@ -47,11 +48,14 @@ const (
 // Formats lists what targets can be written as.
 func Formats() []string { return []string{List, Nmap, Burp, ZAP} }
 
-// SysReptor names the pentest report tool findings are written for.
-const SysReptor = sysreptor.Name
+// The pentest report tools findings are written for.
+const (
+	SysReptor = sysreptor.Name
+	Faraday   = faraday.Name
+)
 
 // ReportTools lists the pentest report tools findings are written for.
-func ReportTools() []string { return []string{SysReptor} }
+func ReportTools() []string { return []string{SysReptor, Faraday} }
 
 // Request says what of a subject to make, and what holds it.
 type Request struct {
@@ -365,6 +369,31 @@ func SysReptorFindings(ctx context.Context, g graph.Graph, schema graph.SchemaCa
 		Holds: fmt.Sprintf("SysReptor findings for %s: %d (high %d, medium %d, low %d, info %d), from %d findings of "+
 			"Amass", graph.AssetLabel(root), len(findings), by[export.SeverityHigh], by[export.SeverityMedium],
 			by[export.SeverityLow], by[export.SeverityInfo], from), Left: leftOut(left), Partial: partial}, findings, nil
+}
+
+// FaradayReport makes the findings of root as Faraday holds them, each
+// a vulnerability of the host or the service it is about: the CSV its
+// importer reads, and the report itself for whoever sends it to a
+// workspace. A finding about no host has no place there, and is counted
+// as left out.
+func FaradayReport(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
+	req Request) (Made, faraday.Report, error) {
+	findings, left, partial, err := ScopedFindings(ctx, g, schema, root, req)
+	if err != nil {
+		return Made{}, faraday.Report{}, err
+	}
+	if findings, err = export.MostSevere(findings, req.MinSeverity); err != nil {
+		return Made{}, faraday.Report{}, err
+	}
+	report := faraday.Build(findings, export.Identify(root.Type, graph.AssetLabel(root), findings))
+	hosts, services, vulnerabilities := report.Counts()
+	var more []string
+	if report.NoHost > 0 {
+		more = []string{fmt.Sprintf("%d about no host, which Faraday has no place for", report.NoHost)}
+	}
+	return Made{Write: report.WriteCSV, Holds: fmt.Sprintf("Faraday CSV for %s: hosts %d, services %d, "+
+		"vulnerabilities %d, from %d findings of Amass", graph.AssetLabel(root), hosts, services, vulnerabilities,
+		len(findings)), Left: leftOut(left, more...), Partial: partial}, report, nil
 }
 
 // Navigator makes the findings of root as a layer of the ATT&CK

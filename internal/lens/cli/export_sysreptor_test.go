@@ -122,7 +122,7 @@ func TestAddFindings(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "403 Forbidden") || !strings.Contains(err.Error(), "0 findings were added") {
 		t.Errorf("a project that refuses: %v", err)
 	}
-	if !knownReport(sysreptor.Name) || knownReport("splunk") || strings.Join(reportNames(), ",") != sysreptor.Name {
+	if !knownReport(sysreptor.Name) || knownReport("splunk") || strings.Join(reportNames(), ",") != "faraday,"+sysreptor.Name {
 		t.Errorf("the report tools: %v", reportNames())
 	}
 }

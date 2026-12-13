@@ -308,6 +308,23 @@ User documentation is in the docs repository (`usage/export.md`).
   `export.TechniqueURL`, which the SARIF log and the STIX bundle use
   too. Write a sample with
   `AMASS_SYSREPTOR_SAMPLE=/tmp/f.json go test -run TestSample ./internal/export/sysreptor`.
+- `amass export faraday` writes the findings for Faraday
+  (`internal/export/faraday`), which keeps a vulnerability on a host or
+  a service: `faraday.Build` places each finding on the host
+  `export.HostOf` gives, and on a service when the finding names one
+  (`export.ServiceParts`); a finding about no host is counted in
+  `Report.NoHost` and left out. `Report.WriteCSV` is the CSV Faraday's
+  importer reads (its list cells are Python lists, which a JSON list of
+  strings is), and `Client.Send` posts the same hosts to
+  `/_api/v3/ws/<workspace>/bulk_create` after signing in as Faraday's
+  own command line does (`POST /_api/login`, `GET /_api/v3/token`, then
+  `Authorization: Token`). `sendReport` (`export_faraday.go`) sends only
+  with `-apply`; without it `Client.Check` signs in and asks for the
+  workspace. To check that Faraday's importer reads the CSV as what is
+  sent: `AMASS_FARADAY_SAMPLE=/tmp/fs go test -run TestSample ./internal/export/faraday`
+  writes `amass.csv` and `hosts.json`; read the first with the
+  `faraday_csv` plugin of `faraday-plugins` and compare its hosts with
+  the second (no difference with faraday-plugins 1.32.0).
 - `connectExport` (`internal/lens/cli/export_connect.go`) makes what an
   export sends to and reads from before the database is read; a new
   destination is a case there and a check in `exportRequest.check`.

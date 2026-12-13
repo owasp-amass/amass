@@ -119,8 +119,10 @@ type exportRequest struct {
 	alerter             alerter
 	// tickets: the system they are kept in
 	ticketer ticketer
-	// sysreptor: the project findings are added to, when they are
-	project reportProject
+	// sysreptor: the project findings are added to, when they are;
+	// faraday: the workspace they are sent to, when they are
+	project   reportProject
+	workspace faradayWorkspace
 	// targets, nmap, burp, zap: the engagement's scope file as it was
 	// named, the scope read from it, and whether only the subject's own
 	// addresses are written. include is also what a target list, a Burp
@@ -147,12 +149,12 @@ func (req exportRequest) check(d delivery) error {
 	report, toReport := reportOps[req.operation], knownReport(strings.ToLower(d.to))
 	switch {
 	case report != "" && d.to != "" && !strings.EqualFold(d.to, report):
-		return fmt.Errorf("amass export %s goes to a file (-o), to standard output or into its own project (-to %s), "+
+		return fmt.Errorf("amass export %s goes to a file (-o), to standard output or into the tool itself (-to %s), "+
 			"not to %s", report, report, d.to)
 	case toReport && report == "":
 		return fmt.Errorf("only amass export %s goes to it (-to %s)", strings.ToLower(d.to), strings.ToLower(d.to))
 	case report != "" && d.to != "" && d.path != "":
-		return fmt.Errorf("-o writes the findings and -to %s adds them to a project: use one", report)
+		return fmt.Errorf("-o writes the findings and -to %s gives them to the tool: use one", report)
 	case aim && report == "" && d.to != "":
 		return fmt.Errorf("what aims another tool goes to a file (-o) or to standard output, not to %s", d.to)
 	case !aim && (req.scopePath != "" || req.own):
@@ -191,7 +193,7 @@ func (req exportRequest) check(d delivery) error {
 		return fmt.Errorf("only amass export inventory goes to %s (-to %s)", d.to, d.to)
 	case req.apply && !toSystem && !alerts && !tickets && (report == "" || d.to == ""):
 		return errors.New("-apply is for amass export alerts and tickets, for amass export inventory -to a " +
-			"system: " + systems + ", and for the findings added to a report tool's project with -to: " +
+			"system: " + systems + ", and for the findings given to a report tool with -to: " +
 			strings.Join(reportNames(), ", "))
 	case filesFor && (!isInventory || d.to != "" || d.path == ""):
 		return fmt.Errorf("-format %s writes the files that system imports: use it with amass export inventory "+
@@ -268,6 +270,8 @@ func runExport(ctx context.Context, g groupGraph, req exportRequest, d delivery)
 		return exportNavigator(ctx, g, oamrepo.Catalog{}, root, req, d)
 	case "export-sysreptor":
 		return exportSysReptor(ctx, g, oamrepo.Catalog{}, root, req, d)
+	case "export-faraday":
+		return exportFaraday(ctx, g, oamrepo.Catalog{}, root, req, d)
 	case "export-changes":
 		return exportChanges(ctx, g, oamrepo.Catalog{}, root, since, req.limits, d)
 	case "export-inventory":

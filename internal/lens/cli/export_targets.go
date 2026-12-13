@@ -29,7 +29,8 @@ import (
 // report tool can be added to that tool's own project. What each holds
 // is made by the aim package, which an assistant's tools use too.
 var aimedOps = map[string]bool{"export-targets": true, "export-nmap": true, "export-burp": true,
-	"export-zap": true, "export-navigator": true, "export-bloodhound": true, "export-sysreptor": true}
+	"export-zap": true, "export-navigator": true, "export-bloodhound": true, "export-sysreptor": true,
+	"export-faraday": true}
 
 // targetFormats are what the exports of targets write them as; an
 // export that is none of them writes a list.

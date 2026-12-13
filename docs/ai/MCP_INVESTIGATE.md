@@ -408,10 +408,11 @@ of the same name writes, made by the same code (`internal/aim`):
   `export_bloodhound` gives the BloodHound graph; it takes `own`,
   `since_days` and `any_age` too.
 - `{"subject": "example.com", "tool": "sysreptor"}` to `export_report`
-  gives the findings as a pentest report tool takes them
-  (`aim.SysReptorFindings`); `min_severity` leaves out the less severe.
-  It gives the file only: adding findings to a project is the
-  operator's, with `amass export sysreptor -to sysreptor -apply`.
+  gives the findings as a pentest report tool takes them: `sysreptor`
+  (`aim.SysReptorFindings`) or `faraday` (`aim.FaradayReport`, the CSV).
+  `min_severity` leaves out the less severe. It gives the file only:
+  giving findings to the tool itself is the operator's, with
+  `amass export sysreptor` or `faraday`, `-to` the tool and `-apply`.
 
 The answer has two text parts: a JSON summary (`subject`, `holds`,
 `file_name`, `bytes`, `scope`, and `left_out`, `notes` and `partial`

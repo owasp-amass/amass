@@ -4,7 +4,10 @@
 
 package export
 
-import "testing"
+import (
+	"strconv"
+	"testing"
+)
 
 // What reads as a service, how a finding's port and host are written as
 // one, what an unnamed thing reads as, and which types are never named.
@@ -131,6 +134,34 @@ func TestReferenceURLs(t *testing.T) {
 	} {
 		if got := TechniqueURL(id); got != want {
 			t.Errorf("the page of %q: %q, want %q", id, got, want)
+		}
+	}
+}
+
+// A service is split into its host, protocol and port, however the
+// inventory wrote it; what is no service is not.
+func TestServiceParts(t *testing.T) {
+	for written, want := range map[string]string{
+		"www.acme.example:443":     "www.acme.example tcp 443",
+		" 198.51.100.7:3389 ":      "198.51.100.7 tcp 3389",
+		"ns.acme.example:UDP:53":   "ns.acme.example udp 53",
+		"[2001:db8::10]:443":       "2001:db8::10 tcp 443",
+		"[2001:db8::10]:udp:53":    "2001:db8::10 udp 53",
+		"www.acme.example":         "",
+		"198.51.100.7":             "",
+		"2001:db8::10":             "",
+		"www.acme.example:https":   "",
+		"www.acme.example:0":       "",
+		"https://www.acme.example": "",
+		"":                         "",
+	} {
+		host, protocol, port, ok := ServiceParts(written)
+		got := ""
+		if ok {
+			got = host + " " + protocol + " " + strconv.Itoa(port)
+		}
+		if got != want {
+			t.Errorf("the parts of %q: %q, want %q", written, got, want)
 		}
 	}
 }

@@ -29,7 +29,7 @@ import (
 // the command of the same name writes: its targets (amass export
 // targets, nmap, burp and zap), its findings as an ATT&CK Navigator
 // layer, its assets and findings as a BloodHound graph, and its findings
-// for a pentest report tool (amass export sysreptor).
+// for a pentest report tool (amass export sysreptor and faraday).
 const (
 	ToolExportTargets    = "export_targets"
 	ToolExportNavigator  = "export_navigator"
@@ -205,14 +205,17 @@ func exportAimCapabilities(runner ai.ToolRunner, journal *review.Journal, scope 
 			"tool, the same file the command of the tool's name writes. tool picks it: sysreptor is the JSON list " +
 			"SysReptor's command line reads (reptor finding), as amass export sysreptor writes it: one finding " +
 			"for each kind of finding and each known vulnerability, with its severity, a summary, a description, " +
-			"a recommendation, the assets it affects and where to read more. No CVSS vector is written: Amass " +
-			"has none and does not make one up, so a report that rates by CVSS shows these as informational " +
-			"until a tester scores them. The severity is how likely the attack rules rate an attacker to use a " +
-			"finding, not a measured risk, and nothing was tested: say so when you hand the findings on. People " +
-			"are counted, never named. min_severity leaves out the less severe. Use it when the user is writing " +
-			"a pentest report. Nothing is added to a project: the operator does that, with amass export " +
-			"sysreptor -to sysreptor -apply. With a scope, a finding about a host the scope does not allow is " +
-			"left out." + aimShared,
+			"a recommendation, the assets it affects and where to read more. faraday is the CSV Faraday imports, " +
+			"as amass export faraday writes it: a row for each finding, as a vulnerability of the host or the " +
+			"service it is about, none marked confirmed; a finding about no host has no place in Faraday and is " +
+			"left out and counted. No CVSS score or vector is written: Amass has none and does not make one up, " +
+			"so a SysReptor report that rates by CVSS shows these as informational until a tester scores them. " +
+			"The severity is how likely the attack rules rate an attacker to use a finding, not a measured risk, " +
+			"and nothing was tested: say so when you hand the findings on. People are counted, never named. " +
+			"min_severity leaves out the less severe. Use it when the user is writing a pentest report. Nothing " +
+			"is given to the tool itself: the operator does that, with amass export sysreptor or faraday, -to " +
+			"the tool and -apply. With a scope, a finding about a host the scope does not allow is left out." +
+			aimShared,
 		InputSchema: map[string]any{"type": "object", "required": []string{"subject", "tool"},
 			"additionalProperties": false,
 			"properties": map[string]any{
@@ -225,11 +228,15 @@ func exportAimCapabilities(runner ai.ToolRunner, journal *review.Journal, scope 
 		Annotations: readOnly},
 		handle: aimHandler(runner, journal, scope, ToolExportReport,
 			func(ctx context.Context, root graph.Asset, a aimArgs, r aim.Request) (aim.Made, string, error) {
-				if a.Tool != aim.SysReptor {
-					return aim.Made{}, "", fmt.Errorf("tool is one of: %s", strings.Join(aim.ReportTools(), ", "))
+				switch a.Tool {
+				case aim.SysReptor:
+					made, _, err := aim.SysReptorFindings(ctx, runner.Graph, runner.Catalog, root, r)
+					return made, "sysreptor-findings.json", err
+				case aim.Faraday:
+					made, _, err := aim.FaradayReport(ctx, runner.Graph, runner.Catalog, root, r)
+					return made, "faraday.csv", err
 				}
-				made, _, err := aim.SysReptorFindings(ctx, runner.Graph, runner.Catalog, root, r)
-				return made, "sysreptor-findings.json", err
+				return aim.Made{}, "", fmt.Errorf("tool is one of: %s", strings.Join(aim.ReportTools(), ", "))
 			}),
 	}
 	return []capability{targets, layer, graphTool, report}

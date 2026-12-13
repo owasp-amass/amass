@@ -10,6 +10,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/internal/export/defectdojo"
+	"github.com/owasp-amass/amass/v5/internal/export/faraday"
 	"github.com/owasp-amass/amass/v5/internal/export/taxii"
 	"github.com/owasp-amass/asset-db/repository"
 )
@@ -31,19 +32,29 @@ func connectExport(req *exportRequest, d *delivery, cfg *config.Config, repo rep
 		// what aims another tool is sent nowhere: its scope file is read,
 		// and an engagement outside its dates refused, before the database
 		// is. Findings for a report tool are held to the scope too, and
-		// may be added to the tool's own project: the project is made for
-		// a preview as well, which asks it what it holds.
+		// may be given to the tool itself: where they go is made for a
+		// preview as well, which asks the tool what it holds or whether
+		// it is there.
 		if err := req.readScope(cfg, time.Now()); err != nil {
 			return err
 		}
 		if tool := reportOps[req.operation]; tool == "" || target != tool {
 			return nil
 		}
+		d.to = target
+		if target == faraday.Name {
+			to, err := newFaradayWorkspace(cfg, repo, lookup, environ)
+			if err != nil {
+				return err
+			}
+			req.workspace = to
+			return nil
+		}
 		to, err := newReportProject(target, cfg, repo, lookup, environ)
 		if err != nil {
 			return err
 		}
-		req.project, d.to = to, target
+		req.project = to
 		return nil
 	}
 	if req.operation == "export-tickets" {

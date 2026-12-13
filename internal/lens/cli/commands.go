@@ -78,6 +78,9 @@ var exportHelp = map[string]string{
 	"sysreptor": "The findings of a domain or an organization as SysReptor takes them, one for each kind of finding " +
 		"with the assets it affects: the file reptor finding reads, or with -to sysreptor into a project, which gets " +
 		"what it lacks with -apply; held to -scope",
+	"faraday": "The findings of a domain or an organization as Faraday holds them, each a vulnerability of the host " +
+		"or the service it is about: the CSV Faraday imports, or with -to faraday into a workspace, which is given " +
+		"them with -apply; held to -scope",
 	"changes": "What appeared and what went quiet in a domain or an organization since a time (-since), one record " +
 		"for each asset, relation and changed page: JSON Lines or CSV, for a SIEM",
 }
