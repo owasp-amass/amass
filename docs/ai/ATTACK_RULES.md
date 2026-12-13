@@ -63,7 +63,7 @@ Amass chains the findings its lenses already make into attack paths: what an att
 
 ### 3. Mail anyone can send
 
-`mail-anyone-can-send` · Initial Access · T1566 Phishing; T1656 Impersonation
+`mail-anyone-can-send` · Initial Access · T1566 Phishing
 
 **Reads:** the email lens's `no_dmarc`, `spf_allows_anyone` (high)
 
@@ -185,7 +185,7 @@ Amass chains the findings its lenses already make into attack paths: what an att
 
 ### 10. Leaked credentials
 
-`leaked-credentials` · Credential Access · T1078 Valid Accounts; T1552 Unsecured Credentials
+`leaked-credentials` · Credential Access · T1552 Unsecured Credentials
 
 **Reads:** the exposure lens's `leaked_credentials`, `url_credentials` (high)
 
@@ -289,7 +289,7 @@ Amass chains the findings its lenses already make into attack paths: what an att
 
 ### 16. Phishing the organization's people
 
-`phishing-the-people` · Initial Access · T1566.001 Phishing: Spearphishing Attachment; T1566.002 Phishing: Spearphishing Link; T1598 Phishing for Information
+`phishing-the-people` · Initial Access · T1566.001 Phishing: Spearphishing Attachment; T1566.002 Phishing: Spearphishing Link
 
 **Needs one of:** `mail-as-org`, `phishing-domain`, `trusted-name`
 

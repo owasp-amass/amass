@@ -109,9 +109,11 @@ func (b *builder) finding(f export.Finding) {
 
 // technique adds an ATT&CK technique as an attack pattern, referred to
 // as ATT&CK refers to it, in the tactic a finding's attack step gives it.
+// A tactic's ID (TA0008), which a step cites when it names no technique,
+// is not a technique and adds nothing.
 func (b *builder) technique(id, tactic string) string {
 	id = strings.ToUpper(strings.TrimSpace(id))
-	if id == "" {
+	if id == "" || strings.HasPrefix(id, "TA") {
 		return ""
 	}
 	name := b.in.Techniques[id]

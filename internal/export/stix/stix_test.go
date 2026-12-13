@@ -293,6 +293,26 @@ func TestBuild(t *testing.T) {
 	}
 }
 
+// A step that cites its tactic by ID, having no technique to name, adds
+// no attack pattern: a tactic is not a technique.
+func TestTacticIsNoTechnique(t *testing.T) {
+	in := Input{Subject: "Acme Example", SubjectType: "Organization", Findings: []export.Finding{
+		{Schema: export.FindingSchema, Subject: "Acme Example", SubjectType: "Organization", Lens: "network",
+			Kind: "own_network", Title: "A system in the organization's own network", Severity: "medium",
+			Asset: "vpn.acme.example", AssetType: "FQDN", AttackStep: "Foothold to systems",
+			Tactic: "Lateral Movement", Techniques: []string{"TA0008", " ta0008 ", "T1133"}}}}
+	b, _ := build(t, in, Options{})
+	var patterns []string
+	for _, o := range b.Objects {
+		if o.Type == typeAttackPattern {
+			patterns = append(patterns, o.ExternalReferences[0].ExternalID)
+		}
+	}
+	if len(patterns) != 1 || patterns[0] != "T1133" {
+		t.Errorf("the attack patterns: %v", patterns)
+	}
+}
+
 // A bundle can hold the assets alone or the findings alone, carry another
 // mark or none, and is refused when what it is asked for is not known.
 func TestBuildOptions(t *testing.T) {

@@ -1,0 +1,23 @@
+{
+  "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
+  "_about": "The MITRE ATT&CK techniques the attack-path rules cite (attack_rules.json), as ATT&CK's own data has them in the version attack_version names: each technique's name, written after its parent's for a sub-technique, and the tactics it belongs to; and the tactics a rule cites by ID. A test holds the rules to this table: a rule cites only what is listed here, by the name given here, and a technique only under a tactic it belongs to. A technique ATT&CK has revoked or deprecated is not listed, so a rule that cites one fails. When ATT&CK publishes a version, compare this table with its data (enterprise-attack.json of github.com/mitre-attack/attack-stix-data), then change the table, attack_version and the rules together.",
+  "attack_version": "20.1",
+  "techniques": {
+    "T1078": {"name": "Valid Accounts", "tactics": ["Initial Access", "Persistence", "Privilege Escalation", "Stealth"]},
+    "T1133": {"name": "External Remote Services", "tactics": ["Initial Access", "Persistence"]},
+    "T1190": {"name": "Exploit Public-Facing Application", "tactics": ["Initial Access"]},
+    "T1530": {"name": "Data from Cloud Storage", "tactics": ["Collection"]},
+    "T1552": {"name": "Unsecured Credentials", "tactics": ["Credential Access"]},
+    "T1552.001": {"name": "Unsecured Credentials: Credentials In Files", "tactics": ["Credential Access"]},
+    "T1557": {"name": "Adversary-in-the-Middle", "tactics": ["Collection", "Credential Access"]},
+    "T1566": {"name": "Phishing", "tactics": ["Initial Access"]},
+    "T1566.001": {"name": "Phishing: Spearphishing Attachment", "tactics": ["Initial Access"]},
+    "T1566.002": {"name": "Phishing: Spearphishing Link", "tactics": ["Initial Access"]},
+    "T1583.001": {"name": "Acquire Infrastructure: Domains", "tactics": ["Resource Development"]},
+    "T1584.001": {"name": "Compromise Infrastructure: Domains", "tactics": ["Resource Development"]},
+    "T1590.002": {"name": "Gather Victim Network Information: DNS", "tactics": ["Reconnaissance"]}
+  },
+  "tactics": {
+    "TA0008": "Lateral Movement"
+  }
+}
