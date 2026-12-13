@@ -26,6 +26,10 @@ func TestFindOperatorParents(t *testing.T) {
 	g.Org("linked", "acme edge", "", "", "")
 	g.Link("parent", "linked", "subsidiary")
 	g.Org("few", "sunyit cdn", "", "", "")
+	// a provider's bare record beside its own registry record: a merge
+	g.Org("edge-reg", "utica edge", "utica edge inc", "US-NY", "2000002")
+	g.Contact("edge-reg", "cr-edge", "")
+	g.Org("edge-op", "utica edge", "", "", "")
 
 	block := func(n int, operator, contact string) {
 		id, rec := fmt.Sprintf("nb%d", n), fmt.Sprintf("rec%d", n)
@@ -44,6 +48,9 @@ func TestFindOperatorParents(t *testing.T) {
 	// already a subsidiary of the parent
 	for n := 10; n <= 13; n++ {
 		block(n, "linked", "cr-acme")
+	}
+	for n := 30; n <= 32; n++ {
+		block(n, "edge-op", "cr-edge")
 	}
 	// too few networks to tell
 	block(20, "few", "cr-acme")

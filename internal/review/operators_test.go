@@ -25,7 +25,8 @@ func TestOperatorProposals(t *testing.T) {
 	p := got[0]
 	if p.Kind != ProposalKindSubsidiary || p.Decision != lens.GapReview || p.Edge.FromID != "1" ||
 		p.Edge.Label != "subsidiary" || p.Edge.ToID != "2" || !strings.HasPrefix(p.ID, "own-") ||
-		!strings.Contains(p.Evidence[0], "3 of the 4 networks acme cloud operates") {
+		!strings.Contains(p.Evidence[0], "3 of the 4 networks acme cloud operates") ||
+		p.Signals[0] != "operates networks registered to acme holdings (3 of 4)" {
 		t.Errorf("the proposal: %+v", p)
 	}
 	text := FormatOwnershipEntries([]OwnershipEntry{{Proposal: p, Status: ProposalPending}})

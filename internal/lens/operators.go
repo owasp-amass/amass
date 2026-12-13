@@ -7,6 +7,7 @@ package lens
 import (
 	"context"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
@@ -105,7 +106,9 @@ func FindOperatorParents(ctx context.Context, g graph.Graph) ([]OperatorParent, 
 			continue
 		}
 		reg, err := g.GetAsset(ctx, best)
-		if err != nil {
+		// two records of one name are one company, which the duplicate
+		// search merges: not a parent and its subsidiary
+		if err != nil || sameOrgName(op, reg) {
 			continue
 		}
 		shown := networks[best]
@@ -117,6 +120,12 @@ func FindOperatorParents(ctx context.Context, g graph.Graph) ([]OperatorParent, 
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Count > out[j].Count })
 	return out, nil
+}
+
+// sameOrgName reports whether two organizations carry the same name.
+func sameOrgName(a, b graph.Asset) bool {
+	name := func(o graph.Asset) string { return strings.ToLower(strings.TrimSpace(graph.AssetLabel(o))) }
+	return name(a) != "" && name(a) == name(b)
 }
 
 // linkedAsParent reports whether two organizations are already linked as
