@@ -41,7 +41,7 @@ const (
 	LensDescription   = "Read-only views of the Asset Database: organization families, corporate groups (group), vendors, vendors across a group (group-vendors), domains related to an organization (related), exposed services, network infrastructure, dangling DNS, recent changes, and attack paths (what an attacker could do with what was found)"
 	DBDescription     = "Database hygiene: scan the whole Asset Database for records to correct — duplicate organizations, contradicted legal identities, organizations stored as people (orgs-as-people), people stored as organizations (people-as-orgs), and organizations that are units of a parent (org-units) — and record each fix as a review proposal"
 	ExportDescription = "Write what was found as records other systems read: findings and changes for a SIEM, the inventory for an " +
-		"asset inventory, how an inventory file differs from it, and the target lists other tools are aimed with"
+		"asset inventory, how an inventory file differs from it, and what other tools are aimed with: target lists, Nmap XML, a Burp scope and a ZAP context"
 	ReviewDescription = "Review and apply inferred changes: ownership, merges of duplicates, identity corrections, and inferred relationships (org-units and other correlations)"
 )
 
@@ -85,6 +85,9 @@ var exportOps = map[string]string{
 	"alerts":    "export-alerts",
 	"tickets":   "export-tickets",
 	"targets":   "export-targets",
+	"nmap":      "export-nmap",
+	"burp":      "export-burp",
+	"zap":       "export-zap",
 }
 
 // The registered subject lenses are amass lens commands too.
@@ -282,7 +285,7 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 	if group == "export" {
 		fs.StringVar(&since, "since", "", "changes, reconcile: the time to compare with: a date (2026-11-01), an RFC 3339 "+
 			"time, or an age such as 7d or 72h (default 30d); reconcile also takes all, for everything stored; "+
-			"targets: a service last seen before it is left out (default 30d; all keeps every service)")
+			"targets, nmap: a service last seen before it is left out (default 30d; all keeps every service)")
 		fs.StringVar(&inventoryPath, "inventory", "", "reconcile: the inventory file to compare with what Amass holds "+
 			"(CSV with a header row, or JSON); or read one with -from")
 		fs.StringVar(&columns, "columns", "", "reconcile: the inventory's columns, when their headers are not "+
@@ -307,11 +310,12 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 			strings.Join(stix.TLPNames(), ", ")+" (default "+stix.DefaultTLP+")")
 		fs.StringVar(&include, "include", "", "stix: what the bundle holds: "+strings.Join(stix.Includes(), ", ")+
 			" (default "+stix.IncludeAll+"); targets: what the list holds, separated by commas: "+
-			strings.Join(targets.Kinds(), ", ")+" (default "+targets.Names+")")
-		fs.StringVar(&scopePath, "scope", "", "targets: the engagement's scope file, which says what a test may touch "+
-			"and when; only what it allows is written (default: the file options.export.scope names)")
-		fs.BoolVar(&own, "own", false, "targets: leave out an address a name points at that the subject does not hold, "+
-			"such as a provider's")
+			strings.Join(targets.Kinds(), ", ")+" (default "+targets.Names+"); burp, zap: "+targets.Names+", "+
+			targets.Addresses)
+		fs.StringVar(&scopePath, "scope", "", "targets, nmap, burp, zap: the engagement's scope file, which says what "+
+			"a test may touch and when; only what it allows is written (default: the file options.export.scope names)")
+		fs.BoolVar(&own, "own", false, "targets, nmap, burp, zap: leave out an address a name points at that the "+
+			"subject does not hold, such as a provider's")
 	}
 	if group == "review" {
 		fs.StringVar(&reviewer, "reviewer", "", "Name recorded with an approve, reject or retract decision")
@@ -486,7 +490,7 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 	case "accounts":
 		return listAccounts(ctx, g, domainName, orgName, j, format, out, errout)
 	case "export-findings", "export-changes", "export-inventory", "export-reconcile", "export-stix", "export-sarif",
-		"export-alerts", "export-tickets", "export-targets":
+		"export-alerts", "export-tickets", "export-targets", "export-nmap", "export-burp", "export-zap":
 		// a system that is not set up is refused before the database is read
 		d := delivery{format: format, path: output, to: sendTo, out: out, errout: errout}
 		req := exportRequest{operation: operation, domain: domainName, org: orgName, since: since, limits: limits,

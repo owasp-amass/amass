@@ -198,8 +198,9 @@ options:
   #     owner_attribute: "Owner"      # optional: read as its owner
   #     source_attribute: "Source"    # optional: set on what Amass creates
   #   # scope: the engagement's scope file, for the exports that aim other
-  #   # tools at a subject ('amass export targets'): what a test may touch
-  #   # (in), what it may not (out), and between which dates (from, until).
+  #   # tools at a subject ('amass export' targets, nmap, burp and zap):
+  #   # what a test may touch (in), what it may not (out), and between
+  #   # which dates (from, until).
   #   # Only what the file allows is written, and a run outside the dates
   #   # is refused. -scope names another file for one run. A path that is
   #   # not absolute is beside this file. This is not the scope section

@@ -232,8 +232,20 @@ User documentation is in the docs repository (`usage/export.md`).
   that is not a system), in `connectExport`, before the database is
   read; `exportTargets` asks the inventory for origins only when the
   scope names an autonomous system. Only the exports that aim other
-  tools at a subject read the scope: an export that takes it is a case
-  in `connectExport` and in `exportRequest.check`.
+  tools at a subject read the scope: they are the entries of `aimedOps`.
+- `amass export nmap`, `burp` and `zap` write the same targets in those
+  tools' formats, through `exportTargets`. `targets.List.Endpoints` are
+  the list's services, each with the addresses it can be listed under;
+  `internal/export/nmap` groups them by address and writes Nmap's XML
+  (`nmap.Build`, valid against Nmap's DTD:
+  `AMASS_NMAP_SAMPLE=/tmp/a.xml go test -run TestSample ./internal/export/nmap`,
+  then `xmllint --noout --dtdvalid nmap.dtd /tmp/a.xml`), with what the
+  services lens knows of each service (`nmapFile`). `internal/export/burp`
+  and `internal/export/zap` turn the list's lines into one rule a host
+  (`burp.Build`, the layout of a scope Burp saved; `zap.Build`, the file
+  ZAP's own export writes), and `engagement.Scope.Excluded` into exclude
+  rules. A new format for other tools is a package, an entry in
+  `aimedOps` and a case in `exportTargets` and `checkKinds`.
 - `connectExport` (`internal/lens/cli/export_connect.go`) makes what an
   export sends to and reads from before the database is read; a new
   destination is a case there and a check in `exportRequest.check`.

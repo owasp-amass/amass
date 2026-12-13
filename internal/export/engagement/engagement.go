@@ -35,6 +35,7 @@ import (
 	"io"
 	"net/netip"
 	"os"
+	"sort"
 	"strings"
 	"time"
 
@@ -252,6 +253,46 @@ func (s *Scope) Network(p netip.Prefix, asn string) Verdict {
 		}
 	}
 	return Unlisted
+}
+
+// Entries are the entries of a scope file's list, each kind in order.
+type Entries struct {
+	// Names are the names an entry names, and Under those every name
+	// under which an entry covers (*.name, without the "*.").
+	Names, Under []string
+	// Networks are the networks, and each address as a network of one.
+	Networks []netip.Prefix
+	// Systems are the numbers of the autonomous systems.
+	Systems []string
+}
+
+// Excluded gives the entries of the out list, for a tool that keeps its
+// own list of what not to touch.
+func (s *Scope) Excluded() Entries {
+	if s == nil {
+		return Entries{}
+	}
+	var e Entries
+	for name := range s.out.names {
+		e.Names = append(e.Names, name)
+	}
+	for _, suffix := range s.out.under {
+		e.Under = append(e.Under, strings.TrimPrefix(suffix, "."))
+	}
+	for number := range s.out.asns {
+		e.Systems = append(e.Systems, number)
+	}
+	e.Networks = append(e.Networks, s.out.nets...)
+	sort.Strings(e.Names)
+	sort.Strings(e.Under)
+	sort.Strings(e.Systems)
+	sort.Slice(e.Networks, func(i, j int) bool {
+		if c := e.Networks[i].Addr().Compare(e.Networks[j].Addr()); c != 0 {
+			return c < 0
+		}
+		return e.Networks[i].Bits() < e.Networks[j].Bits()
+	})
+	return e
 }
 
 func (r rules) empty() bool {

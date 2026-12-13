@@ -5,6 +5,7 @@
 package engagement
 
 import (
+	"fmt"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -229,5 +230,23 @@ func TestRead(t *testing.T) {
 	}
 	if _, err := Read(path); err == nil || !strings.Contains(err.Error(), "larger than a scope file") {
 		t.Errorf("a file too large: %v", err)
+	}
+}
+
+// The out list is given back kind by kind and in order, for a tool that
+// keeps its own list of what not to touch.
+func TestExcluded(t *testing.T) {
+	s, err := Parse([]byte(sample), time.UTC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := s.Excluded()
+	if got := fmt.Sprint(e.Names, e.Under, e.Networks, e.Systems); got !=
+		"[dev.owasp.org] [lab.owasp.org] [192.0.2.128/25] [64500]" {
+		t.Errorf("the out list: %s", got)
+	}
+	var none *Scope
+	if e := none.Excluded(); len(e.Names)+len(e.Under)+len(e.Networks)+len(e.Systems) != 0 {
+		t.Errorf("no scope excludes %+v", e)
 	}
 }

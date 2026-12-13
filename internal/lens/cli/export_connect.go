@@ -26,9 +26,10 @@ import (
 func connectExport(req *exportRequest, d *delivery, cfg *config.Config, repo repository.Repository,
 	lookup func(string) (string, bool), environ []string) error {
 	target, files := strings.ToLower(d.to), strings.ToLower(d.format)
-	if req.operation == "export-targets" {
-		// a target list is sent nowhere: its scope file is read, and an
-		// engagement outside its dates refused, before the database is
+	if aimedOps[req.operation] {
+		// what aims another tool is sent nowhere: its scope file is read,
+		// and an engagement outside its dates refused, before the database
+		// is
 		return req.readScope(cfg, time.Now())
 	}
 	if req.operation == "export-tickets" {

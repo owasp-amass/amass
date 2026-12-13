@@ -8,7 +8,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/config"
@@ -109,15 +108,7 @@ func (d delivery) deliverBundle(ctx context.Context, bundle stix.Bundle, subject
 		return bundle.Write(d.out)
 	}
 	if d.path != "" {
-		file, err := os.OpenFile(d.path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
-		if err != nil {
-			return err
-		}
-		if err := bundle.Write(file); err != nil {
-			_ = file.Close()
-			return err
-		}
-		if err := file.Close(); err != nil {
+		if err := writeOwnerFile(d.path, bundle.Write); err != nil {
 			return err
 		}
 	}

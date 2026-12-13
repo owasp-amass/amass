@@ -65,6 +65,12 @@ var exportHelp = map[string]string{
 	"targets": "The names of a domain or an organization, a line each, to aim another tool with; -include lists " +
 		"addresses, networks, urls or services (host:port) instead, and -scope holds the list to an engagement's " +
 		"scope file",
+	"nmap": "The services of a domain or an organization as Nmap XML, for the tools that import it: each under the " +
+		"addresses it is reached at, open when Amass last saw it (-since), and held to -scope",
+	"burp": "The names of a domain or an organization as a Burp Suite target scope, a settings file Burp loads; " +
+		"-include adds addresses, and the out entries of -scope are its exclude rules",
+	"zap": "The names of a domain or an organization as a ZAP context file; -include adds addresses, and the out " +
+		"entries of -scope are what it excludes",
 	"changes": "What appeared and what went quiet in a domain or an organization since a time (-since), one record " +
 		"for each asset, relation and changed page: JSON Lines or CSV, for a SIEM",
 }

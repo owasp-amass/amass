@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"strings"
 	"time"
 
@@ -19,7 +18,6 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/export/defectdojo"
 	"github.com/owasp-amass/amass/v5/internal/export/engagement"
 	"github.com/owasp-amass/amass/v5/internal/export/stix"
-	"github.com/owasp-amass/amass/v5/internal/export/targets"
 	"github.com/owasp-amass/amass/v5/internal/export/taxii"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
@@ -77,15 +75,8 @@ func (d delivery) deliver(ctx context.Context, columns []string, records []expor
 		return export.Write(d.out, d.format, columns, records)
 	}
 	if d.path != "" {
-		file, err := os.OpenFile(d.path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+		err := writeOwnerFile(d.path, func(w io.Writer) error { return export.Write(w, d.format, columns, records) })
 		if err != nil {
-			return err
-		}
-		if err := export.Write(file, d.format, columns, records); err != nil {
-			_ = file.Close()
-			return err
-		}
-		if err := file.Close(); err != nil {
 			return err
 		}
 	}
@@ -128,9 +119,10 @@ type exportRequest struct {
 	alerter             alerter
 	// tickets: the system they are kept in
 	ticketer ticketer
-	// targets: the engagement's scope file as it was named, the scope
-	// read from it, and whether a list holds only the subject's own
-	// addresses. include is also what a target list holds.
+	// targets, nmap, burp, zap: the engagement's scope file as it was
+	// named, the scope read from it, and whether only the subject's own
+	// addresses are written. include is also what a target list, a Burp
+	// scope and a ZAP context hold.
 	scopePath string
 	scope     *engagement.Scope
 	own       bool
@@ -148,12 +140,12 @@ func (req exportRequest) check(d delivery) error {
 	bundle, toTAXII := req.operation == "export-stix", strings.EqualFold(d.to, taxii.Name)
 	sarifLog, toDojo := req.operation == "export-sarif", strings.EqualFold(d.to, defectdojo.Name)
 	alerts, toAlert := req.operation == "export-alerts", knownAlert(strings.ToLower(d.to))
-	list := req.operation == "export-targets"
+	aim := aimedOps[req.operation]
 	switch {
-	case list && d.to != "":
-		return fmt.Errorf("a target list goes to a file (-o) or to standard output, not to %s", d.to)
-	case !list && (req.scopePath != "" || req.own):
-		return errors.New("-scope and -own are for amass export targets")
+	case aim && d.to != "":
+		return fmt.Errorf("what aims another tool goes to a file (-o) or to standard output, not to %s", d.to)
+	case !aim && (req.scopePath != "" || req.own):
+		return errors.New("-scope and -own are for amass export targets, nmap, burp and zap")
 	case tickets && !toTicket:
 		return errors.New("amass export tickets needs where to keep them: -to " + strings.Join(ticketNames(), ", "))
 	case toTicket && !tickets && !toSystem:
@@ -179,8 +171,8 @@ func (req exportRequest) check(d delivery) error {
 		return fmt.Errorf("only amass export stix goes to a TAXII server (-to %s)", taxii.Name)
 	case !bundle && req.tlp != "":
 		return errors.New("-tlp is for amass export stix")
-	case !bundle && !list && req.include != "":
-		return errors.New("-include is for amass export stix and amass export targets")
+	case !bundle && !aim && req.include != "":
+		return errors.New("-include is for amass export stix, targets, burp and zap")
 	case toSystem && !isInventory:
 		return fmt.Errorf("only amass export inventory goes to %s (-to %s)", d.to, d.to)
 	case req.apply && !toSystem && !alerts && !tickets:
@@ -206,12 +198,11 @@ func (req exportRequest) check(d delivery) error {
 		_, err := export.MostSevere(nil, req.minSeverity)
 		return err
 	}
-	if list {
+	if aim {
 		if d.format != export.FormatJSONL {
-			return errors.New("a target list is plain lines: -format is not for it")
+			return errors.New("-format is not for amass export targets, nmap, burp or zap: each writes one format")
 		}
-		_, err := targets.Options{Include: req.include}.Included()
-		return err
+		return req.checkKinds()
 	}
 	if bundle || sarifLog {
 		if d.format != export.FormatJSONL && d.format != "json" {
@@ -235,9 +226,9 @@ func runExport(ctx context.Context, g groupGraph, req exportRequest, d delivery)
 		return exportFindings(ctx, g, req.domain, req.org, req.limits, d)
 	}
 	// all is everything stored, whatever its age: reconcile compares with
-	// it, and a target list keeps every service
-	list := req.operation == "export-targets"
-	all := (req.operation == "export-reconcile" || list) && strings.EqualFold(strings.TrimSpace(req.since), "all")
+	// it, and what aims another tool keeps every service
+	aim := aimedOps[req.operation]
+	all := (req.operation == "export-reconcile" || aim) && strings.EqualFold(strings.TrimSpace(req.since), "all")
 	var since time.Time
 	if !all {
 		var err error
@@ -272,7 +263,7 @@ func runExport(ctx context.Context, g groupGraph, req exportRequest, d delivery)
 	if since.IsZero() && !all {
 		since = lens.DefaultChangesSince()
 	}
-	if list {
+	if aim {
 		return exportTargets(ctx, g, oamrepo.Catalog{}, root, req, since, d)
 	}
 	return exportReconcile(ctx, g, oamrepo.Catalog{}, root, req, since, d)

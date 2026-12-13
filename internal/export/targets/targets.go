@@ -97,13 +97,30 @@ type Left struct {
 	Count  int
 }
 
+// Endpoint is a TCP service a list holds: the host it was seen on, a name
+// or an address, and its port.
+type Endpoint struct {
+	Host string
+	Port int
+	// ID is the ID of the service's inventory item, and LastSeen when the
+	// service was last seen there.
+	ID       string
+	LastSeen time.Time
+	// Addresses are the addresses the service can be reached at that the
+	// list allows: the host itself when it is an address, and otherwise
+	// each address the name points at. Which of a name's addresses
+	// answered is not known.
+	Addresses []netip.Addr
+}
+
 // List is a target list: its lines, how many are of each kind, and what
-// was left out.
+// was left out. Endpoints are its services, one for each of their lines.
 type List struct {
-	Lines []string
-	Kinds []string
-	Count map[string]int
-	Left  []Left
+	Lines     []string
+	Kinds     []string
+	Count     map[string]int
+	Left      []Left
+	Endpoints []Endpoint
 }
 
 // Write writes the list, a target to a line.
@@ -121,6 +138,10 @@ type builder struct {
 	opt Options
 	// pointsAt are the addresses each name points at, by the name
 	pointsAt map[string][]engagement.Address
+	// provider are the addresses the subject does not hold
+	provider map[netip.Addr]bool
+	// endpoints are the services listed, by their line
+	endpoints map[string]Endpoint
 	// stale is why a service not seen since opt.Since is left out
 	stale string
 	left  map[string]int
@@ -132,11 +153,15 @@ func Build(held inventory.Held, opt Options) (List, error) {
 	if err != nil {
 		return List{}, err
 	}
-	b := builder{opt: opt, pointsAt: map[string][]engagement.Address{}, left: map[string]int{}}
+	b := builder{opt: opt, pointsAt: map[string][]engagement.Address{}, left: map[string]int{},
+		provider: map[netip.Addr]bool{}, endpoints: map[string]Endpoint{}}
 	if !opt.Since.IsZero() {
 		b.stale = leftStale + opt.Since.UTC().Format("2006-01-02")
 	}
 	for _, it := range held.Items {
+		if a, err := netip.ParseAddr(it.Key); err == nil && it.Kind == inventory.Address && it.Derived {
+			b.provider[a] = true
+		}
 		if it.Kind != inventory.Name {
 			continue
 		}
@@ -152,6 +177,11 @@ func Build(held inventory.Held, opt Options) (List, error) {
 		lines := b.lines(kind, held.Items)
 		out.Count[kind] = len(lines)
 		out.Lines = append(out.Lines, lines...)
+		for _, line := range lines {
+			if e, ok := b.endpoints[line]; ok && kind == Services {
+				out.Endpoints = append(out.Endpoints, e)
+			}
+		}
 	}
 	for _, reason := range []string{LeftOut, LeftUnlisted, LeftProvider, b.stale, LeftNotTCP} {
 		if n := b.left[reason]; n > 0 {
@@ -185,6 +215,24 @@ func (b *builder) host(host string) engagement.Verdict {
 		return b.opt.Scope.Address(b.address(a))
 	}
 	return b.opt.Scope.Host(host, b.pointsAt[strings.ToLower(host)])
+}
+
+// reachedAt are the addresses a service on host can be listed under: the
+// host itself when it is an address, and otherwise each address the name
+// points at that the list allows.
+func (b *builder) reachedAt(host string, addr netip.Addr) []netip.Addr {
+	if addr.IsValid() {
+		return []netip.Addr{addr}
+	}
+	var out []netip.Addr
+	for _, a := range b.pointsAt[strings.ToLower(host)] {
+		if (b.opt.Own && b.provider[a.Addr]) || b.opt.Scope.Address(a) != engagement.In {
+			continue
+		}
+		out = append(out, a.Addr)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Less(out[j]) })
+	return out
 }
 
 // lines are the targets of one kind, each once, in order.
@@ -238,7 +286,12 @@ func (b *builder) lines(kind string, items []inventory.Item) []string {
 				b.left[b.stale]++
 			case b.allowed(b.host(host)):
 				a, _ := netip.ParseAddr(host)
-				add(target{line: net.JoinHostPort(host, strconv.Itoa(port)), addr: a, n: port})
+				line := net.JoinHostPort(host, strconv.Itoa(port))
+				if _, listed := b.endpoints[line]; !listed {
+					b.endpoints[line] = Endpoint{Host: host, Port: port, ID: it.ID, LastSeen: it.LastSeen,
+						Addresses: b.reachedAt(host, a)}
+				}
+				add(target{line: line, addr: a, n: port})
 			}
 		}
 	}

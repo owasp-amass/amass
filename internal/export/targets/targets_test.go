@@ -189,3 +189,45 @@ func TestBuildWithScope(t *testing.T) {
 		t.Errorf("web addresses and services: %v, left %s", l.Lines, left(l))
 	}
 }
+
+// The services of a list are given as endpoints too, each with the
+// addresses it can be listed under: the host itself, or the addresses
+// its name points at that the list allows.
+func TestEndpoints(t *testing.T) {
+	at := func(l List, line string) string {
+		for _, e := range l.Endpoints {
+			if e.Host+":"+fmt.Sprint(e.Port) == line {
+				return fmt.Sprint(e.Addresses)
+			}
+		}
+		return "none"
+	}
+	l := build(t, Options{Include: "names,services"})
+	if len(l.Endpoints) != l.Count[Services] || at(l, "www.owasp.org:443") != "[203.0.113.9]" ||
+		at(l, "dev.owasp.org:443") != "[192.0.2.20]" || at(l, "192.0.2.9:3389") != "[192.0.2.9]" ||
+		at(l, "2001:db8::1:443") != "[2001:db8::1]" {
+		t.Errorf("endpoints: %+v", l.Endpoints)
+	}
+	for _, e := range l.Endpoints {
+		if e.LastSeen.IsZero() {
+			t.Errorf("an endpoint with no time: %+v", e)
+		}
+	}
+	if l = build(t, Options{}); len(l.Endpoints) != 0 {
+		t.Errorf("a list of names has endpoints: %+v", l.Endpoints)
+	}
+	// a provider's address is not one the subject's own services are
+	// listed under, and neither is one the scope does not cover
+	l = build(t, Options{Include: "services", Own: true})
+	if at(l, "www.owasp.org:443") != "[]" || at(l, "192.0.2.10:443") != "[192.0.2.10]" {
+		t.Errorf("its own: %+v", l.Endpoints)
+	}
+	l = build(t, Options{Include: "services", Scope: scope(t)})
+	if at(l, "www.owasp.org:443") != "[]" || at(l, "dev.owasp.org:443") != "none" {
+		t.Errorf("in scope: %+v", l.Endpoints)
+	}
+	l = build(t, Options{Include: "services", Scope: scope(t), Origins: map[string]string{"203.0.113.9": "64496"}})
+	if at(l, "www.owasp.org:443") != "[203.0.113.9]" {
+		t.Errorf("in scope by the system that announces it: %+v", l.Endpoints)
+	}
+}

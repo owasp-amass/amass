@@ -6,6 +6,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -13,11 +14,22 @@ import (
 	"time"
 
 	"github.com/owasp-amass/amass/v5/config"
+	"github.com/owasp-amass/amass/v5/internal/afmt"
+	"github.com/owasp-amass/amass/v5/internal/export/burp"
 	"github.com/owasp-amass/amass/v5/internal/export/engagement"
+	"github.com/owasp-amass/amass/v5/internal/export/nmap"
 	"github.com/owasp-amass/amass/v5/internal/export/targets"
+	"github.com/owasp-amass/amass/v5/internal/export/zap"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/lens"
 )
+
+// aimedOps are the exports that aim other tools at a subject: a target
+// list, an Nmap XML file, a Burp scope and a ZAP context. Each is written
+// to a file or to standard output and sent nowhere, and each is held to
+// the engagement's scope file when there is one.
+var aimedOps = map[string]bool{"export-targets": true, "export-nmap": true, "export-burp": true,
+	"export-zap": true}
 
 // readScope reads the engagement's scope file for an export that aims
 // other tools at a subject: the file -scope names, or else the one the
@@ -39,14 +51,54 @@ func (req *exportRequest) readScope(cfg *config.Config, now time.Time) error {
 	return s.Open(now)
 }
 
-// exportTargets writes what root holds as a list other tools are aimed
-// with, a target to a line: names, or what -include asks for. A service
-// last seen before since is left out; zero keeps every service. It reads
-// only. What the list holds and what it left out, and why, go to the
-// error stream, so that the list stays what a tool reads.
+// checkKinds refuses what -include asks for that the export does not
+// hold: a target list holds every kind, a Burp scope and a ZAP context
+// names and addresses, and an Nmap file services and nothing else.
+func (req exportRequest) checkKinds() error {
+	kinds, err := targets.Options{Include: req.include}.Included()
+	if err != nil {
+		return err
+	}
+	switch req.operation {
+	case "export-nmap":
+		if req.include != "" {
+			return errors.New("an Nmap file holds services: -include is not for it")
+		}
+	case "export-burp", "export-zap":
+		for _, kind := range kinds {
+			if kind != targets.Names && kind != targets.Addresses {
+				return fmt.Errorf("-include %q: a Burp scope and a ZAP context hold %s and %s", kind, targets.Names,
+					targets.Addresses)
+			}
+		}
+	}
+	return nil
+}
+
+// aimed is what an export that aims other tools writes: how it is
+// written, what it holds in a line, and what it says beyond what the
+// list left out.
+type aimed struct {
+	write func(io.Writer) error
+	holds string
+	// left are more targets left out, each as "3 of a reason", and notes
+	// whole lines
+	left, notes []string
+}
+
+// exportTargets writes what root holds as what another tool is aimed
+// with: a list, a target to a line, of names or of what -include asks
+// for; or the same targets as an Nmap XML file, a Burp scope or a ZAP
+// context. A service last seen before since is left out; zero keeps
+// every service. It reads only. What was written and what was left out,
+// and why, go to the error stream, so that the output stays what a tool
+// reads.
 func exportTargets(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
 	req exportRequest, since time.Time, d delivery) error {
 	opt := targets.Options{Include: req.include, Own: req.own, Since: since, Scope: req.scope}
+	if req.operation == "export-nmap" {
+		opt.Include = targets.Services
+	}
 	if req.scope.NamesSystems() {
 		ctx = lens.WithOrigins(ctx)
 	}
@@ -55,28 +107,90 @@ func exportTargets(ctx context.Context, g graph.Graph, schema graph.SchemaCatalo
 		return err
 	}
 	if r.Truncated {
-		_, _ = fmt.Fprintf(d.errout, "The list is partial: the lens stopped early (%s)\n", r.Reason)
+		_, _ = fmt.Fprintf(d.errout, "What was written is partial: the lens stopped early (%s)\n", r.Reason)
 	}
 	opt.Origins = r.Origins
 	list, err := targets.Build(r.Held, opt)
 	if err != nil {
 		return err
 	}
-	writeTargetSummary(d.errout, graph.AssetLabel(root), req, list)
-	if d.path == "" {
-		return list.Write(d.out)
-	}
-	return writeOwnerFile(d.path, list.Write)
-}
 
-// writeTargetSummary says in a few lines what a list holds, the scope it
-// was held to, and what it left out.
-func writeTargetSummary(w io.Writer, subject string, req exportRequest, list targets.List) {
+	subject := graph.AssetLabel(root)
 	held := make([]string, len(list.Kinds))
 	for i, kind := range list.Kinds {
 		held[i] = fmt.Sprintf("%s %d", kind, list.Count[kind])
 	}
-	_, _ = fmt.Fprintf(w, "Targets for %s: %s\n", subject, strings.Join(held, ", "))
+	out := aimed{write: list.Write, holds: fmt.Sprintf("Targets for %s: %s", subject, strings.Join(held, ", "))}
+	switch req.operation {
+	case "export-nmap":
+		if out, err = nmapFile(ctx, g, schema, root, req, list, d.errout); err != nil {
+			return err
+		}
+	case "export-burp":
+		s := burp.Build(list.Lines, req.scope.Excluded())
+		out = aimed{write: s.Write, holds: fmt.Sprintf("Burp scope for %s: include rules %d, exclude rules %d", subject,
+			len(s.Include), len(s.Exclude)), notes: unwritten(s.Unwritten, "Burp has no rule for")}
+	case "export-zap":
+		c := zap.Build("OWASP Amass: "+subject, "Written by amass export zap", list.Lines, req.scope.Excluded())
+		out = aimed{write: c.Write, holds: fmt.Sprintf("ZAP context for %s: include expressions %d, exclude "+
+			"expressions %d", subject, len(c.Includes()), len(c.Excludes())),
+			notes: unwritten(c.Unwritten, "no expression says")}
+	}
+	out.summarize(d.errout, req, list.Left)
+	if d.path == "" {
+		return out.write(d.out)
+	}
+	return writeOwnerFile(d.path, out.write)
+}
+
+// nmapFile makes the Nmap XML file of the list's services, each with
+// what the services lens knows of it: its kind, the software identified
+// and whether it presented a certificate.
+func nmapFile(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset, req exportRequest,
+	list targets.List, errout io.Writer) (aimed, error) {
+	r, err := lens.FindServices(ctx, g, schema, root, req.limits)
+	if err != nil {
+		return aimed{}, err
+	}
+	if r.Truncated {
+		_, _ = fmt.Fprintf(errout, "What is known of the services is partial: the lens stopped early (%s)\n", r.Reason)
+	}
+	details := make(map[string]nmap.Detail, len(r.Services))
+	for _, s := range r.Services {
+		detail := nmap.Detail{Type: s.ServiceType, TLS: len(s.Certificates) > 0}
+		if len(s.Identified) > 0 {
+			detail.Product, detail.Version = s.Identified[0].Product, s.Identified[0].Version
+		}
+		details[s.Service.ID] = detail
+	}
+	args := "amass export nmap -d " + req.domain
+	if req.domain == "" {
+		args = fmt.Sprintf("amass export nmap -org %q", req.org)
+	}
+	run := nmap.Build(nmap.Input{Args: args, Version: afmt.Version, At: time.Now(), Endpoints: list.Endpoints,
+		Details: details})
+	out := aimed{write: run.Write, holds: fmt.Sprintf("Nmap XML for %s: hosts %d, ports %d", graph.AssetLabel(root),
+		run.Hosts, run.Ports)}
+	if run.Unplaced > 0 {
+		out.left = []string{fmt.Sprintf("%d with no address to list them under", run.Unplaced)}
+	}
+	return out, nil
+}
+
+// unwritten says how many out entries of the scope a tool has no way to
+// write, when there are any: what they put out is still not included.
+func unwritten(n int, why string) []string {
+	if n == 0 {
+		return nil
+	}
+	return []string{fmt.Sprintf("%d out entries of the scope are not exclude rules: %s them. What they put out is "+
+		"not included either way.", n, why)}
+}
+
+// summarize says in a few lines what was written, the scope it was held
+// to, and what was left out.
+func (a aimed) summarize(w io.Writer, req exportRequest, left []targets.Left) {
+	_, _ = fmt.Fprintln(w, a.holds)
 	if req.scope != nil {
 		name := req.scope.Name
 		if name == "" {
@@ -84,14 +198,16 @@ func writeTargetSummary(w io.Writer, subject string, req exportRequest, list tar
 		}
 		_, _ = fmt.Fprintf(w, "Held to the scope of %s\n", name)
 	}
-	if len(list.Left) == 0 {
-		return
+	out := make([]string, 0, len(left)+len(a.left))
+	for _, l := range left {
+		out = append(out, fmt.Sprintf("%d %s", l.Count, l.Reason))
 	}
-	left := make([]string, len(list.Left))
-	for i, l := range list.Left {
-		left[i] = fmt.Sprintf("%d %s", l.Count, l.Reason)
+	if out = append(out, a.left...); len(out) > 0 {
+		_, _ = fmt.Fprintf(w, "Left out: %s\n", strings.Join(out, ", "))
 	}
-	_, _ = fmt.Fprintf(w, "Left out: %s\n", strings.Join(left, ", "))
+	for _, note := range a.notes {
+		_, _ = fmt.Fprintln(w, note)
+	}
 }
 
 // writeOwnerFile writes a file only its owner can read: what an export

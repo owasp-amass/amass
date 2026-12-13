@@ -362,16 +362,20 @@ amass enum
         <value> "hashcat-style" wordlist masks for DNS brute forcing
 
 amass export
-    Write what was found as records other systems read: findings and changes for a SIEM, the inventory for an asset inventory, how an inventory file differs from it, and the target lists other tools are aimed with
+    Write what was found as records other systems read: findings and changes for a SIEM, the inventory for an asset inventory, how an inventory file differs from it, and what other tools are aimed with: target lists, Nmap XML, a Burp scope and a ZAP context
   commands:
     alerts
         The findings of a domain or an organization that a chat channel or a paging service was not told of before, sent there with -to slack, teams or pagerduty and -apply; without -apply, what would be sent
+    burp
+        The names of a domain or an organization as a Burp Suite target scope, a settings file Burp loads; -include adds addresses, and the out entries of -scope are its exclude rules
     changes
         What appeared and what went quiet in a domain or an organization since a time (-since), one record for each asset, relation and changed page: JSON Lines or CSV, for a SIEM
     findings
         The findings of a domain or an organization, one record for each asset: JSON Lines or CSV, for a SIEM
     inventory
         The assets of a domain or an organization as an asset inventory lists them, one record for each: names, addresses, networks, domains, certificates, services and more
+    nmap
+        The services of a domain or an organization as Nmap XML, for the tools that import it: each under the addresses it is reached at, open when Amass last saw it (-since), and held to -scope
     reconcile
         How an inventory file (-inventory) differs from what Amass holds: what the file does not list, what Amass has not seen, and where the two disagree
     sarif
@@ -382,6 +386,8 @@ amass export
         The names of a domain or an organization, a line each, to aim another tool with; -include lists addresses, networks, urls or services (host:port) instead, and -scope holds the list to an engagement's scope file
     tickets
         A ticket for each kind of finding of a domain or an organization, kept in Jira or ServiceNow with -to jira or servicenow: created and commented on with -apply; without it, what would be done
+    zap
+        The names of a domain or an organization as a ZAP context file; -include adds addresses, and the out entries of -scope are what it excludes
   flags:
     -apply
         inventory -to a system: create there what it lacks; alerts: send them; tickets: create and comment on them (without it, only what would be done is shown)
@@ -402,7 +408,7 @@ amass export
     -from
         <string> reconcile: read the inventory from a system in place of a file: jira-assets, netbox, servicenow
     -include
-        <string> stix: what the bundle holds: all, assets, findings (default all); targets: what the list holds, separated by commas: names, addresses, networks, urls, services
+        <string> stix: what the bundle holds: all, assets, findings (default all); targets: what the list holds, separated by commas: names, addresses, networks, urls, services (default names); burp, zap: names, addresses
     -inventory
         <string> reconcile: the inventory file to compare with what Amass holds (CSV with a header row, or JSON); or read one with -from
     -journal
@@ -418,7 +424,7 @@ amass export
     -org
         <string> Organization the command starts from (or use -d for a domain)
     -own
-        targets: leave out an address a name points at that the subject does not hold, such as a provider's
+        targets, nmap, burp, zap: leave out an address a name points at that the subject does not hold, such as a provider's
     -owner-depth
         <int> Levels the search for the subject's own owner climbs (default: 8)
     -owner-steps
@@ -428,9 +434,9 @@ amass export
     -retired
         <string> reconcile: the statuses that say an asset is out of use, separated by commas (default: retired,decommissioned,decommissioning,disposed,removed,deprecated,absent,stolen)
     -scope
-        <string> targets: the engagement's scope file, which says what a test may touch and when; only what it allows is written (default: the file options.export.scope names)
+        <string> targets, nmap, burp, zap: the engagement's scope file, which says what a test may touch and when; only what it allows is written (default: the file options.export.scope names)
     -since
-        <string> changes, reconcile: the time to compare with: a date (2026-11-01), an RFC 3339 time, or an age such as 7d or 72h (default 30d); reconcile also takes all, for everything stored; targets: a service last seen before it is left out (default 30d; all keeps every service)
+        <string> changes, reconcile: the time to compare with: a date (2026-11-01), an RFC 3339 time, or an age such as 7d or 72h (default 30d); reconcile also takes all, for everything stored; targets, nmap: a service last seen before it is left out (default 30d; all keeps every service)
     -timeout
         <duration> Maximum time for one run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)
     -tlp
