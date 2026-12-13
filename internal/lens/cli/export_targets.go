@@ -17,12 +17,13 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/aim"
 	"github.com/owasp-amass/amass/v5/internal/export"
 	"github.com/owasp-amass/amass/v5/internal/export/bloodhound"
+	"github.com/owasp-amass/amass/v5/internal/export/wordlist"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 )
 
 // aimedOps are the exports that aim other tools at a subject: a target
-// list, an Nmap XML file, a Burp scope, a ZAP context, an ATT&CK
-// Navigator layer and a BloodHound graph, and the findings for a
+// list, an Nmap XML file, a Burp scope, a ZAP context, a wordlist, an
+// ATT&CK Navigator layer and a BloodHound graph, and the findings for a
 // pentest report tool (reportOps). Each is written to a file or to
 // standard output, and each is held to the engagement's scope file when
 // there is one. None is sent anywhere, but that the findings for a
@@ -30,7 +31,7 @@ import (
 // is made by the aim package, which an assistant's tools use too.
 var aimedOps = map[string]bool{"export-targets": true, "export-nmap": true, "export-burp": true,
 	"export-zap": true, "export-navigator": true, "export-bloodhound": true, "export-sysreptor": true,
-	"export-faraday": true}
+	"export-faraday": true, "export-wordlist": true}
 
 // targetFormats are what the exports of targets write them as; an
 // export that is none of them writes a list.
@@ -69,6 +70,12 @@ func (req exportRequest) checkKinds() error {
 	switch req.operation {
 	case "export-bloodhound":
 		return bloodhound.Options{Include: req.include}.Check()
+	case "export-wordlist":
+		if req.own {
+			return errors.New("a wordlist holds the subject's own words: -own is not for it")
+		}
+		_, err := wordlist.Options{Include: req.include}.Included()
+		return err
 	case "export-navigator":
 		if req.include != "" || req.own {
 			return errors.New("an ATT&CK Navigator layer holds techniques: -include and -own are not for it")
@@ -106,6 +113,13 @@ func (req exportRequest) aimRequest(since time.Time) aim.Request {
 // reads.
 func exportTargets(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
 	req exportRequest, since time.Time, d delivery) error {
+	if req.operation == "export-wordlist" {
+		made, err := aim.Wordlist(ctx, g, schema, root, req.aimRequest(since))
+		if err != nil {
+			return err
+		}
+		return d.deliverAimed(made, req)
+	}
 	made, err := aim.Targets(ctx, g, schema, root, targetFormat(req.operation), req.aimRequest(since))
 	if err != nil {
 		return err

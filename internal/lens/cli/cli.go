@@ -28,6 +28,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/export/stix"
 	"github.com/owasp-amass/amass/v5/internal/export/targets"
 	"github.com/owasp-amass/amass/v5/internal/export/taxii"
+	"github.com/owasp-amass/amass/v5/internal/export/wordlist"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
 	"github.com/owasp-amass/amass/v5/internal/inventory"
@@ -42,7 +43,7 @@ const (
 	LensDescription   = "Read-only views of the Asset Database: organization families, corporate groups (group), vendors, vendors across a group (group-vendors), domains related to an organization (related), exposed services, network infrastructure, dangling DNS, recent changes, and attack paths (what an attacker could do with what was found)"
 	DBDescription     = "Database hygiene: scan the whole Asset Database for records to correct — duplicate organizations, contradicted legal identities, organizations stored as people (orgs-as-people), people stored as organizations (people-as-orgs), and organizations that are units of a parent (org-units) — and record each fix as a review proposal"
 	ExportDescription = "Write what was found as records other systems read: findings and changes for a SIEM, the inventory for an " +
-		"asset inventory, how an inventory file differs from it, and what other tools are aimed with: target lists, Nmap XML, a Burp scope, a ZAP context, an ATT&CK Navigator layer and a BloodHound graph, and the findings for a pentest report tool (SysReptor, Faraday)"
+		"asset inventory, how an inventory file differs from it, and what other tools are aimed with: target lists, Nmap XML, a Burp scope, a ZAP context, wordlists, an ATT&CK Navigator layer and a BloodHound graph, and the findings for a pentest report tool (SysReptor, Faraday)"
 	ReviewDescription = "Review and apply inferred changes: ownership, merges of duplicates, identity corrections, and inferred relationships (org-units and other correlations)"
 )
 
@@ -93,6 +94,7 @@ var exportOps = map[string]string{
 	"bloodhound": "export-bloodhound",
 	"sysreptor":  "export-sysreptor",
 	"faraday":    "export-faraday",
+	"wordlist":   "export-wordlist",
 }
 
 // The registered subject lenses are amass lens commands too.
@@ -318,8 +320,9 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 		fs.StringVar(&include, "include", "", "stix: what the bundle holds: "+strings.Join(stix.Includes(), ", ")+
 			" (default "+stix.IncludeAll+"); targets: what the list holds, separated by commas: "+
 			strings.Join(targets.Kinds(), ", ")+" (default "+targets.Names+"); burp, zap: "+targets.Names+", "+
-			targets.Addresses+"; bloodhound: "+strings.Join(bloodhound.Includes(), ", "))
-		fs.StringVar(&scopePath, "scope", "", "targets, nmap, burp, zap, navigator, bloodhound, sysreptor, faraday: the engagement's scope file, which "+
+			targets.Addresses+"; bloodhound: "+strings.Join(bloodhound.Includes(), ", ")+"; wordlist: "+
+			strings.Join(wordlist.Includes(), ", ")+" (default "+wordlist.Labels+")")
+		fs.StringVar(&scopePath, "scope", "", "targets, nmap, burp, zap, wordlist, navigator, bloodhound, sysreptor, faraday: the engagement's scope file, which "+
 			"says what a test may touch and when; only what it allows is written (default: the file "+
 			"options.export.scope names)")
 		fs.BoolVar(&own, "own", false, "targets, nmap, burp, zap, bloodhound: leave out an address a name points at that the "+
@@ -499,7 +502,8 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 		return listAccounts(ctx, g, domainName, orgName, j, format, out, errout)
 	case "export-findings", "export-changes", "export-inventory", "export-reconcile", "export-stix", "export-sarif",
 		"export-alerts", "export-tickets", "export-targets", "export-nmap", "export-burp", "export-zap",
-		"export-navigator", "export-bloodhound", "export-sysreptor", "export-faraday":
+		"export-navigator", "export-bloodhound", "export-sysreptor", "export-faraday",
+		"export-wordlist":
 		// a system that is not set up is refused before the database is read
 		d := delivery{format: format, path: output, to: sendTo, out: out, errout: errout}
 		req := exportRequest{operation: operation, domain: domainName, org: orgName, since: since, limits: limits,

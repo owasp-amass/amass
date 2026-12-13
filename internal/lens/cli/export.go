@@ -159,7 +159,7 @@ func (req exportRequest) check(d delivery) error {
 		return fmt.Errorf("what aims another tool goes to a file (-o) or to standard output, not to %s", d.to)
 	case !aim && (req.scopePath != "" || req.own):
 		return errors.New("-scope and -own are for the exports that aim other tools: targets, nmap, burp, zap, " +
-			"navigator, bloodhound; -scope also holds the findings for a report tool: " +
+			"wordlist, navigator, bloodhound; -scope also holds the findings for a report tool: " +
 			strings.Join(reportNames(), ", "))
 	case tickets && !toTicket:
 		return errors.New("amass export tickets needs where to keep them: -to " + strings.Join(ticketNames(), ", "))
@@ -188,7 +188,7 @@ func (req exportRequest) check(d delivery) error {
 	case !bundle && req.tlp != "":
 		return errors.New("-tlp is for amass export stix")
 	case !bundle && !aim && req.include != "":
-		return errors.New("-include is for amass export stix, targets, burp, zap and bloodhound")
+		return errors.New("-include is for amass export stix, targets, burp, zap, wordlist and bloodhound")
 	case toSystem && !isInventory:
 		return fmt.Errorf("only amass export inventory goes to %s (-to %s)", d.to, d.to)
 	case req.apply && !toSystem && !alerts && !tickets && (report == "" || d.to == ""):

@@ -196,6 +196,11 @@ func TestExportAimTools(t *testing.T) {
 		s.FileName != "faraday.csv" || !strings.HasPrefix(s.Holds, "Faraday CSV for owasp.org: hosts ") {
 		t.Errorf("the findings for Faraday: %v, %+v\n%s", err, s, file)
 	}
+	s, file = ask(ToolExportWordlist, map[string]any{"subject": "owasp.org"})
+	if !strings.Contains("\n"+file, "\nwww\n") || strings.Contains(file, "owasp.org") || s.FileName != "wordlist.txt" ||
+		!strings.HasPrefix(s.Holds, "Wordlist for owasp.org: labels ") {
+		t.Errorf("the wordlist: %+v\n%s", s, file)
+	}
 	// a report tool must be named, by the schema or by the tool
 	if res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: ToolExportReport,
 		Arguments: map[string]any{"subject": "owasp.org"}}); err == nil && !res.IsError {
@@ -241,6 +246,7 @@ func TestExportAimToolsScope(t *testing.T) {
 		ToolExportNavigator:  {"subject": "owasp.org"},
 		ToolExportBloodHound: {"subject": "owasp.org"},
 		ToolExportReport:     {"subject": "owasp.org", "tool": "sysreptor"},
+		ToolExportWordlist:   {"subject": "owasp.org", "include": "labels,paths"},
 	}
 	for tool, args := range asked {
 		parts, isErr := aimParts(t, cs, tool, args)

@@ -78,6 +78,9 @@ var exportHelp = map[string]string{
 	"sysreptor": "The findings of a domain or an organization as SysReptor takes them, one for each kind of finding " +
 		"with the assets it affects: the file reptor finding reads, or with -to sysreptor into a project, which gets " +
 		"what it lacks with -apply; held to -scope",
+	"wordlist": "Words a domain or an organization uses, a word to a line, the most used first, for the tools that " +
+		"guess: the labels of its names, or with -include paths the segments of its web addresses' paths; held to " +
+		"-scope, and never a word that may name a person",
 	"faraday": "The findings of a domain or an organization as Faraday holds them, each a vulnerability of the host " +
 		"or the service it is about: the CSV Faraday imports, or with -to faraday into a workspace, which is given " +
 		"them with -apply; held to -scope",

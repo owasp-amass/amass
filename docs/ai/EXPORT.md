@@ -288,6 +288,16 @@ User documentation is in the docs repository (`usage/export.md`).
   `export.HostOf` gives the host a finding is about and
   `targets.NewJudge` the scope's verdict on it, with what the inventory
   knows of where names point; a finding about no host is kept.
+- `amass export wordlist` writes the subject's own words
+  (`internal/export/wordlist`): `wordlist.Build` takes the names and
+  the web addresses the target list allows (`targets.Build` with names
+  and urls, so the scope holds) and the subject's domains
+  (`inventory.Held.Domains`). A label is what of a name comes before the
+  longest of those domains it is under; a path's words are its decoded
+  segments. A segment after one in `people`, or that begins with `~` or
+  holds an `@`, is counted in `LeftPerson` and never written.
+  `aim.Wordlist` makes it for the command (`exportTargets`) and the
+  `export_wordlist` tool.
 - `amass export sysreptor` writes the findings for a SysReptor pentest
   report (`internal/export/sysreptor`). One report finding is one
   `ticket.Ticket`: the grouping tickets use, a rule or a vulnerability

@@ -654,6 +654,33 @@
         "title": "Export targets from Amass, for other tools"
       },
       {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Give the words an organization or a domain uses as a wordlist, the same file amass export wordlist writes: a word to a line, the most used first. include picks them: labels (the default), the labels of its names before its domains (vpn, dev, portal), for guessing more names; paths, the segments of the paths of its web addresses (admin, api, v2), for guessing more pages; or both. Only the subject's own words are written, with nothing added. No word that may name a person is written: a segment after /users/, /people/, /author/ and the like, or one that begins with ~ or holds an @, is left out and counted. Use it when the user wants words to brute-force names or content with. Nothing is guessed or requested here. It is held to the engagement's scope file when the operator has configured one (options.export.scope): what the scope puts out is left out and counted, and an engagement outside its dates is refused. You cannot name another scope. When no scope is configured, nothing limits what this gives, and the answer says so: tell the user that when you hand it on, since a list or a file like this is what other tools are aimed with. It only reads the Asset Database and returns the file to you: nothing is sent, scanned or tested. The answer has two parts: first a summary (what the file holds, the scope, what was left out and why, and a name to save it under), then the file itself, exactly as the command writes it. A file too large for an answer is not given in part: the summary then says how to ask for less, or to have the operator run the command.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "include": {
+              "description": "What the wordlist holds, separated by commas: labels, paths (default: labels)",
+              "type": "string"
+            },
+            "subject": {
+              "description": "An organization's name, a domain such as example.com, or an asset's ID",
+              "type": "string"
+            }
+          },
+          "required": [
+            "subject"
+          ],
+          "type": "object"
+        },
+        "name": "export_wordlist",
+        "title": "Export a wordlist from Amass, for the tools that guess"
+      },
+      {
         "description": "Retrieve one asset by its database ID",
         "inputSchema": {
           "additionalProperties": false,
@@ -2467,6 +2494,33 @@
         },
         "name": "export_targets",
         "title": "Export targets from Amass, for other tools"
+      },
+      {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Give the words an organization or a domain uses as a wordlist, the same file amass export wordlist writes: a word to a line, the most used first. include picks them: labels (the default), the labels of its names before its domains (vpn, dev, portal), for guessing more names; paths, the segments of the paths of its web addresses (admin, api, v2), for guessing more pages; or both. Only the subject's own words are written, with nothing added. No word that may name a person is written: a segment after /users/, /people/, /author/ and the like, or one that begins with ~ or holds an @, is left out and counted. Use it when the user wants words to brute-force names or content with. Nothing is guessed or requested here. It is held to the engagement's scope file when the operator has configured one (options.export.scope): what the scope puts out is left out and counted, and an engagement outside its dates is refused. You cannot name another scope. When no scope is configured, nothing limits what this gives, and the answer says so: tell the user that when you hand it on, since a list or a file like this is what other tools are aimed with. It only reads the Asset Database and returns the file to you: nothing is sent, scanned or tested. The answer has two parts: first a summary (what the file holds, the scope, what was left out and why, and a name to save it under), then the file itself, exactly as the command writes it. A file too large for an answer is not given in part: the summary then says how to ask for less, or to have the operator run the command.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "include": {
+              "description": "What the wordlist holds, separated by commas: labels, paths (default: labels)",
+              "type": "string"
+            },
+            "subject": {
+              "description": "An organization's name, a domain such as example.com, or an asset's ID",
+              "type": "string"
+            }
+          },
+          "required": [
+            "subject"
+          ],
+          "type": "object"
+        },
+        "name": "export_wordlist",
+        "title": "Export a wordlist from Amass, for the tools that guess"
       },
       {
         "description": "Retrieve one asset by its database ID",

@@ -32,6 +32,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/export/sysreptor"
 	"github.com/owasp-amass/amass/v5/internal/export/targets"
 	"github.com/owasp-amass/amass/v5/internal/export/ticket"
+	"github.com/owasp-amass/amass/v5/internal/export/wordlist"
 	"github.com/owasp-amass/amass/v5/internal/export/zap"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/lens"
@@ -394,6 +395,52 @@ func FaradayReport(ctx context.Context, g graph.Graph, schema graph.SchemaCatalo
 	return Made{Write: report.WriteCSV, Holds: fmt.Sprintf("Faraday CSV for %s: hosts %d, services %d, "+
 		"vulnerabilities %d, from %d findings of Amass", graph.AssetLabel(root), hosts, services, vulnerabilities,
 		len(findings)), Left: leftOut(left, more...), Partial: partial}, report, nil
+}
+
+// Wordlist makes a wordlist of what root holds, for the tools that
+// guess: the labels of its names and the segments of the paths of its
+// web addresses that the request includes, held to its scope.
+func Wordlist(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
+	req Request) (Made, error) {
+	opt := wordlist.Options{Include: req.Include}
+	if _, err := opt.Included(); err != nil {
+		return Made{}, err
+	}
+	if req.Scope.NamesSystems() {
+		ctx = lens.WithOrigins(ctx)
+	}
+	r, err := lens.FindInventory(ctx, g, schema, root, req.Limits)
+	if err != nil {
+		return Made{}, err
+	}
+	var partial []string
+	if r.Truncated {
+		partial = []string{fmt.Sprintf("The wordlist is partial: the lens stopped early (%s)", r.Reason)}
+	}
+	list, err := targets.Build(r.Held, targets.Options{Include: targets.Names + "," + targets.URLs, Scope: req.Scope,
+		Origins: r.Origins})
+	if err != nil {
+		return Made{}, err
+	}
+	names := list.Lines[:list.Count[targets.Names]]
+	urls := list.Lines[list.Count[targets.Names]:]
+	words, err := wordlist.Build(names, urls, r.Held.Domains, opt)
+	if err != nil {
+		return Made{}, err
+	}
+	held := make([]string, len(words.Kinds))
+	for i, kind := range words.Kinds {
+		held[i] = fmt.Sprintf("%s %d", kind, words.Count[kind])
+	}
+	var more []string
+	for _, why := range []string{wordlist.LeftPerson, wordlist.LeftNoDomain} {
+		if n := words.Left[why]; n > 0 {
+			more = append(more, fmt.Sprintf("%d %s", n, why))
+		}
+	}
+	return Made{Write: words.Write, Holds: fmt.Sprintf("Wordlist for %s: %s, from %d names and %d web addresses",
+		graph.AssetLabel(root), strings.Join(held, ", "), len(names), len(urls)), Left: leftOut(list.Left, more...),
+		Partial: partial}, nil
 }
 
 // Navigator makes the findings of root as a layer of the ATT&CK

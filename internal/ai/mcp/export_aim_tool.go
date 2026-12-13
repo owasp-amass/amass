@@ -20,6 +20,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/export"
 	"github.com/owasp-amass/amass/v5/internal/export/bloodhound"
 	"github.com/owasp-amass/amass/v5/internal/export/engagement"
+	"github.com/owasp-amass/amass/v5/internal/export/wordlist"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/lens"
 	"github.com/owasp-amass/amass/v5/internal/review"
@@ -35,6 +36,7 @@ const (
 	ToolExportNavigator  = "export_navigator"
 	ToolExportBloodHound = "export_bloodhound"
 	ToolExportReport     = "export_report"
+	ToolExportWordlist   = "export_wordlist"
 )
 
 // exportFileMost is the most bytes of a file one of these tools gives.
@@ -239,7 +241,30 @@ func exportAimCapabilities(runner ai.ToolRunner, journal *review.Journal, scope 
 				return aim.Made{}, "", fmt.Errorf("tool is one of: %s", strings.Join(aim.ReportTools(), ", "))
 			}),
 	}
-	return []capability{targets, layer, graphTool, report}
+	words := capability{tier: tierRead, tool: &mcp.Tool{Name: ToolExportWordlist,
+		Title: "Export a wordlist from Amass, for the tools that guess",
+		Description: "Give the words an organization or a domain uses as a wordlist, the same file amass export " +
+			"wordlist writes: a word to a line, the most used first. include picks them: labels (the default), " +
+			"the labels of its names before its domains (vpn, dev, portal), for guessing more names; paths, the " +
+			"segments of the paths of its web addresses (admin, api, v2), for guessing more pages; or both. Only " +
+			"the subject's own words are written, with nothing added. No word that may name a person is written: " +
+			"a segment after /users/, /people/, /author/ and the like, or one that begins with ~ or holds an @, is " +
+			"left out and counted. Use it when the user wants words to brute-force names or content with. " +
+			"Nothing is guessed or requested here." + aimShared,
+		InputSchema: map[string]any{"type": "object", "required": []string{"subject"}, "additionalProperties": false,
+			"properties": map[string]any{
+				"subject": aimSubject,
+				"include": map[string]any{"type": "string",
+					"description": "What the wordlist holds, separated by commas: " +
+						strings.Join(wordlist.Includes(), ", ") + " (default: " + wordlist.Labels + ")"}}},
+		Annotations: readOnly},
+		handle: aimHandler(runner, journal, scope, ToolExportWordlist,
+			func(ctx context.Context, root graph.Asset, _ aimArgs, r aim.Request) (aim.Made, string, error) {
+				made, err := aim.Wordlist(ctx, runner.Graph, runner.Catalog, root, r)
+				return made, "wordlist.txt", err
+			}),
+	}
+	return []capability{targets, layer, graphTool, report, words}
 }
 
 // aimHandler answers one of the tools: it reads what is asked, the

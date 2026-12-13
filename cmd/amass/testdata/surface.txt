@@ -362,7 +362,7 @@ amass enum
         <value> "hashcat-style" wordlist masks for DNS brute forcing
 
 amass export
-    Write what was found as records other systems read: findings and changes for a SIEM, the inventory for an asset inventory, how an inventory file differs from it, and what other tools are aimed with: target lists, Nmap XML, a Burp scope, a ZAP context, an ATT&CK Navigator layer and a BloodHound graph, and the findings for a pentest report tool (SysReptor, Faraday)
+    Write what was found as records other systems read: findings and changes for a SIEM, the inventory for an asset inventory, how an inventory file differs from it, and what other tools are aimed with: target lists, Nmap XML, a Burp scope, a ZAP context, wordlists, an ATT&CK Navigator layer and a BloodHound graph, and the findings for a pentest report tool (SysReptor, Faraday)
   commands:
     alerts
         The findings of a domain or an organization that a chat channel or a paging service was not told of before, sent there with -to slack, teams or pagerduty and -apply; without -apply, what would be sent
@@ -394,6 +394,8 @@ amass export
         The names of a domain or an organization, a line each, to aim another tool with; -include lists addresses, networks, urls or services (host:port) instead, and -scope holds the list to an engagement's scope file
     tickets
         A ticket for each kind of finding of a domain or an organization, kept in Jira or ServiceNow with -to jira or servicenow: created and commented on with -apply; without it, what would be done
+    wordlist
+        Words a domain or an organization uses, a word to a line, the most used first, for the tools that guess: the labels of its names, or with -include paths the segments of its web addresses' paths; held to -scope, and never a word that may name a person
     zap
         The names of a domain or an organization as a ZAP context file; -include adds addresses, and the out entries of -scope are what it excludes
   flags:
@@ -416,7 +418,7 @@ amass export
     -from
         <string> reconcile: read the inventory from a system in place of a file: jira-assets, netbox, servicenow
     -include
-        <string> stix: what the bundle holds: all, assets, findings (default all); targets: what the list holds, separated by commas: names, addresses, networks, urls, services (default names); burp, zap: names, addresses; bloodhound: all, assets, findings
+        <string> stix: what the bundle holds: all, assets, findings (default all); targets: what the list holds, separated by commas: names, addresses, networks, urls, services (default names); burp, zap: names, addresses; bloodhound: all, assets, findings; wordlist: labels, paths
     -inventory
         <string> reconcile: the inventory file to compare with what Amass holds (CSV with a header row, or JSON); or read one with -from
     -journal
@@ -442,7 +444,7 @@ amass export
     -retired
         <string> reconcile: the statuses that say an asset is out of use, separated by commas (default: retired,decommissioned,decommissioning,disposed,removed,deprecated,absent,stolen)
     -scope
-        <string> targets, nmap, burp, zap, navigator, bloodhound, sysreptor, faraday: the engagement's scope file, which says what a test may touch and when; only what it allows is written (default: the file options.export.scope names)
+        <string> targets, nmap, burp, zap, wordlist, navigator, bloodhound, sysreptor, faraday: the engagement's scope file, which says what a test may touch and when; only what it allows is written (default: the file options.export.scope names)
     -since
         <string> changes, reconcile: the time to compare with: a date (2026-11-01), an RFC 3339 time, or an age such as 7d or 72h (default 30d); reconcile also takes all, for everything stored; targets, nmap, bloodhound: a service last seen before it is left out (default 30d; all keeps every service)
     -timeout
