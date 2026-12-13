@@ -235,6 +235,23 @@ func (f *fakeEngine) TerminateSession(_ context.Context, id uuid.UUID) error {
 	return nil
 }
 
+// ended waits for the engine to have ended n sessions and returns those
+// it ended. A run's state is recorded before its session is ended, so a
+// test that has seen the state can be ahead of the session's end.
+func (f *fakeEngine) ended(n int) []uuid.UUID {
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		f.mu.Lock()
+		got := append([]uuid.UUID(nil), f.terminated...)
+		f.mu.Unlock()
+		if len(got) >= n || time.Now().After(deadline) {
+			return got
+		}
+
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
 func (f *fakeEngine) ListSessions(context.Context) ([]uuid.UUID, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -318,8 +335,8 @@ func TestManagerRunsFinishAndStop(t *testing.T) {
 	if stopped, err := m.Stop(ctx, run.ID); err != nil || stopped.State != StateStopped {
 		t.Errorf("stop = %+v, %v", stopped, err)
 	}
-	if len(f.terminated) != 2 {
-		t.Errorf("terminated = %v", f.terminated)
+	if got := f.ended(2); len(got) != 2 {
+		t.Errorf("terminated = %v", got)
 	}
 
 	// A new manager reads the journal.
