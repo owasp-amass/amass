@@ -40,6 +40,9 @@ type HTTPServer struct {
 	// ConfigFile is the Amass configuration file the config assistant reads
 	// and, in operator mode, writes; see Server.ConfigFile.
 	ConfigFile string
+	// Scope reads the engagement's scope the tools that aim other tools
+	// are held to; see Server.Scope.
+	Scope ScopeReader
 	// SessionTTL is how long an idle session stays valid; MaxSessions caps
 	// concurrent sessions (the least recently used is evicted first).
 	SessionTTL  time.Duration
@@ -286,13 +289,13 @@ func (s *HTTPServer) sdkHandler(operator bool) http.Handler {
 
 		store := s.Evidence
 		s.mu.Unlock()
-		reader := newSDKServer(s.Runner, s.Model, store, nil, s.Viz, s.ConfigFile)
+		reader := newSDKServer(s.Runner, s.Model, store, nil, s.Viz, s.ConfigFile, s.Scope)
 		s.sdk = mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return reader },
 			&mcp.StreamableHTTPOptions{JSONResponse: true, SessionTimeout: s.ttl()})
 		if s.Operator != nil {
 			// Event streams let the server ask the user to approve an action
 			// in the middle of a tool call (MCP elicitation).
-			op := newSDKServer(s.Runner, s.Model, store, s.Operator, s.Viz, s.ConfigFile)
+			op := newSDKServer(s.Runner, s.Model, store, s.Operator, s.Viz, s.ConfigFile, s.Scope)
 			s.sdkOperator = mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return op },
 				&mcp.StreamableHTTPOptions{SessionTimeout: s.ttl()})
 		}

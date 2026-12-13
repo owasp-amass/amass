@@ -150,7 +150,9 @@ func (e *runEnv) readDocuments(repo repository.Repository, aliases []graph.Organ
 // serveMCP serves the MCP tools on stdio: a long-running service, not a
 // bounded investigation.
 func (e *runEnv) serveMCP(runner ai.ToolRunner, g oamrepo.Adapter) error {
-	server := mcp.Server{Runner: runner, ConfigFile: e.o.configPath}
+	// the scope file is the one the configuration that was loaded names,
+	// wherever that configuration was found
+	server := mcp.Server{Runner: runner, ConfigFile: e.o.configPath, Scope: mcp.ConfiguredScope(e.cfg.Filepath)}
 	if e.o.mcpOperator {
 		// Whoever can start this process may act: stdio has no token.
 		op, release, err := mcp.NewOperator(e.cfg, g, mcp.OperatorOptions{Dir: e.o.dir, ConfigFile: e.o.configPath,

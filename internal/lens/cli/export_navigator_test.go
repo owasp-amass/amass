@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/owasp-amass/amass/v5/internal/aim"
 	"github.com/owasp-amass/amass/v5/internal/export"
 	"github.com/owasp-amass/amass/v5/internal/export/engagement"
 	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
@@ -74,12 +75,11 @@ func TestExportNavigator(t *testing.T) {
 	if len(held.Techniques) > len(all.Techniques) || !strings.Contains(said, "Held to the scope of Q1 external test") {
 		t.Errorf("the layer in scope: %+v, said %q", held, said)
 	}
-	findings, left, err := scopedFindings(context.Background(), g, catalog, root, exportRequest{scope: scope},
-		&bytes.Buffer{})
+	findings, left, _, err := aim.ScopedFindings(context.Background(), g, catalog, root, aim.Request{Scope: scope})
 	if err != nil {
 		t.Fatal(err)
 	}
-	everything, _, err := subjectFindings(context.Background(), g, catalog, root, lens.LensLimits{})
+	everything, _, err := aim.Findings(context.Background(), g, catalog, root, lens.LensLimits{})
 	if err != nil {
 		t.Fatal(err)
 	}

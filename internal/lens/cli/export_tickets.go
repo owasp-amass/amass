@@ -10,6 +10,7 @@ import (
 	"sort"
 
 	"github.com/owasp-amass/amass/v5/config"
+	"github.com/owasp-amass/amass/v5/internal/aim"
 	"github.com/owasp-amass/amass/v5/internal/export/alert"
 	"github.com/owasp-amass/amass/v5/internal/export/ticket"
 	"github.com/owasp-amass/amass/v5/internal/export/ticket/jira"
@@ -105,7 +106,7 @@ func newTicketer(name string, cfg *config.Config, repo repository.Repository, lo
 // nothing.
 func exportTickets(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
 	req exportRequest, d delivery) error {
-	findings, partial, err := subjectFindings(ctx, g, schema, root, req.limits)
+	findings, partial, err := aim.Findings(ctx, g, schema, root, req.limits)
 	if err != nil {
 		return err
 	}

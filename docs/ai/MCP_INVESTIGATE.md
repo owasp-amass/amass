@@ -391,6 +391,40 @@ and `partial` when the inventory lens stopped early. `include` is `all`,
 tool for `amass export sarif`: `export_findings` gives the same findings. It is read-only: adding a bundle to
 a TAXII server is the operator's, with `amass export stix -to taxii`.
 
+## export_targets, export_navigator, export_bloodhound
+
+The tools for what aims other tools at a subject
+(`internal/ai/mcp/export_aim_tool.go`). Each gives the file the command
+of the same name writes, made by the same code (`internal/aim`):
+
+- `{"subject": "example.com", "format": "nmap"}` to `export_targets`
+  gives the targets as a `list` (the default), an `nmap` XML file, a
+  `burp` scope or a `zap` context. `include` names the kinds of target
+  as `-include` does; `own`, `since_days` and `any_age` are `-own` and
+  `-since` (`any_age` is `-since all`).
+- `{"subject": "example.com"}` to `export_navigator` gives the ATT&CK
+  Navigator layer.
+- `{"subject": "example.com", "include": "assets"}` to
+  `export_bloodhound` gives the BloodHound graph; it takes `own`,
+  `since_days` and `any_age` too.
+
+The answer has two text parts: a JSON summary (`subject`, `holds`,
+`file_name`, `bytes`, `scope`, and `left_out`, `notes` and `partial`
+when there are any), then the file exactly as the command writes it. A
+file of more than `exportFileMost` bytes is not given at all, and the
+summary says so in `too_large`: a part of an Nmap file or a graph is not
+a file, and a part of a list would pass for the whole.
+
+They are held to the engagement's scope file. An assistant cannot name
+one: the tools take no scope argument and refuse an argument they do not
+know. The scope is read for every call by the server's `Scope`
+(`ConfiguredScope` of the configuration file that was loaded, through
+`config.ExportScopeOf`), so a scope file changed while the server runs
+holds the next answer, an engagement outside its dates refuses it, and a
+scope that cannot be read is an error, never no scope. With none
+configured, `scope` says that nothing limits the answer. There is still
+no tool for `amass export alerts` or `tickets`.
+
 ## Configuration
 
 Two read-only tools let the assistant read and check the Amass

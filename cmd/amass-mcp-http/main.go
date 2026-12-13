@@ -66,6 +66,9 @@ func run() error {
 	}, token)
 	// The config assistant reads this file, and writes it in operator mode.
 	server.ConfigFile = *cfgFile
+	// The tools that aim other tools are held to the engagement's scope
+	// file the loaded configuration names, read again for every call.
+	server.Scope = mcp.ConfiguredScope(cfg.Filepath)
 	// The ownership-gap answer uses the trained attribution model, if one has
 	// been trained on the review journal.
 	var journal *review.Journal

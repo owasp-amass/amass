@@ -226,26 +226,34 @@ User documentation is in the docs repository (`usage/export.md`).
   kinds `-include` names, an address the subject does not hold left out
   with `Options.Own`, a service by its last-seen time, each held to the
   scope, and a count of what was left out by reason. Both packages are
-  pure. The command side is `internal/lens/cli/export_targets.go`:
-  `exportRequest.readScope` reads the file `-scope` names, or else
-  `config.ExportScope` (`options.export.scope`, the one setting there
-  that is not a system), in `connectExport`, before the database is
-  read; `exportTargets` asks the inventory for origins only when the
-  scope names an autonomous system. Only the exports that aim other
-  tools at a subject read the scope: they are the entries of `aimedOps`.
+  pure. What each export that aims other tools holds is made by
+  `internal/aim` (`aim.Targets`, `aim.Navigator`, `aim.BloodHound`, each
+  giving an `aim.Made`: how to write it, what it holds, what was left
+  out), which reads the lenses and is used by the command line and by
+  the MCP tools alike, so the two cannot differ. The command side is
+  `internal/lens/cli/export_targets.go`: `exportRequest.readScope` reads
+  the file `-scope` names, or else `config.ExportScope`
+  (`options.export.scope`, the one setting there that is not a system),
+  in `connectExport`, before the database is read, and
+  `delivery.deliverAimed` writes what was made. `aim.Targets` asks the
+  inventory for origins only when the scope names an autonomous system.
+  Only the exports that aim other tools at a subject read the scope:
+  they are the entries of `aimedOps`.
 - `amass export nmap`, `burp` and `zap` write the same targets in those
-  tools' formats, through `exportTargets`. `targets.List.Endpoints` are
+  tools' formats, through `aim.Targets`. `targets.List.Endpoints` are
   the list's services, each with the addresses it can be listed under;
   `internal/export/nmap` groups them by address and writes Nmap's XML
   (`nmap.Build`, valid against Nmap's DTD:
   `AMASS_NMAP_SAMPLE=/tmp/a.xml go test -run TestSample ./internal/export/nmap`,
   then `xmllint --noout --dtdvalid nmap.dtd /tmp/a.xml`), with what the
-  services lens knows of each service (`nmapFile`). `internal/export/burp`
+  services lens knows of each service (`nmapFile` of `internal/aim`).
+  `internal/export/burp`
   and `internal/export/zap` turn the list's lines into one rule a host
   (`burp.Build`, the layout of a scope Burp saved; `zap.Build`, the file
   ZAP's own export writes), and `engagement.Scope.Excluded` into exclude
-  rules. A new format for other tools is a package, an entry in
-  `aimedOps` and a case in `exportTargets` and `checkKinds`.
+  rules. A new format for other tools is a package, a format of
+  `aim.Targets` (`aim.Formats`, `aim.CheckKinds`), and an entry in
+  `aimedOps` and `targetFormats`.
 - A STIX attack pattern is written in the kill-chain phases of the
   technique's own tactics (`stix.Input.Tactics`, from
   `attack.Catalog.TechniqueTactics`, which reads
@@ -265,9 +273,9 @@ User documentation is in the docs repository (`usage/export.md`).
   sample against the schemas in BloodHound's source
   (`packages/go/chow/payload/jsonschema`):
   `AMASS_BLOODHOUND_SAMPLE=/tmp/g.json go test -run TestWrite ./internal/export/bloodhound`.
-  The command side is `exportBloodHound`; `namedFindings` and `inScope`
-  (`export_navigator.go`) read the findings and hold them to the scope
-  for it and for the Navigator layer.
+  `aim.BloodHound` makes it; `namedFindings` and `inScope` of
+  `internal/aim` read the findings and hold them to the scope for it and
+  for the Navigator layer.
 - `amass export navigator` writes the findings as an ATT&CK Navigator
   layer (`internal/export/navigator`, layer format 4.5): an entry for
   each technique, scored by its most severe finding, with no tactic of
@@ -276,7 +284,7 @@ User documentation is in the docs repository (`usage/export.md`).
   a sample with MITRE's library to check it:
   `AMASS_NAVIGATOR_SAMPLE=/tmp/l.json go test -run TestWrite ./internal/export/navigator`,
   then `Layer().from_file("/tmp/l.json")` of `mitreattack.navlayers`.
-  `scopedFindings` (`export_navigator.go`) holds findings to the scope:
+  `aim.ScopedFindings` holds findings to the scope:
   `export.HostOf` gives the host a finding is about and
   `targets.NewJudge` the scope's verdict on it, with what the inventory
   knows of where names point; a finding about no host is kept.

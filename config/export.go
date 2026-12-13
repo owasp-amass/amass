@@ -6,8 +6,11 @@ package config
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
+
+	"gopkg.in/yaml.v3"
 )
 
 // ExportOption is the options object describing the systems amass export
@@ -59,6 +62,33 @@ func (c *Config) ExportScope() string {
 		return path
 	}
 	return filepath.Join(filepath.Dir(c.Filepath), path)
+}
+
+// ExportScopeOf returns the path of the scope file the configuration
+// file names (options.export.scope), or "" when it names none, reading
+// only that setting: a server that runs for days asks again for every
+// answer, so that a scope changed since it started is the one that
+// holds.
+func ExportScopeOf(file string) (string, error) {
+	path, err := filepath.Abs(file)
+	if err != nil {
+		return "", err
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	var doc struct {
+		Options map[string]interface{} `yaml:"options"`
+	}
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		return "", fmt.Errorf("%s: %w", path, err)
+	}
+	c := &Config{Options: doc.Options, Filepath: path}
+	if err := c.loadExportSettings(c); err != nil {
+		return "", err
+	}
+	return c.ExportScope(), nil
 }
 
 // loadExportSettings checks options.export: systems by name, each with

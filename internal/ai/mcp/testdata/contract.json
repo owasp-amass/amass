@@ -325,6 +325,52 @@
           "openWorldHint": false,
           "readOnlyHint": true
         },
+        "description": "Give what an organization or a domain holds, and what Amass found about it, as a graph BloodHound ingests, the same file amass export bloodhound writes: the subject, its names, addresses, networks, autonomous systems and TCP services as nodes, how they connect as edges, and each finding as a node on the asset it is about. A name or an address carries held: false marks one the subject does not hold, such as a provider's address or a look-alike domain a finding is about. No person is a node. include narrows it to the assets or the findings. It is a graph to search and query in BloodHound, not yet one its pathfinding uses. Use it when the user wants the attack surface in BloodHound. It is held to the engagement's scope file when the operator has configured one (options.export.scope): what the scope puts out is left out and counted, and an engagement outside its dates is refused. You cannot name another scope. When no scope is configured, nothing limits what this gives, and the answer says so: tell the user that when you hand it on, since a list or a file like this is what other tools are aimed with. It only reads the Asset Database and returns the file to you: nothing is sent, scanned or tested. The answer has two parts: first a summary (what the file holds, the scope, what was left out and why, and a name to save it under), then the file itself, exactly as the command writes it. A file too large for an answer is not given in part: the summary then says how to ask for less, or to have the operator run the command.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "any_age": {
+              "description": "Keep every service, whatever its age (default: false)",
+              "type": "boolean"
+            },
+            "include": {
+              "description": "What the graph holds: the assets, the findings (with the assets they are about), or both (default: all)",
+              "enum": [
+                "all",
+                "assets",
+                "findings"
+              ],
+              "type": "string"
+            },
+            "own": {
+              "description": "Keep only the addresses the subject holds itself, leaving out a provider's addresses that its names point at (default: false)",
+              "type": "boolean"
+            },
+            "since_days": {
+              "description": "Leave out a service last seen more than this many days ago (default 30)",
+              "maximum": 3650,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "subject": {
+              "description": "An organization's name, a domain such as example.com, or an asset's ID",
+              "type": "string"
+            }
+          },
+          "required": [
+            "subject"
+          ],
+          "type": "object"
+        },
+        "name": "export_bloodhound",
+        "title": "Export a BloodHound graph from Amass"
+      },
+      {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
         "description": "Give what changed in what an organization or a domain controls as change records, the same records amass export changes writes for a SIEM (schema amass.change/1): one for each asset and relation first stored in the last since_days days (new), one for each not seen again in that time though the subject was (quiet), and one for each crawled page that answers differently (answer_changed). Use it when the user wants the changes as data: to list or count them, to put them in a ticket, a report or a spreadsheet, or to hand them to another tool; for a summary of what changed, the changes lens of investigate is shorter. Quiet means not observed again, not proven removed. It only reads the Asset Database and returns the records to you: nothing is sent to a SIEM or anywhere else (the operator does that with amass export changes -to). People and their mail addresses are counted, never named. total says how many records there are, and limit narrows the answer. Say so when the answer is partial.",
         "inputSchema": {
           "additionalProperties": false,
@@ -446,6 +492,29 @@
           "openWorldHint": false,
           "readOnlyHint": true
         },
+        "description": "Give what Amass found about an organization or a domain as a layer of the MITRE ATT&CK Navigator, the same file amass export navigator writes: an entry for each technique a finding opens up, scored by its most severe finding (4 high, 3 medium, 2 low, 1 info), with a comment that says which findings and how many assets. Only techniques with findings are in it, and people are counted, never named. Use it when the user wants the findings on the ATT&CK matrix. The score is how likely the attack rules rate an attacker to use a finding, not a measured risk. With a scope, a finding about a host the scope does not allow is left out. It is held to the engagement's scope file when the operator has configured one (options.export.scope): what the scope puts out is left out and counted, and an engagement outside its dates is refused. You cannot name another scope. When no scope is configured, nothing limits what this gives, and the answer says so: tell the user that when you hand it on, since a list or a file like this is what other tools are aimed with. It only reads the Asset Database and returns the file to you: nothing is sent, scanned or tested. The answer has two parts: first a summary (what the file holds, the scope, what was left out and why, and a name to save it under), then the file itself, exactly as the command writes it. A file too large for an answer is not given in part: the summary then says how to ask for less, or to have the operator run the command.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "subject": {
+              "description": "An organization's name, a domain such as example.com, or an asset's ID",
+              "type": "string"
+            }
+          },
+          "required": [
+            "subject"
+          ],
+          "type": "object"
+        },
+        "name": "export_navigator",
+        "title": "Export an ATT&CK Navigator layer from Amass"
+      },
+      {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
         "description": "Give what an organization or a domain holds, and what Amass found about it, as a STIX 2.1 bundle, the same bundle amass export stix writes for a threat intelligence platform: names, addresses, networks, autonomous systems, web addresses, certificates and software as observables; services and storage buckets as infrastructure; how they relate (a name resolves to an address, an address belongs to the autonomous system that announces it, a service consists of its host); the organizations the assets are attributed to as identities; and the findings as notes, with vulnerabilities and MITRE ATT&CK techniques, all gathered in one report. Use it when the user wants the attack surface in STIX: to import into a platform, to hand to another team, or to see how Amass would write it. It only reads the Asset Database and returns the bundle to you: nothing is sent to a TAXII server or anywhere else (the operator does that with amass export stix -to taxii). Only organizations are identities: no person is written. Every object carries the sharing mark tlp names, TLP:AMBER unless another is asked for; say which mark the bundle carries when you hand it on. include narrows the bundle to the assets or the findings; limit is the most objects given, and a bundle cut short by it is not whole, so say so.",
         "inputSchema": {
           "additionalProperties": false,
@@ -490,6 +559,57 @@
         },
         "name": "export_stix",
         "title": "Export a STIX bundle from Amass"
+      },
+      {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Give what an organization or a domain holds as what another tool is aimed with, the same file amass export targets, nmap, burp or zap writes. format picks it: list (the default) is a target to a line, of names unless include asks for other kinds (names, addresses, networks, urls, services, separated by commas); nmap is the open services as an Nmap XML file, for the tools that import one, and is not a scan: it holds what Amass saw, each port under the address it answers at; burp is a Burp Suite project scope and zap a ZAP context, of the names (and the addresses, when include asks) with the scope's out entries as exclude rules. Use it when the user wants targets for a scanner, a proxy or a script. It is held to the engagement's scope file when the operator has configured one (options.export.scope): what the scope puts out is left out and counted, and an engagement outside its dates is refused. You cannot name another scope. When no scope is configured, nothing limits what this gives, and the answer says so: tell the user that when you hand it on, since a list or a file like this is what other tools are aimed with. It only reads the Asset Database and returns the file to you: nothing is sent, scanned or tested. The answer has two parts: first a summary (what the file holds, the scope, what was left out and why, and a name to save it under), then the file itself, exactly as the command writes it. A file too large for an answer is not given in part: the summary then says how to ask for less, or to have the operator run the command.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "any_age": {
+              "description": "Keep every service, whatever its age (default: false)",
+              "type": "boolean"
+            },
+            "format": {
+              "description": "What the targets are written as (default: list)",
+              "enum": [
+                "list",
+                "nmap",
+                "burp",
+                "zap"
+              ],
+              "type": "string"
+            },
+            "include": {
+              "description": "The kinds of target, separated by commas: names (the default), addresses, networks, urls, services. A Burp scope and a ZAP context hold names and addresses; an Nmap file holds services, and takes no include",
+              "type": "string"
+            },
+            "own": {
+              "description": "Keep only the addresses the subject holds itself, leaving out a provider's addresses that its names point at (default: false)",
+              "type": "boolean"
+            },
+            "since_days": {
+              "description": "Leave out a service last seen more than this many days ago (default 30)",
+              "maximum": 3650,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "subject": {
+              "description": "An organization's name, a domain such as example.com, or an asset's ID",
+              "type": "string"
+            }
+          },
+          "required": [
+            "subject"
+          ],
+          "type": "object"
+        },
+        "name": "export_targets",
+        "title": "Export targets from Amass, for other tools"
       },
       {
         "description": "Retrieve one asset by its database ID",
@@ -1978,6 +2098,52 @@
           "openWorldHint": false,
           "readOnlyHint": true
         },
+        "description": "Give what an organization or a domain holds, and what Amass found about it, as a graph BloodHound ingests, the same file amass export bloodhound writes: the subject, its names, addresses, networks, autonomous systems and TCP services as nodes, how they connect as edges, and each finding as a node on the asset it is about. A name or an address carries held: false marks one the subject does not hold, such as a provider's address or a look-alike domain a finding is about. No person is a node. include narrows it to the assets or the findings. It is a graph to search and query in BloodHound, not yet one its pathfinding uses. Use it when the user wants the attack surface in BloodHound. It is held to the engagement's scope file when the operator has configured one (options.export.scope): what the scope puts out is left out and counted, and an engagement outside its dates is refused. You cannot name another scope. When no scope is configured, nothing limits what this gives, and the answer says so: tell the user that when you hand it on, since a list or a file like this is what other tools are aimed with. It only reads the Asset Database and returns the file to you: nothing is sent, scanned or tested. The answer has two parts: first a summary (what the file holds, the scope, what was left out and why, and a name to save it under), then the file itself, exactly as the command writes it. A file too large for an answer is not given in part: the summary then says how to ask for less, or to have the operator run the command.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "any_age": {
+              "description": "Keep every service, whatever its age (default: false)",
+              "type": "boolean"
+            },
+            "include": {
+              "description": "What the graph holds: the assets, the findings (with the assets they are about), or both (default: all)",
+              "enum": [
+                "all",
+                "assets",
+                "findings"
+              ],
+              "type": "string"
+            },
+            "own": {
+              "description": "Keep only the addresses the subject holds itself, leaving out a provider's addresses that its names point at (default: false)",
+              "type": "boolean"
+            },
+            "since_days": {
+              "description": "Leave out a service last seen more than this many days ago (default 30)",
+              "maximum": 3650,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "subject": {
+              "description": "An organization's name, a domain such as example.com, or an asset's ID",
+              "type": "string"
+            }
+          },
+          "required": [
+            "subject"
+          ],
+          "type": "object"
+        },
+        "name": "export_bloodhound",
+        "title": "Export a BloodHound graph from Amass"
+      },
+      {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
         "description": "Give what changed in what an organization or a domain controls as change records, the same records amass export changes writes for a SIEM (schema amass.change/1): one for each asset and relation first stored in the last since_days days (new), one for each not seen again in that time though the subject was (quiet), and one for each crawled page that answers differently (answer_changed). Use it when the user wants the changes as data: to list or count them, to put them in a ticket, a report or a spreadsheet, or to hand them to another tool; for a summary of what changed, the changes lens of investigate is shorter. Quiet means not observed again, not proven removed. It only reads the Asset Database and returns the records to you: nothing is sent to a SIEM or anywhere else (the operator does that with amass export changes -to). People and their mail addresses are counted, never named. total says how many records there are, and limit narrows the answer. Say so when the answer is partial.",
         "inputSchema": {
           "additionalProperties": false,
@@ -2099,6 +2265,29 @@
           "openWorldHint": false,
           "readOnlyHint": true
         },
+        "description": "Give what Amass found about an organization or a domain as a layer of the MITRE ATT&CK Navigator, the same file amass export navigator writes: an entry for each technique a finding opens up, scored by its most severe finding (4 high, 3 medium, 2 low, 1 info), with a comment that says which findings and how many assets. Only techniques with findings are in it, and people are counted, never named. Use it when the user wants the findings on the ATT&CK matrix. The score is how likely the attack rules rate an attacker to use a finding, not a measured risk. With a scope, a finding about a host the scope does not allow is left out. It is held to the engagement's scope file when the operator has configured one (options.export.scope): what the scope puts out is left out and counted, and an engagement outside its dates is refused. You cannot name another scope. When no scope is configured, nothing limits what this gives, and the answer says so: tell the user that when you hand it on, since a list or a file like this is what other tools are aimed with. It only reads the Asset Database and returns the file to you: nothing is sent, scanned or tested. The answer has two parts: first a summary (what the file holds, the scope, what was left out and why, and a name to save it under), then the file itself, exactly as the command writes it. A file too large for an answer is not given in part: the summary then says how to ask for less, or to have the operator run the command.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "subject": {
+              "description": "An organization's name, a domain such as example.com, or an asset's ID",
+              "type": "string"
+            }
+          },
+          "required": [
+            "subject"
+          ],
+          "type": "object"
+        },
+        "name": "export_navigator",
+        "title": "Export an ATT&CK Navigator layer from Amass"
+      },
+      {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
         "description": "Give what an organization or a domain holds, and what Amass found about it, as a STIX 2.1 bundle, the same bundle amass export stix writes for a threat intelligence platform: names, addresses, networks, autonomous systems, web addresses, certificates and software as observables; services and storage buckets as infrastructure; how they relate (a name resolves to an address, an address belongs to the autonomous system that announces it, a service consists of its host); the organizations the assets are attributed to as identities; and the findings as notes, with vulnerabilities and MITRE ATT&CK techniques, all gathered in one report. Use it when the user wants the attack surface in STIX: to import into a platform, to hand to another team, or to see how Amass would write it. It only reads the Asset Database and returns the bundle to you: nothing is sent to a TAXII server or anywhere else (the operator does that with amass export stix -to taxii). Only organizations are identities: no person is written. Every object carries the sharing mark tlp names, TLP:AMBER unless another is asked for; say which mark the bundle carries when you hand it on. include narrows the bundle to the assets or the findings; limit is the most objects given, and a bundle cut short by it is not whole, so say so.",
         "inputSchema": {
           "additionalProperties": false,
@@ -2143,6 +2332,57 @@
         },
         "name": "export_stix",
         "title": "Export a STIX bundle from Amass"
+      },
+      {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Give what an organization or a domain holds as what another tool is aimed with, the same file amass export targets, nmap, burp or zap writes. format picks it: list (the default) is a target to a line, of names unless include asks for other kinds (names, addresses, networks, urls, services, separated by commas); nmap is the open services as an Nmap XML file, for the tools that import one, and is not a scan: it holds what Amass saw, each port under the address it answers at; burp is a Burp Suite project scope and zap a ZAP context, of the names (and the addresses, when include asks) with the scope's out entries as exclude rules. Use it when the user wants targets for a scanner, a proxy or a script. It is held to the engagement's scope file when the operator has configured one (options.export.scope): what the scope puts out is left out and counted, and an engagement outside its dates is refused. You cannot name another scope. When no scope is configured, nothing limits what this gives, and the answer says so: tell the user that when you hand it on, since a list or a file like this is what other tools are aimed with. It only reads the Asset Database and returns the file to you: nothing is sent, scanned or tested. The answer has two parts: first a summary (what the file holds, the scope, what was left out and why, and a name to save it under), then the file itself, exactly as the command writes it. A file too large for an answer is not given in part: the summary then says how to ask for less, or to have the operator run the command.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "any_age": {
+              "description": "Keep every service, whatever its age (default: false)",
+              "type": "boolean"
+            },
+            "format": {
+              "description": "What the targets are written as (default: list)",
+              "enum": [
+                "list",
+                "nmap",
+                "burp",
+                "zap"
+              ],
+              "type": "string"
+            },
+            "include": {
+              "description": "The kinds of target, separated by commas: names (the default), addresses, networks, urls, services. A Burp scope and a ZAP context hold names and addresses; an Nmap file holds services, and takes no include",
+              "type": "string"
+            },
+            "own": {
+              "description": "Keep only the addresses the subject holds itself, leaving out a provider's addresses that its names point at (default: false)",
+              "type": "boolean"
+            },
+            "since_days": {
+              "description": "Leave out a service last seen more than this many days ago (default 30)",
+              "maximum": 3650,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "subject": {
+              "description": "An organization's name, a domain such as example.com, or an asset's ID",
+              "type": "string"
+            }
+          },
+          "required": [
+            "subject"
+          ],
+          "type": "object"
+        },
+        "name": "export_targets",
+        "title": "Export targets from Amass, for other tools"
       },
       {
         "description": "Retrieve one asset by its database ID",
