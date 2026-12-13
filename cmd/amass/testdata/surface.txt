@@ -407,6 +407,8 @@ amass export
         <string> Amass configuration file
     -d
         <string> Enumerated domain the command starts from (same as -domain)
+    -definition
+        bloodhound: write the extension definition BloodHound needs to find paths through the graphs, in place of a graph; it is the same for every subject
     -dir
         <string> Amass data directory
     -domain

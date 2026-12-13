@@ -7,8 +7,9 @@
 // addresses, networks, autonomous systems and services as nodes, how
 // they connect as edges, and each finding as a node on the asset it is
 // about. A payload alone gives BloodHound a generic graph, which it can
-// search and query; its pathfinding needs an extension definition, which
-// this does not write. No person is a node, and none is named.
+// search and query; its pathfinding needs the extension definition
+// WriteDefinition writes, installed in BloodHound once. No person is a
+// node, and none is named.
 //
 // A node's ID is a hash, the same for the same asset in every export:
 // BloodHound allows no colon in one, and an address, a service and a
@@ -53,6 +54,9 @@ const (
 	EdgeAnnouncedBy = "Amass_AnnouncedBy"
 	EdgeExposes     = "Amass_Exposes"
 	EdgeAffects     = "Amass_Affects"
+	// EdgeHasFinding runs the other way from EdgeAffects, from the asset
+	// to the finding, so that a path from the subject can end at one.
+	EdgeHasFinding = "Amass_HasFinding"
 )
 
 // What a graph holds, as -include names it.
@@ -446,7 +450,9 @@ func (b *builder) findings() {
 			name += ": " + named.Asset
 		}
 		id := b.node(KindFinding, named.Fingerprint, name, properties)
-		b.edge(EdgeAffects, id, b.about(named, f, services))
+		about := b.about(named, f, services)
+		b.edge(EdgeAffects, id, about)
+		b.edge(EdgeHasFinding, about, id)
 	}
 }
 

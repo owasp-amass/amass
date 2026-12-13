@@ -273,6 +273,19 @@ User documentation is in the docs repository (`usage/export.md`).
   sample against the schemas in BloodHound's source
   (`packages/go/chow/payload/jsonschema`):
   `AMASS_BLOODHOUND_SAMPLE=/tmp/g.json go test -run TestWrite ./internal/export/bloodhound`.
+  Every finding also has an `Amass_HasFinding` edge from its asset, so
+  that a path can end at it; it exists only in the file. The extension
+  definition (`bloodhound.NewDefinition`, `-definition`, written by
+  `writeDefinition` before the database is opened) declares every kind
+  under the namespace `Amass`, marks `Amass_Holds`, `Amass_ResolvesTo`,
+  `Amass_Exposes` and `Amass_HasFinding` traversable, and adds panels
+  (Go templates over a node's properties) and read-only saved queries.
+  `TestDefinition` checks it the way BloodHound's
+  `GraphExtensionInput.Validate` does (namespace prefixes, panel keys,
+  hex colours, declared environment) and renders every panel; check it
+  against BloodHound's OpenAPI payload schema
+  (`packages/go/openapi/src/schemas/model.graph-extension.payload.yaml`)
+  with `AMASS_BLOODHOUND_DEFINITION=/tmp/d.json go test -run TestDefinition ./internal/export/bloodhound`.
   `aim.BloodHound` makes it; `namedFindings` and `inScope` of
   `internal/aim` read the findings and hold them to the scope for it and
   for the Navigator layer.

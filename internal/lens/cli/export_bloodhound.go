@@ -6,9 +6,12 @@ package cli
 
 import (
 	"context"
+	"errors"
+	"io"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/internal/aim"
+	"github.com/owasp-amass/amass/v5/internal/export/bloodhound"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 )
 
@@ -25,4 +28,20 @@ func exportBloodHound(ctx context.Context, g graph.Graph, schema graph.SchemaCat
 		return err
 	}
 	return d.deliverAimed(made, req)
+}
+
+// writeDefinition writes the extension definition BloodHound installs
+// to find paths through the graphs amass export bloodhound writes: to
+// the file named, or else to out. It is the same for every subject, so
+// none is named, and no database is read.
+func writeDefinition(operation, domain, org, path string, out io.Writer) error {
+	switch {
+	case operation != "export-bloodhound":
+		return errors.New("-definition is for amass export bloodhound")
+	case domain != "" || org != "":
+		return errors.New("the BloodHound extension definition is the same for every subject: leave out -d and -org")
+	case path == "":
+		return bloodhound.WriteDefinition(out)
+	}
+	return writeOwnerFile(path, bloodhound.WriteDefinition)
 }

@@ -184,9 +184,10 @@ func exportAimCapabilities(runner ai.ToolRunner, journal *review.Journal, scope 
 			"addresses, networks, autonomous systems and TCP services as nodes, how they connect as edges, and " +
 			"each finding as a node on the asset it is about. A name or an address carries held: false marks " +
 			"one the subject does not hold, such as a provider's address or a look-alike domain a finding is " +
-			"about. No person is a node. include narrows it to the assets or the findings. It is a graph to " +
-			"search and query in BloodHound, not yet one its pathfinding uses. Use it when the user wants the " +
-			"attack surface in BloodHound." + aimShared,
+			"about. No person is a node. include narrows it to the assets or the findings. BloodHound finds paths " +
+			"through it, from the subject down to its findings, once the operator has installed Amass's extension " +
+			"definition (amass export bloodhound -definition); without it the graph can be searched and queried " +
+			"only. Use it when the user wants the attack surface in BloodHound." + aimShared,
 		InputSchema: map[string]any{"type": "object", "required": []string{"subject"}, "additionalProperties": false,
 			"properties": map[string]any{
 				"subject": aimSubject,

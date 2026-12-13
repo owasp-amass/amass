@@ -8,6 +8,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -193,5 +195,35 @@ func TestExportBloodHoundRequest(t *testing.T) {
 	}
 	if !aimedOps["export-bloodhound"] {
 		t.Error("a graph is not held to the scope file")
+	}
+}
+
+// The extension definition is written without a subject, to a file or to
+// standard output, and only for amass export bloodhound.
+func TestWriteDefinition(t *testing.T) {
+	var out bytes.Buffer
+	if err := writeDefinition("export-bloodhound", "", "", "", &out); err != nil {
+		t.Fatal(err)
+	}
+	var d bloodhound.Definition
+	if err := json.Unmarshal(out.Bytes(), &d); err != nil || d.Schema.Namespace != bloodhound.Namespace ||
+		len(d.NodeKinds) == 0 || len(d.Queries) == 0 {
+		t.Errorf("the definition: %v\n%s", err, out.String())
+	}
+	path := filepath.Join(t.TempDir(), "amass-extension.json")
+	if err := writeDefinition("export-bloodhound", "", "", path, &out); err != nil {
+		t.Fatal(err)
+	}
+	if written, err := os.ReadFile(path); err != nil || !bytes.Equal(written, out.Bytes()) {
+		t.Errorf("the file: %v", err)
+	}
+	for name, err := range map[string]error{
+		"for a target list": writeDefinition("export-targets", "", "", "", &out),
+		"for a domain":      writeDefinition("export-bloodhound", "owasp.org", "", "", &out),
+		"for an org":        writeDefinition("export-bloodhound", "", "OWASP Foundation", "", &out),
+	} {
+		if err == nil {
+			t.Errorf("a definition %s was written", name)
+		}
 	}
 }

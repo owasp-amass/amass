@@ -144,6 +144,10 @@ func TestBuild(t *testing.T) {
 		{EdgeAffects, "No DMARC policy: mail.acme.example", "mail.acme.example"},
 		{EdgeAffects, "A management page: [2001:db8::1]:443", "[2001:db8::1]:443"},
 		{EdgeAffects, "Staff named in public", "Acme Example"},
+		// and the other way, so that a path from the subject ends at one
+		{EdgeHasFinding, "192.0.2.10:3389", "Remote access open to the Internet: 192.0.2.10:3389"},
+		{EdgeHasFinding, "www.acme.example:443", "Software with a known vulnerability: nginx 1.18.0"},
+		{EdgeHasFinding, "Acme Example", "Staff named in public"},
 	} {
 		if !has(g, c[0], c[1], c[2]) {
 			t.Errorf("no %s edge from %s to %s among: %s", c[0], c[1], c[2], edges(g, c[0]))
@@ -227,7 +231,7 @@ func TestFindingHosts(t *testing.T) {
 	unknown, _ := named(g, KindAddress, "198.51.100.200")
 	if g.Count(KindName) != 2 || g.Count(KindAddress) != 2 || vpn.Properties["held"] != true ||
 		like.Properties["held"] != false || provider.Properties["held"] != false || provider.Properties["version"] != 4 ||
-		unknown.Properties["held"] != false || len(g.Edges) != 4 {
+		unknown.Properties["held"] != false || len(g.Edges) != 8 || len(strings.Split(edges(g, EdgeHasFinding), "; ")) != 4 {
 		t.Errorf("the hosts of findings: %d names, %d addresses, %v %v %v %v", g.Count(KindName), g.Count(KindAddress),
 			vpn.Properties, like.Properties, provider.Properties, unknown.Properties)
 	}

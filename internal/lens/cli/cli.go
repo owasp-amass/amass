@@ -232,7 +232,7 @@ func runGroup(group string, ops map[string]string, in io.Reader, out, errout io.
 
 // boolFlags are the flags that take no value.
 var boolFlags = map[string]bool{"h": true, "help": true, "read-stats": true, "only": true, "fixed-hubs": true,
-	"apply": true, "own": true}
+	"apply": true, "own": true, "definition": true}
 
 // takesWord are the review operations a word follows.
 var takesWord = map[string]bool{"approve": true, "reject": true, "retract": true, "lead": true, "signals": true}
@@ -254,6 +254,7 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 	var vulnData, output, sendTo, inventoryPath, columns, retired, readFrom string
 	var apply, own bool
 	var tlp, include, minSeverity, scopePath string
+	var definition bool
 	var pathNumber int
 	var timeout time.Duration
 	fs.StringVar(&dir, "dir", "", "Amass data directory")
@@ -325,6 +326,8 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 		fs.StringVar(&scopePath, "scope", "", "targets, nmap, burp, zap, wordlist, navigator, bloodhound, sysreptor, faraday: the engagement's scope file, which "+
 			"says what a test may touch and when; only what it allows is written (default: the file "+
 			"options.export.scope names)")
+		fs.BoolVar(&definition, "definition", false, "bloodhound: write the extension definition BloodHound needs "+
+			"to find paths through the graphs, in place of a graph; it is the same for every subject")
 		fs.BoolVar(&own, "own", false, "targets, nmap, burp, zap, bloodhound: leave out an address a name points at that the "+
 			"subject does not hold, such as a provider's")
 	}
@@ -415,6 +418,10 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 		return fmt.Errorf("unknown signals %q: use %s", word, signalKinds)
 	}
 
+	// the definition is the same for every subject: no database is read
+	if definition {
+		return writeDefinition(operation, domainName, orgName, output, out)
+	}
 	repo := tools.OpenGraphDatabase(cfg)
 	if repo == nil {
 		return errors.New("unable to open OAM database")
