@@ -19,8 +19,9 @@ import (
 // system of record takes no records: the inventory is read from it, put
 // into it, or written as the files its import reads. A STIX bundle goes
 // to a TAXII server and a SARIF log to DefectDojo, and nothing else goes
-// to either: any other pairing is left for the request's check to refuse.
-// Records go to the system -to names.
+// to either, as alerts alone go to a chat channel or a paging service:
+// any other pairing is left for the request's check to refuse. Records go
+// to the system -to names.
 func connectExport(req *exportRequest, d *delivery, cfg *config.Config, repo repository.Repository,
 	lookup func(string) (string, bool), environ []string) error {
 	target, files := strings.ToLower(d.to), strings.ToLower(d.format)
@@ -43,6 +44,17 @@ func connectExport(req *exportRequest, d *delivery, cfg *config.Config, repo rep
 
 	bundle, log := req.operation == "export-stix", req.operation == "export-sarif"
 	switch {
+	case req.operation == "export-alerts" && knownAlert(target):
+		// a destination is made only for a run that sends: a preview needs
+		// no secret
+		d.to = target
+		if req.apply {
+			to, err := newAlerter(target, cfg, repo, lookup, environ)
+			if err != nil {
+				return err
+			}
+			req.alerter = to
+		}
 	case bundle && target == taxii.Name:
 		push, err := stixPusher(cfg, repo, lookup, environ)
 		if err != nil {
@@ -55,7 +67,8 @@ func connectExport(req *exportRequest, d *delivery, cfg *config.Config, repo rep
 			return err
 		}
 		req.report = report
-	case bundle, log, target == taxii.Name, target == defectdojo.Name:
+	case bundle, log, req.operation == "export-alerts", knownAlert(target), target == taxii.Name,
+		target == defectdojo.Name:
 		// a pairing the request's check refuses: nothing is made for it
 	case d.to != "" && !knownSystem(target):
 		sender, err := exportSender(cfg, repo, d.to, lookup, environ)

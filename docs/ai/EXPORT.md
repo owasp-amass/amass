@@ -177,6 +177,27 @@ User documentation is in the docs repository (`usage/export.md`).
   Info, anything unknown Medium), its file path from the location's URI
   and its unique ID from the fingerprint. The command side is
   `internal/lens/cli/export_sarif.go`.
+- `export.Identify` (`naming.go`) gives every finding its asset as it may
+  be written, its rule and its fingerprint; SARIF's `partialFingerprints`
+  and an alert's identity are the same value. `TestIdentify` pins one, so
+  that a release does not change what was already sent under it. Give it
+  every finding of a subject before any is left out: a finding about an
+  asset that is not named is told apart by its place.
+- `internal/export/alert` makes the findings into the items people are
+  told (`alert.Items`) and keeps the memory of what each destination was
+  told (`alert.Memory`: `alerts.json` beside the review journal, written
+  through a temporary file, mode 0600). `alert.Post` sends JSON and never
+  repeats the address in an error: a webhook's address is its secret. The
+  destinations are packages under it, each with `Send` and `Resolve`:
+  `slack` (an incoming webhook, mrkdwn with `&`, `<` and `>` as entities),
+  `teams` (a Workflows webhook: an Adaptive Card in a `message` envelope,
+  Markdown's characters escaped) and `pagerduty` (Events API v2, one
+  `trigger` a finding with the fingerprint as `dedup_key`; `resolve` only
+  when the setting allows). The command side is
+  `internal/lens/cli/export_alerts.go`: `alertRun.announce` previews
+  without `-apply`, sends at most `maxAlerts` a run, marks what went as it
+  goes, and takes nothing to be gone when a lens did not finish. A new
+  destination is a package and an entry in `alertMakers`.
 - `connectExport` (`internal/lens/cli/export_connect.go`) makes what an
   export sends to and reads from before the database is read; a new
   destination is a case there and a check in `exportRequest.check`.

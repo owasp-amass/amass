@@ -50,3 +50,36 @@ func TestNaming(t *testing.T) {
 		}
 	}
 }
+
+// A finding's fingerprint does not change from one release to the next:
+// what was sent somewhere under it would be sent again.
+func TestIdentify(t *testing.T) {
+	findings := []Finding{
+		{Lens: "vulns", Kind: "known_vulnerability", Asset: "nginx 1.18.0", AssetType: "Product",
+			Via: "www.acme.example:443", Vulnerability: "cve-2021-23017"},
+		{Lens: "exposure", Kind: "remote_access", Asset: "3389/tcp", AssetType: "Service", Via: "198.51.100.7"},
+		{Lens: "people", Kind: "named_staff", Asset: "Pat Example", AssetType: "Person"},
+		{Lens: "people", Kind: "named_staff", Asset: "Sam Example", AssetType: "Person"},
+	}
+	named := Identify("Organization", "Acme Example", findings)
+	if n := named[0]; n.Fingerprint != "380bd260b0eab8c29f44faa5a8cc51a9f887c260520781826076a973f28e9a5c" ||
+		n.Rule != "CVE-2021-23017" || n.Asset != "nginx 1.18.0" || n.Kind != "software" {
+		t.Errorf("the vulnerability: %+v", n)
+	}
+	if n := named[1]; n.Asset != "198.51.100.7:3389" || n.Kind != "service" || n.Rule != "exposure/remote_access" {
+		t.Errorf("the service: %+v", n)
+	}
+	if a, b := named[2], named[3]; a.Asset != "" || b.Asset != "" || a.Kind != "" || a.Fingerprint == b.Fingerprint ||
+		len(a.Fingerprint) != 64 {
+		t.Errorf("two people: %+v %+v", a, b)
+	}
+	// the same person under another name is the same finding: the name is
+	// no part of what tells it apart
+	findings[2].Asset = "Somebody Else"
+	if again := Identify("Organization", "Acme Example", findings); again[2].Fingerprint != named[2].Fingerprint {
+		t.Error("a person's name is part of a fingerprint")
+	}
+	if other := Identify("Organization", "Acme Holdings", findings); other[0].Fingerprint == named[0].Fingerprint {
+		t.Error("two subjects share a fingerprint")
+	}
+}

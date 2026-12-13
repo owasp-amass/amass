@@ -54,6 +54,8 @@ var exportHelp = map[string]string{
 		"names, addresses, networks, domains, certificates, services and more",
 	"reconcile": "How an inventory file (-inventory) differs from what Amass holds: what the file does not list, " +
 		"what Amass has not seen, and where the two disagree",
+	"alerts": "The findings of a domain or an organization that a chat channel or a paging service was not told of " +
+		"before, sent there with -to slack, teams or pagerduty and -apply; without -apply, what would be sent",
 	"sarif": "The findings of a domain or an organization as one SARIF 2.1.0 log, for a vulnerability management " +
 		"tool: to a file, or into DefectDojo with -to defectdojo",
 	"stix": "The assets and the findings of a domain or an organization as one STIX 2.1 bundle, for a threat " +

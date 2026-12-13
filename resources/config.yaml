@@ -138,6 +138,17 @@ options:
   #     environment: "Production"    # optional
   #     create: "false"              # optional
   #     close: "false"               # optional
+  #   # Where 'amass export alerts -to' tells people of findings it has not
+  #   # told them of before, and only with -apply. A Slack or Teams channel
+  #   # takes no settings: its webhook's address lets anyone post to the
+  #   # channel, so it is a secret (Slack secret, Teams secret) and is not
+  #   # written here. PagerDuty takes two, both optional: url, for an
+  #   # account outside the US region, and resolve, which lets a finding
+  #   # that is gone resolve its alert.
+  #   # Secret: PagerDuty apikey, the integration's routing key.
+  #   pagerduty:
+  #     url: "https://events.eu.pagerduty.com/v2/enqueue"   # optional
+  #     resolve: "false"                                    # optional
   #   # Systems of record that 'amass export reconcile -from' compares with
   #   # what Amass holds, and that 'amass export inventory -to' shows what
   #   # they lack, creating it there only with -apply.

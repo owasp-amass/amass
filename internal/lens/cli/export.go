@@ -120,6 +120,10 @@ type exportRequest struct {
 	push         bundlePusher
 	// sarif: the system the log is given to, when one is
 	report reportPusher
+	// alerts: the least severe finding sent, the file that remembers what
+	// was sent, and the destination, when the run sends
+	minSeverity, memory string
+	alerter             alerter
 }
 
 // check refuses a request that asks for what its export does not do.
@@ -130,7 +134,16 @@ func (req exportRequest) check(d delivery) error {
 	systems := strings.Join(systemNames(), ", ")
 	bundle, toTAXII := req.operation == "export-stix", strings.EqualFold(d.to, taxii.Name)
 	sarifLog, toDojo := req.operation == "export-sarif", strings.EqualFold(d.to, defectdojo.Name)
+	alerts, toAlert := req.operation == "export-alerts", knownAlert(strings.ToLower(d.to))
 	switch {
+	case alerts && !toAlert && !toSystem:
+		return errors.New("amass export alerts needs where to send them: -to " + strings.Join(alertNames(), ", "))
+	case toAlert && !alerts:
+		return fmt.Errorf("only amass export alerts goes to %s (-to %s)", d.to, d.to)
+	case alerts && d.path != "":
+		return errors.New("alerts are sent, not written: amass export findings writes the findings to a file")
+	case req.minSeverity != "" && !alerts:
+		return errors.New("-min-severity is for amass export alerts")
 	case sarifLog && d.to != "" && !toDojo:
 		return fmt.Errorf("a SARIF log goes to a file (-o) or to DefectDojo (-to %s), not to %s", defectdojo.Name, d.to)
 	case toDojo && !sarifLog:
@@ -143,8 +156,8 @@ func (req exportRequest) check(d delivery) error {
 		return errors.New("-tlp and -include are for amass export stix")
 	case toSystem && !isInventory:
 		return fmt.Errorf("only amass export inventory goes to %s (-to %s)", d.to, d.to)
-	case req.apply && !toSystem:
-		return errors.New("-apply is for amass export inventory -to a system: " + systems)
+	case req.apply && !toSystem && !alerts:
+		return errors.New("-apply is for amass export alerts, and for amass export inventory -to a system: " + systems)
 	case filesFor && (!isInventory || d.to != "" || d.path == ""):
 		return fmt.Errorf("-format %s writes the files that system imports: use it with amass export inventory "+
 			"and -o <directory>", d.format)
@@ -160,6 +173,10 @@ func (req exportRequest) check(d delivery) error {
 	}
 	if filesFor {
 		return nil
+	}
+	if alerts {
+		_, err := export.MostSevere(nil, req.minSeverity)
+		return err
 	}
 	if bundle || sarifLog {
 		if d.format != export.FormatJSONL && d.format != "json" {
@@ -199,6 +216,8 @@ func runExport(ctx context.Context, g groupGraph, req exportRequest, d delivery)
 		return exportSTIX(ctx, g, oamrepo.Catalog{}, root, req, d)
 	case "export-sarif":
 		return exportSARIF(ctx, g, oamrepo.Catalog{}, root, req, d)
+	case "export-alerts":
+		return exportAlerts(ctx, g, oamrepo.Catalog{}, root, req, d)
 	case "export-changes":
 		return exportChanges(ctx, g, oamrepo.Catalog{}, root, since, req.limits, d)
 	case "export-inventory":

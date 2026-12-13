@@ -22,6 +22,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/internal/export"
+	"github.com/owasp-amass/amass/v5/internal/export/alert"
 	"github.com/owasp-amass/amass/v5/internal/export/defectdojo"
 	"github.com/owasp-amass/amass/v5/internal/export/stix"
 	"github.com/owasp-amass/amass/v5/internal/export/taxii"
@@ -80,6 +81,7 @@ var exportOps = map[string]string{
 	"reconcile": "export-reconcile",
 	"stix":      "export-stix",
 	"sarif":     "export-sarif",
+	"alerts":    "export-alerts",
 }
 
 // The registered subject lenses are amass lens commands too.
@@ -238,7 +240,7 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 	var readStats, fixedHubs bool
 	var vulnData, output, sendTo, inventoryPath, columns, retired, readFrom string
 	var apply bool
-	var tlp, include string
+	var tlp, include, minSeverity string
 	var pathNumber int
 	var timeout time.Duration
 	fs.StringVar(&dir, "dir", "", "Amass data directory")
@@ -288,12 +290,14 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 		fs.StringVar(&sendTo, "to", "", "System the records are sent to: "+strings.Join(export.Destinations(), ", ")+
 			" (where it is comes from options.export in the configuration, its token or key from amass secrets); "+
 			"inventory also takes "+strings.Join(systemNames(), " or ")+", which shows what that system lacks and "+
-			"creates it only with -apply; stix takes "+taxii.Name+", a TAXII server's collection, and sarif "+
-			defectdojo.Name)
+			"creates it only with -apply; stix takes "+taxii.Name+", a TAXII server's collection, sarif "+
+			defectdojo.Name+", and alerts "+strings.Join(alertNames(), ", "))
 		fs.StringVar(&readFrom, "from", "", "reconcile: read the inventory from a system in place of a file: "+
 			strings.Join(systemNames(), ", "))
-		fs.BoolVar(&apply, "apply", false, "inventory -to a system: create there what it lacks (without it, only "+
-			"what would be done is shown)")
+		fs.BoolVar(&apply, "apply", false, "inventory -to a system: create there what it lacks; alerts: send them "+
+			"(without it, only what would be done is shown)")
+		fs.StringVar(&minSeverity, "min-severity", "", "alerts: the least severe finding sent: high, medium, low or "+
+			"info (default "+alert.DefaultSeverity+")")
 		fs.StringVar(&tlp, "tlp", "", "stix: the sharing mark every object carries: "+
 			strings.Join(stix.TLPNames(), ", ")+" (default "+stix.DefaultTLP+")")
 		fs.StringVar(&include, "include", "", "stix: what the bundle holds: "+strings.Join(stix.Includes(), ", ")+
@@ -471,12 +475,13 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 		return listRelatedInfrastructure(ctx, g, domainName, orgName, format, out)
 	case "accounts":
 		return listAccounts(ctx, g, domainName, orgName, j, format, out, errout)
-	case "export-findings", "export-changes", "export-inventory", "export-reconcile", "export-stix", "export-sarif":
+	case "export-findings", "export-changes", "export-inventory", "export-reconcile", "export-stix", "export-sarif",
+		"export-alerts":
 		// a system that is not set up is refused before the database is read
 		d := delivery{format: format, path: output, to: sendTo, out: out, errout: errout}
 		req := exportRequest{operation: operation, domain: domainName, org: orgName, since: since, limits: limits,
 			inventory: inventoryPath, columns: columns, retired: retired, from: strings.ToLower(readFrom), apply: apply,
-			tlp: tlp, include: include}
+			tlp: tlp, include: include, minSeverity: minSeverity, memory: alertMemoryPath(journalPath)}
 		if err := connectExport(&req, &d, cfg, repo, os.LookupEnv, os.Environ()); err != nil {
 			return err
 		}

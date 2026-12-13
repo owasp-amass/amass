@@ -5,6 +5,8 @@
 package export
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"net/netip"
 	"strconv"
 	"strings"
@@ -117,4 +119,63 @@ func WrittenKind(written string) string {
 func isAddress(written string) bool {
 	_, err := netip.ParseAddr(written)
 	return err == nil
+}
+
+// Named is what a format may say of the asset a finding is about, and
+// what tells the finding from every other.
+type Named struct {
+	// Asset is the asset as it is written, and Kind its inventory kind. A
+	// service a finding names by its port is written with its host; an
+	// asset of a type that is never named leaves both empty.
+	Asset, Kind string
+	// Rule is what the finding is a case of: the vulnerability it rests
+	// on, or else its lens and kind.
+	Rule string
+	// Fingerprint is the same for the same finding about the same asset
+	// of the same subject in every export, and no other's.
+	Fingerprint string
+}
+
+// Identify names each finding of a subject. A finding about an asset
+// that is not named is told from the next by its place among the
+// findings, never by the asset's name: give it every finding of the
+// subject, in the order the lenses gave them, and leave any out
+// afterwards.
+func Identify(subjectType, subject string, findings []Finding) []Named {
+	out := make([]Named, len(findings))
+	unnamed := 0
+	for i, f := range findings {
+		n := Named{Rule: RuleOf(f)}
+		kind, nameable := TypeKind(f.AssetType)
+		about := ""
+		if nameable {
+			n.Asset, n.Kind = f.Asset, kind
+			if kind == "service" {
+				if label := ServiceLabel(f.Asset, f.Via); label != "" {
+					n.Asset = label
+				}
+			}
+			about = n.Asset
+		} else {
+			unnamed++
+			about = strconv.Itoa(unnamed)
+		}
+		sum := sha256.Sum256([]byte(strings.Join([]string{subjectType, strings.ToLower(subject), f.Lens, f.Kind, about,
+			f.Via, strings.ToUpper(f.Vulnerability)}, "\x00")))
+		n.Fingerprint = hex.EncodeToString(sum[:])
+		out[i] = n
+	}
+	return out
+}
+
+// RuleOf is what a finding is a case of: the vulnerability it rests on,
+// or else its lens and kind.
+func RuleOf(f Finding) string {
+	if v := strings.ToUpper(strings.TrimSpace(f.Vulnerability)); v != "" {
+		return v
+	}
+	if f.Lens == "" {
+		return f.Kind
+	}
+	return f.Lens + "/" + f.Kind
 }

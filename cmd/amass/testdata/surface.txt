@@ -364,6 +364,8 @@ amass enum
 amass export
     Write what was found as records other systems read: findings and changes for a SIEM, the inventory for an asset inventory, and how an inventory file differs from it
   commands:
+    alerts
+        The findings of a domain or an organization that a chat channel or a paging service was not told of before, sent there with -to slack, teams or pagerduty and -apply; without -apply, what would be sent
     changes
         What appeared and what went quiet in a domain or an organization since a time (-since), one record for each asset, relation and changed page: JSON Lines or CSV, for a SIEM
     findings
@@ -378,7 +380,7 @@ amass export
         The assets and the findings of a domain or an organization as one STIX 2.1 bundle, for a threat intelligence platform: to a file, or to a TAXII server with -to taxii
   flags:
     -apply
-        inventory -to a system: create there what it lacks (without it, only what would be done is shown)
+        inventory -to a system: create there what it lacks; alerts: send them (without it, only what would be done is shown)
     -columns
         <string> reconcile: the inventory's columns, when their headers are not recognized: what each holds, =, and its header, such as name=Host,owner=Dept (what a column can hold: name, address, network, domain, asn, certificate, service, url, bucket, account, software, organization, port, protocol, version, owner, status, kind, asset)
     -config
@@ -405,6 +407,8 @@ amass export
         <int> Optional limit on the controlled assets a lens follows (default: none; a lens reads the whole footprint, bounded by -timeout)
     -max-reads
         <int> Optional limit on the database reads of one lens run (default: none)
+    -min-severity
+        <string> alerts: the least severe finding sent: high, medium, low or info
     -o
         <string> File the records are written to (default: standard output)
     -org
@@ -424,7 +428,7 @@ amass export
     -tlp
         <string> stix: the sharing mark every object carries: white, clear, green, amber, amber+strict, red, none
     -to
-        <string> System the records are sent to: elastic, sentinel, splunk (where it is comes from options.export in the configuration, its token or key from amass secrets); inventory also takes jira-assets or netbox or servicenow, which shows what that system lacks and creates it only with -apply; stix takes taxii, a TAXII server's collection, and sarif defectdojo
+        <string> System the records are sent to: elastic, sentinel, splunk (where it is comes from options.export in the configuration, its token or key from amass secrets); inventory also takes jira-assets or netbox or servicenow, which shows what that system lacks and creates it only with -apply; stix takes taxii, a TAXII server's collection, sarif defectdojo, and alerts pagerduty, slack, teams
     -vuln-data
         <string> Vulnerability data file the vulns lens reads (default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)
 

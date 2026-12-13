@@ -10,8 +10,6 @@
 package sarif
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -178,35 +176,15 @@ func Build(findings []export.Finding, opt Options) Log {
 	}
 
 	rules := map[string]int{}
-	unnamed := 0
-	for _, f := range findings {
-		kind, nameable := export.TypeKind(f.AssetType)
-		asset := f.Asset
-		if kind == "service" {
-			if label := export.ServiceLabel(f.Asset, f.Via); label != "" {
-				asset = label
-			}
+	for i, named := range export.Identify(opt.SubjectType, opt.Subject, findings) {
+		f := findings[i]
+		if _, ok := rules[named.Rule]; !ok {
+			rules[named.Rule] = len(run.Tool.Driver.Rules)
+			run.Tool.Driver.Rules = append(run.Tool.Driver.Rules, rule(named.Rule, f))
 		}
-		if !nameable {
-			asset = ""
-		}
-
-		id := ruleID(f)
-		if _, ok := rules[id]; !ok {
-			rules[id] = len(run.Tool.Driver.Rules)
-			run.Tool.Driver.Rules = append(run.Tool.Driver.Rules, rule(id, f))
-		}
-		// a finding about an asset that is not named is told from the next
-		// by its place among them, never by the asset's name
-		about := asset
-		if !nameable {
-			unnamed++
-			about = strconv.Itoa(unnamed)
-		}
-		res := Result{RuleID: id, Level: level(f.Severity), Message: Text{Text: message(f, asset)},
-			Fingerprints: map[string]string{Fingerprint: fingerprint(opt, f, about)},
-			Properties:   properties(f, asset)}
-		if loc, ok := location(f, kind, asset); ok {
+		res := Result{RuleID: named.Rule, Level: level(f.Severity), Message: Text{Text: message(f, named.Asset)},
+			Fingerprints: map[string]string{Fingerprint: named.Fingerprint}, Properties: properties(f, named.Asset)}
+		if loc, ok := location(f, named.Kind, named.Asset); ok {
 			res.Locations = []Location{loc}
 		}
 		run.Results = append(run.Results, res)
@@ -230,18 +208,6 @@ func (l Log) Write(w io.Writer) error {
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
 	return enc.Encode(l)
-}
-
-// ruleID is the rule a finding is a case of: the vulnerability it rests
-// on, or else its lens and kind.
-func ruleID(f export.Finding) string {
-	if v := strings.ToUpper(strings.TrimSpace(f.Vulnerability)); v != "" {
-		return v
-	}
-	if f.Lens == "" {
-		return f.Kind
-	}
-	return f.Lens + "/" + f.Kind
 }
 
 // rule describes a rule from the first finding that is a case of it.
@@ -373,13 +339,6 @@ func properties(f export.Finding, asset string) map[string]any {
 		p["techniques"] = f.Techniques
 	}
 	return p
-}
-
-// fingerprint is what tells a finding about an asset from every other.
-func fingerprint(opt Options, f export.Finding, about string) string {
-	sum := sha256.Sum256([]byte(strings.Join([]string{opt.SubjectType, strings.ToLower(opt.Subject), f.Lens, f.Kind,
-		about, f.Via, strings.ToUpper(f.Vulnerability)}, "\x00")))
-	return hex.EncodeToString(sum[:])
 }
 
 // location is where a finding is: the asset it names, and for software
