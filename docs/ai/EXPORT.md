@@ -251,6 +251,23 @@ User documentation is in the docs repository (`usage/export.md`).
   `attack.Catalog.TechniqueTactics`, which reads
   `internal/semantics/attack_techniques.json`), never in the tactic of
   the step that cites it; a tactic cited by ID is not written.
+- `amass export bloodhound` writes a BloodHound OpenGraph payload
+  (`internal/export/bloodhound`): `bloodhound.Build` takes the
+  inventory's items, the target list of what of them is allowed
+  (`targets.Build`, with its endpoints), the origins and the findings
+  with what each may be called. A node's ID is `bloodhound.ID`, a hash of
+  its kind and key (BloodHound allows no colon in one); kinds and edges
+  are prefixed `Amass_`, and `metadata.source_kind` is `Amass`. A name
+  or an address carries `held`: a finding's host that is no node yet is
+  added by `about`, held or not by what the inventory says, and an
+  address the target list left out is not added (the finding is then on
+  the subject). Check a
+  sample against the schemas in BloodHound's source
+  (`packages/go/chow/payload/jsonschema`):
+  `AMASS_BLOODHOUND_SAMPLE=/tmp/g.json go test -run TestWrite ./internal/export/bloodhound`.
+  The command side is `exportBloodHound`; `namedFindings` and `inScope`
+  (`export_navigator.go`) read the findings and hold them to the scope
+  for it and for the Navigator layer.
 - `amass export navigator` writes the findings as an ATT&CK Navigator
   layer (`internal/export/navigator`, layer format 4.5): an entry for
   each technique, scored by its most severe finding, with no tactic of

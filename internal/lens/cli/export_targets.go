@@ -15,6 +15,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/internal/afmt"
+	"github.com/owasp-amass/amass/v5/internal/export/bloodhound"
 	"github.com/owasp-amass/amass/v5/internal/export/burp"
 	"github.com/owasp-amass/amass/v5/internal/export/engagement"
 	"github.com/owasp-amass/amass/v5/internal/export/nmap"
@@ -25,12 +26,12 @@ import (
 )
 
 // aimedOps are the exports that aim other tools at a subject: a target
-// list, an Nmap XML file, a Burp scope, a ZAP context and an ATT&CK
-// Navigator layer. Each is written to a file or to standard output and
-// sent nowhere, and each is held to the engagement's scope file when
-// there is one.
+// list, an Nmap XML file, a Burp scope, a ZAP context, an ATT&CK
+// Navigator layer and a BloodHound graph. Each is written to a file or
+// to standard output and sent nowhere, and each is held to the
+// engagement's scope file when there is one.
 var aimedOps = map[string]bool{"export-targets": true, "export-nmap": true, "export-burp": true,
-	"export-zap": true, "export-navigator": true}
+	"export-zap": true, "export-navigator": true, "export-bloodhound": true}
 
 // readScope reads the engagement's scope file for an export that aims
 // other tools at a subject: the file -scope names, or else the one the
@@ -53,29 +54,33 @@ func (req *exportRequest) readScope(cfg *config.Config, now time.Time) error {
 }
 
 // checkKinds refuses what -include asks for that the export does not
-// hold: a target list holds every kind, a Burp scope and a ZAP context
-// names and addresses, an Nmap file services and nothing else, and a
+// hold: a target list holds every kind of target, a Burp scope and a ZAP
+// context names and addresses, a BloodHound graph the assets, the
+// findings or both, an Nmap file services and nothing else, and a
 // Navigator layer techniques.
 func (req exportRequest) checkKinds() error {
-	kinds, err := targets.Options{Include: req.include}.Included()
-	if err != nil {
-		return err
-	}
 	switch req.operation {
+	case "export-bloodhound":
+		return bloodhound.Options{Include: req.include}.Check()
 	case "export-nmap":
 		if req.include != "" {
 			return errors.New("an Nmap file holds services: -include is not for it")
 		}
+		return nil
 	case "export-navigator":
 		if req.include != "" || req.own {
 			return errors.New("an ATT&CK Navigator layer holds techniques: -include and -own are not for it")
 		}
-	case "export-burp", "export-zap":
-		for _, kind := range kinds {
-			if kind != targets.Names && kind != targets.Addresses {
-				return fmt.Errorf("-include %q: a Burp scope and a ZAP context hold %s and %s", kind, targets.Names,
-					targets.Addresses)
-			}
+		return nil
+	}
+	kinds, err := targets.Options{Include: req.include}.Included()
+	if err != nil || req.operation == "export-targets" {
+		return err
+	}
+	for _, kind := range kinds {
+		if kind != targets.Names && kind != targets.Addresses {
+			return fmt.Errorf("-include %q: a Burp scope and a ZAP context hold %s and %s", kind, targets.Names,
+				targets.Addresses)
 		}
 	}
 	return nil

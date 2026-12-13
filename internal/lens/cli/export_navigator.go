@@ -18,14 +18,10 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/lens"
 )
 
-// scopedFindings reads the findings of root and holds them to the
-// engagement's scope, when there is one: a finding about a host the
-// scope does not allow is left out and counted, and one about no host
-// (an organization, a count of people) is kept. The scope is judged with
-// what the inventory knows of where each name points, so it is read only
-// when there is a scope.
-func scopedFindings(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
-	req exportRequest, errout io.Writer) ([]export.Finding, []targets.Left, error) {
+// namedFindings reads the findings of root and what each may be called,
+// and says when a lens did not finish.
+func namedFindings(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
+	req exportRequest, errout io.Writer) ([]export.Finding, []export.Named, error) {
 	findings, partial, err := subjectFindings(ctx, g, schema, root, req.limits)
 	if err != nil {
 		return nil, nil, err
@@ -33,19 +29,16 @@ func scopedFindings(ctx context.Context, g graph.Graph, schema graph.SchemaCatal
 	if partial != "" {
 		_, _ = fmt.Fprintf(errout, "The findings are partial: the %s lens did not finish\n", partial)
 	}
-	if req.scope == nil {
-		return findings, nil, nil
-	}
-	if req.scope.NamesSystems() {
-		ctx = lens.WithOrigins(ctx)
-	}
-	r, err := lens.FindInventory(ctx, g, schema, root, req.limits)
-	if err != nil {
-		return nil, nil, err
-	}
-	judge := targets.NewJudge(r.Held, targets.Options{Scope: req.scope, Origins: r.Origins})
-	named := export.Identify(root.Type, graph.AssetLabel(root), findings)
-	kept := make([]export.Finding, 0, len(findings))
+	return findings, export.Identify(root.Type, graph.AssetLabel(root), findings), nil
+}
+
+// inScope keeps the findings the judge allows, each with what it may be
+// called: a finding about a host the scope does not allow is left out
+// and counted, and one about no host (an organization, a count of
+// people) is kept.
+func inScope(findings []export.Finding, named []export.Named, judge targets.Judge) ([]export.Finding,
+	[]export.Named, []targets.Left) {
+	kept, called := make([]export.Finding, 0, len(findings)), make([]export.Named, 0, len(findings))
 	out, unlisted := 0, 0
 	for i, f := range findings {
 		verdict := engagement.In
@@ -54,7 +47,7 @@ func scopedFindings(ctx context.Context, g graph.Graph, schema graph.SchemaCatal
 		}
 		switch verdict {
 		case engagement.In:
-			kept = append(kept, f)
+			kept, called = append(kept, f), append(called, named[i])
 		case engagement.Out:
 			out++
 		default:
@@ -68,6 +61,28 @@ func scopedFindings(ctx context.Context, g graph.Graph, schema graph.SchemaCatal
 	if unlisted > 0 {
 		left = append(left, targets.Left{Reason: targets.LeftUnlisted, Count: unlisted})
 	}
+	return kept, called, left
+}
+
+// scopedFindings reads the findings of root and holds them to the
+// engagement's scope, when there is one. The scope is judged with what
+// the inventory knows of where each name points, so the inventory is
+// read only when there is a scope.
+func scopedFindings(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
+	req exportRequest, errout io.Writer) ([]export.Finding, []targets.Left, error) {
+	findings, named, err := namedFindings(ctx, g, schema, root, req, errout)
+	if err != nil || req.scope == nil {
+		return findings, nil, err
+	}
+	if req.scope.NamesSystems() {
+		ctx = lens.WithOrigins(ctx)
+	}
+	r, err := lens.FindInventory(ctx, g, schema, root, req.limits)
+	if err != nil {
+		return nil, nil, err
+	}
+	kept, _, left := inScope(findings, named, targets.NewJudge(r.Held, targets.Options{Scope: req.scope,
+		Origins: r.Origins}))
 	return kept, left, nil
 }
 

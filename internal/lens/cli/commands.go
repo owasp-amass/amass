@@ -73,6 +73,8 @@ var exportHelp = map[string]string{
 		"entries of -scope are what it excludes",
 	"navigator": "The findings of a domain or an organization as a layer of the MITRE ATT&CK Navigator: the " +
 		"techniques that what was found opens up, each scored by its most severe finding, and held to -scope",
+	"bloodhound": "The assets and the findings of a domain or an organization as a graph BloodHound ingests: " +
+		"names, addresses, networks and services with how they connect, each finding on its asset, held to -scope",
 	"changes": "What appeared and what went quiet in a domain or an organization since a time (-since), one record " +
 		"for each asset, relation and changed page: JSON Lines or CSV, for a SIEM",
 }

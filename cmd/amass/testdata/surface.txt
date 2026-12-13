@@ -362,10 +362,12 @@ amass enum
         <value> "hashcat-style" wordlist masks for DNS brute forcing
 
 amass export
-    Write what was found as records other systems read: findings and changes for a SIEM, the inventory for an asset inventory, how an inventory file differs from it, and what other tools are aimed with: target lists, Nmap XML, a Burp scope, a ZAP context and an ATT&CK Navigator layer
+    Write what was found as records other systems read: findings and changes for a SIEM, the inventory for an asset inventory, how an inventory file differs from it, and what other tools are aimed with: target lists, Nmap XML, a Burp scope, a ZAP context, an ATT&CK Navigator layer and a BloodHound graph
   commands:
     alerts
         The findings of a domain or an organization that a chat channel or a paging service was not told of before, sent there with -to slack, teams or pagerduty and -apply; without -apply, what would be sent
+    bloodhound
+        The assets and the findings of a domain or an organization as a graph BloodHound ingests: names, addresses, networks and services with how they connect, each finding on its asset, held to -scope
     burp
         The names of a domain or an organization as a Burp Suite target scope, a settings file Burp loads; -include adds addresses, and the out entries of -scope are its exclude rules
     changes
@@ -410,7 +412,7 @@ amass export
     -from
         <string> reconcile: read the inventory from a system in place of a file: jira-assets, netbox, servicenow
     -include
-        <string> stix: what the bundle holds: all, assets, findings (default all); targets: what the list holds, separated by commas: names, addresses, networks, urls, services (default names); burp, zap: names, addresses
+        <string> stix: what the bundle holds: all, assets, findings (default all); targets: what the list holds, separated by commas: names, addresses, networks, urls, services (default names); burp, zap: names, addresses; bloodhound: all, assets, findings
     -inventory
         <string> reconcile: the inventory file to compare with what Amass holds (CSV with a header row, or JSON); or read one with -from
     -journal
@@ -426,7 +428,7 @@ amass export
     -org
         <string> Organization the command starts from (or use -d for a domain)
     -own
-        targets, nmap, burp, zap: leave out an address a name points at that the subject does not hold, such as a provider's
+        targets, nmap, burp, zap, bloodhound: leave out an address a name points at that the subject does not hold, such as a provider's
     -owner-depth
         <int> Levels the search for the subject's own owner climbs (default: 8)
     -owner-steps
@@ -436,9 +438,9 @@ amass export
     -retired
         <string> reconcile: the statuses that say an asset is out of use, separated by commas (default: retired,decommissioned,decommissioning,disposed,removed,deprecated,absent,stolen)
     -scope
-        <string> targets, nmap, burp, zap, navigator: the engagement's scope file, which says what a test may touch and when; only what it allows is written (default: the file options.export.scope names)
+        <string> targets, nmap, burp, zap, navigator, bloodhound: the engagement's scope file, which says what a test may touch and when; only what it allows is written (default: the file options.export.scope names)
     -since
-        <string> changes, reconcile: the time to compare with: a date (2026-11-01), an RFC 3339 time, or an age such as 7d or 72h (default 30d); reconcile also takes all, for everything stored; targets, nmap: a service last seen before it is left out (default 30d; all keeps every service)
+        <string> changes, reconcile: the time to compare with: a date (2026-11-01), an RFC 3339 time, or an age such as 7d or 72h (default 30d); reconcile also takes all, for everything stored; targets, nmap, bloodhound: a service last seen before it is left out (default 30d; all keeps every service)
     -timeout
         <duration> Maximum time for one run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)
     -tlp
