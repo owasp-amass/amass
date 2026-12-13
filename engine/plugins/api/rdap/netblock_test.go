@@ -63,26 +63,35 @@ func TestNetblockStore(t *testing.T) {
 	}
 }
 
-// A response missing what the record needs, or carrying a malformed
-// address, is not stored, and does not panic the handler.
+// A response missing its addresses, or carrying a malformed one, is not
+// stored, and does not panic the handler. One with no dates, as some
+// registries answer, is stored without them.
 func TestNetblockStoreRejectsIncompleteResponses(t *testing.T) {
 	sess := plugintest.NewSession(t)
 	nb := &netblock{name: "RDAP-Netblock-Handler", plugin: NewRDAP().(*rdapPlugin)}
 	block := sess.Asset(t, &network.Netblock{CIDR: netip.MustParsePrefix("192.0.2.0/24"), Type: "IPv4"})
 	e := &et.Event{Session: sess}
 
-	noEvents := ipNetwork()
-	noEvents.Events = noEvents.Events[:1]
 	badStart := ipNetwork()
 	badStart.StartAddress = ""
 	badEnd := ipNetwork()
 	badEnd.EndAddress = "192.0.2.256"
 
-	for name, resp := range map[string]*rdap.IPNetwork{"no last changed event": noEvents,
-		"no start address": badStart, "malformed end address": badEnd} {
+	for name, resp := range map[string]*rdap.IPNetwork{"no start address": badStart,
+		"malformed end address": badEnd} {
 		if rec := nb.store(e, resp, block); rec != nil {
 			t.Errorf("%s: stored %+v", name, rec.Asset)
 		}
+	}
+
+	noEvents := ipNetwork()
+	noEvents.Events = nil
+	rec := nb.store(e, noEvents, block)
+	if rec == nil {
+		t.Fatal("a response with no dates was not stored")
+	}
+	if r := rec.Asset.(*oamreg.IPNetRecord); r.CreatedDate != "" || r.UpdatedDate != "" || r.Handle != "NET-192-0-2-0-1" {
+		t.Errorf("the record with no dates: %+v", r)
 	}
 }
 

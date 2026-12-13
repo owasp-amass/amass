@@ -20,6 +20,7 @@ Sources record one company several times: a certificate, an RDAP lookup and GLEI
 | [Named by the same contact record](#shared_contact_record) | strong | identity | 0.45 |
 | [Same platform account](#shared_platform_account) | supporting | identity | 0.25 |
 | [Same official website](#shared_official_website) | supporting | identity | 0.25 |
+| [A bare record of one organization's name](#bare_record_of_one_organization) | strong | identity | 0.50 |
 | [Same name](#same_brand_name) | supporting | name | 0.20 |
 | [Same address](#shared_location) | supporting | location | 0.15 |
 | [Name is the other's abbreviation](#name_abbreviation) | supporting (tiebreaker) | name | 0.10 |
@@ -139,6 +140,24 @@ Sources record one company several times: a certificate, an RDAP lookup and GLEI
 **Can still mislead when:**
 
 - A group of related organizations, such as a foundation and its institution, can give one website.
+
+<a id="bare_record_of_one_organization"></a>
+## A bare record of one organization's name
+
+`bare_record_of_one_organization`: strong identity signal, weight 0.50.
+
+**Finds:** An organization record that holds only a name (no identifier, registration, contact, account, website, address or corporate link), and another organization with facts of its own that is the only one holding that name.
+
+**Why it counts:** Sources name companies in passing: a product's manufacturer, a network's provider, a document's publisher. Each such mention can create a record with nothing but the name. When exactly one organization with facts of its own carries the name, the bare record has nothing that could disagree with it and nothing else it could be, so the two are one company recorded twice.
+
+**Guards:**
+
+- Counts only when exactly one organization that is not bare holds the name: two such organizations of one name may be two companies, and the bare record waits until they are merged or told apart.
+- A parent and subsidiary linked in the graph are never merged automatically (see parent_or_subsidiary).
+
+**Can still mislead when:**
+
+- Two companies of one name, only one of which Amass has facts about, would be joined: a bare record of the other is merged into the known one.
 
 <a id="same_brand_name"></a>
 ## Same name

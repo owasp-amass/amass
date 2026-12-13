@@ -59,6 +59,10 @@ type orgProfile struct {
 	// judged on whether only contributions recorded it.
 	idEdges      map[string][]string
 	contactEdges map[string][]string
+	// loneBrands are the names this organization is the only one with
+	// facts of its own to hold (markLoneBrands): a bare record with one of
+	// them is that organization's.
+	loneBrands map[string]bool
 }
 
 // DuplicateCandidate is a pair of organizations the evidence says may be
@@ -169,6 +173,7 @@ func FindDuplicateOrganizations(ctx context.Context, g graph.Graph) (DuplicateRe
 		s.profiles[o.ID] = p
 	}
 
+	s.markLoneBrands()
 	pairs := s.pairs()
 	renamed, err := s.renamePairs()
 	if err != nil {

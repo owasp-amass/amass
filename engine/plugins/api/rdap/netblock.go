@@ -67,8 +67,8 @@ func (nb *netblock) query(e *et.Event, asset *dbt.Entity) (*dbt.Entity, any, err
 	}
 	stored := nb.store(e, record, asset)
 	if stored == nil {
-		return nil, nil, errors.New("the registry's answer could not be stored (no address range, registration or " +
-			"last-changed date, or the database refused it)")
+		return nil, nil, errors.New("the registry's answer could not be stored (no address range, or the database refused " +
+			"it)")
 	}
 	return stored, record, nil
 }
@@ -115,10 +115,9 @@ func (nb *netblock) store(e *et.Event, resp *rdap.IPNetwork, asset *dbt.Entity) 
 		Status:       resp.Status,
 	}
 
+	// some registries (KRNIC, say) answer with no dates at all: the record
+	// is kept without them, as the registry gave it
 	dates := eventDates(resp.Events)
-	if dates.created == "" || dates.changed == "" {
-		return nil
-	}
 	ipnetrec.CreatedDate = dates.created
 	ipnetrec.UpdatedDate = dates.changed
 

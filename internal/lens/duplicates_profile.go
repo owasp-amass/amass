@@ -353,3 +353,39 @@ func websiteKey(u graph.Asset) string {
 	path := strings.TrimRight(strings.ToLower(graph.ContentString(u, "path")), "/")
 	return host + path
 }
+
+// bare reports whether an organization record holds nothing but its
+// names: no identifier, registration, contact, account, website, place
+// or corporate link. Such a record is made when a source names a company
+// in passing, as a product's manufacturer or a network's provider, and
+// has no facts that could disagree with another record of the name.
+func (p *orgProfile) bare() bool {
+	return len(p.brands) > 0 && len(p.ids) == 0 && p.jurisdiction == "" && p.registration == "" &&
+		len(p.contacts) == 0 && len(p.accounts) == 0 && len(p.websites) == 0 && len(p.locations) == 0 &&
+		len(p.addresses) == 0 && len(p.related) == 0 && len(p.parents) == 0
+}
+
+// markLoneBrands notes, on each organization that is not bare, the names
+// no other such organization holds.
+func (s *dupSearch) markLoneBrands() {
+	holders := map[string]int{}
+	for _, p := range s.profiles {
+		if p.bare() {
+			continue
+		}
+		for b := range p.brands {
+			holders[b]++
+		}
+	}
+	for _, p := range s.profiles {
+		if p.bare() {
+			continue
+		}
+		p.loneBrands = map[string]bool{}
+		for b := range p.brands {
+			if holders[b] == 1 {
+				p.loneBrands[b] = true
+			}
+		}
+	}
+}

@@ -116,6 +116,9 @@ func (rd *rdapPlugin) awaitDrained(sess et.Session) bool {
 // ownerTally counts what the pass did with one kind of asset.
 type ownerTally struct {
 	asked, stored, failed, left int
+	// whois counts the domains whose registry has no RDAP service, handed
+	// to WHOIS instead
+	whois int
 }
 
 // ownerPass looks up the registrations the session's stored assets lack.
@@ -136,7 +139,7 @@ func (rd *rdapPlugin) ownerPass(tmpl *et.Event, since time.Time) {
 		"netblocks_left", blocks.left, "systems", systems.asked, "systems_stored", systems.stored,
 		"systems_failed", systems.failed, "systems_left", systems.left, "domains", domains.asked,
 		"domains_stored", domains.stored, "domains_failed", domains.failed, "domains_left", domains.left,
-		slog.Group("plugin", "name", rd.name))
+		"domains_to_whois", domains.whois, slog.Group("plugin", "name", rd.name))
 }
 
 // ownerPassRecords looks up the registration of the assets of one type the
@@ -226,7 +229,9 @@ func (rd *rdapPlugin) ownerPassDomains(tmpl *et.Event, since, ttl time.Time) own
 		}
 		name := strings.ToLower(strings.TrimSuffix(fq.Name, "."))
 		apex := amassdns.RegistrableDomain(name)
-		if apex == "" {
+		// a reverse-lookup zone (in-addr.arpa, ip6.arpa) is no one's
+		// registered domain: its address's registration is the netblock's
+		if apex == "" || reverseZone(apex) {
 			continue
 		}
 		if _, conf := sess.Scope().IsAssetInScope(&oamdns.FQDN{Name: apex}, 0); conf > 0 {
@@ -264,6 +269,14 @@ func (rd *rdapPlugin) ownerPassDomains(tmpl *et.Event, since, ttl time.Time) own
 		rd.linkBelow(sess, apexEnt, below[apex])
 		ev := &et.Event{Name: apex, Entity: apexEnt, Session: sess, Dispatcher: tmpl.Dispatcher}
 		rec, resp, err := rd.domain.query(ev, apex, apexEnt)
+		if err != nil && noRDAPService(err) && tmpl.Dispatcher != nil {
+			// the registry serves no RDAP (.edu, .de and others): WHOIS,
+			// which answers the name as an event, is asked instead
+			t.whois++
+			_ = tmpl.Dispatcher.DispatchEvent(&et.Event{Name: apex, Entity: apexEnt, Session: sess})
+			support.MarkAssetMonitored(sess, apexEnt, ownerPassSource)
+			continue
+		}
 		if err != nil {
 			t.failed++
 			sess.Log().Info("registration lookup failed", "asset", apex, "error", err.Error(),
@@ -292,4 +305,17 @@ func (rd *rdapPlugin) linkBelow(sess et.Session, apex *dbt.Entity, names []*dbt.
 		_, _ = support.Relate(ctx, sess, apex, &general.SimpleRelation{Name: "node"}, n, rd.source)
 		cancel()
 	}
+}
+
+// reverseZone reports whether a name is in a reverse-lookup zone.
+func reverseZone(name string) bool {
+	name = strings.TrimSuffix(strings.ToLower(name), ".")
+	return name == "arpa" || strings.HasSuffix(name, ".arpa")
+}
+
+// noRDAPService reports whether a lookup failed because the bootstrap
+// registry names no RDAP server for the name's top-level domain, which is
+// how the RDAP client says it (its message, as it carries no other mark).
+func noRDAPService(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "No RDAP servers found")
 }

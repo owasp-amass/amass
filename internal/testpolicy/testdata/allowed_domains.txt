@@ -100,6 +100,7 @@ n.it
 192.in-addr.arpa
 198.in-addr.arpa
 203.in-addr.arpa
+2.ip6.arpa
 
 # Providers, registries, data sources and standards the code works with.
 bgp.tools

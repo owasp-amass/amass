@@ -30,12 +30,13 @@ const (
 	matchJurisdictionConflict = "jurisdiction_conflict"
 	matchConflictingID        = "conflicting_identifier"
 	matchParentChild          = "parent_child"
+	matchBareRecord           = "bare_record"
 )
 
 var duplicateMatchers = map[string]bool{matchSharedIdentifier: true, matchSharedRegistration: true,
 	matchSharedContactRecord: true, matchSharedAccount: true, matchSharedWebsite: true, matchSameBrand: true, matchSharedLocation: true,
 	matchAbbreviation: true, matchJurisdictionConflict: true, matchConflictingID: true, matchParentChild: true,
-	matchDocumentStatement: true}
+	matchDocumentStatement: true, matchBareRecord: true}
 
 // duplicateNegative are the matchers that count against a merge.
 var duplicateNegative = map[string]bool{matchJurisdictionConflict: true, matchConflictingID: true,
@@ -102,7 +103,8 @@ func DuplicateSignal(id string) (OwnershipSignal, bool) {
 
 // AutoMergeable reports whether a proposed merge's signals let it be applied
 // without review: a registry identity signal (a shared registry identifier or
-// network handle, or the same jurisdiction and registration number), or a
+// network handle, or the same jurisdiction and registration number), a
+// bare record of the one organization with facts that holds its name, or a
 // shared contact record together with the same name. A registry identifier
 // names one legal entity. A contact record is written by whoever registered
 // the domain, and parents, subsidiaries and brand-protection firms reuse one
@@ -125,7 +127,7 @@ func AutoMergeable(signals []GapSignal) bool {
 			continue
 		}
 		switch s.Matcher {
-		case matchSharedIdentifier, matchSharedRegistration:
+		case matchSharedIdentifier, matchSharedRegistration, matchBareRecord:
 			return true
 		case matchSharedContactRecord:
 			contact = true

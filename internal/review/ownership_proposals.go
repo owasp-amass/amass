@@ -61,8 +61,9 @@ func ClassifierReviewer(model string) string { return DeciderReviewer("classifie
 // organization as an asset's owner with one OAM relationship.
 type OwnershipProposal struct {
 	ID string `json:"id"`
-	// Kind is empty for an ownership attribution, or ProposalKindOrgUnit for
-	// a department recorded by the family lens.
+	// Kind is empty for an ownership attribution, ProposalKindOrgUnit for
+	// a department recorded by the family lens, or ProposalKindSubsidiary
+	// for the operator of networks another organization registered.
 	Kind      string            `json:"kind,omitempty"`
 	Owner     string            `json:"owner"`
 	OwnerID   string            `json:"owner_id"`
@@ -397,10 +398,14 @@ func FormatOwnershipEntries(entries []OwnershipEntry) string {
 	var b strings.Builder
 	for _, e := range entries {
 		p := e.Proposal
-		if p.Kind == ProposalKindOrgUnit {
+		switch p.Kind {
+		case ProposalKindOrgUnit:
 			fmt.Fprintf(&b, "%s [%s, %s] %s is a unit of %s\n  would record: %s\n", p.ID, e.Status, p.Decision,
 				p.Asset, p.Owner, p.Edge)
-		} else {
+		case ProposalKindSubsidiary:
+			fmt.Fprintf(&b, "%s [%s, %s] %s is a subsidiary of %s\n  would record: %s\n", p.ID, e.Status,
+				p.Decision, p.Asset, p.Owner, p.Edge)
+		default:
 			fmt.Fprintf(&b, "%s [%s, %s %.2f] %s owns %s %s\n  would record: %s\n", p.ID, e.Status, p.Decision,
 				p.Score, p.Owner, p.AssetType, p.Asset, p.Edge)
 		}

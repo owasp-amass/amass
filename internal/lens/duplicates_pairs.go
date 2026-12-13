@@ -215,6 +215,10 @@ func pairSignals(a, b *orgProfile) []GapSignal {
 				street, _, _ := strings.Cut(k, "|")
 				add(def, "address "+street)
 			}
+		case matchBareRecord:
+			if via := bareOf(a, b); via != "" {
+				add(def, via)
+			}
 		case matchAbbreviation:
 			if via := abbreviates(a, b, semantics.OrgInitialsStopWords(), def.Params.MinLength); via != "" {
 				add(def, via)
@@ -251,6 +255,25 @@ func pairSignals(a, b *orgProfile) []GapSignal {
 	}
 
 	return out
+}
+
+// bareOf says how a bare record is the one organization of its name with
+// facts of its own: one of the two is bare, and the other is the only
+// organization not bare that holds a name they share.
+func bareOf(a, b *orgProfile) string {
+	if a.bare() == b.bare() {
+		return ""
+	}
+	full := a
+	if full.bare() {
+		full = b
+	}
+	for _, name := range sharedKeys(a.brands, b.brands) {
+		if full.loneBrands[name] {
+			return "a record with only the name " + name + ", which one organization with facts holds"
+		}
+	}
+	return ""
 }
 
 // differentParents reports whether two organizations are each a unit or

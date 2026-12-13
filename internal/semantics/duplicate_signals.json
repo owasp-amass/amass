@@ -112,6 +112,23 @@
       ]
     },
     {
+      "id": "bare_record_of_one_organization",
+      "title": "A bare record of one organization's name",
+      "kind": "identity",
+      "strength": "strong",
+      "weight": 0.5,
+      "matcher": "bare_record",
+      "finds": "An organization record that holds only a name (no identifier, registration, contact, account, website, address or corporate link), and another organization with facts of its own that is the only one holding that name.",
+      "rationale": "Sources name companies in passing: a product's manufacturer, a network's provider, a document's publisher. Each such mention can create a record with nothing but the name. When exactly one organization with facts of its own carries the name, the bare record has nothing that could disagree with it and nothing else it could be, so the two are one company recorded twice.",
+      "guards": [
+        "Counts only when exactly one organization that is not bare holds the name: two such organizations of one name may be two companies, and the bare record waits until they are merged or told apart.",
+        "A parent and subsidiary linked in the graph are never merged automatically (see parent_or_subsidiary)."
+      ],
+      "counter_indications": [
+        "Two companies of one name, only one of which Amass has facts about, would be joined: a bare record of the other is merged into the known one."
+      ]
+    },
+    {
       "id": "same_brand_name",
       "title": "Same name",
       "kind": "name",

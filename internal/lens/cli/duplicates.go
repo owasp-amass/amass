@@ -24,7 +24,9 @@ type brandKeyEnsurer interface {
 
 // listDuplicates compares the stored organizations and prints the pairs
 // the duplicate signals link. Proposed and review pairs are recorded in the
-// journal as merge proposals; nothing in the Asset Database changes.
+// journal as merge proposals, and so are, for review, the registrants of
+// the networks an organization operates as its parent; nothing in the
+// Asset Database changes.
 func listDuplicates(ctx context.Context, graph graph.Graph, j *review.Journal, format string, explicit bool,
 	out, errout io.Writer) error {
 	// Bring brand keys current so brand-based grouping is complete; a failure
@@ -50,6 +52,21 @@ func listDuplicates(ctx context.Context, graph graph.Graph, j *review.Journal, f
 
 		_, _ = fmt.Fprintf(errout, "%d new merge proposal(s) recorded in %s; review with `amass review proposals`\n",
 			len(added), j.Name())
+
+		// an organization that operates networks another registered: the
+		// registrant is proposed, for review, as its parent
+		operators, err := lens.FindOperatorParents(ctx, graph)
+		if err != nil {
+			return fmt.Errorf("find the operators of registered networks: %w", err)
+		}
+		parents, err := j.SubmitOwnership(review.OperatorProposals(operators))
+		if err != nil {
+			return fmt.Errorf("record parent proposals: %w", err)
+		}
+		if len(parents) > 0 {
+			_, _ = fmt.Fprintf(errout, "%d new parent proposal(s) for operators of registered networks recorded in "+
+				"%s; review with `amass review proposals`\n", len(parents), j.Name())
+		}
 	}
 
 	switch {
