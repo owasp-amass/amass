@@ -290,7 +290,7 @@ licences of everything it bundles, in `LICENSES.txt`):
 | `GET <link>/api/start` | The asset the link was made for |
 | `GET <link>/api/summary` | Every asset type and relation label, counted (`exact` false when the database cannot count: assets are then "at least"), and each type's colour |
 | `GET <link>/api/neighbors?id=&direction=&types=&labels=&offset=&limit=` | A page (up to 500) of an asset's neighbours and the relations to them, with every neighbour counted by type and label; at most 5,000 relations are read in each direction |
-| `GET <link>/api/asset?id=` | An asset's properties, evidence, sources, relation counts and owner |
+| `GET <link>/api/asset?id=` | An asset's properties, evidence, sources, relation counts and owner; for an organization that operates networks, its registrant group (`lens.RegistrantGroupOf`) |
 | `GET <link>/api/relation?id=&from=&label=` | A relation's two ends, its own fields, when it was first stored and last seen, and its evidence and sources (found among the relations with its label leaving `from`) |
 | `GET <link>/api/owners?ids=` | The owners of up to 200 assets, each with the path to it |
 | `GET <link>/api/search?q=&types=` | Up to 50 assets whose searchable fields hold the text, or the asset with that ID |

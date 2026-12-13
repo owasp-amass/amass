@@ -42,6 +42,10 @@ type AssetDetail struct {
 	// Hosting is who hosts or runs the asset, and, with no owner, what is
 	// missing and the lookup that would find one.
 	Hosting lens.Hosting `json:"hosting"`
+	// RegistrantGroup is, for an organization that operates networks, the
+	// organizations its networks are registered to when their registry
+	// records share contacts; shown only, never recorded.
+	RegistrantGroup *lens.RegistrantGroup `json:"registrant_group,omitempty"`
 }
 
 // EvidenceItem is one piece of evidence for an asset: a source that
@@ -105,6 +109,7 @@ func (e Explorer) Detail(ctx context.Context, id string) (AssetDetail, error) {
 			d.Hosting = lens.HostingOf(ctx, e.Graph, e.Schema, a, d.Ownership)
 		}
 	}
+	d.RegistrantGroup = lens.RegistrantGroupOf(ctx, e.Graph, a)
 	return d, nil
 }
 

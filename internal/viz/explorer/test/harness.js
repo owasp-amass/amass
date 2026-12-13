@@ -36,6 +36,8 @@ class World {
     this.edges = [];
     this.owners = new Map();
     this.hosting = new Map();
+    // registrant groups of organizations that operate networks, by ID
+    this.groups = new Map();
     this.review = { can_decide: true, can_look_up: true };
     this.proposals = [];
     // answers a test sets for one request, by name: a value, or a function
@@ -93,7 +95,8 @@ class World {
     });
     return { asset: n, properties: n.properties || null, evidence: [], sources: ['DNS'],
       relations: [...counts].map(([k, count]) => ({ direction: k.split(':')[0], label: k.split(':')[1], count })),
-      ownership: this.ownership(id), hosting: this.hosting.get(id) || {} };
+      ownership: this.ownership(id), hosting: this.hosting.get(id) || {},
+      registrant_group: this.groups.get(id) };
   }
 
   neighbors(q) {

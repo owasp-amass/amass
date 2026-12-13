@@ -53,46 +53,23 @@ func FindOperatorParents(ctx context.Context, g graph.Graph) ([]OperatorParent, 
 	if err != nil {
 		return nil, err
 	}
-	read := func(id, dir, label string, max int) []graph.Relation {
-		edges, _, err := graph.ReadEdges(ctx, g, id, dir, label, max, func() bool { return true })
-		if err != nil {
-			return nil
-		}
-		return edges
-	}
 	var out []OperatorParent
 	for _, op := range orgs {
 		if ctx.Err() != nil {
 			return out, ctx.Err()
 		}
-		provided := read(op.ID, "in", "provider", operatorMaxBlocks)
-		if len(provided) < operatorMinBlocks {
-			continue
-		}
+		blocks := operatorBlocks(ctx, g, op)
 		counts := map[string]int{}
 		networks := map[string][]string{}
 		withRegistrant := 0
-		for _, p := range provided {
-			block, err := g.GetAsset(ctx, p.FromID)
-			if err != nil || block.Type != "Netblock" {
-				continue
-			}
-			owners := map[string]bool{}
-			for _, reg := range read(block.ID, "out", "registration", 5) {
-				for _, rt := range read(reg.ToID, "out", "registrant", 5) {
-					for _, o := range read(rt.ToID, "out", "organization", 5) {
-						if o.ToID != op.ID {
-							owners[o.ToID] = true
-						}
-					}
-				}
-			}
+		for _, b := range blocks {
+			owners := b.owners()
 			if len(owners) > 0 {
 				withRegistrant++
 			}
 			for id := range owners {
 				counts[id]++
-				networks[id] = append(networks[id], graph.AssetLabel(block))
+				networks[id] = append(networks[id], b.label)
 			}
 		}
 		best, n := "", 0
@@ -120,6 +97,85 @@ func FindOperatorParents(ctx context.Context, g graph.Graph) ([]OperatorParent, 
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Count > out[j].Count })
 	return out, nil
+}
+
+// operatorBlock is one of the networks an organization operates, with the
+// registry's records of it.
+type operatorBlock struct {
+	label   string
+	records []operatorRecord
+}
+
+// operatorRecord is one registry record of an operator's network: the
+// organizations it names as registrant, the operator itself left out, and
+// the contact records it names (abuse, administrative, technical).
+type operatorRecord struct {
+	registrants []string
+	contacts    []string
+}
+
+// owners is the set of registrant organizations of a block's records.
+func (b operatorBlock) owners() map[string]bool {
+	out := map[string]bool{}
+	for _, r := range b.records {
+		for _, id := range r.registrants {
+			out[id] = true
+		}
+	}
+	return out
+}
+
+// readRelations reads at most max of an asset's relations with a label in
+// one direction, none on an error.
+func readRelations(ctx context.Context, g graph.Graph, id, dir, label string, max int) []graph.Relation {
+	edges, _, err := graph.ReadEdges(ctx, g, id, dir, label, max, func() bool { return true })
+	if err != nil {
+		return nil
+	}
+	return edges
+}
+
+// operatorBlocks reads the networks an organization operates
+// (Netblock --provider--> Organization), at most operatorMaxBlocks, and
+// each one's registry records (Netblock --registration--> IPNetRecord):
+// the organizations a record's registrant names (--registrant-->
+// ContactRecord --organization--> Organization) and its other contacts.
+// An organization operating fewer than operatorMinBlocks networks gives
+// none.
+func operatorBlocks(ctx context.Context, g graph.Graph, op graph.Asset) []operatorBlock {
+	provided := readRelations(ctx, g, op.ID, "in", "provider", operatorMaxBlocks)
+	if len(provided) < operatorMinBlocks {
+		return nil
+	}
+	var out []operatorBlock
+	for _, p := range provided {
+		if ctx.Err() != nil {
+			return out
+		}
+		block, err := g.GetAsset(ctx, p.FromID)
+		if err != nil || block.Type != "Netblock" {
+			continue
+		}
+		b := operatorBlock{label: graph.AssetLabel(block)}
+		for _, reg := range readRelations(ctx, g, block.ID, "out", "registration", 5) {
+			var r operatorRecord
+			for _, rt := range readRelations(ctx, g, reg.ToID, "out", "registrant", 5) {
+				for _, o := range readRelations(ctx, g, rt.ToID, "out", "organization", 5) {
+					if o.ToID != op.ID {
+						r.registrants = append(r.registrants, o.ToID)
+					}
+				}
+			}
+			for _, label := range registryContactLabels {
+				for _, c := range readRelations(ctx, g, reg.ToID, "out", label, 5) {
+					r.contacts = append(r.contacts, c.ToID)
+				}
+			}
+			b.records = append(b.records, r)
+		}
+		out = append(out, b)
+	}
+	return out
 }
 
 // sameOrgName reports whether two organizations carry the same name.

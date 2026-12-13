@@ -7,17 +7,20 @@ package rdap
 import (
 	"context"
 	"log/slog"
+	"net/netip"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassnet "github.com/owasp-amass/amass/v5/internal/net"
 	amassdns "github.com/owasp-amass/amass/v5/internal/net/dns"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	"github.com/owasp-amass/open-asset-model/general"
+	oamnet "github.com/owasp-amass/open-asset-model/network"
 )
 
 // The owner pass: once a run's other work has drained, the registration of
@@ -158,7 +161,8 @@ func (rd *rdapPlugin) ownerPassRecords(tmpl *et.Event, atype oam.AssetType, sinc
 		if sess.Ctx().Err() != nil {
 			return t
 		}
-		if rd.hasRegistration(sess, ent) || support.AssetMonitoredWithinTTL(sess, ent, ownerPassSource, ttl) {
+		if unregistered(ent.Asset) || rd.hasRegistration(sess, ent) ||
+			support.AssetMonitoredWithinTTL(sess, ent, ownerPassSource, ttl) {
 			continue
 		}
 		if t.asked >= limit {
@@ -305,6 +309,32 @@ func (rd *rdapPlugin) linkBelow(sess et.Session, apex *dbt.Entity, names []*dbt.
 		_, _ = support.Relate(ctx, sess, apex, &general.SimpleRelation{Name: "node"}, n, rd.source)
 		cancel()
 	}
+}
+
+// documentationRanges are the address blocks set aside for examples (RFC
+// 5737, RFC 3849), which no registry assigns either.
+var documentationRanges = []netip.Prefix{
+	netip.MustParsePrefix("192.0.2.0/24"),
+	netip.MustParsePrefix("198.51.100.0/24"),
+	netip.MustParsePrefix("203.0.113.0/24"),
+	netip.MustParsePrefix("2001:db8::/32"),
+}
+
+// unregistered reports whether an asset is a block of special-use addresses
+// (private, loopback, link-local, documentation and the like), which no
+// registry assigns to an owner, so no registry has a record of it to look up.
+func unregistered(a oam.Asset) bool {
+	nb, ok := a.(*oamnet.Netblock)
+	if !ok || !nb.CIDR.IsValid() {
+		return false
+	}
+	first := nb.CIDR.Masked().Addr()
+	for _, doc := range documentationRanges {
+		if doc.Contains(first) {
+			return true
+		}
+	}
+	return amassnet.InternalAddress(first)
 }
 
 // reverseZone reports whether a name is in a reverse-lookup zone.

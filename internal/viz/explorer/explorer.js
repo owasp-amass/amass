@@ -2979,6 +2979,7 @@
     box.append(actions);
 
     box.append(ownerBlock(a, d.ownership || {}, d.hosting || {}));
+    if (d.registrant_group) box.append(registrantGroupBlock(d.registrant_group));
     drawnRelations(box, a.id);
     const found = state.findings.get(a.id) || [];
     if (found.length) {
@@ -3212,6 +3213,31 @@
       box.append(line);
     });
     div.append(box);
+  }
+
+  // registrantGroupBlock shows the organizations an operator's networks are
+  // registered to when their registry records share contacts. It is shown
+  // only: the records do not say which of them is the parent, so nothing is
+  // recorded.
+  function registrantGroupBlock(g) {
+    const box = el('div', null, 'owner registrants');
+    box.append(el('div', 'Its networks are registered to a group of organizations', 'muted'));
+    (g.registrants || []).forEach((r) => {
+      const line = el('div');
+      const name = el('button', orgLabel(r.organization), 'link');
+      name.addEventListener('click', () => focus(r.organization.id).catch(showError));
+      const n = r.networks || 0;
+      line.append(name, el('span', ' · ' + n.toLocaleString() + (n === 1 ? ' network' : ' networks'), 'muted'));
+      box.append(line);
+    });
+    // a registry contact's key is its RDAP address: its handle is enough
+    const contacts = (g.contacts || []).map((c) => String(c.key || c.id).replace(/^.*\/entity\//, ''));
+    if (contacts.length) {
+      box.append(el('div', 'Their registry records name the same contacts: ' + contacts.join(', '), 'path'));
+    }
+    box.append(el('div', 'Shown only: the records do not say which organization is the parent, so no ' +
+      'relationship is recorded. ' + (g.read || 0).toLocaleString() + ' of its registered networks were read.', 'path'));
+    return box;
   }
 
   // lookupControl says which registration would name the owner and, for a

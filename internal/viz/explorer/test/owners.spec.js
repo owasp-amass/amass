@@ -102,3 +102,26 @@ test('a provider\'s range and a wider block\'s registration are told apart from 
   await expect(owner.locator('.hosts')).toContainText('Hosted or run by');
   await expect(owner.locator('.hosts')).toContainText('Cloud provider Example Vendor · 198.51.100.7');
 });
+
+test('an operator shows the group its networks are registered to, and records nothing', async ({ page }) => {
+  const w = new World();
+  w.nodes.set('org3', { id: 'org3', type: 'Organization', label: 'Acme Data Services' });
+  w.groups.set('org1', {
+    read: 26,
+    registrants: [{ organization: w.org('org2'), networks: 14 }, { organization: w.org('org3'), networks: 12 }],
+    contacts: [{ id: 'c1', type: 'ContactRecord', key: 'https://rdap.example/registry/entity/ABUSE1-EX' }],
+  });
+  const problems = await open(page, w, 'focus=org1');
+
+  const group = details(page).locator('.registrants');
+  await expect(group).toContainText('Its networks are registered to a group of organizations');
+  await expect(group).toContainText('Example Vendor · 14 networks');
+  await expect(group).toContainText('Acme Data Services · 12 networks');
+  await expect(group).toContainText('Their registry records name the same contacts: ABUSE1-EX');
+  await expect(group).toContainText('no relationship is recorded. 26 of its registered networks were read.');
+
+  await group.getByRole('button', { name: 'Acme Data Services' }).click();
+  await expect(details(page)).not.toContainText('Its networks are registered to a group');
+  expect(w.calls.filter((c) => c.method === 'POST')).toEqual([]);
+  expect(problems).toEqual([]);
+});

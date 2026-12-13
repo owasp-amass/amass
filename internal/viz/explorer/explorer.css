@@ -185,6 +185,7 @@ table.vulns tr.kev td:first-child a { color: #dc2626; font-weight: 700; }
 
 /* who hosts or runs an asset, apart from its owner */
 .owner .hosts { margin-top: .4rem; }
+.owner.registrants > div + div { margin-top: .15rem; }
 .owner .lookup { margin-top: .3rem; }
 
 /* what an owner lookup found, above the asset's details */
