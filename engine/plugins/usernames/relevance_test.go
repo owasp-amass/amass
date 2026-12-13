@@ -50,7 +50,7 @@ func (f *fakeJudge) questions() int {
 // wait is long; a property that arrives ends it at once.
 func waitProperty(t *testing.T, sess *plugintest.Session, ent *dbt.Entity, name string) string {
 	t.Helper()
-	for range 1500 {
+	for deadline := time.Now().Add(time.Minute); time.Now().Before(deadline); {
 		if v := property(sess, ent, name); v != "" {
 			return v
 		}
