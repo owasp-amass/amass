@@ -55,7 +55,8 @@ var exportHelp = map[string]string{
 	"reconcile": "How an inventory file (-inventory) differs from what Amass holds: what the file does not list, " +
 		"what Amass has not seen, and where the two disagree",
 	"alerts": "The findings of a domain or an organization that a chat channel or a paging service was not told of " +
-		"before, sent there with -to slack, teams or pagerduty and -apply; without -apply, what would be sent",
+		"before, sent there with -to slack, teams or pagerduty (or several: slack,pagerduty) and -apply; without " +
+		"-apply, what would be sent",
 	"tickets": "A ticket for each kind of finding of a domain or an organization, kept in Jira or ServiceNow with " +
 		"-to jira or servicenow: created and commented on with -apply; without it, what would be done",
 	"sarif": "The findings of a domain or an organization as one SARIF 2.1.0 log, for a vulnerability management " +

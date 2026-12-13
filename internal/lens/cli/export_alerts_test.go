@@ -191,16 +191,18 @@ func TestExportAlertsRequest(t *testing.T) {
 		return req.check(delivery{to: to, format: export.FormatJSONL})
 	}
 	for name, err := range map[string]error{
-		"alerts to nowhere":         alerts("", exportRequest{}),
-		"alerts to a SIEM":          alerts("splunk", exportRequest{}),
-		"alerts to a CMDB":          alerts("servicenow", exportRequest{}),
-		"alerts of no such floor":   alerts("slack", exportRequest{minSeverity: "urgent"}),
-		"alerts with a mark":        alerts("slack", exportRequest{tlp: "red"}),
-		"alerts written to a file":  exportRequest{operation: "export-alerts"}.check(delivery{to: "slack", path: "x"}),
-		"findings to a channel":     exportRequest{operation: "export-findings"}.check(delivery{to: "slack", format: export.FormatJSONL}),
-		"a bundle to PagerDuty":     exportRequest{operation: "export-stix"}.check(delivery{to: "pagerduty", format: "json"}),
-		"findings above a severity": exportRequest{operation: "export-findings", minSeverity: "high"}.check(delivery{format: export.FormatJSONL}),
-		"findings applied":          exportRequest{operation: "export-findings", apply: true}.check(delivery{format: export.FormatJSONL}),
+		"alerts to nowhere":          alerts("", exportRequest{}),
+		"alerts to a SIEM":           alerts("splunk", exportRequest{}),
+		"alerts to a CMDB":           alerts("servicenow", exportRequest{}),
+		"alerts of no such floor":    alerts("slack", exportRequest{minSeverity: "urgent"}),
+		"alerts with a mark":         alerts("slack", exportRequest{tlp: "red"}),
+		"alerts written to a file":   exportRequest{operation: "export-alerts"}.check(delivery{to: "slack", path: "x"}),
+		"findings to a channel":      exportRequest{operation: "export-findings"}.check(delivery{to: "slack", format: export.FormatJSONL}),
+		"a bundle to PagerDuty":      exportRequest{operation: "export-stix"}.check(delivery{to: "pagerduty", format: "json"}),
+		"findings above a severity":  exportRequest{operation: "export-findings", minSeverity: "high"}.check(delivery{format: export.FormatJSONL}),
+		"findings applied":           exportRequest{operation: "export-findings", apply: true}.check(delivery{format: export.FormatJSONL}),
+		"alerts to Slack and a SIEM": alerts("slack,splunk", exportRequest{}),
+		"findings to two channels":   exportRequest{operation: "export-findings"}.check(delivery{to: "slack,teams", format: export.FormatJSONL}),
 	} {
 		if err == nil {
 			t.Errorf("%s was not refused", name)
@@ -210,6 +212,7 @@ func TestExportAlertsRequest(t *testing.T) {
 		"alerts to Slack":            alerts("slack", exportRequest{}),
 		"alerts to Teams, applied":   alerts("teams", exportRequest{apply: true}),
 		"alerts to PagerDuty, lower": alerts("PagerDuty", exportRequest{minSeverity: "Medium"}),
+		"alerts to two, applied":     alerts("slack, PagerDuty", exportRequest{apply: true}),
 	} {
 		if err != nil {
 			t.Errorf("%s was refused: %v", name, err)
@@ -273,5 +276,73 @@ func TestNewAlerter(t *testing.T) {
 			t.Errorf("%s -to %q, -apply %v: an alerter %v, a sender %v", c.operation, c.to, c.apply, req.alerter != nil,
 				d.send != nil)
 		}
+	}
+	// several are each made, before any is sent to
+	req, d := exportRequest{operation: "export-alerts", apply: true}, delivery{to: "Slack, pagerduty,slack",
+		format: export.FormatJSONL}
+	if err := connectExport(&req, &d, cfg, nil, none, environ); err != nil || len(req.alerters) != 2 ||
+		req.alerters["slack"] == nil || req.alerters["pagerduty"] == nil || d.to != "slack,pagerduty" {
+		t.Errorf("-to slack,pagerduty: %v, %d made, -to %q", err, len(req.alerters), d.to)
+	}
+	// one without its secret makes none of them usable
+	req, d = exportRequest{operation: "export-alerts", apply: true}, delivery{to: "slack,teams", format: export.FormatJSONL}
+	if err := connectExport(&req, &d, cfg, nil, none, environ[:1]); err == nil ||
+		!strings.Contains(err.Error(), "Teams secret") {
+		t.Errorf("-to slack,teams with no Teams secret: %v", err)
+	}
+}
+
+// -to names one destination of alerts or several, separated by commas,
+// each once; a name that is not one makes none of them destinations.
+func TestAlertTargets(t *testing.T) {
+	for to, want := range map[string]string{"slack": "slack", " Slack , pagerduty,slack": "slack,pagerduty",
+		"teams,PagerDuty": "teams,pagerduty"} {
+		got, ok := alertTargets(to)
+		if !ok || strings.Join(got, ",") != want {
+			t.Errorf("%q: %v, %v", to, got, ok)
+		}
+	}
+	for _, to := range []string{"", ",", "slack,", "slack,splunk", "jira"} {
+		if _, ok := alertTargets(to); ok || knownAlerts(to) {
+			t.Errorf("%q names destinations of alerts", to)
+		}
+	}
+}
+
+// amass export alerts tells each destination -to names on its own: each
+// is sent what it was not told of, and remembered apart, and one that
+// fails does not stop the others.
+func TestExportAlertsToSeveral(t *testing.T) {
+	g := graphtest.ServicesFixture()
+	catalog := graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}
+	slackTo, pager := &fakeAlerter{}, &fakeAlerter{}
+	req := exportRequest{operation: "export-alerts", minSeverity: "info", apply: true,
+		memory:   filepath.Join(t.TempDir(), "state", "alerts.json"),
+		alerters: map[string]alerter{"slack": slackTo, "pagerduty": pager}}
+	run := func() (string, error) {
+		var out, errout bytes.Buffer
+		err := exportAlerts(context.Background(), g, catalog, g.Assets["owasp.org"], req,
+			delivery{to: "slack,pagerduty", out: &out, errout: &errout})
+		return out.String(), err
+	}
+	said, err := run()
+	if err != nil || len(slackTo.sent) == 0 || strings.Join(slackTo.sent, " ") != strings.Join(pager.sent, " ") ||
+		!strings.Contains(said, "to slack") || !strings.Contains(said, "to pagerduty") {
+		t.Fatalf("both told: %v, slack %d, pagerduty %d, said %q", err, len(slackTo.sent), len(pager.sent), said)
+	}
+	sent := len(slackTo.sent)
+	if _, err := run(); err != nil || len(slackTo.sent) != sent || len(pager.sent) != sent {
+		t.Errorf("told again: %v, slack %d, pagerduty %d", err, len(slackTo.sent), len(pager.sent))
+	}
+	// with nothing remembered, one that fails does not keep the findings
+	// from the other
+	teamsTo := &fakeAlerter{}
+	req.alerters = map[string]alerter{"slack": &fakeAlerter{failAfter: 1}, "teams": teamsTo}
+	req.memory = filepath.Join(t.TempDir(), "alerts.json")
+	var out bytes.Buffer
+	err = exportAlerts(context.Background(), g, catalog, g.Assets["owasp.org"], req,
+		delivery{to: "slack,teams", out: &out, errout: &out})
+	if err == nil || !strings.Contains(err.Error(), "slack:") || len(teamsTo.sent) != sent {
+		t.Errorf("one that fails: %v, teams %d of %d", err, len(teamsTo.sent), sent)
 	}
 }

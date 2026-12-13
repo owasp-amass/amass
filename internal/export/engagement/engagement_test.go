@@ -187,7 +187,8 @@ func TestParseRefusals(t *testing.T) {
 		"in:\n  - https://owasp.org/\n":       "a web address is not an entry",
 		"in:\n  - owasp.org:8443\n":           "without a port or a path",
 		"in:\n  - owasp.org/admin\n":          "without a port or a path",
-		"in:\n  - 192.0.2.1-192.0.2.9\n":      "a range of addresses is written as its networks",
+		"in:\n  - 192.0.2.9-192.0.2.1\n":      "a range runs from an address to a later one",
+		"in:\n  - 192.0.2.1-2001:db8::1\n":    "a range runs from an address to a later one",
 		"in:\n  - 192.0.2.300\n":              "is not a name",
 		"in:\n  - www.*.owasp.org\n":          "is not a name",
 		"in:\n  - intranet\n":                 "is not a name",
@@ -248,5 +249,49 @@ func TestExcluded(t *testing.T) {
 	var none *Scope
 	if e := none.Excluded(); len(e.Names)+len(e.Under)+len(e.Networks)+len(e.Systems) != 0 {
 		t.Errorf("no scope excludes %+v", e)
+	}
+}
+
+// A range of addresses is the fewest networks that cover it, in an in
+// or an out list, and an address is judged by them.
+func TestRanges(t *testing.T) {
+	for in, want := range map[string]string{
+		"192.0.2.10-192.0.2.20":     "192.0.2.10/31 192.0.2.12/30 192.0.2.16/30 192.0.2.20/32",
+		"192.0.2.0 - 192.0.2.255":   "192.0.2.0/24",
+		"198.51.100.7-198.51.100.7": "198.51.100.7/32",
+		"0.0.0.0-255.255.255.255":   "0.0.0.0/0",
+		"2001:db8::-2001:db8::ff":   "2001:db8::/120",
+		"2001:db8::1-2001:db8::2":   "2001:db8::1/128 2001:db8::2/128",
+	} {
+		first, last, ok := addressRange(in)
+		if !ok {
+			t.Fatalf("%q is not read as a range", in)
+		}
+		var got []string
+		for _, p := range rangeNetworks(first, last) {
+			got = append(got, p.String())
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("%q: %v, want %s", in, got, want)
+		}
+	}
+	for _, not := range []string{"vpn-eu.acme.example", "192.0.2.1", "192.0.2.1-", "a-b", "192.0.2.0/24-192.0.2.255"} {
+		if _, _, ok := addressRange(not); ok {
+			t.Errorf("%q is read as a range", not)
+		}
+	}
+	s, err := Parse([]byte("in:\n  - 192.0.2.10-192.0.2.20\nout:\n  - 192.0.2.15 - 192.0.2.16\n  - vpn-eu.acme.example\n"),
+		time.UTC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := func(a string) Verdict { return s.Address(Address{Addr: netip.MustParseAddr(a)}) }
+	if at("192.0.2.10") != In || at("192.0.2.20") != In || at("192.0.2.15") != Out || at("192.0.2.16") != Out ||
+		at("192.0.2.9") != Unlisted || at("192.0.2.21") != Unlisted {
+		t.Errorf("the verdicts: %v %v %v %v %v %v", at("192.0.2.10"), at("192.0.2.20"), at("192.0.2.15"),
+			at("192.0.2.16"), at("192.0.2.9"), at("192.0.2.21"))
+	}
+	if s.Host("vpn-eu.acme.example", nil) != Out || len(s.Excluded().Networks) != 2 {
+		t.Errorf("a name with a dash, and what is excluded: %v %v", s.Host("vpn-eu.acme.example", nil), s.Excluded())
 	}
 }

@@ -325,11 +325,19 @@ func (r rules) address(a Address) bool {
 }
 
 // readRules reads the entries of a list: a name, *.name, an address, a
-// network or an autonomous system's number (AS64496).
+// range of addresses (192.0.2.10-192.0.2.20), a network or an
+// autonomous system's number (AS64496).
 func readRules(entries []string) (rules, error) {
 	r := rules{names: map[string]bool{}, asns: map[string]bool{}}
 	for _, entry := range entries {
 		v := strings.ToLower(strings.TrimSpace(entry))
+		if first, last, ok := addressRange(v); ok {
+			if first.Is4() != last.Is4() || first.Compare(last) > 0 {
+				return r, fmt.Errorf("%q: a range runs from an address to a later one of the same version", entry)
+			}
+			r.nets = append(r.nets, rangeNetworks(first, last)...)
+			continue
+		}
 		switch {
 		case v == "":
 			return r, errors.New("an entry is empty")
@@ -364,8 +372,8 @@ func readRules(entries []string) (rules, error) {
 			name, ok := inventory.NameKey(strings.TrimPrefix(v, "*."))
 			last := name[strings.LastIndexByte(name, '.')+1:]
 			if !ok || strings.Trim(last, "0123456789") == "" {
-				return r, fmt.Errorf("%q is not a name, *.name, an address, a network or an AS number; a range of "+
-					"addresses is written as its networks", entry)
+				return r, fmt.Errorf("%q is not a name, *.name, an address, a range of addresses, a network or an "+
+					"AS number", entry)
 			}
 			if under {
 				r.under = append(r.under, "."+name)
@@ -375,4 +383,61 @@ func readRules(entries []string) (rules, error) {
 		}
 	}
 	return r, nil
+}
+
+// addressRange reads an entry that is a range of addresses, the first
+// and the last with a dash between them.
+func addressRange(v string) (first, last netip.Addr, ok bool) {
+	a, b, found := strings.Cut(v, "-")
+	if !found {
+		return first, last, false
+	}
+	first, err := netip.ParseAddr(strings.TrimSpace(a))
+	if err != nil || first.Zone() != "" {
+		return first, last, false
+	}
+	last, err = netip.ParseAddr(strings.TrimSpace(b))
+	if err != nil || last.Zone() != "" {
+		return first, last, false
+	}
+	return first.Unmap(), last.Unmap(), true
+}
+
+// rangeNetworks are the fewest networks that cover the addresses from
+// first to last and no other.
+func rangeNetworks(first, last netip.Addr) []netip.Prefix {
+	var out []netip.Prefix
+	for {
+		bits := first.BitLen()
+		for bits > 0 {
+			wider := netip.PrefixFrom(first, bits-1).Masked()
+			if wider.Addr() != first || lastAddress(wider).Compare(last) > 0 {
+				break
+			}
+			bits--
+		}
+		p := netip.PrefixFrom(first, bits)
+		out = append(out, p)
+		end := lastAddress(p)
+		if end.Compare(last) >= 0 {
+			return out
+		}
+		first = end.Next()
+	}
+}
+
+// lastAddress is the last address of a network.
+func lastAddress(p netip.Prefix) netip.Addr {
+	b := p.Masked().Addr().AsSlice()
+	for i := range b {
+		host := p.Bits() - i*8
+		switch {
+		case host <= 0:
+			b[i] = 0xff
+		case host < 8:
+			b[i] |= byte(0xff >> host)
+		}
+	}
+	a, _ := netip.AddrFromSlice(b)
+	return a
 }

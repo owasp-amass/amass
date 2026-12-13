@@ -6,9 +6,11 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/config"
@@ -110,6 +112,32 @@ func knownAlert(name string) bool {
 	return ok
 }
 
+// alertTargets are the destinations -to names, separated by commas
+// (slack,pagerduty), in lower case and each once, and whether every one
+// of them is a destination of alerts.
+func alertTargets(to string) ([]string, bool) {
+	var out []string
+	seen := map[string]bool{}
+	for _, name := range strings.Split(to, ",") {
+		name = strings.ToLower(strings.TrimSpace(name))
+		if !knownAlert(name) {
+			return nil, false
+		}
+		if !seen[name] {
+			seen[name] = true
+			out = append(out, name)
+		}
+	}
+	return out, len(out) > 0
+}
+
+// knownAlerts reports whether -to names destinations of alerts, one or
+// several.
+func knownAlerts(to string) bool {
+	_, ok := alertTargets(to)
+	return ok
+}
+
 // newAlerter makes the destination named, from the configuration and its
 // stored secret.
 func newAlerter(name string, cfg *config.Config, repo repository.Repository, lookup func(string) (string, bool),
@@ -127,10 +155,12 @@ func alertMemoryPath(journal string) string {
 	return filepath.Join(filepath.Dir(journal), alertMemoryFile)
 }
 
-// exportAlerts tells the destination -to names of the findings of root
-// it was not told of before: those at least as severe as the request
-// asks for. Without -apply it reads the database and the memory of what
-// was sent, prints what it would send, and sends and remembers nothing.
+// exportAlerts tells each destination -to names of the findings of
+// root it was not told of before: those at least as severe as the
+// request asks for. Each destination is told, and remembered, on its
+// own: one that fails does not stop the others. Without -apply it reads
+// the database and the memory of what was sent, prints what it would
+// send, and sends and remembers nothing.
 func exportAlerts(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
 	req exportRequest, d delivery) error {
 	findings, partial, err := aim.Findings(ctx, g, schema, root, req.limits)
@@ -145,7 +175,19 @@ func exportAlerts(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 	if run.memory, err = alert.Open(req.memory); err != nil {
 		return err
 	}
-	return run.announce(ctx, d)
+	names, ok := alertTargets(d.to)
+	if !ok || len(names) == 1 {
+		return run.announce(ctx, d)
+	}
+	var failed []error
+	for _, name := range names {
+		one := d
+		one.to, run.to = name, req.alerters[name]
+		if err := run.announce(ctx, one); err != nil {
+			failed = append(failed, fmt.Errorf("%s: %w", name, err))
+		}
+	}
+	return errors.Join(failed...)
 }
 
 // alertRun is one run of amass export alerts for one subject.

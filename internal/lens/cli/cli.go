@@ -306,7 +306,7 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 			" (where it is comes from options.export in the configuration, its token or key from amass secrets); "+
 			"inventory also takes "+strings.Join(systemNames(), " or ")+", which shows what that system lacks and "+
 			"creates it only with -apply; stix takes "+taxii.Name+", a TAXII server's collection, sarif "+
-			defectdojo.Name+", alerts "+strings.Join(alertNames(), ", ")+", tickets "+
+			defectdojo.Name+", alerts one or more of "+strings.Join(alertNames(), ", ")+" separated by commas, tickets "+
 			strings.Join(ticketNames(), ", ")+", and "+strings.Join(reportNames(), ", ")+" the tool itself, which "+
 			"is given the findings only with -apply")
 		fs.StringVar(&readFrom, "from", "", "reconcile: read the inventory from a system in place of a file: "+

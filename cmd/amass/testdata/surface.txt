@@ -365,7 +365,7 @@ amass export
     Write what was found as records other systems read: findings and changes for a SIEM, the inventory for an asset inventory, how an inventory file differs from it, and what other tools are aimed with: target lists, Nmap XML, a Burp scope, a ZAP context, wordlists, an ATT&CK Navigator layer and a BloodHound graph, and the findings for a pentest report tool (SysReptor, Faraday)
   commands:
     alerts
-        The findings of a domain or an organization that a chat channel or a paging service was not told of before, sent there with -to slack, teams or pagerduty and -apply; without -apply, what would be sent
+        The findings of a domain or an organization that a chat channel or a paging service was not told of before, sent there with -to slack, teams or pagerduty (or several: slack,pagerduty) and -apply; without -apply, what would be sent
     bloodhound
         The assets and the findings of a domain or an organization as a graph BloodHound ingests: names, addresses, networks and services with how they connect, each finding on its asset, held to -scope
     burp
@@ -454,7 +454,7 @@ amass export
     -tlp
         <string> stix: the sharing mark every object carries: white, clear, green, amber, amber+strict, red, none
     -to
-        <string> System the records are sent to: elastic, sentinel, splunk (where it is comes from options.export in the configuration, its token or key from amass secrets); inventory also takes jira-assets or netbox or servicenow, which shows what that system lacks and creates it only with -apply; stix takes taxii, a TAXII server's collection, sarif defectdojo, alerts pagerduty, slack, teams, tickets jira, servicenow, and faraday, sysreptor the tool itself, which is given the findings only with -apply
+        <string> System the records are sent to: elastic, sentinel, splunk (where it is comes from options.export in the configuration, its token or key from amass secrets); inventory also takes jira-assets or netbox or servicenow, which shows what that system lacks and creates it only with -apply; stix takes taxii, a TAXII server's collection, sarif defectdojo, alerts one or more of pagerduty, slack, teams separated by commas, tickets jira, servicenow, and faraday, sysreptor the tool itself, which is given the findings only with -apply
     -vuln-data
         <string> Vulnerability data file the vulns lens reads (default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)
 

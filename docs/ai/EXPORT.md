@@ -196,7 +196,11 @@ User documentation is in the docs repository (`usage/export.md`).
   when the setting allows). The command side is
   `internal/lens/cli/export_alerts.go`: `alertRun.announce` previews
   without `-apply`, sends at most `maxAlerts` a run, marks what went as it
-  goes, and takes nothing to be gone when a lens did not finish. A new
+  goes, and takes nothing to be gone when a lens did not finish. `-to`
+  may name several destinations separated by commas (`alertTargets`):
+  each is made before any is sent to, then `exportAlerts` runs
+  `announce` once for each under its own memory key, and joins the
+  errors of those that failed without stopping the rest. A new
   destination is a package and an entry in `alertMakers`.
 - `internal/export/ticket` groups the findings into tickets, one a rule
   (`ticket.Tickets`): `Key` is `amass-` and a hash of the subject and the
@@ -220,7 +224,10 @@ User documentation is in the docs repository (`usage/export.md`).
   (`engagement.Read`, YAML with `name`, `from`, `until`, `in`, `out`; an
   unknown key is refused) and gives a verdict on a host name, an address
   and a network (`Scope.Host`, `Address`, `Network`: `In`, `Out` or
-  `Unlisted`). A nil `Scope` allows everything; `Open` refuses a time
+  `Unlisted`). An entry `a-b` (two addresses of one version, the first
+  not after the last) becomes the fewest networks that cover exactly that
+  range (`rangeNetworks`), so the verdicts and `Excluded` treat it as
+  those networks. A nil `Scope` allows everything; `Open` refuses a time
   outside the dates. `internal/export/targets` turns the inventory lens's
   items (`inventory.Held`) into a target list (`targets.Build`): the
   kinds `-include` names, an address the subject does not hold left out

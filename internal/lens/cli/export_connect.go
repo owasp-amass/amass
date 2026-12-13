@@ -90,16 +90,20 @@ func connectExport(req *exportRequest, d *delivery, cfg *config.Config, repo rep
 
 	bundle, log := req.operation == "export-stix", req.operation == "export-sarif"
 	switch {
-	case req.operation == "export-alerts" && knownAlert(target):
+	case req.operation == "export-alerts" && knownAlerts(target):
 		// a destination is made only for a run that sends: a preview needs
-		// no secret
-		d.to = target
+		// no secret. -to may name several, each made before any is sent to.
+		names, _ := alertTargets(target)
+		d.to = strings.Join(names, ",")
 		if req.apply {
-			to, err := newAlerter(target, cfg, repo, lookup, environ)
-			if err != nil {
-				return err
+			req.alerters = map[string]alerter{}
+			for _, name := range names {
+				to, err := newAlerter(name, cfg, repo, lookup, environ)
+				if err != nil {
+					return err
+				}
+				req.alerters[name], req.alerter = to, to
 			}
-			req.alerter = to
 		}
 	case bundle && target == taxii.Name:
 		push, err := stixPusher(cfg, repo, lookup, environ)
@@ -113,7 +117,7 @@ func connectExport(req *exportRequest, d *delivery, cfg *config.Config, repo rep
 			return err
 		}
 		req.report = report
-	case bundle, log, req.operation == "export-alerts", knownAlert(target), knownTicket(target),
+	case bundle, log, req.operation == "export-alerts", knownAlerts(target), knownTicket(target),
 		knownReport(target), target == taxii.Name, target == defectdojo.Name:
 		// a pairing the request's check refuses: nothing is made for it
 	case d.to != "" && !knownSystem(target):

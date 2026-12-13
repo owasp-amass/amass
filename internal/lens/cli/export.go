@@ -117,6 +117,8 @@ type exportRequest struct {
 	// was sent, and the destination, when the run sends
 	minSeverity, memory string
 	alerter             alerter
+	// alerters are the destinations, by name, when -to names several
+	alerters map[string]alerter
 	// tickets: the system they are kept in
 	ticketer ticketer
 	// sysreptor: the project findings are added to, when they are;
@@ -143,7 +145,7 @@ func (req exportRequest) check(d delivery) error {
 	systems := strings.Join(systemNames(), ", ")
 	bundle, toTAXII := req.operation == "export-stix", strings.EqualFold(d.to, taxii.Name)
 	sarifLog, toDojo := req.operation == "export-sarif", strings.EqualFold(d.to, defectdojo.Name)
-	alerts, toAlert := req.operation == "export-alerts", knownAlert(strings.ToLower(d.to))
+	alerts, toAlert := req.operation == "export-alerts", knownAlerts(d.to)
 	aim := aimedOps[req.operation]
 	// the report tool an export writes findings for, and the one -to names
 	report, toReport := reportOps[req.operation], knownReport(strings.ToLower(d.to))
