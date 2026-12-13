@@ -14,12 +14,15 @@ import (
 
 // The explorer page and what it loads are part of Amass: the page reaches
 // only the server that serves it, and works without the internet. Its graph
-// libraries are Cytoscape.js and, for 3D, 3d-force-graph, at the releases
-// explorer/package.json pins (explorer/LICENSES.txt holds their licences and
-// those of what they bundle); explorer/update.sh copies those releases in.
+// libraries are Cytoscape.js and, for 3D, 3d-force-graph with three.js, at
+// the releases explorer/package.json pins (explorer/LICENSES.txt holds their
+// licences and those of what they bundle); explorer/update.sh copies those
+// releases in, building the 3D library from explorer/three-entry.js.
+// explorer3d.js gives the 3D view its look.
 //
 //go:generate sh explorer/update.sh
-//go:embed explorer/explorer.html explorer/explorer.js explorer/explorer.css explorer/cytoscape.min.js
+//go:embed explorer/explorer.html explorer/explorer.js explorer/explorer3d.js explorer/explorer.css
+//go:embed explorer/cytoscape.min.js
 //go:embed explorer/3d-force-graph.min.js explorer/LICENSES.txt explorer/package.json
 var explorerFiles embed.FS
 

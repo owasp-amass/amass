@@ -1,4 +1,4 @@
-Licences of the graph libraries the Amass explorer bundles (cytoscape 3.35.1, 3d-force-graph 1.80.3)
+Licences of the graph libraries the Amass explorer bundles (cytoscape 3.35.1, 3d-force-graph 1.80.3, three 0.187.0)
 and of the packages bundled into them.
 
 == 3d-force-graph@1.80.3 (MIT) ==
@@ -24,7 +24,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-== @babel/runtime@7.29.17 (MIT) ==
+== @babel/runtime@7.29.19 (MIT) ==
 MIT License
 
 Copyright (c) 2014-present Sebastian McKenzie and other contributors

@@ -28,12 +28,14 @@ func TestExplorerPage(t *testing.T) {
 		t.Error("the page loads something from elsewhere")
 	}
 
-	for _, name := range []string{"explorer.js", "explorer.css", "cytoscape.min.js", "3d-force-graph.min.js", "LICENSES.txt"} {
+	for _, name := range []string{"explorer.js", "explorer3d.js", "explorer.css", "cytoscape.min.js", "3d-force-graph.min.js",
+		"LICENSES.txt"} {
 		if data, ctype, ok := ExplorerFile(name); !ok || len(data) == 0 || ctype == "" {
 			t.Errorf("%s is not served", name)
 		}
 	}
-	for _, name := range []string{"", "explorer.html", "../viz.go", "explorer/explorer.js", "missing.js", "package.json"} {
+	for _, name := range []string{"", "explorer.html", "../viz.go", "explorer/explorer.js", "missing.js", "package.json",
+		"three-entry.js"} {
 		if _, _, ok := ExplorerFile(name); ok {
 			t.Errorf("%q is served", name)
 		}
@@ -61,6 +63,7 @@ func TestExplorerLibrariesMatchPackageJSON(t *testing.T) {
 	files := map[string]struct{ file, marker string }{
 		"cytoscape":      {"cytoscape.min.js", `"%s"`},
 		"3d-force-graph": {"3d-force-graph.min.js", "// Version %s "},
+		"three":          {"3d-force-graph.min.js", "built with three %s "},
 	}
 	if len(pkg.Dependencies) != len(files) {
 		t.Errorf("package.json pins %v; the test knows %d libraries", pkg.Dependencies, len(files))
@@ -86,22 +89,34 @@ func TestExplorerLibrariesMatchPackageJSON(t *testing.T) {
 }
 
 // The page writes collected text as text: never as markup, and the 3D
-// tooltips, which the library may show as markup, only escaped.
+// tooltips, which the library may show as markup, only escaped: the 3D
+// look takes them from explorer.js, which escapes them.
 func TestExplorerWritesTextAsText(t *testing.T) {
-	data, _, ok := ExplorerFile("explorer.js")
-	if !ok {
-		t.Fatal("explorer.js is not served")
-	}
-	js := string(data)
-	for _, unsafe := range []string{"innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval("} {
-		if strings.Contains(js, unsafe) {
-			t.Errorf("explorer.js uses %s", unsafe)
+	files := map[string]string{}
+	for _, name := range []string{"explorer.js", "explorer3d.js"} {
+		data, _, ok := ExplorerFile(name)
+		if !ok {
+			t.Fatalf("%s is not served", name)
+		}
+		files[name] = string(data)
+		for _, unsafe := range []string{"innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval("} {
+			if strings.Contains(files[name], unsafe) {
+				t.Errorf("%s uses %s", name, unsafe)
+			}
 		}
 	}
-	for _, call := range []string{".nodeLabel(", ".linkLabel("} {
+	for call, given := range map[string]string{".nodeLabel(": "opts.tooltip(", ".linkLabel(": "opts.linkTooltip("} {
+		js := files["explorer3d.js"]
 		i := strings.Index(js, call)
-		if i < 0 || !strings.Contains(js[i:min(len(js), i+80)], "escapeHTML(") {
-			t.Errorf("%s is not given escaped text", call)
+		if i < 0 || !strings.Contains(js[i:min(len(js), i+60)], given) || strings.Count(js, call) != 1 {
+			t.Errorf("explorer3d.js: %s is not given only the text explorer.js escapes", call)
+		}
+	}
+	for _, option := range []string{"tooltip: (n) =>", "linkTooltip: (l) =>"} {
+		js := files["explorer.js"]
+		i := strings.Index(js, option)
+		if i < 0 || !strings.Contains(js[i:min(len(js), i+60)], "escapeHTML(") {
+			t.Errorf("explorer.js: %s is not escaped text", option)
 		}
 	}
 }

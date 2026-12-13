@@ -51,7 +51,7 @@
   const state = {
     spot: null, // the spotlight on: { key, label, collect }
     focus: '', trail: [], pinned: new Set(), hiddenTypes: new Set(), hiddenLabels: new Set(),
-    trailLabels: new Map(), layout: 'force', dims: 2, theme: 'auto', panel: true, details: true,
+    trailLabels: new Map(), layout: 'force', dims: 2, turn: false, theme: 'auto', panel: true, details: true,
     limit: 800, ownerColor: true, fill: '', overlays: new Set(),
     layers: [], partyColor: false, partyColors: new Map(),
     touched: new Map(), tick: 0,
@@ -138,12 +138,17 @@
 
   // ---- the drawing ----
 
-  // THEMES are the drawing's colours in each colour scheme.
+  // THEMES are the drawing's colours in each colour scheme. They match the
+  // 3D looks (explorer3d.js): a name sits on a pill, as in 3D.
   const THEMES = {
-    light: { bg: '#f6f7f9', text: '#23262d', muted: '#6b7280', faint: '#9ca3af', edge: '#9aa3b2', link3d: '#9aa3b2',
-      accent: '#2563eb', derived: '#60a5fa', rim: '#6b7280' },
-    dark: { bg: '#12141a', text: '#e6e8ee', muted: '#9ca3af', faint: '#6b7280', edge: '#566074', link3d: '#64748b',
-      accent: '#60a5fa', derived: '#3b82f6', rim: '#0b0c10' },
+    // studio light
+    light: { bg: '#eef1f5', text: '#1e293b', muted: '#64748b', faint: '#9ca3af', edge: '#64748b', link3d: '#64748b',
+      accent: '#2563eb', derived: '#60a5fa', rim: '#6b7280', pill: '#ffffff', pillBorder: '#c7d2fe' },
+    // control room
+    dark: { bg: '#0c1424', text: '#e6f1ff', muted: '#9fb0c8', faint: '#5f7090', edge: '#5b7fa8', link3d: '#5b7fa8',
+      accent: '#38bdf8', derived: '#0ea5e9', rim: '#050a14', pill: '#081222', pillBorder: '#1e4a6b' },
+    graphite: { bg: '#16171a', text: '#f3f4f6', muted: '#a1a1aa', faint: '#6b7280', edge: '#7a808a', link3d: '#6b7280',
+      accent: '#f5b84a', derived: '#d99a2b', rim: '#0b0c0e', pill: '#18191d', pillBorder: '#5c4a26' },
   };
 
   // TYPE_SHAPES gives the asset types their shapes; their colours come from
@@ -179,12 +184,25 @@
   // shades are a type's colour lit from the middle: light, the colour, dark.
   function shades(color) { return [mix(color, '#ffffff', 0.55), color, mix(color, '#000000', 0.35)]; }
 
-  // typeStyles shades each type's assets, so they look round and lit.
+  // gloss is a type's colour as a glossy surface lit from the top left, as
+  // the 3D view's shapes are: a picture the shape clips, made here.
+  function gloss(color) {
+    const [light, base, dark] = shades(color);
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">' +
+      '<radialGradient id="b" cx="38%" cy="32%" r="78%"><stop offset="0" stop-color="' + light + '"/>' +
+      '<stop offset=".5" stop-color="' + base + '"/><stop offset="1" stop-color="' + dark + '"/></radialGradient>' +
+      '<radialGradient id="h" cx="34%" cy="24%" r="28%"><stop offset="0" stop-color="#fff" stop-opacity=".8"/>' +
+      '<stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>' +
+      '<rect width="64" height="64" fill="url(#b)"/><rect width="64" height="64" fill="url(#h)"/></svg>';
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+  }
+
+  // typeStyles gives each type's assets their colour, glossy and lit.
   function typeStyles() {
     return [...state.typeColors.entries()].map(([type, color]) => ({
       selector: 'node[type = "' + type.replace(/["\\]/g, '') + '"]',
-      style: { 'background-fill': 'radial-gradient', 'background-gradient-stop-colors': shades(color).join(' '),
-        'background-gradient-stop-positions': '0 50 100' } }));
+      style: { 'background-color': color, 'background-image': gloss(color), 'background-width': '100%',
+        'background-height': '100%', 'background-clip': 'node' } }));
   }
 
   // A relation's width is given on the screen: zoomed out, a line keeps its
@@ -200,35 +218,41 @@
         'shape': 'data(shape)', 'background-color': 'data(color)', 'background-opacity': 1,
         'width': 'data(size)', 'height': 'data(size)',
         'border-width': 2.5, 'border-color': 'data(owner)', 'border-opacity': 0.95,
-        'label': 'data(display)', 'font-size': 10, 'font-weight': 600, 'min-zoomed-font-size': 8,
-        'text-valign': 'bottom', 'text-margin-y': 4, 'color': t.text,
-        'text-outline-color': t.bg, 'text-outline-width': 2.2, 'text-outline-opacity': 0.92,
-        'text-max-width': 180, 'text-wrap': 'ellipsis',
+        'label': 'data(display)', 'font-size': 10, 'font-weight': 500, 'min-zoomed-font-size': 8,
+        'text-valign': 'bottom', 'text-margin-y': 6, 'color': t.text,
+        'text-background-color': t.pill, 'text-background-opacity': 0.82, 'text-background-shape': 'round-rectangle',
+        'text-background-padding': 3, 'text-border-color': t.pillBorder, 'text-border-width': 1,
+        'text-border-opacity': 0.9, 'text-max-width': 180, 'text-wrap': 'ellipsis',
         'transition-property': 'opacity, border-color, width, height', 'transition-duration': 180 } },
     ].concat(typeStyles()).concat([
       { selector: 'node.standin', style: { 'border-style': 'dashed' } },
       { selector: 'node.nooutline', style: { 'border-color': t.rim, 'border-width': 1, 'border-opacity': 0.6 } },
-      { selector: 'node.focus', style: { 'font-size': 12.5, 'font-weight': 700, 'min-zoomed-font-size': 0,
-        'underlay-color': t.accent, 'underlay-opacity': 0.25, 'underlay-padding': 12, 'underlay-shape': 'ellipse',
-        'z-index': 20 } },
+      { selector: 'node.focus', style: { 'font-size': 12.5, 'font-weight': 600, 'min-zoomed-font-size': 0,
+        'underlay-color': t.accent, 'underlay-opacity': 0.3, 'underlay-padding': 14, 'underlay-shape': 'ellipse',
+        'outline-color': t.accent, 'outline-width': 2, 'outline-offset': 7, 'outline-opacity': 0.9,
+        'text-border-color': t.accent, 'z-index': 20 } },
       { selector: 'node.pinned', style: { 'border-style': 'double', 'border-width': 6 } },
       { selector: 'node:selected', style: { 'underlay-color': t.accent, 'underlay-opacity': 0.45, 'underlay-padding': 7,
-        'underlay-shape': 'ellipse', 'border-width': 3.5, 'min-zoomed-font-size': 0, 'z-index': 30 } },
+        'underlay-shape': 'ellipse', 'border-width': 3.5, 'outline-color': t.accent, 'outline-width': 1.5,
+        'outline-offset': 5, 'outline-opacity': 0.9, 'text-border-color': t.accent, 'min-zoomed-font-size': 0,
+        'z-index': 30 } },
       { selector: 'edge', style: {
-        'width': ew(2), 'line-color': t.edge, 'line-opacity': 0.7, 'target-arrow-color': t.edge, 'line-cap': 'round',
+        'width': ew(2.4), 'line-color': t.edge, 'line-opacity': 0.75, 'target-arrow-color': t.edge, 'line-cap': 'round',
         'target-arrow-shape': 'triangle', 'arrow-scale': 0.55, 'curve-style': 'bezier',
         'label': 'data(label)', 'font-size': 8, 'min-zoomed-font-size': 11, 'color': t.muted,
-        'text-rotation': 'autorotate', 'text-outline-color': t.bg, 'text-outline-width': 2, 'text-outline-opacity': 0.9,
+        'text-rotation': 'autorotate', 'text-background-color': t.pill, 'text-background-opacity': 0.75,
+        'text-background-shape': 'round-rectangle', 'text-background-padding': 2,
         // width is left out: a zoom works the widths out again for every line
         'transition-property': 'opacity, line-color', 'transition-duration': 180 } },
       { selector: 'edge.signal', style: { 'line-style': 'dashed', 'line-dash-pattern': [6, 3], 'line-color': '#a855f7',
         'target-arrow-color': '#a855f7', 'color': '#a855f7', 'width': ew(2.6), 'line-opacity': 0.85 } },
       { selector: 'node.virtual', style: { 'background-opacity': 0.55, 'border-style': 'dotted', 'border-color': t.faint,
         'border-width': 1.5 } },
-      { selector: 'node.byparty', style: { 'background-fill': 'solid', 'background-color': 'data(partyColor)' } },
+      { selector: 'node.byparty', style: { 'background-fill': 'solid', 'background-color': 'data(partyColor)',
+        'background-image': 'none' } },
       { selector: 'edge.derived', style: { 'line-color': t.derived, 'target-arrow-color': t.derived, 'line-opacity': 0.8 } },
       // a group: the neighbours of one type not drawn yet
-      { selector: 'node.group', style: { 'background-fill': 'solid', 'background-opacity': 0.28,
+      { selector: 'node.group', style: { 'background-fill': 'solid', 'background-image': 'none', 'background-opacity': 0.28,
         'border-color': 'data(color)', 'border-style': 'dashed', 'border-width': 2, 'border-opacity': 1,
         'font-weight': 700, 'color': t.text, 'min-zoomed-font-size': 6 } },
       // inside a group: what is chosen to bring out, what is drawn already
@@ -256,7 +280,8 @@
         'font-weight': 400 } },
       { selector: 'node.attacknode', style: { 'underlay-color': '#ef4444', 'underlay-opacity': 0.3, 'underlay-padding': 8,
         'underlay-shape': 'ellipse' } },
-      { selector: 'node.attackend', style: { 'shape': 'star', 'background-fill': 'solid', 'background-color': '#ef4444',
+      { selector: 'node.attackend', style: { 'shape': 'star', 'background-fill': 'solid', 'background-image': 'none',
+        'background-color': '#ef4444',
         'width': 34, 'height': 34, 'font-weight': 700, 'text-max-width': 220 } },
       // a large window draws its relations as plain lines
       { selector: 'edge.fast', style: { 'curve-style': 'haystack', 'haystack-radius': 0, 'target-arrow-shape': 'none',
@@ -640,8 +665,12 @@
 
   const darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
+  // THEME_NAMES are the colour schemes: auto follows the computer, with
+  // the control room when it is dark and studio light when it is light
+  const THEME_NAMES = ['auto', 'dark', 'graphite', 'light'];
+
   function resolvedTheme() {
-    if (state.theme === 'dark' || state.theme === 'light') return state.theme;
+    if (state.theme !== 'auto' && THEME_NAMES.includes(state.theme)) return state.theme;
     return darkQuery && darkQuery.matches ? 'dark' : 'light';
   }
 
@@ -649,7 +678,7 @@
     const t = resolvedTheme();
     document.documentElement.dataset.theme = t;
     cy.style(styles(THEMES[t]));
-    if (fg) fg.backgroundColor(THEMES[t].bg).linkColor((l) => (l.signal ? '#8e44ad' : THEMES[t].link3d));
+    if (view3d) view3d.setTheme(t);
     $('theme').value = state.theme;
   }
 
@@ -668,6 +697,7 @@
     $('dims3').setAttribute('aria-pressed', String(d === 3));
     $('layout').disabled = d === 3;
     $('arrange').disabled = d === 3;
+    $('turn').hidden = d !== 3;
   }
 
   // ---- export ----
@@ -706,22 +736,28 @@
   // ---- 3D ----
 
   // The 3D view draws the same window as the 2D one, with 3d-force-graph,
-  // loaded only when it is first chosen.
+  // loaded only when it is first chosen; explorer3d.js gives it its look.
   let fg = null;
+  let view3d = null;
   let fgLoading = null;
   let fgTimer = 0;
   const fgNodes = new Map();
 
+  function loadScript(name) {
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = base + '/static/' + name;
+      script.onload = resolve;
+      script.onerror = () => reject(new Error('the 3D view could not be loaded'));
+      document.head.append(script);
+    });
+  }
+
   function load3D() {
-    if (window.ForceGraph3D) return Promise.resolve();
+    if (window.Amass3D) return Promise.resolve();
     if (!fgLoading) {
-      fgLoading = new Promise((resolve, reject) => {
-        const script = document.createElement('script');
-        script.src = base + '/static/3d-force-graph.min.js';
-        script.onload = resolve;
-        script.onerror = () => reject(new Error('the 3D library could not be loaded'));
-        document.head.append(script);
-      });
+      fgLoading = loadScript('3d-force-graph.min.js').then(() => loadScript('explorer3d.js'));
+      fgLoading.catch(() => { fgLoading = null; });
     }
     return fgLoading;
   }
@@ -737,30 +773,24 @@
     await load3D();
     const box = $('graph3d');
     if (!fg) {
-      fg = window.ForceGraph3D()(box)
-        .backgroundColor(THEMES[resolvedTheme()].bg)
+      view3d = window.Amass3D.create(box, {
+        theme: resolvedTheme(),
+        state: () => ({ focus: state.focus, selected: state.selected, selectedEdge: state.selectedEdge }),
         // the library may show a tooltip as markup: a label is given escaped
-        .nodeLabel((n) => escapeHTML(n.label + ' (' + n.type + ')'))
-        .nodeColor((n) => (n.dim ? THEMES[resolvedTheme()].link3d : n.color))
-        .nodeOpacity(0.95)
-        .nodeRelSize(3.2)
-        .linkOpacity(0.35)
-        .linkWidth((l) => (l.lit ? 1.4 : l.signal ? 1.2 : 0.4))
-        .linkDirectionalParticles((l) => (l.signal ? 2 : 0))
-        .linkDirectionalParticleWidth(1.6)
-        .linkDirectionalParticleColor(() => '#a855f7')
-        .nodeVal((n) => (n.id === state.focus ? 14 : Math.max(1, (n.size - 14) / 4)))
-        .linkLabel((l) => escapeHTML(l.label))
-        .linkVisibility((l) => !l.dim)
-        .linkColor((l) => (l.signal ? '#8e44ad' : l.lit ? THEMES[resolvedTheme()].accent || '#2563eb' : THEMES[resolvedTheme()].link3d))
-        .linkDirectionalArrowLength(3)
-        .linkDirectionalArrowRelPos(1)
-        .onNodeClick((n) => select(n.id))
-        .onLinkClick((l) => {
+        tooltip: (n) => escapeHTML(n.label + ' (' + n.type + ')'),
+        linkTooltip: (l) => escapeHTML(l.label),
+        onNode: (n) => select(n.id),
+        onNodeMore: (n) => bringIn(n.id).catch(showError),
+        onLink: (l) => {
           const edge = cy.getElementById(l.id);
-          if (edge.nonempty()) selectEdge(edge).catch(showError);
-        })
-        .onNodeRightClick((n) => bringIn(n.id).catch(showError));
+          if (edge.nonempty()) pickEdge(edge);
+        },
+        onBackground: () => clearSpot(),
+        segDist,
+        reach: EDGE_REACH,
+      });
+      fg = view3d.fg;
+      view3d.turn(state.turn);
       window.addEventListener('resize', fit3D);
     }
     const first = !fg.graphData().nodes.length;
@@ -789,14 +819,30 @@
       o.color = n.hasClass('byparty') ? n.data('partyColor') : n.data('color');
       o.dim = n.hasClass('spotdim');
       o.size = n.data('size') || 16;
+      o.group = n.hasClass('group');
       nodes.push(o);
     });
     for (const id of [...fgNodes.keys()]) if (!keep.has(id)) fgNodes.delete(id);
     const links = cy.edges().not('.hidden')
       .filter((e) => keep.has(e.data('source')) && keep.has(e.data('target')))
       .map((e) => ({ id: e.id(), source: e.data('source'), target: e.data('target'), label: e.data('label'),
-        signal: e.hasClass('signal'), dim: e.hasClass('spotdim'), lit: e.hasClass('spot') }));
-    fg.graphData({ nodes, links });
+        signal: e.hasClass('signal'), dim: e.hasClass('spotdim'), lit: e.hasClass('spot'),
+        attack: e.hasClass('attack'), proposal: e.hasClass('proposal') }));
+    view3d.setData(nodes, links);
+    // the camera goes to a new focus
+    if (state.focus !== focused3D) {
+      const first = focused3D === null;
+      focused3D = state.focus;
+      if (!first) setTimeout(() => nav3D('center'), 900);
+    }
+  }
+
+  // focused3D is the focus the 3D camera last went to
+  let focused3D = null;
+
+  // mark3D shows a new selection in 3D
+  function mark3D() {
+    if (view3d && state.dims === 3) view3d.marks();
   }
 
   function schedule3D() {
@@ -2804,6 +2850,7 @@
   async function select(id) {
     state.selected = id;
     state.selectedEdge = '';
+    mark3D();
     touch(id);
     if (id.startsWith(GROUP)) {
       renderGroup(id);
@@ -3063,6 +3110,8 @@
       select(edge.data('target'));
       return;
     }
+    state.selectedEdge = id;
+    mark3D();
     if (edge.hasClass('signal')) {
       state.selectedEdge = id;
       const sv = state.signalEdges.get(id);
@@ -3355,6 +3404,7 @@
     if (state.focus) p.set('focus', state.focus);
     p.set('layout', state.layout);
     if (state.dims === 3) p.set('dims', '3');
+    if (state.turn) p.set('turn', 'on');
     if (state.theme !== 'auto') p.set('theme', state.theme);
     if (!state.panel) p.set('panel', 'off');
     if (!state.details) p.set('details', 'off');
@@ -3386,8 +3436,8 @@
     } catch (err) {
       saved = '';
     }
-    state.theme = ['auto', 'light', 'dark'].includes(p.get('theme')) ? p.get('theme') :
-      (['light', 'dark'].includes(saved) ? saved : 'auto');
+    state.theme = THEME_NAMES.includes(p.get('theme')) ? p.get('theme') :
+      (THEME_NAMES.includes(saved) ? saved : 'auto');
     state.panel = p.get('panel') !== 'off';
     state.details = p.get('details') !== 'off';
     const limit = parseInt(p.get('limit'), 10);
@@ -3424,6 +3474,8 @@
     state.scopeDim = p.get('scope') === 'dim';
     $('scopeDim').checked = state.scopeDim;
     state.minimap = p.get('map') !== 'off';
+    state.turn = p.get('turn') === 'on';
+    $('turn').setAttribute('aria-pressed', String(state.turn));
     if (p.get('witness') === 'off') state.witness = false;
     $('sigWitness').checked = state.witness;
     FAMILIES.forEach(([f]) => { $(SIGNAL_BOX[f]).checked = state.overlays.has(f); });
@@ -3610,6 +3662,14 @@
       saveHash();
       return;
     }
+    if (action === 'turn') {
+      // the 3D drawing turns slowly while no one moves it
+      state.turn = !state.turn;
+      $('turn').setAttribute('aria-pressed', String(state.turn));
+      if (view3d) view3d.turn(state.turn);
+      saveHash();
+      return;
+    }
     if (state.dims === 3) {
       nav3D(action);
       return;
@@ -3686,7 +3746,7 @@
     const tag = (ev.target && ev.target.tagName) || '';
     if (['INPUT', 'SELECT', 'TEXTAREA'].includes(tag) || ev.metaKey || ev.ctrlKey || ev.altKey) return;
     const keys = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', '+': 'in', '=': 'in',
-      '-': 'out', '0': 'fit', c: 'center', '?': 'help', m: 'map' };
+      '-': 'out', '0': 'fit', c: 'center', '?': 'help', m: 'map', t: 'turn' };
     if (ev.key === 'Escape') {
       if (!$('help').hidden) $('help').hidden = true;
       else if (state.spot) clearSpot();

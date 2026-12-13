@@ -2,14 +2,25 @@
   --bg: #f6f7f9; --bg2: #e9ecf2; --fg: #1d1f24; --panel: #ffffff; --border: #e2e5eb; --muted: #667085; --faint: #a3aab8;
   --link: #2456c7; --hover: #eef3ff; --input: #ffffff; --accent: #2563eb; --accent-soft: rgba(37, 99, 235, .12);
   --owner-box: #f4f6fb; --error: #b00020; --dot: rgba(15, 23, 42, .06);
+  --stage-top: #fbfcfe; --stage-bottom: #d9dfe8; --grid: rgba(100, 116, 139, .07);
   --glass: rgba(255, 255, 255, .78); --shadow: 0 6px 24px rgba(15, 23, 42, .12), 0 1px 3px rgba(15, 23, 42, .08);
   color-scheme: light;
 }
+/* control room */
 :root[data-theme="dark"] {
-  --bg: #12141a; --bg2: #090a0e; --fg: #e6e8ee; --panel: #1a1d24; --border: #2a2e38; --muted: #9aa1ae; --faint: #5d6472;
-  --link: #8ab4ff; --hover: #252a35; --input: #20242c; --accent: #60a5fa; --accent-soft: rgba(96, 165, 250, .16);
-  --owner-box: #20242e; --error: #ff8a8a; --dot: rgba(226, 232, 240, .05);
-  --glass: rgba(26, 29, 36, .8); --shadow: 0 8px 30px rgba(0, 0, 0, .45), 0 1px 3px rgba(0, 0, 0, .4);
+  --bg: #0c1424; --bg2: #060b16; --fg: #e6f1ff; --panel: #111b2e; --border: #1f2c44; --muted: #9fb0c8; --faint: #5f7090;
+  --link: #7dd3fc; --hover: #1a2742; --input: #15213a; --accent: #38bdf8; --accent-soft: rgba(56, 189, 248, .16);
+  --owner-box: #16223a; --error: #ff8a8a; --dot: rgba(125, 211, 252, .05);
+  --stage-top: #13294a; --stage-bottom: #04070f; --grid: rgba(56, 120, 190, .1);
+  --glass: rgba(17, 27, 46, .82); --shadow: 0 8px 30px rgba(0, 0, 0, .5), 0 1px 3px rgba(0, 0, 0, .4);
+  color-scheme: dark;
+}
+:root[data-theme="graphite"] {
+  --bg: #16171a; --bg2: #0e0f11; --fg: #f3f4f6; --panel: #1e2024; --border: #2e3137; --muted: #a1a1aa; --faint: #6b7280;
+  --link: #fbbf24; --hover: #2a2d33; --input: #24262b; --accent: #f5b84a; --accent-soft: rgba(245, 184, 74, .16);
+  --owner-box: #25272c; --error: #ff8a8a; --dot: rgba(243, 244, 246, .05);
+  --stage-top: #34383f; --stage-bottom: #101114; --grid: rgba(255, 255, 255, .05);
+  --glass: rgba(30, 32, 36, .82); --shadow: 0 8px 30px rgba(0, 0, 0, .5), 0 1px 3px rgba(0, 0, 0, .4);
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -44,7 +55,11 @@ main { flex: 1; display: flex; min-height: 0; }
 #stage { flex: 1; min-width: 0; position: relative; overflow: hidden;
   background: radial-gradient(ellipse at 50% 40%, var(--bg) 0%, var(--bg) 45%, var(--bg2) 100%); }
 #graph, #graph3d { position: absolute; inset: 0; }
-#graph { background-image: radial-gradient(var(--dot) 1.2px, transparent 1.2px); background-size: 24px 24px; }
+/* the 2D stage matches the 3D one: a gradient with a faint grid */
+#graph { background-color: var(--stage-bottom);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px),
+    linear-gradient(var(--stage-top), var(--stage-bottom));
+  background-size: 32px 32px, 32px 32px, 100% 100%; }
 [hidden] { display: none !important; }
 .card { background: var(--owner-box); border: 1px solid var(--border); border-radius: 10px; padding: .55rem .65rem; }
 .focuscard { margin-bottom: .4rem; }
@@ -195,3 +210,19 @@ table.vulns tr.kev td:first-child a { color: #dc2626; font-weight: 700; }
   border-left: 3px solid var(--accent, #2563eb);
   font-size: 12px;
 }
+
+/* the 3D view's names: an anchor at the asset, the name just above it */
+#graph3d .labels3d { pointer-events: none; }
+.label3d { width: 0; height: 0; overflow: visible; }
+.label3d > span { position: absolute; left: 0; bottom: 12px; transform: translateX(-50%); white-space: nowrap;
+  font: 500 12px/1.3 Inter, "Segoe UI", system-ui, sans-serif; letter-spacing: .01em; padding: 3px 9px;
+  border-radius: 999px; color: #e6f1ff; background: rgba(8, 18, 34, .72); border: 1px solid rgba(56, 189, 248, .35);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .25); backdrop-filter: blur(6px); }
+.label3d.strong > span { font-weight: 600; font-size: 13.5px; bottom: 18px; }
+#graph3d[data-look="graphite"] .label3d > span { color: #f3f4f6; background: rgba(24, 25, 29, .78);
+  border-color: rgba(245, 184, 74, .35); }
+#graph3d[data-look="light"] .label3d > span { color: #1e293b; background: rgba(255, 255, 255, .86);
+  border-color: rgba(37, 99, 235, .25); box-shadow: 0 2px 10px rgba(15, 23, 42, .12); }
+/* amber needs dark text */
+:root[data-theme="graphite"] button.primary, :root[data-theme="graphite"] #details .actions button.primary,
+:root[data-theme="graphite"] .segmented button[aria-pressed="true"] { color: #1a1b1e; }

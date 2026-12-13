@@ -19,10 +19,11 @@
     <button id="dims2" type="button" aria-pressed="true">2D</button>
     <button id="dims3" type="button" aria-pressed="false">3D</button>
   </div>
-  <select id="theme" title="Colour scheme">
+  <select id="theme" title="Colour scheme: Auto follows your computer (Control room when it is dark, Studio light when it is light)">
     <option value="auto">Auto</option>
-    <option value="light">Light</option>
-    <option value="dark">Dark</option>
+    <option value="dark">Control room</option>
+    <option value="graphite">Graphite</option>
+    <option value="light">Studio light</option>
   </select>
   <span id="shown"></span>
   <button id="toggleDetails" class="icon" type="button" title="Show or hide the details" aria-pressed="true">ⓘ</button>
@@ -186,6 +187,7 @@
         <button type="button" data-nav="out" title="Zoom out (−)">−</button>
         <button type="button" data-nav="fit" title="Fit the drawing (0)">⤢</button>
         <button type="button" data-nav="map" title="Show or hide the overview map (m)">▦</button>
+        <button type="button" data-nav="turn" id="turn" title="Turn the 3D drawing slowly while you are not moving it (t)" aria-pressed="false" hidden>⟳</button>
         <button type="button" data-nav="help" title="How to explore (?)">?</button>
       </div>
     </div>
@@ -201,6 +203,7 @@
         <li><b>+</b> beside a type in the panel brings in that type around the selected asset.</li>
         <li><b>Drag</b> the background, or use the arrows or the arrow keys, to pan; scroll, pinch or + and − to zoom.</li>
         <li>The <b>overview map</b> (bottom left) shows the whole drawing and the part in view: click or drag on it to move there.</li>
+        <li>In <b>3D</b>, drag to turn the drawing, and <b>⟳</b> (or <b>t</b>) turns it slowly while you are not moving it.</li>
         <li>The drawing holds at most the drawing limit: the assets looked at longest ago leave first. Pinned assets stay.</li>
       </ul>
       <button type="button" id="helpClose">Got it</button>
