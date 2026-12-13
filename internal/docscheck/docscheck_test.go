@@ -116,7 +116,8 @@ func TestCheck(t *testing.T) {
 			"        Paths\n  flags:\n    -d\n        <string> Domain\n    -read-stats\n        Print the reads\n" +
 			"\namass review\n    Review\n  commands:\n    approve\n        Approve\n  flags:\n    -reviewer\n" +
 			"        <string> Name\n\namass enum\n    Enumerate\n  flags:\n    -d\n        <value> Domains\n" +
-			"    -active\n        Probe\n"),
+			"    -active\n        Probe\n\namass export\n    Export\n  commands:\n    nmap\n        Nmap XML\n  flags:\n" +
+			"    -o\n        <string> File\n"),
 		Tools:         map[string]bool{"list_assets": true, "get_asset": true},
 		Retired:       map[string]bool{"find_assets": true},
 		RetiredLenses: map[string]bool{"attack-paths": true},
@@ -126,6 +127,7 @@ func TestCheck(t *testing.T) {
 		"Run `amass lens -d example.com family` or `amass lens <name>`.",
 		"```\namass review approve own-2 -reviewer me | tee out.txt\n```",
 		"```\ndocker compose run --rm lens attack -d example.com\n```",
+		"```\ndocker compose run --rm export-files nmap -o example.xml\n```",
 		"```\namass enum -d example.com \\\n  -active\n```",
 		"The `list_assets` tool and the `get_asset` MCP tool; a `data_sources` key; MCP `owner_steps`.",
 		"The attack lens, and the `family` lens.",
@@ -143,6 +145,7 @@ func TestCheck(t *testing.T) {
 		"Run `amass lens attack-paths -d example.com`.":         "amass lens has no command attack-paths",
 		"Run `amass lens family -reviewer me`.":                 "amass lens has no flag -reviewer",
 		"```\ndocker compose run --rm review accounts\n```":     "amass review has no command accounts",
+		"```\ndocker compose run --rm export-files burp\n```":   "amass export has no command burp",
 		"```\namass enum -d example.com \\\n  -aggressive\n```": "amass enum has no flag -aggressive",
 		"```\n/bin/amass lens family --proposal=x\n```":         "amass lens has no flag -proposal",
 		"Call `find_assets` first.":                             "`find_assets` is no longer an MCP tool",

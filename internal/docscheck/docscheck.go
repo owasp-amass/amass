@@ -121,9 +121,11 @@ var (
 	flagName  = regexp.MustCompile(`^--?([a-z][a-z0-9-]*)(=.*)?$`)
 )
 
-// composeServices are the Compose services that run an amass subcommand of
-// their own name: docker compose run --rm lens family.
-var composeServices = map[string]bool{"lens": true, "db": true, "review": true, "export": true}
+// composeServices are the Compose services that run an amass subcommand,
+// by the subcommand each runs: docker compose run --rm lens family, and
+// docker compose run --rm export-files nmap, which is amass export nmap.
+var composeServices = map[string]string{"lens": "lens", "db": "db", "review": "review", "export": "export",
+	"export-files": "export"}
 
 // Off and On are the comments between which a page is not checked: where it
 // names what no longer exists on purpose, as a list of earlier names does.
@@ -243,8 +245,8 @@ func checkCommand(code string, groups map[string]*Group) []string {
 				}
 				j++
 			}
-			if j < len(toks) && composeServices[toks[j]] && groups[toks[j]] != nil {
-				group = toks[j]
+			if j < len(toks) && groups[composeServices[toks[j]]] != nil {
+				group = composeServices[toks[j]]
 				i = j
 			}
 		}
