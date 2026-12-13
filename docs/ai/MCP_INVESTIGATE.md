@@ -124,6 +124,12 @@ The explorer shows every view from one link, so an assistant gives one
 link per answer rather than one for each view; the explorer's panel also
 exports what its window shows, in the same formats.
 
+`amass viz` (internal/viz/cli) gets the same link from the command line: it
+connects to the HTTP server as an MCP client (`AMASS_MCP_URL`, default
+`http://127.0.0.1:18090/mcp`, with `AMASS_MCP_TOKEN`, or
+`AMASS_MCP_OPERATOR_TOKEN` with `-operator`), calls `visualize` and prints
+`interactive_url`. A subject naming several assets lists the candidates.
+
 ### The explorer
 
 Owners and hosts: an asset's owners are found by lens.OwnersOf (the owner
