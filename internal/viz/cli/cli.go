@@ -1,0 +1,280 @@
+// Copyright © by Jeff Foley 2017-2026. All rights reserved.
+// Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
+// SPDX-License-Identifier: Apache-2.0
+
+// Package cli is the amass viz command, which asks the Amass MCP HTTP server
+// (amass-mcp-http) for a link that opens the graph explorer at a subject.
+// The server keeps the link, and serves the explorer behind it, for eight
+// hours; the command prints it and exits.
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/fatih/color"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/owasp-amass/amass/v5/internal/afmt"
+	amassmcp "github.com/owasp-amass/amass/v5/internal/ai/mcp"
+	"github.com/owasp-amass/amass/v5/internal/explore"
+	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
+)
+
+// Description is shown in the amass subcommand list.
+const Description = "Print a link that opens the graph explorer at a domain, an organization or any stored asset " +
+	"(asks the Amass MCP HTTP server)"
+
+// The environment the command reads: where the Amass MCP HTTP server is,
+// and its tokens. Tokens are read only from the environment, never from a
+// flag, so they do not show in the process list or the shell's history.
+const (
+	ServerEnv        = "AMASS_MCP_URL"
+	TokenEnv         = "AMASS_MCP_TOKEN"
+	OperatorTokenEnv = "AMASS_MCP_OPERATOR_TOKEN"
+	// DefaultServer is where the Compose stack publishes the server.
+	DefaultServer = "http://127.0.0.1:18090/mcp"
+)
+
+var views = []string{amassmcp.ViewFootprint, amassmcp.ViewCorrelation, amassmcp.ViewInfrastructure}
+
+// CLIWorkflow runs amass viz and exits with status 1 on failure.
+func CLIWorkflow(cmdName string, args []string) {
+	if err := Run(context.Background(), cmdName, args, os.Stdout, color.Error, os.Getenv); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return
+		}
+
+		_, _ = afmt.R.Fprintf(color.Error, "%v\n", amasshttp.Scrub(err.Error()))
+		os.Exit(1)
+	}
+}
+
+// Run parses the flags, asks the server's visualize tool for the subject
+// and writes the link alone to out, so a script can read it; what the link
+// shows goes to errout.
+func Run(ctx context.Context, cmdName string, args []string, out, errout io.Writer,
+	getenv func(string) string) error {
+	fs := flag.NewFlagSet(cmdName, flag.ContinueOnError)
+	fs.SetOutput(errout)
+
+	var domain, org, id, view, server string
+	var operator bool
+	var timeout time.Duration
+	fs.StringVar(&domain, "d", "", "Domain the explorer opens at")
+	fs.StringVar(&org, "org", "", "Organization's name the explorer opens at")
+	fs.StringVar(&id, "id", "", "Asset ID the explorer opens at (as a list of matches gives it)")
+	fs.StringVar(&view, "view", "", "View it opens on, for a domain or an organization: "+strings.Join(views, ", ")+
+		" (default footprint)")
+	fs.StringVar(&server, "server", "", "Amass MCP HTTP server's address (default from "+ServerEnv+", or "+
+		DefaultServer+")")
+	fs.BoolVar(&operator, "operator", false, "Ask with the operator token ("+OperatorTokenEnv+"), so proposals "+
+		"can be decided in the explorer; otherwise "+TokenEnv+" is used")
+	fs.DurationVar(&timeout, "timeout", 3*time.Minute, "Longest to wait for the link")
+	fs.Usage = func() {
+		_, _ = fmt.Fprintf(errout, "Usage: %s [flags] [subject]\n\n%s.\nThe subject is a domain (-d), an "+
+			"organization (-org), an asset ID (-id) or any text a stored asset holds, such as a person's name "+
+			"or a street address. The link works for eight hours.\n\nFlags:\n", cmdName, Description)
+		fs.PrintDefaults()
+	}
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+
+	subject, err := oneSubject(domain, org, id, strings.Join(fs.Args(), " "))
+	if err != nil {
+		return err
+	}
+	if view != "" && !slices.Contains(views, view) {
+		return fmt.Errorf("-view is one of %s", strings.Join(views, ", "))
+	}
+	if timeout <= 0 {
+		return errors.New("the timeout must be positive")
+	}
+	endpoint, err := serverURL(server, getenv(ServerEnv))
+	if err != nil {
+		return err
+	}
+	env := TokenEnv
+	if operator {
+		env = OperatorTokenEnv
+	}
+	token := getenv(env)
+	if token == "" {
+		return fmt.Errorf("%s is not set: amass viz asks the Amass MCP HTTP server for the link with that token",
+			env)
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	ans, err := askLink(ctx, endpoint, token, env, subject, view)
+	if err != nil {
+		return err
+	}
+	return report(ans, operator, out, errout)
+}
+
+// oneSubject is the one subject the flags and the arguments name.
+func oneSubject(domain, org, id, text string) (string, error) {
+	var named []string
+	for _, s := range []string{domain, org, id, text} {
+		if s = strings.TrimSpace(s); s != "" {
+			named = append(named, s)
+		}
+	}
+	switch len(named) {
+	case 0:
+		return "", errors.New("name what the explorer opens at: -d domain, -org name, -id asset ID, or text " +
+			"a stored asset holds")
+	case 1:
+		return named[0], nil
+	}
+	return "", errors.New("name one subject: -d, -org, -id or text, not several")
+}
+
+// serverURL is the server's MCP endpoint: the flag, else the environment,
+// else DefaultServer. An address with no path is given the server's /mcp.
+func serverURL(flagValue, envValue string) (string, error) {
+	raw := strings.TrimSpace(flagValue)
+	if raw == "" {
+		raw = strings.TrimSpace(envValue)
+	}
+	if raw == "" {
+		raw = DefaultServer
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return "", fmt.Errorf("the server's address %q is not an http(s) URL", raw)
+	}
+	if u.Path == "" || u.Path == "/" {
+		u.Path = "/mcp"
+	}
+	return u.String(), nil
+}
+
+// answer is what the visualize tool returns that the command reports.
+type answer struct {
+	Link         string              `json:"interactive_url"`
+	View         string              `json:"view"`
+	Subject      string              `json:"subject"`
+	Organization string              `json:"organization"`
+	Partial      string              `json:"partial"`
+	Candidates   []explore.SearchHit `json:"candidates"`
+}
+
+// askLink calls the server's visualize tool for the subject.
+func askLink(ctx context.Context, endpoint, token, env, subject, view string) (answer, error) {
+	tr := &bearer{token: token, base: http.DefaultTransport}
+	client := mcp.NewClient(&mcp.Implementation{Name: "amass-viz", Version: afmt.Version}, nil)
+	cs, err := client.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: endpoint,
+		HTTPClient: &http.Client{Transport: tr}, DisableStandaloneSSE: true}, nil)
+	if err != nil {
+		return answer{}, unreachable(endpoint, env, tr.refused(), err)
+	}
+	defer func() { _ = cs.Close() }()
+
+	args := map[string]any{"subject": subject}
+	if view != "" {
+		args["view"] = view
+	}
+	res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: amassmcp.ToolVisualize, Arguments: args})
+	if err != nil {
+		return answer{}, unreachable(endpoint, env, tr.refused(), err)
+	}
+	var text strings.Builder
+	for _, c := range res.Content {
+		if t, ok := c.(*mcp.TextContent); ok {
+			text.WriteString(t.Text)
+		}
+	}
+	if res.IsError {
+		return answer{}, errors.New(strings.TrimSpace(text.String()))
+	}
+
+	var ans answer
+	if err := json.Unmarshal([]byte(text.String()), &ans); err != nil {
+		return answer{}, fmt.Errorf("the server's answer was not understood: %w", err)
+	}
+	return ans, nil
+}
+
+// unreachable says why the server gave no answer.
+func unreachable(endpoint, env string, status int, err error) error {
+	switch status {
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return fmt.Errorf("the Amass MCP HTTP server at %s refused the token in %s", endpoint, env)
+	}
+	return fmt.Errorf("could not reach the Amass MCP HTTP server at %s (%v); start it, or give its address "+
+		"with -server or %s", endpoint, err, ServerEnv)
+}
+
+// report writes the link to out and what it shows to errout; a subject
+// that names several assets lists them instead.
+func report(ans answer, operator bool, out, errout io.Writer) error {
+	if len(ans.Candidates) > 0 {
+		_, _ = fmt.Fprintln(errout, "Several assets match:")
+		for _, c := range ans.Candidates {
+			_, _ = fmt.Fprintf(errout, "  %-10s %-16s %s\n", c.ID, c.Type, c.Label)
+		}
+		return errors.New("name one of them with -id")
+	}
+	if ans.Link == "" {
+		return errors.New("the server gives no explorer links: set AMASS_MCP_PUBLIC_URL, the address browsers " +
+			"reach it at, where it runs")
+	}
+
+	_, _ = fmt.Fprintln(out, ans.Link)
+	what := ans.Subject
+	if what == "" {
+		what = ans.Organization
+	}
+	if what != "" {
+		_, _ = fmt.Fprintf(errout, "Opens the explorer at %s (%s view). The link works for eight hours.\n",
+			what, ans.View)
+	}
+	if ans.Partial != "" {
+		_, _ = fmt.Fprintf(errout, "The first drawing is cut: %s.\n", strings.TrimSuffix(ans.Partial, "."))
+	}
+	if operator {
+		_, _ = fmt.Fprintln(errout, "Proposals can be decided in it.")
+	}
+	return nil
+}
+
+// bearer adds the token to each request and keeps the last status the
+// server refused one with.
+type bearer struct {
+	token string
+	base  http.RoundTripper
+
+	mu     sync.Mutex
+	status int
+}
+
+func (b *bearer) RoundTrip(r *http.Request) (*http.Response, error) {
+	r = r.Clone(r.Context())
+	r.Header.Set("Authorization", "Bearer "+b.token)
+	resp, err := b.base.RoundTrip(r)
+	if err == nil && (resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden) {
+		b.mu.Lock()
+		b.status = resp.StatusCode
+		b.mu.Unlock()
+	}
+	return resp, err
+}
+
+func (b *bearer) refused() int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.status
+}

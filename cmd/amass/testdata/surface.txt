@@ -647,6 +647,24 @@ amass secrets
     -set
         <string> Credential set: set and delete use shared without one, and list shows every set
 
+amass viz
+    Print a link that opens the graph explorer at a domain, an organization or any stored asset (asks the Amass MCP HTTP server)
+  flags:
+    -d
+        <string> Domain the explorer opens at
+    -id
+        <string> Asset ID the explorer opens at (as a list of matches gives it)
+    -operator
+        Ask with the operator token (AMASS_MCP_OPERATOR_TOKEN), so proposals can be decided in the explorer; otherwise AMASS_MCP_TOKEN is used
+    -org
+        <string> Organization's name the explorer opens at
+    -server
+        <string> Amass MCP HTTP server's address (default from AMASS_MCP_URL, or http://127.0.0.1:18090/mcp)
+    -timeout
+        <duration> Longest to wait for the link
+    -view
+        <string> View it opens on, for a domain or an organization: footprint, correlation, infrastructure
+
 amass vuln-update
     Fetch or refresh the vulnerability data (NVD CVEs and CISA KEV) for identified software
   flags:

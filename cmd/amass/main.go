@@ -41,11 +41,12 @@ import (
 	lenscli "github.com/owasp-amass/amass/v5/internal/lens/cli"
 	secretscli "github.com/owasp-amass/amass/v5/internal/secrets/cli"
 	"github.com/owasp-amass/amass/v5/internal/tools"
+	vizcli "github.com/owasp-amass/amass/v5/internal/viz/cli"
 	vulncli "github.com/owasp-amass/amass/v5/internal/vuln/cli"
 )
 
 const (
-	usageMsg string = "[ai|assoc|completion|db|engine|enum|export|lens|review|secrets|vuln-update] [options]"
+	usageMsg string = "[ai|assoc|completion|db|engine|enum|export|lens|review|secrets|viz|vuln-update] [options]"
 )
 
 type Args struct {
@@ -69,6 +70,7 @@ var subcommands = []subDesc{
 	{"lens", lenscli.LensDescription},
 	{"review", lenscli.ReviewDescription},
 	{"secrets", secretscli.Description},
+	{"viz", vizcli.Description},
 	{"vuln-update", vulncli.Description},
 }
 
@@ -125,6 +127,11 @@ func main() {
 	}
 	if args.Version {
 		_, _ = afmt.G.Fprintf(color.Error, "%s\n", afmt.Version)
+		return
+	}
+	// viz asks the MCP server for a link and needs no output directory
+	if os.Args[1] == "viz" {
+		vizcli.CLIWorkflow(path.Base(os.Args[0])+" viz", os.Args[2:])
 		return
 	}
 

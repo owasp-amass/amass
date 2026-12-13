@@ -6,6 +6,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"flag"
 	"fmt"
 	"os"
@@ -22,6 +23,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/enum"
 	lenscli "github.com/owasp-amass/amass/v5/internal/lens/cli"
 	secretscli "github.com/owasp-amass/amass/v5/internal/secrets/cli"
+	vizcli "github.com/owasp-amass/amass/v5/internal/viz/cli"
 	vulncli "github.com/owasp-amass/amass/v5/internal/vuln/cli"
 )
 
@@ -176,6 +178,9 @@ func subcommandFlags(t *testing.T, sub string) [][2]string {
 		err = aicli.Run(nil, &bytes.Buffer{}, &help, []string{"-h"})
 	case "secrets":
 		err = secretscli.Run(nil, &bytes.Buffer{}, &help, []string{"-h"}, func(string) (string, bool) { return "", false })
+	case "viz":
+		err = vizcli.Run(context.Background(), "amass viz", []string{"-h"}, &bytes.Buffer{}, &help,
+			func(string) string { return "" })
 	case "vuln-update":
 		err = vulncli.Run("amass vuln-update", []string{"-h"}, &bytes.Buffer{}, &help)
 	default:
