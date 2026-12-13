@@ -113,6 +113,35 @@ func TestInventoryVersionsAndExpiry(t *testing.T) {
 	if e := by["certificate c2d"].Expires; !e.IsZero() {
 		t.Errorf("a certificate with no expiry stored: %v", e)
 	}
+
+	// what a service's headers name is its software too, with its version
+	c.identified(graph.Asset{ID: "svc", Type: "Service"}, IdentifiedProduct{Product: "nginx", Version: "1.22.1"})
+	c.identified(graph.Asset{ID: "svc", Type: "Service"}, IdentifiedProduct{Product: "OpenSSH", Version: "9.6p1"})
+	by = map[string]inventory.Item{}
+	for _, it := range held.Items {
+		by[string(it.Kind)+" "+it.Key] = it
+	}
+	if v := by["software nginx"].Versions; strings.Join(v, " ") != "1.18.0 1.20.1 1.22.1" {
+		t.Errorf("nginx with what a service names: %v", v)
+	}
+	if ssh := by["software openssh"]; strings.Join(ssh.Versions, " ") != "9.6p1" || ssh.Type != "Product" || ssh.ID != "" {
+		t.Errorf("a product only a service names: %+v", ssh)
+	}
+
+	// and both are written with the asset records
+	r := InventoryReport{Root: graph.Asset{ID: "acme.example", Type: "FQDN"}, Held: held}
+	for _, rec := range r.ExportAssets(time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC)) {
+		switch rec.Asset {
+		case "nginx":
+			if rec.Version != "1.18.0, 1.20.1, 1.22.1" {
+				t.Errorf("the exported product: %+v", rec)
+			}
+		case "0A:1B":
+			if rec.Expires != "2027-03-01T00:00:00Z" {
+				t.Errorf("the exported certificate: %+v", rec)
+			}
+		}
+	}
 }
 
 // The inventory says which autonomous system announces each address and

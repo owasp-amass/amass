@@ -68,18 +68,25 @@ User documentation is in the docs repository (`usage/export.md`).
   `ParseDate`, which leaves a date with slashes unread) are compared when
   both sides give them: `versionAmong` takes "1.24" and "1.24.0-1" as
   the same, and expiry times 36 hours apart or less are the same.
-- `lens.FindInventory` (`internal/lens/inventory.go`) says what Amass holds:
-  it walks the controlled footprint as the changes lens does and maps each
-  asset to an item by its type. Services are not in the footprint (a port
-  relation does not pass control), so each host's own `dns_record` and
-  `port` relations are read for where a name points and what listens, and
-  each service's `certificate` and `product_used` relations for what is
-  behind it. A product is one item that carries every version its stored
-  releases name (`ProductRelease` "nginx 1.18.0": `inventory.VersionOf`),
-  and a certificate its `not_after`. People, contacts, phones and street
-  addresses are never
-  mapped; an account is taken by its number, never a user name.
-  `InventoryReport.ExportAssets` makes the `export.Asset` records.
+- `lens.FindInventory` (`internal/lens/inventory.go`) says what Amass holds: it
+  walks the controlled footprint as the changes lens does and maps each asset to
+  an item by its type. Services are not in the footprint (a port relation does
+  not pass control), so each host's own `dns_record` and `port` relations are
+  read for where a name points and what listens, and each service's
+  `certificate` and `product_used` relations for what is behind it. A product is
+  one item that carries every version its stored releases name (`ProductRelease`
+  "nginx 1.18.0": `inventory.VersionOf`) and that each service's headers or
+  banner name (`identifyProducts`: a product only a service names is an item
+  with no asset ID), and a certificate its `not_after`. `ExportAssets` writes
+  them as `version` (separated by commas) and `expires`, which `inventory.Read`
+  reads back. Of the systems, ServiceNow reads `version` from `cmdb_ci_spkg` and
+  `serial_number` and `valid_to` from `cmdb_ci_certificate` when `tables` names
+  them (those tables with `sysparm_display_value=all`, so a date is read as
+  stored, in UTC; a record's own table replaces its parent's row), and Jira
+  Assets reads `version_attribute` and `expires_attribute` (the expiry as
+  stored, not as shown). NetBox keeps neither. People, contacts, phones and
+  street addresses are never mapped; an account is taken by its number, never a
+  user name. `InventoryReport.ExportAssets` makes the `export.Asset` records.
 - `amass export inventory` and `amass export reconcile` are in
   `internal/lens/cli/export_inventory.go`; `runExport` in `export.go` reads
   the request for every export. The reconcile summary goes to the error

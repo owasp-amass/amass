@@ -464,12 +464,9 @@ func rowItems(row map[string]string, cols map[string][]string) []Item {
 			add(k, v)
 		}
 	}
-	expires, _ := ParseDate(first(row, cols, colExpires))
 	for _, k := range []Kind{Certificate, URL} {
 		for _, v := range values(row, cols, string(k), listMarks) {
-			if it := add(k, v); it != nil && k == Certificate {
-				it.Expires = expires
-			}
+			add(k, v)
 		}
 	}
 	for _, port := range values(row, cols, colPort, listSpaces) {
@@ -479,10 +476,19 @@ func rowItems(row map[string]string, cols map[string][]string) []Item {
 			}
 		}
 	}
-	version := first(row, cols, colVersion)
 	for _, v := range values(row, cols, string(Software), "") {
-		if it := add(Software, v); it != nil {
-			it.Version = version
+		add(Software, v)
+	}
+	// a row's version is its products', and its expiry its certificates',
+	// in either layout
+	version := first(row, cols, colVersion)
+	expires, _ := ParseDate(first(row, cols, colExpires))
+	for i := range items {
+		switch items[i].Kind {
+		case Software:
+			items[i].Version = version
+		case Certificate:
+			items[i].Expires = expires
 		}
 	}
 
@@ -504,8 +510,9 @@ func rowItems(row map[string]string, cols map[string][]string) []Item {
 // dateLayouts are the ways a date is read: with a time or without, as
 // inventories and certificate tools write them. A date with slashes is
 // left unread, as it can be read two ways.
-var dateLayouts = []string{time.RFC3339, "2006-01-02T15:04:05", "2006-01-02 15:04:05", "2006-01-02 15:04:05 MST",
-	"2006-01-02", "Jan _2 15:04:05 2006 MST", "Jan _2 2006", "2 Jan 2006", "January 2, 2006"}
+var dateLayouts = []string{time.RFC3339, "2006-01-02T15:04:05-0700", "2006-01-02T15:04:05", "2006-01-02 15:04:05",
+	"2006-01-02 15:04:05 MST", "2006-01-02", "Jan _2 15:04:05 2006 MST", "Jan _2 2006", "2 Jan 2006",
+	"January 2, 2006"}
 
 // ParseDate reads a date as an inventory writes it; ok is false for one
 // that is empty or not read.

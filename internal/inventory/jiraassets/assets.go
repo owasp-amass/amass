@@ -34,6 +34,11 @@ type Options struct {
 	// object type has them.
 	StatusAttribute string
 	OwnerAttribute  string
+	// VersionAttribute and ExpiresAttribute name the attributes that hold
+	// a product's version and when a certificate expires, where an object
+	// type has them.
+	VersionAttribute string
+	ExpiresAttribute string
 	// SourceAttribute names a text attribute that is set, on what Amass
 	// creates, to Source: a mark of where the object came from.
 	SourceAttribute string
@@ -49,8 +54,8 @@ const (
 // kindType is an object type as read: its number and the numbers of the
 // attributes used.
 type kindType struct {
-	typeID                    string
-	name, status, owner, mark string
+	typeID                                      string
+	name, status, owner, mark, version, expires string
 }
 
 // Snapshot is what a workspace holds of the kinds mapped.
@@ -90,6 +95,12 @@ func (c *Client) Read(ctx context.Context, opt Options) (*Snapshot, error) {
 		}
 		kt := kindType{typeID: m.TypeID, name: find(wanted), status: find(opt.StatusAttribute),
 			owner: find(opt.OwnerAttribute), mark: find(opt.SourceAttribute)}
+		switch m.Kind {
+		case inventory.Software:
+			kt.version = find(opt.VersionAttribute)
+		case inventory.Certificate:
+			kt.expires = find(opt.ExpiresAttribute)
+		}
 		if kt.name == "" {
 			var names []string
 			for _, a := range attrs {
@@ -115,15 +126,16 @@ func (c *Client) Read(ctx context.Context, opt Options) (*Snapshot, error) {
 				s.held[m.Kind][key] = true
 			}
 			s.rows = append(s.rows, map[string]string{"kind": string(m.Kind), "asset": value,
-				"status": o.value(kt.status), "owner": o.value(kt.owner)})
+				"status": o.value(kt.status), "owner": o.value(kt.owner), "version": o.value(kt.version),
+				"expires": o.stored(kt.expires)})
 		}
 	}
 	return s, nil
 }
 
 // Inventory gives what was read as an inventory to reconcile: each object
-// as an asset of its kind, with its status and owner where the options
-// name those attributes.
+// as an asset of its kind, with its status, owner, version and expiry
+// where the options name those attributes.
 func (s *Snapshot) Inventory() (inventory.File, error) {
 	if len(s.rows) == 0 {
 		return inventory.File{}, nil

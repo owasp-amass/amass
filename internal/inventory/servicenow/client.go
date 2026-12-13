@@ -137,13 +137,14 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 
 // table reads the records of a table, a page at a time in the order of
 // their IDs, with only the fields named and each reference as what it
-// displays.
-func (c *Client) table(ctx context.Context, name string, fields []string) ([]map[string]any, error) {
+// displays: display is true, or all to have each field's stored value
+// too.
+func (c *Client) table(ctx context.Context, name string, fields []string, display string) ([]map[string]any, error) {
 	var out []map[string]any
 	for offset := 0; offset < maxRecords; {
 		query := url.Values{
 			"sysparm_fields":                 {strings.Join(fields, ",")},
-			"sysparm_display_value":          {"true"},
+			"sysparm_display_value":          {display},
 			"sysparm_exclude_reference_link": {"true"},
 			"sysparm_query":                  {"ORDERBYsys_id"},
 			"sysparm_limit":                  {strconv.Itoa(pageSize)},
@@ -172,6 +173,19 @@ func (c *Client) table(ctx context.Context, name string, fields []string) ([]map
 
 // text is a field of a record as text: text as written, and a reference
 // given as an object as what it displays.
+// stored is a field's value as the instance stores it, not as it is
+// shown: a date in its own format and in UTC, whatever the user's
+// settings, when the table was read with both (sysparm_display_value=all).
+func stored(v any) string {
+	if t, ok := v.(map[string]any); ok {
+		if s, ok := t["value"].(string); ok {
+			return strings.TrimSpace(s)
+		}
+		return ""
+	}
+	return text(v)
+}
+
 func text(v any) string {
 	switch t := v.(type) {
 	case string:

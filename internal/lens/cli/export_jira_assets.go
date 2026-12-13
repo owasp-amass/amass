@@ -27,11 +27,13 @@ const jiraAssetsSource = "Jira-Assets"
 
 // jiraAssetsSettings are the settings of options.export.jira-assets that
 // are not a kind's: where the workspace's API is, the attributes that
-// hold an object's status and owner, and the attribute and the text that
-// mark what Amass creates. Each kind adds <kind>_type, the number of the
-// object type that holds it, and <kind>_attribute, the attribute that
-// names it there.
-var jiraAssetsSettings = []string{"url", "status_attribute", "owner_attribute", "source_attribute", "source"}
+// hold an object's status and owner, a product's version and when a
+// certificate expires, and the attribute and the text that mark what
+// Amass creates. Each kind adds <kind>_type, the number of the object
+// type that holds it, and <kind>_attribute, the attribute that names it
+// there.
+var jiraAssetsSettings = []string{"url", "status_attribute", "owner_attribute", "version_attribute",
+	"expires_attribute", "source_attribute", "source"}
 
 // jiraAssetsAPI is the Assets workspace read or written (jiraassets.Client).
 type jiraAssetsAPI interface {
@@ -50,7 +52,8 @@ type jiraAssetsSystem struct {
 func newJiraAssetsSystem(settings map[string]string, secret secretOf, connect bool) (inventorySystem, error) {
 	known := append([]string{}, jiraAssetsSettings...)
 	s := jiraAssetsSystem{opt: jiraassets.Options{StatusAttribute: settings["status_attribute"],
-		OwnerAttribute: settings["owner_attribute"], SourceAttribute: settings["source_attribute"],
+		OwnerAttribute: settings["owner_attribute"], VersionAttribute: settings["version_attribute"],
+		ExpiresAttribute: settings["expires_attribute"], SourceAttribute: settings["source_attribute"],
 		Source: settings["source"]}}
 	for _, kind := range inventory.Kinds() {
 		known = append(known, string(kind)+"_type", string(kind)+"_attribute")

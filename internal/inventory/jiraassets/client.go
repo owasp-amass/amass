@@ -194,6 +194,25 @@ func (o object) value(attributeID string) string {
 	return ""
 }
 
+// stored is an attribute's value as Assets stores it, which a date's is
+// in one format whatever the user's settings, or what it shows when it
+// has no other.
+func (o object) stored(attributeID string) string {
+	if attributeID == "" {
+		return ""
+	}
+	for _, a := range o.Attributes {
+		if string(a.AttributeID) != attributeID || len(a.Values) == 0 {
+			continue
+		}
+		if v := strings.TrimSpace(a.Values[0].Value); v != "" {
+			return v
+		}
+		return strings.TrimSpace(a.Values[0].DisplayValue)
+	}
+	return ""
+}
+
 // objects reads the objects of an object type, a page at a time, with
 // their attributes.
 func (c *Client) objects(ctx context.Context, typeID string) ([]object, error) {

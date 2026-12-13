@@ -5,6 +5,7 @@
 package inventory
 
 import (
+	"bytes"
 	"net/netip"
 	"strings"
 	"testing"
@@ -365,5 +366,25 @@ func TestParseDateAndVersionOf(t *testing.T) {
 		if got := VersionOf(in); got != want {
 			t.Errorf("%q: %q", in, got)
 		}
+	}
+}
+
+// What amass export inventory writes reads back with its versions and
+// expiry, in its plain layout of a kind and an asset.
+func TestExportedVersionsReadBack(t *testing.T) {
+	var out bytes.Buffer
+	if err := export.WriteAssets(&out, export.FormatCSV, []export.Asset{
+		{Schema: export.AssetSchema, Kind: "software", Asset: "nginx", Version: "1.18.0, 1.20.1"},
+		{Schema: export.AssetSchema, Kind: "certificate", Asset: "0A:1B", Expires: "2027-03-01T00:00:00Z"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	f, err := Read(&out, "", nil)
+	if err != nil || len(f.Items) != 2 {
+		t.Fatalf("%+v, %v", f, err)
+	}
+	if f.Items[0].Version != "1.18.0, 1.20.1" || !versionAmong(f.Items[0].Version, []string{"1.20.1"}) ||
+		versionAmong(f.Items[0].Version, []string{"1.22.0"}) || f.Items[1].Expires.IsZero() {
+		t.Errorf("read back: %+v", f.Items)
 	}
 }

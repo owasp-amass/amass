@@ -203,7 +203,9 @@ options:
   #   # access token).
   #   servicenow:
   #     url: "https://example.service-now.com"
-  #     tables: "cmdb_ci"                    # optional: tables read
+  #     tables: "cmdb_ci"                    # optional: tables read; add
+  #                                          # cmdb_ci_spkg and cmdb_ci_certificate
+  #                                          # to compare versions and expiry
   #     source: "Amass"                      # optional: discovery source
   #     name_class: "cmdb_ci_dns_name"       # optional; none leaves names out
   #     address_class: "cmdb_ci_ip_address"  # optional
@@ -227,6 +229,8 @@ options:
   #     address_attribute: "IP Address"
   #     status_attribute: "Status"    # optional: read as an object's status
   #     owner_attribute: "Owner"      # optional: read as its owner
+  #     version_attribute: "Version"  # optional: a product's version
+  #     expires_attribute: "Valid to" # optional: when a certificate expires
   #     source_attribute: "Source"    # optional: set on what Amass creates
   #   # scope: the engagement's scope file, for the exports that aim other
   #   # tools at a subject, such as 'amass export targets' and 'amass

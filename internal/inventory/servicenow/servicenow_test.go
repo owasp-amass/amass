@@ -17,6 +17,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/owasp-amass/amass/v5/internal/inventory"
 )
@@ -292,3 +293,64 @@ func TestNew(t *testing.T) {
 }
 
 func second[T any](_ T, err error) error { return err }
+
+// The tables of software and of certificates are read with the fields
+// only they have, each as stored as well as shown, so that a date is
+// read whatever the user's format; a record read before from a parent
+// table is replaced by what its own table says.
+func TestReadSoftwareAndCertificates(t *testing.T) {
+	f := newFake()
+	both := func(shown, stored string) map[string]any {
+		return map[string]any{"display_value": shown, "value": stored}
+	}
+	f.tables[SoftwareTable] = []map[string]any{
+		{"sys_id": both("s1", "s1"), "name": both("nginx", "nginx"), "version": both("1.18.0", "1.18.0"),
+			"install_status": both("Installed", "1"), "company": both("Acme Example", "c1")},
+	}
+	f.tables[CertificateTable] = []map[string]any{
+		{"sys_id": both("c1", "c1"), "name": both("www.acme.example", "www.acme.example"),
+			"serial_number": both("0A:1B", "0A:1B"), "valid_to": both("03/01/2027 07:00:00", "2027-03-01 12:00:00"),
+			"install_status": both("Installed", "1")},
+	}
+	// the certificate is in the base table too, without its own fields
+	f.tables[DefaultTable] = append(f.tables[DefaultTable], map[string]any{"sys_id": "c1",
+		"name": "www.acme.example", "install_status": "Installed"})
+	srv := httptest.NewServer(f)
+	defer srv.Close()
+	c, err := New(srv.URL, Auth{Token: "t"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap, err := c.Read(context.Background(), []string{DefaultTable, SoftwareTable, CertificateTable})
+	if err != nil {
+		t.Fatal(err)
+	}
+	inv, err := snap.Inventory()
+	if err != nil {
+		t.Fatal(err)
+	}
+	by := map[string]inventory.Item{}
+	for _, it := range inv.Items {
+		by[string(it.Kind)+" "+it.Key] = it
+	}
+	if sw := by["software nginx"]; sw.Version != "1.18.0" || sw.Owner != "Acme Example" {
+		t.Errorf("the software: %+v", sw)
+	}
+	if cert := by["certificate a1b"]; cert.Expires.Format(time.RFC3339) != "2027-03-01T12:00:00Z" {
+		t.Errorf("the certificate: %+v", cert)
+	}
+	if len(snap.rows) != 6 {
+		t.Errorf("%d rows: %v", len(snap.rows), snap.rows)
+	}
+	var asked []string
+	for i, req := range f.requests {
+		if strings.Contains(req, SoftwareTable) || strings.Contains(req, CertificateTable) {
+			asked = append(asked, f.queries[i])
+		}
+	}
+	// each table is read until a page has none
+	if len(asked) != 4 || !strings.Contains(asked[0], "version") || !strings.Contains(asked[2], "valid_to") ||
+		!strings.Contains(asked[2], "sysparm_display_value=all") {
+		t.Errorf("what was asked: %v", asked)
+	}
+}

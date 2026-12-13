@@ -369,7 +369,16 @@ func absDuration(d time.Duration) time.Duration {
 // versionAmong reports whether a version an inventory gives is one of
 // the versions Amass sees: the same, or one written to fewer places
 // ("1.24" and "1.24.0"), or with a build after it ("1.18.0-1ubuntu").
+// Versions an inventory gives separated by commas are each tried.
 func versionAmong(v string, seen []string) bool {
+	if list := strings.Split(v, ","); len(list) > 1 {
+		for _, one := range list {
+			if strings.TrimSpace(one) != "" && versionAmong(one, seen) {
+				return true
+			}
+		}
+		return false
+	}
 	norm := func(s string) string { return strings.TrimPrefix(strings.ToLower(strings.TrimSpace(s)), "v") }
 	v = norm(v)
 	for _, s := range seen {

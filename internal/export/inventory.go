@@ -39,12 +39,16 @@ type Asset struct {
 	Owner       string `json:"owner,omitempty"`
 	FirstStored string `json:"first_stored,omitempty"`
 	LastSeen    string `json:"last_seen,omitempty"`
+	// Version is a product's versions Amass sees running, separated by
+	// commas, and Expires when a certificate expires.
+	Version string `json:"version,omitempty"`
+	Expires string `json:"expires,omitempty"`
 }
 
 // assetColumns are the CSV columns, in order. A new field is added at the
 // end, so a reader of the earlier columns still reads them.
 var assetColumns = []string{"schema", "time", "subject", "subject_type", "kind", "asset", "asset_type", "asset_id",
-	"addresses", "owner", "first_stored", "last_seen"}
+	"addresses", "owner", "first_stored", "last_seen", "version", "expires"}
 
 // AssetColumns are the CSV columns of assets, in order.
 func AssetColumns() []string { return append([]string{}, assetColumns...) }
@@ -55,7 +59,7 @@ func (a Asset) columns() []string { return assetColumns }
 
 func (a Asset) row() []string {
 	return []string{a.Schema, a.Time, a.Subject, a.SubjectType, a.Kind, a.Asset, a.AssetType, a.AssetID,
-		strings.Join(a.Addresses, " "), a.Owner, a.FirstStored, a.LastSeen}
+		strings.Join(a.Addresses, " "), a.Owner, a.FirstStored, a.LastSeen, a.Version, a.Expires}
 }
 
 // WriteAssets writes the assets in the format: one JSON object a line

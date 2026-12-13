@@ -137,7 +137,8 @@ func TestJiraAssets(t *testing.T) {
 // names an object type, and the account's email address and token.
 func TestNewJiraAssetsSystem(t *testing.T) {
 	settings := map[string]string{"url": "https://assets.example/jsm/assets/workspace/w/v1", "name_type": "7",
-		"address_type": "8", "address_attribute": "IP Address", "status_attribute": "Status", "source": "Amass"}
+		"address_type": "8", "address_attribute": "IP Address", "status_attribute": "Status", "source": "Amass",
+		"version_attribute": "Version", "expires_attribute": "Valid to"}
 	stored := map[string]string{"username": "amass@acme.example", "apikey": "tok"}
 	secret := func(source, field string) (string, error) {
 		if source != jiraAssetsSource {
@@ -152,7 +153,7 @@ func TestNewJiraAssetsSystem(t *testing.T) {
 	ja := made.(jiraAssetsSystem)
 	if len(ja.opt.Mappings) != 2 || ja.opt.Mappings[0].Kind != inventory.Name || ja.opt.Mappings[1].TypeID != "8" ||
 		ja.opt.Mappings[1].Attribute != "IP Address" || ja.opt.StatusAttribute != "Status" || ja.opt.Source != "Amass" ||
-		ja.api == nil || made.label() != "Jira Assets" {
+		ja.opt.VersionAttribute != "Version" || ja.opt.ExpiresAttribute != "Valid to" || ja.api == nil || made.label() != "Jira Assets" {
 		t.Errorf("made: %+v", ja)
 	}
 	delete(stored, "apikey")

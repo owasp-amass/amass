@@ -28,6 +28,14 @@ const DefaultTable = "cmdb_ci"
 // configuration item has.
 var readFields = []string{"sys_id", "name", "fqdn", "ip_address", "install_status", "company", "sys_class_name"}
 
+// The tables of software and of certificates, read with the fields only
+// they have: a package's version, and a certificate's serial number and
+// the end of its validity.
+const (
+	SoftwareTable    = "cmdb_ci_spkg"
+	CertificateTable = "cmdb_ci_certificate"
+)
+
 // Snapshot is what an instance's CMDB holds of the kinds Amass compares.
 type Snapshot struct {
 	names     map[string]bool
@@ -38,26 +46,48 @@ type Snapshot struct {
 }
 
 // Read reads the tables' records: each one's name, FQDN, IP address,
-// install status and company. No table named reads DefaultTable. It only
-// reads.
+// install status and company, and from the tables of software and of
+// certificates (SoftwareTable, CertificateTable) a package's version and
+// a certificate's serial number and expiry. No table named reads
+// DefaultTable. It only reads.
 func (c *Client) Read(ctx context.Context, tables []string) (*Snapshot, error) {
 	if len(tables) == 0 {
 		tables = []string{DefaultTable}
 	}
 	s := &Snapshot{names: map[string]bool{}, addresses: map[string]bool{}, networks: map[string]bool{}}
-	seen := map[string]bool{}
+	// the row of each record read, by its ID
+	at := map[string]int{}
 	for _, table := range tables {
-		records, err := c.table(ctx, table, readFields)
+		fields, display := readFields, "true"
+		switch table {
+		case SoftwareTable:
+			fields, display = append(append([]string{}, readFields...), "version"), "all"
+		case CertificateTable:
+			fields, display = append(append([]string{}, readFields...), "serial_number", "valid_to"), "all"
+		}
+		records, err := c.table(ctx, table, fields, display)
 		if err != nil {
 			return nil, err
 		}
 		for _, r := range records {
-			// a record of a class is in its parent's table too
-			if id := text(r["sys_id"]); id != "" {
-				if seen[id] {
-					continue
+			id := text(r["sys_id"])
+			// a record of a class is in its parent's table too: its own
+			// table, with the fields only it has, says more
+			i, seen := at[id]
+			if seen && id != "" && table != SoftwareTable && table != CertificateTable {
+				continue
+			}
+			if row := classRow(table, r); row != nil {
+				if seen && id != "" {
+					s.rows[i] = row
+				} else {
+					at[id] = len(s.rows)
+					s.rows = append(s.rows, row)
 				}
-				seen[id] = true
+				continue
+			}
+			if id != "" {
+				at[id] = len(s.rows)
 			}
 			name, fqdn, address := text(r["name"]), text(r["fqdn"]), text(r["ip_address"])
 			row := map[string]string{"fqdn": fqdn, "ip_address": address, "status": text(r["install_status"]),
@@ -84,6 +114,22 @@ func (c *Client) Read(ctx context.Context, tables []string) (*Snapshot, error) {
 		}
 	}
 	return s, nil
+}
+
+// classRow is the row of a record read from the table of software or of
+// certificates: a product with its version, or a certificate with when
+// it expires, as stored and so in UTC. Any other table's record has none.
+func classRow(table string, r map[string]any) map[string]string {
+	row := map[string]string{"status": text(r["install_status"]), "company": text(r["company"])}
+	switch table {
+	case SoftwareTable:
+		row["software"], row["version"] = text(r["name"]), stored(r["version"])
+	case CertificateTable:
+		row["certificate"], row["expires"] = text(r["serial_number"]), stored(r["valid_to"])
+	default:
+		return nil
+	}
+	return row
 }
 
 // Inventory gives what was read as an inventory to reconcile: each

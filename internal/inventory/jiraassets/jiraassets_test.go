@@ -264,3 +264,34 @@ func TestRefusals(t *testing.T) {
 }
 
 func second[T any](_ T, err error) error { return err }
+
+// A product's version and a certificate's expiry are read where the
+// options name their attributes; the expiry as stored, not as shown.
+func TestReadVersionAndExpiry(t *testing.T) {
+	f := newFake()
+	f.attrs["13"] = []map[string]any{{"id": "301", "name": "Name"}, {"id": "302", "name": "Version"}}
+	f.attrs["14"] = []map[string]any{{"id": "401", "name": "Serial"}, {"id": "402", "name": "Valid to"}}
+	f.objects["13"] = []map[string]any{{"id": "5", "label": "nginx", "attributes": []map[string]any{
+		value("301", "nginx"), value("302", "1.18.0")}}}
+	f.objects["14"] = []map[string]any{{"id": "6", "label": "0A:1B", "attributes": []map[string]any{
+		value("401", "0A:1B"), {"objectTypeAttributeId": "402",
+			"objectAttributeValues": []map[string]any{{"value": "2027-03-01", "displayValue": "01/Mar/27"}}}}}}
+	opt := Options{Mappings: []Mapping{{Kind: inventory.Software, TypeID: "13"},
+		{Kind: inventory.Certificate, TypeID: "14", Attribute: "Serial"}},
+		VersionAttribute: "version", ExpiresAttribute: "Valid To"}
+	snap, err := client(t, f).Read(context.Background(), opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inv, err := snap.Inventory()
+	if err != nil {
+		t.Fatal(err)
+	}
+	by := map[string]inventory.Item{}
+	for _, it := range inv.Items {
+		by[string(it.Kind)+" "+it.Key] = it
+	}
+	if by["software nginx"].Version != "1.18.0" || by["certificate a1b"].Expires.Format("2006-01-02") != "2027-03-01" {
+		t.Errorf("version and expiry: %+v", inv.Items)
+	}
+}

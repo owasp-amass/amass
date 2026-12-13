@@ -126,6 +126,11 @@ func FindInventory(ctx context.Context, g graph.Graph, schema graph.SchemaCatalo
 				if !c.service(host, other, e) {
 					continue
 				}
+				// what the service's stored headers or banner name runs
+				// there too, with its version
+				for _, p := range identifyProducts(other) {
+					c.identified(other, p)
+				}
 				behind, err := w.neighbors(other.ID)
 				if err != nil {
 					return out, err
@@ -278,11 +283,26 @@ func (c *inventoryCollector) asset(a graph.Asset, derived bool) {
 }
 
 // version adds the version a release's name carries to its product's
-// item, once.
+// item.
 func (c *inventoryCollector) version(release string) {
-	v := inventory.VersionOf(release)
-	key, ok := inventory.Key(inventory.Software, release)
-	if !ok || v == "" {
+	c.addVersion(release, inventory.VersionOf(release))
+}
+
+// identified adds a product a service's headers or banner name, as the
+// service's software, with the version they give.
+func (c *inventoryCollector) identified(svc graph.Asset, p IdentifiedProduct) {
+	if strings.TrimSpace(p.Product) == "" {
+		return
+	}
+	c.add(inventory.Software, graph.Asset{Type: "Product", CreatedAt: svc.CreatedAt, LastSeen: svc.LastSeen},
+		p.Product, false)
+	c.addVersion(p.Product, p.Version)
+}
+
+// addVersion adds a version to the item of the product named, once.
+func (c *inventoryCollector) addVersion(product, v string) {
+	key, ok := inventory.Key(inventory.Software, product)
+	if v = strings.TrimSpace(v); !ok || v == "" {
 		return
 	}
 	i, ok := c.seen[string(inventory.Software)+"\x00"+key]
@@ -362,6 +382,10 @@ func (r InventoryReport) ExportAssets(at time.Time) []export.Asset {
 			Addresses: it.Addresses, Owner: owner, FirstStored: stampOf(it.FirstStored), LastSeen: stampOf(it.LastSeen)}
 		if it.Kind == inventory.Organization {
 			rec.Owner = ""
+		}
+		rec.Version = strings.Join(it.Versions, ", ")
+		if !it.Expires.IsZero() {
+			rec.Expires = stampOf(it.Expires)
 		}
 		out = append(out, rec)
 	}
