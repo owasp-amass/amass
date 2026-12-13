@@ -27,6 +27,8 @@ type fakeDesk struct {
 	closed map[string]bool
 	notes  map[string][]string
 	finds  int
+	// closes is a desk set up to have Amass close tickets
+	closes bool
 }
 
 func newFakeDesk() *fakeDesk {
@@ -52,6 +54,17 @@ func (f *fakeDesk) Note(_ context.Context, id, line string, list []string) error
 	return nil
 }
 
+func (f *fakeDesk) Closes() bool { return f.closes }
+
+func (f *fakeDesk) Close(_ context.Context, id, line string) error {
+	if !f.closes {
+		return fmt.Errorf("%s was closed by a desk that does not close", id)
+	}
+	f.notes[id] = append(f.notes[id], line)
+	f.closed[id] = true
+	return nil
+}
+
 func ticketFindings(hosts ...string) []export.Finding {
 	out := []export.Finding{{Lens: "vulns", Kind: "known_vulnerability", Title: "Software with a known vulnerability",
 		Severity: "high", Asset: "nginx 1.18.0", AssetType: "Product", Via: "www.acme.example:443",
@@ -61,6 +74,55 @@ func ticketFindings(hosts ...string) []export.Finding {
 			Title: "Remote access open to the Internet", Severity: "high", Asset: host, AssetType: "FQDN"})
 	}
 	return out
+}
+
+// With a system set up to close them, a ticket says so when it is made,
+// and one whose findings are gone is closed: only with -apply, and not
+// when it is closed already.
+func TestTicketRunCloses(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "alerts.json")
+	desk := newFakeDesk()
+	desk.closes = true
+	var made []ticket.Ticket
+	var out bytes.Buffer
+	d := delivery{to: "jira", out: &out, errout: &out}
+	run := func(apply bool, findings []export.Finding) error {
+		t.Helper()
+		out.Reset()
+		memory, err := alert.Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := ticketRun{subject: "Acme Example", subjectType: "Organization", memory: memory, apply: apply, to: desk}
+		if r.tickets, r.all, err = ticket.Tickets("Organization", "Acme Example", findings, ""); err != nil {
+			t.Fatal(err)
+		}
+		err = r.keep(ctx, d)
+		made = r.tickets
+		return err
+	}
+	if err := run(true, ticketFindings("vpn.acme.example")); err != nil || len(made) != 2 || !made[0].Closes ||
+		!strings.Contains(made[0].Closing(), "closes this ticket") || !strings.Contains(out.String(), "0 closed") {
+		t.Fatalf("the first run: %v: %s", err, out.String())
+	}
+	remote := desk.ids[ticket.Key("Organization", "Acme Example", "exposure/remote_access")]
+	if err := run(false, ticketFindings()); err != nil || desk.closed[remote] ||
+		!strings.Contains(out.String(), "Would close "+remote) || !strings.Contains(out.String(), "1 to close") {
+		t.Errorf("a preview of a close: %v: %s", err, out.String())
+	}
+	if err := run(true, ticketFindings()); err != nil || !desk.closed[remote] ||
+		strings.Join(desk.notes[remote], "|") != ticket.GoneClosing || !strings.Contains(out.String(), "Closed "+remote) {
+		t.Errorf("a close: %v, notes %v: %s", err, desk.notes, out.String())
+	}
+	// back and gone again: a ticket closed already is only commented on
+	if err := run(true, ticketFindings("vpn.acme.example")); err != nil {
+		t.Fatal(err)
+	}
+	if err := run(true, ticketFindings()); err != nil || len(desk.notes[remote]) != 2 ||
+		desk.notes[remote][1] != ticket.Gone+" []" || !strings.Contains(out.String(), "0 closed") {
+		t.Errorf("a ticket closed already: %v, notes %v: %s", err, desk.notes[remote], out.String())
+	}
 }
 
 // A run without -apply says what it would create and changes nothing;

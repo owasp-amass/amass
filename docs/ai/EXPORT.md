@@ -219,8 +219,16 @@ User documentation is in the docs repository (`usage/export.md`).
   as Basic (`authorization`). `servicenow.Tickets`
   (`internal/inventory/servicenow/incident.go`, on the CMDB connector's
   client) keeps them as records of a table, by default `incident`, found
-  by `correlation_id`, with changes as `work_notes`. Neither edits, moves
-  or closes anything, and a test of each lists the only requests made.
+  by `correlation_id`, with changes as `work_notes`. Neither edits or
+  moves anything, and a test of each lists the only requests made.
+  Closing is off unless set: `Closes()` reports it, and `Close` writes the
+  comment and closes in the system's own way (Jira: `close_transition`,
+  matched against `GET .../transitions` by name or target status before
+  the comment, then `POST .../transitions`; ServiceNow:
+  `ticket_close_state` and `ticket_close_code`, one PATCH with
+  `work_notes`, `state`, `close_notes` and `close_code`). `ticketRun.gone`
+  closes a ticket that is not closed already, and `keep` marks each
+  ticket's `Closes` so that its text says so.
   The command side is `internal/lens/cli/export_tickets.go`:
   `ticketRun.keep` asks the system for each ticket (a preview too),
   creates at most `maxTickets` a run, comments when `State` differs from

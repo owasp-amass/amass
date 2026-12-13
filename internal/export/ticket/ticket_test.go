@@ -68,6 +68,16 @@ func TestTickets(t *testing.T) {
 			t.Errorf("the key of %s: %q", tk.Rule, tk.Key)
 		}
 	}
+	// a ticket says whether Amass closes it
+	if c := vuln.Closing(); !strings.Contains(c, "does not close") || strings.Contains(c, "closes this ticket") {
+		t.Errorf("a ticket Amass does not close: %q", c)
+	}
+	closing := vuln
+	closing.Closes = true
+	if c := closing.Closing(); !strings.Contains(c, "closes this ticket when it no longer reports them") ||
+		!strings.HasSuffix(c, "Key: "+vuln.Key) {
+		t.Errorf("a ticket Amass closes: %q", c)
+	}
 	if p := vuln.Paragraphs(); len(p) != 4 || p[0] != "OWASP Amass reports this for Acme Example. Severity: high." ||
 		p[1] != "A resolver flaw" || p[2] != "Fix: Update the software" || p[3] != "Affected: 2." {
 		t.Errorf("what the ticket says: %q", p)

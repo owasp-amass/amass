@@ -31,11 +31,19 @@ var tableName = regexp.MustCompile(`^[a-z][a-z0-9_]{0,79}$`)
 // Tickets keeps tickets as records of one table of an instance, by
 // default incidents: it finds the record whose correlation ID is a
 // ticket's key, creates it when there is none, and adds work notes. It
-// never changes a record's state or closes it.
+// changes a record's state only to close it: when it is given the state
+// that does (CloseWith), for a record whose findings are gone.
 type Tickets struct {
 	client *Client
 	table  string
+	// closeState is the state that closes a record, and closeCode its
+	// resolution code; no state is never to close one
+	closeState, closeCode string
 }
+
+// closeValue is what a state or a resolution code may be: it is sent as
+// a field's value, and nothing that could be read as more is taken.
+var closeValue = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 _()-]{0,79}$`)
 
 // Tickets gives the instance as a place tickets are kept, in the table
 // named, or incidents when none is.
@@ -47,6 +55,44 @@ func (c *Client) Tickets(table string) (*Tickets, error) {
 		return nil, fmt.Errorf("servicenow ticket_table is a table's name, such as incident, not %q", table)
 	}
 	return &Tickets{client: c, table: table}, nil
+}
+
+// CloseWith has the records whose findings are gone closed: put in the
+// state given (7, Closed, for an incident; 6 is Resolved), with the
+// resolution code given when there is one. No state leaves them open.
+func (t *Tickets) CloseWith(state, code string) error {
+	state, code = strings.TrimSpace(state), strings.TrimSpace(code)
+	if state == "" && code != "" {
+		return errors.New("servicenow ticket_close_code needs ticket_close_state, the state that closes a ticket")
+	}
+	for name, v := range map[string]string{"ticket_close_state": state, "ticket_close_code": code} {
+		if v != "" && !closeValue.MatchString(v) {
+			return fmt.Errorf("servicenow %s is a value such as 7 or Closed, not %q", name, v)
+		}
+	}
+	t.closeState, t.closeCode = state, code
+	return nil
+}
+
+// Closes reports whether the records whose findings are gone are closed.
+func (t *Tickets) Closes() bool { return t.closeState != "" }
+
+// Close adds a work note to a record and closes it in one change: the
+// state, the note as the resolution notes, and the resolution code when
+// there is one.
+func (t *Tickets) Close(ctx context.Context, id, line string) error {
+	if !t.Closes() {
+		return errors.New("servicenow names no ticket_close_state: Amass does not close tickets")
+	}
+	if id == "" || strings.ContainsAny(id, "/?# ") {
+		return fmt.Errorf("%q is not a record's ID", id)
+	}
+	change := map[string]string{"work_notes": line, "state": t.closeState, "close_notes": line}
+	if t.closeCode != "" {
+		change["close_code"] = t.closeCode
+	}
+	_, err := t.client.do(ctx, http.MethodPatch, "table/"+t.table+"/"+id, nil, change)
+	return err
 }
 
 // Label says what the system is called.

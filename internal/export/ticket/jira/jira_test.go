@@ -92,6 +92,23 @@ func (s *site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.comments[key] = append(s.comments[key], string(raw))
 		w.WriteHeader(http.StatusCreated)
 		_, _ = w.Write([]byte(`{"id":"1"}`))
+	case strings.HasPrefix(r.URL.Path, s.api+"/issue/") && strings.HasSuffix(r.URL.Path, "/transitions"):
+		key := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, s.api+"/issue/"), "/transitions")
+		if r.Method == http.MethodGet {
+			_, _ = w.Write([]byte(`{"transitions":[{"id":"11","name":"Start work","to":{"name":"In Progress"}},` +
+				`{"id":"31","name":"Close issue","to":{"name":"Done"}}]}`))
+			return
+		}
+		var in struct {
+			Transition struct {
+				ID string `json:"id"`
+			} `json:"transition"`
+		}
+		_ = json.Unmarshal(raw, &in)
+		if in.Transition.ID == "31" {
+			s.done[key] = true
+		}
+		w.WriteHeader(http.StatusNoContent)
 	default:
 		http.NotFound(w, r)
 	}
@@ -279,5 +296,46 @@ func TestPlainWiki(t *testing.T) {
 		if got := plainWiki(in); got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)
 		}
+	}
+}
+
+// Only with close_transition does Amass close an issue: it finds the
+// transition by its name or the status it goes to, comments, and takes
+// it; an issue it cannot close is left without a comment.
+func TestClose(t *testing.T) {
+	s := cloudSite()
+	ts := httptest.NewServer(s)
+	defer ts.Close()
+	ctx := context.Background()
+	auth := Auth{Username: "sec@acme.example", Token: "t0ken"}
+	settings := map[string]string{"url": ts.URL, "project": "SEC"}
+	never, err := New(settings, auth)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if never.Closes() || never.Close(ctx, "SEC-1", ticket.GoneClosing) == nil || len(s.requests) != 0 {
+		t.Errorf("a client with no close_transition closed: %v", s.requests)
+	}
+	for _, name := range []string{"Done", "close ISSUE"} {
+		settings["close_transition"] = name
+		c, err := New(settings, auth)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.done, s.comments = map[string]bool{}, map[string][]string{}
+		if err := c.Close(ctx, "SEC-1", ticket.GoneClosing); err != nil || !c.Closes() || !s.done["SEC-1"] ||
+			len(s.comments["SEC-1"]) != 1 || !strings.Contains(s.comments["SEC-1"][0], "so it closes this ticket") {
+			t.Errorf("close_transition %q: %v, done %v, comments %v", name, err, s.done, s.comments)
+		}
+	}
+	settings["close_transition"] = "Resolved"
+	c, _ := New(settings, auth)
+	s.done, s.comments = map[string]bool{}, map[string][]string{}
+	if err := c.Close(ctx, "SEC-1", ticket.GoneClosing); err == nil || !strings.Contains(err.Error(), `"Close issue"`) ||
+		len(s.comments["SEC-1"]) != 0 || s.done["SEC-1"] {
+		t.Errorf("a transition the workflow lacks: %v, comments %v", err, s.comments)
+	}
+	if err := c.Close(ctx, "SEC-1/../x", "x"); err == nil {
+		t.Error("an issue key that is a path was accepted")
 	}
 }

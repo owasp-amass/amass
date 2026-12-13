@@ -23,16 +23,20 @@ const servicenowName = "servicenow"
 // OAuth token as apikey.
 const servicenowSource = "ServiceNow"
 
-// servicenowTicketTable is the setting that names the table amass export
-// tickets keeps tickets in (incident when it is not set).
-const servicenowTicketTable = "ticket_table"
+// The settings of amass export tickets: the table tickets are kept in
+// (incident when it is not set), and the state and resolution code a
+// ticket whose findings are gone is closed with (none: never closed).
+const (
+	servicenowTicketTable = "ticket_table"
+	servicenowCloseState  = "ticket_close_state"
+	servicenowCloseCode   = "ticket_close_code"
+)
 
 // servicenowSettings are the settings of options.export.servicenow: where
 // the instance is, the tables read, the discovery source items are given
-// under, the class each kind is created in, and the table tickets are
-// kept in.
+// under, the class each kind is created in, and those of tickets.
 var servicenowSettings = []string{"url", "tables", "source", "name_class", "address_class", "network_class",
-	servicenowTicketTable}
+	servicenowTicketTable, servicenowCloseState, servicenowCloseCode}
 
 // servicenowAPI is the ServiceNow read or written (servicenow.Client).
 type servicenowAPI interface {

@@ -24,13 +24,16 @@ import (
 const maxTickets = 50
 
 // ticketer keeps tickets in a ticket system (jira.Client,
-// servicenow.Tickets). Find only reads; Create and Note are the only
-// changes made, and neither edits, moves or closes a ticket.
+// servicenow.Tickets). Find only reads; Create and Note change nothing a
+// ticket holds. Close comments on a ticket and closes it, and is used
+// only when Closes says the settings ask for it: off by default.
 type ticketer interface {
 	Label() string
 	Find(ctx context.Context, key string) (id, shown string, closed bool, err error)
 	Create(ctx context.Context, t ticket.Ticket) (id, shown string, err error)
 	Note(ctx context.Context, id, line string, list []string) error
+	Closes() bool
+	Close(ctx context.Context, id, line string) error
 }
 
 // ticketMakers make the systems tickets are kept in, by the name -to
@@ -68,6 +71,9 @@ var ticketMakers = map[string]func(settings map[string]string, secret secretOf) 
 		}
 		tickets, err := client.Tickets(settings[servicenowTicketTable])
 		if err != nil {
+			return nil, err
+		}
+		if err := tickets.CloseWith(settings[servicenowCloseState], settings[servicenowCloseCode]); err != nil {
 			return nil, err
 		}
 		return tickets, nil
@@ -137,7 +143,7 @@ type ticketRun struct {
 	apply   bool
 	to      ticketer
 	// what the run did, or without -apply would do
-	created, noted, unchanged, waiting int
+	created, noted, closed, unchanged, waiting int
 }
 
 // keep creates and comments, or with no -apply says what it would do.
@@ -146,6 +152,10 @@ type ticketRun struct {
 func (r *ticketRun) keep(ctx context.Context, d delivery) error {
 	if r.to == nil {
 		return fmt.Errorf("%s is not set up", d.to)
+	}
+	// a ticket says whether Amass closes it
+	for i := range r.tickets {
+		r.tickets[i].Closes = r.to.Closes()
 	}
 	key := alert.Key(d.to, r.subjectType, r.subject)
 	err := r.current(ctx, d, key)
@@ -160,8 +170,12 @@ func (r *ticketRun) keep(ctx context.Context, d delivery) error {
 	if err != nil {
 		return err
 	}
-	_, _ = fmt.Fprintf(d.out, "%s for %s: %d %s, %d %s, %d unchanged\n", r.to.Label(), r.subject, r.created,
-		r.did("created", "to create"), r.noted, r.did("commented on", "to comment on"), r.unchanged)
+	closing := ""
+	if r.to.Closes() {
+		closing = fmt.Sprintf(", %d %s", r.closed, r.did("closed", "to close"))
+	}
+	_, _ = fmt.Fprintf(d.out, "%s for %s: %d %s, %d %s%s, %d unchanged\n", r.to.Label(), r.subject, r.created,
+		r.did("created", "to create"), r.noted, r.did("commented on", "to comment on"), closing, r.unchanged)
 	if r.waiting > 0 {
 		_, _ = fmt.Fprintf(d.out, "%d more wait for the next run: one run creates at most %d\n", r.waiting, maxTickets)
 	}
@@ -225,9 +239,10 @@ func (r *ticketRun) current(ctx context.Context, d delivery, key string) error {
 	return nil
 }
 
-// gone comments on the tickets whose findings are gone, and forgets
-// them, so that findings that come back are a change again. When a lens
-// did not finish, none is taken to be gone.
+// gone comments on the tickets whose findings are gone, or closes them
+// when the settings ask for it, and forgets them, so that findings that
+// come back are a change again. When a lens did not finish, none is
+// taken to be gone.
 func (r *ticketRun) gone(ctx context.Context, d delivery, key string) error {
 	gone := r.memory.Gone(key, r.all)
 	if r.partial != "" && len(gone) > 0 {
@@ -235,11 +250,20 @@ func (r *ticketRun) gone(ctx context.Context, d delivery, key string) error {
 		return nil
 	}
 	for _, ticketKey := range gone {
-		id, shown, _, err := r.to.Find(ctx, ticketKey)
+		id, shown, closed, err := r.to.Find(ctx, ticketKey)
 		if err != nil {
 			return err
 		}
-		if id != "" {
+		switch {
+		case id != "" && !closed && r.to.Closes():
+			if r.apply {
+				if err := r.to.Close(ctx, id, ticket.GoneClosing); err != nil {
+					return err
+				}
+			}
+			r.closed++
+			_, _ = fmt.Fprintf(d.out, "%s %s: Amass no longer reports it\n", r.did("Closed", "Would close"), shown)
+		case id != "":
 			if r.apply {
 				if err := r.to.Note(ctx, id, ticket.Gone, nil); err != nil {
 					return err

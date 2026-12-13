@@ -50,6 +50,9 @@ type Ticket struct {
 	// many more are affected that are not named.
 	Assets  []string
 	Unnamed int
+	// Closes is set when the ticket system is set up to have Amass close
+	// a ticket whose findings are gone, so that the ticket says so.
+	Closes bool
 }
 
 // rank is a severity's place, most severe first.
@@ -171,6 +174,10 @@ func (t Ticket) Paragraphs() []string {
 
 // Closing is what the ticket says after its list of assets.
 func (t Ticket) Closing() string {
+	if t.Closes {
+		return "Amass adds a comment here when the affected assets change, and closes this ticket when it no " +
+			"longer reports them. Key: " + t.Key
+	}
 	return "Amass adds a comment here when the affected assets change. It does not close or move this ticket. " +
 		"Key: " + t.Key
 }
@@ -208,5 +215,9 @@ func (t Ticket) Changed() string {
 	return "OWASP Amass: the affected assets changed. " + t.Affected()
 }
 
-// Gone is the comment a ticket is given when its findings are gone.
-const Gone = "OWASP Amass no longer reports this. It has not closed or moved this ticket."
+// Gone is the comment a ticket is given when its findings are gone, and
+// GoneClosing the comment when Amass closes it for that.
+const (
+	Gone        = "OWASP Amass no longer reports this. It has not closed or moved this ticket."
+	GoneClosing = "OWASP Amass no longer reports this, so it closes this ticket."
+)

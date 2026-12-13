@@ -151,8 +151,10 @@ options:
   #     resolve: "false"                                    # optional
   #   # Where 'amass export tickets -to' keeps a ticket for each kind of
   #   # finding: it creates the tickets the system lacks and comments on
-  #   # one whose affected assets changed, only with -apply, and never
-  #   # edits, moves or closes a ticket. For Jira: url is the site, project
+  #   # one whose affected assets changed, only with -apply. It never edits
+  #   # or moves a ticket, and closes one whose findings are gone only when
+  #   # close_transition (Jira) or ticket_close_state (ServiceNow) is set.
+  #   # For Jira: url is the site, project
   #   # the key of the project issues are created in, issue_type the type
   #   # of issue (Task when not given), and deployment cloud (when not
   #   # given) or datacenter, for a Jira Data Center site. ServiceNow
@@ -166,6 +168,8 @@ options:
   #     project: "SEC"
   #     issue_type: "Task"     # optional
   #     deployment: "cloud"    # optional: cloud or datacenter
+  #     close_transition: "Done"   # optional: the transition, or the status
+  #                                # it goes to, that closes an issue
   #   # A SysReptor project that 'amass export sysreptor -to sysreptor'
   #   # adds a subject's findings to, one for each kind of finding, and
   #   # only with -apply: url is where SysReptor is, and project the ID of
@@ -206,6 +210,9 @@ options:
   #     network_class: "cmdb_ci_ip_network"  # optional
   #     ticket_table: "incident"             # optional: where
   #                                          # 'amass export tickets' keeps them
+  #     ticket_close_state: "7"              # optional: the state that closes
+  #                                          # a ticket whose findings are gone
+  #     ticket_close_code: "Resolved"        # optional: its resolution code
   #   # Secrets: Jira-Assets username (the account's email address) and
   #   # apikey (an API token of the account). Assets has no layout of its
   #   # own, so name the object type, by its number, that holds each kind

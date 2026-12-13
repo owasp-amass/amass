@@ -5,7 +5,8 @@
 // Package jira keeps tickets in a Jira project, on Jira Cloud or on Jira
 // Data Center: it finds the issue that carries a ticket's key as a label,
 // creates it when there is none, and comments on it. It never edits an
-// issue, moves it or closes it.
+// issue, and moves one only to close it: when the settings name the
+// transition that does, for an issue whose findings are gone.
 package jira
 
 import (
@@ -68,9 +69,13 @@ var projectKey = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,31}$`)
 // Settings names the settings of options.export.jira: url, where the
 // site is (https://example.atlassian.net); project, the key of the
 // project issues are created in; issue_type, the type of issue, which is
-// optional; and deployment, cloud (when not set) or datacenter. None is
-// a secret.
-func Settings() []string { return []string{"url", "project", "issue_type", "deployment"} }
+// optional; deployment, cloud (when not set) or datacenter; and
+// close_transition, the transition that closes an issue, or its target
+// status (Done), when Amass is to close the issues whose findings are
+// gone. None is a secret.
+func Settings() []string {
+	return []string{"url", "project", "issue_type", "deployment", "close_transition"}
+}
 
 // Auth is the account requests are made as: on Jira Cloud an email
 // address as Username and an API token as Token; on Jira Data Center a
@@ -82,6 +87,9 @@ type Auth struct {
 // Client keeps tickets in one project.
 type Client struct {
 	root, auth, project, issueType string
+	// closeTransition names the transition that closes an issue; none
+	// is never to close one
+	closeTransition string
 	// dataCenter is a Jira Data Center: REST API 2, and text written in
 	// its wiki markup
 	dataCenter bool
@@ -111,7 +119,8 @@ func New(settings map[string]string, auth Auth) (*Client, error) {
 	if !projectKey.MatchString(get("project")) {
 		return nil, fmt.Errorf("options.export.%s project is a project's key, such as SEC, not %q", Name, get("project"))
 	}
-	c := &Client{root: root, project: get("project"), issueType: get("issue_type")}
+	c := &Client{root: root, project: get("project"), issueType: get("issue_type"),
+		closeTransition: get("close_transition")}
 	if c.issueType == "" {
 		c.issueType = DefaultIssueType
 	}
@@ -235,6 +244,58 @@ func (c *Client) Note(ctx context.Context, id, text string, list []string) error
 	return err
 }
 
+// Closes reports whether the settings have Amass close the issues whose
+// findings are gone.
+func (c *Client) Closes() bool { return c.closeTransition != "" }
+
+// Close comments on an issue and closes it with the transition the
+// settings name, matched by its name or the status it goes to. The
+// transition is looked for before the comment is written, so that an
+// issue it cannot close is left as it was.
+func (c *Client) Close(ctx context.Context, id, text string) error {
+	if !c.Closes() {
+		return errors.New("options.export.jira names no close_transition: Amass does not close issues")
+	}
+	if id == "" || strings.ContainsAny(id, "/?# ") {
+		return fmt.Errorf("%q is not an issue's key", id)
+	}
+	path := c.api() + "/issue/" + url.PathEscape(id) + "/transitions"
+	reply, err := c.do(ctx, http.MethodGet, path, nil)
+	if err != nil {
+		return err
+	}
+	var offered struct {
+		Transitions []struct {
+			ID   string `json:"id"`
+			Name string `json:"name"`
+			To   struct {
+				Name string `json:"name"`
+			} `json:"to"`
+		} `json:"transitions"`
+	}
+	if err := json.Unmarshal(reply, &offered); err != nil {
+		return errors.New("jira answered a request for transitions with what does not read as them")
+	}
+	var chosen string
+	var names []string
+	for _, tr := range offered.Transitions {
+		names = append(names, fmt.Sprintf("%q", tr.Name))
+		if chosen == "" && (strings.EqualFold(tr.Name, c.closeTransition) ||
+			strings.EqualFold(tr.To.Name, c.closeTransition)) {
+			chosen = tr.ID
+		}
+	}
+	if chosen == "" {
+		return fmt.Errorf("jira offers %s no transition %q (close_transition); it offers %s", id,
+			c.closeTransition, strings.Join(names, ", "))
+	}
+	if err := c.Note(ctx, id, text, nil); err != nil {
+		return err
+	}
+	_, err = c.do(ctx, http.MethodPost, path, map[string]any{"transition": map[string]string{"id": chosen}})
+	return err
+}
+
 // document writes paragraphs, a list and a closing line as the site
 // takes them: Jira Cloud's document format, or Jira Data Center's wiki
 // markup.
@@ -324,17 +385,23 @@ const wikiSpecial = `\*_{}[]|-+^~?!#()&:;<>@=` + "`'\""
 // not a success is an error with its status and the start of what it
 // says, never the credentials.
 func (c *Client) do(ctx context.Context, method, path string, body any) ([]byte, error) {
-	raw, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
+	var payload io.Reader
+	if body != nil {
+		raw, err := json.Marshal(body)
+		if err != nil {
+			return nil, err
+		}
+		payload = bytes.NewReader(raw)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, c.root+path, bytes.NewReader(raw))
+	req, err := http.NewRequestWithContext(ctx, method, c.root+path, payload)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Authorization", c.auth)
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("Content-Type", "application/json")
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	req.Header.Set("User-Agent", "amass-export")
 	client := c.HTTP
 	if client == nil {

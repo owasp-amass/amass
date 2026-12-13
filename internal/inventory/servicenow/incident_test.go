@@ -58,7 +58,9 @@ func (d *desk) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		for _, rec := range d.records {
 			if rec["sys_id"] == strings.TrimPrefix(r.URL.Path, table+"/") {
 				rec["notes"] += patch["work_notes"] + "\n--\n"
-				if len(patch) != 1 {
+				if state, ok := patch["state"]; ok && patch["close_notes"] == patch["work_notes"] {
+					rec["state"], rec["close_code"], rec["active"] = state, patch["close_code"], "false"
+				} else if len(patch) != 1 {
 					rec["notes"] += "MORE THAN A NOTE WAS CHANGED"
 				}
 			}
@@ -135,5 +137,53 @@ func TestTickets(t *testing.T) {
 	}
 	if other, err := c.Tickets(" sn_si_incident "); err != nil || other.table != "sn_si_incident" || other.Label() != "ServiceNow" {
 		t.Errorf("another table: %v", err)
+	}
+}
+
+// Only with a closing state does Amass close a record, in one change
+// that carries the note as its resolution notes.
+func TestCloseTickets(t *testing.T) {
+	d := &desk{}
+	ts := httptest.NewServer(d)
+	defer ts.Close()
+	c, err := New(ts.URL, Auth{Token: "t"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tickets, _ := c.Tickets("")
+	ctx := context.Background()
+	tk := ticket.Ticket{Key: ticket.Key("Organization", "Acme Example", "exposure/remote_access"), Subject: "Acme Example",
+		Rule: "exposure/remote_access", Title: "Remote access open to the Internet", Severity: "high",
+		Assets: []string{"198.51.100.7:3389"}}
+	id, _, err := tickets.Create(ctx, tk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tickets.Closes() || tickets.Close(ctx, id, ticket.GoneClosing) == nil || d.records[0]["active"] != "true" {
+		t.Error("tickets with no closing state closed a record")
+	}
+	if err := tickets.CloseWith("7", "Solved (Permanently)"); err != nil || !tickets.Closes() {
+		t.Fatalf("a closing state: %v", err)
+	}
+	if err := tickets.Close(ctx, id, ticket.GoneClosing); err != nil {
+		t.Fatal(err)
+	}
+	rec := d.records[0]
+	if rec["state"] != "7" || rec["close_code"] != "Solved (Permanently)" || rec["active"] != "false" ||
+		!strings.Contains(rec["notes"], "so it closes this ticket") || strings.Contains(rec["notes"], "MORE THAN") {
+		t.Errorf("the closed record: %v", rec)
+	}
+	for name, err := range map[string]error{
+		"a code with no state":    tickets.CloseWith("", "Solved"),
+		"a state that is a query": tickets.CloseWith("7^active=true", ""),
+		"a code with a newline":   tickets.CloseWith("7", "a\nb"),
+		"a close on a path":       tickets.Close(ctx, "id1/../x", "x"),
+	} {
+		if err == nil {
+			t.Errorf("%s was not refused", name)
+		}
+	}
+	if err := tickets.CloseWith("", ""); err != nil || tickets.Closes() {
+		t.Errorf("no state: %v, closes %v", err, tickets.Closes())
 	}
 }
