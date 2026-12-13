@@ -296,3 +296,74 @@ retired-and-gone.acme.example,,decommissioned,,
 		t.Errorf("%d retired-but-seen with a status of the user's own", n)
 	}
 }
+
+// A product's version and a certificate's expiry are compared when both
+// sides give them: a version written to fewer places or with a build
+// after it is the same, and expiry times a day apart are the same.
+func TestReconcileVersionsAndExpiry(t *testing.T) {
+	expires := time.Date(2027, 3, 1, 23, 59, 59, 0, time.UTC)
+	held := Held{Domains: []string{"acme.example"}, Items: []Item{
+		{Kind: Software, Key: "nginx", Label: "nginx 1.18.0", Type: "ProductRelease", ID: "1",
+			Versions: []string{"1.18.0", "1.20.1"}},
+		{Kind: Software, Key: "openssh", Label: "OpenSSH", Type: "Product", ID: "2", Versions: []string{"8.9p1"}},
+		{Kind: Software, Key: "exim", Label: "Exim", Type: "Product", ID: "3"},
+		{Kind: Certificate, Key: "a1b", Label: "a1b", Type: "TLSCertificate", ID: "4", Expires: expires},
+		{Kind: Certificate, Key: "c2d", Label: "c2d", Type: "TLSCertificate", ID: "5", Expires: expires},
+		{Kind: Certificate, Key: "e3f", Label: "e3f", Type: "TLSCertificate", ID: "6"},
+	}}
+	inv, err := Read(strings.NewReader(`software,version,serial_number,Not After
+nginx,1.18,,
+OpenSSH,v9.6p1,,
+Exim,4.96,,
+,,0A:1B,2027-03-01
+,,0C:2D,Mar  1 23:59:59 2028 GMT
+,,0E:3F,2027-03-01
+`), "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	diffs, _ := Reconcile(inv, held, Options{})
+	got := map[string]export.Difference{}
+	for _, d := range diffs {
+		got[d.Reason+" "+d.Asset] = d
+	}
+	if d, ok := got["version_differs OpenSSH"]; !ok || d.Inventory != "v9.6p1" || d.Amass != "8.9p1" || !d.Approximate {
+		t.Errorf("a version that differs: %+v", d)
+	}
+	if d, ok := got["expiry_differs 0C:2D"]; !ok || d.Inventory != "2028-03-01" || d.Amass != "2027-03-01" ||
+		d.Approximate {
+		t.Errorf("an expiry that differs: %+v", d)
+	}
+	if len(diffs) != 2 {
+		for _, d := range diffs {
+			t.Logf("%s %s %s", d.Difference, d.Reason, d.Asset)
+		}
+		t.Errorf("%d differences, want 2", len(diffs))
+	}
+	if inv.Columns["expires"] == nil || strings.Join(inv.Columns["expires"], ",") != "Not After" {
+		t.Errorf("the expiry column: %v", inv.Columns)
+	}
+}
+
+// Dates are read as inventories and certificate tools write them, and a
+// date with slashes, which reads two ways, is not.
+func TestParseDateAndVersionOf(t *testing.T) {
+	for in, want := range map[string]string{"2027-03-01": "2027-03-01T00:00:00Z",
+		"2027-03-01T10:00:00-05:00": "2027-03-01T15:00:00Z", "Mar  1 23:59:59 2027 GMT": "2027-03-01T23:59:59Z",
+		"1 Mar 2027": "2027-03-01T00:00:00Z", "March 1, 2027": "2027-03-01T00:00:00Z"} {
+		if got, ok := ParseDate(in); !ok || got.Format(time.RFC3339) != want {
+			t.Errorf("%q: %v %v", in, got, ok)
+		}
+	}
+	for _, in := range []string{"", "03/01/2027", "soon"} {
+		if _, ok := ParseDate(in); ok {
+			t.Errorf("%q was read as a date", in)
+		}
+	}
+	for in, want := range map[string]string{"nginx 1.18.0": "1.18.0", "Apache httpd 2.4.62 (Unix)": "2.4.62 (Unix)",
+		"OpenSSH": "", "3proxy": ""} {
+		if got := VersionOf(in); got != want {
+			t.Errorf("%q: %q", in, got)
+		}
+	}
+}

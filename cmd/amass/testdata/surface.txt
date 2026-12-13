@@ -402,7 +402,7 @@ amass export
     -apply
         inventory -to a system: create there what it lacks; alerts: send them; tickets: create and comment on them; sysreptor, faraday -to the tool: give it the findings (without it, only what would be done is shown)
     -columns
-        <string> reconcile: the inventory's columns, when their headers are not recognized: what each holds, =, and its header, such as name=Host,owner=Dept (what a column can hold: name, address, network, domain, asn, certificate, service, url, bucket, account, software, organization, port, protocol, version, owner, status, kind, asset)
+        <string> reconcile: the inventory's columns, when their headers are not recognized: what each holds, =, and its header, such as name=Host,owner=Dept (what a column can hold: name, address, network, domain, asn, certificate, service, url, bucket, account, software, organization, port, protocol, version, expires, owner, status, kind, asset)
     -config
         <string> Amass configuration file
     -d

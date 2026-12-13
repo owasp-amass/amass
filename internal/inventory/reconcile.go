@@ -202,6 +202,21 @@ func Reconcile(inv File, held Held, opt Options) ([]export.Difference, Summary) 
 			add(d)
 			differs = true
 		}
+		if it.Kind == Software && it.Version != "" && len(h.Versions) > 0 && !versionAmong(it.Version, h.Versions) {
+			d := base(it, &h)
+			d.Difference, d.Reason, d.Approximate = export.DifferenceDisagree, export.ReasonVersion, true
+			d.Inventory, d.Amass = it.Version, strings.Join(h.Versions, ", ")
+			add(d)
+			differs = true
+		}
+		if it.Kind == Certificate && !it.Expires.IsZero() && !h.Expires.IsZero() &&
+			absDuration(it.Expires.Sub(h.Expires)) > expiryTolerance {
+			d := base(it, &h)
+			d.Difference, d.Reason = export.DifferenceDisagree, export.ReasonExpiry
+			d.Inventory, d.Amass = it.Expires.UTC().Format(time.DateOnly), h.Expires.UTC().Format(time.DateOnly)
+			add(d)
+			differs = true
+		}
 		if key, ok := OrganizationKey(it.Owner); ok && len(owners) > 0 && !h.Derived && !owners[key] &&
 			it.Kind != Organization {
 			d := base(it, &h)
@@ -337,6 +352,50 @@ func (h Held) contains(it Item) bool {
 		}
 	}
 	return false
+}
+
+// expiryTolerance is how far apart two expiry times may be and be the
+// same: an inventory that writes a date without a time, or in its own
+// time zone, is a day off at most.
+const expiryTolerance = 36 * time.Hour
+
+func absDuration(d time.Duration) time.Duration {
+	if d < 0 {
+		return -d
+	}
+	return d
+}
+
+// versionAmong reports whether a version an inventory gives is one of
+// the versions Amass sees: the same, or one written to fewer places
+// ("1.24" and "1.24.0"), or with a build after it ("1.18.0-1ubuntu").
+func versionAmong(v string, seen []string) bool {
+	norm := func(s string) string { return strings.TrimPrefix(strings.ToLower(strings.TrimSpace(s)), "v") }
+	v = norm(v)
+	for _, s := range seen {
+		s = norm(s)
+		if v == s {
+			return true
+		}
+		for _, sep := range []string{".", "-", "+", "~"} {
+			if strings.HasPrefix(s, v+sep) || strings.HasPrefix(v, s+sep) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// VersionOf is the version a product's name carries after it: "1.18.0"
+// for "nginx 1.18.0"; "" for a name that carries none.
+func VersionOf(name string) string {
+	f := strings.Fields(name)
+	for i, word := range f {
+		if i > 0 && word[0] >= '0' && word[0] <= '9' {
+			return strings.Join(f[i:], " ")
+		}
+	}
+	return ""
 }
 
 func overlap(a, b []string) bool {

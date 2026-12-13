@@ -75,6 +75,7 @@ const (
 	colPort     = "port"
 	colProtocol = "protocol"
 	colVersion  = "version"
+	colExpires  = "expires"
 	colOwner    = "owner"
 	colStatus   = "status"
 	colKind     = "kind"
@@ -86,6 +87,8 @@ var attributeHeaders = map[string][]string{
 	colPort:     {"port", "port_number"},
 	colProtocol: {"protocol", "proto", "transport"},
 	colVersion:  {"version", "software_version", "product_version"},
+	colExpires: {"expires", "expiry", "expiration", "expires_on", "expiry_date", "expiration_date", "not_after",
+		"valid_to", "valid_until", "certificate_expiry", "cert_expiry", "certificate_expiration"},
 	colOwner: {"owner", "owner_organization", "owning_organization", "organization", "organisation", "org",
 		"company", "tenant", "legal_entity", "subsidiary"},
 	colStatus: {"status", "state", "install_status", "operational_status", "lifecycle", "lifecycle_status"},

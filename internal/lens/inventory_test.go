@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/owasp-amass/amass/v5/internal/export"
+	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
 	"github.com/owasp-amass/amass/v5/internal/inventory"
 )
@@ -76,6 +77,41 @@ func TestFindInventory(t *testing.T) {
 	}
 	if names < 3 {
 		t.Errorf("%d names exported", names)
+	}
+}
+
+// A product is one item with every version its stored releases carry,
+// and a certificate carries when it expires.
+func TestInventoryVersionsAndExpiry(t *testing.T) {
+	held := inventory.Held{}
+	c := inventoryCollector{held: &held, seen: map[string]int{}}
+	for _, a := range []graph.Asset{
+		{ID: "p", Type: "Product", Content: map[string]any{"name": "nginx"}},
+		{ID: "r1", Type: "ProductRelease", Content: map[string]any{"name": "nginx 1.18.0"}},
+		{ID: "r2", Type: "ProductRelease", Content: map[string]any{"name": "nginx 1.20.1"}},
+		{ID: "r3", Type: "ProductRelease", Content: map[string]any{"name": "nginx 1.18.0"}},
+		{ID: "r4", Type: "ProductRelease", Content: map[string]any{"name": "Exim 4.96"}},
+		{ID: "c1", Type: "TLSCertificate", Content: map[string]any{"serial_number": "0A:1B",
+			"not_after": "2027-03-01T00:00:00Z"}},
+		{ID: "c2", Type: "TLSCertificate", Content: map[string]any{"serial_number": "0C:2D"}},
+	} {
+		c.asset(a, false)
+	}
+	by := map[string]inventory.Item{}
+	for _, it := range held.Items {
+		by[string(it.Kind)+" "+it.Key] = it
+	}
+	if v := by["software nginx"].Versions; strings.Join(v, " ") != "1.18.0 1.20.1" || by["software nginx"].ID != "p" {
+		t.Errorf("nginx: %+v", by["software nginx"])
+	}
+	if v := by["software exim"].Versions; strings.Join(v, " ") != "4.96" {
+		t.Errorf("exim: %+v", by["software exim"])
+	}
+	if e := by["certificate a1b"].Expires; !e.Equal(time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)) {
+		t.Errorf("the certificate's expiry: %v", e)
+	}
+	if e := by["certificate c2d"].Expires; !e.IsZero() {
+		t.Errorf("a certificate with no expiry stored: %v", e)
 	}
 }
 

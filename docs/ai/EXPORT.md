@@ -63,13 +63,21 @@ User documentation is in the docs repository (`usage/export.md`).
   does not hold and that is under none of the subject's domains or networks
   is outside the subject; an asset known only through another
   (`Item.Derived`) can be matched and is never reported as the subject's.
+  A product's version (`Item.Version` from the file, `Item.Versions`
+  from Amass) and a certificate's expiry (`Item.Expires`, read by
+  `ParseDate`, which leaves a date with slashes unread) are compared when
+  both sides give them: `versionAmong` takes "1.24" and "1.24.0-1" as
+  the same, and expiry times 36 hours apart or less are the same.
 - `lens.FindInventory` (`internal/lens/inventory.go`) says what Amass holds:
   it walks the controlled footprint as the changes lens does and maps each
   asset to an item by its type. Services are not in the footprint (a port
   relation does not pass control), so each host's own `dns_record` and
   `port` relations are read for where a name points and what listens, and
   each service's `certificate` and `product_used` relations for what is
-  behind it. People, contacts, phones and street addresses are never
+  behind it. A product is one item that carries every version its stored
+  releases name (`ProductRelease` "nginx 1.18.0": `inventory.VersionOf`),
+  and a certificate its `not_after`. People, contacts, phones and street
+  addresses are never
   mapped; an account is taken by its number, never a user name.
   `InventoryReport.ExportAssets` makes the `export.Asset` records.
 - `amass export inventory` and `amass export reconcile` are in

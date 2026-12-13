@@ -79,6 +79,8 @@ const (
 	ReasonAddresses = "addresses_differ"
 	ReasonRetired   = "retired_but_seen"
 	ReasonOwner     = "owner_differs"
+	ReasonVersion   = "version_differs"
+	ReasonExpiry    = "expiry_differs"
 )
 
 // Difference is one difference between an inventory and what Amass holds.
@@ -89,7 +91,8 @@ type Difference struct {
 	SubjectType string `json:"subject_type"`
 	// Difference is unknown_to_inventory, not_seen or disagreement, and
 	// Reason why: never or not_since for not_seen; addresses_differ,
-	// retired_but_seen or owner_differs for a disagreement.
+	// retired_but_seen, owner_differs, version_differs or expiry_differs
+	// for a disagreement.
 	Difference string `json:"difference"`
 	Reason     string `json:"reason,omitempty"`
 	Kind       string `json:"kind"`

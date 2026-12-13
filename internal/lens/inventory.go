@@ -75,7 +75,7 @@ func FindInventory(ctx context.Context, g graph.Graph, schema graph.SchemaCatalo
 		return out, err
 	}
 
-	c := inventoryCollector{held: &out.Held, seen: map[string]bool{}}
+	c := inventoryCollector{held: &out.Held, seen: map[string]int{}}
 	for _, r := range roots {
 		if r.Type == "Organization" {
 			c.owner(r)
@@ -160,17 +160,22 @@ func FindInventory(ctx context.Context, g graph.Graph, schema graph.SchemaCatalo
 // asset once for each kind it is.
 type inventoryCollector struct {
 	held *inventory.Held
-	seen map[string]bool
+	// seen are the items added, by kind and key, at their place in
+	// held.Items
+	seen map[string]int
 	// names are the name items, by the asset's ID, for their addresses.
 	names map[string]int
 }
 
 func (c *inventoryCollector) add(k inventory.Kind, a graph.Asset, label string, derived bool, alt ...string) int {
 	key, ok := inventory.Key(k, label)
-	if !ok || c.seen[string(k)+"\x00"+key] {
+	if !ok {
 		return -1
 	}
-	c.seen[string(k)+"\x00"+key] = true
+	if _, added := c.seen[string(k)+"\x00"+key]; added {
+		return -1
+	}
+	c.seen[string(k)+"\x00"+key] = len(c.held.Items)
 	it := inventory.Item{Kind: k, Key: key, Label: strings.TrimSpace(label), Type: a.Type, ID: a.ID,
 		FirstStored: a.CreatedAt, LastSeen: a.LastSeen, Derived: derived}
 	for _, v := range alt {
@@ -239,8 +244,10 @@ func (c *inventoryCollector) asset(a graph.Asset, derived bool) {
 	case "AutonomousSystem":
 		c.add(inventory.ASN, a, graph.ContentString(a, "number"), derived)
 	case "TLSCertificate":
-		c.add(inventory.Certificate, a, graph.ContentString(a, "serial_number"), derived,
-			graph.ContentString(a, "public_key_sha256"))
+		if i := c.add(inventory.Certificate, a, graph.ContentString(a, "serial_number"), derived,
+			graph.ContentString(a, "public_key_sha256")); i >= 0 {
+			c.held.Items[i].Expires, _ = inventory.ParseDate(graph.ContentString(a, "not_after"))
+		}
 	case "URL":
 		c.add(inventory.URL, a, graph.ContentString(a, "url"), derived)
 	case "StorageBucket":
@@ -259,11 +266,35 @@ func (c *inventoryCollector) asset(a graph.Asset, derived bool) {
 	case "Product":
 		c.add(inventory.Software, a, graph.ContentString(a, "product_name", "name"), derived)
 	case "ProductRelease":
-		c.add(inventory.Software, a, graph.ContentString(a, "name"), derived)
+		// a release is its product's name and version: the product is
+		// one item, with every version seen
+		name := graph.ContentString(a, "name")
+		c.add(inventory.Software, a, name, derived)
+		c.version(name)
 	case "Organization":
 		c.add(inventory.Organization, a, graph.ContentString(a, "name"), derived, graph.ContentString(a, "legal_name"))
 		c.owner(a)
 	}
+}
+
+// version adds the version a release's name carries to its product's
+// item, once.
+func (c *inventoryCollector) version(release string) {
+	v := inventory.VersionOf(release)
+	key, ok := inventory.Key(inventory.Software, release)
+	if !ok || v == "" {
+		return
+	}
+	i, ok := c.seen[string(inventory.Software)+"\x00"+key]
+	if !ok {
+		return
+	}
+	for _, have := range c.held.Items[i].Versions {
+		if have == v {
+			return
+		}
+	}
+	c.held.Items[i].Versions = append(c.held.Items[i].Versions, v)
 }
 
 // pointsAt records that a name points at an address; an address the

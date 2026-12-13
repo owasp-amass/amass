@@ -36,8 +36,13 @@ type Item struct {
 	Owner    string
 	Version  string
 
+	// Expires is when a certificate expires, as an inventory lists it or
+	// as Amass holds it; zero is not known.
+	Expires time.Time
+
 	// What Amass holds: the asset's type and ID in the Asset Database and
-	// when it was first stored and last seen. Derived marks an asset
+	// when it was first stored and last seen. Versions are the versions
+	// of a product Amass sees running. Derived marks an asset
 	// Amass knows only through another (an address a name points at that
 	// the subject does not hold): it can be matched, and is not reported
 	// as the subject's own.
@@ -45,6 +50,7 @@ type Item struct {
 	ID          string
 	FirstStored time.Time
 	LastSeen    time.Time
+	Versions    []string
 	Derived     bool
 }
 
@@ -57,7 +63,7 @@ type File struct {
 	Rows   int
 	Unread int
 	// Columns are the columns read, by what each holds: a kind's name, or
-	// port, protocol, version, owner, status, kind and asset.
+	// port, protocol, version, expires, owner, status, kind and asset.
 	Columns map[string][]string
 }
 
@@ -76,7 +82,7 @@ func Roles() []string {
 	for _, k := range Kinds() {
 		out = append(out, string(k))
 	}
-	return append(out, colPort, colProtocol, colVersion, colOwner, colStatus, colKind, colAsset)
+	return append(out, colPort, colProtocol, colVersion, colExpires, colOwner, colStatus, colKind, colAsset)
 }
 
 // ParseColumns reads the columns a user names, "name=Host Name,owner=Dept":
@@ -190,6 +196,9 @@ func merge(into *Item, it Item) {
 	}
 	if into.Version == "" {
 		into.Version = it.Version
+	}
+	if into.Expires.IsZero() {
+		into.Expires = it.Expires
 	}
 }
 
@@ -455,9 +464,12 @@ func rowItems(row map[string]string, cols map[string][]string) []Item {
 			add(k, v)
 		}
 	}
+	expires, _ := ParseDate(first(row, cols, colExpires))
 	for _, k := range []Kind{Certificate, URL} {
 		for _, v := range values(row, cols, string(k), listMarks) {
-			add(k, v)
+			if it := add(k, v); it != nil && k == Certificate {
+				it.Expires = expires
+			}
 		}
 	}
 	for _, port := range values(row, cols, colPort, listSpaces) {
@@ -487,4 +499,25 @@ func rowItems(row map[string]string, cols map[string][]string) []Item {
 		items[i].Owner, items[i].Statuses = owner, statuses
 	}
 	return items
+}
+
+// dateLayouts are the ways a date is read: with a time or without, as
+// inventories and certificate tools write them. A date with slashes is
+// left unread, as it can be read two ways.
+var dateLayouts = []string{time.RFC3339, "2006-01-02T15:04:05", "2006-01-02 15:04:05", "2006-01-02 15:04:05 MST",
+	"2006-01-02", "Jan _2 15:04:05 2006 MST", "Jan _2 2006", "2 Jan 2006", "January 2, 2006"}
+
+// ParseDate reads a date as an inventory writes it; ok is false for one
+// that is empty or not read.
+func ParseDate(v string) (t time.Time, ok bool) {
+	v = strings.Join(strings.Fields(v), " ")
+	if v == "" {
+		return time.Time{}, false
+	}
+	for _, layout := range dateLayouts {
+		if t, err := time.Parse(layout, v); err == nil {
+			return t.UTC(), true
+		}
+	}
+	return time.Time{}, false
 }
