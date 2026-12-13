@@ -31,8 +31,11 @@ import (
 const ToolVisualize = "visualize"
 
 const (
-	// vizMaxAssets bounds a footprint drawing.
-	vizMaxAssets = 3000
+	// vizMaxAssets bounds a footprint drawing, and vizSearchAssets the
+	// footprint searched for it, from which the drawing picks evenly by
+	// type (balanceMatches).
+	vizMaxAssets    = 3000
+	vizSearchAssets = 15000
 	// vizDetailNodes is the largest graph drawn node by node in Mermaid.
 	vizDetailNodes = 40
 	// vizLinkTTL is how long a link lives: long enough to explore.
@@ -375,27 +378,6 @@ func resolveSubject(ctx context.Context, g graph.Graph, subject string) (graph.A
 	}
 
 	return graph.Asset{}, fmt.Errorf("no organization matches %q", subject)
-}
-
-// footprint computes the drawing of a subject's controlled footprint.
-func footprint(ctx context.Context, runner ai.ToolRunner, subject string) ([]viz.Node, []viz.Edge,
-	lens.ControlledReport, error) {
-	if runner.Graph == nil || runner.Catalog == nil {
-		return nil, nil, lens.ControlledReport{}, errors.New("no database is configured")
-	}
-
-	root, err := resolveSubject(ctx, runner.Graph, subject)
-	if err != nil {
-		return nil, nil, lens.ControlledReport{}, err
-	}
-
-	report, err := lens.SearchControlled(ctx, runner.Graph, runner.Catalog, root, nil, vizMaxAssets, lens.LensLimits{})
-	if err != nil {
-		return nil, nil, report, err
-	}
-
-	nodes, edges := viz.FootprintGraph(report)
-	return nodes, edges, report, nil
 }
 
 // infrastructure computes the drawing of where a subject's names are hosted.

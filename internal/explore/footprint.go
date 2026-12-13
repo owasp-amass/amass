@@ -17,6 +17,10 @@ const (
 	// fills the explorer's window with.
 	DefaultFootprint = 1500
 	MaxFootprint     = 3000
+	// footprintSearch is how many times the window's assets are searched
+	// for, so that the window can hold them evenly by type
+	// (lens.BalanceMatches).
+	footprintSearch = 5
 )
 
 // FootprintView is what an asset controls, as the controlled-assets lens
@@ -51,11 +55,13 @@ func (e Explorer) Footprint(ctx context.Context, id string, limit int) (Footprin
 	if err != nil {
 		return FootprintView{}, err
 	}
-	// one more than the window holds, to know when the footprint holds more
-	report, err := lens.SearchControlled(ctx, e.Graph, e.Schema, root, nil, limit+1, lens.LensLimits{})
+	// more than the window holds, so that a type with many assets (a
+	// site's URLs) does not fill it and leave out the others
+	report, err := lens.SearchControlled(ctx, e.Graph, e.Schema, root, nil, limit*footprintSearch, lens.LensLimits{})
 	if err != nil {
 		return FootprintView{}, err
 	}
+	report = lens.BalanceMatches(report, limit)
 
 	v := FootprintView{Root: NodeOf(root), Nodes: []Node{}, Edges: []Edge{}, Total: report.Footprint,
 		ByType: report.FootprintTypes, Truncated: report.Truncated, Reason: report.Reason}

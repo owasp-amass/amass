@@ -80,7 +80,10 @@ an organization.
 `{"subject": "example.com"}` (or an organization's name) draws what the
 subject controls, from the controlled-assets lens: a Mermaid diagram of
 asset types with counts and the relations between them, and every asset as
-well when there are at most 40. Drawings cover up to 3,000 assets.
+well when there are at most 40. Drawings cover up to 3,000 assets: a
+footprint with more is searched up to 15,000 and the drawing takes its
+assets in turn from each type (`lens.BalanceMatches`), so a site's many URLs do
+not leave out its addresses and services, and the answer says it was cut.
 
 `{"subject": "example.com", "view": "correlation"}` draws the horizontal
 correlation of the subject's organization (an organization named, or the
@@ -299,7 +302,7 @@ licences of everything it bundles, in `LICENSES.txt`):
 | `GET <link>/api/correlation?id=` | The correlation of the asset's organization (the organization itself, or a domain's), as the correlation view finds it: up to 1,000 domains, each with its ring, score, the signals that found it and its stored asset when there is one |
 | `GET <link>/api/infrastructure?id=` | Where the asset's names are hosted, as the infrastructure view finds it: up to 3,000 names, aliases, addresses, networks, autonomous systems and hosting parties, each in its layer with the party hosting it, matched to the stored asset when there is one, and the links between them |
 | `POST <link>/api/export` | What the explorer shows (the assets and relations its filters show, with their rings, layers, hosting parties and owners), written as GraphML, GEXF, Graphviz DOT, Cytoscape JSON or graph JSON; posted only from the page's own origin |
-| `GET <link>/api/footprint?id=&limit=` | What an asset controls, from the controlled-assets lens: up to `limit` assets (default 1,500, at most 3,000) and the relations that put each in the footprint, with the lens's total and counts by type |
+| `GET <link>/api/footprint?id=&limit=` | What an asset controls, from the controlled-assets lens: up to `limit` assets (default 1,500, at most 3,000), taken in turn from each type out of up to five times as many found, and the relations that put each in the footprint, with the lens's total and counts by type |
 
 ## plan_attack_paths
 
