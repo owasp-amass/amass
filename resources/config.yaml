@@ -153,15 +153,19 @@ options:
   #   # finding: it creates the tickets the system lacks and comments on
   #   # one whose affected assets changed, only with -apply, and never
   #   # edits, moves or closes a ticket. For Jira: url is the site, project
-  #   # the key of the project issues are created in, and issue_type the
-  #   # type of issue (Task when not given). ServiceNow tickets use the
-  #   # servicenow settings below.
-  #   # Secrets: Jira username (the account's email address) and apikey
-  #   # (an API token of the account).
+  #   # the key of the project issues are created in, issue_type the type
+  #   # of issue (Task when not given), and deployment cloud (when not
+  #   # given) or datacenter, for a Jira Data Center site. ServiceNow
+  #   # tickets use the servicenow settings below.
+  #   # Secrets: on Jira Cloud, Jira username (the account's email
+  #   # address) and apikey (an API token of the account); on Jira Data
+  #   # Center, Jira apikey (a personal access token), or Jira username
+  #   # and password.
   #   jira:
   #     url: "https://example.atlassian.net"
   #     project: "SEC"
-  #     issue_type: "Task"   # optional
+  #     issue_type: "Task"     # optional
+  #     deployment: "cloud"    # optional: cloud or datacenter
   #   # A SysReptor project that 'amass export sysreptor -to sysreptor'
   #   # adds a subject's findings to, one for each kind of finding, and
   #   # only with -apply: url is where SysReptor is, and project the ID of

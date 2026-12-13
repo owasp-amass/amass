@@ -113,7 +113,8 @@ func TestMCPPrompts(t *testing.T) {
 			`"arguments":{"subject":"Example.COM"}}}`,
 		`{"jsonrpc":"2.0","id":4,"method":"prompts/get","params":{"name":"amass_attack_surface_overview",`+
 			`"arguments":{"subject":"Example University"}}}`,
-		`{"jsonrpc":"2.0","id":5,"method":"prompts/get","params":{"name":"amass_exposure","arguments":{}}}`)
+		`{"jsonrpc":"2.0","id":5,"method":"prompts/get","params":{"name":"amass_exposure","arguments":{}}}`,
+		`{"jsonrpc":"2.0","id":6,"method":"prompts/get","params":{"name":"amass_exposure","arguments":{"subject":" "}}}`)
 	for _, want := range []string{
 		`"instructions":"Amass MCP server`,
 		`"name":"amass_exposure"`, `"name":"amass_family"`, `"name":"amass_attack_surface_overview"`,
@@ -121,7 +122,10 @@ func TestMCPPrompts(t *testing.T) {
 		`answer: \"exposure\"`,
 		`{\"type\":\"Organization\",\"name\":\"Example University\"}`,
 		`answer: \"report\"`, `"name":"amass_report"`,
-		"subject argument",
+		// a prompt without its subject is refused, by the SDK when the
+		// argument is missing and by the prompt when it is blank
+		`{"jsonrpc":"2.0","id":5,"error"`, `\"subject\"`,
+		`{"jsonrpc":"2.0","id":6,"error"`, "the subject argument",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("lacks %s:\n%s", want, out)

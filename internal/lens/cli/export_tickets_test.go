@@ -261,6 +261,22 @@ func TestNewTicketer(t *testing.T) {
 			t.Errorf("%s with its settings and credentials: %v", name, err)
 		}
 	}
+	// Jira Data Center takes a personal access token alone, or a username
+	// and its password
+	cfg.Options[config.ExportOption] = map[string]interface{}{
+		"jira":       map[string]interface{}{"url": "https://jira.acme.example", "project": "SEC", "deployment": "datacenter"},
+		"servicenow": map[string]interface{}{"url": "https://acme.service-now.example", "ticket_table": "sn_si_incident"},
+	}
+	for _, env := range [][]string{{"AMASS_SECRET_JIRA_APIKEY=t"},
+		{"AMASS_SECRET_JIRA_USERNAME=sec", "AMASS_SECRET_JIRA_PASSWORD=p"}} {
+		if to, err := newTicketer("jira", cfg, nil, none, env); err != nil || to == nil {
+			t.Errorf("Jira Data Center with %v: %v", env, err)
+		}
+	}
+	if _, err := newTicketer("jira", cfg, nil, none, []string{"AMASS_SECRET_JIRA_USERNAME=sec"}); err == nil ||
+		!strings.Contains(err.Error(), "personal access token") {
+		t.Errorf("Jira Data Center with a username alone: %v", err)
+	}
 	if strings.Join(ticketNames(), " ") != "jira servicenow" || knownTicket("slack") {
 		t.Errorf("where tickets are kept: %v", ticketNames())
 	}

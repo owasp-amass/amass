@@ -205,11 +205,18 @@ User documentation is in the docs repository (`usage/export.md`).
 - `internal/export/ticket` groups the findings into tickets, one a rule
   (`ticket.Tickets`): `Key` is `amass-` and a hash of the subject and the
   rule, `State` a hash of the affected assets. `ticket/jira` keeps them
-  as Jira Cloud issues: it finds the issue labeled with the key
+  as Jira issues: it finds the issue labeled with the key
   (`POST /rest/api/3/search/jql`; the older search is removed, and the new
   one can lag a write by a moment), creates it (`POST /rest/api/3/issue`,
   the description in Atlassian's document format with every piece as
-  plain text) and comments (`.../comment`). `servicenow.Tickets`
+  plain text) and comments (`.../comment`). With `deployment:
+  datacenter` it uses Jira Data Center's REST API 2 instead
+  (`POST /rest/api/2/search`, `/rest/api/2/issue`), whose text is wiki
+  markup: `plainWiki` writes every character the markup could read as
+  formatting, a link, a macro, a mention or a smiley as a character
+  reference, and the dot of a line starting `h1.` or `bq.`. The account
+  is a personal access token sent as Bearer, or a username and password
+  as Basic (`authorization`). `servicenow.Tickets`
   (`internal/inventory/servicenow/incident.go`, on the CMDB connector's
   client) keeps them as records of a table, by default `incident`, found
   by `correlation_id`, with changes as `work_notes`. Neither edits, moves

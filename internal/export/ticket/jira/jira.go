@@ -2,9 +2,10 @@
 // Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
 // SPDX-License-Identifier: Apache-2.0
 
-// Package jira keeps tickets in a Jira Cloud project: it finds the issue
-// that carries a ticket's key as a label, creates it when there is none,
-// and comments on it. It never edits an issue, moves it or closes it.
+// Package jira keeps tickets in a Jira project, on Jira Cloud or on Jira
+// Data Center: it finds the issue that carries a ticket's key as a label,
+// creates it when there is none, and comments on it. It never edits an
+// issue, moves it or closes it.
 package jira
 
 import (
@@ -30,9 +31,17 @@ import (
 const Name = "jira"
 
 // CredentialSource is the name its credentials are stored under: amass
-// secrets set -set export Jira username (the account's email address)
-// and apikey (an API token of the account).
+// secrets set -set export Jira username, apikey and password. Jira Cloud
+// takes the account's email address as username and an API token as
+// apikey; Jira Data Center a personal access token as apikey, or a
+// username and its password.
 const CredentialSource = "Jira"
+
+// The deployments the deployment setting names.
+const (
+	Cloud      = "cloud"
+	DataCenter = "datacenter"
+)
 
 const (
 	// DefaultIssueType is the type of issue created unless the settings
@@ -48,24 +57,34 @@ const (
 	maxRefusal = 500
 )
 
+// wikiBlock is the start of a line that wiki markup reads as a heading
+// or a quotation.
+var wikiBlock = regexp.MustCompile(`(?i)^(h[1-6]|bq)\.`)
+
 // projectKey is what a project's key looks like. It is written into a
 // query, so nothing else is taken for one.
 var projectKey = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,31}$`)
 
 // Settings names the settings of options.export.jira: url, where the
 // site is (https://example.atlassian.net); project, the key of the
-// project issues are created in; and issue_type, the type of issue,
-// which is optional. None is a secret.
-func Settings() []string { return []string{"url", "project", "issue_type"} }
+// project issues are created in; issue_type, the type of issue, which is
+// optional; and deployment, cloud (when not set) or datacenter. None is
+// a secret.
+func Settings() []string { return []string{"url", "project", "issue_type", "deployment"} }
 
-// Auth is the account requests are made as.
+// Auth is the account requests are made as: on Jira Cloud an email
+// address as Username and an API token as Token; on Jira Data Center a
+// personal access token as Token, or a Username and its Password.
 type Auth struct {
-	Email, Token string
+	Username, Token, Password string
 }
 
 // Client keeps tickets in one project.
 type Client struct {
 	root, auth, project, issueType string
+	// dataCenter is a Jira Data Center: REST API 2, and text written in
+	// its wiki markup
+	dataCenter bool
 	// HTTP makes the requests; nil is a client with a timeout.
 	HTTP *http.Client
 }
@@ -96,14 +115,54 @@ func New(settings map[string]string, auth Auth) (*Client, error) {
 	if c.issueType == "" {
 		c.issueType = DefaultIssueType
 	}
-	if strings.TrimSpace(auth.Email) == "" || strings.TrimSpace(auth.Token) == "" {
-		return nil, fmt.Errorf("no credentials for Jira: store the account's email address with amass secrets set "+
-			"-set %s %s username, and an API token of the account as its apikey", export.CredentialSet,
-			CredentialSource)
+	switch strings.ToLower(get("deployment")) {
+	case "", Cloud:
+	case DataCenter:
+		c.dataCenter = true
+	default:
+		return nil, fmt.Errorf("options.export.%s deployment is %s or %s, not %q", Name, Cloud, DataCenter,
+			get("deployment"))
 	}
-	c.auth = "Basic " + base64.StdEncoding.EncodeToString([]byte(strings.TrimSpace(auth.Email)+":"+
-		strings.TrimSpace(auth.Token)))
+	var err error
+	if c.auth, err = authorization(c.dataCenter, auth); err != nil {
+		return nil, err
+	}
 	return c, nil
+}
+
+// authorization is the Authorization header the account is sent as. On
+// Jira Data Center a personal access token is used when there is one.
+func authorization(dataCenter bool, auth Auth) (string, error) {
+	user, token, password := strings.TrimSpace(auth.Username), strings.TrimSpace(auth.Token),
+		strings.TrimSpace(auth.Password)
+	basic := func(name, secret string) string {
+		return "Basic " + base64.StdEncoding.EncodeToString([]byte(name+":"+secret))
+	}
+	switch {
+	case !dataCenter && user != "" && token != "":
+		return basic(user, token), nil
+	case !dataCenter:
+		return "", fmt.Errorf("no credentials for Jira Cloud: store the account's email address with amass secrets "+
+			"set -set %s %s username, and an API token of the account as its apikey", export.CredentialSet,
+			CredentialSource)
+	case token != "":
+		return "Bearer " + token, nil
+	case user != "" && password != "":
+		return basic(user, password), nil
+	default:
+		return "", fmt.Errorf("no credentials for Jira Data Center: store a personal access token with amass "+
+			"secrets set -set %s %s apikey, or a username and its password as its username and password",
+			export.CredentialSet, CredentialSource)
+	}
+}
+
+// api is the start of the path of each request: REST API 3 on Jira
+// Cloud, 2 on Jira Data Center.
+func (c *Client) api() string {
+	if c.dataCenter {
+		return "/rest/api/2"
+	}
+	return "/rest/api/3"
 }
 
 // Label says what the system is called.
@@ -118,7 +177,11 @@ func (c *Client) Find(ctx context.Context, key string) (id, shown string, closed
 	}
 	query := map[string]any{"jql": fmt.Sprintf(`project = "%s" AND labels = "%s" ORDER BY created ASC`, c.project, key),
 		"maxResults": 2, "fields": []string{"status"}}
-	reply, err := c.do(ctx, http.MethodPost, "/rest/api/3/search/jql", query)
+	search := "/search/jql"
+	if c.dataCenter {
+		search = "/search"
+	}
+	reply, err := c.do(ctx, http.MethodPost, c.api()+search, query)
 	if err != nil {
 		return "", "", false, err
 	}
@@ -147,11 +210,11 @@ func (c *Client) Find(ctx context.Context, key string) (id, shown string, closed
 // Create makes the issue of a ticket, labeled with its key, and returns
 // its ID and what it is shown by.
 func (c *Client) Create(ctx context.Context, t ticket.Ticket) (id, shown string, err error) {
-	doc := document(t.Paragraphs(), t.Listed(), t.Closing())
+	doc := c.document(t.Paragraphs(), t.Listed(), t.Closing())
 	fields := map[string]any{"project": map[string]string{"key": c.project},
 		"issuetype": map[string]string{"name": c.issueType}, "summary": t.Summary(), "description": doc,
 		"labels": []string{Label, t.Key}}
-	reply, err := c.do(ctx, http.MethodPost, "/rest/api/3/issue", map[string]any{"fields": fields})
+	reply, err := c.do(ctx, http.MethodPost, c.api()+"/issue", map[string]any{"fields": fields})
 	if err != nil {
 		return "", "", err
 	}
@@ -167,15 +230,25 @@ func (c *Client) Create(ctx context.Context, t ticket.Ticket) (id, shown string,
 // Note adds a comment to an issue: a line, and under it a list when
 // there is one.
 func (c *Client) Note(ctx context.Context, id, text string, list []string) error {
-	_, err := c.do(ctx, http.MethodPost, "/rest/api/3/issue/"+url.PathEscape(id)+"/comment",
-		map[string]any{"body": document([]string{text}, list, "")})
+	_, err := c.do(ctx, http.MethodPost, c.api()+"/issue/"+url.PathEscape(id)+"/comment",
+		map[string]any{"body": c.document([]string{text}, list, "")})
 	return err
 }
 
-// document writes paragraphs, a list and a closing line in the document
-// format Jira takes. Every piece is plain text: nothing collected can be
+// document writes paragraphs, a list and a closing line as the site
+// takes them: Jira Cloud's document format, or Jira Data Center's wiki
+// markup.
+func (c *Client) document(paragraphs, list []string, closing string) any {
+	if c.dataCenter {
+		return wiki(paragraphs, list, closing)
+	}
+	return adf(paragraphs, list, closing)
+}
+
+// adf writes paragraphs, a list and a closing line in Atlassian's
+// document format. Every piece is plain text: nothing collected can be
 // read as markup.
-func document(paragraphs, list []string, closing string) map[string]any {
+func adf(paragraphs, list []string, closing string) map[string]any {
 	text := func(s string) []map[string]any { return []map[string]any{{"type": "text", "text": s}} }
 	paragraph := func(s string) map[string]any { return map[string]any{"type": "paragraph", "content": text(s)} }
 	var content []map[string]any
@@ -198,6 +271,54 @@ func document(paragraphs, list []string, closing string) map[string]any {
 	}
 	return map[string]any{"type": "doc", "version": 1, "content": content}
 }
+
+// wiki writes paragraphs, a list and a closing line in Jira Data
+// Center's wiki markup. Every character the markup could read as
+// formatting, a link, a macro, a mention or a smiley is written as a
+// character reference, so nothing collected can be read as markup.
+func wiki(paragraphs, list []string, closing string) string {
+	var blocks []string
+	for _, p := range paragraphs {
+		if p = plainWiki(p); p != "" {
+			blocks = append(blocks, p)
+		}
+	}
+	var items []string
+	for _, line := range list {
+		if line = plainWiki(line); line != "" {
+			items = append(items, "* "+line)
+		}
+	}
+	if len(items) > 0 {
+		blocks = append(blocks, strings.Join(items, "\n"))
+	}
+	if closing = plainWiki(closing); closing != "" {
+		blocks = append(blocks, closing)
+	}
+	return strings.Join(blocks, "\n\n")
+}
+
+// plainWiki is one line of text that wiki markup shows as it is: its
+// spaces, line breaks included, made single, and each character that
+// means something to the markup written as a character reference. A
+// line that would start a heading or a quotation (h1. or bq.) has its
+// dot written so too.
+func plainWiki(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	block := wikiBlock.FindStringIndex(s)
+	var b strings.Builder
+	for i, r := range s {
+		if strings.ContainsRune(wikiSpecial, r) || (block != nil && i == block[1]-1) {
+			fmt.Fprintf(&b, "&#%d;", r)
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+// wikiSpecial are the characters wiki markup can read as more than text.
+const wikiSpecial = `\*_{}[]|-+^~?!#()&:;<>@=` + "`'\""
 
 // do makes one request and returns what Jira answered. An answer that is
 // not a success is an error with its status and the start of what it

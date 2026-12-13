@@ -43,10 +43,13 @@ var ticketMakers = map[string]func(settings map[string]string, secret secretOf) 
 		}
 		var auth jira.Auth
 		var err error
-		if auth.Email, err = secret(jira.CredentialSource, "username"); err != nil {
+		if auth.Username, err = secret(jira.CredentialSource, "username"); err != nil {
 			return nil, err
 		}
 		if auth.Token, err = secret(jira.CredentialSource, "apikey"); err != nil {
+			return nil, err
+		}
+		if auth.Password, err = secret(jira.CredentialSource, "password"); err != nil {
 			return nil, err
 		}
 		c, err := jira.New(settings, auth)

@@ -25,13 +25,22 @@ type site struct {
 	comments map[string][]string
 	done     map[string]bool
 	requests []string
+	// api is the start of the paths it answers, search its search's
+	// path, and auth the Authorization it takes
+	api, search, auth string
+}
+
+// cloudSite is a Jira Cloud that takes sec@acme.example and t0ken as
+// Basic.
+func cloudSite() *site {
+	return &site{comments: map[string][]string{}, done: map[string]bool{}, api: "/rest/api/3",
+		search: "/rest/api/3/search/jql", auth: "Basic c2VjQGFjbWUuZXhhbXBsZTp0MGtlbg=="}
 }
 
 func (s *site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	// email:token as Basic
-	if r.Header.Get("Authorization") != "Basic c2VjQGFjbWUuZXhhbXBsZTp0MGtlbg==" {
+	if r.Header.Get("Authorization") != s.auth {
 		http.Error(w, `{"errorMessages":["You are not authenticated"]}`, http.StatusUnauthorized)
 		return
 	}
@@ -39,7 +48,7 @@ func (s *site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.requests = append(s.requests, r.Method+" "+r.URL.Path)
 	w.Header().Set("Content-Type", "application/json")
 	switch {
-	case r.Method == http.MethodPost && r.URL.Path == "/rest/api/3/search/jql":
+	case r.Method == http.MethodPost && r.URL.Path == s.search:
 		var q struct {
 			JQL string `json:"jql"`
 		}
@@ -58,7 +67,7 @@ func (s *site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"issues": found})
-	case r.Method == http.MethodPost && r.URL.Path == "/rest/api/3/issue":
+	case r.Method == http.MethodPost && r.URL.Path == s.api+"/issue":
 		var in struct {
 			Fields struct {
 				Project     map[string]string `json:"project"`
@@ -77,8 +86,9 @@ func (s *site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"type": in.Fields.Type["name"], "description": string(in.Fields.Description)})
 		w.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(w).Encode(map[string]string{"id": "10001", "key": key})
-	case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/comment"):
-		key := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/rest/api/3/issue/"), "/comment")
+	case r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, s.api+"/issue/") &&
+		strings.HasSuffix(r.URL.Path, "/comment"):
+		key := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, s.api+"/issue/"), "/comment")
 		s.comments[key] = append(s.comments[key], string(raw))
 		w.WriteHeader(http.StatusCreated)
 		_, _ = w.Write([]byte(`{"id":"1"}`))
@@ -91,12 +101,12 @@ func (s *site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // what it says as plain text, and commented on; nothing else is done to
 // an issue.
 func TestTickets(t *testing.T) {
-	s := &site{comments: map[string][]string{}, done: map[string]bool{}}
+	s := cloudSite()
 	ts := httptest.NewServer(s)
 	defer ts.Close()
 	settings := map[string]string{"url": ts.URL + "/", "project": "SEC"}
 	ctx := context.Background()
-	c, err := New(settings, Auth{Email: "sec@acme.example", Token: "t0ken"})
+	c, err := New(settings, Auth{Username: "sec@acme.example", Token: "t0ken"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,22 +158,25 @@ func TestTickets(t *testing.T) {
 	}
 
 	settings["issue_type"] = "Bug"
-	other, _ := New(settings, Auth{Email: "sec@acme.example", Token: "t0ken"})
+	other, _ := New(settings, Auth{Username: "sec@acme.example", Token: "t0ken"})
 	if _, _, err := other.Create(ctx, tk); err != nil || s.issues[1]["type"] != "Bug" {
 		t.Errorf("an issue of the type named: %v", err)
 	}
-	wrong, _ := New(settings, Auth{Email: "sec@acme.example", Token: "s3cret-wrong"})
+	wrong, _ := New(settings, Auth{Username: "sec@acme.example", Token: "s3cret-wrong"})
 	if _, _, _, err := wrong.Find(ctx, tk.Key); err == nil || !strings.Contains(err.Error(), "401") ||
 		strings.Contains(err.Error(), "s3cret") {
 		t.Errorf("a wrong token: %v", err)
 	}
 	for name, err := range map[string]error{
-		"no settings":             newError(nil, Auth{Email: "a", Token: "b"}),
-		"a project with a quote":  newError(map[string]string{"url": ts.URL, "project": `SEC" OR 1=1`}, Auth{Email: "a", Token: "b"}),
-		"a project in lower case": newError(map[string]string{"url": ts.URL, "project": "sec"}, Auth{Email: "a", Token: "b"}),
-		"no token":                newError(settings, Auth{Email: "sec@acme.example"}),
+		"no settings":             newError(nil, Auth{Username: "a", Token: "b"}),
+		"a project with a quote":  newError(map[string]string{"url": ts.URL, "project": `SEC" OR 1=1`}, Auth{Username: "a", Token: "b"}),
+		"a project in lower case": newError(map[string]string{"url": ts.URL, "project": "sec"}, Auth{Username: "a", Token: "b"}),
+		"no token":                newError(settings, Auth{Username: "sec@acme.example"}),
+		"a password on Cloud":     newError(settings, Auth{Username: "sec@acme.example", Password: "p"}),
+		"no such deployment": newError(map[string]string{"url": ts.URL, "project": "SEC", "deployment": "server"},
+			Auth{Username: "a", Token: "b"}),
 		"in the clear": newError(map[string]string{"url": "http://jira.acme.example", "project": "SEC"},
-			Auth{Email: "a", Token: "b"}),
+			Auth{Username: "a", Token: "b"}),
 	} {
 		if err == nil {
 			t.Errorf("%s was not refused", name)
@@ -181,4 +194,90 @@ func TestTickets(t *testing.T) {
 func newError(settings map[string]string, auth Auth) error {
 	_, err := New(settings, auth)
 	return err
+}
+
+// On Jira Data Center the same tickets go through REST API 2, as wiki
+// markup in which nothing collected is read as markup, with a personal
+// access token as a Bearer token or a username and password as Basic.
+func TestDataCenter(t *testing.T) {
+	s := &site{comments: map[string][]string{}, done: map[string]bool{}, api: "/rest/api/2",
+		search: "/rest/api/2/search", auth: "Bearer pAt-t0ken"}
+	ts := httptest.NewServer(s)
+	defer ts.Close()
+	settings := map[string]string{"url": ts.URL, "project": "SEC", "deployment": "DataCenter"}
+	ctx := context.Background()
+	c, err := New(settings, Auth{Username: "sec", Token: "pAt-t0ken", Password: "unused"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tk := ticket.Ticket{Key: ticket.Key("Organization", "Acme Example", "exposure/remote_access"), Subject: "Acme Example",
+		Rule: "exposure/remote_access", Title: "Remote access open to the Internet", Severity: "high",
+		Fix: "Put it behind a gateway", Assets: []string{"198.51.100.7:3389", "[click|https://evil.acme.example]",
+			"{html}<b>x</b>{html}", "h1. loud", "*bold* _it_ [~admin] :) (y) a\\\\b"}}
+	if id, _, _, err := c.Find(ctx, tk.Key); err != nil || id != "" {
+		t.Fatalf("an issue that is not there: %q, %v", id, err)
+	}
+	if id, _, err := c.Create(ctx, tk); err != nil || id != "SEC-1" {
+		t.Fatalf("created %q, %v", id, err)
+	}
+	var description string
+	if err := json.Unmarshal([]byte(s.issues[0]["description"].(string)), &description); err != nil {
+		t.Fatalf("the description is not text: %v", err)
+	}
+	for _, markup := range []string{"[", "]", "{", "}", "|", "*", "_", ":)", "(y)", "~", "\\", "h1.", "<", "://"} {
+		if strings.Contains(strings.ReplaceAll(description, "\n* ", "\n"), markup) {
+			t.Errorf("%q is left in the description: %s", markup, description)
+		}
+	}
+	if !strings.Contains(description, "\n* 198.51.100.7&#58;3389\n") || !strings.Contains(description, "h1&#46; loud") ||
+		!strings.Contains(description, "Fix&#58; Put it behind a gateway") || !strings.Contains(description, "\n\n") {
+		t.Errorf("the description: %s", description)
+	}
+	if found, _, _, err := c.Find(ctx, tk.Key); err != nil || found != "SEC-1" {
+		t.Errorf("found %q, %v", found, err)
+	}
+	if err := c.Note(ctx, "SEC-1", tk.Changed(), tk.Listed()); err != nil || len(s.comments["SEC-1"]) != 1 ||
+		!strings.Contains(s.comments["SEC-1"][0], `"body":"`) || strings.Contains(s.comments["SEC-1"][0], `"type"`) {
+		t.Errorf("the comment: %v, %v", s.comments, err)
+	}
+	for _, req := range s.requests {
+		if req != "POST /rest/api/2/search" && req != "POST /rest/api/2/issue" && req != "POST /rest/api/2/issue/SEC-1/comment" {
+			t.Errorf("a request Jira Data Center was not meant to get: %s", req)
+		}
+	}
+
+	// a username and its password, when there is no token
+	s.auth = "Basic c2VjOnBAc3M=" // sec:p@ss
+	basic, err := New(settings, Auth{Username: "sec", Password: "p@ss"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := basic.Find(ctx, tk.Key); err != nil {
+		t.Errorf("a username and password: %v", err)
+	}
+	for name, auth := range map[string]Auth{"nothing": {}, "a username alone": {Username: "sec"},
+		"a username with an empty password": {Username: "sec", Password: " "}} {
+		if err := newError(settings, auth); err == nil || !strings.Contains(err.Error(), "personal access token") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+// Wiki markup shows each line as it is.
+func TestPlainWiki(t *testing.T) {
+	for in, want := range map[string]string{
+		"plain words 12":        "plain words 12",
+		"bq. said":              "bq&#46; said",
+		"H3. said":              "H3&#46; said",
+		"a h1. b":               "a h1. b",
+		"two\nlines\\\\":        "two lines&#92;&#92;",
+		"-strike- +ins+ ^sup^":  "&#45;strike&#45; &#43;ins&#43; &#94;sup&#94;",
+		"{noformat}":            "&#123;noformat&#125;",
+		"a&#42;b":               "a&#38;&#35;42&#59;b",
+		"https://acme.example/": "https&#58;//acme.example/",
+	} {
+		if got := plainWiki(in); got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
+		}
+	}
 }
