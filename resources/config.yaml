@@ -162,6 +162,15 @@ options:
   #     url: "https://example.atlassian.net"
   #     project: "SEC"
   #     issue_type: "Task"   # optional
+  #   # A SysReptor project that 'amass export sysreptor -to sysreptor'
+  #   # adds a subject's findings to, one for each kind of finding, and
+  #   # only with -apply: url is where SysReptor is, and project the ID of
+  #   # the project, the last part of its address there. It adds what the
+  #   # project lacks and changes nothing the project holds.
+  #   # Secret: SysReptor apikey, an API token of a member of the project.
+  #   sysreptor:
+  #     url: "https://sysreptor.example.com"
+  #     project: "00000000-0000-0000-0000-000000000000"
   #   # Systems of record that 'amass export reconcile -from' compares with
   #   # what Amass holds, and that 'amass export inventory -to' shows what
   #   # they lack, creating it there only with -apply.

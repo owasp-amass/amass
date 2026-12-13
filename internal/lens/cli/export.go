@@ -119,6 +119,8 @@ type exportRequest struct {
 	alerter             alerter
 	// tickets: the system they are kept in
 	ticketer ticketer
+	// sysreptor: the project findings are added to, when they are
+	project reportProject
 	// targets, nmap, burp, zap: the engagement's scope file as it was
 	// named, the scope read from it, and whether only the subject's own
 	// addresses are written. include is also what a target list, a Burp
@@ -141,12 +143,22 @@ func (req exportRequest) check(d delivery) error {
 	sarifLog, toDojo := req.operation == "export-sarif", strings.EqualFold(d.to, defectdojo.Name)
 	alerts, toAlert := req.operation == "export-alerts", knownAlert(strings.ToLower(d.to))
 	aim := aimedOps[req.operation]
+	// the report tool an export writes findings for, and the one -to names
+	report, toReport := reportOps[req.operation], knownReport(strings.ToLower(d.to))
 	switch {
-	case aim && d.to != "":
+	case report != "" && d.to != "" && !strings.EqualFold(d.to, report):
+		return fmt.Errorf("amass export %s goes to a file (-o), to standard output or into its own project (-to %s), "+
+			"not to %s", report, report, d.to)
+	case toReport && report == "":
+		return fmt.Errorf("only amass export %s goes to it (-to %s)", strings.ToLower(d.to), strings.ToLower(d.to))
+	case report != "" && d.to != "" && d.path != "":
+		return fmt.Errorf("-o writes the findings and -to %s adds them to a project: use one", report)
+	case aim && report == "" && d.to != "":
 		return fmt.Errorf("what aims another tool goes to a file (-o) or to standard output, not to %s", d.to)
 	case !aim && (req.scopePath != "" || req.own):
 		return errors.New("-scope and -own are for the exports that aim other tools: targets, nmap, burp, zap, " +
-			"navigator, bloodhound")
+			"navigator, bloodhound; -scope also holds the findings for a report tool: " +
+			strings.Join(reportNames(), ", "))
 	case tickets && !toTicket:
 		return errors.New("amass export tickets needs where to keep them: -to " + strings.Join(ticketNames(), ", "))
 	case toTicket && !tickets && !toSystem:
@@ -160,8 +172,9 @@ func (req exportRequest) check(d delivery) error {
 		return fmt.Errorf("only amass export alerts goes to %s (-to %s)", d.to, d.to)
 	case alerts && d.path != "":
 		return errors.New("alerts are sent, not written: amass export findings writes the findings to a file")
-	case req.minSeverity != "" && !alerts && !tickets:
-		return errors.New("-min-severity is for amass export alerts and amass export tickets")
+	case req.minSeverity != "" && !alerts && !tickets && report == "":
+		return errors.New("-min-severity is for amass export alerts and tickets, and for the findings for a report " +
+			"tool: " + strings.Join(reportNames(), ", "))
 	case sarifLog && d.to != "" && !toDojo:
 		return fmt.Errorf("a SARIF log goes to a file (-o) or to DefectDojo (-to %s), not to %s", defectdojo.Name, d.to)
 	case toDojo && !sarifLog:
@@ -176,9 +189,10 @@ func (req exportRequest) check(d delivery) error {
 		return errors.New("-include is for amass export stix, targets, burp, zap and bloodhound")
 	case toSystem && !isInventory:
 		return fmt.Errorf("only amass export inventory goes to %s (-to %s)", d.to, d.to)
-	case req.apply && !toSystem && !alerts && !tickets:
-		return errors.New("-apply is for amass export alerts and tickets, and for amass export inventory -to a " +
-			"system: " + systems)
+	case req.apply && !toSystem && !alerts && !tickets && (report == "" || d.to == ""):
+		return errors.New("-apply is for amass export alerts and tickets, for amass export inventory -to a " +
+			"system: " + systems + ", and for the findings added to a report tool's project with -to: " +
+			strings.Join(reportNames(), ", "))
 	case filesFor && (!isInventory || d.to != "" || d.path == ""):
 		return fmt.Errorf("-format %s writes the files that system imports: use it with amass export inventory "+
 			"and -o <directory>", d.format)
@@ -252,6 +266,8 @@ func runExport(ctx context.Context, g groupGraph, req exportRequest, d delivery)
 		return exportTickets(ctx, g, oamrepo.Catalog{}, root, req, d)
 	case "export-navigator":
 		return exportNavigator(ctx, g, oamrepo.Catalog{}, root, req, d)
+	case "export-sysreptor":
+		return exportSysReptor(ctx, g, oamrepo.Catalog{}, root, req, d)
 	case "export-changes":
 		return exportChanges(ctx, g, oamrepo.Catalog{}, root, since, req.limits, d)
 	case "export-inventory":

@@ -42,7 +42,7 @@ const (
 	LensDescription   = "Read-only views of the Asset Database: organization families, corporate groups (group), vendors, vendors across a group (group-vendors), domains related to an organization (related), exposed services, network infrastructure, dangling DNS, recent changes, and attack paths (what an attacker could do with what was found)"
 	DBDescription     = "Database hygiene: scan the whole Asset Database for records to correct — duplicate organizations, contradicted legal identities, organizations stored as people (orgs-as-people), people stored as organizations (people-as-orgs), and organizations that are units of a parent (org-units) — and record each fix as a review proposal"
 	ExportDescription = "Write what was found as records other systems read: findings and changes for a SIEM, the inventory for an " +
-		"asset inventory, how an inventory file differs from it, and what other tools are aimed with: target lists, Nmap XML, a Burp scope, a ZAP context, an ATT&CK Navigator layer and a BloodHound graph"
+		"asset inventory, how an inventory file differs from it, and what other tools are aimed with: target lists, Nmap XML, a Burp scope, a ZAP context, an ATT&CK Navigator layer and a BloodHound graph, and the findings for a pentest report tool (SysReptor)"
 	ReviewDescription = "Review and apply inferred changes: ownership, merges of duplicates, identity corrections, and inferred relationships (org-units and other correlations)"
 )
 
@@ -91,6 +91,7 @@ var exportOps = map[string]string{
 	"zap":        "export-zap",
 	"navigator":  "export-navigator",
 	"bloodhound": "export-bloodhound",
+	"sysreptor":  "export-sysreptor",
 }
 
 // The registered subject lenses are amass lens commands too.
@@ -301,21 +302,23 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 			" (where it is comes from options.export in the configuration, its token or key from amass secrets); "+
 			"inventory also takes "+strings.Join(systemNames(), " or ")+", which shows what that system lacks and "+
 			"creates it only with -apply; stix takes "+taxii.Name+", a TAXII server's collection, sarif "+
-			defectdojo.Name+", alerts "+strings.Join(alertNames(), ", ")+", and tickets "+
-			strings.Join(ticketNames(), ", "))
+			defectdojo.Name+", alerts "+strings.Join(alertNames(), ", ")+", tickets "+
+			strings.Join(ticketNames(), ", ")+", and "+strings.Join(reportNames(), ", ")+" its own project, which "+
+			"gets what it lacks only with -apply")
 		fs.StringVar(&readFrom, "from", "", "reconcile: read the inventory from a system in place of a file: "+
 			strings.Join(systemNames(), ", "))
 		fs.BoolVar(&apply, "apply", false, "inventory -to a system: create there what it lacks; alerts: send them; "+
-			"tickets: create and comment on them (without it, only what would be done is shown)")
-		fs.StringVar(&minSeverity, "min-severity", "", "alerts, tickets: the least severe finding sent or ticketed: "+
-			"high, medium, low or info (default "+alert.DefaultSeverity+")")
+			"tickets: create and comment on them; sysreptor -to sysreptor: add the findings the project lacks "+
+			"(without it, only what would be done is shown)")
+		fs.StringVar(&minSeverity, "min-severity", "", "alerts, tickets, sysreptor: the least severe finding sent, "+
+			"ticketed or written: high, medium, low or info (default "+alert.DefaultSeverity+"; sysreptor: info)")
 		fs.StringVar(&tlp, "tlp", "", "stix: the sharing mark every object carries: "+
 			strings.Join(stix.TLPNames(), ", ")+" (default "+stix.DefaultTLP+")")
 		fs.StringVar(&include, "include", "", "stix: what the bundle holds: "+strings.Join(stix.Includes(), ", ")+
 			" (default "+stix.IncludeAll+"); targets: what the list holds, separated by commas: "+
 			strings.Join(targets.Kinds(), ", ")+" (default "+targets.Names+"); burp, zap: "+targets.Names+", "+
 			targets.Addresses+"; bloodhound: "+strings.Join(bloodhound.Includes(), ", "))
-		fs.StringVar(&scopePath, "scope", "", "targets, nmap, burp, zap, navigator, bloodhound: the engagement's scope file, which "+
+		fs.StringVar(&scopePath, "scope", "", "targets, nmap, burp, zap, navigator, bloodhound, sysreptor: the engagement's scope file, which "+
 			"says what a test may touch and when; only what it allows is written (default: the file "+
 			"options.export.scope names)")
 		fs.BoolVar(&own, "own", false, "targets, nmap, burp, zap, bloodhound: leave out an address a name points at that the "+
@@ -495,7 +498,7 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 		return listAccounts(ctx, g, domainName, orgName, j, format, out, errout)
 	case "export-findings", "export-changes", "export-inventory", "export-reconcile", "export-stix", "export-sarif",
 		"export-alerts", "export-tickets", "export-targets", "export-nmap", "export-burp", "export-zap",
-		"export-navigator", "export-bloodhound":
+		"export-navigator", "export-bloodhound", "export-sysreptor":
 		// a system that is not set up is refused before the database is read
 		d := delivery{format: format, path: output, to: sendTo, out: out, errout: errout}
 		req := exportRequest{operation: operation, domain: domainName, org: orgName, since: since, limits: limits,

@@ -102,3 +102,22 @@ func TestTickets(t *testing.T) {
 		t.Errorf("a long summary: %d bytes", len(s))
 	}
 }
+
+// A ticket carries the tactic of its attack step and the techniques its
+// findings open up, each once, in order.
+func TestTicketTechniques(t *testing.T) {
+	step := func(asset string, techniques ...string) export.Finding {
+		return export.Finding{Lens: "exposure", Kind: "remote_access", Title: "Remote access open to the Internet",
+			Severity: "high", Asset: asset, AssetType: "FQDN", Tactic: "Initial Access", Techniques: techniques}
+	}
+	tickets, _, err := Tickets("FQDN", "acme.example", []export.Finding{step("vpn.acme.example", "T1133"),
+		step("rdp.acme.example", "T1133", "T1021.001"),
+		{Lens: "mail", Kind: "no_dmarc", Title: "No DMARC policy", Severity: "high", Asset: "acme.example", AssetType: "FQDN"}}, "")
+	if err != nil || len(tickets) != 2 {
+		t.Fatalf("%d tickets, %v", len(tickets), err)
+	}
+	if tickets[0].Tactic != "Initial Access" || strings.Join(tickets[0].Techniques, " ") != "T1021.001 T1133" ||
+		tickets[1].Tactic != "" || len(tickets[1].Techniques) != 0 {
+		t.Errorf("the techniques: %+v, %+v", tickets[0], tickets[1])
+	}
+}

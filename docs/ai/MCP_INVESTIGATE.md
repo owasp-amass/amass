@@ -391,7 +391,7 @@ and `partial` when the inventory lens stopped early. `include` is `all`,
 tool for `amass export sarif`: `export_findings` gives the same findings. It is read-only: adding a bundle to
 a TAXII server is the operator's, with `amass export stix -to taxii`.
 
-## export_targets, export_navigator, export_bloodhound
+## export_targets, export_navigator, export_bloodhound, export_report
 
 The tools for what aims other tools at a subject
 (`internal/ai/mcp/export_aim_tool.go`). Each gives the file the command
@@ -407,6 +407,11 @@ of the same name writes, made by the same code (`internal/aim`):
 - `{"subject": "example.com", "include": "assets"}` to
   `export_bloodhound` gives the BloodHound graph; it takes `own`,
   `since_days` and `any_age` too.
+- `{"subject": "example.com", "tool": "sysreptor"}` to `export_report`
+  gives the findings as a pentest report tool takes them
+  (`aim.SysReptorFindings`); `min_severity` leaves out the less severe.
+  It gives the file only: adding findings to a project is the
+  operator's, with `amass export sysreptor -to sysreptor -apply`.
 
 The answer has two text parts: a JSON summary (`subject`, `holds`,
 `file_name`, `bytes`, `scope`, and `left_out`, `notes` and `partial`

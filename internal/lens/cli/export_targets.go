@@ -15,18 +15,21 @@ import (
 
 	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/internal/aim"
+	"github.com/owasp-amass/amass/v5/internal/export"
 	"github.com/owasp-amass/amass/v5/internal/export/bloodhound"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 )
 
 // aimedOps are the exports that aim other tools at a subject: a target
 // list, an Nmap XML file, a Burp scope, a ZAP context, an ATT&CK
-// Navigator layer and a BloodHound graph. Each is written to a file or
-// to standard output and sent nowhere, and each is held to the
-// engagement's scope file when there is one. What each holds is made by
-// the aim package, which an assistant's tools use too.
+// Navigator layer and a BloodHound graph, and the findings for a
+// pentest report tool (reportOps). Each is written to a file or to
+// standard output, and each is held to the engagement's scope file when
+// there is one. None is sent anywhere, but that the findings for a
+// report tool can be added to that tool's own project. What each holds
+// is made by the aim package, which an assistant's tools use too.
 var aimedOps = map[string]bool{"export-targets": true, "export-nmap": true, "export-burp": true,
-	"export-zap": true, "export-navigator": true, "export-bloodhound": true}
+	"export-zap": true, "export-navigator": true, "export-bloodhound": true, "export-sysreptor": true}
 
 // targetFormats are what the exports of targets write them as; an
 // export that is none of them writes a list.
@@ -71,6 +74,14 @@ func (req exportRequest) checkKinds() error {
 		}
 		return nil
 	}
+	if reportOps[req.operation] != "" {
+		if req.include != "" || req.own {
+			return errors.New("the findings for a report tool are every kind of finding: -include and -own are " +
+				"not for them (-min-severity leaves out the less severe)")
+		}
+		_, err := export.MostSevere(nil, req.minSeverity)
+		return err
+	}
 	return aim.CheckKinds(targetFormat(req.operation), req.include)
 }
 
@@ -82,8 +93,8 @@ func (req exportRequest) aimRequest(since time.Time) aim.Request {
 	if req.domain == "" {
 		command = fmt.Sprintf("amass export nmap -org %q", req.org)
 	}
-	return aim.Request{Include: req.include, Own: req.own, Since: since, Scope: req.scope, Limits: req.limits,
-		Command: command}
+	return aim.Request{Include: req.include, Own: req.own, Since: since, MinSeverity: req.minSeverity,
+		Scope: req.scope, Limits: req.limits, Command: command}
 }
 
 // exportTargets writes what root holds as what another tool is aimed

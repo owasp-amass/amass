@@ -194,6 +194,26 @@ func HostOf(n Named, f Finding) string {
 	return ""
 }
 
+// VulnerabilityURL is where the record of a vulnerability is read, when
+// its ID is a CVE's; an ID of another kind has no one place, and gives
+// "".
+func VulnerabilityURL(id string) string {
+	if id = strings.ToUpper(strings.TrimSpace(id)); !strings.HasPrefix(id, "CVE-") {
+		return ""
+	}
+	return "https://www.cve.org/CVERecord?id=" + id
+}
+
+// TechniqueURL is where MITRE describes an ATT&CK technique, or one of
+// its sub-techniques. The ID of a tactic is not a technique's, and gives
+// "", as no ID does.
+func TechniqueURL(id string) string {
+	if id = strings.ToUpper(strings.TrimSpace(id)); id == "" || strings.HasPrefix(id, "TA") {
+		return ""
+	}
+	return "https://attack.mitre.org/techniques/" + strings.ReplaceAll(id, ".", "/") + "/"
+}
+
 // RuleOf is what a finding is a case of: the vulnerability it rests on,
 // or else its lens and kind.
 func RuleOf(f Finding) string {

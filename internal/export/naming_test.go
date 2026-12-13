@@ -110,3 +110,27 @@ func TestHostOf(t *testing.T) {
 		}
 	}
 }
+
+// A vulnerability's record is read at one place when it is a CVE, and a
+// technique at MITRE's; a tactic and no ID have no page of a technique.
+func TestReferenceURLs(t *testing.T) {
+	for id, want := range map[string]string{
+		" cve-2021-23017 ":    "https://www.cve.org/CVERecord?id=CVE-2021-23017",
+		"GHSA-xxxx-yyyy-zzzz": "",
+		"":                    "",
+	} {
+		if got := VulnerabilityURL(id); got != want {
+			t.Errorf("the record of %q: %q, want %q", id, got, want)
+		}
+	}
+	for id, want := range map[string]string{
+		"T1133":     "https://attack.mitre.org/techniques/T1133/",
+		"t1021.001": "https://attack.mitre.org/techniques/T1021/001/",
+		"TA0008":    "",
+		" ":         "",
+	} {
+		if got := TechniqueURL(id); got != want {
+			t.Errorf("the page of %q: %q, want %q", id, got, want)
+		}
+	}
+}

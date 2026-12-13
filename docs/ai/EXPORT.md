@@ -288,6 +288,26 @@ User documentation is in the docs repository (`usage/export.md`).
   `export.HostOf` gives the host a finding is about and
   `targets.NewJudge` the scope's verdict on it, with what the inventory
   knows of where names point; a finding about no host is kept.
+- `amass export sysreptor` writes the findings for a SysReptor pentest
+  report (`internal/export/sysreptor`). One report finding is one
+  `ticket.Ticket`: the grouping tickets use, a rule or a vulnerability
+  with the assets it affects (`aim.reportTickets`, every severity unless
+  `-min-severity`). `sysreptor.Build` fills SysReptor's predefined
+  finding fields (`title`, `severity`, `summary`, `description`,
+  `recommendation`, `affected_components`, `references`) and no `cvss`;
+  `sysreptor.Write` is the list `reptor finding` reads. Collected text is
+  written with `&`, `<` and `>` as entities, since SysReptor renders the
+  fields. `-to sysreptor` adds to a project (`sysreptor.Client`: `GET`
+  and `POST /api/v1/pentestprojects/<id>/findings/`, a Bearer token):
+  `addFindings` (`export_sysreptor.go`) creates the findings whose key
+  (`ticket.Key`, the last line of the description) no finding of the
+  project carries, only with `-apply`, and never changes one that is
+  there. The command is one of `aimedOps` (held to the scope) and of
+  `reportOps`, the exports that may go to their own tool. Reference
+  addresses come from `export.VulnerabilityURL` and
+  `export.TechniqueURL`, which the SARIF log and the STIX bundle use
+  too. Write a sample with
+  `AMASS_SYSREPTOR_SAMPLE=/tmp/f.json go test -run TestSample ./internal/export/sysreptor`.
 - `connectExport` (`internal/lens/cli/export_connect.go`) makes what an
   export sends to and reads from before the database is read; a new
   destination is a case there and a check in `exportRequest.check`.

@@ -75,6 +75,9 @@ var exportHelp = map[string]string{
 		"techniques that what was found opens up, each scored by its most severe finding, and held to -scope",
 	"bloodhound": "The assets and the findings of a domain or an organization as a graph BloodHound ingests: " +
 		"names, addresses, networks and services with how they connect, each finding on its asset, held to -scope",
+	"sysreptor": "The findings of a domain or an organization as SysReptor takes them, one for each kind of finding " +
+		"with the assets it affects: the file reptor finding reads, or with -to sysreptor into a project, which gets " +
+		"what it lacks with -apply; held to -scope",
 	"changes": "What appeared and what went quiet in a domain or an organization since a time (-since), one record " +
 		"for each asset, relation and changed page: JSON Lines or CSV, for a SIEM",
 }

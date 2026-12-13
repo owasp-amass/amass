@@ -229,9 +229,7 @@ func rule(id string, f export.Finding) Rule {
 	var full []string
 	if f.Vulnerability != "" {
 		r.ShortDescription = &Text{Text: id + ": " + f.Title}
-		if strings.HasPrefix(id, "CVE-") {
-			r.HelpURI = "https://www.cve.org/CVERecord?id=" + id
-		}
+		r.HelpURI = export.VulnerabilityURL(id)
 		if f.Detail != "" {
 			full = append(full, sentence(f.Detail))
 		}

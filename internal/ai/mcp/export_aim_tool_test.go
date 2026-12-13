@@ -167,6 +167,35 @@ func TestExportAimTools(t *testing.T) {
 			len(all.Graph.Nodes))
 	}
 
+	s, file = ask(ToolExportReport, map[string]any{"subject": "owasp.org", "tool": "sysreptor"})
+	type reported struct {
+		Status string `json:"status"`
+		Data   struct {
+			Title    string `json:"title"`
+			Severity string `json:"severity"`
+		} `json:"data"`
+	}
+	var report, severe []reported
+	if err := json.Unmarshal([]byte(file), &report); err != nil || len(report) == 0 || report[0].Status != "in-progress" ||
+		report[0].Data.Title == "" || s.FileName != "sysreptor-findings.json" ||
+		!strings.HasPrefix(s.Holds, "SysReptor findings for owasp.org: ") || strings.Contains(file, "cvss") {
+		t.Errorf("the findings for SysReptor: %v, %+v\n%s", err, s, file)
+	}
+	_, file = ask(ToolExportReport, map[string]any{"subject": "owasp.org", "tool": "sysreptor", "min_severity": "high"})
+	if err := json.Unmarshal([]byte(file), &severe); err != nil || len(severe) > len(report) {
+		t.Errorf("the severe findings: %v, %d of %d", err, len(severe), len(report))
+	}
+	for _, f := range severe {
+		if f.Data.Severity != "high" {
+			t.Errorf("a finding at high that is %s: %s", f.Data.Severity, f.Data.Title)
+		}
+	}
+	// a report tool must be named, by the schema or by the tool
+	if res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: ToolExportReport,
+		Arguments: map[string]any{"subject": "owasp.org"}}); err == nil && !res.IsError {
+		t.Error("findings for no report tool were given")
+	}
+
 	for name, args := range map[string]map[string]any{
 		"a subject that is not held": {"subject": "missing.example"},
 		"a kind that is not one":     {"subject": "owasp.org", "include": "people"},
@@ -201,17 +230,26 @@ func TestExportAimToolsScope(t *testing.T) {
 		strings.Contains(parts[1], "portal.owasp.org") || !strings.Contains("\n"+parts[1], "\nwww.owasp.org\n") {
 		t.Errorf("the list in scope: %s\n%s", parts[0], parts[1])
 	}
-	for _, tool := range []string{ToolExportNavigator, ToolExportBloodHound} {
-		parts, isErr := aimParts(t, cs, tool, map[string]any{"subject": "owasp.org"})
+	asked := map[string]map[string]any{
+		ToolExportTargets:    {"subject": "owasp.org"},
+		ToolExportNavigator:  {"subject": "owasp.org"},
+		ToolExportBloodHound: {"subject": "owasp.org"},
+		ToolExportReport:     {"subject": "owasp.org", "tool": "sysreptor"},
+	}
+	for tool, args := range asked {
+		parts, isErr := aimParts(t, cs, tool, args)
 		if isErr || len(parts) != 2 || !strings.Contains(parts[0], "Held to the scope of Q1 external test") {
 			t.Errorf("%s in scope: %v", tool, parts)
 		}
 	}
 	// the tools take no scope: one named anyway is refused, by the
 	// schema or by the tool, and never read
-	for _, tool := range []string{ToolExportTargets, ToolExportNavigator, ToolExportBloodHound} {
-		res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: tool,
-			Arguments: map[string]any{"subject": "owasp.org", "scope": "other.yaml"}})
+	for tool, args := range asked {
+		named := map[string]any{"scope": "other.yaml"}
+		for k, v := range args {
+			named[k] = v
+		}
+		res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: tool, Arguments: named})
 		if err == nil && !res.IsError {
 			t.Errorf("%s took a scope an assistant named", tool)
 		}
@@ -220,8 +258,8 @@ func TestExportAimToolsScope(t *testing.T) {
 	over := aimSession(t, func(time.Time) (*engagement.Scope, error) {
 		return nil, errors.New("the engagement Q1 external test ended")
 	})
-	for _, tool := range []string{ToolExportTargets, ToolExportNavigator, ToolExportBloodHound} {
-		parts, isErr := aimParts(t, over, tool, map[string]any{"subject": "owasp.org"})
+	for tool, args := range asked {
+		parts, isErr := aimParts(t, over, tool, args)
 		if !isErr || len(parts) != 1 || !strings.Contains(parts[0], "ended") {
 			t.Errorf("%s past the engagement: %v", tool, parts)
 		}

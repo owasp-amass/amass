@@ -515,6 +515,47 @@
           "openWorldHint": false,
           "readOnlyHint": true
         },
+        "description": "Give what Amass found about an organization or a domain as findings for a pentest report tool, the same file the command of the tool's name writes. tool picks it: sysreptor is the JSON list SysReptor's command line reads (reptor finding), as amass export sysreptor writes it: one finding for each kind of finding and each known vulnerability, with its severity, a summary, a description, a recommendation, the assets it affects and where to read more. No CVSS vector is written: Amass has none and does not make one up, so a report that rates by CVSS shows these as informational until a tester scores them. The severity is how likely the attack rules rate an attacker to use a finding, not a measured risk, and nothing was tested: say so when you hand the findings on. People are counted, never named. min_severity leaves out the less severe. Use it when the user is writing a pentest report. Nothing is added to a project: the operator does that, with amass export sysreptor -to sysreptor -apply. With a scope, a finding about a host the scope does not allow is left out. It is held to the engagement's scope file when the operator has configured one (options.export.scope): what the scope puts out is left out and counted, and an engagement outside its dates is refused. You cannot name another scope. When no scope is configured, nothing limits what this gives, and the answer says so: tell the user that when you hand it on, since a list or a file like this is what other tools are aimed with. It only reads the Asset Database and returns the file to you: nothing is sent, scanned or tested. The answer has two parts: first a summary (what the file holds, the scope, what was left out and why, and a name to save it under), then the file itself, exactly as the command writes it. A file too large for an answer is not given in part: the summary then says how to ask for less, or to have the operator run the command.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "min_severity": {
+              "description": "Leave out the findings less severe than this (default: info, every finding)",
+              "enum": [
+                "high",
+                "medium",
+                "low",
+                "info"
+              ],
+              "type": "string"
+            },
+            "subject": {
+              "description": "An organization's name, a domain such as example.com, or an asset's ID",
+              "type": "string"
+            },
+            "tool": {
+              "description": "The report tool the findings are written for",
+              "enum": [
+                "sysreptor"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "subject",
+            "tool"
+          ],
+          "type": "object"
+        },
+        "name": "export_report",
+        "title": "Export findings from Amass, for a pentest report tool"
+      },
+      {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
         "description": "Give what an organization or a domain holds, and what Amass found about it, as a STIX 2.1 bundle, the same bundle amass export stix writes for a threat intelligence platform: names, addresses, networks, autonomous systems, web addresses, certificates and software as observables; services and storage buckets as infrastructure; how they relate (a name resolves to an address, an address belongs to the autonomous system that announces it, a service consists of its host); the organizations the assets are attributed to as identities; and the findings as notes, with vulnerabilities and MITRE ATT&CK techniques, all gathered in one report. Use it when the user wants the attack surface in STIX: to import into a platform, to hand to another team, or to see how Amass would write it. It only reads the Asset Database and returns the bundle to you: nothing is sent to a TAXII server or anywhere else (the operator does that with amass export stix -to taxii). Only organizations are identities: no person is written. Every object carries the sharing mark tlp names, TLP:AMBER unless another is asked for; say which mark the bundle carries when you hand it on. include narrows the bundle to the assets or the findings; limit is the most objects given, and a bundle cut short by it is not whole, so say so.",
         "inputSchema": {
           "additionalProperties": false,
@@ -2281,6 +2322,47 @@
         },
         "name": "export_navigator",
         "title": "Export an ATT&CK Navigator layer from Amass"
+      },
+      {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Give what Amass found about an organization or a domain as findings for a pentest report tool, the same file the command of the tool's name writes. tool picks it: sysreptor is the JSON list SysReptor's command line reads (reptor finding), as amass export sysreptor writes it: one finding for each kind of finding and each known vulnerability, with its severity, a summary, a description, a recommendation, the assets it affects and where to read more. No CVSS vector is written: Amass has none and does not make one up, so a report that rates by CVSS shows these as informational until a tester scores them. The severity is how likely the attack rules rate an attacker to use a finding, not a measured risk, and nothing was tested: say so when you hand the findings on. People are counted, never named. min_severity leaves out the less severe. Use it when the user is writing a pentest report. Nothing is added to a project: the operator does that, with amass export sysreptor -to sysreptor -apply. With a scope, a finding about a host the scope does not allow is left out. It is held to the engagement's scope file when the operator has configured one (options.export.scope): what the scope puts out is left out and counted, and an engagement outside its dates is refused. You cannot name another scope. When no scope is configured, nothing limits what this gives, and the answer says so: tell the user that when you hand it on, since a list or a file like this is what other tools are aimed with. It only reads the Asset Database and returns the file to you: nothing is sent, scanned or tested. The answer has two parts: first a summary (what the file holds, the scope, what was left out and why, and a name to save it under), then the file itself, exactly as the command writes it. A file too large for an answer is not given in part: the summary then says how to ask for less, or to have the operator run the command.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "min_severity": {
+              "description": "Leave out the findings less severe than this (default: info, every finding)",
+              "enum": [
+                "high",
+                "medium",
+                "low",
+                "info"
+              ],
+              "type": "string"
+            },
+            "subject": {
+              "description": "An organization's name, a domain such as example.com, or an asset's ID",
+              "type": "string"
+            },
+            "tool": {
+              "description": "The report tool the findings are written for",
+              "enum": [
+                "sysreptor"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "subject",
+            "tool"
+          ],
+          "type": "object"
+        },
+        "name": "export_report",
+        "title": "Export findings from Amass, for a pentest report tool"
       },
       {
         "annotations": {

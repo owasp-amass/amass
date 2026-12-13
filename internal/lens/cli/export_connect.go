@@ -20,8 +20,9 @@ import (
 // system of record takes no records: the inventory is read from it, put
 // into it, or written as the files its import reads. A STIX bundle goes
 // to a TAXII server and a SARIF log to DefectDojo, and nothing else goes
-// to either, as alerts alone go to a chat channel or a paging service:
-// any other pairing is left for the request's check to refuse. Records go
+// to either, as alerts alone go to a chat channel or a paging service,
+// and the findings for a report tool into that tool's project alone: any
+// other pairing is left for the request's check to refuse. Records go
 // to the system -to names.
 func connectExport(req *exportRequest, d *delivery, cfg *config.Config, repo repository.Repository,
 	lookup func(string) (string, bool), environ []string) error {
@@ -29,8 +30,21 @@ func connectExport(req *exportRequest, d *delivery, cfg *config.Config, repo rep
 	if aimedOps[req.operation] {
 		// what aims another tool is sent nowhere: its scope file is read,
 		// and an engagement outside its dates refused, before the database
-		// is
-		return req.readScope(cfg, time.Now())
+		// is. Findings for a report tool are held to the scope too, and
+		// may be added to the tool's own project: the project is made for
+		// a preview as well, which asks it what it holds.
+		if err := req.readScope(cfg, time.Now()); err != nil {
+			return err
+		}
+		if tool := reportOps[req.operation]; tool == "" || target != tool {
+			return nil
+		}
+		to, err := newReportProject(target, cfg, repo, lookup, environ)
+		if err != nil {
+			return err
+		}
+		req.project, d.to = to, target
+		return nil
 	}
 	if req.operation == "export-tickets" {
 		// a ticket system is made for a preview too: a preview asks it
@@ -89,7 +103,7 @@ func connectExport(req *exportRequest, d *delivery, cfg *config.Config, repo rep
 		}
 		req.report = report
 	case bundle, log, req.operation == "export-alerts", knownAlert(target), knownTicket(target),
-		target == taxii.Name, target == defectdojo.Name:
+		knownReport(target), target == taxii.Name, target == defectdojo.Name:
 		// a pairing the request's check refuses: nothing is made for it
 	case d.to != "" && !knownSystem(target):
 		sender, err := exportSender(cfg, repo, d.to, lookup, environ)

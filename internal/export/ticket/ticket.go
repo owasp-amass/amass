@@ -41,6 +41,11 @@ type Ticket struct {
 	// Detail says more when every finding says the same; AttackStep and
 	// Fix are what an attacker does with the finding and what stops it.
 	Detail, AttackStep, Fix string
+	// Tactic is the MITRE ATT&CK tactic of the attack step, and
+	// Techniques the techniques the findings open up, in order, each
+	// once.
+	Tactic     string
+	Techniques []string
 	// Assets are the assets affected, in order, each once; Unnamed is how
 	// many more are affected that are not named.
 	Assets  []string
@@ -79,7 +84,7 @@ func Tickets(subjectType, subject string, findings []export.Finding, least strin
 		if t == nil {
 			t = &Ticket{Key: Key(subjectType, subject, n.Rule), Subject: subject, Rule: n.Rule, Title: f.Title,
 				Severity: f.Severity, Vulnerability: strings.ToUpper(strings.TrimSpace(f.Vulnerability)),
-				AttackStep: f.AttackStep, Fix: f.Fix}
+				AttackStep: f.AttackStep, Fix: f.Fix, Tactic: f.Tactic}
 			byRule[n.Rule], details[n.Rule] = t, map[string]bool{}
 			rules = append(rules, n.Rule)
 		}
@@ -88,6 +93,7 @@ func Tickets(subjectType, subject string, findings []export.Finding, least strin
 		}
 		details[n.Rule][f.Detail] = true
 		t.Detail = f.Detail
+		t.Techniques = append(t.Techniques, f.Techniques...)
 		switch {
 		case n.Asset == "":
 			t.Unnamed += max(f.Count, 1)
@@ -106,6 +112,8 @@ func Tickets(subjectType, subject string, findings []export.Finding, least strin
 		}
 		sort.Strings(t.Assets)
 		t.Assets = unique(t.Assets)
+		sort.Strings(t.Techniques)
+		t.Techniques = unique(t.Techniques)
 		out = append(out, *t)
 	}
 	sort.SliceStable(out, func(i, j int) bool { return rank[out[i].Severity] < rank[out[j].Severity] })

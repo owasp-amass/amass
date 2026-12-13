@@ -362,7 +362,7 @@ amass enum
         <value> "hashcat-style" wordlist masks for DNS brute forcing
 
 amass export
-    Write what was found as records other systems read: findings and changes for a SIEM, the inventory for an asset inventory, how an inventory file differs from it, and what other tools are aimed with: target lists, Nmap XML, a Burp scope, a ZAP context, an ATT&CK Navigator layer and a BloodHound graph
+    Write what was found as records other systems read: findings and changes for a SIEM, the inventory for an asset inventory, how an inventory file differs from it, and what other tools are aimed with: target lists, Nmap XML, a Burp scope, a ZAP context, an ATT&CK Navigator layer and a BloodHound graph, and the findings for a pentest report tool (SysReptor)
   commands:
     alerts
         The findings of a domain or an organization that a chat channel or a paging service was not told of before, sent there with -to slack, teams or pagerduty and -apply; without -apply, what would be sent
@@ -386,6 +386,8 @@ amass export
         The findings of a domain or an organization as one SARIF 2.1.0 log, for a vulnerability management tool: to a file, or into DefectDojo with -to defectdojo
     stix
         The assets and the findings of a domain or an organization as one STIX 2.1 bundle, for a threat intelligence platform: to a file, or to a TAXII server with -to taxii
+    sysreptor
+        The findings of a domain or an organization as SysReptor takes them, one for each kind of finding with the assets it affects: the file reptor finding reads, or with -to sysreptor into a project, which gets what it lacks with -apply; held to -scope
     targets
         The names of a domain or an organization, a line each, to aim another tool with; -include lists addresses, networks, urls or services (host:port) instead, and -scope holds the list to an engagement's scope file
     tickets
@@ -394,7 +396,7 @@ amass export
         The names of a domain or an organization as a ZAP context file; -include adds addresses, and the out entries of -scope are what it excludes
   flags:
     -apply
-        inventory -to a system: create there what it lacks; alerts: send them; tickets: create and comment on them (without it, only what would be done is shown)
+        inventory -to a system: create there what it lacks; alerts: send them; tickets: create and comment on them; sysreptor -to sysreptor: add the findings the project lacks (without it, only what would be done is shown)
     -columns
         <string> reconcile: the inventory's columns, when their headers are not recognized: what each holds, =, and its header, such as name=Host,owner=Dept (what a column can hold: name, address, network, domain, asn, certificate, service, url, bucket, account, software, organization, port, protocol, version, owner, status, kind, asset)
     -config
@@ -422,7 +424,7 @@ amass export
     -max-reads
         <int> Optional limit on the database reads of one lens run (default: none)
     -min-severity
-        <string> alerts, tickets: the least severe finding sent or ticketed: high, medium, low or info
+        <string> alerts, tickets, sysreptor: the least severe finding sent, ticketed or written: high, medium, low or info (default high; sysreptor: info)
     -o
         <string> File the records are written to (default: standard output)
     -org
@@ -438,7 +440,7 @@ amass export
     -retired
         <string> reconcile: the statuses that say an asset is out of use, separated by commas (default: retired,decommissioned,decommissioning,disposed,removed,deprecated,absent,stolen)
     -scope
-        <string> targets, nmap, burp, zap, navigator, bloodhound: the engagement's scope file, which says what a test may touch and when; only what it allows is written (default: the file options.export.scope names)
+        <string> targets, nmap, burp, zap, navigator, bloodhound, sysreptor: the engagement's scope file, which says what a test may touch and when; only what it allows is written (default: the file options.export.scope names)
     -since
         <string> changes, reconcile: the time to compare with: a date (2026-11-01), an RFC 3339 time, or an age such as 7d or 72h (default 30d); reconcile also takes all, for everything stored; targets, nmap, bloodhound: a service last seen before it is left out (default 30d; all keeps every service)
     -timeout
@@ -446,7 +448,7 @@ amass export
     -tlp
         <string> stix: the sharing mark every object carries: white, clear, green, amber, amber+strict, red, none
     -to
-        <string> System the records are sent to: elastic, sentinel, splunk (where it is comes from options.export in the configuration, its token or key from amass secrets); inventory also takes jira-assets or netbox or servicenow, which shows what that system lacks and creates it only with -apply; stix takes taxii, a TAXII server's collection, sarif defectdojo, alerts pagerduty, slack, teams, and tickets jira, servicenow
+        <string> System the records are sent to: elastic, sentinel, splunk (where it is comes from options.export in the configuration, its token or key from amass secrets); inventory also takes jira-assets or netbox or servicenow, which shows what that system lacks and creates it only with -apply; stix takes taxii, a TAXII server's collection, sarif defectdojo, alerts pagerduty, slack, teams, tickets jira, servicenow, and sysreptor its own project, which gets what it lacks only with -apply
     -vuln-data
         <string> Vulnerability data file the vulns lens reads (default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)
 

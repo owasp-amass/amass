@@ -124,7 +124,7 @@ func (b *builder) technique(id string) string {
 	}
 	o := Object{Type: typeAttackPattern, ID: derivedID(typeAttackPattern, id), Name: name,
 		ExternalReferences: []ExternalReference{{SourceName: attackChain, ExternalID: id,
-			URL: "https://attack.mitre.org/techniques/" + strings.ReplaceAll(id, ".", "/") + "/"}}}
+			URL: export.TechniqueURL(id)}}}
 	for _, tactic := range b.in.Tactics[id] {
 		if phase := strings.ToLower(strings.Join(strings.Fields(tactic), "-")); phase != "" {
 			o.KillChainPhases = append(o.KillChainPhases, KillChainPhase{KillChainName: attackChain, PhaseName: phase})

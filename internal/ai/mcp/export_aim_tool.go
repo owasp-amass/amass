@@ -17,6 +17,7 @@ import (
 	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/internal/ai"
 	"github.com/owasp-amass/amass/v5/internal/aim"
+	"github.com/owasp-amass/amass/v5/internal/export"
 	"github.com/owasp-amass/amass/v5/internal/export/bloodhound"
 	"github.com/owasp-amass/amass/v5/internal/export/engagement"
 	"github.com/owasp-amass/amass/v5/internal/graph"
@@ -27,11 +28,13 @@ import (
 // The tools that give what aims other tools at a subject, each the file
 // the command of the same name writes: its targets (amass export
 // targets, nmap, burp and zap), its findings as an ATT&CK Navigator
-// layer, and its assets and findings as a BloodHound graph.
+// layer, its assets and findings as a BloodHound graph, and its findings
+// for a pentest report tool (amass export sysreptor).
 const (
 	ToolExportTargets    = "export_targets"
 	ToolExportNavigator  = "export_navigator"
 	ToolExportBloodHound = "export_bloodhound"
+	ToolExportReport     = "export_report"
 )
 
 // exportFileMost is the most bytes of a file one of these tools gives.
@@ -62,15 +65,17 @@ func ConfiguredScope(file string) ScopeReader {
 	}
 }
 
-// aimArgs are what the three tools are asked with; each takes the ones
-// its schema names.
+// aimArgs are what the tools are asked with; each takes the ones its
+// schema names.
 type aimArgs struct {
-	Subject   string `json:"subject"`
-	Format    string `json:"format"`
-	Include   string `json:"include"`
-	Own       bool   `json:"own"`
-	SinceDays int    `json:"since_days"`
-	AnyAge    bool   `json:"any_age"`
+	Subject     string `json:"subject"`
+	Format      string `json:"format"`
+	Tool        string `json:"tool"`
+	Include     string `json:"include"`
+	MinSeverity string `json:"min_severity"`
+	Own         bool   `json:"own"`
+	SinceDays   int    `json:"since_days"`
+	AnyAge      bool   `json:"any_age"`
 }
 
 // since is the time a service must have been seen since: the days
@@ -194,7 +199,40 @@ func exportAimCapabilities(runner ai.ToolRunner, journal *review.Journal, scope 
 				return made, "bloodhound-graph.json", err
 			}),
 	}
-	return []capability{targets, layer, graphTool}
+	report := capability{tier: tierRead, tool: &mcp.Tool{Name: ToolExportReport,
+		Title: "Export findings from Amass, for a pentest report tool",
+		Description: "Give what Amass found about an organization or a domain as findings for a pentest report " +
+			"tool, the same file the command of the tool's name writes. tool picks it: sysreptor is the JSON list " +
+			"SysReptor's command line reads (reptor finding), as amass export sysreptor writes it: one finding " +
+			"for each kind of finding and each known vulnerability, with its severity, a summary, a description, " +
+			"a recommendation, the assets it affects and where to read more. No CVSS vector is written: Amass " +
+			"has none and does not make one up, so a report that rates by CVSS shows these as informational " +
+			"until a tester scores them. The severity is how likely the attack rules rate an attacker to use a " +
+			"finding, not a measured risk, and nothing was tested: say so when you hand the findings on. People " +
+			"are counted, never named. min_severity leaves out the less severe. Use it when the user is writing " +
+			"a pentest report. Nothing is added to a project: the operator does that, with amass export " +
+			"sysreptor -to sysreptor -apply. With a scope, a finding about a host the scope does not allow is " +
+			"left out." + aimShared,
+		InputSchema: map[string]any{"type": "object", "required": []string{"subject", "tool"},
+			"additionalProperties": false,
+			"properties": map[string]any{
+				"subject": aimSubject,
+				"tool": map[string]any{"type": "string", "enum": aim.ReportTools(),
+					"description": "The report tool the findings are written for"},
+				"min_severity": map[string]any{"type": "string",
+					"enum":        []string{export.SeverityHigh, export.SeverityMedium, export.SeverityLow, export.SeverityInfo},
+					"description": "Leave out the findings less severe than this (default: info, every finding)"}}},
+		Annotations: readOnly},
+		handle: aimHandler(runner, journal, scope, ToolExportReport,
+			func(ctx context.Context, root graph.Asset, a aimArgs, r aim.Request) (aim.Made, string, error) {
+				if a.Tool != aim.SysReptor {
+					return aim.Made{}, "", fmt.Errorf("tool is one of: %s", strings.Join(aim.ReportTools(), ", "))
+				}
+				made, _, err := aim.SysReptorFindings(ctx, runner.Graph, runner.Catalog, root, r)
+				return made, "sysreptor-findings.json", err
+			}),
+	}
+	return []capability{targets, layer, graphTool, report}
 }
 
 // aimHandler answers one of the tools: it reads what is asked, the
@@ -239,8 +277,8 @@ func aimHandler(runner ai.ToolRunner, journal *review.Journal, scope ScopeReader
 		if root.Type != "FQDN" {
 			command = fmt.Sprintf("amass export nmap -org %q", graph.AssetLabel(root))
 		}
-		made, name, err := build(ctx, root, a, aim.Request{Include: a.Include, Own: a.Own, Since: since, Scope: held,
-			Command: command})
+		made, name, err := build(ctx, root, a, aim.Request{Include: a.Include, Own: a.Own, Since: since,
+			MinSeverity: a.MinSeverity, Scope: held, Command: command})
 		if err != nil {
 			return errorResult(err), nil
 		}

@@ -118,6 +118,7 @@ clarity.ms
 cloudflare.net
 credittransfer.org
 crt.sh
+cve.org
 cymru.com
 dnsmadeeasy.com
 educause.edu

@@ -6,9 +6,10 @@
 // line and for an assistant alike: a target list, the same targets as an
 // Nmap XML file, a Burp scope or a ZAP context, the findings as an
 // ATT&CK Navigator layer, and the assets and findings as a BloodHound
-// graph. Each is held to the engagement's scope when there is one. It
-// reads the Asset Database only and sends nothing anywhere: what is made
-// is written by whoever asked.
+// graph, and the findings as a pentest report tool takes them. Each is
+// held to the engagement's scope when there is one. It reads the Asset
+// Database only and sends nothing anywhere: what is made is written, or
+// sent, by whoever asked.
 package aim
 
 import (
@@ -27,7 +28,9 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/export/engagement"
 	"github.com/owasp-amass/amass/v5/internal/export/navigator"
 	"github.com/owasp-amass/amass/v5/internal/export/nmap"
+	"github.com/owasp-amass/amass/v5/internal/export/sysreptor"
 	"github.com/owasp-amass/amass/v5/internal/export/targets"
+	"github.com/owasp-amass/amass/v5/internal/export/ticket"
 	"github.com/owasp-amass/amass/v5/internal/export/zap"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/lens"
@@ -44,6 +47,12 @@ const (
 // Formats lists what targets can be written as.
 func Formats() []string { return []string{List, Nmap, Burp, ZAP} }
 
+// SysReptor names the pentest report tool findings are written for.
+const SysReptor = sysreptor.Name
+
+// ReportTools lists the pentest report tools findings are written for.
+func ReportTools() []string { return []string{SysReptor} }
+
 // Request says what of a subject to make, and what holds it.
 type Request struct {
 	// Include narrows what is made to the kinds it names, Own keeps only
@@ -52,6 +61,9 @@ type Request struct {
 	Include string
 	Own     bool
 	Since   time.Time
+	// MinSeverity is the least severe finding a report tool is given;
+	// empty is every finding.
+	MinSeverity string
 	// Scope is the engagement's scope; nil allows everything.
 	Scope  *engagement.Scope
 	Limits lens.LensLimits
@@ -313,6 +325,46 @@ func ScopedFindings(ctx context.Context, g graph.Graph, schema graph.SchemaCatal
 	kept, _, left := inScope(findings, named, targets.NewJudge(r.Held, targets.Options{Scope: req.Scope,
 		Origins: r.Origins}))
 	return kept, left, partial, nil
+}
+
+// reportTickets reads the findings of root, holds them to the request's
+// scope, and groups those at least as severe as it asks for as a report
+// tool takes them: one for each kind of finding and each known
+// vulnerability, listing the assets it affects. It also says how many
+// findings they were made from.
+func reportTickets(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
+	req Request) ([]ticket.Ticket, int, []targets.Left, []string, error) {
+	findings, left, partial, err := ScopedFindings(ctx, g, schema, root, req)
+	if err != nil {
+		return nil, 0, nil, nil, err
+	}
+	least := req.MinSeverity
+	if strings.TrimSpace(least) == "" {
+		least = export.SeverityInfo
+	}
+	tickets, _, err := ticket.Tickets(root.Type, graph.AssetLabel(root), findings, least)
+	return tickets, len(findings), left, partial, err
+}
+
+// SysReptorFindings makes the findings of root as SysReptor takes them,
+// one for each kind of finding and each known vulnerability: the file
+// its command line reads, and the findings themselves for whoever adds
+// them to a project.
+func SysReptorFindings(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
+	req Request) (Made, []sysreptor.Finding, error) {
+	tickets, from, left, partial, err := reportTickets(ctx, g, schema, root, req)
+	if err != nil {
+		return Made{}, nil, err
+	}
+	findings := sysreptor.Build(tickets)
+	by := map[string]int{}
+	for _, t := range tickets {
+		by[t.Severity]++
+	}
+	return Made{Write: func(w io.Writer) error { return sysreptor.Write(w, findings) },
+		Holds: fmt.Sprintf("SysReptor findings for %s: %d (high %d, medium %d, low %d, info %d), from %d findings of "+
+			"Amass", graph.AssetLabel(root), len(findings), by[export.SeverityHigh], by[export.SeverityMedium],
+			by[export.SeverityLow], by[export.SeverityInfo], from), Left: leftOut(left), Partial: partial}, findings, nil
 }
 
 // Navigator makes the findings of root as a layer of the ATT&CK
