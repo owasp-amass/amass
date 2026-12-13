@@ -1,7 +1,24 @@
 {
   "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
-  "_about": "The MITRE ATT&CK techniques the attack-path rules cite (attack_rules.json), as ATT&CK's own data has them in the version attack_version names: each technique's name, written after its parent's for a sub-technique, and the tactics it belongs to; and the tactics a rule cites by ID. A test holds the rules to this table: a rule cites only what is listed here, by the name given here, and a technique only under a tactic it belongs to. A technique ATT&CK has revoked or deprecated is not listed, so a rule that cites one fails. When ATT&CK publishes a version, compare this table with its data (enterprise-attack.json of github.com/mitre-attack/attack-stix-data), then change the table, attack_version and the rules together.",
+  "_about": "MITRE ATT&CK as the attack-path rules cite it (attack_rules.json), taken from ATT&CK's own data in the version attack_version names. tactics are all of ATT&CK's enterprise tactics, by ID. techniques are the techniques the rules cite: each one's name, written after its parent's for a sub-technique, and the tactics it belongs to, which are its own and not those of a rule that cites it. A test holds the rules to this table: a rule's tactic is one listed here, and a rule cites only a technique listed here, by the name given here. A technique ATT&CK has revoked or deprecated is not listed, so a rule that cites one fails. When ATT&CK publishes a version, compare this table with its data (enterprise-attack.json of github.com/mitre-attack/attack-stix-data), then change the table, attack_version and the rules together.",
   "attack_version": "20.1",
+  "tactics": {
+    "TA0001": "Initial Access",
+    "TA0002": "Execution",
+    "TA0003": "Persistence",
+    "TA0004": "Privilege Escalation",
+    "TA0005": "Stealth",
+    "TA0006": "Credential Access",
+    "TA0007": "Discovery",
+    "TA0008": "Lateral Movement",
+    "TA0009": "Collection",
+    "TA0010": "Exfiltration",
+    "TA0011": "Command and Control",
+    "TA0040": "Impact",
+    "TA0042": "Resource Development",
+    "TA0043": "Reconnaissance",
+    "TA0112": "Defense Impairment"
+  },
   "techniques": {
     "T1078": {"name": "Valid Accounts", "tactics": ["Initial Access", "Persistence", "Privilege Escalation", "Stealth"]},
     "T1133": {"name": "External Remote Services", "tactics": ["Initial Access", "Persistence"]},
@@ -15,9 +32,9 @@
     "T1566.002": {"name": "Phishing: Spearphishing Link", "tactics": ["Initial Access"]},
     "T1583.001": {"name": "Acquire Infrastructure: Domains", "tactics": ["Resource Development"]},
     "T1584.001": {"name": "Compromise Infrastructure: Domains", "tactics": ["Resource Development"]},
-    "T1590.002": {"name": "Gather Victim Network Information: DNS", "tactics": ["Reconnaissance"]}
-  },
-  "tactics": {
-    "TA0008": "Lateral Movement"
+    "T1590.002": {"name": "Gather Victim Network Information: DNS", "tactics": ["Reconnaissance"]},
+    "T1598": {"name": "Phishing for Information", "tactics": ["Reconnaissance"]},
+    "T1684.001": {"name": "Social Engineering: Impersonation", "tactics": ["Stealth"]},
+    "T1684.002": {"name": "Social Engineering: Email Spoofing", "tactics": ["Stealth"]}
   }
 }

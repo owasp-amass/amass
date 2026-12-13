@@ -100,6 +100,7 @@ func sampleInput() Input {
 		},
 		Origins:    map[string]string{"203.0.113.0/24": "64500", "203.0.113.11": "64500", "198.51.100.10": "64511"},
 		Techniques: map[string]string{"T1190": "Exploit Public-Facing Application"},
+		Tactics:    map[string][]string{"T1190": {"Initial Access"}},
 	}
 }
 
@@ -293,23 +294,47 @@ func TestBuild(t *testing.T) {
 	}
 }
 
-// A step that cites its tactic by ID, having no technique to name, adds
-// no attack pattern: a tactic is not a technique.
-func TestTacticIsNoTechnique(t *testing.T) {
+// A technique is written in the kill-chain phases of its own tactics,
+// not in the tactic of the step that cites it: a step of one tactic can
+// use a technique of another. One whose tactics are not known has no
+// phase, and a tactic cited by its ID, by a step with no technique to
+// name, adds no attack pattern at all.
+func TestTechniquesKeepTheirOwnTactics(t *testing.T) {
 	in := Input{Subject: "Acme Example", SubjectType: "Organization", Findings: []export.Finding{
+		{Schema: export.FindingSchema, Subject: "Acme Example", SubjectType: "Organization", Lens: "email",
+			Kind: "no_dmarc", Title: "Mail anyone can send", Severity: "high", Asset: "acme.example",
+			AssetType: "FQDN", AttackStep: "Mail anyone can send", Tactic: "Initial Access",
+			Techniques: []string{"T1566", "T1684.002", "T1078", "T1210"}},
 		{Schema: export.FindingSchema, Subject: "Acme Example", SubjectType: "Organization", Lens: "network",
 			Kind: "own_network", Title: "A system in the organization's own network", Severity: "medium",
 			Asset: "vpn.acme.example", AssetType: "FQDN", AttackStep: "Foothold to systems",
-			Tactic: "Lateral Movement", Techniques: []string{"TA0008", " ta0008 ", "T1133"}}}}
+			Tactic: "Lateral Movement", Techniques: []string{"TA0008", " ta0008 "}}},
+		Tactics: map[string][]string{"T1566": {"Initial Access"}, "T1684.002": {"Stealth"},
+			"T1078": {"Initial Access", "Persistence", "Privilege Escalation", "Stealth"}}}
 	b, _ := build(t, in, Options{})
-	var patterns []string
+	phases := map[string]string{}
 	for _, o := range b.Objects {
-		if o.Type == typeAttackPattern {
-			patterns = append(patterns, o.ExternalReferences[0].ExternalID)
+		if o.Type != typeAttackPattern {
+			continue
 		}
+		var names []string
+		for _, p := range o.KillChainPhases {
+			if p.KillChainName != "mitre-attack" {
+				t.Errorf("%s is in the kill chain %q", o.ExternalReferences[0].ExternalID, p.KillChainName)
+			}
+			names = append(names, p.PhaseName)
+		}
+		phases[o.ExternalReferences[0].ExternalID] = strings.Join(names, " ")
 	}
-	if len(patterns) != 1 || patterns[0] != "T1133" {
-		t.Errorf("the attack patterns: %v", patterns)
+	want := map[string]string{"T1566": "initial-access", "T1684.002": "stealth",
+		"T1078": "initial-access persistence privilege-escalation stealth", "T1210": ""}
+	if len(phases) != len(want) {
+		t.Errorf("the attack patterns: %v", phases)
+	}
+	for id, phase := range want {
+		if got, ok := phases[id]; !ok || got != phase {
+			t.Errorf("%s is in %q, want %q", id, got, phase)
+		}
 	}
 }
 

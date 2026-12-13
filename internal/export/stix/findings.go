@@ -64,7 +64,7 @@ func (b *builder) finding(f export.Finding) {
 		}
 	}
 	for _, t := range f.Techniques {
-		pattern := b.technique(t, f.Tactic)
+		pattern := b.technique(t)
 		if pattern == "" {
 			continue
 		}
@@ -108,10 +108,12 @@ func (b *builder) finding(f export.Finding) {
 }
 
 // technique adds an ATT&CK technique as an attack pattern, referred to
-// as ATT&CK refers to it, in the tactic a finding's attack step gives it.
+// as ATT&CK refers to it, in the kill-chain phases of the tactics the
+// technique itself belongs to; one whose tactics are not known has no
+// phase, since the tactic of the step that cites it may not be its own.
 // A tactic's ID (TA0008), which a step cites when it names no technique,
 // is not a technique and adds nothing.
-func (b *builder) technique(id, tactic string) string {
+func (b *builder) technique(id string) string {
 	id = strings.ToUpper(strings.TrimSpace(id))
 	if id == "" || strings.HasPrefix(id, "TA") {
 		return ""
@@ -123,8 +125,10 @@ func (b *builder) technique(id, tactic string) string {
 	o := Object{Type: typeAttackPattern, ID: derivedID(typeAttackPattern, id), Name: name,
 		ExternalReferences: []ExternalReference{{SourceName: attackChain, ExternalID: id,
 			URL: "https://attack.mitre.org/techniques/" + strings.ReplaceAll(id, ".", "/") + "/"}}}
-	if phase := strings.ToLower(strings.Join(strings.Fields(tactic), "-")); phase != "" {
-		o.KillChainPhases = []KillChainPhase{{KillChainName: attackChain, PhaseName: phase}}
+	for _, tactic := range b.in.Tactics[id] {
+		if phase := strings.ToLower(strings.Join(strings.Fields(tactic), "-")); phase != "" {
+			o.KillChainPhases = append(o.KillChainPhases, KillChainPhase{KillChainName: attackChain, PhaseName: phase})
+		}
 	}
 	return b.put(o)
 }

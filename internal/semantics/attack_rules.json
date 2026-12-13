@@ -1,6 +1,6 @@
 {
   "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
-  "_about": "The attack-path rules (docs/ai/ATTACK_PATHS_DESIGN.md). Each rule turns findings the lenses already make (reads: a lens and its finding kinds, with how likely each makes the step) into a step of an attack path: what the attacker must already have (needs_all, every state; needs_any, at least one), and what the step gives them (leads_to, a state or an outcome). A rule with no reads joins states the path already holds. plain is the step in plain language ({examples} becomes what the finding names); fix is what removes the step; misleads says when the step can be wrong. Techniques are MITRE ATT&CK's (https://attack.mitre.org), as attack_techniques.json has them: a rule cites only techniques of its own tactic, by ATT&CK's names, and a test holds it to that; a rule that names no technique cites its tactic by ID. The paths only describe: nothing here tests, probes or contacts anything. Add rules here, not in Go code.",
+  "_about": "The attack-path rules (docs/ai/ATTACK_PATHS_DESIGN.md). Each rule turns findings the lenses already make (reads: a lens and its finding kinds, with how likely each makes the step) into a step of an attack path: what the attacker must already have (needs_all, every state; needs_any, at least one), and what the step gives them (leads_to, a state or an outcome). A rule with no reads joins states the path already holds. plain is the step in plain language ({examples} becomes what the finding names); fix is what removes the step; misleads says when the step can be wrong. tactic is the ATT&CK tactic of the step. Techniques are MITRE ATT&CK's (https://attack.mitre.org), as attack_techniques.json has them: the techniques the step uses, by ATT&CK's names, whichever tactics they belong to. A technique's own tactics are in that table, never taken from the rule that cites it, and a test holds the rules to the table. A rule that names no technique cites its tactic by ID. The paths only describe: nothing here tests, probes or contacts anything. Add rules here, not in Go code.",
   "states": {
     "recon": "knows more of the organization's layout than it publishes",
     "trusted-name": "controls content on a name the organization's users trust",
@@ -46,7 +46,7 @@
     {
       "id": "mail-anyone-can-send", "number": 3, "title": "Mail anyone can send", "group": "way_in",
       "tactic": "Initial Access",
-      "techniques": [{"id": "T1566", "name": "Phishing"}],
+      "techniques": [{"id": "T1566", "name": "Phishing"}, {"id": "T1684.002", "name": "Social Engineering: Email Spoofing"}, {"id": "T1684.001", "name": "Social Engineering: Impersonation"}],
       "reads": [{"lens": "email", "kinds": ["no_dmarc", "spf_allows_anyone"], "likelihood": "high"},
         {"lens": "email", "kinds": ["dmarc_monitor_only", "no_spf"], "likelihood": "medium"}],
       "leads_to": "mail-as-org",
@@ -121,7 +121,7 @@
     {
       "id": "leaked-credentials", "number": 10, "title": "Leaked credentials", "group": "way_in",
       "tactic": "Credential Access",
-      "techniques": [{"id": "T1552", "name": "Unsecured Credentials"}],
+      "techniques": [{"id": "T1078", "name": "Valid Accounts"}, {"id": "T1552", "name": "Unsecured Credentials"}],
       "reads": [{"lens": "exposure", "kinds": ["leaked_credentials", "url_credentials"], "likelihood": "high"}],
       "leads_to": "credentials",
       "plain": "Keys, tokens or passwords of the organization are published: {examples}.",
@@ -185,7 +185,7 @@
     {
       "id": "phishing-the-people", "number": 16, "title": "Phishing the organization's people", "group": "outcome",
       "tactic": "Initial Access",
-      "techniques": [{"id": "T1566.001", "name": "Phishing: Spearphishing Attachment"}, {"id": "T1566.002", "name": "Phishing: Spearphishing Link"}],
+      "techniques": [{"id": "T1566.001", "name": "Phishing: Spearphishing Attachment"}, {"id": "T1566.002", "name": "Phishing: Spearphishing Link"}, {"id": "T1598", "name": "Phishing for Information"}],
       "needs_any": ["mail-as-org", "phishing-domain", "trusted-name"],
       "reads": [{"lens": "contacts", "kinds": ["people"], "likelihood": "high"}],
       "leads_to": "people",

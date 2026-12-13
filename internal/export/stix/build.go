@@ -40,8 +40,12 @@ type Input struct {
 	// Origins says which autonomous system announces an address or a
 	// network: the number, by the address or the range as written.
 	Origins map[string]string
-	// Techniques names the ATT&CK techniques the findings cite, by ID.
+	// Techniques names the ATT&CK techniques the findings cite, by ID,
+	// and Tactics gives the tactics each belongs to in ATT&CK, by their
+	// names: a technique's own, which need not be the tactic of the
+	// attack step that cites it.
 	Techniques map[string]string
+	Tactics    map[string][]string
 }
 
 // Options say how a bundle is made.

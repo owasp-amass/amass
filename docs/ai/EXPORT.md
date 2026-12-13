@@ -246,6 +246,11 @@ User documentation is in the docs repository (`usage/export.md`).
   ZAP's own export writes), and `engagement.Scope.Excluded` into exclude
   rules. A new format for other tools is a package, an entry in
   `aimedOps` and a case in `exportTargets` and `checkKinds`.
+- A STIX attack pattern is written in the kill-chain phases of the
+  technique's own tactics (`stix.Input.Tactics`, from
+  `attack.Catalog.TechniqueTactics`, which reads
+  `internal/semantics/attack_techniques.json`), never in the tactic of
+  the step that cites it; a tactic cited by ID is not written.
 - `amass export navigator` writes the findings as an ATT&CK Navigator
   layer (`internal/export/navigator`, layer format 4.5): an entry for
   each technique, scored by its most severe finding, with no tactic of

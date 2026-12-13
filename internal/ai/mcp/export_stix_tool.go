@@ -105,6 +105,7 @@ func exportSTIXCapability(runner ai.ToolRunner, journal *review.Journal) capabil
 					return errorResult(err), nil
 				}
 				in.Findings, in.Techniques = r.ExportFindings(rules, opt.At), rules.TechniqueNames()
+				in.Tactics = rules.TechniqueTactics()
 			}
 			out, err := exportSTIXAnswer(in, opt, limit, partial)
 			if err != nil {

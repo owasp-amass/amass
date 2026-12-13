@@ -11,22 +11,14 @@ import (
 )
 
 // The attack-path rules cite MITRE ATT&CK as attack_techniques.json has
-// it: only a technique listed there, which ATT&CK has neither revoked nor
-// deprecated, by the name given there, and under a tactic the technique
-// belongs to; or the rule's own tactic, by its ID. Nothing is listed that
-// no rule cites, so that the table is what was checked and no more.
+// it. A rule's tactic is one of ATT&CK's. A rule cites only a technique
+// the table lists, which ATT&CK has neither revoked nor deprecated, by
+// the name given there, whichever tactics the technique belongs to; or
+// its own tactic, by ID. A technique's tactics are ATT&CK's too, and no
+// technique is listed that no rule cites, so that the table is what was
+// checked and no more.
 func TestAttackRulesCiteATTACKAsItIs(t *testing.T) {
-	var table struct {
-		Version    string `json:"attack_version"`
-		Techniques map[string]struct {
-			Name    string   `json:"name"`
-			Tactics []string `json:"tactics"`
-		} `json:"techniques"`
-		Tactics map[string]string `json:"tactics"`
-	}
-	if err := json.Unmarshal(File("attack_techniques.json"), &table); err != nil {
-		t.Fatal(err)
-	}
+	table := ATTACK()
 	var catalog struct {
 		Rules []struct {
 			ID         string `json:"id"`
@@ -40,12 +32,19 @@ func TestAttackRulesCiteATTACKAsItIs(t *testing.T) {
 	if err := json.Unmarshal(File("attack_rules.json"), &catalog); err != nil {
 		t.Fatal(err)
 	}
-	if table.Version == "" || len(table.Techniques) == 0 || len(catalog.Rules) == 0 {
-		t.Fatalf("ATT&CK %q, %d techniques, %d rules", table.Version, len(table.Techniques), len(catalog.Rules))
+	if len(catalog.Rules) == 0 {
+		t.Fatal("no rules")
+	}
+	var tactics []string
+	for _, name := range table.Tactics {
+		tactics = append(tactics, name)
 	}
 
 	cited := map[string]bool{}
 	for _, r := range catalog.Rules {
+		if !slices.Contains(tactics, r.Tactic) {
+			t.Errorf("rule %s is of the tactic %q, which ATT&CK %s does not have", r.ID, r.Tactic, table.Version)
+		}
 		for _, c := range r.Techniques {
 			cited[c.ID] = true
 			if tactic, ok := table.Tactics[c.ID]; ok {
@@ -62,20 +61,20 @@ func TestAttackRulesCiteATTACKAsItIs(t *testing.T) {
 					table.Version)
 			case listed.Name != c.Name:
 				t.Errorf("rule %s calls %s %q; ATT&CK %s calls it %q", r.ID, c.ID, c.Name, table.Version, listed.Name)
-			case !slices.Contains(listed.Tactics, r.Tactic):
-				t.Errorf("rule %s cites %s under %s; in ATT&CK %s it belongs to %v", r.ID, c.ID, r.Tactic,
-					table.Version, listed.Tactics)
 			}
 		}
 	}
-	for id := range table.Techniques {
+	for id, listed := range table.Techniques {
 		if !cited[id] {
 			t.Errorf("the table lists %s, which no rule cites", id)
 		}
-	}
-	for id := range table.Tactics {
-		if !cited[id] {
-			t.Errorf("the table lists the tactic %s, which no rule cites", id)
+		if len(listed.Tactics) == 0 {
+			t.Errorf("the table gives %s no tactic", id)
+		}
+		for _, tactic := range listed.Tactics {
+			if !slices.Contains(tactics, tactic) {
+				t.Errorf("the table puts %s under %q, which ATT&CK %s does not have", id, tactic, table.Version)
+			}
 		}
 	}
 }

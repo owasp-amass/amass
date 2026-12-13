@@ -5,6 +5,7 @@
 package attack
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -88,5 +89,39 @@ func TestTechniqueNames(t *testing.T) {
 	}
 	if len(rules.TechniqueNames()) == 0 {
 		t.Error("the rules name no technique")
+	}
+}
+
+// A technique's tactics are its own in ATT&CK, not the tactic of the rule
+// that cites it: every technique the rules cite has some, a step of one
+// tactic can cite a technique of another, and a tactic cited by its ID
+// has none.
+func TestTechniqueTactics(t *testing.T) {
+	rules, err := Rules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tactics := rules.TechniqueTactics()
+	for id := range rules.TechniqueNames() {
+		if strings.HasPrefix(id, "TA") != (len(tactics[id]) == 0) {
+			t.Errorf("%s has the tactics %v", id, tactics[id])
+		}
+	}
+	for _, rule := range rules.Rules {
+		if rule.ID != "mail-anyone-can-send" {
+			continue
+		}
+		var cited []string
+		for _, technique := range rule.Techniques {
+			cited = append(cited, technique.ID+" in "+strings.Join(tactics[technique.ID], ", "))
+		}
+		if rule.Tactic != "Initial Access" || strings.Join(cited, "; ") != "T1566 in Initial Access; T1684.002 in "+
+			"Stealth; T1684.001 in Stealth" {
+			t.Errorf("the rule of forged mail, of %s, cites %v", rule.Tactic, cited)
+		}
+	}
+	made := Catalog{Rules: []Rule{{ID: "made-up", Techniques: []Technique{{ID: "T0000", Name: "A made-up technique"}}}}}
+	if got := made.TechniqueTactics(); len(got) != 0 {
+		t.Errorf("a technique the table does not list has the tactics %v", got)
 	}
 }

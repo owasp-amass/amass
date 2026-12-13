@@ -10,6 +10,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/internal/export"
 	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v5/internal/semantics"
 )
 
 // ExportFindings gives the report's findings as the records amass export
@@ -75,6 +76,24 @@ func (c Catalog) TechniqueNames() map[string]string {
 		for _, t := range rule.Techniques {
 			if t.Name != "" {
 				out[t.ID] = t.Name
+			}
+		}
+	}
+	return out
+}
+
+// TechniqueTactics gives the ATT&CK tactics each technique the rules cite
+// belongs to, by the technique's ID, as the table of ATT&CK has them
+// (semantics.ATTACK): the technique's own, which need not be the tactic
+// of the rule that cites it. A tactic a rule cites by ID is not a
+// technique and has no entry.
+func (c Catalog) TechniqueTactics() map[string][]string {
+	listed := semantics.ATTACK().Techniques
+	out := map[string][]string{}
+	for _, rule := range c.Rules {
+		for _, t := range rule.Techniques {
+			if technique, ok := listed[t.ID]; ok {
+				out[t.ID] = technique.Tactics
 			}
 		}
 	}

@@ -88,13 +88,18 @@ finding kinds it reads, its precondition and result, a plain-language
 template, its fix, and what can make it mislead. A generated
 `docs/ai/ATTACK_RULES.md` documents them.
 
-**ATT&CK as it is.** `internal/semantics/attack_techniques.json` lists
-the techniques the rules cite as one version of ATT&CK has them
-(`attack_version`): each technique's name and the tactics it belongs to.
-`TestAttackRulesCiteATTACKAsItIs` holds the rules to it: a rule cites
-only a listed technique, by that name, and only one of its own tactic,
-because the exports give a technique the tactic of the step that cites
-it (a STIX attack pattern's kill-chain phase). A technique ATT&CK has
+**ATT&CK as it is.** `internal/semantics/attack_techniques.json` is
+ATT&CK as the rules cite it, taken from one version of ATT&CK's own data
+(`attack_version`): every tactic by its ID, and each technique the rules
+cite with its name and the tactics it belongs to. A rule's `tactic` is
+the tactic of its step; its techniques are what the step uses, from
+whichever tactics: forged mail is a step of Initial Access that uses
+Phishing and, from Stealth, Email Spoofing. So a technique's tactics are
+read from the table (`semantics.ATTACK`, `Catalog.TechniqueTactics`) and
+never from the rule that cites it: a STIX attack pattern is written in
+the kill-chain phases of its own tactics. `TestAttackRulesCiteATTACKAsItIs`
+holds the rules to the table: a rule's tactic is one of ATT&CK's, and a
+rule cites only a listed technique, by that name. A technique ATT&CK has
 revoked or deprecated is not listed, so citing one fails. A rule with no
 technique to name cites its tactic by ID (`TA0008`), which no export
 writes as a technique. When ATT&CK publishes a version, compare the
@@ -112,14 +117,14 @@ shown).
 | --- | --- | --- | --- | --- |
 | 1 | **Claimable alias.** A name's alias points at a service account nobody holds; whoever claims it serves content on the organization's name | dangling: `confirmed_takeover` (high), `claimable_alias` (medium) | `trusted-name` | T1584.001 Compromise Infrastructure: Domains |
 | 2 | **Expired domain still in use.** A domain the organization's names, mail or name servers still point at has lapsed and can be registered by anyone | dangling: `expired_domain`; domains: `expired` (with live references) | `trusted-name` | T1583.001 Acquire Infrastructure: Domains |
-| 3 | **Mail anyone can send.** A domain that sends mail has no DMARC, only monitoring DMARC, or an SPF record that allows anyone | email: `no_dmarc`, `dmarc_monitor_only`, `spf_allows_anyone`, `no_spf` | `mail-as-org` | T1566 Phishing |
+| 3 | **Mail anyone can send.** A domain that sends mail has no DMARC, only monitoring DMARC, or an SPF record that allows anyone | email: `no_dmarc`, `dmarc_monitor_only`, `spf_allows_anyone`, `no_spf` | `mail-as-org` | T1566 Phishing; T1684.002 Email Spoofing; T1684.001 Impersonation |
 | 4 | **Unprotected domain that sends no mail.** A domain with no mail and no "reject" policy can still be forged as a sender | email: `unprotected_non_mail_domain` | `mail-as-org` (low) | T1566 Phishing |
 | 5 | **Lookalike held by someone else.** A domain that reads as the organization's is registered to another party | lookalikes: `other` | `phishing-domain` | T1583.001 Acquire Infrastructure: Domains |
 | 6 | **Exposed remote access.** Remote shells, VPN gateways or network devices answer from the internet | exposure: `remote_access`, `network_gateways` | `login-surface` | T1133 External Remote Services |
 | 7 | **Exposed management or build systems.** Infrastructure management, monitoring, hosting panels or CI/CD answer from the internet | exposure: `management`, `monitoring`, `hosting_panels`, `ci_cd` | `login-surface` | T1133 External Remote Services |
 | 8 | **Software with known vulnerabilities.** A service runs a version with published CVEs that are not settled by the distribution | vulnerable: CVEs (high when the CVE is known exploited, else medium) | `foothold` | T1190 Exploit Public-Facing Application |
 | 9 | **Unsupported software.** A service runs software past its end of support | exposure: `unsupported_software` | `foothold` (low) | T1190 Exploit Public-Facing Application |
-| 10 | **Leaked credentials.** Credentials for the organization's accounts appear in breach data or in URLs | exposure: `leaked_credentials`, `url_credentials` | `credentials` | T1552 Unsecured Credentials |
+| 10 | **Leaked credentials.** Credentials for the organization's accounts appear in breach data or in URLs | exposure: `leaked_credentials`, `url_credentials` | `credentials` | T1078 Valid Accounts; T1552 Unsecured Credentials |
 | 11 | **Exposed files.** Repository metadata, backups or configuration files are served from the organization's sites | exposure: `exposed_files` | `credentials` (low), `recon` | T1552.001 Credentials In Files |
 | 12 | **DNS that tells too much.** A name server answers zone transfers, or TXT records disclose internal details | domains: `zone_transfer`; exposure: `internal_details_in_dns` | `recon` | T1590.002 Gather Victim Network Information: DNS |
 
@@ -135,7 +140,7 @@ shown).
 
 | # | Rule | Needs | Reads | Outcome | ATT&CK |
 | --- | --- | --- | --- | --- | --- |
-| 16 | **Phishing the organization's people.** Mail or a domain that passes as the organization's, and people the database knows (staff mailboxes, contacts) | `mail-as-org` or `phishing-domain` or `trusted-name` | contacts: mailboxes and people of the organization | `people` | T1566.001/.002 Spearphishing |
+| 16 | **Phishing the organization's people.** Mail or a domain that passes as the organization's, and people the database knows (staff mailboxes, contacts) | `mail-as-org` or `phishing-domain` or `trusted-name` | contacts: mailboxes and people of the organization | `people` | T1566.001/.002 Spearphishing; T1598 Phishing for Information |
 | 17 | **Data in an open bucket.** A storage bucket the organization's pages load from is publicly readable | none | exposure: `public_bucket` | `data` | T1530 Data from Cloud Storage |
 | 18 | **Exposed databases.** A database or data store answers from the internet | none | exposure: `databases` | `data` | T1190 Exploit Public-Facing Application |
 | 19 | **Taking over the organization's names.** A domain without a transfer lock whose registration is expiring, or control of a name server's domain | none | domains: `no_transfer_lock` with `expiring`; dangling: `expired_domain` on a name server | `infrastructure` | T1584.001 Compromise Infrastructure: Domains |

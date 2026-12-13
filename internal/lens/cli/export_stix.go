@@ -86,6 +86,7 @@ func exportSTIX(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, 
 			return err
 		}
 		in.Findings, in.Techniques = r.ExportFindings(rules, opt.At), rules.TechniqueNames()
+		in.Tactics = rules.TechniqueTactics()
 	}
 	bundle, err := stix.Build(in, opt)
 	if err != nil {
