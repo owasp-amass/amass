@@ -194,7 +194,10 @@ IPNetRecord, AutnumRecord, FQDN, IPAddress and TLSCertificate. Once an
 in-scope organization has been seen and the signals settle (5 seconds of
 quiet, or at least once a minute while the enumeration is busy), a pass
 runs the ownership-gap lens for each in-scope organization whose footprint
-includes one of the enumeration's domains (`-d`), and then:
+includes one of the enumeration's domains (`-d`). After a pass, the next
+waits at least four times as long as that pass ran (`passSpacing`), so a
+large footprint (an 8-second pass) is searched at most every 40 seconds
+and attribution takes no more than a fifth of a core. Each pass then:
 
 - writes each `propose` proposal as described under Review and write, with
   the reviewer recorded as `amass-ai (automatic)`;

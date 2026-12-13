@@ -43,6 +43,11 @@ const (
 	defaultMaxWait = time.Minute
 	// passTimeout bounds one pass over every in-scope organization.
 	passTimeout = 3 * time.Minute
+	// passSpacing is how many times as long as the last pass took the
+	// tracker waits after it before the next: a pass over a large footprint
+	// (8 s, say) is followed by 32 s with none, so attribution takes at most
+	// a fifth of a core however busy the enumeration is.
+	passSpacing = 4
 )
 
 // signalTypes are the asset types whose arrival can create or complete an
@@ -202,6 +207,10 @@ type tracker struct {
 	pending bool
 	first   time.Time
 	last    time.Time
+	// ended is when the last pass ended and took how long it ran, so the
+	// next one waits in proportion (passSpacing)
+	ended time.Time
+	took  time.Duration
 }
 
 func (t *tracker) enabled() *tracker {
@@ -258,7 +267,7 @@ func (t *tracker) touch(ent *dbt.Entity) {
 func (t *tracker) run() {
 	for {
 		t.mu.Lock()
-		wait := min(time.Until(t.last.Add(t.p.quiet)), time.Until(t.first.Add(t.p.maxWait)))
+		wait := t.nextWait(time.Now())
 		t.mu.Unlock()
 		if wait > 0 {
 			select {
@@ -284,9 +293,11 @@ func (t *tracker) run() {
 
 		t.mu.Unlock()
 
+		start := time.Now()
 		t.pass(orgs)
 
 		t.mu.Lock()
+		t.ended, t.took = time.Now(), time.Since(start)
 		if t.gen == gen {
 			t.pending = false
 			t.sess.Stats().AddBackground(-1)
@@ -297,6 +308,18 @@ func (t *tracker) run() {
 		t.first = time.Now()
 		t.mu.Unlock()
 	}
+}
+
+// nextWait is how long to wait before the next pass: until the signals
+// have been still for the quiet time, or the oldest waiting one has
+// waited the longest it may, and in any case until passSpacing times the
+// last pass's run has gone by since it ended. The caller holds t.mu.
+func (t *tracker) nextWait(now time.Time) time.Duration {
+	wait := min(t.last.Add(t.p.quiet).Sub(now), t.first.Add(t.p.maxWait).Sub(now))
+	if !t.ended.IsZero() {
+		wait = max(wait, t.ended.Add(passSpacing*t.took).Sub(now))
+	}
+	return wait
 }
 
 func (t *tracker) finish() {
