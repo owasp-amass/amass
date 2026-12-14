@@ -29,7 +29,7 @@ finding.
 ## NTLM names
 
 The same option turns on `engine/plugins/service_discovery/ntlm_probes`.
-For a Service of type `rdp`, `smb`, `smtp`, `imap` or `pop3`, or a
+For a Service of type `rdp`, `smb`, `mssql`, `smtp`, `imap` or `pop3`, or a
 `web-service` whose stored `WWW-Authenticate` offers NTLM or Negotiate, it
 starts an NTLM login with no name and no password and reads the CHALLENGE
 (MS-NLMP 2.2.1.2) the server answers with:
@@ -43,11 +43,15 @@ starts an NTLM login with no name and no password and reads the CHALLENGE
   the TLS handshake is completed and the first TSRequest (MS-CSSP) sent.
 - **SMB:** an SMB2 NEGOTIATE, then a SESSION_SETUP carrying the NEGOTIATE in
   SPNEGO; the answer's security buffer carries the CHALLENGE.
+- **MS-SQL:** a PRELOGIN, then a LOGIN7 asking for integrated security with
+  the NEGOTIATE as its SSPI data and no user name or password. Unless the
+  server does not support encryption, the TLS handshake travels inside TDS
+  PRELOGIN packets and the LOGIN7 inside TLS (MS-TDS 2.2.6.5); the answer
+  comes in the clear when only the login is encrypted, inside TLS otherwise,
+  and its SSPI token carries the CHALLENGE.
 
 The challenge's target information gives the server's NetBIOS and DNS
 names and, with its version, the OS build. The DNS names are stored as FQDNs
 the Service names: the host's as `hostname`, the domain and forest as
 `domain` (open-asset-model `serviceRels`). In-scope names are
-dispatched. The NetBIOS names and the version are logged. MS-SQL is not
-asked: its login carries NTLM only inside LOGIN7, after a prelogin that can
-require TLS inside TDS.
+dispatched. The NetBIOS names and the version are logged.

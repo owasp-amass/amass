@@ -23,3 +23,17 @@ func TestCatalogPortsAreDefaults(t *testing.T) {
 		}
 	}
 }
+
+// A configuration without ports also probes every port a hello is sent to
+// first.
+func TestHelloPortsAreDefaults(t *testing.T) {
+	hs, err := loadHellos()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range hs.ports() {
+		if !slices.Contains(config.DefaultPorts, p) {
+			t.Errorf("port %d in hellos.json is missing from config.DefaultPorts", p)
+		}
+	}
+}

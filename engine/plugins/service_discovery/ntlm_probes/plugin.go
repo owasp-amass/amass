@@ -5,8 +5,8 @@
 // Package ntlm_probes reads the names a server gives for itself when a
 // client starts an NTLM login: the DNS name of its host, its domain and its
 // forest. In active mode, and only when options.exposure_checks is on, it
-// starts a login with no name and no password on the RDP, SMB, SMTP, IMAP
-// and POP3 services it finds, and on web services that offer NTLM, reads
+// starts a login with no name and no password on the RDP, SMB, MS-SQL,
+// SMTP, IMAP and POP3 services it finds, and on web services that offer NTLM, reads
 // the CHALLENGE the server answers with, and cancels the login. The names
 // are stored as FQDNs the Service names (hostname, domain). A target
 // may log the attempt as a failed login.
@@ -82,7 +82,7 @@ func (np *ntlmProbing) Stop() {
 // offers no NTLM login this plugin can start.
 func protocolOf(serv *platform.Service) string {
 	switch serv.Type {
-	case "rdp", "smb", "smtp", "imap", "pop3":
+	case "rdp", "smb", "mssql", "smtp", "imap", "pop3":
 		return serv.Type
 	case "web-service":
 		if authScheme(serv.Attributes) != "" {
@@ -203,7 +203,7 @@ func (np *ntlmProbing) ask(e *et.Event, proto string, serv *platform.Service, ad
 	}
 
 	// a mail service on its implicit TLS port speaks TLS from the start
-	if withTLS && proto != "rdp" && proto != "smb" {
+	if withTLS && proto != "rdp" && proto != "smb" && proto != "mssql" {
 		tc, err := startTLS(ctx, conn)
 		if err != nil {
 			return nil, err
@@ -222,6 +222,8 @@ func (np *ntlmProbing) ask(e *et.Event, proto string, serv *platform.Service, ad
 		return rdpChallenge(ctx, conn)
 	case "smb":
 		return smbChallenge(conn)
+	case "mssql":
+		return mssqlChallenge(ctx, conn)
 	}
 	return nil, errNoNTLM
 }

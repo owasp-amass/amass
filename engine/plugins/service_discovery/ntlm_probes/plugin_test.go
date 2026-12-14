@@ -11,7 +11,7 @@ import (
 )
 
 // Only the services that can be asked for an NTLM challenge are: the mail,
-// RDP and SMB services, and web services whose headers offer NTLM.
+// RDP, SMB and MS-SQL services, and web services whose headers offer NTLM.
 func TestProtocolOf(t *testing.T) {
 	ntlm := map[string][]string{"Www-Authenticate": {"NTLM"}}
 	basic := map[string][]string{"Www-Authenticate": {"Basic realm=x"}}
@@ -21,6 +21,7 @@ func TestProtocolOf(t *testing.T) {
 	}{
 		{&platform.Service{Type: "rdp"}, "rdp"},
 		{&platform.Service{Type: "smb"}, "smb"},
+		{&platform.Service{Type: "mssql"}, "mssql"},
 		{&platform.Service{Type: "smtp"}, "smtp"},
 		{&platform.Service{Type: "imap"}, "imap"},
 		{&platform.Service{Type: "pop3"}, "pop3"},
