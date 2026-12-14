@@ -8,6 +8,10 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v5/internal/lens"
 )
 
 func sample() Chart {
@@ -107,5 +111,41 @@ func TestKinds(t *testing.T) {
 	}
 	if got := (Scheme{Accent: schemes["dark"].Accent}).colorOf("green"); got == schemes["dark"].Accent {
 		t.Error("a CSS colour name is not read")
+	}
+}
+
+// The hosts grid puts the hosts with the most ports first and the ports in
+// order, and marks a port unusual for its service.
+func TestPortGrid(t *testing.T) {
+	r := lens.ServicesReport{Services: []lens.ExposedService{
+		{Endpoints: []string{"www.acme.example:443", "www.acme.example:8443", "api.acme.example:443"},
+			UnusualPorts: []string{"8443/tcp"}},
+		{Endpoints: []string{"2001:db8::1:22", "www.acme.example:22"}},
+	}}
+	c := portGrid(r, graph.Asset{Type: "FQDN", Key: "acme.example"})
+	m := c.Matrix
+	if m == nil || strings.Join(m.Rows, ",") != "www.acme.example,2001:db8::1,api.acme.example" ||
+		strings.Join(m.Columns, ",") != "22,443,8443" {
+		t.Fatalf("grid %+v", m)
+	}
+	if len(m.Cells) != 5 || m.Cells[2] != [3]int{2, 0, portUnusual} || m.Cells[1] != [3]int{1, 0, portExpected} {
+		t.Errorf("cells %v", m.Cells)
+	}
+}
+
+// Certificates are listed by when they expire, the soonest first.
+func TestExpiryDates(t *testing.T) {
+	late := time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)
+	soon := time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
+	c := expiryDates([]lens.CertificateExpiry{{Subject: "www.acme.example", Issuer: "Example CA", NotAfter: late},
+		{ID: "42", Issuer: "Example CA", NotAfter: soon}}, graph.Asset{Type: "FQDN", Key: "acme.example"})
+	if len(c.Dates) != 2 || c.Dates[0].Date != "2026-12-20" || c.Dates[0].Label != "42" ||
+		c.Dates[1].Label != "www.acme.example" || c.WarnDays <= 0 {
+		t.Errorf("dates %+v", c)
+	}
+	for _, k := range KindNames() {
+		if k == "hosts" || k == "expiry" {
+			t.Errorf("%s is drawn only in the explorer, and is offered as a picture", k)
+		}
 	}
 }

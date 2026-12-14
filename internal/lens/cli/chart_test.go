@@ -34,10 +34,11 @@ func TestDrawChartRefuses(t *testing.T) {
 		file string
 		want string
 	}{
-		"no kind":      {chartOptions{}, "a.png", "ports"},
-		"bad kind":     {chartOptions{kind: "pie"}, "a.png", "ports"},
-		"bad scheme":   {chartOptions{kind: "ports", scheme: "neon"}, "a.png", "graphite"},
-		"bad file ext": {chartOptions{kind: "ports"}, "a.gif", ".png"},
+		"no kind":       {chartOptions{}, "a.png", "ports"},
+		"bad kind":      {chartOptions{kind: "pie"}, "a.png", "ports"},
+		"bad scheme":    {chartOptions{kind: "ports", scheme: "neon"}, "a.png", "graphite"},
+		"bad file ext":  {chartOptions{kind: "ports"}, "a.gif", ".png"},
+		"explorer only": {chartOptions{kind: "expiry"}, "a.png", "only in the explorer"},
 	} {
 		err := drawChart(context.Background(), nil, "acme.example", "", lens.LensLimits{}, tc.o, tc.file,
 			&bytes.Buffer{})

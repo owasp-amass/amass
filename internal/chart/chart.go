@@ -49,6 +49,29 @@ type Chart struct {
 	Series []Series `json:"series"`
 	// Max fixes the axis's end (100 for shares); 0 fits the longest bar.
 	Max float64 `json:"max,omitempty"`
+	// A chart only the explorer draws holds a grid of counts (Matrix) or
+	// dated items (Dates) in place of bars.
+	Matrix *Matrix `json:"matrix,omitempty"`
+	Dates  []Dated `json:"dates,omitempty"`
+	// WarnDays is how near its date a dated item is drawn as a warning.
+	WarnDays int `json:"warn_days,omitempty"`
+}
+
+// Matrix is a grid: a cell is a column, a row and a value, and Legend
+// names what each value means.
+type Matrix struct {
+	Rows    []string       `json:"rows"`
+	Columns []string       `json:"columns"`
+	Cells   [][3]int       `json:"cells"`
+	Legend  map[int]string `json:"legend"`
+}
+
+// Dated is an item with a date, in a group.
+type Dated struct {
+	Label string `json:"label"`
+	Group string `json:"group"`
+	Date  string `json:"date"`
+	ID    string `json:"id,omitempty"`
 }
 
 // Series is one bar a row. A bar's colour is its Colors entry when there is

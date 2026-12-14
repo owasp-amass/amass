@@ -21,7 +21,10 @@ import (
 type Kind struct {
 	Name        string
 	Description string
-	build       func(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
+	// ExplorerOnly is set for a chart only the explorer draws: a grid or
+	// dates, which no picture shows well.
+	ExplorerOnly bool
+	build        func(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
 		limits lens.LensLimits) (Chart, error)
 }
 
@@ -44,6 +47,10 @@ var Kinds = []Kind{
 	{Name: "changes", Description: "the assets first stored, and those not seen, in the changes lens's " +
 		"default window (30 days), by type",
 		build: changes},
+	{Name: "hosts", Description: "which ports each host offers services on, those unusual for the service " +
+		"marked", build: hostPorts, ExplorerOnly: true},
+	{Name: "expiry", Description: "when each certificate expires, by authority, those expired or expiring " +
+		"soon marked", build: expiry, ExplorerOnly: true},
 }
 
 // KindNamed returns a chart kind by name.
@@ -56,11 +63,13 @@ func KindNamed(name string) (Kind, error) {
 	return Kind{}, fmt.Errorf("chart %q: use %s", name, strings.Join(KindNames(), ", "))
 }
 
-// KindNames are the names of the chart kinds.
+// KindNames are the names of the chart kinds drawn as pictures.
 func KindNames() []string {
-	out := make([]string, len(Kinds))
-	for i, k := range Kinds {
-		out[i] = k.Name
+	var out []string
+	for _, k := range Kinds {
+		if !k.ExplorerOnly {
+			out = append(out, k.Name)
+		}
 	}
 	return out
 }
@@ -72,7 +81,7 @@ func (k Kind) Build(ctx context.Context, g graph.Graph, schema graph.SchemaCatal
 	if err != nil {
 		return Chart{}, err
 	}
-	if len(c.Labels) == 0 {
+	if len(c.Labels) == 0 && (c.Matrix == nil || len(c.Matrix.Cells) == 0) && len(c.Dates) == 0 {
 		return Chart{}, fmt.Errorf("%s has nothing to chart for %s", k.Name, graph.AssetLabel(root))
 	}
 	return c, nil

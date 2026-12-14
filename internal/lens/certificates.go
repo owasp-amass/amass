@@ -76,6 +76,23 @@ type CertificatesReport struct {
 	// organization and mark the certificate authority verified.
 	MarkCertificates []MarkCertificate    `json:"mark_certificates,omitempty"`
 	Findings         []CertificateFinding `json:"findings"`
+	// Expiries are when every certificate with a date expires, for the
+	// explorer's chart; the findings name those to act on.
+	Expiries []CertificateExpiry `json:"-"`
+}
+
+// CertificateExpiryWarningDays is how many days before it expires the
+// certificates lens finds a certificate expiring.
+func CertificateExpiryWarningDays() int {
+	return loadCertificateRules().ExpiryWarningDays
+}
+
+// CertificateExpiry is when one certificate expires.
+type CertificateExpiry struct {
+	Subject  string
+	ID       string
+	Issuer   string
+	NotAfter time.Time
 }
 
 // MarkCertificate is a mark certificate (a Verified or Common Mark
@@ -228,6 +245,10 @@ func FindCertificates(ctx context.Context, g graph.Graph, schema graph.SchemaCat
 			return out, err
 		}
 		issuers.add("issuers", issuer, graph.ContentString(certs[id], rules.Fields["subject"]))
+		if t, ok := parseRecordDate(graph.ContentString(certs[id], rules.Fields["not_after"])); ok {
+			out.Expiries = append(out.Expiries, CertificateExpiry{Subject: graph.ContentString(certs[id],
+				rules.Fields["subject"]), ID: id, Issuer: issuer, NotAfter: t})
+		}
 
 		if isMarkCertificate(certs[id], rules) {
 			m, err := s.markCertificate(certs[id], rules, issuer)

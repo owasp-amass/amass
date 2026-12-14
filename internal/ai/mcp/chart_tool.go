@@ -33,7 +33,9 @@ type chartRow struct {
 func chartCapability(runner ai.ToolRunner, journal *review.Journal) capability {
 	var kinds []string
 	for _, k := range chart.Kinds {
-		kinds = append(kinds, k.Name+": "+k.Description)
+		if !k.ExplorerOnly {
+			kinds = append(kinds, k.Name+": "+k.Description)
+		}
 	}
 	desc := "Draw a chart of a domain or an organization as a PNG picture, with its numbers in words beside it: " +
 		strings.Join(kinds, "; ") + ". Show the picture to the user when you can, and quote its numbers " +
@@ -64,6 +66,9 @@ func chartCapability(runner ai.ToolRunner, journal *review.Journal) capability {
 				}
 			}
 			kind, err := chart.KindNamed(a.Kind)
+			if err == nil && kind.ExplorerOnly {
+				err = fmt.Errorf("the %s chart is drawn only in the graph explorer", kind.Name)
+			}
 			if err != nil {
 				return errorResult(err), nil
 			}

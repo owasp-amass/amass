@@ -43,6 +43,10 @@ func drawChart(ctx context.Context, g groupGraph, domain, org string, limits len
 	if err != nil {
 		return err
 	}
+	if kind.ExplorerOnly {
+		return fmt.Errorf("the %s chart is drawn only in the explorer (amass viz opens it); use %s", kind.Name,
+			strings.Join(chart.KindNames(), ", "))
+	}
 	scheme, err := chart.SchemeNamed(o.scheme)
 	if err != nil {
 		return err
