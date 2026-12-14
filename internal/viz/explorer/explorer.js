@@ -359,9 +359,97 @@
   }
 
   // addNode draws an asset if it is not drawn, near the asset it came from.
+  // ---- one asset, one place ----
+
+  // An asset is drawn once. The overlays name some assets the database does
+  // not hold, or that they could not match to it, by type and name: a stand-in
+  // (a hosting party known by name, a related domain, an attack step's target).
+  // A stand-in is drawn as the asset already drawn with its type and name, if
+  // there is one, and an asset drawn later takes the place of a stand-in of
+  // its type and name, with its relations.
+  const drawnByKey = new Map();
+  // aliases are the stand-ins drawn as another node, by their IDs
+  const aliases = new Map();
+
+  function isStandIn(id) {
+    return id.startsWith(VIRTUAL) || id.startsWith(INFRA) || /^atk:\d+:/.test(id);
+  }
+
+  function assetKey(type, label) {
+    return (type || '') + '\u0000' + String(label || '').trim().toLowerCase().replace(/\.$/, '');
+  }
+
+  // drawnID is the node an ID is drawn as
+  function drawnID(id) {
+    return aliases.get(id) || id;
+  }
+
+  cy.on('add', 'node', (ev) => {
+    const n = ev.target;
+    if (n.id().startsWith(GROUP)) return;
+    const k = assetKey(n.data('type'), n.data('label'));
+    if (!drawnByKey.has(k)) drawnByKey.set(k, new Set());
+    drawnByKey.get(k).add(n.id());
+  });
+  cy.on('remove', 'node', (ev) => {
+    const n = ev.target;
+    const set = drawnByKey.get(assetKey(n.data('type'), n.data('label')));
+    if (set) set.delete(n.id());
+    for (const [from, to] of aliases) if (to === n.id() || from === n.id()) aliases.delete(from);
+  });
+
+  // sameAsset is a node drawn for the asset a key names, a stored one first
+  function sameAsset(key, except) {
+    const ids = [...(drawnByKey.get(key) || [])].filter((id) => id !== except);
+    const id = ids.find((x) => !isStandIn(x)) || ids[0];
+    return id ? cy.getElementById(id) : null;
+  }
+
+  // absorb puts node in the place of the stand-ins of its type and name: their
+  // relations join node, and what marks them (a signal's finding, a layer, a
+  // pin, the selection) marks node
+  function absorb(node) {
+    const key = assetKey(node.data('type'), node.data('label'));
+    [...(drawnByKey.get(key) || [])].filter((id) => id !== node.id() && isStandIn(id)).forEach((id) => {
+      const s = cy.getElementById(id);
+      if (s.empty()) return;
+      s.connectedEdges().forEach((e) => {
+        const data = Object.assign({}, e.data());
+        if (data.source === id) data.source = node.id();
+        if (data.target === id) data.target = node.id();
+        const classes = e.classes();
+        e.remove();
+        if (data.source !== data.target && cy.getElementById(data.id).empty()) {
+          cy.add({ group: 'edges', classes, data });
+        }
+      });
+      s.classes().filter((c) => c !== 'virtual').forEach((c) => node.addClass(c));
+      ['layer', 'party', 'overlay', 'ring'].forEach((f) => {
+        if (s.data(f) && !node.data(f)) node.data(f, s.data(f));
+      });
+      if (state.findings.has(id)) {
+        state.findings.set(node.id(), (state.findings.get(node.id()) || []).concat(state.findings.get(id)));
+        state.findings.delete(id);
+      }
+      state.signalEdges.forEach((v) => { if (v.nid === id) v.nid = node.id(); });
+      if (state.pinned.delete(id)) state.pinned.add(node.id());
+      if (state.selected === id) state.selected = node.id();
+      s.remove();
+      aliases.set(id, node.id());
+    });
+  }
+
   function addNode(n, near, index, count) {
-    let node = cy.getElementById(n.id);
+    let node = cy.getElementById(drawnID(n.id));
     if (node.nonempty()) return node;
+    const key = assetKey(n.type, n.label);
+    if (isStandIn(n.id)) {
+      const same = sameAsset(key);
+      if (same && same.nonempty()) {
+        aliases.set(n.id, same.id());
+        return same;
+      }
+    }
     let pos = { x: 0, y: 0 };
     if (near && near.nonempty()) {
       const p = near.position();
@@ -376,6 +464,7 @@
     applyFilter(node);
     applyTimeTo(node);
     touch(n.id);
+    if (!isStandIn(n.id)) absorb(node);
     return node;
   }
 
@@ -1102,12 +1191,15 @@
       const node = addNode(n, r, i, v.nodes.length);
       node.data('layer', n.layer);
       if (n.party) node.data('party', n.party);
-      if (!n.stored) node.addClass('virtual');
+      if (isStandIn(node.id())) node.addClass('virtual');
     });
     v.edges.forEach((e) => {
-      const eid = 'inf:' + e.from + ':' + e.to + ':' + e.label;
-      if (cy.getElementById(eid).empty() && cy.getElementById(e.from).nonempty() && cy.getElementById(e.to).nonempty()) {
-        cy.add({ group: 'edges', classes: 'derived', data: { id: eid, source: e.from, target: e.to, label: e.label } });
+      const from = drawnID(e.from);
+      const to = drawnID(e.to);
+      const eid = 'inf:' + from + ':' + to + ':' + e.label;
+      if (from !== to && cy.getElementById(eid).empty() && cy.getElementById(from).nonempty() &&
+          cy.getElementById(to).nonempty()) {
+        cy.add({ group: 'edges', classes: 'derived', data: { id: eid, source: from, target: to, label: e.label } });
       }
     });
     state.fill = 'infrastructure';
@@ -2027,10 +2119,10 @@
       const via = [];
       const place = (t, near, j, of) => {
         const id = t.id || 'atk:' + si + ':' + (t.type || '') + ':' + t.name;
-        const f = fresh(id);
+        const f = fresh(drawnID(id));
         const n = addNode({ id, type: attackType(t), label: t.name }, near, j, of);
-        if (!t.id) n.addClass('virtual');
-        else if (f) ids.push(t.id);
+        if (isStandIn(n.id())) n.addClass('virtual');
+        else if (f) ids.push(n.id());
         return mark(n, f);
       };
       let nodes = st.targets.slice(0, 3).map((t, j) => {
@@ -2336,12 +2428,13 @@
     if (orgNew) mark(org);
     const ids = [];
     v.findings.forEach((f, i) => {
-      const nid = f.id || VIRTUAL + family + ':' + f.name;
-      const fresh = isNew(nid);
-      const node = addNode({ id: nid, type: f.type, label: f.name }, org, i, v.findings.length);
+      const asked = f.id || VIRTUAL + f.name;
+      const fresh = isNew(drawnID(asked));
+      const node = addNode({ id: asked, type: f.type, label: f.name }, org, i, v.findings.length);
+      const nid = node.id();
       if (fresh) mark(node);
-      if (!f.id) node.addClass('virtual');
-      else ids.push(f.id);
+      if (isStandIn(nid)) node.addClass('virtual');
+      else ids.push(nid);
       node.addClass('finding fam-' + family + ' dec-' + family + '-' + f.decision);
       state.findings.set(nid, (state.findings.get(nid) || []).filter((x) => x.family !== family).concat([{ family, f }]));
       if (state.witness) {

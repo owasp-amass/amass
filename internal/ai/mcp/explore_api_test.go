@@ -241,6 +241,10 @@ func TestExploreInfrastructureRequest(t *testing.T) {
 	}
 	ids := map[string]bool{}
 	for _, n := range v.Nodes {
+		// an asset is listed once, however many layers name it
+		if ids[n.ID] {
+			t.Errorf("%s is listed twice", n.ID)
+		}
 		ids[n.ID] = true
 	}
 	for _, e := range v.Edges {

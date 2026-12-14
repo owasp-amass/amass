@@ -17,7 +17,9 @@ async function at(page, id) {
 async function open3D(page, w) {
   const problems = await open(page, w, 'focus=d1');
   await page.locator('#dims3').click();
-  await expect(page.locator('#graph3d canvas').first()).toBeVisible();
+  // the 3D library loads only now, and a runner drawing WebGL in software
+  // with other tests beside it can take several seconds to start it
+  await expect(page.locator('#graph3d canvas').first()).toBeVisible({ timeout: 20000 });
   // the focus is named over its shape
   await expect(page.locator('.label3d[data-id="d1"]')).toHaveText('acme.example');
   return problems;

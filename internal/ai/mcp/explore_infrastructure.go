@@ -34,8 +34,9 @@ type infrastructureView struct {
 }
 
 // infraNode is one asset of the view. ID is the stored asset's ID, or
-// "infra:<layer>:<label>" for what the database holds no asset for (a
-// hosting party known by name only).
+// "infra:<type>:<label>" for what the database holds no asset for (a
+// hosting party known by name only). An asset is in the view once, in the
+// first layer that names it, however many layers do.
 type infraNode struct {
 	explore.Node
 	Layer  string `json:"layer"`
@@ -73,6 +74,7 @@ func (v *VizLinks) infrastructureOverlay(ctx context.Context, id string) (infras
 		Reason: report.Reason}
 	resolver, _ := v.Runner.Graph.(graph.AssetResolver)
 	ids := make([]string, len(nodes))
+	given := map[string]bool{report.Root.ID: true}
 	for i, n := range nodes {
 		if i == 0 {
 			ids[i] = report.Root.ID
@@ -86,13 +88,17 @@ func (v *VizLinks) infrastructureOverlay(ctx context.Context, id string) (infras
 			}
 			break
 		}
-		node := infraNode{Node: explore.Node{ID: "infra:" + n.Layer + ":" + n.Label, Type: n.Type, Label: n.Label},
-			Layer: n.Layer, Party: n.Group}
+		node := infraNode{Node: explore.Node{ID: "infra:" + n.Type + ":" + strings.ToLower(n.Label), Type: n.Type,
+			Label: n.Label}, Layer: n.Layer, Party: n.Group}
 		if a, ok := storedAsset(ctx, resolver, n.Layer, n.Label); ok {
 			node.Node, node.Stored = explore.NodeOf(a), true
 			node.Label = n.Label
 		}
 		ids[i] = node.ID
+		if given[node.ID] {
+			continue
+		}
+		given[node.ID] = true
 		if node.Party != "" {
 			out.Parties[node.Party]++
 		}
