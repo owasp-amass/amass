@@ -6,7 +6,9 @@ package config
 
 // ExposureChecksOption turns on the exposure checks: GETs of the well-known
 // paths that expose source control, environment files and server internals
-// (semantics exposure_checks.json). They also need active mode.
+// (semantics exposure_checks.json), and the NTLM logins, never finished,
+// that read the names a server gives for itself (ntlm_probes). They also
+// need active mode.
 const ExposureChecksOption = "exposure_checks"
 
 // ExposureChecks reports whether options.exposure_checks is set to true.

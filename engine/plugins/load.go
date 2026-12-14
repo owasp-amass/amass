@@ -58,6 +58,7 @@ import (
 	bannerp "github.com/owasp-amass/amass/v5/engine/plugins/service_discovery/banner_probes"
 	dnssd "github.com/owasp-amass/amass/v5/engine/plugins/service_discovery/dns"
 	hp "github.com/owasp-amass/amass/v5/engine/plugins/service_discovery/http_probes"
+	ntlmp "github.com/owasp-amass/amass/v5/engine/plugins/service_discovery/ntlm_probes"
 	sshp "github.com/owasp-amass/amass/v5/engine/plugins/service_discovery/ssh_probes"
 	"github.com/owasp-amass/amass/v5/engine/plugins/usernames"
 	"github.com/owasp-amass/amass/v5/engine/plugins/webfiles"
@@ -141,6 +142,7 @@ var pluginNewFuncs = []func() et.Plugin{
 	packages.NewPackagist,
 	sshp.NewSSHProbing,
 	bannerp.NewBannerProbing,
+	ntlmp.NewNTLMProbing,
 	rdap.NewRDAP,
 	routing.NewRIPEstat,
 	routing.NewRADb,

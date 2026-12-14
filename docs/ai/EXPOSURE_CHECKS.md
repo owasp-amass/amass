@@ -25,3 +25,29 @@ finding.
   URLs of each kind with one value search (`FindByTagValue`) and notes those
   in the footprint or joined to one of its hosts (`onFootprintHost`), under
   the exposure class `exposed_files`, listed after leaked credentials.
+
+## NTLM names
+
+The same option turns on `engine/plugins/service_discovery/ntlm_probes`.
+For a Service of type `rdp`, `smb`, `smtp`, `imap` or `pop3`, or a
+`web-service` whose stored `WWW-Authenticate` offers NTLM or Negotiate, it
+starts an NTLM login with no name and no password and reads the CHALLENGE
+(MS-NLMP 2.2.1.2) the server answers with:
+
+- **SMTP, IMAP, POP3:** `AUTH NTLM` (RFC 4954, RFC 9051, RFC 5034), after
+  STARTTLS or STLS when NTLM is offered only behind it; the login is then
+  cancelled with `*` and the session ended.
+- **HTTP:** one GET with `Authorization: NTLM` (or `Negotiate`) carrying the
+  NEGOTIATE message (RFC 4559).
+- **RDP:** the X.224 request asks for CredSSP; when the server selects it,
+  the TLS handshake is completed and the first TSRequest (MS-CSSP) sent.
+- **SMB:** an SMB2 NEGOTIATE, then a SESSION_SETUP carrying the NEGOTIATE in
+  SPNEGO; the answer's security buffer carries the CHALLENGE.
+
+The challenge's target information gives the server's NetBIOS and DNS
+names and, with its version, the OS build. The DNS names are stored as FQDNs
+the Service names: the host's as `hostname`, the domain and forest as
+`domain` (open-asset-model `serviceRels`). In-scope names are
+dispatched. The NetBIOS names and the version are logged. MS-SQL is not
+asked: its login carries NTLM only inside LOGIN7, after a prelogin that can
+require TLS inside TDS.
