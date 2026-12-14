@@ -6,10 +6,13 @@ package cli
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 
+	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/review"
 )
 
@@ -73,41 +76,27 @@ func live(exists EntityExists, ids ...string) bool {
 }
 
 // pendingProposalsLive is pendingProposals, leaving out the proposals whose
-// entities exists says are gone, and saying how many it left out.
+// entities exists says are gone, and saying how many it left out. The
+// proposals are numbered, the most pressing first (rankPending), each with
+// why it ranks there and how to decide it.
 func pendingProposalsLive(j *review.Journal, exists EntityExists, out io.Writer) error {
 	if j == nil {
 		return errors.New("-journal required")
 	}
 
-	kinds, recs, err := listedKinds(j)
+	ranked, stale, err := rankPending(j, exists)
 	if err != nil {
 		return err
 	}
-
 	// atRunEnd are the merges the enumeration applies when it ends: listed,
 	// but not counted as awaiting a person
-	stale, total, atRunEnd := 0, 0, 0
-	texts := make([]string, len(kinds))
-	for i := range kinds {
-		n := 0
-		for _, r := range recs[i].records() {
-			switch {
-			case !r.isPending():
-			case live(exists, r.entities...):
-				n++
-				if r.atRunEnd {
-					atRunEnd++
-				}
-			default:
-				stale++
-			}
+	atRunEnd := 0
+	for _, x := range ranked {
+		if x.rank == rankAtRunEnd {
+			atRunEnd++
 		}
-		if n > 0 {
-			texts[i] = recs[i].text(func(r record) bool { return r.isPending() && live(exists, r.entities...) })
-		}
-		total += n
 	}
-	total -= atRunEnd
+	total := len(ranked) - atRunEnd
 	staleNote := func() error {
 		if stale == 0 {
 			return nil
@@ -118,7 +107,7 @@ func pendingProposalsLive(j *review.Journal, exists EntityExists, out io.Writer)
 		return err
 	}
 
-	if total == 0 && atRunEnd == 0 {
+	if len(ranked) == 0 {
 		if _, err := fmt.Fprintln(out, "No proposals are awaiting review."); err != nil {
 			return err
 		}
@@ -129,22 +118,77 @@ func pendingProposalsLive(j *review.Journal, exists EntityExists, out io.Writer)
 	if atRunEnd > 0 {
 		heading += fmt.Sprintf(", and %d merge(s) the enumeration applies when it ends", atRunEnd)
 	}
-	if _, err := fmt.Fprintf(out, "%s:\n\n", heading); err != nil {
+	if _, err := fmt.Fprintf(out, "%s:\n\nMost pressing first: merges and identity corrections, then what brings "+
+		"in the most assets, then the surest.\n", heading); err != nil {
 		return err
 	}
-	for i, k := range kinds {
-		if texts[i] == "" {
-			continue
-		}
-		lead := "\n"
-		if i == 0 {
-			lead = ""
-		}
-		if _, err := fmt.Fprint(out, lead+k.heading+":\n\n"+texts[i]); err != nil {
+	for i, x := range ranked {
+		if _, err := fmt.Fprint(out, "\n"+x.rankedText(i+1)); err != nil {
 			return err
 		}
 	}
 	return staleNote()
+}
+
+// listReviewProposals is amass review proposals: every proposal, or with
+// pending only those awaiting a decision whose assets are still stored, the
+// most pressing first.
+func listReviewProposals(ctx context.Context, g assetReader, j *review.Journal, format string, pending bool,
+	out io.Writer) error {
+	if !pending {
+		return listProposals(j, format, true, out)
+	}
+	if format == "json" {
+		return pendingProposalsJSON(j, StoredIn(ctx, g), out)
+	}
+	return pendingProposalsLive(j, StoredIn(ctx, g), out)
+}
+
+// assetReader reads one stored asset.
+type assetReader interface {
+	GetAsset(ctx context.Context, id string) (graph.Asset, error)
+}
+
+// StoredIn is the EntityExists of the database g reads: an entity is gone
+// only when the database says it holds no such row, so a lookup that fails
+// for another reason does not hide a proposal. A nil g checks nothing.
+func StoredIn(ctx context.Context, g assetReader) EntityExists {
+	if g == nil {
+		return nil
+	}
+	cache := map[string]bool{}
+	return func(id string) bool {
+		if v, ok := cache[id]; ok {
+			return v
+		}
+		_, err := g.GetAsset(ctx, id)
+		ok := err == nil || !missingEntity(err)
+		cache[id] = ok
+		return ok
+	}
+}
+
+// missingEntity reports whether a lookup error means the entity is not
+// stored, as the SQL backends report it.
+func missingEntity(err error) bool {
+	return errors.Is(err, sql.ErrNoRows) || strings.Contains(strings.ToLower(err.Error()), "no rows")
+}
+
+// pendingProposalsJSON writes the ranked pending proposals as JSON.
+func pendingProposalsJSON(j *review.Journal, exists EntityExists, out io.Writer) error {
+	if j == nil {
+		return errors.New("-journal required")
+	}
+	ranked, stale, err := rankPending(j, exists)
+	if err != nil {
+		return err
+	}
+	entries := make([]rankedEntry, len(ranked))
+	for i, x := range ranked {
+		entries[i] = rankedEntry{Rank: i + 1, ID: x.rec.id, Kind: x.kind.name, Reason: x.reason(),
+			Text: strings.TrimSpace(x.text)}
+	}
+	return writeJSON(out, map[string]any{"proposals": entries, "hidden": stale})
 }
 
 // pendingProposal finds a proposal no person has decided: one still

@@ -1549,9 +1549,10 @@
   const NAME_KIND = /^nk-/;
   const MERGE = /^dup-/;
 
-  // renderProposalList lists the proposals the overlay drew, by kind, each
-  // a link to its details; where the link may decide, each can be ticked
-  // and the ticked decided together.
+  // renderProposalList lists the proposals the overlay drew, the most
+  // pressing first, each with why it is placed there and a link to its
+  // details; a kind can be chosen to list only that kind. Where the link
+  // may decide, each can be ticked and the ticked decided together.
   function renderProposalList() {
     const v = state.proposalsView;
     const box = $('reviewBox');
@@ -1586,13 +1587,17 @@
       }
       const b = el('button', null, 'link');
       b.type = 'button';
-      b.append(el('span', p.kind, 'badge kindbadge'), document.createTextNode(' ' + p.heading));
+      // the server lists them the most pressing first: the place is the
+      // proposal's rank among them all, whatever kind is shown
+      b.append(el('span', (v.proposals.indexOf(p) + 1).toLocaleString() + '.', 'rank'),
+        el('span', p.kind, 'badge kindbadge'), document.createTextNode(' ' + p.heading));
       if (p.advice) {
         b.append(el('span', 'classifier: ' + p.advice.kind + ' ' + p.advice.confidence, 'advice'));
       }
       b.title = p.id + ' · click to show it and read it in full';
       b.addEventListener('click', () => showProposal(p.id));
       li.append(b);
+      if (p.reason) li.append(el('span', p.reason, 'why'));
       list.append(li);
     });
     $('reviewReason').hidden = can;

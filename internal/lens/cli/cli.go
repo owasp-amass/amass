@@ -232,7 +232,7 @@ func runGroup(group string, ops map[string]string, in io.Reader, out, errout io.
 }
 
 // boolFlags are the flags that take no value.
-var boolFlags = map[string]bool{"h": true, "help": true, "read-stats": true, "only": true, "fixed-hubs": true,
+var boolFlags = map[string]bool{"h": true, "help": true, "read-stats": true, "only": true, "pending": true, "fixed-hubs": true,
 	"apply": true, "own": true, "definition": true}
 
 // takesWord are the review operations a word follows.
@@ -248,7 +248,7 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 	fs.SetOutput(errout)
 	var dir, configPath, journalPath, outputFormat, domainName, orgName, proposalID, reviewer, since, as string
 	var writtenAs string
-	var only bool
+	var only, pending bool
 	var withDomain, withOrg string
 	var lensAssets, lensReads, ownerSteps, ownerDepth int
 	var readStats, fixedHubs bool
@@ -345,6 +345,7 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 			"of the same name in the same field; or approve just this merge (dup-...), not the institution's other "+
 			"pending merges")
 		fs.StringVar(&output, "output", "", "File export-journal writes the review journal to")
+		fs.BoolVar(&pending, "pending", false, "proposals: only those awaiting a decision, the most pressing first")
 	}
 	fs.BoolVar(&readStats, "read-stats", false,
 		"Print the database reads the run made and their time to standard error")
@@ -457,7 +458,7 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 	}
 	switch operation {
 	case "proposals":
-		return listProposals(j, format, true, out)
+		return listReviewProposals(ctx, g, j, format, pending, out)
 	case "signal-precision":
 		return listSignalPrecision(j, format, out)
 	case "migrate-signals":

@@ -32,6 +32,7 @@ type exploreProposal struct {
 	ID       string         `json:"id"`
 	Kind     string         `json:"kind"`
 	Heading  string         `json:"heading"`
+	Reason   string         `json:"reason,omitempty"`
 	Assets   []explore.Node `json:"assets"`
 	AtRunEnd bool           `json:"at_run_end,omitempty"`
 	// Advice is the trained name-kind classifier's answer for a name
@@ -40,7 +41,8 @@ type exploreProposal struct {
 }
 
 // proposalsOverlay lists the proposals awaiting a decision whose assets are
-// all still stored.
+// all still stored, the most pressing first, each with why it is placed
+// there.
 func (v *VizLinks) proposalsOverlay(ctx context.Context) (proposalsView, error) {
 	if v.Journal == nil {
 		return proposalsView{}, errors.New("no review journal is configured")
@@ -60,7 +62,8 @@ func (v *VizLinks) proposalsOverlay(ctx context.Context) (proposalsView, error) 
 			out.Truncated = true
 			continue
 		}
-		p := exploreProposal{ID: r.ID, Kind: r.Kind, Heading: r.Heading, Assets: []explore.Node{}, AtRunEnd: r.AtRunEnd}
+		p := exploreProposal{ID: r.ID, Kind: r.Kind, Heading: r.Heading, Reason: r.Reason, Assets: []explore.Node{},
+			AtRunEnd: r.AtRunEnd}
 		if a, ok := advice[r.ID]; ok {
 			p.Advice = &a
 		}

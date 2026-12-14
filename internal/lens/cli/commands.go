@@ -32,7 +32,7 @@ var commandHelp = map[string]string{
 	"org-units":      "Find organizations that are units of a parent",
 	"doc-relations":  "Find the relationships documents state",
 	// review
-	"proposals":         "List the proposals awaiting review",
+	"proposals":         "List the proposals and their status; -pending for what awaits a decision, most pressing first",
 	"approve":           "Approve a proposal: amass review approve <ID>",
 	"reject":            "Reject a proposal: amass review reject <ID>",
 	"retract":           "Undo an approved proposal: amass review retract <ID>",

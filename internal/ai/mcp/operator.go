@@ -6,7 +6,6 @@ package mcp
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -364,22 +363,5 @@ func entityExists(ctx context.Context, g graph.Graph) lenscli.EntityExists {
 	if g == nil {
 		return nil
 	}
-
-	cache := map[string]bool{}
-	return func(id string) bool {
-		if v, ok := cache[id]; ok {
-			return v
-		}
-
-		_, err := g.GetAsset(ctx, id)
-		ok := err == nil || !missingEntity(err)
-		cache[id] = ok
-		return ok
-	}
-}
-
-// missingEntity reports whether a lookup error means the entity is not
-// stored, as the SQL backends report it.
-func missingEntity(err error) bool {
-	return errors.Is(err, sql.ErrNoRows) || strings.Contains(strings.ToLower(err.Error()), "no rows")
+	return lenscli.StoredIn(ctx, g)
 }

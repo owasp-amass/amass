@@ -42,6 +42,12 @@ type record struct {
 	// ends, which waits for the run and not for a person (a merge whose
 	// evidence allows it, review.DuplicateProposal.AtRunEnd).
 	atRunEnd bool
+	// sure is how sure the proposal is, from 0 to 1, when scored says it
+	// has a score or a confidence; adds is how many assets approving it
+	// brings in. The pending listing ranks by them (rankPending).
+	sure   float64
+	scored bool
+	adds   int
 }
 
 func (r record) isPending() bool { return r.status == review.ProposalPending }
@@ -126,7 +132,8 @@ var proposalKinds = []proposalKind{
 		read: func(j *review.Journal) (kindRecords, error) {
 			return readRecords(j.OwnershipEntries, func(e review.OwnershipEntry) record {
 				r := record{id: e.Proposal.ID, status: e.Status, created: e.Proposal.CreatedAt,
-					entities: []string{e.Proposal.Edge.FromID, e.Proposal.Edge.ToID}}
+					entities: []string{e.Proposal.Edge.FromID, e.Proposal.Edge.ToID}, sure: e.Proposal.Score,
+					scored: true, adds: len(e.Proposal.Gains)}
 				if e.Outcome != nil {
 					r.reviewer, r.decided = e.Outcome.Reviewer, e.Outcome.At
 				}
@@ -139,7 +146,8 @@ var proposalKinds = []proposalKind{
 		read: func(j *review.Journal) (kindRecords, error) {
 			return readRecords(j.DuplicateEntries, func(e review.DuplicateEntry) record {
 				r := record{id: e.Proposal.ID, status: e.Status, created: e.Proposal.CreatedAt,
-					entities: []string{e.Proposal.SurvivorID, e.Proposal.DuplicateID}, atRunEnd: e.Proposal.AtRunEnd}
+					entities: []string{e.Proposal.SurvivorID, e.Proposal.DuplicateID}, atRunEnd: e.Proposal.AtRunEnd,
+					sure: e.Proposal.Score, scored: true}
 				if e.Outcome != nil {
 					r.reviewer, r.decided = e.Outcome.Reviewer, e.Outcome.At
 				}
@@ -195,7 +203,8 @@ var proposalKinds = []proposalKind{
 			return readRecords(func() ([]review.RelationEntry, error) { return j.RelationEntries("") },
 				func(e review.RelationEntry) record {
 					return record{id: e.Proposal.ID, status: e.Status, created: e.Proposal.CreatedAt,
-						entities: []string{e.Proposal.FromID, e.Proposal.ToID}}
+						entities: []string{e.Proposal.FromID, e.Proposal.ToID}, sure: percent(e.Proposal.Confidence),
+						scored: true}
 				}, review.FormatRelationEntries)
 		}},
 	{name: "name_kind", key: "name_kinds", heading: "Names to decide as a person or an organization",
@@ -223,7 +232,8 @@ var proposalKinds = []proposalKind{
 		read: func(j *review.Journal) (kindRecords, error) {
 			return readRecords(j.AccountEntries, func(e review.AccountEntry) record {
 				r := record{id: e.Proposal.ID, status: e.Status, created: e.Proposal.CreatedAt,
-					entities: []string{e.Proposal.OwnerID, e.Proposal.AccountID}}
+					entities: []string{e.Proposal.OwnerID, e.Proposal.AccountID}, sure: percent(e.Proposal.Confidence),
+					scored: true}
 				if e.Outcome != nil {
 					r.reviewer, r.decided = e.Outcome.Reviewer, e.Outcome.At
 				}
@@ -237,7 +247,7 @@ var proposalKinds = []proposalKind{
 		read: func(j *review.Journal) (kindRecords, error) {
 			return readRecords(j.ScopeExpansions, func(e review.ScopeExpansion) record {
 				return record{id: e.ID, status: e.Status, reviewer: e.Reviewer, created: e.At, decided: e.At,
-					entities: []string{e.OrgID}}
+					entities: []string{e.OrgID}, sure: percent(e.Confidence), scored: true, adds: len(e.Gains)}
 			}, review.FormatScopeExpansions)
 		}},
 	{name: "contribution", key: "contributions", heading: "Contributions from assistants",

@@ -123,7 +123,7 @@ func (s PendingSummary) Line() string {
 			parts = append(parts, part)
 		}
 	}
-	line := fmt.Sprintf("%d proposal(s) awaiting review: %s — review with 'amass review proposals'",
+	line := fmt.Sprintf("%d proposal(s) awaiting review: %s — review with 'amass review proposals -pending'",
 		s.Total, strings.Join(parts, ", "))
 	if atRunEnd != "" {
 		line += "; " + atRunEnd

@@ -84,7 +84,7 @@ func TestDecidePendingScopeExpansion(t *testing.T) {
 	shop := review.ScopeExpansionID("org-1", "", "acme-shop.com")
 
 	text, err := PendingProposalsText(path)
-	if err != nil || !strings.Contains(text, "Scope expansions:") || !strings.Contains(text, "acme-shop.com") {
+	if err != nil || !strings.Contains(text, "1. scope_expansion · ") || !strings.Contains(text, "acme-shop.com") {
 		t.Fatalf("pending = %q, %v", text, err)
 	}
 	if s, _ := PendingProposalsSummary(path); s.Expansions != 2 || s.Total != 2 {

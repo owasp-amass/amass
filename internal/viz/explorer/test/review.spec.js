@@ -12,8 +12,9 @@ const details = (page) => page.locator('#details');
 function withProposals(w) {
   w.proposals = [
     { id: 'dup-1', kind: 'merge', heading: 'Acme Example and Example Vendor are one organization',
+      reason: 'settles which organization is which, so the proposals about either are decided once; score 0.60',
       assets: [w.nodes.get('org1'), w.nodes.get('org2')] },
-    { id: 'own-2', kind: 'ownership', heading: 'Acme Example owns 198.51.100.0/24',
+    { id: 'own-2', kind: 'ownership', heading: 'Acme Example owns 198.51.100.0/24', reason: 'score 0.90',
       assets: [w.nodes.get('org1'), w.nodes.get('nb1')] },
   ];
   w.answers.confirm = (call) => ({ writes: true, message: (call.query.get('decision') === 'approve' ? 'Approve' :
@@ -32,7 +33,7 @@ async function showProposals(page) {
   await expect(page.locator('#proposalList li')).toHaveCount(2);
 }
 
-test('the pending proposals are listed by kind', async ({ page }) => {
+test('the pending proposals are counted by kind, and one kind can be listed alone', async ({ page }) => {
   const w = new World();
   withProposals(w);
   const problems = await open(page, w);
@@ -42,6 +43,26 @@ test('the pending proposals are listed by kind', async ({ page }) => {
   await expect(page.locator('#proposalList')).toContainText('Acme Example owns 198.51.100.0/24');
   await page.locator('#proposalKind').selectOption('merge');
   await expect(page.locator('#proposalList li')).toHaveCount(1);
+  expect(problems).toEqual([]);
+});
+
+test('the proposals keep the server\'s order, numbered, each with why it is placed there', async ({ page }) => {
+  const w = new World();
+  withProposals(w);
+  const problems = await open(page, w);
+  await showProposals(page);
+
+  const items = page.locator('#proposalList li');
+  await expect(items.nth(0).locator('.rank')).toHaveText('1.');
+  await expect(items.nth(0)).toContainText('one organization');
+  await expect(items.nth(0).locator('.why')).toContainText('settles which organization is which');
+  await expect(items.nth(1).locator('.rank')).toHaveText('2.');
+  await expect(items.nth(1).locator('.why')).toHaveText('score 0.90');
+
+  // a kind shown alone keeps each proposal's place among them all
+  await page.locator('#proposalKind').selectOption('ownership');
+  await expect(items).toHaveCount(1);
+  await expect(items.first().locator('.rank')).toHaveText('2.');
   expect(problems).toEqual([]);
 });
 

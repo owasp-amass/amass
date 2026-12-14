@@ -52,6 +52,10 @@ func TestExploreProposalsRequest(t *testing.T) {
 		v.Proposals[0].Assets[0].ID != "a" {
 		t.Errorf("proposals = %+v", v)
 	}
+	// each says why it is placed where it is
+	if !strings.HasPrefix(v.Proposals[0].Reason, "settles which organization is which") {
+		t.Errorf("reason = %q", v.Proposals[0].Reason)
+	}
 
 	rec = get("proposal?id=dup-a")
 	var d proposalDetail

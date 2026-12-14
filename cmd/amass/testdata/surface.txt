@@ -595,7 +595,7 @@ amass review
     precision
         How often each signal's proposals were approved
     proposals
-        List the proposals awaiting review
+        List the proposals and their status; -pending for what awaits a decision, most pressing first
     reject
         Reject a proposal: amass review reject <ID>
     retract
@@ -621,6 +621,8 @@ amass review
         Approve or reject just this name proposal (nk-...), not every pending one of the same name in the same field; or approve just this merge (dup-...), not the institution's other pending merges
     -output
         <string> File export-journal writes the review journal to
+    -pending
+        proposals: only those awaiting a decision, the most pressing first
     -read-stats
         Print the database reads the run made and their time to standard error
     -reviewer

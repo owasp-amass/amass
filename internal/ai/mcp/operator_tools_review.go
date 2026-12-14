@@ -31,14 +31,15 @@ func (t *operatorTools) reviewTools() {
 			"organizations recorded under a person's name, people recorded under an organization's name and "+
 			"names to decide as a person or an organization, each with its ID, evidence and status, and the "+
 			"contributions assistants made with the contribute tool. Set "+
-			"\"pending\" to list only the proposals still awaiting a decision, so newly-proposed items can be "+
-			"surfaced for the user to decide on immediately. Set \"id\" to show one proposal in full, as the "+
+			"\"pending\" to list only the proposals still awaiting a decision, numbered with the most pressing "+
+			"first (merges and identity corrections, then what brings in the most assets, then the surest), each "+
+			"with why it ranks there, so the user knows what to decide next. Set \"id\" to show one proposal in full, as the "+
 			"user is shown it when asked to approve it: its evidence and advice, what approving and declining "+
 			"do, and what the database holds about each asset it is about (what it is, its relationships and "+
 			"the sources that recorded it). Show the user that detail before asking them to decide.",
 		obj(nil, map[string]any{
 			"pending": map[string]any{"type": "boolean",
-				"description": "List only proposals that are still awaiting a decision."},
+				"description": "List only proposals that are still awaiting a decision, the most pressing first."},
 			"applied": map[string]any{"type": "boolean",
 				"description": "List instead the changes the AI applied, and the proposals it rejected, automatically."},
 			"links": map[string]any{"type": "boolean",
