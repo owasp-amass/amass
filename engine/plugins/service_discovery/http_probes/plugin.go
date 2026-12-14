@@ -10,6 +10,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
+	"strings"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
@@ -105,6 +107,14 @@ func (hp *httpProbing) Stop() {
 }
 
 func (hp *httpProbing) query(e *et.Event, entity *dbt.Entity, target string, port int) []*support.Finding {
+	findings, _ := hp.queryPort(e, entity, target, port)
+	return findings
+}
+
+// queryPort is query, also returning the request's error, so a caller can
+// tell a port nothing listens on from one that answered as something other
+// than a web server (reachedNonWeb).
+func (hp *httpProbing) queryPort(e *et.Event, entity *dbt.Entity, target string, port int) ([]*support.Finding, error) {
 	var findings []*support.Finding
 	e.Session.NetSem().Acquire()
 
@@ -142,7 +152,23 @@ func (hp *httpProbing) query(e *et.Event, entity *dbt.Entity, target string, por
 		}
 	}
 	hp.summary.Record(e.Session, outcome)
-	return findings
+	return findings, err
+}
+
+// reachedNonWeb reports whether a failed request reached something that
+// listens but did not answer as a web server: the connection was made, and
+// what came back (or the silence) was not HTTP. A connection that was
+// refused or never made, an internal address, a stopped session and a web
+// server that answered plain HTTP to an HTTPS request are not.
+func reachedNonWeb(err error) bool {
+	if err == nil || errors.Is(err, amassnet.ErrInternalAddress) || errors.Is(err, context.Canceled) {
+		return false
+	}
+	var op *net.OpError
+	if errors.As(err, &op) && op.Op == "dial" {
+		return false
+	}
+	return !strings.Contains(err.Error(), "HTTP response to HTTPS client")
 }
 
 // pageMaxBytes bounds how much of a probed page is read and stored; the

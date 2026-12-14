@@ -21,8 +21,6 @@ import (
 	amassnet "github.com/owasp-amass/amass/v5/internal/net"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
-	oamcert "github.com/owasp-amass/open-asset-model/certificate"
-	oamgen "github.com/owasp-amass/open-asset-model/general"
 	"github.com/owasp-amass/open-asset-model/network"
 )
 
@@ -143,28 +141,5 @@ func (bp *bannerProbing) probe(e *et.Event, entity *dbt.Entity, ip *network.IPAd
 		return nil
 	}
 
-	serv := support.ServiceWithIdentifier(ip.Address.String(), "tcp", port)
-	serv.Type = p.ServiceType
-	serv.Output = line
-	serv.OutputLen = len(line)
-	portrel := &oamgen.PortRelation{Name: "tcp_port_" + strconv.Itoa(port), PortNumber: port, Protocol: "TCP"}
-
-	leaf, leafCert, findings := support.CreateCertificateChain(e.Session, certs, bp.source)
-	var cert *oamcert.TLSCertificate
-	if leaf != nil {
-		cert, _ = leaf.Asset.(*oamcert.TLSCertificate)
-	}
-
-	svc, err := support.CreateServiceAsset(e.Session, entity, portrel, serv, cert, bp.source)
-	if err != nil || svc == nil {
-		return findings
-	}
-
-	findings = append(findings, &support.Finding{From: entity, FromName: entity.Asset.Key(), To: svc,
-		ToName: "Service: " + serv.ID, Rel: portrel})
-	if cert != nil {
-		findings = append(findings, &support.Finding{From: svc, FromName: "Service: " + serv.ID, To: leaf,
-			ToName: cert.SerialNumber, ToMeta: leafCert, Rel: &oamgen.SimpleRelation{Name: "certificate"}})
-	}
-	return findings
+	return storeService(e, entity, ip, port, p.ServiceType, line, certs, bp.source)
 }

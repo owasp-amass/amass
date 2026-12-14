@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/owasp-amass/amass/v5/engine/plugins/service_discovery/banner_probes"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	amassdb "github.com/owasp-amass/amass/v5/internal/db"
@@ -137,7 +138,13 @@ func (r *ipaddrEndpoint) probeOnePort(e *et.Event, ipaddr *dbt.Entity, port int,
 		proto = "http"
 	}
 
-	ch <- r.plugin.query(e, ipaddr, proto+"://"+addr, port)
+	findings, err := r.plugin.queryPort(e, ipaddr, proto+"://"+addr, port)
+	// a port that took the connection but is not a web server is
+	// identified by its greeting, or as TLS
+	if len(findings) == 0 && reachedNonWeb(err) {
+		banner_probes.IdentifyPort(e, ipaddr, ip, port)
+	}
+	ch <- findings
 }
 
 func (r *ipaddrEndpoint) process(e *et.Event, findings []*support.Finding) {

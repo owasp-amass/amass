@@ -42,7 +42,10 @@ type protocol struct {
 	Greeting    string `json:"greeting"`
 	Source      string `json:"source"`
 	TLSSource   string `json:"tls_source,omitempty"`
-	re          *regexp.Regexp
+	// AnyPort marks a greeting distinctive enough to be recognized on any
+	// port, not only on the ports listed for it.
+	AnyPort bool `json:"any_port,omitempty"`
+	re      *regexp.Regexp
 }
 
 type catalog struct {
@@ -54,8 +57,9 @@ type catalog struct {
 func (c catalog) validate() error {
 	seen := map[int]string{}
 	for i, p := range c.Protocols {
-		if p.ServiceType == "" || len(p.Ports)+len(p.TLSPorts) == 0 || !strings.HasPrefix(p.Source, "https://") {
-			return fmt.Errorf("protocol %d: service_type, ports and a source are required", i)
+		if p.ServiceType == "" || (len(p.Ports)+len(p.TLSPorts) == 0 && !p.AnyPort) ||
+			!strings.HasPrefix(p.Source, "https://") {
+			return fmt.Errorf("protocol %d: service_type, ports (or any_port) and a source are required", i)
 		}
 		if len(p.TLSPorts) > 0 && !strings.HasPrefix(p.TLSSource, "https://") {
 			return fmt.Errorf("protocol %s: tls_ports need a tls_source", p.ServiceType)
@@ -124,10 +128,16 @@ func (c catalog) tlsPort(port int) bool {
 }
 
 // classify returns the protocol listed for port whose greeting the line
+// matches, or else a protocol recognized on any port whose greeting it
 // matches.
 func (c catalog) classify(port int, line string) (protocol, bool) {
 	for _, p := range c.Protocols {
 		if (slices.Contains(p.Ports, port) || slices.Contains(p.TLSPorts, port)) && p.re.MatchString(line) {
+			return p, true
+		}
+	}
+	for _, p := range c.Protocols {
+		if p.AnyPort && p.re.MatchString(line) {
 			return p, true
 		}
 	}
