@@ -15,11 +15,13 @@
       "tls_source": "https://datatracker.ietf.org/doc/html/rfc8314#section-3"},
     {"service_type": "ssh", "any_port": true, "greeting": "^SSH-[0-9.]+-",
       "source": "https://datatracker.ietf.org/doc/html/rfc4253#section-4.2"},
-    {"service_type": "mysql", "any_port": true, "greeting": "(?s)^.{3}\\x00\\x0a[0-9]+\\.[0-9]+[^\\x00]*\\x00",
+    {"service_type": "mysql", "ports": [3306], "any_port": true, "greeting": "(?s)^.{3}\\x00\\x0a[0-9]+\\.[0-9]+[^\\x00]*\\x00",
       "source": "https://dev.mysql.com/doc/dev/mysql-server/latest/page_protocol_connection_phase_packets_protocol_handshake_v10.html"},
-    {"service_type": "vnc", "any_port": true, "greeting": "^RFB [0-9]{3}\\.[0-9]{3}\\n",
+    {"service_type": "vnc", "ports": [5900], "any_port": true, "greeting": "^RFB [0-9]{3}\\.[0-9]{3}\\n",
       "source": "https://datatracker.ietf.org/doc/html/rfc6143#section-7.1.1"},
-    {"service_type": "telnet", "any_port": true, "greeting": "^\\xff[\\xfb-\\xfe]",
-      "source": "https://datatracker.ietf.org/doc/html/rfc854"}
+    {"service_type": "telnet", "ports": [23], "any_port": true, "greeting": "^\\xff[\\xfb-\\xfe]",
+      "source": "https://datatracker.ietf.org/doc/html/rfc854"},
+    {"service_type": "nntp", "ports": [119], "greeting": "^20[01] ",
+      "source": "https://datatracker.ietf.org/doc/html/rfc3977#section-5.1"}
   ]
 }

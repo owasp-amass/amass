@@ -3,9 +3,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package banner_probes records the services in-scope addresses announce in
-// the greeting a server sends on connection (SMTP, FTP, POP3, IMAP), over TLS
-// on the implicit TLS ports, during active enumeration. It reads the
-// greeting and closes the connection: no command or credential is ever sent.
+// the greeting a server sends on connection (SMTP, FTP, POP3, IMAP, NNTP,
+// SSH, MySQL, VNC, Telnet), over TLS on the implicit TLS ports, during
+// active enumeration. It also identifies a port that is open but not a web
+// server: it listens for a greeting, tries a TLS handshake on a silent port,
+// and then sends the hellos of hellos.json, the first message a client of a
+// protocol sends, so a server that waits for its client names its protocol.
+// No command that changes anything and no credential is ever sent.
 package banner_probes
 
 import (
@@ -13,6 +17,7 @@ import (
 	"errors"
 	"log/slog"
 	"net"
+	"slices"
 	"strconv"
 	"time"
 
@@ -29,6 +34,7 @@ type bannerProbing struct {
 	log    *slog.Logger
 	source *et.Source
 	cat    catalog
+	hellos helloCatalog
 }
 
 // NewBannerProbing returns the greeting banner plugin.
@@ -51,6 +57,11 @@ func (bp *bannerProbing) Start(r et.Registry) error {
 		return err
 	}
 	bp.cat = cat
+	hellos, err := loadHellos()
+	if err != nil {
+		return err
+	}
+	bp.hellos = hellos
 
 	if err := r.RegisterHandler(&et.Handler{
 		Plugin:       bp,
@@ -98,7 +109,16 @@ func (bp *bannerProbing) check(e *et.Event) error {
 	}
 
 	var findings []*support.Finding
-	for _, port := range support.ShufflePorts(support.ScopePorts(e.Session.Config(), bp.cat.probedPorts())) {
+	greeted := bp.cat.probedPorts()
+	ports := append(slices.Clone(greeted), bp.hellos.ports()...)
+	for _, port := range support.ShufflePorts(support.ScopePorts(e.Session.Config(), ports)) {
+		// a port only a hello lists is identified: listened to, then sent
+		// its hellos, each connection paced as the greetings are
+		if !slices.Contains(greeted, port) {
+			findings = append(findings, identifyFindings(e, e.Entity, ip, port, bp.source)...)
+			continue
+		}
+
 		// Space this host's probes so the session does not reach it with a
 		// burst across ports; a stopped session ends the loop.
 		if err := support.PaceProbe(e, ip.Address.String()); err != nil {
@@ -124,22 +144,23 @@ func (bp *bannerProbing) probe(e *et.Event, entity *dbt.Entity, ip *network.IPAd
 	dial := amassnet.NewActiveDialContext(base)
 	addr := net.JoinHostPort(ip.Address.String(), strconv.Itoa(port))
 	start := time.Now()
-	line, certs, err := readGreeting(e.Session.Ctx(), func(ctx context.Context, network, address string) (net.Conn, error) {
+	h, err := listenFor(e.Session.Ctx(), func(ctx context.Context, network, address string) (net.Conn, error) {
 		e.Session.NetSem().Acquire()
 		defer e.Session.NetSem().Release()
 
 		return dial(ctx, network, address)
-	}, addr, bp.cat.tlsPort(port), to)
+	}, addr, bp.cat.tlsPort(port), to, readTimeout)
 	support.RecordProbe(e, addr, err, time.Since(start))
-	if err != nil {
+	if err != nil || len(h.data) == 0 {
 		return nil
 	}
 
-	p, ok := bp.cat.classify(port, line)
+	greeting := printable(h.data)
+	p, ok := bp.cat.classify(port, latin1(h.data))
 	if !ok {
-		bp.log.Debug("unrecognized greeting", "address", addr, "greeting", line)
+		bp.log.Debug("unrecognized greeting", "address", addr, "greeting", greeting)
 		return nil
 	}
 
-	return storeService(e, entity, ip, port, p.ServiceType, line, certs, bp.source)
+	return storeService(e, entity, ip, port, p.ServiceType, greeting, h.certs, bp.source)
 }

@@ -258,15 +258,18 @@ type Scope struct {
 }
 
 // DefaultPorts are the ports active enumeration probes when the
-// configuration lists none: every port the SSH, mail and file greeting, and
-// HTTP probes know a protocol for. The web ports after the common ones are
-// administration consoles and management or data APIs that answer HTTP.
+// configuration lists none: every port the SSH, greeting (mail, file, news,
+// Telnet, MySQL, VNC) and HTTP probes know a protocol for. The web ports
+// after the common ones are administration consoles and management or data
+// APIs that answer HTTP.
 var DefaultPorts = []int{
 	21,    // FTP
 	22,    // SSH
+	23,    // Telnet
 	25,    // SMTP
 	80,    // HTTP
 	110,   // POP3
+	119,   // NNTP
 	143,   // IMAP
 	443,   // HTTPS
 	465,   // SMTP over TLS
@@ -275,6 +278,8 @@ var DefaultPorts = []int{
 	995,   // POP3 over TLS
 	2375,  // Docker Engine API (unencrypted)
 	2379,  // etcd client API
+	3306,  // MySQL
+	5900,  // VNC
 	5984,  // CouchDB
 	6443,  // Kubernetes API server
 	8000,  // HTTP alternate

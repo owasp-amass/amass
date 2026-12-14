@@ -6,14 +6,7 @@ package banner_probes
 
 import (
 	"context"
-	"crypto/ecdsa"
-	"crypto/elliptic"
-	"crypto/rand"
 	"crypto/tls"
-	"crypto/x509"
-	"crypto/x509/pkix"
-	"errors"
-	"math/big"
 	"net"
 	"testing"
 	"time"
@@ -91,7 +84,8 @@ func listen(t *testing.T, serve func(net.Conn)) string {
 	return ln.Addr().String()
 }
 
-func TestReadGreeting(t *testing.T) {
+// A greeting is read without the probe writing anything.
+func TestListenForAGreeting(t *testing.T) {
 	var d net.Dialer
 	addr := listen(t, func(c net.Conn) {
 		_, _ = c.Write([]byte("220 mx.example.com ESMTP Exim 4.97 Sat, 14 Nov 2026 00:00:00 +0000\r\n"))
@@ -102,41 +96,29 @@ func TestReadGreeting(t *testing.T) {
 		}
 	})
 
-	line, _, err := readGreeting(context.Background(), d.DialContext, addr, false, 0)
-	if err != nil || line != "220 mx.example.com ESMTP Exim 4.97 Sat, 14 Nov 2026 00:00:00 +0000" {
-		t.Errorf("greeting %q, %v", line, err)
+	h, err := listenFor(context.Background(), d.DialContext, addr, false, 0, readTimeout)
+	if err != nil || printable(h.data) != "220 mx.example.com ESMTP Exim 4.97 Sat, 14 Nov 2026 00:00:00 +0000" {
+		t.Errorf("greeting %q, %v", h.data, err)
 	}
 }
 
-func TestReadGreetingFromSilentServer(t *testing.T) {
+func TestListenForASilentServer(t *testing.T) {
 	var d net.Dialer
 	addr := listen(t, func(c net.Conn) {
-		time.Sleep(readTimeout + time.Second)
+		time.Sleep(time.Second)
 	})
 
-	ctx, cancel := context.WithTimeout(context.Background(), 2*readTimeout)
-	defer cancel()
-	if _, _, err := readGreeting(ctx, d.DialContext, addr, false, 0); !errors.Is(err, errNoGreeting) {
-		t.Errorf("silent server: %v, want errNoGreeting", err)
+	h, err := listenFor(context.Background(), d.DialContext, addr, false, 0, 300*time.Millisecond)
+	if err != nil || len(h.data) != 0 {
+		t.Errorf("silent server: %q, %v", h.data, err)
 	}
 }
 
 // On an implicit TLS port the probe completes the handshake, records the
 // certificate presented (self-signed here, so never verified) and reads the
 // greeting inside the tunnel.
-func TestReadGreetingOverTLS(t *testing.T) {
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tmpl := &x509.Certificate{SerialNumber: big.NewInt(993), Subject: pkix.Name{CommonName: "imap.example.com"},
-		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour)}
-	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg := &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}}}
-
+func TestListenForAGreetingOverTLS(t *testing.T) {
+	cfg := testTLSConfig(t, "imap.example.com")
 	var d net.Dialer
 	addr := listen(t, func(c net.Conn) {
 		tc := tls.Server(c, cfg)
@@ -150,11 +132,11 @@ func TestReadGreetingOverTLS(t *testing.T) {
 		}
 	})
 
-	line, certs, err := readGreeting(context.Background(), d.DialContext, addr, true, 0)
-	if err != nil || line != "* OK [CAPABILITY IMAP4rev1] Dovecot ready." {
-		t.Fatalf("greeting %q, %v", line, err)
+	h, err := listenFor(context.Background(), d.DialContext, addr, true, 0, readTimeout)
+	if err != nil || printable(h.data) != "* OK [CAPABILITY IMAP4rev1] Dovecot ready." {
+		t.Fatalf("greeting %q, %v", h.data, err)
 	}
-	if len(certs) != 1 || certs[0].Subject.CommonName != "imap.example.com" {
-		t.Errorf("certificates = %v", certs)
+	if len(h.certs) != 1 || h.certs[0].Subject.CommonName != "imap.example.com" {
+		t.Errorf("certificates = %v", h.certs)
 	}
 }

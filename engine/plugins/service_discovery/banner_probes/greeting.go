@@ -5,22 +5,18 @@
 package banner_probes
 
 import (
-	"bufio"
 	"context"
-	"crypto/tls"
-	"crypto/x509"
 	_ "embed"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"github.com/owasp-amass/amass/v5/engine/plugins/support"
-	"io"
 	"net"
 	"regexp"
 	"slices"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 )
 
 //go:embed protocols.json
@@ -98,10 +94,14 @@ var loadCatalog = sync.OnceValues(func() (catalog, error) {
 	return c, nil
 })
 
-// The catalog's ports are claimed from the HTTP probes.
+// The catalog's ports, and the ports a hello lists, are claimed from the
+// HTTP probes.
 func init() {
 	if c, err := loadCatalog(); err == nil {
 		support.ClaimPorts("banner", c.probedPorts()...)
+	}
+	if h, err := loadHellos(); err == nil {
+		support.ClaimPorts("banner", h.ports()...)
 	}
 }
 
@@ -146,58 +146,3 @@ func (c catalog) classify(port int, line string) (protocol, bool) {
 }
 
 type dialFunc func(ctx context.Context, network, address string) (net.Conn, error)
-
-// errNoGreeting reports a connection that sent nothing before the read
-// timeout, as a service that waits for the client does.
-var errNoGreeting = errors.New("no greeting")
-
-// readGreeting connects to addr and returns the first line the server
-// sends. With useTLS it completes a TLS handshake first and also returns the
-// certificates the server presented; they are recorded, not verified. It
-// writes nothing to the connection beyond the handshake.
-func readGreeting(ctx context.Context, dial dialFunc, addr string, useTLS bool, dialTO time.Duration) (string, []*x509.Certificate, error) {
-	if dialTO <= 0 {
-		dialTO = defaultDialTimeout
-	}
-
-	dctx, cancel := context.WithTimeout(ctx, dialTO)
-	defer cancel()
-
-	conn, err := dial(dctx, "tcp", addr)
-	if err != nil {
-		return "", nil, err
-	}
-	defer func() { _ = conn.Close() }()
-
-	var certs []*x509.Certificate
-	if useTLS {
-		// The probe records whatever certificate is presented, as the HTTP
-		// probe does; it never trusts the connection.
-		tc := tls.Client(conn, &tls.Config{InsecureSkipVerify: true})
-		hctx, hcancel := context.WithTimeout(ctx, readTimeout)
-		err := tc.HandshakeContext(hctx)
-		hcancel()
-		if err != nil {
-			return "", nil, err
-		}
-
-		certs = tc.ConnectionState().PeerCertificates
-		conn = tc
-	}
-
-	_ = conn.SetReadDeadline(time.Now().Add(readTimeout))
-	line, err := bufio.NewReader(io.LimitReader(conn, maxGreeting)).ReadString('\n')
-	line = strings.TrimRight(line, "\r\n")
-	if line == "" {
-		if err == nil || errors.Is(err, io.EOF) {
-			err = errNoGreeting
-		}
-		var ne net.Error
-		if errors.As(err, &ne) && ne.Timeout() {
-			err = errNoGreeting
-		}
-		return "", certs, err
-	}
-
-	return strings.ToValidUTF8(line, ""), certs, nil
-}

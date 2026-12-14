@@ -26,7 +26,7 @@ import (
 )
 
 // greetingWait is how long the identification listens for a server that
-// speaks first.
+// speaks first, or for the answer to a hello.
 var greetingWait = 3 * time.Second
 
 const (
@@ -45,18 +45,21 @@ const (
 var identifySource = &et.Source{Name: "Banner-Probes", Confidence: 100}
 
 // heard is what a server sent when a connection was made: its first bytes,
-// and the certificates it presented when the connection was TLS.
+// the certificates it presented when the connection was TLS, and the hello
+// it answered when one was sent.
 type heard struct {
 	data  []byte
 	certs []*x509.Certificate
 	tls   bool
+	hello *hello
 }
 
-// listenFor connects to addr and returns what the server sends first,
-// within wait, writing nothing itself; with useTLS it completes a TLS
+// exchange connects to addr, writes say when it is not empty, and returns
+// what the server sends within wait; with useTLS it completes a TLS
 // handshake first and keeps the certificates presented, which are recorded
-// and never trusted.
-func listenFor(ctx context.Context, dial dialFunc, addr string, useTLS bool, dialTO, wait time.Duration) (heard, error) {
+// and never trusted. With nothing to say it writes nothing at all.
+func exchange(ctx context.Context, dial dialFunc, addr string, useTLS bool, say []byte, dialTO,
+	wait time.Duration) (heard, error) {
 	if dialTO <= 0 {
 		dialTO = defaultDialTimeout
 	}
@@ -81,6 +84,12 @@ func listenFor(ctx context.Context, dial dialFunc, addr string, useTLS bool, dia
 		h.certs = tc.ConnectionState().PeerCertificates
 		conn = tc
 	}
+	if len(say) > 0 {
+		_ = conn.SetWriteDeadline(time.Now().Add(readTimeout))
+		if _, err := conn.Write(say); err != nil {
+			return heard{}, err
+		}
+	}
 
 	buf := make([]byte, maxGreeting)
 	_ = conn.SetReadDeadline(time.Now().Add(wait))
@@ -95,12 +104,19 @@ func listenFor(ctx context.Context, dial dialFunc, addr string, useTLS bool, dia
 	return h, nil
 }
 
-// identifyAt listens for what addr says first; when it says nothing and the
+// listenFor is exchange with nothing to say.
+func listenFor(ctx context.Context, dial dialFunc, addr string, useTLS bool, dialTO, wait time.Duration) (heard, error) {
+	return exchange(ctx, dial, addr, useTLS, nil, dialTO, wait)
+}
+
+// identifyAt listens for what addr says first. When it says nothing and the
 // port may be sent data (support.SendablePort), it tries a TLS handshake on
-// a new connection and listens inside it. pace is called before each
-// connection, and a pace that fails stops the identification.
+// a new connection and listens inside it; when that says nothing either, it
+// sends each hello in turn, each on a new connection and inside TLS when
+// the handshake worked, until known recognizes an answer. pace is called
+// before each connection, and a pace that fails stops the identification.
 func identifyAt(ctx context.Context, dial dialFunc, addr string, sendable bool, dialTO time.Duration,
-	pace func() error) (heard, error) {
+	hellos []hello, known func(heard) bool, pace func() error) (heard, error) {
 	if err := pace(); err != nil {
 		return heard{}, err
 	}
@@ -114,26 +130,58 @@ func identifyAt(ctx context.Context, dial dialFunc, addr string, sendable bool, 
 		return h, nil
 	}
 	if t, err := listenFor(ctx, dial, addr, true, dialTO, greetingWait); err == nil {
-		return t, nil
+		if len(t.data) > 0 {
+			return t, nil
+		}
+		h = t
+	}
+
+	// a server that is still silent may be waiting for its client to speak
+	for i := range hellos {
+		if err := pace(); err != nil {
+			break
+		}
+		r, err := exchange(ctx, dial, addr, h.tls, hellos[i].payload, dialTO, greetingWait)
+		if err != nil || len(r.data) == 0 {
+			continue
+		}
+		r.certs, r.hello = h.certs, &hellos[i]
+		if known(r) {
+			return r, nil
+		}
 	}
 	return h, nil
 }
 
 // IdentifyPort learns what listens on port of an in-scope address that
 // accepted a connection but did not answer as a web server, as the HTTP
-// probes find it. It listens for a greeting and, on a silent port that may
-// be sent data, tries a TLS handshake and listens inside it. A greeting the
-// catalog recognizes is stored as a Service of its type, and a TLS service
-// whose greeting is not recognized as a Service of type tls with the
-// certificate it presented. It sends no command and no credential.
+// probes find it, and records it (identifyFindings).
 func IdentifyPort(e *et.Event, entity *dbt.Entity, ip *network.IPAddress, port int) {
+	if findings := identifyFindings(e, entity, ip, port, identifySource); len(findings) > 0 {
+		support.ProcessAssetsWithSource(e, findings, identifySource, identifySource.Name, identifyName)
+	}
+}
+
+// identifyFindings listens for a greeting on ip's port and, on a silent
+// port that may be sent data, tries a TLS handshake and then the hellos the
+// configured intensity allows (options.probe_intensity). A greeting or an
+// answer the catalogs recognize is stored as a Service of its type, and a
+// TLS service that is not recognized as a Service of type tls with the
+// certificate it presented. It sends no command and no credential.
+func identifyFindings(e *et.Event, entity *dbt.Entity, ip *network.IPAddress, port int,
+	src *et.Source) []*support.Finding {
 	cat, err := loadCatalog()
 	if err != nil {
-		return
+		return nil
+	}
+	hs, err := loadHellos()
+	if err != nil {
+		return nil
 	}
 
 	// the probe takes the session's active route, with longer waits through a proxy
-	base := e.Session.Config().ProbeTimeout()
+	cfg := e.Session.Config()
+	base := cfg.ProbeTimeout()
 	to := amassnet.ActiveTimeout(e.Session.Ctx(), base)
 	dial := amassnet.NewActiveDialContext(base)
 	addr := net.JoinHostPort(ip.Address.String(), strconv.Itoa(port))
@@ -145,28 +193,39 @@ func IdentifyPort(e *et.Event, entity *dbt.Entity, ip *network.IPAddress, port i
 	}
 
 	start := time.Now()
-	h, err := identifyAt(e.Session.Ctx(), gated, addr, support.SendablePort(e.Session.Config(), port), to,
+	h, err := identifyAt(e.Session.Ctx(), gated, addr, support.SendablePort(cfg, port), to,
+		hs.forPort(port, cfg.ProbeIntensity()), func(h heard) bool { return cat.knows(port, h) },
 		func() error { return support.PaceProbe(e, ip.Address.String()) })
 	support.RecordProbe(e, addr, err, time.Since(start))
 	if err != nil {
-		return
+		return nil
 	}
 
 	serviceType, output, ok := cat.recognize(port, h)
 	if !ok {
-		return
+		return nil
 	}
-	if findings := storeService(e, entity, ip, port, serviceType, output, h.certs, identifySource); len(findings) > 0 {
-		support.ProcessAssetsWithSource(e, findings, identifySource, identifySource.Name, identifyName)
-	}
+	return storeService(e, entity, ip, port, serviceType, output, h.certs, src)
 }
 
-// recognize names the service heard on port: the catalog's protocol whose
-// greeting the bytes match, or tls for a TLS service it does not recognize.
-// output is the greeting, printable.
+// knows reports whether what was heard on port is recognized as more than
+// a TLS service, so no further hello is needed.
+func (c catalog) knows(port int, h heard) bool {
+	serviceType, _, ok := c.recognize(port, h)
+	return ok && serviceType != tlsServiceType
+}
+
+// recognize names the service heard on port: the service of the hello it
+// answered when the answer is that hello's, else the catalog's protocol
+// whose greeting the bytes match, else tls for a TLS service it does not
+// recognize. output is what was heard, printable.
 func (c catalog) recognize(port int, h heard) (serviceType, output string, ok bool) {
 	output = printable(h.data)
-	if p, found := c.classify(port, latin1(h.data)); found && len(h.data) > 0 {
+	text := latin1(h.data)
+	if len(h.data) > 0 && h.hello != nil && h.hello.re != nil && h.hello.re.MatchString(text) {
+		return h.hello.ServiceType, output, true
+	}
+	if p, found := c.classify(port, text); found && len(h.data) > 0 {
 		return p.ServiceType, output, true
 	}
 	if h.tls {
@@ -176,7 +235,7 @@ func (c catalog) recognize(port int, h heard) (serviceType, output string, ok bo
 }
 
 // latin1 reads each byte as the character of the same number, so the
-// catalog's patterns can name any byte (\xff is the byte 0xff).
+// catalogs' patterns can name any byte (\xff is the byte 0xff).
 func latin1(data []byte) string {
 	r := make([]rune, len(data))
 	for i, b := range data {
@@ -185,7 +244,7 @@ func latin1(data []byte) string {
 	return string(r)
 }
 
-// printable is the greeting as text: printable characters as they are,
+// printable is what was heard as text: printable characters as they are,
 // every other byte as \xNN, without the line ending.
 func printable(data []byte) string {
 	var b strings.Builder

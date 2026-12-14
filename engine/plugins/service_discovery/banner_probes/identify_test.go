@@ -84,6 +84,8 @@ func shortWait(t *testing.T) {
 
 func noPace() error { return nil }
 
+func anything(heard) bool { return true }
+
 // A server that speaks first is heard on one connection, and nothing is
 // written to it.
 func TestIdentifyHearsAGreeting(t *testing.T) {
@@ -99,7 +101,7 @@ func TestIdentifyHearsAGreeting(t *testing.T) {
 		}
 	})
 
-	h, err := identifyAt(context.Background(), d.DialContext, addr, true, 0, noPace)
+	h, err := identifyAt(context.Background(), d.DialContext, addr, true, 0, nil, anything, noPace)
 	if err != nil || string(h.data) != "RFB 003.008\n" || h.tls {
 		t.Fatalf("heard %q (tls %v), %v", h.data, h.tls, err)
 	}
@@ -123,7 +125,7 @@ func TestIdentifyTriesTLSOnASilentPort(t *testing.T) {
 		time.Sleep(500 * time.Millisecond)
 	})
 
-	h, err := identifyAt(context.Background(), d.DialContext, addr, true, 0, noPace)
+	h, err := identifyAt(context.Background(), d.DialContext, addr, true, 0, nil, anything, noPace)
 	if err != nil || !h.tls || string(h.data) != "220 mail.example.com ESMTP\r\n" {
 		t.Fatalf("heard %q (tls %v), %v", h.data, h.tls, err)
 	}
@@ -146,7 +148,7 @@ func TestIdentifyOnlyListensWhereItMayNotSend(t *testing.T) {
 		}
 	})
 
-	h, err := identifyAt(context.Background(), d.DialContext, addr, false, 0, noPace)
+	h, err := identifyAt(context.Background(), d.DialContext, addr, false, 0, nil, anything, noPace)
 	if err != nil || len(h.data) != 0 || h.tls {
 		t.Fatalf("heard %q (tls %v), %v", h.data, h.tls, err)
 	}
@@ -159,7 +161,7 @@ func TestIdentifyOnlyListensWhereItMayNotSend(t *testing.T) {
 func TestIdentifyStopsWhenPacingStops(t *testing.T) {
 	stopped := errors.New("session stopped")
 	var d net.Dialer
-	if _, err := identifyAt(context.Background(), d.DialContext, "127.0.0.1:1", true, 0,
+	if _, err := identifyAt(context.Background(), d.DialContext, "127.0.0.1:1", true, 0, nil, anything,
 		func() error { return stopped }); !errors.Is(err, stopped) {
 		t.Errorf("err = %v, want the pace's error", err)
 	}

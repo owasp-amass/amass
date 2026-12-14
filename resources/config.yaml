@@ -57,7 +57,8 @@ scope:
 #    - Example Corporation
   # Ports active enumeration may probe on in-scope addresses, for every
   # service. Leave ports out to probe every port the probes know (the SSH,
-  # mail and file greetings, and the common web and management-API ports).
+  # mail, file, news, Telnet, MySQL and VNC greetings, and the common web
+  # and management-API ports).
   # List ports only to narrow that; ranges such as "8000-8010" also work.
   ports:
     - 80
@@ -264,6 +265,11 @@ options:
   # such as the web archives' slow queries, once its other work is done.
   # 0 waits for none: the archives are read only while the run has other work.
   background_hold: 20m
+  # probe_intensity: which hellos (the first message a client of a protocol
+  # sends) go to an open port that says nothing first: the hellos the port
+  # is known for, and every other hello whose rarity (1 to 9) is at most
+  # this. 0 sends none; each hello is a paced connection of its own.
+  # probe_intensity: 2
   # probe_printer_ports: let the probes that send data (HTTP requests, TLS
   # handshakes, protocol hellos) reach TCP 9100 to 9107 when scope.ports
   # lists them. A printer there may print whatever arrives, so by default
