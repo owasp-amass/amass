@@ -64,6 +64,52 @@
       },
       {
         "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Draw a chart of a domain or an organization as a PNG picture, with its numbers in words beside it: types: the assets it controls, by type, in the explorer's type colours; ports: its services by port; products: the software its services run; certs: what the certificates lens finds: expired, expiring, weak and the rest; issuers: the certificate authorities its certificates come from; concentration: the share of its largest provider for DNS, registration, certificates, hosting and mail, coloured by how much it depends on one; changes: the assets first stored, and those not seen, in the changes lens's default window (30 days), by type. Show the picture to the user when you can, and quote its numbers from the words; say when it is partial. The same chart is drawn on the command line by amass export chart, which also writes SVG and PDF.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "description": "What is drawn",
+              "enum": [
+                "types",
+                "ports",
+                "products",
+                "certs",
+                "issuers",
+                "concentration",
+                "changes"
+              ],
+              "type": "string"
+            },
+            "scheme": {
+              "description": "The colour scheme, as the explorer's: dark (the control room, the default), graphite or light",
+              "enum": [
+                "dark",
+                "graphite",
+                "light"
+              ],
+              "type": "string"
+            },
+            "subject": {
+              "description": "An organization's name, a domain such as example.com, or an asset's ID",
+              "type": "string"
+            }
+          },
+          "required": [
+            "subject",
+            "kind"
+          ],
+          "type": "object"
+        },
+        "name": "chart",
+        "title": "Chart an Amass domain or organization"
+      },
+      {
+        "annotations": {
           "destructiveHint": false,
           "idempotentHint": false,
           "openWorldHint": false,
@@ -2090,6 +2136,52 @@
   },
   "read_only": {
     "tools": [
+      {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Draw a chart of a domain or an organization as a PNG picture, with its numbers in words beside it: types: the assets it controls, by type, in the explorer's type colours; ports: its services by port; products: the software its services run; certs: what the certificates lens finds: expired, expiring, weak and the rest; issuers: the certificate authorities its certificates come from; concentration: the share of its largest provider for DNS, registration, certificates, hosting and mail, coloured by how much it depends on one; changes: the assets first stored, and those not seen, in the changes lens's default window (30 days), by type. Show the picture to the user when you can, and quote its numbers from the words; say when it is partial. The same chart is drawn on the command line by amass export chart, which also writes SVG and PDF.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "description": "What is drawn",
+              "enum": [
+                "types",
+                "ports",
+                "products",
+                "certs",
+                "issuers",
+                "concentration",
+                "changes"
+              ],
+              "type": "string"
+            },
+            "scheme": {
+              "description": "The colour scheme, as the explorer's: dark (the control room, the default), graphite or light",
+              "enum": [
+                "dark",
+                "graphite",
+                "light"
+              ],
+              "type": "string"
+            },
+            "subject": {
+              "description": "An organization's name, a domain such as example.com, or an asset's ID",
+              "type": "string"
+            }
+          },
+          "required": [
+            "subject",
+            "kind"
+          ],
+          "type": "object"
+        },
+        "name": "chart",
+        "title": "Chart an Amass domain or organization"
+      },
       {
         "annotations": {
           "idempotentHint": true,

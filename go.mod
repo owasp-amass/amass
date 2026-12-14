@@ -35,18 +35,25 @@ require (
 	github.com/swaggo/swag v1.16.6
 	github.com/yl2chen/cidranger v1.0.2
 	golang.org/x/crypto v0.61.0
+	golang.org/x/image v0.30.0
 	golang.org/x/net v0.65.0
 	golang.org/x/text v0.45.0
 	golang.org/x/time v0.16.0
+	gonum.org/v1/plot v0.17.0
 	gopkg.in/yaml.v3 v3.0.1
 	modernc.org/sqlite v1.64.0
 	mvdan.cc/xurls/v2 v2.7.0
 )
 
 require (
+	codeberg.org/go-fonts/liberation v0.5.0 // indirect
+	codeberg.org/go-latex/latex v0.2.0 // indirect
+	codeberg.org/go-pdf/fpdf v0.11.1 // indirect
 	filippo.io/edwards25519 v1.1.0 // indirect
+	git.sr.ht/~sbinet/gg v0.7.0 // indirect
 	github.com/KyleBanks/depth v1.2.1 // indirect
 	github.com/VividCortex/ewma v1.2.0 // indirect
+	github.com/ajstarks/svgo v0.0.0-20211024235047-1546f124cd8b // indirect
 	github.com/alecthomas/kingpin/v2 v2.4.0 // indirect
 	github.com/alecthomas/units v0.0.0-20240927000941-0f3dac36c52b // indirect
 	github.com/apache/arrow-go/v18 v18.9.0 // indirect
@@ -66,6 +73,7 @@ require (
 	github.com/go-openapi/swag/typeutils v0.30.0 // indirect
 	github.com/go-openapi/swag/yamlutils v0.30.0 // indirect
 	github.com/goccy/go-json v0.12.0 // indirect
+	github.com/golang/freetype v0.0.0-20170609003504-e2365dfdc4a0 // indirect
 	github.com/google/flatbuffers v26.12.11+incompatible // indirect
 	github.com/google/jsonschema-go v0.4.4 // indirect
 	github.com/hashicorp/errwrap v1.1.0 // indirect

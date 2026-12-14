@@ -43,7 +43,7 @@ const (
 	LensDescription   = "Read-only views of the Asset Database: organization families, corporate groups (group), vendors, vendors across a group (group-vendors), domains related to an organization (related), exposed services, network infrastructure, dangling DNS, recent changes, and attack paths (what an attacker could do with what was found)"
 	DBDescription     = "Database hygiene: scan the whole Asset Database for records to correct — duplicate organizations, contradicted legal identities, organizations stored as people (orgs-as-people), people stored as organizations (people-as-orgs), and organizations that are units of a parent (org-units) — and record each fix as a review proposal"
 	ExportDescription = "Write what was found as records other systems read: findings and changes for a SIEM, the inventory for an " +
-		"asset inventory, how an inventory file differs from it, and what other tools are aimed with: target lists, Nmap XML, a Burp scope, a ZAP context, wordlists, an ATT&CK Navigator layer and a BloodHound graph, and the findings for a pentest report tool (SysReptor, Faraday)"
+		"asset inventory, how an inventory file differs from it, and what other tools are aimed with: target lists, Nmap XML, a Burp scope, a ZAP context, wordlists, an ATT&CK Navigator layer and a BloodHound graph, and the findings for a pentest report tool (SysReptor, Faraday), and charts of it (PNG, SVG or PDF)"
 	ReviewDescription = "Review and apply inferred changes: ownership, merges of duplicates, identity corrections, and inferred relationships (org-units and other correlations)"
 )
 
@@ -95,6 +95,7 @@ var exportOps = map[string]string{
 	"sysreptor":  "export-sysreptor",
 	"faraday":    "export-faraday",
 	"wordlist":   "export-wordlist",
+	"chart":      "export-chart",
 }
 
 // The registered subject lenses are amass lens commands too.
@@ -256,6 +257,7 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 	var tlp, include, minSeverity, scopePath string
 	var definition bool
 	var pathNumber int
+	var chartOpts chartOptions
 	var timeout time.Duration
 	fs.StringVar(&dir, "dir", "", "Amass data directory")
 	fs.StringVar(&configPath, "config", "", "Amass configuration file")
@@ -301,7 +303,9 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 			strings.Join(inventory.Roles(), ", ")+")")
 		fs.StringVar(&retired, "retired", "", "reconcile: the statuses that say an asset is out of use, separated by "+
 			"commas (default: "+strings.Join(inventory.DefaultRetired, ",")+")")
-		fs.StringVar(&output, "o", "", "File the records are written to (default: standard output)")
+		fs.StringVar(&output, "o", "", "File the records are written to (default: standard output); chart: "+
+			"its format is the file's extension (.png, .svg or .pdf), and with none a PNG goes to standard output")
+		chartFlags(fs, &chartOpts)
 		fs.StringVar(&sendTo, "to", "", "System the records are sent to: "+strings.Join(export.Destinations(), ", ")+
 			" (where it is comes from options.export in the configuration, its token or key from amass secrets); "+
 			"inventory also takes "+strings.Join(systemNames(), " or ")+", which shows what that system lacks and "+
@@ -507,6 +511,9 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 		return listRelatedInfrastructure(ctx, g, domainName, orgName, format, out)
 	case "accounts":
 		return listAccounts(ctx, g, domainName, orgName, j, format, out, errout)
+	case "export-chart":
+		return drawChart(lens.WithUnvetted(lens.WithAdmitted(ctx, j.AdmittedDomains()), j.UnvettedDomains()),
+			g, domainName, orgName, limits, chartOpts, output, out)
 	case "export-findings", "export-changes", "export-inventory", "export-reconcile", "export-stix", "export-sarif",
 		"export-alerts", "export-tickets", "export-targets", "export-nmap", "export-burp", "export-zap",
 		"export-navigator", "export-bloodhound", "export-sysreptor", "export-faraday",

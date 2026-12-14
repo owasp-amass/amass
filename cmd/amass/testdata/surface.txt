@@ -362,7 +362,7 @@ amass enum
         <value> "hashcat-style" wordlist masks for DNS brute forcing
 
 amass export
-    Write what was found as records other systems read: findings and changes for a SIEM, the inventory for an asset inventory, how an inventory file differs from it, and what other tools are aimed with: target lists, Nmap XML, a Burp scope, a ZAP context, wordlists, an ATT&CK Navigator layer and a BloodHound graph, and the findings for a pentest report tool (SysReptor, Faraday)
+    Write what was found as records other systems read: findings and changes for a SIEM, the inventory for an asset inventory, how an inventory file differs from it, and what other tools are aimed with: target lists, Nmap XML, a Burp scope, a ZAP context, wordlists, an ATT&CK Navigator layer and a BloodHound graph, and the findings for a pentest report tool (SysReptor, Faraday), and charts of it (PNG, SVG or PDF)
   commands:
     alerts
         The findings of a domain or an organization that a chat channel or a paging service was not told of before, sent there with -to slack, teams or pagerduty (or several: slack,pagerduty) and -apply; without -apply, what would be sent
@@ -372,6 +372,8 @@ amass export
         The names of a domain or an organization as a Burp Suite target scope, a settings file Burp loads; -include adds addresses, and the out entries of -scope are its exclude rules
     changes
         What appeared and what went quiet in a domain or an organization since a time (-since), one record for each asset, relation and changed page: JSON Lines or CSV, for a SIEM
+    chart
+        A picture of a domain's or an organization's numbers, as PNG, SVG or PDF: its assets by type, services by port or software, certificate findings, reliance on one provider, or changes
     faraday
         The findings of a domain or an organization as Faraday holds them, each a vulnerability of the host or the service it is about: the CSV Faraday imports, or with -to faraday into a workspace, which is given them with -apply; held to -scope
     findings
@@ -425,6 +427,8 @@ amass export
         <string> reconcile: the inventory file to compare with what Amass holds (CSV with a header row, or JSON); or read one with -from
     -journal
         <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
+    -kind
+        <string> chart: what is drawn: types, ports, products, certs, issuers, concentration, changes
     -max-assets
         <int> Optional limit on the controlled assets a lens follows (default: none; a lens reads the whole footprint, bounded by -timeout)
     -max-reads
@@ -432,7 +436,7 @@ amass export
     -min-severity
         <string> alerts, tickets, sysreptor, faraday: the least severe finding sent, ticketed or written: high, medium, low or info (default high; a report tool: info)
     -o
-        <string> File the records are written to (default: standard output)
+        <string> File the records are written to (default: standard output); chart: its format is the file's extension (.png, .svg or .pdf), and with none a PNG goes to standard output
     -org
         <string> Organization the command starts from (or use -d for a domain)
     -own
@@ -445,6 +449,8 @@ amass export
         Print the database reads the run made and their time to standard error
     -retired
         <string> reconcile: the statuses that say an asset is out of use, separated by commas (default: retired,decommissioned,decommissioning,disposed,removed,deprecated,absent,stolen)
+    -scheme
+        <string> chart: the colour scheme, as the explorer's: dark, graphite, light (default dark, the control room)
     -scope
         <string> targets, nmap, burp, zap, wordlist, navigator, bloodhound, sysreptor, faraday: the engagement's scope file, which says what a test may touch and when; only what it allows is written (default: the file options.export.scope names)
     -since
