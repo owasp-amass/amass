@@ -234,8 +234,19 @@ func Chunks(items []Item, size int) [][]Item {
 	return out
 }
 
-// Heading is the first line of a message about a subject's new findings.
+// ProposalSubject is the subject of the alerts that tell of proposals
+// newly awaiting a person's decision, in place of a subject's findings.
+const ProposalSubject = "proposals awaiting review"
+
+// Heading is the first line of a message about a subject's new findings,
+// or about new proposals awaiting review.
 func Heading(subject string, n int) string {
+	if subject == ProposalSubject {
+		if n == 1 {
+			return "OWASP Amass: 1 new proposal awaiting review"
+		}
+		return fmt.Sprintf("OWASP Amass: %d new proposals awaiting review", n)
+	}
 	if n == 1 {
 		return "OWASP Amass: 1 new finding for " + subject
 	}

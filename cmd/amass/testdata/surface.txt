@@ -445,6 +445,8 @@ amass export
         <int> Levels the search for the subject's own owner climbs (default: 8)
     -owner-steps
         <int> Assets the search for an asset's owner visits before giving up (default: 100)
+    -proposals
+        alerts: tell of the proposals newly awaiting review, most pressing first, in place of a subject's findings (-min-severity default low)
     -read-stats
         Print the database reads the run made and their time to standard error
     -retired

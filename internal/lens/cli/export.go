@@ -22,6 +22,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
 	"github.com/owasp-amass/amass/v5/internal/lens"
+	"github.com/owasp-amass/amass/v5/internal/review"
 	"github.com/owasp-amass/asset-db/repository"
 )
 
@@ -119,6 +120,10 @@ type exportRequest struct {
 	alerter             alerter
 	// alerters are the destinations, by name, when -to names several
 	alerters map[string]alerter
+	// proposals: alerts tell of the proposals newly awaiting review, read
+	// from journal, in place of a subject's findings
+	proposals bool
+	journal   *review.Journal
 	// tickets: the system they are kept in
 	ticketer ticketer
 	// sysreptor: the project findings are added to, when they are;
@@ -243,6 +248,12 @@ func runExport(ctx context.Context, g groupGraph, req exportRequest, d delivery)
 	}
 	if req.operation == "export-findings" {
 		return exportFindings(ctx, g, req.domain, req.org, req.limits, d)
+	}
+	if req.proposals {
+		if req.operation != "export-alerts" {
+			return errors.New("-proposals is only for amass export alerts")
+		}
+		return exportProposalAlerts(ctx, g, req, d)
 	}
 	// all is everything stored, whatever its age: reconcile compares with
 	// it, and what aims another tool keeps every service

@@ -175,15 +175,21 @@ func exportAlerts(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 	if run.memory, err = alert.Open(req.memory); err != nil {
 		return err
 	}
+	return run.announceEach(ctx, req, d)
+}
+
+// announceEach tells each destination -to names on its own: one that
+// fails does not stop the others.
+func (r alertRun) announceEach(ctx context.Context, req exportRequest, d delivery) error {
 	names, ok := alertTargets(d.to)
 	if !ok || len(names) == 1 {
-		return run.announce(ctx, d)
+		return r.announce(ctx, d)
 	}
 	var failed []error
 	for _, name := range names {
 		one := d
-		one.to, run.to = name, req.alerters[name]
-		if err := run.announce(ctx, one); err != nil {
+		one.to, r.to = name, req.alerters[name]
+		if err := r.announce(ctx, one); err != nil {
 			failed = append(failed, fmt.Errorf("%s: %w", name, err))
 		}
 	}

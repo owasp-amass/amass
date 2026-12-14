@@ -234,7 +234,7 @@ func runGroup(group string, ops map[string]string, in io.Reader, out, errout io.
 
 // boolFlags are the flags that take no value.
 var boolFlags = map[string]bool{"h": true, "help": true, "read-stats": true, "only": true, "pending": true, "fixed-hubs": true,
-	"apply": true, "own": true, "definition": true}
+	"apply": true, "own": true, "proposals": true, "definition": true}
 
 // takesWord are the review operations a word follows.
 var takesWord = map[string]bool{"approve": true, "reject": true, "retract": true, "lead": true, "signals": true}
@@ -254,7 +254,7 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 	var lensAssets, lensReads, ownerSteps, ownerDepth int
 	var readStats, fixedHubs bool
 	var vulnData, output, sendTo, inventoryPath, columns, retired, readFrom string
-	var apply, own bool
+	var apply, own, proposals bool
 	var tlp, include, minSeverity, scopePath string
 	var definition bool
 	var pathNumber int
@@ -321,6 +321,8 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 			"(without it, only what would be done is shown)")
 		fs.StringVar(&minSeverity, "min-severity", "", "alerts, tickets, sysreptor, faraday: the least severe finding "+
 			"sent, ticketed or written: high, medium, low or info (default "+alert.DefaultSeverity+"; a report tool: info)")
+		fs.BoolVar(&proposals, "proposals", false, "alerts: tell of the proposals newly awaiting review, most "+
+			"pressing first, in place of a subject's findings (-min-severity default low)")
 		fs.StringVar(&tlp, "tlp", "", "stix: the sharing mark every object carries: "+
 			strings.Join(stix.TLPNames(), ", ")+" (default "+stix.DefaultTLP+")")
 		fs.StringVar(&include, "include", "", "stix: what the bundle holds: "+strings.Join(stix.Includes(), ", ")+
@@ -525,7 +527,7 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 		req := exportRequest{operation: operation, domain: domainName, org: orgName, since: since, limits: limits,
 			inventory: inventoryPath, columns: columns, retired: retired, from: strings.ToLower(readFrom), apply: apply,
 			tlp: tlp, include: include, minSeverity: minSeverity, memory: alertMemoryPath(journalPath),
-			scopePath: scopePath, own: own}
+			scopePath: scopePath, own: own, proposals: proposals, journal: j}
 		if err := connectExport(&req, &d, cfg, repo, os.LookupEnv, os.Environ()); err != nil {
 			return err
 		}
