@@ -114,3 +114,25 @@ test('the fixes that break the most attack paths come from the attack plan', asy
   expect(asked[0].query.get('id')).toBe('d1');
   expect(problems).toEqual([]);
 });
+
+test('the ports by host grid and the certificate expiry dates are drawn from the chart request', async ({ page }) => {
+  const w = new World();
+  const subject = { id: 'd1', type: 'FQDN', label: 'acme.example' };
+  w.answers.chart = (call) => (call.query.get('kind') === 'hosts' ? {
+    kind: 'hosts', subject, title: 'Ports by host — acme.example', unit: 'ports', labels: [], series: [],
+    matrix: { rows: ['www.acme.example', 'api.acme.example'], columns: ['22', '443', '8443'],
+      cells: [[1, 0, 1], [2, 0, 2], [1, 1, 1], [0, 1, 1]],
+      legend: { 1: 'a port the service is expected on', 2: 'a port unusual for the service' } } } : {
+    kind: 'expiry', subject, title: 'When its certificates expire — acme.example', unit: 'certificates',
+    labels: [], series: [], warn_days: 30, dates: [
+      { label: 'old.acme.example', group: 'Example CA', date: '2020-01-01', id: 'c1' },
+      { label: '<b>www.acme.example</b>', group: 'Example CA', date: '2099-01-01', id: 'c2' }] });
+  const problems = await open(page, w, 'focus=d1');
+
+  await draw(page, 'Ports by host');
+  // with the pane open, choosing another chart draws it
+  await page.locator('#chartKind').selectOption({ label: 'When its certificates expire' });
+  await expect.poll(() => w.called('chart').map((c) => c.query.get('kind'))).toEqual(['hosts', 'expiry']);
+  await expect(page.locator('#chartBox canvas').first()).toBeVisible();
+  expect(problems).toEqual([]);
+});

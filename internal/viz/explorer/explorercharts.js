@@ -29,8 +29,10 @@
   function create(box, opts) {
     let chart = window.echarts.init(box, null, { renderer: 'canvas' });
     let theme = opts.theme;
-    // flowAssets are the assets the flow's nodes stand for, by name
+    // flowAssets are the assets the flow's nodes stand for, by name, and
+    // datedAssets those of the dated points, by their order
     const flowAssets = new Map();
+    const datedAssets = [];
 
     function colors() {
       return ROLES[theme] || ROLES.dark;
@@ -231,6 +233,70 @@
       });
     }
 
+    // esc writes collected text into a tooltip as text, never as markup
+    function esc(v) {
+      return String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;',
+        "'": '&#39;' })[c]);
+    }
+
+    // grid draws a matrix of the hosts and the ports they offer services
+    // on, each cell coloured by what the port means for its service
+    function grid(v, t) {
+      const m = v.matrix;
+      const r = colors();
+      const roles = { 1: r.accent, 2: r.warn };
+      return Object.assign(base(t), {
+        title: Object.assign(base(t).title, { text: v.title, subtext: v.subtitle || '' }),
+        tooltip: Object.assign(base(t).tooltip, { trigger: 'item',
+          formatter: (p) => esc(m.rows[p.value[1]]) + ' · port ' + esc(m.columns[p.value[0]]) + '<br>' +
+            esc(m.legend[p.value[2]] || '') }),
+        grid: { left: 16, right: 24, top: v.subtitle ? 84 : 70, bottom: 16, containLabel: true },
+        xAxis: { type: 'category', data: m.columns, position: 'top', axisLabel: { color: t.muted, interval: 0 },
+          axisLine: { lineStyle: { color: t.grid } }, splitArea: { show: false } },
+        yAxis: { type: 'category', data: m.rows, inverse: true, axisLabel: { color: t.text, width: 220,
+          overflow: 'truncate' }, axisLine: { lineStyle: { color: t.grid } } },
+        visualMap: { type: 'piecewise', orient: 'horizontal', right: 16, top: 10, textStyle: { color: t.muted },
+          pieces: Object.entries(m.legend).map(([value, label]) => ({ value: Number(value), label,
+            color: roles[value] || r.accent })) },
+        series: [{ type: 'heatmap', data: m.cells, itemStyle: { borderColor: t.pill, borderWidth: 2, borderRadius: 4 },
+          emphasis: { itemStyle: { shadowBlur: 8, shadowColor: 'rgba(0,0,0,.35)' } } }],
+      });
+    }
+
+    // dates draws when items fall due, one row a group, coloured by how
+    // near: past, within the warning, or later, with today marked
+    function dates(v, t) {
+      const r = colors();
+      const now = Date.now();
+      const warn = (v.warn_days || 30) * 86400000;
+      const groups = [...new Set(v.dates.map((d) => d.group))].sort();
+      datedAssets.length = 0;
+      const points = v.dates.map((d) => {
+        const at = Date.parse(d.date + 'T00:00:00Z');
+        datedAssets.push(d.id || '');
+        const color = at < now ? r.bad : at - now < warn ? r.warn : r.good;
+        return { value: [d.date, groups.indexOf(d.group), d.label], itemStyle: { color, opacity: 0.9,
+          borderColor: t.pill, borderWidth: 1 } };
+      });
+      const today = new Date().toISOString().slice(0, 10);
+      return Object.assign(base(t), {
+        title: Object.assign(base(t).title, { text: v.title, subtext: (v.subtitle ? v.subtitle + ' · ' : '') +
+          'red: expired · amber: within ' + (v.warn_days || 30) + ' days · green: later' }),
+        tooltip: Object.assign(base(t).tooltip, { trigger: 'item',
+          formatter: (p) => esc(p.value[2]) + '<br>' + esc(groups[p.value[1]]) + ' · ' + esc(p.value[0]) }),
+        grid: { left: 16, right: 32, top: 72, bottom: 56, containLabel: true },
+        dataZoom: [{ type: 'slider', bottom: 12, height: 18, borderColor: t.grid, textStyle: { color: t.muted } },
+          { type: 'inside' }],
+        xAxis: { type: 'time', axisLabel: { color: t.muted }, axisLine: { lineStyle: { color: t.grid } },
+          splitLine: { show: true, lineStyle: { color: t.grid, type: 'dashed' } } },
+        yAxis: { type: 'category', data: groups, axisLabel: { color: t.text, width: 200, overflow: 'truncate' },
+          axisLine: { lineStyle: { color: t.grid } } },
+        series: [{ type: 'scatter', symbolSize: 11, data: points,
+          markLine: { symbol: 'none', silent: true, label: { formatter: 'today', color: t.muted },
+            lineStyle: { color: r.accent, type: 'dashed' }, data: [{ xAxis: today }] } }],
+      });
+    }
+
     function draw(option) {
       chart.clear();
       chart.setOption(option, true);
@@ -238,7 +304,8 @@
 
     chart.on('click', (p) => {
       const named = p.dataType === 'node' || p.seriesType === 'treemap';
-      const asset = named && p.data ? flowAssets.get(p.data.name) : '';
+      let asset = named && p.data ? flowAssets.get(p.data.name) : '';
+      if (p.seriesType === 'scatter') asset = datedAssets[p.dataIndex];
       if (asset && opts.onAsset) opts.onAsset(asset);
     });
 
@@ -247,6 +314,8 @@
       flow: (v, t) => draw(flow(v, t)),
       timeline: (nodes, typeColors, t) => draw(timeline(nodes, typeColors, t)),
       treemap: (v, t) => draw(treemap(v, t)),
+      grid: (v, t) => draw(grid(v, t)),
+      dates: (v, t) => draw(dates(v, t)),
       setTheme: (name) => { theme = name; },
       resize: () => chart.resize(),
       dispose: () => {

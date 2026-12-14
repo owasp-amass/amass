@@ -750,6 +750,7 @@
     owners: 'Who owns what is drawn', fixes: 'Fixes that break the most attack paths',
     review: 'Proposals awaiting review',
     types: 'What it controls, by type', ports: 'Services by port', products: 'Software its services run',
+    hosts: 'Ports by host', expiry: 'When its certificates expire',
     certs: 'Certificate findings', issuers: 'Certificate authorities', concentration: 'Reliance on one provider',
     changes: 'Changes, by type' };
 
@@ -812,6 +813,8 @@
     const { kind, data } = lastChart;
     if (kind === 'flow') charts.flow(data, THEMES[t]);
     else if (kind === 'owners') charts.treemap(data, THEMES[t]);
+    else if (data.matrix) charts.grid(data, THEMES[t]);
+    else if (data.dates) charts.dates(data, THEMES[t]);
     else if (kind === 'timeline') charts.timeline(data, Object.fromEntries(state.typeColors), THEMES[t]);
     else charts.bars(data, THEMES[t]);
   }
