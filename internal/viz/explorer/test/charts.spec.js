@@ -1,0 +1,116 @@
+// Copyright © by Jeff Foley 2017-2026. All rights reserved.
+// Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
+// SPDX-License-Identifier: Apache-2.0
+
+const { test, expect } = require('@playwright/test');
+const { World, open, openSection } = require('./harness');
+
+const pane = (page) => page.locator('#chartPane');
+
+// ports is the chart the server gives for the lenses' numbers
+const ports = { kind: 'ports', subject: { id: 'd1', type: 'FQDN', label: 'acme.example' },
+  title: 'Services by port — acme.example', unit: 'services', labels: ['443', '80', '22'],
+  series: [{ values: [12, 7, 2] }] };
+
+// hosting is where the names are hosted, as the infrastructure view gives it
+const hosting = {
+  root: { id: 'd1', type: 'FQDN', label: 'acme.example' },
+  nodes: [
+    { id: 'ip1', type: 'IPAddress', label: '198.51.100.7', layer: 'address', stored: true },
+    { id: 'ip2', type: 'IPAddress', label: '198.51.100.8', layer: 'address', stored: true },
+    { id: 'nb1', type: 'Netblock', label: '198.51.100.0/24', layer: 'network', stored: true },
+    { id: 'as1', type: 'AutonomousSystem', label: 'AS64500', layer: 'autonomous_system', stored: true },
+    { id: 'org2', type: 'Organization', label: 'Example Vendor', layer: 'provider', stored: true },
+  ],
+  edges: [{ from: 'nb1', to: 'ip1', label: 'contains' }, { from: 'nb1', to: 'ip2', label: 'contains' },
+    { from: 'as1', to: 'nb1', label: 'announces' }, { from: 'as1', to: 'org2', label: 'provider' }],
+  layers: ['domain', 'name', 'address', 'network', 'autonomous_system', 'provider'], parties: {},
+};
+
+async function draw(page, name) {
+  await openSection(page, 'Charts');
+  await page.locator('#chartKind').selectOption({ label: name });
+  await page.locator('#chartDraw').click();
+  await expect(pane(page)).toBeVisible();
+  await expect(page.locator('#chartBox canvas').first()).toBeVisible();
+}
+
+test('a chart of the lenses is asked of the focus, drawn under the drawing and kept in the address',
+  async ({ page }) => {
+    const w = new World();
+    w.answers.chart = ports;
+    const problems = await open(page, w, 'focus=d1');
+
+    await draw(page, 'Services by port');
+    await expect(page.locator('#chartNote')).toHaveText('of acme.example');
+    const asked = w.called('chart');
+    expect(asked).toHaveLength(1);
+    expect(asked[0].query.get('id')).toBe('d1');
+    expect(asked[0].query.get('kind')).toBe('ports');
+    await expect.poll(() => page.evaluate(() => location.hash)).toContain('chart=ports');
+
+    // another colour scheme draws it again, without asking again
+    await page.locator('#theme').selectOption({ label: 'Studio light' });
+    await expect(page.locator('#chartBox canvas').first()).toBeVisible();
+    expect(w.called('chart')).toHaveLength(1);
+
+    await page.keyboard.press('Escape');
+    await expect(pane(page)).toBeHidden();
+    await expect.poll(() => page.evaluate(() => location.hash)).not.toContain('chart=');
+    expect(problems).toEqual([]);
+  });
+
+test('the hosting flow is drawn from the infrastructure view, and the timeline from the drawing', async ({ page }) => {
+  const w = new World();
+  w.answers.infrastructure = hosting;
+  const problems = await open(page, w, 'focus=d1');
+
+  await draw(page, 'Where its names are hosted');
+  expect(w.called('infrastructure')).toHaveLength(1);
+
+  await page.locator('#chartKind').selectOption({ label: 'When the drawn assets were first stored' });
+  await expect(page.locator('#chartNote')).toHaveText('of what is drawn');
+  expect(w.called('chart')).toHaveLength(0);
+  await page.locator('#chartClose').click();
+  await expect(pane(page)).toBeHidden();
+  expect(problems).toEqual([]);
+});
+
+test('a chart that cannot be drawn says why', async ({ page }) => {
+  const w = new World();
+  w.answers.chart = { status: 400, json: { error: 'ports has nothing to chart for acme.example' } };
+  await open(page, w, 'focus=d1');
+  await openSection(page, 'Charts');
+  await page.locator('#chartKind').selectOption({ label: 'Services by port' });
+  await page.locator('#chartDraw').click();
+  await expect(page.locator('#chartNote')).toHaveText('ports has nothing to chart for acme.example');
+});
+
+test('who owns what is drawn is drawn from the drawing, and the review backlog from the proposals',
+  async ({ page }) => {
+    const w = new World();
+    w.answers.proposals = { proposals: [], kinds: { ownership: 3, merge: 1 }, total: 4 };
+    const problems = await open(page, w, 'focus=d1');
+
+    await draw(page, 'Who owns what is drawn');
+    await expect(page.locator('#chartNote')).toHaveText('of what is drawn');
+    await page.locator('#chartKind').selectOption({ label: 'Proposals awaiting review' });
+    await expect(page.locator('#chartNote')).toHaveText('of the whole database');
+    expect(w.called('proposals').length).toBeGreaterThan(0);
+    expect(problems).toEqual([]);
+  });
+
+test('the fixes that break the most attack paths come from the attack plan', async ({ page }) => {
+  const w = new World();
+  w.answers.attack_paths = { subject: { id: 'd1', type: 'FQDN', label: 'acme.example' }, paths: [], steps: [],
+    findings: [], lenses: [], states: {}, fixes: [
+      { step: 1, rule: 'r1', title: 'Remove the dangling alias', fix: 'Delete the CNAME', paths: 4, likelihood: 'high' },
+      { step: 2, rule: 'r2', title: 'Turn on DMARC enforcement', fix: 'p=reject', paths: 2, likelihood: 'medium' }] };
+  const problems = await open(page, w, 'focus=d1');
+  await draw(page, 'Fixes that break the most attack paths');
+  await expect(page.locator('#chartNote')).toHaveText('of acme.example');
+  const asked = w.called('attack_paths');
+  expect(asked).toHaveLength(1);
+  expect(asked[0].query.get('id')).toBe('d1');
+  expect(problems).toEqual([]);
+});

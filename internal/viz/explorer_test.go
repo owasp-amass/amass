@@ -28,8 +28,8 @@ func TestExplorerPage(t *testing.T) {
 		t.Error("the page loads something from elsewhere")
 	}
 
-	for _, name := range []string{"explorer.js", "explorer3d.js", "explorer.css", "cytoscape.min.js", "3d-force-graph.min.js",
-		"LICENSES.txt"} {
+	for _, name := range []string{"explorer.js", "explorer3d.js", "explorercharts.js", "explorer.css", "cytoscape.min.js",
+		"3d-force-graph.min.js", "echarts.min.js", "LICENSES.txt"} {
 		if data, ctype, ok := ExplorerFile(name); !ok || len(data) == 0 || ctype == "" {
 			t.Errorf("%s is not served", name)
 		}
@@ -64,6 +64,7 @@ func TestExplorerLibrariesMatchPackageJSON(t *testing.T) {
 		"cytoscape":      {"cytoscape.min.js", `"%s"`},
 		"3d-force-graph": {"3d-force-graph.min.js", "// Version %s "},
 		"three":          {"3d-force-graph.min.js", "built with three %s "},
+		"echarts":        {"echarts.min.js", `version="%s"`},
 	}
 	if len(pkg.Dependencies) != len(files) {
 		t.Errorf("package.json pins %v; the test knows %d libraries", pkg.Dependencies, len(files))
@@ -93,7 +94,7 @@ func TestExplorerLibrariesMatchPackageJSON(t *testing.T) {
 // look takes them from explorer.js, which escapes them.
 func TestExplorerWritesTextAsText(t *testing.T) {
 	files := map[string]string{}
-	for _, name := range []string{"explorer.js", "explorer3d.js"} {
+	for _, name := range []string{"explorer.js", "explorer3d.js", "explorercharts.js"} {
 		data, _, ok := ExplorerFile(name)
 		if !ok {
 			t.Fatalf("%s is not served", name)

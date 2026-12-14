@@ -57,7 +57,7 @@
     touched: new Map(), tick: 0,
     expansions: new Map(), // id -> {key -> {next, total}}
     ownership: new Map(), ownerColors: new Map(),
-    typeColors: new Map(), palette: {}, summary: null, selected: '',
+    typeColors: new Map(), palette: {}, summary: null, selected: '', chart: '',
     // findings are the signal findings drawn, by asset; signalEdges each
     // signal line's finding and signal; signalViews each family's answer
     findings: new Map(), signalEdges: new Map(), signalViews: {}, catalog: null, witness: true,
@@ -90,7 +90,8 @@
   // BUSY says what the explorer is waiting for, over the drawing
   const BUSY = { neighbors: 'Bringing in neighbours…', footprint: 'Finding what it controls…',
     infrastructure: 'Finding where its names are hosted…', correlation: 'Finding the organization\'s domains…',
-    summary: 'Counting the database…', asset: 'Reading the asset…' };
+    summary: 'Counting the database…', asset: 'Reading the asset…', chart: 'Drawing the chart…',
+    attack_paths: 'Planning the attack paths…' };
   let busyCount = 0;
 
   function busy(text, on) {
@@ -143,12 +144,12 @@
   const THEMES = {
     // studio light
     light: { bg: '#eef1f5', text: '#1e293b', muted: '#64748b', faint: '#9ca3af', edge: '#64748b', link3d: '#64748b',
-      accent: '#2563eb', derived: '#60a5fa', rim: '#6b7280', pill: '#ffffff', pillBorder: '#c7d2fe' },
+      accent: '#2563eb', derived: '#60a5fa', rim: '#6b7280', pill: '#ffffff', pillBorder: '#c7d2fe', grid: '#e2e8f0' },
     // control room
     dark: { bg: '#0c1424', text: '#e6f1ff', muted: '#9fb0c8', faint: '#5f7090', edge: '#5b7fa8', link3d: '#5b7fa8',
-      accent: '#38bdf8', derived: '#0ea5e9', rim: '#050a14', pill: '#081222', pillBorder: '#1e4a6b' },
+      accent: '#38bdf8', derived: '#0ea5e9', rim: '#050a14', pill: '#081222', pillBorder: '#1e4a6b', grid: '#1c2c47' },
     graphite: { bg: '#16171a', text: '#f3f4f6', muted: '#a1a1aa', faint: '#6b7280', edge: '#7a808a', link3d: '#6b7280',
-      accent: '#f5b84a', derived: '#d99a2b', rim: '#0b0c0e', pill: '#18191d', pillBorder: '#5c4a26' },
+      accent: '#f5b84a', derived: '#d99a2b', rim: '#0b0c0e', pill: '#18191d', pillBorder: '#5c4a26', grid: '#2e3137' },
   };
 
   // TYPE_SHAPES gives the asset types their shapes; their colours come from
@@ -680,6 +681,7 @@
     cy.style(styles(THEMES[t]));
     if (view3d) view3d.setTheme(t);
     $('theme').value = state.theme;
+    if (charts && lastChart) redrawChart();
   }
 
   function applyPanels() {
@@ -731,6 +733,137 @@
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+
+  // ---- charts ----
+
+  // The charts are drawn with Apache ECharts (explorercharts.js), loaded
+  // only when a chart is first asked for. The lenses' charts are the numbers
+  // amass export chart and the chart tool draw as pictures; the hosting
+  // flow is drawn from the infrastructure view, and the timeline from the
+  // drawing itself.
+  let charts = null;
+  let chartsLoading = null;
+  let lastChart = null;
+  // CHART_NAMES name the charts in the menu, those drawn here first
+  const CHART_NAMES = { flow: 'Where its names are hosted', timeline: 'When the drawn assets were first stored',
+    owners: 'Who owns what is drawn', fixes: 'Fixes that break the most attack paths',
+    review: 'Proposals awaiting review',
+    types: 'What it controls, by type', ports: 'Services by port', products: 'Software its services run',
+    certs: 'Certificate findings', issuers: 'Certificate authorities', concentration: 'Reliance on one provider',
+    changes: 'Changes, by type' };
+
+  function loadCharts() {
+    if (window.AmassCharts) return Promise.resolve();
+    if (!chartsLoading) {
+      chartsLoading = loadScript('echarts.min.js').then(() => loadScript('explorercharts.js'));
+      chartsLoading.catch(() => { chartsLoading = null; });
+    }
+    return chartsLoading;
+  }
+
+  // drawChart draws a chart of the asset whose details are open, or of the
+  // focus, in the pane under the drawing
+  async function drawChart(kind) {
+    const id = state.selected || state.focus;
+    if (!id) return;
+    state.chart = kind;
+    $('chartKind').value = kind;
+    $('chartPane').hidden = false;
+    $('chartNote').textContent = 'Drawing…';
+    saveHash();
+    try {
+      await loadCharts();
+      if (!charts) {
+        charts = window.AmassCharts.create($('chartBox'), { theme: resolvedTheme(),
+          onAsset: (asset) => { if (cy.getElementById(asset).nonempty()) select(asset); } });
+        window.addEventListener('resize', () => { if (charts) charts.resize(); });
+      }
+      let data;
+      if (kind === 'flow') {
+        data = await api('infrastructure', { id });
+      } else if (kind === 'timeline') {
+        data = cy.nodes().not('.hidden, .group').map((n) => ({ type: n.data('type'), created_at: n.data('created') }));
+      } else if (kind === 'owners') {
+        data = ownersChart();
+      } else if (kind === 'fixes') {
+        data = fixesChart(await api('attack_paths', { id }));
+      } else if (kind === 'review') {
+        data = reviewChart(await api('proposals'));
+      } else {
+        data = await api('chart', { id, kind });
+      }
+      if (state.chart !== kind) return;
+      lastChart = { kind, data };
+      redrawChart();
+      const n = cy.getElementById(id);
+      $('chartNote').textContent = kind === 'review' ? 'of the whole database' :
+        kind === 'owners' || kind === 'timeline' ? 'of what is drawn' : 'of ' + (n.nonempty() ? n.data('label') : id);
+    } catch (err) {
+      $('chartNote').textContent = String(err.message || err);
+      throw err;
+    }
+  }
+
+  // redrawChart draws the last chart again, in the colour scheme shown
+  function redrawChart() {
+    const t = resolvedTheme();
+    charts.setTheme(t);
+    const { kind, data } = lastChart;
+    if (kind === 'flow') charts.flow(data, THEMES[t]);
+    else if (kind === 'owners') charts.treemap(data, THEMES[t]);
+    else if (kind === 'timeline') charts.timeline(data, Object.fromEntries(state.typeColors), THEMES[t]);
+    else charts.bars(data, THEMES[t]);
+  }
+
+  // ownersChart groups what is drawn by its owner, and each owner's assets
+  // by type, from the owners the drawing already knows
+  function ownersChart() {
+    const groups = new Map();
+    cy.nodes().not('.hidden, .group').forEach((n) => {
+      const w = ownerOf(n.id());
+      const key = w && !w.standIn ? w.id : '';
+      if (!groups.has(key)) {
+        groups.set(key, { name: key ? w.label : 'No owner known', id: key,
+          color: key ? ownerColor(key) : THEMES[resolvedTheme()].faint, types: new Map() });
+      }
+      const g = groups.get(key);
+      g.types.set(n.data('type'), (g.types.get(n.data('type')) || 0) + 1);
+    });
+    return { title: 'Who owns what is drawn', subtitle: cy.nodes().not('.hidden, .group').length.toLocaleString() +
+      ' assets drawn, by owner and type; an owner is a link to it',
+    groups: [...groups.values()].map((g) => ({ name: g.name, id: g.id, color: g.color,
+      children: [...g.types].map(([type, value]) => ({ name: type, value, color: state.typeColors.get(type) || '#94a3b8' })) })) };
+  }
+
+  // LIKELIHOOD_ROLES colour a fix by how likely the paths it breaks are
+  const LIKELIHOOD_ROLES = { high: 'bad', medium: 'warn', low: 'good' };
+
+  // fixesChart is the fixes of an attack plan, those breaking the most paths
+  // first
+  function fixesChart(v) {
+    const fixes = (v.fixes || []).slice(0, 15);
+    if (!fixes.length) throw new Error('the attack plan found no paths to break');
+    return { title: 'Fixes that break the most attack paths — ' + ((v.subject || {}).label || ''),
+      subtitle: 'red: they break the likeliest paths · amber: likely · green: less likely', unit: 'paths',
+      labels: fixes.map((f) => f.title), series: [{ values: fixes.map((f) => f.paths),
+        colors: fixes.map((f) => LIKELIHOOD_ROLES[f.likelihood] || 'accent') }] };
+  }
+
+  // reviewChart counts the proposals awaiting review, by kind
+  function reviewChart(v) {
+    const kinds = Object.entries(v.kinds || {}).sort((a, b) => b[1] - a[1]);
+    if (!kinds.length) throw new Error('no proposals are awaiting review');
+    return { title: 'Proposals awaiting review', unit: 'proposals',
+      subtitle: (v.total || 0).toLocaleString() + ' in all' + (v.truncated ? ', more than are read' : ''),
+      labels: kinds.map(([k]) => k.replace(/_/g, ' ')), series: [{ values: kinds.map(([, n]) => n) }] };
+  }
+
+  function closeChart() {
+    $('chartPane').hidden = true;
+    state.chart = '';
+    lastChart = null;
+    saveHash();
   }
 
   // ---- 3D ----
@@ -3404,6 +3537,7 @@
     if (state.focus) p.set('focus', state.focus);
     p.set('layout', state.layout);
     if (state.dims === 3) p.set('dims', '3');
+    if (state.chart) p.set('chart', state.chart);
     if (state.turn) p.set('turn', 'on');
     if (state.theme !== 'auto') p.set('theme', state.theme);
     if (!state.panel) p.set('panel', 'off');
@@ -3475,6 +3609,7 @@
     $('scopeDim').checked = state.scopeDim;
     state.minimap = p.get('map') !== 'off';
     state.turn = p.get('turn') === 'on';
+    state.chart = /^[a-z]+$/.test(p.get('chart') || '') ? p.get('chart') : '';
     $('turn').setAttribute('aria-pressed', String(state.turn));
     if (p.get('witness') === 'off') state.witness = false;
     $('sigWitness').checked = state.witness;
@@ -3749,6 +3884,7 @@
       '-': 'out', '0': 'fit', c: 'center', '?': 'help', m: 'map', t: 'turn' };
     if (ev.key === 'Escape') {
       if (!$('help').hidden) $('help').hidden = true;
+      else if (!$('chartPane').hidden) closeChart();
       else if (state.spot) clearSpot();
       else if (state.inside) leaveGroup().catch(showError);
       return;
@@ -3759,6 +3895,12 @@
     }
   });
   $('spotClear').addEventListener('click', clearSpot);
+  Object.entries(CHART_NAMES).forEach(([kind, name]) => $('chartKind').append(new Option(name, kind)));
+  $('chartDraw').addEventListener('click', () => drawChart($('chartKind').value).catch(showError));
+  $('chartKind').addEventListener('change', () => {
+    if (!$('chartPane').hidden) drawChart($('chartKind').value).catch(showError);
+  });
+  $('chartClose').addEventListener('click', closeChart);
   $('helpClose').addEventListener('click', () => {
     $('help').hidden = true;
     try {
@@ -3934,6 +4076,7 @@
       if (state.fill === 'footprint') await footprint(first);
       else if (state.fill === 'infrastructure') await infrastructure(first);
       else await focus(first);
+      if (state.chart) drawChart(state.chart).catch(showError);
     } catch (err) {
       showError(err);
     }

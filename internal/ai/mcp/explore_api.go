@@ -174,6 +174,17 @@ func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLin
 		}
 	case "signal_catalog":
 		out = signalCatalog()
+	case "chart_kinds":
+		out = chartKinds()
+	case "chart":
+		fctx, fcancel := context.WithTimeout(lens.WithUnvetted(lens.WithAdmitted(r.Context(),
+			v.Journal.AdmittedDomains()), v.Journal.UnvettedDomains()), footprintTimeout)
+		defer fcancel()
+		if q.Get("id") == "" {
+			err = errors.New("an asset ID is required")
+		} else {
+			out, err = v.chartOverlay(fctx, q.Get("id"), q.Get("kind"))
+		}
 	case "attack_paths":
 		actx, acancel := context.WithTimeout(lens.WithUnvetted(lens.WithAdmitted(r.Context(),
 			v.Journal.AdmittedDomains()), v.Journal.UnvettedDomains()), attackTimeout)

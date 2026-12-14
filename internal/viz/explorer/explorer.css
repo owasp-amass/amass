@@ -226,3 +226,13 @@ table.vulns tr.kev td:first-child a { color: #dc2626; font-weight: 700; }
 /* amber needs dark text */
 :root[data-theme="graphite"] button.primary, :root[data-theme="graphite"] #details .actions button.primary,
 :root[data-theme="graphite"] .segmented button[aria-pressed="true"] { color: #1a1b1e; }
+
+/* the chart pane, under the drawing */
+#chartPane { position: absolute; left: 12px; right: 12px; bottom: 12px; height: 44%; min-height: 260px; z-index: 6;
+  background: var(--glass); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow);
+  backdrop-filter: blur(10px); display: flex; flex-direction: column; overflow: hidden; }
+#chartPane .bar { display: flex; align-items: center; gap: .5rem; padding: .35rem .6rem; border-bottom: 1px solid var(--border); }
+#chartPane .bar .icon { margin-left: auto; }
+#chartBox { flex: 1; min-height: 0; }
+#chartSect .row { display: flex; gap: .4rem; }
+#chartSect select { flex: 1; min-width: 0; }

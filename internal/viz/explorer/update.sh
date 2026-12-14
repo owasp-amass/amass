@@ -23,6 +23,7 @@ version() {
 cyto=$(version cytoscape)
 fg=$(version 3d-force-graph)
 three=$(version three)
+charts=$(version echarts)
 esb=$(node -e 'process.stdout.write(require(process.argv[1]).devDependencies.esbuild)' "$here/package.json")
 
 # the build tool is installed apart, so its licence is not listed as bundled
@@ -32,9 +33,10 @@ mkdir "$work/tools"
 
 cd "$work"
 npm init -y >/dev/null
-npm install --no-audit --no-fund --ignore-scripts "cytoscape@$cyto" "3d-force-graph@$fg" "three@$three" >/dev/null
+npm install --no-audit --no-fund --ignore-scripts "cytoscape@$cyto" "3d-force-graph@$fg" "three@$three" "echarts@$charts" >/dev/null
 
 cp node_modules/cytoscape/dist/cytoscape.min.js "$here/cytoscape.min.js"
+cp node_modules/echarts/dist/echarts.min.js "$here/echarts.min.js"
 cp "$here/three-entry.js" "$work/entry.js"
 "$work/tools/node_modules/.bin/esbuild" "$work/entry.js" --bundle --minify --format=iife --legal-comments=none \
 	--banner:js="// Version $fg 3d-force-graph - https://github.com/vasturiano/3d-force-graph, built with three $three for the Amass explorer (three-entry.js)" \
@@ -43,7 +45,7 @@ cp "$here/three-entry.js" "$work/entry.js"
 # the licence of each package installed: the libraries and what they bundle
 out="$here/LICENSES.txt"
 {
-	echo "Licences of the graph libraries the Amass explorer bundles (cytoscape $cyto, 3d-force-graph $fg, three $three)"
+	echo "Licences of the graph libraries the Amass explorer bundles (cytoscape $cyto, 3d-force-graph $fg, three $three, echarts $charts)"
 	echo "and of the packages bundled into them."
 	for dir in $(ls -d node_modules/* node_modules/@*/* 2>/dev/null | grep -v '/@[^/]*$' | sort); do
 		[ -f "$dir/package.json" ] || continue
@@ -57,4 +59,4 @@ out="$here/LICENSES.txt"
 		fi
 	done
 } >"$out"
-echo "explorer libraries: cytoscape $cyto, 3d-force-graph $fg, three $three"
+echo "explorer libraries: cytoscape $cyto, 3d-force-graph $fg, three $three, echarts $charts"

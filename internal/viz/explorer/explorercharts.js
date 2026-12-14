@@ -1,0 +1,260 @@
+// Copyright © by Jeff Foley 2017-2026. All rights reserved.
+// Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
+// SPDX-License-Identifier: Apache-2.0
+
+// The explorer's charts, drawn with Apache ECharts in the colour scheme of
+// the page: the numbers the lenses find (the same amass lens chart and the
+// chart tool draw as pictures), where a subject's names are hosted as a
+// flow, and when the drawn assets were first stored. explorer.js asks the
+// server for the numbers and hands them here. It loads after ECharts.
+(function () {
+  'use strict';
+
+  // ROLES are the colours a chart names by role, in each scheme, as the
+  // pictures of internal/chart colour them.
+  const ROLES = {
+    dark: { accent: '#38bdf8', good: '#34d399', warn: '#fbbf24', bad: '#f43f5e', muted: '#5b7fa8' },
+    graphite: { accent: '#f5b84a', good: '#4ade80', warn: '#fb923c', bad: '#f43f5e', muted: '#7a808a' },
+    light: { accent: '#2563eb', good: '#059669', warn: '#d97706', bad: '#dc2626', muted: '#94a3b8' },
+  };
+
+  // LAYERS are the columns of the hosting flow, from the addresses down.
+  const LAYERS = ['address', 'network', 'autonomous_system', 'provider'];
+  const LAYER_NAMES = { address: 'addresses', network: 'networks', autonomous_system: 'autonomous systems',
+    provider: 'hosting parties' };
+  // FLOW_NODES bounds the nodes of one column of the flow; the rest are one
+  // node, "other".
+  const FLOW_NODES = 18;
+
+  function create(box, opts) {
+    let chart = window.echarts.init(box, null, { renderer: 'canvas' });
+    let theme = opts.theme;
+    // flowAssets are the assets the flow's nodes stand for, by name
+    const flowAssets = new Map();
+
+    function colors() {
+      return ROLES[theme] || ROLES.dark;
+    }
+
+    // base is what every chart shares: the page's text, lines and tooltip
+    function base(t) {
+      return {
+        backgroundColor: 'transparent',
+        textStyle: { color: t.text, fontFamily: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif' },
+        title: { left: 12, top: 8, textStyle: { color: t.text, fontSize: 14, fontWeight: 600 },
+          subtextStyle: { color: t.muted, fontSize: 11 } },
+        tooltip: { backgroundColor: t.pill, borderColor: t.pillBorder, textStyle: { color: t.text, fontSize: 12 },
+          extraCssText: 'border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.25);' },
+        legend: { top: 10, right: 16, textStyle: { color: t.muted } },
+        animationDuration: 500,
+      };
+    }
+
+    function role(c) {
+      const r = colors();
+      if (!c || c === 'accent') return r.accent;
+      return r[c] || c;
+    }
+
+    // bars draws a chart of the lenses: horizontal bars, the first row on
+    // top, each bar's value at its end
+    function bars(v, t) {
+      const labels = v.labels.slice().reverse();
+      const series = (v.series || []).map((s) => ({
+        type: 'bar', name: s.name || '', barMaxWidth: 18, itemStyle: { borderRadius: [0, 6, 6, 0] },
+        label: { show: true, position: 'right', color: t.muted, fontSize: 11,
+          formatter: (p) => (v.unit === '%' ? Math.round(p.value) + '%' : p.value.toLocaleString()) },
+        emphasis: { focus: 'series' },
+        data: s.values.slice().reverse().map((value, i) => {
+          const c = (s.colors || [])[labels.length - 1 - i] || s.color;
+          return { value, itemStyle: { color: gloss(role(c)) } };
+        }),
+      }));
+      return Object.assign(base(t), {
+        title: Object.assign(base(t).title, { text: v.title, subtext: v.subtitle || '' }),
+        tooltip: Object.assign(base(t).tooltip, { trigger: 'axis', axisPointer: { type: 'shadow' } }),
+        legend: Object.assign(base(t).legend, { show: series.length > 1 }),
+        grid: { left: 16, right: 56, top: v.subtitle ? 64 : 48, bottom: 28, containLabel: true },
+        xAxis: { type: 'value', name: v.unit, nameLocation: 'end', max: v.max || null,
+          nameTextStyle: { color: t.muted }, axisLabel: { color: t.muted },
+          splitLine: { lineStyle: { color: t.grid, type: 'dashed' } } },
+        yAxis: { type: 'category', data: labels, axisLabel: { color: t.text, width: 220, overflow: 'truncate' },
+          axisLine: { lineStyle: { color: t.grid } }, axisTick: { show: false } },
+        series,
+      });
+    }
+
+    // gloss is a bar's colour as a lit surface, lighter at its top
+    function gloss(c) {
+      return new window.echarts.graphic.LinearGradient(0, 0, 0, 1, [
+        { offset: 0, color: mix(c, '#ffffff', 0.35) }, { offset: 0.55, color: c }, { offset: 1, color: mix(c, '#000000', 0.18) }]);
+    }
+
+    function mix(hex, to, f) {
+      const p = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
+      if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
+      const a = p(hex);
+      const b = p(to);
+      return '#' + a.map((x, k) => Math.round(x + (b[k] - x) * f).toString(16).padStart(2, '0')).join('');
+    }
+
+    // flow draws where a subject's names are hosted: its addresses into
+    // their networks, the networks into the autonomous systems announcing
+    // them and those into the parties holding them, each link as wide as
+    // the addresses it carries
+    function flow(view, t) {
+      flowAssets.clear();
+      const byID = new Map(view.nodes.map((n) => [n.id, n]));
+      const layerOf = (id) => (byID.get(id) || {}).layer;
+      // each link joins two neighbouring columns, from the upper one
+      const pairs = [];
+      view.edges.forEach((e) => {
+        const a = LAYERS.indexOf(layerOf(e.from));
+        const b = LAYERS.indexOf(layerOf(e.to));
+        if (a < 0 || b < 0 || Math.abs(a - b) !== 1) return;
+        pairs.push(a < b ? [e.from, e.to] : [e.to, e.from]);
+      });
+      // the addresses each node carries
+      const weight = new Map();
+      view.nodes.filter((n) => n.layer === 'address').forEach((n) => weight.set(n.id, 1));
+      for (let i = 0; i < LAYERS.length - 1; i++) {
+        pairs.filter(([a]) => layerOf(a) === LAYERS[i]).forEach(([a, b]) => {
+          weight.set(b, (weight.get(b) || 0) + (weight.get(a) || 0));
+        });
+      }
+      // the largest nodes of each column keep their names; addresses are one
+      // node per network, the rest of a column is "other"
+      const name = new Map();
+      LAYERS.forEach((layer) => {
+        const list = view.nodes.filter((n) => n.layer === layer).sort((x, y) => (weight.get(y.id) || 0) - (weight.get(x.id) || 0));
+        list.forEach((n, i) => {
+          if (layer === 'address') name.set(n.id, '');
+          else name.set(n.id, i < FLOW_NODES ? n.label : 'other ' + LAYER_NAMES[layer]);
+        });
+      });
+      const links = new Map();
+      const nodes = new Map();
+      const add = (k, layer, id) => {
+        if (!nodes.has(k)) nodes.set(k, { name: k, depth: LAYERS.indexOf(layer) - 1, id, layer });
+      };
+      pairs.forEach(([a, b]) => {
+        const la = layerOf(a);
+        if (la === 'address') return;
+        const ka = name.get(a);
+        const kb = name.get(b);
+        if (!ka || !kb || ka === kb) return;
+        add(ka, la, a);
+        add(kb, layerOf(b), b);
+        const k = ka + '\u0000' + kb;
+        links.set(k, (links.get(k) || 0) + (weight.get(a) || 1));
+      });
+      const palette = Object.values(colors());
+      return Object.assign(base(t), {
+        title: Object.assign(base(t).title, { text: 'Where ' + view.root.label + '\'s names are hosted',
+          subtext: 'networks → autonomous systems → hosting parties, each as wide as the addresses it carries' +
+            (view.truncated && view.reason ? ' · partial: ' + view.reason : '') }),
+        tooltip: Object.assign(base(t).tooltip, { trigger: 'item' }),
+        series: [{
+          type: 'sankey', top: 70, bottom: 16, left: 16, right: 140, nodeGap: 8, nodeWidth: 14, draggable: false,
+          emphasis: { focus: 'adjacency' }, label: { color: t.text, fontSize: 11 },
+          lineStyle: { color: 'gradient', opacity: 0.35, curveness: 0.5 },
+          // a node is known by its name (an id would make the links name
+          // ids); its asset is looked up by name when it is clicked
+          data: [...nodes.values()].map((n, i) => {
+            flowAssets.set(n.name, n.id);
+            return { name: n.name, depth: Math.max(0, n.depth),
+              itemStyle: { color: palette[i % palette.length], borderRadius: 4 } };
+          }),
+          links: [...links.entries()].map(([k, value]) => {
+            const [source, target] = k.split('\u0000');
+            return { source, target, value };
+          }),
+        }],
+      });
+    }
+
+    // timeline draws when the drawn assets were first stored, by month and
+    // type, in the explorer's type colours
+    function timeline(nodes, typeColors, t) {
+      const months = new Map();
+      const types = new Set();
+      nodes.forEach((n) => {
+        if (!n.created_at) return;
+        const m = String(n.created_at).slice(0, 7);
+        if (!/^\d{4}-\d{2}$/.test(m)) return;
+        types.add(n.type);
+        const row = months.get(m) || {};
+        row[n.type] = (row[n.type] || 0) + 1;
+        months.set(m, row);
+      });
+      const order = [...months.keys()].sort();
+      return Object.assign(base(t), {
+        title: Object.assign(base(t).title, { text: 'When the drawn assets were first stored',
+          subtext: nodes.length.toLocaleString() + ' assets drawn, by month and type' }),
+        tooltip: Object.assign(base(t).tooltip, { trigger: 'axis' }),
+        legend: Object.assign(base(t).legend, { type: 'scroll', left: 12, right: 12, top: 52 }),
+        grid: { left: 16, right: 24, top: 96, bottom: 28, containLabel: true },
+        xAxis: { type: 'category', data: order, axisLabel: { color: t.muted },
+          axisLine: { lineStyle: { color: t.grid } } },
+        yAxis: { type: 'value', name: 'assets', nameTextStyle: { color: t.muted }, axisLabel: { color: t.muted },
+          splitLine: { lineStyle: { color: t.grid, type: 'dashed' } } },
+        series: [...types].sort().map((type) => ({
+          type: 'bar', stack: 'all', name: type, barMaxWidth: 28,
+          itemStyle: { color: gloss(typeColors[type] || colors().accent) },
+          emphasis: { focus: 'series' },
+          data: order.map((m) => months.get(m)[type] || 0),
+        })),
+      });
+    }
+
+    // treemap draws groups of counts: who owns what is drawn, each owner
+    // split by asset type. A group with an asset behind it is a link to it.
+    function treemap(v, t) {
+      flowAssets.clear();
+      return Object.assign(base(t), {
+        title: Object.assign(base(t).title, { text: v.title, subtext: v.subtitle || '' }),
+        tooltip: Object.assign(base(t).tooltip, { trigger: 'item' }),
+        series: [{
+          type: 'treemap', top: 64, bottom: 8, left: 12, right: 12, roam: false, nodeClick: false,
+          breadcrumb: { show: false }, leafDepth: 2,
+          label: { color: '#ffffff', fontSize: 11, textShadowColor: 'rgba(0,0,0,.45)', textShadowBlur: 3 },
+          upperLabel: { show: true, height: 22, color: t.text, fontWeight: 600 },
+          itemStyle: { borderColor: t.pill, borderWidth: 2, gapWidth: 2, borderRadius: 6 },
+          levels: [{ itemStyle: { borderColor: t.grid, borderWidth: 3, gapWidth: 4 } }, {}],
+          data: v.groups.map((g) => {
+            if (g.id) flowAssets.set(g.name, g.id);
+            return { name: g.name, value: g.children.reduce((n, c) => n + c.value, 0),
+              itemStyle: { color: g.color, borderColor: g.color },
+              children: g.children.map((c) => ({ name: c.name, value: c.value, itemStyle: { color: gloss(c.color) } })) };
+          }),
+        }],
+      });
+    }
+
+    function draw(option) {
+      chart.clear();
+      chart.setOption(option, true);
+    }
+
+    chart.on('click', (p) => {
+      const named = p.dataType === 'node' || p.seriesType === 'treemap';
+      const asset = named && p.data ? flowAssets.get(p.data.name) : '';
+      if (asset && opts.onAsset) opts.onAsset(asset);
+    });
+
+    return {
+      bars: (v, t) => draw(bars(v, t)),
+      flow: (v, t) => draw(flow(v, t)),
+      timeline: (nodes, typeColors, t) => draw(timeline(nodes, typeColors, t)),
+      treemap: (v, t) => draw(treemap(v, t)),
+      setTheme: (name) => { theme = name; },
+      resize: () => chart.resize(),
+      dispose: () => {
+        chart.dispose();
+        chart = null;
+      },
+    };
+  }
+
+  window.AmassCharts = { create };
+})();

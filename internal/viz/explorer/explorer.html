@@ -120,6 +120,14 @@
         <input id="staleDate" type="date" hidden></label>
       <div id="timeNote" class="muted"></div>
     </details>
+    <details class="sect" id="chartSect">
+      <summary>Charts</summary>
+      <p class="help">A chart of the asset whose details are open, or of the focus, under the drawing: where its
+        names are hosted, when what is drawn was first stored, and the numbers the lenses find. A hosting party in
+        the flow is a link to it.</p>
+      <div class="row"><select id="chartKind" title="What the chart shows"></select>
+        <button id="chartDraw" type="button">Draw</button></div>
+    </details>
     <details class="sect" id="fillSect">
       <summary>Whole views</summary>
       <p class="help">An asset's details draw a whole view of it in place of the drawing (pinned assets stay):
@@ -169,6 +177,9 @@
     <div id="graph"></div>
     <div id="graph3d" hidden></div>
     <div id="busy" hidden></div>
+    <div id="chartPane" hidden><div class="bar"><strong>Chart</strong> <span id="chartNote" class="muted"></span>
+      <button id="chartClose" type="button" class="icon" title="Close the chart (Esc)">×</button></div>
+      <div id="chartBox"></div></div>
     <div id="inside" hidden></div>
     <div id="tip" hidden></div>
     <div id="spotBar" hidden><span class="k">Lit:</span> <span id="spotLabel" class="t"></span>

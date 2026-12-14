@@ -1,11 +1,12 @@
 {
   "name": "amass-explorer-libraries",
   "private": true,
-  "description": "The graph libraries the Amass explorer page bundles. Their versions are pinned here so dependency updates are proposed for them; update.sh copies the pinned releases into this directory, building the 3D library with three.js and esbuild.",
+  "description": "The graph and chart libraries the Amass explorer page bundles. Their versions are pinned here so dependency updates are proposed for them; update.sh copies the pinned releases into this directory, building the 3D library with three.js and esbuild.",
   "license": "Apache-2.0",
   "dependencies": {
     "3d-force-graph": "1.80.3",
     "cytoscape": "3.35.1",
+    "echarts": "6.1.0",
     "three": "0.187.0"
   },
   "devDependencies": {
