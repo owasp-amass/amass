@@ -12,6 +12,8 @@ import (
 	"flag"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -177,5 +179,35 @@ func TestVizFailures(t *testing.T) {
 
 	if _, _, err := run(t, good, "-h"); !errors.Is(err, flag.ErrHelp) {
 		t.Errorf("-h: %v", err)
+	}
+}
+
+// A token kept in a file, as Compose hands it, is read from the file the
+// variable's _FILE names.
+func TestVizReadsTheTokenFromAFile(t *testing.T) {
+	f := &fakeServer{answer: func(map[string]any) *mcp.CallToolResult {
+		return toolText(map[string]any{"view": "footprint", "subject": "acme.example",
+			"interactive_url": "http://127.0.0.1:18090/viz/abc"})
+	}}
+	base := f.start(t)
+	dir := t.TempDir()
+	file := filepath.Join(dir, ".mcp-token")
+	if err := os.WriteFile(file, []byte(readToken+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	empty := filepath.Join(dir, "empty")
+	if err := os.WriteFile(empty, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	out, _, err := run(t, env(map[string]string{TokenEnv + "_FILE": file, ServerEnv: base}), "acme.example")
+	if err != nil || out != "http://127.0.0.1:18090/viz/abc\n" {
+		t.Fatalf("out %q, err %v", out, err)
+	}
+	for name, path := range map[string]string{"missing": filepath.Join(dir, "missing"), "empty": empty} {
+		if _, _, err := run(t, env(map[string]string{TokenEnv + "_FILE": path, ServerEnv: base}),
+			"acme.example"); err == nil || !strings.Contains(err.Error(), TokenEnv+"_FILE") {
+			t.Errorf("a %s token file: %v", name, err)
+		}
 	}
 }

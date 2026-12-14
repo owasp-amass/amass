@@ -109,10 +109,9 @@ func Run(ctx context.Context, cmdName string, args []string, out, errout io.Writ
 	if operator {
 		env = OperatorTokenEnv
 	}
-	token := getenv(env)
-	if token == "" {
-		return fmt.Errorf("%s is not set: amass viz asks the Amass MCP HTTP server for the link with that token",
-			env)
+	token, err := tokenFrom(env, getenv)
+	if err != nil {
+		return err
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, timeout)
@@ -122,6 +121,29 @@ func Run(ctx context.Context, cmdName string, args []string, out, errout io.Writ
 		return err
 	}
 	return report(ans, operator, out, errout)
+}
+
+// tokenFrom is the token in the variable env, or else in the file the
+// variable env_FILE names, as Compose hands a token kept in a file.
+func tokenFrom(env string, getenv func(string) string) (string, error) {
+	if token := strings.TrimSpace(getenv(env)); token != "" {
+		return token, nil
+	}
+	path := getenv(env + "_FILE")
+	if path == "" {
+		return "", fmt.Errorf("%s is not set (nor %s_FILE): amass viz asks the Amass MCP HTTP server for the "+
+			"link with that token", env, env)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("%s_FILE: %w", env, err)
+	}
+	token := strings.TrimSpace(string(data))
+	if token == "" {
+		return "", fmt.Errorf("%s_FILE: %s holds no token; scripts/up writes it when it starts the MCP server",
+			env, path)
+	}
+	return token, nil
 }
 
 // oneSubject is the one subject the flags and the arguments name.
