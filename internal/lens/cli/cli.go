@@ -124,6 +124,7 @@ var reviewOps = map[string]string{
 	"import-journal":    "import-journal",
 	"export-journal":    "export-journal",
 	"lead":              "lead",
+	"next":              "next",
 }
 
 // LensWorkflow runs amass lens.
@@ -243,7 +244,7 @@ const signalKinds = "ownership, duplicates, domains or nets"
 
 // run parses the flags and runs op, the last argument. word is the word
 // that followed a review command (takesWord).
-func run(group string, _ io.Reader, out, errout io.Writer, args []string, word string) error {
+func run(group string, in io.Reader, out, errout io.Writer, args []string, word string) error {
 	fs := flag.NewFlagSet(group, flag.ContinueOnError)
 	fs.SetOutput(errout)
 	var dir, configPath, journalPath, outputFormat, domainName, orgName, proposalID, reviewer, since, as string
@@ -536,6 +537,8 @@ func run(group string, _ io.Reader, out, errout io.Writer, args []string, word s
 			g, domainName, orgName, limits, pathNumber, format, out)
 	case "applied":
 		return listApplied(j, format, out)
+	case "next":
+		return reviewNext(j, StoredIn(context.Background(), g), reviewer, decideWith(g, j, reviewer, timeout), in, out)
 	case "lead":
 		if proposalID == "" {
 			return errors.New("usage: amass review lead <the document lead's ID> (doclead:<run>:<entity>)")

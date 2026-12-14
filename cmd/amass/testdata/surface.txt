@@ -592,6 +592,8 @@ amass review
         Show a document lead and what it led to: amass review lead <ID>
     migrate-signals
         Rename old signal IDs in the review journal
+    next
+        Step through what awaits a decision, most pressing first: approve, reject or skip each
     precision
         How often each signal's proposals were approved
     proposals

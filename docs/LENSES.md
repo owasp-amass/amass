@@ -48,6 +48,7 @@ evidence does and nothing is left behind to clean up.
 | `amass db people-as-orgs` | People recorded under an organization's name, recorded as conversion proposals |
 | `amass review proposals` | Every proposal in the journal and its status |
 | `amass review proposals -pending` | Only what awaits a decision, numbered most pressing first (`rankPending` in `internal/lens/cli/proposal_rank.go`: merges and identity corrections, then proposals that bring in assets by how many, then by score with unscored last, then merges applied at the run's end; ties oldest first). `PendingRecords` (explorer) and the MCP `list_proposals` `pending` listing use the same order |
+| `amass review next -reviewer <name>` | Steps through the `rankPending` list one proposal at a time (`internal/lens/cli/review_next.go`): shows `ProposalDetailText` and `ApprovalEffect`, asks a/r/s/q, asks `-as` for a name proposal and whether a merge takes its institution with it, re-ranks after each decision; each decision gets the run timeout, the session none |
 | `amass review approve <id> -reviewer <name>` | Apply a proposal |
 | `amass review approve nk-<id> -as person\|organization -reviewer <name>` | Decide what a kept name names |
 | `amass review reject <id> -reviewer <name>` | Decline a proposal; it is never applied automatically |

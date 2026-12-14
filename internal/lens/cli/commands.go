@@ -44,6 +44,7 @@ var commandHelp = map[string]string{
 	"import-journal":    "Move a file review journal into the database's journal",
 	"export-journal":    "Write the database's review journal to a file (-output)",
 	"lead":              "Show a document lead and what it led to: amass review lead <ID>",
+	"next":              "Step through what awaits a decision, most pressing first: approve, reject or skip each",
 }
 
 // exportHelp says what each amass export command writes. An export can
