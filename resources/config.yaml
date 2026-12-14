@@ -264,6 +264,11 @@ options:
   # such as the web archives' slow queries, once its other work is done.
   # 0 waits for none: the archives are read only while the run has other work.
   background_hold: 20m
+  # probe_printer_ports: let the probes that send data (HTTP requests, TLS
+  # handshakes, protocol hellos) reach TCP 9100 to 9107 when scope.ports
+  # lists them. A printer there may print whatever arrives, so by default
+  # they are sent nothing; probes that only listen still reach them.
+  # probe_printer_ports: true
   # document_reads: how many documents (PDF and Office files) a run reads at
   # once, from 1 to 16. Requests to one host are still spaced apart
   # (probe_pace_ms), so a higher number does not send a burst to a site.

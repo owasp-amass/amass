@@ -55,7 +55,7 @@ func ScopePorts(cfg *config.Config, known []int) []int {
 }
 
 // HTTPPorts returns the scope.ports no other probe claims, for the HTTP
-// probes.
+// probes, leaving out the printer ports (SendablePort).
 func HTTPPorts(cfg *config.Config) []int {
 	if cfg == nil || cfg.Scope == nil {
 		return nil
@@ -63,10 +63,25 @@ func HTTPPorts(cfg *config.Config) []int {
 
 	var out []int
 	for _, p := range cfg.Scope.Ports {
-		if !ClaimedPort(p) {
+		if !ClaimedPort(p) && SendablePort(cfg, p) {
 			out = append(out, p)
 		}
 	}
 
 	return out
+}
+
+// The raw printing ports: a printer listening on one may print whatever a
+// probe sends it.
+const (
+	firstPrinterPort = 9100
+	lastPrinterPort  = 9107
+)
+
+// SendablePort reports whether a probe that sends data, as an HTTP request,
+// a TLS handshake or a protocol hello does, may send it to port: every port
+// but the printer ports, unless options.probe_printer_ports is true. A
+// probe that only listens for a greeting does not ask.
+func SendablePort(cfg *config.Config, port int) bool {
+	return port < firstPrinterPort || port > lastPrinterPort || cfg.ProbePrinterPorts()
 }

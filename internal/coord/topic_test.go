@@ -72,11 +72,14 @@ func TestLeases(t *testing.T) {
 		t.Fatal("a lease had two holders")
 	}
 
-	release, ok := a.Hold(context.Background(), "run:r-1", 30*time.Millisecond)
+	// The lease outlives its first term only if it is renewed. The term is
+	// long enough for a coarse timer (Windows ticks about every 16ms) to
+	// renew it several times before it would lapse.
+	release, ok := a.Hold(context.Background(), "run:r-1", 300*time.Millisecond)
 	if !ok {
 		t.Fatal("a free lease was not held")
 	}
-	time.Sleep(60 * time.Millisecond)
+	time.Sleep(600 * time.Millisecond)
 	if store.Holder("run:r-1") != "a" {
 		t.Error("a held lease was not renewed")
 	}
