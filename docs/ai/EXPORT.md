@@ -97,17 +97,22 @@ User documentation is in the docs repository (`usage/export.md`).
   it must report nothing.
 - `-from` names an `inventorySource` (`reconcile_accounts.go`): a system
   of record, which is also one, or an account that is only read. The
-  accounts are `route53` and `cloudflare`, made by `newAccountSource` from
-  `options.export.<name>` (only `zones`, separated by commas) and the
+  accounts are `route53` and `cloudflare` (`reconcile_accounts.go`) and
+  `azure-dns` and `google-dns` (`reconcile_clouds.go`), made by
+  `newAccountSource` from `options.export.<name>` (the settings
+  `accountSettings` lists for each: `zones`, separated by commas, and
+  Azure's `tenant` and `subscription` and Google's `project`) and the
   export credential set. Each reads a snapshot of zones and records and
   gives it to `inventory.ZoneInventory` (`internal/inventory/zones.go`):
   each zone a domain, each record's name a name, and an address record's
   address that name's address. What a record names (a CNAME target, an
   MX host, an alias target) is another party's and is left out; a
-  Cloudflare proxied record and a Route 53 alias are names without an
-  address, since what they answer with is the provider's. A source with
-  something to say of what it left out (`sourceNotes`: Route 53's private
-  zones, Cloudflare's proxied records) says it on the error stream.
+  Cloudflare proxied record and a Route 53 or Azure alias are names
+  without an address, since what they answer with is the provider's
+  (`valueRecords`). A source with
+  something to say of what it left out (`sourceNotes`: Route 53's and
+  Google's private zones, Cloudflare's proxied records) says it on the
+  error stream.
 - `internal/inventory/route53` reads Route 53 on the standard library
   alone: `ListHostedZones` by marker and `ListResourceRecordSets` by the
   next name, type and identifier, a request at least 250 ms apart (Route
@@ -121,6 +126,25 @@ User documentation is in the docs repository (`usage/export.md`).
   library alone: `/zones` and `/zones/<id>/dns_records` by page, with the
   API token (secret `Cloudflare` `apikey`) as a bearer token. A refusal
   reports Cloudflare's error codes and messages, never the token.
+- `internal/inventory/azuredns` reads Azure DNS on the standard library
+  alone. It signs in as an application with the client-credentials grant
+  (secret `AzureDNS` `username`, the client ID, and `secret`) for the
+  management API's `.default` scope, once, and lists
+  `Microsoft.Network/dnszones` in the subscription and each zone's
+  `recordsets`, API version 2018-05-01, a record set's name being its
+  `fqdn`. Private DNS zones are another resource type and are never
+  listed. A `nextLink` is followed only on the management endpoint, so
+  the token goes nowhere else; the tenant and subscription may hold no
+  path characters.
+- `internal/inventory/clouddns` reads Google Cloud DNS on the standard
+  library alone. It signs an RS256 assertion with a service account's
+  JSON key (PKCS #8 or #1) for the read-only Cloud DNS scope, an hour
+  long, and trades it for an access token at Google's token address,
+  never the key's own `token_uri`. The key is the secret `GoogleDNS`
+  `secret`, or else the file `GOOGLE_APPLICATION_CREDENTIALS` names; a
+  user's credentials are refused. It lists `managedZones` and their
+  `rrsets` by page token, and counts the zones whose visibility is
+  private.
 - `internal/inventory/netbox` is the NetBox connector, on the standard
   library alone. `Client.Read` pages through `ipam/ip-addresses`,
   `ipam/prefixes` and `ipam/asns` by offset (never by the `next` address

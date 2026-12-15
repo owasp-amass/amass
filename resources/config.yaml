@@ -244,6 +244,18 @@ options:
   #   # Secret: Cloudflare apikey, an API token with Zone Read and DNS Read.
   #   cloudflare:
   #     zones: "example.com"    # optional: the zones read (default: all)
+  #   # Secrets: AzureDNS username (an application's client ID) and secret
+  #   # (its client secret); the application needs DNS Zone Reader.
+  #   azure-dns:
+  #     tenant: "00000000-0000-0000-0000-000000000000"        # directory ID
+  #     subscription: "00000000-0000-0000-0000-000000000000"  # whose zones
+  #     zones: "example.com"    # optional: the zones read (default: all)
+  #   # Secret: GoogleDNS secret, a service account's JSON key (DNS Reader);
+  #   # without it, the file GOOGLE_APPLICATION_CREDENTIALS names is read.
+  #   # Private zones are left out.
+  #   google-dns:
+  #     project: "example-dns"  # optional: the key's own project when not set
+  #     zones: "example.com"    # optional: the zones read (default: all)
   #   # scope: the engagement's scope file, for the exports that aim other
   #   # tools at a subject, such as 'amass export targets' and 'amass
   #   # export nmap': what a test may touch (in), what it may not (out),

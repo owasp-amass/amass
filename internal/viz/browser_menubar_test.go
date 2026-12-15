@@ -260,6 +260,9 @@ func TestMenuBarReviewWindowResize(t *testing.T) {
 	p.press("r")
 	win := p.loc("#reviewWin")
 	win.expectVisible()
+	// the window grows when the proposals come in: it is measured, and its
+	// grip found, once they have
+	p.loc("#proposalList li").expectCount(2)
 	before := win.box()
 
 	// the grip in the lower right corner resizes it, in every browser; it

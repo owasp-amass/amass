@@ -44,6 +44,8 @@ type accountMaker func(settings map[string]string, secret secretOf, lookup func(
 const (
 	route53Name    = "route53"
 	cloudflareName = "cloudflare"
+	azureDNSName   = "azure-dns"
+	googleDNSName  = "google-dns"
 )
 
 // accountSources are the accounts an inventory is read from, by name.
@@ -51,11 +53,19 @@ const (
 var accountSources = map[string]accountMaker{
 	route53Name:    newRoute53Source,
 	cloudflareName: newCloudflareSource,
+	azureDNSName:   newAzureDNSSource,
+	googleDNSName:  newGoogleDNSSource,
 }
 
 // accountSettings are the settings each account takes: the zones read,
-// by name, separated by commas (all it holds when none are named).
-var accountSettings = []string{"zones"}
+// by name, separated by commas (all it holds when none are named), and
+// where the zones are kept when a key does not say.
+var accountSettings = map[string][]string{
+	route53Name:    {"zones"},
+	cloudflareName: {"zones"},
+	azureDNSName:   {"tenant", "subscription", "zones"},
+	googleDNSName:  {"project", "zones"},
+}
 
 // knownAccount reports whether name names an account that is read.
 func knownAccount(name string) bool {
@@ -87,7 +97,7 @@ func newAccountSource(name string, cfg *config.Config, repo repository.Repositor
 		return nil, fmt.Errorf("%q is not an account an inventory is read from", name)
 	}
 	settings := cfg.ExportSettings(name)
-	if err := checkSettings(name, settings, accountSettings); err != nil {
+	if err := checkSettings(name, settings, accountSettings[name]); err != nil {
 		return nil, err
 	}
 	secret, err := exportSecrets(repo, lookup, environ)
@@ -157,15 +167,7 @@ func (s *route53Source) read(ctx context.Context) (inventory.File, error) {
 	}
 	var records []inventory.Record
 	for _, r := range snap.Records {
-		if r.Alias != "" || len(r.Values) == 0 {
-			// an alias points at a resource by name: its addresses are
-			// the resource's, which the account does not list
-			records = append(records, inventory.Record{Name: r.Name, Type: r.Type, Hidden: true})
-			continue
-		}
-		for _, v := range r.Values {
-			records = append(records, inventory.Record{Name: r.Name, Type: r.Type, Value: v})
-		}
+		records = append(records, valueRecords(r.Name, r.Type, r.Values, r.Alias != "")...)
 	}
 	return inventory.ZoneInventory(zones, records)
 }

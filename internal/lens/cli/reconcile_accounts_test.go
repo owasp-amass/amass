@@ -138,7 +138,7 @@ func TestAccountSources(t *testing.T) {
 	if _, err := newCloudflareSource(nil, failing, noEnv); err == nil || !strings.Contains(err.Error(), "locked") {
 		t.Errorf("a store that fails: %v", err)
 	}
-	if err := checkSettings(route53Name, map[string]string{"region": "x"}, accountSettings); err == nil {
+	if err := checkSettings(route53Name, map[string]string{"region": "x"}, accountSettings[route53Name]); err == nil {
 		t.Error("a setting an account does not have was taken")
 	}
 }
