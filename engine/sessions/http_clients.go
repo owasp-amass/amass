@@ -53,6 +53,13 @@ const (
 	bulkTimeout       = 4 * time.Minute
 )
 
+// generalTimeout and crawlTimeout are the time a General or Crawl request is
+// given once it may go.
+const (
+	generalTimeout = time.Minute
+	crawlTimeout   = 2 * time.Minute
+)
+
 // NewClients returns four tuned clients: API, Probe, Crawl and Bulk. They
 // send from the local addresses whatever context a request carries; with the
 // zero LocalAddrs, from the engine's (see amassnet.LocalAddrsFrom). The Probe
@@ -79,10 +86,12 @@ func NewClients(perHost int, probeConnect time.Duration, local amassnet.LocalAdd
 	return &Clients{
 		// data source queries are paced per host, adaptively; the probe
 		// client is not (active probes have their own per-host pacer, and a
-		// target's 503 is evidence, not a reason to slow down)
+		// target's 503 is evidence, not a reason to slow down). The paced
+		// clients have no Timeout: a request's time limit starts once its
+		// wait for the source's turn is over (pacer.TransportWithin), so a
+		// request is never left to give up while it waits.
 		General: &http.Client{
-			Transport: pacer.Default.Transport(genTr),
-			Timeout:   1 * time.Minute,
+			Transport: pacer.Default.TransportWithin(genTr, generalTimeout),
 			Jar:       gjar,
 		},
 		// every HTTP probe passes the engine's probe gate, which gives each
@@ -93,14 +102,12 @@ func NewClients(perHost int, probeConnect time.Duration, local amassnet.LocalAdd
 		},
 		// pages, not data sources: a page's 403 is not a denied key
 		Crawl: &http.Client{
-			Transport: pacer.Default.PageTransport(crwlTr),
-			Timeout:   2 * time.Minute,
+			Transport: pacer.Default.PageTransportWithin(crwlTr, crawlTimeout),
 			Jar:       cjar,
 		},
 		// paced on the same per-host pacer as General
 		Bulk: &http.Client{
-			Transport: pacer.Default.Transport(bulkTr),
-			Timeout:   bulkTimeout,
+			Transport: pacer.Default.TransportWithin(bulkTr, bulkTimeout),
 		},
 		genTr:  genTr,
 		probTr: probTr,

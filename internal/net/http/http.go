@@ -115,9 +115,10 @@ func init() {
 		},
 		Jar: nil,
 	}
+	// paced; its time limit starts once its wait for the source's turn is
+	// over (pacer.TransportWithin), so waiting never uses it up
 	SourceClient = &http.Client{
-		Timeout:   DefaultClient.Timeout,
-		Transport: pacer.Default.Transport(DefaultClient.Transport),
+		Transport: pacer.Default.TransportWithin(DefaultClient.Transport, DefaultClient.Timeout),
 	}
 
 	switch runtime.GOOS {

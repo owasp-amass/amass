@@ -10,6 +10,14 @@
 // The state is shared by every session in the process, since a provider that
 // is overloaded is overloaded for all of them.
 //
+// A request is never left to give up while it waits its turn. One whose turn
+// is further off than maxWait, or would come after its own deadline, or that
+// arrives while the breaker is open, is put off: it fails at once with a
+// *PutOff saying when the host can be asked again, and the context's notice
+// (WithNotice) is told, so the caller can ask again then even when the code
+// that made the request drops the error. TransportWithin gives a request its
+// time limit after its wait, so the wait never counts against it.
+//
 // Transport wraps the round tripper of a client that queries data sources.
 // Active probes of a target are paced elsewhere (the probe pacer) and must
 // not be wrapped: a target's 503 is evidence about the target, not a reason
@@ -20,6 +28,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -46,11 +55,58 @@ const (
 	openAfter   = 5
 	cooldown    = 10 * time.Minute
 	maxCooldown = time.Hour
+	// maxWait is the longest a request waits its turn; one whose turn is
+	// further off is put off.
+	maxWait = 5 * time.Minute
+	// trialWait is how long a request arriving during a trial is put off.
+	trialWait = time.Minute
+	// toldEvery is how often a host's put-off requests are logged.
+	toldEvery = 5 * time.Minute
+)
+
+// Why a request was put off (PutOff.Reason).
+const (
+	PutOffPaused   = "paused"
+	PutOffSlowed   = "slowed"
+	PutOffDeadline = "deadline"
 )
 
 // ErrUnavailable is returned, without a request being sent, for a host whose
 // breaker is open.
 var ErrUnavailable = errors.New("pacer: the source is refusing requests; not asking again until its cooldown ends")
+
+// ErrSlowed is returned, without a request being sent, for a request whose
+// turn at a slowed host is further off than it can wait.
+var ErrSlowed = errors.New("pacer: the source's next turn is too far off; the request was put off")
+
+// PutOff is a request the pacer did not send: its host, why (PutOffPaused,
+// PutOffSlowed or PutOffDeadline) and from when the host can be asked again.
+// It wraps ErrUnavailable for a paused host and ErrSlowed otherwise.
+type PutOff struct {
+	Host   string
+	Reason string
+	Until  time.Time
+}
+
+func (e *PutOff) Error() string {
+	return fmt.Sprintf("%v (%s, until %s)", e.Unwrap(), e.Host, e.Until.UTC().Format(time.RFC3339))
+}
+
+func (e *PutOff) Unwrap() error {
+	if e.Reason == PutOffPaused {
+		return ErrUnavailable
+	}
+	return ErrSlowed
+}
+
+type noticeKey struct{}
+
+// WithNotice returns ctx whose requests that the pacer puts off are told to
+// f, so the code that called for them learns of it even when the code that
+// made them drops the error.
+func WithNotice(ctx context.Context, f func(*PutOff)) context.Context {
+	return context.WithValue(ctx, noticeKey{}, f)
+}
 
 // state is one host's pacing.
 type state struct {
@@ -74,11 +130,16 @@ type Pacer struct {
 	onWait func(ctx context.Context, host string, d time.Duration)
 	// onDenied is told of each request whose credential a host denied
 	onDenied func(ctx context.Context, host string)
+	// onPutOff is told of each request put off
+	onPutOff func(ctx context.Context, off *PutOff)
+	// told is when each host's put-off requests were last logged, by host
+	// and reason
+	told map[string]time.Time
 }
 
 // New returns an empty Pacer.
 func New() *Pacer {
-	return &Pacer{hosts: map[string]*state{}, now: time.Now, sleep: sleepCtx}
+	return &Pacer{hosts: map[string]*state{}, now: time.Now, sleep: sleepCtx, told: map[string]time.Time{}}
 }
 
 // Default is the process-wide Pacer the session clients share.
@@ -109,6 +170,14 @@ func (p *Pacer) OnDenied(f func(ctx context.Context, host string)) {
 	p.onDenied = f
 }
 
+// OnPutOff sets a hook called for each request put off, with the request's
+// context, so a session can count them.
+func (p *Pacer) OnPutOff(f func(ctx context.Context, off *PutOff)) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.onPutOff = f
+}
+
 func (p *Pacer) host(name string) *state {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -134,6 +203,16 @@ func (p *Pacer) Transport(base http.RoundTripper) http.RoundTripper {
 	return &transport{p: p, base: base}
 }
 
+// TransportWithin is Transport for a client with no Timeout of its own:
+// each request is given limit once its wait is over, reading its body
+// included, so waiting its turn never uses up its time.
+func (p *Pacer) TransportWithin(base http.RoundTripper, limit time.Duration) http.RoundTripper {
+	if base == nil {
+		base = http.DefaultTransport
+	}
+	return &transport{p: p, base: base, limit: limit}
+}
+
 // PageTransport is Transport for a client that fetches a target's pages.
 // The URLs of pages carry whatever the site wrote in them, a token
 // included, so a 401 or 403 there says nothing about a key of ours and is
@@ -145,11 +224,33 @@ func (p *Pacer) PageTransport(base http.RoundTripper) http.RoundTripper {
 	return &transport{p: p, base: base, pages: true}
 }
 
+// PageTransportWithin is PageTransport with TransportWithin's time limit.
+func (p *Pacer) PageTransportWithin(base http.RoundTripper, limit time.Duration) http.RoundTripper {
+	if base == nil {
+		base = http.DefaultTransport
+	}
+	return &transport{p: p, base: base, pages: true, limit: limit}
+}
+
 type transport struct {
 	p    *Pacer
 	base http.RoundTripper
 	// pages marks a client that fetches pages and not data sources
 	pages bool
+	// limit, when set, is each request's time once its wait is over
+	limit time.Duration
+}
+
+// cancelBody ends a request's time limit when its body is closed.
+type cancelBody struct {
+	io.ReadCloser
+	cancel context.CancelFunc
+}
+
+func (b *cancelBody) Close() error {
+	err := b.ReadCloser.Close()
+	b.cancel()
+	return err
 }
 
 func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -159,8 +260,13 @@ func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 
 	s := t.p.host(host)
-	wait, err := t.p.admit(host, s)
+	deadline, _ := req.Context().Deadline()
+	wait, err := t.p.admit(host, s, deadline)
 	if err != nil {
+		var off *PutOff
+		if errors.As(err, &off) {
+			t.p.putOff(req.Context(), off)
+		}
 		return nil, err
 	}
 	if wait > 0 {
@@ -176,14 +282,31 @@ func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
 		}
 	}
 
+	// the caller's own context says whether the caller gave up; the time
+	// limit, when there is one, starts now
+	caller := req.Context()
+	var cancel context.CancelFunc
+	if t.limit > 0 {
+		var ctx context.Context
+		ctx, cancel = context.WithTimeout(caller, t.limit)
+		req = req.WithContext(ctx)
+	}
+
 	start := t.p.now()
 	resp, err := t.base.RoundTrip(req)
-	t.p.logFailure(req, resp, err, t.p.now().Sub(start))
+	if cancel != nil {
+		if err != nil || resp == nil || resp.Body == nil {
+			cancel()
+		} else {
+			resp.Body = &cancelBody{ReadCloser: resp.Body, cancel: cancel}
+		}
+	}
+	t.p.logFailure(req, caller, resp, err, t.p.now().Sub(start))
 	if !t.pages {
 		t.p.denial(req, resp, host, s)
 	}
 	switch {
-	case err != nil && req.Context().Err() != nil:
+	case err != nil && caller.Err() != nil:
 		// the caller gave up; that says nothing about the host
 		t.p.abandon(s)
 	case refused(resp, err):
@@ -194,27 +317,73 @@ func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	return resp, err
 }
 
-// admit decides whether a request may go and how long it must wait first.
-func (p *Pacer) admit(host string, s *state) (time.Duration, error) {
+// admit decides whether a request may go and how long it must wait first;
+// a request it puts off (a *PutOff) takes no turn. deadline is the
+// request's own, or zero.
+func (p *Pacer) admit(host string, s *state, deadline time.Time) (time.Duration, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	now := p.now()
 	if !s.openUntil.IsZero() {
-		if now.Before(s.openUntil) || s.trial {
-			return 0, fmt.Errorf("%w (%s)", ErrUnavailable, host)
+		switch {
+		case now.Before(s.openUntil):
+			return 0, &PutOff{Host: host, Reason: PutOffPaused, Until: s.openUntil}
+		case s.trial:
+			return 0, &PutOff{Host: host, Reason: PutOffPaused, Until: now.Add(trialWait)}
 		}
-		// the cooldown is over: one trial request decides
-		s.trial = true
 	}
 
 	var wait time.Duration
 	if s.next.After(now) {
 		wait = s.next.Sub(now)
 	}
+	switch {
+	case wait > maxWait:
+		return 0, &PutOff{Host: host, Reason: PutOffSlowed, Until: now.Add(wait - maxWait)}
+	case wait > 0 && !deadline.IsZero() && now.Add(wait).After(deadline):
+		return 0, &PutOff{Host: host, Reason: PutOffDeadline, Until: now.Add(wait)}
+	}
+	if !s.openUntil.IsZero() {
+		// the cooldown is over: one trial request decides
+		s.trial = true
+	}
 	// the next request waits at least the spacing after this one
 	s.next = now.Add(wait + s.spacing)
 	return wait, nil
+}
+
+// Notify tells ctx's notice (WithNotice) of work put off by other means
+// than the pacer, such as a source's own rate limit, so the caller can ask
+// again from off.Until.
+func Notify(ctx context.Context, off *PutOff) {
+	if f, ok := ctx.Value(noticeKey{}).(func(*PutOff)); ok && f != nil && off != nil {
+		f(off)
+	}
+}
+
+// putOff tells the request's notice and the OnPutOff hook of a request put
+// off, and logs it, once in toldEvery for a host and reason.
+func (p *Pacer) putOff(ctx context.Context, off *PutOff) {
+	Notify(ctx, off)
+
+	p.mu.Lock()
+	hook := p.onPutOff
+	key := off.Host + "|" + off.Reason
+	now := p.now()
+	tell := now.Sub(p.told[key]) >= toldEvery
+	if tell {
+		p.told[key] = now
+	}
+	p.mu.Unlock()
+	if hook != nil {
+		hook(ctx, off)
+	}
+	if l := p.logger(); l != nil && tell && off.Reason != PutOffPaused {
+		// a pause is logged when it begins
+		l.Info("data source requests put off until their turn is nearer", "host", off.Host, "reason", off.Reason,
+			"until", off.Until.UTC().Format(time.RFC3339))
+	}
 }
 
 // abandon releases a trial a caller gave up on.
@@ -281,9 +450,10 @@ func (p *Pacer) answer(host string, s *state) {
 // 404 or 410 is an answer (nothing there), and a request its caller gave up
 // on says nothing about the source; neither is logged. Only the host and
 // path are logged: a query can carry an API key.
-func (p *Pacer) logFailure(req *http.Request, resp *http.Response, err error, took time.Duration) {
+func (p *Pacer) logFailure(req *http.Request, caller context.Context, resp *http.Response, err error,
+	took time.Duration) {
 	l := p.logger()
-	if l == nil || (err != nil && req.Context().Err() != nil) {
+	if l == nil || (err != nil && caller.Err() != nil) {
 		return
 	}
 	attrs := []any{"host", req.URL.Host, "path", req.URL.Path, "took", took.Round(time.Millisecond).String()}

@@ -200,6 +200,49 @@ included, and a 403 there says nothing about a key of ours. A 401 or 403
 without a credential is logged like any failed request (`data source
 request failed`).
 
+## Event outcomes and requests put off
+
+An event leaves the pipeline as soon as every handler position has had it,
+whether or not a handler did any work: a handler the transformations do not
+call for, or whose reach keeps the asset back, returns at once, and so does
+every handler once the session has ended. `handleElement`
+(`engine/registry/pipelines.go`) counts what became of each event at each
+plugin in the session's `et.EventTally`, carried in the session's context
+like `et.NetUsage`: `ran`, `failed`, `skipped`, `held`, `parked`, `put_off`,
+`retried`, `gave_up` and `ended`.
+
+- `event outcomes` (info, engine log every ten minutes as `event outcomes so
+  far`, and the session's log when it ends): every plugin's counts together,
+  leaving out the zeros.
+- `event outcomes: by plugin`: one line for each plugin with anything but
+  `ran` and `skipped`, the most such events first.
+- `event outcomes: requests put off`: each data source host that put the
+  session's requests off, with `requests` (`Pacer.OnPutOff` into
+  `EventTally.PutOffAt`).
+
+The data source clients (General, Crawl and Bulk, and
+`amasshttp.SourceClient`) have no `Timeout`: `Pacer.TransportWithin` gives a
+request its time once its wait for the source's turn is over, so a request
+never runs out of time while it waits (a client `Timeout` counted the wait,
+and a request queued behind a slowed source gave up unsent and unlogged). A
+request whose turn is more than `maxWait` (five minutes) away, or would come
+after its own deadline, or whose host's breaker is open, is put off at once:
+it fails with a `*pacer.PutOff` (wrapping `pacer.ErrSlowed` or
+`pacer.ErrUnavailable`) saying from when the host can be asked, and takes no
+turn. Put-off requests are logged once in five minutes for a host and
+reason (`data source requests put off until their turn is nearer`, info);
+a pause is logged when it begins (`data source refusing requests; pausing
+it`).
+
+Most plugins drop a request's error, so the handler call learns of it
+through its context: `callHandler` (`engine/registry/putoff.go`) calls the
+handler with its session wrapped so that `Ctx()` carries
+`pacer.WithNotice`, and a call any of whose requests were put off is made
+again for the same event once the source can be asked (`retryPutOff`): at
+least 30 seconds and at most an hour later, up to three times, the wait
+counting as the session's background work, released at once if the session
+ends. Work put off by other means can tell the call with `pacer.Notify`.
+
 ## Horizontal discovery
 
 The collectors that ask about an organization (the certificate search and

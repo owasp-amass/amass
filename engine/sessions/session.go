@@ -76,6 +76,9 @@ type Session struct {
 	// netUsage counts the session's share of the engine's DNS and data
 	// source capacity; the session's context carries it.
 	netUsage *et.NetUsage
+	// events counts what became of the session's events at each plugin's
+	// handlers; the session's context carries it.
+	events *et.EventTally
 
 	// resolvers is the session's own DNS resolver pool when its
 	// configuration names resolvers; the session's context carries it.
@@ -182,7 +185,9 @@ func createSession(mgr *manager, reg et.Registry, cfg *config.Config, job string
 	startTime := time.Now()
 	numOfSessions := mgr.NumOfSessions() + 1
 	usage := &et.NetUsage{}
+	events := &et.EventTally{}
 	ctx := et.WithNetUsage(context.Background(), usage)
+	ctx = et.WithEventTally(ctx, events)
 	ctx = amassnet.WithLocalAddrs(ctx, local)
 	ctx = amassnet.WithActiveRoute(ctx, active)
 	if resolvers != nil {
@@ -199,6 +204,7 @@ func createSession(mgr *manager, reg et.Registry, cfg *config.Config, job string
 	// Create a new session object
 	s := &Session{
 		netUsage:     usage,
+		events:       events,
 		resolvers:    resolvers,
 		id:           id,
 		mgr:          mgr,
@@ -368,6 +374,7 @@ func (s *Session) kill() {
 	s.dbstats.log(s.log)
 	logWriteFailures(s.log, s.stats)
 	s.netUsage.Log(s.log, netUsageMessage)
+	s.events.Log(s.log, eventsMessage)
 	s.leaveJob()
 	s.cancel()
 	if s.resolvers != nil {

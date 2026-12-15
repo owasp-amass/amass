@@ -20,6 +20,7 @@ import (
 	multierror "github.com/hashicorp/go-multierror"
 	"github.com/owasp-amass/amass/v5/config"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v5/internal/net/pacer"
 	oam "github.com/owasp-amass/open-asset-model"
 )
 
@@ -224,21 +225,29 @@ func eventElement(h *et.Handler, data pipeline.Data) (*et.EventDataElement, erro
 // transformations call for it. It reports false when the event must leave
 // the pipeline (the engine or the session is done), and the handler's
 // error.
+//
+// What became of the event at the handler is counted in the session's
+// EventTally. A call a data source put off (internal/net/pacer) is made
+// again later (retryPutOff).
 func handleElement(ctx context.Context, h *et.Handler, ede *et.EventDataElement) (bool, error) {
+	pname := pluginName(h)
+	tally := et.EventTallyFrom(ede.Event.Session.Ctx())
 	select {
 	case <-ctx.Done():
+		tally.Note(pname, et.EventEnded)
 		return false, nil
 	default:
 		if ede.Event.Session.Done() {
+			tally.Note(pname, et.EventEnded)
 			return false, nil
 		}
 	}
 
-	pname := h.Plugin.Name()
 	from := string(ede.Event.Entity.Asset.AssetType())
 	transformations := transformationsByType(ede.Event.Session.Config(), from)
 	if len(transformations) == 0 || allExcludesPlugin(transformations, pname) ||
 		pluginInactive(transformations, pname) {
+		tally.Note(pname, et.EventSkipped)
 		return true, nil
 	}
 
@@ -248,12 +257,17 @@ func handleElement(ctx context.Context, h *et.Handler, ede *et.EventDataElement)
 			pmatch = true
 		}
 	}
-	if !pmatch || !reachAllows(h, ede.Event, from) {
+	if !pmatch {
+		tally.Note(pname, et.EventSkipped)
+		return true, nil
+	}
+	if !reachAllows(h, ede.Event, from) {
+		tally.Note(pname, et.EventHeld)
 		return true, nil
 	}
 
 	start := time.Now()
-	err := runHandler(h, ede.Event)
+	until, put, err := callHandler(h, ede.Event)
 	if influxClient != nil {
 		end := time.Now()
 		duration := end.Sub(start).Nanoseconds()
@@ -262,12 +276,35 @@ func handleElement(ctx context.Context, h *et.Handler, ede *et.EventDataElement)
 			SetTag("handler", handlerID).SetField("duration", duration).SetTimestamp(end))
 	}
 	var pending *et.PendingError
-	if errors.As(err, &pending) {
+	switch {
+	case errors.As(err, &pending):
+		tally.Note(pname, et.EventParked)
 		park(h, ede.Event, pending.DecisionID)
 		err = nil
+	case put:
+		// the source's error, when the plugin passed it on, is not the
+		// event's: the call is made again
+		tally.Note(pname, et.EventPutOff)
+		retryPutOff(h, ede.Event, until, 0)
+		if errors.Is(err, pacer.ErrUnavailable) || errors.Is(err, pacer.ErrSlowed) {
+			err = nil
+		}
+	case err != nil:
+		tally.Note(pname, et.EventFailed)
+	default:
+		tally.Note(pname, et.EventRan)
 	}
 
 	return true, err
+}
+
+// pluginName is the name of the handler's plugin, or the handler's own
+// without one.
+func pluginName(h *et.Handler) string {
+	if h.Plugin == nil {
+		return h.Name
+	}
+	return h.Plugin.Name()
 }
 
 // reachAllows applies the expansion policy: whether the asset stands where

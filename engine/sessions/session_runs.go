@@ -154,6 +154,10 @@ func optionMS(cfg *config.Config, name string, def int) int {
 // engine's DNS queries and data source rate limits.
 const netUsageMessage = "shared network use"
 
+// eventsMessage begins the log lines with what became of a session's events
+// at each plugin's handlers.
+const eventsMessage = "event outcomes"
+
 // netUsageEvery is how often a running session logs its shared network use,
 // so sessions that run at the same time can be compared while they run.
 var netUsageEvery = 10 * time.Minute
@@ -180,6 +184,7 @@ func (s *Session) logNetUsage() {
 			return
 		case <-tick.C:
 			s.netUsage.Log(s.engineLog(), netUsageMessage+" so far")
+			s.events.Log(s.engineLog(), eventsMessage+" so far")
 		}
 	}
 }

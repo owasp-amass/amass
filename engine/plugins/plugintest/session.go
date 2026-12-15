@@ -72,8 +72,10 @@ func NewSession(t testing.TB) *Session {
 		t.Fatal(err)
 	}
 
-	// tests serve from loopback, which the guarded dial functions refuse
-	ctx, cancel := context.WithCancel(amassnet.WithInternalDestinations(context.Background()))
+	// tests serve from loopback, which the guarded dial functions refuse;
+	// the context counts what becomes of the events, as a session's does
+	ctx, cancel := context.WithCancel(et.WithEventTally(amassnet.WithInternalDestinations(context.Background()),
+		&et.EventTally{}))
 	var s *Session
 	t.Cleanup(func() {
 		cancel()

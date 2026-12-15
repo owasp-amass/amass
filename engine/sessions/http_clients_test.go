@@ -7,6 +7,7 @@ package sessions
 import (
 	"context"
 	"net"
+	"net/http"
 	"net/netip"
 	"testing"
 	"time"
@@ -23,8 +24,15 @@ func TestBulkClientWaitsForSlowIndexes(t *testing.T) {
 	}
 	defer c.CloseIdleConnections()
 
-	if c.Bulk == nil || c.Bulk.Timeout < bulkTimeout || c.bulkTr.ResponseHeaderTimeout < 2*time.Minute {
+	if c.Bulk == nil || bulkTimeout < 4*time.Minute || c.bulkTr.ResponseHeaderTimeout < 2*time.Minute {
 		t.Fatalf("bulk client %+v, header timeout %v", c.Bulk, c.bulkTr.ResponseHeaderTimeout)
+	}
+	// the paced clients' time starts after their wait for a source's turn,
+	// in the pacer, not in a client Timeout that would count the wait
+	for name, client := range map[string]*http.Client{"General": c.General, "Crawl": c.Crawl, "Bulk": c.Bulk} {
+		if client.Timeout != 0 {
+			t.Errorf("the %s client's Timeout %v counts the wait for a source's turn", name, client.Timeout)
+		}
 	}
 	if c.genTr.ResponseHeaderTimeout >= c.bulkTr.ResponseHeaderTimeout {
 		t.Error("the General client should not wait as long as the Bulk client")
