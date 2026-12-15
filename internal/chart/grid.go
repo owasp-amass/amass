@@ -45,6 +45,9 @@ func portGrid(r lens.ServicesReport, root graph.Asset) Chart {
 	cells := map[[2]string]int{}
 	byHost := map[string]int{}
 	byPort := map[string]int{}
+	// the services behind each cell and each host
+	cellIDs := map[[2]string]memberSet{}
+	hostIDs := memberSet{}
 	for _, s := range r.Services {
 		unusual := map[string]bool{}
 		for _, p := range s.UnusualPorts {
@@ -64,8 +67,11 @@ func portGrid(r lens.ServicesReport, root graph.Asset) Chart {
 			if cells[k] == 0 {
 				byHost[host]++
 				byPort[port]++
+				cellIDs[k] = memberSet{}
 			}
 			cells[k] = max(cells[k], v)
+			cellIDs[k].add("", s.Service.ID)
+			hostIDs.add(host, s.Service.ID)
 		}
 	}
 	hosts := ranked(byHost, gridHosts)
@@ -82,20 +88,30 @@ func portGrid(r lens.ServicesReport, root graph.Asset) Chart {
 	}
 	row := index(hosts)
 	col := index(ports)
+	type cell struct {
+		at      [3]int
+		members []string
+	}
+	var list []cell
 	for k, v := range cells {
 		if y, ok := row[k[0]]; ok {
 			if x, ok := col[k[1]]; ok {
-				c.Matrix.Cells = append(c.Matrix.Cells, [3]int{x, y, v})
+				list = append(list, cell{at: [3]int{x, y, v}, members: cellIDs[k][""]})
 			}
 		}
 	}
-	sort.Slice(c.Matrix.Cells, func(i, j int) bool {
-		a, b := c.Matrix.Cells[i], c.Matrix.Cells[j]
+	sort.Slice(list, func(i, j int) bool {
+		a, b := list[i].at, list[j].at
 		if a[1] != b[1] {
 			return a[1] < b[1]
 		}
 		return a[0] < b[0]
 	})
+	for _, l := range list {
+		c.Matrix.Cells = append(c.Matrix.Cells, l.at)
+		c.Matrix.CellMembers = append(c.Matrix.CellMembers, l.members)
+	}
+	c.Matrix.RowMembers = hostIDs.of(hosts)
 	return c
 }
 

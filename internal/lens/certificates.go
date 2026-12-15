@@ -244,7 +244,7 @@ func FindCertificates(ctx context.Context, g graph.Graph, schema graph.SchemaCat
 		if err != nil {
 			return out, err
 		}
-		issuers.add("issuers", issuer, graph.ContentString(certs[id], rules.Fields["subject"]))
+		issuers.addAsset("issuers", issuer, graph.ContentString(certs[id], rules.Fields["subject"]), id)
 		if t, ok := parseRecordDate(graph.ContentString(certs[id], rules.Fields["not_after"])); ok {
 			out.Expiries = append(out.Expiries, CertificateExpiry{Subject: graph.ContentString(certs[id],
 				rules.Fields["subject"]), ID: id, Issuer: issuer, NotAfter: t})

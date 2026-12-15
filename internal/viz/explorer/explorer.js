@@ -866,14 +866,15 @@
       await loadCharts();
       if (!charts) {
         charts = window.AmassCharts.create($('chartBox'), { theme: resolvedTheme(),
-          onAsset: (asset) => { if (cy.getElementById(asset).nonempty()) select(asset); } });
+          onPick: (p) => { pickFromChart(p.ids, p.label).catch(showError); } });
         window.addEventListener('resize', () => { if (charts) charts.resize(); });
       }
       let data;
       if (kind === 'flow') {
         data = await api('infrastructure', { id });
       } else if (kind === 'timeline') {
-        data = cy.nodes().not('.hidden, .group').map((n) => ({ type: n.data('type'), created_at: n.data('created') }));
+        data = cy.nodes().not('.hidden, .group').map((n) => ({ id: n.id(), type: n.data('type'),
+          created_at: n.data('created') }));
       } else if (kind === 'owners') {
         data = ownersChart();
       } else if (kind === 'fixes') {
@@ -886,6 +887,7 @@
       if (state.chart !== kind) return;
       lastChart = { kind, data };
       redrawChart();
+      if (state.selected) charts.mark([state.selected]);
       const n = cy.getElementById(id);
       $('chartNote').textContent = kind === 'review' ? 'of the whole database' :
         kind === 'owners' || kind === 'timeline' ? 'of what is drawn' : 'of ' + (n.nonempty() ? n.data('label') : id);
@@ -920,12 +922,14 @@
           color: key ? ownerColor(key) : THEMES[resolvedTheme()].faint, types: new Map() });
       }
       const g = groups.get(key);
-      g.types.set(n.data('type'), (g.types.get(n.data('type')) || 0) + 1);
+      if (!g.types.has(n.data('type'))) g.types.set(n.data('type'), []);
+      g.types.get(n.data('type')).push(n.id());
     });
     return { title: 'Who owns what is drawn', subtitle: cy.nodes().not('.hidden, .group').length.toLocaleString() +
       ' assets drawn, by owner and type; an owner is a link to it',
     groups: [...groups.values()].map((g) => ({ name: g.name, id: g.id, color: g.color,
-      children: [...g.types].map(([type, value]) => ({ name: type, value, color: state.typeColors.get(type) || '#94a3b8' })) })) };
+      children: [...g.types].map(([type, ids]) => ({ name: type, value: ids.length, ids,
+        color: state.typeColors.get(type) || '#94a3b8' })) })) };
   }
 
   // LIKELIHOOD_ROLES colour a fix by how likely the paths it breaks are
@@ -936,19 +940,127 @@
   function fixesChart(v) {
     const fixes = (v.fixes || []).slice(0, 15);
     if (!fixes.length) throw new Error('the attack plan found no paths to break');
+    // a fix stands for the stored assets of the step it fixes
+    const targets = (f) => ((v.steps || [])[f.step] || {}).targets || [];
     return { title: 'Fixes that break the most attack paths — ' + ((v.subject || {}).label || ''),
       subtitle: 'red: they break the likeliest paths · amber: likely · green: less likely', unit: 'paths',
       labels: fixes.map((f) => f.title), series: [{ values: fixes.map((f) => f.paths),
-        colors: fixes.map((f) => LIKELIHOOD_ROLES[f.likelihood] || 'accent') }] };
+        colors: fixes.map((f) => LIKELIHOOD_ROLES[f.likelihood] || 'accent'),
+        members: fixes.map((f) => targets(f).map((t) => t.id).filter(Boolean)) }] };
   }
 
   // reviewChart counts the proposals awaiting review, by kind
   function reviewChart(v) {
     const kinds = Object.entries(v.kinds || {}).sort((a, b) => b[1] - a[1]);
     if (!kinds.length) throw new Error('no proposals are awaiting review');
+    // a kind stands for the assets its proposals are about
+    const assetsOf = (kind) => [...new Set((v.proposals || []).filter((p) => p.kind === kind)
+      .flatMap((p) => (p.assets || []).map((a) => a.id)))];
     return { title: 'Proposals awaiting review', unit: 'proposals',
       subtitle: (v.total || 0).toLocaleString() + ' in all' + (v.truncated ? ', more than are read' : ''),
-      labels: kinds.map(([k]) => k.replace(/_/g, ' ')), series: [{ values: kinds.map(([, n]) => n) }] };
+      labels: kinds.map(([k]) => k.replace(/_/g, ' ')), series: [{ values: kinds.map(([, n]) => n),
+        members: kinds.map(([k]) => assetsOf(k)) }] };
+  }
+
+  // PICK_BRING bounds the assets one click on a chart brings into the
+  // drawing
+  const PICK_BRING = 50;
+
+  // pickFromChart selects what a chart's mark stands for: one asset is
+  // selected, its details shown; several are lit together and listed in
+  // the details pane. Those not drawn are brought in first, up to
+  // PICK_BRING, linked to what is drawn.
+  async function pickFromChart(ids, label) {
+    ids = [...new Set((ids || []).filter(Boolean))];
+    if (!ids.length) {
+      $('chartNote').textContent = 'nothing stored stands behind ' + label;
+      return;
+    }
+    const brought = await bringAssets(ids, PICK_BRING);
+    const drawn = ids.map(drawnID).filter((id) => cy.getElementById(id).nonempty());
+    if (ids.length === 1) {
+      clearSpot();
+      const n = cy.getElementById(drawn[0] || ids[0]);
+      if (n.nonempty()) {
+        cy.$(':selected').unselect();
+        n.select();
+        cy.animate({ center: { eles: n } }, { duration: 300 });
+      }
+      await select(n.nonempty() ? n.id() : ids[0]);
+      return;
+    }
+    spotlight('chart:' + label, label, () => {
+      let c = cy.collection();
+      drawn.forEach((id) => { c = c.union(cy.getElementById(id)); });
+      return { main: c };
+    }, true);
+    renderPicked(label, ids, drawn, brought.left);
+    if (charts) charts.mark(ids);
+  }
+
+  // bringAssets draws the assets of ids that are not drawn, at most limit of
+  // them, with their relations to what is drawn. left counts those it did
+  // not bring.
+  async function bringAssets(ids, limit) {
+    const missing = ids.filter((id) => cy.getElementById(drawnID(id)).empty());
+    const take = missing.slice(0, limit);
+    if (!take.length) return { added: 0, left: 0 };
+    if (state.inside) await leaveGroup();
+    const near = cy.getElementById(state.focus);
+    const added = [];
+    for (const [i, id] of take.entries()) {
+      try {
+        const d = await api('asset', { id }, true);
+        const n = addNode(d.asset, near, i, take.length);
+        if (n && n.nonempty()) {
+          n.data('via', 'chart');
+          added.push(n.id());
+        }
+      } catch (err) {
+        // an asset that cannot be read is not drawn
+      }
+    }
+    for (const id of added) {
+      try {
+        const page = await api('neighbors', { id, limit: 500 }, true);
+        page.edges.forEach(addEdge);
+      } catch (err) {
+        // its relations are drawn when it is opened
+      }
+    }
+    if (added.length) afterAdding(added);
+    return { added: added.length, left: missing.length - take.length };
+  }
+
+  // renderPicked lists what a chart's mark stands for in the details pane,
+  // each a link to its details.
+  function renderPicked(label, ids, drawn, left) {
+    state.selected = '';
+    state.selectedEdge = '';
+    const box = $('details');
+    const list = el('ul', null, 'plist picked');
+    ids.forEach((id) => {
+      const n = cy.getElementById(drawnID(id));
+      const b = el('button', null, 'link');
+      b.type = 'button';
+      const badge = el('span', n.nonempty() ? n.data('type') : 'not drawn', 'badge');
+      badge.style.background = n.nonempty() ? n.data('color') : '#94a3b8';
+      b.append(badge, document.createTextNode(' ' + (n.nonempty() ? n.data('label') : id)));
+      b.title = 'Show its details';
+      b.addEventListener('click', () => {
+        if (n.nonempty()) {
+          cy.$(':selected').unselect();
+          n.select();
+        }
+        select(n.nonempty() ? n.id() : id);
+      });
+      const li = el('li');
+      li.append(b);
+      list.append(li);
+    });
+    const say = ids.length.toLocaleString() + ' assets' + (left ? ', ' + left.toLocaleString() +
+      ' of them not drawn: one click brings in at most ' + PICK_BRING : '');
+    box.replaceChildren(el('h2', label), el('div', 'From the chart · ' + say, 'muted'), list);
   }
 
   function closeChart() {
@@ -3086,6 +3198,7 @@
     state.selectedEdge = '';
     mark3D();
     touch(id);
+    if (charts && lastChart) charts.mark([id]);
     if (id.startsWith(GROUP)) {
       renderGroup(id);
       return;

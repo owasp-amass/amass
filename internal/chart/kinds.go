@@ -102,8 +102,9 @@ func cut(c Chart, truncated bool, reason string) Chart {
 	return c
 }
 
-// counts is a chart of the largest counts in m, largest first.
-func counts(title, unit string, m map[string]int, color func(string) string) Chart {
+// counts is a chart of the largest counts in m, largest first, each bar
+// naming the stored assets members gives for its key.
+func counts(title, unit string, m map[string]int, color func(string) string, members memberSet) Chart {
 	keys := make([]string, 0, len(m))
 	for k, v := range m {
 		if v > 0 {
@@ -128,7 +129,50 @@ func counts(title, unit string, m map[string]int, color func(string) string) Cha
 			c.Series[0].Colors = append(c.Series[0].Colors, color(k))
 		}
 	}
+	c.Series[0].Members = members.of(c.Labels)
 	return c
+}
+
+// memberSet is the stored assets each key of a chart counts.
+type memberSet map[string][]string
+
+// add notes that key counts the asset id, up to MaxMembers.
+func (m memberSet) add(key, id string) {
+	if id == "" || len(m[key]) >= MaxMembers {
+		return
+	}
+	for _, have := range m[key] {
+		if have == id {
+			return
+		}
+	}
+	m[key] = append(m[key], id)
+}
+
+// of is the members of each label, in order; nil when none has any.
+func (m memberSet) of(labels []string) [][]string {
+	if len(m) == 0 {
+		return nil
+	}
+	out := make([][]string, len(labels))
+	for i, l := range labels {
+		out[i] = m[l]
+		if out[i] == nil {
+			out[i] = []string{}
+		}
+	}
+	return out
+}
+
+// groupMembers is the members of change groups, by key.
+func groupMembers(list []lens.ChangeGroup) memberSet {
+	m := memberSet{}
+	for _, g := range list {
+		for _, id := range g.IDs {
+			m.add(g.Key, id)
+		}
+	}
+	return m
 }
 
 // groups is a map of the counts of change groups.
@@ -151,8 +195,16 @@ func types(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root 
 		return Chart{}, err
 	}
 	colors := viz.TypeColors()
+	// the assets matched, each counted under its type
+	members := memberSet{}
+	for _, m := range r.Matches {
+		if len(m.Nodes) > 0 {
+			a := m.Nodes[len(m.Nodes)-1]
+			members.add(a.Type, a.ID)
+		}
+	}
 	c := counts(title("What it controls", root), "assets", r.FootprintTypes,
-		func(t string) string { return colors[t] })
+		func(t string) string { return colors[t] }, members)
 	return cut(c, r.Truncated, r.Reason), nil
 }
 
@@ -162,7 +214,13 @@ func ports(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root 
 	if err != nil {
 		return Chart{}, err
 	}
-	return cut(counts(title("Services by port", root), "services", r.ByPort, nil), r.Truncated, r.Reason), nil
+	members := memberSet{}
+	for _, s := range r.Services {
+		for _, p := range s.Ports {
+			members.add(p, s.Service.ID)
+		}
+	}
+	return cut(counts(title("Services by port", root), "services", r.ByPort, nil, members), r.Truncated, r.Reason), nil
 }
 
 func products(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
@@ -171,7 +229,13 @@ func products(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, ro
 	if err != nil {
 		return Chart{}, err
 	}
-	return cut(counts(title("Software its services run", root), "services", r.ByProduct, nil),
+	members := memberSet{}
+	for _, s := range r.Services {
+		for _, p := range s.Identified {
+			members.add(strings.TrimSpace(p.Product+" "+p.Version), s.Service.ID)
+		}
+	}
+	return cut(counts(title("Software its services run", root), "services", r.ByProduct, nil, members),
 		r.Truncated, r.Reason), nil
 }
 
@@ -186,15 +250,18 @@ func certs(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root 
 		return Chart{}, err
 	}
 	m := map[string]int{}
+	members := memberSet{}
 	for _, f := range r.Findings {
-		m[strings.ReplaceAll(f.Kind, "_", " ")]++
+		k := strings.ReplaceAll(f.Kind, "_", " ")
+		m[k]++
+		members.add(k, f.ID)
 	}
 	c := counts(title("Certificate findings", root), "certificates", m, func(k string) string {
 		if col, ok := certColors[strings.ReplaceAll(k, " ", "_")]; ok {
 			return col
 		}
 		return "accent"
-	})
+	}, members)
 	c.Subtitle = strings.TrimPrefix(c.Subtitle+fmt.Sprintf(" · of %d certificates", r.Certificates), " · ")
 	return cut(c, r.Truncated, r.Reason), nil
 }
@@ -205,8 +272,8 @@ func issuers(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, roo
 	if err != nil {
 		return Chart{}, err
 	}
-	return cut(counts(title("Certificate authorities", root), "certificates", groups(r.Issuers), nil),
-		r.Truncated, r.Reason), nil
+	return cut(counts(title("Certificate authorities", root), "certificates", groups(r.Issuers), nil,
+		groupMembers(r.Issuers)), r.Truncated, r.Reason), nil
 }
 
 // levelColors colour a dependency by how much rests on one provider.
@@ -248,12 +315,14 @@ func changes(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, roo
 	for k, v := range quiet {
 		all[k] += v
 	}
-	order := counts("", "", all, nil).Labels
+	order := counts("", "", all, nil, nil).Labels
 	c := Chart{Title: title("Changes since "+since.Format(time.DateOnly), root), Unit: "assets",
 		Labels: order, Series: []Series{{Name: "first stored", Color: "good"}, {Name: "not seen since", Color: "muted"}}}
 	for _, k := range order {
 		c.Series[0].Values = append(c.Series[0].Values, float64(added[k]))
 		c.Series[1].Values = append(c.Series[1].Values, float64(quiet[k]))
 	}
+	c.Series[0].Members = groupMembers(r.NewAssets).of(order)
+	c.Series[1].Members = groupMembers(r.QuietAssets).of(order)
 	return cut(c, r.Truncated, r.Reason), nil
 }

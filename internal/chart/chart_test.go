@@ -6,6 +6,7 @@ package chart
 
 import (
 	"bytes"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -87,7 +88,7 @@ func TestCounts(t *testing.T) {
 	for i := range top + 3 {
 		m[string(rune('a'+i))] = i + 1
 	}
-	c := counts("t", "u", m, func(k string) string { return "#" + k + k + k + k + k + k })
+	c := counts("t", "u", m, func(k string) string { return "#" + k + k + k + k + k + k }, nil)
 	if len(c.Labels) != top || c.Labels[0] != string(rune('a'+top+2)) || c.Series[0].Values[0] != top+3 {
 		t.Errorf("rows %v %v", c.Labels, c.Series[0].Values)
 	}
@@ -118,9 +119,9 @@ func TestKinds(t *testing.T) {
 // order, and marks a port unusual for its service.
 func TestPortGrid(t *testing.T) {
 	r := lens.ServicesReport{Services: []lens.ExposedService{
-		{Endpoints: []string{"www.acme.example:443", "www.acme.example:8443", "api.acme.example:443"},
-			UnusualPorts: []string{"8443/tcp"}},
-		{Endpoints: []string{"2001:db8::1:22", "www.acme.example:22"}},
+		{Service: graph.Asset{ID: "s1"}, Endpoints: []string{"www.acme.example:443", "www.acme.example:8443",
+			"api.acme.example:443"}, UnusualPorts: []string{"8443/tcp"}},
+		{Service: graph.Asset{ID: "s2"}, Endpoints: []string{"2001:db8::1:22", "www.acme.example:22"}},
 	}}
 	c := portGrid(r, graph.Asset{Type: "FQDN", Key: "acme.example"})
 	m := c.Matrix
@@ -130,6 +131,40 @@ func TestPortGrid(t *testing.T) {
 	}
 	if len(m.Cells) != 5 || m.Cells[2] != [3]int{2, 0, portUnusual} || m.Cells[1] != [3]int{1, 0, portExpected} {
 		t.Errorf("cells %v", m.Cells)
+	}
+	// each row and each cell names the services behind it
+	if len(m.CellMembers) != len(m.Cells) || strings.Join(m.CellMembers[0], ",") != "s2" ||
+		strings.Join(m.CellMembers[1], ",") != "s1" {
+		t.Errorf("cell members %v", m.CellMembers)
+	}
+	if len(m.RowMembers) != 3 || strings.Join(m.RowMembers[0], ",") != "s1,s2" ||
+		strings.Join(m.RowMembers[1], ",") != "s2" {
+		t.Errorf("row members %v", m.RowMembers)
+	}
+}
+
+// Each bar names the stored assets it counts, each once and at most
+// MaxMembers of them, and a chart with none names none.
+func TestMembers(t *testing.T) {
+	members := memberSet{}
+	for i := range MaxMembers + 5 {
+		members.add("a", fmt.Sprintf("id%d", i))
+	}
+	members.add("b", "x")
+	members.add("b", "x")
+	members.add("b", "")
+	c := counts("t", "u", map[string]int{"a": 9, "b": 1, "c": 1}, nil, members)
+	got := c.Series[0].Members
+	if len(got) != 3 || len(got[0]) != MaxMembers || strings.Join(got[1], ",") != "x" || got[2] == nil ||
+		len(got[2]) != 0 {
+		t.Errorf("members %d %v %v", len(got[0]), got[1], got[2])
+	}
+	if c := counts("t", "u", map[string]int{"a": 1}, nil, nil); c.Series[0].Members != nil {
+		t.Errorf("members with none named: %v", c.Series[0].Members)
+	}
+	g := groupMembers([]lens.ChangeGroup{{Key: "Let's Encrypt", Count: 2, IDs: []string{"c1", "c2"}}})
+	if strings.Join(g["Let's Encrypt"], ",") != "c1,c2" {
+		t.Errorf("group members %v", g)
 	}
 }
 

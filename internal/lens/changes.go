@@ -27,7 +27,13 @@ type ChangeGroup struct {
 	Key      string   `json:"key"`
 	Count    int      `json:"count"`
 	Examples []string `json:"examples"`
+	// IDs are the stored assets the group counts, at most MaxGroupIDs, for
+	// a reader that points at them (the explorer's charts); not written.
+	IDs []string `json:"-"`
 }
+
+// MaxGroupIDs bounds the stored assets a ChangeGroup keeps.
+const MaxGroupIDs = 200
 
 // ChangesReport is the result of the changes lens.
 type ChangesReport struct {
@@ -199,10 +205,10 @@ func FindChanges(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog,
 		a := owned[id]
 		label := graph.AssetLabel(a)
 		if a.CreatedAt.After(since) {
-			c.add(ChangeNewAssets, a.Type, label)
+			c.addAsset(ChangeNewAssets, a.Type, label, a.ID)
 			keep(ChangeNewAssets, a.Type, a, graph.Asset{}, "", a.CreatedAt, a.LastSeen)
 		} else if seenSince && !a.LastSeen.IsZero() && a.LastSeen.Before(quietBefore) {
-			c.add(ChangeQuietAssets, a.Type, label)
+			c.addAsset(ChangeQuietAssets, a.Type, label, a.ID)
 			keep(ChangeQuietAssets, a.Type, a, graph.Asset{}, "", a.CreatedAt, a.LastSeen)
 		}
 	}
@@ -273,6 +279,14 @@ func (c *changeTally) add(kind, key, example string) {
 	g.Count++
 	if len(g.Examples) < c.examples {
 		graph.AddUnique(&g.Examples, example)
+	}
+}
+
+// addAsset is add for a stored asset, whose ID the group keeps.
+func (c *changeTally) addAsset(kind, key, example, id string) {
+	c.add(kind, key, example)
+	if g := c.groups[kind][key]; len(g.IDs) < MaxGroupIDs {
+		graph.AddUnique(&g.IDs, id)
 	}
 }
 

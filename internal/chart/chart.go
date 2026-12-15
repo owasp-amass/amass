@@ -64,6 +64,11 @@ type Matrix struct {
 	Columns []string       `json:"columns"`
 	Cells   [][3]int       `json:"cells"`
 	Legend  map[int]string `json:"legend"`
+	// RowMembers are the stored assets each row stands for, and
+	// CellMembers each cell's, in the order of Cells, at most MaxMembers
+	// each: the explorer selects them when a row or a cell is clicked.
+	RowMembers  [][]string `json:"row_members,omitempty"`
+	CellMembers [][]string `json:"cell_members,omitempty"`
 }
 
 // Dated is an item with a date, in a group.
@@ -82,7 +87,14 @@ type Series struct {
 	Values []float64 `json:"values"`
 	Color  string    `json:"color,omitempty"`
 	Colors []string  `json:"colors,omitempty"`
+	// Members are, for each bar, the stored assets it counts, at most
+	// MaxMembers: the explorer selects them when the bar is clicked. A
+	// picture leaves them out.
+	Members [][]string `json:"members,omitempty"`
 }
+
+// MaxMembers bounds the stored assets one mark of a chart names.
+const MaxMembers = 200
 
 // Scheme is a colour scheme, as the explorer names them.
 type Scheme struct {

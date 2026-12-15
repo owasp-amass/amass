@@ -175,6 +175,9 @@ ul.plist { max-height: 18rem; overflow: auto; margin: .4rem 0; }
 ul.plist li { align-items: flex-start; flex-wrap: wrap; }
 ul.plist li input { margin-top: .2rem; }
 ul.plist button.link { flex: 1; min-width: 0; text-align: left; word-break: break-word; }
+ul.plist.picked { max-height: none; list-style: none; padding: 0; }
+ul.plist.picked li { display: flex; padding: 2px 0; }
+ul.plist.picked button.link { text-align: left; }
 .kindbadge { background: #f59e0b; }
 #reviewActions { flex-wrap: wrap; }
 #reviewActions button:disabled { opacity: .5; cursor: default; }
