@@ -1,7 +1,8 @@
 # The explorer page bundles its graph libraries (internal/viz/explorer):
-# a proposed update changes their version in package.json, and its pull
-# request fails TestExplorerLibrariesMatchPackageJSON until
-# `go generate ./internal/viz/...` has copied the new releases in.
+# a proposed update changes their version in package.json and
+# package-lock.json, and its pull request fails
+# TestExplorerLibrariesMatchPackageJSON until `go generate ./internal/viz/...`
+# has copied the new releases in (a Go program; Node is not needed).
 version: 2
 updates:
   - package-ecosystem: npm
@@ -9,10 +10,10 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 2
-  # The explorer's browser tests (internal/viz/explorer/test) pin their
-  # test runner; a proposed update is tested by the explorer workflow.
-  - package-ecosystem: npm
-    directory: /internal/viz/explorer/test
+  # The program that copies the explorer's libraries in builds the 3D one
+  # with esbuild, a Go module of its own.
+  - package-ecosystem: gomod
+    directory: /internal/viz/explorer/update
     schedule:
       interval: weekly
     open-pull-requests-limit: 2

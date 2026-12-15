@@ -4,7 +4,7 @@
 
 // The 3D library the explorer loads: 3d-force-graph, and the parts of
 // three.js the explorer's 3D look uses (studio lighting, the glow, rounded
-// shapes and labels), all on one copy of three.js. update.sh builds it into
+// shapes and labels), all on one copy of three.js. the update program builds it into
 // 3d-force-graph.min.js; the page itself never loads this file.
 import ForceGraph3D from '3d-force-graph';
 import * as THREE from 'three';
