@@ -141,13 +141,20 @@
   },
 
   // point is where the first element can be clicked: the middle of it, once
-  // it is scrolled into view, visible, enabled and not covered by another
-  // element; Why says what stops it.
-  point(steps) {
+  // it is scrolled into view, visible, enabled, not covered by another
+  // element and no longer moving; Why says what stops it. An element that
+  // moves within 50ms, as when replies arriving above it push it
+  // down, is not clicked, or the click would land on whatever took its place.
+  async point(steps) {
     const e = this.find(steps)[0];
     if (!e) return { Why: 'no element' };
     e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+    const a = e.getBoundingClientRect();
+    await new Promise((done) => setTimeout(done, 50));
     const b = e.getBoundingClientRect();
+    if (a.x !== b.x || a.y !== b.y || a.width !== b.width || a.height !== b.height) {
+      return { Why: 'still moving' };
+    }
     if (!(b.width > 0 && b.height > 0) || !e.checkVisibility()) return { Why: 'not visible' };
     if (e.disabled) return { Why: 'disabled' };
     const x = b.x + b.width / 2;

@@ -130,6 +130,7 @@ func TestReviewCancelDecidesNothing(t *testing.T) {
 	p.loc("#batchReject").expectText("Reject 2 ticked…")
 	p.loc("#batchReject").click()
 	p.details().loc("h2").expectText("Confirm 2 decisions")
+	p.details().loc(".confirm").nth(1).expectContains("Reject proposal own-2? This changes the Asset Database.")
 	p.details().role("button", "Cancel").first().click()
 	p.details().expectContains("Nothing was decided.")
 	if n := len(w.called("decide")); n != 0 {
