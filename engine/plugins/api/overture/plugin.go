@@ -157,7 +157,7 @@ func (p *plugin) check(e *et.Event) error {
 	for i := range places {
 		pl := &places[i]
 		if worthStoring(pl) && pl.near(geo.Latitude, geo.Longitude, placePad) && atAddress(loc, pl) {
-			p.store(ctx, e, pl)
+			p.store(e, pl)
 		}
 	}
 	support.MarkAssetMonitored(e.Session, e.Entity, p.source)

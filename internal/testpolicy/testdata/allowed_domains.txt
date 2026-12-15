@@ -132,6 +132,7 @@ googletagmanager.com
 hubspotemail.net
 gopkg.in
 iphmx.com
+irs.gov
 letsencrypt.org
 medium.com
 microsoftonline.com
@@ -158,6 +159,8 @@ rubiconproject.com
 sbir.gov
 sec.gov
 segment.io
+service.gov.uk
+company-information.service.gov.uk
 sendgrid.net
 sentry.io
 stabletransit.com

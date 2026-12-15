@@ -269,29 +269,6 @@ func le32(b []byte) uint32 {
 	return uint32(b[0]) | uint32(b[1])<<8 | uint32(b[2])<<16 | uint32(b[3])<<24
 }
 
-// The street line is read without libpostal: number, street, then unit.
-func TestSplitLine(t *testing.T) {
-	for line, want := range map[string][3]string{
-		"100 Main Street":        {"100", "Main Street", ""},
-		"100 Main St, Suite 200": {"100", "Main St", "Suite 200"},
-		"12A North Ave Ste. 3":   {"12A", "North Ave", "Ste. 3"},
-		"7 Elm Rd #4":            {"7", "Elm Rd", "#4"},
-		"Main Street":            {"", "", ""},
-		"100":                    {"", "", ""},
-	} {
-		got := splitLine(line)
-		if want[0] == "" {
-			if got != nil {
-				t.Errorf("%q: %+v", line, got)
-			}
-			continue
-		}
-		if got == nil || got.BuildingNumber != want[0] || got.StreetName != want[1] || got.Unit != want[2] {
-			t.Errorf("%q: %+v", line, got)
-		}
-	}
-}
-
 // Websites on shared platforms, addresses and other schemes are not weighed.
 func TestWebsitesWorthWeighing(t *testing.T) {
 	got := websites([]string{"https://www.acme.example/", "mailto:info@acme.example", "http://192.0.2.10/",

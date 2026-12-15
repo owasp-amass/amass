@@ -47,7 +47,7 @@
     {"type": "StorageBucket", "surface": "lens", "collected": true, "lenses": ["services", "exposure", "dangling_dns"],
       "note": "Object-storage buckets (S3, GCS, Azure Blob) reached from the footprint's names, stored by the active bucket probe with whether each exists and is world-listable. The services lens inventories them, the exposure lens flags world-readable ones, and the dangling lens confirms a takeover when a probe found a CNAME target's bucket missing."},
     {"type": "StreetAddress", "surface": "lens", "collected": true, "lenses": ["geography", "contacts"],
-      "note": "Street and postal addresses. Reported by the geography lens, which places a footprint by their countries and cities, and by the contacts lens alongside phones and emails."},
+      "note": "Street and postal addresses. Reported by the geography lens, which places a footprint by their countries and cities, and by the contacts lens alongside phones and emails. Overture-Places (places at a geolocated address), IRS-EO-BMF (US tax-exempt organizations) and Companies-House (UK registered offices, with a key) tie the organizations listed at an address to it through a ContactRecord; the last two store none at an address more than ten organizations list, which is reported as shared."},
     {"type": "TLSCertificate", "surface": "lens", "collected": true, "lenses": ["certificates", "services"],
       "note": "Certificates, their validity, authorities and the hosts they cover."},
     {"type": "URL", "surface": "lens", "collected": true, "lenses": ["web", "exposure"],

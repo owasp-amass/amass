@@ -5,19 +5,15 @@
 package overture
 
 import (
-	"context"
 	"log/slog"
 	"net"
 	"net/url"
 	"strings"
-	"time"
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	orgsupport "github.com/owasp-amass/amass/v5/engine/plugins/support/org"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
-	"github.com/owasp-amass/open-asset-model/contact"
-	"github.com/owasp-amass/open-asset-model/general"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
 )
 
@@ -30,34 +26,16 @@ const listedPage = "website listed for the place in Overture Maps"
 const maxWebsites = 5
 
 // store records a place at the address: the Organization it names, tied to
-// the address through a ContactRecord (ContactRecord --organization-->
-// Organization and ContactRecord --street_address--> StreetAddress), and the
-// websites it lists. The organization goes through CreateOrgAsset, so a
-// name already in the graph is reused.
-func (p *plugin) store(ctx context.Context, e *et.Event, pl *place) {
+// the address through a ContactRecord (orgsupport.OrgAtAddress), and the
+// websites it lists.
+func (p *plugin) store(e *et.Event, pl *place) {
 	hosts := websites(pl.Websites)
 	if len(hosts) == 0 {
 		return
 	}
 
-	orgent, err := orgsupport.CreateOrgAsset(e.Session, nil, nil, &oamorg.Organization{Name: pl.Name}, p.source)
-	if err != nil || orgent == nil {
-		return
-	}
-
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-
-	cr, err := support.CreateAsset(ctx, e.Session, &contact.ContactRecord{DiscoveredAt: placeURL(pl)}, p.source)
-	if err != nil || cr == nil {
-		return
-	}
-	if _, err := support.Relate(ctx, e.Session, cr,
-		&general.SimpleRelation{Name: "organization"}, orgent, p.source); err != nil {
-		return
-	}
-	if _, err := support.Relate(ctx, e.Session, cr,
-		&general.SimpleRelation{Name: "street_address"}, e.Entity, p.source); err != nil {
+	orgent := orgsupport.OrgAtAddress(e, e.Entity, &oamorg.Organization{Name: pl.Name}, placeURL(pl), p.source)
+	if orgent == nil {
 		return
 	}
 
@@ -66,9 +44,8 @@ func (p *plugin) store(ctx context.Context, e *et.Event, pl *place) {
 	}
 	support.OrgEvidenceStored(e.Session, orgent)
 
-	o := orgent.Asset.(*oamorg.Organization)
-	_ = e.Dispatcher.DispatchEvent(&et.Event{Name: o.Name, Entity: orgent, Session: e.Session})
-	e.Session.Log().Info("place listed at the street address", "org", o.Name, "websites", len(hosts),
+	orgsupport.DispatchOrg(e, orgent)
+	e.Session.Log().Info("place listed at the street address", "org", pl.Name, "websites", len(hosts),
 		slog.Group("plugin", "name", p.name))
 }
 

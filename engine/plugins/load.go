@@ -13,11 +13,13 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/aviato"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/census"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/censys"
+	"github.com/owasp-amass/amass/v5/engine/plugins/api/companieshouse"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/edgar"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/fcc"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/fofa"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/gleif"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/ipeds"
+	"github.com/owasp-amass/amass/v5/engine/plugins/api/irsbmf"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/ised"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/mnemonic"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/nominatim"
@@ -125,6 +127,8 @@ var pluginNewFuncs = []func() et.Plugin{
 	census.NewCensus,
 	nominatim.NewNominatim,
 	overture.NewOverture,
+	irsbmf.NewIRSBMF,
+	companieshouse.NewCompaniesHouse,
 	peeringdb.NewPeeringDB,
 	propublica.NewProPublica,
 	securitytxt.NewSecurityTxt,
