@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 const { test, expect } = require('@playwright/test');
-const { World, open, openSection } = require('./harness');
+const { World, open, menu } = require('./harness');
 
 // litStyle is the drawing's style for what is lit around the selection
 function litStyle(page) {
@@ -17,7 +17,7 @@ function litStyle(page) {
 test('naming what is around the selection can be turned off, and the choice is kept', async ({ page }) => {
   const w = new World();
   const problems = await open(page, w, 'focus=d1');
-  await openSection(page, 'Arrange');
+  await menu(page, 'View');
   const box = page.locator('#popLabels');
   await expect(box).toBeChecked();
   expect((await litStyle(page))['min-zoomed-font-size']).toBe('0px');
@@ -27,10 +27,11 @@ test('naming what is around the selection can be turned off, and the choice is k
   expect(await page.evaluate(() => localStorage.getItem('amass-explorer-labels'))).toBe('off');
 
   // another colour scheme keeps it off, and so does the next visit
+  await menu(page, 'View');
   await page.locator('#theme').selectOption({ label: 'Studio light' });
   expect((await litStyle(page))['min-zoomed-font-size']).toBeUndefined();
   await page.reload();
-  await openSection(page, 'Arrange');
+  await menu(page, 'View');
   await expect(page.locator('#popLabels')).not.toBeChecked();
   expect((await litStyle(page))['min-zoomed-font-size']).toBeUndefined();
 

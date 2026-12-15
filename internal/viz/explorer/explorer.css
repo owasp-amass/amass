@@ -240,5 +240,60 @@ table.vulns tr.kev td:first-child a { color: #dc2626; font-weight: 700; }
 #chartPane .bar { display: flex; align-items: center; gap: .5rem; padding: .35rem .6rem; border-bottom: 1px solid var(--border); }
 #chartPane .bar .icon { margin-left: auto; }
 #chartBox { flex: 1; min-height: 0; }
-#chartSect .row { display: flex; gap: .4rem; }
-#chartSect select { flex: 1; min-width: 0; }
+
+/* the menu bar: what is set once or acted on, out of the left pane */
+#menubar { display: flex; gap: 1px; align-items: center; }
+#menubar .menu { position: relative; }
+#menubar .mtop { border-color: transparent; background: transparent; padding: 3px 9px; font-weight: 550; }
+#menubar .mtop:hover, #menubar .mtop[aria-expanded="true"] { background: var(--hover); border-color: var(--border); }
+.mdrop { position: absolute; left: 0; top: calc(100% + 4px); z-index: 20; min-width: 15rem; max-width: 24rem;
+  max-height: 75vh; overflow: auto; padding: .3rem; background: var(--panel); border: 1px solid var(--border);
+  border-radius: 10px; box-shadow: var(--shadow); font-size: 13px; }
+.mdrop.wide { min-width: 23rem; }
+.mdrop .mrow button { white-space: nowrap; }
+.mdrop hr { border: none; border-top: 1px solid var(--border); margin: .3rem .2rem; }
+.mdrop .mi { display: flex; width: 100%; align-items: baseline; gap: .5rem; text-align: left; border-color: transparent;
+  background: transparent; padding: 4px 8px; border-radius: 6px; }
+.mdrop .mi:hover, .mdrop .mi:focus-visible { background: var(--hover); border-color: transparent; outline: none; }
+.mdrop .mi small { color: var(--muted); }
+.mdrop .mi kbd, .mdrop .mrow kbd { margin-left: auto; }
+.mdrop .mi[role="menuitemcheckbox"]::before { content: ''; width: 1em; flex: none; }
+.mdrop .mi[aria-checked="true"]::before { content: '✓'; color: var(--accent); }
+.mdrop .mi.on { box-shadow: inset 3px 0 0 var(--accent); }
+.mdrop .mhead { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; padding: .45rem .5rem .15rem; }
+.mdrop .mrow { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: 4px 8px; }
+.mdrop .mrow.check span { display: flex; align-items: center; gap: .4rem; }
+.mdrop .mrow > span:not(:first-child) { display: flex; align-items: center; gap: .4rem; }
+.mdrop .mrow > label { flex: none; }
+.mdrop .mrow input[type=number] { width: 5.5rem; }
+.mdrop .mnote { color: var(--muted); font-size: 12px; margin: .2rem .5rem .35rem; }
+.mdrop .mlist { margin: .1rem 0 .3rem; padding-left: 1.8rem; }
+.mdrop ul.mlist { list-style: disc; }
+.mdrop .mlist li { margin: 1px 0; }
+.mdrop .mlist:empty::after { content: 'None yet'; color: var(--faint); margin-left: -1.3rem; }
+kbd { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 0 .35em; border: 1px solid var(--border);
+  border-bottom-width: 2px; border-radius: 4px; color: var(--muted); background: var(--input); }
+#chartPane .bar select { max-width: 18rem; }
+
+/* floating windows over the drawing */
+.win { position: absolute; top: 12px; left: 12px; z-index: 7; width: 24rem; max-width: calc(100% - 24px);
+  max-height: calc(100% - 24px); display: flex; flex-direction: column; background: var(--glass);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid var(--border);
+  border-radius: 12px; box-shadow: var(--shadow); }
+.win .winbar { display: flex; align-items: center; gap: .5rem; padding: .35rem .5rem .35rem .7rem; cursor: move;
+  border-bottom: 1px solid var(--border); user-select: none; }
+.win .winbar .keys { font-size: 11px; }
+.win .winbar .icon { margin-left: auto; }
+.win .winbody { overflow: auto; padding: .2rem .7rem .6rem; }
+.win .actions { display: flex; flex-wrap: wrap; gap: .3rem; margin: .4rem 0; }
+.win .actions button { font-size: 12px; }
+.win ul.plist { max-height: none; }
+ul.plist li.current { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+#viewKey { position: absolute; left: 12px; bottom: 12px; z-index: 4; width: 19rem; max-height: 45%; overflow: auto;
+  background: var(--glass); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: var(--shadow); font-size: 12px; }
+#viewKey .bar { display: flex; align-items: center; }
+#viewKey .bar .icon { margin-left: auto; }
+#help { max-height: calc(100% - 28px); overflow: auto; }
+#help dl.keys { display: grid; grid-template-columns: auto 1fr; gap: .25rem .6rem; margin: .4rem 0 .6rem; font-size: 12px; }
+#help dl.keys dt { white-space: nowrap; }
+#help dl.keys dd { margin: 0; color: var(--muted); }

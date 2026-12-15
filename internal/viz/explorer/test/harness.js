@@ -241,4 +241,17 @@ async function openSection(page, name) {
   if (!(await sect.first().evaluate((d) => d.open))) await sect.first().locator('summary').click();
 }
 
-module.exports = { World, open, openSection, ORIGIN, BASE };
+// menu opens a menu of the menu bar by its name (File, View, Chart, Go,
+// Window, Help), unless it is open already.
+async function menu(page, name) {
+  const top = page.locator('#menubar .mtop', { hasText: name });
+  if ((await top.getAttribute('aria-expanded')) !== 'true') await top.click();
+}
+
+// chartFromMenu draws a chart by its name from the Chart menu.
+async function chartFromMenu(page, name) {
+  await menu(page, 'Chart');
+  await page.locator('#chartItems').getByRole('menuitem', { name, exact: true }).click();
+}
+
+module.exports = { World, open, openSection, menu, chartFromMenu, ORIGIN, BASE };

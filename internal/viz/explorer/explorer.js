@@ -67,7 +67,7 @@
     proposalEdges: new Map(), proposalsView: null,
     // review is whether this link may decide proposals (and why not), ticked
     // the proposals ticked in the Review list, reviewKind its kind filter
-    review: null, ticked: new Set(), reviewKind: '',
+    review: null, ticked: new Set(), reviewKind: '', reviewAt: '',
     // attack is the attack plan of the focus; attackPath the path drawn
     attack: null, attackPath: 0,
     // time marks what is new since newSince and fades what was not seen
@@ -748,9 +748,12 @@
       state.fill = '';
       $('fillNote').textContent = '';
       $('partyBox').hidden = true;
+      $('viewKey').hidden = true;
       await expand(id);
     }
     if (!opts.noOverlay) await refreshOverlays();
+    // another focus chosen meanwhile (Back, pressed quickly) has the last word
+    if (state.focus !== id) return;
     if (!opts.keepLayout) arrange();
     select(id);
     saveHash();
@@ -783,6 +786,8 @@
     $('details').hidden = !state.details;
     $('togglePanel').setAttribute('aria-pressed', String(state.panel));
     $('toggleDetails').setAttribute('aria-pressed', String(state.details));
+    $('winPanel').setAttribute('aria-checked', String(state.panel));
+    $('winDetails').setAttribute('aria-checked', String(state.details));
     cy.resize();
     fit3D();
   }
@@ -800,8 +805,7 @@
 
   // exportWindow has the server write what is shown (the assets and
   // relations the filters show) as a file for another tool.
-  async function exportWindow() {
-    const format = $('exportFormat').value;
+  async function exportWindow(format) {
     const nodes = cy.nodes().not('.hidden, .group').map((n) => {
       const w = ownerOf(n.id());
       return { id: n.id(), type: n.data('type'), label: n.data('label'), ring: n.data('ring') || '',
@@ -1278,9 +1282,8 @@
   async function footprint(id) {
     if (state.inside) await leaveGroup();
     const note = $('fillNote');
-    // the view's note (and, for hosting, its key) are in the panel
-    $('fillSect').open = true;
-    $('fillSect').scrollIntoView({ block: 'start' });
+    // the view's note (and, for hosting, its key) are over the drawing
+    $('viewKey').hidden = false;
     const root = cy.getElementById(id);
     note.textContent = 'Finding what ' + (root.nonempty() ? root.data('label') : id) + ' controls…';
     let v;
@@ -1315,8 +1318,7 @@
   async function infrastructure(id) {
     if (state.inside) await leaveGroup();
     const note = $('fillNote');
-    $('fillSect').open = true;
-    $('fillSect').scrollIntoView({ block: 'start' });
+    $('viewKey').hidden = false;
     const root = cy.getElementById(id);
     note.textContent = 'Finding where ' + (root.nonempty() ? root.data('label') : id) + '\'s names are hosted…';
     let v;
@@ -1720,6 +1722,7 @@
     shownProposals().forEach((p) => {
       const li = el('li');
       li.dataset.proposal = p.id;
+      if (p.id === state.reviewAt) li.classList.add('current');
       if (can) {
         const tick = el('input');
         tick.type = 'checkbox';
@@ -1741,7 +1744,7 @@
         b.append(el('span', 'classifier: ' + p.advice.kind + ' ' + p.advice.confidence, 'advice'));
       }
       b.title = p.id + ' · click to show it and read it in full';
-      b.addEventListener('click', () => showProposal(p.id));
+      b.addEventListener('click', () => { reviewMove(p.id); showProposal(p.id); });
       li.append(b);
       if (p.reason) li.append(el('span', p.reason, 'why'));
       list.append(li);
@@ -1876,17 +1879,18 @@
   // it in full.
   function showProposal(id) {
     const edge = cy.getElementById('prop:' + id);
-    if (edge.empty()) return;
+    if (edge.empty()) return Promise.resolve();
     cy.elements(':selected').unselect();
     edge.select();
     if (state.dims !== 3) cy.animate({ center: { eles: edge.connectedNodes() } }, { duration: 300 });
-    selectEdge(edge).catch(showError);
+    return selectEdge(edge).catch(showError);
   }
 
   // decisionControls are a proposal's Approve and Reject, with what a name
   // proposal or a merge also asks.
   function decisionControls(p) {
     const wrap = el('div', null, 'decide');
+    wrap.dataset.proposal = p.id;
     wrap.append(el('h3', 'Decide'));
     let as = null;
     let name = null;
@@ -3187,6 +3191,309 @@
     updateShown();
   }
 
+  // ---- the menu bar and the review window ----
+
+  // openMenu opens a menu of the bar by its name (file, view, chart, go,
+  // window, help), closing any other; an empty name closes them all.
+  function openMenu(name, focusFirst) {
+    document.querySelectorAll('#menubar .mtop').forEach((b) => {
+      const on = b.dataset.menu === name;
+      b.setAttribute('aria-expanded', String(on));
+      b.nextElementSibling.hidden = !on;
+      if (on && focusFirst) {
+        const first = menuItems(b.nextElementSibling)[0];
+        if (first) first.focus(); else b.focus();
+      }
+    });
+    if (name === 'chart') renderChartItems();
+    if (name === 'go') renderGoTarget();
+  }
+
+  function openMenuName() {
+    const b = document.querySelector('#menubar .mtop[aria-expanded="true"]');
+    return b ? b.dataset.menu : '';
+  }
+
+  // menuItems are what the arrow keys move between in an open menu
+  function menuItems(drop) {
+    return [...drop.querySelectorAll('button, select, input')].filter((x) => !x.disabled && x.offsetParent);
+  }
+
+  // menuKey moves in an open menu: up and down between its items, left and
+  // right to the next menu, Esc to close it. It answers whether it took
+  // the key.
+  function menuKey(ev) {
+    const name = openMenuName();
+    if (!name) return false;
+    const tops = [...document.querySelectorAll('#menubar .mtop')];
+    const at = tops.findIndex((b) => b.dataset.menu === name);
+    const drop = tops[at].nextElementSibling;
+    const tag = (ev.target && ev.target.tagName) || '';
+    if (ev.key === 'Escape') {
+      openMenu('');
+      tops[at].focus();
+      return true;
+    }
+    // a list or a number in a menu keeps its own arrow keys
+    if (['SELECT', 'INPUT'].includes(tag) && ev.target.type !== 'checkbox') return false;
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      const items = menuItems(drop);
+      if (!items.length) return true;
+      const i = items.indexOf(document.activeElement);
+      const next = ev.key === 'ArrowDown' ? (i + 1) % items.length : (i <= 0 ? items.length - 1 : i - 1);
+      items[next].focus();
+      return true;
+    }
+    if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
+      const next = tops[(at + (ev.key === 'ArrowRight' ? 1 : tops.length - 1)) % tops.length];
+      openMenu(next.dataset.menu, true);
+      return true;
+    }
+    return false;
+  }
+
+  // renderChartItems lists the charts in the Chart menu, the one drawn
+  // marked
+  function renderChartItems() {
+    const box = $('chartItems');
+    box.replaceChildren();
+    Object.entries(CHART_NAMES).forEach(([kind, name]) => {
+      const b = el('button', name, 'mi');
+      b.type = 'button';
+      b.setAttribute('role', 'menuitem');
+      b.dataset.chart = kind;
+      if (!$('chartPane').hidden && state.chart === kind) b.classList.add('on');
+      box.append(b);
+    });
+    $('chartCloseItem').disabled = $('chartPane').hidden;
+  }
+
+  // renderGoTarget names the asset the Go menu's whole views are of
+  function renderGoTarget() {
+    const id = state.selected || state.focus;
+    const n = id ? cy.getElementById(id) : null;
+    $('goTarget').textContent = n && n.nonempty() ? n.data('label') : 'the focus';
+    const real = !!id && !id.startsWith(GROUP) && !id.startsWith(INFRA);
+    $('goFootprint').disabled = !real;
+    $('goHosting').disabled = !real;
+    $('goBack').disabled = state.trail.length < 2;
+  }
+
+  // goBack makes the focus before this one the focus again
+  function goBack() {
+    if (state.trail.length < 2) return Promise.resolve();
+    state.trail.pop();
+    return focus(state.trail[state.trail.length - 1]);
+  }
+
+  // reviewWindow opens or closes the review window; opening it draws the
+  // proposals awaiting a decision.
+  function reviewWindow(open) {
+    const win = $('reviewWin');
+    win.hidden = !open;
+    $('winReview').setAttribute('aria-checked', String(open));
+    if (open) {
+      placeWindow(win);
+      if (!$('ovProposals').checked) {
+        $('ovProposals').checked = true;
+        $('ovProposals').dispatchEvent(new Event('change'));
+      }
+    }
+  }
+
+  // placeWindow keeps a window where it was last dragged to, inside the
+  // drawing
+  function placeWindow(win) {
+    let at = null;
+    try {
+      at = JSON.parse(localStorage.getItem('amass-explorer-window-' + win.id) || 'null');
+    } catch (err) {
+      at = null;
+    }
+    if (!at) return;
+    const stage = $('stage').getBoundingClientRect();
+    win.style.left = Math.max(0, Math.min(at.left, stage.width - 120)) + 'px';
+    win.style.top = Math.max(0, Math.min(at.top, stage.height - 60)) + 'px';
+  }
+
+  // dragWindow lets a window be moved by its title bar
+  function dragWindow(win) {
+    const bar = win.querySelector('.winbar');
+    bar.addEventListener('pointerdown', (ev) => {
+      if (ev.target.closest('button')) return;
+      ev.preventDefault();
+      const stage = $('stage').getBoundingClientRect();
+      const start = win.getBoundingClientRect();
+      const dx = ev.clientX - start.left;
+      const dy = ev.clientY - start.top;
+      const move = (e) => {
+        const left = Math.max(0, Math.min(e.clientX - dx - stage.left, stage.width - 120));
+        const top = Math.max(0, Math.min(e.clientY - dy - stage.top, stage.height - 40));
+        win.style.left = left + 'px';
+        win.style.top = top + 'px';
+      };
+      const up = () => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        try {
+          localStorage.setItem('amass-explorer-window-' + win.id, JSON.stringify({
+            left: parseFloat(win.style.left) || 0, top: parseFloat(win.style.top) || 0 }));
+        } catch (err) {
+          // the window is where it was dropped until the page is left
+        }
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+    });
+  }
+
+  // reviewMove makes a proposal the current one in the review window: the
+  // one the keys act on.
+  function reviewMove(id) {
+    state.reviewAt = id;
+    document.querySelectorAll('#proposalList li').forEach((li) => {
+      li.classList.toggle('current', li.dataset.proposal === id);
+      if (li.dataset.proposal === id) li.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  // reviewStep moves to the next (or, back, the previous) proposal in the
+  // list and shows it in full.
+  function reviewStep(back) {
+    const list = shownProposals();
+    if (!list.length) return;
+    const i = list.findIndex((p) => p.id === state.reviewAt);
+    let next;
+    if (i < 0) next = back ? list.length - 1 : 0;
+    else next = back ? Math.max(0, i - 1) : Math.min(list.length - 1, i + 1);
+    reviewMove(list[next].id);
+    showProposal(list[next].id);
+  }
+
+  // reviewDecide asks to approve or reject the current proposal, with its
+  // own Approve or Reject in the details, so it asks what they ask and
+  // nothing is decided until Confirm.
+  async function reviewDecide(decision) {
+    if (!(state.review && state.review.can_decide)) return;
+    const id = state.reviewAt || (shownProposals()[0] || {}).id;
+    if (!id) return;
+    reviewMove(id);
+    const find = () => [...document.querySelectorAll('#details .decide')].find((d) => d.dataset.proposal === id);
+    if (!find()) await showProposal(id);
+    const box = find();
+    if (!box) return;
+    const want = decision === 'approve' ? 'Approve…' : 'Reject…';
+    const b = [...box.querySelectorAll('.actions button')].find((x) => x.textContent === want);
+    if (b) b.click();
+  }
+
+  // menuShortcut answers a key outside the menus: Alt and a menu's letter
+  // opens it, and the single keys act at once. It answers whether it took
+  // the key.
+  function menuShortcut(ev) {
+    const tops = { KeyF: 'file', KeyV: 'view', KeyC: 'chart', KeyG: 'go', KeyW: 'window', KeyH: 'help' };
+    if (ev.altKey && !ev.metaKey && !ev.ctrlKey && tops[ev.code]) {
+      openMenu(openMenuName() === tops[ev.code] ? '' : tops[ev.code], true);
+      return true;
+    }
+    if (ev.metaKey || ev.ctrlKey || ev.altKey) return false;
+    const reviewing = !$('reviewWin').hidden;
+    switch (ev.key) {
+      case 'd':
+        $(state.dims === 3 ? 'dims2' : 'dims3').click();
+        return true;
+      case 'l':
+        $('popLabels').click();
+        return true;
+      case 'r':
+        reviewWindow($('reviewWin').hidden);
+        return true;
+      case 'b':
+        goBack().catch(showError);
+        return true;
+      case '[':
+        $('togglePanel').click();
+        return true;
+      case ']':
+        $('toggleDetails').click();
+        return true;
+      case 'j':
+      case 's':
+        if (!reviewing) return false;
+        reviewStep(false);
+        return true;
+      case 'k':
+        if (!reviewing) return false;
+        reviewStep(true);
+        return true;
+      case 'a':
+      case 'x':
+        if (!reviewing) return false;
+        reviewDecide(ev.key === 'a' ? 'approve' : 'reject').catch(showError);
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  // wireMenus makes the menu bar work: a click opens a menu, a second
+  // closes it, and pointing at another while one is open opens that one.
+  // Choosing an item closes the menu; a setting in View leaves it open.
+  function wireMenus() {
+    document.querySelectorAll('#menubar .mtop').forEach((b) => {
+      // a click just after pointing opened it keeps it open
+      b.addEventListener('click', () => {
+        const open = b.getAttribute('aria-expanded') === 'true' && Date.now() - (Number(b.dataset.pointedAt) || 0) > 400;
+        openMenu(open ? '' : b.dataset.menu, b.matches(':focus-visible'));
+      });
+      b.addEventListener('pointerenter', () => {
+        if (!openMenuName() || openMenuName() === b.dataset.menu) return;
+        b.dataset.pointedAt = String(Date.now());
+        openMenu(b.dataset.menu);
+      });
+    });
+    document.addEventListener('pointerdown', (ev) => {
+      if (openMenuName() && !ev.target.closest('#menubar')) openMenu('');
+    });
+    $('menubar').addEventListener('click', (ev) => {
+      const item = ev.target.closest('.mdrop .mi, .mdrop button.link');
+      if (item && !item.disabled) setTimeout(() => openMenu(''), 0);
+    });
+    document.querySelectorAll('[data-export]').forEach((b) => b.addEventListener('click', () =>
+      exportWindow(b.dataset.export).catch(showError)));
+    $('copyLink').addEventListener('click', async () => {
+      const note = $('copyNote');
+      try {
+        await navigator.clipboard.writeText(location.href);
+        note.textContent = 'Copied.';
+      } catch (err) {
+        note.textContent = location.href;
+      }
+      note.hidden = false;
+      setTimeout(() => { note.hidden = true; }, 4000);
+    });
+    $('copyLink').addEventListener('click', (ev) => ev.stopPropagation(), true);
+    $('chartItems').addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-chart]');
+      if (b) drawChart(b.dataset.chart).catch(showError);
+    });
+    $('chartCloseItem').addEventListener('click', closeChart);
+    $('goBack').addEventListener('click', () => goBack().catch(showError));
+    $('goFootprint').addEventListener('click', () => footprint(state.selected || state.focus).catch(showError));
+    $('goHosting').addEventListener('click', () => infrastructure(state.selected || state.focus).catch(showError));
+    $('winReview').addEventListener('click', () => reviewWindow($('reviewWin').hidden));
+    $('winPanel').addEventListener('click', () => $('togglePanel').click());
+    $('winDetails').addEventListener('click', () => $('toggleDetails').click());
+    $('helpItem').addEventListener('click', () => { $('help').hidden = false; });
+    $('keysItem').addEventListener('click', () => {
+      $('help').hidden = false;
+      $('keysHead').scrollIntoView({ block: 'start' });
+    });
+    $('reviewClose').addEventListener('click', () => reviewWindow(false));
+    $('viewKeyClose').addEventListener('click', () => { $('viewKey').hidden = true; });
+    dragWindow($('reviewWin'));
+  }
+
   function renderTrail() {
     const ol = $('trail');
     ol.replaceChildren();
@@ -3841,6 +4148,9 @@
       .filter((o) => o === 'proposals' || o === 'attack' || FAMILIES.some(([f]) => f === o))
       .forEach((o) => state.overlays.add(o));
     $('ovProposals').checked = state.overlays.has('proposals');
+    // the proposals are read and decided in the review window
+    $('reviewWin').hidden = !state.overlays.has('proposals');
+    $('winReview').setAttribute('aria-checked', String(!$('reviewWin').hidden));
     $('ovAttack').checked = state.overlays.has('attack');
     state.attackPath = Math.max(0, parseInt(p.get('ap') || '0', 10) || 0);
     const timeChoice = (key, select, date) => {
@@ -4131,9 +4441,19 @@
     b.addEventListener('click', (ev) => { if (ev.detail === 0) nav(action); });
   });
   ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach((t) => window.addEventListener(t, () => clearInterval(navTimer)));
+  wireMenus();
   document.addEventListener('keydown', (ev) => {
+    if (menuKey(ev)) {
+      ev.preventDefault();
+      return;
+    }
     const tag = (ev.target && ev.target.tagName) || '';
-    if (['INPUT', 'SELECT', 'TEXTAREA'].includes(tag) || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (['INPUT', 'SELECT', 'TEXTAREA'].includes(tag) && !(ev.altKey && tag !== 'TEXTAREA')) return;
+    if (menuShortcut(ev)) {
+      ev.preventDefault();
+      return;
+    }
+    if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
     const keys = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', '+': 'in', '=': 'in',
       '-': 'out', '0': 'fit', c: 'center', '?': 'help', m: 'map', t: 'turn' };
     if (ev.key === 'Escape') {
@@ -4150,7 +4470,6 @@
   });
   $('spotClear').addEventListener('click', clearSpot);
   Object.entries(CHART_NAMES).forEach(([kind, name]) => $('chartKind').append(new Option(name, kind)));
-  $('chartDraw').addEventListener('click', () => drawChart($('chartKind').value).catch(showError));
   $('chartKind').addEventListener('change', () => {
     if (!$('chartPane').hidden) drawChart($('chartKind').value).catch(showError);
   });
@@ -4287,7 +4606,6 @@
     saveHash();
     refreshOverlays().then(arrange).catch(showError);
   });
-  $('export').addEventListener('click', () => exportWindow().catch(showError));
   $('partyColor').addEventListener('change', () => {
     state.partyColor = $('partyColor').checked;
     applyParties();

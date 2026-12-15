@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 const { test, expect } = require('@playwright/test');
-const { World, open, openSection } = require('./harness');
+const { World, open, menu, chartFromMenu } = require('./harness');
 
 const details = (page) => page.locator('#details');
 const subject = { id: 'd1', type: 'FQDN', label: 'acme.example' };
@@ -21,9 +21,7 @@ const ports = { kind: 'ports', subject, title: 'Services by port — acme.exampl
   labels: ['443', '22', '80'], series: [{ values: [2, 1, 1], members: [['svc1', 'd2'], ['svc2'], []] }] };
 
 async function draw(page, name) {
-  await openSection(page, 'Charts');
-  await page.locator('#chartKind').selectOption({ label: name });
-  await page.locator('#chartDraw').click();
+  await chartFromMenu(page, name);
   await expect(page.locator('#chartBox canvas').first()).toBeVisible();
   // the chart has settled once ECharts knows its marks
   await expect.poll(() => page.evaluate(() => !!window.echarts.getInstanceByDom(document.getElementById('chartBox'))))

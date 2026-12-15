@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 const { test, expect } = require('@playwright/test');
-const { World, open, openSection } = require('./harness');
+const { World, open, menu } = require('./harness');
 
 const details = (page) => page.locator('#details');
 
@@ -28,7 +28,8 @@ function withProposals(w) {
 }
 
 async function showProposals(page) {
-  await openSection(page, 'Review');
+  await menu(page, 'Window');
+  await page.locator('#winReview').click();
   await page.locator('#ovProposals').check();
   await expect(page.locator('#proposalList li')).toHaveCount(2);
 }

@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 const { test, expect } = require('@playwright/test');
-const { World, open, openSection } = require('./harness');
+const { World, open, openSection, menu } = require('./harness');
 
 const details = (page) => page.locator('#details');
 const hash = (page) => new URLSearchParams(new URL(page.url()).hash.slice(1));
@@ -128,10 +128,9 @@ test('Export posts what is drawn, with each asset\'s owner', async ({ page }) =>
   const problems = await open(page, w);
   await expect.poll(() => w.called('owners').length).toBeGreaterThan(0);
 
-  await openSection(page, 'Export');
-  await page.locator('#exportFormat').selectOption('gexf');
+  await menu(page, 'File');
   const download = page.waitForEvent('download');
-  await page.locator('#export').click();
+  await page.locator('[data-export="gexf"]').click();
   expect((await download).suggestedFilename()).toBe('amass-explorer.gexf');
 
   const post = w.called('export')[0];
@@ -147,9 +146,11 @@ test('the 3D switch is kept in the address and comes back to 2D', async ({ page 
   const w = new World();
   await open(page, w);
 
+  await menu(page, 'View');
   await page.locator('#dims3').click();
   await expect(page.locator('#dims3')).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => hash(page).get('dims')).toBe('3');
+  await menu(page, 'View');
   await page.locator('#dims2').click();
   await expect(page.locator('#dims2')).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => hash(page).get('dims')).toBeNull();
@@ -162,7 +163,7 @@ test('a pinned asset is listed, and unpinned from its details', async ({ page })
 
   await details(page).getByRole('button', { name: 'Pin', exact: true }).click();
   await expect(details(page).getByRole('button', { name: 'Unpin' })).toBeVisible();
-  await openSection(page, 'Trail and pins');
+  await menu(page, 'Go');
   await expect(page.locator('#pins')).toContainText('acme.example');
   await details(page).getByRole('button', { name: 'Unpin' }).click();
   await expect(page.locator('#pins')).not.toContainText('acme.example');

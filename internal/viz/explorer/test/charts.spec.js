@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 const { test, expect } = require('@playwright/test');
-const { World, open, openSection } = require('./harness');
+const { World, open, menu, chartFromMenu } = require('./harness');
 
 const pane = (page) => page.locator('#chartPane');
 
@@ -28,9 +28,7 @@ const hosting = {
 };
 
 async function draw(page, name) {
-  await openSection(page, 'Charts');
-  await page.locator('#chartKind').selectOption({ label: name });
-  await page.locator('#chartDraw').click();
+  await chartFromMenu(page, name);
   await expect(pane(page)).toBeVisible();
   await expect(page.locator('#chartBox canvas').first()).toBeVisible();
 }
@@ -50,10 +48,15 @@ test('a chart of the lenses is asked of the focus, drawn under the drawing and k
     await expect.poll(() => page.evaluate(() => location.hash)).toContain('chart=ports');
 
     // another colour scheme draws it again, without asking again
+    await menu(page, 'View');
     await page.locator('#theme').selectOption({ label: 'Studio light' });
     await expect(page.locator('#chartBox canvas').first()).toBeVisible();
     expect(w.called('chart')).toHaveLength(1);
 
+    // Esc closes the menu first, then the chart
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#menubar .mdrop:not([hidden])')).toHaveCount(0);
+    await expect(pane(page)).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(pane(page)).toBeHidden();
     await expect.poll(() => page.evaluate(() => location.hash)).not.toContain('chart=');
@@ -80,9 +83,7 @@ test('a chart that cannot be drawn says why', async ({ page }) => {
   const w = new World();
   w.answers.chart = { status: 400, json: { error: 'ports has nothing to chart for acme.example' } };
   await open(page, w, 'focus=d1');
-  await openSection(page, 'Charts');
-  await page.locator('#chartKind').selectOption({ label: 'Services by port' });
-  await page.locator('#chartDraw').click();
+  await chartFromMenu(page, 'Services by port');
   await expect(page.locator('#chartNote')).toHaveText('ports has nothing to chart for acme.example');
 });
 

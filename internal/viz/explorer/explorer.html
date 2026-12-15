@@ -11,20 +11,95 @@
 <header>
   <button id="togglePanel" class="icon" type="button" title="Show or hide the panel" aria-pressed="true">☰</button>
   <span class="brand"><span class="mark" aria-hidden="true"></span>Amass <span>explorer</span></span>
+  <nav id="menubar" role="menubar" aria-label="Menus">
+    <div class="menu">
+      <button type="button" class="mtop" role="menuitem" aria-haspopup="true" aria-expanded="false" data-menu="file" title="Alt+F">File</button>
+      <div class="mdrop" role="menu" hidden>
+        <div class="mhead">Export what is shown</div>
+        <button type="button" class="mi" role="menuitem" data-export="graphml">GraphML <small>yEd, Cytoscape, Gephi, NetworkX</small></button>
+        <button type="button" class="mi" role="menuitem" data-export="gexf">GEXF <small>Gephi</small></button>
+        <button type="button" class="mi" role="menuitem" data-export="dot">Graphviz DOT</button>
+        <button type="button" class="mi" role="menuitem" data-export="cyjs">Cytoscape JSON</button>
+        <button type="button" class="mi" role="menuitem" data-export="json">Graph JSON</button>
+        <hr>
+        <button type="button" class="mi" role="menuitem" id="copyLink">Copy a link to this view</button>
+        <p id="copyNote" class="mnote" hidden></p>
+      </div>
+    </div>
+    <div class="menu">
+      <button type="button" class="mtop" role="menuitem" aria-haspopup="true" aria-expanded="false" data-menu="view" title="Alt+V">View</button>
+      <div class="mdrop wide" role="menu" hidden>
+        <div class="mrow"><span>Dimensions <kbd>d</kbd></span>
+          <div class="segmented" role="group" aria-label="Dimensions">
+            <button id="dims2" type="button" aria-pressed="true">2D</button>
+            <button id="dims3" type="button" aria-pressed="false">3D</button>
+          </div></div>
+        <label class="mrow">Colour scheme
+          <select id="theme" title="Auto follows your computer (Control room when it is dark, Studio light when it is light)">
+            <option value="auto">Auto</option>
+            <option value="dark">Control room</option>
+            <option value="graphite">Graphite</option>
+            <option value="light">Studio light</option>
+          </select></label>
+        <div class="mrow"><label for="layout">Layout</label>
+          <span><select id="layout">
+            <option value="force">Force-directed</option>
+            <option value="hierarchy">Hierarchy</option>
+            <option value="radial">Radial around the focus</option>
+            <option value="layers">Layers (hosting)</option>
+            <option value="owners">Grouped by owner</option>
+          </select>
+          <button id="arrange" type="button">Arrange again</button></span></div>
+        <hr>
+        <label class="mrow check" title="Off: the names of what is around the selection show only when zoomed in, as the rest do"><span><input id="popLabels" type="checkbox" checked> Name what is around the selection</span> <kbd>l</kbd></label>
+        <label class="mrow">Drawing limit <input id="limit" type="number" min="100" max="5000" step="100" value="800"></label>
+        <p class="mnote">The drawing never holds more assets than this: the ones you looked at longest ago leave to make room.</p>
+      </div>
+    </div>
+    <div class="menu">
+      <button type="button" class="mtop" role="menuitem" aria-haspopup="true" aria-expanded="false" data-menu="chart" title="Alt+C">Chart</button>
+      <div class="mdrop" role="menu" hidden>
+        <p class="mnote">A chart of the asset whose details are open, or of the focus, under the drawing. Click a bar,
+          slice or cell to select what it counts.</p>
+        <div id="chartItems"></div>
+        <hr>
+        <button type="button" class="mi" role="menuitem" id="chartCloseItem">Close the chart <kbd>Esc</kbd></button>
+      </div>
+    </div>
+    <div class="menu">
+      <button type="button" class="mtop" role="menuitem" aria-haspopup="true" aria-expanded="false" data-menu="go" title="Alt+G">Go</button>
+      <div class="mdrop" role="menu" hidden>
+        <button type="button" class="mi" role="menuitem" id="goBack">Back to the last focus <kbd>b</kbd></button>
+        <div class="mhead">Whole view of <span id="goTarget">the focus</span></div>
+        <button type="button" class="mi" role="menuitem" id="goFootprint">What it controls</button>
+        <button type="button" class="mi" role="menuitem" id="goHosting">Where its names are hosted</button>
+        <div class="mhead">Where you have been</div>
+        <ol id="trail" class="mlist"></ol>
+        <div class="mhead">Pinned (they never leave the drawing)</div>
+        <ul id="pins" class="mlist"></ul>
+      </div>
+    </div>
+    <div class="menu">
+      <button type="button" class="mtop" role="menuitem" aria-haspopup="true" aria-expanded="false" data-menu="window" title="Alt+W">Window</button>
+      <div class="mdrop" role="menu" hidden>
+        <button type="button" class="mi" role="menuitemcheckbox" aria-checked="false" id="winReview">Review <kbd>r</kbd></button>
+        <hr>
+        <button type="button" class="mi" role="menuitemcheckbox" aria-checked="true" id="winPanel">Left pane <kbd>[</kbd></button>
+        <button type="button" class="mi" role="menuitemcheckbox" aria-checked="true" id="winDetails">Details pane <kbd>]</kbd></button>
+      </div>
+    </div>
+    <div class="menu">
+      <button type="button" class="mtop" role="menuitem" aria-haspopup="true" aria-expanded="false" data-menu="help" title="Alt+H">Help</button>
+      <div class="mdrop" role="menu" hidden>
+        <button type="button" class="mi" role="menuitem" id="helpItem">How to explore <kbd>?</kbd></button>
+        <button type="button" class="mi" role="menuitem" id="keysItem">Keyboard shortcuts</button>
+      </div>
+    </div>
+  </nav>
   <div class="search">
     <input id="search" type="search" placeholder="Search any asset and make it the focus: a name, domain, address, phone number, person…" autocomplete="off">
     <ul id="results" hidden></ul>
   </div>
-  <div class="segmented" role="group" aria-label="Dimensions">
-    <button id="dims2" type="button" aria-pressed="true">2D</button>
-    <button id="dims3" type="button" aria-pressed="false">3D</button>
-  </div>
-  <select id="theme" title="Colour scheme: Auto follows your computer (Control room when it is dark, Studio light when it is light)">
-    <option value="auto">Auto</option>
-    <option value="dark">Control room</option>
-    <option value="graphite">Graphite</option>
-    <option value="light">Studio light</option>
-  </select>
   <span id="shown"></span>
   <button id="toggleDetails" class="icon" type="button" title="Show or hide the details" aria-pressed="true">ⓘ</button>
 </header>
@@ -81,32 +156,6 @@
       <ol id="attackFixes" class="paths"></ol>
     </details>
     <details class="sect">
-      <summary>Review</summary>
-      <p class="help">Proposals awaiting a decision, as amber dashed lines joining the assets each is about.
-        <b>Click one</b>, on the drawing or in the list, to read it in full and decide it. <b>Tick several</b>
-        to decide them together. What a decision changes is drawn again.</p>
-      <label class="row"><input id="ovProposals" type="checkbox"> Proposals awaiting a decision</label>
-      <div id="proposalNote" class="muted"></div>
-      <div id="reviewBox" hidden>
-        <label class="row"><select id="proposalKind"></select></label>
-        <ul id="proposalList" class="legend plist"></ul>
-        <div id="reviewActions" class="actions" hidden>
-          <button id="tickAll" type="button">Tick all shown</button>
-          <button id="batchApprove" type="button" class="primary">Approve ticked…</button>
-          <button id="batchReject" type="button">Reject ticked…</button>
-        </div>
-        <p id="reviewReason" class="hint" hidden></p>
-        <div id="namesBox" class="names" hidden>
-          <p id="namesStatus" class="help"></p>
-          <div class="actions">
-            <button id="trainNames" type="button" hidden>Train it</button>
-            <button id="tickAdvice" type="button" hidden>Tick its answers</button>
-            <button id="classifyNames" type="button" class="primary" hidden>Let it decide…</button>
-          </div>
-        </div>
-      </div>
-    </details>
-    <details class="sect">
       <summary>Time</summary>
       <p class="help">From when each asset was first stored and last seen: what is new gets a cyan ring, and what
         was not seen lately fades.</p>
@@ -120,67 +169,55 @@
         <input id="staleDate" type="date" hidden></label>
       <div id="timeNote" class="muted"></div>
     </details>
-    <details class="sect" id="chartSect">
-      <summary>Charts</summary>
-      <p class="help">A chart of the asset whose details are open, or of the focus, under the drawing: where its
-        names are hosted, when what is drawn was first stored, and the numbers the lenses find. A hosting party in
-        the flow is a link to it.</p>
-      <div class="row"><select id="chartKind" title="What the chart shows"></select>
-        <button id="chartDraw" type="button">Draw</button></div>
-    </details>
-    <details class="sect" id="fillSect">
-      <summary>Whole views</summary>
-      <p class="help">An asset's details draw a whole view of it in place of the drawing (pinned assets stay):
-        <b>What it controls</b> and <b>Where its names are hosted</b>. What the view holds, and its key, show here.</p>
+  </aside>
+  <div id="stage">
+    <div id="graph"></div>
+    <div id="graph3d" hidden></div>
+    <div id="busy" hidden></div>
+    <div id="chartPane" hidden><div class="bar"><select id="chartKind" title="What the chart shows"></select> <span id="chartNote" class="muted"></span>
+      <button id="chartClose" type="button" class="icon" title="Close the chart (Esc)">×</button></div>
+      <div id="chartBox"></div></div>
+    <div id="reviewWin" class="win" role="dialog" aria-labelledby="reviewTitle" hidden>
+      <div class="winbar" title="Drag to move"><strong id="reviewTitle">Review</strong>
+        <span class="muted keys"><kbd>j</kbd>/<kbd>k</kbd> move · <kbd>a</kbd> approve · <kbd>x</kbd> reject · <kbd>s</kbd> skip</span>
+        <button id="reviewClose" type="button" class="icon" title="Close (r)">×</button></div>
+      <div class="winbody">
+        <p class="help">Proposals awaiting a decision, the most pressing first, drawn as amber dashed lines joining
+          the assets each is about. <b>Click one</b>, or move to it with <b>j</b> and <b>k</b>, to read it in full in
+          the details; <b>a</b> and <b>x</b> ask to approve or reject it, and nothing is decided until you confirm.
+          <b>Tick several</b> to decide them together.</p>
+        <label class="row"><input id="ovProposals" type="checkbox"> Proposals awaiting a decision</label>
+        <div id="proposalNote" class="muted"></div>
+        <div id="reviewBox" hidden>
+          <label class="row"><select id="proposalKind"></select></label>
+          <ul id="proposalList" class="legend plist"></ul>
+          <div id="reviewActions" class="actions" hidden>
+            <button id="tickAll" type="button">Tick all shown</button>
+            <button id="batchApprove" type="button" class="primary">Approve ticked…</button>
+            <button id="batchReject" type="button">Reject ticked…</button>
+          </div>
+          <p id="reviewReason" class="hint" hidden></p>
+          <div id="namesBox" class="names" hidden>
+            <p id="namesStatus" class="help"></p>
+            <div class="actions">
+              <button id="trainNames" type="button" hidden>Train it</button>
+              <button id="tickAdvice" type="button" hidden>Tick its answers</button>
+              <button id="classifyNames" type="button" class="primary" hidden>Let it decide…</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="viewKey" class="card" hidden>
+      <div class="bar"><strong>Whole view</strong>
+        <button id="viewKeyClose" type="button" class="icon" title="Hide the key">×</button></div>
       <div id="fillNote" class="muted"></div>
       <div id="partyBox" hidden>
         <label class="row"><input id="partyColor" type="checkbox"> Colour by hosting party</label>
         <p class="help"><b>Click a party</b> to light what it hosts and dim the rest.</p>
         <ul id="parties" class="legend"></ul>
       </div>
-    </details>
-    <details class="sect">
-      <summary>Trail and pins</summary>
-      <h3>Where you have been</h3>
-      <ol id="trail"></ol>
-      <h3>Pinned (they never leave the drawing)</h3>
-      <ul id="pins"></ul>
-    </details>
-    <details class="sect">
-      <summary>Arrange</summary>
-      <select id="layout">
-        <option value="force">Force-directed</option>
-        <option value="hierarchy">Hierarchy</option>
-        <option value="radial">Radial around the focus</option>
-        <option value="layers">Layers (hosting)</option>
-        <option value="owners">Grouped by owner</option>
-      </select>
-      <button id="arrange" type="button">Arrange again</button>
-      <label class="row" title="Off: the names of what is around the selection or under the pointer show only when zoomed in, as the rest do"><input id="popLabels" type="checkbox" checked> Name what is around the selection</label>
-      <label class="row">Drawing limit <input id="limit" type="number" min="100" max="5000" step="100" value="800"></label>
-      <p class="help">The drawing never holds more assets than this: the ones you looked at longest ago leave to make room.</p>
-    </details>
-    <details class="sect">
-      <summary>Export what is shown</summary>
-      <div class="row">
-        <select id="exportFormat">
-          <option value="graphml">GraphML (yEd, Cytoscape, Gephi, NetworkX)</option>
-          <option value="gexf">GEXF (Gephi)</option>
-          <option value="dot">Graphviz DOT</option>
-          <option value="cyjs">Cytoscape JSON</option>
-          <option value="json">Graph JSON</option>
-        </select>
-        <button id="export" type="button">Export</button>
-      </div>
-    </details>
-  </aside>
-  <div id="stage">
-    <div id="graph"></div>
-    <div id="graph3d" hidden></div>
-    <div id="busy" hidden></div>
-    <div id="chartPane" hidden><div class="bar"><strong>Chart</strong> <span id="chartNote" class="muted"></span>
-      <button id="chartClose" type="button" class="icon" title="Close the chart (Esc)">×</button></div>
-      <div id="chartBox"></div></div>
+    </div>
     <div id="inside" hidden></div>
     <div id="tip" hidden></div>
     <div id="spotBar" hidden><span class="k">Lit:</span> <span id="spotLabel" class="t"></span>
@@ -218,6 +255,19 @@
         <li>In <b>3D</b>, drag to turn the drawing, and <b>⟳</b> (or <b>t</b>) turns it slowly while you are not moving it.</li>
         <li>The drawing holds at most the drawing limit: the assets looked at longest ago leave first. Pinned assets stay.</li>
       </ul>
+      <strong id="keysHead">Keyboard shortcuts</strong>
+      <dl class="keys">
+        <dt><kbd>Alt</kbd>+<kbd>F</kbd> <kbd>V</kbd> <kbd>C</kbd> <kbd>G</kbd> <kbd>W</kbd> <kbd>H</kbd></dt><dd>Open the File, View, Chart, Go, Window or Help menu; arrows move in it</dd>
+        <dt><kbd>d</kbd></dt><dd>2D or 3D</dd>
+        <dt><kbd>l</kbd></dt><dd>Name what is around the selection, or not</dd>
+        <dt><kbd>r</kbd></dt><dd>The review window</dd>
+        <dt><kbd>j</kbd> <kbd>k</kbd> <kbd>a</kbd> <kbd>x</kbd> <kbd>s</kbd></dt><dd>In review: next, previous, approve, reject, skip</dd>
+        <dt><kbd>b</kbd></dt><dd>Back to the last focus</dd>
+        <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>The left pane, the details pane</dd>
+        <dt><kbd>c</kbd> <kbd>0</kbd> <kbd>+</kbd> <kbd>−</kbd> arrows</dt><dd>Centre, fit, zoom, pan</dd>
+        <dt><kbd>m</kbd> <kbd>t</kbd></dt><dd>The overview map; turning in 3D</dd>
+        <dt><kbd>Esc</kbd></dt><dd>Close what is open: a menu, the help, the chart, the lighting</dd>
+      </dl>
       <button type="button" id="helpClose">Got it</button>
     </div>
   </div>

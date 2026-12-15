@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 const { test, expect } = require('@playwright/test');
-const { World, open } = require('./harness');
+const { World, open, menu } = require('./harness');
 
 const details = (page) => page.locator('#details');
 
@@ -16,6 +16,7 @@ async function at(page, id) {
 
 async function open3D(page, w) {
   const problems = await open(page, w, 'focus=d1');
+  await menu(page, 'View');
   await page.locator('#dims3').click();
   // the 3D library loads only now, and a runner drawing WebGL in software
   // with other tests beside it can take several seconds to start it
@@ -33,10 +34,12 @@ test('3D draws the window in the colour scheme chosen, with the focus named', as
   // the colour scheme chooses the look: control room, graphite or studio
   // light, kept in the address
   for (const [label, look] of [['Studio light', 'light'], ['Graphite', 'graphite'], ['Control room', 'dark']]) {
+    await menu(page, 'View');
     await page.locator('#theme').selectOption({ label });
     await expect(page.locator('#graph3d')).toHaveAttribute('data-look', look);
     await expect(page.locator('html')).toHaveAttribute('data-theme', look);
   }
+  await menu(page, 'View');
   await page.locator('#theme').selectOption({ label: 'Graphite' });
   await expect.poll(() => page.evaluate(() => location.hash)).toContain('theme=graphite');
   expect(problems).toEqual([]);
@@ -74,6 +77,7 @@ test('the slow turn is a 3D control kept in the address', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => location.hash)).toContain('turn=on');
   await page.keyboard.press('t');
   await expect(turn).toHaveAttribute('aria-pressed', 'false');
+  await menu(page, 'View');
   await page.locator('#dims2').click();
   await expect(turn).toBeHidden();
 });

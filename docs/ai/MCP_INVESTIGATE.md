@@ -121,8 +121,8 @@ drawing's files:
 | `downloads.gexf` | GEXF, for Gephi |
 
 The explorer shows every view from one link, so an assistant gives one
-link per answer rather than one for each view; the explorer's panel also
-exports what its window shows, in the same formats.
+link per answer rather than one for each view; the explorer's File menu
+also exports what its window shows, in the same formats.
 
 `amass viz` (internal/viz/cli) gets the same link from the command line: it
 connects to the HTTP server as an MCP client (`AMASS_MCP_URL`, default
@@ -171,8 +171,9 @@ work is done (two polls in a row; two minutes at most), ends it, and
 answers with the asset's details read again.
 
 The explorer never draws the whole graph. Its window can also be filled,
-from an asset's details (the only place these two buttons are; the
-panel's "Whole views" section opens with the view's note and key), with
+from an asset's details or the Go menu (of the selected asset, or the
+focus; a key over the drawing gives the view's note and, for hosting, its
+parties), with
 what the asset controls, the
 footprint view's assets: the drawing keeps only the pinned assets, and
 travelling goes on from there; the page's address keeps the choice. It
@@ -180,7 +181,7 @@ can be filled instead with where the asset's names are hosted, the
 infrastructure view's assets: they are laid out in layers (the subject, its
 names, aliases, addresses, networks, autonomous systems and hosting
 parties), with a legend of the parties hosting them (colouring by party is a choice
-in the panel; assets are coloured by type unless it is chosen); what
+in that key; assets are coloured by type unless it is chosen); what
 the database holds no asset for (a party known by name only) is drawn
 faintly. The layers are a layout of their own, for any window. The
 correlation overlay adds the domains of the focus's organization, each
@@ -201,10 +202,14 @@ signal shows what the catalog says of it (what it finds, why it counts, what
 stops it from misfiring, when it can still mislead, who asserts it), how it
 counts here, the relations it rests on (each selectable, and all lit up
 together on request) and the finding's decision, score, signals and notes;
-an asset's details list the findings it is part of. The panel's Review section draws the proposals awaiting
+an asset's details list the findings it is part of. The review window (Window menu, or r) draws the proposals awaiting
 a decision as amber dashed lines joining the assets each is about (a loop
-for one about a single asset), and lists them by kind; clicking one, on the
-drawing or in the list, shows it in full, as the user is shown it to decide.
+for one about a single asset), and lists them by kind, the most pressing
+first; clicking one, on the drawing or in the list, or moving to it with j
+and k, shows it in full, as the user is shown it to decide. The window
+floats over the drawing and is moved by its bar (where it was left is kept
+in the browser), and a and x press the shown proposal's own Approve or
+Reject, so they ask what those ask.
 An explorer opened through the operator's connection (VizLinks.Operator set,
 the link drawn with review on) also decides them: Approve or Reject on a
 proposal, or several ticked in the list (at most 100), asks the approval
@@ -217,7 +222,7 @@ takes away those no longer stored, draws the relations the decisions wrote
 and lights what changed. A link drawn through a read-only connection says
 why it cannot decide (`/api/review`). Retracting stays with amass review
 and review_proposal. The name-kind classifier (ai.NameKindKind) is part of
-the Review section: `/api/review` gives its status (model, people's
+the review window: `/api/review` gives its status (model, people's
 decisions on hand, how many it needs, whether classifier_applies lets it
 decide), each pending name proposal carries its answer as advice
 (ai.NameKindPendingAnswers), POST `/api/train` trains it as `amass ai train
@@ -282,8 +287,18 @@ details, right-click it to bring in its neighbours; the library is loaded
 when 3D is first chosen), between light and dark colours (Auto follows the
 system), and hides the panel or the details to give the graph the window;
 the panel's sections fold.
-What the window shows can be exported from the panel as a file for Gephi,
-Cytoscape, yEd, Graphviz or NetworkX.
+The menu bar holds what is set once or acted on, so the panel keeps only
+the filters (asset types, relations, owners, signals, attack paths and
+time): File exports what the window shows as a file for Gephi, Cytoscape,
+yEd, Graphviz or NetworkX and copies the view's link; View has 2D or 3D,
+the colour scheme, the layout, the drawing limit and whether what is
+around the selection is named whatever the zoom (kept in the browser);
+Chart draws each chart; Go goes back to the last focus, draws a whole
+view, and lists the trail and the pinned assets; Window opens the review
+window and shows or hides the panes; Help has the help and the keys.
+Alt and a menu's letter opens it, the arrows move in it, and single keys
+switch 2D and 3D (d), the labels (l), the review window (r), the panes
+([ and ]) and go back (b).
 The page and its graph libraries (Cytoscape.js, and 3d-force-graph for 3D)
 are served by Amass, and it asks only that server for data. The libraries'
 releases are pinned in `internal/viz/explorer/package.json`, which
