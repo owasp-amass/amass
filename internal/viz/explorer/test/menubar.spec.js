@@ -224,10 +224,13 @@ test('the review window is resized by its corner, keeps its size, and a double c
   await expect(win).toBeVisible();
   const before = await win.boundingBox();
 
-  // the lower right corner is the resize handle
-  await page.mouse.move(before.x + before.width - 3, before.y + before.height - 3);
+  // the grip in the lower right corner resizes it, in every browser; hover
+  // fails, naming it, if anything covers the grip
+  const grip = page.locator('#reviewWin .wingrip');
+  await grip.hover();
+  const g = await grip.boundingBox();
   await page.mouse.down();
-  await page.mouse.move(before.x + before.width + 157, before.y + before.height + 97, { steps: 6 });
+  await page.mouse.move(g.x + g.width / 2 + 160, g.y + g.height / 2 + 100, { steps: 6 });
   await page.mouse.up();
   const after = await win.boundingBox();
   expect(after.width).toBeGreaterThan(before.width + 100);

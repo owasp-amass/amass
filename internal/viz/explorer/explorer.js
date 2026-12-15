@@ -91,7 +91,7 @@
 
   // BUSY says what the explorer is waiting for, over the drawing
   const BUSY = { neighbors: 'Bringing in neighbours…', footprint: 'Finding what it controls…',
-    infrastructure: 'Finding where its names are hosted…', correlation: 'Finding the organization\'s domains…',
+    infrastructure: 'Finding where its names are hosted…', address: 'Finding what is at the address…', correlation: 'Finding the organization\'s domains…',
     summary: 'Counting the database…', asset: 'Reading the asset…', chart: 'Drawing the chart…',
     attack_paths: 'Planning the attack paths…' };
   let busyCount = 0;
@@ -748,6 +748,7 @@
       state.fill = '';
       $('fillNote').textContent = '';
       $('partyBox').hidden = true;
+      $('addressBox').hidden = true;
       $('viewKey').hidden = true;
       await expand(id);
     }
@@ -1338,6 +1339,7 @@
     v.edges.forEach(addEdge);
     state.fill = 'footprint';
     $('partyBox').hidden = true;
+      $('addressBox').hidden = true;
     let text = 'What ' + v.root.label + ' controls: ' + v.nodes.length.toLocaleString() + ' of ' +
       v.total.toLocaleString() + ' assets shown';
     if (v.truncated && v.reason) text += ' (' + v.reason + ')';
@@ -1387,6 +1389,7 @@
       }
     });
     state.fill = 'infrastructure';
+    $('addressBox').hidden = true;
     let text = 'Where ' + v.root.label + '\'s names are hosted: ' + v.nodes.length.toLocaleString() + ' assets';
     if (v.truncated && v.reason) text += ' (' + v.reason + ')';
     note.textContent = text;
@@ -1398,6 +1401,87 @@
     arrange();
     fetchOwners(v.nodes.filter((n) => n.stored).map((n) => n.id));
     updateShown();
+  }
+
+  // addressFill fills the window with what is at a street address, from
+  // the address lens: its position, the organizations listed at it (each
+  // tied by a "listed at" line standing for the stored path, with who
+  // listed it) and their websites. A shared address's organizations are
+  // drawn, but not described.
+  async function addressFill(id) {
+    if (state.inside) await leaveGroup();
+    const note = $('fillNote');
+    $('viewKey').hidden = false;
+    const root = cy.getElementById(id);
+    note.textContent = 'Finding what is at ' + (root.nonempty() ? root.data('label') : id) + '…';
+    let f;
+    try {
+      f = await api('address', { id });
+    } catch (err) {
+      note.textContent = '';
+      throw err;
+    }
+    cy.remove(cy.nodes().filter((n) => !state.pinned.has(n.id()) && n.id() !== f.root.id));
+    state.expansions.clear();
+    const r = addNode(f.root);
+    r.data('display', display(r.data()));
+    f.nodes.forEach((n, i) => addNode(n, r, i, f.nodes.length));
+    f.edges.forEach(addEdge);
+    const rid = drawnID(f.root.id);
+    f.listed.forEach((l) => {
+      const from = drawnID(l.org);
+      const eid = 'at:' + from + ':' + rid;
+      if (from !== rid && cy.getElementById(eid).empty() && cy.getElementById(from).nonempty()) {
+        cy.add({ group: 'edges', classes: 'derived listedat', data: { id: eid, source: from, target: rid,
+          label: l.principal ? 'its address' : 'listed at', sources: (l.sources || []).join(', '), via: l.via } });
+      }
+    });
+    state.fill = 'address';
+    $('partyBox').hidden = true;
+    const v = f.view;
+    let text = 'At ' + f.root.label + ': ' + v.total.toLocaleString() + ' organization' + (v.total === 1 ? '' : 's');
+    if (v.shared) {
+      text += '. A shared address: more than ' + v.shared_limit.toLocaleString() +
+        ' organizations are tied to it, so none is taken for its own and their domains are not weighed';
+    }
+    if (v.truncated) text += ' (the first ' + v.organizations.length.toLocaleString() + ' are drawn)';
+    if (v.position) {
+      text += '. On the map at ' + v.position.latitude.toFixed(5) + ', ' + v.position.longitude.toFixed(5) +
+        (v.position.sources && v.position.sources.length ? ' (' + v.position.sources.join(', ') + ')' : '');
+    }
+    note.textContent = text;
+    renderAddressList(v);
+    await focus(f.root.id, { keepLayout: true, noExpand: true });
+    arrange();
+    fetchOwners(f.nodes.map((n) => n.id));
+    updateShown();
+  }
+
+  // renderAddressList lists the organizations at the address in the view's
+  // key: who listed each, its identifiers, and its websites, a website a
+  // place listing names marked as only a candidate. Clicking one selects it.
+  function renderAddressList(v) {
+    const list = $('addressList');
+    list.replaceChildren();
+    (v.organizations || []).forEach((o) => {
+      const li = el('li', null, 'spotable');
+      const head = el('span', o.name || o.id);
+      if (o.principal) head.append(el('span', ' · its own address', 'muted'));
+      li.append(head);
+      const facts = [];
+      if (o.sources && o.sources.length) facts.push('listed by ' + o.sources.join(', '));
+      (o.identifiers || []).forEach((i) => facts.push(i.type + ' ' + i.id));
+      (o.websites || []).forEach((w) => facts.push(w.host + (w.page ? ' (listed; a candidate only)' : '')));
+      if (facts.length) li.append(el('div', facts.join(' · '), 'muted'));
+      li.title = 'Click to select ' + (o.name || o.id);
+      li.addEventListener('click', () => {
+        const n = cy.getElementById(drawnID(o.id));
+        if (n.nonempty()) select(n.id());
+      });
+      list.append(li);
+    });
+    if (!(v.organizations || []).length) list.append(el('li', 'No organization is listed at this address yet', 'empty'));
+    $('addressBox').hidden = false;
   }
 
   function partyColor(party) {
@@ -3312,6 +3396,7 @@
     const real = !!id && !id.startsWith(GROUP) && !id.startsWith(INFRA);
     $('goFootprint').disabled = !real;
     $('goHosting').disabled = !real;
+    $('goAddress').disabled = !real || !(n && n.nonempty() && n.data('type') === 'StreetAddress');
     $('goBack').disabled = state.trail.length < 2;
   }
 
@@ -3376,10 +3461,36 @@
     }
   }
 
-  // resizeWindow keeps the size a window is given by its corner, and a
-  // double click on its bar gives it back its own size.
+  // resizeWindow gives a window a grip in its lower right corner that
+  // resizes it, keeps the size it is given, and a double click on its bar
+  // gives it back its own size. The grip is the page's own, not the
+  // browser's resize corner, which a rounded window does not show alike in
+  // every browser.
   function resizeWindow(win) {
     let timer = 0;
+    const grip = el('div', null, 'wingrip');
+    grip.title = 'Drag to resize; double-click the title bar to restore its size';
+    win.append(grip);
+    grip.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const stage = $('stage').getBoundingClientRect();
+      const start = win.getBoundingClientRect();
+      const move = (e) => {
+        const width = Math.max(WIN_MIN.width, Math.min(e.clientX - start.left, stage.right - start.left - 12));
+        const height = Math.max(WIN_MIN.height, Math.min(e.clientY - start.top, stage.bottom - start.top - 12));
+        win.style.width = width + 'px';
+        win.style.height = height + 'px';
+      };
+      const up = () => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        clearTimeout(timer);
+        if (win.style.width && win.style.height) keepWindow(win, { width: win.offsetWidth, height: win.offsetHeight });
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+    });
     new ResizeObserver(() => {
       // only a size the user gave it is kept
       if (win.hidden || !win.style.width || !win.style.height) return;
@@ -3564,6 +3675,7 @@
     $('goBack').addEventListener('click', () => goBack().catch(showError));
     $('goFootprint').addEventListener('click', () => footprint(state.selected || state.focus).catch(showError));
     $('goHosting').addEventListener('click', () => infrastructure(state.selected || state.focus).catch(showError));
+    $('goAddress').addEventListener('click', () => addressFill(state.selected || state.focus).catch(showError));
     $('winReview').addEventListener('click', () => reviewWindow($('reviewWin').hidden));
     $('winPanel').addEventListener('click', () => $('togglePanel').click());
     $('winDetails').addEventListener('click', () => $('toggleDetails').click());
@@ -3780,6 +3892,7 @@
     button('Make focus', () => focus(a.id));
     button('What it controls', () => footprint(a.id));
     button('Where its names are hosted', () => infrastructure(a.id));
+    if (a.type === 'StreetAddress') button('What is at this address', () => addressFill(a.id));
     button(state.pinned.has(a.id) ? 'Unpin' : 'Pin', () => {
       if (state.pinned.has(a.id)) state.pinned.delete(a.id); else state.pinned.add(a.id);
       cy.getElementById(a.id).toggleClass('pinned', state.pinned.has(a.id));
@@ -3900,6 +4013,14 @@
       state.selectedEdge = id;
       spotPath(edge.data('path'), true);
       renderAttackStep(edge);
+      return;
+    }
+    if (edge.hasClass('listedat')) {
+      relationHead(box, label, 'Drawn by the address view', from, to);
+      box.append(el('p', (edge.data('via') === 'address_edge' ? 'The organization\'s own address relation' :
+        'A contact record ties the organization to the address') +
+        (edge.data('sources') ? ', recorded by ' + edge.data('sources') : '') + '. It is not one stored relation.',
+      'hint'));
       return;
     }
     if (edge.hasClass('derived')) {
@@ -4224,7 +4345,7 @@
     split(p.get('hide')).forEach((t) => state.hiddenTypes.add(t));
     split(p.get('hideRel')).forEach((l) => state.hiddenLabels.add(l));
     state.ownerColor = p.get('owners') !== 'off';
-    state.fill = ['footprint', 'infrastructure'].includes(p.get('fill')) ? p.get('fill') : '';
+    state.fill = ['footprint', 'infrastructure', 'address'].includes(p.get('fill')) ? p.get('fill') : '';
     state.partyColor = p.get('parties') === 'on';
     $('partyColor').checked = state.partyColor;
     // correlation is the related domains' old name
@@ -4742,6 +4863,7 @@
       const first = wanted || (await api('start')).id;
       if (state.fill === 'footprint') await footprint(first);
       else if (state.fill === 'infrastructure') await infrastructure(first);
+      else if (state.fill === 'address') await addressFill(first);
       else await focus(first);
       if (state.chart) drawChart(state.chart).catch(showError);
     } catch (err) {

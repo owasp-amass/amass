@@ -73,6 +73,7 @@
         <div class="mhead">Whole view of <span id="goTarget">the focus</span></div>
         <button type="button" class="mi" role="menuitem" id="goFootprint">What it controls</button>
         <button type="button" class="mi" role="menuitem" id="goHosting">Where its names are hosted</button>
+        <button type="button" class="mi" role="menuitem" id="goAddress">What is at the address</button>
         <div class="mhead">Where you have been</div>
         <ol id="trail" class="mlist"></ol>
         <div class="mhead">Pinned (they never leave the drawing)</div>
@@ -179,7 +180,7 @@
       <div id="chartBox"></div>
       <div id="chartMsg" role="status" hidden></div></div>
     <div id="reviewWin" class="win" role="dialog" aria-labelledby="reviewTitle" hidden>
-      <div class="winbar" title="Drag to move; double-click to restore its size. Drag its lower right corner to resize it."><strong id="reviewTitle">Review</strong>
+      <div class="winbar" title="Drag to move; double-click to restore its size. Drag its lower right corner (the grip) to resize it."><strong id="reviewTitle">Review</strong>
         <span class="muted keys"><kbd>j</kbd>/<kbd>k</kbd> move · <kbd>a</kbd> approve · <kbd>x</kbd> reject · <kbd>s</kbd> skip</span>
         <button id="reviewClose" type="button" class="icon" title="Close (r)">×</button></div>
       <div class="winbody">
@@ -217,6 +218,10 @@
         <label class="row"><input id="partyColor" type="checkbox"> Colour by hosting party</label>
         <p class="help"><b>Click a party</b> to light what it hosts and dim the rest.</p>
         <ul id="parties" class="legend"></ul>
+      </div>
+      <div id="addressBox" hidden>
+        <p class="help"><b>Click an organization</b> to select it.</p>
+        <ul id="addressList" class="legend address"></ul>
       </div>
     </div>
     <div id="inside" hidden></div>

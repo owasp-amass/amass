@@ -65,6 +65,8 @@ func searchFieldsOf(catalog graph.SchemaCatalog) []graph.AssetSearchSchema {
 //	footprint  ?id=&limit=   what an asset controls, from the controlled lens
 //	correlation ?id=   the domains of an asset's organization, by ring and signal
 //	infrastructure ?id=   where an asset's names are hosted, by layer and party
+//	address    ?id=   what is at a street address: its position, the
+//	           organizations listed at it, and their websites (lens.AtAddress)
 //	signals    ?id=&family=   one family of signals for an asset's organization:
 //	           ownership, domains or networks (signalOverlay)
 //	signal_catalog   every signal, with what it finds and why it counts
@@ -211,6 +213,12 @@ func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLin
 			err = errors.New("an asset ID is required")
 		} else {
 			out, err = v.infrastructureOverlay(fctx, q.Get("id"))
+		}
+	case "address":
+		if q.Get("id") == "" {
+			err = errors.New("an asset ID is required")
+		} else {
+			out, err = e.Address(ctx, q.Get("id"))
 		}
 	case "search":
 		out, err = e.Search(ctx, q.Get("q"), commaList(q.Get("types")), searchFieldsOf(v.Runner.Catalog))

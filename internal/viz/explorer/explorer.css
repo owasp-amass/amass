@@ -278,8 +278,8 @@ kbd { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 0 .35e
 /* floating windows over the drawing */
 .win { position: absolute; top: 12px; left: 12px; z-index: 7; width: 24rem; max-width: calc(100% - 24px);
   max-height: calc(100% - 24px); display: flex; flex-direction: column; background: var(--glass);
-  /* the corner resizes it (resizeWindow keeps the size); WIN_MIN agrees */
-  resize: both; overflow: hidden; min-width: 280px; min-height: 160px;
+  /* its corner grip resizes it (resizeWindow); WIN_MIN agrees */
+  overflow: hidden; min-width: 280px; min-height: 160px;
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid var(--border);
   border-radius: 12px; box-shadow: var(--shadow); }
 .win .winbar { display: flex; align-items: center; gap: .5rem; padding: .35rem .5rem .35rem .7rem; cursor: move;
@@ -304,3 +304,10 @@ ul.plist li.current { background: var(--accent-soft); box-shadow: inset 3px 0 0 
 #chartMsg[hidden] { display: none; }
 #chartMsg.error { color: var(--fg); }
 #chartMsg .why { color: var(--muted); font-size: 12px; max-width: 40rem; }
+.legend.address li { flex-direction: column; align-items: flex-start; gap: 0; }
+.legend.address li .muted { font-size: 12px; }
+/* inside the rounded corner, which clips what is pressed outside its curve */
+.win .wingrip { position: absolute; right: 3px; bottom: 3px; width: 14px; height: 14px; cursor: nwse-resize;
+  touch-action: none; border-bottom-right-radius: 9px;
+  background: linear-gradient(135deg, transparent 0 55%, var(--border) 55% 62%, transparent 62% 72%,
+    var(--border) 72% 79%, transparent 79%); }
