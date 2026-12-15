@@ -23,6 +23,7 @@ var commandHelp = map[string]string{
 	"related-nets":  "Netblocks and autonomous systems signals tie to an organization",
 	"attack":        "What an attacker could do with what was found, step by step (a plan only)",
 	"compare":       "Compare two subjects: what they share and what sets them apart (-with or -with-org)",
+	"address":       "What is at a street address: its position, the organizations listed at it, who listed each, and their websites (-address)",
 	// db
 	"dup-orgs":       "Find organizations stored more than once, and propose merges",
 	"dup-people":     "Find people stored more than once, and propose merges",

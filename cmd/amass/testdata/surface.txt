@@ -471,6 +471,8 @@ amass lens
   commands:
     accounts
         List the platform accounts (code hosts, social media and the like) a domain or organization has: those computed from the profile URLs stored for it, and the profiles the collectors stored, verified or leads. Read-only
+    address
+        What is at a street address: its position, the organizations listed at it, who listed each, and their websites (-address)
     affiliation
         Show the organizations a domain or organization is affiliated with — tied by a shared phone, person, funder or address — with the signals and a confidence. Read-only
     attack
@@ -538,6 +540,8 @@ amass lens
     web
         List the web presence of a domain or organization: its website URLs and endpoints, the host and address each reaches, the web applications recognized on them, and the outside domains its crawled pages load scripts from. Read-only
   flags:
+    -address
+        <string> address: the street address, as stored (100 MAIN ST, ANYTOWN, NY 13500, US) or by its ID
     -config
         <string> Amass configuration file
     -d

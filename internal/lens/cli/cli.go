@@ -58,6 +58,7 @@ var lensOps = map[string]string{
 	"related":       "related-domains",
 	"related-nets":  "related-infrastructure",
 	"attack":        "attack-paths",
+	"address":       "at-address",
 }
 
 // dbOps are the amass db commands, by name, and the operation that runs each.
@@ -250,7 +251,7 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 	var dir, configPath, journalPath, outputFormat, domainName, orgName, proposalID, reviewer, since, as string
 	var writtenAs string
 	var only, pending bool
-	var withDomain, withOrg string
+	var withDomain, withOrg, address string
 	var lensAssets, lensReads, ownerSteps, ownerDepth int
 	var readStats, fixedHubs bool
 	var vulnData, output, sendTo, inventoryPath, columns, retired, readFrom string
@@ -281,6 +282,8 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 		fs.StringVar(&withDomain, "with", "", "Second domain for the compare lens")
 		fs.StringVar(&withOrg, "with-org", "", "Second organization for the compare lens")
 		fs.IntVar(&pathNumber, "path", 0, "attack: show this path (its number in the listing) in full")
+		fs.StringVar(&address, "address", "", "address: the street address, as stored (100 MAIN ST, ANYTOWN, NY "+
+			"13500, US) or by its ID")
 	}
 	if group == "lens" || group == "export" {
 		fs.IntVar(&lensAssets, "max-assets", 0, "Optional limit on the controlled assets a lens follows "+
@@ -501,6 +504,8 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 		return listOrgUnits(ctx, g, j, format, true, out, errout)
 	case "doc-relations":
 		return listDocRelations(ctx, g, domainName, orgName, j, format, out, errout)
+	case "at-address":
+		return listAtAddress(ctx, g, address, format, out)
 	case "vendors":
 		return listVendors(ctx, g, domainName, limits, format, true, out)
 	case "family":

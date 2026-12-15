@@ -122,6 +122,7 @@ func newSDKServer(runner ai.ToolRunner, model llm.Model, store *ai.EvidenceStore
 		// a link drawn through the operator's connection may decide proposals
 		caps = append(caps, visualizeCapability(runner, links, journal, op != nil))
 		caps = append(caps, attackPathsCapability(runner, links, journal, op != nil))
+		caps = append(caps, addressCapability(runner, links, op != nil))
 		caps = append(caps, chartCapability(runner, journal))
 		caps = append(caps, exportFindingsCapability(runner, journal))
 		caps = append(caps, exportChangesCapability(runner, journal))

@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/lens"
 )
 
@@ -70,4 +71,37 @@ func (e Explorer) Address(ctx context.Context, id string) (AddressFill, error) {
 		}
 	}
 	return f, nil
+}
+
+// FindAddress finds a stored street address by its ID or as it is written
+// (lens.FindAddress), and otherwise by the text a stored address holds, so
+// "100 Main" finds 100 MAIN ST. Several matches are returned as nodes for
+// the caller to choose from.
+func (e Explorer) FindAddress(ctx context.Context, text string, fields []graph.AssetSearchSchema) (graph.Asset,
+	[]Node, error) {
+	a, several, err := lens.FindAddress(ctx, e.Graph, text)
+	if err == nil {
+		var nodes []Node
+		for _, c := range several {
+			nodes = append(nodes, NodeOf(c))
+		}
+		return a, nodes, nil
+	}
+	if !errors.Is(err, lens.ErrAddressNotStored) {
+		return graph.Asset{}, nil, err
+	}
+
+	hits, serr := e.Search(ctx, text, []string{"StreetAddress"}, fields)
+	if serr != nil || len(hits) == 0 {
+		return graph.Asset{}, nil, err
+	}
+	if len(hits) == 1 {
+		a, aerr := e.Asset(ctx, hits[0].ID)
+		return a, nil, aerr
+	}
+	var nodes []Node
+	for _, h := range hits {
+		nodes = append(nodes, h.Node)
+	}
+	return graph.Asset{}, nodes, nil
 }

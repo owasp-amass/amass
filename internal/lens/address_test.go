@@ -6,7 +6,9 @@ package lens
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
@@ -111,5 +113,56 @@ func TestAtAddressOfAnotherType(t *testing.T) {
 	g := addressGraph()
 	if _, err := AtAddress(context.Background(), g, nil, g.Assets["org1"], LensLimits{}); err == nil {
 		t.Error("an organization was read as an address")
+	}
+}
+
+// addressResolver finds stored assets by an exact field, as the database
+// does.
+type addressResolver struct{ graphtest.FakeGraph }
+
+func (g addressResolver) ResolveAsset(_ context.Context, s graph.AssetSelector, _ int) (graph.AssetResolution, error) {
+	out := graph.AssetResolution{Query: s}
+	for _, a := range g.Assets {
+		if a.Type == s.Type && graph.ContentString(a, s.Field) == s.Value {
+			out.Candidates = append(out.Candidates, graph.OrganizationCandidate{Asset: a})
+		}
+	}
+	return out, nil
+}
+
+// An address is found by its ID, as stored, or written in another case and
+// spacing; another asset's ID and an address not stored are refused.
+func TestFindAddress(t *testing.T) {
+	g := addressResolver{addressGraph()}
+	ctx := context.Background()
+	for _, text := range []string{"loc1", "100 MAIN ST, ANYTOWN, NY 13500, US", " 100 main st ,  anytown, ny 13500, us "} {
+		a, several, err := FindAddress(ctx, g, text)
+		if err != nil || len(several) != 0 || a.ID != "loc1" {
+			t.Errorf("%q: %v %v %v", text, a.ID, several, err)
+		}
+	}
+	if _, _, err := FindAddress(ctx, g, "org1"); err == nil {
+		t.Error("an organization's ID was taken for an address")
+	}
+	if _, _, err := FindAddress(ctx, g, "1 Nowhere Rd"); !errors.Is(err, ErrAddressNotStored) {
+		t.Errorf("an address not stored: %v", err)
+	}
+}
+
+// The text names the position, each organization with who listed it, its
+// identifiers and its websites, a listed one as a candidate only.
+func TestAddressViewText(t *testing.T) {
+	g := addressGraph()
+	v, err := AtAddress(context.Background(), g, nil, g.Assets["loc1"], LensLimits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := v.Text()
+	for _, want := range []string{"At 100 MAIN ST, ANYTOWN, NY 13500, US", "On the map at 43.10000, -75.20000 (Census-Geocoder)",
+		"1 organization is listed at it", "Acme Example", "listed by IRS-EO-BMF, Overture-Places", "EIN 99-0000001",
+		"website www.acme.example (listed: a candidate only)"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the text lacks %q:\n%s", want, text)
+		}
 	}
 }
