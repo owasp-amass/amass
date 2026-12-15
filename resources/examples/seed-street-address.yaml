@@ -2,7 +2,8 @@
 #
 # Start from a street address: the organizations at it, then their domains.
 # Amass looks the address up in OpenStreetMap and in GLEIF's register of
-# legal entities. GLEIF matches only to the city, so a record is kept only
+# legal entities, and finds its position on the map (the US Census Bureau's
+# geocoder for a US address, OpenStreetMap's Nominatim elsewhere). GLEIF matches only to the city, so a record is kept only
 # when its street (and house number, when known) is the seed's.
 #
 # Each organization a contact record at the address names is scored, with

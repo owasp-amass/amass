@@ -11,6 +11,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/adstxt"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/aviato"
+	"github.com/owasp-amass/amass/v5/engine/plugins/api/census"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/censys"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/edgar"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/fcc"
@@ -19,6 +20,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/ipeds"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/ised"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/mnemonic"
+	"github.com/owasp-amass/amass/v5/engine/plugins/api/nominatim"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/ocds"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/osm"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/peeringdb"
@@ -119,6 +121,8 @@ var pluginNewFuncs = []func() et.Plugin{
 	mtasts.NewMTASTS,
 	ocds.NewOCDS,
 	osm.NewOpenStreetMap,
+	census.NewCensus,
+	nominatim.NewNominatim,
 	peeringdb.NewPeeringDB,
 	propublica.NewProPublica,
 	securitytxt.NewSecurityTxt,

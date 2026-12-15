@@ -270,6 +270,11 @@ options:
   # is known for, and every other hello whose rarity (1 to 9) is at most
   # this. 0 sends none; each hello is a paced connection of its own.
   # probe_intensity: 2
+  # nominatim_url: the Nominatim server that gives street addresses outside
+  # the United States their position (US addresses go to the US Census
+  # Bureau's geocoder). OpenStreetMap's own server, the default, is asked at
+  # most once a second and about each address once; your own is asked faster.
+  # nominatim_url: "http://nominatim.internal:8080"
   # probe_printer_ports: let the probes that send data (HTTP requests, TLS
   # handshakes, protocol hellos) reach TCP 9100 to 9107 when scope.ports
   # lists them. A printer there may print whatever arrives, so by default

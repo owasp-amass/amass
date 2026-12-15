@@ -1,0 +1,59 @@
+// Copyright © by Jeff Foley 2017-2026. All rights reserved.
+// Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
+// SPDX-License-Identifier: Apache-2.0
+
+package support
+
+import (
+	"context"
+	"math"
+	"strings"
+	"time"
+
+	et "github.com/owasp-amass/amass/v5/engine/types"
+	dbt "github.com/owasp-amass/asset-db/types"
+	"github.com/owasp-amass/open-asset-model/contact"
+)
+
+// usGeocoded are the countries and areas, by their ISO 3166-1 alpha-2 codes,
+// that the US Census Bureau's geocoder covers: the United States, Puerto
+// Rico and the US island areas.
+var usGeocoded = map[string]bool{"US": true, "PR": true, "GU": true, "VI": true, "AS": true, "MP": true}
+
+// USGeocoded reports whether a stored address is in a country or area the US
+// Census Bureau's geocoder covers. A stored address names its country by its
+// alpha-2 code (ParseStreetAddress).
+func USGeocoded(loc *contact.StreetAddress) bool {
+	return loc != nil && usGeocoded[strings.ToUpper(CountryToAlpha2Code(strings.TrimSpace(loc.Country)))]
+}
+
+// GeoLocated reports whether a street address is linked to a position
+// (StreetAddress --geolocation--> GeoLocation) by any source, so a geocoder
+// asks about an address only once.
+func GeoLocated(ctx context.Context, sess et.Session, addr *dbt.Entity) bool {
+	if addr == nil {
+		return false
+	}
+	edges, err := sess.DB().OutgoingEdges(ctx, addr, time.Time{}, "geolocation")
+	return err == nil && len(edges) > 0
+}
+
+// StoreGeoLocation links a street address to the position src places it at
+// (StreetAddress --geolocation--> GeoLocation), and returns the position's
+// entity, or nil when it is not a point on the Earth or was not stored.
+func StoreGeoLocation(ctx context.Context, sess et.Session, addr *dbt.Entity, lat, lon, uncertainty float64,
+	src *et.Source) *dbt.Entity {
+	g := &contact.GeoLocation{Latitude: lat, Longitude: lon, Uncertainty: uncertainty}
+	if addr == nil || !g.Valid() || math.IsNaN(lat) || math.IsNaN(lon) || (lat == 0 && lon == 0) {
+		return nil
+	}
+	return LinkAsset(ctx, sess, addr, "geolocation", g, src)
+}
+
+// SameBuildingNumber reports whether two house numbers name the same
+// building: equal, ignoring case and spaces ("12 A" and "12a"). An empty
+// number names no building.
+func SameBuildingNumber(a, b string) bool {
+	norm := func(s string) string { return strings.ToLower(strings.Join(strings.Fields(s), "")) }
+	return norm(a) != "" && norm(a) == norm(b)
+}
