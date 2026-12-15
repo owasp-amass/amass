@@ -420,7 +420,7 @@ amass export
     -format
         <string> Output format: text or json (signals: text, json or markdown; export: jsonl or csv, jsonl when none is named; inventory also netbox or servicenow, the files that system imports, with -o <directory>; a stix bundle and a sarif log are always JSON)
     -from
-        <string> reconcile: read the inventory from a system or an account in place of a file: azure-dns, cloudflare, google-dns, jira-assets, netbox, route53, servicenow
+        <string> reconcile: read the inventory from a system or an account in place of a file: aws-ips, azure-dns, azure-ips, cloudflare, google-dns, google-ips, jira-assets, netbox, route53, servicenow
     -include
         <string> stix: what the bundle holds: all, assets, findings (default all); targets: what the list holds, separated by commas: names, addresses, networks, urls, services (default names); burp, zap: names, addresses; bloodhound: all, assets, findings; wordlist: labels, paths
     -inventory
@@ -582,7 +582,7 @@ amass lens
         <string> Second organization for the compare lens
 
 amass reconcile
-    Compare what Amass found with what another system lists: an inventory file, NetBox, ServiceNow, Jira Assets, or the DNS zones of a Route 53, Cloudflare, Azure or Google Cloud account; it changes neither
+    Compare what Amass found with what another system lists: an inventory file, NetBox, ServiceNow, Jira Assets, or the DNS zones and public addresses of an AWS, Azure, Google Cloud or Cloudflare account; it changes neither
   flags:
     -columns
         <string> reconcile: the inventory's columns, when their headers are not recognized: what each holds, =, and its header, such as name=Host,owner=Dept (what a column can hold: name, address, network, domain, asn, certificate, service, url, bucket, account, software, organization, port, protocol, version, expires, owner, status, kind, asset)
@@ -599,7 +599,7 @@ amass reconcile
     -format
         <string> Output format: text or json (signals: text, json or markdown; export: jsonl or csv, jsonl when none is named; inventory also netbox or servicenow, the files that system imports, with -o <directory>; a stix bundle and a sarif log are always JSON)
     -from
-        <string> reconcile: read the inventory from a system or an account in place of a file: azure-dns, cloudflare, google-dns, jira-assets, netbox, route53, servicenow
+        <string> reconcile: read the inventory from a system or an account in place of a file: aws-ips, azure-dns, azure-ips, cloudflare, google-dns, google-ips, jira-assets, netbox, route53, servicenow
     -inventory
         <string> reconcile: the inventory file to compare with what Amass holds (CSV with a header row, or JSON); or read one with -from
     -journal

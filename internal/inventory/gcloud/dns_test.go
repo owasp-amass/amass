@@ -2,7 +2,7 @@
 // Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
 // SPDX-License-Identifier: Apache-2.0
 
-package clouddns
+package gcloud
 
 import (
 	"context"
@@ -82,7 +82,7 @@ func (f *fakeGoogle) checkAssertion(jwt string) error {
 	if err := json.Unmarshal(raw, &claims); err != nil {
 		return err
 	}
-	if claims.Iss != "reader@acme-dns.example" || claims.Scope != readOnly || claims.Aud != f.base+"/token" ||
+	if claims.Iss != "reader@acme-dns.example" || claims.Scope != DNSScope && claims.Scope != ComputeScope || claims.Aud != f.base+"/token" ||
 		claims.Iat != f.at.Unix() || claims.Exp != f.at.Unix()+3600 {
 		return fmt.Errorf("claims %+v", claims)
 	}
@@ -120,29 +120,43 @@ func (f *fakeGoogle) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 {"name":"www.acme.example.","type":"A","rrdatas":["198.51.100.7","198.51.100.8"]}]}`)
 	case "/projects/acme-dns/managedZones/owasp/rrsets":
 		_, _ = fmt.Fprint(w, `{"rrsets":[{"name":"www.owasp.org.","type":"AAAA","rrdatas":["2001:db8::7"]}]}`)
+	case "/compute/projects/acme-dns/aggregated/addresses":
+		_, _ = fmt.Fprint(w, `{"items":{
+"global":{"addresses":[{"name":"used","address":"198.51.100.29","addressType":"EXTERNAL","users":["x"]}]},
+"regions/us-east1":{"addresses":[{"name":"spare","address":"198.51.100.30","addressType":"EXTERNAL"},
+ {"name":"inner","address":"10.0.0.5","addressType":"INTERNAL","users":["y"]}]},
+"regions/europe-west1":{"warning":{"code":"NO_RESULTS_ON_PAGE"}}}}`)
+	case "/compute/projects/acme-dns/aggregated/instances":
+		_, _ = fmt.Fprint(w, `{"items":{"zones/us-east1-b":{"instances":[{"name":"vm-1","networkInterfaces":[
+{"networkIP":"10.0.0.9","accessConfigs":[{"natIP":"198.51.100.31"}],"ipv6AccessConfigs":[{"externalIpv6":"2001:db8::31"}]}]},
+{"name":"vm-2","networkInterfaces":[{"networkIP":"10.0.0.10"}]}]}}}`)
+	case "/compute/projects/acme-dns/aggregated/forwardingRules":
+		_, _ = fmt.Fprint(w, `{"items":{"regions/us-east1":{"forwardingRules":[
+{"name":"web-lb","IPAddress":"198.51.100.32","loadBalancingScheme":"EXTERNAL_MANAGED"},
+{"name":"inner-lb","IPAddress":"10.0.0.20","loadBalancingScheme":"INTERNAL"}]}}}`)
 	default:
 		w.WriteHeader(http.StatusNotFound)
 		_, _ = fmt.Fprint(w, `{"error":{"code":404,"message":"The managed zone was not found.","status":"NOT_FOUND"}}`)
 	}
 }
 
-func testClient(t *testing.T, k Key, project string) *Client {
+func testClient(t *testing.T, k Key, project, scope string) *Client {
 	t.Helper()
 	f := &fakeGoogle{at: time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)}
 	srv := httptest.NewServer(f)
 	t.Cleanup(srv.Close)
 	f.base = srv.URL
-	c, err := New(k, project)
+	c, err := New(k, project, scope)
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.api, c.tokenURI, c.HTTP = srv.URL, srv.URL+"/token", srv.Client()
+	c.dnsAPI, c.computeAPI, c.tokenURI, c.HTTP = srv.URL, srv.URL+"/compute", srv.URL+"/token", srv.Client()
 	c.now = func() time.Time { return f.at }
 	return c
 }
 
 func TestReadListsPublicZonesAndTheirRecords(t *testing.T) {
-	s, err := testClient(t, testKey(t), "").Read(context.Background(), nil)
+	s, err := testClient(t, testKey(t), "", DNSScope).Read(context.Background(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +174,7 @@ func TestReadListsPublicZonesAndTheirRecords(t *testing.T) {
 }
 
 func TestRefusalsSayWhy(t *testing.T) {
-	c := testClient(t, testKey(t), "")
+	c := testClient(t, testKey(t), "", DNSScope)
 	if _, err := c.Records(context.Background(), "gone"); err == nil || !strings.Contains(err.Error(),
 		"NOT_FOUND The managed zone was not found.") {
 		t.Errorf("%v", err)
@@ -170,7 +184,7 @@ func TestRefusalsSayWhy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c = testClient(t, testKey(t), "")
+	c = testClient(t, testKey(t), "", DNSScope)
 	c.signer = other
 	if _, err := c.Zones(context.Background()); err == nil || !strings.Contains(err.Error(), "Invalid JWT Signature") {
 		t.Errorf("%v", err)
@@ -186,16 +200,16 @@ func TestKeysAndProjects(t *testing.T) {
 		t.Error("a key that is not JSON was taken")
 	}
 	k := testKey(t)
-	if c, err := New(k, "other-project"); err != nil || c.project != "other-project" {
+	if c, err := New(k, "other-project", DNSScope); err != nil || c.project != "other-project" {
 		t.Errorf("the project named: %v", err)
 	}
 	k.ProjectID = ""
-	if _, err := New(k, ""); err == nil || !strings.Contains(err.Error(), "options.export.google-dns.project") {
+	if _, err := New(k, "", DNSScope); err == nil || !strings.Contains(err.Error(), "the project setting") {
 		t.Errorf("no project: %v", err)
 	}
 	k = testKey(t)
 	k.PrivateKey = "not a key"
-	if _, err := New(k, ""); err == nil {
+	if _, err := New(k, "", DNSScope); err == nil {
 		t.Error("a private key that is not PEM was taken")
 	}
 }

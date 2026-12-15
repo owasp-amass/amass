@@ -11,28 +11,28 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/inventory/azuredns"
-	"github.com/owasp-amass/amass/v5/internal/inventory/clouddns"
+	"github.com/owasp-amass/amass/v5/internal/inventory/azure"
+	"github.com/owasp-amass/amass/v5/internal/inventory/gcloud"
 )
 
-type fakeAzureDNSAPI struct{ snap azuredns.Snapshot }
+type fakeAzureDNSAPI struct{ snap azure.Snapshot }
 
-func (f *fakeAzureDNSAPI) Read(context.Context, []string) (*azuredns.Snapshot, error) {
+func (f *fakeAzureDNSAPI) Read(context.Context, []string) (*azure.Snapshot, error) {
 	return &f.snap, nil
 }
 
-type fakeGoogleDNSAPI struct{ snap clouddns.Snapshot }
+type fakeGoogleDNSAPI struct{ snap gcloud.Snapshot }
 
-func (f *fakeGoogleDNSAPI) Read(context.Context, []string) (*clouddns.Snapshot, error) {
+func (f *fakeGoogleDNSAPI) Read(context.Context, []string) (*gcloud.Snapshot, error) {
 	return &f.snap, nil
 }
 
 // The public zones of an Azure subscription are compared as Route 53's
 // are: an alias by name alone, a CNAME's target not at all.
 func TestReconcileFromAzureDNS(t *testing.T) {
-	api := &fakeAzureDNSAPI{snap: azuredns.Snapshot{
-		Zones: []azuredns.Zone{{ID: "/subscriptions/s/z", Name: "owasp.org"}},
-		Records: []azuredns.Record{
+	api := &fakeAzureDNSAPI{snap: azure.Snapshot{
+		Zones: []azure.Zone{{ID: "/subscriptions/s/z", Name: "owasp.org"}},
+		Records: []azure.Record{
 			{Name: "portal.owasp.org", Type: "A", Values: []string{"203.0.113.11"}},
 			{Name: "unseen.owasp.org", Type: "A", Alias: "/subscriptions/s/publicIPAddresses/ip1"},
 			{Name: "docs.owasp.org", Type: "CNAME", Values: []string{"docs.example"}},
@@ -50,9 +50,9 @@ func TestReconcileFromAzureDNS(t *testing.T) {
 // The public zones of a Google Cloud project are compared, and the
 // private ones counted.
 func TestReconcileFromGoogleDNS(t *testing.T) {
-	api := &fakeGoogleDNSAPI{snap: clouddns.Snapshot{Private: 1,
-		Zones: []clouddns.Zone{{ID: "owasp", Name: "owasp.org"}},
-		Records: []clouddns.Record{
+	api := &fakeGoogleDNSAPI{snap: gcloud.Snapshot{Private: 1,
+		Zones: []gcloud.Zone{{ID: "owasp", Name: "owasp.org"}},
+		Records: []gcloud.Record{
 			{Name: "portal.owasp.org", Type: "A", Values: []string{"203.0.113.11"}},
 			{Name: "unseen.owasp.org", Type: "TXT", Values: []string{`"v=spf1 -all"`}},
 		}}}

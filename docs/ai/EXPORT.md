@@ -97,12 +97,20 @@ User documentation is in the docs repository (`usage/export.md`).
   it must report nothing.
 - `-from` names an `inventorySource` (`reconcile_accounts.go`): a system
   of record, which is also one, or an account that is only read. The
-  accounts are `route53` and `cloudflare` (`reconcile_accounts.go`) and
-  `azure-dns` and `google-dns` (`reconcile_clouds.go`), made by
+  accounts are `route53` and `cloudflare` (`reconcile_accounts.go`),
+  `azure-dns` and `google-dns` (`reconcile_clouds.go`), and the public
+  addresses `aws-ips`, `azure-ips` and `google-ips` (`reconcile_ips.go`),
+  each signing in as the same provider's zones do (`awsKey`,
+  `azureClient`, `googleClient`), made by
   `newAccountSource` from `options.export.<name>` (the settings
-  `accountSettings` lists for each: `zones`, separated by commas, and
-  Azure's `tenant` and `subscription` and Google's `project`) and the
-  export credential set. Each reads a snapshot of zones and records and
+  `accountSettings` lists for each: `zones` or AWS `regions`, separated
+  by commas, and Azure's `tenant` and `subscription` and Google's
+  `project`) and the export credential set. The address sources give
+  `inventory.AddressInventory`, which marks the file `Owned`: `Reconcile`
+  takes each of its addresses and networks as the subject's, so one
+  Amass does not hold is `not_seen` wherever it is, not outside the
+  subject. They say on the error stream how many addresses are held and
+  attached to nothing. Each reads a snapshot of zones and records and
   gives it to `inventory.ZoneInventory` (`internal/inventory/zones.go`):
   each zone a domain, each record's name a name, and an address record's
   address that name's address. What a record names (a CNAME target, an
@@ -126,25 +134,38 @@ User documentation is in the docs repository (`usage/export.md`).
   library alone: `/zones` and `/zones/<id>/dns_records` by page, with the
   API token (secret `Cloudflare` `apikey`) as a bearer token. A refusal
   reports Cloudflare's error codes and messages, never the token.
-- `internal/inventory/azuredns` reads Azure DNS on the standard library
-  alone. It signs in as an application with the client-credentials grant
+- `internal/inventory/azure` reads Azure on the standard library alone.
+  It signs in as an application with the client-credentials grant
   (secret `AzureDNS` `username`, the client ID, and `secret`) for the
   management API's `.default` scope, once, and lists
   `Microsoft.Network/dnszones` in the subscription and each zone's
   `recordsets`, API version 2018-05-01, a record set's name being its
-  `fqdn`. Private DNS zones are another resource type and are never
+  `fqdn` (`dns.go`), and `publicIPAddresses` and `publicIPPrefixes`, API
+  version 2023-09-01, an address being attached when it has an IP
+  configuration or a NAT gateway (`ips.go`). Private DNS zones are another resource type and are never
   listed. A `nextLink` is followed only on the management endpoint, so
   the token goes nowhere else; the tenant and subscription may hold no
   path characters.
-- `internal/inventory/clouddns` reads Google Cloud DNS on the standard
+- `internal/inventory/gcloud` reads Google Cloud on the standard
   library alone. It signs an RS256 assertion with a service account's
-  JSON key (PKCS #8 or #1) for the read-only Cloud DNS scope, an hour
-  long, and trades it for an access token at Google's token address,
+  JSON key (PKCS #8 or #1) for one read-only scope, Cloud DNS's or
+  Compute Engine's (`New` refuses any other), an hour long, and trades it for an access token at Google's token address,
   never the key's own `token_uri`. The key is the secret `GoogleDNS`
   `secret`, or else the file `GOOGLE_APPLICATION_CREDENTIALS` names; a
   user's credentials are refused. It lists `managedZones` and their
   `rrsets` by page token, and counts the zones whose visibility is
-  private.
+  private (`dns.go`); and the `aggregated` `addresses` (external ones),
+  `instances` (each interface's `natIP` and `externalIpv6`) and
+  `forwardingRules` (an `EXTERNAL` scheme), every region at once
+  (`ips.go`).
+- `internal/inventory/ec2` reads EC2's Query API, signed by
+  `internal/awsauth` for each region's own endpoint: `DescribeRegions`
+  from us-east-1 when no regions are named, then in each region
+  `DescribeAddresses` and `DescribeNetworkInterfaces` (a thousand a page,
+  by `NextToken`), an interface's public addresses being its
+  association's, each private address's association's and its IPv6
+  addresses. An Elastic IP that is attached is listed once, as one. A
+  region's name must be a host name's label.
 - `internal/inventory/netbox` is the NetBox connector, on the standard
   library alone. `Client.Read` pages through `ipam/ip-addresses`,
   `ipam/prefixes` and `ipam/asns` by offset (never by the `next` address

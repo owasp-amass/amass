@@ -71,14 +71,18 @@ func TestThreeDClickNearARelation(t *testing.T) {
 	p.details().role("button", "Bring in neighbours").first().expectVisible()
 	time.Sleep(2500 * time.Millisecond)
 	p.loc(`.label3d[data-id="d2"]`).expectCount(1)
-	ax, ay := label3d(p, "d1")
-	bx, by := label3d(p, "d2")
-	// a point beside the middle of the line, off it by 12 pixels
-	length := math.Hypot(bx-ax, by-ay)
-	mx := (ax+bx)/2 - (by-ay)/length*12
-	my := (ay+by)/2 + (bx-ax)/length*12
-	p.mouseMove(mx, my, 1)
+	// a point beside the middle of the line, off it by 12 pixels. On a
+	// slow machine the layout may still be settling, so the point is found
+	// again, and the mouse moved to it, until the cursor says it is over
+	// the relation.
+	var mx, my float64
 	p.waitFor(func() (bool, string) {
+		ax, ay := label3d(p, "d1")
+		bx, by := label3d(p, "d2")
+		length := math.Hypot(bx-ax, by-ay)
+		mx = (ax+bx)/2 - (by-ay)/length*12
+		my = (ay+by)/2 + (bx-ax)/length*12
+		p.mouseMove(mx, my, 1)
 		cursor := p.callString("cursor", "graph3d")
 		return cursor == "pointer", "the cursor over the relation is " + cursor
 	})

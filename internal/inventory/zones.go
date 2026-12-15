@@ -49,3 +49,27 @@ func ZoneInventory(zones []string, records []Record) (File, error) {
 	}
 	return Read(bytes.NewReader(data), FormatJSON, nil)
 }
+
+// AddressInventory is the inventory of the public addresses and networks
+// a cloud account holds: each address as an address, each prefix as a
+// network. They are all the subject's (File.Owned): an account the user
+// names is the subject's, wherever its addresses are.
+func AddressInventory(addresses, networks []string) (File, error) {
+	rows := make([]map[string]string, 0, len(addresses)+len(networks))
+	for _, a := range addresses {
+		rows = append(rows, map[string]string{"address": a})
+	}
+	for _, n := range networks {
+		rows = append(rows, map[string]string{"network": n})
+	}
+	if len(rows) == 0 {
+		return File{}, nil
+	}
+	data, err := json.Marshal(rows)
+	if err != nil {
+		return File{}, err
+	}
+	f, err := Read(bytes.NewReader(data), FormatJSON, nil)
+	f.Owned = true
+	return f, err
+}

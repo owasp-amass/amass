@@ -2,13 +2,14 @@
 // Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
 // SPDX-License-Identifier: Apache-2.0
 
-// Package azuredns reads the public DNS zones of an Azure subscription
-// and the record sets in them, so that what the subscription publishes
-// can be compared with what Amass found. It signs in as an application
-// (a service principal) with its client secret and only reads: the DNS
-// Zone Reader role, or Reader, is all it needs. Private DNS zones are
+// Package azure reads what an Azure subscription publishes to the
+// internet: its public DNS zones with the record sets in them, and its
+// public IP addresses and prefixes, so that they can be compared with
+// what Amass found. It signs in as an application (a service principal)
+// with its client secret and only reads: the Reader role, or DNS Zone
+// Reader for the zones alone, is all it needs. Private DNS zones are
 // another kind of resource and are never listed.
-package azuredns
+package azure
 
 import (
 	"context"
@@ -26,7 +27,9 @@ const (
 	loginEndpoint  = "https://login.microsoftonline.com"
 	manageEndpoint = "https://management.azure.com"
 	scope          = "https://management.azure.com/.default"
-	apiVersion     = "2018-05-01"
+	// dnsVersion and ipVersion are the API versions read.
+	dnsVersion = "2018-05-01"
+	ipVersion  = "2023-09-01"
 	// maxPages bounds the pages one list reads.
 	maxPages       = 10_000
 	requestTimeout = 60 * time.Second
@@ -54,8 +57,8 @@ type Client struct {
 func New(a Account) (*Client, error) {
 	var missing []string
 	for _, f := range []struct{ value, what string }{
-		{a.Tenant, "options.export.azure-dns.tenant (the directory ID)"},
-		{a.Subscription, "options.export.azure-dns.subscription (the subscription ID)"},
+		{a.Tenant, "the directory ID (tenant)"},
+		{a.Subscription, "the subscription ID (subscription)"},
 		{a.ClientID, "the client ID (amass secrets set -set export AzureDNS username)"},
 		{a.ClientSecret, "the client secret (amass secrets set -set export AzureDNS secret)"},
 	} {
@@ -64,145 +67,21 @@ func New(a Account) (*Client, error) {
 		}
 	}
 	if len(missing) > 0 {
-		return nil, errors.New("azure-dns is not set up: it lacks " + strings.Join(missing, ", "))
+		return nil, errors.New("azure is not set up: it lacks " + strings.Join(missing, ", "))
 	}
 	for _, id := range []string{a.Tenant, a.Subscription} {
 		if strings.ContainsAny(id, "/?#%") {
-			return nil, fmt.Errorf("azure-dns: %q is not a tenant or subscription ID", id)
+			return nil, fmt.Errorf("azure: %q is not a tenant or subscription ID", id)
 		}
 	}
 	return &Client{login: loginEndpoint, manage: manageEndpoint, account: a}, nil
 }
 
-// Zone is a DNS zone, by its resource ID and name.
-type Zone struct {
-	ID, Name string
-}
-
-// Record is a record set: its name, type and values, or for an alias,
-// the ID of the resource it points at.
-type Record struct {
-	Name, Type string
-	Values     []string
-	Alias      string
-}
-
-// Snapshot is what a subscription publishes: its public zones and their
-// records.
-type Snapshot struct {
-	Zones   []Zone
-	Records []Record
-}
-
-// Read reads the subscription's public zones and their records. only,
-// when not empty, names the zones read, by name.
-func (c *Client) Read(ctx context.Context, only []string) (*Snapshot, error) {
-	zones, err := c.Zones(ctx)
-	if err != nil {
-		return nil, err
-	}
-	wanted := map[string]bool{}
-	for _, z := range only {
-		if z = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(z), ".")); z != "" {
-			wanted[z] = true
-		}
-	}
-	s := &Snapshot{}
-	for _, z := range zones {
-		if len(wanted) > 0 && !wanted[z.Name] {
-			continue
-		}
-		records, err := c.Records(ctx, z.ID)
-		if err != nil {
-			return nil, fmt.Errorf("azure-dns zone %s: %w", z.Name, err)
-		}
-		s.Zones = append(s.Zones, z)
-		s.Records = append(s.Records, records...)
-	}
-	return s, nil
-}
-
-// Zones lists the subscription's public DNS zones.
-func (c *Client) Zones(ctx context.Context) ([]Zone, error) {
-	var out []Zone
-	path := "/subscriptions/" + c.account.Subscription + "/providers/Microsoft.Network/dnszones"
-	err := c.list(ctx, path, func(raw json.RawMessage) error {
-		var page []struct {
-			ID         string `json:"id"`
-			Name       string `json:"name"`
-			Properties struct {
-				ZoneType string `json:"zoneType"`
-			} `json:"properties"`
-		}
-		if err := json.Unmarshal(raw, &page); err != nil {
-			return err
-		}
-		for _, z := range page {
-			if strings.EqualFold(z.Properties.ZoneType, "Private") {
-				continue
-			}
-			out = append(out, Zone{ID: z.ID, Name: strings.ToLower(strings.TrimSuffix(z.Name, "."))})
-		}
-		return nil
-	})
-	return out, err
-}
-
-// Records lists the record sets of a zone, by the zone's resource ID.
-func (c *Client) Records(ctx context.Context, zoneID string) ([]Record, error) {
-	if !strings.HasPrefix(zoneID, "/subscriptions/") || strings.ContainsAny(zoneID, "?#") {
-		return nil, fmt.Errorf("%q is not a zone's resource ID", zoneID)
-	}
-	var out []Record
-	err := c.list(ctx, zoneID+"/recordsets", func(raw json.RawMessage) error {
-		var page []struct {
-			Type       string `json:"type"`
-			Properties struct {
-				FQDN     string `json:"fqdn"`
-				ARecords []struct {
-					Address string `json:"ipv4Address"`
-				} `json:"ARecords"`
-				AAAARecords []struct {
-					Address string `json:"ipv6Address"`
-				} `json:"AAAARecords"`
-				CNAME struct {
-					Name string `json:"cname"`
-				} `json:"CNAMERecord"`
-				Target struct {
-					ID string `json:"id"`
-				} `json:"targetResource"`
-			} `json:"properties"`
-		}
-		if err := json.Unmarshal(raw, &page); err != nil {
-			return err
-		}
-		for _, s := range page {
-			typ := strings.ToUpper(s.Type[strings.LastIndex(s.Type, "/")+1:])
-			r := Record{Name: strings.ToLower(strings.TrimSuffix(s.Properties.FQDN, ".")), Type: typ,
-				Alias: s.Properties.Target.ID}
-			for _, a := range s.Properties.ARecords {
-				r.Values = append(r.Values, a.Address)
-			}
-			for _, a := range s.Properties.AAAARecords {
-				r.Values = append(r.Values, a.Address)
-			}
-			if s.Properties.CNAME.Name != "" {
-				r.Values = append(r.Values, s.Properties.CNAME.Name)
-			}
-			if r.Name != "" {
-				out = append(out, r)
-			}
-		}
-		return nil
-	})
-	return out, err
-}
-
 // list reads every page of a list. The next page is asked for at the
 // address Azure names only when it is on the management endpoint, so a
 // token is never sent anywhere else.
-func (c *Client) list(ctx context.Context, path string, add func(json.RawMessage) error) error {
-	next := c.manage + path + "?api-version=" + apiVersion
+func (c *Client) list(ctx context.Context, path, version string, add func(json.RawMessage) error) error {
+	next := c.manage + path + "?api-version=" + version
 	for page := 0; page < maxPages && next != ""; page++ {
 		var answer struct {
 			Value    json.RawMessage `json:"value"`
@@ -223,7 +102,7 @@ func (c *Client) list(ctx context.Context, path string, add func(json.RawMessage
 		}
 	}
 	if next != "" {
-		return fmt.Errorf("azure-dns: %s has more than %d pages; it is read in part", path, maxPages)
+		return fmt.Errorf("azure: %s has more than %d pages; it is read in part", path, maxPages)
 	}
 	return nil
 }

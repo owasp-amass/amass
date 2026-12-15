@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/owasp-amass/amass/v5/config"
-	"github.com/owasp-amass/amass/v5/internal/awsauth"
 	"github.com/owasp-amass/amass/v5/internal/inventory"
 	"github.com/owasp-amass/amass/v5/internal/inventory/cloudflare"
 	"github.com/owasp-amass/amass/v5/internal/inventory/route53"
@@ -55,16 +54,22 @@ var accountSources = map[string]accountMaker{
 	cloudflareName: newCloudflareSource,
 	azureDNSName:   newAzureDNSSource,
 	googleDNSName:  newGoogleDNSSource,
+	awsIPsName:     newAWSIPsSource,
+	azureIPsName:   newAzureIPsSource,
+	googleIPsName:  newGoogleIPsSource,
 }
 
 // accountSettings are the settings each account takes: the zones read,
-// by name, separated by commas (all it holds when none are named), and
-// where the zones are kept when a key does not say.
+// by name, or the AWS regions read, separated by commas (all it holds
+// when none are named), and where they are kept when a key does not say.
 var accountSettings = map[string][]string{
 	route53Name:    {"zones"},
 	cloudflareName: {"zones"},
 	azureDNSName:   {"tenant", "subscription", "zones"},
 	googleDNSName:  {"project", "zones"},
+	awsIPsName:     {"regions"},
+	azureIPsName:   {"tenant", "subscription"},
+	googleIPsName:  {"project"},
 }
 
 // knownAccount reports whether name names an account that is read.
@@ -135,16 +140,9 @@ const route53Secret = "Route53"
 // none is stored, the one the AWS tools' environment variables hold.
 func newRoute53Source(settings map[string]string, secret secretOf, lookup func(string) (string, bool)) (
 	inventorySource, error) {
-	var key awsauth.Credentials
-	var err error
-	if key.AccessKeyID, err = secret(route53Secret, "apikey"); err != nil {
+	key, err := awsKey(secret, lookup)
+	if err != nil {
 		return nil, err
-	}
-	if key.SecretAccessKey, err = secret(route53Secret, "secret"); err != nil {
-		return nil, err
-	}
-	if !key.Complete() {
-		key = awsauth.FromEnvironment(lookup)
 	}
 	client, err := route53.New(key)
 	if err != nil {

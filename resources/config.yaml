@@ -256,6 +256,16 @@ options:
   #   google-dns:
   #     project: "example-dns"  # optional: the key's own project when not set
   #     zones: "example.com"    # optional: the zones read (default: all)
+  #   # The public addresses of the same accounts, which 'amass reconcile
+  #   # -from' reads with the same credentials. Every address an account
+  #   # lists is the subject's, wherever it is.
+  #   aws-ips:                  # Elastic IPs and network interfaces
+  #     regions: "us-east-1"    # optional: the regions read (default: all)
+  #   azure-ips:                # public IP addresses and prefixes
+  #     tenant: "00000000-0000-0000-0000-000000000000"
+  #     subscription: "00000000-0000-0000-0000-000000000000"
+  #   google-ips:               # reserved, instance and load balancer addresses
+  #     project: "example-dns"  # optional: the key's own project when not set
   #   # scope: the engagement's scope file, for the exports that aim other
   #   # tools at a subject, such as 'amass export targets' and 'amass
   #   # export nmap': what a test may touch (in), what it may not (out),

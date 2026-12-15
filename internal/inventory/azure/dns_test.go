@@ -2,7 +2,7 @@
 // Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
 // SPDX-License-Identifier: Apache-2.0
 
-package azuredns
+package azure
 
 import (
 	"context"
@@ -43,7 +43,7 @@ func (f *fakeAzure) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprintf(w, `{"token_type":"Bearer","access_token":%q}`, testToken)
 		return
 	}
-	if r.Header.Get("Authorization") != "Bearer "+testToken || r.URL.Query().Get("api-version") != apiVersion {
+	if r.Header.Get("Authorization") != "Bearer "+testToken || (r.URL.Query().Get("api-version") != dnsVersion && r.URL.Query().Get("api-version") != ipVersion) {
 		w.WriteHeader(http.StatusUnauthorized)
 		_, _ = fmt.Fprint(w, `{"error":{"code":"AuthenticationFailed","message":"no token"}}`)
 		return
@@ -56,7 +56,7 @@ func (f *fakeAzure) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				next = f.elsewhere
 			}
 			_, _ = fmt.Fprintf(w, `{"value":[{"id":%q,"name":"acme.example","properties":{"zoneType":"Public"}}],
-"nextLink":%q}`, zoneID, next+r.URL.Path+"?api-version="+apiVersion+"&page=2")
+"nextLink":%q}`, zoneID, next+r.URL.Path+"?api-version="+dnsVersion+"&page=2")
 			return
 		}
 		_, _ = fmt.Fprint(w, `{"value":[{"id":"/subscriptions/sub-1/x/dnszones/old.example","name":"old.example",
@@ -72,6 +72,14 @@ func (f *fakeAzure) ServeHTTP(w http.ResponseWriter, r *http.Request) {
  "CNAMERecord":{"cname":"owasp.org"}}},
 {"name":"shop","type":"Microsoft.Network/dnszones/A","properties":{"fqdn":"shop.acme.example.",
  "targetResource":{"id":"/subscriptions/sub-1/resourceGroups/web/providers/Microsoft.Network/publicIPAddresses/shop"}}}]}`)
+	case "/subscriptions/sub-1/providers/Microsoft.Network/publicIPAddresses":
+		_, _ = fmt.Fprint(w, `{"value":[
+{"name":"web","properties":{"ipAddress":"198.51.100.20","dnsSettings":{"fqdn":"web.eastus.cloudapp.example"},
+ "ipConfiguration":{"id":"/subscriptions/sub-1/x/nic1/ipConfigurations/c1"}}},
+{"name":"spare","properties":{"ipAddress":"198.51.100.21","ipConfiguration":null}},
+{"name":"new","properties":{}}]}`)
+	case "/subscriptions/sub-1/providers/Microsoft.Network/publicIPPrefixes":
+		_, _ = fmt.Fprint(w, `{"value":[{"name":"p1","properties":{"ipPrefix":"203.0.113.0/28"}}]}`)
 	default:
 		w.WriteHeader(http.StatusNotFound)
 		_, _ = fmt.Fprint(w, `{"error":{"code":"ResourceNotFound","message":"none"}}`)

@@ -47,3 +47,39 @@ func TestZoneInventory(t *testing.T) {
 		t.Errorf("an empty account: %+v %v", empty, err)
 	}
 }
+
+func TestAddressInventory(t *testing.T) {
+	f, err := AddressInventory([]string{"198.51.100.40", "2001:db8::42", "198.51.100.40"}, []string{"203.0.113.0/28"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, it := range f.Items {
+		got = append(got, string(it.Kind)+" "+it.Key)
+	}
+	if strings.Join(got, ",") != "address 198.51.100.40,address 2001:db8::42,network 203.0.113.0/28" {
+		t.Errorf("%v", got)
+	}
+	if empty, err := AddressInventory(nil, nil); err != nil || len(empty.Items) != 0 {
+		t.Errorf("an empty account: %+v %v", empty, err)
+	}
+}
+
+// An address an account lists is the subject's wherever it is: one
+// outside the subject's networks that Amass does not hold is not seen,
+// where a file's would be outside the subject.
+func TestOwnedAddressesAreNeverOutside(t *testing.T) {
+	held := Held{Domains: []string{"acme.example"}, Networks: nil}
+	f, err := AddressInventory([]string{"198.51.100.40"}, []string{"192.0.2.0/28"})
+	if err != nil || !f.Owned {
+		t.Fatalf("%v owned=%v", err, f.Owned)
+	}
+	diffs, sum := Reconcile(f, held, Options{})
+	if sum.Outside != 0 || len(diffs) != 2 {
+		t.Errorf("an account's addresses: %d outside, %d differences", sum.Outside, len(diffs))
+	}
+	f.Owned = false
+	if _, sum := Reconcile(f, held, Options{}); sum.Outside != 2 {
+		t.Errorf("a file's addresses: %d outside", sum.Outside)
+	}
+}

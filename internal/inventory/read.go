@@ -62,6 +62,10 @@ type File struct {
 	// asset of a kind that is compared.
 	Rows   int
 	Unread int
+	// Owned marks an inventory whose addresses and networks are all the
+	// subject's, as a cloud account's are: one Amass does not hold is not
+	// seen, wherever it is, never outside the subject.
+	Owned bool
 	// Columns are the columns read, by what each holds: a kind's name, or
 	// port, protocol, version, expires, owner, status, kind and asset.
 	Columns map[string][]string

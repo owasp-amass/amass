@@ -144,12 +144,15 @@ func Reconcile(inv File, held Held, opt Options) ([]export.Difference, Summary) 
 		return d
 	}
 
-	// a row is the subject's when Amass holds something it names, or it
-	// names something under the subject's domains or in its networks
+	// a row is the subject's when Amass holds something it names, it names
+	// something under the subject's domains or in its networks, or it is
+	// an address or a network of an inventory that holds only the
+	// subject's
 	inside := map[int]bool{}
 	named := map[int]bool{}
 	for _, it := range inv.Items {
-		if _, ok := index[slot{same(it.Kind), it.Key}]; ok || held.contains(it) {
+		owned := inv.Owned && (it.Kind == Address || it.Kind == Network)
+		if _, ok := index[slot{same(it.Kind), it.Key}]; ok || owned || held.contains(it) {
 			inside[it.Row] = true
 		}
 		named[it.Row] = named[it.Row] || it.Kind == Name

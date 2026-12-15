@@ -2,13 +2,14 @@
 // Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
 // SPDX-License-Identifier: Apache-2.0
 
-// Package clouddns reads the public managed zones of a Google Cloud
-// project and the record sets in them, so that what the project
-// publishes can be compared with what Amass found. It signs in as a
-// service account with its JSON key and asks only for read-only access
-// to Cloud DNS. Private zones answer only inside a network, so they are
-// counted and left out.
-package clouddns
+// Package gcloud reads what a Google Cloud project publishes to the
+// internet: the public managed zones of Cloud DNS with the record sets
+// in them, and the external IP addresses of Compute Engine, so that they
+// can be compared with what Amass found. It signs in as a service
+// account with its JSON key and asks only for read-only access to the
+// service it reads. Private zones answer only inside a network, so they
+// are counted and left out.
+package gcloud
 
 import (
 	"context"
@@ -30,14 +31,20 @@ import (
 )
 
 const (
-	dnsEndpoint = "https://dns.googleapis.com/dns/v1"
-	tokenURI    = "https://oauth2.googleapis.com/token"
-	readOnly    = "https://www.googleapis.com/auth/ndev.clouddns.readonly"
+	dnsEndpoint     = "https://dns.googleapis.com/dns/v1"
+	computeEndpoint = "https://compute.googleapis.com/compute/v1"
+	tokenURI        = "https://oauth2.googleapis.com/token"
 	// maxPages bounds the pages one list reads.
 	maxPages       = 10_000
 	requestTimeout = 60 * time.Second
 	maxAnswer      = 64 << 20
 	maxRefusal     = 500
+)
+
+// The read-only scopes a client asks for: Cloud DNS, or Compute Engine.
+const (
+	DNSScope     = "https://www.googleapis.com/auth/ndev.clouddns.readonly"
+	ComputeScope = "https://www.googleapis.com/auth/compute.readonly"
 )
 
 // Key is a service account's JSON key, as Google Cloud gives it.
@@ -53,157 +60,63 @@ type Key struct {
 func ParseKey(data []byte) (Key, error) {
 	var k Key
 	if err := json.Unmarshal(data, &k); err != nil {
-		return k, errors.New("google-dns: the key is not a service account's JSON key")
+		return k, errors.New("google: the key is not a service account's JSON key")
 	}
 	if k.Type != "service_account" || k.ClientEmail == "" || k.PrivateKey == "" {
-		return k, fmt.Errorf("google-dns: the key is not a service account's (its type is %q)", k.Type)
+		return k, fmt.Errorf("google: the key is not a service account's (its type is %q)", k.Type)
 	}
 	return k, nil
 }
 
 // Client reads one project.
 type Client struct {
-	api, tokenURI string
-	project       string
-	email, keyID  string
-	signer        *rsa.PrivateKey
-	token         string
-	now           func() time.Time
+	dnsAPI, computeAPI, tokenURI string
+	project, scope               string
+	email, keyID                 string
+	signer                       *rsa.PrivateKey
+	token                        string
+	now                          func() time.Time
 	// HTTP makes the requests; nil is a client with a timeout.
 	HTTP *http.Client
 }
 
-// New makes a client from a key, for a project: the one named, or else
-// the key's own.
-func New(k Key, project string) (*Client, error) {
+// New makes a client from a key, for a project (the one named, or else
+// the key's own) and a scope: DNSScope or ComputeScope.
+func New(k Key, project, scope string) (*Client, error) {
+	if scope != DNSScope && scope != ComputeScope {
+		return nil, fmt.Errorf("gcloud: %q is not a read-only scope this client asks for", scope)
+	}
 	if project = strings.TrimSpace(project); project == "" {
 		project = k.ProjectID
 	}
 	if project == "" || strings.ContainsAny(project, "/?#%") {
-		return nil, fmt.Errorf("google-dns: %q is not a project ID; name it in options.export.google-dns.project",
+		return nil, fmt.Errorf("google: %q is not a project ID; name it in the project setting",
 			project)
 	}
 	block, _ := pem.Decode([]byte(k.PrivateKey))
 	if block == nil {
-		return nil, errors.New("google-dns: the key's private_key is not PEM")
+		return nil, errors.New("google: the key's private_key is not PEM")
 	}
 	var signer *rsa.PrivateKey
 	if parsed, err := x509.ParsePKCS8PrivateKey(block.Bytes); err == nil {
 		rsaKey, ok := parsed.(*rsa.PrivateKey)
 		if !ok {
-			return nil, errors.New("google-dns: the key's private_key is not an RSA key")
+			return nil, errors.New("google: the key's private_key is not an RSA key")
 		}
 		signer = rsaKey
 	} else if signer, err = x509.ParsePKCS1PrivateKey(block.Bytes); err != nil {
-		return nil, errors.New("google-dns: the key's private_key cannot be read")
+		return nil, errors.New("google: the key's private_key cannot be read")
 	}
-	return &Client{api: dnsEndpoint, tokenURI: tokenURI, project: project, email: k.ClientEmail,
-		keyID: k.PrivateKeyID, signer: signer, now: time.Now}, nil
+	return &Client{dnsAPI: dnsEndpoint, computeAPI: computeEndpoint, tokenURI: tokenURI, project: project,
+		scope: scope, email: k.ClientEmail, keyID: k.PrivateKeyID, signer: signer, now: time.Now}, nil
 }
 
-// Zone is a managed zone: its name in the project and the domain it
-// holds.
-type Zone struct {
-	ID, Name string
-	Private  bool
-}
-
-// Record is a record set: its name, type and values.
-type Record struct {
-	Name, Type string
-	Values     []string
-}
-
-// Snapshot is what a project publishes: its public zones and their
-// records, and how many private zones were left out.
-type Snapshot struct {
-	Zones   []Zone
-	Records []Record
-	Private int
-}
-
-// Read reads the project's public zones and their records. only, when
-// not empty, names the zones read, by the domain each holds.
-func (c *Client) Read(ctx context.Context, only []string) (*Snapshot, error) {
-	zones, err := c.Zones(ctx)
-	if err != nil {
-		return nil, err
-	}
-	wanted := map[string]bool{}
-	for _, z := range only {
-		if z = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(z), ".")); z != "" {
-			wanted[z] = true
-		}
-	}
-	s := &Snapshot{}
-	for _, z := range zones {
-		if len(wanted) > 0 && !wanted[z.Name] {
-			continue
-		}
-		if z.Private {
-			s.Private++
-			continue
-		}
-		records, err := c.Records(ctx, z.ID)
-		if err != nil {
-			return nil, fmt.Errorf("google-dns zone %s: %w", z.Name, err)
-		}
-		s.Zones = append(s.Zones, z)
-		s.Records = append(s.Records, records...)
-	}
-	return s, nil
-}
-
-// Zones lists the project's managed zones.
-func (c *Client) Zones(ctx context.Context) ([]Zone, error) {
-	var out []Zone
-	err := c.list(ctx, "/projects/"+url.PathEscape(c.project)+"/managedZones", "managedZones",
-		func(raw json.RawMessage) error {
-			var page []struct {
-				Name       string `json:"name"`
-				DNSName    string `json:"dnsName"`
-				Visibility string `json:"visibility"`
-			}
-			if err := json.Unmarshal(raw, &page); err != nil {
-				return err
-			}
-			for _, z := range page {
-				out = append(out, Zone{ID: z.Name, Name: strings.ToLower(strings.TrimSuffix(z.DNSName, ".")),
-					Private: strings.EqualFold(z.Visibility, "private")})
-			}
-			return nil
-		})
-	return out, err
-}
-
-// Records lists the record sets of a managed zone, by its name in the
-// project.
-func (c *Client) Records(ctx context.Context, zone string) ([]Record, error) {
-	var out []Record
-	path := "/projects/" + url.PathEscape(c.project) + "/managedZones/" + url.PathEscape(zone) + "/rrsets"
-	err := c.list(ctx, path, "rrsets", func(raw json.RawMessage) error {
-		var page []struct {
-			Name    string   `json:"name"`
-			Type    string   `json:"type"`
-			RRDatas []string `json:"rrdatas"`
-		}
-		if err := json.Unmarshal(raw, &page); err != nil {
-			return err
-		}
-		for _, r := range page {
-			out = append(out, Record{Name: strings.ToLower(strings.TrimSuffix(r.Name, ".")),
-				Type: strings.ToUpper(r.Type), Values: r.RRDatas})
-		}
-		return nil
-	})
-	return out, err
-}
-
-// list reads every page of a list, by the page token each page gives.
-func (c *Client) list(ctx context.Context, path, field string, add func(json.RawMessage) error) error {
+// list reads every page of a list at an API's address, by the page
+// token each page gives.
+func (c *Client) list(ctx context.Context, api, path, field string, add func(json.RawMessage) error) error {
 	token := ""
 	for page := 0; page < maxPages; page++ {
-		address := c.api + path
+		address := api + path
 		if token != "" {
 			address += "?" + url.Values{"pageToken": {token}}.Encode()
 		}
@@ -225,7 +138,7 @@ func (c *Client) list(ctx context.Context, path, field string, add func(json.Raw
 		}
 		token = next
 	}
-	return fmt.Errorf("google-dns: %s has more than %d pages; it is read in part", path, maxPages)
+	return fmt.Errorf("google: %s has more than %d pages; it is read in part", path, maxPages)
 }
 
 // assertion is the signed statement a token is asked for with: the
@@ -234,7 +147,7 @@ func (c *Client) assertion() (string, error) {
 	enc := base64.RawURLEncoding
 	header, _ := json.Marshal(map[string]string{"alg": "RS256", "typ": "JWT", "kid": c.keyID})
 	at := c.now().Unix()
-	claims, _ := json.Marshal(map[string]any{"iss": c.email, "scope": readOnly, "aud": c.tokenURI,
+	claims, _ := json.Marshal(map[string]any{"iss": c.email, "scope": c.scope, "aud": c.tokenURI,
 		"iat": at, "exp": at + 3600})
 	unsigned := enc.EncodeToString(header) + "." + enc.EncodeToString(claims)
 	sum := sha256.Sum256([]byte(unsigned))

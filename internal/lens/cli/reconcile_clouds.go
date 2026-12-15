@@ -11,8 +11,8 @@ import (
 	"strings"
 
 	"github.com/owasp-amass/amass/v5/internal/inventory"
-	"github.com/owasp-amass/amass/v5/internal/inventory/azuredns"
-	"github.com/owasp-amass/amass/v5/internal/inventory/clouddns"
+	"github.com/owasp-amass/amass/v5/internal/inventory/azure"
+	"github.com/owasp-amass/amass/v5/internal/inventory/gcloud"
 )
 
 // azureDNSSecret is the name an Azure application's credentials are
@@ -23,7 +23,7 @@ const azureDNSSecret = "AzureDNS"
 // azureDNSSource is the public DNS zones of an Azure subscription.
 type azureDNSSource struct {
 	api interface {
-		Read(context.Context, []string) (*azuredns.Snapshot, error)
+		Read(context.Context, []string) (*azure.Snapshot, error)
 	}
 	zones []string
 }
@@ -32,7 +32,18 @@ type azureDNSSource struct {
 // the settings name and the application's stored credentials.
 func newAzureDNSSource(settings map[string]string, secret secretOf, _ func(string) (string, bool)) (
 	inventorySource, error) {
-	a := azuredns.Account{Tenant: settings["tenant"], Subscription: settings["subscription"]}
+	client, err := azureClient(settings, secret)
+	if err != nil {
+		return nil, err
+	}
+	return &azureDNSSource{api: client, zones: zoneList(settings)}, nil
+}
+
+// azureClient signs in to the subscription the settings name with the
+// application's stored credentials, which the zones and the addresses
+// share.
+func azureClient(settings map[string]string, secret secretOf) (*azure.Client, error) {
+	a := azure.Account{Tenant: settings["tenant"], Subscription: settings["subscription"]}
 	var err error
 	if a.ClientID, err = secret(azureDNSSecret, "username"); err != nil {
 		return nil, err
@@ -40,11 +51,7 @@ func newAzureDNSSource(settings map[string]string, secret secretOf, _ func(strin
 	if a.ClientSecret, err = secret(azureDNSSecret, "secret"); err != nil {
 		return nil, err
 	}
-	client, err := azuredns.New(a)
-	if err != nil {
-		return nil, err
-	}
-	return &azureDNSSource{api: client, zones: zoneList(settings)}, nil
+	return azure.New(a)
 }
 
 func (s *azureDNSSource) label() string { return "Azure DNS" }
@@ -75,7 +82,7 @@ const envGoogleCredentials = "GOOGLE_APPLICATION_CREDENTIALS"
 // googleDNSSource is the public managed zones of a Google Cloud project.
 type googleDNSSource struct {
 	api interface {
-		Read(context.Context, []string) (*clouddns.Snapshot, error)
+		Read(context.Context, []string) (*gcloud.Snapshot, error)
 	}
 	zones   []string
 	private int
@@ -86,6 +93,18 @@ type googleDNSSource struct {
 // the project the settings name or else the key's own.
 func newGoogleDNSSource(settings map[string]string, secret secretOf, lookup func(string) (string, bool)) (
 	inventorySource, error) {
+	client, err := googleClient(settings, secret, lookup, gcloud.DNSScope)
+	if err != nil {
+		return nil, err
+	}
+	return &googleDNSSource{api: client, zones: zoneList(settings)}, nil
+}
+
+// googleClient signs in with the stored JSON key or, when none is
+// stored, the key file GOOGLE_APPLICATION_CREDENTIALS names, for the
+// project the settings name and a read-only scope.
+func googleClient(settings map[string]string, secret secretOf, lookup func(string) (string, bool),
+	scope string) (*gcloud.Client, error) {
 	data, err := secret(googleDNSSecret, "secret")
 	if err != nil {
 		return nil, err
@@ -94,22 +113,18 @@ func newGoogleDNSSource(settings map[string]string, secret secretOf, lookup func
 	if strings.TrimSpace(data) == "" {
 		path, _ := lookup(envGoogleCredentials)
 		if path = strings.TrimSpace(path); path == "" {
-			return nil, fmt.Errorf("google-dns is not set up: store a service account's JSON key with amass "+
+			return nil, fmt.Errorf("google cloud is not set up: store a service account's JSON key with amass "+
 				"secrets set -set export %s secret, or name its file in %s", googleDNSSecret, envGoogleCredentials)
 		}
 		if raw, err = os.ReadFile(path); err != nil {
-			return nil, fmt.Errorf("google-dns: the key file %s names: %w", envGoogleCredentials, err)
+			return nil, fmt.Errorf("google cloud: the key file %s names: %w", envGoogleCredentials, err)
 		}
 	}
-	key, err := clouddns.ParseKey(raw)
+	key, err := gcloud.ParseKey(raw)
 	if err != nil {
 		return nil, err
 	}
-	client, err := clouddns.New(key, settings["project"])
-	if err != nil {
-		return nil, err
-	}
-	return &googleDNSSource{api: client, zones: zoneList(settings)}, nil
+	return gcloud.New(key, settings["project"], scope)
 }
 
 func (s *googleDNSSource) label() string { return "Google Cloud DNS" }

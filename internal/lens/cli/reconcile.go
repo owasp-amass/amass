@@ -12,8 +12,8 @@ import (
 
 // ReconcileDescription says what amass reconcile does.
 const ReconcileDescription = "Compare what Amass found with what another system lists: an inventory file, NetBox, " +
-	"ServiceNow, Jira Assets, or the DNS zones of a Route 53, Cloudflare, Azure or Google Cloud account; it " +
-	"changes neither"
+	"ServiceNow, Jira Assets, or the DNS zones and public addresses of an AWS, Azure, Google Cloud or Cloudflare " +
+	"account; it changes neither"
 
 // ReconcileWorkflow runs amass reconcile.
 func ReconcileWorkflow(_ string, args []string) {
