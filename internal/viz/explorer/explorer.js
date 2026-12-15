@@ -1020,17 +1020,45 @@
         // an asset that cannot be read is not drawn
       }
     }
+    const hosts = [];
     for (const id of added) {
       try {
         const page = await api('neighbors', { id, limit: 500 }, true);
         page.edges.forEach(addEdge);
+        // a service linked to nothing drawn comes with the host it runs on,
+        // so it is not drawn on its own
+        const n = cy.getElementById(id);
+        if (n.data('type') === 'Service' && n.connectedEdges().empty()) {
+          const on = page.nodes.filter((h) => SERVICE_HOSTS.has(h.type)).slice(0, 3);
+          on.forEach((h, i) => {
+            const fresh = cy.getElementById(drawnID(h.id)).empty();
+            const hn = addNode(h, n, i, on.length);
+            if (fresh && hn && hn.nonempty()) {
+              hn.data('via', 'chart');
+              hosts.push(hn.id());
+            }
+          });
+          page.edges.forEach(addEdge);
+        }
       } catch (err) {
         // its relations are drawn when it is opened
       }
     }
-    if (added.length) afterAdding(added);
+    // a host brought in is linked to what is drawn too
+    for (const id of hosts) {
+      try {
+        (await api('neighbors', { id, limit: 500 }, true)).edges.forEach(addEdge);
+      } catch (err) {
+        // its relations are drawn when it is opened
+      }
+    }
+    if (added.length) afterAdding(added.concat(hosts));
     return { added: added.length, left: missing.length - take.length };
   }
+
+  // SERVICE_HOSTS are the types a service runs on: a chart brings a service
+  // in with them
+  const SERVICE_HOSTS = new Set(['IPAddress', 'FQDN']);
 
   // renderPicked lists what a chart's mark stands for in the details pane,
   // each a link to its details.

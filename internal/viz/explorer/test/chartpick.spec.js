@@ -254,3 +254,33 @@ test('a month of the timeline picks the drawn assets first stored then', async (
   await expect(details(page).locator('li')).toHaveCount(2);
   expect(problems).toEqual([]);
 });
+
+// shown is how many assets and relations are drawn
+async function shown(page) {
+  const m = /Showing ([\d,]+) assets, ([\d,]+) relations/.exec(await page.locator('#shown').textContent());
+  return [Number(m[1].replace(/,/g, '')), Number(m[2].replace(/,/g, ''))];
+}
+
+test('a service a chart brings in comes with the host it runs on, linked to what is drawn', async ({ page }) => {
+  const w = new World();
+  services(w);
+  w.answers.chart = ports;
+  const problems = await open(page, w, 'focus=d1');
+  await draw(page, 'Services by port');
+  const [assets, relations] = await shown(page);
+
+  // neither the service nor its address is drawn
+  await clickAt(page, [0.5, '22']);
+  await expect(details(page).locator('h2')).toHaveText('198.51.100.7:22');
+  const asked = w.called('neighbors').map((c) => c.query.get('id'));
+  expect(asked).toContain('svc2');
+  expect(asked).toContain('ip1');
+  // the service, its address, the service's port and the address's name
+  await expect.poll(() => shown(page)).toEqual([assets + 2, relations + 2]);
+
+  // a service whose address is drawn now brings nothing more with it
+  await clickAt(page, [1, '443']);
+  await expect(details(page).locator('h2')).toHaveText('443');
+  await expect.poll(() => shown(page)).toEqual([assets + 3, relations + 3]);
+  expect(problems).toEqual([]);
+});
