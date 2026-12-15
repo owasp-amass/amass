@@ -68,6 +68,7 @@ var subcommands = []subDesc{
 	{"enum", enum.Description},
 	{"export", lenscli.ExportDescription},
 	{"lens", lenscli.LensDescription},
+	{"reconcile", lenscli.ReconcileDescription},
 	{"review", lenscli.ReviewDescription},
 	{"secrets", secretscli.Description},
 	{"viz", vizcli.Description},
@@ -188,6 +189,8 @@ func main() {
 		lenscli.ExportWorkflow(cmdName, os.Args[2:])
 	case "lens":
 		lenscli.LensWorkflow(cmdName, os.Args[2:])
+	case "reconcile":
+		lenscli.ReconcileWorkflow(cmdName, os.Args[2:])
 	case "review":
 		lenscli.ReviewWorkflow(cmdName, os.Args[2:])
 	case "secrets":

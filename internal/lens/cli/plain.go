@@ -4,7 +4,11 @@
 
 package cli
 
-import "io"
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+)
 
 // plainWriter writes a text report for a terminal. The report prints stored
 // text (page titles, banners, names in certificates and registrations),
@@ -48,4 +52,15 @@ func (p *plainWriter) Write(b []byte) (int, error) {
 		return 0, err
 	}
 	return len(b), nil
+}
+
+// writeJSON writes v as indented JSON and a line feed.
+func writeJSON(out io.Writer, v any) error {
+	pretty, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return err
+	}
+
+	_, err = fmt.Fprintln(out, string(pretty))
+	return err
 }

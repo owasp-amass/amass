@@ -10,7 +10,6 @@ package cli
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -269,7 +268,9 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 		"export: jsonl or csv, jsonl when none is named; inventory also netbox or servicenow, the files that system imports, with -o <directory>; "+
 		"a stix bundle and a sarif log are always JSON)")
 	// each group takes the flags its commands read, and no others
-	if group == "lens" || group == "db" || group == "export" {
+	// amass reconcile is amass export reconcile, with only the flags it reads
+	exporting := group == "export" || group == "reconcile"
+	if group == "lens" || group == "db" || exporting {
 		fs.StringVar(&domainName, "domain", "",
 			"Enumerated domain the command starts from (related: the domains in scope already, to leave out)")
 		fs.StringVar(&domainName, "d", "", "Enumerated domain the command starts from (same as -domain)")
@@ -285,7 +286,7 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 		fs.StringVar(&address, "address", "", "address: the street address, as stored (100 MAIN ST, ANYTOWN, NY "+
 			"13500, US) or by its ID")
 	}
-	if group == "lens" || group == "export" {
+	if group == "lens" || exporting {
 		fs.IntVar(&lensAssets, "max-assets", 0, "Optional limit on the controlled assets a lens follows "+
 			"(default: none; a lens reads the whole footprint, bounded by -timeout)")
 		fs.IntVar(&lensReads, "max-reads", 0, "Optional limit on the database reads of one lens run (default: none)")
@@ -296,7 +297,7 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 		fs.StringVar(&vulnData, "vuln-data", "", "Vulnerability data file the vulns lens reads "+
 			"(default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)")
 	}
-	if group == "export" {
+	if exporting {
 		fs.StringVar(&since, "since", "", "changes, reconcile: the time to compare with: a date (2026-11-01), an RFC 3339 "+
 			"time, or an age such as 7d or 72h (default 30d); reconcile also takes all, for everything stored; "+
 			"targets, nmap, bloodhound: a service last seen before it is left out (default 30d; all keeps every service)")
@@ -309,6 +310,13 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 			"commas (default: "+strings.Join(inventory.DefaultRetired, ",")+")")
 		fs.StringVar(&output, "o", "", "File the records are written to (default: standard output); chart: "+
 			"its format is the file's extension (.png, .svg or .pdf), and with none a PNG goes to standard output")
+		fs.StringVar(&readFrom, "from", "", "reconcile: read the inventory from a system or an account in place "+
+			"of a file: "+strings.Join(sourceNames(), ", "))
+	}
+	if group == "reconcile" {
+		fs.StringVar(&sendTo, "to", "", "System the differences are sent to: "+strings.Join(export.Destinations(), ", "))
+	}
+	if group == "export" {
 		chartFlags(fs, &chartOpts)
 		fs.StringVar(&sendTo, "to", "", "System the records are sent to: "+strings.Join(export.Destinations(), ", ")+
 			" (where it is comes from options.export in the configuration, its token or key from amass secrets); "+
@@ -317,8 +325,6 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 			defectdojo.Name+", alerts one or more of "+strings.Join(alertNames(), ", ")+" separated by commas, tickets "+
 			strings.Join(ticketNames(), ", ")+", and "+strings.Join(reportNames(), ", ")+" the tool itself, which "+
 			"is given the findings only with -apply")
-		fs.StringVar(&readFrom, "from", "", "reconcile: read the inventory from a system in place of a file: "+
-			strings.Join(systemNames(), ", "))
 		fs.BoolVar(&apply, "apply", false, "inventory -to a system: create there what it lacks; alerts: send them; "+
 			"tickets: create and comment on them; sysreptor, faraday -to the tool: give it the findings "+
 			"(without it, only what would be done is shown)")
@@ -363,6 +369,9 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 		return err
 	}
 	if fs.NArg() != 1 {
+		if group == "reconcile" {
+			return fmt.Errorf("usage: amass reconcile [flags]; unexpected arguments %v", fs.Args()[:fs.NArg()-1])
+		}
 		return fmt.Errorf("usage: amass %s <name> [flags]; unexpected arguments %v", group, fs.Args())
 	}
 	// a text report prints stored text, without the control characters it
@@ -370,7 +379,7 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 	errout = &plainWriter{w: errout}
 	// an export's records are another program's to read: text is escaped
 	// as its format says, and jsonl is its format unless one is named
-	if group == "export" {
+	if exporting {
 		named := false
 		fs.Visit(func(f *flag.Flag) { named = named || f.Name == "format" })
 		if !named {
@@ -599,14 +608,4 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 	}
 
 	return fmt.Errorf("unknown operation %q", operation)
-}
-
-func writeJSON(out io.Writer, v any) error {
-	pretty, err := json.MarshalIndent(v, "", "  ")
-	if err != nil {
-		return err
-	}
-
-	_, err = fmt.Fprintln(out, string(pretty))
-	return err
 }

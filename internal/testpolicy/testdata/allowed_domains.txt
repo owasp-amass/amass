@@ -108,6 +108,7 @@ anthropic.com
 appnexus.com
 archive.org
 arin.net
+amazonaws.com
 awsdns.com
 awsdns-01.com
 awsdns-12.co.uk

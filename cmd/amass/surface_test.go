@@ -174,6 +174,8 @@ func subcommandFlags(t *testing.T, sub string) [][2]string {
 		err = lenscli.RunReview(nil, &bytes.Buffer{}, &help, []string{firstCommand(t, sub), "-h"})
 	case "export":
 		err = lenscli.RunExport(nil, &bytes.Buffer{}, &help, []string{firstCommand(t, sub), "-h"})
+	case "reconcile":
+		err = lenscli.RunReconcile(nil, &bytes.Buffer{}, &help, []string{"-h"})
 	case "ai":
 		err = aicli.Run(nil, &bytes.Buffer{}, &help, []string{"-h"})
 	case "secrets":

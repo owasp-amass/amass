@@ -191,7 +191,7 @@ options:
   #   faraday:
   #     url: "https://faraday.example.com"
   #     workspace: "q1_external"
-  #   # Systems of record that 'amass export reconcile -from' compares with
+  #   # Systems of record that 'amass reconcile -from' compares with
   #   # what Amass holds, and that 'amass export inventory -to' shows what
   #   # they lack, creating it there only with -apply.
   #   # Secret: NetBox apikey, an API token.
@@ -233,6 +233,17 @@ options:
   #     version_attribute: "Version"  # optional: a product's version
   #     expires_attribute: "Valid to" # optional: when a certificate expires
   #     source_attribute: "Source"    # optional: set on what Amass creates
+  #   # DNS provider accounts that 'amass reconcile -from' reads, and never
+  #   # changes: their zones and the names published in them.
+  #   # Secrets: Route53 apikey (the access key ID) and secret (the secret
+  #   # access key) of a key that may list hosted zones and record sets;
+  #   # without them, AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY are read.
+  #   # Private hosted zones are left out.
+  #   route53:
+  #     zones: "example.com"    # optional: the zones read (default: all)
+  #   # Secret: Cloudflare apikey, an API token with Zone Read and DNS Read.
+  #   cloudflare:
+  #     zones: "example.com"    # optional: the zones read (default: all)
   #   # scope: the engagement's scope file, for the exports that aim other
   #   # tools at a subject, such as 'amass export targets' and 'amass
   #   # export nmap': what a test may touch (in), what it may not (out),

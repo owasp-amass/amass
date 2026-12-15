@@ -79,6 +79,12 @@ func connectExport(req *exportRequest, d *delivery, cfg *config.Config, repo rep
 		system = req.from
 	case knownSystem(files):
 		system, connect, d.format = files, false, files
+	case knownAccount(req.from):
+		made, err := newAccountSource(req.from, cfg, repo, lookup, environ)
+		if err != nil {
+			return err
+		}
+		req.source = made
 	}
 	if system != "" {
 		made, err := newInventorySystem(system, cfg, repo, lookup, environ, connect)
@@ -86,6 +92,9 @@ func connectExport(req *exportRequest, d *delivery, cfg *config.Config, repo rep
 			return err
 		}
 		req.system = made
+		if system == req.from {
+			req.source = made
+		}
 	}
 
 	bundle, log := req.operation == "export-stix", req.operation == "export-sarif"

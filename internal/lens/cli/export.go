@@ -108,6 +108,9 @@ type exportRequest struct {
 	// system is the system of record the inventory is read from, put
 	// into or written files for, when one is
 	system inventorySystem
+	// source is what reconcile reads the inventory from (-from): a
+	// system of record or an account that is only read
+	source inventorySource
 	// stix: the mark the bundle carries, what it holds, and the TAXII
 	// server it is added to, when one is
 	tlp, include string
@@ -206,14 +209,14 @@ func (req exportRequest) check(d delivery) error {
 		return fmt.Errorf("-format %s writes the files that system imports: use it with amass export inventory "+
 			"and -o <directory>", d.format)
 	case req.from != "" && !reconcile:
-		return errors.New("-from is for amass export reconcile")
-	case req.from != "" && !knownSystem(req.from):
-		return fmt.Errorf("-from %q: an inventory can be read from %s", req.from, systems)
+		return errors.New("-from is for amass reconcile")
+	case req.from != "" && !knownSource(req.from):
+		return fmt.Errorf("-from %q: an inventory can be read from %s", req.from, strings.Join(sourceNames(), ", "))
 	case req.from != "" && req.inventory != "":
 		return errors.New("use -inventory <file> or -from <system>, not both")
 	case reconcile && req.inventory == "" && req.from == "":
-		return errors.New("amass export reconcile needs the inventory to compare with: -inventory <file>, or -from " +
-			"one of " + systems)
+		return errors.New("amass reconcile needs the inventory to compare with: -inventory <file>, or -from " +
+			"one of " + strings.Join(sourceNames(), ", "))
 	}
 	if filesFor {
 		return nil

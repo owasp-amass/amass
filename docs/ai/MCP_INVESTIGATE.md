@@ -405,8 +405,8 @@ most 500), `total` (of the kind asked for, or of every kind), `by_kind`
 the lens stopped early. `kind` is one of the twelve kinds of
 `internal/inventory`. An asset known only through another (an address a
 name points at that the subject does not hold) is not given. There is no
-tool for `amass export reconcile`: it compares with a file on the
-operator's disk.
+tool for `amass reconcile`: it compares with a file on the operator's
+disk, or a system or an account read with the operator's credentials.
 
 ## export_stix
 

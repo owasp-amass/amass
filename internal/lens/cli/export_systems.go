@@ -25,11 +25,7 @@ import (
 // named in -from, -to and -format, and set up in the configuration's
 // options.export.<name>.
 type inventorySystem interface {
-	// label is the system's name as it is written.
-	label() string
-	// read reads what the system holds, to reconcile with. It only
-	// reads.
-	read(ctx context.Context) (inventory.File, error)
+	inventorySource
 	// writeFiles writes what is held that the system has a place for as
 	// the files its own import reads, in a directory, and returns their
 	// paths and what there is to say of what was left out.

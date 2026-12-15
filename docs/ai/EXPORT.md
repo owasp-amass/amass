@@ -87,11 +87,40 @@ User documentation is in the docs repository (`usage/export.md`).
   stored, not as shown). NetBox keeps neither. People, contacts, phones and
   street addresses are never mapped; an account is taken by its number, never a
   user name. `InventoryReport.ExportAssets` makes the `export.Asset` records.
-- `amass export inventory` and `amass export reconcile` are in
+- `amass export inventory` and `amass reconcile` are in
   `internal/lens/cli/export_inventory.go`; `runExport` in `export.go` reads
-  the request for every export. The reconcile summary goes to the error
-  stream. A test writes an inventory and reconciles it with itself: it
-  must report nothing.
+  the request for every export. `amass reconcile` (`reconcile.go`) runs the
+  `export-reconcile` operation with only the flags it reads (group
+  `reconcile` in `cli.go`); `amass export reconcile` stays, the same
+  operation under the export group. The reconcile summary goes to the
+  error stream. A test writes an inventory and reconciles it with itself:
+  it must report nothing.
+- `-from` names an `inventorySource` (`reconcile_accounts.go`): a system
+  of record, which is also one, or an account that is only read. The
+  accounts are `route53` and `cloudflare`, made by `newAccountSource` from
+  `options.export.<name>` (only `zones`, separated by commas) and the
+  export credential set. Each reads a snapshot of zones and records and
+  gives it to `inventory.ZoneInventory` (`internal/inventory/zones.go`):
+  each zone a domain, each record's name a name, and an address record's
+  address that name's address. What a record names (a CNAME target, an
+  MX host, an alias target) is another party's and is left out; a
+  Cloudflare proxied record and a Route 53 alias are names without an
+  address, since what they answer with is the provider's. A source with
+  something to say of what it left out (`sourceNotes`: Route 53's private
+  zones, Cloudflare's proxied records) says it on the error stream.
+- `internal/inventory/route53` reads Route 53 on the standard library
+  alone: `ListHostedZones` by marker and `ListResourceRecordSets` by the
+  next name, type and identifier, a request at least 250 ms apart (Route
+  53 allows five a second), XML answers. Names are read back from Route
+  53's octal escapes (`\052` is `*`). Requests are signed by
+  `internal/awsauth`, Signature Version 4 from an access key, checked
+  against the published test suite's `get-vanilla` case. The key is the
+  secret `Route53` `apikey` and `secret`, or else `AWS_ACCESS_KEY_ID`,
+  `AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN`.
+- `internal/inventory/cloudflare` reads Cloudflare on the standard
+  library alone: `/zones` and `/zones/<id>/dns_records` by page, with the
+  API token (secret `Cloudflare` `apikey`) as a bearer token. A refusal
+  reports Cloudflare's error codes and messages, never the token.
 - `internal/inventory/netbox` is the NetBox connector, on the standard
   library alone. `Client.Read` pages through `ipam/ip-addresses`,
   `ipam/prefixes` and `ipam/asns` by offset (never by the `next` address

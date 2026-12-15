@@ -57,12 +57,21 @@ func exportReconcile(ctx context.Context, g graph.Graph, schema graph.SchemaCata
 	source := req.inventory
 	var inv inventory.File
 	if req.from != "" {
-		if req.system == nil {
+		from := req.source
+		if from == nil && req.system != nil {
+			from = req.system
+		}
+		if from == nil {
 			return fmt.Errorf("%s is not set up", req.from)
 		}
-		source = req.system.label()
-		if inv, err = req.system.read(ctx); err != nil {
+		source = from.label()
+		if inv, err = from.read(ctx); err != nil {
 			return err
+		}
+		if n, ok := from.(sourceNotes); ok {
+			for _, note := range n.notes() {
+				_, _ = fmt.Fprintln(d.errout, note)
+			}
 		}
 	} else if inv, err = readInventoryFile(req.inventory, columns); err != nil {
 		return err

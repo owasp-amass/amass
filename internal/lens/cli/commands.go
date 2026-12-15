@@ -54,8 +54,8 @@ var exportHelp = map[string]string{
 	"findings": "The findings of a domain or an organization, one record for each asset: JSON Lines or CSV, for a SIEM",
 	"inventory": "The assets of a domain or an organization as an asset inventory lists them, one record for each: " +
 		"names, addresses, networks, domains, certificates, services and more",
-	"reconcile": "How an inventory file (-inventory) differs from what Amass holds: what the file does not list, " +
-		"what Amass has not seen, and where the two disagree",
+	"reconcile": "How an inventory file (-inventory) or a system (-from) differs from what Amass holds: what it does " +
+		"not list, what Amass has not seen, and where the two disagree (the same as amass reconcile)",
 	"alerts": "The findings of a domain or an organization that a chat channel or a paging service was not told of " +
 		"before, sent there with -to slack, teams or pagerduty (or several: slack,pagerduty) and -apply; without " +
 		"-apply, what would be sent",

@@ -385,7 +385,7 @@ amass export
     nmap
         The services of a domain or an organization as Nmap XML, for the tools that import it: each under the addresses it is reached at, open when Amass last saw it (-since), and held to -scope
     reconcile
-        How an inventory file (-inventory) differs from what Amass holds: what the file does not list, what Amass has not seen, and where the two disagree
+        How an inventory file (-inventory) or a system (-from) differs from what Amass holds: what it does not list, what Amass has not seen, and where the two disagree (the same as amass reconcile)
     sarif
         The findings of a domain or an organization as one SARIF 2.1.0 log, for a vulnerability management tool: to a file, or into DefectDojo with -to defectdojo
     stix
@@ -420,7 +420,7 @@ amass export
     -format
         <string> Output format: text or json (signals: text, json or markdown; export: jsonl or csv, jsonl when none is named; inventory also netbox or servicenow, the files that system imports, with -o <directory>; a stix bundle and a sarif log are always JSON)
     -from
-        <string> reconcile: read the inventory from a system in place of a file: jira-assets, netbox, servicenow
+        <string> reconcile: read the inventory from a system or an account in place of a file: cloudflare, jira-assets, netbox, route53, servicenow
     -include
         <string> stix: what the bundle holds: all, assets, findings (default all); targets: what the list holds, separated by commas: names, addresses, networks, urls, services (default names); burp, zap: names, addresses; bloodhound: all, assets, findings; wordlist: labels, paths
     -inventory
@@ -580,6 +580,54 @@ amass lens
         <string> Second domain for the compare lens
     -with-org
         <string> Second organization for the compare lens
+
+amass reconcile
+    Compare what Amass found with what another system lists: an inventory file, NetBox, ServiceNow, Jira Assets, or the zones of a Route 53 or Cloudflare account; it changes neither
+  flags:
+    -columns
+        <string> reconcile: the inventory's columns, when their headers are not recognized: what each holds, =, and its header, such as name=Host,owner=Dept (what a column can hold: name, address, network, domain, asn, certificate, service, url, bucket, account, software, organization, port, protocol, version, expires, owner, status, kind, asset)
+    -config
+        <string> Amass configuration file
+    -d
+        <string> Enumerated domain the command starts from (same as -domain)
+    -dir
+        <string> Amass data directory
+    -domain
+        <string> Enumerated domain the command starts from (related: the domains in scope already, to leave out)
+    -fixed-hubs
+        Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
+    -format
+        <string> Output format: text or json (signals: text, json or markdown; export: jsonl or csv, jsonl when none is named; inventory also netbox or servicenow, the files that system imports, with -o <directory>; a stix bundle and a sarif log are always JSON)
+    -from
+        <string> reconcile: read the inventory from a system or an account in place of a file: cloudflare, jira-assets, netbox, route53, servicenow
+    -inventory
+        <string> reconcile: the inventory file to compare with what Amass holds (CSV with a header row, or JSON); or read one with -from
+    -journal
+        <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
+    -max-assets
+        <int> Optional limit on the controlled assets a lens follows (default: none; a lens reads the whole footprint, bounded by -timeout)
+    -max-reads
+        <int> Optional limit on the database reads of one lens run (default: none)
+    -o
+        <string> File the records are written to (default: standard output); chart: its format is the file's extension (.png, .svg or .pdf), and with none a PNG goes to standard output
+    -org
+        <string> Organization the command starts from (or use -d for a domain)
+    -owner-depth
+        <int> Levels the search for the subject's own owner climbs (default: 8)
+    -owner-steps
+        <int> Assets the search for an asset's owner visits before giving up (default: 100)
+    -read-stats
+        Print the database reads the run made and their time to standard error
+    -retired
+        <string> reconcile: the statuses that say an asset is out of use, separated by commas (default: retired,decommissioned,decommissioning,disposed,removed,deprecated,absent,stolen)
+    -since
+        <string> changes, reconcile: the time to compare with: a date (2026-11-01), an RFC 3339 time, or an age such as 7d or 72h (default 30d); reconcile also takes all, for everything stored; targets, nmap, bloodhound: a service last seen before it is left out (default 30d; all keeps every service)
+    -timeout
+        <duration> Maximum time for one run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)
+    -to
+        <string> System the differences are sent to: elastic, sentinel, splunk
+    -vuln-data
+        <string> Vulnerability data file the vulns lens reads (default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)
 
 amass review
     Review and apply inferred changes: ownership, merges of duplicates, identity corrections, and inferred relationships (org-units and other correlations)
