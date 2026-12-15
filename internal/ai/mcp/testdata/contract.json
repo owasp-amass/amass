@@ -251,6 +251,29 @@
         "annotations": {
           "idempotentHint": true,
           "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Tell what Amass holds about a street address: where it is on the map and who placed it there, the organizations listed at it and which collectors listed each, their identifiers (an EIN, a company number) and their websites, a website a place listing names marked as a candidate only, and the domains each organization has. An address more than ten organizations are tied to is shared (an accountant's, a registered agent's): its organizations are listed but not described, and none is taken for its own. It reads what is stored and looks nothing up; to look a new address up, plan an enumeration from it. The address is given as stored (100 MAIN ST, ANYTOWN, NY 13500, US), by its ID, or by part of it; several matches are returned to choose from.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "address": {
+              "description": "The street address, its ID, or part of it (100 Main)",
+              "type": "string"
+            }
+          },
+          "required": [
+            "address"
+          ],
+          "type": "object"
+        },
+        "name": "describe_address",
+        "title": "Describe an Amass street address"
+      },
+      {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
           "readOnlyHint": true,
           "title": "Describe the Amass configuration"
         },
@@ -2181,6 +2204,29 @@
         },
         "name": "chart",
         "title": "Chart an Amass domain or organization"
+      },
+      {
+        "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Tell what Amass holds about a street address: where it is on the map and who placed it there, the organizations listed at it and which collectors listed each, their identifiers (an EIN, a company number) and their websites, a website a place listing names marked as a candidate only, and the domains each organization has. An address more than ten organizations are tied to is shared (an accountant's, a registered agent's): its organizations are listed but not described, and none is taken for its own. It reads what is stored and looks nothing up; to look a new address up, plan an enumeration from it. The address is given as stored (100 MAIN ST, ANYTOWN, NY 13500, US), by its ID, or by part of it; several matches are returned to choose from.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "address": {
+              "description": "The street address, its ID, or part of it (100 Main)",
+              "type": "string"
+            }
+          },
+          "required": [
+            "address"
+          ],
+          "type": "object"
+        },
+        "name": "describe_address",
+        "title": "Describe an Amass street address"
       },
       {
         "annotations": {
