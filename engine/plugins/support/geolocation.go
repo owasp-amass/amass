@@ -11,6 +11,7 @@ import (
 	"time"
 
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	dbt "github.com/owasp-amass/asset-db/types"
 	"github.com/owasp-amass/open-asset-model/contact"
 )
@@ -48,6 +49,41 @@ func StoreGeoLocation(ctx context.Context, sess et.Session, addr *dbt.Entity, la
 		return nil
 	}
 	return LinkAsset(ctx, sess, addr, "geolocation", g, src)
+}
+
+// GeoLocationOf returns the position a street address is linked to
+// (StreetAddress --geolocation--> GeoLocation), or nil when it has none.
+func GeoLocationOf(ctx context.Context, sess et.Session, addr *dbt.Entity) *contact.GeoLocation {
+	if addr == nil {
+		return nil
+	}
+	edges, err := sess.DB().OutgoingEdges(ctx, addr, time.Time{}, "geolocation")
+	if err != nil {
+		return nil
+	}
+	for _, ent := range amassdb.EachEdgeEnd(ctx, sess.DB(), edges, false) {
+		if g, ok := ent.Asset.(*contact.GeoLocation); ok && g.Valid() {
+			return g
+		}
+	}
+	return nil
+}
+
+// SameStreet reports whether two streets are the same street of a country
+// (an alpha-2 code) once both are in standard form: "Main Street" and
+// "MAIN ST" are. An empty street names none.
+func SameStreet(a, b, country string) bool {
+	country = strings.ToUpper(country)
+	sa, sb := standardStreet(a, country), standardStreet(b, country)
+	return sa != "" && strings.EqualFold(sa, sb)
+}
+
+// SameUnit reports whether two units of an address are the same once both
+// are in standard form: "Suite 200" and "STE 200" are. Two empty units are
+// the same: neither address names a unit.
+func SameUnit(a, b, country string) bool {
+	country = strings.ToUpper(country)
+	return strings.EqualFold(standardUnit(a, country), standardUnit(b, country))
 }
 
 // SameBuildingNumber reports whether two house numbers name the same

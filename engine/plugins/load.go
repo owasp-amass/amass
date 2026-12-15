@@ -23,6 +23,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/nominatim"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/ocds"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/osm"
+	"github.com/owasp-amass/amass/v5/engine/plugins/api/overture"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/peeringdb"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/propublica"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/rdap"
@@ -123,6 +124,7 @@ var pluginNewFuncs = []func() et.Plugin{
 	osm.NewOpenStreetMap,
 	census.NewCensus,
 	nominatim.NewNominatim,
+	overture.NewOverture,
 	peeringdb.NewPeeringDB,
 	propublica.NewProPublica,
 	securitytxt.NewSecurityTxt,
