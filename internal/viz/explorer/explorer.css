@@ -1,9 +1,10 @@
 :root {
-  --bg: #f6f7f9; --bg2: #e9ecf2; --fg: #1d1f24; --panel: #ffffff; --border: #e2e5eb; --muted: #667085; --faint: #a3aab8;
-  --link: #2456c7; --hover: #eef3ff; --input: #ffffff; --accent: #2563eb; --accent-soft: rgba(37, 99, 235, .12);
-  --owner-box: #f4f6fb; --error: #b00020; --dot: rgba(15, 23, 42, .06);
-  --stage-top: #fbfcfe; --stage-bottom: #d9dfe8; --grid: rgba(100, 116, 139, .07);
-  --glass: rgba(255, 255, 255, .78); --shadow: 0 6px 24px rgba(15, 23, 42, .12), 0 1px 3px rgba(15, 23, 42, .08);
+  /* studio light, toned down: soft greys in place of white */
+  --bg: #e6e9ee; --bg2: #dadfe6; --fg: #1f2329; --panel: #eceef2; --border: #d3d8e0; --muted: #5d6676; --faint: #98a0ae;
+  --link: #2352bd; --hover: #e0e6f1; --input: #f3f4f7; --accent: #2563eb; --accent-soft: rgba(37, 99, 235, .12);
+  --owner-box: #e4e8ee; --error: #b00020; --dot: rgba(15, 23, 42, .06);
+  --stage-top: #e5e8ed; --stage-bottom: #c5ccd7; --grid: rgba(71, 85, 105, .08);
+  --glass: rgba(236, 238, 242, .86); --shadow: 0 6px 24px rgba(15, 23, 42, .12), 0 1px 3px rgba(15, 23, 42, .08);
   color-scheme: light;
 }
 /* control room */
@@ -226,7 +227,7 @@ table.vulns tr.kev td:first-child a { color: #dc2626; font-weight: 700; }
 .label3d.strong > span { font-weight: 600; font-size: 13.5px; bottom: 18px; }
 #graph3d[data-look="graphite"] .label3d > span { color: #f3f4f6; background: rgba(24, 25, 29, .78);
   border-color: rgba(245, 184, 74, .35); }
-#graph3d[data-look="light"] .label3d > span { color: #1e293b; background: rgba(255, 255, 255, .86);
+#graph3d[data-look="light"] .label3d > span { color: #1e293b; background: rgba(240, 242, 245, .9);
   border-color: rgba(37, 99, 235, .25); box-shadow: 0 2px 10px rgba(15, 23, 42, .12); }
 /* amber needs dark text */
 :root[data-theme="graphite"] button.primary, :root[data-theme="graphite"] #details .actions button.primary,

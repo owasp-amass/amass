@@ -26,9 +26,9 @@
       accent: '#f5b84a', signal: '#c084fc', attack: '#f43f5e', proposal: '#fb923c', dim: '#33363c',
       exposure: 0.85, env: 0.45, roughness: 0.34, metalness: 0.4, clearcoat: 0.7, deepen: 0,
     },
-    // studio light: white to grey, deeper colours, almost no glow
+    // studio light: soft grey to grey, deeper colours, almost no glow
     light: {
-      bgTop: '#fbfcfe', bgBottom: '#d9dfe8', fog: 0xeef1f5, grid: 0xaab4c4, gridOpacity: 0.45,
+      bgTop: '#e5e8ed', bgBottom: '#c5ccd7', fog: 0xe3e7ec, grid: 0xaab4c4, gridOpacity: 0.45,
       bloom: { strength: 0.12, radius: 0.3, threshold: 0.99 }, link: '#475569', linkOpacity: 0.85,
       accent: '#2563eb', signal: '#7c3aed', attack: '#dc2626', proposal: '#d97706', dim: '#cbd2dc',
       exposure: 0.85, env: 0.5, roughness: 0.25, metalness: 0.05, clearcoat: 1, deepen: 0.12,

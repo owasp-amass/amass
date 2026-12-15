@@ -143,8 +143,8 @@
   // 3D looks (explorer3d.js): a name sits on a pill, as in 3D.
   const THEMES = {
     // studio light
-    light: { bg: '#eef1f5', text: '#1e293b', muted: '#64748b', faint: '#9ca3af', edge: '#64748b', link3d: '#64748b',
-      accent: '#2563eb', derived: '#60a5fa', rim: '#6b7280', pill: '#ffffff', pillBorder: '#c7d2fe', grid: '#e2e8f0' },
+    light: { bg: '#e3e7ec', text: '#1f2937', muted: '#5d6676', faint: '#98a0ae', edge: '#64748b', link3d: '#64748b',
+      accent: '#2563eb', derived: '#60a5fa', rim: '#6b7280', pill: '#f1f3f6', pillBorder: '#c3cbe0', grid: '#d5dbe3' },
     // control room
     dark: { bg: '#0c1424', text: '#e6f1ff', muted: '#9fb0c8', faint: '#5f7090', edge: '#5b7fa8', link3d: '#5b7fa8',
       accent: '#38bdf8', derived: '#0ea5e9', rim: '#050a14', pill: '#081222', pillBorder: '#1e4a6b', grid: '#1c2c47' },
