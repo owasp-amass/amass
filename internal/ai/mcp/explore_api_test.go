@@ -246,6 +246,10 @@ func TestExploreInfrastructureRequest(t *testing.T) {
 			t.Errorf("%s is listed twice", n.ID)
 		}
 		ids[n.ID] = true
+		// an organization is a stored one, never one made up from a name
+		if n.Type == "Organization" && (!n.Stored || strings.HasPrefix(n.ID, "infra:")) {
+			t.Errorf("%+v is not a stored organization", n)
+		}
 	}
 	for _, e := range v.Edges {
 		if !ids[e.From] || !ids[e.To] {

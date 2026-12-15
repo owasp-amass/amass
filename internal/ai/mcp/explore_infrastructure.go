@@ -34,9 +34,10 @@ type infrastructureView struct {
 }
 
 // infraNode is one asset of the view. ID is the stored asset's ID, or
-// "infra:<type>:<label>" for what the database holds no asset for (a
-// hosting party known by name only). An asset is in the view once, in the
-// first layer that names it, however many layers do.
+// "infra:<type>:<label>" for a name, address, network or autonomous system
+// the database holds no single asset for. A holding organization is always
+// a stored one: a party known by name only is not drawn. An asset is in the
+// view once, in the first layer that names it, however many layers do.
 type infraNode struct {
 	explore.Node
 	Layer  string `json:"layer"`
@@ -52,13 +53,12 @@ type infraEdge struct {
 
 // infraField is the field a layer's label is looked up by.
 var infraField = map[string][2]string{
-	viz.LayerDomain:   {"FQDN", "name"},
-	viz.LayerName:     {"FQDN", "name"},
-	viz.LayerAlias:    {"FQDN", "name"},
-	viz.LayerAddress:  {"IPAddress", "address"},
-	viz.LayerNetwork:  {"Netblock", "cidr"},
-	viz.LayerSystem:   {"AutonomousSystem", "number"},
-	viz.LayerProvider: {"Organization", "name"},
+	viz.LayerDomain:  {"FQDN", "name"},
+	viz.LayerName:    {"FQDN", "name"},
+	viz.LayerAlias:   {"FQDN", "name"},
+	viz.LayerAddress: {"IPAddress", "address"},
+	viz.LayerNetwork: {"Netblock", "cidr"},
+	viz.LayerSystem:  {"AutonomousSystem", "number"},
 }
 
 // infrastructureOverlay finds where an asset's names are hosted, as the
@@ -90,7 +90,14 @@ func (v *VizLinks) infrastructureOverlay(ctx context.Context, id string) (infras
 		}
 		node := infraNode{Node: explore.Node{ID: "infra:" + n.Type + ":" + strings.ToLower(n.Label), Type: n.Type,
 			Label: n.Label}, Layer: n.Layer, Party: n.Group}
-		if a, ok := storedAsset(ctx, resolver, n.Layer, n.Label); ok {
+		if n.AssetID != "" {
+			// a holding organization is the stored one, or is not drawn
+			a, err := v.Runner.Graph.GetAsset(ctx, n.AssetID)
+			if err != nil || a.ID == "" {
+				continue
+			}
+			node.Node, node.Stored = explore.NodeOf(a), true
+		} else if a, ok := storedAsset(ctx, resolver, n.Layer, n.Label); ok {
 			node.Node, node.Stored = explore.NodeOf(a), true
 			node.Label = n.Label
 		}

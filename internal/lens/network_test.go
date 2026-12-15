@@ -132,6 +132,24 @@ func TestFindNetworkInfrastructure(t *testing.T) {
 		t.Errorf("alias without an address = %+v", r.Hosting)
 	}
 
+	// A drawing's holding organization is a stored one: the subject's own
+	// for its own space, and none for a party named by a registration record
+	// (FASTLY, AMAZON-02) or a domain (myshopify.com).
+	for _, p := range r.Paths {
+		switch {
+		case p.Own && len(r.Owners) == 1:
+			if p.Holder != r.Owners[0] || p.HolderID == "" {
+				t.Errorf("own space held by %q (%s), want %q", p.Holder, p.HolderID, r.Owners[0])
+			}
+		case p.Own:
+			if p.HolderID != "" {
+				t.Errorf("own space with %d owners held by %q", len(r.Owners), p.Holder)
+			}
+		case p.HolderID != "":
+			t.Errorf("%s is held by %q, a party no stored organization stands for", p.Name, p.Holder)
+		}
+	}
+
 	text := FormatNetworkReport(r)
 	for _, want := range []string{"1 IPv4 and 1 IPv6 netblock(s)", "announced by AS64500",
 		"its own networks: 2 (40%)", "FASTLY: 1 (20%)", "(2 through an alias)", "none of its names use (1): 2620:0:2810::/48",
@@ -209,6 +227,17 @@ func testNetworkHostingNamesCloudProvider(t *testing.T, withRegistrant bool) {
 	}
 	if strings.Join(aws.Regions, ",") != "us-east-1" || strings.Join(aws.Services, ",") != "S3" {
 		t.Errorf("cloud region/service = %+v", aws)
+	}
+
+	// the provider is the stored organization holding the block
+	held := false
+	for _, p := range r.Paths {
+		if p.Name == "host.owasp.org" && p.Address != "" {
+			held = p.HolderID == "org-aws"
+		}
+	}
+	if !held {
+		t.Errorf("host.owasp.org is not held by the provider: %+v", r.Paths)
 	}
 
 	if text := FormatNetworkReport(r); !strings.Contains(text, "[us-east-1]") || !strings.Contains(text, "(S3)") {
@@ -411,4 +440,27 @@ func TestNetworkHostingPrivateAddresses(t *testing.T) {
 		}
 	}
 	t.Errorf("hosting = %+v, want intranet.owasp.org on %s", r.Hosting, PrivateAddresses)
+}
+
+// The subject's own space is held by the subject when it is an
+// organization, else by its one owner; with several owners, or none, by no
+// organization.
+func TestOwnOrganization(t *testing.T) {
+	org := graph.Asset{ID: "o1", Type: "Organization"}
+	other := graph.Asset{ID: "o2", Type: "Organization"}
+	domain := graph.Asset{ID: "d1", Type: "FQDN"}
+	for _, c := range []struct {
+		root   graph.Asset
+		owners []graph.Asset
+		want   string
+	}{
+		{org, []graph.Asset{other}, "o1"},
+		{domain, []graph.Asset{org}, "o1"},
+		{domain, []graph.Asset{org, other}, ""},
+		{domain, nil, ""},
+	} {
+		if got := ownOrganization(c.root, c.owners).ID; got != c.want {
+			t.Errorf("ownOrganization(%s, %d owners) = %q, want %q", c.root.ID, len(c.owners), got, c.want)
+		}
+	}
 }

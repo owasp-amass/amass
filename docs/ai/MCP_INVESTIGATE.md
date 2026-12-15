@@ -102,10 +102,13 @@ has one box per ring and one arrow per signal.
 subject's names are hosted, from the network lens: the subject on top, then
 its names, the aliases they follow (CNAME), the addresses they resolve to,
 the networks holding those, the autonomous systems announcing them and the
-parties holding the networks (`own` for the subject's own space). Each node
+stored organizations holding the networks (the subject's own for its own
+space; a party no stored organization stands for is not drawn). Each node
 below the subject is colored by the party hosting it; crawled URLs and the
 rest of the footprint are left out. The Mermaid diagram has the subject and
-one box per party, with its names and networks.
+one box per stored organization hosting its names (its own for its own
+space), with its names and networks; a party no stored organization stands
+for gets no box.
 
 From the HTTP server, when `AMASS_MCP_PUBLIC_URL` is set, the tool also
 returns a link (valid for eight hours, served on localhost) and the
@@ -179,11 +182,16 @@ footprint view's assets: the drawing keeps only the pinned assets, and
 travelling goes on from there; the page's address keeps the choice. It
 can be filled instead with where the asset's names are hosted, the
 infrastructure view's assets: they are laid out in layers (the subject, its
-names, aliases, addresses, networks, autonomous systems and hosting
-parties), with a legend of the parties hosting them (colouring by party is a choice
-in that key; assets are coloured by type unless it is chosen); what
-the database holds no asset for (a party known by name only) is drawn
-faintly. The layers are a layout of their own, for any window. The
+names, aliases, addresses, networks, autonomous systems and the stored
+organizations holding the networks), with a legend of the parties hosting
+them (colouring by party is a choice in that key; assets are coloured by
+type unless it is chosen). A party no stored organization stands for (one
+known only by a registration's name or a domain, addresses with no recorded
+owner, reserved addresses) is never drawn as an organization: the path ends
+where the data does, and the party only colours what it hosts. The
+subject's own space is held by its own organization (the subject, or its
+one owner), never by a stand-in. A name the database holds no single asset
+for is drawn faintly. The layers are a layout of their own, for any window. The
 correlation overlay adds the domains of the focus's organization, each
 haloed by its ring (in scope, admitted by scope expansion, left for review,
 rejected or retracted) and tied to the organization by a dashed line for

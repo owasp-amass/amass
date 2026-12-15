@@ -32,6 +32,9 @@ type networkScan struct {
 	hosted map[string]bool
 	// counted marks the addresses counted in a netblock.
 	counted map[string]bool
+	// ownOrg is the stored organization holding the subject's own space,
+	// when there is one (see ownOrganization).
+	ownOrg graph.Asset
 	// foreign collects other domains' names on the subject's addresses.
 	foreign     map[string]*ForeignNames
 	foreignSeen map[string]bool
@@ -101,8 +104,13 @@ func (n *networkScan) resolve(name graph.Asset, out *NetworkReport) error {
 		} else if party == "" {
 			party = vendorNameOf(graph.RegisteredDomain(graph.FQDNName(target)))
 		}
+		holder, holderID, err := n.holder(id, own)
+		if err != nil {
+			return err
+		}
 		n.share(party, id, own, "", "", "", name)
-		n.path(out, HostingPath{Name: graph.FQDNName(name), Aliases: aliasNames(res), Party: party, Own: own})
+		n.path(out, HostingPath{Name: graph.FQDNName(name), Aliases: aliasNames(res), Party: party, Own: own,
+			Holder: holder, HolderID: holderID})
 	default:
 		out.Unresolved++
 	}
@@ -123,7 +131,7 @@ func (n *networkScan) resolve(name graph.Asset, out *NetworkReport) error {
 			n.share("own", "", true, net.CIDR, "", "", name)
 			n.path(out, HostingPath{Name: graph.FQDNName(name), Aliases: aliasNames(res),
 				Address: graph.ContentString(addr, "address"), CIDR: net.CIDR, ASN: n.announcer(block),
-				Party: "own", Own: true})
+				Party: "own", Own: true, Holder: graph.AssetLabel(n.ownOrg), HolderID: n.ownOrg.ID})
 			continue
 		}
 		if ip, err := netip.ParseAddr(graph.ContentString(addr, "address")); err == nil && reservedAddress(ip) {
@@ -142,12 +150,54 @@ func (n *networkScan) resolve(name graph.Asset, out *NetworkReport) error {
 		if !own && block.ID != "" {
 			region, service = graph.CloudMeta(n.w.ctx, n.w.graph, block.ID)
 		}
+		holder, holderID, err := n.holder(id, own)
+		if err != nil {
+			return err
+		}
 		n.share(party, id, own, graph.ContentString(block, "cidr"), region, service, name)
 		n.path(out, HostingPath{Name: graph.FQDNName(name), Aliases: aliasNames(res),
 			Address: graph.ContentString(addr, "address"), CIDR: graph.ContentString(block, "cidr"),
-			ASN: n.announcer(block), Party: party, Own: own, Region: region, Service: service})
+			ASN: n.announcer(block), Party: party, Own: own, Region: region, Service: service,
+			Holder: holder, HolderID: holderID})
 	}
 	return nil
+}
+
+// ownOrganization is the stored organization holding the subject's own
+// space: the subject when it is an organization, else its one owning
+// organization. With several owners, or none, it is none: which one holds
+// the space is not known.
+func ownOrganization(root graph.Asset, owners []graph.Asset) graph.Asset {
+	if root.Type == "Organization" {
+		return root
+	}
+	if len(owners) == 1 && owners[0].Type == "Organization" {
+		return owners[0]
+	}
+	return graph.Asset{}
+}
+
+// holder is the stored Organization a party is, by the ID the party was
+// found with: the subject's own organization for its own space. A party
+// named by a registration record, a domain or a statement is none.
+func (n *networkScan) holder(id string, own bool) (string, string, error) {
+	if own {
+		if n.ownOrg.ID == "" {
+			return "", "", nil
+		}
+		return graph.AssetLabel(n.ownOrg), n.ownOrg.ID, nil
+	}
+	if id == "" {
+		return "", "", nil
+	}
+	a, err := n.w.asset(id)
+	if err != nil {
+		return "", "", err
+	}
+	if a.Type != "Organization" {
+		return "", "", nil
+	}
+	return graph.AssetLabel(a), a.ID, nil
 }
 
 // path keeps one way a name reaches its hosting, up to maxHostingPaths.

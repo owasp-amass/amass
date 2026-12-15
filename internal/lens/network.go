@@ -85,6 +85,13 @@ type HostingPath struct {
 	Own     bool     `json:"own,omitempty"`
 	Region  string   `json:"region,omitempty"`
 	Service string   `json:"service,omitempty"`
+	// Holder and HolderID are the stored Organization holding the network:
+	// the subject's own organization for its own space. A party known only
+	// by a registration's name, a domain or a statement (addresses with no
+	// recorded owner, reserved addresses) has none, and is never drawn as
+	// an organization.
+	Holder   string `json:"holder,omitempty"`
+	HolderID string `json:"holder_id,omitempty"`
 }
 
 // maxHostingPaths bounds the paths a network report keeps for a drawing.
@@ -164,6 +171,7 @@ func FindNetworkInfrastructure(ctx context.Context, g graph.Graph, schema graph.
 	n := networkScan{w: w, owned: owned, nets: map[string]*OwnNetwork{}, hosting: map[string]*HostingShare{},
 		blockNames: map[string]map[string]bool{}}
 	n.d = dependencyScan{w: w, owned: owned, ownDomains: map[string]bool{}}
+	n.ownOrg = ownOrganization(root, owners)
 	for _, id := range order {
 		a := owned[id]
 		switch a.Type {

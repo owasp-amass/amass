@@ -37,4 +37,7 @@ type Node struct {
 	// colors it.
 	Layer string
 	Group string
+	// AssetID is the stored asset a node is, when the drawing knows it (an
+	// infrastructure view's holding organization).
+	AssetID string
 }

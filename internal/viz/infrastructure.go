@@ -48,6 +48,19 @@ func (b *infraBuilder) node(layer, typ, label, group, title string) int {
 	return i
 }
 
+// holder adds a stored organization holding networks, once by its ID.
+func (b *infraBuilder) holder(id, label, group string) int {
+	key := LayerProvider + "\x00" + id
+	if i, ok := b.ids[key]; ok {
+		return i
+	}
+	i := len(b.nodes)
+	b.ids[key] = i
+	b.nodes = append(b.nodes, Node{ID: i, Type: "Organization", Label: label, Title: "held by: " + label,
+		Layer: LayerProvider, Group: group, AssetID: id})
+	return i
+}
+
 func (b *infraBuilder) edge(from, to int, label string) {
 	if from == to || b.seen[[2]int{from, to}] {
 		return
@@ -59,11 +72,14 @@ func (b *infraBuilder) edge(from, to int, label string) {
 // InfrastructureGraph draws where a domain's or organization's names are
 // hosted, from the network lens: the subject on top; its names; the aliases
 // they follow; the addresses they resolve to; the networks holding those,
-// the autonomous systems announcing them and the parties holding the
-// networks (the subject itself for its own space). Every node below the
-// subject carries the party hosting it as its group, so a drawing can color
-// the hosting by provider. Crawled URLs and the other assets of a footprint
-// are left out.
+// the autonomous systems announcing them and the stored organizations
+// holding the networks (the subject's own for its own space). A party no
+// stored organization stands for (one known only by a registration's name
+// or a domain, addresses with no recorded owner, reserved addresses) is
+// drawn as no organization: the path ends where the data does. Every node
+// below the subject carries the party hosting it as its group, so a drawing
+// can color the hosting by provider. Crawled URLs and the other assets of a
+// footprint are left out.
 func InfrastructureGraph(r lens.NetworkReport) ([]Node, []Edge) {
 	b := &infraBuilder{ids: map[string]int{}, seen: map[[2]int]bool{}}
 	rootLabel := graph.AssetLabel(r.Root)
@@ -107,9 +123,8 @@ func InfrastructureGraph(r lens.NetworkReport) ([]Node, []Edge) {
 			b.edge(cur, as, "announced_by")
 			cur = as
 		}
-		if party != "" {
-			prov := b.node(LayerProvider, "Organization", party, party, "hosted by: "+party)
-			b.edge(cur, prov, "held_by")
+		if p.HolderID != "" {
+			b.edge(cur, b.holder(p.HolderID, p.Holder, party), "held_by")
 		}
 	}
 
@@ -117,8 +132,9 @@ func InfrastructureGraph(r lens.NetworkReport) ([]Node, []Edge) {
 }
 
 // MermaidInfrastructure summarizes the infrastructure view for a client
-// that draws Mermaid: the subject and the parties hosting its names, each
-// with how many names and networks.
+// that draws Mermaid: the subject and the stored organizations hosting its
+// names (its own for its own space), each with how many names and
+// networks. A party no stored organization stands for gets no box.
 func MermaidInfrastructure(r lens.NetworkReport) string {
 	label := graph.AssetLabel(r.Root)
 	if r.Root.Type == "FQDN" {
@@ -127,21 +143,30 @@ func MermaidInfrastructure(r lens.NetworkReport) string {
 
 	hosting := append([]lens.HostingShare(nil), r.Hosting...)
 	sort.SliceStable(hosting, func(i, j int) bool { return hosting[i].Names > hosting[j].Names })
+	// the stored organization each party is, from the paths that name it
+	holders := map[string]string{}
+	for _, p := range r.Paths {
+		if p.HolderID != "" {
+			holders[p.Party] = p.Holder
+		}
+	}
 
 	var b strings.Builder
 	b.WriteString("flowchart LR\n")
 	fmt.Fprintf(&b, "  root[\"%s\"]\n", safe(label))
-	for i, h := range hosting {
-		party := h.Party
-		if h.Own {
-			party = "own networks"
+	i := 0
+	for _, h := range hosting {
+		holder, ok := holders[h.Party]
+		if !ok {
+			continue
 		}
-		box := safe(party)
+		box := safe(holder)
 		if n := len(h.Networks); n > 0 {
 			box += fmt.Sprintf(" (%d network(s))", n)
 		}
 		fmt.Fprintf(&b, "  p%d[\"%s\"]\n", i, box)
 		fmt.Fprintf(&b, "  root -->|\"%d name(s)\"| p%d\n", h.Names, i)
+		i++
 	}
 	return b.String()
 }
