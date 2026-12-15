@@ -15,13 +15,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       -
+        name: checkout
+        uses: actions/checkout@v7
+      -
+        # after the checkout, so the module cache is keyed on go.sum
         name: setup Go
         uses: actions/setup-go@v7
         with:
           go-version: "1.27.5"
       -
-        name: checkout
-        uses: actions/checkout@v7
+        # Ubuntu keeps unprivileged user namespaces from programs AppArmor
+        # does not name, and Chrome's sandbox needs them: allow them on the
+        # runner rather than turn the sandbox off
+        name: let Chrome sandbox itself
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       -
         name: test the explorer
         run: go test -tags browser ./internal/viz/
