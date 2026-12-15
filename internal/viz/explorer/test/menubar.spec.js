@@ -214,3 +214,46 @@ test('the File menu exports what is shown', async ({ page }) => {
   expect(w.called('export')[0].body.format).toBe('dot');
   expect(problems).toEqual([]);
 });
+
+test('the review window is resized by its corner, keeps its size, and a double click restores it', async ({ page }) => {
+  const w = new World();
+  withProposals(w);
+  const problems = await open(page, w);
+  await page.keyboard.press('r');
+  const win = page.locator('#reviewWin');
+  await expect(win).toBeVisible();
+  const before = await win.boundingBox();
+
+  // the lower right corner is the resize handle
+  await page.mouse.move(before.x + before.width - 3, before.y + before.height - 3);
+  await page.mouse.down();
+  await page.mouse.move(before.x + before.width + 157, before.y + before.height + 97, { steps: 6 });
+  await page.mouse.up();
+  const after = await win.boundingBox();
+  expect(after.width).toBeGreaterThan(before.width + 100);
+  expect(after.height).toBeGreaterThan(before.height + 50);
+  // the list grows with it
+  const body = await page.locator('#reviewWin .winbody').boundingBox();
+  expect(body.height).toBeGreaterThan(after.height - 60);
+
+  await expect.poll(() => page.evaluate(() =>
+    JSON.parse(localStorage.getItem('amass-explorer-window-reviewWin') || '{}').width)).toBeGreaterThan(before.width + 100);
+
+  // it opens again at that size, on the next visit too (the proposals are
+  // still drawn, so it is open)
+  await page.reload();
+  await expect(win).toBeVisible();
+  const again = await win.boundingBox();
+  expect(Math.abs(again.width - after.width)).toBeLessThan(3);
+  expect(Math.abs(again.height - after.height)).toBeLessThan(3);
+
+  // never smaller than it can be used at
+  await page.evaluate(() => { document.getElementById('reviewWin').style.width = '50px'; });
+  expect((await win.boundingBox()).width).toBeGreaterThanOrEqual(279);
+
+  await page.locator('#reviewWin .winbar strong').dblclick();
+  await expect.poll(async () => Math.round((await win.boundingBox()).width)).toBe(Math.round(before.width));
+  expect(await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('amass-explorer-window-reviewWin') || '{}').width)).toBeUndefined();
+  expect(problems).toEqual([]);
+});

@@ -3340,16 +3340,68 @@
   // placeWindow keeps a window where it was last dragged to, inside the
   // drawing
   function placeWindow(win) {
-    let at = null;
-    try {
-      at = JSON.parse(localStorage.getItem('amass-explorer-window-' + win.id) || 'null');
-    } catch (err) {
-      at = null;
-    }
-    if (!at) return;
+    const at = windowPlace(win);
     const stage = $('stage').getBoundingClientRect();
-    win.style.left = Math.max(0, Math.min(at.left, stage.width - 120)) + 'px';
-    win.style.top = Math.max(0, Math.min(at.top, stage.height - 60)) + 'px';
+    if (Number.isFinite(at.left) && Number.isFinite(at.top)) {
+      win.style.left = Math.max(0, Math.min(at.left, stage.width - 120)) + 'px';
+      win.style.top = Math.max(0, Math.min(at.top, stage.height - 60)) + 'px';
+    }
+    // the size it was given, within the drawing; the CSS keeps it in bounds
+    if (Number.isFinite(at.width) && Number.isFinite(at.height)) {
+      win.style.width = Math.max(WIN_MIN.width, at.width) + 'px';
+      win.style.height = Math.max(WIN_MIN.height, at.height) + 'px';
+    }
+  }
+
+  // WIN_MIN is the smallest a window may be made (explorer.css agrees)
+  const WIN_MIN = { width: 280, height: 160 };
+
+  // windowPlace is where a window was left and the size it was given, as the
+  // browser keeps them: left, top, width and height, each when known.
+  function windowPlace(win) {
+    try {
+      return JSON.parse(localStorage.getItem('amass-explorer-window-' + win.id) || 'null') || {};
+    } catch (err) {
+      return {};
+    }
+  }
+
+  // keepWindow keeps what changed about a window (its place or its size)
+  // with the rest of what is kept for it.
+  function keepWindow(win, what) {
+    try {
+      localStorage.setItem('amass-explorer-window-' + win.id, JSON.stringify(Object.assign(windowPlace(win), what)));
+    } catch (err) {
+      // the window keeps its place and size until the page is left
+    }
+  }
+
+  // resizeWindow keeps the size a window is given by its corner, and a
+  // double click on its bar gives it back its own size.
+  function resizeWindow(win) {
+    let timer = 0;
+    new ResizeObserver(() => {
+      // only a size the user gave it is kept
+      if (win.hidden || !win.style.width || !win.style.height) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (win.style.width && win.style.height) keepWindow(win, { width: win.offsetWidth, height: win.offsetHeight });
+      }, 200);
+    }).observe(win);
+    win.querySelector('.winbar').addEventListener('dblclick', (ev) => {
+      if (ev.target.closest('button')) return;
+      clearTimeout(timer);
+      win.style.width = '';
+      win.style.height = '';
+      const at = windowPlace(win);
+      delete at.width;
+      delete at.height;
+      try {
+        localStorage.setItem('amass-explorer-window-' + win.id, JSON.stringify(at));
+      } catch (err) {
+        // nothing was kept
+      }
+    });
   }
 
   // dragWindow lets a window be moved by its title bar
@@ -3371,12 +3423,7 @@
       const up = () => {
         window.removeEventListener('pointermove', move);
         window.removeEventListener('pointerup', up);
-        try {
-          localStorage.setItem('amass-explorer-window-' + win.id, JSON.stringify({
-            left: parseFloat(win.style.left) || 0, top: parseFloat(win.style.top) || 0 }));
-        } catch (err) {
-          // the window is where it was dropped until the page is left
-        }
+        keepWindow(win, { left: parseFloat(win.style.left) || 0, top: parseFloat(win.style.top) || 0 });
       };
       window.addEventListener('pointermove', move);
       window.addEventListener('pointerup', up);
@@ -3528,6 +3575,7 @@
     $('reviewClose').addEventListener('click', () => reviewWindow(false));
     $('viewKeyClose').addEventListener('click', () => { $('viewKey').hidden = true; });
     dragWindow($('reviewWin'));
+    resizeWindow($('reviewWin'));
   }
 
   function renderTrail() {
@@ -4186,6 +4234,7 @@
     $('ovProposals').checked = state.overlays.has('proposals');
     // the proposals are read and decided in the review window
     $('reviewWin').hidden = !state.overlays.has('proposals');
+    if (!$('reviewWin').hidden) placeWindow($('reviewWin'));
     $('winReview').setAttribute('aria-checked', String(!$('reviewWin').hidden));
     $('ovAttack').checked = state.overlays.has('attack');
     state.attackPath = Math.max(0, parseInt(p.get('ap') || '0', 10) || 0);

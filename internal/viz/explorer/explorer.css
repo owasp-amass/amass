@@ -278,13 +278,15 @@ kbd { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 0 .35e
 /* floating windows over the drawing */
 .win { position: absolute; top: 12px; left: 12px; z-index: 7; width: 24rem; max-width: calc(100% - 24px);
   max-height: calc(100% - 24px); display: flex; flex-direction: column; background: var(--glass);
+  /* the corner resizes it (resizeWindow keeps the size); WIN_MIN agrees */
+  resize: both; overflow: hidden; min-width: 280px; min-height: 160px;
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid var(--border);
   border-radius: 12px; box-shadow: var(--shadow); }
 .win .winbar { display: flex; align-items: center; gap: .5rem; padding: .35rem .5rem .35rem .7rem; cursor: move;
   border-bottom: 1px solid var(--border); user-select: none; }
 .win .winbar .keys { font-size: 11px; }
 .win .winbar .icon { margin-left: auto; }
-.win .winbody { overflow: auto; padding: .2rem .7rem .6rem; }
+.win .winbody { flex: 1 1 auto; min-height: 0; overflow: auto; padding: .2rem .7rem .6rem; }
 .win .actions { display: flex; flex-wrap: wrap; gap: .3rem; margin: .4rem 0; }
 .win .actions button { font-size: 12px; }
 .win ul.plist { max-height: none; }
