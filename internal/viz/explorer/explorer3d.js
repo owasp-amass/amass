@@ -383,7 +383,8 @@
     function marks() {
       const s = state();
       const labelled = new Set();
-      if (s.selected) {
+      // the neighbours are named unless that is turned off (labels false)
+      if (s.selected && s.labels !== false) {
         for (const l of fg.graphData().links) {
           if (labelled.size >= LABELS) break;
           const a = typeof l.source === 'object' ? l.source.id : l.source;

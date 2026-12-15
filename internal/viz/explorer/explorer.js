@@ -58,6 +58,8 @@
     expansions: new Map(), // id -> {key -> {next, total}}
     ownership: new Map(), ownerColors: new Map(),
     typeColors: new Map(), palette: {}, summary: null, selected: '', chart: '',
+    // popLabels names what is around the selection whatever the zoom
+    popLabels: true,
     // findings are the signal findings drawn, by asset; signalEdges each
     // signal line's finding and signal; signalViews each family's answer
     findings: new Map(), signalEdges: new Map(), signalViews: {}, catalog: null, witness: true,
@@ -300,9 +302,12 @@
       .concat([
         // hovering an asset lights it and its neighbours, and fades the rest
         { selector: '.faded', style: { 'opacity': 0.12, 'text-opacity': 0 } },
-        { selector: 'node.lit', style: { 'min-zoomed-font-size': 0, 'z-index': 25 } },
-        { selector: 'edge.lit', style: { 'line-opacity': 1, 'width': ew(3), 'line-color': t.accent,
-          'target-arrow-color': t.accent, 'min-zoomed-font-size': 0, 'z-index': 25 } },
+        // what is lit is named whatever the zoom, unless that is turned off
+        // (state.popLabels)
+        { selector: 'node.lit', style: Object.assign({ 'z-index': 25 },
+          state.popLabels ? { 'min-zoomed-font-size': 0 } : {}) },
+        { selector: 'edge.lit', style: Object.assign({ 'line-opacity': 1, 'width': ew(3), 'line-color': t.accent,
+          'target-arrow-color': t.accent, 'z-index': 25 }, state.popLabels ? { 'min-zoomed-font-size': 0 } : {}) },
         { selector: 'edge:selected', style: { 'line-color': t.accent, 'target-arrow-color': t.accent, 'width': ew(4.2),
           'line-opacity': 1, 'min-zoomed-font-size': 0, 'color': t.accent, 'z-index': 40 } },
         // a spotlight (a hosting party, a signal, an attack path) keeps what
@@ -1140,7 +1145,8 @@
     if (!fg) {
       view3d = window.Amass3D.create(box, {
         theme: resolvedTheme(),
-        state: () => ({ focus: state.focus, selected: state.selected, selectedEdge: state.selectedEdge }),
+        state: () => ({ focus: state.focus, selected: state.selected, selectedEdge: state.selectedEdge,
+          labels: state.popLabels }),
         // the library may show a tooltip as markup: a label is given escaped
         tooltip: (n) => escapeHTML(n.label + ' (' + n.type + ')'),
         linkTooltip: (l) => escapeHTML(l.label),
@@ -3814,6 +3820,12 @@
     }
     state.theme = THEME_NAMES.includes(p.get('theme')) ? p.get('theme') :
       (THEME_NAMES.includes(saved) ? saved : 'auto');
+    try {
+      state.popLabels = localStorage.getItem('amass-explorer-labels') !== 'off';
+    } catch (err) {
+      state.popLabels = true;
+    }
+    $('popLabels').checked = state.popLabels;
     state.panel = p.get('panel') !== 'off';
     state.details = p.get('details') !== 'off';
     const limit = parseInt(p.get('limit'), 10);
@@ -4152,6 +4164,16 @@
     }
   });
   $('layout').addEventListener('change', () => { state.layout = $('layout').value; arrange(); saveHash(); });
+  $('popLabels').addEventListener('change', () => {
+    state.popLabels = $('popLabels').checked;
+    try {
+      localStorage.setItem('amass-explorer-labels', state.popLabels ? 'on' : 'off');
+    } catch (err) {
+      // a browser that keeps nothing keeps the choice for this page
+    }
+    cy.style(styles(THEMES[resolvedTheme()]));
+    mark3D();
+  });
   $('dims2').addEventListener('click', () => { setDims(2); arrange(); saveHash(); });
   $('dims3').addEventListener('click', () => { setDims(3); arrange(); saveHash(); });
   $('theme').addEventListener('change', () => {
