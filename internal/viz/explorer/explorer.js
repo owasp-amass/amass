@@ -863,13 +863,22 @@
 
   // drawChart draws a chart of the asset whose details are open, or of the
   // focus, in the pane under the drawing
-  async function drawChart(kind) {
-    const id = state.selected || state.focus;
+  // A chart asked for while another is shown takes the other away at once,
+  // so a slow chart or one that cannot be drawn never leaves the earlier one
+  // looking like the answer; forID draws it of that asset in place of the
+  // selection.
+  async function drawChart(kind, forID) {
+    const id = forID || state.selected || state.focus;
     if (!id) return;
+    const node = cy.getElementById(id);
+    const of = node.nonempty() ? node.data('label') : id;
     state.chart = kind;
     $('chartKind').value = kind;
     $('chartPane').hidden = false;
     $('chartNote').textContent = 'Drawing…';
+    lastChart = null;
+    if (charts) charts.clear();
+    chartMessage(['Drawing ' + (CHART_NAMES[kind] || kind).toLowerCase() + ', of ' + of + '…']);
     saveHash();
     try {
       await loadCharts();
@@ -896,13 +905,39 @@
       if (state.chart !== kind) return;
       lastChart = { kind, data };
       redrawChart();
+      chartMessage(null);
       if (state.selected) charts.mark([state.selected]);
-      const n = cy.getElementById(id);
       $('chartNote').textContent = kind === 'review' ? 'of the whole database' :
-        kind === 'owners' || kind === 'timeline' ? 'of what is drawn' : 'of ' + (n.nonempty() ? n.data('label') : id);
+        kind === 'owners' || kind === 'timeline' ? 'of what is drawn' : 'of ' + of;
     } catch (err) {
-      $('chartNote').textContent = String(err.message || err);
-      throw err;
+      if (state.chart !== kind) return;
+      lastChart = null;
+      if (charts) charts.clear();
+      const why = String(err.message || err);
+      $('chartNote').textContent = why;
+      // a chart of the selection that cannot be drawn can be of the focus
+      const focusNode = cy.getElementById(state.focus);
+      const other = state.focus && state.focus !== id ? state.focus : '';
+      chartMessage([(CHART_NAMES[kind] || kind) + ' cannot be drawn of ' + of + '.', why], other ? {
+        text: 'Draw it of ' + (focusNode.nonempty() ? focusNode.data('label') : other) + ', the focus',
+        go: () => drawChart(kind, other).catch(showError) } : null);
+    }
+  }
+
+  // chartMessage shows lines over the chart pane in place of a chart, with
+  // a button when there is something to do; null takes it away.
+  function chartMessage(lines, action) {
+    const box = $('chartMsg');
+    box.hidden = !lines;
+    box.classList.toggle('error', !!action || (lines && lines.length > 1));
+    if (!lines) return;
+    box.replaceChildren(el('div', lines[0]));
+    lines.slice(1).forEach((l) => box.append(el('div', l, 'why')));
+    if (action) {
+      const b = el('button', action.text);
+      b.type = 'button';
+      b.addEventListener('click', action.go);
+      box.append(b);
     }
   }
 
@@ -1104,6 +1139,7 @@
     $('chartPane').hidden = true;
     state.chart = '';
     lastChart = null;
+    chartMessage(null);
     saveHash();
   }
 

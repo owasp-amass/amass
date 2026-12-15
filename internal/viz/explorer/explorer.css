@@ -297,3 +297,8 @@ ul.plist li.current { background: var(--accent-soft); box-shadow: inset 3px 0 0 
 #help dl.keys { display: grid; grid-template-columns: auto 1fr; gap: .25rem .6rem; margin: .4rem 0 .6rem; font-size: 12px; }
 #help dl.keys dt { white-space: nowrap; }
 #help dl.keys dd { margin: 0; color: var(--muted); }
+#chartMsg { position: absolute; left: 0; right: 0; top: 2.4rem; bottom: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: .6rem; padding: 1rem 2rem; text-align: center; color: var(--muted); }
+#chartMsg[hidden] { display: none; }
+#chartMsg.error { color: var(--fg); }
+#chartMsg .why { color: var(--muted); font-size: 12px; max-width: 40rem; }

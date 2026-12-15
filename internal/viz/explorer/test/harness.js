@@ -139,8 +139,9 @@ class World {
     const set = this.answers[call.request];
     if (set !== undefined) {
       const v = typeof set === 'function' ? set(call, this) : set;
-      if (v && v.status) return v;
-      return { status: 200, json: v };
+      // an answer may come later (a promise), as a slow server's does
+      const wrap = (x) => (x && x.status ? x : { status: 200, json: x });
+      return v && typeof v.then === 'function' ? v.then(wrap) : wrap(v);
     }
     switch (call.request) {
       case 'summary': return { status: 200, json: this.summary() };
@@ -219,7 +220,7 @@ async function open(page, world, hash) {
         try { call.body = JSON.parse(req.postData() || 'null'); } catch (err) { call.body = req.postData(); }
       }
       world.calls.push(call);
-      const a = world.answer(call);
+      const a = await world.answer(call);
       return route.fulfill({ status: a.status, contentType: 'application/json', body: JSON.stringify(a.json) });
     }
     return route.fulfill({ status: 404, body: 'not found' });

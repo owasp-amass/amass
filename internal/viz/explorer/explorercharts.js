@@ -385,6 +385,14 @@
       grid: (v, t) => draw(() => grid(v, t)),
       dates: (v, t) => draw(() => dates(v, t)),
       mark,
+      // clear takes the chart away, so what is shown is never an earlier one
+      clear: () => {
+        where.clear();
+        axisIds.clear();
+        lit = [];
+        box.dataset.lit = '0';
+        chart.clear();
+      },
       setTheme: (name) => { theme = name; },
       resize: () => chart.resize(),
       dispose: () => {

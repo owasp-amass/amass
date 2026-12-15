@@ -137,3 +137,66 @@ test('the ports by host grid and the certificate expiry dates are drawn from the
   await expect(page.locator('#chartBox canvas').first()).toBeVisible();
   expect(problems).toEqual([]);
 });
+
+// chartTitle is the title of the chart drawn, or '' when none is
+function chartTitle(page) {
+  return page.evaluate(() => {
+    const c = window.echarts.getInstanceByDom(document.getElementById('chartBox'));
+    const o = c && c.getOption();
+    return o && o.title && o.title[0] ? o.title[0].text : '';
+  });
+}
+
+test('a chart that cannot be drawn never leaves the one before it shown, and offers the focus',
+  async ({ page }) => {
+    const w = new World();
+    w.answers.chart = (call) => (call.query.get('id') === 'ip1' ?
+      { status: 400, json: { error: 'a chart is of an organization or a domain' } } :
+      { kind: call.query.get('kind'), subject: { id: 'd1', type: 'FQDN', label: 'acme.example' },
+        title: 'Chart ' + call.query.get('kind'), unit: 'things', labels: ['a'], series: [{ values: [1] }] });
+    const problems = await open(page, w, 'focus=d1');
+    await draw(page, 'Services by port');
+    await expect.poll(() => chartTitle(page)).toBe('Chart ports');
+
+    // an address is selected: a chart of it cannot be drawn
+    // (picked from the chart, which brings it in and selects it)
+    await page.evaluate(() => window.echarts.getInstanceByDom(document.getElementById('chartBox'))
+      .trigger('click', { componentType: 'series', data: { ids: ['ip1'] }, name: '198.51.100.7' }));
+    await expect(page.locator('#details h2')).toHaveText('198.51.100.7');
+    await chartFromMenu(page, 'Software its services run');
+    await expect(page.locator('#chartMsg')).toBeVisible();
+    await expect(page.locator('#chartMsg')).toContainText('cannot be drawn of 198.51.100.7');
+    await expect(page.locator('#chartMsg')).toContainText('a chart is of an organization or a domain');
+    expect(await chartTitle(page)).toBe('');
+    // the details stay as they were
+    await expect(page.locator('#details h2')).toHaveText('198.51.100.7');
+
+    await page.locator('#chartMsg').getByRole('button', { name: 'Draw it of acme.example, the focus' }).click();
+    await expect.poll(() => chartTitle(page)).toBe('Chart products');
+    await expect(page.locator('#chartMsg')).toBeHidden();
+    await expect(page.locator('#chartNote')).toHaveText('of acme.example');
+    expect(w.called('chart').map((c) => c.query.get('id'))).toEqual(['d1', 'ip1', 'd1']);
+    // the one refused request is the only complaint
+    expect(problems.filter((p) => !p.includes('400'))).toEqual([]);
+  });
+
+test('a slow chart shows that it is being drawn, not the chart before it', async ({ page }) => {
+  const w = new World();
+  let release;
+  const slow = new Promise((r) => { release = r; });
+  w.answers.chart = async (call) => {
+    if (call.query.get('kind') === 'products') await slow;
+    return { kind: call.query.get('kind'), subject: { id: 'd1', type: 'FQDN', label: 'acme.example' },
+      title: 'Chart ' + call.query.get('kind'), unit: 'things', labels: ['a'], series: [{ values: [1] }] };
+  };
+  const problems = await open(page, w, 'focus=d1');
+  await draw(page, 'Services by port');
+  await expect.poll(() => chartTitle(page)).toBe('Chart ports');
+  await chartFromMenu(page, 'Software its services run');
+  await expect(page.locator('#chartMsg')).toContainText('Drawing software its services run, of acme.example');
+  expect(await chartTitle(page)).toBe('');
+  release();
+  await expect.poll(() => chartTitle(page)).toBe('Chart products');
+  await expect(page.locator('#chartMsg')).toBeHidden();
+  expect(problems).toEqual([]);
+});
