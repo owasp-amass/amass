@@ -3943,6 +3943,8 @@
       dragWindow(win);
       resizeWindow(win);
     });
+    // the reconcile window says when no file is open
+    renderDiffs();
   }
 
   function renderTrail() {

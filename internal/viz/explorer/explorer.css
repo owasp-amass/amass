@@ -31,7 +31,9 @@ button, select, input { font: inherit; color: var(--fg); background: var(--input
 button { cursor: pointer; padding: 3px 9px; transition: background .12s, border-color .12s; }
 button:hover { background: var(--hover); border-color: var(--accent); }
 button:disabled { opacity: .45; cursor: default; }
-header { display: flex; gap: .6rem; align-items: center; padding: .4rem .7rem; border-bottom: 1px solid var(--border); background: var(--panel); box-shadow: 0 1px 0 rgba(0, 0, 0, .02); z-index: 2; }
+header { display: flex; gap: .6rem; align-items: center; padding: .4rem .7rem; border-bottom: 1px solid var(--border); background: var(--panel); box-shadow: 0 1px 0 rgba(0, 0, 0, .02);
+  /* above everything over the drawing, so that a menu opens over the windows */
+  position: relative; z-index: 30; }
 .brand { display: inline-flex; align-items: center; gap: .45rem; white-space: nowrap; font-weight: 700; letter-spacing: .01em; }
 .brand span:last-child { font-weight: 400; color: var(--muted); }
 .mark { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #9be7ff, #2563eb 55%, #1e1b4b); box-shadow: 0 0 0 2px var(--accent-soft); }

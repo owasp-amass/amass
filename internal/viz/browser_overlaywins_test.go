@@ -176,11 +176,6 @@ func nodeHas(p *page, id, class string) bool {
 	return ok
 }
 
-func jsString(s string) string {
-	b, _ := json.Marshal(s)
-	return string(b)
-}
-
 // expectRing waits for a drawn asset to have the ring of kind, and no
 // other, or none when kind is empty.
 func expectRing(p *page, id, kind string) {
