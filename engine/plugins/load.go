@@ -23,7 +23,6 @@ import (
 )
 
 var pluginNewFuncs = []func() et.Plugin{
-	api.NewBinaryEdge,
 	api.NewChaos,
 	api.NewCrtsh,
 	api.NewDNSRepo,
