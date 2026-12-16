@@ -5,10 +5,52 @@
 package config
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"gopkg.in/yaml.v3"
 )
+
+// Retired sources must not prevent existing configuration files from loading.
+func TestLegacyBinaryEdgeSettings(t *testing.T) {
+	dir := t.TempDir()
+	files := map[string]string{
+		"datasources.yaml": `datasources:
+  - name: BinaryEdge
+    creds:
+      account:
+        apikey: legacy-key
+  - name: Chaos
+    creds:
+      account:
+        apikey: active-key
+`,
+		"config.yaml": `options:
+  datasources: datasources.yaml
+transformations:
+  FQDN->BinaryEdge:
+    ttl: 1440
+  FQDN->ALL:
+    exclude: [BinaryEdge]
+`,
+	}
+	for name, data := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c := NewConfig()
+	if err := c.LoadSettings(filepath.Join(dir, "config.yaml")); err != nil {
+		t.Fatalf("legacy BinaryEdge settings must remain loadable: %v", err)
+	}
+	for name, key := range map[string]string{"BinaryEdge": "legacy-key", "Chaos": "active-key"} {
+		creds := c.DataSrcConfigs.GetCredentials(name)
+		if creds == nil || creds.Apikey != key {
+			t.Errorf("credentials for %s were not preserved", name)
+		}
+	}
+}
 
 func TestGetDataSourceConfig(t *testing.T) {
 	c := NewConfig()

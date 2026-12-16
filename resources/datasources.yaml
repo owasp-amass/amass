@@ -31,11 +31,6 @@ datasources:
 #    creds:
 #      account: 
 #        apikey: null
-#  - name: BinaryEdge
-#    ttl: 10080
-#    creds:
-#      account: 
-#        apikey: null
 #  - name: BufferOver
 #    creds:
 #      account: 

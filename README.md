@@ -12,6 +12,9 @@ The OWASP Amass Project performs network mapping of attack surfaces and external
 
 > You can find additional installation instructions and documentation in the [Amass Docs](https://owasp-amass.github.io/docs) repo.
 
+BinaryEdge has been retired. See the [migration notes](docs/binaryedge-retirement.md)
+for compatibility with existing configurations and Go integrations.
+
 ## Corporate Supporters
 
 [![WhoisXML API Logo](https://raw.githubusercontent.com/owasp-amass/docs/master/images/supporters/whoisxmlapi_logo.png)](https://www.whoisxmlapi.com/)
