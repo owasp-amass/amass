@@ -1,7 +1,7 @@
 # Exports
 
 `amass export <kind>` writes what was found as records other systems read.
-User documentation is in the docs repository (`usage/export.md`).
+User documentation is in the docs repository: `usage/export.md` is the overview, and `usage/export/` holds a page for each kind of system.
 
 - `internal/export` holds the records and their writers and imports nothing
   of Amass, so any package can produce records. `Finding` is the finding

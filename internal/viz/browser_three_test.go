@@ -7,18 +7,10 @@
 package viz
 
 import (
-	"math"
 	"strings"
 	"testing"
 	"time"
 )
-
-// label3d is where an asset is on the screen: its name's anchor, which the
-// label renderer puts on the asset.
-func label3d(p *page, id string) (float64, float64) {
-	b := p.loc(`.label3d[data-id="` + id + `"]`).box()
-	return b.X + b.Width/2, b.Y + b.Height/2
-}
 
 func open3D(t *testing.T, w *world) *page {
 	t.Helper()
@@ -71,20 +63,28 @@ func TestThreeDClickNearARelation(t *testing.T) {
 	p.details().role("button", "Bring in neighbours").first().expectVisible()
 	time.Sleep(2500 * time.Millisecond)
 	p.loc(`.label3d[data-id="d2"]`).expectCount(1)
-	// a point beside the middle of the line, off it by 12 pixels, clicked.
-	// On a slow machine the drawing's frames come seldom, so the names'
-	// labels, which the point is found from, may trail the drawing, and the
-	// layout may still be settling: the point is found again and clicked
-	// until the click takes the relation, which the page then asks for.
+	// a point beside the line, off it by 12 pixels, clicked. The layout
+	// places the two names anywhere, so the middle of the line may lie under
+	// the details or a label: the point is the first along the line, either
+	// side, where the drawing itself is on top. On a slow machine the
+	// drawing's frames come seldom, so the labels, which the point is found
+	// from, may trail it, and the layout may still be settling: the point is
+	// found again and clicked until the click takes the relation, which the
+	// page then asks for.
 	before := len(w.called("relation"))
+	missed := "no point beside the relation was on the drawing"
 	p.waitForWithin(30*time.Second, func() (bool, string) {
-		ax, ay := label3d(p, "d1")
-		bx, by := label3d(p, "d2")
-		length := math.Hypot(bx-ax, by-ay)
-		mx := (ax+bx)/2 - (by-ay)/length*12
-		my := (ay+by)/2 + (bx-ax)/length*12
-		p.mouseMove(mx, my, 1)
-		p.clickAt(mx, my, 1)
+		var at struct {
+			X, Y  float64
+			Found bool
+			Over  string
+		}
+		p.eval(besideRelation, &at)
+		if !at.Found {
+			return false, missed + "; " + at.Over
+		}
+		p.mouseMove(at.X, at.Y, 1)
+		p.clickAt(at.X, at.Y, 1)
 		time.Sleep(300 * time.Millisecond)
 		return len(w.called("relation")) > before, "a click beside the relation never took it"
 	})
@@ -92,6 +92,32 @@ func TestThreeDClickNearARelation(t *testing.T) {
 	p.details().expectContains("www.acme.example")
 	p.noProblems()
 }
+
+// besideRelation finds a point 12 pixels beside the line from the focus to
+// www.acme.example where the 3D drawing is what a click reaches: Found is
+// false, and Over says what covers the points, when there is none.
+const besideRelation = `(() => {
+  const mid = (id) => {
+    const r = document.querySelector('.label3d[data-id="' + id + '"]').getBoundingClientRect();
+    return [r.x + r.width / 2, r.y + r.height / 2];
+  };
+  const [ax, ay] = mid('d1');
+  const [bx, by] = mid('d2');
+  const len = Math.hypot(bx - ax, by - ay) || 1;
+  const nx = -(by - ay) / len, ny = (bx - ax) / len;
+  const canvas = document.querySelector('#graph3d canvas');
+  const over = [];
+  for (const t of [0.5, 0.4, 0.6, 0.3, 0.7, 0.25, 0.75]) {
+    for (const side of [1, -1]) {
+      const x = ax + (bx - ax) * t + nx * 12 * side;
+      const y = ay + (by - ay) * t + ny * 12 * side;
+      const el = document.elementFromPoint(x, y);
+      if (el === canvas) return { X: x, Y: y, Found: true };
+      over.push(el ? (el.id || el.className || el.tagName) : 'nothing');
+    }
+  }
+  return { Found: false, Over: 'covered by ' + over.join(', ') };
+})()`
 
 func TestThreeDSlowTurn(t *testing.T) {
 	w := newWorld()
