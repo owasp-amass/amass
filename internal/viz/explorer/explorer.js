@@ -221,6 +221,9 @@
   // by kind, most pressing first: an address a cloud account no longer
   // holds that names still point at, an asset the inventory and Amass
   // disagree about, and one the inventory does not list.
+  // NEW_RING is the colour of the ring around what is new
+  const NEW_RING = '#06b6d4';
+
   const DIFF_RINGS = {
     dangling: { color: '#ef4444', label: 'names point at it, and the cloud account does not hold it' },
     disagree: { color: '#f97316', label: 'the inventory and Amass disagree' },
@@ -278,7 +281,7 @@
       { selector: 'edge.groupedge', style: { 'line-style': 'dashed', 'line-dash-pattern': [3, 4],
         'target-arrow-shape': 'none', 'line-opacity': 0.45, 'label': '' } },
       // the time view: what is new is ringed, what was not seen lately fades
-      { selector: 'node.newer', style: { 'outline-color': '#06b6d4', 'outline-width': 3, 'outline-offset': 3,
+      { selector: 'node.newer', style: { 'outline-color': NEW_RING, 'outline-width': 3, 'outline-offset': 3,
         'outline-opacity': 1 } },
       { selector: 'node.stale', style: { 'opacity': 0.3 } },
       // the differences of a reconcile file: a dashed ring by kind
@@ -1250,6 +1253,7 @@
       o.dim = n.hasClass('spotdim');
       o.size = n.data('size') || 16;
       o.group = n.hasClass('group');
+      o.halo = haloOf(n);
       nodes.push(o);
     });
     for (const id of [...fgNodes.keys()]) if (!keep.has(id)) fgNodes.delete(id);
@@ -1265,6 +1269,16 @@
       focused3D = state.focus;
       if (!first) setTimeout(() => nav3D('center'), 900);
     }
+  }
+
+  // haloOf is the colour of the dashed ring a drawn asset carries in 3D,
+  // as it does in 2D: a reconcile file's difference first, then what is
+  // new; '' for none
+  function haloOf(n) {
+    for (const [kind, ring] of Object.entries(DIFF_RINGS)) {
+      if (n.hasClass('diff' + kind)) return ring.color;
+    }
+    return n.hasClass('newer') ? NEW_RING : '';
   }
 
   // focused3D is the focus the 3D camera last went to
@@ -1737,6 +1751,7 @@
   function applyTime() {
     cy.nodes().forEach(applyTimeTo);
     const parts = [];
+    schedule3D();
     if (state.newSince) parts.push(cy.nodes('.newer').length.toLocaleString() + ' new');
     if (state.staleSince) parts.push(cy.nodes('.stale').length.toLocaleString() + ' not seen since');
     const undated = cy.nodes().not('.group').filter((n) => !n.data('created')).length;
@@ -3542,6 +3557,7 @@
     cy.nodes().forEach(applyDiffTo);
     const ringed = Object.keys(DIFF_RINGS).reduce((sum, k) => sum + cy.nodes('.diff' + k).length, 0);
     const marks = state.diffs && state.diffs.marks ? state.diffs.marks.size : 0;
+    schedule3D();
     $('diffDrawn').textContent = !marks ? '' : !state.diffRings ? 'Rings are off.' :
       nouns(ringed, 'asset', 'assets') + ' of ' + marks.toLocaleString() + ' in the drawing ' +
       (ringed === 1 ? 'is' : 'are') + ' ringed; click a difference to draw its asset.';

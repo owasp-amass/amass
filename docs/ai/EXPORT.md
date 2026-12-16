@@ -155,8 +155,10 @@ User documentation is in the docs repository: `usage/export.md` is the overview,
   row, records of `amass.difference/1` (or with no schema, as `-columns`
   writes). The Reconcile window lists them by `difference`; `asset_id` is
   the drawn asset's ID. Drawn assets the file names get a dashed outline
-  by kind (`DIFF_RINGS`: dangling, disagree, unknown; classes `diff<kind>`,
-  2D only), applied as assets are added. Nothing is sent to the server or
+  by kind (`DIFF_RINGS`: dangling, disagree, unknown; classes `diff<kind>`),
+  applied as assets are added. In 3D the same colours are a dashed sprite
+  ring (`haloOf` gives a node's `halo`: a difference first, then the new
+  ring, `NEW_RING`); `#graph3d` says what is ringed in `data-ringed`. Nothing is sent to the server or
   stored.
 - `-from` names an `inventorySource` (`reconcile_accounts.go`): a system
   of record, which is also one, or an account that is only read. The

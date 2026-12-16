@@ -118,6 +118,22 @@
       return new T.CanvasTexture(c);
     })();
 
+    // the dashed ring of an asset marked by an overlay (new, or named by a
+    // reconcile file), in the overlay's colour (n.halo); it faces the
+    // camera, as the focus's ring does
+    const haloTexture = (() => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const x = c.getContext('2d');
+      x.strokeStyle = '#ffffff';
+      x.lineWidth = 6;
+      x.setLineDash([14, 9]);
+      x.beginPath();
+      x.arc(64, 64, 56, 0, Math.PI * 2);
+      x.stroke();
+      return new T.CanvasTexture(c);
+    })();
+
     function geometry(type) {
       const k = (lite ? 'lite:' : '') + type;
       if (geometries.has(k)) return geometries.get(k);
@@ -204,6 +220,16 @@
         ud.ring.visible = ring;
         ud.ring.material.color.set(look.accent);
         ud.ring.scale.setScalar(focus ? 22 : 14);
+      }
+      if (n.halo && !ud.halo) {
+        ud.halo = new T.Sprite(new T.SpriteMaterial({ map: haloTexture, transparent: true, depthWrite: false }));
+        g.add(ud.halo);
+      }
+      if (ud.halo) {
+        ud.halo.visible = !!n.halo && !n.dim;
+        if (n.halo) ud.halo.material.color.set(n.halo);
+        // outside the focus's and the selection's ring
+        ud.halo.scale.setScalar(focus ? 27 : 18);
       }
       const named = focus || selected || (!lite && s.labelled.has(n.id));
       if (named && !ud.label) {
@@ -397,6 +423,11 @@
       fg.linkColor(linkColor).linkWidth(linkWidth);
       // the node objects exist once the library has drawn them
       let tries = 0;
+      // what is ringed is said on the drawing, by colour, as data-look says
+      // its look
+      const halos = fg.graphData().nodes.filter((n) => n.halo && !n.dim).map((n) => n.halo);
+      box.dataset.ringed = [...new Set(halos)].sort().map((c) => c + ':' +
+        halos.filter((h) => h === c).length).join(' ');
       const apply = () => {
         const ns = fg.graphData().nodes;
         ns.forEach((n) => decorate(n, sv));

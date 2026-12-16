@@ -175,3 +175,23 @@ func TestThreeDSlowTurn(t *testing.T) {
 	p.loc("#dims2").click()
 	turn.expectHidden()
 }
+
+// In 3D, what 2D rings is ringed too, in the same colours: the assets a
+// reconcile file names, by kind, and what is new.
+func TestThreeDRings(t *testing.T) {
+	w := newWorld()
+	w.nodes["d2"]["created_at"] = time.Now().UTC().Format(time.RFC3339)
+	p := open3D(t, w)
+	g := p.loc("#graph3d")
+	p.openFile("#diffFile", "acme-differences.jsonl", differences)
+	// acme.example disagrees with the inventory; www.acme.example is not in it
+	g.expectAttr("data-ringed", "#eab308:1 #f97316:1")
+
+	p.loc("#diffRing").uncheck()
+	g.expectAttr("data-ringed", "")
+
+	p.openSection("Time")
+	p.loc("#newSince").selectOption("a day ago")
+	g.expectAttr("data-ringed", "#06b6d4:1")
+	p.noProblems()
+}
