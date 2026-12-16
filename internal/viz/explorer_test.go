@@ -28,8 +28,8 @@ func TestExplorerPage(t *testing.T) {
 		t.Error("the page loads something from elsewhere")
 	}
 
-	for _, name := range []string{"explorer.js", "explorer3d.js", "explorercharts.js", "explorer.css", "cytoscape.min.js",
-		"3d-force-graph.min.js", "echarts.min.js", "LICENSES.txt"} {
+	for _, name := range []string{"explorer.js", "explorer3d.js", "explorercharts.js", "explorerdiffs.js", "explorer.css",
+		"cytoscape.min.js", "3d-force-graph.min.js", "echarts.min.js", "LICENSES.txt"} {
 		if data, ctype, ok := ExplorerFile(name); !ok || len(data) == 0 || ctype == "" {
 			t.Errorf("%s is not served", name)
 		}
@@ -94,7 +94,7 @@ func TestExplorerLibrariesMatchPackageJSON(t *testing.T) {
 // look takes them from explorer.js, which escapes them.
 func TestExplorerWritesTextAsText(t *testing.T) {
 	files := map[string]string{}
-	for _, name := range []string{"explorer.js", "explorer3d.js", "explorercharts.js"} {
+	for _, name := range []string{"explorer.js", "explorer3d.js", "explorercharts.js", "explorerdiffs.js"} {
 		data, _, ok := ExplorerFile(name)
 		if !ok {
 			t.Fatalf("%s is not served", name)

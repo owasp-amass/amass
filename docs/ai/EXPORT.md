@@ -125,6 +125,12 @@ User documentation is in the docs repository: `usage/export.md` is the overview,
   the scan reached that Amass never stored is `not_seen`, and one Amass
   holds that the scan never reached is `unknown_to_inventory`, a gap in
   its coverage. Amass never starts a scan.
+- The graph explorer reads a differences file in the page
+  (`internal/viz/explorer/explorerdiffs.js`, loaded when one is opened from
+  File > Open differences...): JSON Lines, a JSON array or CSV with a header
+  row, records of `amass.difference/1` (or with no schema, as `-columns`
+  writes). The Reconcile window lists them by `difference`; `asset_id` is
+  the drawn asset's ID. Nothing is sent to the server or stored.
 - `-from` names an `inventorySource` (`reconcile_accounts.go`): a system
   of record, which is also one, or an account that is only read. The
   accounts are `route53` and `cloudflare` (`reconcile_accounts.go`),

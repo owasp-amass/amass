@@ -23,6 +23,9 @@
         <button type="button" class="mi" role="menuitem" data-export="json">Graph JSON</button>
         <hr>
         <button type="button" class="mi" role="menuitem" id="copyLink">Copy a link to this view</button>
+        <hr>
+        <button type="button" class="mi" role="menuitem" id="openDiffs">Open differences… <small>a file amass reconcile -o wrote</small></button>
+        <input id="diffFile" type="file" accept=".jsonl,.json,.csv,.txt" hidden>
         <p id="copyNote" class="mnote" hidden></p>
       </div>
     </div>
@@ -50,6 +53,16 @@
             <option value="owners">Grouped by owner</option>
           </select>
           <button id="arrange" type="button">Arrange again</button></span></div>
+        <hr>
+        <div class="msub">
+          <button type="button" class="mi" role="menuitem" aria-haspopup="true" aria-expanded="false" id="overlaysItem">Overlays <span class="arrow" aria-hidden="true">▸</span></button>
+          <div class="mdrop sub" role="menu" aria-label="Overlays" hidden>
+            <button type="button" class="mi" role="menuitemcheckbox" aria-checked="false" data-win="signals">Signals <kbd>g</kbd></button>
+            <button type="button" class="mi" role="menuitemcheckbox" aria-checked="false" data-win="attack">Attack paths <kbd>p</kbd></button>
+            <button type="button" class="mi" role="menuitemcheckbox" aria-checked="false" data-win="review">Review <kbd>r</kbd></button>
+            <button type="button" class="mi" role="menuitemcheckbox" aria-checked="false" data-win="reconcile">Reconcile <kbd>i</kbd></button>
+          </div>
+        </div>
         <hr>
         <label class="mrow check" title="Off: the names of what is around the selection show only when zoomed in, as the rest do"><span><input id="popLabels" type="checkbox" checked> Name what is around the selection</span> <kbd>l</kbd></label>
         <label class="mrow">Drawing limit <input id="limit" type="number" min="100" max="5000" step="100" value="800"></label>
@@ -83,7 +96,10 @@
     <div class="menu">
       <button type="button" class="mtop" role="menuitem" aria-haspopup="true" aria-expanded="false" data-menu="window" title="Alt+W">Window</button>
       <div class="mdrop" role="menu" hidden>
-        <button type="button" class="mi" role="menuitemcheckbox" aria-checked="false" id="winReview">Review <kbd>r</kbd></button>
+        <button type="button" class="mi" role="menuitemcheckbox" aria-checked="false" id="winReview" data-win="review">Review <kbd>r</kbd></button>
+        <button type="button" class="mi" role="menuitemcheckbox" aria-checked="false" id="winSignals" data-win="signals">Signals <kbd>g</kbd></button>
+        <button type="button" class="mi" role="menuitemcheckbox" aria-checked="false" id="winAttack" data-win="attack">Attack paths <kbd>p</kbd></button>
+        <button type="button" class="mi" role="menuitemcheckbox" aria-checked="false" id="winReconcile" data-win="reconcile">Reconcile <kbd>i</kbd></button>
         <hr>
         <button type="button" class="mi" role="menuitemcheckbox" aria-checked="true" id="winPanel">Left pane <kbd>[</kbd></button>
         <button type="button" class="mi" role="menuitemcheckbox" aria-checked="true" id="winDetails">Details pane <kbd>]</kbd></button>
@@ -131,30 +147,6 @@
       <ul id="owners" class="legend"></ul>
       <label class="row"><input id="ownerColor" type="checkbox" checked> Outline by owner</label>
       <label class="row"><input id="scopeDim" type="checkbox"> Dim what the focus's organization does not own</label>
-    </details>
-    <details class="sect" open>
-      <summary>Signals</summary>
-      <p class="help">What ties assets to the focus's organization, from the lenses. Each finding is haloed by its
-        decision; a purple dashed line is a signal, and the purple relations are the stored evidence it rests on.
-        <b>Click a signal</b> to see what it finds, why it counts and what can mislead it, and <b>click a
-        heading or decision below</b> to light those findings and dim the rest.</p>
-      <label class="row"><input id="sigOwnership" type="checkbox"> Assets not yet attributed that signals tie to it</label>
-      <label class="row"><input id="ovCorrelation" type="checkbox"> Related domains, by ring</label>
-      <label class="row"><input id="sigNetworks" type="checkbox"> Related networks</label>
-      <label class="row"><input id="sigWitness" type="checkbox" checked> Draw the relations the signals rest on</label>
-      <ul id="rings" class="legend"></ul>
-      <div id="corrNote" class="muted"></div>
-    </details>
-    <details class="sect" open>
-      <summary>Attack paths</summary>
-      <p class="help">What an attacker could do with what Amass found, step by step, from a way in to an outcome,
-        with each step's ATT&amp;CK technique. Plan only: nothing is tested. <b>Click a path</b> to draw it, and
-        <b>click a red arrow</b> to see the step, what it rests on and how to break it.</p>
-      <label class="row"><input id="ovAttack" type="checkbox"> Attack paths of the focus</label>
-      <div id="attackNote" class="muted"></div>
-      <ol id="attackPaths" class="paths"></ol>
-      <h3 id="fixesHead" hidden>Fixes that break the most paths</h3>
-      <ol id="attackFixes" class="paths"></ol>
     </details>
     <details class="sect">
       <summary>Time</summary>
@@ -210,6 +202,49 @@
         </div>
       </div>
     </div>
+    <div id="signalsWin" class="win" role="dialog" aria-labelledby="signalsTitle" hidden>
+      <div class="winbar" title="Drag to move; double-click to restore its size. Drag its lower right corner (the grip) to resize it."><strong id="signalsTitle">Signals</strong>
+        <button id="signalsClose" type="button" class="icon" title="Close (g)">×</button></div>
+      <div class="winbody">
+        <p class="help">What ties assets to the focus's organization, from the lenses. Each finding is haloed by its
+          decision; a purple dashed line is a signal, and the purple relations are the stored evidence it rests on.
+          <b>Click a signal</b> to see what it finds, why it counts and what can mislead it, and <b>click a
+          heading or decision below</b> to light those findings and dim the rest.</p>
+        <label class="row"><input id="sigOwnership" type="checkbox"> Assets not yet attributed that signals tie to it</label>
+        <label class="row"><input id="ovCorrelation" type="checkbox"> Related domains, by ring</label>
+        <label class="row"><input id="sigNetworks" type="checkbox"> Related networks</label>
+        <label class="row"><input id="sigWitness" type="checkbox" checked> Draw the relations the signals rest on</label>
+        <ul id="rings" class="legend"></ul>
+        <div id="corrNote" class="muted"></div>
+      </div>
+    </div>
+    <div id="attackWin" class="win" role="dialog" aria-labelledby="attackTitle" hidden>
+      <div class="winbar" title="Drag to move; double-click to restore its size. Drag its lower right corner (the grip) to resize it."><strong id="attackTitle">Attack paths</strong>
+        <button id="attackClose" type="button" class="icon" title="Close (p)">×</button></div>
+      <div class="winbody">
+        <p class="help">What an attacker could do with what Amass found, step by step, from a way in to an outcome,
+          with each step's ATT&amp;CK technique. Plan only: nothing is tested. <b>Click a path</b> to draw it, and
+          <b>click a red arrow</b> to see the step, what it rests on and how to break it.</p>
+        <label class="row"><input id="ovAttack" type="checkbox"> Attack paths of the focus</label>
+        <div id="attackNote" class="muted"></div>
+        <ol id="attackPaths" class="paths"></ol>
+        <h3 id="fixesHead" hidden>Fixes that break the most paths</h3>
+        <ol id="attackFixes" class="paths"></ol>
+      </div>
+    </div>
+    <div id="reconcileWin" class="win" role="dialog" aria-labelledby="reconcileTitle" hidden>
+      <div class="winbar" title="Drag to move; double-click to restore its size. Drag its lower right corner (the grip) to resize it."><strong id="reconcileTitle">Reconcile</strong>
+        <button id="reconcileClose" type="button" class="icon" title="Close (i)">×</button></div>
+      <div class="winbody">
+        <p class="help">How what Amass found differs from an inventory, a CMDB, a cloud account or a scan, as
+          <b>amass reconcile -o</b> wrote it. The file is read here, in the page: it is sent nowhere and kept
+          nowhere, and closing the page forgets it. <b>Click a difference</b> to draw its asset and see it, and
+          <b>click a heading</b> to light all of them.</p>
+        <div class="actions"><button id="diffOpen" type="button">Open differences…</button></div>
+        <div id="diffNote" class="muted"></div>
+        <ul id="diffList" class="legend plist"></ul>
+      </div>
+    </div>
     <div id="viewKey" class="card" hidden>
       <div class="bar"><strong>Whole view</strong>
         <button id="viewKeyClose" type="button" class="icon" title="Hide the key">×</button></div>
@@ -251,7 +286,7 @@
       <ul>
         <li><b>Click</b> an asset or a relation: everything about it (its properties, when it was seen, who recorded it and the evidence), on the right.</li>
         <li>A relation lights up as the pointer nears it; a click near the line takes it. An asset's details also list its <b>drawn relations</b>, each a link.</li>
-        <li><b>Click</b> a hosting party, a signal heading or decision, or an attack path in the panel: light it and dim the rest. Click it again, press <b>Esc</b>, click empty space or <b>Clear</b> to undo.</li>
+        <li><b>Click</b> a hosting party in the key, or a signal heading or decision, an attack path or a difference in its window (<b>View › Overlays</b>): light it and dim the rest. Click it again, press <b>Esc</b>, click empty space or <b>Clear</b> to undo.</li>
         <li><b>Double-click</b> an asset (in 3D, right-click): bring in its neighbours.</li>
         <li><b>Shift-double-click</b> it, or <b>Put away</b> in its details: remove what it brought in.</li>
         <li>A <b>dashed bubble</b> such as “212 URL” stands for neighbours not drawn yet: double-click it to bring in the next ones, or click it and <b>Look inside</b> to see them one by one, choose which to bring out, and leave (Esc).</li>
@@ -266,7 +301,7 @@
         <dt><kbd>Alt</kbd>+<kbd>F</kbd> <kbd>V</kbd> <kbd>C</kbd> <kbd>G</kbd> <kbd>W</kbd> <kbd>H</kbd></dt><dd>Open the File, View, Chart, Go, Window or Help menu; arrows move in it</dd>
         <dt><kbd>d</kbd></dt><dd>2D or 3D</dd>
         <dt><kbd>l</kbd></dt><dd>Name what is around the selection, or not</dd>
-        <dt><kbd>r</kbd></dt><dd>The review window</dd>
+        <dt><kbd>r</kbd> <kbd>g</kbd> <kbd>p</kbd> <kbd>i</kbd></dt><dd>The review, signals, attack paths or reconcile window</dd>
         <dt><kbd>j</kbd> <kbd>k</kbd> <kbd>a</kbd> <kbd>x</kbd> <kbd>s</kbd></dt><dd>In review: next, previous, approve, reject, skip</dd>
         <dt><kbd>b</kbd></dt><dd>Back to the last focus</dd>
         <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>The left pane, the details pane</dd>

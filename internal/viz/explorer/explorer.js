@@ -50,6 +50,7 @@
 
   const state = {
     spot: null, // the spotlight on: { key, label, collect }
+    diffs: null, // the differences file opened, read in the page only
     focus: '', trail: [], pinned: new Set(), hiddenTypes: new Set(), hiddenLabels: new Set(),
     trailLabels: new Map(), layout: 'force', dims: 2, turn: false, theme: 'auto', panel: true, details: true,
     limit: 800, ownerColor: true, fill: '', overlays: new Set(),
@@ -1015,10 +1016,10 @@
   // selected, its details shown; several are lit together and listed in
   // the details pane. Those not drawn are brought in first, up to
   // PICK_BRING, linked to what is drawn.
-  async function pickFromChart(ids, label) {
+  async function pickFromChart(ids, label, from) {
     ids = [...new Set((ids || []).filter(Boolean))];
     if (!ids.length) {
-      $('chartNote').textContent = 'nothing stored stands behind ' + label;
+      if (!from) $('chartNote').textContent = 'nothing stored stands behind ' + label;
       return;
     }
     const brought = await bringAssets(ids, PICK_BRING);
@@ -1034,13 +1035,13 @@
       await select(n.nonempty() ? n.id() : ids[0]);
       return;
     }
-    spotlight('chart:' + label, label, () => {
+    spotlight((from ? 'diffs:' : 'chart:') + label, label, () => {
       let c = cy.collection();
       drawn.forEach((id) => { c = c.union(cy.getElementById(id)); });
       return { main: c };
     }, true);
-    renderPicked(label, ids, drawn, brought.left);
-    if (charts) charts.mark(ids);
+    renderPicked(label, ids, drawn, brought.left, from);
+    if (charts && !from) charts.mark(ids);
   }
 
   // bringAssets draws the assets of ids that are not drawn, at most limit of
@@ -1107,7 +1108,7 @@
 
   // renderPicked lists what a chart's mark stands for in the details pane,
   // each a link to its details.
-  function renderPicked(label, ids, drawn, left) {
+  function renderPicked(label, ids, drawn, left, from) {
     state.selected = '';
     state.selectedEdge = '';
     const box = $('details');
@@ -1133,7 +1134,7 @@
     });
     const say = ids.length.toLocaleString() + ' assets' + (left ? ', ' + left.toLocaleString() +
       ' of them not drawn: one click brings in at most ' + PICK_BRING : '');
-    box.replaceChildren(el('h2', label), el('div', 'From the chart · ' + say, 'muted'), list);
+    box.replaceChildren(el('h2', label), el('div', 'From ' + (from || 'the chart') + ' · ' + say, 'muted'), list);
   }
 
   function closeChart() {
@@ -1154,12 +1155,12 @@
   let fgTimer = 0;
   const fgNodes = new Map();
 
-  function loadScript(name) {
+  function loadScript(name, what) {
     return new Promise((resolve, reject) => {
       const script = document.createElement('script');
       script.src = base + '/static/' + name;
       script.onload = resolve;
-      script.onerror = () => reject(new Error('the 3D view could not be loaded'));
+      script.onerror = () => reject(new Error((what || 'the 3D view') + ' could not be loaded'));
       document.head.append(script);
     });
   }
@@ -3316,6 +3317,7 @@
   // openMenu opens a menu of the bar by its name (file, view, chart, go,
   // window, help), closing any other; an empty name closes them all.
   function openMenu(name, focusFirst) {
+    openSub(null);
     document.querySelectorAll('#menubar .mtop').forEach((b) => {
       const on = b.dataset.menu === name;
       b.setAttribute('aria-expanded', String(on));
@@ -3334,9 +3336,33 @@
     return b ? b.dataset.menu : '';
   }
 
-  // menuItems are what the arrow keys move between in an open menu
+  // menuItems are what the arrow keys move between in an open menu: in a
+  // submenu, its own items
   function menuItems(drop) {
-    return [...drop.querySelectorAll('button, select, input')].filter((x) => !x.disabled && x.offsetParent);
+    const sub = document.activeElement && document.activeElement.closest('.mdrop.sub');
+    const within = sub && drop.contains(sub) ? sub : drop;
+    return [...within.querySelectorAll('button, select, input')].filter((x) => !x.disabled && x.offsetParent &&
+      (within !== drop || !x.closest('.mdrop.sub')));
+  }
+
+  // openSub opens a menu's submenu beside the item that names it (or, with
+  // none, closes any that is open). It is placed on the page, since the menu
+  // it opens from scrolls and would clip it.
+  function openSub(item, focusFirst) {
+    document.querySelectorAll('#menubar .msub > .mi').forEach((b) => {
+      const on = b === item;
+      const sub = b.nextElementSibling;
+      b.setAttribute('aria-expanded', String(on));
+      sub.hidden = !on;
+      if (!on) return;
+      const r = b.getBoundingClientRect();
+      sub.style.left = Math.min(r.right + 4, window.innerWidth - sub.offsetWidth - 8) + 'px';
+      sub.style.top = r.top - 4 + 'px';
+      if (focusFirst) {
+        const first = sub.querySelector('.mi');
+        if (first) first.focus();
+      }
+    });
   }
 
   // menuKey moves in an open menu: up and down between its items, left and
@@ -3362,6 +3388,18 @@
       const i = items.indexOf(document.activeElement);
       const next = ev.key === 'ArrowDown' ? (i + 1) % items.length : (i <= 0 ? items.length - 1 : i - 1);
       items[next].focus();
+      return true;
+    }
+    // right opens a submenu, and left goes back out of it
+    const active = document.activeElement;
+    if (ev.key === 'ArrowRight' && active && active.matches('.msub > .mi')) {
+      openSub(active, true);
+      return true;
+    }
+    if (ev.key === 'ArrowLeft' && active && active.closest('.mdrop.sub')) {
+      const item = active.closest('.msub').querySelector(':scope > .mi');
+      openSub(null);
+      item.focus();
       return true;
     }
     if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
@@ -3407,19 +3445,130 @@
     return focus(state.trail[state.trail.length - 1]);
   }
 
+  // WINDOWS are the overlays' windows, by name, as View > Overlays and the
+  // Window menu list them (data-win), each with the overlay that opening it
+  // draws: the review window draws the proposals and the attack paths window
+  // the paths. The signals window draws nothing until one is chosen in it,
+  // and the reconcile window nothing until a file is opened.
+  const WINDOWS = {
+    review: { win: 'reviewWin', draws: 'ovProposals' },
+    signals: { win: 'signalsWin', draws: '' },
+    attack: { win: 'attackWin', draws: 'ovAttack' },
+    reconcile: { win: 'reconcileWin', draws: '' },
+  };
+
+  // showWindow opens or closes an overlay's window. Closing one leaves what
+  // it drew in the drawing.
+  function showWindow(name, open) {
+    const w = WINDOWS[name];
+    const win = $(w.win);
+    win.hidden = !open;
+    markWindow(name);
+    if (!open) return;
+    placeWindow(win);
+    frontWindow(win);
+    if (w.draws && !$(w.draws).checked) {
+      $(w.draws).checked = true;
+      $(w.draws).dispatchEvent(new Event('change'));
+    }
+  }
+
+  // markWindow ticks the window's items in the menus when it is open
+  function markWindow(name) {
+    const open = !$(WINDOWS[name].win).hidden;
+    document.querySelectorAll('[data-win="' + name + '"]').forEach((b) => b.setAttribute('aria-checked', String(open)));
+  }
+
+  // frontWindow puts a window over the other windows
+  function frontWindow(win) {
+    document.querySelectorAll('#stage > .win').forEach((w) => w.classList.toggle('front', w === win));
+  }
+
   // reviewWindow opens or closes the review window; opening it draws the
   // proposals awaiting a decision.
-  function reviewWindow(open) {
-    const win = $('reviewWin');
-    win.hidden = !open;
-    $('winReview').setAttribute('aria-checked', String(open));
-    if (open) {
-      placeWindow(win);
-      if (!$('ovProposals').checked) {
-        $('ovProposals').checked = true;
-        $('ovProposals').dispatchEvent(new Event('change'));
-      }
+  function reviewWindow(open) { showWindow('review', open); }
+
+  // nouns counts n of something, in the singular or the plural
+  function nouns(n, one, many) { return n.toLocaleString() + ' ' + (n === 1 ? one : many); }
+
+  // DIFFS_SHOWN bounds the differences listed under one heading; a click on
+  // the heading still lights all of them.
+  const DIFFS_SHOWN = 300;
+
+  // openDifferences reads a file amass reconcile -o wrote, here in the page,
+  // and lists its differences in the reconcile window. Nothing is sent or
+  // kept: the file is forgotten with the page.
+  async function openDifferences(file) {
+    showWindow('reconcile', true);
+    $('diffNote').textContent = 'Reading ' + file.name + '…';
+    if (!window.AmassDiffs) await loadScript('explorerdiffs.js', 'the reconcile window');
+    let got;
+    try {
+      got = window.AmassDiffs.parse(await file.text());
+    } catch (err) {
+      state.diffs = null;
+      renderDiffs();
+      $('diffNote').textContent = file.name + ' could not be read: ' + err.message + '.';
+      return;
     }
+    state.diffs = Object.assign({ name: file.name }, got);
+    renderDiffs();
+  }
+
+  // renderDiffs lists the differences of the file opened, under a heading for
+  // each kind; a click on one draws its asset and shows it, and a click on a
+  // heading lights them all.
+  function renderDiffs() {
+    const list = $('diffList');
+    list.replaceChildren();
+    const d = state.diffs;
+    if (!d) {
+      $('diffNote').textContent = 'No file is open.';
+      return;
+    }
+    if (!d.records.length) {
+      $('diffNote').textContent = d.other ? d.name + ' holds no differences' +
+        (d.otherSchema ? ': its records are ' + d.otherSchema : '') + '. Open a file amass reconcile -o wrote.' :
+        d.name + ' holds no differences.';
+      return;
+    }
+    const subjects = [...new Set(d.records.map((r) => r.subject).filter(Boolean))];
+    let note = d.name + ': ' + nouns(d.records.length, 'difference', 'differences') +
+      (subjects.length === 1 ? ' for ' + subjects[0] : '');
+    if (d.skipped || d.other) note += '; ' + nouns(d.skipped + d.other, 'line', 'lines') + ' not read';
+    $('diffNote').textContent = note + '.';
+    window.AmassDiffs.groups(d.records).forEach((g) => {
+      const ids = g.records.map((r) => r.assetID).filter(Boolean);
+      const head = el('li', null, 'head');
+      const hb = el('button', g.heading, 'link');
+      hb.type = 'button';
+      hb.disabled = !ids.length;
+      hb.title = ids.length ? 'Light the ones Amass holds, and dim the rest' : 'Amass holds none of these';
+      hb.addEventListener('click', () => pickFromChart(ids, g.heading, 'the differences').catch(showError));
+      head.append(hb, el('span', g.records.length.toLocaleString(), 'count'));
+      list.append(head);
+      g.records.slice(0, DIFFS_SHOWN).forEach((r) => {
+        const li = el('li', null, 'diff');
+        li.dataset.difference = r.difference;
+        const name = r.assetID ? el('button', r.asset, 'link') : el('span', r.asset);
+        if (r.assetID) {
+          name.type = 'button';
+          name.title = 'Draw it and show its details';
+          name.addEventListener('click', () => pickFromChart([r.assetID], r.asset, 'the differences').catch(showError));
+        } else {
+          name.title = 'Amass holds nothing by this name to draw';
+        }
+        const body = el('div');
+        body.append(name, el('span', ' ' + (r.kind || r.assetType), 'muted'));
+        const why = window.AmassDiffs.why(r);
+        if (why) body.append(el('div', why, 'muted why'));
+        li.append(body);
+        list.append(li);
+      });
+      if (g.records.length > DIFFS_SHOWN) {
+        list.append(el('li', 'and ' + (g.records.length - DIFFS_SHOWN).toLocaleString() + ' more', 'empty'));
+      }
+    });
   }
 
   // placeWindow keeps a window where it was last dragged to, inside the
@@ -3602,6 +3751,15 @@
       case 'r':
         reviewWindow($('reviewWin').hidden);
         return true;
+      case 'g':
+        showWindow('signals', $('signalsWin').hidden);
+        return true;
+      case 'p':
+        showWindow('attack', $('attackWin').hidden);
+        return true;
+      case 'i':
+        showWindow('reconcile', $('reconcileWin').hidden);
+        return true;
       case 'b':
         goBack().catch(showError);
         return true;
@@ -3651,7 +3809,7 @@
     });
     $('menubar').addEventListener('click', (ev) => {
       const item = ev.target.closest('.mdrop .mi, .mdrop button.link');
-      if (item && !item.disabled) setTimeout(() => openMenu(''), 0);
+      if (item && !item.disabled && !item.matches('.msub > .mi')) setTimeout(() => openMenu(''), 0);
     });
     document.querySelectorAll('[data-export]').forEach((b) => b.addEventListener('click', () =>
       exportWindow(b.dataset.export).catch(showError)));
@@ -3676,7 +3834,25 @@
     $('goFootprint').addEventListener('click', () => footprint(state.selected || state.focus).catch(showError));
     $('goHosting').addEventListener('click', () => infrastructure(state.selected || state.focus).catch(showError));
     $('goAddress').addEventListener('click', () => addressFill(state.selected || state.focus).catch(showError));
-    $('winReview').addEventListener('click', () => reviewWindow($('reviewWin').hidden));
+    document.querySelectorAll('#menubar [data-win]').forEach((b) => b.addEventListener('click', () =>
+      showWindow(b.dataset.win, $(WINDOWS[b.dataset.win].win).hidden)));
+    document.querySelectorAll('#menubar .msub > .mi').forEach((b) => {
+      // a click opens it (pointing at it may have opened it already)
+      b.addEventListener('click', () => openSub(b, b.matches(':focus-visible')));
+      b.addEventListener('pointerenter', () => openSub(b));
+    });
+    // pointing at another item of the menu closes the submenu
+    document.querySelectorAll('#menubar .mdrop:not(.sub)').forEach((d) => d.addEventListener('pointerover', (ev) => {
+      const item = ev.target.closest('.mi, .mrow');
+      if (item && !item.closest('.msub')) openSub(null);
+    }));
+    $('openDiffs').addEventListener('click', () => $('diffFile').click());
+    $('diffOpen').addEventListener('click', () => $('diffFile').click());
+    $('diffFile').addEventListener('change', () => {
+      const file = $('diffFile').files[0];
+      $('diffFile').value = '';
+      if (file) openDifferences(file).catch(showError);
+    });
     $('winPanel').addEventListener('click', () => $('togglePanel').click());
     $('winDetails').addEventListener('click', () => $('toggleDetails').click());
     $('helpItem').addEventListener('click', () => { $('help').hidden = false; });
@@ -3684,10 +3860,14 @@
       $('help').hidden = false;
       $('keysHead').scrollIntoView({ block: 'start' });
     });
-    $('reviewClose').addEventListener('click', () => reviewWindow(false));
     $('viewKeyClose').addEventListener('click', () => { $('viewKey').hidden = true; });
-    dragWindow($('reviewWin'));
-    resizeWindow($('reviewWin'));
+    Object.entries(WINDOWS).forEach(([name, w]) => {
+      const win = $(w.win);
+      $(name + 'Close').addEventListener('click', () => showWindow(name, false));
+      win.addEventListener('pointerdown', () => frontWindow(win));
+      dragWindow(win);
+      resizeWindow(win);
+    });
   }
 
   function renderTrail() {
@@ -4354,9 +4534,14 @@
       .forEach((o) => state.overlays.add(o));
     $('ovProposals').checked = state.overlays.has('proposals');
     // the proposals are read and decided in the review window
+    // and each window opens again with what it draws
     $('reviewWin').hidden = !state.overlays.has('proposals');
-    if (!$('reviewWin').hidden) placeWindow($('reviewWin'));
-    $('winReview').setAttribute('aria-checked', String(!$('reviewWin').hidden));
+    $('signalsWin').hidden = !FAMILIES.some(([f]) => state.overlays.has(f));
+    $('attackWin').hidden = !state.overlays.has('attack');
+    Object.entries(WINDOWS).forEach(([name, w]) => {
+      if (!$(w.win).hidden) placeWindow($(w.win));
+      markWindow(name);
+    });
     $('ovAttack').checked = state.overlays.has('attack');
     state.attackPath = Math.max(0, parseInt(p.get('ap') || '0', 10) || 0);
     const timeChoice = (key, select, date) => {

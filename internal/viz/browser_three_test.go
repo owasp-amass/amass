@@ -7,6 +7,7 @@
 package viz
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -65,37 +66,50 @@ func TestThreeDClickNearARelation(t *testing.T) {
 	p.loc(`.label3d[data-id="d2"]`).expectCount(1)
 	// a point beside the line, off it by 12 pixels, clicked. The layout
 	// places the two names anywhere, so the middle of the line may lie under
-	// the details or a label: the point is the first along the line, either
-	// side, where the drawing itself is on top. On a slow machine the
-	// drawing's frames come seldom, so the labels, which the point is found
-	// from, may trail it, and the layout may still be settling: the point is
-	// found again and clicked until the click takes the relation, which the
-	// page then asks for.
+	// the details or a label: the points are those along the line, either
+	// side, where the drawing itself is on top. The library takes a click as
+	// whatever its last frame found under the pointer, and on a slow machine
+	// frames come seldom, so the click waits for frames after the pointer
+	// moves. A relation seen nearly end-on is too short on the screen to
+	// click beside without touching an asset's shape: the view is turned
+	// until it is long enough. A click that took something else tries the
+	// next point, until one takes the relation, which the page then asks
+	// for.
 	before := len(w.called("relation"))
-	missed := "no point beside the relation was on the drawing"
-	p.waitForWithin(30*time.Second, func() (bool, string) {
+	attempt := 0
+	p.waitForWithin(45*time.Second, func() (bool, string) {
 		var at struct {
-			X, Y  float64
-			Found bool
-			Over  string
+			Points [][2]float64
+			Length float64
+			Over   string
 		}
 		p.eval(besideRelation, &at)
-		if !at.Found {
-			return false, missed + "; " + at.Over
+		if at.Length < 100 {
+			turnView(p)
+			return false, fmt.Sprintf("the relation was %.0f pixels long on the screen", at.Length)
 		}
-		p.mouseMove(at.X, at.Y, 1)
-		p.clickAt(at.X, at.Y, 1)
-		time.Sleep(300 * time.Millisecond)
-		return len(w.called("relation")) > before, "a click beside the relation never took it"
+		if len(at.Points) == 0 {
+			return false, "no point beside the relation was on the drawing; " + at.Over
+		}
+		pt := at.Points[attempt%len(at.Points)]
+		attempt++
+		p.mouseMove(pt[0], pt[1], 1)
+		p.eval(afterFrames, nil)
+		p.clickAt(pt[0], pt[1], 1)
+		p.eval(afterFrames, nil)
+		took := p.loc("#details h2").first().text()
+		return len(w.called("relation")) > before, fmt.Sprintf(
+			"%d clicks beside the relation never took it; the last took %q", attempt, took)
 	})
 	p.details().expectContains("node")
 	p.details().expectContains("www.acme.example")
 	p.noProblems()
 }
 
-// besideRelation finds a point 12 pixels beside the line from the focus to
-// www.acme.example where the 3D drawing is what a click reaches: Found is
-// false, and Over says what covers the points, when there is none.
+// besideRelation finds the points 12 pixels beside the line from the focus
+// to www.acme.example, middle first, where the 3D drawing is what a click
+// reaches, and how long the line is on the screen; Over says what covers the
+// points that are not on the drawing.
 const besideRelation = `(() => {
   const mid = (id) => {
     const r = document.querySelector('.label3d[data-id="' + id + '"]').getBoundingClientRect();
@@ -103,21 +117,43 @@ const besideRelation = `(() => {
   };
   const [ax, ay] = mid('d1');
   const [bx, by] = mid('d2');
-  const len = Math.hypot(bx - ax, by - ay) || 1;
+  const length = Math.hypot(bx - ax, by - ay);
+  const len = length || 1;
   const nx = -(by - ay) / len, ny = (bx - ax) / len;
   const canvas = document.querySelector('#graph3d canvas');
+  const points = [];
   const over = [];
-  for (const t of [0.5, 0.4, 0.6, 0.3, 0.7, 0.25, 0.75]) {
+  for (const t of [0.5, 0.4, 0.6, 0.3, 0.7]) {
     for (const side of [1, -1]) {
       const x = ax + (bx - ax) * t + nx * 12 * side;
       const y = ay + (by - ay) * t + ny * 12 * side;
       const el = document.elementFromPoint(x, y);
-      if (el === canvas) return { X: x, Y: y, Found: true };
-      over.push(el ? (el.id || el.className || el.tagName) : 'nothing');
+      if (el === canvas) points.push([x, y]);
+      else over.push(el ? (el.id || el.className || el.tagName) : 'nothing');
     }
   }
-  return { Found: false, Over: 'covered by ' + over.join(', ') };
+  return { Points: points, Length: length, Over: 'covered by ' + over.join(', ') };
 })()`
+
+// afterFrames waits for the drawing to draw a few frames, and for the
+// library's look under the pointer, which it makes at most every 50ms, to
+// have been made since.
+const afterFrames = `new Promise((done) => {
+  const frame = (n) => (n ? requestAnimationFrame(() => frame(n - 1)) : setTimeout(done, 0));
+  requestAnimationFrame(() => setTimeout(() => frame(3), 80));
+})`
+
+// turnView drags across the top right corner of the 3D drawing, clear of
+// the overview map and the buttons, which turns the view a little.
+func turnView(p *page) {
+	g := p.loc("#graph3d").box()
+	x, y := g.X+g.Width-200, g.Y+40
+	p.mouseMove(x, y, 1)
+	p.mouseDown()
+	p.mouseMove(x+120, y+30, 8)
+	p.mouseUp()
+	p.eval(afterFrames, nil)
+}
 
 func TestThreeDSlowTurn(t *testing.T) {
 	w := newWorld()

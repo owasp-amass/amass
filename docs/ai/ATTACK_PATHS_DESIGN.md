@@ -76,7 +76,7 @@ is its weakest step's. Its impact comes from its outcome and the assets it
 reaches (a login page, a mail domain, a database). Paths are ranked by
 likelihood, then impact, and the explorer shows the top ones first.
 
-**In the explorer.** An "Attack paths" switch in the panel draws each path
+**In the explorer.** The Attack paths window (View > Overlays) draws each path
 as a chain of red arrows through the real assets it uses. Clicking a step
 shows the plain-language step, its ATT&CK technique, the finding and the
 relations it rests on, how sure it is, and the fix. A "Defender view" lists

@@ -20,10 +20,13 @@ import (
 // (explorer/update, a Go module of its own) copies those releases in,
 // building the 3D library from explorer/three-entry.js.
 // explorer3d.js gives the 3D view its look; explorercharts.js draws the
-// charts with Apache ECharts, at the release package.json pins too.
+// charts with Apache ECharts, at the release package.json pins too;
+// explorerdiffs.js reads, in the page, a file of differences that amass
+// reconcile -o wrote.
 //
 //go:generate go -C explorer/update run .
 //go:embed explorer/explorer.html explorer/explorer.js explorer/explorer3d.js explorer/explorercharts.js
+//go:embed explorer/explorerdiffs.js
 //go:embed explorer/explorer.css explorer/cytoscape.min.js explorer/echarts.min.js
 //go:embed explorer/3d-force-graph.min.js explorer/LICENSES.txt explorer/package.json
 var explorerFiles embed.FS

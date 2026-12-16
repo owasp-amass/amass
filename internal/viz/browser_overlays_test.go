@@ -62,7 +62,7 @@ func TestOverlayAttackPaths(t *testing.T) {
 	w.answers["attack_paths"] = answerFunc(func(_ *call, w *world) any { return attackPlan(w) })
 	p := open(t, w, "")
 
-	p.openSection("Attack paths")
+	p.overlay("Attack paths")
 	p.loc("#ovAttack").check()
 	p.loc("#attackNote").expectText(
 		"2 paths of acme.example, from 2 findings · could not read: vulns · stopped early: email")
@@ -88,7 +88,7 @@ func TestOverlayAttackPathsThatCannotBePlanned(t *testing.T) {
 	w.answers["attack_paths"] = reply{400, obj{"error": "attack paths are planned for an organization or a domain"}}
 	p := open(t, w, "")
 
-	p.openSection("Attack paths")
+	p.overlay("Attack paths")
 	p.loc("#ovAttack").check()
 	p.loc("#attackNote").expectText("attack paths are planned for an organization or a domain")
 }
@@ -100,7 +100,7 @@ func TestOverlayNoAttackPaths(t *testing.T) {
 	})
 	p := open(t, w, "")
 
-	p.openSection("Attack paths")
+	p.overlay("Attack paths")
 	p.loc("#ovAttack").check()
 	p.loc("#attackNote").expectText("No attack paths: the lenses found nothing the rules chain.")
 	p.loc("#attackPaths li").expectCount(0)
@@ -245,7 +245,7 @@ func TestOverlaySignalsByDecision(t *testing.T) {
 	w.answers["signals"] = answerFunc(func(_ *call, w *world) any { return networkSignals(w) })
 	p := open(t, w, "")
 
-	p.openSection("Signals")
+	p.overlay("Signals")
 	p.loc("#sigNetworks").check()
 	legend := p.loc("#rings")
 	legend.loc("li.head").first().expectTextRe(`Related networks of Acme Example\s*2`)
@@ -274,7 +274,7 @@ func TestOverlaySignalsThatCannotBeRead(t *testing.T) {
 	w.answers["signals"] = reply{400, obj{"error": "the asset has no organization"}}
 	p := open(t, w, "")
 
-	p.openSection("Signals")
+	p.overlay("Signals")
 	p.loc("#ovCorrelation").check()
 	p.loc("#corrNote").expectText("Related domains: the asset has no organization")
 }
@@ -287,6 +287,10 @@ func TestOverlaysAreDrawnAgainOnAReload(t *testing.T) {
 
 	p.loc("#sigNetworks").expectChecked(true)
 	p.loc("#ovAttack").expectChecked(true)
+	// each window opens again with what it draws; the review window does not
+	p.loc("#signalsWin").expectVisible()
+	p.loc("#attackWin").expectVisible()
+	p.loc("#reviewWin").expectHidden()
 	p.loc("#rings li.head").first().expectContains("Related networks of Acme Example")
 	p.loc("#attackPaths li").nth(1).expectClass("on")
 	p.noProblems()

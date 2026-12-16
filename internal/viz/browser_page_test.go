@@ -760,6 +760,23 @@ func (p *page) openSection(name string) {
 	}
 }
 
+// overlay opens an overlay's window by its name from View > Overlays, and
+// waits for it to show. A window already open is left open.
+func (p *page) overlay(name string) {
+	p.t.Helper()
+	p.menu("View")
+	p.loc("#overlaysItem").click()
+	choice := p.loc(".mdrop.sub [data-win]").hasText(name).first()
+	choice.expectVisible()
+	win := p.loc("#" + choice.attr("data-win") + "Win")
+	if choice.attr("aria-checked") == "true" {
+		p.press("Escape")
+	} else {
+		choice.click()
+	}
+	win.expectVisible()
+}
+
 // chartFromMenu draws a chart by its name from the Chart menu.
 func (p *page) chartFromMenu(name string) {
 	p.t.Helper()

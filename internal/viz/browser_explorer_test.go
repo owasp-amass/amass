@@ -218,7 +218,7 @@ func TestExplorerOverlayDrawsANamedAssetOnce(t *testing.T) {
 	p := open(t, w, "focus=d1")
 	expectShown(p, 2)
 
-	p.openSection("Signals")
+	p.overlay("Signals")
 	p.loc("#sigNetworks").check()
 	p.loc("#rings li.head").first().expectContains("Related networks")
 	// the organization and the block are added, and the block once
@@ -233,7 +233,7 @@ func TestExplorerAssetTakesItsStandInsPlace(t *testing.T) {
 			"findings": []any{finding(obj{"name": "203.0.113.0/24", "type": "Netblock"})}}
 	})
 	p := open(t, w, "focus=d1")
-	p.openSection("Signals")
+	p.overlay("Signals")
 	p.loc("#sigNetworks").check()
 	expectShown(p, 4)
 

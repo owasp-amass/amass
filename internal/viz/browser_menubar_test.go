@@ -48,7 +48,7 @@ func TestMenuBarLeftPaneKeepsTheFilters(t *testing.T) {
 	for _, h := range p.loc("#panel details.sect summary").texts() {
 		heads = append(heads, count.ReplaceAllString(h, ""))
 	}
-	if want := []string{"Asset types", "Relations", "Owners", "Signals", "Attack paths", "Time"}; !slices.Equal(heads, want) {
+	if want := []string{"Asset types", "Relations", "Owners", "Time"}; !slices.Equal(heads, want) {
 		t.Errorf("the left pane's sections are %q, want %q", heads, want)
 	}
 	for _, id := range []string{"exportFormat", "chartDraw", "fillSect", "chartSect"} {
@@ -96,7 +96,7 @@ func TestMenuBarByKeyboard(t *testing.T) {
 	drop(p, "Window").expectVisible()
 	p.loc("#winReview").expectFocused()
 	p.press("ArrowDown")
-	p.loc("#winPanel").expectFocused()
+	p.loc("#winSignals").expectFocused()
 	p.press("ArrowUp")
 	p.press("ArrowUp")
 	p.loc("#winDetails").expectFocused()
@@ -113,7 +113,7 @@ func TestMenuBarByKeyboard(t *testing.T) {
 	if panned != 0 {
 		t.Errorf("the arrows panned the drawing %d times", panned)
 	}
-	p.loc("#help dl.keys").first().expectContains("The review window")
+	p.loc("#help dl.keys").first().expectContains("The review, signals, attack paths or reconcile window")
 	p.press("Alt+KeyV")
 	drop(p, "View").expectVisible()
 	p.press("Escape")

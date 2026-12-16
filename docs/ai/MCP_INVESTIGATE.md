@@ -197,7 +197,7 @@ haloed by its ring (in scope, admitted by scope expansion, left for review,
 rejected or retracted) and tied to the organization by a dashed line for
 each signal that found it; a domain the database does not hold yet is drawn
 faintly. With the radial layout, the rings are drawn around the
-organization. The panel's Signals section overlays any of the three
+organization. The Signals window (View > Overlays) overlays any of the three
 families of signals for the focus's organization: the assets not yet
 attributed that signals tie to it (the ownership-gap lens), its related
 domains (the correlation, as above) and its related networks. Each finding
