@@ -25,6 +25,11 @@ const ExportOption = "export"
 // that aim other tools at a subject may write (amass export targets).
 const exportScope = "scope"
 
+// exportRun is the other: what amass export run delivers, each export
+// with the systems it goes to, such as {alerts: [slack, soar], findings:
+// splunk}.
+const exportRun = "run"
+
 // secretSettings are setting names that would hold a secret, which
 // options.export refuses so that none is written into a file.
 var secretSettings = []string{"apikey", "api_key", "key", "token", "secret", "client_secret", "password"}
@@ -62,6 +67,66 @@ func (c *Config) ExportScope() string {
 		return path
 	}
 	return filepath.Join(filepath.Dir(c.Filepath), path)
+}
+
+// ExportRun returns options.export.run: each export amass export run
+// delivers, with the systems it goes to, in lower case and each once. It
+// is empty when the configuration names none.
+func (c *Config) ExportRun() (map[string][]string, error) {
+	if c == nil || c.Options == nil {
+		return map[string][]string{}, nil
+	}
+	raw, _ := c.Options[ExportOption].(map[string]interface{})
+	v, ok := raw[exportRun]
+	if !ok {
+		return map[string][]string{}, nil
+	}
+	return exportRunOf(v)
+}
+
+// exportRunOf reads options.export.run: an object of exports, each with a
+// system or a list of them (a system may also be several separated by
+// commas).
+func exportRunOf(v interface{}) (map[string][]string, error) {
+	runs, ok := v.(map[string]interface{})
+	if !ok {
+		return nil, fmt.Errorf("%s.%s must be an object of exports and where each goes, such as "+
+			"{alerts: [slack], findings: [splunk]}", ExportOption, exportRun)
+	}
+	out := make(map[string][]string, len(runs))
+	for name, to := range runs {
+		var given []string
+		switch t := to.(type) {
+		case string:
+			given = strings.Split(t, ",")
+		case []interface{}:
+			for _, x := range t {
+				s, ok := x.(string)
+				if !ok {
+					return nil, fmt.Errorf("%s.%s.%s must list systems by name, such as [slack, soar]",
+						ExportOption, exportRun, name)
+				}
+				given = append(given, strings.Split(s, ",")...)
+			}
+		default:
+			return nil, fmt.Errorf("%s.%s.%s must be a system or a list of systems, such as [slack, soar]",
+				ExportOption, exportRun, name)
+		}
+		seen := map[string]bool{}
+		var systems []string
+		for _, s := range given {
+			s = strings.ToLower(strings.TrimSpace(s))
+			if s != "" && !seen[s] {
+				seen[s] = true
+				systems = append(systems, s)
+			}
+		}
+		if len(systems) == 0 {
+			return nil, fmt.Errorf("%s.%s.%s names no system", ExportOption, exportRun, name)
+		}
+		out[strings.ToLower(strings.TrimSpace(name))] = systems
+	}
+	return out, nil
 }
 
 // ExportScopeOf returns the path of the scope file the configuration
@@ -107,6 +172,12 @@ func (c *Config) loadExportSettings(_ *Config) error {
 		if system == exportScope {
 			if _, ok := v.(string); !ok {
 				return fmt.Errorf("%s.%s must be the path of a scope file", ExportOption, system)
+			}
+			continue
+		}
+		if system == exportRun {
+			if _, err := exportRunOf(v); err != nil {
+				return err
 			}
 			continue
 		}

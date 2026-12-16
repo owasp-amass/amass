@@ -70,7 +70,7 @@ func TestCatalogCoversTheConfig(t *testing.T) {
 		"probe_pace_ms", "probe_jitter_ms", "probe_printer_ports", "probe_intensity", "nominatim_url", "background_hold", "document_reads", "secrets.set", "secrets.fallback", "secrets.sources",
 		"examine.candidates", "examine.names", "sweep_probes", "sweep_first_ports", "sweep_first_pace_ms",
 		"evidence_age.apply", "evidence_age.scale", "evidence_age.days", "organization_aliases", "expansion.admissions", "expansion.model_decisions",
-		"export.splunk", "export.elastic", "export.sentinel", "export.taxii", "export.opencti", "export.misp", "export.defectdojo", "export.sysreptor", "export.faraday", "export.pagerduty", "export.soar", "export.jira", "export.github", "export.gitlab", "export.netbox", "export.servicenow", "export.jira-assets", "export.route53", "export.cloudflare", "export.azure-dns", "export.google-dns", "export.aws-ips", "export.azure-ips", "export.google-ips", "export.scope"} {
+		"export.splunk", "export.elastic", "export.sentinel", "export.taxii", "export.opencti", "export.misp", "export.defectdojo", "export.sysreptor", "export.faraday", "export.pagerduty", "export.soar", "export.jira", "export.github", "export.gitlab", "export.netbox", "export.servicenow", "export.jira-assets", "export.route53", "export.cloudflare", "export.azure-dns", "export.google-dns", "export.aws-ips", "export.azure-ips", "export.google-ips", "export.run", "export.scope"} {
 		has("options." + key)
 	}
 

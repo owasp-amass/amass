@@ -95,6 +95,19 @@ User documentation is in the docs repository: `usage/export.md` is the overview,
   operation under the export group. The reconcile summary goes to the
   error stream. A test writes an inventory and reconciles it with itself:
   it must report nothing.
+- `amass export run` (`export_run.go`) does the deliveries
+  `options.export.run` names (`config.ExportRun`: export to a system or a
+  list; the loader accepts it beside `scope`), in `runOrder` (records,
+  documents, report tools, tickets, alerts last). Each step is the export
+  alone: `connectExport` then `runExport`, from a base request with the
+  subject, limits, `-since`, `-min-severity` (kept for alerts, tickets
+  and the report tools only) and `-apply`. Alerts are one step to every
+  destination. Without `-apply` a step that previews itself runs as is;
+  one that sends at once is connected (so a missing setting or secret is
+  found), then run with its sender off into a counter: "Would send N
+  records to splunk". A failed step is printed and the rest run; the run
+  returns an error naming each. `-to`, `-o` and the reconcile flags are
+  refused.
 - `amass export check` (`export_check.go`) makes every system an export
   sends to or reads from as that export would (`checkable`: the SIEMs,
   the systems of record, the accounts, the alert and ticket

@@ -56,6 +56,9 @@ var exportHelp = map[string]string{
 		"names, addresses, networks, domains, certificates, services and more",
 	"reconcile": "How an inventory file (-inventory) or a system (-from) differs from what Amass holds: what it does " +
 		"not list, what Amass has not seen, and where the two disagree (the same as amass reconcile)",
+	"run": "Every delivery options.export.run names for a domain or an organization, one after another: findings " +
+		"and changes to a SIEM, bundles and events to their platforms, tickets, and alerts last; with -apply it " +
+		"delivers, and without it shows what each would do; a delivery that fails is named and the rest are done",
 	"alerts": "The findings of a domain or an organization that a chat channel, a paging service, Splunk SOAR or " +
 		"a signed webhook was not told of before, sent there with -to slack, teams, pagerduty, soar or webhook (or " +
 		"several: slack,soar) and -apply; without -apply, what would be sent",

@@ -85,6 +85,7 @@ var exportOps = map[string]string{
 	"reconcile":  "export-reconcile",
 	"stix":       "export-stix",
 	"check":      "export-check",
+	"run":        "export-run",
 	"misp":       "export-misp",
 	"sarif":      "export-sarif",
 	"alerts":     "export-alerts",
@@ -478,6 +479,17 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 		return listAccounts(ctx, g, domainName, orgName, j, format, out, errout)
 	case "export-check":
 		return runCheck(ctx, cfg, repo, sendTo, format, out)
+	case "export-run":
+		if sendTo != "" || output != "" || inventoryPath != "" || readFrom != "" || scanPath != "" || scopePath != "" {
+			return errors.New("amass export run delivers what options.export.run names: -to, -o, -inventory, " +
+				"-from, -scan and -scope are for the exports run alone")
+		}
+		useVulnData(vulnData)
+		r := &exportRunner{cfg: cfg, repo: repo, lookup: os.LookupEnv, environ: os.Environ(), out: out,
+			errout: errout, base: exportRequest{domain: domainName, org: orgName, since: since, limits: limits,
+				minSeverity: minSeverity, memory: alertMemoryPath(journalPath), apply: apply, journal: j},
+			run: func(ctx context.Context, req exportRequest, d delivery) error { return runExport(ctx, g, req, d) }}
+		return r.runAll(lens.WithUnvetted(lens.WithAdmitted(ctx, j.AdmittedDomains()), j.UnvettedDomains()))
 	case "export-chart":
 		return drawChart(lens.WithUnvetted(lens.WithAdmitted(ctx, j.AdmittedDomains()), j.UnvettedDomains()),
 			g, domainName, orgName, limits, chartOpts, output, out)

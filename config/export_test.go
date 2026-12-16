@@ -127,3 +127,34 @@ func TestExportScopeOf(t *testing.T) {
 		t.Error("a configuration that is not there was read")
 	}
 }
+
+// options.export.run names what amass export run delivers: each export
+// with a system or a list of them, in lower case and each once.
+func TestExportRun(t *testing.T) {
+	c := NewConfig()
+	if r, err := c.ExportRun(); err != nil || len(r) != 0 {
+		t.Fatalf("none named: %v, %v", r, err)
+	}
+	c.Options[ExportOption] = map[string]interface{}{
+		"run":    map[string]interface{}{"alerts": []interface{}{"Slack", "soar, slack"}, "Findings": "splunk"},
+		"splunk": map[string]interface{}{"url": "https://splunk.example:8088"},
+	}
+	if err := c.loadExportSettings(c); err != nil {
+		t.Fatal(err)
+	}
+	r, err := c.ExportRun()
+	if err != nil || strings.Join(r["alerts"], ",") != "slack,soar" || strings.Join(r["findings"], ",") != "splunk" {
+		t.Errorf("run: %v, %v", r, err)
+	}
+	for want, bad := range map[string]interface{}{
+		"object of exports": "alerts",
+		"a list of systems": map[string]interface{}{"alerts": 3},
+		"list systems by":   map[string]interface{}{"alerts": []interface{}{1}},
+		"names no system":   map[string]interface{}{"alerts": " , "},
+	} {
+		c.Options[ExportOption] = map[string]interface{}{"run": bad}
+		if err := c.loadExportSettings(c); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%v: %v", bad, err)
+		}
+	}
+}

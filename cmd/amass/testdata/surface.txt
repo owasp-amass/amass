@@ -390,6 +390,8 @@ amass export
         The services of a domain or an organization as Nmap XML, for the tools that import it: each under the addresses it is reached at, open when Amass last saw it (-since), and held to -scope
     reconcile
         How an inventory file (-inventory) or a system (-from) differs from what Amass holds: what it does not list, what Amass has not seen, and where the two disagree (the same as amass reconcile)
+    run
+        Every delivery options.export.run names for a domain or an organization, one after another: findings and changes to a SIEM, bundles and events to their platforms, tickets, and alerts last; with -apply it delivers, and without it shows what each would do; a delivery that fails is named and the rest are done
     sarif
         The findings of a domain or an organization as one SARIF 2.1.0 log, for a vulnerability management tool: to a file, or into DefectDojo with -to defectdojo
     stix

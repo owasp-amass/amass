@@ -315,6 +315,18 @@ options:
   #     subscription: "00000000-0000-0000-0000-000000000000"
   #   google-ips:               # reserved, instance and load balancer addresses
   #     project: "example-dns"  # optional: the key's own project when not set
+  #   # run: what 'amass export run -d <domain> -apply' delivers in one go
+  #   # after an enumeration, each export with where it goes (a system or a
+  #   # list of them), using the systems' settings above and their stored
+  #   # secrets. Findings, changes and the inventory go first, then
+  #   # bundles, events and logs, then tickets, and alerts last. Without
+  #   # -apply nothing is sent: what each would do is shown. A delivery
+  #   # that fails is named, the rest are done, and the run fails.
+  #   run:
+  #     findings: [splunk]
+  #     changes: [splunk]
+  #     tickets: [jira]
+  #     alerts: [slack, soar]
   #   # scope: the engagement's scope file, for the exports that aim other
   #   # tools at a subject, such as 'amass export targets' and 'amass
   #   # export nmap': what a test may touch (in), what it may not (out),
