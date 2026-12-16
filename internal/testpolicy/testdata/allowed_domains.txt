@@ -124,6 +124,7 @@ credittransfer.org
 crt.sh
 cve.org
 cymru.com
+db-ip.com
 dnsmadeeasy.com
 educause.edu
 europa.eu
@@ -156,6 +157,7 @@ propublica.org
 purl.org
 pusher.com
 report-uri.com
+ripe.net
 ror.org
 rubiconproject.com
 sbir.gov

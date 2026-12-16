@@ -14,11 +14,13 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/census"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/censys"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/companieshouse"
+	"github.com/owasp-amass/amass/v5/engine/plugins/api/dbip"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/edgar"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/fcc"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/fofa"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/gleif"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/ipeds"
+	"github.com/owasp-amass/amass/v5/engine/plugins/api/ipmap"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/irsbmf"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/ised"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/mnemonic"
@@ -126,6 +128,8 @@ var pluginNewFuncs = []func() et.Plugin{
 	osm.NewOpenStreetMap,
 	census.NewCensus,
 	nominatim.NewNominatim,
+	dbip.NewDBIP,
+	ipmap.NewIPmap,
 	overture.NewOverture,
 	irsbmf.NewIRSBMF,
 	companieshouse.NewCompaniesHouse,

@@ -39,9 +39,15 @@ func GeoLocated(ctx context.Context, sess et.Session, addr *dbt.Entity) bool {
 	return err == nil && len(edges) > 0
 }
 
-// StoreGeoLocation links a street address to the position src places it at
-// (StreetAddress --geolocation--> GeoLocation), and returns the position's
-// entity, or nil when it is not a point on the Earth or was not stored.
+// CityUncertainty is the uncertainty, in meters, of a position known only to
+// be in a city, such as an IP address's from a geolocation database.
+const CityUncertainty = 25000.0
+
+// StoreGeoLocation links a street address or an IP address to the position
+// src places it at (StreetAddress --geolocation--> GeoLocation, IPAddress
+// --geolocation--> GeoLocation), with its uncertainty in meters (0 when the
+// source gives none), and returns the position's entity, or nil when it is
+// not a point on the Earth or was not stored.
 func StoreGeoLocation(ctx context.Context, sess et.Session, addr *dbt.Entity, lat, lon, uncertainty float64,
 	src *et.Source) *dbt.Entity {
 	g := &contact.GeoLocation{Latitude: lat, Longitude: lon, Uncertainty: uncertainty}
