@@ -56,11 +56,12 @@ var exportHelp = map[string]string{
 		"names, addresses, networks, domains, certificates, services and more",
 	"reconcile": "How an inventory file (-inventory) or a system (-from) differs from what Amass holds: what it does " +
 		"not list, what Amass has not seen, and where the two disagree (the same as amass reconcile)",
-	"alerts": "The findings of a domain or an organization that a chat channel or a paging service was not told of " +
-		"before, sent there with -to slack, teams or pagerduty (or several: slack,pagerduty) and -apply; without " +
-		"-apply, what would be sent",
-	"tickets": "A ticket for each kind of finding of a domain or an organization, kept in Jira or ServiceNow with " +
-		"-to jira or servicenow: created and commented on with -apply; without it, what would be done",
+	"alerts": "The findings of a domain or an organization that a chat channel, a paging service or a signed " +
+		"webhook was not told of before, sent there with -to slack, teams, pagerduty or webhook (or several: " +
+		"slack,webhook) and -apply; without -apply, what would be sent",
+	"tickets": "A ticket for each kind of finding of a domain or an organization, kept in Jira, ServiceNow, GitHub " +
+		"or GitLab with -to jira, servicenow, github or gitlab: created and commented on with -apply; without it, " +
+		"what would be done",
 	"sarif": "The findings of a domain or an organization as one SARIF 2.1.0 log, for a vulnerability management " +
 		"tool: to a file, or into DefectDojo with -to defectdojo",
 	"stix": "The assets and the findings of a domain or an organization as one STIX 2.1 bundle, for a threat " +

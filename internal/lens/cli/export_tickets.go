@@ -13,6 +13,8 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/aim"
 	"github.com/owasp-amass/amass/v5/internal/export/alert"
 	"github.com/owasp-amass/amass/v5/internal/export/ticket"
+	"github.com/owasp-amass/amass/v5/internal/export/ticket/github"
+	"github.com/owasp-amass/amass/v5/internal/export/ticket/gitlab"
 	"github.com/owasp-amass/amass/v5/internal/export/ticket/jira"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/asset-db/repository"
@@ -77,6 +79,34 @@ var ticketMakers = map[string]func(settings map[string]string, secret secretOf) 
 			return nil, err
 		}
 		return tickets, nil
+	},
+	github.Name: func(settings map[string]string, secret secretOf) (ticketer, error) {
+		if err := checkSettings(github.Name, settings, github.Settings()); err != nil {
+			return nil, err
+		}
+		token, err := secret(github.CredentialSource, "apikey")
+		if err != nil {
+			return nil, err
+		}
+		c, err := github.New(settings, token)
+		if err != nil {
+			return nil, err
+		}
+		return c, nil
+	},
+	gitlab.Name: func(settings map[string]string, secret secretOf) (ticketer, error) {
+		if err := checkSettings(gitlab.Name, settings, gitlab.Settings()); err != nil {
+			return nil, err
+		}
+		token, err := secret(gitlab.CredentialSource, "apikey")
+		if err != nil {
+			return nil, err
+		}
+		c, err := gitlab.New(settings, token)
+		if err != nil {
+			return nil, err
+		}
+		return c, nil
 	},
 }
 

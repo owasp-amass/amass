@@ -19,6 +19,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/export/alert/pagerduty"
 	"github.com/owasp-amass/amass/v5/internal/export/alert/slack"
 	"github.com/owasp-amass/amass/v5/internal/export/alert/teams"
+	"github.com/owasp-amass/amass/v5/internal/export/alert/webhook"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/asset-db/repository"
 )
@@ -64,6 +65,21 @@ var alertMakers = map[string]func(settings map[string]string, secret secretOf) (
 			return nil, err
 		}
 		c, err := teams.New(hook)
+		if err != nil {
+			return nil, err
+		}
+		return c, nil
+	},
+	webhook.Name: func(settings map[string]string, secret secretOf) (alerter, error) {
+		address, err := webhookOf(webhook.Name, webhook.CredentialSource, settings, secret)
+		if err != nil {
+			return nil, err
+		}
+		key, err := secret(webhook.CredentialSource, "apikey")
+		if err != nil {
+			return nil, err
+		}
+		c, err := webhook.New(address, key)
 		if err != nil {
 			return nil, err
 		}

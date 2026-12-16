@@ -71,26 +71,23 @@ func TestThreeDClickNearARelation(t *testing.T) {
 	p.details().role("button", "Bring in neighbours").first().expectVisible()
 	time.Sleep(2500 * time.Millisecond)
 	p.loc(`.label3d[data-id="d2"]`).expectCount(1)
-	// a point beside the middle of the line, off it by 12 pixels. On a
-	// slow machine the layout may still be settling and the drawing's
-	// frames come seldom (the hover is found on the next frame), so the
-	// point is found again, and the mouse moved to it by a pixel's
-	// difference each time so that the page sees a move, until the cursor
-	// says it is over the relation.
-	var mx, my float64
-	nudge := 0.0
-	p.waitForWithin(20*time.Second, func() (bool, string) {
+	// a point beside the middle of the line, off it by 12 pixels, clicked.
+	// On a slow machine the drawing's frames come seldom, so the names'
+	// labels, which the point is found from, may trail the drawing, and the
+	// layout may still be settling: the point is found again and clicked
+	// until the click takes the relation, which the page then asks for.
+	before := len(w.called("relation"))
+	p.waitForWithin(30*time.Second, func() (bool, string) {
 		ax, ay := label3d(p, "d1")
 		bx, by := label3d(p, "d2")
 		length := math.Hypot(bx-ax, by-ay)
-		mx = (ax+bx)/2 - (by-ay)/length*12 + nudge
-		my = (ay+by)/2 + (bx-ax)/length*12
-		nudge = 0.5 - nudge
+		mx := (ax+bx)/2 - (by-ay)/length*12
+		my := (ay+by)/2 + (bx-ax)/length*12
 		p.mouseMove(mx, my, 1)
-		cursor := p.callString("cursor", "graph3d")
-		return cursor == "pointer", "the cursor over the relation is " + cursor
+		p.clickAt(mx, my, 1)
+		time.Sleep(300 * time.Millisecond)
+		return len(w.called("relation")) > before, "a click beside the relation never took it"
 	})
-	p.clickAt(mx, my, 1)
 	p.details().expectContains("node")
 	p.details().expectContains("www.acme.example")
 	p.noProblems()

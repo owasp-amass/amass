@@ -346,7 +346,16 @@ User documentation is in the docs repository (`usage/export.md`).
   `teams` (a Workflows webhook: an Adaptive Card in a `message` envelope,
   Markdown's characters escaped) and `pagerduty` (Events API v2, one
   `trigger` a finding with the fingerprint as `dedup_key`; `resolve` only
-  when the setting allows). The command side is
+  when the setting allows), and `webhook`, for an automation platform:
+  JSON of schema `amass.alert/1` (`event` findings or resolved, fifty
+  findings a request, the fingerprints of those gone), signed with the
+  secret `Webhook apikey` (at least 16 characters) as
+  `X-Amass-Signature: sha256=<hex of HMAC-SHA256(key, timestamp + "." +
+  body)>` beside `X-Amass-Timestamp` (Unix seconds), `X-Amass-Event` and
+  `X-Amass-Delivery`, a hash of the event, the subject and the
+  fingerprints, the same for the same findings so that a receiver can
+  drop what it took. Its address is the secret `Webhook secret`, never
+  repeated in an error. The command side is
   `internal/lens/cli/export_alerts.go`: `alertRun.announce` previews
   without `-apply`, sends at most `maxAlerts` a run, marks what went as it
   goes, and takes nothing to be gone when a lens did not finish. `-to`
@@ -355,6 +364,19 @@ User documentation is in the docs repository (`usage/export.md`).
   `announce` once for each under its own memory key, and joins the
   errors of those that failed without stopping the rest. A new
   destination is a package and an entry in `alertMakers`.
+- `ticket/github` and `ticket/gitlab` keep tickets as issues of a GitHub
+  repository (`/repos/<owner>/<name>/issues`, a Bearer token, API
+  version 2022-11-28; GitHub Enterprise Server by `url`) or a GitLab
+  project (`/api/v4/projects/<path, its slash escaped>/issues`, the token
+  as `PRIVATE-TOKEN`). Each finds the issue labeled with the ticket's key
+  (`labels=<key>`, open or closed; GitHub's list holds pull requests,
+  which are passed over), creates one labeled `amass` and the key,
+  comments (`/comments`, `/notes`), and with `close: true` closes it
+  (`state: closed` as `completed`, `state_event: close`). The text is
+  `ticket.Markdown`: every Markdown character and every character that
+  starts a site reference (`@`, `#`, `!`, `~`, `:`) escaped, and each
+  listed asset a code span, so what other parties wrote makes no
+  mention, link or reference.
 - `internal/export/ticket` groups the findings into tickets, one a rule
   (`ticket.Tickets`): `Key` is `amass-` and a hash of the subject and the
   rule, `State` a hash of the affected assets. `ticket/jira` keeps them

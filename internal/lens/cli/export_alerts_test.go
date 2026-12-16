@@ -233,13 +233,19 @@ func TestNewAlerter(t *testing.T) {
 		}
 	}
 	environ := []string{"AMASS_SECRET_SLACK_SECRET=https://hooks.acme.example/services/s3cret",
-		"AMASS_SECRET_TEAMS_SECRET=https://teams.acme.example/workflows/s3cret", "AMASS_SECRET_PAGERDUTY_APIKEY=k"}
+		"AMASS_SECRET_TEAMS_SECRET=https://teams.acme.example/workflows/s3cret", "AMASS_SECRET_PAGERDUTY_APIKEY=k",
+		"AMASS_SECRET_WEBHOOK_SECRET=https://soar.acme.example/webhook/s3cret",
+		"AMASS_SECRET_WEBHOOK_APIKEY=a-signing-key-of-length"}
 	for _, name := range alertNames() {
 		if a, err := newAlerter(name, cfg, nil, none, environ); err != nil || a == nil {
 			t.Errorf("%s with its secret: %v", name, err)
 		}
 	}
-	if strings.Join(alertNames(), " ") != "pagerduty slack teams" || knownAlert("splunk") {
+	if _, err := newAlerter("webhook", cfg, nil, none, environ[:4]); err == nil ||
+		!strings.Contains(err.Error(), "amass secrets set -set export Webhook apikey") {
+		t.Errorf("a webhook with no signing key: %v", err)
+	}
+	if strings.Join(alertNames(), " ") != "pagerduty slack teams webhook" || knownAlert("splunk") {
 		t.Errorf("where alerts go: %v", alertNames())
 	}
 	cfg.Options[config.ExportOption] = map[string]interface{}{

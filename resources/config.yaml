@@ -167,6 +167,10 @@ options:
   #   pagerduty:
   #     url: "https://events.eu.pagerduty.com/v2/enqueue"   # optional
   #     resolve: "false"                                    # optional
+  #   # A webhook for an automation platform (-to webhook) takes no
+  #   # settings either: its address is the secret Webhook secret, and
+  #   # the key each request is signed with (HMAC-SHA256, in the
+  #   # X-Amass-Signature header) the secret Webhook apikey.
   #   # Where 'amass export tickets -to' keeps a ticket for each kind of
   #   # finding: it creates the tickets the system lacks and comments on
   #   # one whose affected assets changed, only with -apply. It never edits
@@ -188,6 +192,22 @@ options:
   #     deployment: "cloud"    # optional: cloud or datacenter
   #     close_transition: "Done"   # optional: the transition, or the status
   #                                # it goes to, that closes an issue
+  #   # A GitHub repository that 'amass export tickets -to github' keeps
+  #   # tickets in as issues. Secret: GitHub apikey, a token allowed to
+  #   # write the repository's issues.
+  #   github:
+  #     repository: "acme/security"
+  #     url: "https://api.github.com"   # optional: GitHub Enterprise
+  #                                     # Server is https://<host>/api/v3
+  #     close: "false"                  # optional: true closes the issues
+  #                                     # whose findings are gone
+  #   # A GitLab project that 'amass export tickets -to gitlab' keeps
+  #   # tickets in as issues. Secret: GitLab apikey, a token with the api
+  #   # scope.
+  #   gitlab:
+  #     project: "acme/security"        # its path, or its number
+  #     url: "https://gitlab.com"       # optional: an instance of your own
+  #     close: "false"                  # optional
   #   # A SysReptor project that 'amass export sysreptor -to sysreptor'
   #   # adds a subject's findings to, one for each kind of finding, and
   #   # only with -apply: url is where SysReptor is, and project the ID of

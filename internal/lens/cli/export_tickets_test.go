@@ -308,16 +308,30 @@ func TestNewTicketer(t *testing.T) {
 		!strings.Contains(err.Error(), "options.export.servicenow lacks url") {
 		t.Errorf("ServiceNow with no settings: %v", err)
 	}
+	if _, err := newTicketer("github", cfg, nil, none, nil); err == nil ||
+		!strings.Contains(err.Error(), "options.export.github repository") {
+		t.Errorf("GitHub with no settings: %v", err)
+	}
+	if _, err := newTicketer("gitlab", cfg, nil, none, nil); err == nil ||
+		!strings.Contains(err.Error(), "options.export.gitlab project") {
+		t.Errorf("GitLab with no settings: %v", err)
+	}
 	cfg.Options[config.ExportOption] = map[string]interface{}{
 		"jira":       map[string]interface{}{"url": "https://acme.atlassian.example", "project": "SEC"},
 		"servicenow": map[string]interface{}{"url": "https://acme.service-now.example", "ticket_table": "sn_si_incident"},
+		"github":     map[string]interface{}{"repository": "acme/security", "close": "true"},
+		"gitlab":     map[string]interface{}{"project": "acme/security", "url": "https://gitlab.acme.example"},
+	}
+	if _, err := newTicketer("github", cfg, nil, none, nil); err == nil ||
+		!strings.Contains(err.Error(), "amass secrets set -set export GitHub apikey") {
+		t.Errorf("GitHub with no token: %v", err)
 	}
 	if _, err := newTicketer("jira", cfg, nil, none, nil); err == nil ||
 		!strings.Contains(err.Error(), "amass secrets set -set export Jira username") {
 		t.Errorf("Jira with no credentials: %v", err)
 	}
 	environ := []string{"AMASS_SECRET_JIRA_USERNAME=sec@acme.example", "AMASS_SECRET_JIRA_APIKEY=t",
-		"AMASS_SECRET_SERVICENOW_APIKEY=t"}
+		"AMASS_SECRET_SERVICENOW_APIKEY=t", "AMASS_SECRET_GITHUB_APIKEY=t", "AMASS_SECRET_GITLAB_APIKEY=t"}
 	for _, name := range ticketNames() {
 		if to, err := newTicketer(name, cfg, nil, none, environ); err != nil || to == nil {
 			t.Errorf("%s with its settings and credentials: %v", name, err)
@@ -339,7 +353,7 @@ func TestNewTicketer(t *testing.T) {
 		!strings.Contains(err.Error(), "personal access token") {
 		t.Errorf("Jira Data Center with a username alone: %v", err)
 	}
-	if strings.Join(ticketNames(), " ") != "jira servicenow" || knownTicket("slack") {
+	if strings.Join(ticketNames(), " ") != "github gitlab jira servicenow" || knownTicket("slack") {
 		t.Errorf("where tickets are kept: %v", ticketNames())
 	}
 
