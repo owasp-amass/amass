@@ -167,6 +167,18 @@ options:
   #   pagerduty:
   #     url: "https://events.eu.pagerduty.com/v2/enqueue"   # optional
   #     resolve: "false"                                    # optional
+  #   # Splunk SOAR (-to soar) is given one container a finding, holding an
+  #   # artifact for the asset, under the finding's fingerprint, so it is
+  #   # never given twice. url is the instance; label the containers'
+  #   # label (events when not given); tenant the tenant's number, where
+  #   # tenants are on; resolve closes the container of a finding that is
+  #   # gone.
+  #   # Secret: SOAR apikey, an automation user's ph-auth-token.
+  #   soar:
+  #     url: "https://soar.example.com"
+  #     label: "events"      # optional
+  #     tenant: "1"          # optional
+  #     resolve: "false"     # optional
   #   # A webhook for an automation platform (-to webhook) takes no
   #   # settings either: its address is the secret Webhook secret, and
   #   # the key each request is signed with (HMAC-SHA256, in the

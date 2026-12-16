@@ -3320,6 +3320,8 @@
     openSub(null);
     document.querySelectorAll('#menubar .mtop').forEach((b) => {
       const on = b.dataset.menu === name;
+      // only the menu pointing just opened waits for its click
+      if (!on) delete b.dataset.pointed;
       b.setAttribute('aria-expanded', String(on));
       b.nextElementSibling.hidden = !on;
       if (on && focusFirst) {
@@ -3793,15 +3795,18 @@
   // Choosing an item closes the menu; a setting in View leaves it open.
   function wireMenus() {
     document.querySelectorAll('#menubar .mtop').forEach((b) => {
-      // a click just after pointing opened it keeps it open
+      // the click that follows pointing at a menu, which opened it, keeps
+      // it open, however long the hand took; the next one closes it
       b.addEventListener('click', () => {
-        const open = b.getAttribute('aria-expanded') === 'true' && Date.now() - (Number(b.dataset.pointedAt) || 0) > 400;
+        const pointed = b.dataset.pointed === '1';
+        delete b.dataset.pointed;
+        const open = b.getAttribute('aria-expanded') === 'true' && !pointed;
         openMenu(open ? '' : b.dataset.menu, b.matches(':focus-visible'));
       });
       b.addEventListener('pointerenter', () => {
         if (!openMenuName() || openMenuName() === b.dataset.menu) return;
-        b.dataset.pointedAt = String(Date.now());
         openMenu(b.dataset.menu);
+        b.dataset.pointed = '1';
       });
     });
     document.addEventListener('pointerdown', (ev) => {

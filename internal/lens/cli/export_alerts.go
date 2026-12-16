@@ -18,6 +18,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/export/alert"
 	"github.com/owasp-amass/amass/v5/internal/export/alert/pagerduty"
 	"github.com/owasp-amass/amass/v5/internal/export/alert/slack"
+	"github.com/owasp-amass/amass/v5/internal/export/alert/soar"
 	"github.com/owasp-amass/amass/v5/internal/export/alert/teams"
 	"github.com/owasp-amass/amass/v5/internal/export/alert/webhook"
 	"github.com/owasp-amass/amass/v5/internal/graph"
@@ -94,6 +95,20 @@ var alertMakers = map[string]func(settings map[string]string, secret secretOf) (
 			return nil, err
 		}
 		c, err := pagerduty.New(settings, key)
+		if err != nil {
+			return nil, err
+		}
+		return c, nil
+	},
+	soar.Name: func(settings map[string]string, secret secretOf) (alerter, error) {
+		if err := checkSettings(soar.Name, settings, soar.Settings()); err != nil {
+			return nil, err
+		}
+		key, err := secret(soar.CredentialSource, "apikey")
+		if err != nil {
+			return nil, err
+		}
+		c, err := soar.New(settings, key)
 		if err != nil {
 			return nil, err
 		}

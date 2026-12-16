@@ -56,9 +56,9 @@ var exportHelp = map[string]string{
 		"names, addresses, networks, domains, certificates, services and more",
 	"reconcile": "How an inventory file (-inventory) or a system (-from) differs from what Amass holds: what it does " +
 		"not list, what Amass has not seen, and where the two disagree (the same as amass reconcile)",
-	"alerts": "The findings of a domain or an organization that a chat channel, a paging service or a signed " +
-		"webhook was not told of before, sent there with -to slack, teams, pagerduty or webhook (or several: " +
-		"slack,webhook) and -apply; without -apply, what would be sent",
+	"alerts": "The findings of a domain or an organization that a chat channel, a paging service, Splunk SOAR or " +
+		"a signed webhook was not told of before, sent there with -to slack, teams, pagerduty, soar or webhook (or " +
+		"several: slack,soar) and -apply; without -apply, what would be sent",
 	"tickets": "A ticket for each kind of finding of a domain or an organization, kept in Jira, ServiceNow, GitHub " +
 		"or GitLab with -to jira, servicenow, github or gitlab: created and commented on with -apply; without it, " +
 		"what would be done",

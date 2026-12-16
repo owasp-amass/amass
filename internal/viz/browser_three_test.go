@@ -73,9 +73,8 @@ func TestThreeDClickNearARelation(t *testing.T) {
 	// moves. A relation seen nearly end-on is too short on the screen to
 	// click beside without touching an asset's shape: the view is turned
 	// until it is long enough. A click that took something else tries the
-	// next point, until one takes the relation, which the page then asks
-	// for.
-	before := len(w.called("relation"))
+	// next point, until one takes the relation: its details are shown,
+	// then read from the server.
 	attempt := 0
 	p.waitForWithin(45*time.Second, func() (bool, string) {
 		var at struct {
@@ -98,10 +97,14 @@ func TestThreeDClickNearARelation(t *testing.T) {
 		p.clickAt(pt[0], pt[1], 1)
 		p.eval(afterFrames, nil)
 		took := p.loc("#details h2").first().text()
-		return len(w.called("relation")) > before, fmt.Sprintf(
-			"%d clicks beside the relation never took it; the last took %q", attempt, took)
+		return took == "node", fmt.Sprintf("%d clicks beside the relation never took it; the last took %q",
+			attempt, took)
 	})
-	p.details().expectContains("node")
+	// the relation is read: its type is the server's answer
+	p.details().expectContains("Relation · SimpleRelation")
+	if len(w.called("relation")) == 0 {
+		t.Error("the relation was shown without being read")
+	}
 	p.details().expectContains("www.acme.example")
 	p.noProblems()
 }
@@ -127,9 +130,9 @@ const besideRelation = `(() => {
     for (const side of [1, -1]) {
       const x = ax + (bx - ax) * t + nx * 12 * side;
       const y = ay + (by - ay) * t + ny * 12 * side;
-      const el = document.elementFromPoint(x, y);
-      if (el === canvas) points.push([x, y]);
-      else over.push(el ? (el.id || el.className || el.tagName) : 'nothing');
+      const hit = document.elementFromPoint(x, y);
+      if (hit === canvas) points.push([x, y]);
+      else over.push(hit ? (hit.getAttribute('id') || hit.getAttribute('class') || hit.tagName) : 'nothing');
     }
   }
   return { Points: points, Length: length, Over: 'covered by ' + over.join(', ') };

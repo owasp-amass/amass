@@ -89,6 +89,33 @@ func TestMenuBarOpensAndCloses(t *testing.T) {
 	p.noProblems()
 }
 
+// Pointing at a menu while another is open opens it, and the click that
+// follows keeps it open however slow the hand is; the next click closes it.
+func TestMenuBarSlowHand(t *testing.T) {
+	w := newWorld()
+	p := open(t, w, "")
+	top(p, "File").click()
+	top(p, "Chart").hover()
+	drop(p, "Chart").expectVisible()
+	time.Sleep(900 * time.Millisecond)
+	top(p, "Chart").click()
+	time.Sleep(200 * time.Millisecond)
+	drop(p, "Chart").expectVisible()
+	top(p, "Chart").click()
+	drop(p, "Chart").expectHidden()
+	// a menu pointed at and left by Esc does not keep its click waiting
+	top(p, "View").click()
+	top(p, "Go").hover()
+	drop(p, "Go").expectVisible()
+	p.press("Escape")
+	drop(p, "Go").expectHidden()
+	top(p, "Go").click()
+	drop(p, "Go").expectVisible()
+	top(p, "Go").click()
+	drop(p, "Go").expectHidden()
+	p.noProblems()
+}
+
 func TestMenuBarByKeyboard(t *testing.T) {
 	w := newWorld()
 	p := open(t, w, "")

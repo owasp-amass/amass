@@ -369,7 +369,13 @@ User documentation is in the docs repository: `usage/export.md` is the overview,
   `teams` (a Workflows webhook: an Adaptive Card in a `message` envelope,
   Markdown's characters escaped) and `pagerduty` (Events API v2, one
   `trigger` a finding with the fingerprint as `dedup_key`; `resolve` only
-  when the setting allows), and `webhook`, for an automation platform:
+  when the setting allows), `soar` (Splunk SOAR's REST API with the
+  `ph-auth-token` header: `POST /rest/container` with one artifact a
+  finding, the fingerprint as `source_data_identifier` of both, so a
+  duplicate is refused with `existing_container_id` and taken as sent;
+  `Resolve`, when `resolve` is set, finds the containers by identifier and
+  label and posts `status: closed`; `Check` reads one container), and
+  `webhook`, for an automation platform:
   JSON of schema `amass.alert/1` (`event` findings or resolved, fifty
   findings a request, the fingerprints of those gone), signed with the
   secret `Webhook apikey` (at least 16 characters) as
