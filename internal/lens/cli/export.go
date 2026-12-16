@@ -104,8 +104,10 @@ type exportRequest struct {
 	// statuses that say an asset is out of use
 	inventory, columns, retired string
 	// from is the system reconcile reads the inventory from, in place of
-	// a file; apply lets the inventory be put into NetBox
+	// a file, and scan a scan's results it reads in place of one; apply
+	// lets the inventory be put into NetBox
 	from  string
+	scan  string
 	apply bool
 	// system is the system of record the inventory is read from, put
 	// into or written files for, when one is
@@ -227,11 +229,13 @@ func (req exportRequest) check(d delivery) error {
 		return errors.New("-from is for amass reconcile")
 	case req.from != "" && !knownSource(req.from):
 		return fmt.Errorf("-from %q: an inventory can be read from %s", req.from, strings.Join(sourceNames(), ", "))
-	case req.from != "" && req.inventory != "":
-		return errors.New("use -inventory <file> or -from <system>, not both")
-	case reconcile && req.inventory == "" && req.from == "":
-		return errors.New("amass reconcile needs the inventory to compare with: -inventory <file>, or -from " +
-			"one of " + strings.Join(sourceNames(), ", "))
+	case req.scan != "" && !reconcile:
+		return errors.New("-scan is for amass reconcile")
+	case (req.from != "" && req.inventory != "") || (req.scan != "" && (req.from != "" || req.inventory != "")):
+		return errors.New("use one of -inventory <file>, -from <system> and -scan <file>")
+	case reconcile && req.inventory == "" && req.from == "" && req.scan == "":
+		return errors.New("amass reconcile needs what to compare with: -inventory <file>, -scan <a scan's " +
+			"results>, or -from one of " + strings.Join(sourceNames(), ", "))
 	}
 	if filesFor {
 		return nil

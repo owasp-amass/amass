@@ -453,6 +453,8 @@ amass export
         Print the database reads the run made and their time to standard error
     -retired
         <string> reconcile: the statuses that say an asset is out of use, separated by commas (default: retired,decommissioned,decommissioning,disposed,removed,deprecated,absent,stolen)
+    -scan
+        <string> reconcile: compare with what a scan reached, from its results: Nuclei's JSON Lines, a Greenbone or OpenVAS XML report, or a Nessus file
     -scheme
         <string> chart: the colour scheme, as the explorer's: dark, graphite, light (default dark, the control room)
     -scope
@@ -622,6 +624,8 @@ amass reconcile
         Print the database reads the run made and their time to standard error
     -retired
         <string> reconcile: the statuses that say an asset is out of use, separated by commas (default: retired,decommissioned,decommissioning,disposed,removed,deprecated,absent,stolen)
+    -scan
+        <string> reconcile: compare with what a scan reached, from its results: Nuclei's JSON Lines, a Greenbone or OpenVAS XML report, or a Nessus file
     -since
         <string> changes, reconcile: the time to compare with: a date (2026-11-01), an RFC 3339 time, or an age such as 7d or 72h (default 30d); reconcile also takes all, for everything stored; targets, nmap, bloodhound: a service last seen before it is left out (default 30d; all keeps every service)
     -timeout

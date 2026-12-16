@@ -17,6 +17,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/export"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/inventory"
+	"github.com/owasp-amass/amass/v5/internal/inventory/scans"
 	"github.com/owasp-amass/amass/v5/internal/lens"
 )
 
@@ -73,6 +74,10 @@ func exportReconcile(ctx context.Context, g graph.Graph, schema graph.SchemaCata
 				_, _ = fmt.Fprintln(d.errout, note)
 			}
 		}
+	} else if req.scan != "" {
+		if inv, source, err = readScanFile(req.scan); err != nil {
+			return err
+		}
 	} else if inv, err = readInventoryFile(req.inventory, columns); err != nil {
 		return err
 	}
@@ -99,6 +104,21 @@ func exportReconcile(ctx context.Context, g graph.Graph, schema graph.SchemaCata
 			"what is called not seen may be held\n", r.Reason)
 	}
 	return d.deliver(ctx, export.DifferenceColumns(), export.Records(differences), "differences")
+}
+
+// readScanFile reads a scan's results as what the scan reached, and says
+// which scanner's they are.
+func readScanFile(path string) (inventory.File, string, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return inventory.File{}, "", err
+	}
+	defer func() { _ = file.Close() }()
+	inv, scanner, err := scans.Read(file)
+	if err != nil {
+		return inv, "", fmt.Errorf("%s: %w", path, err)
+	}
+	return inv, "the " + scanner + " scan " + path, nil
 }
 
 // readInventoryFile reads an inventory file, in the format its name says

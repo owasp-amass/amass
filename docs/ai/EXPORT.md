@@ -95,6 +95,19 @@ User documentation is in the docs repository (`usage/export.md`).
   operation under the export group. The reconcile summary goes to the
   error stream. A test writes an inventory and reconciles it with itself:
   it must report nothing.
+- `-scan <file>` reads a scan's results in place of an inventory
+  (`readScanFile`, `internal/inventory/scans`): Nuclei's JSON Lines or
+  JSON array (`host`, `ip`, `port`, `matched-at`), a Nessus file (each
+  `ReportHost`'s `host-ip` and `host-fqdn`, and each `ReportItem` port
+  but 0), or a Greenbone or OpenVAS report (each `result`'s host, its
+  `hostname` and a port written `443/tcp`; `general/tcp` is the host),
+  told apart by how the file begins and its root element. What it gives
+  is what the scan reached, as rows the inventory reader reads: a name
+  with the address it was reached at, and a service on the address (or
+  on the name when there is none). No finding is kept: compared, a name
+  the scan reached that Amass never stored is `not_seen`, and one Amass
+  holds that the scan never reached is `unknown_to_inventory`, a gap in
+  its coverage. Amass never starts a scan.
 - `-from` names an `inventorySource` (`reconcile_accounts.go`): a system
   of record, which is also one, or an account that is only read. The
   accounts are `route53` and `cloudflare` (`reconcile_accounts.go`),

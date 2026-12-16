@@ -256,7 +256,7 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 	var withDomain, withOrg, address string
 	var lensAssets, lensReads, ownerSteps, ownerDepth int
 	var readStats, fixedHubs bool
-	var vulnData, output, sendTo, inventoryPath, columns, retired, readFrom string
+	var vulnData, output, sendTo, inventoryPath, columns, retired, readFrom, scanPath string
 	var apply, own, proposals bool
 	var tlp, include, minSeverity, scopePath string
 	var definition bool
@@ -315,6 +315,8 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 			"its format is the file's extension (.png, .svg or .pdf), and with none a PNG goes to standard output")
 		fs.StringVar(&readFrom, "from", "", "reconcile: read the inventory from a system or an account in place "+
 			"of a file: "+strings.Join(sourceNames(), ", "))
+		fs.StringVar(&scanPath, "scan", "", "reconcile: compare with what a scan reached, from its results: "+
+			"Nuclei's JSON Lines, a Greenbone or OpenVAS XML report, or a Nessus file")
 	}
 	if group == "reconcile" {
 		fs.StringVar(&sendTo, "to", "", "System the differences are sent to: "+strings.Join(export.Destinations(), ", "))
@@ -546,7 +548,7 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 		d := delivery{format: format, path: output, to: sendTo, out: out, errout: errout}
 		req := exportRequest{operation: operation, domain: domainName, org: orgName, since: since, limits: limits,
 			inventory: inventoryPath, columns: columns, retired: retired, from: strings.ToLower(readFrom), apply: apply,
-			tlp: tlp, include: include, minSeverity: minSeverity, memory: alertMemoryPath(journalPath),
+			scan: scanPath, tlp: tlp, include: include, minSeverity: minSeverity, memory: alertMemoryPath(journalPath),
 			scopePath: scopePath, own: own, proposals: proposals, journal: j}
 		if err := connectExport(&req, &d, cfg, repo, os.LookupEnv, os.Environ()); err != nil {
 			return err
