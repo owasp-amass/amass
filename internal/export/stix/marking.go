@@ -81,3 +81,8 @@ func marking(mark string) Object {
 	o.DefinitionType, o.Definition = "tlp", map[string]string{"tlp": mark}
 	return o
 }
+
+// Mark reads a mark as -tlp names it, as a bundle carries it: white (for
+// clear too), green, amber, amber+strict, red or none; empty is
+// DefaultTLP. Other exports that carry a mark read it the same way.
+func Mark(name string) (string, error) { return tlp(name) }

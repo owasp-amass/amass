@@ -65,6 +65,9 @@ var exportHelp = map[string]string{
 		"tool: to a file, or into DefectDojo with -to defectdojo",
 	"stix": "The assets and the findings of a domain or an organization as one STIX 2.1 bundle, for a threat " +
 		"intelligence platform: to a file, to a TAXII server with -to taxii, or into OpenCTI with -to opencti",
+	"misp": "The assets and the findings of a domain or an organization as one MISP event: to a file, or into MISP " +
+		"with -to misp, where the subject's event is created once and updated every run after; nothing is marked " +
+		"for detection, and the event is not published",
 	"targets": "The names of a domain or an organization, a line each, to aim another tool with; -include lists " +
 		"addresses, networks, urls or services (host:port) instead, and -scope holds the list to an engagement's " +
 		"scope file",

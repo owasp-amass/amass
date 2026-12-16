@@ -248,6 +248,28 @@ User documentation is in the docs repository (`usage/export.md`).
   `internal/lens/cli/export_stix.go` (`exportSTIX`, `stixPusher`,
   `delivery.deliverBundle`); `-to taxii` is not a `Sender`, which sends
   records.
+- `internal/export/misp` writes a subject's assets and findings as one
+  MISP event (`Build`, `event.go`) and puts it into MISP (`Client.Put`,
+  `client.go`). The event's UUID is the version 5 UUID of the subject in
+  Amass's MISP namespace (`EventUUID`), and each attribute's of the
+  subject, its type, value and comment, so a second run is the same event
+  with the same attributes. `Put` asks `/events/view/<uuid>`: when MISP
+  does not hold it (404, or 403 "Invalid event" on older releases) it
+  posts `/events/add`, otherwise `/events/edit/<uuid>`, which adds the
+  attributes MISP lacks and keeps those it holds; nothing is removed or
+  published. The key is sent raw in `Authorization`, as MISP takes it.
+  Every attribute has `to_ids` off and takes the event's distribution
+  (5); the event's is `options.export.misp.distribution` (0 when not
+  set; 4 needs `sharing_group`, `ReadOptions`), and its tag the -tlp mark
+  (`stix.Mark`), none for `none`. Names are `hostname`, domains `domain`,
+  addresses and networks `ip-dst`, services `hostname|port` or
+  `ip-dst|port`, an autonomous system `AS`, web addresses `url`, and
+  software, certificates and buckets `text`; people, accounts and
+  organizations are not written. A finding is a `text` attribute in
+  `Other`, and the CVE it rests on a `vulnerability`. The command side is
+  `internal/lens/cli/export_misp.go` (`exportMISP`, `newMISPInstance`);
+  `subjectRecords` in `export_stix.go` reads the assets and findings for
+  both a bundle and an event.
 - `internal/export/opencti` gives a bundle to OpenCTI as its connectors
   do, through its GraphQL endpoint (`<url>/graphql`, the API token as a
   bearer token): `registerConnector` once a run, as an `EXTERNAL_IMPORT`

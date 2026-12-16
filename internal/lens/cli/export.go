@@ -17,6 +17,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/export"
 	"github.com/owasp-amass/amass/v5/internal/export/defectdojo"
 	"github.com/owasp-amass/amass/v5/internal/export/engagement"
+	"github.com/owasp-amass/amass/v5/internal/export/misp"
 	"github.com/owasp-amass/amass/v5/internal/export/opencti"
 	"github.com/owasp-amass/amass/v5/internal/export/stix"
 	"github.com/owasp-amass/amass/v5/internal/export/taxii"
@@ -118,6 +119,10 @@ type exportRequest struct {
 	push         bundlePusher
 	// sarif: the system the log is given to, when one is
 	report reportPusher
+	// misp: the instance the event is put into, when it is, and who the
+	// event reaches
+	misp    mispInstance
+	mispOpt misp.Options
 	// alerts: the least severe finding sent, the file that remembers what
 	// was sent, and the destination, when the run sends
 	minSeverity, memory string
@@ -154,6 +159,7 @@ func (req exportRequest) check(d delivery) error {
 	systems := strings.Join(systemNames(), ", ")
 	bundle, toTAXII := req.operation == "export-stix", strings.EqualFold(d.to, taxii.Name)
 	toOpenCTI := strings.EqualFold(d.to, opencti.Name)
+	event, toMISP := req.operation == "export-misp", strings.EqualFold(d.to, misp.Name)
 	sarifLog, toDojo := req.operation == "export-sarif", strings.EqualFold(d.to, defectdojo.Name)
 	alerts, toAlert := req.operation == "export-alerts", knownAlerts(d.to)
 	aim := aimedOps[req.operation]
@@ -200,10 +206,14 @@ func (req exportRequest) check(d delivery) error {
 		return fmt.Errorf("only amass export stix goes to a TAXII server (-to %s)", taxii.Name)
 	case toOpenCTI && !bundle:
 		return fmt.Errorf("only amass export stix goes to OpenCTI (-to %s)", opencti.Name)
-	case !bundle && req.tlp != "":
-		return errors.New("-tlp is for amass export stix")
-	case !bundle && !aim && req.include != "":
-		return errors.New("-include is for amass export stix, targets, burp, zap, wordlist and bloodhound")
+	case event && d.to != "" && !toMISP:
+		return fmt.Errorf("a MISP event goes to a file (-o) or into MISP (-to %s), not to %s", misp.Name, d.to)
+	case toMISP && !event:
+		return fmt.Errorf("only amass export misp goes to MISP (-to %s)", misp.Name)
+	case !bundle && !event && req.tlp != "":
+		return errors.New("-tlp is for amass export stix and misp")
+	case !bundle && !event && !aim && req.include != "":
+		return errors.New("-include is for amass export stix, misp, targets, burp, zap, wordlist and bloodhound")
 	case toSystem && !isInventory:
 		return fmt.Errorf("only amass export inventory goes to %s (-to %s)", d.to, d.to)
 	case req.apply && !toSystem && !alerts && !tickets && (report == "" || d.to == ""):
@@ -236,9 +246,16 @@ func (req exportRequest) check(d delivery) error {
 		}
 		return req.checkKinds()
 	}
-	if bundle || sarifLog {
+	if bundle || sarifLog || event {
 		if d.format != export.FormatJSONL && d.format != "json" {
-			return errors.New("a STIX bundle and a SARIF log are JSON: -format is not for them")
+			return errors.New("a STIX bundle, a SARIF log and a MISP event are JSON: -format is not for them")
+		}
+		if event {
+			if err := (stix.Options{Include: req.include}).Check(); err != nil {
+				return err
+			}
+			return misp.Options{TLP: req.tlp, Distribution: req.mispOpt.Distribution,
+				SharingGroup: req.mispOpt.SharingGroup}.Check()
 		}
 		if sarifLog {
 			return nil
@@ -281,6 +298,8 @@ func runExport(ctx context.Context, g groupGraph, req exportRequest, d delivery)
 	switch req.operation {
 	case "export-stix":
 		return exportSTIX(ctx, g, oamrepo.Catalog{}, root, req, d)
+	case "export-misp":
+		return exportMISP(ctx, g, oamrepo.Catalog{}, root, req, d)
 	case "export-sarif":
 		return exportSARIF(ctx, g, oamrepo.Catalog{}, root, req, d)
 	case "export-alerts":

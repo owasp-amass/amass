@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/config"
@@ -87,35 +88,49 @@ func exportSTIX(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, 
 	if err := opt.Check(); err != nil {
 		return err
 	}
-	in := stix.Input{Subject: graph.AssetLabel(root), SubjectType: root.Type}
 	assets, findings := opt.Reads()
-	if assets {
-		r, err := lens.FindInventory(lens.WithOrigins(ctx), g, schema, root, req.limits)
-		if err != nil {
-			return err
-		}
-		if r.Truncated {
-			_, _ = fmt.Fprintf(d.errout, "The assets are partial: the lens stopped early (%s)\n", r.Reason)
-		}
-		in.Assets, in.Origins = r.ExportAssets(opt.At), r.Origins
-	}
-	if findings {
-		r, err := attack.Plan(ctx, g, schema, root, req.limits)
-		if err != nil {
-			return err
-		}
-		rules, err := attack.Rules()
-		if err != nil {
-			return err
-		}
-		in.Findings, in.Techniques = r.ExportFindings(rules, opt.At), rules.TechniqueNames()
-		in.Tactics = rules.TechniqueTactics()
+	in, err := subjectRecords(ctx, g, schema, root, req.limits, opt.At, assets, findings, d.errout)
+	if err != nil {
+		return err
 	}
 	bundle, err := stix.Build(in, opt)
 	if err != nil {
 		return err
 	}
 	return d.deliverBundle(ctx, bundle, in.Subject, req.push)
+}
+
+// subjectRecords reads what root holds (assets) and what was found about
+// it (findings), as amass export inventory and amass export findings
+// give them, for an export that carries both. It says when a lens
+// stopped early, since an export that is partial looks like one that is
+// whole.
+func subjectRecords(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
+	limits lens.LensLimits, at time.Time, assets, findings bool, errout io.Writer) (stix.Input, error) {
+	in := stix.Input{Subject: graph.AssetLabel(root), SubjectType: root.Type}
+	if assets {
+		r, err := lens.FindInventory(lens.WithOrigins(ctx), g, schema, root, limits)
+		if err != nil {
+			return in, err
+		}
+		if r.Truncated {
+			_, _ = fmt.Fprintf(errout, "The assets are partial: the lens stopped early (%s)\n", r.Reason)
+		}
+		in.Assets, in.Origins = r.ExportAssets(at), r.Origins
+	}
+	if findings {
+		r, err := attack.Plan(ctx, g, schema, root, limits)
+		if err != nil {
+			return in, err
+		}
+		rules, err := attack.Rules()
+		if err != nil {
+			return in, err
+		}
+		in.Findings, in.Techniques = r.ExportFindings(rules, at), rules.TechniqueNames()
+		in.Tactics = rules.TechniqueTactics()
+	}
+	return in, nil
 }
 
 // deliverBundle writes the bundle to the file named, which only its owner

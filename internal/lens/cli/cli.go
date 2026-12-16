@@ -24,6 +24,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/export/alert"
 	"github.com/owasp-amass/amass/v5/internal/export/bloodhound"
 	"github.com/owasp-amass/amass/v5/internal/export/defectdojo"
+	"github.com/owasp-amass/amass/v5/internal/export/misp"
 	"github.com/owasp-amass/amass/v5/internal/export/opencti"
 	"github.com/owasp-amass/amass/v5/internal/export/stix"
 	"github.com/owasp-amass/amass/v5/internal/export/targets"
@@ -84,6 +85,7 @@ var exportOps = map[string]string{
 	"inventory":  "export-inventory",
 	"reconcile":  "export-reconcile",
 	"stix":       "export-stix",
+	"misp":       "export-misp",
 	"sarif":      "export-sarif",
 	"alerts":     "export-alerts",
 	"tickets":    "export-tickets",
@@ -323,7 +325,7 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 			" (where it is comes from options.export in the configuration, its token or key from amass secrets); "+
 			"inventory also takes "+strings.Join(systemNames(), " or ")+", which shows what that system lacks and "+
 			"creates it only with -apply; stix takes "+taxii.Name+", a TAXII server's collection, or "+opencti.Name+
-			", an OpenCTI platform; sarif "+
+			", an OpenCTI platform; misp "+misp.Name+", a MISP instance; sarif "+
 			defectdojo.Name+", alerts one or more of "+strings.Join(alertNames(), ", ")+" separated by commas, tickets "+
 			strings.Join(ticketNames(), ", ")+", and "+strings.Join(reportNames(), ", ")+" the tool itself, which "+
 			"is given the findings only with -apply")
@@ -334,9 +336,10 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 			"sent, ticketed or written: high, medium, low or info (default "+alert.DefaultSeverity+"; a report tool: info)")
 		fs.BoolVar(&proposals, "proposals", false, "alerts: tell of the proposals newly awaiting review, most "+
 			"pressing first, in place of a subject's findings (-min-severity default low)")
-		fs.StringVar(&tlp, "tlp", "", "stix: the sharing mark every object carries: "+
+		fs.StringVar(&tlp, "tlp", "", "stix, misp: the sharing mark every object, or the event, carries: "+
 			strings.Join(stix.TLPNames(), ", ")+" (default "+stix.DefaultTLP+")")
-		fs.StringVar(&include, "include", "", "stix: what the bundle holds: "+strings.Join(stix.Includes(), ", ")+
+		fs.StringVar(&include, "include", "", "stix, misp: what the bundle or the event holds: "+
+			strings.Join(stix.Includes(), ", ")+
 			" (default "+stix.IncludeAll+"); targets: what the list holds, separated by commas: "+
 			strings.Join(targets.Kinds(), ", ")+" (default "+targets.Names+"); burp, zap: "+targets.Names+", "+
 			targets.Addresses+"; bloodhound: "+strings.Join(bloodhound.Includes(), ", ")+"; wordlist: "+
@@ -534,7 +537,8 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 	case "export-chart":
 		return drawChart(lens.WithUnvetted(lens.WithAdmitted(ctx, j.AdmittedDomains()), j.UnvettedDomains()),
 			g, domainName, orgName, limits, chartOpts, output, out)
-	case "export-findings", "export-changes", "export-inventory", "export-reconcile", "export-stix", "export-sarif",
+	case "export-findings", "export-changes", "export-inventory", "export-reconcile", "export-stix", "export-misp",
+		"export-sarif",
 		"export-alerts", "export-tickets", "export-targets", "export-nmap", "export-burp", "export-zap",
 		"export-navigator", "export-bloodhound", "export-sysreptor", "export-faraday",
 		"export-wordlist":

@@ -130,6 +130,16 @@ options:
   #   opencti:
   #     url: "https://opencti.example.com"
   #     connector_id: ""   # optional: a UUID to register as (one is given)
+  #   # A MISP instance that 'amass export misp -to misp' puts the
+  #   # subject's event into, updating it every run; no attribute is
+  #   # marked for detection and the event is not published.
+  #   # Secret: MISP apikey, the key of a user allowed to add events.
+  #   misp:
+  #     url: "https://misp.example.com"
+  #     distribution: "0"    # 0 your organisation only (default), 1 this
+  #                          # community, 2 connected, 3 all communities,
+  #                          # 4 the sharing group below
+  #     sharing_group: ""    # its ID, with distribution 4
   #   # A DefectDojo that 'amass export sarif -to defectdojo' gives the
   #   # findings to, as a SARIF log imported again into the subject's test:
   #   # url is where it is, and product and engagement the names of the
