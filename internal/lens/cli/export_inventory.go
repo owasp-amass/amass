@@ -82,13 +82,18 @@ func exportReconcile(ctx context.Context, g graph.Graph, schema graph.SchemaCata
 		return err
 	}
 	differences, sum := inventory.Reconcile(inv, r.Held, opt)
+	writeReconcileSummary(d.errout, source, graph.AssetLabel(root), since, inv, sum)
+	if req.source != nil {
+		// an account's addresses: the names that point at one of its
+		// provider's addresses it does not hold
+		differences = append(differences, reconcileDangling(ctx, req.source, inv, r.Held, opt, d.errout)...)
+	}
 	at := time.Now().UTC().Format(time.RFC3339)
 	for i := range differences {
 		differences[i].Time, differences[i].Subject = at, graph.AssetLabel(root)
 		differences[i].SubjectType = root.Type
 	}
 
-	writeReconcileSummary(d.errout, source, graph.AssetLabel(root), since, inv, sum)
 	if r.Truncated {
 		_, _ = fmt.Fprintf(d.errout, "What Amass holds was read in part: the lens stopped early (%s), so some of "+
 			"what is called not seen may be held\n", r.Reason)

@@ -40,6 +40,7 @@ func (f *fakeGoogleIPsAPI) Addresses(context.Context) ([]gcloud.ExternalIP, erro
 // holds for the subject agrees, and one it never stored is not seen,
 // wherever it is. An address held and attached to nothing is counted.
 func TestReconcileFromAWSIPs(t *testing.T) {
+	fakeRanges(t)
 	api := &fakeEC2API{found: []ec2.Address{
 		{Address: "203.0.113.11", Region: "us-east-1", Kind: ec2.KindInterface, Attached: true},
 		{Address: "203.0.113.77", Region: "us-east-1", Kind: ec2.KindElasticIP},
@@ -62,6 +63,7 @@ func TestReconcileFromAWSIPs(t *testing.T) {
 }
 
 func TestReconcileFromAzureIPs(t *testing.T) {
+	fakeRanges(t)
 	api := &fakeAzureIPsAPI{found: azure.PublicAddresses{
 		Addresses: []azure.PublicIP{{Name: "web", Address: "203.0.113.11", Attached: true}, {Name: "new"}},
 		Prefixes:  []string{"203.0.113.64/28"},
@@ -77,6 +79,7 @@ func TestReconcileFromAzureIPs(t *testing.T) {
 }
 
 func TestReconcileFromGoogleIPs(t *testing.T) {
+	fakeRanges(t)
 	api := &fakeGoogleIPsAPI{found: []gcloud.ExternalIP{
 		{Address: "203.0.113.11", Kind: gcloud.KindInstance, Attached: true},
 		{Address: "203.0.113.78", Kind: gcloud.KindReserved},

@@ -85,6 +85,11 @@ const (
 	ReasonOwner     = "owner_differs"
 	ReasonVersion   = "version_differs"
 	ReasonExpiry    = "expiry_differs"
+	// ReasonDangling is an address the subject's names point at, in a
+	// cloud provider's published ranges, that the provider's account
+	// read does not hold: whoever is given it next receives the names'
+	// traffic. It is said of an unknown_to_inventory address.
+	ReasonDangling = "dangling_address"
 )
 
 // Difference is one difference between an inventory and what Amass holds.
@@ -96,7 +101,8 @@ type Difference struct {
 	// Difference is unknown_to_inventory, not_seen or disagreement, and
 	// Reason why: never or not_since for not_seen; addresses_differ,
 	// retired_but_seen, owner_differs, version_differs or expiry_differs
-	// for a disagreement.
+	// for a disagreement; dangling_address for an address a cloud
+	// account does not hold.
 	Difference string `json:"difference"`
 	Reason     string `json:"reason,omitempty"`
 	Kind       string `json:"kind"`

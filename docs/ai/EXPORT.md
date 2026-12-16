@@ -110,7 +110,24 @@ User documentation is in the docs repository (`usage/export.md`).
   takes each of its addresses and networks as the subject's, so one
   Amass does not hold is `not_seen` wherever it is, not outside the
   subject. They say on the error stream how many addresses are held and
-  attached to nothing. Each reads a snapshot of zones and records and
+  attached to nothing.
+- The dangling check (`reconcile_dangling.go`, `inventory.Dangling`):
+  an address source is a `rangedSource`, naming its provider's key in
+  `cloud_providers.json`. `providerRanges` downloads that provider's
+  published list (following an Azure page's link to the file) and keeps
+  only the ranges a customer's addresses come from (`customerService`:
+  AWS's `EC2`; all of Google Cloud's; Azure's regional `AzureCloud` tags,
+  less every tagged service's ranges, whose shared fronts no account
+  holds). `Dangling` takes each name of the subject seen in the time
+  compared and each address its own A or AAAA records give it (the
+  inventory lens records `dns_record` edges from the name alone, so an
+  alias target's addresses are not the name's), and reports an address
+  of those ranges that the account neither lists nor holds in a prefix
+  as `unknown_to_inventory` with the reason `dangling_address`: the names
+  as what Amass says, the provider, region and service as what the
+  inventory says. When the list cannot be read the comparison stands and
+  the error stream says the check was not made; `fetchRanges` is the
+  package variable a test replaces. Each reads a snapshot of zones and records and
   gives it to `inventory.ZoneInventory` (`internal/inventory/zones.go`):
   each zone a domain, each record's name a name, and an address record's
   address that name's address. What a record names (a CNAME target, an
