@@ -374,6 +374,8 @@ amass export
         What appeared and what went quiet in a domain or an organization since a time (-since), one record for each asset, relation and changed page: JSON Lines or CSV, for a SIEM
     chart
         A picture of a domain's or an organization's numbers, as PNG, SVG or PDF: its assets by type, services by port or software, certificate findings, reliance on one provider, or changes
+    check
+        Whether each system exports send to or read from is set up: its settings and stored secrets, and, for one that can be asked without being sent to, whether it answers and takes them; -to names one or several. It sends and changes nothing
     faraday
         The findings of a domain or an organization as Faraday holds them, each a vulnerability of the host or the service it is about: the CSV Faraday imports, or with -to faraday into a workspace, which is given them with -apply; held to -scope
     findings

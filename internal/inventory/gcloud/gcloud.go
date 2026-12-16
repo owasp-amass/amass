@@ -244,3 +244,9 @@ func (c *Client) do(req *http.Request, into any) error {
 	}
 	return json.Unmarshal(answer, into)
 }
+
+// Check signs in with the key for the client's scope: it reads and
+// changes nothing.
+func (c *Client) Check(ctx context.Context) error {
+	return c.signIn(ctx)
+}

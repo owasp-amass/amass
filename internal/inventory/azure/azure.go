@@ -27,9 +27,10 @@ const (
 	loginEndpoint  = "https://login.microsoftonline.com"
 	manageEndpoint = "https://management.azure.com"
 	scope          = "https://management.azure.com/.default"
-	// dnsVersion and ipVersion are the API versions read.
+	// dnsVersion, ipVersion and subVersion are the API versions read.
 	dnsVersion = "2018-05-01"
 	ipVersion  = "2023-09-01"
+	subVersion = "2022-12-01"
 	// maxPages bounds the pages one list reads.
 	maxPages       = 10_000
 	requestTimeout = 60 * time.Second
@@ -192,4 +193,18 @@ func (c *Client) do(req *http.Request, into any) error {
 		return fmt.Errorf("azure answered %s to %s: %s", resp.Status, req.URL.Path, said)
 	}
 	return json.Unmarshal(answer, into)
+}
+
+// Check signs in and asks for the subscription: it changes nothing.
+func (c *Client) Check(ctx context.Context) error {
+	var sub struct {
+		State string `json:"state"`
+	}
+	if err := c.get(ctx, c.manage+"/subscriptions/"+c.account.Subscription+"?api-version="+subVersion, &sub); err != nil {
+		return err
+	}
+	if sub.State != "" && !strings.EqualFold(sub.State, "Enabled") {
+		return fmt.Errorf("the subscription is %s, not enabled", sub.State)
+	}
+	return nil
 }

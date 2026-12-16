@@ -154,3 +154,11 @@ func TestName(t *testing.T) {
 		}
 	}
 }
+
+func TestCheck(t *testing.T) {
+	f := &fakeRoute53{}
+	if err := testClient(t, f).Check(context.Background()); err != nil || len(f.requests) != 1 ||
+		f.requests[0].URL.Query().Get("maxitems") != "1" {
+		t.Errorf("%v %d", err, len(f.requests))
+	}
+}

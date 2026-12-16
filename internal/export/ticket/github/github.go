@@ -237,3 +237,18 @@ func (c *Client) do(ctx context.Context, method, path string, body, into any) er
 	}
 	return nil
 }
+
+// Check asks GitHub for the repository, with the token: it changes
+// nothing.
+func (c *Client) Check(ctx context.Context) error {
+	var repo struct {
+		HasIssues bool `json:"has_issues"`
+	}
+	if err := c.do(ctx, http.MethodGet, c.repoPath(), nil, &repo); err != nil {
+		return err
+	}
+	if !repo.HasIssues {
+		return fmt.Errorf("the repository %s has its issues turned off", c.repo)
+	}
+	return nil
+}

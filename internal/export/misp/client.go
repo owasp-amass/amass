@@ -176,3 +176,17 @@ func (c *Client) do(ctx context.Context, method, path string, body, into any) (i
 	}
 	return resp.StatusCode, nil
 }
+
+// Check asks MISP for its version, with the key: it changes nothing.
+func (c *Client) Check(ctx context.Context) error {
+	var v struct {
+		Version string `json:"version"`
+	}
+	if _, err := c.do(ctx, http.MethodGet, "/servers/getVersion", nil, &v); err != nil {
+		return err
+	}
+	if v.Version == "" {
+		return errors.New("MISP did not say its version")
+	}
+	return nil
+}

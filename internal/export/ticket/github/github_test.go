@@ -50,6 +50,10 @@ func (f *fakeGitHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_ = json.Unmarshal(body, &in)
 	base := "/repos/acme/security/issues"
 	switch {
+	case r.Method == http.MethodGet && r.URL.Path == "/repos/acme/security":
+		_, _ = fmt.Fprint(w, `{"full_name":"acme/security","has_issues":true}`)
+	case r.Method == http.MethodGet && r.URL.Path == "/repos/acme/no-issues":
+		_, _ = fmt.Fprint(w, `{"full_name":"acme/no-issues","has_issues":false}`)
 	case r.Method == http.MethodGet && r.URL.Path == base:
 		label := r.URL.Query().Get("labels")
 		out := []map[string]any{{"number": 99, "html_url": "x", "state": "open", "pull_request": map[string]any{}}}
@@ -172,5 +176,20 @@ func TestRefusals(t *testing.T) {
 	}
 	if c, err := New(map[string]string{"repository": "acme/security"}, testToken); err != nil || c.api != DefaultAPI {
 		t.Errorf("%v", err)
+	}
+}
+
+func TestCheck(t *testing.T) {
+	c, f := testClient(t, nil)
+	if err := c.Check(context.Background()); err != nil || len(f.issues) != 0 {
+		t.Errorf("%v", err)
+	}
+	c.repo = "acme/no-issues"
+	if err := c.Check(context.Background()); err == nil || !strings.Contains(err.Error(), "issues turned off") {
+		t.Errorf("%v", err)
+	}
+	c.repo = "acme/gone"
+	if err := c.Check(context.Background()); err == nil {
+		t.Error("a repository that is not there was checked")
 	}
 }

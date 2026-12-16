@@ -45,6 +45,8 @@ func (f *fakePlatform) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	switch {
+	case strings.Contains(req.Query, "me { id }"):
+		_, _ = fmt.Fprint(w, `{"data":{"me":{"id":"u1"}}}`)
 	case strings.Contains(req.Query, "registerConnector(input: $input)"):
 		input, _ := req.Variables["input"].(map[string]any)
 		id, _ := input["id"].(string)
@@ -159,5 +161,16 @@ func TestNew(t *testing.T) {
 	}
 	if id := newUUID(); !uuidPattern.MatchString(id) || id[14] != '4' {
 		t.Errorf("uuid %s", id)
+	}
+}
+
+func TestCheck(t *testing.T) {
+	c, f := testClient(t, nil, testToken)
+	if err := c.Check(context.Background()); err != nil || len(f.registered) != 0 || len(f.bundles) != 0 {
+		t.Errorf("%v %v %v", err, f.registered, f.bundles)
+	}
+	c, _ = testClient(t, nil, "wrong-token")
+	if err := c.Check(context.Background()); err == nil || !strings.Contains(err.Error(), "AUTH_REQUIRED") {
+		t.Errorf("%v", err)
 	}
 }

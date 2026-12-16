@@ -279,3 +279,11 @@ func Name(s string) string {
 	}
 	return strings.ToLower(b.String())
 }
+
+// Check lists one hosted zone, with the key: it changes nothing.
+func (c *Client) Check(ctx context.Context) error {
+	var page struct {
+		IsTruncated bool `xml:"IsTruncated"`
+	}
+	return c.get(ctx, version+"/hostedzone", url.Values{"maxitems": {"1"}}, &page)
+}

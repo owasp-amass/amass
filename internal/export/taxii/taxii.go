@@ -289,3 +289,14 @@ func clip(said string) string {
 	}
 	return said
 }
+
+// Check asks the API root for what it is, with the credentials: it adds
+// nothing.
+func (c *Client) Check(ctx context.Context) error {
+	client := c.HTTP
+	if client == nil {
+		client = &http.Client{Timeout: requestTimeout}
+	}
+	_, err := c.do(ctx, client, http.MethodGet, c.root+"/", nil)
+	return err
+}

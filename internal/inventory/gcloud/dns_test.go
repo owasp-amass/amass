@@ -213,3 +213,10 @@ func TestKeysAndProjects(t *testing.T) {
 		t.Error("a private key that is not PEM was taken")
 	}
 }
+
+func TestCheck(t *testing.T) {
+	c := testClient(t, testKey(t), "", ComputeScope)
+	if err := c.Check(context.Background()); err != nil || c.token == "" {
+		t.Errorf("%v", err)
+	}
+}

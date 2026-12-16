@@ -24,6 +24,9 @@ func fakeCloudflare(w http.ResponseWriter, r *http.Request) {
 	}
 	page := r.URL.Query().Get("page")
 	switch r.URL.Path {
+	case "/user/tokens/verify":
+		_, _ = fmt.Fprint(w, `{"success":true,"errors":[],"result":{"id":"t1","status":"active"}}`)
+		return
 	case "/zones":
 		if page == "1" {
 			_, _ = fmt.Fprint(w, `{"success":true,"errors":[],"result":[{"id":"z1","name":"acme.example","status":"active"}],
@@ -98,6 +101,16 @@ func TestRefusalSaysWhatCloudflareSaid(t *testing.T) {
 
 func TestNewNeedsAToken(t *testing.T) {
 	if _, err := New("  "); err == nil || !strings.Contains(err.Error(), "amass secrets set") {
+		t.Errorf("%v", err)
+	}
+}
+
+func TestCheck(t *testing.T) {
+	if err := testClient(t, testToken).Check(context.Background()); err != nil {
+		t.Error(err)
+	}
+	if err := testClient(t, "wrong-token").Check(context.Background()); err == nil ||
+		!strings.Contains(err.Error(), "9109") {
 		t.Errorf("%v", err)
 	}
 }

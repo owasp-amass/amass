@@ -134,3 +134,10 @@ func TestRefusalSaysWhatEC2Said(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 }
+
+func TestCheck(t *testing.T) {
+	c, hosts := testClient(t)
+	if err := c.Check(context.Background()); err != nil || len(*hosts) != 1 || (*hosts)[0] != home {
+		t.Errorf("%v %v", err, *hosts)
+	}
+}

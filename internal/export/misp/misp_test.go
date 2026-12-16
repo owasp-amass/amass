@@ -152,6 +152,8 @@ func (f *fakeMISP) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		_, _ = fmt.Fprintf(w, `{"Event":{"id":"42","uuid":%q}}`, held.UUID)
+	case r.Method == http.MethodGet && r.URL.Path == "/servers/getVersion":
+		_, _ = fmt.Fprint(w, `{"version":"2.5.20"}`)
 	case r.URL.Path == "/events/add":
 		if len(e.Event.Attribute) > 0 && e.Event.Attribute[0].ToIDS {
 			w.WriteHeader(http.StatusBadRequest)
@@ -219,5 +221,15 @@ func TestRefusalSaysWhatMISPSaid(t *testing.T) {
 		if _, err := New(c.settings, c.key); err == nil {
 			t.Errorf("%s was taken", name)
 		}
+	}
+}
+
+func TestCheck(t *testing.T) {
+	if err := testClient(t, testKey, &fakeMISP{events: map[string]Body{}}).Check(context.Background()); err != nil {
+		t.Error(err)
+	}
+	if err := testClient(t, "wrong-key", &fakeMISP{events: map[string]Body{}}).Check(context.Background()); err == nil ||
+		!strings.Contains(err.Error(), "Authentication failed") {
+		t.Errorf("%v", err)
 	}
 }

@@ -426,3 +426,13 @@ func (c *Client) do(ctx context.Context, method, path string, body any) ([]byte,
 	}
 	return reply, nil
 }
+
+// Check asks Jira who the account is and for the project: it changes
+// nothing.
+func (c *Client) Check(ctx context.Context) error {
+	if _, err := c.do(ctx, http.MethodGet, c.api()+"/myself", nil); err != nil {
+		return err
+	}
+	_, err := c.do(ctx, http.MethodGet, c.api()+"/project/"+url.PathEscape(c.project), nil)
+	return err
+}

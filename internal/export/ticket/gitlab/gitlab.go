@@ -230,3 +230,17 @@ func (c *Client) do(ctx context.Context, method, path string, body, into any) er
 	}
 	return nil
 }
+
+// Check asks GitLab for the project, with the token: it changes nothing.
+func (c *Client) Check(ctx context.Context) error {
+	var p struct {
+		ID int `json:"id"`
+	}
+	if err := c.do(ctx, http.MethodGet, c.projectPath(), nil, &p); err != nil {
+		return err
+	}
+	if p.ID == 0 {
+		return fmt.Errorf("gitlab did not answer for the project %s", c.project)
+	}
+	return nil
+}

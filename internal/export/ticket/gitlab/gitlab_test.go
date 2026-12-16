@@ -53,6 +53,8 @@ func (f *fakeGitLab) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var in map[string]string
 	_ = json.Unmarshal(body, &in)
 	switch {
+	case r.Method == http.MethodGet && path == "/api/v4/projects/acme%2Fsecurity":
+		_, _ = fmt.Fprint(w, `{"id":42,"path_with_namespace":"acme/security"}`)
 	case r.Method == http.MethodGet && path == base:
 		var out []*issue
 		for _, i := range f.issues {
@@ -163,5 +165,16 @@ func TestRefusals(t *testing.T) {
 	if c, err := New(map[string]string{"project": "42", "url": "https://gitlab.acme.example/api/v4"}, testToken); err != nil ||
 		c.base != "https://gitlab.acme.example" || c.projectPath() != "/api/v4/projects/42" {
 		t.Errorf("%v %+v", err, c)
+	}
+}
+
+func TestCheck(t *testing.T) {
+	c, _ := testClient(t, nil)
+	if err := c.Check(context.Background()); err != nil {
+		t.Error(err)
+	}
+	c, _ = testClient(t, map[string]string{"project": "other/project"})
+	if err := c.Check(context.Background()); err == nil || !strings.Contains(err.Error(), "404 Project Not Found") {
+		t.Errorf("%v", err)
 	}
 }

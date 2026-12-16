@@ -211,3 +211,20 @@ func (c *Client) get(ctx context.Context, path string, into any) error {
 	}
 	return json.Unmarshal(answer, into)
 }
+
+// Check asks Cloudflare whether the token is valid and active: it reads
+// no zone.
+func (c *Client) Check(ctx context.Context) error {
+	var answer struct {
+		Result struct {
+			Status string `json:"status"`
+		} `json:"result"`
+	}
+	if err := c.get(ctx, "/user/tokens/verify", &answer); err != nil {
+		return err
+	}
+	if answer.Result.Status != "active" {
+		return fmt.Errorf("cloudflare says the token is %q, not active", answer.Result.Status)
+	}
+	return nil
+}

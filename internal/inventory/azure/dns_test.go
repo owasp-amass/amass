@@ -43,12 +43,16 @@ func (f *fakeAzure) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprintf(w, `{"token_type":"Bearer","access_token":%q}`, testToken)
 		return
 	}
-	if r.Header.Get("Authorization") != "Bearer "+testToken || (r.URL.Query().Get("api-version") != dnsVersion && r.URL.Query().Get("api-version") != ipVersion) {
+	if r.Header.Get("Authorization") != "Bearer "+testToken || (r.URL.Query().Get("api-version") != dnsVersion && r.URL.Query().Get("api-version") != ipVersion &&
+		r.URL.Query().Get("api-version") != subVersion) {
 		w.WriteHeader(http.StatusUnauthorized)
 		_, _ = fmt.Fprint(w, `{"error":{"code":"AuthenticationFailed","message":"no token"}}`)
 		return
 	}
 	switch r.URL.Path {
+	case "/subscriptions/sub-1":
+		_, _ = fmt.Fprint(w, `{"subscriptionId":"sub-1","state":"Enabled"}`)
+		return
 	case "/subscriptions/sub-1/providers/Microsoft.Network/dnszones":
 		if r.URL.Query().Get("page") == "" {
 			next := f.base
@@ -148,5 +152,18 @@ func TestNewNamesWhatIsMissing(t *testing.T) {
 	}
 	if _, err := New(Account{Tenant: "../x", ClientID: "a", ClientSecret: "b", Subscription: "c"}); err == nil {
 		t.Error("a tenant with a path in it was taken")
+	}
+}
+
+func TestCheck(t *testing.T) {
+	c, f := testClient(t, testAccount)
+	if err := c.Check(context.Background()); err != nil || f.signIns.Load() != 1 {
+		t.Errorf("%v %d", err, f.signIns.Load())
+	}
+	a := testAccount
+	a.ClientSecret = "wrong-secret"
+	c, _ = testClient(t, a)
+	if err := c.Check(context.Background()); err == nil || !strings.Contains(err.Error(), "AADSTS7000215") {
+		t.Errorf("%v", err)
 	}
 }

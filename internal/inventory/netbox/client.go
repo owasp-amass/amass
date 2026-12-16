@@ -188,3 +188,10 @@ func id(o map[string]any) int {
 	i, _ := strconv.Atoi(n.String())
 	return i
 }
+
+// Check reads one prefix, as a read of the inventory does, with the
+// token: it changes nothing.
+func (c *Client) Check(ctx context.Context) error {
+	_, err := c.do(ctx, http.MethodGet, "ipam/prefixes/?limit=1", nil)
+	return err
+}

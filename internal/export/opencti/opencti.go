@@ -206,3 +206,19 @@ func newUUID() string {
 	b[8] = b[8]&0x3f | 0x80
 	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
 }
+
+// Check asks OpenCTI who the token is: it registers and pushes nothing.
+func (c *Client) Check(ctx context.Context) error {
+	var me struct {
+		Me *struct {
+			ID string `json:"id"`
+		} `json:"me"`
+	}
+	if err := c.call(ctx, "query Me { me { id } }", map[string]any{}, &me); err != nil {
+		return err
+	}
+	if me.Me == nil || me.Me.ID == "" {
+		return errors.New("OpenCTI did not say whose the token is")
+	}
+	return nil
+}

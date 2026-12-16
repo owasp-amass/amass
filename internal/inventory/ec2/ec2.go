@@ -252,3 +252,13 @@ func (c *Client) call(ctx context.Context, region string, q url.Values, into any
 	}
 	return nil
 }
+
+// Check lists the regions the account has enabled, with the key: it
+// changes nothing.
+func (c *Client) Check(ctx context.Context) error {
+	regions, err := c.Regions(ctx)
+	if err == nil && len(regions) == 0 {
+		err = errors.New("ec2 listed no region the account has enabled")
+	}
+	return err
+}

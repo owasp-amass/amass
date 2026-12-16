@@ -95,6 +95,23 @@ User documentation is in the docs repository (`usage/export.md`).
   operation under the export group. The reconcile summary goes to the
   error stream. A test writes an inventory and reconciles it with itself:
   it must report nothing.
+- `amass export check` (`export_check.go`) makes every system an export
+  sends to or reads from as that export would (`checkable`: the SIEMs,
+  the systems of record, the accounts, the alert and ticket
+  destinations, TAXII, OpenCTI, MISP, DefectDojo, SysReptor and
+  Faraday), from `options.export` and the export credential set. One
+  that cannot be made and has no settings is not set up and only
+  counted, unless `-to` names it. One that is made is asked, when its
+  client has `Check(ctx) error` (a read that changes nothing: TAXII's
+  API root, OpenCTI's `me`, MISP's version, a repository or a project,
+  Jira's `myself` and project, a NetBox prefix, Cloudflare's token
+  verify, one Route 53 zone, EC2's regions, Azure's subscription, a
+  Google sign-in, Faraday's workspace); the others (a chat channel, a
+  SIEM's collector, PagerDuty, a webhook) can only be reached by sending
+  and are only made ready. The sources wrap their clients, so each says
+  `Check` through `checkOf`. The command fails when one set up or named
+  is not usable, so that a script can tell; it writes text, or JSON
+  Lines with `-format jsonl`.
 - `-scan <file>` reads a scan's results in place of an inventory
   (`readScanFile`, `internal/inventory/scans`): Nuclei's JSON Lines or
   JSON array (`host`, `ip`, `port`, `matched-at`), a Nessus file (each

@@ -66,6 +66,9 @@ var exportHelp = map[string]string{
 		"tool: to a file, or into DefectDojo with -to defectdojo",
 	"stix": "The assets and the findings of a domain or an organization as one STIX 2.1 bundle, for a threat " +
 		"intelligence platform: to a file, to a TAXII server with -to taxii, or into OpenCTI with -to opencti",
+	"check": "Whether each system exports send to or read from is set up: its settings and stored secrets, and, " +
+		"for one that can be asked without being sent to, whether it answers and takes them; -to names one or " +
+		"several. It sends and changes nothing",
 	"misp": "The assets and the findings of a domain or an organization as one MISP event: to a file, or into MISP " +
 		"with -to misp, where the subject's event is created once and updated every run after; nothing is marked " +
 		"for detection, and the event is not published",
