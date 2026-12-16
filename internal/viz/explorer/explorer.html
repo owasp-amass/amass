@@ -238,10 +238,12 @@
       <div class="winbody">
         <p class="help">How what Amass found differs from an inventory, a CMDB, a cloud account or a scan, as
           <b>amass reconcile -o</b> wrote it. The file is read here, in the page: it is sent nowhere and kept
-          nowhere, and closing the page forgets it. <b>Click a difference</b> to draw its asset and see it, and
-          <b>click a heading</b> to light all of them.</p>
+          nowhere, and closing the page forgets it. The assets it names that are drawn get a dashed ring by kind.
+          <b>Click a difference</b> to draw its asset and see it, and <b>click a heading</b> to light all of them.</p>
         <div class="actions"><button id="diffOpen" type="button">Open differences…</button></div>
         <div id="diffNote" class="muted"></div>
+        <label class="row"><input id="diffRing" type="checkbox" checked> Ring the drawn assets it names</label>
+        <div id="diffDrawn" class="muted"></div>
         <ul id="diffList" class="legend plist"></ul>
       </div>
     </div>

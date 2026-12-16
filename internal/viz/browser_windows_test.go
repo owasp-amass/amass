@@ -168,6 +168,66 @@ func TestReconcileOpensADifferencesFile(t *testing.T) {
 	p.noProblems()
 }
 
+// nodeHas reports whether a drawn asset has a class.
+func nodeHas(p *page, id, class string) bool {
+	var ok bool
+	p.eval(`document.getElementById('graph')._cyreg.cy.getElementById(`+jsString(id)+`).hasClass(`+
+		jsString(class)+`)`, &ok)
+	return ok
+}
+
+func jsString(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b)
+}
+
+// expectRing waits for a drawn asset to have the ring of kind, and no
+// other, or none when kind is empty.
+func expectRing(p *page, id, kind string) {
+	p.t.Helper()
+	p.waitFor(func() (bool, string) {
+		var on []string
+		for _, k := range []string{"dangling", "disagree", "unknown"} {
+			if nodeHas(p, id, "diff"+k) {
+				on = append(on, k)
+			}
+		}
+		got := strings.Join(on, ",")
+		return got == kind, id + " has the rings " + got + ", want " + kind
+	})
+}
+
+// The drawn assets a differences file names are ringed by kind, those it
+// brings in are ringed as they come, and the rings can be turned off.
+func TestReconcileRingsTheDrawing(t *testing.T) {
+	w := newWorld()
+	p := open(t, w, "focus=d1")
+	p.loc(`#graph`).expectVisible()
+	expectRing(p, "d2", "")
+	p.openFile("#diffFile", "acme-differences.jsonl", differences)
+	expectRing(p, "d1", "disagree")
+	expectRing(p, "d2", "unknown")
+	p.loc("#diffDrawn").expectText("2 assets of 3 in the drawing are ringed; click a difference to draw its asset.")
+	heads := p.loc("#diffList li.head")
+	heads.first().loc(".ring").expectCount(2)
+	heads.nth(1).loc(".ring").expectCount(1)
+	heads.nth(2).loc(".ring").expectCount(0)
+
+	// the address a cloud account does not hold is brought in, ringed
+	p.loc("#diffList li.diff").nth(1).loc("button").first().click()
+	p.details().expectContains("198.51.100.7")
+	expectRing(p, "ip1", "dangling")
+	p.loc("#diffDrawn").expectText("3 assets of 3 in the drawing are ringed; click a difference to draw its asset.")
+
+	p.loc("#diffRing").uncheck()
+	expectRing(p, "d1", "")
+	expectRing(p, "ip1", "")
+	p.loc("#diffDrawn").expectText("Rings are off.")
+	p.loc("#diffRing").check()
+	expectRing(p, "d2", "unknown")
+	p.noProblems()
+}
+
 func TestReconcileReadsCSV(t *testing.T) {
 	w := newWorld()
 	p := open(t, w, "focus=d1")

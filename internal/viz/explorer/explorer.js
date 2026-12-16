@@ -51,6 +51,7 @@
   const state = {
     spot: null, // the spotlight on: { key, label, collect }
     diffs: null, // the differences file opened, read in the page only
+    diffRings: true, // ring the drawn assets the file names
     focus: '', trail: [], pinned: new Set(), hiddenTypes: new Set(), hiddenLabels: new Set(),
     trailLabels: new Map(), layout: 'force', dims: 2, turn: false, theme: 'auto', panel: true, details: true,
     limit: 800, ownerColor: true, fill: '', overlays: new Set(),
@@ -216,6 +217,16 @@
   let edgeZoom = 1;
   const ew = (px) => () => px / Math.min(1, edgeZoom);
 
+  // DIFF_RINGS are the rings a reconcile file's differences are drawn with,
+  // by kind, most pressing first: an address a cloud account no longer
+  // holds that names still point at, an asset the inventory and Amass
+  // disagree about, and one the inventory does not list.
+  const DIFF_RINGS = {
+    dangling: { color: '#ef4444', label: 'names point at it, and the cloud account does not hold it' },
+    disagree: { color: '#f97316', label: 'the inventory and Amass disagree' },
+    unknown: { color: '#eab308', label: 'the inventory does not list it' },
+  };
+
   function styles(t) {
     return [
       { selector: 'node', style: {
@@ -270,6 +281,10 @@
       { selector: 'node.newer', style: { 'outline-color': '#06b6d4', 'outline-width': 3, 'outline-offset': 3,
         'outline-opacity': 1 } },
       { selector: 'node.stale', style: { 'opacity': 0.3 } },
+      // the differences of a reconcile file: a dashed ring by kind
+      ...Object.entries(DIFF_RINGS).map(([kind, ring]) => ({ selector: 'node.diff' + kind,
+        style: { 'outline-color': ring.color, 'outline-width': 3, 'outline-offset': 5, 'outline-style': 'dashed',
+          'outline-opacity': 1 } })),
       // what the focus's organization does not own, dimmed
       { selector: 'node.outscope', style: { 'opacity': 0.22, 'text-opacity': 0.5 } },
       // a proposal awaiting a decision
@@ -469,6 +484,7 @@
     applyOwner(node);
     applyFilter(node);
     applyTimeTo(node);
+    applyDiffTo(node);
     touch(n.id);
     if (!isStandIn(n.id)) absorb(node);
     return node;
@@ -719,6 +735,7 @@
     if (ids.length) fetchOwners(ids);
     scheduleTypes();
     updateShown();
+    if (state.diffs) applyDiffs();
   }
 
   function visible(all, hidden) { return all.filter((v) => !hidden.has(v)); }
@@ -3490,6 +3507,46 @@
   // proposals awaiting a decision.
   function reviewWindow(open) { showWindow('review', open); }
 
+  // diffKind is the ring of one difference, or '' for one that has no
+  // asset Amass holds to ring.
+  function diffKind(r) {
+    if (!r.assetID) return '';
+    if (r.reason === 'dangling_address') return 'dangling';
+    if (r.difference === 'disagreement') return 'disagree';
+    return r.difference === 'unknown_to_inventory' ? 'unknown' : '';
+  }
+
+  // diffMarks are the asset IDs of the file opened, each with its most
+  // pressing ring.
+  function diffMarks(records) {
+    const order = Object.keys(DIFF_RINGS);
+    const marks = new Map();
+    records.forEach((r) => {
+      const kind = diffKind(r);
+      if (!kind) return;
+      const had = marks.get(r.assetID);
+      if (!had || order.indexOf(kind) < order.indexOf(had)) marks.set(r.assetID, kind);
+    });
+    return marks;
+  }
+
+  // applyDiffTo rings one drawn asset when the file opened names it and
+  // the rings are on.
+  function applyDiffTo(n) {
+    const kind = state.diffs && state.diffRings && state.diffs.marks ? state.diffs.marks.get(n.id()) : '';
+    Object.keys(DIFF_RINGS).forEach((k) => n.toggleClass('diff' + k, kind === k));
+  }
+
+  // applyDiffs rings the whole drawing, and says how many it ringed.
+  function applyDiffs() {
+    cy.nodes().forEach(applyDiffTo);
+    const ringed = Object.keys(DIFF_RINGS).reduce((sum, k) => sum + cy.nodes('.diff' + k).length, 0);
+    const marks = state.diffs && state.diffs.marks ? state.diffs.marks.size : 0;
+    $('diffDrawn').textContent = !marks ? '' : !state.diffRings ? 'Rings are off.' :
+      nouns(ringed, 'asset', 'assets') + ' of ' + marks.toLocaleString() + ' in the drawing ' +
+      (ringed === 1 ? 'is' : 'are') + ' ringed; click a difference to draw its asset.';
+  }
+
   // nouns counts n of something, in the singular or the plural
   function nouns(n, one, many) { return n.toLocaleString() + ' ' + (n === 1 ? one : many); }
 
@@ -3510,11 +3567,13 @@
     } catch (err) {
       state.diffs = null;
       renderDiffs();
+      applyDiffs();
       $('diffNote').textContent = file.name + ' could not be read: ' + err.message + '.';
       return;
     }
-    state.diffs = Object.assign({ name: file.name }, got);
+    state.diffs = Object.assign({ name: file.name, marks: diffMarks(got.records) }, got);
     renderDiffs();
+    applyDiffs();
   }
 
   // renderDiffs lists the differences of the file opened, under a heading for
@@ -3547,6 +3606,13 @@
       hb.disabled = !ids.length;
       hb.title = ids.length ? 'Light the ones Amass holds, and dim the rest' : 'Amass holds none of these';
       hb.addEventListener('click', () => pickFromChart(ids, g.heading, 'the differences').catch(showError));
+      const kinds = new Set(g.records.map(diffKind).filter(Boolean));
+      kinds.forEach((k) => {
+        const ring = el('span', null, 'ring dashed');
+        ring.style.borderColor = DIFF_RINGS[k].color;
+        ring.title = 'Ringed in the drawing: ' + DIFF_RINGS[k].label;
+        head.append(ring);
+      });
       head.append(hb, el('span', g.records.length.toLocaleString(), 'count'));
       list.append(head);
       g.records.slice(0, DIFFS_SHOWN).forEach((r) => {
@@ -3853,6 +3919,10 @@
     }));
     $('openDiffs').addEventListener('click', () => $('diffFile').click());
     $('diffOpen').addEventListener('click', () => $('diffFile').click());
+    $('diffRing').addEventListener('change', () => {
+      state.diffRings = $('diffRing').checked;
+      applyDiffs();
+    });
     $('diffFile').addEventListener('change', () => {
       const file = $('diffFile').files[0];
       $('diffFile').value = '';

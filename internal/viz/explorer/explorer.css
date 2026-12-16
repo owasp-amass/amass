@@ -301,6 +301,7 @@ kbd { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 0 .35e
 .win.front { z-index: 8; }
 .win .paths button { margin: 2px .2rem 2px 0; }
 #diffList li.diff { align-items: flex-start; }
+.ring.dashed { border-style: dashed; border-width: 2px; }
 #diffList li.diff .why { font-size: 12px; }
 #diffList li.head .link { font-weight: 600; }
 #diffList li.head .link:disabled { color: var(--muted); cursor: default; text-decoration: none; }

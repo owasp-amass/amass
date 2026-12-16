@@ -130,7 +130,10 @@ User documentation is in the docs repository: `usage/export.md` is the overview,
   File > Open differences...): JSON Lines, a JSON array or CSV with a header
   row, records of `amass.difference/1` (or with no schema, as `-columns`
   writes). The Reconcile window lists them by `difference`; `asset_id` is
-  the drawn asset's ID. Nothing is sent to the server or stored.
+  the drawn asset's ID. Drawn assets the file names get a dashed outline
+  by kind (`DIFF_RINGS`: dangling, disagree, unknown; classes `diff<kind>`,
+  2D only), applied as assets are added. Nothing is sent to the server or
+  stored.
 - `-from` names an `inventorySource` (`reconcile_accounts.go`): a system
   of record, which is also one, or an account that is only read. The
   accounts are `route53` and `cloudflare` (`reconcile_accounts.go`),

@@ -156,7 +156,8 @@ func checkSystems(ctx context.Context, cfg *config.Config, repo repository.Repos
 	for _, name := range names {
 		entries, ok := all[name]
 		if !ok {
-			return nil, 0, fmt.Errorf("-to %q: amass export check knows %s", name, strings.Join(checkNames(), ", "))
+			return nil, 0, fmt.Errorf("%q is not a system amass export check knows: it knows %s", name,
+				strings.Join(checkNames(), ", "))
 		}
 		for _, e := range entries {
 			made, err := e.make(cfg, repo, lookup, environ)
@@ -251,6 +252,20 @@ func checkOf(ctx context.Context, api any) error {
 	return errNotCheckable
 }
 
+// CheckExports checks the systems named (each that is set up, when none
+// is) as amass export check does: the MCP server's operator tool and the
+// command share it. lookup and environ are where the secrets' key and any
+// AMASS_SECRET_ variables are read. It returns what it found, and how
+// many systems that are not set up it left out.
+func CheckExports(ctx context.Context, cfg *config.Config, repo repository.Repository,
+	lookup func(string) (string, bool), environ []string, named []string) ([]CheckResult, int, error) {
+	return checkSystems(ctx, cfg, repo, lookup, environ, named)
+}
+
+// Usable reports whether a system checked can be used: it answered, or it
+// is set up and can only be reached by sending to it.
+func (r CheckResult) Usable() bool { return r.State == checkOK || r.State == checkReady }
+
 // runCheck runs amass export check: the systems -to names, separated by
 // commas, or every one that is set up.
 func runCheck(ctx context.Context, cfg *config.Config, repo repository.Repository, to, format string,
@@ -261,7 +276,7 @@ func runCheck(ctx context.Context, cfg *config.Config, repo repository.Repositor
 			named = append(named, name)
 		}
 	}
-	results, left, err := checkSystems(ctx, cfg, repo, os.LookupEnv, os.Environ(), named)
+	results, left, err := CheckExports(ctx, cfg, repo, os.LookupEnv, os.Environ(), named)
 	if err != nil {
 		return err
 	}
