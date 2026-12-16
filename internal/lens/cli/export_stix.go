@@ -12,6 +12,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/internal/attack"
+	"github.com/owasp-amass/amass/v5/internal/export/opencti"
 	"github.com/owasp-amass/amass/v5/internal/export/stix"
 	"github.com/owasp-amass/amass/v5/internal/export/taxii"
 	"github.com/owasp-amass/amass/v5/internal/graph"
@@ -51,6 +52,28 @@ func stixPusher(cfg *config.Config, repo repository.Repository, lookup func(stri
 		return nil, err
 	}
 	return taxii.New(settings, cred)
+}
+
+// openctiPusher makes the client of the OpenCTI platform -to opencti
+// names, from where the configuration says it is (options.export.opencti)
+// and its API token, in the export credential set of the database's
+// encrypted store or else in the environment. The token is not read from
+// a flag.
+func openctiPusher(cfg *config.Config, repo repository.Repository, lookup func(string) (string, bool),
+	environ []string) (*opencti.Client, error) {
+	settings := cfg.ExportSettings(opencti.Name)
+	if err := checkSettings(opencti.Name, settings, opencti.Settings()); err != nil {
+		return nil, err
+	}
+	secret, err := exportSecrets(repo, lookup, environ)
+	if err != nil {
+		return nil, err
+	}
+	token, err := secret(opencti.CredentialSource, "apikey")
+	if err != nil {
+		return nil, err
+	}
+	return opencti.New(settings, token)
 }
 
 // exportSTIX delivers what root holds and what was found about it as one

@@ -389,7 +389,7 @@ amass export
     sarif
         The findings of a domain or an organization as one SARIF 2.1.0 log, for a vulnerability management tool: to a file, or into DefectDojo with -to defectdojo
     stix
-        The assets and the findings of a domain or an organization as one STIX 2.1 bundle, for a threat intelligence platform: to a file, or to a TAXII server with -to taxii
+        The assets and the findings of a domain or an organization as one STIX 2.1 bundle, for a threat intelligence platform: to a file, to a TAXII server with -to taxii, or into OpenCTI with -to opencti
     sysreptor
         The findings of a domain or an organization as SysReptor takes them, one for each kind of finding with the assets it affects: the file reptor finding reads, or with -to sysreptor into a project, which gets what it lacks with -apply; held to -scope
     targets
@@ -462,7 +462,7 @@ amass export
     -tlp
         <string> stix: the sharing mark every object carries: white, clear, green, amber, amber+strict, red, none
     -to
-        <string> System the records are sent to: elastic, sentinel, splunk (where it is comes from options.export in the configuration, its token or key from amass secrets); inventory also takes jira-assets or netbox or servicenow, which shows what that system lacks and creates it only with -apply; stix takes taxii, a TAXII server's collection, sarif defectdojo, alerts one or more of pagerduty, slack, teams separated by commas, tickets jira, servicenow, and faraday, sysreptor the tool itself, which is given the findings only with -apply
+        <string> System the records are sent to: elastic, sentinel, splunk (where it is comes from options.export in the configuration, its token or key from amass secrets); inventory also takes jira-assets or netbox or servicenow, which shows what that system lacks and creates it only with -apply; stix takes taxii, a TAXII server's collection, or opencti, an OpenCTI platform; sarif defectdojo, alerts one or more of pagerduty, slack, teams separated by commas, tickets jira, servicenow, and faraday, sysreptor the tool itself, which is given the findings only with -apply
     -vuln-data
         <string> Vulnerability data file the vulns lens reads (default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)
 

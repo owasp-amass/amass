@@ -17,6 +17,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/export"
 	"github.com/owasp-amass/amass/v5/internal/export/defectdojo"
 	"github.com/owasp-amass/amass/v5/internal/export/engagement"
+	"github.com/owasp-amass/amass/v5/internal/export/opencti"
 	"github.com/owasp-amass/amass/v5/internal/export/stix"
 	"github.com/owasp-amass/amass/v5/internal/export/taxii"
 	"github.com/owasp-amass/amass/v5/internal/graph"
@@ -152,6 +153,7 @@ func (req exportRequest) check(d delivery) error {
 	toSystem, filesFor := knownSystem(d.to) && !tickets, knownSystem(d.format)
 	systems := strings.Join(systemNames(), ", ")
 	bundle, toTAXII := req.operation == "export-stix", strings.EqualFold(d.to, taxii.Name)
+	toOpenCTI := strings.EqualFold(d.to, opencti.Name)
 	sarifLog, toDojo := req.operation == "export-sarif", strings.EqualFold(d.to, defectdojo.Name)
 	alerts, toAlert := req.operation == "export-alerts", knownAlerts(d.to)
 	aim := aimedOps[req.operation]
@@ -191,10 +193,13 @@ func (req exportRequest) check(d delivery) error {
 		return fmt.Errorf("a SARIF log goes to a file (-o) or to DefectDojo (-to %s), not to %s", defectdojo.Name, d.to)
 	case toDojo && !sarifLog:
 		return fmt.Errorf("only amass export sarif goes to DefectDojo (-to %s)", defectdojo.Name)
-	case bundle && d.to != "" && !toTAXII:
-		return fmt.Errorf("a STIX bundle goes to a file (-o) or a TAXII server (-to %s), not to %s", taxii.Name, d.to)
+	case bundle && d.to != "" && !toTAXII && !toOpenCTI:
+		return fmt.Errorf("a STIX bundle goes to a file (-o), a TAXII server (-to %s) or OpenCTI (-to %s), not to %s",
+			taxii.Name, opencti.Name, d.to)
 	case toTAXII && !bundle:
 		return fmt.Errorf("only amass export stix goes to a TAXII server (-to %s)", taxii.Name)
+	case toOpenCTI && !bundle:
+		return fmt.Errorf("only amass export stix goes to OpenCTI (-to %s)", opencti.Name)
 	case !bundle && req.tlp != "":
 		return errors.New("-tlp is for amass export stix")
 	case !bundle && !aim && req.include != "":

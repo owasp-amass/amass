@@ -11,6 +11,7 @@ import (
 	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/internal/export/defectdojo"
 	"github.com/owasp-amass/amass/v5/internal/export/faraday"
+	"github.com/owasp-amass/amass/v5/internal/export/opencti"
 	"github.com/owasp-amass/amass/v5/internal/export/taxii"
 	"github.com/owasp-amass/asset-db/repository"
 )
@@ -120,6 +121,12 @@ func connectExport(req *exportRequest, d *delivery, cfg *config.Config, repo rep
 			return err
 		}
 		req.push = push
+	case bundle && target == opencti.Name:
+		push, err := openctiPusher(cfg, repo, lookup, environ)
+		if err != nil {
+			return err
+		}
+		req.push = push
 	case log && target == defectdojo.Name:
 		report, err := sarifPusher(cfg, repo, lookup, environ)
 		if err != nil {
@@ -127,7 +134,7 @@ func connectExport(req *exportRequest, d *delivery, cfg *config.Config, repo rep
 		}
 		req.report = report
 	case bundle, log, req.operation == "export-alerts", knownAlerts(target), knownTicket(target),
-		knownReport(target), target == taxii.Name, target == defectdojo.Name:
+		knownReport(target), target == taxii.Name, target == opencti.Name, target == defectdojo.Name:
 		// a pairing the request's check refuses: nothing is made for it
 	case d.to != "" && !knownSystem(target):
 		sender, err := exportSender(cfg, repo, d.to, lookup, environ)

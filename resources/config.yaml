@@ -123,6 +123,13 @@ options:
   #   taxii:
   #     url: "https://taxii.example.com/taxii2/root/"
   #     collection: "00000000-0000-0000-0000-000000000000"
+  #   # An OpenCTI platform that 'amass export stix -to opencti' pushes the
+  #   # bundle into, as an external import connector named OWASP Amass.
+  #   # Secret: OpenCTI apikey, the API token of a user allowed to use
+  #   # connectors (the Connector role).
+  #   opencti:
+  #     url: "https://opencti.example.com"
+  #     connector_id: ""   # optional: a UUID to register as (one is given)
   #   # A DefectDojo that 'amass export sarif -to defectdojo' gives the
   #   # findings to, as a SARIF log imported again into the subject's test:
   #   # url is where it is, and product and engagement the names of the

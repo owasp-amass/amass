@@ -64,7 +64,7 @@ var exportHelp = map[string]string{
 	"sarif": "The findings of a domain or an organization as one SARIF 2.1.0 log, for a vulnerability management " +
 		"tool: to a file, or into DefectDojo with -to defectdojo",
 	"stix": "The assets and the findings of a domain or an organization as one STIX 2.1 bundle, for a threat " +
-		"intelligence platform: to a file, or to a TAXII server with -to taxii",
+		"intelligence platform: to a file, to a TAXII server with -to taxii, or into OpenCTI with -to opencti",
 	"targets": "The names of a domain or an organization, a line each, to aim another tool with; -include lists " +
 		"addresses, networks, urls or services (host:port) instead, and -scope holds the list to an engagement's " +
 		"scope file",

@@ -24,6 +24,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/export/alert"
 	"github.com/owasp-amass/amass/v5/internal/export/bloodhound"
 	"github.com/owasp-amass/amass/v5/internal/export/defectdojo"
+	"github.com/owasp-amass/amass/v5/internal/export/opencti"
 	"github.com/owasp-amass/amass/v5/internal/export/stix"
 	"github.com/owasp-amass/amass/v5/internal/export/targets"
 	"github.com/owasp-amass/amass/v5/internal/export/taxii"
@@ -321,7 +322,8 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 		fs.StringVar(&sendTo, "to", "", "System the records are sent to: "+strings.Join(export.Destinations(), ", ")+
 			" (where it is comes from options.export in the configuration, its token or key from amass secrets); "+
 			"inventory also takes "+strings.Join(systemNames(), " or ")+", which shows what that system lacks and "+
-			"creates it only with -apply; stix takes "+taxii.Name+", a TAXII server's collection, sarif "+
+			"creates it only with -apply; stix takes "+taxii.Name+", a TAXII server's collection, or "+opencti.Name+
+			", an OpenCTI platform; sarif "+
 			defectdojo.Name+", alerts one or more of "+strings.Join(alertNames(), ", ")+" separated by commas, tickets "+
 			strings.Join(ticketNames(), ", ")+", and "+strings.Join(reportNames(), ", ")+" the tool itself, which "+
 			"is given the findings only with -apply")

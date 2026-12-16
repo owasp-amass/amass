@@ -248,6 +248,18 @@ User documentation is in the docs repository (`usage/export.md`).
   `internal/lens/cli/export_stix.go` (`exportSTIX`, `stixPusher`,
   `delivery.deliverBundle`); `-to taxii` is not a `Sender`, which sends
   records.
+- `internal/export/opencti` gives a bundle to OpenCTI as its connectors
+  do, through its GraphQL endpoint (`<url>/graphql`, the API token as a
+  bearer token): `registerConnector` once a run, as an `EXTERNAL_IMPORT`
+  connector named OWASP Amass with the configured `connector_id` or
+  `DefaultConnectorID`, then `stixBundlePush` of a thousand objects a
+  bundle, each bundle with a random ID and the objects' own, stable IDs.
+  OpenCTI answers a refusal with 200 and `errors`, which `call` reports
+  as one. It is a `bundlePusher` like the TAXII client, so
+  `deliverBundle` sends to either; every object pushed is pending, since
+  the platform's workers ingest them later. `-to opencti` is made in
+  `connectExport` (`openctiPusher`) and only `amass export stix` takes
+  it.
 - TLP:AMBER+STRICT and TLP:CLEAR are marks of TLP 2.0, which STIX 2.1
   carries through the extension OASIS publishes
   (`extension-definition--60a3c5c5-...`, in its common objects
