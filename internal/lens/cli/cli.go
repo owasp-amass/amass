@@ -195,7 +195,7 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 	var lensAssets, lensReads, ownerSteps, ownerDepth int
 	var readStats, fixedHubs bool
 	var vulnData, output, sendTo, inventoryPath, columns, retired, readFrom, scanPath string
-	var apply, own, proposals bool
+	var apply, own, proposals, watch bool
 	var tlp, include, minSeverity, scopePath string
 	var definition bool
 	var pathNumber int
@@ -274,6 +274,8 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 			"(without it, only what would be done is shown)")
 		fs.StringVar(&minSeverity, "min-severity", "", "alerts, tickets, sysreptor, faraday: the least severe finding "+
 			"sent, ticketed or written: high, medium, low or info (default "+alert.DefaultSeverity+"; a report tool: info)")
+		fs.BoolVar(&watch, "watch", false, "run: keep running, and do the deliveries for each domain of every "+
+			"enumeration that finishes from now on (its place is kept in "+watchStateFile+" beside the review journal)")
 		fs.BoolVar(&proposals, "proposals", false, "alerts: tell of the proposals newly awaiting review, most "+
 			"pressing first, in place of a subject's findings (-min-severity default low)")
 		fs.StringVar(&tlp, "tlp", "", "stix, misp: the sharing mark every object, or the event, carries: "+
@@ -489,6 +491,13 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 			errout: errout, base: exportRequest{domain: domainName, org: orgName, since: since, limits: limits,
 				minSeverity: minSeverity, memory: alertMemoryPath(journalPath), apply: apply, journal: j},
 			run: func(ctx context.Context, req exportRequest, d delivery) error { return runExport(ctx, g, req, d) }}
+		if watch {
+			return watchExports(cfg, g, j, r, journalPath, timeout, domainName != "" || orgName != "")
+		}
+		if domainName == "" && orgName == "" {
+			return errors.New("amass export run needs -d or -org, or -watch to deliver for each enumeration that " +
+				"finishes")
+		}
 		return r.runAll(lens.WithUnvetted(lens.WithAdmitted(ctx, j.AdmittedDomains()), j.UnvettedDomains()))
 	case "export-chart":
 		return drawChart(lens.WithUnvetted(lens.WithAdmitted(ctx, j.AdmittedDomains()), j.UnvettedDomains()),

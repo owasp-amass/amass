@@ -108,6 +108,17 @@ User documentation is in the docs repository: `usage/export.md` is the overview,
   records to splunk". A failed step is printed and the rest run; the run
   returns an error naming each. `-to`, `-o` and the reconcile flags are
   refused.
+- `amass export run -watch` (`export_watch.go`) follows the collection
+  runs (`graph.RunReader`; every engine session is one, tool `amass`)
+  every `watchEvery` (a minute), reading those started in the last 30
+  days. Each run of status `finished` that ended after its place, oldest
+  first, gets `exportRunner.runAll` for each FQDN of its scope (`-d` and
+  `-org` are refused), with `-timeout` per domain and the journal's
+  admitted domains read again each time. Its place is `export-run.json`
+  beside the review journal: the last end delivered for and the runs that
+  ended at that moment; the first start is now. A failed domain is said and
+  not retried. SIGINT or SIGTERM stops it. The compose `deliver` service
+  (profile `deliver`) runs it with `-apply`.
 - `amass export check` (`export_check.go`) makes every system an export
   sends to or reads from as that export would (`checkable`: the SIEMs,
   the systems of record, the accounts, the alert and ticket

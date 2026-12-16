@@ -391,7 +391,7 @@ amass export
     reconcile
         How an inventory file (-inventory) or a system (-from) differs from what Amass holds: what it does not list, what Amass has not seen, and where the two disagree (the same as amass reconcile)
     run
-        Every delivery options.export.run names for a domain or an organization, one after another: findings and changes to a SIEM, bundles and events to their platforms, tickets, and alerts last; with -apply it delivers, and without it shows what each would do; a delivery that fails is named and the rest are done
+        Every delivery options.export.run names for a domain or an organization, one after another: findings and changes to a SIEM, bundles and events to their platforms, tickets, and alerts last; with -apply it delivers, and without it shows what each would do; a delivery that fails is named and the rest are done; with -watch it keeps running and delivers for each domain of every enumeration that finishes
     sarif
         The findings of a domain or an organization as one SARIF 2.1.0 log, for a vulnerability management tool: to a file, or into DefectDojo with -to defectdojo
     stix
@@ -473,6 +473,8 @@ amass export
         <string> System the records are sent to: elastic, sentinel, splunk (where it is comes from options.export in the configuration, its token or key from amass secrets); inventory also takes jira-assets or netbox or servicenow, which shows what that system lacks and creates it only with -apply; stix takes taxii, a TAXII server's collection, or opencti, an OpenCTI platform; misp takes misp, a MISP instance; sarif defectdojo, alerts one or more of pagerduty, slack, soar, teams, webhook separated by commas, tickets github, gitlab, jira, servicenow, and faraday, sysreptor the tool itself, which is given the findings only with -apply
     -vuln-data
         <string> Vulnerability data file the vulns lens reads (default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)
+    -watch
+        run: keep running, and do the deliveries for each domain of every enumeration that finishes from now on (its place is kept in export-run.json beside the review journal)
 
 amass lens
     Read-only views of the Asset Database: organization families, corporate groups (group), vendors, vendors across a group (group-vendors), domains related to an organization (related), exposed services, network infrastructure, dangling DNS, recent changes, and attack paths (what an attacker could do with what was found)

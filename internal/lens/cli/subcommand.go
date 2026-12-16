@@ -68,7 +68,7 @@ func runGroup(group string, ops map[string]string, in io.Reader, out, errout io.
 
 // boolFlags are the flags that take no value.
 var boolFlags = map[string]bool{"h": true, "help": true, "read-stats": true, "only": true, "pending": true, "fixed-hubs": true,
-	"apply": true, "own": true, "proposals": true, "definition": true}
+	"apply": true, "own": true, "proposals": true, "definition": true, "watch": true}
 
 // takesWord are the review operations a word follows.
 var takesWord = map[string]bool{"approve": true, "reject": true, "retract": true, "lead": true, "signals": true}

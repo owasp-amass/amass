@@ -58,7 +58,8 @@ var exportHelp = map[string]string{
 		"not list, what Amass has not seen, and where the two disagree (the same as amass reconcile)",
 	"run": "Every delivery options.export.run names for a domain or an organization, one after another: findings " +
 		"and changes to a SIEM, bundles and events to their platforms, tickets, and alerts last; with -apply it " +
-		"delivers, and without it shows what each would do; a delivery that fails is named and the rest are done",
+		"delivers, and without it shows what each would do; a delivery that fails is named and the rest are done; " +
+		"with -watch it keeps running and delivers for each domain of every enumeration that finishes",
 	"alerts": "The findings of a domain or an organization that a chat channel, a paging service, Splunk SOAR or " +
 		"a signed webhook was not told of before, sent there with -to slack, teams, pagerduty, soar or webhook (or " +
 		"several: slack,soar) and -apply; without -apply, what would be sent",
