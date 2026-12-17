@@ -50,6 +50,9 @@ type store struct {
 	r     *mmdb.Reader
 	month string    // the month r was published for, as YYYY-MM
 	tried time.Time // when a newer database was last asked for
+	// retired are the databases r replaced, still open for the lookups
+	// that were reading them
+	retired []*mmdb.Reader
 	// fetching holds one download at a time
 	fetching chan struct{}
 }
@@ -253,14 +256,34 @@ func (s *store) fetch(ctx context.Context, client *http.Client, month string) er
 }
 
 // use makes r the database looked in. The one it replaces is closed a minute
-// later, once the lookups under way have read it.
+// later, once the lookups under way have read it, or when the store closes.
 func (s *store) use(r *mmdb.Reader, month string) {
 	s.mu.Lock()
 	old := s.r
 	s.r, s.month = r, month
+	if old != nil {
+		s.retired = append(s.retired, old)
+	}
 	s.mu.Unlock()
 	if old != nil {
-		time.AfterFunc(time.Minute, func() { _ = old.Close() })
+		time.AfterFunc(time.Minute, func() { s.retire(old) })
+	}
+}
+
+// retire closes a replaced database, unless the store closed it already.
+func (s *store) retire(old *mmdb.Reader) {
+	s.mu.Lock()
+	found := false
+	for i, r := range s.retired {
+		if r == old {
+			s.retired = append(s.retired[:i], s.retired[i+1:]...)
+			found = true
+			break
+		}
+	}
+	s.mu.Unlock()
+	if found {
+		_ = old.Close()
 	}
 }
 
@@ -279,7 +302,7 @@ func (s *store) prune(keep string) {
 	}
 }
 
-// close closes the database.
+// close closes the database and those it replaced.
 func (s *store) close() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -287,4 +310,8 @@ func (s *store) close() {
 		_ = s.r.Close()
 		s.r, s.month = nil, ""
 	}
+	for _, r := range s.retired {
+		_ = r.Close()
+	}
+	s.retired = nil
 }

@@ -22,8 +22,14 @@ func open3D(t *testing.T, w *world) *page {
 	// other tests beside it can take several seconds to start
 	canvas := p.loc("#graph3d canvas").first()
 	p.waitForWithin(20*time.Second, func() (bool, string) { return canvas.visible(), "the 3D drawing never showed" })
-	// the focus is named over its shape
-	p.loc(`.label3d[data-id="d1"]`).expectText("acme.example")
+	// the focus is named over its shape. The label is placed by the first
+	// frames drawn, which come seldom on a slow machine: it is given as long
+	// as the drawing was
+	label := p.loc(`.label3d[data-id="d1"]`)
+	p.waitForWithin(20*time.Second, func() (bool, string) {
+		got := label.text()
+		return got == "acme.example", fmt.Sprintf("the focus's 3D label has the text %q, want %q", got, "acme.example")
+	})
 	return p
 }
 
