@@ -15,6 +15,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	dbt "github.com/owasp-amass/asset-db/types"
 	"github.com/owasp-amass/open-asset-model/contact"
+	oamfile "github.com/owasp-amass/open-asset-model/file"
 )
 
 // usGeocoded are the countries and areas, by their ISO 3166-1 alpha-2 codes,
@@ -56,6 +57,47 @@ func StoreGeoLocation(ctx context.Context, sess et.Session, addr *dbt.Entity, la
 		return nil
 	}
 	return LinkAsset(ctx, sess, addr, "geolocation", g, src)
+}
+
+// ReverseRadius is how far, in meters, a street address a reverse geocoder
+// finds may be from a position and still be taken for the position's.
+const ReverseRadius = 50.0
+
+// PrecisePosition reports whether a stored position may be given a street
+// address: one a photo records (File --contains--> GeoLocation), with an
+// uncertainty no wider than ReverseRadius. A position known only from an IP
+// address is never one: an IP address's position is a city's, at best.
+func PrecisePosition(ctx context.Context, sess et.Session, geo *dbt.Entity) bool {
+	g, ok := geo.Asset.(*contact.GeoLocation)
+	if !ok || !g.Valid() || g.Uncertainty > ReverseRadius {
+		return false
+	}
+	edges, err := sess.DB().IncomingEdges(ctx, geo, time.Time{}, "contains")
+	if err != nil {
+		return false
+	}
+	for _, ent := range amassdb.EachEdgeEnd(ctx, sess.DB(), edges, true) {
+		if _, ok := ent.Asset.(*oamfile.File); ok {
+			return true
+		}
+	}
+	return false
+}
+
+// Addressed reports whether a street address is linked to a position
+// (StreetAddress --geolocation--> GeoLocation), so a reverse geocoder asks
+// about a position only once.
+func Addressed(ctx context.Context, sess et.Session, geo *dbt.Entity) bool {
+	edges, err := sess.DB().IncomingEdges(ctx, geo, time.Time{}, "geolocation")
+	if err != nil {
+		return false
+	}
+	for _, ent := range amassdb.EachEdgeEnd(ctx, sess.DB(), edges, true) {
+		if _, ok := ent.Asset.(*contact.StreetAddress); ok {
+			return true
+		}
+	}
+	return false
 }
 
 // StoreStatedCountry stores the country src states an IP address is in, as

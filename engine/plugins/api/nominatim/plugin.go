@@ -16,6 +16,11 @@
 // A position is kept only for an address with a house number that Nominatim
 // finds at that number in the address's country; one it places in more than
 // one spot is left without a position rather than given a doubtful one.
+//
+// The other way, a precise position (a photo's GPS position, see
+// support.PrecisePosition) is given the street address Nominatim finds
+// there, kept only when it has a house number within 50 meters of the
+// position (StreetAddress --geolocation--> GeoLocation).
 package nominatim
 
 import (
@@ -83,6 +88,17 @@ func (p *plugin) Start(r et.Registry) error {
 	}); err != nil {
 		return err
 	}
+	if err := r.RegisterHandler(&et.Handler{
+		Plugin:       p,
+		Name:         p.name + "-GeoLocation",
+		Position:     5,
+		MaxInstances: support.MinHandlerInstances,
+		Transforms:   []string{string(oam.StreetAddress)},
+		EventType:    oam.GeoLocation,
+		Callback:     p.reverse,
+	}); err != nil {
+		return err
+	}
 
 	p.log.Info("Plugin started")
 	return nil
@@ -112,7 +128,7 @@ func (p *plugin) check(e *et.Event) error {
 		return nil
 	}
 
-	body, err := p.query(ctx, e, search(loc, country))
+	body, err := p.query(ctx, e, "/search", search(loc, country))
 	if err != nil {
 		// not marked as asked: the address is asked about again later
 		e.Session.Log().Info("geocoder request failed", "error", err, slog.Group("plugin", "name", p.name))
@@ -145,7 +161,7 @@ func search(loc *contact.StreetAddress, country string) url.Values {
 	return q
 }
 
-func (p *plugin) query(ctx context.Context, e *et.Event, q url.Values) (string, error) {
+func (p *plugin) query(ctx context.Context, e *et.Event, path string, q url.Values) (string, error) {
 	server := e.Session.Config().NominatimURL()
 	lim := p.own
 	if server == config.DefaultNominatimURL {
@@ -156,7 +172,7 @@ func (p *plugin) query(ctx context.Context, e *et.Event, q url.Values) (string, 
 	defer e.Session.NetSem().Release()
 
 	resp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().General, &amasshttp.Request{
-		URL:    server + "/search?" + q.Encode(),
+		URL:    server + path + "?" + q.Encode(),
 		Header: agent,
 	})
 	if err != nil {
