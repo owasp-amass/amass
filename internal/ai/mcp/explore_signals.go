@@ -58,6 +58,11 @@ type signalFinding struct {
 	Nodes    []explore.Node `json:"nodes"`
 	Edges    []explore.Edge `json:"edges"`
 	Notes    []string       `json:"notes,omitempty"`
+	// Tie is what ties one of the organization's own domains to it
+	// (lens.OwnTieNamed, OwnTieRegistrant or OwnTieWebsite), and TieHops
+	// the stored relations it stands for: no one stored relation does.
+	Tie     string `json:"tie,omitempty"`
+	TieHops string `json:"tie_hops,omitempty"`
 }
 
 // signalUse is one signal of a finding. Lowered says why a strong signal
@@ -273,6 +278,9 @@ func (v *VizLinks) domainSignals(ctx context.Context, id string) (signalView, er
 		if f.Decision == "" {
 			f.Decision = viz.RingCandidate
 		}
+		if f.Decision == viz.RingInScope {
+			f.Tie, f.TieHops = report.OwnTie, lens.OwnTieHops[report.OwnTie]
+		}
 		f.ID = storedFQDN(ctx, resolver, d.Domain)
 		witnessOf(d.Witness, &f)
 		for _, sid := range d.SignalIDs {
@@ -308,7 +316,8 @@ func (v *VizLinks) domainSignals(ctx context.Context, id string) (signalView, er
 		seen[name] = true
 		out.Findings = append(out.Findings, signalFinding{ID: storedFQDN(ctx, resolver, n.Label), Type: "FQDN",
 			Name: n.Label, Decision: n.Ring, Score: n.Score, Signals: []signalUse{}, Nodes: []explore.Node{},
-			Edges: []explore.Edge{}, Notes: []string{"The organization's own domain"}})
+			Edges: []explore.Edge{}, Notes: []string{"The organization's own domain"},
+			Tie: report.OwnTie, TieHops: lens.OwnTieHops[report.OwnTie]})
 	}
 	return out, nil
 }

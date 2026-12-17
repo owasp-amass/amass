@@ -65,9 +65,13 @@ func TestInfrastructureGraph(t *testing.T) {
 	if at["provider|Example CDN"].AssetID != "org-cdn" || at["provider|Acme Example"].AssetID != "org-acme" {
 		t.Errorf("holders = %+v %+v", at["provider|Example CDN"], at["provider|Acme Example"])
 	}
+	// the path ends where the data does: the unattributed network only
+	// holds its address, and the provider's alias leads nowhere
 	for _, e := range edges {
-		if nodes[e.From].Label == "203.0.113.0/24" || nodes[e.From].Label == "shops.saas.example" {
-			t.Errorf("the path goes on past the data: %+v", e)
+		from, to := nodes[e.From].Label, nodes[e.To].Label
+		if (from == "203.0.113.0/24" && to != "203.0.113.9") || to == "203.0.113.0/24" ||
+			from == "shops.saas.example" {
+			t.Errorf("the path goes on past the data: %s -%s-> %s", from, e.Label, to)
 		}
 	}
 
@@ -108,4 +112,88 @@ func TestInfrastructureGraph(t *testing.T) {
 	if strings.Contains(m, "own networks") || strings.Contains(m, lens.UnattributedAddresses) || strings.Contains(m, "p2") {
 		t.Errorf("mermaid draws a party that is no stored organization:\n%s", m)
 	}
+}
+
+// Each step that is one stored relation is drawn with its Open Asset Model
+// label and direction; only the steps that stand for several are the view's
+// own, marked derived, with the stored relations they stand for.
+func TestInfrastructureEdgesAreTheStoredRelations(t *testing.T) {
+	nodes, edges := InfrastructureGraph(infraReport())
+	got := map[string]Edge{}
+	for _, e := range edges {
+		got[nodes[e.From].Label+" -"+e.Label+"-> "+nodes[e.To].Label] = e
+	}
+	stored := []string{
+		"acme.example -node-> www.acme.example",
+		"www.acme.example -dns_record-> acme.cdn.example",
+		"acme.cdn.example -dns_record-> 198.51.100.7",
+		"acme.example -dns_record-> 198.51.100.7",
+		"198.51.100.0/24 -contains-> 198.51.100.7",
+		"AS64500 -announces-> 198.51.100.0/24",
+		"192.0.2.0/24 -contains-> 192.0.2.10",
+	}
+	for _, want := range stored {
+		e, ok := got[want]
+		if !ok {
+			t.Errorf("missing %s; edges %v", want, edgeKeys(got))
+			continue
+		}
+		if e.Derived {
+			t.Errorf("%s is drawn as the view's own", want)
+		}
+	}
+	if e := got["acme.cdn.example -dns_record-> 198.51.100.7"]; e.Title != "dns_record (A or AAAA)" {
+		t.Errorf("the address record's title = %q", e.Title)
+	}
+
+	for _, want := range []string{"198.51.100.0/24 -held_by-> Example CDN", "192.0.2.0/24 -held_by-> Acme Example"} {
+		e, ok := got[want]
+		if !ok || !e.Derived || !strings.Contains(e.Title, "--registration--> IPNetRecord") {
+			t.Errorf("%s = %+v (present %v)", want, e, ok)
+		}
+	}
+	// none of the view's old names is left
+	for k, e := range got {
+		for _, old := range []string{"cname", "resolves_to", "contained_in", "announced_by"} {
+			if e.Label == old {
+				t.Errorf("%s still uses the view's name %q", k, old)
+			}
+		}
+	}
+
+	// an organization reaches its names through its domains, not one
+	// stored relation
+	r := infraReport()
+	r.Root = graph.Asset{ID: "org-acme", Type: "Organization", Key: "Acme Example",
+		Content: map[string]any{"name": "Acme Example"}}
+	nodes, edges = InfrastructureGraph(r)
+	for _, e := range edges {
+		if e.From == 0 && (e.Label != "owns" || !e.Derived) {
+			t.Errorf("the organization's edge to %s = %+v", nodes[e.To].Label, e)
+		}
+	}
+
+	// an address with an autonomous system but no stored network
+	r = infraReport()
+	r.Paths = []lens.HostingPath{{Name: "api.acme.example", Address: "198.51.100.8", ASN: "AS64500",
+		Party: "Example CDN", Holder: "Example CDN", HolderID: "org-cdn"}}
+	nodes, edges = InfrastructureGraph(r)
+	got = map[string]Edge{}
+	for _, e := range edges {
+		got[nodes[e.From].Label+" -"+e.Label+"-> "+nodes[e.To].Label] = e
+	}
+	if e, ok := got["AS64500 -announces-> 198.51.100.8"]; !ok || !e.Derived {
+		t.Errorf("an AS to an address with no stored network = %+v; edges %v", e, edgeKeys(got))
+	}
+	if e, ok := got["198.51.100.8 -held_by-> Example CDN"]; !ok || !e.Derived {
+		t.Errorf("held_by from the address = %+v", e)
+	}
+}
+
+func edgeKeys(m map[string]Edge) []string {
+	var out []string
+	for k := range m {
+		out = append(out, k)
+	}
+	return out
 }

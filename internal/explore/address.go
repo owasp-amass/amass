@@ -7,6 +7,8 @@ package explore
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/lens"
@@ -14,10 +16,14 @@ import (
 
 // AddressFill is the window filled with what is at a street address: the
 // address, its position, the organizations listed at it and their websites.
-// An organization is drawn tied to the address by a "listed at" line that
-// stands for the stored path (StreetAddress ← ContactRecord --organization-->
-// Organization, or the organization's own address relation); Listed holds
-// those lines, with the collectors that listed each.
+// An organization is tied to the address by the stored relations of its tie,
+// drawn as stored: its own address relation (Organization --legal_address-->
+// StreetAddress, or hq_address or street_address), or a ContactRecord's
+// (ContactRecord --street_address--> StreetAddress and ContactRecord
+// --organization--> Organization), with the ContactRecord drawn too. Listed
+// holds each tie with the collectors that listed it; a tie whose relations
+// could not be drawn is marked so (Drawn false), for the explorer to draw a
+// "listed at" line of its own instead.
 type AddressFill struct {
 	Root   Node             `json:"root"`
 	Nodes  []Node           `json:"nodes"`
@@ -32,6 +38,8 @@ type ListedAt struct {
 	Via       string   `json:"via"`
 	Principal bool     `json:"principal,omitempty"`
 	Sources   []string `json:"sources,omitempty"`
+	// Drawn is set when the tie's stored relations are among Edges.
+	Drawn bool `json:"drawn,omitempty"`
 }
 
 // Address fills the window with what is at a street address (lens.AtAddress).
@@ -64,13 +72,55 @@ func (e Explorer) Address(ctx context.Context, id string) (AddressFill, error) {
 	}
 	for _, o := range v.Orgs {
 		node(NodeOf(o.Asset))
-		f.Listed = append(f.Listed, ListedAt{Org: o.ID, Via: o.Via, Principal: o.Principal, Sources: o.Sources})
+		l := ListedAt{Org: o.ID, Via: o.Via, Principal: o.Principal, Sources: o.Sources}
+		l.Drawn = e.drawTie(ctx, root.ID, o.ID, o.Path, &f, node)
+		f.Listed = append(f.Listed, l)
 		for _, w := range o.Websites {
 			node(NodeOf(w.Asset))
 			f.Edges = append(f.Edges, Edge{ID: w.Edge, From: o.ID, To: w.ID, Label: "website", Detail: w.Page})
 		}
 	}
 	return f, nil
+}
+
+// drawTie adds the stored relations tying an organization to the address,
+// and the ContactRecord between them, as stored. It reports false, adding
+// nothing, when they do not join the organization to the address: the
+// explorer then draws a line of its own.
+func (e Explorer) drawTie(ctx context.Context, addrID, orgID string, path []graph.WitnessEdge, f *AddressFill,
+	node func(Node)) bool {
+	if len(path) == 0 {
+		return false
+	}
+	// the relations must join the two, through assets that are stored
+	ends := map[string]bool{}
+	for _, w := range path {
+		if w.EdgeID == "" || w.FromID == "" || w.ToID == "" {
+			return false
+		}
+		ends[w.FromID], ends[w.ToID] = true, true
+	}
+	if !ends[addrID] || !ends[orgID] {
+		return false
+	}
+	var between []Node
+	for _, id := range slices.Sorted(maps.Keys(ends)) {
+		if id == addrID || id == orgID {
+			continue
+		}
+		a, err := e.Asset(ctx, id)
+		if err != nil {
+			return false
+		}
+		between = append(between, NodeOf(a))
+	}
+	for _, n := range between {
+		node(n)
+	}
+	for _, w := range path {
+		f.Edges = append(f.Edges, Edge{ID: w.EdgeID, From: w.FromID, To: w.ToID, Label: w.Label, Type: w.RelationType})
+	}
+	return true
 }
 
 // FindAddress finds a stored street address by its ID or as it is written

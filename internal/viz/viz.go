@@ -19,6 +19,11 @@ type Edge struct {
 	// horizontal signal that ties a domain to an organization in the
 	// correlation view.
 	Kind string
+	// Derived marks an edge that stands for several stored relations, or
+	// for none, rather than for one: Label is then the view's own name for
+	// it and Title the stored relations it stands for. Any other edge is
+	// drawn with its stored relation's label, from and to as stored.
+	Derived bool
 }
 
 // Node is an asset in a drawing.

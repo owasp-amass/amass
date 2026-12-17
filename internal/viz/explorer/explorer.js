@@ -268,7 +268,10 @@
         'border-width': 1.5 } },
       { selector: 'node.byparty', style: { 'background-fill': 'solid', 'background-color': 'data(partyColor)',
         'background-image': 'none' } },
-      { selector: 'edge.derived', style: { 'line-color': t.derived, 'target-arrow-color': t.derived, 'line-opacity': 0.8 } },
+      // a line of a view's own, standing for several stored relations or none: dashed, so it is never
+      // taken for one stored relation
+      { selector: 'edge.derived', style: { 'line-color': t.derived, 'target-arrow-color': t.derived, 'line-opacity': 0.8,
+        'line-style': 'dashed', 'line-dash-pattern': [6, 4] } },
       // a group: the neighbours of one type not drawn yet
       { selector: 'node.group', style: { 'background-fill': 'solid', 'background-image': 'none', 'background-opacity': 0.28,
         'border-color': 'data(color)', 'border-style': 'dashed', 'border-width': 2, 'border-opacity': 1,
@@ -1417,7 +1420,10 @@
       const eid = 'inf:' + from + ':' + to + ':' + e.label;
       if (from !== to && cy.getElementById(eid).empty() && cy.getElementById(from).nonempty() &&
           cy.getElementById(to).nonempty()) {
-        cy.add({ group: 'edges', classes: 'derived', data: { id: eid, source: from, target: to, label: e.label } });
+        // a stored relation is drawn as stored, by its own label and direction; only a line of the view's
+        // own (a network to the organization holding it) is derived
+        cy.add({ group: 'edges', classes: e.derived ? 'derived' : 'hosting', data: { id: eid, source: from, target: to,
+          label: e.label, title: e.title || '' } });
       }
     });
     state.fill = 'infrastructure';
@@ -1461,6 +1467,8 @@
     f.edges.forEach(addEdge);
     const rid = drawnID(f.root.id);
     f.listed.forEach((l) => {
+      // a tie whose stored relations are drawn needs no line of the view's own
+      if (l.drawn) return;
       const from = drawnID(l.org);
       const eid = 'at:' + from + ':' + rid;
       if (from !== rid && cy.getElementById(eid).empty() && cy.getElementById(from).nonempty()) {
@@ -2760,8 +2768,11 @@
           edge.addClass('witness wit-' + family);
         });
       }
+      // an own domain is tied by no one stored relation: its line is named by what ties it (in scope,
+      // registrant or website) and says which stored relations it stands for
       const signals = f.signals.length ? f.signals :
-        [{ id: '', title: f.decision === 'in_scope' ? 'own domain' : 'found', strength: '' }];
+        [{ id: '', title: f.decision === 'in_scope' ? (f.tie || 'own domain') : 'found', strength: '',
+          stands: f.tie_hops || '' }];
       signals.forEach((sg) => {
         const eid = 'sig:' + family + ':' + v.org.id + ':' + nid + ':' + (sg.id || sg.title);
         if (cy.getElementById(eid).empty()) {
@@ -2859,7 +2870,9 @@
     const v = state.signalEdges.get(edge.id());
     if (!v) return;
     const sg = v.signal;
-    relationHead(box, sg.title, 'A signal · ' + FAMILIES.find(([f]) => f === v.family)[1].toLowerCase(),
+    // an own domain's line is no signal: it is the organization's tie to its own domain
+    relationHead(box, sg.title, sg.stands ? 'The organization\'s own domain · not one stored relation' :
+      'A signal · ' + FAMILIES.find(([f]) => f === v.family)[1].toLowerCase(),
       endOf(edge.data('source')), endOf(edge.data('target')));
     let def = null;
     try {
@@ -2882,6 +2895,7 @@
       'it rests on what assistants contributed', unvetted: 'found only through domains admitted without a person' })[sg.lowered] :
       (sg.strength || ''));
     row('found through', sg.via);
+    row('stands for', sg.stands);
     if (def) {
       row('asserted by', def.asserted_by + (def.asserted_reason ? ': ' + def.asserted_reason : ''));
       row('goes stale', def.stale_after_days ? 'after ' + def.stale_after_days + ' days unseen' : '');
@@ -4299,8 +4313,14 @@
     }
     if (edge.hasClass('derived')) {
       relationHead(box, label, 'Drawn by the hosting view', from, to);
-      box.append(el('p', 'The hosting view joins these from the stored relations between them (a name\'s aliases ' +
-        'followed to its addresses, an address to its network, and so on); it is not one stored relation.', 'hint'));
+      box.append(el('p', 'Not one stored relation: the hosting view draws it for the stored relations ' +
+        (edge.data('title') ? edge.data('title') : 'between them') + '.', 'hint'));
+      return;
+    }
+    if (edge.hasClass('hosting')) {
+      relationHead(box, label, 'Relation', from, to);
+      box.append(el('p', 'Stored as ' + (edge.data('title') || label) + ', from ' + from.label + ' to ' + to.label +
+        '.', 'hint'));
       return;
     }
     if (!id.startsWith('rel:')) {

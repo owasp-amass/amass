@@ -29,8 +29,11 @@ type correlated struct {
 // scored expansion admitted; the candidates left for review, and the ones
 // the related-domains lens finds that no run has weighed yet; and the
 // candidates rejected or retracted. Each domain is tied to the organization
-// by one edge for each signal that found it; its own domains by one "own
-// domain" edge each, whatever of its signals they match.
+// by one edge for each signal that found it; its own domains by one edge
+// each, whatever of its signals they match, named by what ties them
+// (report.OwnTie: in scope, registrant or website). That edge stands for
+// several stored relations, or none, so it is Derived, its Title the stored
+// relations (lens.OwnTieHops).
 //
 // report is the related-domains lens for the organization; expansions are
 // the review journal's scope expansions (the latest record of each), of
@@ -109,6 +112,10 @@ func CorrelationGraph(org graph.Asset, report lens.RelatedDomainsReport,
 
 	label := graph.AssetLabel(org)
 	nodes := []Node{{ID: 0, Type: org.Type, Label: label, Title: "Organization: " + label, Ring: RingOrganization}}
+	tie, hops := report.OwnTie, lens.OwnTieHops[report.OwnTie]
+	if tie == "" {
+		tie, hops = "own domain", "what ties it is not known"
+	}
 	var edges []Edge
 	for _, d := range names {
 		c := domains[d]
@@ -120,7 +127,7 @@ func CorrelationGraph(org graph.Asset, report lens.RelatedDomainsReport,
 		nodes = append(nodes, Node{ID: i, Type: review.DefaultScopeAssetType, Label: d, Title: title, Ring: c.ring,
 			Score: c.score})
 		if len(c.signals) == 0 {
-			edges = append(edges, Edge{From: 0, To: i, Label: "own domain", Title: "own domain"})
+			edges = append(edges, Edge{From: 0, To: i, Label: tie, Title: hops, Derived: true})
 			continue
 		}
 		for _, s := range c.signals {

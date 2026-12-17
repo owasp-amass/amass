@@ -45,10 +45,15 @@ type infraNode struct {
 	Stored bool   `json:"stored"`
 }
 
+// infraEdge is one line of the view: a stored relation, by its label and
+// direction, or a line of the view's own (Derived) standing for the stored
+// relations Title names.
 type infraEdge struct {
-	From  string `json:"from"`
-	To    string `json:"to"`
-	Label string `json:"label"`
+	From    string `json:"from"`
+	To      string `json:"to"`
+	Label   string `json:"label"`
+	Title   string `json:"title,omitempty"`
+	Derived bool   `json:"derived,omitempty"`
 }
 
 // infraField is the field a layer's label is looked up by.
@@ -113,7 +118,8 @@ func (v *VizLinks) infrastructureOverlay(ctx context.Context, id string) (infras
 	}
 	for _, e := range edges {
 		if e.From < len(ids) && e.To < len(ids) && ids[e.From] != "" && ids[e.To] != "" {
-			out.Edges = append(out.Edges, infraEdge{From: ids[e.From], To: ids[e.To], Label: e.Label})
+			out.Edges = append(out.Edges, infraEdge{From: ids[e.From], To: ids[e.To], Label: e.Label, Title: e.Title,
+				Derived: e.Derived})
 		}
 	}
 	return out, nil

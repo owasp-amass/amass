@@ -15,10 +15,12 @@ import (
 
 // An in-scope domain the lens also finds by the organization's own signals
 // (its own analytics ID and favicon match themselves) is drawn as the
-// organization's own: one "own domain" edge, no signals, no score.
+// organization's own: one edge named by what ties it, drawn as the view's
+// own with the stored relations it stands for; no signals, no score.
 func TestCorrelationOwnDomainHasNoSignals(t *testing.T) {
 	org := graph.Asset{ID: "o1", Type: "Organization", Content: map[string]any{"name": "Acme Corporation"}}
 	report := lens.RelatedDomainsReport{OrgID: "o1", Org: "Acme Corporation", OwnDomains: []string{"acme.example"},
+		OwnTie: lens.OwnTieRegistrant,
 		Domains: []lens.HorizontalDomain{
 			{Domain: "acme.example", Confidence: 90,
 				SignalIDs: []string{"official-website", "shared-analytics-id", "shared-favicon"}},
@@ -48,7 +50,8 @@ func TestCorrelationOwnDomainHasNoSignals(t *testing.T) {
 			shopEdges = append(shopEdges, e)
 		}
 	}
-	if len(ownEdges) != 1 || ownEdges[0].Label != "own domain" || ownEdges[0].Kind != "" {
+	if len(ownEdges) != 1 || ownEdges[0].Label != "registrant" || ownEdges[0].Kind != "" || !ownEdges[0].Derived ||
+		!strings.Contains(ownEdges[0].Title, "--registrant_contact--> ContactRecord") {
 		t.Errorf("own domain edges = %+v", ownEdges)
 	}
 	if len(shopEdges) != 1 || shopEdges[0].Kind != "shared-analytics-id" {
@@ -56,7 +59,7 @@ func TestCorrelationOwnDomainHasNoSignals(t *testing.T) {
 	}
 
 	m := MermaidCorrelation(nodes, edges)
-	if !strings.Contains(m, `org -->|"own domain (1)"| in_scope`) || strings.Contains(m, `"shared-favicon (1)"| in_scope`) {
+	if !strings.Contains(m, `org -->|"registrant (1)"| in_scope`) || strings.Contains(m, `"shared-favicon (1)"| in_scope`) {
 		t.Errorf("mermaid:\n%s", m)
 	}
 }

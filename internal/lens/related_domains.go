@@ -134,6 +134,9 @@ type RelatedDomainsReport struct {
 	// OwnFromWebsite reports that OwnDomains are the organization's
 	// official websites' domains, no registration naming it.
 	OwnFromWebsite bool `json:"own_from_website,omitempty"`
+	// OwnTie is what ties OwnDomains to the organization: OwnTieNamed,
+	// OwnTieRegistrant or OwnTieWebsite.
+	OwnTie string `json:"own_tie,omitempty"`
 	// Leads are domains the organization's homepages link to, not named
 	// after it, whose own homepages have not been read: neither a candidate
 	// nor evidence yet. The caller examines them (reads their registration
@@ -322,8 +325,10 @@ func findRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 	// of the shared-host signals. ownApexes are their names, and ownDRs
 	// from here on their registration records.
 	own := registrantAnchors(ctx, g, ownDRs)
+	report.OwnTie = OwnTieRegistrant
 	if anchors != nil {
 		own = namedAnchors(ctx, g, anchors)
+		report.OwnTie = OwnTieNamed
 	} else if len(own.domains) == 0 {
 		// No registration names the organization (a redacted registrant):
 		// its official website is its own, as the engine anchors a
@@ -331,6 +336,7 @@ func findRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 		if sites := websiteDomains(ctx, g, orgID); len(sites) > 0 {
 			own = namedAnchors(ctx, g, sites)
 			report.OwnFromWebsite = true
+			report.OwnTie = OwnTieWebsite
 		}
 	}
 	ownDRs, ownDomains, ownApexes := own.records, own.domains, own.apexes

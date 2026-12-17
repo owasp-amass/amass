@@ -39,6 +39,10 @@ type PivotOrg struct {
 	// Principal is true when the tie is the organization's own hq_address or
 	// legal_address: its principal place of business, not an agent address.
 	Principal bool `json:"principal,omitempty"`
+	// Path is the stored relations of the tie, as stored: the
+	// organization's own address relation, or the ContactRecord's relation
+	// to the seed and its organization relation.
+	Path []graph.WitnessEdge `json:"-"`
 }
 
 // PivotResolution is the result of resolving a Phone or StreetAddress seed to the
@@ -112,6 +116,7 @@ func ResolveSeedPivot(ctx context.Context, g graph.Graph, schema graph.SchemaCat
 			LegalName: graph.ContentString(org, "legal_name"),
 			Via:       found[id].via,
 			Principal: found[id].principal,
+			Path:      found[id].path,
 		}
 		// Resolving domains is the costly step, so skip it for a shared address
 		// whose organizations are held for review anyway.
@@ -139,6 +144,7 @@ func (e *pivotError) Error() string {
 type pivotTie struct {
 	via       string
 	principal bool
+	path      []graph.WitnessEdge
 }
 
 // pivotOrgIDs walks the seed to the organizations tied to it, keyed by ID so a
@@ -162,7 +168,8 @@ func pivotOrgIDs(ctx context.Context, g graph.Graph, seed graph.Asset) (map[stri
 			}
 			principal := label == "legal_address" || label == "hq_address"
 			for _, e := range edges {
-				record(out, e.FromID, pivotTie{via: "address_edge", principal: principal})
+				record(out, e.FromID, pivotTie{via: "address_edge", principal: principal,
+					path: []graph.WitnessEdge{witnessOf(e, "Organization", seed.Type)}})
 			}
 		}
 		// StreetAddress ← ContactRecord --organization--> Organization.
@@ -190,7 +197,8 @@ func orgsThroughContactRecords(ctx context.Context, g graph.Graph, seedID, label
 			return err
 		}
 		for _, o := range orgs {
-			record(out, o.ToID, pivotTie{via: "contact_record"})
+			record(out, o.ToID, pivotTie{via: "contact_record", path: []graph.WitnessEdge{
+				witnessOf(r, "ContactRecord", ""), witnessOf(o, "ContactRecord", "Organization")}})
 		}
 	}
 

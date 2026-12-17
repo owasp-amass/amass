@@ -61,19 +61,58 @@ func (b *infraBuilder) holder(id, label, group string) int {
 	return i
 }
 
-func (b *infraBuilder) edge(from, to int, label string) {
-	if from == to || b.seen[[2]int{from, to}] {
+// edge adds a stored relation, labeled and directed as the Open Asset Model
+// stores it; title says more about it when the label alone does not (the
+// record type of a dns_record).
+func (b *infraBuilder) edge(from, to int, label, title string) {
+	b.add(Edge{From: from, To: to, Label: label, Title: title})
+}
+
+// derived adds an edge that stands for the stored relations hops names, and
+// is drawn as the view's own, never as one stored relation.
+func (b *infraBuilder) derived(from, to int, label, hops string) {
+	b.add(Edge{From: from, To: to, Label: label, Title: hops, Derived: true})
+}
+
+func (b *infraBuilder) add(e Edge) {
+	if e.From == e.To || b.seen[[2]int{e.From, e.To}] {
 		return
 	}
-	b.seen[[2]int{from, to}] = true
-	b.edges = append(b.edges, Edge{From: from, To: to, Label: label, Title: label})
+	b.seen[[2]int{e.From, e.To}] = true
+	if e.Title == "" {
+		e.Title = e.Label
+	}
+	b.edges = append(b.edges, e)
 }
+
+// The stored relations an infrastructure edge of the view's own stands for.
+const (
+	// heldByHops is a network's registration, read to the organization
+	// holding it.
+	heldByHops = "Netblock --registration--> IPNetRecord --registrant--> ContactRecord " +
+		"--organization--> Organization"
+	// heldAddressHops is the same for an address no stored network holds.
+	heldAddressHops = "the network holding the address --registration--> IPNetRecord --registrant--> " +
+		"ContactRecord --organization--> Organization"
+	// announcesAddressHops is an autonomous system announcing the network an
+	// address is in, when that network is not stored.
+	announcesAddressHops = "AutonomousSystem --announces--> the network holding the address"
+	// ownsNameHops ties an organization to a name of one of its domains.
+	ownsNameHops = "the organization's domains (their registration's registrant, or its website), " +
+		"--node--> the name"
+)
 
 // InfrastructureGraph draws where a domain's or organization's names are
 // hosted, from the network lens: the subject on top; its names; the aliases
 // they follow; the addresses they resolve to; the networks holding those,
 // the autonomous systems announcing them and the stored organizations
-// holding the networks (the subject's own for its own space). A party no
+// holding the networks (the subject's own for its own space). Each step that
+// is one stored relation is drawn as the Open Asset Model stores it: a name
+// --dns_record--> its alias or address, a network --contains--> an address,
+// an autonomous system --announces--> a network, a domain --node--> a name.
+// The step from a network to the organization holding it, and from an
+// organization to its names, each stand for several stored relations: they
+// are Derived edges, named held_by and owns. A party no
 // stored organization stands for (one known only by a registration's name
 // or a domain, addresses with no recorded owner, reserved addresses) is
 // drawn as no organization: the path ends where the data does. Every node
@@ -96,35 +135,49 @@ func InfrastructureGraph(r lens.NetworkReport) ([]Node, []Edge) {
 		cur := root
 		if !strings.EqualFold(p.Name, rootLabel) {
 			cur = b.node(LayerName, "FQDN", p.Name, party, "name: "+p.Name+" — "+party)
-			b.edge(root, cur, "node")
+			if r.Root.Type == "FQDN" {
+				b.edge(root, cur, "node", "")
+			} else {
+				b.derived(root, cur, "owns", ownsNameHops)
+			}
 		}
 		for _, a := range p.Aliases {
 			next := b.node(LayerAlias, "FQDN", a, party, "alias: "+a+" — "+party)
-			b.edge(cur, next, "cname")
+			b.edge(cur, next, "dns_record", "dns_record (CNAME)")
 			cur = next
 		}
 
+		// the last asset of the path, which the holding organization holds
+		held := -1
 		if p.Address != "" {
 			title := "address: " + p.Address + " — " + party
 			if p.Region != "" || p.Service != "" {
 				title += " (" + strings.TrimSpace(p.Region+" "+p.Service) + ")"
 			}
 			addr := b.node(LayerAddress, "IPAddress", p.Address, party, title)
-			b.edge(cur, addr, "resolves_to")
-			cur = addr
+			b.edge(cur, addr, "dns_record", "dns_record (A or AAAA)")
+			held = addr
 		}
-		if p.CIDR != "" {
+		if p.CIDR != "" && held >= 0 {
 			net := b.node(LayerNetwork, "Netblock", p.CIDR, party, "network: "+p.CIDR+" — "+party)
-			b.edge(cur, net, "contained_in")
-			cur = net
+			b.edge(net, held, "contains", "")
+			held = net
 		}
-		if p.ASN != "" {
+		if p.ASN != "" && held >= 0 {
 			as := b.node(LayerSystem, "AutonomousSystem", p.ASN, party, "autonomous system: "+p.ASN+" — "+party)
-			b.edge(cur, as, "announced_by")
-			cur = as
+			if p.CIDR != "" {
+				b.edge(as, held, "announces", "")
+			} else {
+				// no network is stored between them
+				b.derived(as, held, "announces", announcesAddressHops)
+			}
 		}
-		if p.HolderID != "" {
-			b.edge(cur, b.holder(p.HolderID, p.Holder, party), "held_by")
+		if p.HolderID != "" && held >= 0 {
+			hops := heldByHops
+			if p.CIDR == "" {
+				hops = heldAddressHops
+			}
+			b.derived(held, b.holder(p.HolderID, p.Holder, party), "held_by", hops)
 		}
 	}
 

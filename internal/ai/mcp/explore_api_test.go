@@ -255,6 +255,25 @@ func TestExploreInfrastructureRequest(t *testing.T) {
 		if !ids[e.From] || !ids[e.To] {
 			t.Errorf("edge %+v joins an asset not listed", e)
 		}
+		// a stored relation is drawn by its own label; only a line of the
+		// view's own is derived, and says what it stands for
+		switch e.Label {
+		case "node", "dns_record", "contains":
+			if e.Derived {
+				t.Errorf("the stored relation %+v is drawn as derived", e)
+			}
+		case "announces":
+			// derived only when no network is stored between the two
+			if e.Derived && e.Title == "" {
+				t.Errorf("the derived %+v does not say what it stands for", e)
+			}
+		case "held_by", "owns":
+			if !e.Derived || e.Title == "" {
+				t.Errorf("the view's own line %+v is not marked derived with what it stands for", e)
+			}
+		default:
+			t.Errorf("edge %+v has a label that is neither stored nor the view's own", e)
+		}
 	}
 }
 

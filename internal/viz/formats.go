@@ -34,6 +34,10 @@ type DataLink struct {
 	Label  string `json:"label"`
 	Kind   string `json:"kind,omitempty"`
 	Color  string `json:"color,omitempty"`
+	// Derived marks a line of the view's own, standing for the stored
+	// relations StandsFor names (Edge.Derived).
+	Derived   bool   `json:"derived,omitempty"`
+	StandsFor string `json:"stands_for,omitempty"`
 }
 
 // GraphData is a drawing as plain data: nodes and links, each with its
@@ -56,8 +60,12 @@ func Data(nodes []Node, edges []Edge) GraphData {
 		if !validEdge(e, len(nodes)) {
 			continue
 		}
-		d.Links = append(d.Links, DataLink{Source: e.From, Target: e.To, Label: e.Label, Kind: e.Kind,
-			Color: SignalColor(e.Kind)})
+		l := DataLink{Source: e.From, Target: e.To, Label: e.Label, Kind: e.Kind, Color: SignalColor(e.Kind),
+			Derived: e.Derived}
+		if e.Derived {
+			l.StandsFor = e.Title
+		}
+		d.Links = append(d.Links, l)
 		d.Nodes[e.From].Degree++
 		d.Nodes[e.To].Degree++
 	}
@@ -106,6 +114,9 @@ func WriteCytoscape(w io.Writer, nodes []Node, edges []Edge) error {
 			"target": fmt.Sprintf("n%d", l.Target), "label": l.Label}
 		if l.Kind != "" {
 			data["kind"], data["color"] = l.Kind, l.Color
+		}
+		if l.Derived {
+			data["derived"], data["stands_for"] = true, l.StandsFor
 		}
 		doc.Elements.Edges = append(doc.Elements.Edges, cyElement{Data: data})
 	}
@@ -161,6 +172,7 @@ func WriteGraphML(w io.Writer, nodes []Node, edges []Edge) error {
 		{"ring", "node", "ring", "string"}, {"score", "node", "score", "int"},
 		{"layer", "node", "layer", "string"}, {"group", "node", "group", "string"},
 		{"elabel", "edge", "label", "string"}, {"kind", "edge", "kind", "string"},
+		{"stands_for", "edge", "stands_for", "string"},
 	}}
 	doc.Graph.ID, doc.Graph.EdgeDefault = "amass", "directed"
 	for _, n := range d.Nodes {
@@ -177,6 +189,9 @@ func WriteGraphML(w io.Writer, nodes []Node, edges []Edge) error {
 		data := []graphmlData{{"elabel", l.Label}}
 		if l.Kind != "" {
 			data = append(data, graphmlData{"kind", l.Kind})
+		}
+		if l.Derived {
+			data = append(data, graphmlData{"stands_for", l.StandsFor})
 		}
 		doc.Graph.Edges = append(doc.Graph.Edges, graphmlEdge{ID: fmt.Sprintf("e%d", i),
 			Source: fmt.Sprintf("n%d", l.Source), Target: fmt.Sprintf("n%d", l.Target), Data: data})
@@ -207,12 +222,15 @@ func WriteDOT(w io.Writer, nodes []Node, edges []Edge) error {
 		fmt.Fprintf(&b, "  n%d [label=%s, fillcolor=%s];\n", n.ID, dotQuote(n.Type+": "+n.Label), dotQuote(n.Color))
 	}
 	for _, l := range d.Links {
+		attrs := "label=" + dotQuote(l.Label)
 		if l.Color != "" {
-			fmt.Fprintf(&b, "  n%d -> n%d [label=%s, color=%s];\n", l.Source, l.Target, dotQuote(l.Label),
-				dotQuote(l.Color))
-			continue
+			attrs += ", color=" + dotQuote(l.Color)
 		}
-		fmt.Fprintf(&b, "  n%d -> n%d [label=%s];\n", l.Source, l.Target, dotQuote(l.Label))
+		// a line of the view's own is dashed, as the explorer draws it
+		if l.Derived {
+			attrs += ", style=dashed, tooltip=" + dotQuote(l.StandsFor)
+		}
+		fmt.Fprintf(&b, "  n%d -> n%d [%s];\n", l.Source, l.Target, attrs)
 	}
 	b.WriteString("}\n")
 

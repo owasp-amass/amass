@@ -55,7 +55,8 @@ func TestExploreSignalsRequest(t *testing.T) {
 					t.Errorf("%s witness %+v joins an asset not listed", family, e)
 				}
 			}
-			if family == familyDomains && f.Name == "owasp.org" && (f.ID == "" || f.Decision != "in_scope") {
+			if family == familyDomains && f.Name == "owasp.org" && (f.ID == "" || f.Decision != "in_scope" ||
+				f.Tie == "" || f.TieHops == "") {
 				t.Errorf("own domain = %+v", f)
 			}
 		}

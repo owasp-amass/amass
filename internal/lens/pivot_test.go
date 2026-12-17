@@ -53,6 +53,12 @@ func TestResolveSeedPivotPhoneReachesOrganization(t *testing.T) {
 	if res.Organizations[0].Via != "contact_record" {
 		t.Errorf("via = %q, want contact_record", res.Organizations[0].Via)
 	}
+	// the tie's stored relations, as stored
+	path := res.Organizations[0].Path
+	if len(path) != 2 || path[0].EdgeID != "ecr1phone1phone" || path[0].FromID != "cr1" || path[0].ToID != "phone1" ||
+		path[1].Label != "organization" || path[1].FromID != "cr1" || path[1].ToID != "org1" {
+		t.Errorf("path = %+v", path)
+	}
 }
 
 func TestResolveSeedPivotPrefersPrincipalAddress(t *testing.T) {
@@ -71,6 +77,11 @@ func TestResolveSeedPivotPrefersPrincipalAddress(t *testing.T) {
 	}
 	if o := res.Organizations[0]; o.Via != "address_edge" || !o.Principal {
 		t.Errorf("tie = %+v, want principal address_edge", o)
+	}
+	// the organization's own relation, the one the tie is
+	if p := res.Organizations[0].Path; len(p) != 1 || p[0].EdgeID != "ehq" || p[0].Label != "hq_address" ||
+		p[0].FromID != "org1" || p[0].ToID != "loc1" {
+		t.Errorf("path = %+v", p)
 	}
 }
 

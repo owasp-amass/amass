@@ -217,6 +217,20 @@
     return e.nonempty() ? { label: e.data('label'), sources: e.data('sources') } : null;
   },
 
+  // edgeClasses is a drawn line's classes, or null
+  edgeClasses(id) {
+    const e = this.cy().getElementById(id);
+    return e.nonempty() ? e.classes() : null;
+  },
+
+  // tapEdge taps a drawn line, as a click on it does
+  tapEdge(id) {
+    const e = this.cy().getElementById(id);
+    if (e.empty()) return false;
+    e.emit('tap');
+    return true;
+  },
+
   // watchPans counts the pans the drawing is asked to make
   watchPans() {
     const cy = this.cy();

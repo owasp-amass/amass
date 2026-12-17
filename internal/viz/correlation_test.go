@@ -65,7 +65,7 @@ func TestCorrelationGraph(t *testing.T) {
 	}
 
 	// acme.net is found by both its signals; acme.com, with none, by one
-	// "own domain" edge
+	// edge of the view's own
 	var net, own int
 	for _, e := range edges {
 		switch nodes[e.To].Label {
