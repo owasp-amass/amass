@@ -28,6 +28,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/mnemonic"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/nominatim"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/ocds"
+	"github.com/owasp-amass/amass/v5/engine/plugins/api/opencage"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/osm"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/overture"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/peeringdb"
@@ -132,6 +133,7 @@ var pluginNewFuncs = []func() et.Plugin{
 	census.NewCensus,
 	nominatim.NewNominatim,
 	photon.NewPhoton,
+	opencage.NewOpenCage,
 	dbip.NewDBIP,
 	ipmap.NewIPmap,
 	ipinfo.NewIPinfo,

@@ -145,6 +145,7 @@ mnemonic.no
 myshopify.com
 nih.gov
 nsf.gov
+opencagedata.com
 openpgp.org
 openstreetmap.org
 openxmlformats.org
