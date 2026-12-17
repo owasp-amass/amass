@@ -782,6 +782,8 @@
     if (!opts.keepLayout) arrange();
     select(id);
     saveHash();
+    // a chart that is open is of the focus, so it follows it
+    if (state.chart && !$('chartPane').hidden && !lastChartOf(id)) drawChart(state.chart).catch(showError);
   }
 
   // ---- the page: colour scheme, panels, 2D or 3D ----
@@ -886,14 +888,17 @@
     return chartsLoading;
   }
 
-  // drawChart draws a chart of the asset whose details are open, or of the
-  // focus, in the pane under the drawing
-  // A chart asked for while another is shown takes the other away at once,
-  // so a slow chart or one that cannot be drawn never leaves the earlier one
-  // looking like the answer; forID draws it of that asset in place of the
-  // selection.
+  // drawChart draws a chart of the focus, in the pane under the drawing:
+  // selecting an asset, which a click on a chart does, never changes what a
+  // chart is of. A chart asked for while another is shown takes the other
+  // away at once, so a slow chart or one that cannot be drawn never leaves
+  // the earlier one looking like the answer; forID draws it of that asset in
+  // place of the focus.
+  // lastChartOf reports whether the chart shown is of id already
+  function lastChartOf(id) { return !!lastChart && lastChart.of === id; }
+
   async function drawChart(kind, forID) {
-    const id = forID || state.selected || state.focus;
+    const id = forID || state.focus || state.selected;
     if (!id) return;
     const node = cy.getElementById(id);
     const of = node.nonempty() ? node.data('label') : id;
@@ -928,7 +933,7 @@
         data = await api('chart', { id, kind });
       }
       if (state.chart !== kind) return;
-      lastChart = { kind, data };
+      lastChart = { kind, data, of: id };
       redrawChart();
       chartMessage(null);
       if (state.selected) charts.mark([state.selected]);
@@ -940,11 +945,12 @@
       if (charts) charts.clear();
       const why = String(err.message || err);
       $('chartNote').textContent = why;
-      // a chart of the selection that cannot be drawn can be of the focus
-      const focusNode = cy.getElementById(state.focus);
-      const other = state.focus && state.focus !== id ? state.focus : '';
+      // a chart of the focus that cannot be drawn can be of the asset whose
+      // details are open
+      const other = state.selected && state.selected !== id ? state.selected : '';
+      const otherNode = cy.getElementById(other);
       chartMessage([(CHART_NAMES[kind] || kind) + ' cannot be drawn of ' + of + '.', why], other ? {
-        text: 'Draw it of ' + (focusNode.nonempty() ? focusNode.data('label') : other) + ', the focus',
+        text: 'Draw it of ' + (otherNode.nonempty() ? otherNode.data('label') : other) + ', the selection',
         go: () => drawChart(kind, other).catch(showError) } : null);
     }
   }

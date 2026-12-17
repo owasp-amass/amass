@@ -199,11 +199,36 @@ func TestChartHostsGridAndExpiry(t *testing.T) {
 	p.noProblems()
 }
 
-func TestChartThatCannotBeDrawnOffersTheFocus(t *testing.T) {
+// A chart is of the focus: selecting an asset, which picking from a chart
+// does, leaves another chart of the focus still.
+func TestChartStaysOfTheFocusWhenSelecting(t *testing.T) {
+	w := newWorld()
+	w.answers["chart"] = answerFunc(func(c *call, _ *world) any { return simpleChart(c.Query.Get("kind")) })
+	p := open(t, w, "focus=d1")
+	drawChart(p, "Services by port")
+	expectChartTitle(p, "Chart ports")
+
+	// an address is selected, picked from the chart
+	p.call("chartClick", nil, obj{"componentType": "series", "data": obj{"ids": []any{"ip1"}}, "name": "198.51.100.7"})
+	p.loc("#details h2").expectText("198.51.100.7")
+	p.chartFromMenu("Software its services run")
+	expectChartTitle(p, "Chart products")
+	p.loc("#chartNote").expectText("of acme.example")
+	// the details stay as they were
+	p.loc("#details h2").expectText("198.51.100.7")
+	if ids := askedIDs(w, "chart"); !slices.Equal(ids, []string{"d1", "d1"}) {
+		t.Errorf("the charts were asked of %v", ids)
+	}
+	p.noProblems()
+}
+
+// A chart that cannot be drawn of the focus says why, and offers the asset
+// whose details are open.
+func TestChartThatCannotBeDrawnOffersTheSelection(t *testing.T) {
 	w := newWorld()
 	w.answers["chart"] = answerFunc(func(c *call, _ *world) any {
-		if c.Query.Get("id") == "ip1" {
-			return reply{400, obj{"error": "a chart is of an organization or a domain"}}
+		if c.Query.Get("id") == "d1" && c.Query.Get("kind") == "products" {
+			return reply{400, obj{"error": "no services are stored for it"}}
 		}
 		return simpleChart(c.Query.Get("kind"))
 	})
@@ -211,30 +236,41 @@ func TestChartThatCannotBeDrawnOffersTheFocus(t *testing.T) {
 	drawChart(p, "Services by port")
 	expectChartTitle(p, "Chart ports")
 
-	// an address is selected: a chart of it cannot be drawn (picked from
-	// the chart, which brings it in and selects it)
-	p.call("chartClick", nil, obj{"componentType": "series", "data": obj{"ids": []any{"ip1"}}, "name": "198.51.100.7"})
-	p.loc("#details h2").expectText("198.51.100.7")
+	p.call("chartClick", nil, obj{"componentType": "series", "data": obj{"ids": []any{"d2"}}, "name": "www.acme.example"})
+	p.loc("#details h2").expectText("www.acme.example")
 	p.chartFromMenu("Software its services run")
 	msg := p.loc("#chartMsg")
 	msg.expectVisible()
-	msg.expectContains("cannot be drawn of 198.51.100.7")
-	msg.expectContains("a chart is of an organization or a domain")
+	msg.expectContains("cannot be drawn of acme.example")
+	msg.expectContains("no services are stored for it")
 	if got := chartTitle(p); got != "" {
 		t.Errorf("the chart before it is still shown: %s", got)
 	}
-	// the details stay as they were
-	p.loc("#details h2").expectText("198.51.100.7")
 
-	msg.role("button", "Draw it of acme.example, the focus").first().click()
+	msg.role("button", "Draw it of www.acme.example, the selection").first().click()
 	expectChartTitle(p, "Chart products")
 	msg.expectHidden()
-	p.loc("#chartNote").expectText("of acme.example")
-	var ids []string
-	for _, c := range w.called("chart") {
-		ids = append(ids, c.Query.Get("id"))
+	p.loc("#chartNote").expectText("of www.acme.example")
+	if ids := askedIDs(w, "chart"); !slices.Equal(ids, []string{"d1", "d1", "d2"}) {
+		t.Errorf("the charts were asked of %v", ids)
 	}
-	if !slices.Equal(ids, []string{"d1", "ip1", "d1"}) {
+	p.noProblems()
+}
+
+// A chart that is open follows the focus.
+func TestChartFollowsTheFocus(t *testing.T) {
+	w := newWorld()
+	w.answers["chart"] = answerFunc(func(c *call, _ *world) any { return simpleChart(c.Query.Get("kind")) })
+	p := open(t, w, "focus=d1")
+	drawChart(p, "Services by port")
+	expectChartTitle(p, "Chart ports")
+
+	p.details().loc(".drawnrels").role("button", "www.acme.example").first().click()
+	p.details().loc("table").first().role("button", "www.acme.example").first().click()
+	p.details().loc("h2").expectText("www.acme.example")
+	p.details().role("button", "Make focus").first().click()
+	p.loc("#chartNote").expectText("of www.acme.example")
+	if ids := askedIDs(w, "chart"); !slices.Equal(ids, []string{"d1", "d2"}) {
 		t.Errorf("the charts were asked of %v", ids)
 	}
 	p.noProblems()
