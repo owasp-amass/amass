@@ -83,12 +83,15 @@ func (v *V1Handlers) PutAsset(ctx context.Context, sess et.Session, asset oam.As
 
 	var entity *dbt.Entity
 	ents, err := sess.DB().FindEntitiesByContent(ctx, asset.AssetType(), time.Time{}, 1, filter)
-	if err == nil {
+	if err == nil && len(ents) > 0 {
 		entity = ents[0]
 	} else {
 		entity, err = sess.DB().CreateAsset(ctx, asset)
 		if err != nil {
-			return entity.ID, err
+			return "", err
+		}
+		if entity == nil {
+			return "", fmt.Errorf("failed to create asset %s", asset.Key())
 		}
 	}
 
