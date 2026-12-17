@@ -134,6 +134,7 @@ var pluginNewFuncs = []func() et.Plugin{
 	nominatim.NewNominatim,
 	photon.NewPhoton,
 	opencage.NewOpenCage,
+	overture.NewOvertureAddresses,
 	dbip.NewDBIP,
 	ipmap.NewIPmap,
 	ipinfo.NewIPinfo,

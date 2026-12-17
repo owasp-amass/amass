@@ -23,7 +23,7 @@ const stacRoot = "https://stac.overturemaps.org/catalog.json"
 // maxCatalogBytes bounds one catalog document.
 const maxCatalogBytes = 4 << 20
 
-// part is one Parquet file of the places, with the box its places fall in.
+// part is one Parquet file of a collection, with the box its features fall in.
 type part struct {
 	URL string
 	// West, South, East and North bound the file's places, in degrees.
@@ -36,7 +36,7 @@ func (p part) covers(lat, lon, pad float64) bool {
 	return lon >= p.West-pad && lon <= p.East+pad && lat >= p.South-pad && lat <= p.North+pad
 }
 
-// release is the latest release of the places: its name and its files.
+// release is the latest release of a collection: its name and its files.
 type release struct {
 	Name  string
 	Parts []part
@@ -72,7 +72,7 @@ type stacItem struct {
 }
 
 // latestRelease reads the catalog for the latest release and the files of
-// its places.
+// the plugin's collection (places/place or addresses/address).
 func (p *plugin) latestRelease(ctx context.Context, e *et.Event) (*release, error) {
 	var root stacCatalog
 	if err := p.getJSON(ctx, e, p.stac, &root); err != nil {
@@ -83,7 +83,7 @@ func (p *plugin) latestRelease(ctx context.Context, e *et.Event) (*release, erro
 		return nil, errors.New("the catalog names no latest release")
 	}
 
-	collection, err := resolve(p.stac, name+"/places/place/collection.json")
+	collection, err := resolve(p.stac, name+"/"+p.collection+"/collection.json")
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +110,7 @@ func (p *plugin) latestRelease(ctx context.Context, e *et.Event) (*release, erro
 		}
 	}
 	if len(rel.Parts) == 0 {
-		return nil, fmt.Errorf("release %s lists no files of places", name)
+		return nil, fmt.Errorf("release %s lists no files of %s", name, p.collection)
 	}
 	return rel, nil
 }

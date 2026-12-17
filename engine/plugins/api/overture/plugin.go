@@ -61,18 +61,27 @@ func userAgent() string {
 	return "OWASP-Amass/" + strings.TrimPrefix(afmt.Version, "v") + " (https://github.com/owasp-amass/amass)"
 }
 
-type plugin struct {
-	name   string
-	stac   string
-	source *et.Source
-	log    *slog.Logger
-	cache  footerCache
+// The collections read: the places, and the addresses.
+const (
+	placesCollection    = "places/place"
+	addressesCollection = "addresses/address"
+)
 
-	mu      sync.Mutex
-	rel     *release
-	relAt   time.Time
-	metas   map[string]*fileMeta
-	groups  map[string][]place
+type plugin struct {
+	name string
+	stac string
+	// collection is the release's collection the plugin reads
+	collection string
+	source     *et.Source
+	log        *slog.Logger
+	cache      footerCache
+
+	mu    sync.Mutex
+	rel   *release
+	relAt time.Time
+	metas map[string]*fileMeta
+	// groups are row groups read, kept: []place or []addressPoint
+	groups  map[string]any
 	order   []string
 	reading sync.Mutex
 }
@@ -86,12 +95,13 @@ type fileMeta struct {
 // NewOverture returns the Overture Maps places collector.
 func NewOverture() et.Plugin {
 	return &plugin{
-		name:   "Overture-Places",
-		stac:   stacRoot,
-		source: &et.Source{Name: "Overture-Places", Confidence: 70},
-		cache:  footerCache{dir: filepath.Join(os.TempDir(), "amass-overture")},
-		metas:  map[string]*fileMeta{},
-		groups: map[string][]place{},
+		name:       "Overture-Places",
+		stac:       stacRoot,
+		collection: placesCollection,
+		source:     &et.Source{Name: "Overture-Places", Confidence: 70},
+		cache:      footerCache{dir: filepath.Join(os.TempDir(), "amass-overture")},
+		metas:      map[string]*fileMeta{},
+		groups:     map[string]any{},
 	}
 }
 
@@ -99,6 +109,9 @@ func (p *plugin) Name() string { return p.name }
 
 func (p *plugin) Start(r et.Registry) error {
 	p.log = r.Log().WithGroup("plugin").With("name", p.name)
+	if p.collection == addressesCollection {
+		return p.startAddresses(r)
+	}
 
 	if err := r.RegisterHandler(&et.Handler{
 		Plugin:       p,
@@ -196,7 +209,8 @@ func (p *plugin) placesNear(ctx context.Context, e *et.Event, lat, lon float64) 
 		for _, rg := range rowGroups(fm.meta, box, lat, lon, placePad) {
 			key := pt.URL + "#" + strconv.Itoa(rg)
 			if kept, ok := p.kept(key); ok {
-				out = append(out, kept...)
+				places, _ := kept.([]place)
+				out = append(out, places...)
 				continue
 			}
 			e.Session.NetSem().Acquire()
@@ -234,7 +248,7 @@ func (p *plugin) release(ctx context.Context, e *et.Event) (*release, error) {
 	}
 	if p.rel == nil || p.rel.Name != rel.Name {
 		p.metas = map[string]*fileMeta{}
-		p.groups = map[string][]place{}
+		p.groups = map[string]any{}
 		p.order = nil
 	}
 	p.rel, p.relAt = rel, time.Now()
@@ -275,22 +289,22 @@ func (p *plugin) fileMeta(rel string, src *remoteFile) (*fileMeta, error) {
 	return fm, nil
 }
 
-// kept returns a row group's places kept in memory.
-func (p *plugin) kept(key string) ([]place, bool) {
+// kept returns a row group's features kept in memory.
+func (p *plugin) kept(key string) (any, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	places, ok := p.groups[key]
-	return places, ok
+	v, ok := p.groups[key]
+	return v, ok
 }
 
-// keep holds a row group's places, letting the oldest go.
-func (p *plugin) keep(key string, places []place) {
+// keep holds a row group's features, letting the oldest go.
+func (p *plugin) keep(key string, v any) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if _, ok := p.groups[key]; ok {
 		return
 	}
-	p.groups[key] = places
+	p.groups[key] = v
 	p.order = append(p.order, key)
 	for len(p.order) > keptGroups {
 		delete(p.groups, p.order[0])
