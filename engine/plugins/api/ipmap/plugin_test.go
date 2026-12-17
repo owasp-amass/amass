@@ -17,6 +17,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v5/internal/graph"
 	dbt "github.com/owasp-amass/asset-db/types"
 	"github.com/owasp-amass/open-asset-model/contact"
 	oamnet "github.com/owasp-amass/open-asset-model/network"
@@ -73,6 +74,20 @@ func positions(t *testing.T, sess *plugintest.Session, from *dbt.Entity) []*cont
 	return out
 }
 
+// countries are the countries stored on an address as stated by a source.
+func countries(t *testing.T, sess *plugintest.Session, ent *dbt.Entity) []string {
+	t.Helper()
+	tags, err := sess.DB().FindEntityTags(context.Background(), ent, time.Time{}, graph.GeoCountryProperty)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, tag := range tags {
+		out = append(out, tag.Property.Value())
+	}
+	return out
+}
+
 // An address IPmap places in a city gets the city's position with a
 // city-wide uncertainty, and is asked about once.
 func TestIPmapPlacesAnAddressInItsCity(t *testing.T) {
@@ -87,6 +102,9 @@ func TestIPmapPlacesAnAddressInItsCity(t *testing.T) {
 	if len(got) != 1 || got[0].Latitude != 42.1 || got[0].Longitude != -75.2 ||
 		got[0].Uncertainty != support.CityUncertainty {
 		t.Fatalf("positions %+v", got)
+	}
+	if c := countries(t, sess, addr); len(c) != 1 || c[0] != "US" {
+		t.Errorf("countries %v", c)
 	}
 	if len(*asked) != 1 {
 		t.Errorf("asked %d times", len(*asked))
@@ -147,6 +165,10 @@ func TestIPmapNeedsACity(t *testing.T) {
 			}
 			if got := positions(t, sess, addr); len(got) != 0 {
 				t.Errorf("positions %+v", got)
+			}
+			// a country-wide answer still names the country
+			if c := countries(t, sess, addr); (tc.name == "country") != (len(c) == 1) {
+				t.Errorf("countries %v", c)
 			}
 			if want := map[bool]int{true: 2, false: 1}[tc.again]; len(*asked) != want {
 				t.Errorf("asked %d times, want %d", len(*asked), want)

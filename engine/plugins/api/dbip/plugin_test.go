@@ -21,6 +21,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/mmdb/mmdbtest"
 	dbt "github.com/owasp-amass/asset-db/types"
 	"github.com/owasp-amass/open-asset-model/contact"
@@ -104,6 +105,20 @@ func positions(t *testing.T, sess *plugintest.Session, from *dbt.Entity) []*cont
 	return out
 }
 
+// countries are the countries stored on an address as stated by a source.
+func countries(t *testing.T, sess *plugintest.Session, ent *dbt.Entity) []string {
+	t.Helper()
+	tags, err := sess.DB().FindEntityTags(context.Background(), ent, time.Time{}, graph.GeoCountryProperty)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, tag := range tags {
+		out = append(out, tag.Property.Value())
+	}
+	return out
+}
+
 var december = time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
 
 // The first address downloads the month's database once, and an address the
@@ -120,6 +135,9 @@ func TestDBIPPlacesAnAddressInItsCity(t *testing.T) {
 		got[0].Uncertainty != support.CityUncertainty {
 		t.Fatalf("positions %+v", got)
 	}
+	if c := countries(t, sess, addr); len(c) != 1 || c[0] != "US" {
+		t.Errorf("countries %v", c)
+	}
 
 	other := address(t, sess, "198.51.100.9")
 	if err := p.check(&et.Event{Entity: other, Session: sess}); err != nil {
@@ -134,16 +152,19 @@ func TestDBIPPlacesAnAddressInItsCity(t *testing.T) {
 }
 
 // An address placed only in a country, and one the database does not hold,
-// are left without a position.
+// are left without a position; the country named is still kept.
 func TestDBIPLeavesACountryAlone(t *testing.T) {
 	p, sess, _ := dbipSession(t, december, "2026-12")
-	for _, ip := range []string{"203.0.113.5", "203.0.113.200"} {
+	for ip, want := range map[string]int{"203.0.113.5": 1, "203.0.113.200": 0} {
 		addr := address(t, sess, ip)
 		if err := p.check(&et.Event{Entity: addr, Session: sess}); err != nil {
 			t.Fatal(err)
 		}
 		if got := positions(t, sess, addr); len(got) != 0 {
 			t.Errorf("%s: positions %+v", ip, got)
+		}
+		if c := countries(t, sess, addr); len(c) != want {
+			t.Errorf("%s: countries %v", ip, c)
 		}
 	}
 }

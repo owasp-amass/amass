@@ -18,8 +18,10 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/edgar"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/fcc"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/fofa"
+	"github.com/owasp-amass/amass/v5/engine/plugins/api/geofeed"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/gleif"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/ipeds"
+	"github.com/owasp-amass/amass/v5/engine/plugins/api/ipinfo"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/ipmap"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/irsbmf"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/ised"
@@ -130,6 +132,8 @@ var pluginNewFuncs = []func() et.Plugin{
 	nominatim.NewNominatim,
 	dbip.NewDBIP,
 	ipmap.NewIPmap,
+	ipinfo.NewIPinfo,
+	geofeed.NewGeofeed,
 	overture.NewOverture,
 	irsbmf.NewIRSBMF,
 	companieshouse.NewCompaniesHouse,

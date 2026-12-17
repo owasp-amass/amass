@@ -135,6 +135,7 @@ googletagmanager.com
 hubspotemail.net
 gopkg.in
 iphmx.com
+ipinfo.io
 irs.gov
 letsencrypt.org
 medium.com

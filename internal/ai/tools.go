@@ -62,6 +62,13 @@ func (r ToolRunner) Run(ctx context.Context, name string, args json.RawMessage) 
 		}
 
 		result = v
+		if w := lens.IPWhereaboutsOf(ctx, r.Graph, v); w != nil {
+			// an IP address comes with where the sources place it
+			result = struct {
+				graph.Asset
+				Whereabouts *lens.IPWhereabouts `json:"whereabouts"`
+			}{v, w}
+		}
 
 	case "describe_oam_schema":
 		var a struct {

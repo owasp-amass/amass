@@ -63,7 +63,9 @@ type world struct {
 	owners  map[string]obj
 	hosting map[string]obj
 	groups  map[string]obj
-	review  obj
+	// where the sources place IP addresses, by ID
+	whereabouts map[string]obj
+	review      obj
 	// proposals awaiting a decision
 	proposals []obj
 	// answers a test sets for one request, by name: a value, a reply or an
@@ -75,7 +77,7 @@ type world struct {
 
 func newWorld() *world {
 	w := &world{nodes: map[string]obj{}, owners: map[string]obj{}, hosting: map[string]obj{},
-		groups: map[string]obj{}, answers: map[string]any{},
+		groups: map[string]obj{}, whereabouts: map[string]obj{}, answers: map[string]any{},
 		review: obj{"can_decide": true, "can_look_up": true}}
 	for _, n := range [][3]string{
 		{"d1", "FQDN", "acme.example"},
@@ -177,6 +179,9 @@ func (w *world) detail(id string) obj {
 		"relations": rels, "ownership": w.ownership(id), "hosting": hosting}
 	if g, ok := w.groups[id]; ok {
 		d["registrant_group"] = g
+	}
+	if wh, ok := w.whereabouts[id]; ok {
+		d["whereabouts"] = wh
 	}
 	return d
 }

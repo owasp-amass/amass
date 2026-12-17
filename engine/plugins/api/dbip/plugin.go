@@ -13,6 +13,8 @@
 // published; addresses are looked up in the file, so no address is sent
 // anywhere.
 //
+// The country the database names is kept too, as a property of the address
+// (graph.GeoCountryProperty), so it can be checked against the other sources'.
 // An address the database places only in a country, without a city, is left
 // without a position: a country's middle is not where the address is.
 package dbip
@@ -117,6 +119,9 @@ func (p *plugin) check(e *et.Event) error {
 		return nil
 	}
 	if found {
+		if code, _ := mmdb.Path(rec, "country", "iso_code").(string); code != "" {
+			support.StoreStatedCountry(ctx, e.Session, e.Entity, code, p.source)
+		}
 		if lat, lon, ok := cityPosition(rec); ok &&
 			support.StoreGeoLocation(ctx, e.Session, e.Entity, lat, lon, support.CityUncertainty, p.source) != nil {
 			e.Session.Log().Info("IP address placed in its city", "address", ip.Address.String(),

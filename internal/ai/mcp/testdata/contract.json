@@ -775,7 +775,7 @@
         "title": "Export a wordlist from Amass, for the tools that guess"
       },
       {
-        "description": "Retrieve one asset by its database ID",
+        "description": "Retrieve one asset by its database ID; for an IP address, also where the sources place it: its positions and the countries the sources state, and whether they disagree",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -2686,7 +2686,7 @@
         "title": "Export a wordlist from Amass, for the tools that guess"
       },
       {
-        "description": "Retrieve one asset by its database ID",
+        "description": "Retrieve one asset by its database ID; for an IP address, also where the sources place it: its positions and the countries the sources state, and whether they disagree",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {

@@ -14,6 +14,7 @@ import (
 	"github.com/openrdap/rdap"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v5/internal/graph"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	"github.com/owasp-amass/open-asset-model/network"
@@ -121,7 +122,15 @@ func (nb *netblock) store(e *et.Event, resp *rdap.IPNetwork, asset *dbt.Entity) 
 	ipnetrec.CreatedDate = dates.created
 	ipnetrec.UpdatedDate = dates.changed
 
-	return nb.plugin.storeRecord(e, asset, ipnetrec)
+	stored := nb.plugin.storeRecord(e, asset, ipnetrec)
+	if feed := geofeedURL(resp); stored != nil && feed != "" {
+		// the geofeed the registry names for the network, read by the
+		// geofeed collector to check where its addresses are said to be
+		ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
+		defer cancel()
+		support.AddProperty(ctx, e.Session, stored, graph.GeofeedProperty, feed, nb.plugin.source)
+	}
+	return stored
 }
 
 // rangePrefix is the CIDR prefix whose first and last addresses are start

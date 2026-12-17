@@ -5,7 +5,8 @@
 // Package ipmap places IP addresses with RIPE IPmap, the RIPE NCC's free
 // geolocation service for Internet infrastructure, keeping the city it names
 // as a GeoLocation (IPAddress --geolocation--> GeoLocation) with a city-wide
-// uncertainty.
+// uncertainty, and the country it names as a property of the address
+// (graph.GeoCountryProperty).
 //
 // IPmap answers from several engines. Most read what is already known: places
 // people have reported (crowdsourced), exchange points (ixp), the delays RIPE
@@ -113,6 +114,9 @@ func (p *plugin) check(e *et.Event) error {
 		e.Session.Log().Info("IPmap request failed", "error", err, slog.Group("plugin", "name", p.name))
 		return nil
 	}
+	if code := countryOf(body); code != "" {
+		support.StoreStatedCountry(ctx, e.Session, e.Entity, code, p.source)
+	}
 	if lat, lon, ok := cityOf(body); ok &&
 		support.StoreGeoLocation(ctx, e.Session, e.Entity, lat, lon, support.CityUncertainty, p.source) != nil {
 		e.Session.Log().Info("IP address placed in its city", "address", addr, slog.Group("plugin", "name", p.name))
@@ -159,6 +163,7 @@ type answer struct {
 	Location *struct {
 		Type      string   `json:"type"`
 		CityName  string   `json:"cityName"`
+		Country   string   `json:"countryCodeAlpha2"`
 		Latitude  *float64 `json:"latitude"`
 		Longitude *float64 `json:"longitude"`
 	} `json:"location"`
@@ -177,4 +182,13 @@ func cityOf(body string) (float64, float64, bool) {
 		return 0, 0, false
 	}
 	return *l.Latitude, *l.Longitude, true
+}
+
+// countryOf returns the country IPmap's best answer names, or "".
+func countryOf(body string) string {
+	var a answer
+	if err := json.Unmarshal([]byte(body), &a); err != nil || a.Location == nil {
+		return ""
+	}
+	return a.Location.Country
 }

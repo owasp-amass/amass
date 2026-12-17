@@ -12,6 +12,7 @@ import (
 
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	amassdb "github.com/owasp-amass/amass/v5/internal/db"
+	"github.com/owasp-amass/amass/v5/internal/graph"
 	dbt "github.com/owasp-amass/asset-db/types"
 	"github.com/owasp-amass/open-asset-model/contact"
 )
@@ -55,6 +56,17 @@ func StoreGeoLocation(ctx context.Context, sess et.Session, addr *dbt.Entity, la
 		return nil
 	}
 	return LinkAsset(ctx, sess, addr, "geolocation", g, src)
+}
+
+// StoreStatedCountry stores the country src states an IP address is in, as
+// its ISO 3166-1 alpha-2 code (graph.GeoCountryProperty), and reports whether
+// it was stored. A code that is not two letters is not stored.
+func StoreStatedCountry(ctx context.Context, sess et.Session, ip *dbt.Entity, code string, src *et.Source) bool {
+	code = strings.ToUpper(strings.TrimSpace(code))
+	if len(code) != 2 || code[0] < 'A' || code[0] > 'Z' || code[1] < 'A' || code[1] > 'Z' {
+		return false
+	}
+	return AddProperty(ctx, sess, ip, graph.GeoCountryProperty, code, src) != ""
 }
 
 // GeoLocationOf returns the position a street address is linked to

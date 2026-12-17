@@ -4184,6 +4184,7 @@
     box.append(actions);
 
     box.append(ownerBlock(a, d.ownership || {}, d.hosting || {}));
+    if (d.whereabouts) box.append(whereaboutsBlock(d.whereabouts));
     if (d.registrant_group) box.append(registrantGroupBlock(d.registrant_group));
     drawnRelations(box, a.id);
     const found = state.findings.get(a.id) || [];
@@ -4368,6 +4369,40 @@
       det.append(t);
       box.append(det);
     }
+  }
+
+  // whereaboutsBlock says where the sources place an IP address: the
+  // countries they state, the network owner's geofeed among them, and the
+  // positions stored, each with its sources; countries that differ are
+  // marked as a disagreement
+  function whereaboutsBlock(w) {
+    const div = el('div', null, 'whereabouts' + (w.disagree ? ' disagree' : ''));
+    div.append(el('h3', 'Where it is'));
+    if (w.summary) div.append(el('div', w.summary, 'summary'));
+    const t = el('table');
+    (w.countries || []).forEach((c) => {
+      const tr = el('tr', null, 'country');
+      const src = el('td', (c.sources || []).join(', '));
+      // the feed's URL is the registry's text: only an HTTPS link is made
+      if (c.geofeed && c.geofeed.startsWith('https://')) {
+        const link = el('a', 'geofeed');
+        link.href = c.geofeed;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        src.append(' (', link, ')');
+      }
+      tr.append(el('td', c.country), src);
+      t.append(tr);
+    });
+    (w.positions || []).forEach((p) => {
+      const tr = el('tr', null, 'position');
+      const where = p.latitude.toFixed(4) + ', ' + p.longitude.toFixed(4) +
+        (p.uncertainty ? ' ±' + Math.round(p.uncertainty / 1000) + ' km' : '');
+      tr.append(el('td', where), el('td', (p.sources || []).join(', ')));
+      t.append(tr);
+    });
+    div.append(t);
+    return div;
   }
 
   function ownerBlock(a, o, hosting) {
