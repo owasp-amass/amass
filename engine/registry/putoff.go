@@ -66,6 +66,11 @@ func (p *putOffs) close() (time.Time, bool) {
 	return p.until, len(p.hosts) > 0
 }
 
+// eventMu guards the events of the calls in flight: each call is given a
+// copy of its event, handlers that share a position are called with the
+// same event at once, and what a call recorded on its copy is written back.
+var eventMu sync.Mutex
+
 // noticeSession is the session a handler is called with: its context tells
 // the call of the requests a data source put off.
 type noticeSession struct {
@@ -84,10 +89,24 @@ func callHandler(h *et.Handler, e *et.Event) (time.Time, bool, error) {
 	}
 
 	offs := &putOffs{}
+	eventMu.Lock()
 	ev := *e
+	eventMu.Unlock()
+	had := ev.Meta != nil
 	ev.Session = noticeSession{Session: e.Session, ctx: pacer.WithNotice(e.Session.Ctx(), offs.note)}
 	err := runHandler(h, &ev)
 	until, put := offs.close()
+	// what the call recorded on the event, such as the DNS record types a
+	// name has (which the probes need), is there for the handlers after it.
+	// A Meta the event had is shared with the copy, so only a new one is
+	// written back, unless a handler at the same position wrote one first.
+	if !had && ev.Meta != nil {
+		eventMu.Lock()
+		if e.Meta == nil {
+			e.Meta = ev.Meta
+		}
+		eventMu.Unlock()
+	}
 	return until, put, err
 }
 

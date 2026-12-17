@@ -144,3 +144,53 @@ func TestEventOutcomesAreCounted(t *testing.T) {
 		t.Errorf("tally %+v", c)
 	}
 }
+
+// stepMeta is what a test handler records on its event.
+type stepMeta struct{ by string }
+
+// What a handler records on its event (Meta) is seen by the handlers after
+// it, as a DNS handler's record types are by the probes; a handler given a
+// copy of the event does not lose it.
+func TestHandlerMetaReachesLaterHandlers(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	sess.TTL(60)
+	r := NewRegistry(slog.New(slog.NewTextHandler(io.Discard, nil))).(*registry)
+	register := func(name string, pos int, cb func(*et.Event) error) {
+		t.Helper()
+		if err := r.RegisterHandler(&et.Handler{Plugin: &fakePlugin{name}, Name: name + "-IPAddress",
+			Position: pos, MaxInstances: 1, Transforms: []string{string(oam.Service)},
+			EventType: oam.IPAddress, Callback: cb}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// the first sets Meta where the event had none; one beside it at the
+	// same position records nothing
+	var recorded atomic.Bool
+	register("Records", 5, func(e *et.Event) error {
+		e.Meta = &stepMeta{by: "Records"}
+		recorded.Store(true)
+		return nil
+	})
+	register("Beside", 5, func(*et.Event) error { return nil })
+	var seen atomic.Value
+	register("Reads", 6, func(e *et.Event) error {
+		if m, ok := e.Meta.(*stepMeta); ok {
+			seen.Store(m.by)
+		}
+		return nil
+	})
+
+	out, _ := runEvents(t, r, sess, 1)
+	if out[0].Error != nil {
+		t.Fatalf("the event failed: %v", out[0].Error)
+	}
+	if !recorded.Load() {
+		t.Fatal("the first handler was not called")
+	}
+	if by, _ := seen.Load().(string); by != "Records" {
+		t.Errorf("the later handler saw Meta from %q, want the earlier handler's", by)
+	}
+	if m, ok := out[0].Event.Meta.(*stepMeta); !ok || m.by != "Records" {
+		t.Errorf("the event left the pipeline with Meta %v", out[0].Event.Meta)
+	}
+}
