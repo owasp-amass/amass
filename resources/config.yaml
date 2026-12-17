@@ -369,6 +369,11 @@ options:
   # Bureau's geocoder). OpenStreetMap's own server, the default, is asked at
   # most once a second and about each address once; your own is asked faster.
   # nominatim_url: "http://nominatim.internal:8080"
+  # photon_url: a Photon geocoding server of your own. It gives a precise
+  # position (a photo's GPS position) its street address when Nominatim gives
+  # none. Photon's public server is not for an application's use, so nothing
+  # is asked without this.
+  # photon_url: "http://photon.internal:2322"
   # probe_printer_ports: let the probes that send data (HTTP requests, TLS
   # handshakes, protocol hellos) reach TCP 9100 to 9107 when scope.ports
   # lists them. A printer there may print whatever arrives, so by default

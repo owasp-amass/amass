@@ -16,10 +16,8 @@ import (
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
-	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	"github.com/owasp-amass/open-asset-model/contact"
-	"github.com/owasp-amass/open-asset-model/general"
 )
 
 // reverse gives a precise position the street address Nominatim finds
@@ -48,7 +46,7 @@ func (p *plugin) reverse(e *et.Event) error {
 		return nil
 	}
 	if loc := nearAddress(body, g); loc != nil {
-		if addr := p.storeAt(ctx, e, loc); addr != nil {
+		if addr := support.StoreAddressAt(ctx, e.Session, e.Entity, loc, p.source); addr != nil {
 			e.Session.Log().Info("position given its street address", "address", loc.Address,
 				slog.Group("plugin", "name", p.name))
 			if e.Dispatcher != nil {
@@ -99,7 +97,7 @@ func nearAddress(body string, g *contact.GeoLocation) *contact.StreetAddress {
 	}
 	lat, err1 := strconv.ParseFloat(a.Lat, 64)
 	lon, err2 := strconv.ParseFloat(a.Lon, 64)
-	if err1 != nil || err2 != nil || meters(g.Latitude, g.Longitude, lat, lon) > support.ReverseRadius {
+	if err1 != nil || err2 != nil || support.Meters(g.Latitude, g.Longitude, lat, lon) > support.ReverseRadius {
 		return nil
 	}
 	ad := a.Address
@@ -125,18 +123,4 @@ func firstOf(values ...string) string {
 		}
 	}
 	return ""
-}
-
-// storeAt stores the street address and links it to the position the event
-// is about (StreetAddress --geolocation--> GeoLocation).
-func (p *plugin) storeAt(ctx context.Context, e *et.Event, loc *contact.StreetAddress) *dbt.Entity {
-	addr, err := support.CreateAsset(ctx, e.Session, loc, p.source)
-	if err != nil || addr == nil {
-		return nil
-	}
-	if _, err := support.Relate(ctx, e.Session, addr, &general.SimpleRelation{Name: "geolocation"}, e.Entity,
-		p.source); err != nil {
-		return nil
-	}
-	return addr
 }

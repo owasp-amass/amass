@@ -29,7 +29,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"math"
 	"net/url"
 	"strconv"
 	"strings"
@@ -219,18 +218,9 @@ func match(body string, loc *contact.StreetAddress, country string) (float64, fl
 			lat, lon, found = la, lo, true
 			continue
 		}
-		if meters(lat, lon, la, lo) > samePlace {
+		if support.Meters(lat, lon, la, lo) > samePlace {
 			return 0, 0, false
 		}
 	}
 	return lat, lon, found
-}
-
-// meters is the distance between two points on the Earth's surface.
-func meters(lat1, lon1, lat2, lon2 float64) float64 {
-	const radius = 6371000.0
-	rad := func(d float64) float64 { return d * math.Pi / 180 }
-	dlat, dlon := rad(lat2-lat1), rad(lon2-lon1)
-	a := math.Sin(dlat/2)*math.Sin(dlat/2) + math.Cos(rad(lat1))*math.Cos(rad(lat2))*math.Sin(dlon/2)*math.Sin(dlon/2)
-	return 2 * radius * math.Asin(math.Sqrt(a))
 }

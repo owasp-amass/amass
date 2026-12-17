@@ -16,6 +16,7 @@ import (
 	dbt "github.com/owasp-amass/asset-db/types"
 	"github.com/owasp-amass/open-asset-model/contact"
 	oamfile "github.com/owasp-amass/open-asset-model/file"
+	"github.com/owasp-amass/open-asset-model/general"
 )
 
 // usGeocoded are the countries and areas, by their ISO 3166-1 alpha-2 codes,
@@ -59,6 +60,16 @@ func StoreGeoLocation(ctx context.Context, sess et.Session, addr *dbt.Entity, la
 	return LinkAsset(ctx, sess, addr, "geolocation", g, src)
 }
 
+// Meters is the distance between two points on the Earth's surface, in
+// meters (the haversine formula, on a sphere of the Earth's mean radius).
+func Meters(lat1, lon1, lat2, lon2 float64) float64 {
+	const radius = 6371000.0
+	rad := func(d float64) float64 { return d * math.Pi / 180 }
+	dlat, dlon := rad(lat2-lat1), rad(lon2-lon1)
+	a := math.Sin(dlat/2)*math.Sin(dlat/2) + math.Cos(rad(lat1))*math.Cos(rad(lat2))*math.Sin(dlon/2)*math.Sin(dlon/2)
+	return 2 * radius * math.Asin(math.Sqrt(a))
+}
+
 // ReverseRadius is how far, in meters, a street address a reverse geocoder
 // finds may be from a position and still be taken for the position's.
 const ReverseRadius = 50.0
@@ -98,6 +109,24 @@ func Addressed(ctx context.Context, sess et.Session, geo *dbt.Entity) bool {
 		}
 	}
 	return false
+}
+
+// StoreAddressAt stores the street address src finds at a position and links
+// it to the position (StreetAddress --geolocation--> GeoLocation), and
+// returns the address's entity, or nil when it was not stored.
+func StoreAddressAt(ctx context.Context, sess et.Session, geo *dbt.Entity, loc *contact.StreetAddress,
+	src *et.Source) *dbt.Entity {
+	if geo == nil || loc == nil {
+		return nil
+	}
+	addr, err := CreateAsset(ctx, sess, loc, src)
+	if err != nil || addr == nil {
+		return nil
+	}
+	if _, err := Relate(ctx, sess, addr, &general.SimpleRelation{Name: "geolocation"}, geo, src); err != nil {
+		return nil
+	}
+	return addr
 }
 
 // StoreStatedCountry stores the country src states an IP address is in, as
