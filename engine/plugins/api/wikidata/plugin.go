@@ -16,7 +16,11 @@
 // the existing OAM chain Organization --website--> URL --domain--> FQDN. The
 // entity's official name (P1448), country (P17 -> ISO alpha-2 via P297) and LEI
 // (P1278) are stored; the LEI hands GLEIF an exact key for authoritative
-// enrichment. Keyless, rate-limited, TTL-cadenced. Every asset and edge it
+// enrichment. Its headquarters (P159) are stored too: the street address at
+// the position Wikidata gives (Organization --hq_address--> StreetAddress
+// --geolocation--> GeoLocation), or the position alone when Wikidata gives
+// no street address (Organization --hq_location--> GeoLocation), with an
+// uncertainty from Wikidata's precision. Keyless, rate-limited, TTL-cadenced. Every asset and edge it
 // creates carries a Wikidata SourceProperty.
 package wikidata
 
@@ -160,6 +164,7 @@ func (w *wikidata) store(e *et.Event, domain string, c company) {
 		return
 	}
 	support.OrgEvidenceStored(e.Session, orgent)
+	w.storeHeadquarters(e, orgent, c)
 
 	e.Session.Log().Info("organization identified from official website",
 		"domain", domain, "org", orgent.Asset.(*oamorg.Organization).Name, "qid", c.QID,

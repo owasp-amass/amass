@@ -37,6 +37,8 @@ type company struct {
 	// (P1448), Country the ISO 3166-1 alpha-2 of P17 (via P297), LEI P1278 and
 	// Website the matched official website (P856).
 	org.DomainIdentity
+	// HQ is where its headquarters are (P159).
+	HQ headquarters
 }
 
 // sparqlResponse is the Wikidata SPARQL JSON result envelope. Each binding maps
@@ -76,17 +78,18 @@ func websiteValues(domain string) string {
 
 // buildQuery returns the SPARQL that reverse-looks-up a domain to the entity
 // whose official website it is, with that entity's official name, country
-// (as an ISO alpha-2 code), and LEI. It matches exact website values through
+// (as an ISO alpha-2 code), LEI and headquarters (P159: its coordinates and
+// their precision, street address and city). It matches exact website values through
 // VALUES so the P856 index is used rather than a full scan.
 func buildQuery(domain string) string {
-	return `SELECT ?item ?itemLabel ?legal ?iso ?lei ?website WHERE {
+	return `SELECT ?item ?itemLabel ?legal ?iso ?lei ?website ?hqlat ?hqlon ?hqprec ?hqstreet ?hqcityLabel WHERE {
   VALUES ?website { ` + websiteValues(domain) + ` }
   ?item wdt:P856 ?website .
   OPTIONAL { ?item wdt:P1448 ?legal. }
   OPTIONAL { ?item wdt:P17 ?country. ?country wdt:P297 ?iso. }
-  OPTIONAL { ?item wdt:P1278 ?lei. }
+  OPTIONAL { ?item wdt:P1278 ?lei. }` + hqQuery + `
   SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
-} LIMIT 10`
+} LIMIT 50`
 }
 
 // qidFromURI returns the Qxxxx id from a Wikidata entity URI.
@@ -161,6 +164,11 @@ func parseSPARQL(body []byte) ([]company, error) {
 		if v := b["website"].Value; v != "" && c.Website == "" {
 			c.Website = v
 		}
+		row := map[string]string{}
+		for _, k := range []string{"hqlat", "hqlon", "hqprec", "hqstreet", "hqcityLabel"} {
+			row[k] = b[k].Value
+		}
+		c.HQ.read(row)
 	}
 
 	out := make([]company, 0, len(order))

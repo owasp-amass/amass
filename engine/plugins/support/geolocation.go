@@ -17,6 +17,7 @@ import (
 	"github.com/owasp-amass/open-asset-model/contact"
 	oamfile "github.com/owasp-amass/open-asset-model/file"
 	"github.com/owasp-amass/open-asset-model/general"
+	oamorg "github.com/owasp-amass/open-asset-model/org"
 )
 
 // usGeocoded are the countries and areas, by their ISO 3166-1 alpha-2 codes,
@@ -75,21 +76,31 @@ func Meters(lat1, lon1, lat2, lon2 float64) float64 {
 const ReverseRadius = 50.0
 
 // PrecisePosition reports whether a stored position may be given a street
-// address: one a photo records (File --contains--> GeoLocation), with an
-// uncertainty no wider than ReverseRadius. A position known only from an IP
-// address is never one: an IP address's position is a city's, at best.
+// address: one with an uncertainty no wider than ReverseRadius that a photo
+// records (File --contains--> GeoLocation) or that is an organization's
+// headquarters (Organization --hq_location--> GeoLocation). A headquarters'
+// position counts only when its source gave its precision: without one it
+// may be a city's. A position known only from an IP address is never one:
+// an IP address's position is a city's, at best.
 func PrecisePosition(ctx context.Context, sess et.Session, geo *dbt.Entity) bool {
 	g, ok := geo.Asset.(*contact.GeoLocation)
 	if !ok || !g.Valid() || g.Uncertainty > ReverseRadius {
 		return false
 	}
-	edges, err := sess.DB().IncomingEdges(ctx, geo, time.Time{}, "contains")
-	if err != nil {
-		return false
-	}
-	for _, ent := range amassdb.EachEdgeEnd(ctx, sess.DB(), edges, true) {
-		if _, ok := ent.Asset.(*oamfile.File); ok {
-			return true
+	for _, label := range []string{"contains", "hq_location"} {
+		edges, err := sess.DB().IncomingEdges(ctx, geo, time.Time{}, label)
+		if err != nil {
+			continue
+		}
+		for _, ent := range amassdb.EachEdgeEnd(ctx, sess.DB(), edges, true) {
+			switch ent.Asset.(type) {
+			case *oamfile.File:
+				return true
+			case *oamorg.Organization:
+				if g.Uncertainty > 0 {
+					return true
+				}
+			}
 		}
 	}
 	return false

@@ -20,6 +20,7 @@ import (
 	oamfile "github.com/owasp-amass/open-asset-model/file"
 	"github.com/owasp-amass/open-asset-model/general"
 	oamnet "github.com/owasp-amass/open-asset-model/network"
+	oamorg "github.com/owasp-amass/open-asset-model/org"
 	"golang.org/x/time/rate"
 )
 
@@ -142,5 +143,27 @@ func TestReverseAsksOnlyAboutPrecisePositions(t *testing.T) {
 	}
 	if *asked != 0 {
 		t.Errorf("asked %d times", *asked)
+	}
+}
+
+// An organization's headquarters position is asked about when its source
+// gave a precision within 50 meters; without one it may be a city's, and is
+// not.
+func TestReverseAsksAboutAPreciseHeadquarters(t *testing.T) {
+	p, sess, asked := reverseSession(t, building("12", "45.50020", "-75.25000"))
+	acme := sess.Asset(t, &oamorg.Organization{ID: "acme", Name: "Acme Example"})
+	vague := sess.Asset(t, &contact.GeoLocation{Latitude: 45.6, Longitude: -75.3})
+	sess.Edge(t, acme, &general.SimpleRelation{Name: "hq_location"}, vague)
+	if err := p.reverse(&et.Event{Entity: vague, Session: sess}); err != nil || *asked != 0 {
+		t.Fatalf("a position without a precision was asked about: %d, %v", *asked, err)
+	}
+
+	precise := sess.Asset(t, &contact.GeoLocation{Latitude: 45.5, Longitude: -75.25, Uncertainty: 11})
+	sess.Edge(t, acme, &general.SimpleRelation{Name: "hq_location"}, precise)
+	if err := p.reverse(&et.Event{Entity: precise, Session: sess}); err != nil {
+		t.Fatal(err)
+	}
+	if got := addressesAt(t, sess, precise); *asked != 1 || len(got) != 1 {
+		t.Errorf("asked %d times, addresses %+v", *asked, got)
 	}
 }

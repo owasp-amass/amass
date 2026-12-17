@@ -14,6 +14,8 @@ require (
 	github.com/caffix/queue v0.4.1-0.20261024025115-6facdac4cb31
 	github.com/caffix/stringset v0.2.1-0.20261024023700-d473a986fc28
 	github.com/cheggaaa/pb/v3 v3.3.0
+	github.com/chromedp/cdproto v0.161.4
+	github.com/chromedp/chromedp v0.24.8
 	github.com/fatih/color v1.19.0
 	github.com/google/uuid v1.6.1-0.20241114170450-2d3c2a9cc518
 	github.com/gorilla/mux v1.8.1
@@ -27,7 +29,7 @@ require (
 	github.com/nyaruka/phonenumbers v1.8.1
 	github.com/openrdap/rdap v0.10.2
 	github.com/owasp-amass/asset-db v0.24.6-0.20261210052123-d4baa5765874
-	github.com/owasp-amass/open-asset-model v0.15.2-0.20261214043456-650c363c75e6
+	github.com/owasp-amass/open-asset-model v0.15.2-0.20261217030535-6d45f68829df
 	github.com/owasp-amass/resolve v0.10.2-0.20261123040118-169cbd251db8
 	github.com/pioz/countries v0.2.2
 	github.com/samber/slog-common v0.22.0
@@ -60,8 +62,6 @@ require (
 	github.com/andybalholm/brotli v1.2.8 // indirect
 	github.com/apache/thrift v0.25.0 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
-	github.com/chromedp/cdproto v0.161.4 // indirect
-	github.com/chromedp/chromedp v0.24.8 // indirect
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/go-gorp/gorp/v3 v3.1.0 // indirect

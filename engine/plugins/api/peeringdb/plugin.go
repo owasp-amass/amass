@@ -4,8 +4,9 @@
 
 // Package peeringdb reads PeeringDB, the database networks keep about
 // themselves, for the autonomous systems an enumeration reaches: each
-// network's operator organization, its website and address, and the
-// operator's other networks (internal/semantics/peeringdb.json).
+// network's operator organization, its website and address, the operator's
+// other networks, and the facilities the network is present at, with their
+// addresses and positions (internal/semantics/peeringdb.json).
 package peeringdb
 
 import (
@@ -44,10 +45,11 @@ const (
 	lookupNoAnswer          // lookups PeeringDB did not answer
 	lookupNoOperator        // networks whose operator could not be read or stored
 	lookupSiblings          // the operators' other networks stored
+	lookupFacilities        // facilities the networks are present at, stored
 )
 
 // lookupKeys name each count in the summary line.
-var lookupKeys = []string{"operators", "not_listed", "no_answer", "no_operator", "other_networks"}
+var lookupKeys = []string{"operators", "not_listed", "no_answer", "no_operator", "other_networks", "facilities"}
 
 type peeringDB struct {
 	name    string
@@ -160,6 +162,9 @@ func (p *peeringDB) check(e *et.Event) error {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
 	defer cancel()
 	p.storeNetwork(ctx, e.Session, e.Entity, cr, net)
+	for range p.facilities(ctx, e, e.Entity, net.ID) {
+		p.summary.Record(e.Session, lookupFacilities)
+	}
 
 	// the operator's other networks
 	siblings, ok := p.networks(e, fmt.Sprintf("org_id=%d", net.OrgID))

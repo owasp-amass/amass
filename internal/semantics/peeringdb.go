@@ -27,6 +27,10 @@ type PeeringDB struct {
 	PageURL        string `json:"page_url"`
 	RequestSeconds int    `json:"request_seconds"`
 	MaxNetworks    int    `json:"max_networks"`
+	NetFacPath     string `json:"netfac_path"`
+	FacPath        string `json:"fac_path"`
+	FacPageURL     string `json:"fac_page_url"`
+	MaxFacilities  int    `json:"max_facilities"`
 }
 
 var loadPeeringDB = sync.OnceValue(func() PeeringDB {

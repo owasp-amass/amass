@@ -1,11 +1,15 @@
 {
   "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
-  "_about": "How Amass reads PeeringDB, the database networks keep about themselves for interconnection (source). Its API answers without a key, at a lower request rate (request_seconds apart). For an autonomous system the enumeration reaches, net_path?asn= gives the network's record: its name, website, type, peering policy and routing registry as-set, and its PeeringDB organization (org_id). org_path gives the organization: its name, website and address. The record is stored as a ContactRecord keyed by the organization's PeeringDB page (page_url), which the AS points at (contact), so every network of one PeeringDB organization shares it. net_path?org_id= lists the organization's other networks; at most max_networks are recorded, as autonomous systems pointing at the same ContactRecord. PeeringDB is never searched by organization name.",
+  "_about": "How Amass reads PeeringDB, the database networks keep about themselves for interconnection (source). Its API answers without a key, at a lower request rate (request_seconds apart). For an autonomous system the enumeration reaches, net_path?asn= gives the network's record: its name, website, type, peering policy and routing registry as-set, and its PeeringDB organization (org_id). org_path gives the organization: its name, website and address. The record is stored as a ContactRecord keyed by the organization's PeeringDB page (page_url), which the AS points at (contact), so every network of one PeeringDB organization shares it. net_path?org_id= lists the organization's other networks; at most max_networks are recorded, as autonomous systems pointing at the same ContactRecord. netfac_path?net_id= lists the facilities (data centres and colocation sites) the network is present at; at most max_facilities are read in one request (fac_path?id__in=), each stored as a ContactRecord keyed by its PeeringDB page (fac_page_url) that the AS points at (facility), with the facility's street address, the position PeeringDB gives it (StreetAddress --geolocation--> GeoLocation) and the organization operating it. PeeringDB is never searched by organization name.",
   "source": "https://www.peeringdb.com/apidocs/",
   "api": "https://www.peeringdb.com/api",
   "net_path": "/net",
   "org_path": "/org/",
   "page_url": "https://www.peeringdb.com/org/",
   "request_seconds": 3,
-  "max_networks": 50
+  "max_networks": 50,
+  "netfac_path": "/netfac",
+  "fac_path": "/fac",
+  "fac_page_url": "https://www.peeringdb.com/fac/",
+  "max_facilities": 50
 }
