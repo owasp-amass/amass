@@ -46,11 +46,16 @@ type addressPoint struct {
 // NewOvertureAddresses returns the Overture Maps addresses collector: it
 // gives a precise position (support.PrecisePosition) the nearest of
 // Overture's address points within support.ReverseRadius, when Nominatim,
-// Photon and OpenCage have given it none. Overture's addresses come from
+// Photon and OpenCage have given it none; and it places a street address the
+// US Census Bureau and Nominatim did not place, at the address point with its
+// number and street in its area (forward). Overture's addresses come from
 // many open address datasets, by country; where a country is covered, an
 // address point is its own record, not a guess.
 func NewOvertureAddresses() et.Plugin {
+	public, own := support.NominatimLimiters()
 	return &plugin{
+		public:     public,
+		own:        own,
 		name:       "Overture-Addresses",
 		stac:       stacRoot,
 		collection: addressesCollection,
@@ -72,6 +77,19 @@ func (p *plugin) startAddresses(r et.Registry) error {
 		Transforms:   []string{string(oam.StreetAddress)},
 		EventType:    oam.GeoLocation,
 		Callback:     p.reverse,
+	}); err != nil {
+		return err
+	}
+	// after the US Census Bureau's and Nominatim's: asked only about an
+	// address they did not place
+	if err := r.RegisterHandler(&et.Handler{
+		Plugin:       p,
+		Name:         p.name + "-StreetAddress",
+		Position:     9,
+		MaxInstances: support.MinHandlerInstances,
+		Transforms:   []string{string(oam.GeoLocation)},
+		EventType:    oam.StreetAddress,
+		Callback:     p.forward,
 	}); err != nil {
 		return err
 	}
@@ -97,7 +115,7 @@ func (p *plugin) reverse(e *et.Event) error {
 		return nil
 	}
 
-	points, err := p.pointsNear(ctx, e, g.Latitude, g.Longitude)
+	points, err := p.pointsNear(ctx, e, g.Latitude, g.Longitude, pointPad)
 	if err != nil {
 		// not marked as asked: the position is looked at again later
 		e.Session.Log().Info("Overture addresses could not be read", "error", err, slog.Group("plugin", "name", p.name))
@@ -153,9 +171,16 @@ func nearestAddress(points []addressPoint, lat, lon float64) *contact.StreetAddr
 	})
 }
 
+// maxAreaGroups bounds the row groups read for one address: an area wider
+// than they hold is not read.
+const maxAreaGroups = 16
+
+// errTooWide says an area holds more row groups than are read at once.
+var errTooWide = errors.New("the area spans more of Overture's addresses than are read at once")
+
 // pointsNear returns the address points in the row groups that may hold
-// points near the position.
-func (p *plugin) pointsNear(ctx context.Context, e *et.Event, lat, lon float64) ([]addressPoint, error) {
+// points within pad degrees of the position.
+func (p *plugin) pointsNear(ctx context.Context, e *et.Event, lat, lon, pad float64) ([]addressPoint, error) {
 	rel, err := p.release(ctx, e)
 	if err != nil {
 		return nil, err
@@ -164,8 +189,14 @@ func (p *plugin) pointsNear(ctx context.Context, e *et.Event, lat, lon float64) 
 	p.reading.Lock()
 	defer p.reading.Unlock()
 
-	var out []addressPoint
-	for _, pt := range rel.covering(lat, lon, filePad) {
+	type groupOf struct {
+		src  *remoteFile
+		fm   *fileMeta
+		cols []int
+		rg   int
+	}
+	var groups []groupOf
+	for _, pt := range rel.covering(lat, lon, filePad+pad) {
 		src := &remoteFile{ctx: ctx, client: support.BulkClient(e), url: pt.URL}
 		fm, err := p.fileMeta(rel.Name, src)
 		if err != nil {
@@ -174,22 +205,30 @@ func (p *plugin) pointsNear(ctx context.Context, e *et.Event, lat, lon float64) 
 		src.size = fm.size
 
 		cols, box := addressColumns(fm.meta)
-		for _, rg := range rowGroups(fm.meta, box, lat, lon, pointPad) {
-			key := pt.URL + "#" + strconv.Itoa(rg)
-			if kept, ok := p.kept(key); ok {
-				points, _ := kept.([]addressPoint)
-				out = append(out, points...)
-				continue
-			}
-			e.Session.NetSem().Acquire()
-			points, err := readPoints(ctx, src, fm.meta, cols, rg)
-			e.Session.NetSem().Release()
-			if err != nil {
-				return nil, err
-			}
-			p.keep(key, points)
-			out = append(out, points...)
+		for _, rg := range rowGroups(fm.meta, box, lat, lon, pad) {
+			groups = append(groups, groupOf{src: src, fm: fm, cols: cols, rg: rg})
 		}
+	}
+	if len(groups) > maxAreaGroups {
+		return nil, errTooWide
+	}
+
+	var out []addressPoint
+	for _, g := range groups {
+		key := g.src.url + "#" + strconv.Itoa(g.rg)
+		if kept, ok := p.kept(key); ok {
+			points, _ := kept.([]addressPoint)
+			out = append(out, points...)
+			continue
+		}
+		e.Session.NetSem().Acquire()
+		points, err := readPoints(ctx, g.src, g.fm.meta, g.cols, g.rg)
+		e.Session.NetSem().Release()
+		if err != nil {
+			return nil, err
+		}
+		p.keep(key, points)
+		out = append(out, points...)
 	}
 	return out, nil
 }

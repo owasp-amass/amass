@@ -190,8 +190,13 @@ func TestThreeDRings(t *testing.T) {
 	p := open3D(t, w)
 	g := p.loc("#graph3d")
 	p.openFile("#diffFile", "acme-differences.jsonl", differences)
-	// acme.example disagrees with the inventory; www.acme.example is not in it
-	g.expectAttr("data-ringed", "#eab308:1 #f97316:1")
+	// acme.example disagrees with the inventory; www.acme.example is not in
+	// it. The drawing is updated by frames, which come seldom on a slow
+	// machine: it is given as long as the drawing was
+	p.waitForWithin(20*time.Second, func() (bool, string) {
+		got := g.attr("data-ringed")
+		return got == "#eab308:1 #f97316:1", fmt.Sprintf("#graph3d has data-ringed=%q", got)
+	})
 
 	p.loc("#diffRing").uncheck()
 	g.expectAttr("data-ringed", "")

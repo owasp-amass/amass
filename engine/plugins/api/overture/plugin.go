@@ -37,6 +37,7 @@ import (
 	afmt "github.com/owasp-amass/amass/v5/internal/afmt"
 	oam "github.com/owasp-amass/open-asset-model"
 	"github.com/owasp-amass/open-asset-model/contact"
+	"golang.org/x/time/rate"
 )
 
 const (
@@ -75,6 +76,9 @@ type plugin struct {
 	source     *et.Source
 	log        *slog.Logger
 	cache      footerCache
+	// public and own pace the Nominatim servers the addresses collector
+	// asks for an address's area, shared with the Nominatim collector
+	public, own *rate.Limiter
 
 	mu    sync.Mutex
 	rel   *release

@@ -27,26 +27,18 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
-	afmt "github.com/owasp-amass/amass/v5/internal/afmt"
-	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
 	oam "github.com/owasp-amass/open-asset-model"
 	"github.com/owasp-amass/open-asset-model/contact"
 	"golang.org/x/time/rate"
 )
-
-// agent names the collector, as Nominatim's usage policy asks.
-var agent = amasshttp.Header{"User-Agent": {"OWASP-Amass/" + strings.TrimPrefix(afmt.Version, "v") +
-	" (https://github.com/owasp-amass/amass)"}}
 
 // samePlace is how far apart, in meters, two answers for one address may be
 // and still be taken for one place.
@@ -54,7 +46,8 @@ const samePlace = 100.0
 
 type plugin struct {
 	name string
-	// public paces OpenStreetMap's own server, own a server of the user's
+	// public paces OpenStreetMap's own server, own a server of the user's;
+	// both are shared with the other collectors that ask Nominatim
 	public *rate.Limiter
 	own    *rate.Limiter
 	source *et.Source
@@ -63,10 +56,11 @@ type plugin struct {
 
 // NewNominatim returns the Nominatim geocoder.
 func NewNominatim() et.Plugin {
+	public, own := support.NominatimLimiters()
 	return &plugin{
 		name:   "Nominatim",
-		public: rate.NewLimiter(rate.Every(time.Second), 1),
-		own:    rate.NewLimiter(rate.Every(100*time.Millisecond), 1),
+		public: public,
+		own:    own,
 		source: &et.Source{Name: "Nominatim", Confidence: 80},
 	}
 }
@@ -161,26 +155,7 @@ func search(loc *contact.StreetAddress, country string) url.Values {
 }
 
 func (p *plugin) query(ctx context.Context, e *et.Event, path string, q url.Values) (string, error) {
-	server := e.Session.Config().NominatimURL()
-	lim := p.own
-	if server == config.DefaultNominatimURL {
-		lim = p.public
-	}
-	_ = support.WaitLimit(e.Session.Ctx(), lim)
-	e.Session.NetSem().Acquire()
-	defer e.Session.NetSem().Release()
-
-	resp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().General, &amasshttp.Request{
-		URL:    server + path + "?" + q.Encode(),
-		Header: agent,
-	})
-	if err != nil {
-		return "", err
-	}
-	if resp.StatusCode != 200 {
-		return "", fmt.Errorf("status %s", resp.Status)
-	}
-	return resp.Body, nil
+	return support.NominatimGet(ctx, e, path, q, p.public, p.own)
 }
 
 // place is the part of one of Nominatim's answers read.
