@@ -112,6 +112,13 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string) error
 	// client, so a model setting cannot break them.
 	usesModel := operation == "plan" || operation == "ask" || operation == "eval" || operation == "infer" ||
 		operation == "scan" || operation == "review" || operation == "config"
+	if usesModel || operation == "read-docs" {
+		variables := []string{o.keyEnv}
+		if cfg.AI.DocumentModelEnabled() {
+			variables = append(variables, cfg.AI.Documents.APIKeyEnv)
+		}
+		storedModelKeys(cfg, variables, errout)
+	}
 	var provider llm.Model
 	if usesModel && o.modelName != "" {
 		var err error

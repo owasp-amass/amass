@@ -16,13 +16,23 @@ import (
 // (options.secrets), the engine's environment and, when the engine has the
 // secrets key, the sets stored encrypted in the session's database, so
 // engines on one database share the keys set once. It logs and journals
-// where each source's credentials came from, never their values.
+// where each source's credentials came from, never their values. The model
+// API keys the engine's environment lacks are read from the store too
+// (secrets.ExportModelKeys).
 func (s *Session) fillCredentials() {
 	key, err := secrets.LoadKey(os.LookupEnv)
 	if err != nil {
 		s.log.Warn("the secrets key could not be loaded", "error", err)
 	}
 	store := secrets.Open(s.db, key)
+	// the model keys the engine was not given are read from the store, so
+	// the main and document models work without the variables exported
+	if set, err := secrets.ExportModelKeys(store, secrets.ModelKeyVariables(s.cfg, os.LookupEnv), os.LookupEnv,
+		os.Setenv); err != nil {
+		s.log.Warn("a stored model key could not be read", "error", err)
+	} else if len(set) > 0 {
+		s.log.Info("model keys read from the secrets store", "variables", strings.Join(set, ", "))
+	}
 	filled, err := secrets.Fill(s.cfg, store, os.Environ())
 	if err != nil {
 		s.log.Warn("stored credentials could not be read", "error", err)

@@ -25,10 +25,14 @@ import (
 )
 
 // Description describes amass secrets.
-const Description = "Keep data source credentials encrypted in the Asset Database, shared by every engine on it"
+const Description = "Keep data source credentials and model API keys encrypted in the Asset Database, shared by " +
+	"every engine on it"
 
-const usage = "usage: amass secrets <set|list|delete|rotate|found|new-key> [flags] [args]\n" +
+const usage = "usage: amass secrets <set|model-key|list|delete|rotate|found|new-key> [flags] [args]\n" +
 	"  set <source> <field>     store a credential read from standard input (fields: apikey, secret, username, password)\n" +
+	"  model-key <variable>     store a model's API key read from standard input, for the processes the variable is\n" +
+	"                           not set in (the " + secrets.ModelKeySet + " set; delete -set " + secrets.ModelKeySet +
+	" <variable> removes it)\n" +
 	"  list                     list the stored credentials, never their values\n" +
 	"  delete <source> [field]  delete a source's credential, or all of them without a field\n" +
 	"                           (set and delete act on the -set credential set, shared by default; list shows every\n" +
@@ -134,6 +138,17 @@ func Run(in io.Reader, out, errout io.Writer, args []string, lookup func(string)
 		if len(rest) != 2 {
 			return errors.New("usage: amass secrets set [flags] <source> <field>, with the value on standard input")
 		}
+	case "model-key":
+		if len(rest) != 1 {
+			return errors.New("usage: amass secrets model-key [flags] <variable>, with the key on standard input")
+		}
+		if set != "" {
+			return fmt.Errorf("amass secrets model-key takes no -set: model keys are kept in the %s set",
+				secrets.ModelKeySet)
+		}
+		if !secrets.ValidModelKeyVariable(rest[0]) {
+			return fmt.Errorf("%q is not an environment variable's name (capital letters, digits and '_')", rest[0])
+		}
 	case "delete":
 		if len(rest) < 1 || len(rest) > 2 {
 			return errors.New("usage: amass secrets delete [flags] <source> [field]")
@@ -186,6 +201,20 @@ func Run(in io.Reader, out, errout io.Writer, args []string, lookup func(string)
 			return err
 		}
 		_, err = fmt.Fprintf(out, "Stored %s\n", secrets.Name(set, rest[0], rest[1]))
+		return err
+	case "model-key":
+		value, err := readLine(in)
+		if err != nil {
+			return err
+		}
+		if strings.TrimSpace(value) == "" {
+			return errors.New("no key on standard input")
+		}
+		if err := store.PutModelKey(rest[0], value, actor); err != nil {
+			return err
+		}
+		_, err = fmt.Fprintf(out, "Stored the model key for %s; a process the variable is not set in reads it\n",
+			rest[0])
 		return err
 	case "delete":
 		return remove(store, out, set, rest, actor)

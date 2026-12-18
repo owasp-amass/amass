@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -23,6 +24,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
 	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
 	"github.com/owasp-amass/amass/v5/internal/review"
+	"github.com/owasp-amass/amass/v5/internal/secrets"
 	"github.com/owasp-amass/amass/v5/internal/tools"
 	"github.com/owasp-amass/amass/v5/internal/vuln"
 )
@@ -54,6 +56,13 @@ func run() error {
 	}
 
 	defer func() { _ = repo.Close() }()
+	// the model keys this server was not given are read from the secrets
+	// store, so its models work without the variables exported
+	if set, err := secrets.LoadModelKeys(repo, cfg, os.LookupEnv, os.Setenv); err != nil {
+		fmt.Fprintln(os.Stderr, "mcp: a stored model key could not be read:", amasshttp.Scrub(err.Error()))
+	} else if len(set) > 0 {
+		fmt.Fprintln(os.Stderr, "mcp: model keys read from the secrets store:", strings.Join(set, ", "))
+	}
 	// models served here read document text only when the user shares it
 	g := oamrepo.New(repo, cfg)
 	g.WithholdDocumentText = !cfg.AI.DocumentsShared()

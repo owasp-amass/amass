@@ -84,6 +84,10 @@ func Fill(cfg *config.Config, store *Store, environ []string) ([]Filled, error) 
 			return nil, err
 		}
 		for set, sources := range values {
+			// model API keys are no data source's credentials
+			if set == ModelKeySet {
+				continue
+			}
 			stored[set] = map[string]candidate{}
 			for source, fields := range sources {
 				stored[set][SourceKey(source)] = candidate{name: source, fields: fields}
@@ -183,6 +187,9 @@ func Sources(store *Store, environ []string) (map[string][]string, error) {
 			return nil, err
 		}
 		for _, e := range entries {
+			if e.Set == ModelKeySet {
+				continue
+			}
 			key := SourceKey(e.Source)
 			if sets[key] == nil {
 				sets[key] = map[string]bool{}

@@ -17,6 +17,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -47,6 +48,14 @@ func theBrowser(t *testing.T) context.Context {
 	t.Helper()
 	browserOnce.Do(func() {
 		opts := append(chromedp.DefaultExecAllocatorOptions[:], chromedp.WindowSize(1400, 900))
+		if runtime.GOOS == "linux" {
+			// The 3D drawing needs WebGL, which a Linux machine with no GPU
+			// (a CI runner) has only in software, and newer Chrome no longer
+			// falls back to its software renderer by itself: it is asked
+			// for by name. A Mac draws with its own GPU.
+			opts = append(opts, chromedp.Flag("use-gl", "angle"), chromedp.Flag("use-angle", "swiftshader-webgl"),
+				chromedp.Flag("enable-unsafe-swiftshader", true), chromedp.Flag("ignore-gpu-blocklist", true))
+		}
 		if path := os.Getenv("AMASS_TEST_CHROME"); path != "" {
 			opts = append(opts, chromedp.ExecPath(path))
 		}

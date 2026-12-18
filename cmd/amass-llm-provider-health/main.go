@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"net/http"
 	"os"
@@ -23,6 +24,8 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/ai"
 	"github.com/owasp-amass/amass/v5/internal/ai/llm"
 	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
+	"github.com/owasp-amass/amass/v5/internal/secrets"
+	"github.com/owasp-amass/amass/v5/internal/tools"
 )
 
 // freshFor is how long a successful probe keeps the provider ready; probes
@@ -52,6 +55,15 @@ func main() {
 }
 
 func run() error {
+	cfgFile := flag.String("config", "", "Amass configuration whose Asset Database's secrets store gives the "+
+		"model key, when its variable is not set")
+	flag.Parse()
+	if *cfgFile != "" {
+		if err := storedKey(*cfgFile, os.LookupEnv, os.Setenv); err != nil {
+			fmt.Fprintln(os.Stderr, "the stored model key could not be read:", amasshttp.Scrub(err.Error()))
+		}
+	}
+
 	t, err := newTarget(os.LookupEnv)
 	if err != nil {
 		return err
@@ -92,6 +104,47 @@ func run() error {
 	}
 
 	return err
+}
+
+// storedKey gives this process the main model's key from the secrets store
+// in the Asset Database the configuration names, when the variable the key
+// is read from is not set (secrets.ExportModelKeys). Without the secrets key
+// it does nothing.
+func storedKey(cfgFile string, lookup func(string) (string, bool), setenv func(string, string) error) error {
+	key, err := secrets.LoadKey(lookup)
+	if err != nil || key == nil {
+		return err
+	}
+	variable := keyVariable(lookup)
+	if v, ok := lookup(variable); ok && strings.TrimSpace(v) != "" {
+		return nil
+	}
+
+	cfg := config.NewConfig()
+	if err := config.AcquireConfig("", cfgFile, cfg); err != nil {
+		return fmt.Errorf("load Amass config: %w", err)
+	}
+	repo := tools.OpenGraphDatabase(cfg)
+	if repo == nil {
+		return errors.New("unable to open the Asset Database")
+	}
+	defer func() { _ = repo.Close() }()
+
+	set, err := secrets.ExportModelKeys(secrets.Open(repo, key), []string{variable}, lookup, setenv)
+	if len(set) > 0 {
+		fmt.Fprintln(os.Stderr, "the model key was read from the secrets store:", variable)
+	}
+	return err
+}
+
+// keyVariable is the variable the probed model's key is read from, as
+// newTarget reads it.
+func keyVariable(lookup func(string) (string, bool)) string {
+	s, err := config.ResolveAISettings(config.AISettings{Provider: "compatible"}, lookup)
+	if err != nil || strings.TrimSpace(s.APIKeyEnv) == "" {
+		return secrets.DefaultModelKeyVariable
+	}
+	return strings.TrimSpace(s.APIKeyEnv)
 }
 
 // newTarget builds the model from the same AMASS_LLM_* environment the rest

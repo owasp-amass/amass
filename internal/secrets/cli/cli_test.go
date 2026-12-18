@@ -103,3 +103,62 @@ func TestSecretsCommands(t *testing.T) {
 		t.Fatal("an unknown command ran")
 	}
 }
+
+// model-key stores a model's API key under the variable it stands for, in
+// the models set, and delete -set models removes it.
+func TestSecretsModelKey(t *testing.T) {
+	db := &secrets.FakeDB{}
+	OpenStore = func(_, _ string, key *secrets.Key) (*secrets.Store, func(), error) {
+		return secrets.Open(db, key), func() {}, nil
+	}
+	var keyOut bytes.Buffer
+	if err := Run(nil, &keyOut, &bytes.Buffer{}, []string{"new-key"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	k := strings.TrimSpace(keyOut.String())
+	lookup := func(n string) (string, bool) {
+		if n == secrets.KeyEnv {
+			return k, true
+		}
+		return "", false
+	}
+	run := func(in string, args ...string) (string, error) {
+		var out bytes.Buffer
+		err := Run(strings.NewReader(in), &out, &bytes.Buffer{}, args, lookup)
+		return out.String(), err
+	}
+
+	for _, bad := range [][]string{{"model-key"}, {"model-key", "lower_case"}, {"model-key", "-set", "acme",
+		"EXAMPLE_MODEL_KEY"}} {
+		if _, err := run("value\n", bad...); err == nil {
+			t.Errorf("%v was taken", bad)
+		}
+	}
+	if _, err := run("\n", "model-key", "EXAMPLE_MODEL_KEY"); err == nil {
+		t.Error("an empty key was stored")
+	}
+	out, err := run("stored-value\n", "model-key", "EXAMPLE_MODEL_KEY")
+	if err != nil || !strings.Contains(out, "EXAMPLE_MODEL_KEY") || strings.Contains(out, "stored-value") {
+		t.Fatalf("model-key = %q, %v", out, err)
+	}
+
+	parsed, err := secrets.ParseKey(k)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, ok, err := secrets.Open(db, parsed).ModelKey("EXAMPLE_MODEL_KEY")
+	if err != nil || !ok || got != "stored-value" {
+		t.Fatalf("stored %q %v %v", got, ok, err)
+	}
+
+	out, err = run("", "list")
+	if err != nil || !strings.Contains(out, secrets.ModelKeySet) || strings.Contains(out, "stored-value") {
+		t.Fatalf("list = %q, %v", out, err)
+	}
+	if _, err := run("", "delete", "-set", secrets.ModelKeySet, "EXAMPLE_MODEL_KEY"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, _ := secrets.Open(db, parsed).ModelKey("EXAMPLE_MODEL_KEY"); ok {
+		t.Error("the model key was not deleted")
+	}
+}

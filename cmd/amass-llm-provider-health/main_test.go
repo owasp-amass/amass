@@ -142,3 +142,22 @@ func TestProbeAndReadiness(t *testing.T) {
 		t.Errorf("a stale success is ready: %d", code)
 	}
 }
+
+// The probed model's key is read from the variable newTarget reads it from;
+// without the secrets key, nothing is looked up in a store.
+func TestStoredKeyVariable(t *testing.T) {
+	if got := keyVariable(env(map[string]string{})); got != "AMASS_LLM_API_KEY" {
+		t.Errorf("default variable = %q", got)
+	}
+	if got := keyVariable(env(map[string]string{"AMASS_LLM_API_KEY_ENV": "MY_KEY"})); got != "MY_KEY" {
+		t.Errorf("named variable = %q", got)
+	}
+	set := map[string]string{}
+	err := storedKey("/nonexistent/config.yaml", env(map[string]string{}), func(k, v string) error {
+		set[k] = v
+		return nil
+	})
+	if err != nil || len(set) != 0 {
+		t.Errorf("without the secrets key: err %v, set %v", err, set)
+	}
+}
