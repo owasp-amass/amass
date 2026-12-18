@@ -1,0 +1,451 @@
+// Copyright © by Jeff Foley 2017-2026. All rights reserved.
+// Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
+// SPDX-License-Identifier: Apache-2.0
+
+package crowler
+
+import (
+	"bytes"
+	"context"
+	"io"
+	"log/slog"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/owasp-amass/amass/v5/config"
+	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
+	"github.com/owasp-amass/amass/v5/engine/plugins/support"
+	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v5/internal/semantics"
+	dbt "github.com/owasp-amass/asset-db/types"
+	oamdns "github.com/owasp-amass/open-asset-model/dns"
+	oamfile "github.com/owasp-amass/open-asset-model/file"
+	oamgen "github.com/owasp-amass/open-asset-model/general"
+	oamurl "github.com/owasp-amass/open-asset-model/url"
+)
+
+const (
+	apiURL = "https://crowler.example.com"
+	site   = "https://www.example.com/"
+)
+
+// crowlerEvent returns an active session scoped to example.com whose
+// configuration names a CROWler and its account, the fake CROWler answering
+// at that address, the plugin, and the event of the web service on port 443
+// of www.example.com.
+func crowlerEvent(t *testing.T) (*plugin, *fakeCROWler, *plugintest.Session, *plugintest.Dispatcher, *et.Event) {
+	t.Helper()
+	old := pollEvery
+	pollEvery = 2 * time.Millisecond
+	t.Cleanup(func() { pollEvery = old })
+
+	sess := plugintest.NewSession(t)
+	sess.TTL(60)
+	cfg := sess.Config()
+	cfg.Active = true
+	cfg.CROWler = &config.CROWlerSettings{URL: apiURL}
+	cfg.DataSrcConfigs = &config.DataSourceConfig{Datasources: []*config.DataSource{{Name: pluginName,
+		Creds: map[string]*config.Credentials{"account": {Name: "account", Username: "amass", Password: "pw"}}}}}
+	sess.Scope().AddDomain("example.com")
+
+	f := newFakeCROWler()
+	sess.Web().Handle("crowler.example.com/", f.ServeHTTP)
+
+	p := NewCROWler().(*plugin)
+	// the plugin's own client dials; the test's fake web answers in process
+	p.http = sess.Clients().General
+	p.log = slog.New(slog.NewTextHandler(io.Discard, nil))
+	d := &plugintest.Dispatcher{}
+	serv := support.ServiceWithIdentifier("www.example.com", "tcp", 443)
+	serv.Type = "web-service"
+	return p, f, sess, d, &et.Event{Entity: sess.Asset(t, serv), Session: sess, Dispatcher: d}
+}
+
+// newJob is the job Take would queue for www.example.com, with what it was
+// given back for.
+func newJob(p *plugin, e *et.Event, wait time.Duration) (*job, *[]string) {
+	var mu sync.Mutex
+	var why []string
+	client, _ := p.ready(e)
+	return &job{p: p, e: e, client: client, host: "www.example.com", wait: wait, own: true,
+		back: func(w string) {
+			mu.Lock()
+			defer mu.Unlock()
+			why = append(why, w)
+		}}, &why
+}
+
+func related(t *testing.T, sess *plugintest.Session, from *dbt.Entity, label string) []*dbt.Entity {
+	t.Helper()
+	ctx := context.Background()
+	edges, _ := sess.DB().OutgoingEdges(ctx, from, time.Time{}, label)
+	var out []*dbt.Entity
+	for _, e := range edges {
+		if a, err := sess.DB().FindEntityById(ctx, e.ToEntity.ID); err == nil {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+func urlEntity(t *testing.T, sess *plugintest.Session, raw string) *dbt.Entity {
+	t.Helper()
+	ent, err := sess.DB().CreateAsset(context.Background(), support.RawURLToOAM(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ent
+}
+
+// The pages of a CROWler that keeps nothing of a page but its title and
+// links are stored with those; the Source is removed, and the web service
+// remembers the crawl.
+func TestJobStoresThePagesAndRemovesTheSource(t *testing.T) {
+	p, f, sess, d, e := crowlerEvent(t)
+	f.site[site] = []map[string]any{
+		fakePage(site, "Home", site+"app/orders", "https://shop.example.com/", "https://partner.example.org/"),
+		fakePage(site+"app/orders", "Orders", site),
+		// a page of another host is not this site's
+		fakePage("https://other.example.com/", "Other"),
+	}
+	j, why := newJob(p, e, time.Minute)
+	j.run(context.Background())
+
+	if len(*why) != 0 {
+		t.Fatalf("the site was given back: %v", *why)
+	}
+	home := urlEntity(t, sess, site)
+	files := related(t, sess, home, "file")
+	if len(files) != 1 {
+		t.Fatalf("files of the home page = %v", files)
+	}
+	if fl := files[0].Asset.(*oamfile.File); fl.Type != "text/html" || fl.Size != 0 {
+		t.Errorf("file = %+v", fl)
+	}
+	tags, _ := sess.DB().FindEntityTags(context.Background(), files[0], time.Time{}, "title")
+	if len(tags) != 1 || tags[0].Property.(*oamgen.SimpleProperty).PropertyValue != "Home" {
+		t.Errorf("title tags = %v", tags)
+	}
+	var linked []string
+	for _, ent := range related(t, sess, files[0], "contains") {
+		if u, ok := ent.Asset.(*oamurl.URL); ok {
+			linked = append(linked, u.Raw)
+		}
+	}
+	slices.Sort(linked)
+	if !slices.Equal(linked, []string{"https://partner.example.org/", "https://shop.example.com/", site + "app/orders"}) {
+		t.Errorf("links = %v", linked)
+	}
+	// no answer was seen, so none is stored
+	if tags, _ := sess.DB().FindEntityTags(context.Background(), home, time.Time{}, "http_response"); len(tags) != 0 {
+		t.Errorf("a response was stored for a page the CROWler read: %v", tags)
+	}
+	if len(related(t, sess, urlEntity(t, sess, "https://other.example.com/"), "file")) != 0 {
+		t.Error("a page of another host was stored as the site's")
+	}
+	// the other host in scope the pages name is handed on
+	var hosts []string
+	for _, ev := range d.Events() {
+		if fq, ok := ev.Entity.Asset.(*oamdns.FQDN); ok {
+			hosts = append(hosts, fq.Name)
+		}
+	}
+	if !slices.Contains(hosts, "shop.example.com") || slices.Contains(hosts, "partner.example.org") {
+		t.Errorf("hosts handed on = %v", hosts)
+	}
+
+	if !slices.Equal(f.removed, []string{site}) || len(f.sources) != 0 {
+		t.Errorf("removed %v, left %v", f.removed, f.sources)
+	}
+	if !support.AssetMonitoredWithinTTL(sess, e.Entity, p.source, time.Now().Add(-time.Minute)) {
+		t.Error("the web service does not remember the crawl")
+	}
+	// within the TTL the site is taken and left as it is
+	if !p.Take(e, "www.example.com", func(string) {}) || len(f.added) != 1 {
+		t.Errorf("a site crawled within its TTL was handed over again: %d sources added", len(f.added))
+	}
+}
+
+// signIn is a page with what the built-in crawler reads of one: a form
+// that asks for a password and a script from elsewhere without an
+// integrity hash.
+const signIn = `<html><head><title>Sign in</title><script src="https://cdn.example.net/lib.js"></script></head>
+<body><form action="/session" method="post"><input type="password" name="p"></form>
+<a href="/app/orders">Orders</a></body></html>`
+
+// propertyValues returns the values of an entity's properties of a name.
+func propertyValues(t *testing.T, sess *plugintest.Session, ent *dbt.Entity, name string) []string {
+	t.Helper()
+	tags, _ := sess.DB().FindEntityTags(context.Background(), ent, time.Time{}, name)
+	var out []string
+	for _, tag := range tags {
+		if p, ok := tag.Property.(*oamgen.SimpleProperty); ok {
+			out = append(out, p.PropertyValue)
+		}
+	}
+	return out
+}
+
+// A page whose web object the browser's network log names is stored from
+// the HTML the browser built, as the built-in crawler stores a page it
+// fetched, with the answer the browser got when its status is given. A web
+// object that names no one page is no page's: that page is stored with its
+// title and links.
+func TestJobStoresPagesFromTheirWebObjects(t *testing.T) {
+	for name, status := range map[string]int{"no status is given": 0, "the status is given": 200} {
+		p, f, sess, _, e := crowlerEvent(t)
+		var logged bytes.Buffer
+		sess.SetLog(slog.New(slog.NewTextHandler(&logged, nil)))
+		wrap := site + "wrap"
+		f.site[site] = []map[string]any{fakePage(site, "Home", site+"app/orders"), fakePage(wrap, "Wrapped"),
+			fakePage(site+"app/orders", "Orders")}
+		headers := map[string]string{"server": "nginx", "date": "Fri, 18 Dec 2026 10:00:00 GMT"}
+		f.kept[site] = []map[string]any{
+			// the page's own answer, a script's, and a frame's from elsewhere
+			fakeObject(signIn, []string{site + "late"}, fakeAnswer("Document", "HTTPS://www.example.com", status, headers),
+				fakeAnswer("Script", "https://cdn.example.net/lib.js", status, nil),
+				fakeAnswer("Document", "https://frames.example.net/embed", status, nil)),
+			// a page that frames another page of the site names two
+			fakeObject(signIn, nil, fakeAnswer("Document", wrap, status, headers),
+				fakeAnswer("Document", site, status, headers)),
+			// an older object of the home page, and one without a network log
+			fakeObject("<title>Old</title>", nil, fakeAnswer("Document", site, status, headers)),
+			fakeObject(signIn, nil),
+		}
+		j, why := newJob(p, e, time.Minute)
+		j.run(context.Background())
+		if len(*why) != 0 {
+			t.Fatalf("%s: the site was given back: %v", name, *why)
+		}
+
+		home := urlEntity(t, sess, site)
+		if got := propertyValues(t, sess, home, semantics.FormProperty); !slices.Equal(got,
+			[]string{"POST " + site + "session"}) {
+			t.Errorf("%s: forms of the home page = %v", name, got)
+		}
+		if got := propertyValues(t, sess, home, semantics.LoginFormProperty); len(got) != 1 {
+			t.Errorf("%s: login forms of the home page = %v", name, got)
+		}
+		if got := propertyValues(t, sess, home, semantics.UnpinnedScriptProperty); !slices.Equal(got,
+			[]string{"https://cdn.example.net/lib.js"}) {
+			t.Errorf("%s: unpinned scripts of the home page = %v", name, got)
+		}
+		files := related(t, sess, home, "file")
+		if len(files) != 1 {
+			t.Fatalf("%s: files of the home page = %v", name, files)
+		}
+		// the title is the CROWler's, the links the HTML's and the CROWler's
+		if got := propertyValues(t, sess, files[0], "title"); !slices.Equal(got, []string{"Home"}) {
+			t.Errorf("%s: title = %v", name, got)
+		}
+		var linked []string
+		for _, ent := range related(t, sess, files[0], "contains") {
+			if u, ok := ent.Asset.(*oamurl.URL); ok {
+				linked = append(linked, u.Raw)
+			}
+		}
+		slices.Sort(linked)
+		if !slices.Equal(linked, []string{site + "app/orders", site + "late"}) {
+			t.Errorf("%s: links of the home page = %v", name, linked)
+		}
+
+		var answers []*oamurl.HTTPResponseProperty
+		tags, _ := sess.DB().FindEntityTags(context.Background(), home, time.Time{}, "http_response")
+		for _, tag := range tags {
+			if r, ok := tag.Property.(*oamurl.HTTPResponseProperty); ok {
+				answers = append(answers, r)
+			}
+		}
+		if status == 0 {
+			if len(answers) != 0 {
+				t.Errorf("%s: an answer was stored without its status: %+v", name, answers)
+			}
+			if n := strings.Count(logged.String(), "gives no status for a page's answer"); n != 1 {
+				t.Errorf("%s: the log says %d times that no status is given", name, n)
+			}
+		} else if len(answers) != 1 || answers[0].Status != 200 ||
+			!slices.Equal(answers[0].Headers["Server"], []string{"nginx"}) || answers[0].Headers["Date"] != nil {
+			t.Errorf("%s: the home page's answer = %+v", name, answers)
+		}
+
+		// the page that names two is stored with its title and links alone
+		wrapped := urlEntity(t, sess, wrap)
+		if got := propertyValues(t, sess, wrapped, semantics.FormProperty); len(got) != 0 {
+			t.Errorf("%s: a web object of no one page was read as a page's: %v", name, got)
+		}
+		if files := related(t, sess, wrapped, "file"); len(files) != 1 ||
+			!slices.Equal(propertyValues(t, sess, files[0], "title"), []string{"Wrapped"}) {
+			t.Errorf("%s: the framing page's files = %v", name, files)
+		}
+		if len(related(t, sess, urlEntity(t, sess, site+"app/orders"), "file")) != 1 {
+			t.Errorf("%s: a page without a web object was not stored", name)
+		}
+		if !strings.Contains(logged.String(), "pages_read=1") {
+			t.Errorf("%s: the log does not count the page read: %s", name, logged.String())
+		}
+	}
+}
+
+// What a CROWler does not keep of its pages is said in the log once a
+// session, with the setting of the CROWler's that keeps it.
+func TestJobSaysWhatTheCROWlerDoesNotKeep(t *testing.T) {
+	doc := fakeAnswer("Document", site, 0, nil)
+	for want, objects := range map[string][]map[string]any{
+		"crawler.collect_html":   {fakeObject("", nil, doc)},
+		"crawler.collect_events": {fakeObject(signIn, nil)},
+	} {
+		p, f, sess, _, e := crowlerEvent(t)
+		var logged bytes.Buffer
+		sess.SetLog(slog.New(slog.NewTextHandler(&logged, nil)))
+		f.site[site] = []map[string]any{fakePage(site, "Home")}
+		f.kept[site] = objects
+		for range 2 {
+			j, why := newJob(p, e, time.Minute)
+			j.run(context.Background())
+			if len(*why) != 0 {
+				t.Fatalf("%s: the site was given back: %v", want, *why)
+			}
+		}
+		if n := strings.Count(logged.String(), want); n != 1 {
+			t.Errorf("%s is named %d times in the log: %s", want, n, logged.String())
+		}
+	}
+}
+
+// A site the CROWler cannot crawl goes back to the built-in crawler, with
+// why, and its Source is removed all the same.
+func TestJobGivesASiteBack(t *testing.T) {
+	for name, tc := range map[string]struct {
+		prepare func(f *fakeCROWler)
+		wait    time.Duration
+		want    string
+		removed int
+	}{
+		"the crawl ends as an error": {func(f *fakeCROWler) { f.endAs = "error" }, time.Minute,
+			"ended as error: the browser did not start", 1},
+		"the crawl reads nothing": {func(*fakeCROWler) {}, time.Minute, "read no page", 1},
+		"the crawl does not finish": {func(f *fakeCROWler) { f.finishAfter = 0 }, 40 * time.Millisecond,
+			"did not finish within", 1},
+		"a source Amass did not add": {func(f *fakeCROWler) {
+			f.sources[site] = &fakeSource{id: 77, url: site, state: "completed"}
+		}, time.Minute, "Amass did not add", 0},
+	} {
+		p, f, _, _, e := crowlerEvent(t)
+		tc.prepare(f)
+		j, why := newJob(p, e, tc.wait)
+		j.run(context.Background())
+
+		if len(*why) != 1 || !strings.Contains((*why)[0], tc.want) {
+			t.Errorf("%s: given back for %v, want %q", name, *why, tc.want)
+		}
+		if len(f.removed) != tc.removed {
+			t.Errorf("%s: removed %v", name, f.removed)
+		}
+		if name == "a source Amass did not add" && (len(f.added) != 0 || len(f.sources) != 1) {
+			t.Errorf("%s: the owner's source was touched: added %v, left %v", name, f.added, f.sources)
+		}
+	}
+}
+
+// A Source Amass added in a run that ended early is removed before the site
+// is handed over again, so the pages read are the new crawl's.
+func TestJobReplacesItsOwnStaleSource(t *testing.T) {
+	p, f, _, _, e := crowlerEvent(t)
+	f.site[site] = []map[string]any{fakePage(site, "Home")}
+	f.sources[site] = &fakeSource{id: 5, url: site, state: "completed", ours: true,
+		pages: []map[string]any{fakePage(site+"old", "Old")}}
+	f.next = 5
+	j, why := newJob(p, e, time.Minute)
+	j.run(context.Background())
+
+	if len(*why) != 0 || len(f.removed) != 2 || len(f.added) != 1 {
+		t.Errorf("given back %v, removed %v, added %d", *why, f.removed, len(f.added))
+	}
+}
+
+// The CROWler is used only when options.crowler can be used, its account is
+// stored and it answers as ready; anything else leaves the built-in crawler
+// crawling, and never fails.
+func TestReady(t *testing.T) {
+	p, _, _, _, e := crowlerEvent(t)
+	if !p.Ready(e) {
+		t.Fatal("a configured, ready CROWler is not used")
+	}
+
+	for name, spoil := range map[string]func(f *fakeCROWler, cfg *config.Config){
+		"no section":         func(_ *fakeCROWler, cfg *config.Config) { cfg.CROWler = nil },
+		"turned off":         func(_ *fakeCROWler, cfg *config.Config) { cfg.CROWler.Off = true },
+		"a section in error": func(_ *fakeCROWler, cfg *config.Config) { cfg.CROWler.Problem = "url is not set" },
+		"no account":         func(_ *fakeCROWler, cfg *config.Config) { cfg.DataSrcConfigs = nil },
+		"a refused account":  func(f *fakeCROWler, _ *config.Config) { f.pass = "another" },
+		"not ready":          func(f *fakeCROWler, _ *config.Config) { f.ready = false },
+		"a passive session":  func(_ *fakeCROWler, cfg *config.Config) { cfg.Active = false },
+		"an address not served": func(_ *fakeCROWler, cfg *config.Config) {
+			cfg.CROWler.URL = "https://nothing.example.com"
+		},
+	} {
+		p, f, sess, _, e := crowlerEvent(t)
+		spoil(f, sess.Config())
+		if p.Ready(e) {
+			t.Errorf("%s: the CROWler is used", name)
+		}
+		if p.Take(e, "www.example.com", func(string) {}) {
+			t.Errorf("%s: a site was taken", name)
+		}
+		if len(f.added) != 0 {
+			t.Errorf("%s: a site was handed over", name)
+		}
+	}
+}
+
+// A CROWler that was down is asked again once its answer is old, and used
+// when it has come up.
+func TestReadyAsksAgain(t *testing.T) {
+	old := readyFor
+	readyFor = 20 * time.Millisecond
+	t.Cleanup(func() { readyFor = old })
+
+	p, f, _, _, e := crowlerEvent(t)
+	f.mu.Lock()
+	f.ready = false
+	f.mu.Unlock()
+	if p.Ready(e) {
+		t.Fatal("a CROWler that is down is used")
+	}
+	f.mu.Lock()
+	f.ready = true
+	f.mu.Unlock()
+	if p.Ready(e) {
+		t.Error("the answer was not kept for its time")
+	}
+	time.Sleep(30 * time.Millisecond)
+	if !p.Ready(e) {
+		t.Error("a CROWler that came up is not used")
+	}
+}
+
+// Take queues the site and returns at once; its pages arrive in the
+// background.
+func TestTakeCrawlsInTheBackground(t *testing.T) {
+	p, f, sess, _, e := crowlerEvent(t)
+	f.site[site] = []map[string]any{fakePage(site, "Home", site+"about")}
+	if !p.Take(e, "WWW.example.com", func(why string) { t.Errorf("given back: %s", why) }) {
+		t.Fatal("the site was not taken")
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for len(related(t, sess, urlEntity(t, sess, site), "file")) == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("the pages were not stored")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	for sess.Stats().Background() != 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("the job did not finish")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}

@@ -576,7 +576,7 @@ func TestCrawlerKeepsOneResponseForAnUnchangedSite(t *testing.T) {
 
 	// each crawl reads every URL again: nothing was read since now
 	for i := 0; i < 3; i++ {
-		if ok, _, _ := c.crawl(e, "www.example.com", time.Now()); !ok {
+		if !c.crawl(e, "www.example.com", time.Now(), false).answered {
 			t.Fatal("the site did not answer")
 		}
 	}
@@ -639,11 +639,11 @@ func TestCrawlerWalksPagesReadWithinTheTTL(t *testing.T) {
 	site(sess, http.StatusOK)
 	since := time.Now().Add(-time.Hour)
 
-	if ok, _, _ := c.crawl(e, "www.example.com", since); !ok {
+	if !c.crawl(e, "www.example.com", since, false).answered {
 		t.Fatal("the site did not answer")
 	}
 	sent := len(sess.Web().Requests())
-	if ok, _, _ := c.crawl(e, "www.example.com", since); !ok {
+	if !c.crawl(e, "www.example.com", since, false).answered {
 		t.Fatal("the site did not answer")
 	}
 	// robots.txt is read once a session (support.FetchRobots)
@@ -663,7 +663,7 @@ func TestCrawlerSkipsAKnownCatchAllHost(t *testing.T) {
 		PropertyName: semantics.SameSiteProperty, PropertyValue: "https://alias.example.com/"}); err != nil {
 		t.Fatal(err)
 	}
-	if ok, _, _ := c.crawl(e, "www.example.com", time.Now().Add(-time.Hour)); !ok {
+	if !c.crawl(e, "www.example.com", time.Now().Add(-time.Hour), false).answered {
 		t.Fatal("a known catch-all host was not reported as answered")
 	}
 	if reqs := sess.Web().Requests(); len(reqs) != 0 {

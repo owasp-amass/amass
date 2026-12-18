@@ -6,6 +6,8 @@ package crawl
 
 import (
 	"context"
+	"log/slog"
+	"net/http"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
@@ -50,23 +52,60 @@ func (c *plugin) memory(sess et.Session) *crawlMemory {
 // this handler: each is handed off as its own Service event (handOff), so
 // one event does not hold a pipeline slot for six sites; a canonical site
 // with no stored web service is walked here.
+//
+// When a heavier crawler is ready (Heavier), only the site's home page is
+// read here, and the heavier crawler is given the rest of a site that
+// answered and repeats no other. A site it does not take is crawled here at
+// once, and one it gives back is crawled when it does.
 func (c *plugin) walk(e *et.Event, host string, since time.Time, follow bool) bool {
 	if !c.begin(e, host) {
 		return false
 	}
-	answered, found, canonical := c.crawl(e, host, since)
-	c.end(e, host, answered)
-	if canonical != "" {
-		if svc := c.webService(e, canonical, false); svc == nil || !c.handOff(e, canonical, svc) {
-			c.walk(e, canonical, since, false)
+	h := theHeavier()
+	homeOnly := h != nil && h.Ready(e)
+	res := c.crawl(e, host, since, homeOnly)
+	if homeOnly && res.answered && !res.sameSite && res.canonical == "" {
+		// A home page that redirects to another origin leaves the heavier
+		// crawler nothing to read here; one that answered an error may
+		// still answer a browser.
+		offer := res.home == http.StatusOK || res.home >= http.StatusBadRequest
+		back := func(why string) { c.takeBack(e, host, since, follow, why) }
+		if !offer || !h.Take(e, host, back) {
+			// what was read a moment ago is walked, not fetched again
+			res = c.crawl(e, host, since, false)
+		}
+	}
+	c.walked(e, host, since, follow, res)
+	return true
+}
+
+// takeBack crawls a site the heavier crawler took and gave back, unless the
+// session has ended.
+func (c *plugin) takeBack(e *et.Event, host string, since time.Time, follow bool, why string) {
+	if e.Session.Done() {
+		return
+	}
+	e.Session.Log().Info("site given back by the heavier crawler", "host", host, "reason", why,
+		slog.Group("plugin", "name", c.name, "handler", c.name+"-Handler"))
+	c.walked(e, host, since, follow, c.crawl(e, host, since, false))
+}
+
+// walked finishes a walk of host with what its crawl came to: the claim of a
+// host that answered nothing is released, its canonical site is walked, and,
+// with follow, the hosts in scope its pages link to are handed off.
+func (c *plugin) walked(e *et.Event, host string, since time.Time, follow bool, res crawled) {
+	c.end(e, host, res.answered)
+	if res.canonical != "" {
+		if svc := c.webService(e, res.canonical, false); svc == nil || !c.handOff(e, res.canonical, svc) {
+			c.walk(e, res.canonical, since, false)
 		}
 	}
 	if !follow {
-		return true
+		return
 	}
 
 	followed := 0
-	for _, h := range found {
+	for _, h := range res.found {
 		if followed >= c.rules.MaxFollowedHosts || e.Session.Ctx().Err() != nil {
 			break
 		}
@@ -74,7 +113,6 @@ func (c *plugin) walk(e *et.Event, host string, since time.Time, follow bool) bo
 			followed++
 		}
 	}
-	return true
 }
 
 // handOff dispatches host's web service as its own event, to be walked

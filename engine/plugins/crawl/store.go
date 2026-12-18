@@ -58,7 +58,6 @@ func newStore(e *et.Event, p *plugin, host string) *store {
 // page stores what the crawl fetched: the answer's status and headers on the
 // URL, and, for a page answered 200, the page as a File with its links.
 func (s *store) page(ctx context.Context, pg Page) {
-	sess, src := s.e.Session, s.p.source
 	if s.tooLong(pg.URL) {
 		return
 	}
@@ -66,19 +65,27 @@ func (s *store) page(ctx context.Context, pg Page) {
 	if urlent != nil && pg.Status >= 300 && pg.Status < 400 {
 		s.redirect(ctx, urlent, pg)
 	}
-	if urlent == nil || pg.Status != 200 {
-		return
+	if urlent != nil && pg.Status == 200 {
+		s.content(ctx, urlent, pg)
 	}
+}
+
+// content stores a page that was read as a File linked from its URL's
+// entity, with what the page holds: its title, generator, canonical URL,
+// forms, unpinned scripts, contact details, fingerprints, links and scripts.
+// It reports whether the File was stored.
+func (s *store) content(ctx context.Context, urlent *dbt.Entity, pg Page) bool {
+	sess, src := s.e.Session, s.p.source
 	u := support.RawURLToOAM(pg.URL)
 	if u == nil {
-		return
+		return false
 	}
 
 	file := &oamfile.File{URL: u.Raw, Name: path.Base(u.Path), Type: semantics.MediaType(pg.ContentType),
 		Size: pg.Size}
 	fent := support.LinkAsset(ctx, sess, urlent, "file", file, src)
 	if fent == nil {
-		return
+		return false
 	}
 	s.pages++
 	if title := strings.TrimSpace(support.Clip(pg.Title, s.p.rules.MaxTitle)); title != "" {
@@ -126,6 +133,7 @@ func (s *store) page(ctx context.Context, pg Page) {
 		}
 		s.script(ctx, fent, l)
 	}
+	return true
 }
 
 // contacts records the contact details a page gives, as what its File

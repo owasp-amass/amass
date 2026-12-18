@@ -1,0 +1,299 @@
+// Copyright © by Jeff Foley 2017-2026. All rights reserved.
+// Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
+// SPDX-License-Identifier: Apache-2.0
+
+package crawl
+
+import (
+	"context"
+	"net/http"
+	"slices"
+	"sort"
+	"strings"
+	"testing"
+	"time"
+
+	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v5/internal/semantics"
+	oamfile "github.com/owasp-amass/open-asset-model/file"
+	oamgen "github.com/owasp-amass/open-asset-model/general"
+	oamurl "github.com/owasp-amass/open-asset-model/url"
+)
+
+// fakeHeavier is a heavier crawler for the tests: ready or not, taking
+// sites or not, keeping what it was given and how to give it back.
+type fakeHeavier struct {
+	ready bool
+	takes bool
+	taken []string
+	back  func(why string)
+}
+
+func (h *fakeHeavier) Ready(*et.Event) bool { return h.ready }
+
+func (h *fakeHeavier) Take(_ *et.Event, host string, back func(why string)) bool {
+	if !h.takes {
+		return false
+	}
+	h.taken, h.back = append(h.taken, host), back
+	return true
+}
+
+func withHeavier(t *testing.T, h *fakeHeavier) {
+	t.Helper()
+	SetHeavier(h)
+	t.Cleanup(func() { SetHeavier(nil) })
+}
+
+func sortedRequests(reqs []string) []string {
+	out := append([]string(nil), reqs...)
+	sort.Strings(out)
+	return out
+}
+
+// With a heavier crawler ready, the built-in crawler reads the home page
+// alone, storing its answer and its login form as ever, and hands the rest
+// of the site over.
+func TestCrawlerReadsOnlyTheHomePageOfASiteHandedOver(t *testing.T) {
+	c := newTestCrawler(t)
+	sess, _, e := webEvent(t)
+	site(sess, http.StatusOK)
+	h := &fakeHeavier{ready: true, takes: true}
+	withHeavier(t, h)
+
+	if err := c.check(e); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"GET www.example.com/", "GET www.example.com/robots.txt"}
+	if got := sortedRequests(sess.Web().Requests()); !slices.Equal(got, want) {
+		t.Fatalf("requests = %v, want %v", got, want)
+	}
+	if !slices.Equal(h.taken, []string{"www.example.com"}) {
+		t.Fatalf("handed over = %v", h.taken)
+	}
+	home := urlEntity(t, sess, "https://www.example.com/")
+	if r := responses(t, sess, home); len(r) != 1 || r[0].Status != 200 {
+		t.Errorf("the home page's answer = %v", r)
+	}
+	tags, _ := sess.DB().FindEntityTags(context.Background(), home, time.Time{}, semantics.LoginFormProperty)
+	if len(tags) != 1 {
+		t.Errorf("login form tags = %v", tags)
+	}
+
+	// given back, the site is crawled here: the home page is walked through
+	// what is stored, not fetched again, and robots.txt is read once a session
+	h.back("its crawl did not finish")
+	want = []string{"GET www.example.com/", "GET www.example.com/about", "GET www.example.com/about/",
+		"GET www.example.com/robots.txt"}
+	if got := sortedRequests(sess.Web().Requests()); !slices.Equal(got, want) {
+		t.Errorf("requests after the site was given back = %v, want %v", got, want)
+	}
+}
+
+// A site the heavier crawler does not take is crawled at once, and one
+// that is not ready changes nothing.
+func TestCrawlerCrawlsWhatTheHeavierCrawlerDoesNotTake(t *testing.T) {
+	want := []string{"GET www.example.com/", "GET www.example.com/about", "GET www.example.com/about/",
+		"GET www.example.com/robots.txt"}
+	for name, h := range map[string]*fakeHeavier{"not ready": {}, "does not take it": {ready: true}} {
+		c := newTestCrawler(t)
+		sess, _, e := webEvent(t)
+		site(sess, http.StatusOK)
+		withHeavier(t, h)
+		if err := c.check(e); err != nil {
+			t.Fatal(err)
+		}
+		// the home page read first is walked by the crawl that follows
+		if got := sortedRequests(sess.Web().Requests()); !slices.Equal(got, want) {
+			t.Errorf("%s: requests = %v, want %v", name, got, want)
+		}
+		if len(h.taken) != 0 {
+			t.Errorf("%s: handed over %v", name, h.taken)
+		}
+	}
+}
+
+// A host that repeats another host's site, or whose home page leads to
+// another origin, is not handed to the heavier crawler.
+func TestCrawlerHandsOverOnlyASiteOfItsOwn(t *testing.T) {
+	c := newTestCrawler(t)
+	sess, _, e := webEvent(t)
+	w := sess.Web()
+	w.Reply("GET www.example.com/robots.txt", http.StatusNotFound, "")
+	w.Handle("GET www.example.com/{$}", func(rw http.ResponseWriter, r *http.Request) {
+		http.Redirect(rw, r, "https://portal.example.org/", http.StatusFound)
+	})
+	h := &fakeHeavier{ready: true, takes: true}
+	withHeavier(t, h)
+	if err := c.check(e); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.taken) != 0 {
+		t.Errorf("a home page that redirects to another origin was handed over: %v", h.taken)
+	}
+}
+
+// What another crawler read is stored as the built-in crawler's pages are,
+// under its own name. A page it gives neither HTML nor an answer for is
+// stored with its title and links alone.
+func TestRecorderStoresRenderedPages(t *testing.T) {
+	sess, d, e := webEvent(t)
+	src := &et.Source{Name: "Renderer", Confidence: 90}
+	rec := NewRecorder(e, "Renderer", src, "WWW.example.com")
+
+	if !rec.Page(context.Background(), Rendered{URL: "https://www.example.com/app", Title: " Console ",
+		ContentType: "text/html; charset=utf-8", Links: []string{"https://www.example.com/app/users",
+			"https://shop.example.com/", "https://www.example.com/files/plan.pdf"}}) {
+		t.Fatal("the page was not stored")
+	}
+	for _, left := range []Rendered{{URL: "https://other.example.com/"}, {URL: "not a url"},
+		{URL: "https://www.example.com/" + strings.Repeat("a", 5000)}} {
+		if rec.Page(context.Background(), left) {
+			t.Errorf("%q was stored", left.URL[:min(len(left.URL), 40)])
+		}
+	}
+	// a kind that is no media type is not written as one
+	if !rec.Page(context.Background(), Rendered{URL: "https://www.example.com/feed", ContentType: "feed"}) {
+		t.Fatal("the second page was not stored")
+	}
+	if st := rec.Done(); st.Pages != 2 || st.Links != 3 || st.Answers != 0 || st.Read != 0 {
+		t.Errorf("stored = %+v", st)
+	}
+
+	page := urlEntity(t, sess, "https://www.example.com/app")
+	files := related(t, sess, page, "file")
+	if len(files) != 1 || files[0].Asset.(*oamfile.File).Type != "text/html" {
+		t.Fatalf("files = %v", files)
+	}
+	tags, _ := sess.DB().FindEntityTags(context.Background(), files[0], time.Time{}, "title")
+	if len(tags) != 1 || tags[0].Property.(*oamgen.SimpleProperty).PropertyValue != "Console" {
+		t.Errorf("title = %v", tags)
+	}
+	var linked []string
+	for _, ent := range related(t, sess, files[0], "contains") {
+		if u, ok := ent.Asset.(*oamurl.URL); ok {
+			linked = append(linked, u.Raw)
+		}
+	}
+	if len(linked) != 3 {
+		t.Errorf("links = %v", linked)
+	}
+	if r := responses(t, sess, page); len(r) != 0 {
+		t.Errorf("an answer was stored that nobody saw: %v", r)
+	}
+	feed := related(t, sess, urlEntity(t, sess, "https://www.example.com/feed"), "file")
+	if len(feed) != 1 || feed[0].Asset.(*oamfile.File).Type != "" {
+		t.Errorf("feed file = %v", feed)
+	}
+	// the document and the other host in scope are handed on
+	names := d.Names()
+	if !slices.Contains(names, "https://www.example.com/files/plan.pdf") || !slices.Contains(names, "shop.example.com") {
+		t.Errorf("handed on = %v", names)
+	}
+}
+
+// A page another crawler read in a browser, given with its HTML and the
+// answer the browser got, is stored as a page the built-in crawler fetched:
+// the answer on its URL, and what the HTML holds.
+func TestRecorderReadsRenderedHTML(t *testing.T) {
+	ctx := context.Background()
+	sess, _, e := webEvent(t)
+	src := &et.Source{Name: "Renderer", Confidence: 90}
+	rec := NewRecorder(e, "Renderer", src, "www.example.com")
+
+	const html = `<html><head><title>Sign in</title><meta name="generator" content="Example CMS 4.2">
+<link rel="canonical" href="https://www.example.com/login">
+<script src="https://cdn.example.net/lib.js"></script></head><body>
+<form action="/session" method="post"><input type="password" name="p"></form>
+<a href="/help">Help</a> <a href="mailto:support@example.com">Mail</a> <a href="tel:+13155550100">Call</a>
+</body></html>`
+	if !rec.Page(ctx, Rendered{URL: "https://www.example.com/signin", HTML: []byte(html), Status: http.StatusOK,
+		ContentType: "text/html", Headers: map[string][]string{"Server": {"nginx"}, "Date": {"Fri, 18 Dec 2026"}},
+		Links: []string{"https://www.example.com/help", "https://www.example.com/late#top", "mailto:x@example.com"}}) {
+		t.Fatal("the page was not stored")
+	}
+	// an answer that is no 200 is stored as the answer alone
+	if !rec.Page(ctx, Rendered{URL: "https://www.example.com/gone", HTML: []byte(html), Status: http.StatusNotFound}) {
+		t.Fatal("the missing page's answer was not stored")
+	}
+	// HTML is not read past the crawler's own limits: a page that is no
+	// HTML page, and one longer than the crawler reads
+	if !rec.Page(ctx, Rendered{URL: "https://www.example.com/plan", HTML: []byte(html), Status: http.StatusOK,
+		ContentType: "application/pdf"}) {
+		t.Fatal("the document's page was not stored")
+	}
+	long := append([]byte(html), make([]byte, semantics.Crawler().MaxBytes)...)
+	if !rec.Page(ctx, Rendered{URL: "https://www.example.com/long", HTML: long, Title: "Long"}) {
+		t.Fatal("the long page was not stored")
+	}
+	if st := rec.Done(); st.Pages != 3 || st.Read != 1 || st.Answers != 3 || st.Links != 3 {
+		t.Errorf("stored = %+v", st)
+	}
+
+	page := urlEntity(t, sess, "https://www.example.com/signin")
+	if r := responses(t, sess, page); len(r) != 1 || r[0].Status != http.StatusOK || r[0].Source != "Renderer" ||
+		!slices.Equal(r[0].Headers["Server"], []string{"nginx"}) || r[0].Headers["Date"] != nil {
+		t.Errorf("the page's answer = %+v", r)
+	}
+	for name, want := range map[string]string{semantics.FormProperty: "POST https://www.example.com/session",
+		semantics.LoginFormProperty:      "https://www.example.com/session",
+		semantics.UnpinnedScriptProperty: "https://cdn.example.net/lib.js",
+		semantics.GeneratorProperty:      "Example CMS 4.2",
+		semantics.CanonicalProperty:      "https://www.example.com/login"} {
+		tags, _ := sess.DB().FindEntityTags(ctx, page, time.Time{}, name)
+		if len(tags) != 1 || tags[0].Property.(*oamgen.SimpleProperty).PropertyValue != want {
+			t.Errorf("%s tags = %v, want %s", name, tags, want)
+		}
+	}
+	files := related(t, sess, page, "file")
+	if len(files) != 1 {
+		t.Fatalf("files = %v", files)
+	}
+	tags, _ := sess.DB().FindEntityTags(ctx, files[0], time.Time{}, "title")
+	if len(tags) != 1 || tags[0].Property.(*oamgen.SimpleProperty).PropertyValue != "Sign in" {
+		t.Errorf("title = %v", tags)
+	}
+	var linked, scripts []string
+	contacts := 0
+	for _, ent := range related(t, sess, files[0], "contains") {
+		switch a := ent.Asset.(type) {
+		case *oamurl.URL:
+			linked = append(linked, a.Raw)
+		case *oamfile.File:
+			scripts = append(scripts, a.URL)
+		default:
+			contacts++
+		}
+	}
+	sort.Strings(linked)
+	// the HTML's links (a link element's too, as for a page fetched here) and
+	// the crawler's own, each once, without its fragment
+	if !slices.Equal(linked, []string{"https://www.example.com/help", "https://www.example.com/late",
+		"https://www.example.com/login"}) {
+		t.Errorf("links = %v", linked)
+	}
+	if !slices.Equal(scripts, []string{"https://cdn.example.net/lib.js"}) {
+		t.Errorf("scripts = %v", scripts)
+	}
+	// the address of the mailto: link and the number of the tel: link
+	if contacts != 2 {
+		t.Errorf("contacts = %d, want 2", contacts)
+	}
+
+	gone := urlEntity(t, sess, "https://www.example.com/gone")
+	if r := responses(t, sess, gone); len(r) != 1 || r[0].Status != http.StatusNotFound {
+		t.Errorf("the missing page's answer = %+v", r)
+	}
+	if f := related(t, sess, gone, "file"); len(f) != 0 {
+		t.Errorf("a page that was not found was stored as a File: %v", f)
+	}
+	for _, raw := range []string{"https://www.example.com/plan", "https://www.example.com/long"} {
+		ent := urlEntity(t, sess, raw)
+		if tags, _ := sess.DB().FindEntityTags(ctx, ent, time.Time{}, semantics.FormProperty); len(tags) != 0 {
+			t.Errorf("%s: HTML past the crawler's limits was read: %v", raw, tags)
+		}
+		if f := related(t, sess, ent, "file"); len(f) != 1 {
+			t.Errorf("%s: files = %v", raw, f)
+		}
+	}
+}

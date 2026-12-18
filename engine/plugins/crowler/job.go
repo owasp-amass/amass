@@ -1,0 +1,304 @@
+// Copyright © by Jeff Foley 2017-2026. All rights reserved.
+// Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
+// SPDX-License-Identifier: Apache-2.0
+
+package crowler
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"sync"
+	"time"
+
+	"github.com/owasp-amass/amass/v5/engine/plugins/crawl"
+	"github.com/owasp-amass/amass/v5/engine/plugins/support"
+	et "github.com/owasp-amass/amass/v5/engine/types"
+)
+
+// pollEvery is how often a site's crawl is asked after. A var for the tests.
+var pollEvery = 15 * time.Second
+
+// maxSitePages is the most pages of one site that are read from the CROWler
+// and stored.
+const maxSitePages = 1000
+
+// cleanupTimeout bounds removing a site's Source once its job is over, which
+// is done even when the session or the wait has ended.
+const cleanupTimeout = 30 * time.Second
+
+// job is one site's crawl by the CROWler: the site is handed over as a
+// Source, its crawl is waited for, the pages it read are stored, and the
+// Source is removed. A site the CROWler cannot crawl is given back to the
+// built-in crawler.
+type job struct {
+	p      *plugin
+	e      *et.Event
+	client *Client
+	host   string
+	wait   time.Duration
+	back   func(why string)
+	once   sync.Once
+	// own is set when the event is of the host's own web service, which is
+	// then marked as crawled by the CROWler
+	own bool
+}
+
+// errGivenBack is why a site goes back to the built-in crawler.
+type errGivenBack struct{ why string }
+
+func (e *errGivenBack) Error() string { return e.why }
+
+func givenBack(format string, a ...any) error { return &errGivenBack{why: fmt.Sprintf(format, a...)} }
+
+func (j *job) site() string { return "https://" + j.host + "/" }
+
+// run does the job within the lane's budget and the configuration's wait.
+func (j *job) run(ctx context.Context) {
+	sess := j.e.Session
+	ctx, cancel := context.WithTimeout(ctx, j.wait)
+	defer cancel()
+
+	start := time.Now()
+	attrs := []any{"host", j.host}
+	st, added, err := j.crawl(ctx)
+	if added {
+		// removed whatever became of the crawl, so a failed Source is not
+		// tried again by the CROWler every few minutes for good
+		cctx, ccancel := context.WithTimeout(context.WithoutCancel(ctx), cleanupTimeout)
+		if rerr := j.client.Remove(cctx, j.site()); rerr != nil {
+			attrs = append(attrs, "source_not_removed", rerr.Error())
+		}
+		ccancel()
+	}
+	attrs = append(attrs, "took", time.Since(start).Round(time.Second).String(),
+		slog.Group("plugin", "name", j.p.name, "handler", j.p.name+"-Handler"))
+
+	if err != nil {
+		why := err.Error()
+		var gb *errGivenBack
+		if !errors.As(err, &gb) {
+			why = "the CROWler could not crawl it: " + why
+		}
+		sess.Log().Info("site not crawled by the CROWler", append(attrs, "reason", why)...)
+		if !sess.Done() {
+			j.once.Do(func() { j.back(why) })
+		}
+		return
+	}
+	// the site is the CROWler's for its TTL: a later event leaves it alone
+	if j.own {
+		support.MarkAssetMonitored(sess, j.e.Entity, j.p.source)
+	}
+	// pages_read are the pages whose HTML was read, as the built-in crawler
+	// reads a page; answers the pages stored with their status and headers
+	sess.Log().Info("site crawled by the CROWler", append(attrs, "pages", st.Pages, "links", st.Links,
+		"pages_read", st.Read, "answers", st.Answers)...)
+}
+
+// crawl hands the site over, waits for its crawl and stores its pages. It
+// reports what was stored and whether a Source was added, which the caller
+// then removes.
+func (j *job) crawl(ctx context.Context) (st crawl.Stored, added bool, err error) {
+	site := j.site()
+	// A Source left by a run that ended early is removed first, so that what
+	// is read is this crawl's. A Source of the same site that Amass did not
+	// add is the CROWler's owner's: it is left alone, and so is the site.
+	srcs, err := j.client.Sources(ctx, site)
+	if err != nil {
+		return st, false, err
+	}
+	for _, s := range srcs {
+		if !SameSite(s.URL, site) {
+			continue
+		}
+		if !s.Ours {
+			return st, false, givenBack("the CROWler holds a source for the site that Amass did not add")
+		}
+		if err := j.client.Remove(ctx, s.URL); err != nil {
+			return st, false, err
+		}
+	}
+
+	id, err := j.client.Add(ctx, site, "OWASP Amass: "+j.host)
+	if err != nil {
+		return st, false, err
+	}
+	if err := j.finished(ctx, site, id); err != nil {
+		return st, true, err
+	}
+
+	// what was stored before an error is handed on all the same
+	st, err = j.store(ctx, id)
+	switch {
+	case st.Pages > 0:
+		return st, true, nil
+	case err != nil:
+		return st, true, err
+	}
+	// a crawl that finished with nothing may be a CROWler that cannot browse
+	return st, true, givenBack("the CROWler read no page of it")
+}
+
+// store reads what the Source's crawl found and stores it. The Source's
+// pages name each page, with its title and links. Its web objects hold each
+// page as the browser built it and the answers the browser got, but do not
+// name their page: a web object is a page's when, of the documents the
+// browser was answered with while it read the page, exactly one is a page
+// of the Source. Such a page is stored from its web object, read as the
+// built-in crawler reads a page it fetched; any other page is stored with
+// its title and links alone.
+func (j *job) store(ctx context.Context, id uint64) (crawl.Stored, error) {
+	var pages []Page
+	var err error
+	for offset, more := 0, true; more && len(pages) < maxSitePages; offset += pagesLimit {
+		var batch []Page
+		if batch, more, err = j.client.Pages(ctx, id, offset); err != nil {
+			break
+		}
+		pages = append(pages, batch[:min(len(batch), maxSitePages-len(pages))]...)
+	}
+	// the pages, by their URL as the crawl compares pages
+	known := make(map[string]*Page, len(pages))
+	for i := range pages {
+		if key := crawl.PageURL(pages[i].URL); key != "" && known[key] == nil {
+			known[key] = &pages[i]
+		}
+	}
+
+	rec := crawl.NewRecorder(j.e, j.p.name, j.p.source, j.host)
+	done := make(map[string]bool, len(known))
+	kept, all := keeps{}, false
+	if len(known) > 0 {
+		_, oerr := j.client.Objects(ctx, id, j.e.Session.TmpDir(), func(o Object) error {
+			kept.count(o)
+			doc, key := pageOf(o, known)
+			// the newest object of a page is given first, and is the page
+			if doc == nil || done[key] {
+				return ctx.Err()
+			}
+			pg := known[key]
+			done[key] = true
+			rec.Page(ctx, crawl.Rendered{URL: pg.URL, Title: pg.Title, ContentType: cmp.Or(doc.Type, pg.Type),
+				HTML: []byte(o.HTML), Status: doc.Status, Headers: doc.Headers, Links: append(o.Links, pg.Links...)})
+			return ctx.Err()
+		})
+		all = oerr == nil
+		// without them, the pages are stored with their titles and links
+		if oerr != nil && ctx.Err() == nil {
+			j.e.Session.Log().Info("the CROWler's web objects were not all read", "host", j.host, "error",
+				oerr.Error(), slog.Group("plugin", "name", j.p.name, "handler", j.p.name+"-Handler"))
+		}
+	}
+	for i := range pages {
+		pg := &pages[i]
+		key := crawl.PageURL(pg.URL)
+		if key == "" || done[key] || ctx.Err() != nil {
+			continue
+		}
+		done[key] = true
+		rec.Page(ctx, crawl.Rendered{URL: pg.URL, Title: pg.Title, ContentType: pg.Type, Links: pg.Links})
+	}
+	st := rec.Done()
+	// what the CROWler does not keep is known once all it kept was read
+	if all && st.Pages > 0 {
+		j.p.hint(j.e.Session, kept)
+	}
+	return st, err
+}
+
+// pageOf returns the page of the Source that a web object is of, as the
+// page's own answer and its key in known: the one page of known among the
+// documents the browser was answered with, by its latest answer. It returns
+// nil when no document is a page of known, or more than one is (a page that
+// frames another page of the site), since the object then names no one page.
+func pageOf(o Object, known map[string]*Page) (*Answer, string) {
+	var doc *Answer
+	var key string
+	for i := range o.Documents {
+		k := crawl.PageURL(o.Documents[i].URL)
+		if k == "" || known[k] == nil {
+			continue
+		}
+		if key != "" && k != key {
+			return nil, ""
+		}
+		doc, key = &o.Documents[i], k
+	}
+	return doc, key
+}
+
+// keeps counts what a CROWler kept of a site's pages: its web objects, how
+// many hold their page's HTML, how many the browser's network log, and how
+// many an answer's status.
+type keeps struct {
+	objects, html, logs, statuses int
+}
+
+func (k *keeps) count(o Object) {
+	k.objects++
+	if o.HTML != "" {
+		k.html++
+	}
+	if len(o.Documents) > 0 {
+		k.logs++
+	}
+	for _, d := range o.Documents {
+		if d.Status != 0 {
+			k.statuses++
+			break
+		}
+	}
+}
+
+// pollFailures is how many times in a row asking after a crawl may fail
+// before the site is given back.
+const pollFailures = 4
+
+// finished waits for the Source's crawl to finish, asking after it every
+// pollEvery. It fails when the crawl ended without finishing, the Source is
+// gone, the CROWler stops answering, or the wait runs out.
+func (j *job) finished(ctx context.Context, site string, id uint64) error {
+	t := time.NewTicker(pollEvery)
+	defer t.Stop()
+	for failed := 0; ; {
+		select {
+		case <-ctx.Done():
+			if j.e.Session.Done() {
+				return givenBack("the session ended")
+			}
+			return givenBack("its crawl did not finish within %s (options.crowler wait)", j.wait)
+		case <-t.C:
+		}
+
+		srcs, err := j.client.Sources(ctx, site)
+		if err != nil {
+			if failed++; ctx.Err() != nil || failed < pollFailures {
+				continue
+			}
+			return err
+		}
+		failed = 0
+		found := false
+		for _, s := range srcs {
+			if s.ID != id {
+				continue
+			}
+			found = true
+			switch {
+			case s.Done():
+				return nil
+			case s.Failed():
+				if s.LastError != "" {
+					return givenBack("its crawl ended as %s: %s", s.State, support.Clip(s.LastError, 200))
+				}
+				return givenBack("its crawl ended as %s", s.State)
+			}
+		}
+		if !found {
+			return givenBack("the CROWler no longer holds its source")
+		}
+	}
+}

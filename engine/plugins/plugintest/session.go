@@ -56,6 +56,9 @@ type Session struct {
 	dnsOnce sync.Once
 	dns     *DNS
 
+	// tmp is the session's temporary directory (TmpDir)
+	tmp string
+
 	// nameKinds decides uncertain names (SetNameKinds)
 	nameKinds et.NameKindDecider
 	// accounts judges username leads (SetAccountRelevance)
@@ -94,7 +97,7 @@ func NewSession(t testing.TB) *Session {
 	s = &Session{id: uuid.New(), start: time.Now(), ctx: ctx, cancel: cancel, cfg: cfg, db: db,
 		log: slog.New(slog.NewTextHandler(io.Discard, nil)), stats: &et.SessionStats{},
 		http:   &et.SessionHTTPClients{General: client, Probe: client, Crawl: client, Bulk: client},
-		ranger: cidranger.NewPCTrieRanger(), backlog: &Backlog{}, ps: pubsub.NewLogger()}
+		ranger: cidranger.NewPCTrieRanger(), backlog: &Backlog{}, ps: pubsub.NewLogger(), tmp: t.TempDir()}
 	s.scope = scope.New(s)
 
 	return s
@@ -109,6 +112,9 @@ func (s *Session) StartTime() time.Time { return s.start }
 func (s *Session) SetStartTime(t time.Time) { s.start = t }
 
 func (s *Session) Ctx() context.Context { return s.ctx }
+
+// TmpDir is the session's temporary directory, a directory of the test's.
+func (s *Session) TmpDir() string { return s.tmp }
 
 func (s *Session) Log() *slog.Logger { return s.log }
 

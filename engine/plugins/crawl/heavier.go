@@ -1,0 +1,182 @@
+// Copyright © by Jeff Foley 2017-2026. All rights reserved.
+// Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
+// SPDX-License-Identifier: Apache-2.0
+
+package crawl
+
+import (
+	"context"
+	"net/url"
+	"strings"
+	"sync"
+
+	"github.com/owasp-amass/amass/v5/engine/plugins/support"
+	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v5/internal/semantics"
+	dbt "github.com/owasp-amass/asset-db/types"
+)
+
+// Heavier is a heavier web crawler, one that reads a site in a browser, that
+// takes sites off the built-in crawler's hands (the CROWler plugin). The
+// built-in crawler stays the default: it reads the home page of every site
+// itself, for the same-site check and an answer no browser shaped, hands
+// the rest of the site to the heavier crawler only when that is ready, and
+// crawls the site itself whenever the heavier crawler does not take it or
+// gives it back.
+type Heavier interface {
+	// Ready reports whether the event's session names the heavier crawler
+	// and it can be given sites now. It is asked before each site, so it
+	// answers from what it already knows.
+	Ready(e *et.Event) bool
+	// Take gives the heavier crawler host's site, whose home page answered,
+	// and reports whether it took it. A site it took and cannot crawl after
+	// all is given back with back, once, saying why; the built-in crawler
+	// then crawls it.
+	Take(e *et.Event, host string, back func(why string)) bool
+}
+
+var (
+	heavierMu sync.RWMutex
+	heavier   Heavier
+)
+
+// SetHeavier names the heavier crawler the built-in crawler hands sites to;
+// nil names none.
+func SetHeavier(h Heavier) {
+	heavierMu.Lock()
+	defer heavierMu.Unlock()
+	heavier = h
+}
+
+func theHeavier() Heavier {
+	heavierMu.RLock()
+	defer heavierMu.RUnlock()
+	return heavier
+}
+
+// PageURL returns a page's URL in the form the crawl stores and compares
+// pages by: an http(s) URL without its fragment, with the scheme and host in
+// lower case and the scheme's default port dropped. Any other text gives "".
+func PageURL(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return ""
+	}
+	return normalize(u)
+}
+
+// Rendered is a page another crawler read in a browser. Only the URL is
+// required; what the crawler does not give is left empty and is not stored.
+type Rendered struct {
+	URL string
+	// Title is the page's title as the crawler gives it; without one, the
+	// title in HTML is used.
+	Title string
+	// ContentType is the answer's media type, or a kind of the crawler's
+	// own, which is not stored.
+	ContentType string
+	// HTML is the page as the browser built it. It is read as the built-in
+	// crawler reads a page it fetched: for the page's links, scripts, forms,
+	// contact details, generator, canonical URL and fingerprints.
+	HTML []byte
+	// Status and Headers are the answer the browser got for the page; a
+	// Status of 0 is an answer that is not known.
+	Status  int
+	Headers map[string][]string
+	// Links are URLs the page links to that the crawler found itself, added
+	// to those HTML gives.
+	Links []string
+}
+
+// Stored counts what a Recorder stored: the pages (Files), the links they
+// hold, the answers (status and headers), and the pages whose HTML was read.
+type Stored struct {
+	Pages   int
+	Links   int
+	Answers int
+	Read    int
+}
+
+// Recorder stores the pages another crawler read of one host's site as the
+// built-in crawler stores its own, by the same code and within the same
+// limits (crawler.json), under that crawler's name. What the other crawler
+// does not give is not stored: a page without a known answer gets no
+// HTTPResponseProperty, and one without HTML only its title and links.
+type Recorder struct {
+	s    *store
+	read int
+}
+
+// NewRecorder returns a recorder of host's pages for the event's session,
+// stored as found by src.
+func NewRecorder(e *et.Event, name string, src *et.Source, host string) *Recorder {
+	rules := semantics.Crawler()
+	return &Recorder{s: newStore(e, &plugin{name: name, source: src, rules: rules,
+		volatile: rules.VolatileHeaderSet()}, strings.ToLower(host))}
+}
+
+// Page stores a page, and reports whether it stored anything of it: a page
+// of another host, or one whose URL is not stored (too long, not an http(s)
+// URL), is left out. A page whose known answer is not a 200 is stored as its
+// answer alone, as the built-in crawler stores one.
+func (r *Recorder) Page(ctx context.Context, rp Rendered) bool {
+	s := r.s
+	// the page's URL in the form the built-in crawler stores its own
+	rp.URL = PageURL(rp.URL)
+	u := support.RawURLToOAM(rp.URL)
+	if u == nil || s.tooLong(rp.URL) || strings.ToLower(u.Host) != s.host {
+		return false
+	}
+
+	var urlent *dbt.Entity
+	if rp.Status != 0 {
+		urlent = s.response(ctx, rp.URL, s.host, rp.Status, rp.Headers)
+	} else {
+		urlent = support.StoreHostFile(ctx, s.e.Session, rp.URL, s.host, s.p.source)
+	}
+	if urlent == nil || (rp.Status != 0 && rp.Status != 200) {
+		return urlent != nil
+	}
+
+	pg := Page{URL: rp.URL, Status: rp.Status, Title: strings.Join(strings.Fields(rp.Title), " "),
+		Headers: rp.Headers}
+	// a media type only: the other crawler may name a kind of its own
+	known := strings.Contains(semantics.MediaType(rp.ContentType), "/")
+	if known {
+		pg.ContentType = rp.ContentType
+	}
+	// HTML is read within the built-in crawler's own limits: a page of a
+	// type it reads for links, no longer than it reads
+	if n := int64(len(rp.HTML)); n > 0 && n <= s.p.rules.MaxBytes && (!known || s.p.rules.ReadsPage(rp.ContentType)) {
+		parsePage(rp.URL, rp.HTML, s.p.rules.MaxPageLinks, &pg)
+		pg.Body = rp.HTML
+		r.read++
+	}
+	// the crawler's own links, in the form the page's are compared in
+	if base, err := url.Parse(rp.URL); err == nil {
+		seen := make(map[string]bool, len(pg.Links)+len(pg.Scripts))
+		for _, l := range pg.Links {
+			seen[l] = true
+		}
+		for _, l := range pg.Scripts {
+			seen[l] = true
+		}
+		for _, l := range rp.Links {
+			if len(pg.Links) >= s.p.rules.MaxPageLinks {
+				break
+			}
+			if l = resolve(base, l); l != "" && !seen[l] {
+				seen[l] = true
+				pg.Links = append(pg.Links, l)
+			}
+		}
+	}
+	return s.content(ctx, urlent, pg)
+}
+
+// Done hands on what the pages named, the hosts in scope, the email
+// addresses and the documents on them, and returns what was stored.
+func (r *Recorder) Done() Stored {
+	r.s.dispatch()
+	return Stored{Pages: r.s.pages, Links: r.s.links, Answers: r.s.answers, Read: r.read}
+}

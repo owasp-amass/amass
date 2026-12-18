@@ -379,6 +379,29 @@ options:
   # lists them. A printer there may print whatever arrives, so by default
   # they are sent nothing; probes that only listen still reach them.
   # probe_printer_ports: true
+  # crowler: a CROWler (github.com/pzaino/thecrowler), the heavier web
+  # crawler. It reads a site in a browser, so it finds the pages and links
+  # that only JavaScript makes. The built-in crawler stays the default: it
+  # reads every site's home page itself, hands the rest of a site to the
+  # CROWler only in active mode and only when the CROWler is ready, and
+  # crawls the site itself whenever the CROWler does not take it, cannot
+  # crawl it or does not finish in time. A mistake in this section never
+  # stops a run: the engine's log says why the CROWler is not used.
+  # What is stored of a page is what the CROWler keeps of it. With its own
+  # crawler.collect_html and crawler.collect_events settings on, a page is
+  # read as the built-in crawler reads one: its links, scripts, forms and
+  # contact details. Without either, only its title and links are stored.
+  # The account is not set here. Store it once:
+  #   amass secrets set CROWler username
+  #   amass secrets set CROWler password
+  # crowler:
+  #   url: "https://crowler.example.com:8080"   # its General API
+  #   allow_http: false   # true only for a CROWler on a trusted private
+  #                       # network, reached over plain HTTP
+  #   enabled: true       # false leaves the CROWler alone
+  #   wait: 30m           # how long one site's crawl may take before the
+  #                       # built-in crawler takes the site back (1m to 6h)
+  #   sites: 2            # how many sites it is given at once (1 to 16)
   # document_reads: how many documents (PDF and Office files) a run reads at
   # once, from 1 to 16. Requests to one host are still spaced apart
   # (probe_pace_ms), so a higher number does not send a burst to a site.

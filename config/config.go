@@ -139,6 +139,10 @@ type Config struct {
 	// SweepFirstPorts, SweepFirstPace).
 	Sweep *SweepSettings `yaml:"-" json:"sweep,omitempty"`
 
+	// CROWler is options.crowler, the heavier web crawler, nil when not
+	// set. A section that cannot be used carries its Problem.
+	CROWler *CROWlerSettings `yaml:"-" json:"crowler,omitempty"`
+
 	blacklistLock sync.Mutex `yaml:"-" json:"-"`
 
 	// A list of data sources that should not be utilized
@@ -413,6 +417,7 @@ func (c *Config) LoadSettings(path string) error {
 		c.loadExpansionSettings,
 		c.loadEvidenceAgeSettings,
 		c.loadSweepSettings,
+		c.loadCROWlerSettings,
 		c.loadSecretsSettings,
 		c.loadExportSettings,
 		c.loadDispatchSettings,

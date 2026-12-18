@@ -1,0 +1,259 @@
+// Copyright © by Jeff Foley 2017-2026. All rights reserved.
+// Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
+// SPDX-License-Identifier: Apache-2.0
+
+package crowler
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http/httptest"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func fakeAPI(t *testing.T) (*fakeCROWler, *Client) {
+	t.Helper()
+	f := newFakeCROWler()
+	srv := httptest.NewServer(f)
+	t.Cleanup(srv.Close)
+	return f, NewClient(srv.URL+"/", f.user, f.pass, srv.Client())
+}
+
+// A site is handed over as a Source that stays on its host and keeps to
+// robots.txt, marked as Amass's; its status and pages are read as the
+// account, and it is removed by its URL.
+func TestClientHandsASiteOverAndReadsItBack(t *testing.T) {
+	ctx := context.Background()
+	for _, nullable := range []bool{false, true} {
+		f, c := fakeAPI(t)
+		f.nullStatus = nullable
+		site := "https://www.example.com/"
+		f.site[site] = []map[string]any{fakePage(site, "Home", site+"about", "https://shop.example.com/"),
+			fakePage(site+"about", "About")}
+
+		if err := c.Ready(ctx); err != nil {
+			t.Fatalf("ready: %v", err)
+		}
+		id, err := c.Add(ctx, site, "OWASP Amass: www.example.com")
+		if err != nil || id == 0 {
+			t.Fatalf("add: %d, %v", id, err)
+		}
+		sent := f.added[0]
+		cfg, _ := sent["config"].(map[string]any)
+		cc, _ := cfg["crawling_config"].(map[string]any)
+		custom, _ := cfg["custom"].(map[string]any)
+		if sent["restricted"] != float64(1) || cc["site"] != site || cc["check_for_robots"] != true ||
+			cc["enforce_final_url_scope"] != true || cc["source_type"] != "website" ||
+			custom["created_by"] != createdBy || cfg["format_version"] != "1.0.0" {
+			t.Errorf("the source sent: %v", sent)
+		}
+
+		srcs, err := c.Sources(ctx, site)
+		if err != nil || len(srcs) != 1 || srcs[0].ID != id || !srcs[0].Ours || !srcs[0].Done() || srcs[0].Failed() ||
+			!SameSite(srcs[0].URL, "HTTPS://WWW.example.com") {
+			t.Fatalf("nullable %v: sources %+v, %v", nullable, srcs, err)
+		}
+		pages, more, err := c.Pages(ctx, id, 0)
+		if err != nil || more || len(pages) != 2 || pages[0].Title != "Home" || pages[0].Type != "text/html" ||
+			len(pages[0].Links) != 2 {
+			t.Fatalf("pages %+v, more %v, %v", pages, more, err)
+		}
+		if err := c.Remove(ctx, site); err != nil || len(f.removed) != 1 {
+			t.Fatalf("remove: %v, %v", err, f.removed)
+		}
+		if f.logins != 1 {
+			t.Errorf("signed in %d times for one token", f.logins)
+		}
+	}
+}
+
+// A token the CROWler refuses is replaced by signing in again, once; an
+// account it refuses is said so, without the password.
+func TestClientSignsInAgainAndReportsARefusedAccount(t *testing.T) {
+	ctx := context.Background()
+	f, c := fakeAPI(t)
+	if err := c.Ready(ctx); err != nil {
+		t.Fatal(err)
+	}
+	f.mu.Lock()
+	f.expireOnce = true
+	f.mu.Unlock()
+	if _, err := c.Sources(ctx, "https://www.example.com/"); err != nil {
+		t.Fatalf("after a refused token: %v", err)
+	}
+	if f.logins != 2 {
+		t.Errorf("signed in %d times, want 2", f.logins)
+	}
+
+	f2 := newFakeCROWler()
+	srv := httptest.NewServer(f2)
+	defer srv.Close()
+	bad := NewClient(srv.URL, "amass", "wrong-secret", srv.Client())
+	err := bad.Ready(ctx)
+	if err == nil || !strings.Contains(err.Error(), "refused the account") || strings.Contains(err.Error(), "wrong-secret") {
+		t.Errorf("a refused account: %v", err)
+	}
+
+	f2.mu.Lock()
+	f2.ready = false
+	f2.mu.Unlock()
+	if err := NewClient(srv.URL, f2.user, f2.pass, srv.Client()).Ready(ctx); err == nil ||
+		!strings.Contains(err.Error(), "not ready") {
+		t.Errorf("a CROWler that is not ready: %v", err)
+	}
+}
+
+// A Source's pages are read a page of results at a time, and its states are
+// told apart.
+func TestClientPagesAndStates(t *testing.T) {
+	ctx := context.Background()
+	f, c := fakeAPI(t)
+	site := "https://www.example.com/"
+	for i := range pagesLimit + 3 {
+		f.site[site] = append(f.site[site], fakePage(fmt.Sprintf("%sp/%d", site, i), ""))
+	}
+	id, err := c.Add(ctx, site, "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, more, err := c.Pages(ctx, id, 0)
+	if err != nil || !more || len(first) != pagesLimit {
+		t.Fatalf("first: %d, %v, %v", len(first), more, err)
+	}
+	rest, more, err := c.Pages(ctx, id, pagesLimit)
+	if err != nil || more || len(rest) != 3 {
+		t.Fatalf("rest: %d, %v, %v", len(rest), more, err)
+	}
+	if _, _, err := c.Pages(ctx, id+99, 0); err == nil || !strings.Contains(err.Error(), "status 404") {
+		t.Errorf("pages of no source: %v", err)
+	}
+
+	for state, want := range map[string][2]bool{"completed": {true, false}, "error": {false, true},
+		"processing": {false, false}, "new": {false, false}, "pending": {false, false}} {
+		s := Source{State: state}
+		if s.Done() != want[0] || s.Failed() != want[1] {
+			t.Errorf("%s: done %v, failed %v", state, s.Done(), s.Failed())
+		}
+	}
+	if SameSite("https://www.example.com/blog", "https://www.example.com/") {
+		t.Error("a page under the site is taken for the site")
+	}
+}
+
+// What the CROWler kept of each page is read one page at a time: the page's
+// HTML, its links, and the answers the browser got for documents, in the
+// order it got them. The answer is spooled to a file that is then removed.
+func TestClientReadsWebObjects(t *testing.T) {
+	ctx := context.Background()
+	f, c := fakeAPI(t)
+	site := "https://www.example.com/"
+	script := fakeAnswer("Script", "https://cdn.example.net/lib.js", 0, nil)
+	f.kept[site] = []map[string]any{
+		fakeObject("<title>Home</title>", []string{site + "about"},
+			fakeAnswer("Document", site, 0, map[string]string{"server": "nginx", "set-cookie": "a=1\nb=2"}), script,
+			fakeAnswer("document", "https://frames.example.net/embed", 0, nil)),
+		// a row of another shape is left out, and the rest is read
+		{"html": 7, "details": map[string]any{}},
+		fakeObject("", nil),
+	}
+	id, err := c.Add(ctx, site, "www.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	dir := t.TempDir()
+	var got []Object
+	n, err := c.Objects(ctx, id, dir, func(o Object) error {
+		got = append(got, o)
+		return nil
+	})
+	if err != nil || n != 2 || len(got) != 2 {
+		t.Fatalf("objects %d (%d given), %v", n, len(got), err)
+	}
+	home := got[0]
+	if home.HTML != "<title>Home</title>" || !slices.Equal(home.Links, []string{site + "about"}) ||
+		len(home.Documents) != 2 {
+		t.Fatalf("the home page's object = %+v", home)
+	}
+	// a header's name is in its canonical form, and one sent twice is two
+	doc := home.Documents[0]
+	if doc.URL != site || doc.Status != 0 || doc.Type != "text/html" ||
+		!slices.Equal(doc.Headers["Server"], []string{"nginx"}) ||
+		!slices.Equal(doc.Headers["Set-Cookie"], []string{"a=1", "b=2"}) {
+		t.Errorf("the page's own answer = %+v", doc)
+	}
+	if home.Documents[1].URL != "https://frames.example.net/embed" {
+		t.Errorf("the frame's answer = %+v", home.Documents[1])
+	}
+	if got[1].HTML != "" || len(got[1].Documents) != 0 {
+		t.Errorf("the empty object = %+v", got[1])
+	}
+	if left, _ := os.ReadDir(dir); len(left) != 0 {
+		t.Errorf("the spooled answer was left behind: %v", left)
+	}
+
+	// a Source with no web objects has none, without an error
+	if n, err := c.Objects(ctx, id+1, dir, func(Object) error { return errors.New("called") }); n != 0 || err != nil {
+		t.Errorf("no objects: %d, %v", n, err)
+	}
+	// an error from the caller ends the reading
+	stop := errors.New("stop")
+	if n, err := c.Objects(ctx, id, dir, func(Object) error { return stop }); n != 1 || !errors.Is(err, stop) {
+		t.Errorf("stopped: %d, %v", n, err)
+	}
+}
+
+// An answer's status is read under the browser's name for it and under the
+// CROWler's; a status that is none is not known.
+func TestClientReadsAnAnswersStatus(t *testing.T) {
+	for name, tc := range map[string]struct {
+		field string
+		value int
+		want  int
+	}{"the browser's name": {"status", 404, 404}, "the CROWler's name": {"statusCode", 200, 200},
+		"not kept": {"statusCode", 0, 0}, "no status": {"status", 7, 0}} {
+		raw := fmt.Sprintf(`{"items":[{"html":"","details":{"performance":{"log_entries":[{"message":{"method":`+
+			`"Network.responseReceived","params":{"type":"Document","response":{"url":"https://www.example.com/",`+
+			`"%s":%d}}}}]}}}]}`, tc.field, tc.value)
+		var docs []Answer
+		if _, err := readObjects(strings.NewReader(raw), func(o Object) error {
+			docs = o.Documents
+			return nil
+		}); err != nil || len(docs) != 1 || docs[0].Status != tc.want {
+			t.Errorf("%s: %+v, %v", name, docs, err)
+		}
+	}
+}
+
+// An answer that is cut short, or longer than is read, gives what came
+// before the cut and says that it is not all.
+func TestClientReadsWhatCameOfACutAnswer(t *testing.T) {
+	ctx := context.Background()
+	f, c := fakeAPI(t)
+	site := "https://www.example.com/"
+	first := fakeObject("<title>One</title>", nil)
+	f.kept[site] = []map[string]any{first, fakeObject("<title>Two</title>"+strings.Repeat(" ", 4096), nil)}
+	id, err := c.Add(ctx, site, "www.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	count := func() (int, error) {
+		return c.Objects(ctx, id, t.TempDir(), func(Object) error { return nil })
+	}
+
+	f.cutAt = 2048
+	if n, err := count(); n != 1 || !errors.Is(err, errObjects) {
+		t.Errorf("cut by the CROWler: %d, %v", n, err)
+	}
+	f.cutAt = 0
+	old := maxObjects
+	maxObjects = 2048
+	t.Cleanup(func() { maxObjects = old })
+	if n, err := count(); n != 1 || !errors.Is(err, errObjects) {
+		t.Errorf("longer than is read: %d, %v", n, err)
+	}
+}

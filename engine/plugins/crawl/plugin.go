@@ -85,14 +85,35 @@ func (c *plugin) check(e *et.Event) error {
 	return nil
 }
 
+// crawled is what a crawl of one host came to: whether the host answered
+// anything (robots.txt or a page), the other hosts in scope its pages link
+// to, in name order, the host in scope its first page declares its canonical
+// site, when that is not the host, and whether the host repeats another
+// host's site (so it was read no further than its first page, or not at all).
+// home is the status of the last answer of a crawl that read the home page
+// alone, or zero.
+type crawled struct {
+	answered  bool
+	found     []string
+	canonical string
+	sameSite  bool
+	home      int
+}
+
+// homeOnlyPages bounds a crawl that reads a site's home page alone: the
+// pages a home page's redirects pass through, and the first that answers 200.
+const homeOnlyPages = 6
+
+// errHomeRead stops a crawl that reads a site's home page alone.
+var errHomeRead = errors.New("the home page was read")
+
 // crawl crawls host's default HTTPS origin, fetching only the URLs not read
 // since (their URL->File TTL) and walking the others through their stored
-// links. It returns whether the host answered anything (robots.txt or a
-// page), the other hosts in scope its pages link to, in name order, and the
-// host in scope its first page declares its canonical site, when that is not
-// host. A host whose home page was found to repeat another host's site
-// since then is not walked.
-func (c *plugin) crawl(e *et.Event, host string, since time.Time) (bool, []string, string) {
+// links. A host whose home page was found to repeat another host's site
+// since then is not walked. With homeOnly the crawl ends at the first page
+// that answers 200, the home page or where it redirects, for a site whose
+// other pages a heavier crawler reads.
+func (c *plugin) crawl(e *et.Event, host string, since time.Time, homeOnly bool) crawled {
 	budget := time.Duration(c.rules.MaxSeconds) * time.Second
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), budget+time.Minute)
 	defer cancel()
@@ -102,7 +123,7 @@ func (c *plugin) crawl(e *et.Event, host string, since time.Time) (bool, []strin
 	if first := c.knownSameSite(ctx, e, origin+"/", since); first != "" {
 		e.Session.Log().Info("site skipped", "host", host, "same_site_as", first,
 			slog.Group("plugin", "name", c.name, "handler", c.name+"-Handler"))
-		return true, nil, ""
+		return crawled{answered: true, sameSite: true}
 	}
 	robots, answer := c.robots(ctx, s, origin)
 	follow := func(u *url.URL) bool {
@@ -126,19 +147,32 @@ func (c *plugin) crawl(e *et.Event, host string, since time.Time) (bool, []strin
 
 	var crawler Crawler = &builtin{fetch: counted, reads: c.rules.ReadsPage, skips: skips,
 		maxLinks: c.rules.MaxPageLinks, maxURL: c.rules.MaxURL}
-	sitemap := c.sitemapSeeds(ctx, e, host)
-	var sameAs, canonical string
-	fingerprinted := false
-	err := crawler.Crawl(ctx, Request{
-		Seeds:    append([]string{origin + "/"}, sitemap...),
-		Fresh:    func(fctx context.Context, u string) ([]string, bool) { return c.fresh(fctx, e, s, u, since) },
+	req := Request{
+		Seeds:    []string{origin + "/"},
 		Follow:   follow,
 		MaxPages: c.rules.MaxPages,
 		MaxDepth: c.rules.MaxDepth,
 		MaxBytes: c.rules.MaxBytes,
 		Deadline: time.Now().Add(budget),
-	}, func(p Page) error {
+	}
+	var sitemap []string
+	if homeOnly {
+		// the home page is fetched, so that its answer is stored and the
+		// site is known not to repeat another's
+		req.MaxPages = homeOnlyPages
+	} else {
+		sitemap = c.sitemapSeeds(ctx, e, host)
+		req.Seeds = append(req.Seeds, sitemap...)
+		req.Fresh = func(fctx context.Context, u string) ([]string, bool) { return c.fresh(fctx, e, s, u, since) }
+	}
+	var sameAs, canonical string
+	var home int
+	fingerprinted := false
+	err := crawler.Crawl(ctx, req, func(p Page) error {
 		s.page(ctx, p)
+		if homeOnly {
+			home = p.Status
+		}
 		// a host that serves a site already crawled in the session (a
 		// catch-all virtual host) is read no further than the first page it
 		// answered, its home page or where its home page redirects
@@ -156,9 +190,12 @@ func (c *plugin) crawl(e *et.Event, host string, since time.Time) (bool, []strin
 				return errSameSite
 			}
 		}
+		if homeOnly && p.Status == http.StatusOK {
+			return errHomeRead
+		}
 		return nil
 	})
-	if errors.Is(err, errSameSite) {
+	if errors.Is(err, errSameSite) || errors.Is(err, errHomeRead) {
 		err = nil
 	}
 	s.dispatch()
@@ -170,6 +207,9 @@ func (c *plugin) crawl(e *et.Event, host string, since time.Time) (bool, []strin
 	if sameAs != "" {
 		attrs = append(attrs, "same_site_as", sameAs)
 	}
+	if homeOnly {
+		attrs = append(attrs, "home_page_only", true)
+	}
 	if failed > 0 {
 		attrs = append(attrs, "failed", failed, "last_error", lastErr.Error())
 	}
@@ -178,5 +218,5 @@ func (c *plugin) crawl(e *et.Event, host string, since time.Time) (bool, []strin
 	}
 	attrs = append(attrs, slog.Group("plugin", "name", c.name, "handler", c.name+"-Handler"))
 	e.Session.Log().Info("site crawled", attrs...)
-	return answered, s.found(), canonical
+	return crawled{answered: answered, found: s.found(), canonical: canonical, sameSite: sameAs != "", home: home}
 }
