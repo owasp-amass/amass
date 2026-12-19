@@ -172,12 +172,54 @@ func (l *BackgroundLane) do(j backgroundJob) {
 	j.work(ctx)
 }
 
-// background tracks every lane's jobs by session, for the background hold.
+// BackgroundGo does work for the session beside the lanes: at once, with a
+// worker of its own, within budget. It is for work that another system
+// queues itself, where a lane here would only be a second queue in front of
+// that one. The work counts as the session's background work as a lane's job
+// does, and asks BackgroundHeld before it waits on for what has not begun.
+// Work under a key that is still going for the session is not started
+// again; BackgroundGo reports whether it started the work.
+func BackgroundGo(sess et.Session, key string, budget time.Duration, work func(context.Context)) bool {
+	id := sess.ID().String()
+	qk := id + "|" + key
+	if _, going := backgroundGoing.LoadOrStore(qk, struct{}{}); going {
+		return false
+	}
+	// counted before the worker starts, so finishing it never comes first
+	sess.Stats().AddBackground(1)
+	background.add(id, 1)
+	go func() {
+		defer func() {
+			backgroundGoing.Delete(qk)
+			background.add(id, -1)
+			sess.Stats().DoneBackground(1)
+		}()
+		if sess.Done() {
+			return
+		}
+		ctx, cancel := context.WithTimeout(sess.Ctx(), budget)
+		defer cancel()
+		work(ctx)
+	}()
+	return true
+}
+
+// backgroundGoing holds the work BackgroundGo has going, by session and key.
+var backgroundGoing sync.Map
+
+// BackgroundHeld reports whether the run has had nothing left but background
+// work for as long as its configuration lets that go on
+// (options.background_hold): work that has not begun by then is given up,
+// as a lane skips a job still queued.
+func BackgroundHeld(sess et.Session) bool { return background.held(sess) }
+
+// background tracks every lane's jobs, and BackgroundGo's, by session, for
+// the background hold.
 var background = &backgroundHold{pending: map[string]int{}, settled: map[string]time.Time{}}
 
 type backgroundHold struct {
 	mu      sync.Mutex
-	pending map[string]int       // session -> its lane jobs not yet done
+	pending map[string]int       // session -> its lane and BackgroundGo jobs not yet done
 	settled map[string]time.Time // session -> when it had only lane work left
 }
 

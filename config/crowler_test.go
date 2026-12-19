@@ -31,7 +31,7 @@ func TestCROWlerSettings(t *testing.T) {
 
 	set := crowlerOf(t, map[string]interface{}{"url": " https://crowler.example.com/ "})
 	if !set.Usable() || set.URL != "https://crowler.example.com" || set.CROWlerWait() != DefaultCROWlerWait ||
-		set.CROWlerSites() != DefaultCROWlerSites {
+		set.CROWlerSites() != 0 {
 		t.Errorf("defaults: %+v", set)
 	}
 

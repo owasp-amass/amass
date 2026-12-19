@@ -23,15 +23,16 @@ const CROWlerOption = "crowler"
 // The limits of options.crowler.
 const (
 	// DefaultCROWlerWait is how long one site's crawl may take, from the
-	// moment the CROWler is given it, before the built-in crawler takes the
-	// site back, when wait is not set.
+	// moment the CROWler begins it, when wait is not set. The time a site
+	// waits its turn in the CROWler's own queue does not count.
 	DefaultCROWlerWait = 30 * time.Minute
 	minCROWlerWait     = time.Minute
 	maxCROWlerWait     = 6 * time.Hour
-	// DefaultCROWlerSites is how many sites the CROWler is given at once,
-	// when sites is not set.
-	DefaultCROWlerSites = 2
-	maxCROWlerSites     = 16
+	// maxCROWlerSites is the highest sites accepted: a cap on how many
+	// sites a session keeps with the CROWler at once. Not set, there is
+	// none: every site is handed over as soon as it is found, and the
+	// CROWler crawls them as it has room.
+	maxCROWlerSites = 16
 )
 
 // CROWlerSettings is options.crowler. Problem says why the section cannot be
@@ -150,7 +151,8 @@ func secretNamed(k string) bool {
 	return false
 }
 
-// CROWlerWait returns how long one site's crawl may take.
+// CROWlerWait returns how long one site's crawl may take once the CROWler
+// has begun it.
 func (s *CROWlerSettings) CROWlerWait() time.Duration {
 	if s == nil || s.Wait <= 0 {
 		return DefaultCROWlerWait
@@ -158,10 +160,11 @@ func (s *CROWlerSettings) CROWlerWait() time.Duration {
 	return s.Wait
 }
 
-// CROWlerSites returns how many sites the CROWler is given at once.
+// CROWlerSites returns the most sites the session keeps with the CROWler at
+// once, or 0 when there is no cap: every site is handed over at once.
 func (s *CROWlerSettings) CROWlerSites() int {
 	if s == nil || s.Sites <= 0 {
-		return DefaultCROWlerSites
+		return 0
 	}
 	return s.Sites
 }

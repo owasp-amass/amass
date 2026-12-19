@@ -17,10 +17,8 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/crawl"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	"golang.org/x/net/publicsuffix"
 )
-
-// pollEvery is how often a site's crawl is asked after. A var for the tests.
-var pollEvery = 15 * time.Second
 
 // maxSitePages is the most pages of one site that are read from the CROWler
 // and stored.
@@ -57,6 +55,9 @@ type job struct {
 	// stopped is why the crawl did not finish, when a time limit stopped it
 	// and the pages it had read by then were stored
 	stopped string
+	// queued is how long the site waited its turn in the CROWler's own
+	// queue, which does not count against wait
+	queued time.Duration
 }
 
 // errGivenBack is why a site goes back to the built-in crawler. timeLimit
@@ -93,12 +94,10 @@ func timedOut(s Source) bool {
 
 func (j *job) site() string { return "https://" + j.host + "/" }
 
-// run does the job within the lane's budget and the configuration's wait.
+// run does the job within its budget. The configuration's wait bounds the
+// crawl itself, from when the CROWler begins it (finished).
 func (j *job) run(ctx context.Context) {
 	sess := j.e.Session
-	ctx, cancel := context.WithTimeout(ctx, j.wait)
-	defer cancel()
-
 	start := time.Now()
 	attrs := []any{"host", j.host}
 	st, added, err := j.crawl(ctx)
@@ -111,7 +110,10 @@ func (j *job) run(ctx context.Context) {
 		}
 		ccancel()
 	}
-	attrs = append(attrs, "took", time.Since(start).Round(time.Second).String(),
+	// queued is the time the site waited its turn with the CROWler, took
+	// the time from then on: the crawl, and reading and storing its pages
+	attrs = append(attrs, "queued", j.queued.Round(time.Second).String(),
+		"took", (time.Since(start) - j.queued).Round(time.Second).String(),
 		slog.Group("plugin", "name", j.p.name, "handler", j.p.name+"-Handler"))
 
 	if err != nil {
@@ -174,7 +176,7 @@ func (j *job) crawl(ctx context.Context) (st crawl.Stored, added bool, err error
 	if err != nil {
 		return st, false, err
 	}
-	if err := j.finished(ctx, site, id); err != nil {
+	if err := j.finished(ctx, id); err != nil {
 		var gb *errGivenBack
 		if !errors.As(err, &gb) || !gb.timeLimit {
 			return st, true, err
@@ -332,49 +334,76 @@ func (k *keeps) count(o Object) {
 // before the site is given back.
 const pollFailures = 4
 
-// finished waits for the Source's crawl to finish, asking after it every
-// pollEvery. It fails when the crawl ended without finishing, the Source is
-// gone, the CROWler stops answering, or the wait runs out.
-func (j *job) finished(ctx context.Context, site string, id uint64) error {
-	t := time.NewTicker(pollEvery)
-	defer t.Stop()
+// finished waits for the CROWler to finish the Source's crawl. A Source
+// first waits its turn in the CROWler's own queue, for as long as the run
+// has other work or its background hold lasts; the configuration's wait
+// bounds the crawl from when the CROWler begins it. The Source is asked
+// after together with the session's others (Client.Watch). An error says
+// why the site goes back to the built-in crawler.
+func (j *job) finished(ctx context.Context, id uint64) error {
+	sess := j.e.Session
+	// one request a round covers every site of the registered domain
+	under := j.host
+	if dom, err := publicsuffix.EffectiveTLDPlusOne(j.host); err == nil {
+		under = dom
+	}
+	news, stop := j.client.Watch(id, under)
+	defer stop()
+
+	began := time.Now()
+	var limit <-chan time.Time // the wait, which starts with the crawl
 	for failed := 0; ; {
+		var r Report
 		select {
 		case <-ctx.Done():
-			if j.e.Session.Done() {
+			switch {
+			case sess.Done():
 				return givenBack("the session ended")
+			case limit == nil:
+				j.queued = time.Since(began)
+				return givenBack("the CROWler did not begin its crawl in the time a site's job has")
 			}
+			return outOfTime("its crawl did not finish in the time a site's job has")
+		case <-limit:
 			return outOfTime("its crawl did not finish within %s (options.crowler wait)", j.wait)
-		case <-t.C:
+		case r = <-news:
 		}
 
-		srcs, err := j.client.Sources(ctx, site)
-		if err != nil {
-			if failed++; ctx.Err() != nil || failed < pollFailures {
+		switch {
+		case r.Err != nil:
+			if failed++; failed < pollFailures {
 				continue
 			}
-			return err
+			return r.Err
+		case r.Gone:
+			return givenBack("the CROWler no longer holds its source")
 		}
 		failed = 0
-		found := false
-		for _, s := range srcs {
-			if s.ID != id {
+		s := r.Source
+		if limit == nil {
+			j.queued = time.Since(began)
+			if s.Queued() {
+				// its turn has not come: the run waits for that no longer
+				// than it waits for other background work
+				if support.BackgroundHeld(sess) {
+					return givenBack("the CROWler had not begun its crawl when the run's other work was done " +
+						"(options.background_hold)")
+				}
 				continue
 			}
-			found = true
-			switch {
-			case s.Done():
-				return nil
-			case s.Failed():
-				why := "its crawl ended as " + s.State
-				if s.LastError != "" {
-					why += ": " + support.Clip(s.LastError, 200)
-				}
-				return &errGivenBack{why: why, timeLimit: timedOut(s)}
-			}
+			tm := time.NewTimer(j.wait)
+			defer tm.Stop()
+			limit = tm.C
 		}
-		if !found {
-			return givenBack("the CROWler no longer holds its source")
+		switch {
+		case s.Done():
+			return nil
+		case s.Failed():
+			why := "its crawl ended as " + s.State
+			if s.LastError != "" {
+				why += ": " + support.Clip(s.LastError, 200)
+			}
+			return &errGivenBack{why: why, timeLimit: timedOut(s)}
 		}
 	}
 }

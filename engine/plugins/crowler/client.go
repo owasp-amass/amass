@@ -29,13 +29,15 @@ import (
 // its pages need a bearer token, which an account's name and password are
 // exchanged for.
 const (
-	pathReady   = "/v1/ready"
-	pathLogin   = "/v1/auth/login"
-	pathAdd     = "/v1/source/add"
-	pathStatus  = "/v1/source/status"
-	pathRemove  = "/v1/source/remove"
-	pathPages   = "/v1/console/source/pages"
-	pathObjects = "/v1/search/webobjects_by_source"
+	pathReady  = "/v1/ready"
+	pathLogin  = "/v1/auth/login"
+	pathAdd    = "/v1/source/add"
+	pathStatus = "/v1/source/status"
+	// every Source whose URL holds what is asked by, in one answer
+	pathStatuses = "/v1/source/statuses/filter"
+	pathRemove   = "/v1/source/remove"
+	pathPages    = "/v1/console/source/pages"
+	pathObjects  = "/v1/search/webobjects_by_source"
 )
 
 // pagesLimit is how many pages one request for a Source's pages asks for,
@@ -56,9 +58,15 @@ const createdBy = "owasp-amass"
 // The states of a Source the API reports. Any other state is a crawl still
 // to come or under way.
 var (
+	// a Source in a queued state waits its turn in the CROWler's own queue
+	queuedStates = []string{"new", "pending"}
 	doneStates   = []string{"completed"}
 	failedStates = []string{"error", "failed", "cancelled", "canceled", "exhausted", "disabled"}
 )
+
+// pollEvery is how often the Sources waited for are asked after. A var for
+// the tests.
+var pollEvery = 15 * time.Second
 
 // errStatus is an answer with a status the request did not expect.
 type errStatus struct {
@@ -83,6 +91,9 @@ type Client struct {
 	mu      sync.Mutex
 	token   string
 	expires time.Time
+
+	// board asks after the Sources that are waited for, together (Watch)
+	board board
 }
 
 // NewClient returns a client of the General API at base (no trailing slash)
@@ -108,8 +119,10 @@ type Source struct {
 	Ours      bool // Amass added it
 }
 
-// Done reports whether the Source's crawl finished; Failed whether it ended
-// without finishing.
+// Queued reports whether the CROWler has not begun the Source's crawl; Done
+// whether the crawl finished; Failed whether it ended without finishing.
+func (s Source) Queued() bool { return slices.Contains(queuedStates, s.State) }
+
 func (s Source) Done() bool { return slices.Contains(doneStates, s.State) }
 
 func (s Source) Failed() bool { return slices.Contains(failedStates, s.State) }
@@ -301,7 +314,18 @@ func (c *Client) Add(ctx context.Context, site, name string, robots bool) (uint6
 // them. The API matches a URL by what it holds, so the caller picks its own
 // by ID (after Add) or by URL (SameSite).
 func (c *Client) Sources(ctx context.Context, site string) ([]Source, error) {
-	raw, err := c.call(ctx, http.MethodGet, pathStatus, url.Values{"q": {site}}, nil)
+	return c.statuses(ctx, pathStatus, site)
+}
+
+// Statuses returns every Source whose URL holds what is given, as its status
+// reports it: one answer for all the sites of a domain.
+func (c *Client) Statuses(ctx context.Context, holds string) ([]Source, error) {
+	return c.statuses(ctx, pathStatuses, holds)
+}
+
+// statuses reads the Sources a status route of the API answers with.
+func (c *Client) statuses(ctx context.Context, path, q string) ([]Source, error) {
+	raw, err := c.call(ctx, http.MethodGet, path, url.Values{"q": {q}}, nil)
 	if err != nil {
 		return nil, err
 	}

@@ -402,10 +402,13 @@ options:
   #   allow_http: false   # true only for a CROWler on a trusted private
   #                       # network, reached over plain HTTP
   #   enabled: true       # false leaves the CROWler alone
-  #   wait: 30m           # how long one site's crawl may take (1m to 6h);
-  #                       # the pages read by then are kept
-  #   sites: 2            # how many sites it is given at once (1 to 16);
-  #                       # match what your CROWler crawls at once
+  #   wait: 30m           # how long one site's crawl may take once the
+  #                       # CROWler has begun it (1m to 6h); the pages
+  #                       # read by then are kept
+  #   sites: 4            # a cap on the sites a run keeps with the CROWler
+  #                       # at once (1 to 16). Not set, every site is
+  #                       # handed over as it is found and the CROWler
+  #                       # queues them.
   # document_reads: how many documents (PDF and Office files) a run reads at
   # once, from 1 to 16. Requests to one host are still spaced apart
   # (probe_pace_ms), so a higher number does not send a burst to a site.

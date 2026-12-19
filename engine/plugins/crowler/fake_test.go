@@ -20,7 +20,8 @@ type fakeSource struct {
 	url    string
 	state  string
 	ours   bool
-	polled int
+	waited int // times asked after while it waited its turn
+	polled int // times asked after since its crawl began
 	pages  []map[string]any
 	// objects are the Source's web objects, as the API gives them
 	objects []map[string]any
@@ -44,17 +45,21 @@ type fakeCROWler struct {
 	kept        map[string][]map[string]any
 	cutAt       int
 	finishAfter int
+	startAfter  int // how many times a Source is asked after while it waits its turn (new)
 	endAs       string
 	endWith     string // the last error of a Source that ended as an error
 	expireOnce  bool   // the next authenticated request is refused once
 	removed     []string
 	added       []map[string]any
-	nullStatus  bool // status columns as database/sql's nullable text
+	asked       map[string]int // requests, by route
+	down        bool           // the status routes fail
+	nullStatus  bool           // status columns as database/sql's nullable text
 }
 
 func newFakeCROWler() *fakeCROWler {
 	return &fakeCROWler{user: "amass", pass: "pw", token: "t1", ready: true, sources: map[string]*fakeSource{},
-		site: map[string][]map[string]any{}, kept: map[string][]map[string]any{}, finishAfter: 1}
+		site: map[string][]map[string]any{}, kept: map[string][]map[string]any{}, finishAfter: 1,
+		asked: map[string]int{}}
 }
 
 func (f *fakeCROWler) text(s string) any {
@@ -123,6 +128,7 @@ func (f *fakeCROWler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(http.StatusUnauthorized, "token refused")
 		return
 	}
+	f.asked[r.URL.Path]++
 	switch r.URL.Path {
 	case pathAdd:
 		var in map[string]any
@@ -137,7 +143,13 @@ func (f *fakeCROWler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.sources[u] = &fakeSource{id: f.next, url: u, state: "new", ours: true, pages: f.site[u],
 			objects: f.kept[u]}
 		answer(http.StatusCreated, map[string]any{"message": "inserted", "source_id": f.next, "source_uid": "uid"})
-	case pathStatus:
+	case pathStatus, pathStatuses:
+		// both match a URL by what it holds; the second is asked by less
+		// than a site, a domain, and so answers for many Sources
+		if f.down {
+			fail(http.StatusInternalServerError, "the database is away")
+			return
+		}
 		q := r.URL.Query().Get("q")
 		items := []map[string]any{}
 		for _, s := range f.sources {
@@ -145,7 +157,10 @@ func (f *fakeCROWler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if !strings.Contains(s.url, strings.TrimRight(q, "/")) {
 				continue
 			}
-			if s.state == "new" || s.state == "processing" {
+			if s.state == "new" && s.waited < f.startAfter {
+				// not begun: it waits its turn in the CROWler's queue
+				s.waited++
+			} else if s.state == "new" || s.state == "processing" {
 				s.polled++
 				s.state = "processing"
 				if s.polled >= f.finishAfter && f.finishAfter > 0 {

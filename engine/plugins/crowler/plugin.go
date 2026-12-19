@@ -35,13 +35,14 @@ import (
 // pluginName names the plugin, its data source and its credentials.
 const pluginName = "CROWler"
 
-// maxLanes is the most sites any session gives a CROWler at once
-// (options.crowler sites is at most this).
+// maxLanes is the most sites a session with a cap keeps with a CROWler at
+// once (options.crowler sites is at most this).
 const maxLanes = 16
 
-// laneBudget bounds one site's job: the longest wait options.crowler takes,
-// and the time to read and store what the crawl found.
-const laneBudget = 6*time.Hour + 15*time.Minute
+// laneBudget bounds one site's job: its turn in the CROWler's queue, the
+// longest wait options.crowler takes, and the time to read and store what
+// the crawl found.
+const laneBudget = 12 * time.Hour
 
 // readyFor is how long an answer about a CROWler's readiness is used, so a
 // CROWler that is down is asked again, and one that comes up is used, within
@@ -270,8 +271,9 @@ func (p *plugin) ready(e *et.Event) (*Client, bool) {
 	return m.client, true
 }
 
-// Take queues host's site for the session's CROWler and reports whether it
-// did: not when the CROWler is not ready. A site the CROWler crawled within
+// Take hands host's site to the session's CROWler, at once unless the
+// session caps the sites it keeps there, and reports whether it did: not
+// when the CROWler is not ready. A site the CROWler crawled within
 // its TTL (the Service->File transformation's) is taken and left as it is.
 func (p *plugin) Take(e *et.Event, site crawl.Site, back func(why string)) bool {
 	client, ok := p.ready(e)
@@ -290,7 +292,14 @@ func (p *plugin) Take(e *et.Event, site crawl.Site, back func(why string)) bool 
 	set := sess.Config().CROWler
 	j := &job{p: p, e: e, client: client, host: host, wait: set.CROWlerWait(), back: back, own: own,
 		noRobots: site.NoRobots}
-	lane := p.lanes[p.next.Add(1)%uint64(set.CROWlerSites())]
-	lane.Enqueue(sess, j.host, p.name, j.host, j.run)
+	if n := set.CROWlerSites(); n > 0 {
+		// a cap on the sites the CROWler holds of the session at once
+		lane := p.lanes[p.next.Add(1)%uint64(n)]
+		lane.Enqueue(sess, j.host, p.name, j.host, j.run)
+		return true
+	}
+	// The CROWler queues the sites it is given and crawls them as it has
+	// room, so each is handed over at once.
+	support.BackgroundGo(sess, pluginName+"|"+j.host, laneBudget, j.run)
 	return true
 }

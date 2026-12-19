@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func fakeAPI(t *testing.T) (*fakeCROWler, *Client) {
@@ -117,6 +118,122 @@ func TestClientAddsASourceWithoutTheRobotsCheck(t *testing.T) {
 	cfg, _ := f.added[0]["config"].(map[string]any)
 	if cc, _ := cfg["crawling_config"].(map[string]any); cc["check_for_robots"] != false {
 		t.Errorf("the source sent: %v", f.added[0])
+	}
+}
+
+// Sources that are waited for are asked after together: one request a round
+// for all under one domain, however many they are. Each watcher is told how
+// its own Source stands, that it is gone, or that the round failed, and the
+// rounds end when nobody is left to tell.
+func TestClientWatchesSourcesTogether(t *testing.T) {
+	old := pollEvery
+	pollEvery = 2 * time.Millisecond
+	t.Cleanup(func() { pollEvery = old })
+	f, c := fakeAPI(t)
+	f.mu.Lock()
+	f.finishAfter = 0 // no crawl finishes
+	f.mu.Unlock()
+	ctx := context.Background()
+
+	sites := []string{"https://www.example.com/", "https://app.example.com/", "https://shop.example.com/",
+		"https://www.example.net/"}
+	news := make([]<-chan Report, len(sites))
+	stops := make([]func(), len(sites))
+	ids := make([]uint64, len(sites))
+	for i, s := range sites {
+		id, err := c.Add(ctx, s, "x", true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		under := "example.com"
+		if strings.Contains(s, "example.net") {
+			under = "example.net"
+		}
+		ids[i] = id
+		news[i], stops[i] = c.Watch(id, under)
+	}
+	next := func(i int) Report {
+		t.Helper()
+		select {
+		case r := <-news[i]:
+			return r
+		case <-time.After(5 * time.Second):
+			t.Fatalf("no report on %s", sites[i])
+			return Report{}
+		}
+	}
+	for i := range sites {
+		if r := next(i); r.Err != nil || r.Gone || r.Source.ID != ids[i] || r.Source.URL != sites[i] {
+			t.Errorf("%s: report %+v", sites[i], r)
+		}
+	}
+	asked := func(path string) int {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		return f.asked[path]
+	}
+	// requests to the many-Sources route, and rounds: a Source is asked
+	// after once a round
+	count := func() (requests, rounds int) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		return f.asked[pathStatuses], f.sources[sites[0]].polled
+	}
+	// a round is one request for each domain, not one for each site: let
+	// some rounds pass and count
+	requests, rounds := count()
+	for range 5 {
+		next(0)
+	}
+	r2, n2 := count()
+	requests, rounds = r2-requests, n2-rounds
+	// two domains, so two requests a round, give or take the round under way
+	if n := asked(pathStatus); n != 0 || rounds < 4 || requests < 2*rounds-1 || requests > 2*rounds+1 {
+		t.Errorf("%d requests to the one-site route, and %d requests in %d rounds for four sites of two domains",
+			n, requests, rounds)
+	}
+
+	// a Source the CROWler no longer holds, and a round that fails
+	if err := c.Remove(ctx, sites[1]); err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(5 * time.Second); !next(1).Gone; {
+		if time.Now().After(deadline) {
+			t.Fatal("never told that the Source is gone")
+		}
+	}
+	f.mu.Lock()
+	f.down = true
+	f.mu.Unlock()
+	for deadline := time.Now().Add(5 * time.Second); next(3).Err == nil; {
+		if time.Now().After(deadline) {
+			t.Fatal("never told that the round failed")
+		}
+	}
+
+	// with nobody left to tell, nothing more is asked
+	for _, stop := range stops {
+		stop()
+	}
+	time.Sleep(10 * pollEvery)
+	quiet := asked(pathStatuses)
+	time.Sleep(20 * pollEvery)
+	if n := asked(pathStatuses); n != quiet {
+		t.Errorf("%d more requests with nobody watching", n-quiet)
+	}
+	// and a new watcher starts the rounds again
+	f.mu.Lock()
+	f.down = false
+	f.mu.Unlock()
+	again, stop := c.Watch(ids[0], "example.com")
+	defer stop()
+	select {
+	case r := <-again:
+		if r.Err != nil || r.Source.ID != ids[0] {
+			t.Errorf("report %+v", r)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no report after watching again")
 	}
 }
 
