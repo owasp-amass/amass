@@ -78,6 +78,16 @@ func outOfTime(format string, a ...any) error {
 	return &errGivenBack{why: fmt.Sprintf(format, a...), timeLimit: true}
 }
 
+// libraries returns what the CROWler's detection rules found with a version
+// as the libraries of a page: a rule's object name is the library's key.
+func libraries(found []Detected) []crawl.Library {
+	out := make([]crawl.Library, 0, len(found))
+	for _, d := range found {
+		out = append(out, crawl.Library{Key: d.Name, Version: d.Version})
+	}
+	return out
+}
+
 // challenged is givenBack for a site whose protection sent the CROWler's
 // browser a challenge in place of pages: the built-in crawler, which asks
 // as a plain client, may be answered with the site.
@@ -144,7 +154,7 @@ func (j *job) run(ctx context.Context) {
 		attrs = append(attrs, "stopped", j.stopped)
 	}
 	sess.Log().Info("site crawled by the CROWler", append(attrs, "pages", st.Pages, "links", st.Links,
-		"pages_read", st.Read, "answers", st.Answers, "calls", st.Calls, slog.Group("objects", "given", k.objects, "html", k.html,
+		"pages_read", st.Read, "answers", st.Answers, "calls", st.Calls, "libraries", st.Libraries, slog.Group("objects", "given", k.objects, "html", k.html,
 			"log", k.logs, "status", k.statuses, "odd", k.odd))...)
 }
 
@@ -253,7 +263,7 @@ func (j *job) store(ctx context.Context, id uint64) (crawl.Stored, error) {
 			done[key] = true
 			rec.Page(ctx, crawl.Rendered{URL: pg.URL, Title: pg.Title, ContentType: cmp.Or(doc.Type, pg.Type),
 				HTML: []byte(o.HTML), Status: doc.Status, Headers: doc.Headers, Links: append(o.Links, pg.Links...),
-				Calls: o.Calls, Scripts: o.Scripts})
+				Calls: o.Calls, Scripts: o.Scripts, Libraries: libraries(o.Libraries)})
 			return ctx.Err()
 		})
 		all = oerr == nil

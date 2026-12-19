@@ -1,6 +1,6 @@
 {
   "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
-  "_about": "How the services lens identifies the software a stored service runs from what its probe stored. A fingerprint matches the value of a response header (header, compared without case), the banner a service sent (banner: true, the service's stored output, read only for the listed service_types), the page title the lens extracts from a web service's stored page (title: true), where the pattern is the product's own name, as its documentation names its web interface, a part of the stored page itself (body: true; the matched part is the evidence), or the name of a cookie the service set (cookie: true, from its stored Set-Cookie headers). exposure names the exposure.json class a product's web interface falls in, so the exposure lens reports a console reachable from the internet under it. pattern is a regular expression matched without case; version names the capture group holding the version, 0 when the pattern captures none. Each fingerprint cites the documentation that describes what the software sends. Identification is computed when asked and never written to the Asset Database: the stored header, banner, title, page or cookie is the evidence, and software can hide or fake it. Add values here, not in Go code.",
+  "_about": "How the services lens identifies the software a stored service runs from what its probe stored. A fingerprint matches the value of a response header (header, compared without case), the banner a service sent (banner: true, the service's stored output, read only for the listed service_types), the page title the lens extracts from a web service's stored page (title: true), where the pattern is the product's own name, as its documentation names its web interface, a part of the stored page itself (body: true; the matched part is the evidence), the name of a cookie the service set (cookie: true, from its stored Set-Cookie headers), or a client-side library a crawled page was found running (library: true): the page's library property, which a crawler that runs pages in a browser stores as the library's key and the version the library reported of itself there (\"jquery 3.6.0\"), so the pattern begins with the key and captures the version, and the source is the library's own documentation of where it reports its version. exposure names the exposure.json class a product's web interface falls in, so the exposure lens reports a console reachable from the internet under it. pattern is a regular expression matched without case; version names the capture group holding the version, 0 when the pattern captures none. Each fingerprint cites the documentation that describes what the software sends. Identification is computed when asked and never written to the Asset Database: the stored header, banner, title, page, cookie or library property is the evidence, and software can hide or fake it. Add values here, not in Go code.",
   "fingerprints": [
     {"product": "nginx", "vendor": "F5, Inc.", "header": "server",
       "pattern": "^nginx(?:/([0-9][0-9A-Za-z.]*))?", "version": 1,
@@ -226,6 +226,18 @@
       "source": "https://grafana.com/docs/grafana/latest/setup-grafana/configure-security/configure-security-hardening/"},
     {"product": "Roundcube", "vendor": "Roundcube project", "cookie": true,
       "pattern": "^roundcube_sessid$", "version": 0, "exposure": "webmail",
-      "source": "https://github.com/roundcube/roundcubemail/blob/master/config/defaults.inc.php"}
+      "source": "https://github.com/roundcube/roundcubemail/blob/master/config/defaults.inc.php"},
+    {"product": "jQuery", "vendor": "OpenJS Foundation", "library": true,
+      "pattern": "^jquery (\\d+(?:\\.\\d+){0,3})", "version": 1,
+      "source": "https://api.jquery.com/jquery-2/"},
+    {"product": "Bootstrap", "vendor": "The Bootstrap Authors", "library": true,
+      "pattern": "^bootstrap (\\d+(?:\\.\\d+){0,3})", "version": 1,
+      "source": "https://getbootstrap.com/docs/5.0/getting-started/javascript/"},
+    {"product": "AngularJS", "vendor": "Google", "library": true,
+      "pattern": "^angularjs (\\d+(?:\\.\\d+){0,3})", "version": 1,
+      "source": "https://docs.angularjs.org/api/ng/object/angular.version"},
+    {"product": "CKEditor", "vendor": "CKSource", "library": true,
+      "pattern": "^ckeditor (\\d+(?:\\.\\d+){0,3})", "version": 1,
+      "source": "https://ckeditor.com/docs/ckeditor4/latest/api/CKEDITOR.html"}
   ]
 }

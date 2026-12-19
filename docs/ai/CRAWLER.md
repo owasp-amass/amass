@@ -162,6 +162,20 @@ the same interface.
   products, and the headers lens's site products. Its source is
   the HTML standard's definition of the generator, and its evidence the
   text as written, since the page states it and no fingerprint infers it.
+- The client-side libraries a page was found running, when a crawler that
+  runs pages in a browser gives them (`Rendered.Libraries`; the CROWler
+  plugin reads them from a web object's `details.detected_tech`, which its
+  detection rules fill): a `library` property on the page's URL for each, a
+  key and the version the library reported of itself in the page
+  (`jquery 3.6.0`; `semantics.LibraryValue` writes it and `ParseLibrary`
+  reads it, and neither takes anything but a key and a version). The lenses
+  read them with the page's answer (`crawledResponse.Libraries`), and
+  `libraryProducts` names the product by the `library` fingerprint of
+  `product_fingerprints.json` whose pattern begins with the key, so
+  `crawledResponse.products` carries them to the same lenses as the
+  generator. A key no fingerprint names is stored and not reported. The
+  rules and the plugin they call are in the Compose repository
+  (`crowler/rules`, `crowler/plugins`); a rule's `object_name` is the key.
 - A page's contact details, as what its File contains (`store.contacts`):
   `File --contains--> Identifier` for each email address of its `mailto:`
   links and of its text whose domain is in scope (`support.LinkEmail`, then

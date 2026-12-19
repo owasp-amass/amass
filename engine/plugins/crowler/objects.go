@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -52,10 +53,22 @@ type Object struct {
 	// the scripts the browser loaded for it, each once and at most maxAsked.
 	Calls   []string
 	Scripts []string
+	// Libraries are the client-side libraries the CROWler's detection rules
+	// found running in the page with a version read from it, in the order
+	// of their names and at most maxAsked.
+	Libraries []Detected
 	// Odd names the first value of the web object that was of another JSON
 	// type than is read ("details.links is a string"), "" when there was
 	// none. Such a value is left out, and the rest of the object is read.
 	Odd string
+}
+
+// Detected is something a detection rule of the CROWler's found in a page
+// together with a version: the rule's object name and the version its
+// plugin read in the running page.
+type Detected struct {
+	Name    string
+	Version string
 }
 
 // looseInt is a whole number that is read whether it was written as a JSON
@@ -77,8 +90,12 @@ func (n *looseInt) UnmarshalJSON(raw []byte) error {
 type objectRow struct {
 	HTML    string `json:"html"`
 	Details struct {
-		Links       []string `json:"links"`
-		Performance struct {
+		Links []string `json:"links"`
+		// what the detection rules found, by the rule's object name; read
+		// apart (detected), so that a value of another shape costs no more
+		// than itself
+		DetectedTech json.RawMessage `json:"detected_tech"`
+		Performance  struct {
 			LogEntries []struct {
 				Message struct {
 					Method string `json:"method"`
@@ -112,8 +129,43 @@ const (
 // maxAsked bounds the calls, and the scripts, kept of one page.
 const maxAsked = 500
 
+// detected returns the libraries among what the detection rules found: the
+// detections whose plugin gave a version and where it read it, which is
+// what the plugin for a library's version returns. odd names what was of
+// another shape than a detection has.
+func detected(raw json.RawMessage) (found []Detected, odd string) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil, ""
+	}
+	var byName map[string]json.RawMessage
+	if json.Unmarshal(raw, &byName) != nil {
+		return nil, "details.detected_tech is not an object"
+	}
+	names := make([]string, 0, len(byName))
+	for name := range byName {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	for _, name := range names {
+		var d struct {
+			PluginResult map[string]any `json:"plugin_result"`
+		}
+		if json.Unmarshal(byName[name], &d) != nil {
+			odd = cmp.Or(odd, "details.detected_tech."+name+" is not a detection")
+			continue
+		}
+		version, _ := d.PluginResult["version"].(string)
+		from, _ := d.PluginResult["read_from"].(string)
+		if version != "" && from != "" && len(found) < maxAsked {
+			found = append(found, Detected{Name: name, Version: version})
+		}
+	}
+	return found, odd
+}
+
 func (r *objectRow) object() Object {
 	o := Object{HTML: r.HTML, Links: r.Details.Links}
+	o.Libraries, o.Odd = detected(r.Details.DetectedTech)
 	seen := map[string]bool{}
 	asked := func(to []string, u string) []string {
 		if seen[u] || len(to) >= maxAsked {
@@ -253,7 +305,7 @@ func readObjects(r io.Reader, each func(Object) error) (int, error) {
 			}
 			n++
 			o := row.object()
-			o.Odd, odd = odd, ""
+			o.Odd, odd = cmp.Or(odd, o.Odd), ""
 			if err := each(o); err != nil {
 				return n, err
 			}

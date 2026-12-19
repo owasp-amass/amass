@@ -289,6 +289,20 @@
         "cpe:2.3:a:jquery:jquery"
       ],
       "source": "https://www.incibe.es/en/incibe-cert/early-warning/vulnerabilities/cve-2020-11022"
+    },
+    {
+      "product": "Bootstrap",
+      "cpe": [
+        "cpe:2.3:a:getbootstrap:bootstrap"
+      ],
+      "source": "https://www.incibe.es/en/incibe-cert/early-warning/vulnerabilities/cve-2019-8331"
+    },
+    {
+      "product": "CKEditor",
+      "cpe": [
+        "cpe:2.3:a:ckeditor:ckeditor"
+      ],
+      "source": "https://www.incibe.es/en/incibe-cert/early-warning/vulnerabilities/cve-2023-28439"
     }
   ],
   "unchecked": [
@@ -495,6 +509,10 @@
     {
       "product": "Django",
       "reason": "it is identified by its CSRF cookie, which gives no version"
+    },
+    {
+      "product": "AngularJS",
+      "reason": "NVD writes releases of the later Angular framework under AngularJS's CPE name, so its version ranges cannot tell the two apart"
     }
   ]
 }

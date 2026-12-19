@@ -69,6 +69,10 @@ type Page struct {
 	// Canonical is the URL the page declares its own (link rel=canonical,
 	// or else its og:url), resolved, or "".
 	Canonical string
+	// Libraries are the client-side libraries the page was found running,
+	// each as its LibraryProperty value. Only a crawler that runs the page
+	// in a browser gives any.
+	Libraries []string
 	// Headers are the response's headers as received; Body the answer read
 	// (at most the request's MaxBytes), for the caller to fingerprint and
 	// not keep.

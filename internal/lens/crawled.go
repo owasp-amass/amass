@@ -48,6 +48,10 @@ type crawledResponse struct {
 	// unpinned_script property), each sorted.
 	Forms    []string
 	Unpinned []string
+	// Libraries are the client-side libraries the page was found running
+	// when a browser read it, each as a key and the version it reported
+	// (the crawler's library property), sorted.
+	Libraries []string
 }
 
 // crawledProductPages bounds how many of a host's URLs are read for the
@@ -138,18 +142,25 @@ func urlResponse(ctx context.Context, g graph.Graph, u graph.Asset) (crawledResp
 			graph.AddUnique(&r.Forms, p.Value)
 		case p.Name == semantics.UnpinnedScriptProperty && p.Value != "":
 			graph.AddUnique(&r.Unpinned, p.Value)
+		case p.Name == semantics.LibraryProperty:
+			// only what the crawler writes: a key and a version
+			if _, _, ok := semantics.ParseLibrary(p.Value); ok {
+				graph.AddUnique(&r.Libraries, p.Value)
+			}
 		}
 	}
 	sort.Strings(r.Forms)
 	sort.Strings(r.Unpinned)
+	sort.Strings(r.Libraries)
 	return r, found
 }
 
 // CrawledSoftware is the software the stored answers of one host's crawled
 // pages name in their headers, by the fingerprint catalog, and as their
-// generator: servers and
-// frameworks a page names that the service probes of its host may not
-// have seen (another path's application server, a CMS's generator header).
+// generator, with the client-side libraries of the catalog a browser found
+// the pages running: servers and frameworks a page names that the service
+// probes of its host may not have seen (another path's application server,
+// a CMS's generator header, a library's version).
 type CrawledSoftware struct {
 	Host string `json:"host"`
 	// Answers counts the answers read, at most crawledProductPages.
@@ -250,14 +261,14 @@ func plaintextForms(ctx context.Context, g graph.Graph, host graph.Asset) []stri
 }
 
 // products returns the software the crawled answer names: what the
-// fingerprint catalog reads in its headers, and what the page names as its
-// generator.
+// fingerprint catalog reads in its headers, what the page names as its
+// generator, and the libraries of the catalog the page was found running.
 func (r crawledResponse) products() []IdentifiedProduct {
 	out := identifyProductsIn("", "", r.httpAnswer)
 	if p, ok := generatorProduct(r.Generator); ok {
 		out = append(out, p)
 	}
-	return out
+	return append(out, libraryProducts(r.Libraries)...)
 }
 
 // generatorSource is where a page's generator is defined: free-form text

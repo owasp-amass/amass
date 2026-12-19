@@ -231,6 +231,20 @@ func fakeAnswer(kind, u string, status int, headers map[string]string) map[strin
 			"statusCode": strconv.Itoa(status), "statusText": "", "mimeType": "text/html", "headers": headers}}}}
 }
 
+// fakeLibrary is a detection as the CROWler stores one for a rule that
+// reads a library's version with the amass_library_version plugin.
+func fakeLibrary(version, readFrom string) map[string]any {
+	return map[string]any{"entity_type": "", "entity_name": "", "confidence": "10", "matched_patterns": []string{
+		"amass_library_version"}, "plugin_result": map[string]any{"version": version, "read_from": readFrom}}
+}
+
+// detecting returns the web object with what the detection rules found in
+// its page, by each rule's object name.
+func detecting(object map[string]any, found map[string]any) map[string]any {
+	object["details"].(map[string]any)["detected_tech"] = found
+	return object
+}
+
 // fakeObject is a web object as the API gives one: a page's HTML, the links
 // the CROWler found in it and the browser's network log. Like the API, it
 // does not name the page.

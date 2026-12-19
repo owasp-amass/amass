@@ -269,7 +269,11 @@ func TestRecorderReadsRenderedHTML(t *testing.T) {
 		// with other queries, and a script that its HTML does not name
 		Calls: []string{"https://api.example.com/v1/items?page=1&t=1766000000", "https://api.example.com/v1/items?page=2",
 			"data:text/plain,x"},
-		Scripts: []string{"https://cdn.example.net/lib.js", "https://tags.example.net/late.js"}}) {
+		Scripts: []string{"https://cdn.example.net/lib.js", "https://tags.example.net/late.js"},
+		// what the browser found the page running: two libraries, one of
+		// them twice, and two that are no key and version
+		Libraries: []Library{{Key: "jquery", Version: "3.6.0"}, {Key: "Bootstrap", Version: "4.6.2"},
+			{Key: "jquery", Version: "3.6.0"}, {Key: "jquery", Version: "latest"}, {Key: "", Version: "1.0"}}}) {
 		t.Fatal("the page was not stored")
 	}
 	// an answer that is no 200 is stored as the answer alone
@@ -286,7 +290,8 @@ func TestRecorderReadsRenderedHTML(t *testing.T) {
 	if !rec.Page(ctx, Rendered{URL: "https://www.example.com/long", HTML: long, Title: "Long"}) {
 		t.Fatal("the long page was not stored")
 	}
-	if st := rec.Done(); st.Pages != 3 || st.Read != 1 || st.Answers != 3 || st.Links != 4 || st.Calls != 1 {
+	if st := rec.Done(); st.Pages != 3 || st.Read != 1 || st.Answers != 3 || st.Links != 4 || st.Calls != 1 ||
+		st.Libraries != 2 {
 		t.Errorf("stored = %+v", st)
 	}
 
@@ -304,6 +309,15 @@ func TestRecorderReadsRenderedHTML(t *testing.T) {
 		if len(tags) != 1 || tags[0].Property.(*oamgen.SimpleProperty).PropertyValue != want {
 			t.Errorf("%s tags = %v, want %s", name, tags, want)
 		}
+	}
+	var libraries []string
+	libs, _ := sess.DB().FindEntityTags(ctx, page, time.Time{}, semantics.LibraryProperty)
+	for _, tag := range libs {
+		libraries = append(libraries, tag.Property.(*oamgen.SimpleProperty).PropertyValue)
+	}
+	slices.Sort(libraries)
+	if !slices.Equal(libraries, []string{"bootstrap 4.6.2", "jquery 3.6.0"}) {
+		t.Errorf("libraries = %v", libraries)
 	}
 	files := related(t, sess, page, "file")
 	if len(files) != 1 {

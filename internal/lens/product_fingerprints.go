@@ -29,6 +29,10 @@ type productFingerprint struct {
 	ServiceTypes []string `json:"service_types,omitempty"`
 	Pattern      string   `json:"pattern"`
 	Version      int      `json:"version"`
+	// Library matches a client-side library a crawled page was found
+	// running: the page's library property, a key and the version the
+	// library reported ("jquery 3.6.0").
+	Library bool `json:"library,omitempty"`
 	// Exposure is the exposure.json class the product's web interface
 	// falls in, when it is a console.
 	Exposure string `json:"exposure,omitempty"`
@@ -48,9 +52,12 @@ func (c productFingerprints) validate() error {
 		case f.Product == "" || !strings.HasPrefix(f.Source, "https://"):
 			return fmt.Errorf("fingerprint %d: product and a documentation source are required", i)
 		case matchers(f) != 1:
-			return fmt.Errorf("fingerprint %s: set exactly one of header, banner, title, body or cookie", f.Product)
+			return fmt.Errorf("fingerprint %s: set exactly one of header, banner, title, body, cookie or library",
+				f.Product)
 		case f.Banner && len(f.ServiceTypes) == 0:
 			return fmt.Errorf("fingerprint %s: a banner fingerprint names its service_types", f.Product)
+		case f.Library && f.Version < 1:
+			return fmt.Errorf("fingerprint %s: a library fingerprint captures the version", f.Product)
 		}
 
 		re, err := regexp.Compile("(?i)" + f.Pattern)
@@ -69,10 +76,10 @@ func (c productFingerprints) validate() error {
 }
 
 // matchers counts what a fingerprint matches: a header, the banner, the
-// page title, the page body or a cookie's name.
+// page title, the page body, a cookie's name or a library a page ran.
 func matchers(f productFingerprint) int {
 	n := 0
-	for _, set := range []bool{f.Header != "", f.Banner, f.Title, f.Body, f.Cookie} {
+	for _, set := range []bool{f.Header != "", f.Banner, f.Title, f.Body, f.Cookie, f.Library} {
 		if set {
 			n++
 		}
@@ -203,6 +210,33 @@ func identifyProductsIn(serviceType, output string, answer httpAnswer) []Identif
 		}
 	}
 
+	return out
+}
+
+// libraryProducts returns the products the catalog's library fingerprints
+// read in the libraries a crawled page was found running (the values of
+// its library property), each product and version once. The value is the
+// evidence: what the library reported of itself in the running page.
+func libraryProducts(libraries []string) []IdentifiedProduct {
+	var out []IdentifiedProduct
+	for _, fp := range loadProductFingerprints().Fingerprints {
+		if !fp.Library {
+			continue
+		}
+		for _, value := range libraries {
+			m := fp.re.FindStringSubmatch(value)
+			if m == nil {
+				continue
+			}
+			p := IdentifiedProduct{Product: fp.Product, Vendor: fp.Vendor, Version: m[fp.Version], Evidence: value,
+				Source: fp.Source}
+			if !slices.ContainsFunc(out, func(o IdentifiedProduct) bool {
+				return o.Product == p.Product && o.Version == p.Version
+			}) {
+				out = append(out, p)
+			}
+		}
+	}
 	return out
 }
 

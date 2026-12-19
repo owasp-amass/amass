@@ -37,6 +37,11 @@
         {"series": "9", "end_of_support": "2023-11-01"},
         {"series": "8", "end_of_support": "2021-11-17"},
         {"series": "7", "end_of_support": "2025-01-05"}
+      ]},
+    {"product": "AngularJS", "source": "https://docs.angularjs.org/misc/version-support-status",
+      "unsupported": [
+        {"series": "1"},
+        {"series": "0"}
       ]}
   ]
 }

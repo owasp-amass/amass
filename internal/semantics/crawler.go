@@ -9,6 +9,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"mime"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -41,6 +42,39 @@ const SameSiteProperty = "same_site_as"
 // GeneratorProperty on a crawled page's URL holds what the page names as the
 // software that generated it (meta name=generator), as written.
 const GeneratorProperty = "generator"
+
+// LibraryProperty on a crawled page's URL holds a client-side library the
+// page was running when a browser read it, as the library reported itself
+// in the running page: its key and its version ("jquery 3.6.0"). A page has
+// one for each library found; LibraryValue writes the value and
+// ParseLibrary reads it.
+const LibraryProperty = "library"
+
+var (
+	libraryKey     = regexp.MustCompile(`^[a-z][a-z0-9_.-]{0,39}$`)
+	libraryVersion = regexp.MustCompile(`^[0-9]+(\.[0-9]+){0,3}([.+_-][0-9A-Za-z.+_-]*)?$`)
+)
+
+// LibraryValue returns the LibraryProperty value of a library's key (lower
+// case, as product_fingerprints.json names it) and the version it reported,
+// and false when either is not what a key or a version looks like.
+func LibraryValue(key, version string) (string, bool) {
+	key, version = strings.ToLower(strings.TrimSpace(key)), strings.TrimSpace(version)
+	if !libraryKey.MatchString(key) || len(version) > 40 || !libraryVersion.MatchString(version) {
+		return "", false
+	}
+	return key + " " + version, true
+}
+
+// ParseLibrary returns the key and the version of a LibraryProperty value,
+// and false for a value LibraryValue did not write.
+func ParseLibrary(value string) (key, version string, ok bool) {
+	key, version, ok = strings.Cut(value, " ")
+	if v, valid := LibraryValue(key, version); !ok || !valid || v != value {
+		return "", "", false
+	}
+	return key, version, true
+}
 
 // CanonicalProperty on a crawled page's URL holds the URL the page declares
 // its own (link rel=canonical, or else og:url), when that is another URL.

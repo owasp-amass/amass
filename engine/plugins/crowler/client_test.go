@@ -237,6 +237,60 @@ func TestClientWatchesSourcesTogether(t *testing.T) {
 	}
 }
 
+// What the CROWler's detection rules found in a page is read with its web
+// object: a detection with a version read from the page is a library. Any
+// other detection, and one of another shape, is not, and the second is
+// named.
+func TestClientReadsDetectedLibraries(t *testing.T) {
+	f, c := fakeAPI(t)
+	ctx := context.Background()
+	const site = "https://www.example.com/"
+	id, err := c.Add(ctx, site, "x", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.sources[site].objects = []map[string]any{
+		detecting(fakeObject("<title>Home</title>", nil), map[string]any{
+			"jquery":    fakeLibrary("3.6.0", "jQuery.fn.jquery"),
+			"bootstrap": fakeLibrary("4.6.2", "jQuery.fn.tooltip.Constructor.VERSION"),
+			// a rule that matched a header: no version read from the page
+			"nginx": map[string]any{"entity_type": "", "entity_name": "", "confidence": "5",
+				"matched_patterns": []string{"server"}, "plugin_result": map[string]any{}},
+			// a plugin of another kind
+			"other": map[string]any{"confidence": "10", "plugin_result": map[string]any{"version": "1.0"}},
+		}),
+		detecting(fakeObject("<title>About</title>", nil), map[string]any{
+			"angularjs": fakeLibrary("1.8.3", "angular.version.full"), "odd": "not a detection"}),
+		detecting(fakeObject("<title>Old</title>", nil), nil),
+		detecting(fakeObject("<title>Odd</title>", nil), map[string]any{}),
+	}
+	f.sources[site].objects[3]["details"].(map[string]any)["detected_tech"] = []string{"a list"}
+
+	var got []Object
+	if _, err := c.Objects(ctx, id, t.TempDir(), func(o Object) error {
+		got = append(got, o)
+		return nil
+	}); err != nil || len(got) != 4 {
+		t.Fatalf("%d objects, %v", len(got), err)
+	}
+	if want := []Detected{{"bootstrap", "4.6.2"}, {"jquery", "3.6.0"}}; !slices.Equal(got[0].Libraries, want) ||
+		got[0].Odd != "" {
+		t.Errorf("libraries = %v (odd %q), want %v", got[0].Libraries, got[0].Odd, want)
+	}
+	if want := []Detected{{"angularjs", "1.8.3"}}; !slices.Equal(got[1].Libraries, want) ||
+		got[1].Odd != "details.detected_tech.odd is not a detection" {
+		t.Errorf("libraries = %v, odd %q", got[1].Libraries, got[1].Odd)
+	}
+	if got[2].Libraries != nil || got[2].Odd != "" {
+		t.Errorf("no detections: %v, odd %q", got[2].Libraries, got[2].Odd)
+	}
+	// the page itself is read all the same
+	if got[3].Libraries != nil || got[3].Odd != "details.detected_tech is not an object" ||
+		got[3].HTML != "<title>Odd</title>" {
+		t.Errorf("an odd detected_tech: %+v", got[3])
+	}
+}
+
 // A Source's pages are read a page of results at a time, and its states are
 // told apart.
 func TestClientPagesAndStates(t *testing.T) {

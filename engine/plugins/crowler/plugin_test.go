@@ -207,12 +207,14 @@ func TestJobStoresPagesFromTheirWebObjects(t *testing.T) {
 		headers := map[string]string{"server": "nginx", "date": "Fri, 18 Dec 2026 10:00:00 GMT"}
 		f.kept[site] = []map[string]any{
 			// the page's own answer, a script's, and a frame's from elsewhere
-			fakeObject(signIn, []string{site + "late"}, fakeAnswer("Document", "HTTPS://www.example.com", status, headers),
+			// with what the detection rules found the page running
+			detecting(fakeObject(signIn, []string{site + "late"}, fakeAnswer("Document", "HTTPS://www.example.com", status, headers),
 				fakeAnswer("Script", "https://cdn.example.net/lib.js", status, nil),
 				fakeAnswer("Document", "https://frames.example.net/embed", status, nil),
 				// what the page's scripts asked for while the browser ran it
 				fakeAnswer("XHR", "https://api.example.com/v1/orders?id=7", status, nil),
 				fakeAnswer("Fetch", "https://api.example.com/v1/orders?id=8", status, nil)),
+				map[string]any{"jquery": fakeLibrary("3.6.0", "jQuery.fn.jquery")}),
 			// a page that frames another page of the site names two
 			fakeObject(signIn, nil, fakeAnswer("Document", wrap, status, headers),
 				fakeAnswer("Document", site, status, headers)),
@@ -237,6 +239,10 @@ func TestJobStoresPagesFromTheirWebObjects(t *testing.T) {
 		if got := propertyValues(t, sess, home, semantics.UnpinnedScriptProperty); !slices.Equal(got,
 			[]string{"https://cdn.example.net/lib.js"}) {
 			t.Errorf("%s: unpinned scripts of the home page = %v", name, got)
+		}
+		if got := propertyValues(t, sess, home, semantics.LibraryProperty); !slices.Equal(got,
+			[]string{"jquery 3.6.0"}) {
+			t.Errorf("%s: libraries of the home page = %v", name, got)
 		}
 		files := related(t, sess, home, "file")
 		if len(files) != 1 {

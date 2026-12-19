@@ -7,6 +7,7 @@ package crawl
 import (
 	"context"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 
@@ -103,18 +104,33 @@ type Rendered struct {
 	// its scripts.
 	Calls   []string
 	Scripts []string
+	// Libraries are the client-side libraries the page was running, each
+	// with the version it reported of itself there.
+	Libraries []Library
 }
+
+// Library is a client-side library found running in a page: its key, as
+// product_fingerprints.json names it, and the version it reported.
+type Library struct {
+	Key     string
+	Version string
+}
+
+// maxPageLibraries bounds the libraries stored of one page.
+const maxPageLibraries = 50
 
 // Stored counts what a Recorder stored: the pages (Files), the links they
 // hold, the answers (status and headers), the pages whose HTML was read, and
-// the calls the pages made that were taken as links. Challenged counts the
-// pages left out because the answer was a challenge sent in their place.
+// the calls the pages made that were taken as links, and the libraries found
+// running in them. Challenged counts the pages left out because the answer
+// was a challenge sent in their place.
 type Stored struct {
 	Pages      int
 	Links      int
 	Answers    int
 	Read       int
 	Calls      int
+	Libraries  int
 	Challenged int
 }
 
@@ -124,8 +140,8 @@ type Stored struct {
 // does not give is not stored: a page without a known answer gets no
 // HTTPResponseProperty, and one without HTML only its title and links.
 type Recorder struct {
-	s                       *store
-	read, calls, challenged int
+	s                                  *store
+	read, calls, libraries, challenged int
 }
 
 // NewRecorder returns a recorder of host's pages for the event's session,
@@ -215,7 +231,19 @@ func (r *Recorder) Page(ctx context.Context, rp Rendered) bool {
 		r.calls += len(calls)
 		pg.Links = append(calls, pg.Links...)
 	}
-	return s.content(ctx, urlent, pg)
+	// the libraries the page was running, each once, as the property holds
+	// them; what is not a key and a version is left out
+	for _, l := range rp.Libraries {
+		if v, ok := semantics.LibraryValue(l.Key, l.Version); ok && !slices.Contains(pg.Libraries, v) &&
+			len(pg.Libraries) < maxPageLibraries {
+			pg.Libraries = append(pg.Libraries, v)
+		}
+	}
+	if !s.content(ctx, urlent, pg) {
+		return false
+	}
+	r.libraries += len(pg.Libraries)
+	return true
 }
 
 // Done hands on what the pages named, the hosts in scope, the email
@@ -223,5 +251,5 @@ func (r *Recorder) Page(ctx context.Context, rp Rendered) bool {
 func (r *Recorder) Done() Stored {
 	r.s.dispatch()
 	return Stored{Pages: r.s.pages, Links: r.s.links, Answers: r.s.answers, Read: r.read, Calls: r.calls,
-		Challenged: r.challenged}
+		Libraries: r.libraries, Challenged: r.challenged}
 }

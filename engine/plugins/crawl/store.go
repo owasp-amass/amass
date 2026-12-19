@@ -72,7 +72,8 @@ func (s *store) page(ctx context.Context, pg Page) {
 
 // content stores a page that was read as a File linked from its URL's
 // entity, with what the page holds: its title, generator, canonical URL,
-// forms, unpinned scripts, contact details, fingerprints, links and scripts.
+// forms, unpinned scripts, libraries, contact details, fingerprints, links
+// and scripts.
 // It reports whether the File was stored.
 func (s *store) content(ctx context.Context, urlent *dbt.Entity, pg Page) bool {
 	sess, src := s.e.Session, s.p.source
@@ -93,6 +94,9 @@ func (s *store) content(ctx context.Context, urlent *dbt.Entity, pg Page) bool {
 	}
 	if gen := strings.TrimSpace(support.Clip(pg.Generator, s.p.rules.MaxTitle)); gen != "" {
 		support.AddProperty(ctx, sess, urlent, semantics.GeneratorProperty, gen, src)
+	}
+	for _, lib := range pg.Libraries {
+		support.AddProperty(ctx, sess, urlent, semantics.LibraryProperty, lib, src)
 	}
 	if pg.Canonical != "" && pg.Canonical != pg.URL && !s.tooLong(pg.Canonical) {
 		support.AddProperty(ctx, sess, urlent, semantics.CanonicalProperty, pg.Canonical, src)
