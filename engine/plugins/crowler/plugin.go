@@ -165,11 +165,15 @@ func (p *plugin) say(sess et.Session, m *memory, msg string, attrs ...any) {
 
 // hint says in the session's log, once a session for each, what the
 // session's CROWler does not keep of the pages it reads, and so what is not
-// stored of them. Each is a setting of the CROWler's own, or its to give.
+// stored of them (each is a setting of the CROWler's own, or its to give),
+// and the first value of a web object that was of a type that is not read.
 func (p *plugin) hint(sess et.Session, k keeps) {
 	var msg string
 	switch {
-	case k.objects == 0 || k.html == 0:
+	case k.objects == 0:
+		msg = "the CROWler gives no web objects for the pages it reads (its " + pathObjects + " route), so the " +
+			"pages are stored with their titles and links only"
+	case k.html == 0:
 		msg = "the CROWler gives no page's HTML (its crawler.collect_html setting), so the pages it reads are " +
 			"stored with their titles and links only"
 	case k.logs == 0:
@@ -179,21 +183,26 @@ func (p *plugin) hint(sess et.Session, k keeps) {
 	case k.statuses == 0:
 		msg = "the CROWler gives no status for a page's answer, so the pages it reads are stored without " +
 			"their answers (status and headers)"
-	default:
-		return
+	}
+	msgs := []string{msg}
+	if k.odd > 0 {
+		msgs = append(msgs, "a web object of the CROWler's holds a value of another type than is read, which is "+
+			"left out: "+k.oddValue)
 	}
 
 	m := p.remember(sess)
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.hinted[msg] {
-		return
-	}
 	if m.hinted == nil {
 		m.hinted = map[string]bool{}
 	}
-	m.hinted[msg] = true
-	sess.Log().Info(msg, slog.Group("plugin", "name", p.name, "handler", p.name+"-Handler"))
+	for _, msg := range msgs {
+		if msg == "" || m.hinted[msg] {
+			continue
+		}
+		m.hinted[msg] = true
+		sess.Log().Info(msg, slog.Group("plugin", "name", p.name, "handler", p.name+"-Handler"))
+	}
 }
 
 // account returns the account the session's configuration gives for the

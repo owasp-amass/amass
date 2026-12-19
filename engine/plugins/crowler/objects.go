@@ -6,6 +6,7 @@ package crowler
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -46,6 +47,24 @@ type Object struct {
 	// own and those of its frames, in the order it got them, when the
 	// CROWler keeps the browser's network log (crawler.collect_events).
 	Documents []Answer
+	// Odd names the first value of the web object that was of another JSON
+	// type than is read ("details.links is a string"), "" when there was
+	// none. Such a value is left out, and the rest of the object is read.
+	Odd string
+}
+
+// looseInt is a whole number that is read whether it was written as a JSON
+// number or as text: the CROWler stores the numbers of a web object's
+// details as text ("200"). Anything else is 0.
+type looseInt int
+
+func (n *looseInt) UnmarshalJSON(raw []byte) error {
+	v, err := strconv.Atoi(strings.Trim(string(raw), `"`))
+	if err != nil {
+		v = 0
+	}
+	*n = looseInt(v)
+	return nil
 }
 
 // objectRow is a web object as the API gives one. The browser names an
@@ -61,11 +80,11 @@ type objectRow struct {
 					Params struct {
 						Type     string `json:"type"`
 						Response struct {
-							URL        string            `json:"url"`
-							Status     int               `json:"status"`
-							StatusCode int               `json:"statusCode"`
-							MimeType   string            `json:"mimeType"`
-							Headers    map[string]string `json:"headers"`
+							URL        string         `json:"url"`
+							Status     looseInt       `json:"status"`
+							StatusCode looseInt       `json:"statusCode"`
+							MimeType   string         `json:"mimeType"`
+							Headers    map[string]any `json:"headers"`
 						} `json:"response"`
 					} `json:"params"`
 				} `json:"message"`
@@ -88,17 +107,20 @@ func (r *objectRow) object() Object {
 		if m.Method != responseReceived || !strings.EqualFold(m.Params.Type, documentType) || resp.URL == "" {
 			continue
 		}
-		a := Answer{URL: resp.URL, Status: resp.Status, Type: resp.MimeType, Headers: map[string][]string{}}
+		a := Answer{URL: resp.URL, Status: int(resp.Status), Type: resp.MimeType, Headers: map[string][]string{}}
 		if a.Status == 0 {
-			a.Status = resp.StatusCode
+			a.Status = int(resp.StatusCode)
 		}
 		if a.Status < 100 || a.Status > 599 {
 			a.Status = 0
 		}
-		// the browser joins a header sent more than once with newlines
+		// the browser joins a header sent more than once with newlines; a
+		// header whose value is not text is none the browser gave
 		for name, v := range resp.Headers {
-			name = http.CanonicalHeaderKey(name)
-			a.Headers[name] = append(a.Headers[name], strings.Split(v, "\n")...)
+			if text, ok := v.(string); ok {
+				name = http.CanonicalHeaderKey(name)
+				a.Headers[name] = append(a.Headers[name], strings.Split(text, "\n")...)
+			}
 		}
 		o.Documents = append(o.Documents, a)
 	}
@@ -111,8 +133,8 @@ var errObjects = errors.New("the CROWler's web objects could not be read in full
 // Objects reads what the CROWler kept of each page of a Source, calling
 // each with one page's at a time, in the order the API gives them (the
 // newest first), and returns how many it read. An error from each ends the
-// reading and is returned. What was read before an error was given to each
-// all the same.
+// reading and is returned. What was read before an error
+// was given to each all the same.
 //
 // The API sends the whole answer within its own write deadline, however
 // slowly it is read, so the answer is first taken off the wire into a
@@ -158,8 +180,9 @@ func (c *Client) Objects(ctx context.Context, id uint64, dir string, each func(O
 	return n, err
 }
 
-// readObjects reads the items of a web objects answer one at a time. An
-// item of another shape is left out.
+// readObjects reads the items of a web objects answer one at a time, and
+// returns how many it read. A value of an item that is of another type than
+// is read is left out and named in the item's Odd.
 func readObjects(r io.Reader, each func(Object) error) (int, error) {
 	dec := json.NewDecoder(r)
 	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
@@ -188,15 +211,20 @@ func readObjects(r io.Reader, each func(Object) error) (int, error) {
 		}
 		for dec.More() {
 			var row objectRow
+			var odd string
 			if err := dec.Decode(&row); err != nil {
+				// a value of another type than is read is left out, and the
+				// rest of the object was read all the same
 				var te *json.UnmarshalTypeError
-				if errors.As(err, &te) {
-					continue
+				if !errors.As(err, &te) {
+					return n, errObjects
 				}
-				return n, errObjects
+				odd = cmp.Or(te.Field, "a value") + " is a JSON " + te.Value
 			}
 			n++
-			if err := each(row.object()); err != nil {
+			o := row.object()
+			o.Odd, odd = odd, ""
+			if err := each(o); err != nil {
 				return n, err
 			}
 		}

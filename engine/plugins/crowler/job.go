@@ -44,6 +44,8 @@ type job struct {
 	// own is set when the event is of the host's own web service, which is
 	// then marked as crawled by the CROWler
 	own bool
+	// kept is what the CROWler gave of the site's pages (store)
+	kept keeps
 }
 
 // errGivenBack is why a site goes back to the built-in crawler.
@@ -93,9 +95,14 @@ func (j *job) run(ctx context.Context) {
 		support.MarkAssetMonitored(sess, j.e.Entity, j.p.source)
 	}
 	// pages_read are the pages whose HTML was read, as the built-in crawler
-	// reads a page; answers the pages stored with their status and headers
+	// reads a page; answers the pages stored with their status and headers;
+	// objects what the CROWler gave of the pages: how many web objects, and
+	// of those how many with a page's HTML, with the browser's network log,
+	// with an answer's status, and with a value of another type than is read
+	k := j.kept
 	sess.Log().Info("site crawled by the CROWler", append(attrs, "pages", st.Pages, "links", st.Links,
-		"pages_read", st.Read, "answers", st.Answers)...)
+		"pages_read", st.Read, "answers", st.Answers, slog.Group("objects", "given", k.objects, "html", k.html,
+			"log", k.logs, "status", k.statuses, "odd", k.odd))...)
 }
 
 // crawl hands the site over, waits for its crawl and stores its pages. It
@@ -170,7 +177,8 @@ func (j *job) store(ctx context.Context, id uint64) (crawl.Stored, error) {
 
 	rec := crawl.NewRecorder(j.e, j.p.name, j.p.source, j.host)
 	done := make(map[string]bool, len(known))
-	kept, all := keeps{}, false
+	kept, all := &j.kept, false
+	*kept = keeps{}
 	if len(known) > 0 {
 		_, oerr := j.client.Objects(ctx, id, j.e.Session.TmpDir(), func(o Object) error {
 			kept.count(o)
@@ -204,7 +212,7 @@ func (j *job) store(ctx context.Context, id uint64) (crawl.Stored, error) {
 	st := rec.Done()
 	// what the CROWler does not keep is known once all it kept was read
 	if all && st.Pages > 0 {
-		j.p.hint(j.e.Session, kept)
+		j.p.hint(j.e.Session, *kept)
 	}
 	return st, err
 }
@@ -230,15 +238,21 @@ func pageOf(o Object, known map[string]*Page) (*Answer, string) {
 	return doc, key
 }
 
-// keeps counts what a CROWler kept of a site's pages: its web objects, how
-// many hold their page's HTML, how many the browser's network log, and how
-// many an answer's status.
+// keeps counts what a CROWler gave of a site's pages: its web objects, how
+// many hold their page's HTML, how many the browser's network log, how many
+// an answer's status, and how many held a value of another type than is
+// read, with the first such value's name.
 type keeps struct {
-	objects, html, logs, statuses int
+	objects, html, logs, statuses, odd int
+	oddValue                           string
 }
 
 func (k *keeps) count(o Object) {
 	k.objects++
+	if o.Odd != "" {
+		k.odd++
+		k.oddValue = cmp.Or(k.oddValue, o.Odd)
+	}
 	if o.HTML != "" {
 		k.html++
 	}

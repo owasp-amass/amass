@@ -156,8 +156,13 @@ func TestClientReadsWebObjects(t *testing.T) {
 		fakeObject("<title>Home</title>", []string{site + "about"},
 			fakeAnswer("Document", site, 0, map[string]string{"server": "nginx", "set-cookie": "a=1\nb=2"}), script,
 			fakeAnswer("document", "https://frames.example.net/embed", 0, nil)),
-		// a row of another shape is left out, and the rest is read
-		{"html": 7, "details": map[string]any{}},
+		// a value of another type than is read is left out and named, and
+		// the rest of the object is read: here an answer's media type. A
+		// header that is not text is left out without a word.
+		fakeObject("<title>Odd</title>", []string{site + "odd"}, fakeAnswer("Document", site+"odd", 0, nil),
+			map[string]any{"message": map[string]any{"method": responseReceived, "params": map[string]any{
+				"type": "Document", "response": map[string]any{"url": site + "frame", "mimeType": 5,
+					"headers": map[string]any{"server": "nginx", "nel": map[string]any{"max_age": 1}}}}}}),
 		fakeObject("", nil),
 	}
 	id, err := c.Add(ctx, site, "www.example.com")
@@ -171,9 +176,19 @@ func TestClientReadsWebObjects(t *testing.T) {
 		got = append(got, o)
 		return nil
 	})
-	if err != nil || n != 2 || len(got) != 2 {
+	if err != nil || n != 3 || len(got) != 3 {
 		t.Fatalf("objects %d (%d given), %v", n, len(got), err)
 	}
+	odd := got[1]
+	if !strings.Contains(odd.Odd, "response.mimeType") || !strings.HasSuffix(odd.Odd, "is a JSON number") ||
+		odd.HTML != "<title>Odd</title>" || len(odd.Links) != 1 || len(odd.Documents) != 2 ||
+		!slices.Equal(odd.Documents[1].Headers["Server"], []string{"nginx"}) || odd.Documents[1].Headers["Nel"] != nil {
+		t.Fatalf("the object with a value of another type = %+v", odd)
+	}
+	if got[0].Odd != "" || got[2].Odd != "" {
+		t.Errorf("an object that was read whole is named odd: %q, %q", got[0].Odd, got[2].Odd)
+	}
+	got = append(got[:1], got[2:]...)
 	home := got[0]
 	if home.HTML != "<title>Home</title>" || !slices.Equal(home.Links, []string{site + "about"}) ||
 		len(home.Documents) != 2 {
@@ -208,23 +223,27 @@ func TestClientReadsWebObjects(t *testing.T) {
 }
 
 // An answer's status is read under the browser's name for it and under the
-// CROWler's; a status that is none is not known.
+// CROWler's, as a number or as text; a status that is none is not known.
 func TestClientReadsAnAnswersStatus(t *testing.T) {
 	for name, tc := range map[string]struct {
 		field string
-		value int
+		value string
 		want  int
-	}{"the browser's name": {"status", 404, 404}, "the CROWler's name": {"statusCode", 200, 200},
-		"not kept": {"statusCode", 0, 0}, "no status": {"status", 7, 0}} {
+	}{"the browser's name": {"status", "404", 404}, "the CROWler's name": {"statusCode", "200", 200},
+		"not kept": {"statusCode", "0", 0}, "no status": {"status", "7", 0},
+		// the CROWler stores the numbers of a web object's details as text
+		"as text": {"statusCode", `"301"`, 301}, "as text, not kept": {"statusCode", `"0"`, 0},
+		"no number": {"statusCode", `"OK"`, 0}, "nothing": {"statusCode", "null", 0}} {
 		raw := fmt.Sprintf(`{"items":[{"html":"","details":{"performance":{"log_entries":[{"message":{"method":`+
 			`"Network.responseReceived","params":{"type":"Document","response":{"url":"https://www.example.com/",`+
-			`"%s":%d}}}}]}}}]}`, tc.field, tc.value)
+			`"%s":%s}}}}]}}}]}`, tc.field, tc.value)
 		var docs []Answer
+		var odd string
 		if _, err := readObjects(strings.NewReader(raw), func(o Object) error {
-			docs = o.Documents
+			docs, odd = o.Documents, o.Odd
 			return nil
-		}); err != nil || len(docs) != 1 || docs[0].Status != tc.want {
-			t.Errorf("%s: %+v, %v", name, docs, err)
+		}); err != nil || len(docs) != 1 || docs[0].Status != tc.want || odd != "" {
+			t.Errorf("%s: %+v, odd %q, %v", name, docs, odd, err)
 		}
 	}
 }

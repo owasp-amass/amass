@@ -206,11 +206,12 @@ func fakePage(u, title string, links ...string) map[string]any {
 
 // fakeAnswer is an entry of the browser's network log as the CROWler keeps
 // one: the answer of kind ("Document", "Script") the browser got for u. The
-// status is written under the CROWler's own name for it.
+// status is written under the CROWler's own name for it and, like every
+// number the CROWler stores in a web object's details, as text.
 func fakeAnswer(kind, u string, status int, headers map[string]string) map[string]any {
 	return map[string]any{"webview": "w", "message": map[string]any{"method": responseReceived,
 		"params": map[string]any{"type": kind, "timestamp": 1.5, "response": map[string]any{"url": u,
-			"statusCode": status, "statusText": "", "mimeType": "text/html", "headers": headers}}}}
+			"statusCode": strconv.Itoa(status), "statusText": "", "mimeType": "text/html", "headers": headers}}}}
 }
 
 // fakeObject is a web object as the API gives one: a page's HTML, the links
@@ -222,5 +223,5 @@ func fakeObject(html string, links []string, log ...map[string]any) map[string]a
 	}
 	return map[string]any{"source_uid": "uid", "link": "db", "type": "text/html", "hash": "h", "content": "",
 		"html": html, "details": map[string]any{"links": links, "detected_tech": map[string]any{},
-			"performance": map[string]any{"page_load": 0.5, "log_entries": log}}}
+			"performance": map[string]any{"page_load": "0.5", "log_entries": log}}}
 }

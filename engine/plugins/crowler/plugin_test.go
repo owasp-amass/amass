@@ -283,19 +283,26 @@ func TestJobStoresPagesFromTheirWebObjects(t *testing.T) {
 		if len(related(t, sess, urlEntity(t, sess, site+"app/orders"), "file")) != 1 {
 			t.Errorf("%s: a page without a web object was not stored", name)
 		}
-		if !strings.Contains(logged.String(), "pages_read=1") {
-			t.Errorf("%s: the log does not count the page read: %s", name, logged.String())
+		// the log counts the page read, and what the CROWler gave of the pages
+		for _, want := range []string{"pages_read=1", "objects.given=4", "objects.html=4", "objects.log=3",
+			"objects.odd=0"} {
+			if !strings.Contains(logged.String(), want) {
+				t.Errorf("%s: the log lacks %s: %s", name, want, logged.String())
+			}
 		}
 	}
 }
 
-// What a CROWler does not keep of its pages is said in the log once a
-// session, with the setting of the CROWler's that keeps it.
+// What a CROWler does not give of its pages is said in the log once a
+// session, with the setting of the CROWler's that keeps it when one does.
 func TestJobSaysWhatTheCROWlerDoesNotKeep(t *testing.T) {
 	doc := fakeAnswer("Document", site, 0, nil)
 	for want, objects := range map[string][]map[string]any{
 		"crawler.collect_html":   {fakeObject("", nil, doc)},
 		"crawler.collect_events": {fakeObject(signIn, nil)},
+		// no web objects at all, and one with a value of another type
+		pathObjects + " route":            nil,
+		"left out: html is a JSON number": {{"html": 7, "details": map[string]any{}}},
 	} {
 		p, f, sess, _, e := crowlerEvent(t)
 		var logged bytes.Buffer
