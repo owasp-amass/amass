@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
@@ -28,6 +29,10 @@ const maxSitePages = 1000
 // cleanupTimeout bounds removing a site's Source once its job is over, which
 // is done even when the session or the wait has ended.
 const cleanupTimeout = 30 * time.Second
+
+// partialTimeout bounds reading and storing what a crawl read before a time
+// limit stopped it, which is done after the wait has ended.
+const partialTimeout = 5 * time.Minute
 
 // job is one site's crawl by the CROWler: the site is handed over as a
 // Source, its crawl is waited for, the pages it read are stored, and the
@@ -49,14 +54,42 @@ type job struct {
 	noRobots bool
 	// kept is what the CROWler gave of the site's pages (store)
 	kept keeps
+	// stopped is why the crawl did not finish, when a time limit stopped it
+	// and the pages it had read by then were stored
+	stopped string
 }
 
-// errGivenBack is why a site goes back to the built-in crawler.
-type errGivenBack struct{ why string }
+// errGivenBack is why a site goes back to the built-in crawler. timeLimit
+// marks a crawl that a time limit stopped, Amass's wait or the CROWler's
+// own: the pages it read until then are stored, and with any the site is
+// not given back.
+type errGivenBack struct {
+	why       string
+	timeLimit bool
+}
 
 func (e *errGivenBack) Error() string { return e.why }
 
 func givenBack(format string, a ...any) error { return &errGivenBack{why: fmt.Sprintf(format, a...)} }
+
+// outOfTime is givenBack for a crawl that a time limit stopped.
+func outOfTime(format string, a ...any) error {
+	return &errGivenBack{why: fmt.Sprintf(format, a...), timeLimit: true}
+}
+
+// challenged is givenBack for a site whose protection sent the CROWler's
+// browser a challenge in place of pages: the built-in crawler, which asks
+// as a plain client, may be answered with the site.
+func challenged(st crawl.Stored) error {
+	return givenBack("the site sent the CROWler's browser a challenge in place of %d of its pages", st.Challenged)
+}
+
+// timedOut reports whether a Source's crawl was stopped by the CROWler's own
+// time limit (its crawler.processing_timeout), which it records as a
+// cancelled crawl or as an error that names a timeout.
+func timedOut(s Source) bool {
+	return strings.HasPrefix(s.State, "cancel") || strings.Contains(strings.ToLower(s.LastError), "timeout")
+}
 
 func (j *job) site() string { return "https://" + j.host + "/" }
 
@@ -104,6 +137,10 @@ func (j *job) run(ctx context.Context) {
 	// of those how many with a page's HTML, with the browser's network log,
 	// with an answer's status, and with a value of another type than is read
 	k := j.kept
+	if j.stopped != "" {
+		// the pages are those read before a time limit stopped the crawl
+		attrs = append(attrs, "stopped", j.stopped)
+	}
 	sess.Log().Info("site crawled by the CROWler", append(attrs, "pages", st.Pages, "links", st.Links,
 		"pages_read", st.Read, "answers", st.Answers, "calls", st.Calls, slog.Group("objects", "given", k.objects, "html", k.html,
 			"log", k.logs, "status", k.statuses, "odd", k.odd))...)
@@ -138,12 +175,31 @@ func (j *job) crawl(ctx context.Context) (st crawl.Stored, added bool, err error
 		return st, false, err
 	}
 	if err := j.finished(ctx, site, id); err != nil {
-		return st, true, err
+		var gb *errGivenBack
+		if !errors.As(err, &gb) || !gb.timeLimit {
+			return st, true, err
+		}
+		// A crawl that a time limit stopped read pages until then, which the
+		// CROWler keeps: they are stored, and with any the site is not given
+		// back. The wait may be over, so this has a time of its own.
+		pctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), partialTimeout)
+		defer cancel()
+		st, _ = j.store(pctx, id)
+		switch {
+		case st.Challenged > 0:
+			return st, true, challenged(st)
+		case st.Pages == 0:
+			return st, true, err
+		}
+		j.stopped = gb.why
+		return st, true, nil
 	}
 
 	// what was stored before an error is handed on all the same
 	st, err = j.store(ctx, id)
 	switch {
+	case st.Challenged > 0:
+		return st, true, challenged(st)
 	case st.Pages > 0:
 		return st, true, nil
 	case err != nil:
@@ -288,7 +344,7 @@ func (j *job) finished(ctx context.Context, site string, id uint64) error {
 			if j.e.Session.Done() {
 				return givenBack("the session ended")
 			}
-			return givenBack("its crawl did not finish within %s (options.crowler wait)", j.wait)
+			return outOfTime("its crawl did not finish within %s (options.crowler wait)", j.wait)
 		case <-t.C:
 		}
 
@@ -310,10 +366,11 @@ func (j *job) finished(ctx context.Context, site string, id uint64) error {
 			case s.Done():
 				return nil
 			case s.Failed():
+				why := "its crawl ended as " + s.State
 				if s.LastError != "" {
-					return givenBack("its crawl ended as %s: %s", s.State, support.Clip(s.LastError, 200))
+					why += ": " + support.Clip(s.LastError, 200)
 				}
-				return givenBack("its crawl ended as %s", s.State)
+				return &errGivenBack{why: why, timeLimit: timedOut(s)}
 			}
 		}
 		if !found {

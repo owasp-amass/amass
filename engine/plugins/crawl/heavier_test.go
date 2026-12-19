@@ -15,6 +15,8 @@ import (
 
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
+	dbt "github.com/owasp-amass/asset-db/types"
+	oam "github.com/owasp-amass/open-asset-model"
 	oamfile "github.com/owasp-amass/open-asset-model/file"
 	oamgen "github.com/owasp-amass/open-asset-model/general"
 	oamurl "github.com/owasp-amass/open-asset-model/url"
@@ -216,6 +218,32 @@ func TestRecorderStoresRenderedPages(t *testing.T) {
 	names := d.Names()
 	if !slices.Contains(names, "https://www.example.com/files/plan.pdf") || !slices.Contains(names, "shop.example.com") {
 		t.Errorf("handed on = %v", names)
+	}
+}
+
+// A challenge that a site's protection sent in a page's place is not the
+// page: nothing of it is stored, and it is counted.
+func TestRecorderLeavesOutAChallenge(t *testing.T) {
+	ctx := context.Background()
+	sess, _, e := webEvent(t)
+	rec := NewRecorder(e, "Renderer", &et.Source{Name: "Renderer", Confidence: 90}, "www.example.com")
+
+	const challenge = `<html><head><title>Just a moment...</title></head><body>
+<a href="https://protection.example.net/privacy">Privacy</a></body></html>`
+	if rec.Page(ctx, Rendered{URL: "https://www.example.com/", Title: "Just a moment...", HTML: []byte(challenge),
+		ContentType: "text/html", Headers: map[string][]string{"Cf-Mitigated": {"Challenge"}, "Server": {"edge"}}}) {
+		t.Error("a challenge was stored as the page")
+	}
+	if !rec.Page(ctx, Rendered{URL: "https://www.example.com/about", Title: "About",
+		Headers: map[string][]string{"Server": {"edge"}}}) {
+		t.Error("a page with an ordinary answer was not stored")
+	}
+	if st := rec.Done(); st.Pages != 1 || st.Challenged != 1 || st.Links != 0 {
+		t.Errorf("stored %+v, want one page and one challenge", st)
+	}
+	if ents, _ := sess.DB().FindEntitiesByContent(ctx, oam.URL, time.Time{}, 0, dbt.ContentFilters{
+		"url": "https://protection.example.net/privacy"}); len(ents) != 0 {
+		t.Error("a link of the challenge was stored")
 	}
 }
 

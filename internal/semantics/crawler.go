@@ -90,7 +90,26 @@ type CrawlerRules struct {
 	// VolatileHeaders are the response headers, in lower case, left out of
 	// a stored response because their values change with every answer.
 	VolatileHeaders []string `json:"volatile_headers"`
-	Sources         []string `json:"sources"`
+	// ChallengeHeaders are the response headers, in lower case, and the
+	// values of each, in lower case, by which a site's protection marks an
+	// answer as a challenge it sent in place of the page asked for.
+	ChallengeHeaders map[string][]string `json:"challenge_headers"`
+	Sources          []string            `json:"sources"`
+}
+
+// Challenged reports whether an answer's headers mark it as a challenge that
+// a site's protection sent in place of the page asked for
+// (ChallengeHeaders). Such an answer is not the page.
+func (r CrawlerRules) Challenged(headers map[string][]string) bool {
+	for name, values := range headers {
+		marks := r.ChallengeHeaders[strings.ToLower(name)]
+		for _, v := range values {
+			if slices.Contains(marks, strings.ToLower(strings.TrimSpace(v))) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // VolatileHeaderSet returns VolatileHeaders as a set.
@@ -137,6 +156,13 @@ var loadCrawlerRules = sync.OnceValue(func() CrawlerRules {
 	for _, h := range r.VolatileHeaders {
 		if h == "" || h != strings.ToLower(h) {
 			panic("crawler.json: volatile_headers are lower-case header names")
+		}
+	}
+	for h, marks := range r.ChallengeHeaders {
+		if h == "" || h != strings.ToLower(h) || len(marks) == 0 || slices.ContainsFunc(marks, func(m string) bool {
+			return m == "" || m != strings.ToLower(m)
+		}) {
+			panic("crawler.json: challenge_headers are lower-case header names, each with lower-case values")
 		}
 	}
 	return r

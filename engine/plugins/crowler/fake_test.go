@@ -5,6 +5,7 @@
 package crowler
 
 import (
+	"cmp"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -28,7 +29,7 @@ type fakeSource struct {
 // fakeCROWler answers as the CROWler's General API does for the routes the
 // plugin uses, holding Sources in memory. A Source added becomes completed
 // after finishAfter status requests, with the pages of site (or none), or
-// ends as endAs when that is set.
+// ends as endAs when that is set. Its pages can be read however it ended.
 type fakeCROWler struct {
 	mu         sync.Mutex
 	user, pass string
@@ -44,7 +45,8 @@ type fakeCROWler struct {
 	cutAt       int
 	finishAfter int
 	endAs       string
-	expireOnce  bool // the next authenticated request is refused once
+	endWith     string // the last error of a Source that ended as an error
+	expireOnce  bool   // the next authenticated request is refused once
 	removed     []string
 	added       []map[string]any
 	nullStatus  bool // status columns as database/sql's nullable text
@@ -159,7 +161,7 @@ func (f *fakeCROWler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			lastErr := ""
 			if s.state == "error" {
-				lastErr = "the browser did not start"
+				lastErr = cmp.Or(f.endWith, "the browser did not start")
 			}
 			items = append(items, map[string]any{"source_id": s.id, "url": f.text(s.url), "status": f.text(s.state),
 				"last_error": f.text(lastErr), "config": map[string]any{"custom": custom}})

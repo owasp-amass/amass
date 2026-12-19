@@ -22,6 +22,7 @@ import (
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
+	oam "github.com/owasp-amass/open-asset-model"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	oamfile "github.com/owasp-amass/open-asset-model/file"
 	oamgen "github.com/owasp-amass/open-asset-model/general"
@@ -358,6 +359,81 @@ func TestJobGivesASiteBack(t *testing.T) {
 		}
 		if name == "a source Amass did not add" && (len(f.added) != 0 || len(f.sources) != 1) {
 			t.Errorf("%s: the owner's source was touched: added %v, left %v", name, f.added, f.sources)
+		}
+	}
+}
+
+// A site whose protection sent the CROWler's browser a challenge in place of
+// a page is given back: the challenge is not stored as the page, and the
+// built-in crawler, a plain client, may be answered with the site.
+func TestJobGivesBackASiteThatSentAChallenge(t *testing.T) {
+	p, f, sess, _, e := crowlerEvent(t)
+	var logged bytes.Buffer
+	sess.SetLog(slog.New(slog.NewTextHandler(&logged, nil)))
+	const challenge = `<html><head><title>Just a moment...</title></head><body>
+<a href="https://protection.example.net/privacy">Privacy</a></body></html>`
+	f.site[site] = []map[string]any{fakePage(site, "Just a moment...", "https://protection.example.net/privacy")}
+	f.kept[site] = []map[string]any{fakeObject(challenge, nil,
+		fakeAnswer("Document", site, 0, map[string]string{"cf-mitigated": "challenge", "server": "edge"}))}
+	j, why := newJob(p, e, time.Minute)
+	j.run(context.Background())
+
+	if len(*why) != 1 || !strings.Contains((*why)[0], "a challenge in place of 1 of its pages") {
+		t.Errorf("given back for %v", *why)
+	}
+	if strings.Contains(logged.String(), "site crawled by the CROWler") || len(f.removed) != 1 {
+		t.Errorf("logged %s, removed %v", logged.String(), f.removed)
+	}
+	if ents, _ := sess.DB().FindEntitiesByContent(context.Background(), oam.URL, time.Time{}, 0, dbt.ContentFilters{
+		"url": "https://protection.example.net/privacy"}); len(ents) != 0 {
+		t.Error("a link of the challenge was stored")
+	}
+}
+
+// A crawl that a time limit stopped, Amass's wait or the CROWler's own, read
+// pages until then: they are stored and the site is not given back. A crawl
+// that ended for another reason is given back as before.
+func TestJobKeepsWhatATimeLimitedCrawlRead(t *testing.T) {
+	for name, tc := range map[string]struct {
+		prepare func(f *fakeCROWler)
+		wait    time.Duration
+		stopped string // in the log's stopped value; "" for a site given back
+	}{
+		"the wait runs out": {func(f *fakeCROWler) { f.finishAfter = 0 }, 40 * time.Millisecond,
+			"did not finish within"},
+		"the CROWler's own time limit": {func(f *fakeCROWler) { f.endAs, f.endWith = "error", "timeout during crawling" },
+			time.Minute, "ended as error: timeout during crawling"},
+		"a cancelled crawl": {func(f *fakeCROWler) { f.endAs = "cancelled" }, time.Minute, "ended as cancelled"},
+		"another error":     {func(f *fakeCROWler) { f.endAs = "error" }, time.Minute, ""},
+	} {
+		p, f, sess, _, e := crowlerEvent(t)
+		var logged bytes.Buffer
+		sess.SetLog(slog.New(slog.NewTextHandler(&logged, nil)))
+		f.site[site] = []map[string]any{fakePage(site, "Home", site+"about"), fakePage(site+"about", "About")}
+		tc.prepare(f)
+		j, why := newJob(p, e, tc.wait)
+		j.run(context.Background())
+
+		if len(f.removed) != 1 {
+			t.Errorf("%s: removed %v", name, f.removed)
+		}
+		if tc.stopped == "" {
+			if len(*why) != 1 || strings.Contains(logged.String(), "site crawled by the CROWler") {
+				t.Errorf("%s: given back for %v, logged %s", name, *why, logged.String())
+			}
+			continue
+		}
+		if len(*why) != 0 {
+			t.Errorf("%s: the site was given back: %v", name, *why)
+		}
+		if len(related(t, sess, urlEntity(t, sess, site), "file")) != 1 ||
+			len(related(t, sess, urlEntity(t, sess, site+"about"), "file")) != 1 {
+			t.Errorf("%s: the pages read before the limit were not stored", name)
+		}
+		for _, want := range []string{"site crawled by the CROWler", "pages=2", "stopped=", tc.stopped} {
+			if !strings.Contains(logged.String(), want) {
+				t.Errorf("%s: the log lacks %q: %s", name, want, logged.String())
+			}
 		}
 	}
 }

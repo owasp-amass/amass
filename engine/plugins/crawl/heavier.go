@@ -107,13 +107,15 @@ type Rendered struct {
 
 // Stored counts what a Recorder stored: the pages (Files), the links they
 // hold, the answers (status and headers), the pages whose HTML was read, and
-// the calls the pages made that were taken as links.
+// the calls the pages made that were taken as links. Challenged counts the
+// pages left out because the answer was a challenge sent in their place.
 type Stored struct {
-	Pages   int
-	Links   int
-	Answers int
-	Read    int
-	Calls   int
+	Pages      int
+	Links      int
+	Answers    int
+	Read       int
+	Calls      int
+	Challenged int
 }
 
 // Recorder stores the pages another crawler read of one host's site as the
@@ -122,8 +124,8 @@ type Stored struct {
 // does not give is not stored: a page without a known answer gets no
 // HTTPResponseProperty, and one without HTML only its title and links.
 type Recorder struct {
-	s           *store
-	read, calls int
+	s                       *store
+	read, calls, challenged int
 }
 
 // NewRecorder returns a recorder of host's pages for the event's session,
@@ -137,13 +139,19 @@ func NewRecorder(e *et.Event, name string, src *et.Source, host string) *Recorde
 // Page stores a page, and reports whether it stored anything of it: a page
 // of another host, or one whose URL is not stored (too long, not an http(s)
 // URL), is left out. A page whose known answer is not a 200 is stored as its
-// answer alone, as the built-in crawler stores one.
+// answer alone, as the built-in crawler stores one. A page whose answer is a
+// challenge that the site's protection sent in its place (crawler.json
+// challenge_headers) is not the page: nothing of it is stored.
 func (r *Recorder) Page(ctx context.Context, rp Rendered) bool {
 	s := r.s
 	// the page's URL in the form the built-in crawler stores its own
 	rp.URL = PageURL(rp.URL)
 	u := support.RawURLToOAM(rp.URL)
 	if u == nil || s.tooLong(rp.URL) || strings.ToLower(u.Host) != s.host {
+		return false
+	}
+	if s.p.rules.Challenged(rp.Headers) {
+		r.challenged++
 		return false
 	}
 
@@ -214,5 +222,6 @@ func (r *Recorder) Page(ctx context.Context, rp Rendered) bool {
 // addresses and the documents on them, and returns what was stored.
 func (r *Recorder) Done() Stored {
 	r.s.dispatch()
-	return Stored{Pages: r.s.pages, Links: r.s.links, Answers: r.s.answers, Read: r.read, Calls: r.calls}
+	return Stored{Pages: r.s.pages, Links: r.s.links, Answers: r.s.answers, Read: r.read, Calls: r.calls,
+		Challenged: r.challenged}
 }

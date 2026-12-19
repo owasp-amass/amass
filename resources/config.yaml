@@ -385,8 +385,9 @@ options:
   # reads every site's home page itself, hands the rest of a site to the
   # CROWler only in active mode and only when the CROWler is ready, and
   # crawls the site itself whenever the CROWler does not take it, cannot
-  # crawl it or does not finish in time. A mistake in this section never
-  # stops a run: the engine's log says why the CROWler is not used.
+  # crawl it or is sent a challenge in a page's place. A mistake in this
+  # section never stops a run: the engine's log says why the CROWler is not
+  # used.
   # What is stored of a page is what the CROWler keeps of it. With its own
   # crawler.collect_html and crawler.collect_events settings on, a page is
   # read as the built-in crawler reads one: its links, scripts, forms and
@@ -401,8 +402,8 @@ options:
   #   allow_http: false   # true only for a CROWler on a trusted private
   #                       # network, reached over plain HTTP
   #   enabled: true       # false leaves the CROWler alone
-  #   wait: 30m           # how long one site's crawl may take before the
-  #                       # built-in crawler takes the site back (1m to 6h)
+  #   wait: 30m           # how long one site's crawl may take (1m to 6h);
+  #                       # the pages read by then are kept
   #   sites: 2            # how many sites it is given at once (1 to 16);
   #                       # match what your CROWler crawls at once
   # document_reads: how many documents (PDF and Office files) a run reads at
