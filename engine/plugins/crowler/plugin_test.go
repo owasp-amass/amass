@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/owasp-amass/amass/v5/config"
+	"github.com/owasp-amass/amass/v5/engine/plugins/crawl"
 	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
@@ -164,7 +165,7 @@ func TestJobStoresThePagesAndRemovesTheSource(t *testing.T) {
 		t.Error("the web service does not remember the crawl")
 	}
 	// within the TTL the site is taken and left as it is
-	if !p.Take(e, "www.example.com", func(string) {}) || len(f.added) != 1 {
+	if !p.Take(e, crawl.Site{Host: "www.example.com"}, func(string) {}) || len(f.added) != 1 {
 		t.Errorf("a site crawled within its TTL was handed over again: %d sources added", len(f.added))
 	}
 }
@@ -207,7 +208,10 @@ func TestJobStoresPagesFromTheirWebObjects(t *testing.T) {
 			// the page's own answer, a script's, and a frame's from elsewhere
 			fakeObject(signIn, []string{site + "late"}, fakeAnswer("Document", "HTTPS://www.example.com", status, headers),
 				fakeAnswer("Script", "https://cdn.example.net/lib.js", status, nil),
-				fakeAnswer("Document", "https://frames.example.net/embed", status, nil)),
+				fakeAnswer("Document", "https://frames.example.net/embed", status, nil),
+				// what the page's scripts asked for while the browser ran it
+				fakeAnswer("XHR", "https://api.example.com/v1/orders?id=7", status, nil),
+				fakeAnswer("Fetch", "https://api.example.com/v1/orders?id=8", status, nil)),
 			// a page that frames another page of the site names two
 			fakeObject(signIn, nil, fakeAnswer("Document", wrap, status, headers),
 				fakeAnswer("Document", site, status, headers)),
@@ -237,7 +241,8 @@ func TestJobStoresPagesFromTheirWebObjects(t *testing.T) {
 		if len(files) != 1 {
 			t.Fatalf("%s: files of the home page = %v", name, files)
 		}
-		// the title is the CROWler's, the links the HTML's and the CROWler's
+		// the title is the CROWler's; the links are the HTML's, the
+		// CROWler's, and the page's call, once and without its query
 		if got := propertyValues(t, sess, files[0], "title"); !slices.Equal(got, []string{"Home"}) {
 			t.Errorf("%s: title = %v", name, got)
 		}
@@ -248,7 +253,7 @@ func TestJobStoresPagesFromTheirWebObjects(t *testing.T) {
 			}
 		}
 		slices.Sort(linked)
-		if !slices.Equal(linked, []string{site + "app/orders", site + "late"}) {
+		if !slices.Equal(linked, []string{"https://api.example.com/v1/orders", site + "app/orders", site + "late"}) {
 			t.Errorf("%s: links of the home page = %v", name, linked)
 		}
 
@@ -284,7 +289,7 @@ func TestJobStoresPagesFromTheirWebObjects(t *testing.T) {
 			t.Errorf("%s: a page without a web object was not stored", name)
 		}
 		// the log counts the page read, and what the CROWler gave of the pages
-		for _, want := range []string{"pages_read=1", "objects.given=4", "objects.html=4", "objects.log=3",
+		for _, want := range []string{"pages_read=1", "calls=1", "objects.given=4", "objects.html=4", "objects.log=3",
 			"objects.odd=0"} {
 			if !strings.Contains(logged.String(), want) {
 				t.Errorf("%s: the log lacks %s: %s", name, want, logged.String())
@@ -399,7 +404,7 @@ func TestReady(t *testing.T) {
 		if p.Ready(e) {
 			t.Errorf("%s: the CROWler is used", name)
 		}
-		if p.Take(e, "www.example.com", func(string) {}) {
+		if p.Take(e, crawl.Site{Host: "www.example.com"}, func(string) {}) {
 			t.Errorf("%s: a site was taken", name)
 		}
 		if len(f.added) != 0 {
@@ -435,11 +440,13 @@ func TestReadyAsksAgain(t *testing.T) {
 }
 
 // Take queues the site and returns at once; its pages arrive in the
-// background.
+// background. A site known to have no robots.txt is handed over as one, so
+// the CROWler does not go looking for it.
 func TestTakeCrawlsInTheBackground(t *testing.T) {
 	p, f, sess, _, e := crowlerEvent(t)
 	f.site[site] = []map[string]any{fakePage(site, "Home", site+"about")}
-	if !p.Take(e, "WWW.example.com", func(why string) { t.Errorf("given back: %s", why) }) {
+	if !p.Take(e, crawl.Site{Host: "WWW.example.com", NoRobots: true},
+		func(why string) { t.Errorf("given back: %s", why) }) {
 		t.Fatal("the site was not taken")
 	}
 	deadline := time.Now().Add(5 * time.Second)
@@ -454,5 +461,11 @@ func TestTakeCrawlsInTheBackground(t *testing.T) {
 			t.Fatal("the job did not finish")
 		}
 		time.Sleep(5 * time.Millisecond)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	cfg, _ := f.added[0]["config"].(map[string]any)
+	if cc, _ := cfg["crawling_config"].(map[string]any); cc["check_for_robots"] != false {
+		t.Errorf("a site without a robots.txt was handed over to be checked for one: %v", cc)
 	}
 }

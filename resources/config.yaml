@@ -390,7 +390,9 @@ options:
   # What is stored of a page is what the CROWler keeps of it. With its own
   # crawler.collect_html and crawler.collect_events settings on, a page is
   # read as the built-in crawler reads one: its links, scripts, forms and
-  # contact details. Without either, only its title and links are stored.
+  # contact details, and with them what the page asked for while the browser
+  # ran it. Without either, only its title and links are stored. A site
+  # whose home page is not there (404 or 410) is not handed over.
   # The account is not set here. Store it once:
   #   amass secrets set CROWler username
   #   amass secrets set CROWler password
@@ -401,7 +403,8 @@ options:
   #   enabled: true       # false leaves the CROWler alone
   #   wait: 30m           # how long one site's crawl may take before the
   #                       # built-in crawler takes the site back (1m to 6h)
-  #   sites: 2            # how many sites it is given at once (1 to 16)
+  #   sites: 2            # how many sites it is given at once (1 to 16);
+  #                       # match what your CROWler crawls at once
   # document_reads: how many documents (PDF and Office files) a run reads at
   # once, from 1 to 16. Requests to one host are still spaced apart
   # (probe_pace_ms), so a higher number does not send a burst to a site.

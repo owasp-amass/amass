@@ -263,9 +263,10 @@ func apiError(raw []byte) string {
 }
 
 // Add hands site, the URL of a host's home page, to the CROWler as a
-// Source that stays on the host and keeps to its robots.txt, and returns
-// the Source's ID.
-func (c *Client) Add(ctx context.Context, site, name string) (uint64, error) {
+// Source that stays on the host, and returns the Source's ID. With robots,
+// the CROWler fetches the site's robots.txt and keeps to it; without, it
+// does not look for one, which is for a site known to have none.
+func (c *Client) Add(ctx context.Context, site, name string, robots bool) (uint64, error) {
 	body, _ := json.Marshal(map[string]any{
 		"url": site,
 		// the URL and what is under it on the same host
@@ -277,7 +278,7 @@ func (c *Client) Add(ctx context.Context, site, name string) (uint64, error) {
 			"crawling_config": map[string]any{
 				"site":                    site,
 				"source_type":             "website",
-				"check_for_robots":        true,
+				"check_for_robots":        robots,
 				"enforce_final_url_scope": true,
 			},
 			"custom": map[string]any{"created_by": createdBy},

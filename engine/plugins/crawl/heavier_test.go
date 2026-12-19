@@ -26,16 +26,17 @@ type fakeHeavier struct {
 	ready bool
 	takes bool
 	taken []string
+	sites []Site
 	back  func(why string)
 }
 
 func (h *fakeHeavier) Ready(*et.Event) bool { return h.ready }
 
-func (h *fakeHeavier) Take(_ *et.Event, host string, back func(why string)) bool {
+func (h *fakeHeavier) Take(_ *et.Event, site Site, back func(why string)) bool {
 	if !h.takes {
 		return false
 	}
-	h.taken, h.back = append(h.taken, host), back
+	h.taken, h.sites, h.back = append(h.taken, site.Host), append(h.sites, site), back
 	return true
 }
 
@@ -68,8 +69,9 @@ func TestCrawlerReadsOnlyTheHomePageOfASiteHandedOver(t *testing.T) {
 	if got := sortedRequests(sess.Web().Requests()); !slices.Equal(got, want) {
 		t.Fatalf("requests = %v, want %v", got, want)
 	}
-	if !slices.Equal(h.taken, []string{"www.example.com"}) {
-		t.Fatalf("handed over = %v", h.taken)
+	// the site has a robots.txt, which the heavier crawler reads for itself
+	if !slices.Equal(h.taken, []string{"www.example.com"}) || h.sites[0].NoRobots {
+		t.Fatalf("handed over = %+v", h.sites)
 	}
 	home := urlEntity(t, sess, "https://www.example.com/")
 	if r := responses(t, sess, home); len(r) != 1 || r[0].Status != 200 {
@@ -109,6 +111,31 @@ func TestCrawlerCrawlsWhatTheHeavierCrawlerDoesNotTake(t *testing.T) {
 		}
 		if len(h.taken) != 0 {
 			t.Errorf("%s: handed over %v", name, h.taken)
+		}
+	}
+}
+
+// A site whose home page answers an error is handed over when a browser may
+// be answered otherwise (a site that turns other clients away), and not when
+// the page is not there. A site without a robots.txt is handed over as one.
+func TestCrawlerHandsOverASiteByItsHomePagesAnswer(t *testing.T) {
+	for status, handed := range map[int]bool{http.StatusForbidden: true, http.StatusServiceUnavailable: true,
+		http.StatusNotFound: false, http.StatusGone: false} {
+		c := newTestCrawler(t)
+		sess, _, e := webEvent(t)
+		w := sess.Web()
+		w.Reply("GET www.example.com/robots.txt", http.StatusNotFound, "")
+		w.Reply("GET www.example.com/{$}", status, "")
+		h := &fakeHeavier{ready: true, takes: true}
+		withHeavier(t, h)
+		if err := c.check(e); err != nil {
+			t.Fatal(err)
+		}
+		if got := len(h.taken) == 1; got != handed {
+			t.Errorf("a home page that answers %d: handed over = %v, want %v", status, got, handed)
+		}
+		if handed && len(h.sites) == 1 && !h.sites[0].NoRobots {
+			t.Errorf("a site without a robots.txt was not handed over as one: %+v", h.sites[0])
 		}
 	}
 }
@@ -209,7 +236,12 @@ func TestRecorderReadsRenderedHTML(t *testing.T) {
 </body></html>`
 	if !rec.Page(ctx, Rendered{URL: "https://www.example.com/signin", HTML: []byte(html), Status: http.StatusOK,
 		ContentType: "text/html", Headers: map[string][]string{"Server": {"nginx"}, "Date": {"Fri, 18 Dec 2026"}},
-		Links: []string{"https://www.example.com/help", "https://www.example.com/late#top", "mailto:x@example.com"}}) {
+		Links: []string{"https://www.example.com/help", "https://www.example.com/late#top", "mailto:x@example.com"},
+		// what the page asked for while the browser ran it: a call, twice
+		// with other queries, and a script that its HTML does not name
+		Calls: []string{"https://api.example.com/v1/items?page=1&t=1766000000", "https://api.example.com/v1/items?page=2",
+			"data:text/plain,x"},
+		Scripts: []string{"https://cdn.example.net/lib.js", "https://tags.example.net/late.js"}}) {
 		t.Fatal("the page was not stored")
 	}
 	// an answer that is no 200 is stored as the answer alone
@@ -226,7 +258,7 @@ func TestRecorderReadsRenderedHTML(t *testing.T) {
 	if !rec.Page(ctx, Rendered{URL: "https://www.example.com/long", HTML: long, Title: "Long"}) {
 		t.Fatal("the long page was not stored")
 	}
-	if st := rec.Done(); st.Pages != 3 || st.Read != 1 || st.Answers != 3 || st.Links != 3 {
+	if st := rec.Done(); st.Pages != 3 || st.Read != 1 || st.Answers != 3 || st.Links != 4 || st.Calls != 1 {
 		t.Errorf("stored = %+v", st)
 	}
 
@@ -268,11 +300,14 @@ func TestRecorderReadsRenderedHTML(t *testing.T) {
 	sort.Strings(linked)
 	// the HTML's links (a link element's too, as for a page fetched here) and
 	// the crawler's own, each once, without its fragment
-	if !slices.Equal(linked, []string{"https://www.example.com/help", "https://www.example.com/late",
-		"https://www.example.com/login"}) {
+	// and the page's call, once, without its query
+	if !slices.Equal(linked, []string{"https://api.example.com/v1/items", "https://www.example.com/help",
+		"https://www.example.com/late", "https://www.example.com/login"}) {
 		t.Errorf("links = %v", linked)
 	}
-	if !slices.Equal(scripts, []string{"https://cdn.example.net/lib.js"}) {
+	// the script the HTML names, once, and the one loaded at run time
+	sort.Strings(scripts)
+	if !slices.Equal(scripts, []string{"https://cdn.example.net/lib.js", "https://tags.example.net/late.js"}) {
 		t.Errorf("scripts = %v", scripts)
 	}
 	// the address of the mailto: link and the number of the tel: link

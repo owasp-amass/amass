@@ -38,7 +38,7 @@ func TestClientHandsASiteOverAndReadsItBack(t *testing.T) {
 		if err := c.Ready(ctx); err != nil {
 			t.Fatalf("ready: %v", err)
 		}
-		id, err := c.Add(ctx, site, "OWASP Amass: www.example.com")
+		id, err := c.Add(ctx, site, "OWASP Amass: www.example.com", true)
 		if err != nil || id == 0 {
 			t.Fatalf("add: %d, %v", id, err)
 		}
@@ -107,6 +107,19 @@ func TestClientSignsInAgainAndReportsARefusedAccount(t *testing.T) {
 	}
 }
 
+// A site known to have no robots.txt is added as a Source the CROWler does
+// not check for one.
+func TestClientAddsASourceWithoutTheRobotsCheck(t *testing.T) {
+	f, c := fakeAPI(t)
+	if _, err := c.Add(context.Background(), "https://www.example.com/", "x", false); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _ := f.added[0]["config"].(map[string]any)
+	if cc, _ := cfg["crawling_config"].(map[string]any); cc["check_for_robots"] != false {
+		t.Errorf("the source sent: %v", f.added[0])
+	}
+}
+
 // A Source's pages are read a page of results at a time, and its states are
 // told apart.
 func TestClientPagesAndStates(t *testing.T) {
@@ -116,7 +129,7 @@ func TestClientPagesAndStates(t *testing.T) {
 	for i := range pagesLimit + 3 {
 		f.site[site] = append(f.site[site], fakePage(fmt.Sprintf("%sp/%d", site, i), ""))
 	}
-	id, err := c.Add(ctx, site, "x")
+	id, err := c.Add(ctx, site, "x", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +168,12 @@ func TestClientReadsWebObjects(t *testing.T) {
 	f.kept[site] = []map[string]any{
 		fakeObject("<title>Home</title>", []string{site + "about"},
 			fakeAnswer("Document", site, 0, map[string]string{"server": "nginx", "set-cookie": "a=1\nb=2"}), script,
-			fakeAnswer("document", "https://frames.example.net/embed", 0, nil)),
+			fakeAnswer("document", "https://frames.example.net/embed", 0, nil),
+			// what the page's scripts asked for, one of them twice
+			fakeAnswer("XHR", "https://api.example.com/v1/items?p=1", 0, nil),
+			fakeAnswer("Fetch", "https://api.example.com/v1/me", 0, nil),
+			fakeAnswer("xhr", "https://api.example.com/v1/items?p=1", 0, nil), script,
+			fakeAnswer("Image", site+"logo.png", 0, nil)),
 		// a value of another type than is read is left out and named, and
 		// the rest of the object is read: here an answer's media type. A
 		// header that is not text is left out without a word.
@@ -165,7 +183,7 @@ func TestClientReadsWebObjects(t *testing.T) {
 					"headers": map[string]any{"server": "nginx", "nel": map[string]any{"max_age": 1}}}}}}),
 		fakeObject("", nil),
 	}
-	id, err := c.Add(ctx, site, "www.example.com")
+	id, err := c.Add(ctx, site, "www.example.com", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,6 +221,10 @@ func TestClientReadsWebObjects(t *testing.T) {
 	}
 	if home.Documents[1].URL != "https://frames.example.net/embed" {
 		t.Errorf("the frame's answer = %+v", home.Documents[1])
+	}
+	if !slices.Equal(home.Calls, []string{"https://api.example.com/v1/items?p=1", "https://api.example.com/v1/me"}) ||
+		!slices.Equal(home.Scripts, []string{"https://cdn.example.net/lib.js"}) {
+		t.Errorf("the page's calls = %v, its scripts = %v", home.Calls, home.Scripts)
 	}
 	if got[1].HTML != "" || len(got[1].Documents) != 0 {
 		t.Errorf("the empty object = %+v", got[1])
@@ -256,7 +278,7 @@ func TestClientReadsWhatCameOfACutAnswer(t *testing.T) {
 	site := "https://www.example.com/"
 	first := fakeObject("<title>One</title>", nil)
 	f.kept[site] = []map[string]any{first, fakeObject("<title>Two</title>"+strings.Repeat(" ", 4096), nil)}
-	id, err := c.Add(ctx, site, "www.example.com")
+	id, err := c.Add(ctx, site, "www.example.com", true)
 	if err != nil {
 		t.Fatal(err)
 	}

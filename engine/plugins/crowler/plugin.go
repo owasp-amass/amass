@@ -273,13 +273,13 @@ func (p *plugin) ready(e *et.Event) (*Client, bool) {
 // Take queues host's site for the session's CROWler and reports whether it
 // did: not when the CROWler is not ready. A site the CROWler crawled within
 // its TTL (the Service->File transformation's) is taken and left as it is.
-func (p *plugin) Take(e *et.Event, host string, back func(why string)) bool {
+func (p *plugin) Take(e *et.Event, site crawl.Site, back func(why string)) bool {
 	client, ok := p.ready(e)
 	if !ok {
 		return false
 	}
 	sess := e.Session
-	host = strings.ToLower(host)
+	host := strings.ToLower(site.Host)
 	// the event's own web service remembers that the CROWler crawled it
 	own := support.WebHost(e) == host
 	if since, err := support.TTLStartTime(sess.Config(), string(oam.Service), string(oam.File), p.name); own &&
@@ -288,7 +288,8 @@ func (p *plugin) Take(e *et.Event, host string, back func(why string)) bool {
 	}
 
 	set := sess.Config().CROWler
-	j := &job{p: p, e: e, client: client, host: host, wait: set.CROWlerWait(), back: back, own: own}
+	j := &job{p: p, e: e, client: client, host: host, wait: set.CROWlerWait(), back: back, own: own,
+		noRobots: site.NoRobots}
 	lane := p.lanes[p.next.Add(1)%uint64(set.CROWlerSites())]
 	lane.Enqueue(sess, j.host, p.name, j.host, j.run)
 	return true

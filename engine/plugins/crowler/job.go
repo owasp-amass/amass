@@ -44,6 +44,9 @@ type job struct {
 	// own is set when the event is of the host's own web service, which is
 	// then marked as crawled by the CROWler
 	own bool
+	// noRobots is set for a site known to have no robots.txt, which the
+	// CROWler is then not asked to fetch
+	noRobots bool
 	// kept is what the CROWler gave of the site's pages (store)
 	kept keeps
 }
@@ -96,12 +99,13 @@ func (j *job) run(ctx context.Context) {
 	}
 	// pages_read are the pages whose HTML was read, as the built-in crawler
 	// reads a page; answers the pages stored with their status and headers;
+	// calls the addresses the pages' scripts asked for, taken as links;
 	// objects what the CROWler gave of the pages: how many web objects, and
 	// of those how many with a page's HTML, with the browser's network log,
 	// with an answer's status, and with a value of another type than is read
 	k := j.kept
 	sess.Log().Info("site crawled by the CROWler", append(attrs, "pages", st.Pages, "links", st.Links,
-		"pages_read", st.Read, "answers", st.Answers, slog.Group("objects", "given", k.objects, "html", k.html,
+		"pages_read", st.Read, "answers", st.Answers, "calls", st.Calls, slog.Group("objects", "given", k.objects, "html", k.html,
 			"log", k.logs, "status", k.statuses, "odd", k.odd))...)
 }
 
@@ -129,7 +133,7 @@ func (j *job) crawl(ctx context.Context) (st crawl.Stored, added bool, err error
 		}
 	}
 
-	id, err := j.client.Add(ctx, site, "OWASP Amass: "+j.host)
+	id, err := j.client.Add(ctx, site, "OWASP Amass: "+j.host, !j.noRobots)
 	if err != nil {
 		return st, false, err
 	}
@@ -190,7 +194,8 @@ func (j *job) store(ctx context.Context, id uint64) (crawl.Stored, error) {
 			pg := known[key]
 			done[key] = true
 			rec.Page(ctx, crawl.Rendered{URL: pg.URL, Title: pg.Title, ContentType: cmp.Or(doc.Type, pg.Type),
-				HTML: []byte(o.HTML), Status: doc.Status, Headers: doc.Headers, Links: append(o.Links, pg.Links...)})
+				HTML: []byte(o.HTML), Status: doc.Status, Headers: doc.Headers, Links: append(o.Links, pg.Links...),
+				Calls: o.Calls, Scripts: o.Scripts})
 			return ctx.Err()
 		})
 		all = oerr == nil

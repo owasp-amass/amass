@@ -28,11 +28,20 @@ type Heavier interface {
 	// and it can be given sites now. It is asked before each site, so it
 	// answers from what it already knows.
 	Ready(e *et.Event) bool
-	// Take gives the heavier crawler host's site, whose home page answered,
-	// and reports whether it took it. A site it took and cannot crawl after
-	// all is given back with back, once, saying why; the built-in crawler
-	// then crawls it.
-	Take(e *et.Event, host string, back func(why string)) bool
+	// Take gives the heavier crawler a site whose home page answered, and
+	// reports whether it took it. A site it took and cannot crawl after all
+	// is given back with back, once, saying why; the built-in crawler then
+	// crawls it.
+	Take(e *et.Event, site Site, back func(why string)) bool
+}
+
+// Site is a site handed to the heavier crawler.
+type Site struct {
+	Host string
+	// NoRobots is set when the site has no robots.txt: its origin answered
+	// the request for one with a 4xx, which leaves everything allowed. The
+	// heavier crawler then has no policy to fetch for itself.
+	NoRobots bool
 }
 
 var (
@@ -86,15 +95,25 @@ type Rendered struct {
 	// Links are URLs the page links to that the crawler found itself, added
 	// to those HTML gives.
 	Links []string
+	// Calls are the addresses the page asked for data while the browser ran
+	// it (its scripts' own requests), and Scripts the scripts the browser
+	// loaded for it, whether the HTML names them or another script added
+	// them. Neither is in a page's HTML as a server sends it. A call is
+	// stored as a link of the page without its query, a script as one of
+	// its scripts.
+	Calls   []string
+	Scripts []string
 }
 
 // Stored counts what a Recorder stored: the pages (Files), the links they
-// hold, the answers (status and headers), and the pages whose HTML was read.
+// hold, the answers (status and headers), the pages whose HTML was read, and
+// the calls the pages made that were taken as links.
 type Stored struct {
 	Pages   int
 	Links   int
 	Answers int
 	Read    int
+	Calls   int
 }
 
 // Recorder stores the pages another crawler read of one host's site as the
@@ -103,8 +122,8 @@ type Stored struct {
 // does not give is not stored: a page without a known answer gets no
 // HTTPResponseProperty, and one without HTML only its title and links.
 type Recorder struct {
-	s    *store
-	read int
+	s           *store
+	read, calls int
 }
 
 // NewRecorder returns a recorder of host's pages for the event's session,
@@ -152,7 +171,8 @@ func (r *Recorder) Page(ctx context.Context, rp Rendered) bool {
 		pg.Body = rp.HTML
 		r.read++
 	}
-	// the crawler's own links, in the form the page's are compared in
+	// the crawler's own links, the page's calls and the scripts loaded for
+	// it, in the form the page's are compared in, each once
 	if base, err := url.Parse(rp.URL); err == nil {
 		seen := make(map[string]bool, len(pg.Links)+len(pg.Scripts))
 		for _, l := range pg.Links {
@@ -161,15 +181,31 @@ func (r *Recorder) Page(ctx context.Context, rp Rendered) bool {
 		for _, l := range pg.Scripts {
 			seen[l] = true
 		}
-		for _, l := range rp.Links {
-			if len(pg.Links) >= s.p.rules.MaxPageLinks {
-				break
+		add := func(to []string, raw string, query bool) []string {
+			l := resolve(base, raw)
+			if !query {
+				l, _, _ = strings.Cut(l, "?")
 			}
-			if l = resolve(base, l); l != "" && !seen[l] {
-				seen[l] = true
-				pg.Links = append(pg.Links, l)
+			if l == "" || seen[l] || len(to) >= s.p.rules.MaxPageLinks {
+				return to
 			}
+			seen[l] = true
+			return append(to, l)
 		}
+		for _, l := range rp.Scripts {
+			pg.Scripts = add(pg.Scripts, l, true)
+		}
+		// the calls before the crawler's links: the first of a page's links
+		// are the ones stored
+		var calls []string
+		for _, l := range rp.Calls {
+			calls = add(calls, l, false)
+		}
+		for _, l := range rp.Links {
+			pg.Links = add(pg.Links, l, true)
+		}
+		r.calls += len(calls)
+		pg.Links = append(calls, pg.Links...)
 	}
 	return s.content(ctx, urlent, pg)
 }
@@ -178,5 +214,5 @@ func (r *Recorder) Page(ctx context.Context, rp Rendered) bool {
 // addresses and the documents on them, and returns what was stored.
 func (r *Recorder) Done() Stored {
 	r.s.dispatch()
-	return Stored{Pages: r.s.pages, Links: r.s.links, Answers: r.s.answers, Read: r.read}
+	return Stored{Pages: r.s.pages, Links: r.s.links, Answers: r.s.answers, Read: r.read, Calls: r.calls}
 }

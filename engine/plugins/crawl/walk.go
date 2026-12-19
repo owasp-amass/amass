@@ -55,7 +55,7 @@ func (c *plugin) memory(sess et.Session) *crawlMemory {
 //
 // When a heavier crawler is ready (Heavier), only the site's home page is
 // read here, and the heavier crawler is given the rest of a site that
-// answered and repeats no other. A site it does not take is crawled here at
+// answered, repeats no other and has a home page (not a 404 or 410). A site it does not take is crawled here at
 // once, and one it gives back is crawled when it does.
 func (c *plugin) walk(e *et.Event, host string, since time.Time, follow bool) bool {
 	if !c.begin(e, host) {
@@ -66,11 +66,14 @@ func (c *plugin) walk(e *et.Event, host string, since time.Time, follow bool) bo
 	res := c.crawl(e, host, since, homeOnly)
 	if homeOnly && res.answered && !res.sameSite && res.canonical == "" {
 		// A home page that redirects to another origin leaves the heavier
-		// crawler nothing to read here; one that answered an error may
-		// still answer a browser.
-		offer := res.home == http.StatusOK || res.home >= http.StatusBadRequest
+		// crawler nothing to read here. One that answered an error may
+		// still answer a browser (a site that turns other clients away),
+		// but not one that is not there: a browser is told the same, and
+		// would have only the error page to read.
+		offer := res.home == http.StatusOK || (res.home >= http.StatusBadRequest &&
+			res.home != http.StatusNotFound && res.home != http.StatusGone)
 		back := func(why string) { c.takeBack(e, host, since, follow, why) }
-		if !offer || !h.Take(e, host, back) {
+		if !offer || !h.Take(e, Site{Host: host, NoRobots: res.noRobots}, back) {
 			// what was read a moment ago is walked, not fetched again
 			res = c.crawl(e, host, since, false)
 		}

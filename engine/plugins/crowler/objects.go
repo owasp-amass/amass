@@ -47,6 +47,11 @@ type Object struct {
 	// own and those of its frames, in the order it got them, when the
 	// CROWler keeps the browser's network log (crawler.collect_events).
 	Documents []Answer
+	// Calls are the addresses the page asked for data while the browser ran
+	// it (the answers of type XHR and Fetch in the network log), and Scripts
+	// the scripts the browser loaded for it, each once and at most maxAsked.
+	Calls   []string
+	Scripts []string
 	// Odd names the first value of the web object that was of another JSON
 	// type than is read ("details.links is a string"), "" when there was
 	// none. Such a value is left out, and the rest of the object is read.
@@ -94,17 +99,42 @@ type objectRow struct {
 }
 
 // responseReceived is the browser's network event for an answer's status
-// and headers; documentType the type of an answer that is a page or frame.
+// and headers; documentType the type of an answer that is a page or frame,
+// the others those of what a page's scripts ask for and of a script.
 const (
 	responseReceived = "Network.responseReceived"
 	documentType     = "Document"
+	xhrType          = "XHR"
+	fetchType        = "Fetch"
+	scriptType       = "Script"
 )
+
+// maxAsked bounds the calls, and the scripts, kept of one page.
+const maxAsked = 500
 
 func (r *objectRow) object() Object {
 	o := Object{HTML: r.HTML, Links: r.Details.Links}
+	seen := map[string]bool{}
+	asked := func(to []string, u string) []string {
+		if seen[u] || len(to) >= maxAsked {
+			return to
+		}
+		seen[u] = true
+		return append(to, u)
+	}
 	for _, en := range r.Details.Performance.LogEntries {
 		m, resp := en.Message, en.Message.Params.Response
-		if m.Method != responseReceived || !strings.EqualFold(m.Params.Type, documentType) || resp.URL == "" {
+		if m.Method != responseReceived || resp.URL == "" {
+			continue
+		}
+		switch kind := m.Params.Type; {
+		case strings.EqualFold(kind, xhrType), strings.EqualFold(kind, fetchType):
+			o.Calls = asked(o.Calls, resp.URL)
+			continue
+		case strings.EqualFold(kind, scriptType):
+			o.Scripts = asked(o.Scripts, resp.URL)
+			continue
+		case !strings.EqualFold(kind, documentType):
 			continue
 		}
 		a := Answer{URL: resp.URL, Status: int(resp.Status), Type: resp.MimeType, Headers: map[string][]string{}}
