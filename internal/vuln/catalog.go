@@ -48,9 +48,14 @@ type Distribution struct {
 }
 
 // UncheckedProduct is an identified product whose version cannot be compared.
+// CPE is the CPE name that identifies the product, when one is known, with
+// the Source showing NVD using it; it names the product and is not used to
+// check versions.
 type UncheckedProduct struct {
 	Product string `json:"product"`
 	Reason  string `json:"reason"`
+	CPE     string `json:"cpe,omitempty"`
+	Source  string `json:"source,omitempty"`
 }
 
 // Catalog says where the data comes from and which products it covers.
@@ -104,15 +109,43 @@ var LoadCatalog = sync.OnceValues(func() (Catalog, error) {
 				p.Product)
 		}
 		for _, cpe := range p.CPE {
-			if parts := strings.Split(cpe, ":"); len(parts) != 5 || parts[0] != "cpe" || parts[1] != "2.3" {
+			if !cpeName(cpe) {
 				return c, fmt.Errorf("vulnerabilities.json: product %s: %q is not cpe:2.3:part:vendor:product",
 					p.Product, cpe)
 			}
 		}
 	}
+	for _, u := range c.Unchecked {
+		if u.CPE != "" && (!cpeName(u.CPE) || !strings.HasPrefix(u.Source, "https://")) {
+			return c, fmt.Errorf("vulnerabilities.json: unchecked product %s: its cpe must be "+
+				"cpe:2.3:part:vendor:product with an https source", u.Product)
+		}
+	}
 
 	return c, nil
 })
+
+// cpeName reports whether s is a CPE name as the catalog writes one:
+// cpe:2.3:part:vendor:product.
+func cpeName(s string) bool {
+	parts := strings.Split(s, ":")
+	return len(parts) == 5 && parts[0] == "cpe" && parts[1] == "2.3" && !slices.Contains(parts, "")
+}
+
+// CPEName returns the CPE name that identifies a product: the first of a
+// checked product's, or the one an unchecked product is listed with. A
+// product the catalog gives none has no name to be stored under.
+func (c Catalog) CPEName(name string) (string, bool) {
+	if p, _, ok := c.ProductNamed(name); ok {
+		return p.CPE[0], true
+	}
+	for _, u := range c.Unchecked {
+		if strings.EqualFold(u.Product, name) && u.CPE != "" {
+			return u.CPE, true
+		}
+	}
+	return "", false
+}
 
 // ProductNamed returns the catalog entry of an identified product, and
 // whether the product is listed as unchecked instead (with the reason).

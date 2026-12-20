@@ -13,15 +13,18 @@ import (
 	"strings"
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
+	"github.com/owasp-amass/amass/v5/engine/plugins/support/product"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	"github.com/owasp-amass/amass/v5/internal/docmeta"
 	"github.com/owasp-amass/amass/v5/internal/fingerprint"
 	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v5/internal/lens"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oamcon "github.com/owasp-amass/open-asset-model/contact"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	oamfile "github.com/owasp-amass/open-asset-model/file"
+	oamplat "github.com/owasp-amass/open-asset-model/platform"
 	oamurl "github.com/owasp-amass/open-asset-model/url"
 )
 
@@ -48,6 +51,10 @@ type store struct {
 
 	// redirects are the redirects stored (URL --redirects_to--> URL)
 	redirects int
+	// used is the software already linked to the site's service in this
+	// crawl, by product and version; products counts the products linked
+	used     map[string]bool
+	products int
 }
 
 func newStore(e *et.Event, p *plugin, host string) *store {
@@ -67,6 +74,43 @@ func (s *store) page(ctx context.Context, pg Page) {
 	}
 	if urlent != nil && pg.Status == 200 {
 		s.content(ctx, urlent, pg)
+	}
+}
+
+// software stores what a page names as software as assets of the site's
+// service, the Service the crawl was started for (Service --product_used-->
+// Product, and ProductRelease with a version): what its answer's headers
+// say, what it names
+// as its generator, and the libraries a browser found it running. The page
+// keeps the property that says so; the service gets the asset, each product
+// and version once a crawl, so a site's pages do not each ask the database
+// for the same software.
+func (s *store) software(pg Page) {
+	if s.e.Entity == nil {
+		return
+	}
+	if _, ok := s.e.Entity.Asset.(*oamplat.Service); !ok {
+		return
+	}
+
+	var fresh []lens.IdentifiedProduct
+	gen := strings.TrimSpace(support.Clip(pg.Generator, s.p.rules.MaxTitle))
+	for _, p := range lens.PageProducts(pg.Headers, gen, pg.Libraries) {
+		if k := p.Product + "|" + p.Version; !s.used[k] {
+			if s.used == nil {
+				s.used = map[string]bool{}
+			}
+			s.used[k] = true
+			fresh = append(fresh, p)
+		}
+	}
+	linked, ents := product.LinkUsed(s.e.Session, s.e.Entity, fresh, s.p.source)
+	s.products += linked
+	for _, ent := range ents {
+		if s.e.Dispatcher == nil {
+			break
+		}
+		_ = s.e.Dispatcher.DispatchEvent(&et.Event{Name: ent.Asset.Key(), Entity: ent, Session: s.e.Session})
 	}
 }
 
@@ -98,6 +142,7 @@ func (s *store) content(ctx context.Context, urlent *dbt.Entity, pg Page) bool {
 	for _, lib := range pg.Libraries {
 		support.AddProperty(ctx, sess, urlent, semantics.LibraryProperty, lib, src)
 	}
+	s.software(pg)
 	if pg.Canonical != "" && pg.Canonical != pg.URL && !s.tooLong(pg.Canonical) {
 		support.AddProperty(ctx, sess, urlent, semantics.CanonicalProperty, pg.Canonical, src)
 	}

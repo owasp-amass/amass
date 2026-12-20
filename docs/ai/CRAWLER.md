@@ -176,6 +176,16 @@ the same interface.
   generator. A key no fingerprint names is stored and not reported. The
   rules and the plugin they call are in the Compose repository
   (`crowler/rules`, `crowler/plugins`); a rule's `object_name` is the key.
+- The software a page names is also stored as assets of the site's
+  Service, the Service the crawl was started for (`store.software`):
+  `Service --product_used--> Product`, and the `ProductRelease` too with a
+  version, for what its answer's headers say, its generator names and the
+  libraries it ran (`lens.PageProducts`, the lenses' own identification,
+  through `product.LinkUsed`). The page keeps its property; the Service gets
+  the asset, each product and version once a crawl. A Product is stored
+  under its CPE name (`vuln.Catalog.CPEName`), so a product
+  `vulnerabilities.json` gives none stays identified at read time only. The
+  Software plugin does the same for what a probe stored on a Service.
 - A page's contact details, as what its File contains (`store.contacts`):
   `File --contains--> Identifier` for each email address of its `mailto:`
   links and of its text whose domain is in scope (`support.LinkEmail`, then

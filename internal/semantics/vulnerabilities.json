@@ -1,6 +1,6 @@
 {
   "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
-  "_about": "Where the vulnerable software lens gets its data, and which identified products it can check. The updater (amass vuln-update) asks the NVD CVE API for every CVE whose configurations name each product's CPE names, with the version ranges they affect, and reads CISA's Known Exploited Vulnerabilities catalog to mark the CVEs known to be exploited; it then fetches only what changed. products gives, for a product the services lens identifies (product_fingerprints.json), its CPE names as NVD's CPE dictionary writes them (cpe:2.3:part:vendor:product), with a source showing NVD using them. unchecked lists identified products whose stored version cannot be compared with NVD's, and why. Every product in product_fingerprints.json is in one list or the other. distributions are the Linux distributions whose own security data the updater also reads: a distribution backports fixes without changing the upstream version a server reports, so when a server's header or banner names its distribution (distributions.json), the vulnerable lens judges each CVE by what that distribution's security team recorded for its release: not affected, fixed in the package, fixed by an update, or open. A product's packages name its source packages in each distribution family; packages shows where a package name appears in that distribution's data. Add products here, not in Go code.",
+  "_about": "Where the vulnerable software lens gets its data, and which identified products it can check. The updater (amass vuln-update) asks the NVD CVE API for every CVE whose configurations name each product's CPE names, with the version ranges they affect, and reads CISA's Known Exploited Vulnerabilities catalog to mark the CVEs known to be exploited; it then fetches only what changed. products gives, for a product the services lens identifies (product_fingerprints.json), its CPE names as NVD's CPE dictionary writes them (cpe:2.3:part:vendor:product), with a source showing NVD using them. unchecked lists identified products whose stored version cannot be compared with NVD's, and why; one may carry the cpe that names the product in NVD's dictionary, with a source showing it, which identifies the product and is never used to check versions. Every product in product_fingerprints.json is in one list or the other. The engine stores an identified product as a Product asset under its CPE name (the first of a checked product's, or an unchecked product's own), so a product listed without one is identified when a lens is asked and not stored. distributions are the Linux distributions whose own security data the updater also reads: a distribution backports fixes without changing the upstream version a server reports, so when a server's header or banner names its distribution (distributions.json), the vulnerable lens judges each CVE by what that distribution's security team recorded for its release: not affected, fixed in the package, fixed by an update, or open. A product's packages name its source packages in each distribution family; packages shows where a package name appears in that distribution's data. Add products here, not in Go code.",
   "nvd_api": "https://services.nvd.nist.gov/rest/json/cves/2.0",
   "nvd_source": "https://nvd.nist.gov/developers/vulnerabilities",
   "kev_feed": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
@@ -308,7 +308,9 @@
   "unchecked": [
     {
       "product": "Microsoft Exchange Server",
-      "reason": "its headers give a build number, while NVD names releases and cumulative updates"
+      "reason": "its headers give a build number, while NVD names releases and cumulative updates",
+      "cpe": "cpe:2.3:a:microsoft:exchange_server",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2021-26855"
     },
     {
       "product": "ASP.NET",
@@ -316,27 +318,39 @@
     },
     {
       "product": "Express",
-      "reason": "neither its header nor its session cookie carries a version"
+      "reason": "neither its header nor its session cookie carries a version",
+      "cpe": "cpe:2.3:a:openjsf:express",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2024-29041"
     },
     {
       "product": "Drupal",
-      "reason": "its header gives only the major version, while NVD's ranges name full releases"
+      "reason": "its header gives only the major version, while NVD's ranges name full releases",
+      "cpe": "cpe:2.3:a:drupal:drupal",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2018-7600"
     },
     {
       "product": "Next.js",
-      "reason": "its header carries no version"
+      "reason": "its header carries no version",
+      "cpe": "cpe:2.3:a:vercel:next.js",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2025-29927"
     },
     {
       "product": "phpMyAdmin",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:a:phpmyadmin:phpmyadmin",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2016-5734"
     },
     {
       "product": "Adminer",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:a:adminer:adminer",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2021-21311"
     },
     {
       "product": "pgAdmin",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:a:pgadmin:pgadmin_4",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2024-3116"
     },
     {
       "product": "RabbitMQ management UI",
@@ -344,75 +358,111 @@
     },
     {
       "product": "Apache Solr",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:a:apache:solr",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2019-17558"
     },
     {
       "product": "Portainer",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:a:portainer:portainer",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2018-19367"
     },
     {
       "product": "Kubernetes Dashboard",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:a:kubernetes:dashboard",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2018-18264"
     },
     {
       "product": "Rancher",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:a:suse:rancher",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2021-36782"
     },
     {
       "product": "Proxmox Virtual Environment",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:a:proxmox:virtual_environment",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2022-35508"
     },
     {
       "product": "Traefik",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:a:traefik:traefik",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2023-47106"
     },
     {
       "product": "MinIO Console",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:a:min:minio_console",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2021-41266"
     },
     {
       "product": "Keycloak",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:a:redhat:keycloak",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2020-1714"
     },
     {
       "product": "Jenkins",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:a:jenkins:jenkins",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2024-23897"
     },
     {
       "product": "GitLab",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:a:gitlab:gitlab",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2023-7028"
     },
     {
       "product": "TeamCity",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:a:jetbrains:teamcity",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2024-27198"
     },
     {
       "product": "Argo CD",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:a:argoproj:argo_cd",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2022-24348"
     },
     {
       "product": "GoCD",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:a:thoughtworks:gocd",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2021-43287"
     },
     {
       "product": "SonarQube",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:a:sonarsource:sonarqube",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2020-27986"
     },
     {
       "product": "Gitea",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:a:gitea:gitea",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2022-30781"
     },
     {
       "product": "Grafana",
-      "reason": "it is identified by its page title or its session cookie, neither of which gives a version"
+      "reason": "it is identified by its page title or its session cookie, neither of which gives a version",
+      "cpe": "cpe:2.3:a:grafana:grafana",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2021-43798"
     },
     {
       "product": "Kibana",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:a:elastic:kibana",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2019-7609"
     },
     {
       "product": "Zabbix",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:a:zabbix:zabbix",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2022-23131"
     },
     {
       "product": "Nagios",
@@ -420,11 +470,15 @@
     },
     {
       "product": "Netdata",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:a:netdata:netdata",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2023-22496"
     },
     {
       "product": "Graylog",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:a:graylog:graylog",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2023-41045"
     },
     {
       "product": "FortiGate",
@@ -436,11 +490,15 @@
     },
     {
       "product": "NetScaler Gateway",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:a:citrix:netscaler_gateway",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2023-4966"
     },
     {
       "product": "Ivanti Connect Secure",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:a:ivanti:connect_secure",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2024-21887"
     },
     {
       "product": "SonicWall",
@@ -448,15 +506,21 @@
     },
     {
       "product": "pfSense",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:a:netgate:pfsense",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2023-42326"
     },
     {
       "product": "OPNsense",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:a:opnsense:opnsense",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2023-38997"
     },
     {
       "product": "RouterOS",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:o:mikrotik:routeros",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2018-14847"
     },
     {
       "product": "UniFi",
@@ -468,11 +532,15 @@
     },
     {
       "product": "Roundcube",
-      "reason": "it is identified by its page title or its session cookie, neither of which gives a version"
+      "reason": "it is identified by its page title or its session cookie, neither of which gives a version",
+      "cpe": "cpe:2.3:a:roundcube:webmail",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2023-43770"
     },
     {
       "product": "Zimbra",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:a:synacor:zimbra_collaboration_suite",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2022-27925"
     },
     {
       "product": "Outlook on the web",
@@ -480,11 +548,15 @@
     },
     {
       "product": "SquirrelMail",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:a:squirrelmail:squirrelmail",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2017-7692"
     },
     {
       "product": "cPanel",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:a:cpanel:cpanel",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2023-29489"
     },
     {
       "product": "Plesk",
@@ -492,15 +564,21 @@
     },
     {
       "product": "Webmin",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:a:webmin:webmin",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2019-15107"
     },
     {
       "product": "DirectAdmin",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:a:directadmin:directadmin",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2019-9625"
     },
     {
       "product": "ISPConfig",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:a:ispconfig:ispconfig",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2023-46818"
     },
     {
       "product": "Jakarta Servlet container",
@@ -508,11 +586,15 @@
     },
     {
       "product": "Django",
-      "reason": "it is identified by its CSRF cookie, which gives no version"
+      "reason": "it is identified by its CSRF cookie, which gives no version",
+      "cpe": "cpe:2.3:a:djangoproject:django",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2022-34265"
     },
     {
       "product": "AngularJS",
-      "reason": "NVD writes releases of the later Angular framework under AngularJS's CPE name, so its version ranges cannot tell the two apart"
+      "reason": "NVD writes releases of the later Angular framework under AngularJS's CPE name, so its version ranges cannot tell the two apart",
+      "cpe": "cpe:2.3:a:angularjs:angularjs",
+      "source": "https://nvd.nist.gov/products/cpe/detail/1887347"
     }
   ]
 }

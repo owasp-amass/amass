@@ -6,56 +6,63 @@ package archive
 
 import (
 	"context"
-	"slices"
 	"testing"
-	"time"
 
+	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 )
 
 // inline does an archive's work at once, so a test sees its results when
-// check returns. A retry comes after the test unless waits is set; then it
-// is done at once too and its wait kept.
-type inline struct{ waits *[]time.Duration }
+// check returns.
+type inline struct{}
 
 func (inline) Enqueue(sess et.Session, _, _, _ string, work func(context.Context)) {
 	work(sess.Ctx())
 }
 
-func (q inline) EnqueueAfter(sess et.Session, _, _, _ string, after time.Duration, work func(context.Context)) {
-	if q.waits == nil {
-		return
+// nameListing switches an archive's listing on, as a policy does by naming its
+// transformation.
+func nameListing(t *testing.T, sess *plugintest.Session, plugin string) {
+	t.Helper()
+	tr := &config.Transformation{}
+	if err := tr.Split("FQDN->" + plugin); err != nil {
+		t.Fatal(err)
 	}
-	*q.waits = append(*q.waits, after)
-	work(sess.Ctx())
+	sess.Config().Transformations["FQDN->"+plugin] = tr
 }
 
-// An archive that does not answer is asked again after each retry wait, and
-// no more once it answers.
-func TestArchiveRetries(t *testing.T) {
+// An archive is asked about a domain once in a run, whether or not it
+// answers.
+func TestArchiveIsAskedOnceInARun(t *testing.T) {
 	sess := plugintest.NewSession(t)
 	e := &et.Event{Session: sess, Entity: sess.Asset(t, &oamdns.FQDN{Name: "owasp.org"})}
 
-	for _, tc := range []struct {
-		answerOn int
-		calls    int
-		waits    []time.Duration
-	}{
-		{answerOn: 1, calls: 1},
-		{answerOn: 2, calls: 2, waits: archiveRetries[:1]},
-		{answerOn: 99, calls: 3, waits: archiveRetries},
-	} {
-		var waits []time.Duration
+	for _, answers := range []bool{true, false} {
 		calls := 0
-		enqueue(inline{waits: &waits}, e, "Wayback", func(context.Context, *et.Event) bool {
+		enqueue(inline{}, e, "Wayback", func(context.Context, *et.Event) bool {
 			calls++
-			return calls >= tc.answerOn
+			return answers
 		})
-		if calls != tc.calls || !slices.Equal(waits, tc.waits) {
-			t.Errorf("answer on try %d: %d tries after waits %v, want %d after %v", tc.answerOn, calls, waits,
-				tc.calls, tc.waits)
+		if calls != 1 {
+			t.Errorf("an archive that answers %v was asked %d times", answers, calls)
+		}
+	}
+}
+
+// The listings are opt-in: FQDN->ALL does not switch one on, and the
+// archive's own transformation does.
+func TestArchiveListingsAreOptIn(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	sess.TTL(60)
+	for _, plugin := range []string{"Wayback", "CommonCrawl"} {
+		if listed(sess, plugin) {
+			t.Errorf("%s is listed under FQDN->ALL alone", plugin)
+		}
+		nameListing(t, sess, plugin)
+		if !listed(sess, plugin) {
+			t.Errorf("%s is not listed when the policy names it", plugin)
 		}
 	}
 }

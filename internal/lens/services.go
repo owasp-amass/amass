@@ -273,8 +273,8 @@ func FindServices(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 		for _, p := range svc.Ports {
 			out.ByPort[p]++
 		}
-		for _, p := range svc.Identified {
-			out.ByProduct[strings.TrimSpace(p.Product+" "+p.Version)]++
+		for _, name := range svc.Runs() {
+			out.ByProduct[name]++
 		}
 	}
 
@@ -337,6 +337,31 @@ func describeService(w *lensWalker, svc graph.Asset, rules serviceRules) (*Expos
 	}
 
 	return out, nil
+}
+
+// Runs returns the software the service runs, each product and version
+// once: what its own headers and banner name (Identified), then the
+// products stored for it (Products), which also hold what its crawled pages
+// named, such as a library. A stored product that an identified one names,
+// with a version or without, is the same software and is not counted again;
+// nor is a product stored beside its own release, which the service is
+// linked to as well.
+func (s ExposedService) Runs() []string {
+	var out []string
+	named := map[string]bool{}
+	for _, p := range s.Identified {
+		graph.AddUnique(&out, strings.TrimSpace(p.Product+" "+p.Version))
+		named[strings.ToLower(p.Product)] = true
+	}
+	for _, stored := range s.Products {
+		l := strings.ToLower(stored)
+		if named[l] || slices.ContainsFunc(out, func(o string) bool { return strings.EqualFold(o, stored) }) ||
+			slices.ContainsFunc(s.Products, func(o string) bool { return strings.HasPrefix(strings.ToLower(o), l+" ") }) {
+			continue
+		}
+		out = append(out, stored)
+	}
+	return out
 }
 
 // certificateOf summarizes a certificate and how it compares with the time

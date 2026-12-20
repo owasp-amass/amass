@@ -28,8 +28,9 @@ func AssetLabel(a Asset) string {
 			return v
 		}
 	}
-	if v := ContentString(a, "name", "legal_name", "url", "subject_common_name", "cidr", "address", "number",
-		"handle", "service_type"); v != "" {
+	// a product is named by its name, not by the CPE name it is stored under
+	if v := ContentString(a, "name", "product_name", "legal_name", "url", "subject_common_name", "cidr", "address",
+		"number", "handle", "service_type"); v != "" {
 		return v
 	}
 

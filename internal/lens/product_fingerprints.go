@@ -100,7 +100,8 @@ var loadProductFingerprints = sync.OnceValue(func() productFingerprints {
 })
 
 // IdentifiedProduct is software a service's stored response names, by a
-// fingerprint. It is computed, not stored.
+// fingerprint. A lens computes it when asked; the engine stores the same
+// identification as the service's Product assets (ServiceProducts).
 type IdentifiedProduct struct {
 	Product string `json:"product"`
 	Vendor  string `json:"vendor,omitempty"`

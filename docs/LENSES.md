@@ -219,10 +219,15 @@ its release) and the names of the cookies it set (`PHPSESSID`, `JSESSIONID`,
 `grafana_session`, F5's `BIGipServer` persistence cookie), by the fingerprints in
 `internal/semantics/product_fingerprints.json`, each citing the
 documentation that describes what the software sends or names its web
-interface, and counts the services per product and version. Identification
-is computed when asked and never written: the header, banner, title, matched
+interface, and counts the services per product and version. The lens
+computes identification when asked: the header, banner, title, matched
 part of the page or cookie name is the evidence, and software can hide or fake
-it. It reports first what stands out: services on ports their type does not
+it. The engine identifies with the same fingerprints when it probes a service
+or crawls a page (the Software plugin and the crawlers), and stores each
+product the vulnerability catalog gives a CPE name as an asset of the
+service: `Service --product_used--> Product`, and the `ProductRelease` as
+well when the version is known. It reports first what stands out:
+services on ports their type does not
 usually use, and certificates that have expired, expire within 30 days or were
 issued by their own subject. Services are what the HTTP, SSH and banner probes
 stored during past active enumerations, not a live scan. The Banner-Probes

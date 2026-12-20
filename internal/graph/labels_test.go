@@ -25,3 +25,20 @@ func TestServiceLabel(t *testing.T) {
 		}
 	}
 }
+
+// A product is named by its name, not by the CPE name it is stored under,
+// and a release by its own name; a product stored without a name keeps its
+// key.
+func TestProductLabel(t *testing.T) {
+	for want, a := range map[string]Asset{
+		"nginx": {Type: "Product", Key: "cpe:2.3:a:f5:nginx", Content: map[string]any{
+			"unique_id": "cpe:2.3:a:f5:nginx", "product_name": "nginx", "product_type": "software"}},
+		"nginx 1.24.0": {Type: "ProductRelease", Key: "nginx 1.24.0", Content: map[string]any{"name": "nginx 1.24.0"}},
+		"cpe:2.3:a:f5:njs": {Type: "Product", Key: "cpe:2.3:a:f5:njs", Content: map[string]any{
+			"unique_id": "cpe:2.3:a:f5:njs"}},
+	} {
+		if got := AssetLabel(a); got != want {
+			t.Errorf("AssetLabel(%s %s) = %q, want %q", a.Type, a.Key, got, want)
+		}
+	}
+}

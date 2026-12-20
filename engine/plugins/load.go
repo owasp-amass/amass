@@ -72,6 +72,7 @@ import (
 	hp "github.com/owasp-amass/amass/v5/engine/plugins/service_discovery/http_probes"
 	ntlmp "github.com/owasp-amass/amass/v5/engine/plugins/service_discovery/ntlm_probes"
 	sshp "github.com/owasp-amass/amass/v5/engine/plugins/service_discovery/ssh_probes"
+	"github.com/owasp-amass/amass/v5/engine/plugins/software"
 	"github.com/owasp-amass/amass/v5/engine/plugins/usernames"
 	"github.com/owasp-amass/amass/v5/engine/plugins/webfiles"
 	"github.com/owasp-amass/amass/v5/engine/plugins/whois"
@@ -166,6 +167,7 @@ var pluginNewFuncs = []func() et.Plugin{
 	packages.NewRubyGems,
 	packages.NewPackagist,
 	sshp.NewSSHProbing,
+	software.NewSoftware,
 	bannerp.NewBannerProbing,
 	ntlmp.NewNTLMProbing,
 	rdap.NewRDAP,

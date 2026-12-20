@@ -51,6 +51,7 @@ func newWayback(t *testing.T, code int, page string) (*wayback, *plugintest.Sess
 
 	sess := plugintest.NewSession(t)
 	sess.TTL(60)
+	nameListing(t, sess, "Wayback")
 	sess.Scope().AddDomain("example.com")
 	disp := &plugintest.Dispatcher{}
 
@@ -154,6 +155,20 @@ func TestWaybackURLs(t *testing.T) {
 	}
 	if first != "2021-06-15T12:00:00Z" || source != "Wayback" {
 		t.Errorf("archive_first_seen = %q, source = %q", first, source)
+	}
+}
+
+// The archive is asked only when the policy names its transformation.
+func TestWaybackIsOffUnlessNamed(t *testing.T) {
+	w, sess, disp, e, hits := newWayback(t, http.StatusOK, archivePage)
+	delete(sess.Config().Transformations, "FQDN->Wayback")
+
+	if err := w.check(e); err != nil {
+		t.Fatal(err)
+	}
+	if hits.Load() != 0 || len(disp.Events()) != 0 {
+		t.Errorf("unnamed, the archive was asked %d times and %d events were dispatched", hits.Load(),
+			len(disp.Events()))
 	}
 }
 

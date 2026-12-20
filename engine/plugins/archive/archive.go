@@ -8,8 +8,9 @@
 // the URLs worth keeping — not images, stylesheets, fonts or media, at most
 // max_urls_per_domain of them (internal/semantics/archive_urls.json) — are
 // stored as URL assets with the date the archive first captured them. Nothing
-// is fetched from the target: only the archives are asked. See the OSINT
-// collectors program, Unit 12.
+// is fetched from the target: only the archives are asked. The listings are
+// opt-in (listed): a policy switches each on by naming its transformation.
+// See the OSINT collectors program, Unit 12.
 package archive
 
 import (
@@ -133,7 +134,7 @@ func harvest(e *et.Event, src *et.Source, pname string, rows []archiveRow) ([]*d
 // so the documents collector starts on them while the full listing (all),
 // which can take minutes for a large domain, is read; then the names the
 // listing holds and its other URLs. It reports whether the listing answered:
-// a refusal is not an answer, so the domain is asked again later.
+// a refusal is not an answer, so the domain is asked again in the next run.
 func collect(e *et.Event, src *et.Source, pname, domain string, docs, all func() ([]archiveRow, bool)) bool {
 	first := map[string]bool{}
 	if rows, ok := docs(); ok && len(rows) > 0 {

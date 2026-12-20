@@ -356,8 +356,9 @@ options:
     wordlists: # wordlist(s) to use that are specific to name alterations
       - "./wordlists/alterations.txt"
   # background_hold: how long a run keeps working on background collection,
-  # such as the web archives' slow queries, once its other work is done.
-  # 0 waits for none: the archives are read only while the run has other work.
+  # such as a web archive's list of a domain's URLs when the policy below
+  # switches one on (FQDN->Wayback), once its other work is done.
+  # 0 waits for none: such work is done only while the run has other work.
   background_hold: 20m
   # probe_intensity: which hellos (the first message a client of a protocol
   # sends) go to an open port that says nothing first: the hellos the port
@@ -542,6 +543,16 @@ transformations:
     hops: 1
   FQDN->DomainRecord:
     ttl: 43200 # 30 days
+  # The web archives' lists of every URL they captured under a domain are
+  # off unless named here: FQDN->ALL does not switch them on. They add old
+  # URLs, old documents and a few names, at a price in run time. Both are
+  # free services that refuse or stall under load, and a big domain's list
+  # can take many minutes. A run waits for a list it has started: up to 15
+  # minutes for each domain in each archive, and no longer than
+  # options.background_hold once its other work is done. An archive that
+  # does not answer is asked once in a run, and again in the next.
+  # FQDN->Wayback:
+  # FQDN->CommonCrawl:
   FundsTransfer->ALL:
     ttl: 10800 # 7 days
   GeoLocation->ALL:

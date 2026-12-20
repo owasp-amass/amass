@@ -170,3 +170,65 @@ func TestLibraryFingerprints(t *testing.T) {
 		t.Errorf("each product and version once: %+v", p)
 	}
 }
+
+// What the engine stores is what the lenses identify: the same software
+// from a service's headers and from a page's headers, generator and
+// libraries, each under the CPE name the vulnerability catalog gives it.
+func TestProductsToStore(t *testing.T) {
+	labels := func(found []IdentifiedProduct) []string {
+		var out []string
+		for _, p := range found {
+			out = append(out, p.Label())
+		}
+		slices.Sort(out)
+		return out
+	}
+
+	svc := ServiceProducts("web-service", "", map[string][]string{"Server": {"nginx/1.24.0"},
+		"X-Powered-By": {"PHP/8.2.12"}})
+	if got := labels(svc); !slices.Equal(got, []string{"PHP 8.2.12", "nginx 1.24.0"}) {
+		t.Errorf("a service's products = %v", got)
+	}
+	page := PageProducts(map[string][]string{"server": {"nginx"}}, "Example CMS 4.2",
+		[]string{"jquery 3.6.0", "angularjs 1.8.3"})
+	if got := labels(page); !slices.Equal(got, []string{"AngularJS 1.8.3", "Example CMS 4.2", "jQuery 3.6.0", "nginx"}) {
+		t.Errorf("a page's products = %v", got)
+	}
+	if got := PageProducts(nil, "", nil); len(got) != 0 {
+		t.Errorf("a page that names nothing = %v", got)
+	}
+
+	for _, p := range append(svc, page...) {
+		cpe, ok := p.CPEName()
+		switch p.Product {
+		case "Example CMS":
+			// a generator's own words name no product the catalog knows
+			if ok {
+				t.Errorf("%s has the CPE name %q", p.Product, cpe)
+			}
+		default:
+			if !ok || !strings.HasPrefix(cpe, "cpe:2.3:a:") {
+				t.Errorf("%s: CPE name %q %v", p.Product, cpe, ok)
+			}
+		}
+	}
+}
+
+// The software a service runs is what its own headers name and the products
+// stored for it, which also hold what its crawled pages named; software
+// named both ways is counted once.
+func TestServiceRuns(t *testing.T) {
+	s := ExposedService{
+		Identified: []IdentifiedProduct{{Product: "nginx", Version: "1.24.0"}, {Product: "PHP"}},
+		// a product is stored beside its release
+		Products: []string{"nginx 1.24.0", "nginx", "PHP", "jQuery", "jQuery 3.6.0", "Bootstrap 4.6.2", "Bootstrap",
+			"CKEditor"},
+	}
+	if got, want := s.Runs(), []string{"nginx 1.24.0", "PHP", "jQuery 3.6.0", "Bootstrap 4.6.2",
+		"CKEditor"}; !slices.Equal(got, want) {
+		t.Errorf("runs %v, want %v", got, want)
+	}
+	if got := (ExposedService{}).Runs(); len(got) != 0 {
+		t.Errorf("a service that names nothing runs %v", got)
+	}
+}

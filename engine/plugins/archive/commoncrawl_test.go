@@ -76,6 +76,7 @@ func newCommonCrawl(t *testing.T, indexStatus int) (*commonCrawl, *plugintest.Se
 
 	sess := plugintest.NewSession(t)
 	sess.TTL(60)
+	nameListing(t, sess, "CommonCrawl")
 	sess.Scope().AddDomain("example.com")
 	disp := &plugintest.Dispatcher{}
 
@@ -149,6 +150,20 @@ func TestCommonCrawlNoCaptures(t *testing.T) {
 
 	if len(disp.Events()) != 0 || s.indexHits.Load() != 1 {
 		t.Errorf("no captures: %d events, index asked %d times", len(disp.Events()), s.indexHits.Load())
+	}
+}
+
+// The archive is asked only when the policy names its transformation.
+func TestCommonCrawlIsOffUnlessNamed(t *testing.T) {
+	c, sess, disp, e, s := newCommonCrawl(t, http.StatusOK)
+	delete(sess.Config().Transformations, "FQDN->CommonCrawl")
+
+	if err := c.check(e); err != nil {
+		t.Fatal(err)
+	}
+	if s.indexHits.Load() != 0 || len(disp.Events()) != 0 {
+		t.Errorf("unnamed, the index was asked %d times and %d events were dispatched", s.indexHits.Load(),
+			len(disp.Events()))
 	}
 }
 

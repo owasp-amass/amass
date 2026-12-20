@@ -18,3 +18,7 @@ transformations:
     reach: footprint
   URL->Documents:
     reach: footprint
+  # The web archives' lists of a domain's captured URLs suit this policy, and
+  # cost run time: see the comment on them in config.yaml. Uncomment to use.
+  # FQDN->Wayback:
+  # FQDN->CommonCrawl:

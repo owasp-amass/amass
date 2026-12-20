@@ -121,9 +121,10 @@ const maxPageLibraries = 50
 
 // Stored counts what a Recorder stored: the pages (Files), the links they
 // hold, the answers (status and headers), the pages whose HTML was read, and
-// the calls the pages made that were taken as links, and the libraries found
-// running in them. Challenged counts the pages left out because the answer
-// was a challenge sent in their place.
+// the calls the pages made that were taken as links, the libraries found
+// running in them, and Products the products and releases linked to the
+// site's service as the software the pages name. Challenged counts the pages left out because
+// the answer was a challenge sent in their place.
 type Stored struct {
 	Pages      int
 	Links      int
@@ -131,6 +132,7 @@ type Stored struct {
 	Read       int
 	Calls      int
 	Libraries  int
+	Products   int
 	Challenged int
 }
 
@@ -251,5 +253,5 @@ func (r *Recorder) Page(ctx context.Context, rp Rendered) bool {
 func (r *Recorder) Done() Stored {
 	r.s.dispatch()
 	return Stored{Pages: r.s.pages, Links: r.s.links, Answers: r.s.answers, Read: r.read, Calls: r.calls,
-		Libraries: r.libraries, Challenged: r.challenged}
+		Libraries: r.libraries, Products: r.s.products, Challenged: r.challenged}
 }

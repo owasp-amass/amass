@@ -154,7 +154,8 @@ func (j *job) run(ctx context.Context) {
 		attrs = append(attrs, "stopped", j.stopped)
 	}
 	sess.Log().Info("site crawled by the CROWler", append(attrs, "pages", st.Pages, "links", st.Links,
-		"pages_read", st.Read, "answers", st.Answers, "calls", st.Calls, "libraries", st.Libraries, slog.Group("objects", "given", k.objects, "html", k.html,
+		"pages_read", st.Read, "answers", st.Answers, "calls", st.Calls, "libraries", st.Libraries,
+		"products", st.Products, slog.Group("objects", "given", k.objects, "html", k.html,
 			"log", k.logs, "status", k.statuses, "odd", k.odd))...)
 }
 

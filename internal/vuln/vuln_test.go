@@ -197,6 +197,51 @@ func TestCatalogCoversNoDuplicates(t *testing.T) {
 	}
 }
 
+// A product is stored under the CPE name the catalog identifies it by: a
+// checked product's first, or the one an unchecked product is listed with,
+// which no checked product has.
+func TestCatalogCPEName(t *testing.T) {
+	cat, err := LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{
+		"nginx":                     "cpe:2.3:a:f5:nginx",
+		"NGINX":                     "cpe:2.3:a:f5:nginx",
+		"AngularJS":                 "cpe:2.3:a:angularjs:angularjs",
+		"Express":                   "cpe:2.3:a:openjsf:express",
+		"Jakarta Servlet container": "",
+		"no such product":           "",
+	} {
+		if got, ok := cat.CPEName(name); got != want || ok != (want != "") {
+			t.Errorf("CPEName(%q) = %q %v, want %q", name, got, ok, want)
+		}
+	}
+
+	checked := map[string]string{}
+	for _, p := range cat.Products {
+		for _, cpe := range p.CPE {
+			checked[cpe] = p.Product
+		}
+	}
+	for _, u := range cat.Unchecked {
+		if u.CPE == "" {
+			continue
+		}
+		if by, ok := checked[u.CPE]; ok {
+			t.Errorf("unchecked %s has the CPE name of the checked product %s", u.Product, by)
+		}
+		if !cpeName(u.CPE) || !strings.HasPrefix(u.Source, "https://") {
+			t.Errorf("unchecked %s: cpe %q, source %q", u.Product, u.CPE, u.Source)
+		}
+	}
+	for _, s := range []string{"cpe:2.3:a:f5", "cpe:2.3:a::nginx", "cpe:/a:f5:nginx", "cpe:2.3:a:f5:nginx:1.0"} {
+		if cpeName(s) {
+			t.Errorf("%q was taken for a CPE name", s)
+		}
+	}
+}
+
 // flaky refuses requests for some products: a number of times, or always.
 type flaky struct {
 	*fakeNVD

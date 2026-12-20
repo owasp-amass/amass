@@ -231,8 +231,8 @@ func products(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, ro
 	}
 	members := memberSet{}
 	for _, s := range r.Services {
-		for _, p := range s.Identified {
-			members.add(strings.TrimSpace(p.Product+" "+p.Version), s.Service.ID)
+		for _, name := range s.Runs() {
+			members.add(name, s.Service.ID)
 		}
 	}
 	return cut(counts(title("Software its services run", root), "services", r.ByProduct, nil, members),

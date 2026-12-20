@@ -97,7 +97,7 @@ func (w *wayback) check(e *et.Event) error {
 		return errors.New("failed to extract the FQDN asset")
 	}
 
-	if !support.HasSLDInScope(e) || !queryRoot(e.Session, fqdn.Name) {
+	if !listed(e.Session, w.name) || !support.HasSLDInScope(e) || !queryRoot(e.Session, fqdn.Name) {
 		return nil
 	}
 

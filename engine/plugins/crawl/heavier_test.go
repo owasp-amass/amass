@@ -291,8 +291,21 @@ func TestRecorderReadsRenderedHTML(t *testing.T) {
 		t.Fatal("the long page was not stored")
 	}
 	if st := rec.Done(); st.Pages != 3 || st.Read != 1 || st.Answers != 3 || st.Links != 4 || st.Calls != 1 ||
-		st.Libraries != 2 {
+		st.Libraries != 2 || st.Products != 3 {
 		t.Errorf("stored = %+v", st)
+	}
+	// the software the page names is the site's service's: the server its
+	// answer names and the libraries it ran, each as its product under its
+	// CPE name and, with a version, as its release too. Its
+	// generator names no product the catalog knows, and stays a property.
+	var uses []string
+	for _, ent := range related(t, sess, e.Entity, "product_used") {
+		uses = append(uses, ent.Asset.Key())
+	}
+	slices.Sort(uses)
+	if want := []string{"Bootstrap 4.6.2", "cpe:2.3:a:f5:nginx", "cpe:2.3:a:getbootstrap:bootstrap",
+		"cpe:2.3:a:jquery:jquery", "jQuery 3.6.0"}; !slices.Equal(uses, want) {
+		t.Errorf("the service uses %v, want %v", uses, want)
 	}
 
 	page := urlEntity(t, sess, "https://www.example.com/signin")
