@@ -37,10 +37,10 @@
       "note": "People tied to an organization or domain, and organizations recorded under a person's name."},
     {"type": "Phone", "surface": "lens", "collected": true, "lenses": ["contacts"],
       "note": "Contact phone and fax numbers under a ContactRecord (ContactRecord --phone--> Phone), stored by the RDAP and WHOIS collectors (registration contacts) and by the OpenStreetMap collector (map features named like the organization, worldwide, keyless, on by default). Surfaced by the contacts lens alongside emails, contact people and postal addresses."},
-    {"type": "Product", "surface": "lens", "collected": true, "lenses": ["services", "vulnerable_software"],
-      "note": "Software products on services, and their known vulnerabilities."},
-    {"type": "ProductRelease", "surface": "lens", "collected": true, "lenses": ["vulnerable_software"],
-      "note": "Software versions matched against vulnerability data; lifecycle is reported within the software checks."},
+    {"type": "Product", "surface": "lens", "collected": true, "lenses": ["services", "vulnerable_software", "apps"],
+      "note": "Software products on services, and their known vulnerabilities; mobile apps a store lists, in the apps lens."},
+    {"type": "ProductRelease", "surface": "lens", "collected": true, "lenses": ["vulnerable_software", "apps"],
+      "note": "Software versions matched against vulnerability data; lifecycle is reported within the software checks; an app's latest release, in the apps lens."},
     {"type": "Service", "surface": "lens", "collected": true,
       "lenses": ["services", "exposure", "headers", "vulnerable_software", "disclosure", "web"],
       "note": "Listening services, what they expose, their headers, software and web applications."},
@@ -51,6 +51,6 @@
     {"type": "TLSCertificate", "surface": "lens", "collected": true, "lenses": ["certificates", "services"],
       "note": "Certificates, their validity, authorities and the hosts they cover."},
     {"type": "URL", "surface": "lens", "collected": true, "lenses": ["web", "exposure"],
-      "note": "Websites, endpoints and off-domain URLs, with recognized web applications, reported by the web lens."}
+      "note": "Websites, endpoints and off-domain URLs, with recognized web applications, reported by the web lens, with the components its status pages report."}
   ]
 }

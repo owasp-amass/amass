@@ -67,7 +67,9 @@ type world struct {
 	whereabouts map[string]obj
 	// the images a browser took of crawled pages, by the page's ID
 	screenshots map[string][]byte
-	review      obj
+	// what crawled pages declare, and the pages naming an organization, by ID
+	declared map[string]obj
+	review   obj
 	// proposals awaiting a decision
 	proposals []obj
 	// answers a test sets for one request, by name: a value, a reply or an
@@ -80,7 +82,8 @@ type world struct {
 func newWorld() *world {
 	w := &world{nodes: map[string]obj{}, owners: map[string]obj{}, hosting: map[string]obj{},
 		groups: map[string]obj{}, whereabouts: map[string]obj{}, screenshots: map[string][]byte{},
-		answers: map[string]any{}, review: obj{"can_decide": true, "can_look_up": true}}
+		declared: map[string]obj{},
+		answers:  map[string]any{}, review: obj{"can_decide": true, "can_look_up": true}}
 	for _, n := range [][3]string{
 		{"d1", "FQDN", "acme.example"},
 		{"d2", "FQDN", "www.acme.example"},
@@ -184,6 +187,9 @@ func (w *world) detail(id string) obj {
 	}
 	if wh, ok := w.whereabouts[id]; ok {
 		d["whereabouts"] = wh
+	}
+	if dec, ok := w.declared[id]; ok {
+		d["declared"] = dec
 	}
 	if _, ok := w.screenshots[id]; ok {
 		d["screenshot"] = obj{"file": "s1-" + strings.Repeat("ab", 32) + ".png", "taken": "2026-12-20T15:04:05Z"}

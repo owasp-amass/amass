@@ -23,7 +23,7 @@ import (
 
 // PropStatusComponent on the URL of a status page's home page is a component
 // the page reports the status of.
-const PropStatusComponent = "status_component"
+const PropStatusComponent = semantics.StatusComponentProperty
 
 // statusPage reads the public components list of a host that serves an
 // Atlassian Statuspage page: a host whose stored CNAME names the page's code.

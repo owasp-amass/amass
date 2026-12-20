@@ -52,6 +52,10 @@ type AssetDetail struct {
 	// Screenshot is, for a crawled page, the image a browser took of it,
 	// when the folder of screenshots holds it.
 	Screenshot *Screenshot `json:"screenshot,omitempty"`
+	// Declared is, for a crawled page, the components its status page
+	// reports and the subprocessors its list names; for an organization,
+	// the pages that name it as a subprocessor.
+	Declared *lens.Declarations `json:"declared,omitempty"`
 }
 
 // EvidenceItem is one piece of evidence for an asset: a source that
@@ -73,7 +77,8 @@ func (e Explorer) Detail(ctx context.Context, id string) (AssetDetail, error) {
 
 	d := AssetDetail{Asset: NodeOf(a), Properties: a.Content, CreatedAt: a.CreatedAt, LastSeen: a.LastSeen,
 		Evidence: []EvidenceItem{}, Sources: []string{}, Relations: []RelationCount{}}
-	if ev, err := e.Graph.Evidence(ctx, id, MaxEvidence); err == nil {
+	ev, err := e.Graph.Evidence(ctx, id, MaxEvidence)
+	if err == nil {
 		d.Screenshot = e.screenshotIn(ev)
 		for _, v := range ev {
 			src := v.Collector
@@ -118,6 +123,10 @@ func (e Explorer) Detail(ctx context.Context, id string) (AssetDetail, error) {
 	}
 	d.RegistrantGroup = lens.RegistrantGroupOf(ctx, e.Graph, a)
 	d.Whereabouts = lens.IPWhereaboutsOf(ctx, e.Graph, a)
+	if ev == nil {
+		ev = []graph.Evidence{}
+	}
+	d.Declared = lens.DeclarationsOf(ctx, e.Graph, a, ev)
 	return d, nil
 }
 

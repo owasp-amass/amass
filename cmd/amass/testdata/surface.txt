@@ -485,6 +485,8 @@ amass lens
         What is at a street address: its position, the organizations listed at it, who listed each, and their websites (-address)
     affiliation
         Show the organizations a domain or organization is affiliated with — tied by a shared phone, person, funder or address — with the signals and a confidence. Read-only
+    apps
+        List the mobile apps of a domain or organization: the Apple and Android apps its sites declare and the apps a store lists it as making, with each app's name, maker and latest release. Read-only
     attack
         What an attacker could do with what was found, step by step (a plan only)
     certs
@@ -548,7 +550,7 @@ amass lens
     vulns
         List the software versions identified on what a domain or organization controls that NVD says have vulnerabilities, known exploited ones (CISA KEV) first. Matched by version; read-only
     web
-        List the web presence of a domain or organization: its website URLs and endpoints, the host and address each reaches, the web applications recognized on them, and the outside domains its crawled pages load scripts from. Read-only
+        List a domain's or organization's web presence: its URLs and endpoints, where each points, the web applications on them, the outside domains its pages load scripts from, and its status page components. Read-only
   flags:
     -address
         <string> address: the street address, as stored (100 MAIN ST, ANYTOWN, NY 13500, US) or by its ID

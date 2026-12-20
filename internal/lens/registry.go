@@ -76,6 +76,7 @@ func SubjectLenses() []SubjectLens {
 		coverageLens,
 		geographyLens,
 		identifiersLens,
+		appsLens,
 		accountsLens,
 		fundingLens,
 		groupFundingLens,

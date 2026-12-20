@@ -355,6 +355,10 @@ func ThirdPartyAnswer(r ThirdPartyReport) string {
 			fmt.Fprintf(&b, "  %s: %d document(s): %s\n", v.Vendor, v.Assets, strings.Join(v.Examples, "; "))
 			continue
 		}
+		if v.Kind == vendorKindOf(semantics.SubprocessorRelation) {
+			fmt.Fprintf(&b, "  %s: named on %d page(s): %s\n", v.Vendor, v.Assets, strings.Join(v.Examples, ", "))
+			continue
+		}
 		fmt.Fprintf(&b, "  %s: %d asset(s), e.g. %s\n", v.Vendor, v.Assets, strings.Join(v.Examples, ", "))
 	}
 

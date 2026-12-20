@@ -185,3 +185,35 @@ func sameSites(ctx context.Context, g graph.Graph, s *scope) []WebSameSite {
 	})
 	return out
 }
+
+// WebStatusPage is a host of the subject that serves its status page, and
+// the components the page reports.
+type WebStatusPage struct {
+	Host       string   `json:"host"`
+	Components []string `json:"components"`
+}
+
+// statusPages lists the subject's hosts whose home page URL keeps the
+// components a status page reports (the Statuspage reader's
+// status_component properties), by host.
+func statusPages(ctx context.Context, g graph.Graph, s *scope) []WebStatusPage {
+	var out []WebStatusPage
+	for _, id := range s.order {
+		host := s.owned[id]
+		if host.Type != "FQDN" || ctx.Err() != nil {
+			continue
+		}
+		for _, u := range hostFiles(ctx, g, host, []string{"/"}) {
+			ev, err := g.Evidence(ctx, u.ID, declaredMax)
+			if err != nil {
+				continue
+			}
+			if names := propertyValues(ev, semantics.StatusComponentProperty); len(names) > 0 {
+				sort.Strings(names)
+				out = append(out, WebStatusPage{Host: graph.FQDNName(host), Components: names})
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Host < out[j].Host })
+	return out
+}

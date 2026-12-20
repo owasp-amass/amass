@@ -21,6 +21,9 @@ type lensRules struct {
 	// reached from a host name; see lens.json's _about.
 	SkipHostedURLs []string            `json:"skip_hosted_urls"`
 	Focus          map[string][]string `json:"focus"`
+	// VendorKinds are, by relation label, the vendors lens headings for the
+	// parties third_party relations name; see lens.json's _about.
+	VendorKinds map[string]string `json:"vendor_kinds"`
 	// Crawled bounds what the lenses read of the pages stored for a host.
 	Crawled crawledLimits `json:"crawled"`
 }
@@ -59,6 +62,13 @@ var skipsHostedURLs = func(name string) bool {
 		}
 	}
 	return false
+}
+
+// vendorKindOf returns the vendors lens heading lens.json gives the parties
+// a third_party relation with label names, or "" for the heading of its
+// purpose.
+func vendorKindOf(label string) string {
+	return loadLensRules().VendorKinds[label]
 }
 
 // lensFocus returns the asset types a lens reads from its footprint, or nil

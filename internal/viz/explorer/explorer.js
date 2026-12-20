@@ -4169,6 +4169,7 @@
       box.append(actions);
       box.append(ownerBlock(a, d.ownership || {}, d.hosting || {}));
       if (d.screenshot) box.append(screenshotBlock(a, d.screenshot));
+      if (d.declared) box.append(declaredBlock(d.declared));
       renderProperties(box, d, a);
       return;
     }
@@ -4206,6 +4207,7 @@
 
     box.append(ownerBlock(a, d.ownership || {}, d.hosting || {}));
     if (d.screenshot) box.append(screenshotBlock(a, d.screenshot));
+    if (d.declared) box.append(declaredBlock(d.declared));
     if (d.whereabouts) box.append(whereaboutsBlock(d.whereabouts));
     if (d.registrant_group) box.append(registrantGroupBlock(d.registrant_group));
     drawnRelations(box, a.id);
@@ -4397,6 +4399,30 @@
       det.append(t);
       box.append(det);
     }
+  }
+
+  // declaredBlock shows what a crawled page says of its publisher: the
+  // components its status page reports and the subprocessors its list
+  // names; or, for an organization, the pages that name it as a
+  // subprocessor. Each named asset selects it.
+  function declaredBlock(dec) {
+    const div = el('div', null, 'declared');
+    const list = (title, items, item) => {
+      if (!items || !items.length) return;
+      div.append(el('h3', title));
+      const ul = el('ul');
+      items.forEach((x) => {
+        const li = el('li');
+        li.append(item(x));
+        ul.append(li);
+      });
+      div.append(ul);
+    };
+    list('Status page components', dec.status_components, (c) => document.createTextNode(c));
+    list('Subprocessors this page names', dec.subprocessors, (p) => endLink(p.id, p.label, 'Organization'));
+    list('Pages that name it as a subprocessor', dec.named_by, (p) => endLink(p.id, p.label, 'URL'));
+    if (dec.more) div.append(el('div', 'Only the first ' + (dec.subprocessors || dec.named_by || []).length + ' are listed.', 'muted'));
+    return div;
   }
 
   // screenshotBlock shows the image a browser took of a crawled page: the

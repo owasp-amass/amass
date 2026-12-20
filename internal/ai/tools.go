@@ -68,6 +68,13 @@ func (r ToolRunner) Run(ctx context.Context, name string, args json.RawMessage) 
 				graph.Asset
 				Whereabouts *lens.IPWhereabouts `json:"whereabouts"`
 			}{v, w}
+		} else if d := lens.DeclarationsOf(ctx, r.Graph, v, nil); d != nil {
+			// a crawled page comes with what it declares, and an
+			// organization with the pages that name it as a subprocessor
+			result = struct {
+				graph.Asset
+				Declared *lens.Declarations `json:"declared"`
+			}{v, d}
 		}
 
 	case "describe_oam_schema":

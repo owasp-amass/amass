@@ -111,6 +111,10 @@ type CrossDomainFiles struct {
 	Sources    []string `json:"sources"`
 }
 
+// StatusComponentProperty is the property the Statuspage reader keeps on
+// a status page's home page URL for each component the page reports.
+const StatusComponentProperty = "status_component"
+
 // StatusPageFiles is the statuspage section of web_files.json.
 type StatusPageFiles struct {
 	Path          string   `json:"path"`

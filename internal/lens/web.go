@@ -26,13 +26,14 @@ const webExamples = 50
 var webLens = SubjectLens{
 	Name:    LensWeb,
 	Command: "web",
-	Description: "List the web presence of a domain or organization: its website URLs and endpoints, the host " +
-		"and address each reaches, the web applications recognized on them, and the outside domains its " +
-		"crawled pages load scripts from. Read-only",
+	Description: "List a domain's or organization's web presence: its URLs and endpoints, where each points, " +
+		"the web applications on them, the outside domains its pages load scripts from, and its status " +
+		"page components. Read-only",
 	Examples: []string{"What web endpoints does <domain> expose?",
 		"Which web applications run on <organization>'s sites?",
 		"What are <domain>'s websites and where do they point?",
-		"Which third parties serve scripts on <organization>'s sites?"},
+		"Which third parties serve scripts on <organization>'s sites?",
+		"What does <organization>'s status page report on?"},
 	Find: func(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
 		opts Options) (Report, error) {
 		return FindWeb(ctx, g, schema, root, opts.Limits)
@@ -82,6 +83,9 @@ type WebReport struct {
 	// SameSites are the sites other names of the subject serve too
 	// (catch-all virtual hosts), most names first.
 	SameSites []WebSameSite `json:"same_sites,omitempty"`
+	// StatusPages are the subject's hosts that serve its status page, with
+	// the components each reports.
+	StatusPages []WebStatusPage `json:"status_pages,omitempty"`
 }
 
 // FindWeb lists the URLs a domain or organization controls, where each
@@ -127,6 +131,7 @@ func FindWeb(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, roo
 	out.Applications = identifyWebApplications(ordered)
 	out.Scripts = thirdPartyScripts(ctx, g, s)
 	out.SameSites = sameSites(ctx, g, s)
+	out.StatusPages = statusPages(ctx, g, s)
 	sortEndpoints(out.Endpoints)
 	sortEndpoints(out.External)
 	sortEndpoints(out.Historical)
@@ -295,7 +300,7 @@ func (r WebReport) Text() string {
 		fmt.Fprintf(&b, "%d of them were captured by web archives (Wayback Machine, Common Crawl).\n", r.Archived)
 	}
 
-	if r.Total == 0 && len(r.Scripts) == 0 && len(r.SameSites) == 0 {
+	if r.Total == 0 && len(r.Scripts) == 0 && len(r.SameSites) == 0 && len(r.StatusPages) == 0 {
 		b.WriteString("\nNo stored URL is controlled by the subject.\n")
 		return b.String()
 	}
@@ -342,6 +347,10 @@ func (r WebReport) Text() string {
 	for _, ss := range r.SameSites {
 		fmt.Fprintf(&b, "\n%d name(s) serve the same site as %s (catch-all virtual hosts, read no further than "+
 			"their home page): %s\n", len(ss.Hosts), ss.Site, strings.Join(ss.Hosts, ", "))
+	}
+	for _, sp := range r.StatusPages {
+		fmt.Fprintf(&b, "\nStatus page at %s reports %d component(s): %s\n", sp.Host, len(sp.Components),
+			strings.Join(sp.Components, ", "))
 	}
 	if len(r.Scripts) > 0 {
 		b.WriteString("\nScripts its crawled pages load from other organizations' domains (code they serve " +
@@ -395,6 +404,9 @@ func (r WebReport) Facts() []string {
 	}
 	for _, ss := range r.SameSites {
 		out = append(out, "same site as "+ss.Site+": "+strings.Join(ss.Hosts, ", "))
+	}
+	for _, sp := range r.StatusPages {
+		out = append(out, "status page "+sp.Host+": "+strings.Join(sp.Components, ", "))
 	}
 	return out
 }

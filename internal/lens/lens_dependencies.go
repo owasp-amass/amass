@@ -137,7 +137,11 @@ func (d dependencyScan) resolve() error {
 
 		chain := append(append(append([]graph.WitnessEdge(nil), p.prefix...), WitnessOf(p.s.edge, p.from, p.s.other)),
 			witness...)
-		d.vendors.add(name, id, dependencyKind(p.s.purpose, p.s.other.Type), p.via, p.cur, chain)
+		kind := dependencyKind(p.s.purpose, p.s.other.Type)
+		if k := vendorKindOf(p.s.edge.Label); k != "" && p.s.attr == graph.AttrThirdParty {
+			kind = k
+		}
+		d.vendors.add(name, id, kind, p.via, p.cur, chain)
 	}
 
 	return nil
