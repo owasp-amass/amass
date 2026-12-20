@@ -180,18 +180,21 @@ func TestClientWatchesSourcesTogether(t *testing.T) {
 		return f.asked[pathStatuses], f.sources[sites[0]].polled
 	}
 	// a round is one request for each domain, not one for each site: let
-	// some rounds pass and count
+	// six rounds pass and count. The rounds are counted by how often the
+	// first site was asked after, not by the reports read here: a report
+	// may be of a round from before the count began.
 	requests, rounds := count()
-	for range 5 {
+	r2, n2 := requests, rounds
+	for deadline := time.Now().Add(5 * time.Second); n2-rounds < 6 && time.Now().Before(deadline); {
 		next(0)
+		r2, n2 = count()
 	}
-	r2, n2 := count()
 	requests, rounds = r2-requests, n2-rounds
 	// two domains, so two requests a round. The count is taken while rounds
 	// go on, and a round asks its domains in no fixed order, so the round
 	// under way at each end of the count may add or lack one request: two
 	// either way. One request a site would be four a round.
-	if n := asked(pathStatus); n != 0 || rounds < 4 || requests < 2*rounds-2 || requests > 2*rounds+2 {
+	if n := asked(pathStatus); n != 0 || rounds < 6 || requests < 2*rounds-2 || requests > 2*rounds+2 {
 		t.Errorf("%d requests to the one-site route, and %d requests in %d rounds for four sites of two domains",
 			n, requests, rounds)
 	}
