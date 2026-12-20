@@ -1,0 +1,11 @@
+{
+  "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
+  "_about": "How Amass reads Apple's App Store for the iOS apps a domain declares in its apple-app-site-association file. The declared app ID is the developer team ID, a dot and the app's bundle ID; Amass asks Apple's lookup service (lookup_api) for the bundle ID in each of countries, in order, until a storefront lists it. Apple documents the service and its lookups by numeric ID, but not a lookup by bundle ID, nor the fields of an app; what Amass reads was read from the service's own answers in December 2026: resultCount and results, and for an app wrapperType software, bundleId, trackName, sellerName, sellerUrl, version, currentVersionReleaseDate and primaryGenreName. An app no storefront lists answers 200 with no results. Only a result whose bundleId is the declared one is taken; the team ID is not in the answer, so it is not checked. Apple documents a limit of approximately 20 calls a minute and asks heavy users to cache, so requests are request_seconds apart and each app is asked about once per TTL.",
+  "lookup_api": "https://itunes.apple.com/lookup",
+  "countries": ["us"],
+  "request_seconds": 4,
+  "product_type": "mobile_app",
+  "sources": [
+    "https://performance-partners.apple.com/search-api"
+  ]
+}

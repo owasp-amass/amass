@@ -264,7 +264,9 @@ func TestAppAssociation(t *testing.T) {
 	if !slices.Equal(sites, []string{"login.example.com", "www.example.net"}) {
 		t.Errorf("sign-in sites = %v", sites)
 	}
-	if got := d.Names(); !slices.Equal(got, []string{"login.example.com"}) {
+	// the sign-in site in scope, and the Apple app, for the App Store to be
+	// asked about it; the Android app and the team are not sent on
+	if got := d.Names(); !slices.Equal(got, []string{"login.example.com", "apple_app:ABCDE12345.com.example.app"}) {
 		t.Errorf("dispatched = %v", got)
 	}
 }

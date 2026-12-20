@@ -109,7 +109,11 @@ func (a *appAssociation) read(e *et.Event, ck *support.WebCheck, host string, pa
 			return
 		}
 		for _, fp := range f.fps {
-			support.StoreFingerprint(e, ent, a.source, fp.Name, fp.Value)
+			id := support.StoreFingerprintEntity(e, ent, a.source, fp.Name, fp.Value)
+			// an Apple app is sent on, for the App Store to be asked about it
+			if id != nil && fp.Name == fingerprint.AppleApp {
+				_ = e.Dispatcher.DispatchEvent(&et.Event{Name: fp.Name + ":" + fp.Value, Entity: id, Session: e.Session})
+			}
 		}
 		linkHosts(ctx, e, ent, "shares_credentials", f.sites, a.source)
 		e.Session.Log().Info("app association stored", "url", raw, "fingerprints", len(f.fps),
