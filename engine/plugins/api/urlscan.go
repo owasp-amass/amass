@@ -62,10 +62,12 @@ func (u *urlscan) Name() string { return u.name }
 func (u *urlscan) Start(r et.Registry) error {
 	u.log = r.Log().WithGroup("plugin").With("name", u.name)
 
+	// Position 19 is one no other handler of names holds: several hold
+	// theirs for themselves alone, the search scrapers at 33 to 37 among them.
 	if err := r.RegisterHandler(&et.Handler{
 		Plugin:       u,
 		Name:         u.name + "-Handler",
-		Position:     33,
+		Position:     19,
 		MaxInstances: support.MinHandlerInstances,
 		Transforms:   []string{string(oam.FQDN)},
 		EventType:    oam.FQDN,
