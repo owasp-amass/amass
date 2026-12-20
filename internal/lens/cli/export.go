@@ -129,6 +129,9 @@ type exportRequest struct {
 	// was sent, and the destination, when the run sends
 	minSeverity, memory string
 	alerter             alerter
+	// kinds are the only finding kinds alerts tell of, when any are named:
+	// at any severity, unless minSeverity is named too
+	kinds []string
 	// alerters are the destinations, by name, when -to names several
 	alerters map[string]alerter
 	// proposals: alerts tell of the proposals newly awaiting review, read
@@ -194,6 +197,8 @@ func (req exportRequest) check(d delivery) error {
 		return fmt.Errorf("only amass export alerts goes to %s (-to %s)", d.to, d.to)
 	case alerts && d.path != "":
 		return errors.New("alerts are sent, not written: amass export findings writes the findings to a file")
+	case len(req.kinds) > 0 && (!alerts || req.proposals):
+		return errors.New("-kinds is for amass export alerts of a subject's findings")
 	case req.minSeverity != "" && !alerts && !tickets && report == "":
 		return errors.New("-min-severity is for amass export alerts and tickets, and for the findings for a report " +
 			"tool: " + strings.Join(reportNames(), ", "))

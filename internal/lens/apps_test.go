@@ -9,67 +9,17 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/owasp-amass/amass/v5/internal/fingerprint"
-	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v5/internal/inventory"
 )
-
-// appsFixture is the vendor fixture with the files of www.owasp.org: an
-// apple-app-site-association file declaring an Apple app a store lists
-// OWASP as making (two releases) and an Android app no store lists, a home
-// page whose status page reports two components, and a subprocessor list.
-func appsFixture() graphtest.VendorGraph {
-	g := graphtest.VendorFixture()
-	add := func(id, typ, key string, content map[string]any) {
-		g.Assets[id] = graph.Asset{ID: id, Type: typ, Key: key, Content: content}
-	}
-	link := func(from, label, to string) {
-		g.Links = append(g.Links, graph.Relation{ID: from + "-" + label + "-" + to, FromID: from, ToID: to,
-			Label: label, Type: "SimpleRelation"})
-	}
-	page := func(id, raw, path string) {
-		add(id, "URL", raw, map[string]any{"url": raw, "host": "www.owasp.org", "path": path})
-		link(id, "domain", "www.owasp.org")
-	}
-
-	page("aasa", "https://www.owasp.org/.well-known/apple-app-site-association", "/.well-known/apple-app-site-association")
-	page("home", "https://www.owasp.org/", "/")
-	page("subs", "https://www.owasp.org/legal/subprocessors", "/legal/subprocessors")
-	add("apple-id", "Identifier", "apple_app:ABCDE12345.org.owasp.app",
-		map[string]any{"unique_id": "apple_app:ABCDE12345.org.owasp.app", "id": "ABCDE12345.org.owasp.app",
-			"id_type": fingerprint.AppleApp})
-	add("android-id", "Identifier", "android_app:org.owasp.app",
-		map[string]any{"unique_id": "android_app:org.owasp.app", "id": "org.owasp.app", "id_type": fingerprint.AndroidApp})
-	add("app", "Product", "apple_app:1234567890", map[string]any{"unique_id": "apple_app:1234567890",
-		"product_name": "OWASP App", "product_type": semantics.AppStoreCatalog().ProductType, "category": "Education"})
-	add("r1", "ProductRelease", "OWASP App 1.0", map[string]any{"name": "OWASP App 1.0",
-		"release_date": "2026-01-05T08:00:00Z"})
-	add("r2", "ProductRelease", "OWASP App 2.0", map[string]any{"name": "OWASP App 2.0",
-		"release_date": "2026-06-01T08:00:00Z"})
-	add("acme-cloud", "Organization", "Acme Cloud Inc", map[string]any{"name": "Acme Cloud Inc"})
-	link("aasa", "fingerprint", "apple-id")
-	link("aasa", "fingerprint", "android-id")
-	link("app", "id", "apple-id")
-	link("app", "manufacturer", "owasp")
-	link("app", "release", "r2")
-	link("app", "release", "r1")
-	link("subs", semantics.SubprocessorRelation, "acme-cloud")
-
-	g.EvidenceByID = map[string][]graph.Evidence{"home": {
-		{Kind: "property", Property: map[string]any{"property_name": semantics.StatusComponentProperty,
-			"property_value": "Sign-in"}},
-		{Kind: "property", Property: map[string]any{"property_name": semantics.StatusComponentProperty,
-			"property_value": "API"}},
-	}}
-	return g
-}
 
 // The apps lens lists the apps the subject's sites declare, filled from the
 // store listing of the one a store lists, with its latest release.
 func TestAppsLens(t *testing.T) {
-	g := appsFixture()
+	g := graphtest.DeclaredFixture()
 	r, err := FindApps(context.Background(), g, graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog},
 		g.Assets["owasp"], LensLimits{})
 	if err != nil {
@@ -103,7 +53,7 @@ func TestAppsLens(t *testing.T) {
 
 // The web lens reports the components the subject's status page reports.
 func TestWebLensStatusPages(t *testing.T) {
-	g := appsFixture()
+	g := graphtest.DeclaredFixture()
 	r, err := FindWeb(context.Background(), g, graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog},
 		g.Assets["owasp"], LensLimits{})
 	if err != nil {
@@ -122,7 +72,7 @@ func TestWebLensStatusPages(t *testing.T) {
 // A page's declarations are its status components and the subprocessors it
 // names; an organization's are the pages that name it.
 func TestDeclarationsOf(t *testing.T) {
-	g := appsFixture()
+	g := graphtest.DeclaredFixture()
 	ctx := context.Background()
 
 	home := DeclarationsOf(ctx, g, g.Assets["home"], nil)
@@ -141,5 +91,29 @@ func TestDeclarationsOf(t *testing.T) {
 		if d := DeclarationsOf(ctx, g, g.Assets[id], nil); d != nil {
 			t.Errorf("%s declares %+v", id, d)
 		}
+	}
+}
+
+// The inventory lists the apps the subject's app files declare and a store
+// lists its product as, each once, by its ID.
+func TestInventoryListsApps(t *testing.T) {
+	g := graphtest.DeclaredFixture()
+	r, err := FindInventory(context.Background(), g, graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog},
+		g.Assets["owasp"], LensLimits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var apps []string
+	for _, rec := range r.ExportAssets(time.Now()) {
+		if rec.Kind == string(inventory.App) {
+			apps = append(apps, rec.Asset)
+			if rec.AssetType != "Identifier" || rec.AssetID == "" {
+				t.Errorf("app record = %+v", rec)
+			}
+		}
+	}
+	slices.Sort(apps)
+	if want := []string{"ABCDE12345.org.owasp.app", "org.owasp.app"}; !slices.Equal(apps, want) {
+		t.Errorf("apps = %v, want %v", apps, want)
 	}
 }

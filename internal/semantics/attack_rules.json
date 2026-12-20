@@ -233,6 +233,17 @@
       "plain": "The system is in the organization's own network ({examples}), not a hosting provider's: a foothold there is a foothold inside. Amass sees only the outside, so the path ends here.",
       "fix": "Segment internet-facing systems from the internal network.",
       "misleads": ["The network may already be segmented; Amass cannot see inside it."]
+    },
+    {
+      "id": "trusted-subprocessor", "number": 21, "title": "Trusted subprocessor", "group": "outcome",
+      "tactic": "Initial Access",
+      "techniques": [{"id": "T1199", "name": "Trusted Relationship"}],
+      "reads": [{"lens": "vendors", "kinds": ["declared_subprocessor"], "likelihood": "low"}],
+      "leads_to": "data",
+      "plain": "The organization's own pages name {examples} as processing data on its behalf: whoever breaches one of them reaches that data without touching the organization's own systems.",
+      "fix": "Review what data each subprocessor named is given and the assurances it gives, and end the access of one no longer used.",
+      "misleads": ["A list names who may process the data, not what each holds now.",
+        "The list may be out of date: a vendor named may no longer be used, or a new one not yet named."]
     }
   ]
 }

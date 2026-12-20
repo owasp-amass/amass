@@ -221,7 +221,7 @@ amass db
     -fixed-hubs
         Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
     -format
-        <string> Output format: text or json (signals: text, json or markdown; export: jsonl or csv, jsonl when none is named; inventory also netbox or servicenow, the files that system imports, with -o <directory>; a stix bundle and a sarif log are always JSON)
+        <string> Output format: text or json
     -journal
         <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
     -org
@@ -410,7 +410,7 @@ amass export
     -apply
         inventory -to a system: create there what it lacks; alerts: send them; tickets: create and comment on them; sysreptor, faraday -to the tool: give it the findings (without it, only what would be done is shown)
     -columns
-        <string> reconcile: the inventory's columns, when their headers are not recognized: what each holds, =, and its header, such as name=Host,owner=Dept (what a column can hold: name, address, network, domain, asn, certificate, service, url, bucket, account, software, organization, port, protocol, version, expires, owner, status, kind, asset)
+        <string> reconcile: the inventory's columns, when their headers are not recognized: what each holds, =, and its header, such as name=Host,owner=Dept (what a column can hold: name, address, network, domain, asn, certificate, service, url, bucket, account, software, app, organization, port, protocol, version, expires, owner, status, kind, asset)
     -config
         <string> Amass configuration file
     -d
@@ -424,7 +424,7 @@ amass export
     -fixed-hubs
         Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
     -format
-        <string> Output format: text or json (signals: text, json or markdown; export: jsonl or csv, jsonl when none is named; inventory also netbox or servicenow, the files that system imports, with -o <directory>; a stix bundle and a sarif log are always JSON)
+        <string> Output format: jsonl or csv, jsonl when none is named; inventory also netbox or servicenow, the files that system imports, with -o <directory>; a stix bundle and a sarif log are always JSON
     -from
         <string> reconcile: read the inventory from a system or an account in place of a file: aws-ips, azure-dns, azure-ips, cloudflare, google-dns, google-ips, jira-assets, netbox, route53, servicenow
     -include
@@ -435,6 +435,8 @@ amass export
         <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
     -kind
         <string> chart: what is drawn: types, ports, products, certs, issuers, concentration, changes
+    -kinds
+        <string> alerts: send only the findings of these kinds, separated by commas, whatever their severity unless -min-severity is given too (such as declared_subprocessor)
     -max-assets
         <int> Optional limit on the controlled assets a lens follows (default: none; a lens reads the whole footprint, bounded by -timeout)
     -max-reads
@@ -477,7 +479,7 @@ amass export
         run: keep running, and do the deliveries for each domain of every enumeration that finishes from now on (its place is kept in export-run.json beside the review journal)
 
 amass lens
-    Read-only views of the Asset Database: organization families, corporate groups (group), vendors, vendors across a group (group-vendors), domains related to an organization (related), exposed services, network infrastructure, dangling DNS, recent changes, and attack paths (what an attacker could do with what was found)
+    Read-only views of the Asset Database, from a domain (-d) or an organization (-org): who it is (family, group, affiliation, ids, contacts, accounts, funding, group-funding), what it holds (subdomains, services, web, apps, network, cloud, certs, domains, email, documents, geography), what signals tie to it (related, related-nets), who it relies on (vendors, group-vendors, concentration), what needs fixing (exposure, headers, vulns, dangling, lookalikes, disclosure), what changed (changes), and what an attacker could do with it (attack); report, compare and coverage sum it up; address starts from a street address
   commands:
     accounts
         List the platform accounts (code hosts, social media and the like) a domain or organization has: those computed from the profile URLs stored for it, and the profiles the collectors stored, verified or leads. Read-only
@@ -516,7 +518,7 @@ amass lens
     exposure
         Summarize what a domain or organization exposes that deserves attention: remote access, databases, file sharing, management interfaces, login pages, unusual ports, bad certificates. Read-only
     family
-        Organizations tied to a domain, how each relates to its main one, and their networks and domains
+        Organizations tied to a domain (or an organization's website), how each relates to its main one, and their networks and domains
     funding
         Show the funding a domain or organization has received: the rounds, their amounts and dates, and the investors behind them. Read-only
     geography
@@ -546,7 +548,7 @@ amass lens
     subdomains
         List the subdomains (FQDNs) a domain or organization controls, each with its stored IP addresses, and a summary of how many names fall into each autonomous system and netblock. Read-only
     vendors
-        The vendors a domain's records reveal
+        The vendors a domain's or an organization's records reveal, and those its own pages declare
     vulns
         List the software versions identified on what a domain or organization controls that NVD says have vulnerabilities, known exploited ones (CISA KEV) first. Matched by version; read-only
     web
@@ -565,7 +567,7 @@ amass lens
     -fixed-hubs
         Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
     -format
-        <string> Output format: text or json (signals: text, json or markdown; export: jsonl or csv, jsonl when none is named; inventory also netbox or servicenow, the files that system imports, with -o <directory>; a stix bundle and a sarif log are always JSON)
+        <string> Output format: text or json
     -journal
         <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
     -max-assets
@@ -597,7 +599,7 @@ amass reconcile
     Compare what Amass found with what another system lists: an inventory file, NetBox, ServiceNow, Jira Assets, or the DNS zones and public addresses of an AWS, Azure, Google Cloud or Cloudflare account; it changes neither
   flags:
     -columns
-        <string> reconcile: the inventory's columns, when their headers are not recognized: what each holds, =, and its header, such as name=Host,owner=Dept (what a column can hold: name, address, network, domain, asn, certificate, service, url, bucket, account, software, organization, port, protocol, version, expires, owner, status, kind, asset)
+        <string> reconcile: the inventory's columns, when their headers are not recognized: what each holds, =, and its header, such as name=Host,owner=Dept (what a column can hold: name, address, network, domain, asn, certificate, service, url, bucket, account, software, app, organization, port, protocol, version, expires, owner, status, kind, asset)
     -config
         <string> Amass configuration file
     -d
@@ -609,7 +611,7 @@ amass reconcile
     -fixed-hubs
         Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
     -format
-        <string> Output format: text or json (signals: text, json or markdown; export: jsonl or csv, jsonl when none is named; inventory also netbox or servicenow, the files that system imports, with -o <directory>; a stix bundle and a sarif log are always JSON)
+        <string> Output format: jsonl or csv, jsonl when none is named; inventory also netbox or servicenow, the files that system imports, with -o <directory>; a stix bundle and a sarif log are always JSON
     -from
         <string> reconcile: read the inventory from a system or an account in place of a file: aws-ips, azure-dns, azure-ips, cloudflare, google-dns, google-ips, jira-assets, netbox, route53, servicenow
     -inventory
@@ -682,7 +684,7 @@ amass review
     -fixed-hubs
         Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
     -format
-        <string> Output format: text or json (signals: text, json or markdown; export: jsonl or csv, jsonl when none is named; inventory also netbox or servicenow, the files that system imports, with -o <directory>; a stix bundle and a sarif log are always JSON)
+        <string> Output format: text or json (signals: text, json or markdown)
     -journal
         <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
     -name

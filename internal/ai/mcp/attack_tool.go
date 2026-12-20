@@ -63,7 +63,7 @@ func attackPathsCapability(runner ai.ToolRunner, links *VizLinks, journal *revie
 		"outcome, each step with its MITRE ATT&CK techniques, what it rests on and the fix that breaks it. " +
 		"Paths are ranked most likely first; a path is as likely as its weakest step. It only plans: nothing is " +
 		"tested, probed or contacted, and it gives no exploit detail. People are counted, never named. It reads " +
-		"ten lenses over the footprint, so it can take a few minutes. Present each path to the user as a short " +
+		"thirteen lenses over the footprint, so it can take a few minutes. Present each path to the user as a short " +
 		"plain-language story with its techniques and likelihood, then the fixes that break the most paths; " +
 		"set path to give one path in full (what each step rests on, the findings, when it can be wrong). Say " +
 		"which lenses could not be read or stopped early."

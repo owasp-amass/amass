@@ -40,7 +40,7 @@ import (
 // LensDescription, DBDescription and ReviewDescription describe the amass
 // lens, amass db and amass review commands.
 const (
-	LensDescription   = "Read-only views of the Asset Database: organization families, corporate groups (group), vendors, vendors across a group (group-vendors), domains related to an organization (related), exposed services, network infrastructure, dangling DNS, recent changes, and attack paths (what an attacker could do with what was found)"
+	LensDescription   = "Read-only views of the Asset Database, from a domain (-d) or an organization (-org): who it is (family, group, affiliation, ids, contacts, accounts, funding, group-funding), what it holds (subdomains, services, web, apps, network, cloud, certs, domains, email, documents, geography), what signals tie to it (related, related-nets), who it relies on (vendors, group-vendors, concentration), what needs fixing (exposure, headers, vulns, dangling, lookalikes, disclosure), what changed (changes), and what an attacker could do with it (attack); report, compare and coverage sum it up; address starts from a street address"
 	DBDescription     = "Database hygiene: scan the whole Asset Database for records to correct — duplicate organizations, contradicted legal identities, organizations stored as people (orgs-as-people), people stored as organizations (people-as-orgs), and organizations that are units of a parent (org-units) — and record each fix as a review proposal"
 	ExportDescription = "Write what was found as records other systems read: findings and changes for a SIEM, the inventory for an " +
 		"asset inventory, how an inventory file differs from it, and what other tools are aimed with: target lists, Nmap XML, a Burp scope, a ZAP context, wordlists, an ATT&CK Navigator layer and a BloodHound graph, and the findings for a pentest report tool (SysReptor, Faraday), and charts of it (PNG, SVG or PDF)"
@@ -196,7 +196,7 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 	var readStats, fixedHubs bool
 	var vulnData, output, sendTo, inventoryPath, columns, retired, readFrom, scanPath string
 	var apply, own, proposals, watch bool
-	var tlp, include, minSeverity, scopePath string
+	var tlp, include, minSeverity, scopePath, onlyKinds string
 	var definition bool
 	var pathNumber int
 	var chartOpts chartOptions
@@ -205,9 +205,16 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 	fs.StringVar(&configPath, "config", "", "Amass configuration file")
 	fs.StringVar(&journalPath, "journal", "",
 		"Review journal path (default: the attribution journal, review.jsonl in the output directory)")
-	fs.StringVar(&outputFormat, "format", "text", "Output format: text or json (signals: text, json or markdown; "+
-		"export: jsonl or csv, jsonl when none is named; inventory also netbox or servicenow, the files that system imports, with -o <directory>; "+
-		"a stix bundle and a sarif log are always JSON)")
+	// each group's help names only the formats its commands write
+	formatHelp := "Output format: text or json"
+	switch group {
+	case "review":
+		formatHelp += " (signals: text, json or markdown)"
+	case "export", "reconcile":
+		formatHelp = "Output format: jsonl or csv, jsonl when none is named; inventory also netbox or servicenow, " +
+			"the files that system imports, with -o <directory>; a stix bundle and a sarif log are always JSON"
+	}
+	fs.StringVar(&outputFormat, "format", "text", formatHelp)
 	// each group takes the flags its commands read, and no others
 	// amass reconcile is amass export reconcile, with only the flags it reads
 	exporting := group == "export" || group == "reconcile"
@@ -274,6 +281,8 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 			"(without it, only what would be done is shown)")
 		fs.StringVar(&minSeverity, "min-severity", "", "alerts, tickets, sysreptor, faraday: the least severe finding "+
 			"sent, ticketed or written: high, medium, low or info (default "+alert.DefaultSeverity+"; a report tool: info)")
+		fs.StringVar(&onlyKinds, "kinds", "", "alerts: send only the findings of these kinds, separated by "+
+			"commas, whatever their severity unless -min-severity is given too (such as declared_subprocessor)")
 		fs.BoolVar(&watch, "watch", false, "run: keep running, and do the deliveries for each domain of every "+
 			"enumeration that finishes from now on (its place is kept in "+watchStateFile+" beside the review journal)")
 		fs.BoolVar(&proposals, "proposals", false, "alerts: tell of the proposals newly awaiting review, most "+
@@ -466,9 +475,13 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 	case "at-address":
 		return listAtAddress(ctx, g, address, format, out)
 	case "vendors":
-		return listVendors(ctx, g, domainName, limits, format, true, out)
+		return listVendors(ctx, g, domainName, orgName, limits, format, true, out)
 	case "family":
-		return listFamily(ctx, g, domainName, j, format, true, out, errout)
+		domain, err := familyDomain(ctx, g, domainName, orgName)
+		if err != nil {
+			return err
+		}
+		return listFamily(ctx, g, domain, j, format, true, out, errout)
 	case "org-group":
 		return listGroup(ctx, g, domainName, orgName, format, true, out)
 	case "group-vendors":
@@ -489,7 +502,8 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 		useVulnData(vulnData)
 		r := &exportRunner{cfg: cfg, repo: repo, lookup: os.LookupEnv, environ: os.Environ(), out: out,
 			errout: errout, base: exportRequest{domain: domainName, org: orgName, since: since, limits: limits,
-				minSeverity: minSeverity, memory: alertMemoryPath(journalPath), apply: apply, journal: j},
+				minSeverity: minSeverity, kinds: splitKinds(onlyKinds), memory: alertMemoryPath(journalPath),
+				apply: apply, journal: j},
 			run: func(ctx context.Context, req exportRequest, d delivery) error { return runExport(ctx, g, req, d) }}
 		if watch {
 			return watchExports(cfg, g, j, r, journalPath, timeout, domainName != "" || orgName != "")
@@ -511,8 +525,8 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 		d := delivery{format: format, path: output, to: sendTo, out: out, errout: errout}
 		req := exportRequest{operation: operation, domain: domainName, org: orgName, since: since, limits: limits,
 			inventory: inventoryPath, columns: columns, retired: retired, from: strings.ToLower(readFrom), apply: apply,
-			scan: scanPath, tlp: tlp, include: include, minSeverity: minSeverity, memory: alertMemoryPath(journalPath),
-			scopePath: scopePath, own: own, proposals: proposals, journal: j}
+			scan: scanPath, tlp: tlp, include: include, minSeverity: minSeverity, kinds: splitKinds(onlyKinds),
+			memory: alertMemoryPath(journalPath), scopePath: scopePath, own: own, proposals: proposals, journal: j}
 		if err := connectExport(&req, &d, cfg, repo, os.LookupEnv, os.Environ()); err != nil {
 			return err
 		}

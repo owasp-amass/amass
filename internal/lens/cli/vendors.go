@@ -12,34 +12,34 @@ import (
 	"strings"
 
 	dnssd "github.com/owasp-amass/amass/v5/engine/plugins/service_discovery/dns"
-	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
 	"github.com/owasp-amass/amass/v5/internal/lens"
 )
 
-// listVendors prints the outside parties a domain and its organization's
-// assets depend on. It reads only.
-func listVendors(ctx context.Context, g familyGraph, domain string, limits lens.LensLimits, format string,
+// listVendors prints the outside parties a domain (-d) and its
+// organization's assets depend on, with what the domain's own DNS records
+// and documents name; or those of an organization's (-org) assets. It
+// reads only.
+func listVendors(ctx context.Context, g groupGraph, domain, org string, limits lens.LensLimits, format string,
 	explicit bool, out io.Writer) error {
 	if err := limits.Validate(); err != nil {
 		return err
 	}
-
-	domain = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(domain), "."))
-	if domain == "" {
-		return errors.New("-domain required")
+	if strings.TrimSpace(domain) == "" && strings.TrimSpace(org) == "" {
+		return errors.New("-d or -org required")
 	}
-
-	res, err := g.ResolveAsset(ctx, graph.AssetSelector{Type: "FQDN", Field: "name", Value: domain}, 2)
+	root, err := groupRoot(ctx, g, domain, org)
 	if err != nil {
 		return err
 	}
-	if len(res.Candidates) != 1 {
-		return fmt.Errorf("%s is not a stored domain name", domain)
-	}
 
-	r, err := lens.FindVendors(ctx, g, oamrepo.Catalog{}, res.Candidates[0].Asset,
-		lens.VendorOptions{KnownVerification: dnssd.IsVerificationRecord, Limits: limits})
+	var r lens.ThirdPartyReport
+	if root.Type == "FQDN" {
+		r, err = lens.FindVendors(ctx, g, oamrepo.Catalog{}, root,
+			lens.VendorOptions{KnownVerification: dnssd.IsVerificationRecord, Limits: limits})
+	} else {
+		r, err = lens.SearchThirdPartiesWithin(ctx, g, oamrepo.Catalog{}, root, limits)
+	}
 	if err != nil {
 		return err
 	}

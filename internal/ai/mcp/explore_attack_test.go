@@ -54,8 +54,8 @@ func TestExploreAttackPathsRequest(t *testing.T) {
 		len(v.States) == 0 {
 		t.Errorf("attack paths = %s", rec.Body)
 	}
-	if len(v.Lenses) != 10 {
-		t.Errorf("lenses = %+v, want the ten the rules read", v.Lenses)
+	if len(v.Lenses) != 13 {
+		t.Errorf("lenses = %+v, want the thirteen the planner reads", v.Lenses)
 	}
 	if rec := get("attack_paths"); rec.Code != http.StatusBadRequest {
 		t.Errorf("no ID = %d", rec.Code)

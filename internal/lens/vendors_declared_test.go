@@ -17,15 +17,8 @@ import (
 // The organizations an organization's own subprocessor list names are
 // listed apart, as vendors it declares, with the page that names each.
 func TestDeclaredSubprocessorVendors(t *testing.T) {
-	g := graphtest.VendorFixture()
+	g := graphtest.DeclaredFixture()
 	const page = "https://www.owasp.org/legal/subprocessors"
-	g.Assets["sp-page"] = graph.Asset{ID: "sp-page", Type: "URL", Key: page, Content: map[string]any{"url": page}}
-	g.Assets["acme-cloud"] = graph.Asset{ID: "acme-cloud", Type: "Organization", Key: "Acme Cloud Inc",
-		Content: map[string]any{"name": "Acme Cloud Inc"}}
-	g.Links = append(g.Links,
-		graph.Relation{ID: "sp-domain", FromID: "sp-page", ToID: "www.owasp.org", Label: "domain", Type: "SimpleRelation"},
-		graph.Relation{ID: "sp-acme", FromID: "sp-page", ToID: "acme-cloud", Label: semantics.SubprocessorRelation,
-			Type: "SimpleRelation"})
 
 	r, err := SearchThirdParties(context.Background(), g, graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog},
 		g.Assets["owasp"])

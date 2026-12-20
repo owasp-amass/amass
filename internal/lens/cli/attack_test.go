@@ -41,7 +41,7 @@ func TestListAttackPaths(t *testing.T) {
 		Paths  []json.RawMessage `json:"paths"`
 		Lenses []json.RawMessage `json:"lenses"`
 	}
-	if err := json.Unmarshal(out.Bytes(), &r); err != nil || r.Paths == nil || len(r.Lenses) != 10 {
+	if err := json.Unmarshal(out.Bytes(), &r); err != nil || r.Paths == nil || len(r.Lenses) != 13 {
 		t.Errorf("json = %s %v", out.String(), err)
 	}
 

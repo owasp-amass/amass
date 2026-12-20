@@ -51,6 +51,10 @@ func TestKeys(t *testing.T) {
 		{Account, "pat@acme.example", ""},
 		{Software, "Nginx 1.24.0", "nginx"},
 		{Software, "Apache HTTP Server", "apache http server"},
+		{App, " ABCDE12345.com.Example.App ", "abcde12345.com.example.app"},
+		{App, "com.example.app", "com.example.app"},
+		{App, "Example App", ""},
+		{App, "https://www.acme.example/app", ""},
 		{Organization, "The Acme Example Co., Inc.", "acme example"},
 		{Organization, "ACME EXAMPLE", "acme example"},
 		{Organization, "Inc.", ""},
@@ -60,7 +64,7 @@ func TestKeys(t *testing.T) {
 			t.Errorf("Key(%s, %q) = %q, %v; want %q", c.kind, c.in, got, ok, c.want)
 		}
 	}
-	if len(Kinds()) != 12 || OAMType(Network) != "Netblock" || !Approximate(Software) || Approximate(Name) {
+	if len(Kinds()) != 13 || OAMType(Network) != "Netblock" || !Approximate(Software) || Approximate(Name) {
 		t.Errorf("kinds: %v", Kinds())
 	}
 }

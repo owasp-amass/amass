@@ -9,7 +9,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/lens"
@@ -21,6 +24,49 @@ import (
 type familyGraph interface {
 	graph.Graph
 	graph.AssetResolver
+}
+
+// familyDomain is the domain the family lens starts from for an
+// organization (-org): the registered domain of its stored website, when
+// it has one. With several, the user names one with -d.
+func familyDomain(ctx context.Context, g groupGraph, domain, org string) (string, error) {
+	if strings.TrimSpace(org) == "" {
+		return domain, nil
+	}
+	root, err := groupRoot(ctx, g, domain, org)
+	if err != nil {
+		return "", err
+	}
+	edges, err := g.Edges(ctx, root.ID, "out", "website", time.Time{})
+	if err != nil {
+		edges = nil
+	}
+	var domains []string
+	for _, e := range edges {
+		site, err := g.GetAsset(ctx, e.ToID)
+		if err != nil {
+			continue
+		}
+		host := graph.FQDNName(site)
+		if site.Type == "URL" {
+			if u, err := url.Parse(graph.ContentString(site, "url")); err == nil {
+				host = u.Hostname()
+			}
+		}
+		if d := graph.RegisteredDomain(strings.ToLower(host)); d != "" && !slices.Contains(domains, d) {
+			domains = append(domains, d)
+		}
+	}
+	switch len(domains) {
+	case 0:
+		return "", fmt.Errorf("%s has no stored website, so the family lens has no domain to start from: use "+
+			"-d with one of its domains", graph.AssetLabel(root))
+	case 1:
+		return domains[0], nil
+	}
+	slices.Sort(domains)
+	return "", fmt.Errorf("%s has websites on %d domains: use -d with one of %s", graph.AssetLabel(root),
+		len(domains), strings.Join(domains, ", "))
 }
 
 // listFamily prints the organizations tied to a domain, how each relates

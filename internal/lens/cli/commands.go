@@ -15,10 +15,10 @@ import (
 // Description.
 var commandHelp = map[string]string{
 	// lens
-	"family":        "Organizations tied to a domain, how each relates to its main one, and their networks and domains",
+	"family":        "Organizations tied to a domain (or an organization's website), how each relates to its main one, and their networks and domains",
 	"group":         "The corporate group of an organization",
 	"group-vendors": "The vendors across an organization's corporate group",
-	"vendors":       "The vendors a domain's records reveal",
+	"vendors":       "The vendors a domain's or an organization's records reveal, and those its own pages declare",
 	"related":       "Domains signals tie to an organization (horizontal correlation)",
 	"related-nets":  "Netblocks and autonomous systems signals tie to an organization",
 	"attack":        "What an attacker could do with what was found, step by step (a plan only)",

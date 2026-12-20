@@ -324,7 +324,7 @@ licences of everything it bundles, in `LICENSES.txt`):
 | `GET <link>/api/owners?ids=` | The owners of up to 200 assets, each with the path to it |
 | `GET <link>/api/search?q=&types=` | Up to 50 assets whose searchable fields hold the text, or the asset with that ID |
 | `GET <link>/api/signals?id=&family=` | One family of signals for the asset's organization (the organization itself, or a domain's): `ownership` (assets not yet attributed that signals tie to it, each proposed, for review or weak), `domains` (its related domains, by ring) or `networks` (its related netblocks and autonomous systems, each to add to scope or for review). Each finding has its decision, score, signals (with why a strong one counts as supporting), notes, and the stored assets and relations its signals rest on; up to 300 findings |
-| `GET <link>/api/attack_paths?id=` | The attack paths of an organization or a domain (ATTACK_PATHS_DESIGN.md): the steps its lens findings support, the paths they make (ranked, up to 50), the fixes that break the most paths, and how each of the ten lenses read; plan only, it tests nothing |
+| `GET <link>/api/attack_paths?id=` | The attack paths of an organization or a domain (ATTACK_PATHS_DESIGN.md): the steps its lens findings support, the paths they make (ranked, up to 50), the fixes that break the most paths, and how each of the thirteen lenses read; plan only, it tests nothing |
 | `GET <link>/api/proposals` | The proposals awaiting a decision whose assets are all still stored, each with its kind and the assets it is about, counted by kind; up to 300 |
 | `GET <link>/api/proposal?id=` | One proposal in full, as the user is shown it to decide, with what approving and declining do (read only: deciding is done through the assistant's approval links or `amass review`) |
 | `GET <link>/api/signal_catalog` | Every signal of the three families: what it finds, why it counts, its guards, when it can mislead, who asserts it, its strength and weight |
@@ -337,8 +337,8 @@ licences of everything it bundles, in `LICENSES.txt`):
 
 `{"subject": "example.com"}` (or an organization's name, or an asset's ID)
 plans what an attacker could do with what Amass found
-(ATTACK_PATHS_DESIGN.md, rules in ATTACK_RULES.md). It reads ten lenses over
-the subject's footprint, so it can take a few minutes, and returns:
+(ATTACK_PATHS_DESIGN.md, rules in ATTACK_RULES.md). It reads thirteen lenses
+over the subject's footprint, so it can take a few minutes, and returns:
 
 | Field | What it holds |
 | --- | --- |

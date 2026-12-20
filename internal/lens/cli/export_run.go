@@ -150,6 +150,10 @@ func (r *exportRunner) step(ctx context.Context, s runStep) error {
 		// the least severe finding is for those that tell people of findings
 		req.minSeverity = ""
 	}
+	if s.export != "alerts" {
+		// the kinds named are only what alerts tell of
+		req.kinds = nil
+	}
 	d := delivery{format: export.FormatJSONL, to: s.to, out: r.out, errout: r.errout}
 	if err := connectExport(&req, &d, r.cfg, r.repo, r.lookup, r.environ); err != nil {
 		return err

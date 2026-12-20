@@ -35,8 +35,10 @@ type Item struct {
 	// Asset is what the finding is about, as it may be written, and Via
 	// what it is reached through; an asset that is never named is empty.
 	Asset, Via string
-	// Rule is what the finding is a case of.
+	// Rule is what the finding is a case of, and Kind the lens's name for
+	// what was found (declared_subprocessor, remote_access).
 	Rule, Vulnerability string
+	Kind                string
 	Detail, Fix         string
 	// Count is how many the finding stands for when it names no asset.
 	Count int
@@ -102,10 +104,27 @@ func Items(subjectType, subject string, findings []export.Finding, least string)
 			continue
 		}
 		items = append(items, Item{Fingerprint: n.Fingerprint, Severity: f.Severity, Title: f.Title, Asset: n.Asset,
-			Via: f.Via, Rule: n.Rule, Vulnerability: f.Vulnerability, Detail: f.Detail, Fix: f.Fix, Count: f.Count})
+			Via: f.Via, Rule: n.Rule, Vulnerability: f.Vulnerability, Kind: f.Kind, Detail: f.Detail, Fix: f.Fix,
+			Count: f.Count})
 	}
 	sort.SliceStable(items, func(i, j int) bool { return severityRank(items[i].Severity) < severityRank(items[j].Severity) })
 	return items, all, nil
+}
+
+// OfKinds keeps the items of the kinds named, in their order. A finding of
+// another kind is still the subject's: its fingerprint stays among every
+// finding's, so it is not taken for one that is gone.
+func OfKinds(items []Item, kinds []string) []Item {
+	var out []Item
+	for _, it := range items {
+		for _, k := range kinds {
+			if strings.EqualFold(it.Kind, k) {
+				out = append(out, it)
+				break
+			}
+		}
+	}
+	return out
 }
 
 // Memory is what each destination was already told about each subject:

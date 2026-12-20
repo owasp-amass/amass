@@ -370,3 +370,20 @@ Amass chains the findings its lenses already make into attack paths: what an att
 **When it can mislead:**
 
 - The network may already be segmented; Amass cannot see inside it.
+
+### 21. Trusted subprocessor
+
+`trusted-subprocessor` · Initial Access · T1199 Trusted Relationship
+
+**Reads:** the vendors lens's `declared_subprocessor` (low)
+
+**Leads to:** `data`
+
+**In plain language:** The organization's own pages name {examples} as processing data on its behalf: whoever breaches one of them reaches that data without touching the organization's own systems.
+
+**Fix:** Review what data each subprocessor named is given and the assurances it gives, and end the access of one no longer used.
+
+**When it can mislead:**
+
+- A list names who may process the data, not what each holds now.
+- The list may be out of date: a vendor named may no longer be used, or a new one not yet named.

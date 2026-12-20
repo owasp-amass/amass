@@ -106,6 +106,9 @@ var knownKinds = map[string][]string{
 	"certs":    {lens.CertExpired, lens.CertSelfIssued, lens.CertMismatch},
 	"contacts": {kindPeople},
 	"network":  {kindOwnNetwork},
+	"vendors":  {kindDeclaredSubprocessor},
+	"apps":     {kindMobileApp},
+	"web":      {kindStatusPage},
 }
 
 // The kinds the engine derives from the lenses' answers.
@@ -117,6 +120,11 @@ const (
 	kindCVE              = "cve"
 	kindPeople           = "people"
 	kindOwnNetwork       = "own_network"
+	// the third parties the organization's own subprocessor lists name, its
+	// mobile apps, and its status pages
+	kindDeclaredSubprocessor = "declared_subprocessor"
+	kindMobileApp            = "mobile_app"
+	kindStatusPage           = "status_page"
 )
 
 var techniqueID = regexp.MustCompile(`^(T\d{4}(\.\d{3})?|TA\d{4})$`)

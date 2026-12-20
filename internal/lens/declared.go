@@ -87,3 +87,30 @@ func declaredEnds(ctx context.Context, g graph.Graph, id, dir string) ([]Declare
 	sort.Slice(out, func(i, j int) bool { return out[i].Label < out[j].Label })
 	return out, more
 }
+
+// DeclaredVendorKind is the vendors lens heading of the parties a page's
+// subprocessor list names (lens.json vendor_kinds).
+func DeclaredVendorKind() string { return vendorKindOf(semantics.SubprocessorRelation) }
+
+// StatusPagesReport is the subject's hosts that serve its status page, with
+// the components each reports.
+type StatusPagesReport struct {
+	lensBase
+	Pages []WebStatusPage `json:"pages"`
+}
+
+// FindStatusPages lists the subject's hosts that serve its status page, as
+// the web lens does, without reading the rest of its web presence. It reads
+// only.
+func FindStatusPages(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
+	limits LensLimits) (StatusPagesReport, error) {
+	g = graph.Cached(g)
+	var out StatusPagesReport
+	s, err := newScope(ctx, g, schema, root, limits, LensWeb)
+	if err != nil {
+		return out, err
+	}
+	out.Pages = statusPages(ctx, g, s)
+	out.lensBase = s.base()
+	return out, nil
+}

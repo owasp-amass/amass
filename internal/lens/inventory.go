@@ -150,6 +150,10 @@ func FindInventory(ctx context.Context, g graph.Graph, schema graph.SchemaCatalo
 		}
 	}
 
+	if err := c.apps(w, owned, order); err != nil {
+		return out, err
+	}
+
 	if ctx.Value(originsKey{}) != nil {
 		if out.Origins, err = w.origins(out.Held.Items); err != nil {
 			return out, err

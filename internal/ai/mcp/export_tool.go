@@ -95,7 +95,7 @@ func exportFindingsCapability(runner ai.ToolRunner, journal *review.Journal) cap
 		"is sent to a SIEM or anywhere else (the operator does that with amass export findings -to), nothing " +
 		"is tested, and people are counted, never named. The severity is how likely the attack rules rate an " +
 		"attacker to use the finding, not a measured risk. Records come most severe first; total says how " +
-		"many there are, and min_severity and limit narrow the answer. It reads ten lenses over the " +
+		"many there are, and min_severity and limit narrow the answer. It reads thirteen lenses over the " +
 		"footprint, so it can take a few minutes. Say which lenses could not be read or stopped early."
 	return capability{tier: tierRead, tool: &mcp.Tool{Name: ToolExportFindings, Title: "Export Amass findings",
 		Description: desc,

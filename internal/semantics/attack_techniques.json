@@ -23,6 +23,7 @@
     "T1078": {"name": "Valid Accounts", "tactics": ["Initial Access", "Persistence", "Privilege Escalation", "Stealth"]},
     "T1133": {"name": "External Remote Services", "tactics": ["Initial Access", "Persistence"]},
     "T1190": {"name": "Exploit Public-Facing Application", "tactics": ["Initial Access"]},
+    "T1199": {"name": "Trusted Relationship", "tactics": ["Initial Access"]},
     "T1530": {"name": "Data from Cloud Storage", "tactics": ["Collection"]},
     "T1552": {"name": "Unsecured Credentials", "tactics": ["Credential Access"]},
     "T1552.001": {"name": "Unsecured Credentials: Credentials In Files", "tactics": ["Credential Access"]},

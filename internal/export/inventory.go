@@ -26,9 +26,9 @@ type Asset struct {
 	Subject     string `json:"subject"`
 	SubjectType string `json:"subject_type"`
 	// Kind is the kind of asset (name, address, network, domain, asn,
-	// certificate, service, url, bucket, account, software, organization)
-	// and Asset what names it; AssetType and AssetID are its type and ID
-	// in the Asset Database.
+	// certificate, service, url, bucket, account, software, app,
+	// organization) and Asset what names it; AssetType and AssetID are its
+	// type and ID in the Asset Database.
 	Kind      string `json:"kind"`
 	Asset     string `json:"asset"`
 	AssetType string `json:"asset_type"`

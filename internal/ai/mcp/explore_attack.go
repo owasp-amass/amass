@@ -14,7 +14,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/lens"
 )
 
-// attackTimeout bounds an attack plan, which reads ten lenses over the
+// attackTimeout bounds an attack plan, which reads thirteen lenses over the
 // subject's footprint.
 const attackTimeout = 4 * time.Minute
 

@@ -272,6 +272,7 @@ func gather(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root
 		}
 		run("network", r.Truncated, nil, found)
 	}
+	gatherDeclared(ctx, g, schema, root, limits, run)
 	return all, runs
 }
 

@@ -21,7 +21,7 @@ func TestCatalogLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(c.Rules) != 20 {
+	if len(c.Rules) != 21 {
 		t.Fatalf("%d rules", len(c.Rules))
 	}
 	for i, r := range c.Rules {

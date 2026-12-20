@@ -153,3 +153,30 @@ func TestPost(t *testing.T) {
 		t.Errorf("an address that is not one: %v", err)
 	}
 }
+
+// Keeping the items of some kinds keeps their order and leaves every
+// finding's fingerprint, so the findings of other kinds are not gone.
+func TestOfKinds(t *testing.T) {
+	items, all, err := Items("Organization", "Acme Example", findings(), "info")
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := OfKinds(items, []string{"REMOTE_ACCESS"})
+	if len(kept) != 2 {
+		t.Fatalf("kept %+v", kept)
+	}
+	for _, it := range kept {
+		if it.Kind != "remote_access" {
+			t.Errorf("kept %+v", it)
+		}
+	}
+	if kept[0].Severity != export.SeverityHigh {
+		t.Errorf("the order changed: %+v", kept)
+	}
+	if len(all) != len(findings()) {
+		t.Errorf("fingerprints = %d, want every finding's", len(all))
+	}
+	if OfKinds(items, nil) != nil {
+		t.Error("no kinds kept something")
+	}
+}

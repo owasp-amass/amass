@@ -15,6 +15,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/internal/aim"
+	"github.com/owasp-amass/amass/v5/internal/export"
 	"github.com/owasp-amass/amass/v5/internal/export/alert"
 	"github.com/owasp-amass/amass/v5/internal/export/alert/pagerduty"
 	"github.com/owasp-amass/amass/v5/internal/export/alert/slack"
@@ -180,6 +181,17 @@ func newAlerter(name string, cfg *config.Config, repo repository.Repository, loo
 	return alertMakers[name](cfg.ExportSettings(name), secret)
 }
 
+// splitKinds reads the finding kinds -kinds names, separated by commas.
+func splitKinds(list string) []string {
+	var out []string
+	for _, k := range strings.Split(list, ",") {
+		if k = strings.ToLower(strings.TrimSpace(k)); k != "" {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
 // alertMemoryPath is where what was sent is remembered: beside the
 // review journal, in the output directory.
 func alertMemoryPath(journal string) string {
@@ -200,8 +212,16 @@ func exportAlerts(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 	}
 	run := alertRun{subject: graph.AssetLabel(root), subjectType: root.Type, at: time.Now(), partial: partial,
 		apply: req.apply, to: req.alerter}
-	if run.items, run.all, err = alert.Items(root.Type, run.subject, findings, req.minSeverity); err != nil {
+	least := req.minSeverity
+	if len(req.kinds) > 0 && least == "" {
+		// the kinds named are sent whatever their severity
+		least = export.SeverityInfo
+	}
+	if run.items, run.all, err = alert.Items(root.Type, run.subject, findings, least); err != nil {
 		return err
+	}
+	if len(req.kinds) > 0 {
+		run.items = alert.OfKinds(run.items, req.kinds)
 	}
 	if run.memory, err = alert.Open(req.memory); err != nil {
 		return err

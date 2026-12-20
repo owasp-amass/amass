@@ -10,6 +10,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -203,6 +204,8 @@ func TestExportAlertsRequest(t *testing.T) {
 		"findings applied":           exportRequest{operation: "export-findings", apply: true}.check(delivery{format: export.FormatJSONL}),
 		"alerts to Slack and a SIEM": alerts("slack,splunk", exportRequest{}),
 		"findings to two channels":   exportRequest{operation: "export-findings"}.check(delivery{to: "slack,teams", format: export.FormatJSONL}),
+		"findings of some kinds":     exportRequest{operation: "export-findings", kinds: []string{"remote_access"}}.check(delivery{format: export.FormatJSONL}),
+		"proposals of some kinds":    alerts("slack", exportRequest{proposals: true, kinds: []string{"remote_access"}}),
 	} {
 		if err == nil {
 			t.Errorf("%s was not refused", name)
@@ -213,6 +216,7 @@ func TestExportAlertsRequest(t *testing.T) {
 		"alerts to Teams, applied":   alerts("teams", exportRequest{apply: true}),
 		"alerts to PagerDuty, lower": alerts("PagerDuty", exportRequest{minSeverity: "Medium"}),
 		"alerts to two, applied":     alerts("slack, PagerDuty", exportRequest{apply: true}),
+		"alerts of some kinds":       alerts("slack", exportRequest{kinds: splitKinds(" Declared_Subprocessor, ,remote_access")}),
 	} {
 		if err != nil {
 			t.Errorf("%s was refused: %v", name, err)
@@ -354,5 +358,15 @@ func TestExportAlertsToSeveral(t *testing.T) {
 		delivery{to: "slack,teams", out: &out, errout: &out})
 	if err == nil || !strings.Contains(err.Error(), "slack:") || len(teamsTo.sent) != sent {
 		t.Errorf("one that fails: %v, teams %d of %d", err, len(teamsTo.sent), sent)
+	}
+}
+
+func TestSplitKinds(t *testing.T) {
+	if got := splitKinds(" Declared_Subprocessor, ,remote_access"); !slices.Equal(got,
+		[]string{"declared_subprocessor", "remote_access"}) {
+		t.Errorf("kinds = %v", got)
+	}
+	if splitKinds(" , ") != nil {
+		t.Error("an empty list named kinds")
 	}
 }

@@ -31,6 +31,7 @@ const (
 	Bucket       Kind = "bucket"
 	Account      Kind = "account"
 	Software     Kind = "software"
+	App          Kind = "app"
 	Organization Kind = "organization"
 )
 
@@ -66,6 +67,7 @@ var kinds = []kindInfo{
 		"subscription_id", "project_id"}, false, AccountKey},
 	{Software, "Product", []string{"software", "product", "product_name", "application", "package"}, true,
 		SoftwareKey},
+	{App, "Identifier", []string{"app", "app_id", "mobile_app", "bundle_id", "package_name"}, false, AppKey},
 	{Organization, "Organization", nil, true, OrganizationKey},
 }
 
@@ -264,6 +266,16 @@ func URLKey(v string) (string, bool) {
 		host += ":" + port
 	}
 	return u.Scheme + "://" + host + strings.TrimSuffix(u.EscapedPath(), "/"), true
+}
+
+// AppKey is a mobile app's ID: an Apple app ID (team ID and bundle ID) or
+// an Android package name, in lower case, as stores match them.
+func AppKey(v string) (string, bool) {
+	v = strings.ToLower(strings.TrimSpace(v))
+	if v == "" || strings.ContainsAny(v, " \t/@") || !strings.Contains(v, ".") {
+		return "", false
+	}
+	return v, true
 }
 
 // BucketKey is a storage bucket's name, without a scheme (s3://, gs://)
