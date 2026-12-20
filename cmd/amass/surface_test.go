@@ -9,6 +9,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -144,7 +145,15 @@ func commandLineSurface(t *testing.T) string {
 			b.WriteString("  flags:\n")
 		}
 		for _, f := range flags {
-			fmt.Fprintf(&b, "    -%s\n        %s\n", f[0], oneLine(f[1]))
+			fmt.Fprintf(&b, "    -%s\n", f[0])
+			// a help some commands show alone is followed by their names
+			for _, line := range strings.Split(f[1], "\n") {
+				if names, ok := strings.CutPrefix(line, forCommands); ok {
+					fmt.Fprintf(&b, "            %s\n", names)
+					continue
+				}
+				fmt.Fprintf(&b, "        %s\n", oneLine(line))
+			}
 		}
 	}
 
@@ -166,14 +175,8 @@ func subcommandFlags(t *testing.T, sub string) [][2]string {
 		return flagSetFlags(assoc.NewFlagset(&assoc.Args{Triples: make([]string, 10)}, flag.ContinueOnError))
 	case "engine":
 		return flagSetFlags(ae.NewFlagset(&ae.Args{}, flag.ContinueOnError))
-	case "lens":
-		err = lenscli.RunLens(nil, &bytes.Buffer{}, &help, []string{firstCommand(t, sub), "-h"})
-	case "db":
-		err = lenscli.RunDB(nil, &bytes.Buffer{}, &help, []string{firstCommand(t, sub), "-h"})
-	case "review":
-		err = lenscli.RunReview(nil, &bytes.Buffer{}, &help, []string{firstCommand(t, sub), "-h"})
-	case "export":
-		err = lenscli.RunExport(nil, &bytes.Buffer{}, &help, []string{firstCommand(t, sub), "-h"})
+	case "lens", "db", "review", "export":
+		return commandFlags(t, sub)
 	case "reconcile":
 		err = lenscli.RunReconcile(nil, &bytes.Buffer{}, &help, []string{"-h"})
 	case "ai":
@@ -198,13 +201,62 @@ func subcommandFlags(t *testing.T, sub string) [][2]string {
 	return flags
 }
 
-func firstCommand(t *testing.T, group string) string {
+// forCommands starts the line that names the commands a flag's help is
+// for, when not every command of its group shows it.
+const forCommands = "for: "
+
+// commandFlags lists the flags the commands of amass lens, db, review or
+// export show, each with every help it shows: a command's -h shows only
+// the flags it reads, with what each means to it. A help not every
+// command shows is followed by a line naming the commands that do.
+func commandFlags(t *testing.T, group string) [][2]string {
 	t.Helper()
+	run := map[string]func(io.Reader, io.Writer, io.Writer, []string) error{"lens": lenscli.RunLens,
+		"db": lenscli.RunDB, "review": lenscli.RunReview, "export": lenscli.RunExport}[group]
 	cmds := groupCommands(group)
 	if len(cmds) == 0 {
 		t.Fatalf("amass %s has no commands", group)
 	}
-	return cmds[0][0]
+	type shown struct {
+		help string
+		by   []string
+	}
+	uses := map[string][]*shown{}
+	for _, c := range cmds {
+		var help bytes.Buffer
+		if err := run(nil, &bytes.Buffer{}, &help, []string{c[0], "-h"}); err != flag.ErrHelp {
+			t.Fatalf("amass %s %s -h: %v", group, c[0], err)
+		}
+		flags := helpFlags(help.String())
+		if len(flags) == 0 {
+			t.Fatalf("amass %s %s -h lists no flags:\n%s", group, c[0], help.String())
+		}
+		for _, f := range flags {
+			found := false
+			for _, u := range uses[f[0]] {
+				if u.help == f[1] {
+					u.by, found = append(u.by, c[0]), true
+				}
+			}
+			if !found {
+				uses[f[0]] = append(uses[f[0]], &shown{help: f[1], by: []string{c[0]}})
+			}
+		}
+	}
+
+	var out [][2]string
+	for name, list := range uses {
+		var lines []string
+		for _, u := range list {
+			lines = append(lines, u.help)
+			if len(u.by) < len(cmds) {
+				lines = append(lines, forCommands+strings.Join(u.by, ", "))
+			}
+		}
+		out = append(out, [2]string{name, strings.Join(lines, "\n")})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i][0] < out[j][0] })
+	return out
 }
 
 // flagSetFlags lists a flag set's flags in order.

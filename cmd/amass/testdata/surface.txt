@@ -179,7 +179,7 @@ amass assoc
         <string> Path to a file containing a triples list
 
 amass completion
-    Print a script that completes amass commands and flags with Tab, with their help: amass completion install, or amass completion bash|zsh|fish|powershell
+    Complete commands and flags with Tab: amass completion install, or bash|zsh|fish|powershell
   commands:
     bash
         Print the completion script for bash
@@ -193,43 +193,46 @@ amass completion
         Print the completion script for zsh
 
 amass db
-    Database hygiene: scan the whole Asset Database for records to correct — duplicate organizations, contradicted legal identities, organizations stored as people (orgs-as-people), people stored as organizations (people-as-orgs), and organizations that are units of a parent (org-units) — and record each fix as a review proposal
+    Find stored records to correct, such as duplicates, and propose each fix
   commands:
     doc-relations
-        Find the relationships documents state
+        Relationships its documents state, with proposed relations
     dup-orgs
-        Find organizations stored more than once, and propose merges
+        Organizations stored more than once, with proposed merges
     dup-people
-        Find people stored more than once, and propose merges
+        People stored more than once, with proposed merges
     identity
-        Find contradicted legal identities, and propose corrections
+        Contradicted legal identities, with proposed corrections
     org-units
-        Find organizations that are units of a parent
+        Organizations that are units of a parent, with proposed relations
     orgs-as-people
-        Find organizations stored as people: a person record under an organization's name
+        Organizations stored as people, with proposed fixes
     people-as-orgs
-        Find people stored as organizations
+        People stored as organizations, with proposed fixes
   flags:
     -config
-        <string> Amass configuration file
+        <string> Configuration file
     -d
-        <string> Enumerated domain the command starts from (same as -domain)
+        <string> Domain whose published documents are read (same as -domain)
+            doc-relations
     -dir
-        <string> Amass data directory
+        <string> Data directory
     -domain
-        <string> Enumerated domain the command starts from (related: the domains in scope already, to leave out)
+        <string> Domain whose published documents are read
+            doc-relations
     -fixed-hubs
-        Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
+        Use the fixed hub limits in signals.json, not those the data derives
     -format
         <string> Output format: text or json
     -journal
-        <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
+        <string> Review journal file (default: review.jsonl in the output directory)
     -org
-        <string> Organization the command starts from (or use -d for a domain)
+        <string> Organization whose published documents are read (or -d for a domain)
+            doc-relations
     -read-stats
-        Print the database reads the run made and their time to standard error
+        Print the database reads made, and their time, to standard error
     -timeout
-        <duration> Maximum time for one run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)
+        <duration> Longest one run may take (AMASS_LLM_INVESTIGATION_TIMEOUT sets its default, as for amass ai)
 
 amass engine
     Run the Amass collection engine to populate the OAM database
@@ -362,129 +365,214 @@ amass enum
         <value> "hashcat-style" wordlist masks for DNS brute forcing
 
 amass export
-    Write what was found as records other systems read: findings and changes for a SIEM, the inventory for an asset inventory, how an inventory file differs from it, and what other tools are aimed with: target lists, Nmap XML, a Burp scope, a ZAP context, wordlists, an ATT&CK Navigator layer and a BloodHound graph, and the findings for a pentest report tool (SysReptor, Faraday), and charts of it (PNG, SVG or PDF)
+    Write findings, inventories, target lists and more for other systems and tools
   commands:
     alerts
-        The findings of a domain or an organization that a chat channel, a paging service, Splunk SOAR or a signed webhook was not told of before, sent there with -to slack, teams, pagerduty, soar or webhook (or several: slack,soar) and -apply; without -apply, what would be sent
+        New findings for chat, paging, SOAR or a webhook (-to); -apply sends them
     bloodhound
-        The assets and the findings of a domain or an organization as a graph BloodHound ingests: names, addresses, networks and services with how they connect, each finding on its asset, held to -scope
+        Assets and findings as a graph BloodHound ingests
     burp
-        The names of a domain or an organization as a Burp Suite target scope, a settings file Burp loads; -include adds addresses, and the out entries of -scope are its exclude rules
+        Names as a Burp Suite target scope
     changes
-        What appeared and what went quiet in a domain or an organization since a time (-since), one record for each asset, relation and changed page: JSON Lines or CSV, for a SIEM
+        What appeared and what went quiet since a time (-since), as JSON Lines or CSV
     chart
-        A picture of a domain's or an organization's numbers, as PNG, SVG or PDF: its assets by type, services by port or software, certificate findings, reliance on one provider, or changes
+        A chart as PNG, SVG or PDF: assets, services, certificates, providers or changes
     check
-        Whether each system exports send to or read from is set up: its settings and stored secrets, and, for one that can be asked without being sent to, whether it answers and takes them; -to names one or several. It sends and changes nothing
+        Whether each export system is set up and answers; sends and changes nothing
     faraday
-        The findings of a domain or an organization as Faraday holds them, each a vulnerability of the host or the service it is about: the CSV Faraday imports, or with -to faraday into a workspace, which is given them with -apply; held to -scope
+        Findings for Faraday: the CSV it imports, or into a workspace (-apply)
     findings
-        The findings of a domain or an organization, one record for each asset: JSON Lines or CSV, for a SIEM
+        Findings, one record per asset, as JSON Lines or CSV for a SIEM
     inventory
-        The assets of a domain or an organization as an asset inventory lists them, one record for each: names, addresses, networks, domains, certificates, services and more
+        Assets as an inventory lists them: names, addresses, networks, services and more
     misp
-        The assets and the findings of a domain or an organization as one MISP event: to a file, or into MISP with -to misp, where the subject's event is created once and updated every run after; nothing is marked for detection, and the event is not published
+        Assets and findings as a MISP event, to a file or into MISP (never published)
     navigator
-        The findings of a domain or an organization as a layer of the MITRE ATT&CK Navigator: the techniques that what was found opens up, each scored by its most severe finding, and held to -scope
+        An ATT&CK Navigator layer: the techniques its findings open up
     nmap
-        The services of a domain or an organization as Nmap XML, for the tools that import it: each under the addresses it is reached at, open when Amass last saw it (-since), and held to -scope
+        Services as Nmap XML, for the tools that import it
     reconcile
-        How an inventory file (-inventory) or a system (-from) differs from what Amass holds: what it does not list, what Amass has not seen, and where the two disagree (the same as amass reconcile)
+        How an inventory (-inventory or -from) differs from what is stored
     run
-        Every delivery options.export.run names for a domain or an organization, one after another: findings and changes to a SIEM, bundles and events to their platforms, tickets, and alerts last; with -apply it delivers, and without it shows what each would do; a delivery that fails is named and the rest are done; with -watch it keeps running and delivers for each domain of every enumeration that finishes
+        Every delivery options.export.run names; -apply delivers, -watch keeps running
     sarif
-        The findings of a domain or an organization as one SARIF 2.1.0 log, for a vulnerability management tool: to a file, or into DefectDojo with -to defectdojo
+        Findings as a SARIF 2.1.0 log, to a file or into DefectDojo
     stix
-        The assets and the findings of a domain or an organization as one STIX 2.1 bundle, for a threat intelligence platform: to a file, to a TAXII server with -to taxii, or into OpenCTI with -to opencti
+        Assets and findings as a STIX 2.1 bundle, to a file, a TAXII server or OpenCTI
     sysreptor
-        The findings of a domain or an organization as SysReptor takes them, one for each kind of finding with the assets it affects: the file reptor finding reads, or with -to sysreptor into a project, which gets what it lacks with -apply; held to -scope
+        Findings for SysReptor: the file reptor reads, or into a project (-apply)
     targets
-        The names of a domain or an organization, a line each, to aim another tool with; -include lists addresses, networks, urls or services (host:port) instead, and -scope holds the list to an engagement's scope file
+        Names, addresses, networks, URLs or services, a line each, to aim other tools
     tickets
-        A ticket for each kind of finding of a domain or an organization, kept in Jira, ServiceNow, GitHub or GitLab with -to jira, servicenow, github or gitlab: created and commented on with -apply; without it, what would be done
+        A ticket for each kind of finding in Jira, ServiceNow, GitHub or GitLab (-apply)
     wordlist
-        Words a domain or an organization uses, a word to a line, the most used first, for the tools that guess: the labels of its names, or with -include paths the segments of its web addresses' paths; held to -scope, and never a word that may name a person
+        Words it uses, most used first, for the tools that guess names or paths
     zap
-        The names of a domain or an organization as a ZAP context file; -include adds addresses, and the out entries of -scope are what it excludes
+        Names as a ZAP context file
   flags:
     -apply
-        inventory -to a system: create there what it lacks; alerts: send them; tickets: create and comment on them; sysreptor, faraday -to the tool: give it the findings (without it, only what would be done is shown)
+        Send the alerts (without it, what would be sent is shown)
+            alerts
+        Give the tool the findings (without it, what would be done is shown)
+            faraday, sysreptor
+        With -to jira-assets, netbox or servicenow: create there what it lacks
+            inventory
+        Deliver (without it, what each delivery would do is shown)
+            run
+        Create and comment on the tickets (without it, what would be done is shown)
+            tickets
     -columns
-        <string> reconcile: the inventory's columns, when their headers are not recognized: what each holds, =, and its header, such as name=Host,owner=Dept (what a column can hold: name, address, network, domain, asn, certificate, service, url, bucket, account, software, app, organization, port, protocol, version, expires, owner, status, kind, asset)
+        <string> What each column holds when its header is not recognized, such as name=Host,owner=Dept
+            reconcile
     -config
-        <string> Amass configuration file
+        <string> Configuration file
     -d
-        <string> Enumerated domain the command starts from (same as -domain)
+        <string> Domain to start from (same as -domain)
+            alerts, bloodhound, burp, changes, chart, faraday, findings, inventory, misp, navigator, nmap, reconcile, run, sarif, stix, sysreptor, targets, tickets, wordlist, zap
     -definition
-        bloodhound: write the extension definition BloodHound needs to find paths through the graphs, in place of a graph; it is the same for every subject
+        Write the extension definition BloodHound needs, in place of a graph
+            bloodhound
     -dir
-        <string> Amass data directory
+        <string> Data directory
     -domain
-        <string> Enumerated domain the command starts from (related: the domains in scope already, to leave out)
+        <string> Domain to start from
+            alerts, bloodhound, burp, changes, chart, faraday, findings, inventory, misp, navigator, nmap, reconcile, run, sarif, stix, sysreptor, targets, tickets, wordlist, zap
     -fixed-hubs
-        Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
+        Use the fixed hub limits in signals.json, not those the data derives
     -format
-        <string> Output format: jsonl or csv, jsonl when none is named; inventory also netbox or servicenow, the files that system imports, with -o <directory>; a stix bundle and a sarif log are always JSON
+        <string> Output format: jsonl or csv
+            alerts, changes, faraday, findings, reconcile, run, sysreptor, targets, tickets, wordlist
+        <string> Output format: text or json
+            check
+        <string> Output format: jsonl or csv, or netbox or servicenow, the files that system imports, with -o <directory>
+            inventory
     -from
-        <string> reconcile: read the inventory from a system or an account in place of a file: aws-ips, azure-dns, azure-ips, cloudflare, google-dns, google-ips, jira-assets, netbox, route53, servicenow
+        <string> Read the inventory from a system or an account: aws-ips, azure-dns, azure-ips, cloudflare, google-dns, google-ips, jira-assets, netbox, route53, servicenow
+            reconcile
     -include
-        <string> stix, misp: what the bundle or the event holds: all, assets, findings (default all); targets: what the list holds, separated by commas: names, addresses, networks, urls, services (default names); burp, zap: names, addresses; bloodhound: all, assets, findings; wordlist: labels, paths
+        <string> What the graph holds: all, assets or findings
+            bloodhound
+        <string> What the scope holds, separated by commas: names, addresses
+            burp, zap
+        <string> What the event holds: all, assets or findings
+            misp
+        <string> What the bundle holds: all, assets or findings
+            stix
+        <string> What the list holds, separated by commas: names, addresses, networks, urls, services
+            targets
+        <string> What the words are: labels or paths
+            wordlist
     -inventory
-        <string> reconcile: the inventory file to compare with what Amass holds (CSV with a header row, or JSON); or read one with -from
+        <string> Inventory file to compare with: CSV with a header row, or JSON (or use -from)
+            reconcile
     -journal
-        <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
+        <string> Review journal file (default: review.jsonl in the output directory)
     -kind
-        <string> chart: what is drawn: types, ports, products, certs, issuers, concentration, changes
+        <string> What is drawn: types, ports, products, certs, issuers, concentration or changes
+            chart
     -kinds
-        <string> alerts: send only the findings of these kinds, separated by commas, whatever their severity unless -min-severity is given too (such as declared_subprocessor)
+        <string> Send only findings of these kinds, separated by commas, of any severity unless -min-severity is given
+            alerts, run
     -max-assets
-        <int> Optional limit on the controlled assets a lens follows (default: none; a lens reads the whole footprint, bounded by -timeout)
+        <int> Most of its assets one run follows (default: no limit but -timeout)
+            alerts, bloodhound, burp, changes, chart, faraday, findings, inventory, misp, navigator, nmap, reconcile, run, sarif, stix, sysreptor, targets, tickets, wordlist, zap
     -max-reads
-        <int> Optional limit on the database reads of one lens run (default: none)
+        <int> Most database reads one run makes (default: no limit)
+            alerts, bloodhound, burp, changes, chart, faraday, findings, inventory, misp, navigator, nmap, reconcile, run, sarif, stix, sysreptor, targets, tickets, wordlist, zap
     -min-severity
-        <string> alerts, tickets, sysreptor, faraday: the least severe finding sent, ticketed or written: high, medium, low or info (default high; a report tool: info)
+        <string> Least severe finding sent: high, medium, low or info
+            alerts, run, tickets
+        <string> Least severe finding written: high, medium, low or info
+            faraday, sysreptor
     -o
-        <string> File the records are written to (default: standard output); chart: its format is the file's extension (.png, .svg or .pdf), and with none a PNG goes to standard output
+        <string> File the records are written to (default: standard output)
+            alerts, bloodhound, burp, changes, faraday, findings, misp, navigator, nmap, reconcile, sarif, stix, sysreptor, targets, tickets, wordlist, zap
+        <string> File the chart is written to, as .png, .svg or .pdf (default: a PNG to standard output)
+            chart
+        <string> File the records are written to, or the directory for -format netbox or servicenow
+            inventory
     -org
-        <string> Organization the command starts from (or use -d for a domain)
+        <string> Organization to start from (or -d for a domain)
+            alerts, bloodhound, burp, changes, chart, faraday, findings, inventory, misp, navigator, nmap, reconcile, run, sarif, stix, sysreptor, targets, tickets, wordlist, zap
     -own
-        targets, nmap, burp, zap, bloodhound: leave out an address a name points at that the subject does not hold, such as a provider's
+        Leave out addresses its names point at that it does not hold, such as a provider's
+            bloodhound, burp, nmap, targets, zap
     -owner-depth
-        <int> Levels the search for the subject's own owner climbs (default: 8)
+        <int> Levels the search for its own owner climbs (default: 8)
+            alerts, bloodhound, burp, changes, chart, faraday, findings, inventory, misp, navigator, nmap, reconcile, run, sarif, stix, sysreptor, targets, tickets, wordlist, zap
     -owner-steps
-        <int> Assets the search for an asset's owner visits before giving up (default: 100)
+        <int> Assets the search for an asset's owner visits (default: 100)
+            alerts, bloodhound, burp, changes, chart, faraday, findings, inventory, misp, navigator, nmap, reconcile, run, sarif, stix, sysreptor, targets, tickets, wordlist, zap
     -proposals
-        alerts: tell of the proposals newly awaiting review, most pressing first, in place of a subject's findings (-min-severity default low)
+        Tell of proposals newly awaiting review, in place of findings (-min-severity default low)
+            alerts
     -read-stats
-        Print the database reads the run made and their time to standard error
+        Print the database reads made, and their time, to standard error
     -retired
-        <string> reconcile: the statuses that say an asset is out of use, separated by commas (default: retired,decommissioned,decommissioning,disposed,removed,deprecated,absent,stolen)
+        <string> Statuses that mean out of use, separated by commas (default: retired,decommissioned,decommissioning,disposed,removed,deprecated,absent,stolen)
+            reconcile
     -scan
-        <string> reconcile: compare with what a scan reached, from its results: Nuclei's JSON Lines, a Greenbone or OpenVAS XML report, or a Nessus file
+        <string> Compare with a scan's results: Nuclei JSON Lines, Greenbone or OpenVAS XML, or a Nessus file
+            reconcile
     -scheme
-        <string> chart: the colour scheme, as the explorer's: dark, graphite, light (default dark, the control room)
+        <string> Colour scheme, as the explorer's: dark, graphite or light
+            chart
     -scope
-        <string> targets, nmap, burp, zap, wordlist, navigator, bloodhound, sysreptor, faraday: the engagement's scope file, which says what a test may touch and when; only what it allows is written (default: the file options.export.scope names)
+        <string> The engagement's scope file; only what it allows is written (default: options.export.scope)
+            bloodhound, burp, faraday, navigator, nmap, sysreptor, targets, wordlist, zap
     -since
-        <string> changes, reconcile: the time to compare with: a date (2026-11-01), an RFC 3339 time, or an age such as 7d or 72h (default 30d); reconcile also takes all, for everything stored; targets, nmap, bloodhound: a service last seen before it is left out (default 30d; all keeps every service)
+        <string> Leave out services last seen before: a date, an RFC 3339 time or an age (default 30d; all keeps all)
+            bloodhound, nmap, targets
+        <string> Time to compare with: a date (2026-11-01), an RFC 3339 time or an age such as 7d
+            changes
+        <string> Time to compare with: a date (2026-11-01), an RFC 3339 time, an age such as 7d, or all
+            reconcile
+        <string> For a changes delivery, the time to compare with
+            run
     -timeout
-        <duration> Maximum time for one run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)
+        <duration> Longest one run may take (AMASS_LLM_INVESTIGATION_TIMEOUT sets its default, as for amass ai)
     -tlp
-        <string> stix, misp: the sharing mark every object, or the event, carries: white, clear, green, amber, amber+strict, red, none
+        <string> Sharing mark on the event: white, clear, green, amber, amber+strict, red or none
+            misp
+        <string> Sharing mark on every object: white, clear, green, amber, amber+strict, red or none
+            stix
     -to
-        <string> System the records are sent to: elastic, sentinel, splunk (where it is comes from options.export in the configuration, its token or key from amass secrets); inventory also takes jira-assets or netbox or servicenow, which shows what that system lacks and creates it only with -apply; stix takes taxii, a TAXII server's collection, or opencti, an OpenCTI platform; misp takes misp, a MISP instance; sarif defectdojo, alerts one or more of pagerduty, slack, soar, teams, webhook separated by commas, tickets github, gitlab, jira, servicenow, and faraday, sysreptor the tool itself, which is given the findings only with -apply
+        <string> Where alerts go: pagerduty, slack, soar, teams or webhook, or several separated by commas
+            alerts
+        <string> Where the records go: elastic, sentinel or splunk (options.export says where)
+            changes, findings
+        <string> Systems to check, separated by commas (default: every one set up)
+            check
+        <string> faraday: write into its workspace, not a file (-apply gives it the findings)
+            faraday
+        <string> Send to elastic, sentinel or splunk, or show what jira-assets, netbox or servicenow lacks (-apply adds it)
+            inventory
+        <string> misp: create the event in MISP, or update it
+            misp
+        <string> Where the differences go: elastic, sentinel or splunk
+            reconcile
+        <string> defectdojo: import the log into DefectDojo
+            sarif
+        <string> Send the bundle to a TAXII collection (taxii) or OpenCTI (opencti)
+            stix
+        <string> sysreptor: write into its project, not a file (-apply gives it the findings)
+            sysreptor
+        <string> Where the tickets are kept: github, gitlab, jira or servicenow
+            tickets
     -vuln-data
-        <string> Vulnerability data file the vulns lens reads (default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)
+        <string> Vulnerability data file (default: AMASS_VULN_DATA, or vulnerabilities.json in the output directory)
+            alerts, bloodhound, burp, changes, chart, faraday, findings, inventory, misp, navigator, nmap, reconcile, run, sarif, stix, sysreptor, targets, tickets, wordlist, zap
     -watch
-        run: keep running, and do the deliveries for each domain of every enumeration that finishes from now on (its place is kept in export-run.json beside the review journal)
+        Keep running, and deliver for each enumeration that finishes
+            run
 
 amass lens
-    Read-only views of the Asset Database, from a domain (-d) or an organization (-org): who it is (family, group, affiliation, ids, contacts, accounts, funding, group-funding), what it holds (subdomains, services, web, apps, network, cloud, certs, domains, email, documents, geography), what signals tie to it (related, related-nets), who it relies on (vendors, group-vendors, concentration), what needs fixing (exposure, headers, vulns, dangling, lookalikes, disclosure), what changed (changes), and what an attacker could do with it (attack); report, compare and coverage sum it up; address starts from a street address
+    Views of the Asset Database, from a domain (-d) or an organization (-org): who it is (family, group, affiliation, ids, contacts, accounts, funding, group-funding), what it holds (subdomains, services, web, apps, network, cloud, certs, domains, email, documents, geography), what signals tie to it (related, related-nets), who it relies on (vendors, group-vendors, concentration), what needs fixing (exposure, headers, vulns, dangling, lookalikes, disclosure), what changed (changes), and what an attacker could do with it (attack); report, compare and coverage sum it up; address starts from a street address
   commands:
     accounts
         Platform accounts (code hosts, social media) from its stored profile URLs and the profiles collectors found
     address
-        What is at a street address: its position, the organizations listed at it, who listed each, and their websites (-address)
+        Organizations at a street address, who listed each, and their websites (-address)
     affiliation
         Organizations tied to it by a shared phone, person, funder or address, with the signals and a confidence
     apps
@@ -498,7 +586,7 @@ amass lens
     cloud
         Cloud and CDN providers hosting its names, by provider, region and service, from their published IP ranges
     compare
-        Compare two subjects: what they share and what sets them apart (-with or -with-org)
+        What two subjects share and what sets them apart (-with or -with-org)
     concentration
         How much it relies on single providers for DNS, registration, certificates, hosting and mail
     contacts
@@ -518,17 +606,17 @@ amass lens
     exposure
         What it exposes: remote access, databases, file sharing, management and login pages, unusual ports
     family
-        Organizations tied to a domain (or an organization's website), how each relates to its main one, and their networks and domains
+        Related organizations, how each ties to the main one, and their networks and domains
     funding
         Funding received: rounds, amounts, dates and investors
     geography
         Where it is: the countries of its addresses and registrations, and of its hosting providers
     group
-        The corporate group of an organization
+        The corporate group an organization belongs to
     group-funding
         Funding across its corporate group, merged, noting which member received each round
     group-vendors
-        The vendors across an organization's corporate group
+        Vendors across its corporate group
     headers
         HTTP security headers of its sites: HSTS, CSP, framing, cookie flags, redirects and weak sign-in pages
     ids
@@ -538,9 +626,9 @@ amass lens
     network
         Network infrastructure: netblocks, autonomous systems, where its names are hosted, unused space
     related
-        Domains signals tie to an organization (horizontal correlation)
+        Domains that signals tie to an organization (horizontal correlation)
     related-nets
-        Netblocks and autonomous systems signals tie to an organization
+        Netblocks and autonomous systems that signals tie to an organization
     report
         An attack surface report: key findings first (takeovers, exposure, old software, expiries, spoofing), then each lens
     services
@@ -548,108 +636,125 @@ amass lens
     subdomains
         Subdomains with their IP addresses, and how many fall in each autonomous system and netblock
     vendors
-        The vendors a domain's or an organization's records reveal, and those its own pages declare
+        Vendors its records reveal, and those its own pages declare
     vulns
         Software versions with known vulnerabilities (NVD), known exploited (CISA KEV) first; matched by version
     web
         Web presence: URLs and where each points, web applications, outside script sources and status page components
   flags:
     -address
-        <string> address: the street address, as stored (100 MAIN ST, ANYTOWN, NY 13500, US) or by its ID
+        <string> The street address as stored (100 MAIN ST, ANYTOWN, NY 13500, US) or its ID
+            address
     -config
-        <string> Amass configuration file
+        <string> Configuration file
     -d
-        <string> Enumerated domain the command starts from (same as -domain)
+        <string> Domain to start from (same as -domain)
+            accounts, affiliation, apps, attack, certs, changes, cloud, compare, concentration, contacts, coverage, dangling, disclosure, documents, domains, email, exposure, family, funding, geography, group, group-funding, group-vendors, headers, ids, lookalikes, network, related-nets, report, services, subdomains, vendors, vulns, web
+        <string> Domains already in scope, to leave out (same as -domain)
+            related
     -dir
-        <string> Amass data directory
+        <string> Data directory
     -domain
-        <string> Enumerated domain the command starts from (related: the domains in scope already, to leave out)
+        <string> Domain to start from
+            accounts, affiliation, apps, attack, certs, changes, cloud, compare, concentration, contacts, coverage, dangling, disclosure, documents, domains, email, exposure, family, funding, geography, group, group-funding, group-vendors, headers, ids, lookalikes, network, related-nets, report, services, subdomains, vendors, vulns, web
+        <string> Domains already in scope, to leave out
+            related
     -fixed-hubs
-        Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
+        Use the fixed hub limits in signals.json, not those the data derives
     -format
         <string> Output format: text or json
     -journal
-        <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
+        <string> Review journal file (default: review.jsonl in the output directory)
     -max-assets
-        <int> Optional limit on the controlled assets a lens follows (default: none; a lens reads the whole footprint, bounded by -timeout)
+        <int> Most of its assets one run follows (default: no limit but -timeout)
+            affiliation, apps, attack, certs, changes, cloud, compare, concentration, contacts, coverage, dangling, disclosure, documents, domains, email, exposure, funding, geography, group-funding, group-vendors, headers, ids, lookalikes, network, report, services, subdomains, vendors, vulns, web
     -max-reads
-        <int> Optional limit on the database reads of one lens run (default: none)
+        <int> Most database reads one run makes (default: no limit)
+            affiliation, apps, attack, certs, changes, cloud, compare, concentration, contacts, coverage, dangling, disclosure, documents, domains, email, exposure, funding, geography, group-funding, group-vendors, headers, ids, lookalikes, network, report, services, subdomains, vendors, vulns, web
     -org
-        <string> Organization the command starts from (or use -d for a domain)
+        <string> Organization to start from (or -d for a domain)
+            accounts, affiliation, apps, attack, certs, changes, cloud, compare, concentration, contacts, coverage, dangling, disclosure, documents, domains, email, exposure, family, funding, geography, group, group-funding, group-vendors, headers, ids, lookalikes, network, related, related-nets, report, services, subdomains, vendors, vulns, web
     -owner-depth
-        <int> Levels the search for the subject's own owner climbs (default: 8)
+        <int> Levels the search for its own owner climbs (default: 8)
+            affiliation, apps, attack, certs, changes, cloud, compare, concentration, contacts, coverage, dangling, disclosure, documents, domains, email, exposure, funding, geography, group-funding, group-vendors, headers, ids, lookalikes, network, report, services, subdomains, vendors, vulns, web
     -owner-steps
-        <int> Assets the search for an asset's owner visits before giving up (default: 100)
+        <int> Assets the search for an asset's owner visits (default: 100)
+            affiliation, apps, attack, certs, changes, cloud, compare, concentration, contacts, coverage, dangling, disclosure, documents, domains, email, exposure, funding, geography, group-funding, group-vendors, headers, ids, lookalikes, network, report, services, subdomains, vendors, vulns, web
     -path
-        <int> attack: show this path (its number in the listing) in full
+        <int> Show this path in full, by its number in the listing
+            attack
     -read-stats
-        Print the database reads the run made and their time to standard error
+        Print the database reads made, and their time, to standard error
     -since
-        <string> Start of the changes lens window: a date (2026-11-01), an RFC 3339 time, or an age such as 7d or 72h
+        <string> Start of the window: a date (2026-11-01), an RFC 3339 time or an age such as 7d
+            changes, report
     -timeout
-        <duration> Maximum time for one run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)
+        <duration> Longest one run may take (AMASS_LLM_INVESTIGATION_TIMEOUT sets its default, as for amass ai)
     -vuln-data
-        <string> Vulnerability data file the vulns lens reads (default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)
+        <string> Vulnerability data file (default: AMASS_VULN_DATA, or vulnerabilities.json in the output directory)
+            attack, report, vulns
     -with
-        <string> Second domain for the compare lens
+        <string> Second domain to compare with
+            compare
     -with-org
-        <string> Second organization for the compare lens
+        <string> Second organization to compare with
+            compare
 
 amass reconcile
-    Compare what Amass found with what another system lists: an inventory file, NetBox, ServiceNow, Jira Assets, or the DNS zones and public addresses of an AWS, Azure, Google Cloud or Cloudflare account; it changes neither
+    Compare what was found with an inventory, a system of record or a cloud account
   flags:
     -columns
-        <string> reconcile: the inventory's columns, when their headers are not recognized: what each holds, =, and its header, such as name=Host,owner=Dept (what a column can hold: name, address, network, domain, asn, certificate, service, url, bucket, account, software, app, organization, port, protocol, version, expires, owner, status, kind, asset)
+        <string> What each column holds when its header is not recognized, such as name=Host,owner=Dept
     -config
-        <string> Amass configuration file
+        <string> Configuration file
     -d
-        <string> Enumerated domain the command starts from (same as -domain)
+        <string> Domain to start from (same as -domain)
     -dir
-        <string> Amass data directory
+        <string> Data directory
     -domain
-        <string> Enumerated domain the command starts from (related: the domains in scope already, to leave out)
+        <string> Domain to start from
     -fixed-hubs
-        Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
+        Use the fixed hub limits in signals.json, not those the data derives
     -format
-        <string> Output format: jsonl or csv, jsonl when none is named; inventory also netbox or servicenow, the files that system imports, with -o <directory>; a stix bundle and a sarif log are always JSON
+        <string> Output format: jsonl or csv
     -from
-        <string> reconcile: read the inventory from a system or an account in place of a file: aws-ips, azure-dns, azure-ips, cloudflare, google-dns, google-ips, jira-assets, netbox, route53, servicenow
+        <string> Read the inventory from a system or an account: aws-ips, azure-dns, azure-ips, cloudflare, google-dns, google-ips, jira-assets, netbox, route53, servicenow
     -inventory
-        <string> reconcile: the inventory file to compare with what Amass holds (CSV with a header row, or JSON); or read one with -from
+        <string> Inventory file to compare with: CSV with a header row, or JSON (or use -from)
     -journal
-        <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
+        <string> Review journal file (default: review.jsonl in the output directory)
     -max-assets
-        <int> Optional limit on the controlled assets a lens follows (default: none; a lens reads the whole footprint, bounded by -timeout)
+        <int> Most of its assets one run follows (default: no limit but -timeout)
     -max-reads
-        <int> Optional limit on the database reads of one lens run (default: none)
+        <int> Most database reads one run makes (default: no limit)
     -o
-        <string> File the records are written to (default: standard output); chart: its format is the file's extension (.png, .svg or .pdf), and with none a PNG goes to standard output
+        <string> File the records are written to (default: standard output)
     -org
-        <string> Organization the command starts from (or use -d for a domain)
+        <string> Organization to start from (or -d for a domain)
     -owner-depth
-        <int> Levels the search for the subject's own owner climbs (default: 8)
+        <int> Levels the search for its own owner climbs (default: 8)
     -owner-steps
-        <int> Assets the search for an asset's owner visits before giving up (default: 100)
+        <int> Assets the search for an asset's owner visits (default: 100)
     -read-stats
-        Print the database reads the run made and their time to standard error
+        Print the database reads made, and their time, to standard error
     -retired
-        <string> reconcile: the statuses that say an asset is out of use, separated by commas (default: retired,decommissioned,decommissioning,disposed,removed,deprecated,absent,stolen)
+        <string> Statuses that mean out of use, separated by commas (default: retired,decommissioned,decommissioning,disposed,removed,deprecated,absent,stolen)
     -scan
-        <string> reconcile: compare with what a scan reached, from its results: Nuclei's JSON Lines, a Greenbone or OpenVAS XML report, or a Nessus file
+        <string> Compare with a scan's results: Nuclei JSON Lines, Greenbone or OpenVAS XML, or a Nessus file
     -since
-        <string> changes, reconcile: the time to compare with: a date (2026-11-01), an RFC 3339 time, or an age such as 7d or 72h (default 30d); reconcile also takes all, for everything stored; targets, nmap, bloodhound: a service last seen before it is left out (default 30d; all keeps every service)
+        <string> Time to compare with: a date (2026-11-01), an RFC 3339 time, an age such as 7d, or all
     -timeout
-        <duration> Maximum time for one run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)
+        <duration> Longest one run may take (AMASS_LLM_INVESTIGATION_TIMEOUT sets its default, as for amass ai)
     -to
-        <string> System the differences are sent to: elastic, sentinel, splunk
+        <string> Where the differences go: elastic, sentinel or splunk
     -vuln-data
-        <string> Vulnerability data file the vulns lens reads (default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)
+        <string> Vulnerability data file (default: AMASS_VULN_DATA, or vulnerabilities.json in the output directory)
 
 amass review
-    Review and apply inferred changes: ownership, merges of duplicates, identity corrections, and inferred relationships (org-units and other correlations)
+    Review and apply inferred changes: ownership, merges, identities, relationships
   commands:
     applied
-        List what the AI applied or rejected on its own
+        What the AI applied or rejected on its own
     approve
         Approve a proposal: amass review approve <ID>
     export-journal
@@ -659,51 +764,60 @@ amass review
     keep-merged-names
         Give earlier merges the names they dropped
     lead
-        Show a document lead and what it led to: amass review lead <ID>
+        A document lead and what it led to: amass review lead <ID>
     migrate-signals
         Rename old signal IDs in the review journal
     next
-        Step through what awaits a decision, most pressing first: approve, reject or skip each
+        Step through what awaits a decision, most pressing first
     precision
         How often each signal's proposals were approved
     proposals
-        List the proposals and their status; -pending for what awaits a decision, most pressing first
+        Proposals and their status (-pending: what awaits a decision)
     reject
         Reject a proposal: amass review reject <ID>
     retract
         Undo an approved proposal: amass review retract <ID>
     signals
-        Document the signals: ownership (when none is named), duplicates, domains or nets
+        The signals: ownership (when none is named), duplicates, domains or nets
   flags:
     -as
         <string> What an approved name proposal (nk-...) names: person or organization
+            approve, retract
     -config
-        <string> Amass configuration file
+        <string> Configuration file
     -dir
-        <string> Amass data directory
+        <string> Data directory
     -fixed-hubs
-        Use the fixed hub limits in signals.json, not the limits the database's data derives (as options.hubs.derive false does)
+        Use the fixed hub limits in signals.json, not those the data derives
     -format
-        <string> Output format: text or json (signals: text, json or markdown)
+        <string> Output format: text or json
+            applied, approve, export-journal, import-journal, keep-merged-names, lead, migrate-signals, next, precision, proposals, reject, retract
+        <string> Output format: text, json or markdown
+            signals
     -journal
-        <string> Review journal path (default: the attribution journal, review.jsonl in the output directory)
+        <string> Review journal file (default: review.jsonl in the output directory)
     -name
-        <string> With -as person: how the person's name is written, for a name the rules cannot split into a given and a family name ("GerryGall" as "Gerry Gall"); only spaces and punctuation may differ
+        <string> With -as person: how the name is written if the rules cannot split it ("GerryGall" as "Gerry Gall")
+            approve, retract
     -only
-        Approve or reject just this name proposal (nk-...), not every pending one of the same name in the same field; or approve just this merge (dup-...), not the institution's other pending merges
+        Decide just this proposal, not the others pending for the same name or institution
+            approve, reject, retract
     -output
-        <string> File export-journal writes the review journal to
+        <string> File the review journal is written to
+            export-journal
     -pending
-        proposals: only those awaiting a decision, the most pressing first
+        Only those awaiting a decision, the most pressing first
+            proposals
     -read-stats
-        Print the database reads the run made and their time to standard error
+        Print the database reads made, and their time, to standard error
     -reviewer
-        <string> Name recorded with an approve, reject or retract decision
+        <string> Name recorded with each decision
+            approve, next, reject, retract
     -timeout
-        <duration> Maximum time for one run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)
+        <duration> Longest one run may take (AMASS_LLM_INVESTIGATION_TIMEOUT sets its default, as for amass ai)
 
 amass secrets
-    Keep data source credentials and model API keys encrypted in the Asset Database, shared by every engine on it
+    Keep data source and model API keys encrypted in the Asset Database
   commands:
     delete
         delete a source's credential, or all of them without a field
@@ -730,7 +844,7 @@ amass secrets
         <string> Credential set: set and delete use shared without one, and list shows every set
 
 amass viz
-    Print a link that opens the graph explorer at a domain, an organization or any stored asset (asks the Amass MCP HTTP server)
+    Print a link that opens the graph explorer at an asset (asks the MCP HTTP server)
   flags:
     -d
         <string> Domain the explorer opens at

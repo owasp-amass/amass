@@ -25,8 +25,7 @@ import (
 )
 
 // Description describes amass secrets.
-const Description = "Keep data source credentials and model API keys encrypted in the Asset Database, shared by " +
-	"every engine on it"
+const Description = "Keep data source and model API keys encrypted in the Asset Database"
 
 const usage = "usage: amass secrets <set|model-key|list|delete|rotate|found|new-key> [flags] [args]\n" +
 	"  set <source> <field>     store a credential read from standard input (fields: apikey, secret, username, password)\n" +

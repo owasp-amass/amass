@@ -20,18 +20,8 @@ import (
 
 	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/internal/export"
-	"github.com/owasp-amass/amass/v5/internal/export/alert"
-	"github.com/owasp-amass/amass/v5/internal/export/bloodhound"
-	"github.com/owasp-amass/amass/v5/internal/export/defectdojo"
-	"github.com/owasp-amass/amass/v5/internal/export/misp"
-	"github.com/owasp-amass/amass/v5/internal/export/opencti"
-	"github.com/owasp-amass/amass/v5/internal/export/stix"
-	"github.com/owasp-amass/amass/v5/internal/export/targets"
-	"github.com/owasp-amass/amass/v5/internal/export/taxii"
-	"github.com/owasp-amass/amass/v5/internal/export/wordlist"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
-	"github.com/owasp-amass/amass/v5/internal/inventory"
 	"github.com/owasp-amass/amass/v5/internal/lens"
 	"github.com/owasp-amass/amass/v5/internal/review"
 	"github.com/owasp-amass/amass/v5/internal/tools"
@@ -40,11 +30,10 @@ import (
 // LensDescription, DBDescription and ReviewDescription describe the amass
 // lens, amass db and amass review commands.
 const (
-	LensDescription   = "Read-only views of the Asset Database, from a domain (-d) or an organization (-org): who it is (family, group, affiliation, ids, contacts, accounts, funding, group-funding), what it holds (subdomains, services, web, apps, network, cloud, certs, domains, email, documents, geography), what signals tie to it (related, related-nets), who it relies on (vendors, group-vendors, concentration), what needs fixing (exposure, headers, vulns, dangling, lookalikes, disclosure), what changed (changes), and what an attacker could do with it (attack); report, compare and coverage sum it up; address starts from a street address"
-	DBDescription     = "Database hygiene: scan the whole Asset Database for records to correct — duplicate organizations, contradicted legal identities, organizations stored as people (orgs-as-people), people stored as organizations (people-as-orgs), and organizations that are units of a parent (org-units) — and record each fix as a review proposal"
-	ExportDescription = "Write what was found as records other systems read: findings and changes for a SIEM, the inventory for an " +
-		"asset inventory, how an inventory file differs from it, and what other tools are aimed with: target lists, Nmap XML, a Burp scope, a ZAP context, wordlists, an ATT&CK Navigator layer and a BloodHound graph, and the findings for a pentest report tool (SysReptor, Faraday), and charts of it (PNG, SVG or PDF)"
-	ReviewDescription = "Review and apply inferred changes: ownership, merges of duplicates, identity corrections, and inferred relationships (org-units and other correlations)"
+	LensDescription   = "Views of the Asset Database, from a domain (-d) or an organization (-org): who it is (family, group, affiliation, ids, contacts, accounts, funding, group-funding), what it holds (subdomains, services, web, apps, network, cloud, certs, domains, email, documents, geography), what signals tie to it (related, related-nets), who it relies on (vendors, group-vendors, concentration), what needs fixing (exposure, headers, vulns, dangling, lookalikes, disclosure), what changed (changes), and what an attacker could do with it (attack); report, compare and coverage sum it up; address starts from a street address"
+	DBDescription     = "Find stored records to correct, such as duplicates, and propose each fix"
+	ExportDescription = "Write findings, inventories, target lists and more for other systems and tools"
+	ReviewDescription = "Review and apply inferred changes: ownership, merges, identities, relationships"
 )
 
 // lensOps are the amass lens views, by name, and the operation that runs
@@ -201,126 +190,84 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 	var pathNumber int
 	var chartOpts chartOptions
 	var timeout time.Duration
-	fs.StringVar(&dir, "dir", "", "Amass data directory")
-	fs.StringVar(&configPath, "config", "", "Amass configuration file")
-	fs.StringVar(&journalPath, "journal", "",
-		"Review journal path (default: the attribution journal, review.jsonl in the output directory)")
+	fs.StringVar(&dir, "dir", "", "Data directory")
+	fs.StringVar(&configPath, "config", "", "Configuration file")
+	fs.StringVar(&journalPath, "journal", "", "Review journal file (default: review.jsonl in the output directory)")
 	// each group's help names only the formats its commands write
 	formatHelp := "Output format: text or json"
 	switch group {
-	case "review":
-		formatHelp += " (signals: text, json or markdown)"
 	case "export", "reconcile":
-		formatHelp = "Output format: jsonl or csv, jsonl when none is named; inventory also netbox or servicenow, " +
-			"the files that system imports, with -o <directory>; a stix bundle and a sarif log are always JSON"
+		formatHelp = "Output format: jsonl or csv (default jsonl)"
 	}
 	fs.StringVar(&outputFormat, "format", "text", formatHelp)
 	// each group takes the flags its commands read, and no others
 	// amass reconcile is amass export reconcile, with only the flags it reads
 	exporting := group == "export" || group == "reconcile"
 	if group == "lens" || group == "db" || exporting {
-		fs.StringVar(&domainName, "domain", "",
-			"Enumerated domain the command starts from (related: the domains in scope already, to leave out)")
-		fs.StringVar(&domainName, "d", "", "Enumerated domain the command starts from (same as -domain)")
-		fs.StringVar(&orgName, "org", "",
-			"Organization the command starts from (or use -d for a domain)")
+		fs.StringVar(&domainName, "domain", "", "Domain to start from")
+		fs.StringVar(&domainName, "d", "", "Domain to start from (same as -domain)")
+		fs.StringVar(&orgName, "org", "", "Organization to start from (or -d for a domain)")
 	}
 	if group == "lens" {
-		fs.StringVar(&since, "since", "",
-			"Start of the changes lens window: a date (2026-11-01), an RFC 3339 time, or an age such as 7d or 72h (default 30d)")
-		fs.StringVar(&withDomain, "with", "", "Second domain for the compare lens")
-		fs.StringVar(&withOrg, "with-org", "", "Second organization for the compare lens")
-		fs.IntVar(&pathNumber, "path", 0, "attack: show this path (its number in the listing) in full")
-		fs.StringVar(&address, "address", "", "address: the street address, as stored (100 MAIN ST, ANYTOWN, NY "+
-			"13500, US) or by its ID")
+		// what these mean to the lenses that read them is in flagHelp
+		fs.StringVar(&since, "since", "", "Start of the window")
+		fs.StringVar(&withDomain, "with", "", "Second domain to compare with")
+		fs.StringVar(&withOrg, "with-org", "", "Second organization to compare with")
+		fs.IntVar(&pathNumber, "path", 0, "Show this path in full")
+		fs.StringVar(&address, "address", "", "The street address")
 	}
 	if group == "lens" || exporting {
-		fs.IntVar(&lensAssets, "max-assets", 0, "Optional limit on the controlled assets a lens follows "+
-			"(default: none; a lens reads the whole footprint, bounded by -timeout)")
-		fs.IntVar(&lensReads, "max-reads", 0, "Optional limit on the database reads of one lens run (default: none)")
-		fs.IntVar(&ownerSteps, "owner-steps", 0, fmt.Sprintf("Assets the search for an asset's owner visits before "+
-			"giving up (default: %d)", lens.DefaultOwnerSteps))
-		fs.IntVar(&ownerDepth, "owner-depth", 0, fmt.Sprintf("Levels the search for the subject's own owner climbs "+
+		fs.IntVar(&lensAssets, "max-assets", 0, "Most of its assets one run follows (default: no limit but -timeout)")
+		fs.IntVar(&lensReads, "max-reads", 0, "Most database reads one run makes (default: no limit)")
+		fs.IntVar(&ownerSteps, "owner-steps", 0, fmt.Sprintf("Assets the search for an asset's owner visits "+
+			"(default: %d)", lens.DefaultOwnerSteps))
+		fs.IntVar(&ownerDepth, "owner-depth", 0, fmt.Sprintf("Levels the search for its own owner climbs "+
 			"(default: %d)", lens.DefaultOwnerDepth))
-		fs.StringVar(&vulnData, "vuln-data", "", "Vulnerability data file the vulns lens reads "+
-			"(default from AMASS_VULN_DATA, or vulnerabilities.json in the output directory)")
+		fs.StringVar(&vulnData, "vuln-data", "", "Vulnerability data file "+
+			"(default: AMASS_VULN_DATA, or vulnerabilities.json in the output directory)")
 	}
 	if exporting {
-		fs.StringVar(&since, "since", "", "changes, reconcile: the time to compare with: a date (2026-11-01), an RFC 3339 "+
-			"time, or an age such as 7d or 72h (default 30d); reconcile also takes all, for everything stored; "+
-			"targets, nmap, bloodhound: a service last seen before it is left out (default 30d; all keeps every service)")
-		fs.StringVar(&inventoryPath, "inventory", "", "reconcile: the inventory file to compare with what Amass holds "+
-			"(CSV with a header row, or JSON); or read one with -from")
-		fs.StringVar(&columns, "columns", "", "reconcile: the inventory's columns, when their headers are not "+
-			"recognized: what each holds, =, and its header, such as name=Host,owner=Dept (what a column can hold: "+
-			strings.Join(inventory.Roles(), ", ")+")")
-		fs.StringVar(&retired, "retired", "", "reconcile: the statuses that say an asset is out of use, separated by "+
-			"commas (default: "+strings.Join(inventory.DefaultRetired, ",")+")")
-		fs.StringVar(&output, "o", "", "File the records are written to (default: standard output); chart: "+
-			"its format is the file's extension (.png, .svg or .pdf), and with none a PNG goes to standard output")
-		fs.StringVar(&readFrom, "from", "", "reconcile: read the inventory from a system or an account in place "+
-			"of a file: "+strings.Join(sourceNames(), ", "))
-		fs.StringVar(&scanPath, "scan", "", "reconcile: compare with what a scan reached, from its results: "+
-			"Nuclei's JSON Lines, a Greenbone or OpenVAS XML report, or a Nessus file")
+		// what each of these means to each command is in flagHelp
+		fs.StringVar(&since, "since", "", "Time to compare with")
+		fs.StringVar(&inventoryPath, "inventory", "", "Inventory file to compare with")
+		fs.StringVar(&columns, "columns", "", "What each column holds")
+		fs.StringVar(&retired, "retired", "", "Statuses that mean out of use")
+		fs.StringVar(&output, "o", "", "File the records are written to (default: standard output)")
+		fs.StringVar(&readFrom, "from", "", "Read the inventory from a system or an account")
+		fs.StringVar(&scanPath, "scan", "", "Compare with a scan's results")
 	}
 	if group == "reconcile" {
-		fs.StringVar(&sendTo, "to", "", "System the differences are sent to: "+strings.Join(export.Destinations(), ", "))
+		fs.StringVar(&sendTo, "to", "", "Where the differences go")
 	}
 	if group == "export" {
 		chartFlags(fs, &chartOpts)
-		fs.StringVar(&sendTo, "to", "", "System the records are sent to: "+strings.Join(export.Destinations(), ", ")+
-			" (where it is comes from options.export in the configuration, its token or key from amass secrets); "+
-			"inventory also takes "+strings.Join(systemNames(), " or ")+", which shows what that system lacks and "+
-			"creates it only with -apply; stix takes "+taxii.Name+", a TAXII server's collection, or "+opencti.Name+
-			", an OpenCTI platform; misp takes "+misp.Name+", a MISP instance; sarif "+
-			defectdojo.Name+", alerts one or more of "+strings.Join(alertNames(), ", ")+" separated by commas, tickets "+
-			strings.Join(ticketNames(), ", ")+", and "+strings.Join(reportNames(), ", ")+" the tool itself, which "+
-			"is given the findings only with -apply")
-		fs.BoolVar(&apply, "apply", false, "inventory -to a system: create there what it lacks; alerts: send them; "+
-			"tickets: create and comment on them; sysreptor, faraday -to the tool: give it the findings "+
-			"(without it, only what would be done is shown)")
-		fs.StringVar(&minSeverity, "min-severity", "", "alerts, tickets, sysreptor, faraday: the least severe finding "+
-			"sent, ticketed or written: high, medium, low or info (default "+alert.DefaultSeverity+"; a report tool: info)")
-		fs.StringVar(&onlyKinds, "kinds", "", "alerts: send only the findings of these kinds, separated by "+
-			"commas, whatever their severity unless -min-severity is given too (such as declared_subprocessor)")
-		fs.BoolVar(&watch, "watch", false, "run: keep running, and do the deliveries for each domain of every "+
-			"enumeration that finishes from now on (its place is kept in "+watchStateFile+" beside the review journal)")
-		fs.BoolVar(&proposals, "proposals", false, "alerts: tell of the proposals newly awaiting review, most "+
-			"pressing first, in place of a subject's findings (-min-severity default low)")
-		fs.StringVar(&tlp, "tlp", "", "stix, misp: the sharing mark every object, or the event, carries: "+
-			strings.Join(stix.TLPNames(), ", ")+" (default "+stix.DefaultTLP+")")
-		fs.StringVar(&include, "include", "", "stix, misp: what the bundle or the event holds: "+
-			strings.Join(stix.Includes(), ", ")+
-			" (default "+stix.IncludeAll+"); targets: what the list holds, separated by commas: "+
-			strings.Join(targets.Kinds(), ", ")+" (default "+targets.Names+"); burp, zap: "+targets.Names+", "+
-			targets.Addresses+"; bloodhound: "+strings.Join(bloodhound.Includes(), ", ")+"; wordlist: "+
-			strings.Join(wordlist.Includes(), ", ")+" (default "+wordlist.Labels+")")
-		fs.StringVar(&scopePath, "scope", "", "targets, nmap, burp, zap, wordlist, navigator, bloodhound, sysreptor, faraday: the engagement's scope file, which "+
-			"says what a test may touch and when; only what it allows is written (default: the file "+
-			"options.export.scope names)")
-		fs.BoolVar(&definition, "definition", false, "bloodhound: write the extension definition BloodHound needs "+
-			"to find paths through the graphs, in place of a graph; it is the same for every subject")
-		fs.BoolVar(&own, "own", false, "targets, nmap, burp, zap, bloodhound: leave out an address a name points at that the "+
-			"subject does not hold, such as a provider's")
+		fs.StringVar(&sendTo, "to", "", "Where the records go")
+		fs.BoolVar(&apply, "apply", false, "Do it (without it, what would be done is shown)")
+		fs.StringVar(&minSeverity, "min-severity", "", "Least severe finding sent")
+		fs.StringVar(&onlyKinds, "kinds", "", "Send only findings of these kinds")
+		fs.BoolVar(&watch, "watch", false, "Keep running")
+		fs.BoolVar(&proposals, "proposals", false, "Tell of proposals newly awaiting review")
+		fs.StringVar(&tlp, "tlp", "", "Sharing mark")
+		fs.StringVar(&include, "include", "", "What it holds")
+		fs.StringVar(&scopePath, "scope", "", "The engagement's scope file")
+		fs.BoolVar(&definition, "definition", false, "Write the extension definition")
+		fs.BoolVar(&own, "own", false, "Leave out addresses it does not hold")
 	}
 	if group == "review" {
-		fs.StringVar(&reviewer, "reviewer", "", "Name recorded with an approve, reject or retract decision")
-		fs.StringVar(&as, "as", "", "What an approved name proposal (nk-...) names: person or organization")
-		fs.StringVar(&writtenAs, "name", "", "With -as person: how the person's name is written, for a name the rules "+
-			"cannot split into a given and a family name (\"GerryGall\" as \"Gerry Gall\"); only spaces and "+
-			"punctuation may differ")
-		fs.BoolVar(&only, "only", false, "Approve or reject just this name proposal (nk-...), not every pending one "+
-			"of the same name in the same field; or approve just this merge (dup-...), not the institution's other "+
-			"pending merges")
-		fs.StringVar(&output, "output", "", "File export-journal writes the review journal to")
-		fs.BoolVar(&pending, "pending", false, "proposals: only those awaiting a decision, the most pressing first")
+		// what each of these means to each command is in flagHelp
+		fs.StringVar(&reviewer, "reviewer", "", "Name recorded with each decision")
+		fs.StringVar(&as, "as", "", "What an approved name proposal names: person or organization")
+		fs.StringVar(&writtenAs, "name", "", "How the person's name is written")
+		fs.BoolVar(&only, "only", false, "Decide just this proposal")
+		fs.StringVar(&output, "output", "", "File the review journal is written to")
+		fs.BoolVar(&pending, "pending", false, "Only those awaiting a decision")
 	}
-	fs.BoolVar(&readStats, "read-stats", false,
-		"Print the database reads the run made and their time to standard error")
-	fs.BoolVar(&fixedHubs, "fixed-hubs", false, "Use the fixed hub limits in signals.json, not the limits the "+
-		"database's data derives (as options.hubs.derive false does)")
+	fs.BoolVar(&readStats, "read-stats", false, "Print the database reads made, and their time, to standard error")
+	fs.BoolVar(&fixedHubs, "fixed-hubs", false, "Use the fixed hub limits in signals.json, not those the data derives")
 	fs.DurationVar(&timeout, "timeout", 8*time.Minute,
-		"Maximum time for one run (default from AMASS_LLM_INVESTIGATION_TIMEOUT, the limit amass ai also uses)")
+		"Longest one run may take (AMASS_LLM_INVESTIGATION_TIMEOUT sets its default, as for amass ai)")
+	// -h shows what the command does and only the flags it reads
+	fs.Usage = func() { commandUsage(fs, group, args[len(args)-1]) }
 	if err := fs.Parse(args); err != nil {
 		return err
 	}

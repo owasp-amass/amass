@@ -19,8 +19,7 @@ import (
 )
 
 // completionDescription describes amass completion.
-const completionDescription = "Print a script that completes amass commands and flags with Tab, with their " +
-	"help: amass completion install, or amass completion bash|zsh|fish|powershell"
+const completionDescription = "Complete commands and flags with Tab: amass completion install, or bash|zsh|fish|powershell"
 
 // completionSource is what the shell completes: the subcommands, the
 // commands of lens, db, review, ai, secrets and completion, and each one's

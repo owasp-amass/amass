@@ -32,8 +32,7 @@ import (
 )
 
 // Description is shown in the amass subcommand list.
-const Description = "Print a link that opens the graph explorer at a domain, an organization or any stored asset " +
-	"(asks the Amass MCP HTTP server)"
+const Description = "Print a link that opens the graph explorer at an asset (asks the MCP HTTP server)"
 
 // The environment the command reads: where the Amass MCP HTTP server is,
 // and its tokens. Tokens are read only from the environment, never from a

@@ -27,9 +27,9 @@ type chartOptions struct {
 
 // chartFlags adds the flags of amass export chart.
 func chartFlags(fs *flag.FlagSet, o *chartOptions) {
-	fs.StringVar(&o.kind, "kind", "", "chart: what is drawn: "+strings.Join(chart.KindNames(), ", "))
-	fs.StringVar(&o.scheme, "scheme", "", "chart: the colour scheme, as the explorer's: "+
-		strings.Join(chart.Schemes, ", ")+" (default dark, the control room)")
+	// what each means to amass export chart is in flagHelp
+	fs.StringVar(&o.kind, "kind", "", "What is drawn")
+	fs.StringVar(&o.scheme, "scheme", "", "Colour scheme")
 }
 
 // drawChart writes the chart of a domain (-d) or an organization (-org) to
