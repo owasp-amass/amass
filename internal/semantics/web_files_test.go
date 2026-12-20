@@ -31,4 +31,16 @@ func TestWebFilesCatalog(t *testing.T) {
 	if bad.validate() == "" {
 		t.Error("a sitemap catalog without a page cap passed validation")
 	}
+
+	// the status page's provider is the one whose CNAME dns_accounts.json reads
+	sp := c.StatusPage
+	if sp.Path != "/api/v2/components.json" ||
+		DNSAccountOf(sp.Provider, DNSAccountCNAME, "abcd1234efgh.stspg-customer.com") != "abcd1234efgh" {
+		t.Errorf("statuspage = %+v: its provider must be a dns_accounts.json CNAME provider", sp)
+	}
+	bad = c
+	bad.StatusPage.Provider = ""
+	if bad.validate() == "" {
+		t.Error("a statuspage catalog without a provider passed validation")
+	}
 }

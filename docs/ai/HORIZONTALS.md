@@ -52,7 +52,7 @@ Horizontal correlation associates more registered (apex) domains with a target o
 | [Shared identity tenant](#shared-identity-tenant) | strong | identity | 0.75 | authority |
 | [Shared site-verification token](#shared-verification-token) | strong | dns | 0.65 | candidate |
 | [Shared certificate-authority account](#shared-acme-account) | strong | dns | 0.70 | candidate |
-| [Shared mail or DMARC service account](#shared-service-account) | strong | dns | 0.65 | candidate |
+| [Shared mail, DMARC or status page account](#shared-service-account) | strong | dns | 0.65 | candidate |
 | [Shared federation signing certificate](#shared-signing-certificate) | strong | identity | 0.70 | candidate |
 | [Named in the reverse DNS of the organization's network](#reverse-dns-own-network) | supporting | dns | 0.50 | subject |
 | [Host inside the organization's network, confirmed both ways](#host-in-own-network) | strong | dns | 0.80 | mutual |
@@ -1017,13 +1017,13 @@ The same evidence is also ownership evidence: see [Web page names the organizati
 **Hub limit:** 10 until the database holds enough values of this kind to derive its own (internal/semantics/hubs.json; `options.hubs.derive`).
 
 <a id="shared-service-account"></a>
-## Shared mail or DMARC service account
+## Shared mail, DMARC or status page account
 
 `shared-service-account`: strong dns signal, weight 0.65 (confidence 65).
 
-**Finds:** Another registered domain whose DNS names the same customer account at a mail or DMARC reporting service as one of the organization's apex domains: a CNAME target, an SPF include or a DMARC reporting mailbox that the service issues to one customer (dns_accounts.json), stored as FQDN --account_id--> Identifier of type service_account.
+**Finds:** Another registered domain whose DNS names the same customer account at a mail, DMARC reporting or status page service as one of the organization's apex domains: a CNAME target (such as a Statuspage page code), an SPF include or a DMARC reporting mailbox that the service issues to one customer (dns_accounts.json), stored as FQDN --account_id--> Identifier of type service_account.
 
-**Why it counts:** A mail or DMARC service gives each customer account its own sending host, include or reporting mailbox, and a domain names it only after the account's holder sets the domain up there. Two domains naming one account are run from one account, which is strong evidence of common control.
+**Why it counts:** A mail, DMARC or status page service gives each customer account its own sending host, include, reporting mailbox or page, and a domain names it only after the account's holder sets the domain up there. Two domains naming one account are run from one account, which is strong evidence of common control.
 
 **Asserted by:** `candidate`. The other domain's zone names the account, which anyone can copy from the organization's DNS.
 

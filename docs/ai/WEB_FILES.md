@@ -3,7 +3,8 @@
 Package `engine/plugins/webfiles` reads the files a live web host in scope
 publishes for crawlers, apps, browser plugins and people. Each kind is its own
 plugin (`Robots-Sitemaps`, `App-Association`, `Cross-Domain-Policy`,
-`Web-App-Manifest`, `Matrix-Delegation`, `NodeInfo`, `Humans-Txt`), all on
+`Web-App-Manifest`, `Matrix-Delegation`, `NodeInfo`, `Humans-Txt`,
+`Statuspage`), all on
 Service events at position 41 (the Probe phase); the catalog is
 `internal/semantics/web_files.json` (`semantics.WebFilesCatalog`).
 
@@ -89,6 +90,25 @@ Service events at position 41 (the Probe phase); the catalog is
   `support.NameKind`: a person is linked from the file's ContactRecord
   (`LinkContactPerson`), an uncertain name is kept for review
   (`KeepUncertainName`), an organization's is dropped.
+
+## Statuspage
+
+- **Statuspage** (`statuspage.go`): only a host whose stored CNAME
+  (`dns_record`, RRType 5) names a Statuspage page code, read with
+  `semantics.DNSAccountOf("statuspage", ...)` from the `dns_accounts.json`
+  entry that also links the registered domain to the
+  `service_account:statuspage:<code>` account. It GETs `statuspage.path`
+  (`/api/v2/components.json`) and keeps the list only when its `page.id` is
+  that code (`statusComponents`), so a host that moved off the page stores
+  nothing.
+- Each component name (groups too; whitespace collapsed; at most
+  `max_name_length` characters and `max_components` names) is a
+  `status_component` property on the URL of the host's home page
+  (`https://<host>/`, `URL --domain--> FQDN`).
+- The list does not mark third-party components: a component another
+  page's status feeds looks the same as the page's own ones and its
+  integrations. So no Organization or `subprocessor` relation is drawn from
+  it.
 
 ## Cross-Domain-Policy
 

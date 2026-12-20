@@ -158,6 +158,7 @@ var pluginNewFuncs = []func() et.Plugin{
 	webfiles.NewMatrix,
 	webfiles.NewNodeInfo,
 	webfiles.NewHumans,
+	webfiles.NewStatusPage,
 	webfiles.NewExposureChecks,
 	crawl.NewCrawler,
 	crowler.NewCROWler,

@@ -14,6 +14,7 @@ func TestDNSAccount(t *testing.T) {
 		{DNSAccountDMARCMailbox, "0123456789abcdef0123456789abcdef@dmarc-reports.cloudflare.net",
 			"cloudflare-dmarc:0123456789abcdef0123456789abcdef"},
 		{DNSAccountDMARCMailbox, "re+abc123xyz@dmarc.postmarkapp.com", "postmark-dmarc:abc123xyz"},
+		{DNSAccountCNAME, "ABCD1234EFGH.stspg-customer.com.", "statuspage:abcd1234efgh"},
 	} {
 		_, got, ok := DNSAccount(tc.record, tc.value)
 		if !ok || got != tc.want {
@@ -26,10 +27,18 @@ func TestDNSAccount(t *testing.T) {
 		{DNSAccountSPFInclude, "sendgrid.net"},
 		{DNSAccountSPFInclude, "u1234567.wl123.sendgrid.net"},
 		{DNSAccountDMARCMailbox, "dmarc@example.com"},
+		{DNSAccountCNAME, "stspg-customer.com"},
+		{DNSAccountSPFInclude, "stspg-customer.com"},
 	} {
 		if _, got, ok := DNSAccount(tc.record, tc.value); ok {
 			t.Errorf("%s %q named the account %q", tc.record, tc.value, got)
 		}
+	}
+	if got := DNSAccountOf("statuspage", DNSAccountCNAME, "abcd1234efgh.stspg-customer.com"); got != "abcd1234efgh" {
+		t.Errorf("statuspage account = %q", got)
+	}
+	if got := DNSAccountOf("statuspage", DNSAccountCNAME, "u1234567.wl123.sendgrid.net"); got != "" {
+		t.Errorf("another provider's account was read as Statuspage's: %q", got)
 	}
 	if types := DNSAccountTypes(); len(types) != 1 || types[0] != "service_account" {
 		t.Errorf("types = %v", types)

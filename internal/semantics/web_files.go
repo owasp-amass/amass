@@ -31,6 +31,7 @@ type WebFiles struct {
 	NodeInfo       NodeInfoFiles       `json:"nodeinfo"`
 	Humans         HumansFiles         `json:"humans"`
 	CrossDomain    CrossDomainFiles    `json:"cross_domain"`
+	StatusPage     StatusPageFiles     `json:"statuspage"`
 }
 
 // RobotsFile is the robots.txt section of web_files.json.
@@ -110,6 +111,16 @@ type CrossDomainFiles struct {
 	Sources    []string `json:"sources"`
 }
 
+// StatusPageFiles is the statuspage section of web_files.json.
+type StatusPageFiles struct {
+	Path          string   `json:"path"`
+	Provider      string   `json:"provider"`
+	MaxBytes      int      `json:"max_bytes"`
+	MaxComponents int      `json:"max_components"`
+	MaxNameLength int      `json:"max_name_length"`
+	Sources       []string `json:"sources"`
+}
+
 var loadWebFiles = sync.OnceValue(func() WebFiles {
 	var c WebFiles
 	dec := json.NewDecoder(bytes.NewReader(webFilesJSON))
@@ -147,6 +158,10 @@ func (c WebFiles) validate() string {
 		return "nodeinfo needs a path, max_bytes and an https source"
 	case !webPath(h.Path) || h.MaxBytes <= 0 || h.MaxPeople <= 0 || !webSource(h.Source):
 		return "humans needs a path, positive caps and an https source"
+	}
+	if sp := c.StatusPage; !webPath(sp.Path) || sp.Provider == "" || sp.MaxBytes <= 0 || sp.MaxComponents <= 0 ||
+		sp.MaxNameLength <= 0 || !webSources(sp.Sources) {
+		return "statuspage needs a path, a provider, positive caps and https sources"
 	}
 	return ""
 }

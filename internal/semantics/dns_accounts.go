@@ -24,6 +24,7 @@ type dnsAccount struct {
 	Record   string `json:"record"`
 	IDType   string `json:"id_type"`
 	Pattern  string `json:"pattern"`
+	Source   string `json:"source,omitempty"`
 	re       *regexp.Regexp
 }
 
@@ -46,6 +47,9 @@ var loadDNSAccounts = sync.OnceValue(func() []dnsAccount {
 		}
 		if a.Provider == "" || a.IDType == "" {
 			panic("dns_accounts.json: provider and id_type are required")
+		}
+		if a.Source != "" && !strings.HasPrefix(a.Source, "https://") {
+			panic("dns_accounts.json: the source of " + a.Provider + " is not an https URL")
 		}
 		re := regexp.MustCompile("(?i)" + a.Pattern)
 		if re.NumSubexp() < 1 {
@@ -71,6 +75,19 @@ func DNSAccount(record, value string) (idType, account string, ok bool) {
 		}
 	}
 	return "", "", false
+}
+
+// DNSAccountOf returns the account a DNS record value names at provider
+// alone (dns_accounts.json), without the provider: prefix, or "".
+func DNSAccountOf(provider, record, value string) string {
+	_, account, ok := DNSAccount(record, value)
+	if !ok {
+		return ""
+	}
+	if rest, found := strings.CutPrefix(account, provider+":"); found {
+		return rest
+	}
+	return ""
 }
 
 // DNSAccountTypes are the Identifier types dns_accounts.json stores

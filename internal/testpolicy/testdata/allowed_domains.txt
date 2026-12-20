@@ -170,6 +170,7 @@ company-information.service.gov.uk
 sendgrid.net
 sentry.io
 stabletransit.com
+stspg-customer.com
 ultradns.net
 usaspending.gov
 wikidata.org

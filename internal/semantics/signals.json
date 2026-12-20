@@ -2177,7 +2177,7 @@
     },
     {
       "id": "shared-service-account",
-      "title": "Shared mail or DMARC service account",
+      "title": "Shared mail, DMARC or status page account",
       "uses": {
         "related-domain": {
           "kind": "dns",
@@ -2190,8 +2190,8 @@
               "derived": true
             }
           },
-          "finds": "Another registered domain whose DNS names the same customer account at a mail or DMARC reporting service as one of the organization's apex domains: a CNAME target, an SPF include or a DMARC reporting mailbox that the service issues to one customer (dns_accounts.json), stored as FQDN --account_id--> Identifier of type service_account.",
-          "rationale": "A mail or DMARC service gives each customer account its own sending host, include or reporting mailbox, and a domain names it only after the account's holder sets the domain up there. Two domains naming one account are run from one account, which is strong evidence of common control.",
+          "finds": "Another registered domain whose DNS names the same customer account at a mail, DMARC reporting or status page service as one of the organization's apex domains: a CNAME target (such as a Statuspage page code), an SPF include or a DMARC reporting mailbox that the service issues to one customer (dns_accounts.json), stored as FQDN --account_id--> Identifier of type service_account.",
+          "rationale": "A mail, DMARC or status page service gives each customer account its own sending host, include, reporting mailbox or page, and a domain names it only after the account's holder sets the domain up there. Two domains naming one account are run from one account, which is strong evidence of common control.",
           "asserted_by": "candidate",
           "asserted_reason": "The other domain's zone names the account, which anyone can copy from the organization's DNS.",
           "stale_after_days": 180,
