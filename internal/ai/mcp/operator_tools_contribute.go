@@ -57,13 +57,10 @@ func (t *operatorTools) contributeTools() {
 				"description": "How sure you are, 1..100 (default 50)"},
 		}}
 
-	t.approveAction(ToolContribute, "Contribute to the Amass Asset Database",
-		fmt.Sprintf("Add what you found by other means (a search, a document, another tool) to the Asset Database "+
-			"as OAM assets, relations between assets and properties of assets, up to %d items, each checked "+
-			"against the OAM schema and saying where it came from. They are recorded under the source "+
-			"amass-ai:<your client name> and count like any other stored data; an enumeration running now is "+
-			"given the assets to investigate. The user approves the whole contribution first, and can undo it "+
-			"with review_proposal (retract).", review.MaxContributedItems),
+	t.approveAction(ToolContribute, "Contribute",
+		fmt.Sprintf("Add assets, relations and properties you found by other means (up to %d items, each with its "+
+			"source) to the Asset Database, checked against OAM. The user approves first and can undo it with "+
+			"review_proposal (retract).", review.MaxContributedItems),
 		obj([]string{"items"}, map[string]any{
 			"items": map[string]any{"type": "array", "items": item, "minItems": 1,
 				"maxItems": review.MaxContributedItems},

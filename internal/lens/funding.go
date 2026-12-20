@@ -22,10 +22,9 @@ import (
 const LensFunding = "funding"
 
 var fundingLens = SubjectLens{
-	Name:    LensFunding,
-	Command: "funding",
-	Description: "Show the funding a domain or organization has received: the rounds, their amounts and dates, " +
-		"and the investors behind them. Read-only",
+	Name:        LensFunding,
+	Command:     "funding",
+	Description: "Funding received: rounds, amounts, dates and investors",
 	Examples: []string{"What funding has <organization> raised?",
 		"Who are <organization>'s investors?",
 		"When did <domain>'s company last raise money?"},

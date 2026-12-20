@@ -22,11 +22,9 @@ import (
 const LensApps = "apps"
 
 var appsLens = SubjectLens{
-	Name:    LensApps,
-	Command: "apps",
-	Description: "List the mobile apps of a domain or organization: the Apple and Android apps its sites " +
-		"declare and the apps a store lists it as making, with each app's name, maker and latest release. " +
-		"Read-only",
+	Name:        LensApps,
+	Command:     "apps",
+	Description: "Mobile apps its sites declare or a store lists it as making, with name, maker and latest release",
 	Examples: []string{"What mobile apps does <organization> publish?",
 		"Which apps do <domain>'s sites declare?",
 		"What is the latest release of <organization>'s app?"},

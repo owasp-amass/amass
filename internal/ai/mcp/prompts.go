@@ -61,7 +61,7 @@ func addPrompts(server *mcp.Server) {
 		offered = append(offered, kind.Name)
 		server.AddPrompt(&mcp.Prompt{
 			Name:        promptName(kind.Name),
-			Title:       "Amass: " + strings.ReplaceAll(kind.Name, "_", " "),
+			Title:       strings.ReplaceAll(kind.Name, "_", " "),
 			Description: firstSentence(kind.Description),
 			Arguments:   arg,
 		}, func(_ context.Context, req *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
@@ -91,8 +91,8 @@ func addPrompts(server *mcp.Server) {
 
 	server.AddPrompt(&mcp.Prompt{
 		Name:        overviewPrompt,
-		Title:       "Amass: attack surface overview",
-		Description: "Summarize a domain's or organization's stored attack surface across several lenses",
+		Title:       "Attack surface overview",
+		Description: "Summarize the stored attack surface across several lenses",
 		Arguments:   arg,
 	}, func(_ context.Context, req *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
 		subject, err := promptSubject(req)

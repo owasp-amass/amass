@@ -29,10 +29,9 @@ func integerProp(desc string) map[string]any {
 
 func Specs() []ToolSpec {
 	return []ToolSpec{
-		{"get_asset", "Retrieve one asset by its database ID; for an IP address, also where the sources place it: " +
-			"its positions and the countries the sources state, and whether they disagree; for a crawled page, " +
-			"what it declares: the components its status page reports and the subprocessors its list names; for " +
-			"an organization, the pages that name it as a subprocessor", ObjectSchema([]string{"id"},
+		{"get_asset", "One asset by its database ID, with where the sources place an IP address, the status " +
+			"components and subprocessors a crawled page names, or the pages naming an organization as a " +
+			"subprocessor", ObjectSchema([]string{"id"},
 			map[string]any{"id": StringProp("OAM database asset ID")})},
 		{
 			"describe_oam_schema",

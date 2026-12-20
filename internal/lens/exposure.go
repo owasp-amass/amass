@@ -25,11 +25,10 @@ import (
 const LensExposure = "exposure"
 
 var exposureLens = SubjectLens{
-	Name:    LensExposure,
-	Command: "exposure",
-	Description: "Summarize what a domain or organization exposes that deserves attention: remote access, " +
-		"databases, file sharing, management interfaces, login pages, unusual ports, bad certificates. Read-only",
-	Examples: []string{"What does <domain> expose that it shouldn't?", "Does <organization> expose databases or RDP?"},
+	Name:        LensExposure,
+	Command:     "exposure",
+	Description: "What it exposes: remote access, databases, file sharing, management and login pages, unusual ports",
+	Examples:    []string{"What does <domain> expose that it shouldn't?", "Does <organization> expose databases or RDP?"},
 	Find: func(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
 		opts Options) (Report, error) {
 		return FindExposure(ctx, g, schema, root, opts.Limits)

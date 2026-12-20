@@ -27,11 +27,9 @@ const LensGroupFunding = "group_funding"
 const groupFundingMinReads = 1000
 
 var groupFundingLens = SubjectLens{
-	Name:    LensGroupFunding,
-	Command: "group-funding",
-	Description: "Show funding across an organization's corporate group: rounds, amounts, dates and investors " +
-		"for it and each parent, subsidiary and unit, merged, noting which one received each. From a domain, " +
-		"its main organization's group. Read-only.",
+	Name:        LensGroupFunding,
+	Command:     "group-funding",
+	Description: "Funding across its corporate group, merged, noting which member received each round",
 	Examples: []string{
 		"What funding has <organization>'s corporate group raised?",
 		"How much have <organization> and its subsidiaries received, and from whom?",

@@ -26,11 +26,10 @@ import (
 const LensEmail = "email"
 
 var emailLens = SubjectLens{
-	Name:    LensEmail,
-	Command: "email",
-	Description: "Show the mail security of a domain or organization's domains: mail providers, SPF and DMARC " +
-		"policies and DKIM keys, and which domains can be spoofed. Read-only",
-	Examples: []string{"Can <domain> be spoofed in email?", "Who handles <organization>'s mail?"},
+	Name:        LensEmail,
+	Command:     "email",
+	Description: "Mail security: mail providers, SPF, DMARC and DKIM, and which domains can be spoofed",
+	Examples:    []string{"Can <domain> be spoofed in email?", "Who handles <organization>'s mail?"},
 	Find: func(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
 		opts Options) (Report, error) {
 		return FindEmailSecurity(ctx, g, schema, root, opts.Limits)

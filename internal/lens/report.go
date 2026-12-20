@@ -21,11 +21,9 @@ import (
 const LensReport = "report"
 
 var reportLens = SubjectLens{
-	Name:    LensReport,
-	Command: "report",
-	Description: "Write an attack surface report for a domain or organization: key findings first (takeovers, " +
-		"exposed services, unsupported software, expired domains and certificates, email spoofing), then each " +
-		"lens's results. Read-only",
+	Name:        LensReport,
+	Command:     "report",
+	Description: "An attack surface report: key findings first (takeovers, exposure, old software, expiries, spoofing), then each lens",
 	Examples: []string{
 		"Write an attack surface report for <domain>",
 		"Summarize the security posture of <organization>",

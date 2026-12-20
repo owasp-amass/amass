@@ -26,17 +26,10 @@ func (t *operatorTools) reviewTools() {
 	// declining to approve a proposal rejects it
 	op.addDecliner(ToolReviewProposal, op.declineReview)
 
-	t.add(ToolListProposals, "Amass review proposals",
-		"List the proposals awaiting review: ownership relationships, organization merges, identity corrections, "+
-			"organizations recorded under a person's name, people recorded under an organization's name and "+
-			"names to decide as a person or an organization, each with its ID, evidence and status, and the "+
-			"contributions assistants made with the contribute tool. Set "+
-			"\"pending\" to list only the proposals still awaiting a decision, numbered with the most pressing "+
-			"first (merges and identity corrections, then what brings in the most assets, then the surest), each "+
-			"with why it ranks there, so the user knows what to decide next. Set \"id\" to show one proposal in full, as the "+
-			"user is shown it when asked to approve it: its evidence and advice, what approving and declining "+
-			"do, and what the database holds about each asset it is about (what it is, its relationships and "+
-			"the sources that recorded it). Show the user that detail before asking them to decide.",
+	t.add(ToolListProposals, "List proposals",
+		"The proposals awaiting review (ownership, merges, identity corrections, names, contributions) with ID, "+
+			"evidence and status. pending: only those awaiting a decision, most pressing first. id: one in full, as "+
+			"the user sees it; show that before asking them to decide.",
 		obj(nil, map[string]any{
 			"pending": map[string]any{"type": "boolean",
 				"description": "List only proposals that are still awaiting a decision, the most pressing first."},
@@ -116,12 +109,9 @@ func (t *operatorTools) reviewTools() {
 			return textResult(text), nil
 		})
 
-	t.add(ToolWatchDecisions, "Watch Amass decisions",
-		"Wait for new review items while an enumeration runs: proposals that now await the user's decision and "+
-			"changes the AI applied on its own (ownership edges, organization merges, identity corrections, names, "+
-			"platform accounts, scope expansions, document leads) and proposals it rejected on its own. Call it first without a cursor to start from now; then pass the "+
-			"cursor it returns. Each call returns as soon as new items are written, or after wait_seconds with "+
-			"none, with the cursor for the next call. Reads the review journal only; it changes nothing.",
+	t.add(ToolWatchDecisions, "Wait for proposals",
+		"Wait for new review items while an enumeration runs: proposals awaiting the user, and what the AI "+
+			"applied or rejected on its own. Call first without cursor, then with the cursor returned. Reads only.",
 		obj(nil, map[string]any{
 			"cursor": map[string]any{"type": "string",
 				"description": "The cursor a previous call returned; omit to start from now."},
@@ -158,17 +148,11 @@ func (t *operatorTools) reviewTools() {
 				entityExists(ctx, runner.Graph))
 		})
 
-	t.add(ToolReviewProposal, "Review an Amass proposal",
-		"Approve, reject or retract one proposal by ID. Approving writes its relationship, merge or correction to "+
-			"the Asset Database and retracting removes it; the user is asked first. Rejecting only records the decision. "+
-			"Approving a name proposal (nk-...) needs as: whether the name is a person or an organization. "+
-			"For a person whose name the rules cannot split into a given and a family name (written without a "+
-			"space, say), name gives how it is written, as the user said; only spaces and punctuation may differ. "+
-			"Approving or rejecting one decides every pending proposal of the same name in the same field "+
-			"(the listing shows them under one ID), unless only is true. Approving a merge (dup-...) also applies "+
-			"the other pending merges that join the same institution's records into the record kept, unless only "+
-			"is true. A contribution (ctb-...) was applied "+
-			"when the user approved it, so it can only be retracted, which removes what only it recorded.",
+	t.add(ToolReviewProposal, "Review a proposal",
+		"Approve, reject or retract a proposal by ID; approving and retracting change the database, after the "+
+			"user approves. A name proposal (nk-) needs as (person or organization), and name for a person written "+
+			"as one word. Deciding one decides its same-name and same-institution pending ones unless only is true. "+
+			"A contribution (ctb-) can only be retracted.",
 		obj([]string{"proposal_id", "decision"}, map[string]any{
 			"proposal_id": map[string]any{"type": "string"},
 			"decision": map[string]any{"type": "string",
@@ -239,16 +223,10 @@ func (t *operatorTools) reviewTools() {
 func (t *operatorTools) documentTools() {
 	op := t.op
 
-	t.approveAction(ToolReadDocuments, "Read documents with the document model",
-		"Have the document model named in the options.ai.documents configuration read the documents a domain or "+
-			"organization publishes, all of each document's text (fetched again, from the archive copy the engine "+
-			"read when it read one; the database keeps no copy), and store what they state in Open Asset Model "+
-			"terms (assets, relations, field values) as amass-ai observations, undoable. Each finding is checked "+
-			"against the text: its quote is in the document, its names are written there, its types and relations "+
-			"are ones OAM allows, and a relation is not negated. Each version of a document is read once. Reads at "+
-			"most max_documents (default 2) per call; call again while remaining is above zero. The document "+
-			"text goes to that model only; the result holds counts unless the configuration shares documents "+
-			"with assistants.",
+	t.approveAction(ToolReadDocuments, "Read documents",
+		"Have the configured document model (options.ai.documents) read a subject's documents and store what "+
+			"they state as OAM, each finding checked against the text, after the user approves. Reads up to "+
+			"max_documents (default 2) a call; call again while remaining is above zero.",
 		obj(nil, map[string]any{
 			"domain": map[string]any{"type": "string", "description": "The domain whose documents are read"},
 			"organization": map[string]any{"type": "string",

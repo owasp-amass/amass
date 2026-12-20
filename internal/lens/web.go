@@ -24,11 +24,9 @@ const LensWeb = "web"
 const webExamples = 50
 
 var webLens = SubjectLens{
-	Name:    LensWeb,
-	Command: "web",
-	Description: "List a domain's or organization's web presence: its URLs and endpoints, where each points, " +
-		"the web applications on them, the outside domains its pages load scripts from, and its status " +
-		"page components. Read-only",
+	Name:        LensWeb,
+	Command:     "web",
+	Description: "Web presence: URLs and where each points, web applications, outside script sources and status page components",
 	Examples: []string{"What web endpoints does <domain> expose?",
 		"Which web applications run on <organization>'s sites?",
 		"What are <domain>'s websites and where do they point?",

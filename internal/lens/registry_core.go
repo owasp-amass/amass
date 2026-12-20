@@ -16,10 +16,9 @@ import (
 // kind and an MCP prompt like the others.
 
 var servicesLens = SubjectLens{
-	Name:    LensServices,
-	Command: "services",
-	Description: "List the services stored for what a domain or organization controls: where each listens, the " +
-		"software it names, its certificates and what stands out. From past probes, not a live scan. Read-only",
+	Name:        LensServices,
+	Command:     "services",
+	Description: "Services from past probes: where each listens, its software, certificates and what stands out",
 	Examples: []string{"What services does <domain> expose?",
 		"Which software and versions run on <organization>'s servers?",
 		"Does <domain> have expired certificates or services on unusual ports?"},
@@ -30,10 +29,9 @@ var servicesLens = SubjectLens{
 }
 
 var networkLens = SubjectLens{
-	Name:    LensNetwork,
-	Command: "network",
-	Description: "Show the network infrastructure of what a domain or organization controls: its netblocks and " +
-		"autonomous systems, where its names are hosted, unused space, other domains in its space. Read-only",
+	Name:        LensNetwork,
+	Command:     "network",
+	Description: "Network infrastructure: netblocks, autonomous systems, where its names are hosted, unused space",
 	Examples: []string{"What network infrastructure does <organization> have?",
 		"Which IP ranges and autonomous systems belong to <domain>?",
 		"Where is <domain> hosted: its own networks or a cloud provider?"},
@@ -44,10 +42,9 @@ var networkLens = SubjectLens{
 }
 
 var danglingLens = SubjectLens{
-	Name:    LensDangling,
-	Command: "dangling",
-	Description: "Find DNS records of what a domain or organization controls that may point at something it no " +
-		"longer holds: aliases to deleted cloud resources (takeover), lapsed domains, stale addresses. Read-only",
+	Name:        LensDangling,
+	Command:     "dangling",
+	Description: "DNS records that may point at what it no longer holds: takeover-prone aliases, lapsed domains, stale addresses",
 	Examples: []string{"Does <domain> have dangling DNS records?",
 		"Which of <organization>'s subdomains could be taken over?",
 		"Do any of <domain>'s CNAMEs point at deleted cloud resources?"},
@@ -58,10 +55,9 @@ var danglingLens = SubjectLens{
 }
 
 var changesLens = SubjectLens{
-	Name:    LensChanges,
-	Command: "changes",
-	Description: "Show what changed recently in what a domain or organization controls: records first stored in " +
-		"the last 30 days, and records later enumerations stopped seeing. Read-only",
+	Name:        LensChanges,
+	Command:     "changes",
+	Description: "What changed: records first stored in the last 30 days, and records enumerations stopped seeing",
 	Examples: []string{"What changed recently for <domain>?",
 		"What new assets does <organization> have this month?",
 		"Which of <domain>'s records disappeared lately?"},

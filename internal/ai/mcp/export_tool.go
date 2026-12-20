@@ -85,19 +85,11 @@ func exportLimit(limit int) (int, error) {
 // exportFindingsCapability is the read-only export tool: it gives records
 // and sends nothing anywhere. journal is nil without a review journal.
 func exportFindingsCapability(runner ai.ToolRunner, journal *review.Journal) capability {
-	desc := "Give what Amass found about an organization or a domain as finding records, the same records " +
-		"amass export findings writes for a SIEM (schema " + export.FindingSchema + "): one for each asset a " +
-		"finding is about (an exposed remote-access service, a name that can be taken over, software with a " +
-		"known vulnerability, mail anyone can send as the domain), each with its severity, the attack step " +
-		"that uses it, its MITRE ATT&CK tactic and techniques, and the fix. Use it when the user wants the " +
-		"findings as data: to list or count them, to put them in a ticket, a report or a spreadsheet, or to " +
-		"hand them to another tool. It only reads the Asset Database and returns the records to you: nothing " +
-		"is sent to a SIEM or anywhere else (the operator does that with amass export findings -to), nothing " +
-		"is tested, and people are counted, never named. The severity is how likely the attack rules rate an " +
-		"attacker to use the finding, not a measured risk. Records come most severe first; total says how " +
-		"many there are, and min_severity and limit narrow the answer. It reads thirteen lenses over the " +
-		"footprint, so it can take a few minutes. Say which lenses could not be read or stopped early."
-	return capability{tier: tierRead, tool: &mcp.Tool{Name: ToolExportFindings, Title: "Export Amass findings",
+	desc := "A subject's findings as SIEM records (schema " + export.FindingSchema + "), one per asset, most " +
+		"severe first, each with its severity, attack step, ATT&CK techniques and fix. Severity is a rule-rated " +
+		"likelihood, not measured risk. Read-only; nothing is sent (amass export findings -to does that). Reads " +
+		"thirteen lenses, so it can take minutes: say which did not finish."
+	return capability{tier: tierRead, tool: &mcp.Tool{Name: ToolExportFindings, Title: "Findings",
 		Description: desc,
 		InputSchema: map[string]any{"type": "object", "required": []string{"subject"}, "additionalProperties": false,
 			"properties": map[string]any{
@@ -192,18 +184,10 @@ func exportToolAnswer(r attack.Report, rules attack.Catalog, minSeverity string,
 // gives records and sends nothing anywhere. journal is nil without a
 // review journal.
 func exportChangesCapability(runner ai.ToolRunner, journal *review.Journal) capability {
-	desc := "Give what changed in what an organization or a domain controls as change records, the same records " +
-		"amass export changes writes for a SIEM (schema " + export.ChangeSchema + "): one for each asset and " +
-		"relation first stored in the last since_days days (new), one for each not seen again in that time " +
-		"though the subject was (quiet), and one for each crawled page that answers differently " +
-		"(answer_changed). Use it when the user wants the changes as data: to list or count them, to put them " +
-		"in a ticket, a report or a spreadsheet, or to hand them to another tool; for a summary of what " +
-		"changed, the changes lens of investigate is shorter. Quiet means not observed again, not proven " +
-		"removed. It only reads the Asset Database and returns the records to you: nothing is sent to a SIEM " +
-		"or anywhere else (the operator does that with amass export changes -to). People and their mail " +
-		"addresses are counted, never named. total says how many records there are, and limit narrows the " +
-		"answer. Say so when the answer is partial."
-	return capability{tier: tierRead, tool: &mcp.Tool{Name: ToolExportChanges, Title: "Export Amass changes",
+	desc := "What changed in a subject over since_days, as SIEM records (schema " + export.ChangeSchema + "): " +
+		"assets and relations new or not seen again (quiet, not proven gone), and crawled pages that answer " +
+		"differently. For a summary, the changes lens of investigate is shorter. Read-only; nothing is sent."
+	return capability{tier: tierRead, tool: &mcp.Tool{Name: ToolExportChanges, Title: "Changes",
 		Description: desc,
 		InputSchema: map[string]any{"type": "object", "required": []string{"subject"}, "additionalProperties": false,
 			"properties": map[string]any{

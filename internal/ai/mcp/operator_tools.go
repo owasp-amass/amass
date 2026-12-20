@@ -91,17 +91,17 @@ func readOnly() *mcp.ToolAnnotations {
 func (t *operatorTools) dataSourceTools() {
 	op := t.op
 
-	t.add(ToolDataSources, "Amass data sources",
-		"List the data sources that need credentials, where each has them (the environment and the credential "+
-			"sets in the database's encrypted store) and the fields each needs. Never shows the credentials.",
+	t.add(ToolDataSources, "List data sources",
+		"The data sources that need credentials: which have them, from where, and the fields each needs. Never "+
+			"shows a credential.",
 		obj(nil, map[string]any{}), readOnly(),
 		func(context.Context, *mcp.CallToolRequest, json.RawMessage) (*mcp.CallToolResult, error) {
 			return dataSourceStatus(op)
 		})
 
-	t.add(ToolDataSourceKey, "Link to add a data source key",
-		"Create a one-time local link where the user enters credentials for one data source. The credentials go "+
-			"straight from the user's browser to the database's encrypted store, never through this conversation.",
+	t.add(ToolDataSourceKey, "Add a data source key",
+		"A one-time local link where the user enters a data source's credentials; they go to the encrypted store, "+
+			"never through this conversation.",
 		obj([]string{"source"}, map[string]any{"source": map[string]any{"type": "string",
 			"description": "The data source name as list_data_sources lists it"},
 			"set": map[string]any{"type": "string", "description": "The credential set to store them in, such as " +

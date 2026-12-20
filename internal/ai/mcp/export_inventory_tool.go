@@ -32,17 +32,10 @@ func exportInventoryCapability(runner ai.ToolRunner, journal *review.Journal) ca
 	for _, k := range inventory.Kinds() {
 		kinds = append(kinds, string(k))
 	}
-	desc := "Give the assets an organization or a domain holds as asset records, the same records amass export " +
-		"inventory writes for an asset inventory or a CMDB (schema " + export.AssetSchema + "): one for each " +
-		"asset, by kind (" + strings.Join(kinds, ", ") + "), with what names it, its type and ID in the Asset " +
-		"Database, the addresses a name points at, the organization the assets are attributed to and when " +
-		"it was last seen. Use it when the user wants what is held as a list or a count: every certificate, " +
-		"every service by host, how many names, or a table to put in a report or a spreadsheet. It only " +
-		"reads the Asset Database and returns the records to you: nothing is sent anywhere. People, phone " +
-		"numbers and street addresses are never listed. total and by_kind count everything held; kind gives " +
-		"one kind only and limit narrows the answer. An address a name points at that the subject does not " +
-		"hold (a provider's) is not listed as its own. Say so when the answer is partial."
-	return capability{tier: tierRead, tool: &mcp.Tool{Name: ToolExportInventory, Title: "Export the Amass inventory",
+	desc := "A subject's assets as inventory records (schema " + export.AssetSchema + "), one each, by kind (" +
+		strings.Join(kinds, ", ") + "), with total and by_kind counts. kind gives one kind. No people, phone " +
+		"numbers or street addresses. Read-only; nothing is sent."
+	return capability{tier: tierRead, tool: &mcp.Tool{Name: ToolExportInventory, Title: "Inventory",
 		Description: desc,
 		InputSchema: map[string]any{"type": "object", "required": []string{"subject"}, "additionalProperties": false,
 			"properties": map[string]any{

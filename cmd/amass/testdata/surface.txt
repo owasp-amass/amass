@@ -482,77 +482,77 @@ amass lens
     Read-only views of the Asset Database, from a domain (-d) or an organization (-org): who it is (family, group, affiliation, ids, contacts, accounts, funding, group-funding), what it holds (subdomains, services, web, apps, network, cloud, certs, domains, email, documents, geography), what signals tie to it (related, related-nets), who it relies on (vendors, group-vendors, concentration), what needs fixing (exposure, headers, vulns, dangling, lookalikes, disclosure), what changed (changes), and what an attacker could do with it (attack); report, compare and coverage sum it up; address starts from a street address
   commands:
     accounts
-        List the platform accounts (code hosts, social media and the like) a domain or organization has: those computed from the profile URLs stored for it, and the profiles the collectors stored, verified or leads. Read-only
+        Platform accounts (code hosts, social media) from its stored profile URLs and the profiles collectors found
     address
         What is at a street address: its position, the organizations listed at it, who listed each, and their websites (-address)
     affiliation
-        Show the organizations a domain or organization is affiliated with — tied by a shared phone, person, funder or address — with the signals and a confidence. Read-only
+        Organizations tied to it by a shared phone, person, funder or address, with the signals and a confidence
     apps
-        List the mobile apps of a domain or organization: the Apple and Android apps its sites declare and the apps a store lists it as making, with each app's name, maker and latest release. Read-only
+        Mobile apps its sites declare or a store lists it as making, with name, maker and latest release
     attack
         What an attacker could do with what was found, step by step (a plan only)
     certs
-        Show the certificates of what a domain or organization controls: which expire soon or have expired, weak or overlong ones, wildcards and the hosts they cover, and the authorities relied on. Read-only
+        Certificates: expired or expiring, weak or overlong, wildcards and their hosts, and the authorities used
     changes
-        Show what changed recently in what a domain or organization controls: records first stored in the last 30 days, and records later enumerations stopped seeing. Read-only
+        What changed: records first stored in the last 30 days, and records enumerations stopped seeing
     cloud
-        Show the public cloud and CDN providers hosting a domain or organization's names, by provider, region and service, from the providers' own published IP ranges. Read-only
+        Cloud and CDN providers hosting its names, by provider, region and service, from their published IP ranges
     compare
         Compare two subjects: what they share and what sets them apart (-with or -with-org)
     concentration
-        Show how much a domain or organization relies on single providers for DNS, registration, certificates, hosting and mail, and which are single points of failure. Read-only
+        How much it relies on single providers for DNS, registration, certificates, hosting and mail
     contacts
-        Show the contact details of a domain or organization: phone numbers, email addresses, contact people and postal addresses, from stored contact records, mailboxes found at its domains and its documents. Read-only
+        Phone numbers, email addresses, contact people and postal addresses from its records and documents
     coverage
-        Show how complete the stored data about a domain or organization is: assets by type, unresolved names, missing registrations, stale assets, and what collection would fill each gap. Read-only
+        How complete its stored data is: assets by type, unresolved names, missing registrations, stale assets
     dangling
-        Find DNS records of what a domain or organization controls that may point at something it no longer holds: aliases to deleted cloud resources (takeover), lapsed domains, stale addresses. Read-only
+        DNS records that may point at what it no longer holds: takeover-prone aliases, lapsed domains, stale addresses
     disclosure
-        Show how a domain or organization invites vulnerability reports: the security.txt security contacts, policy and encryption links, and which files are expired. Read-only
+        How it takes vulnerability reports: security.txt contacts, policies and encryption keys, and expired files
     documents
-        List the documents a domain or organization publishes (PDF, Office): who wrote them, the software that made them, the user accounts and the names, addresses and contacts they reveal. Read-only
+        Its published documents (PDF, Office): authors, software, user accounts, and the people and contacts they reveal
     domains
-        List the registered domains of a domain or organization: registrar, expiry, transfer lock, DNSSEC and DNS providers, with those expiring soon or unlocked first. Read-only
+        Registered domains: registrar, expiry, transfer lock, DNSSEC and DNS providers; expiring or unlocked first
     email
-        Show the mail security of a domain or organization's domains: mail providers, SPF and DMARC policies and DKIM keys, and which domains can be spoofed. Read-only
+        Mail security: mail providers, SPF, DMARC and DKIM, and which domains can be spoofed
     exposure
-        Summarize what a domain or organization exposes that deserves attention: remote access, databases, file sharing, management interfaces, login pages, unusual ports, bad certificates. Read-only
+        What it exposes: remote access, databases, file sharing, management and login pages, unusual ports
     family
         Organizations tied to a domain (or an organization's website), how each relates to its main one, and their networks and domains
     funding
-        Show the funding a domain or organization has received: the rounds, their amounts and dates, and the investors behind them. Read-only
+        Funding received: rounds, amounts, dates and investors
     geography
-        Show where a domain or organization is: the countries of its stored addresses and registrations, and the countries its hosting providers are registered in, by names hosted. Read-only
+        Where it is: the countries of its addresses and registrations, and of its hosting providers
     group
         The corporate group of an organization
     group-funding
-        Show funding across an organization's corporate group: rounds, amounts, dates and investors for it and each parent, subsidiary and unit, merged, noting which one received each. From a domain, its main organization's group. Read-only.
+        Funding across its corporate group, merged, noting which member received each round
     group-vendors
         The vendors across an organization's corporate group
     headers
-        Show the HTTP security headers of a domain or organization's sites and crawled pages: HSTS, CSP, clickjacking and sniffing protection, cookie flags, redirects, unhardened sign-in pages and the software named. Read-only
+        HTTP security headers of its sites: HSTS, CSP, framing, cookie flags, redirects and weak sign-in pages
     ids
-        List the registered identifiers of a domain or organization — LEI, tax, company and registry numbers and handles — attached to what it controls, grouped by type. Read-only
+        Registered identifiers (LEI, tax, company and registry numbers, handles), grouped by type
     lookalikes
-        List stored domains one typo from a domain's or organization's, or under another suffix, whether each looks like its own or another party's, and profiles under its handles that others hold. Read-only
+        Look-alike domains (a typo or another suffix away) and who holds each, and its handles others hold
     network
-        Show the network infrastructure of what a domain or organization controls: its netblocks and autonomous systems, where its names are hosted, unused space, other domains in its space. Read-only
+        Network infrastructure: netblocks, autonomous systems, where its names are hosted, unused space
     related
         Domains signals tie to an organization (horizontal correlation)
     related-nets
         Netblocks and autonomous systems signals tie to an organization
     report
-        Write an attack surface report for a domain or organization: key findings first (takeovers, exposed services, unsupported software, expired domains and certificates, email spoofing), then each lens's results. Read-only
+        An attack surface report: key findings first (takeovers, exposure, old software, expiries, spoofing), then each lens
     services
-        List the services stored for what a domain or organization controls: where each listens, the software it names, its certificates and what stands out. From past probes, not a live scan. Read-only
+        Services from past probes: where each listens, its software, certificates and what stands out
     subdomains
-        List the subdomains (FQDNs) a domain or organization controls, each with its stored IP addresses, and a summary of how many names fall into each autonomous system and netblock. Read-only
+        Subdomains with their IP addresses, and how many fall in each autonomous system and netblock
     vendors
         The vendors a domain's or an organization's records reveal, and those its own pages declare
     vulns
-        List the software versions identified on what a domain or organization controls that NVD says have vulnerabilities, known exploited ones (CISA KEV) first. Matched by version; read-only
+        Software versions with known vulnerabilities (NVD), known exploited (CISA KEV) first; matched by version
     web
-        List a domain's or organization's web presence: its URLs and endpoints, where each points, the web applications on them, the outside domains its pages load scripts from, and its status page components. Read-only
+        Web presence: URLs and where each points, web applications, outside script sources and status page components
   flags:
     -address
         <string> address: the street address, as stored (100 MAIN ST, ANYTOWN, NY 13500, US) or by its ID

@@ -20,11 +20,10 @@ import (
 const LensGeography = "geography"
 
 var geographyLens = SubjectLens{
-	Name:    LensGeography,
-	Command: "geography",
-	Description: "Show where a domain or organization is: the countries of its stored addresses and registrations, " +
-		"and the countries its hosting providers are registered in, by names hosted. Read-only",
-	Examples: []string{"Which countries is <domain> hosted in?", "Where are <organization>'s offices registered?"},
+	Name:        LensGeography,
+	Command:     "geography",
+	Description: "Where it is: the countries of its addresses and registrations, and of its hosting providers",
+	Examples:    []string{"Which countries is <domain> hosted in?", "Where are <organization>'s offices registered?"},
 	Find: func(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
 		opts Options) (Report, error) {
 		return FindGeography(ctx, g, schema, root, opts.Limits)

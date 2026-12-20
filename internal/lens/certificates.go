@@ -22,10 +22,9 @@ import (
 const LensCertificates = "certificates"
 
 var certificatesLens = SubjectLens{
-	Name:    LensCertificates,
-	Command: "certs",
-	Description: "Show the certificates of what a domain or organization controls: which expire soon or have " +
-		"expired, weak or overlong ones, wildcards and the hosts they cover, and the authorities relied on. Read-only",
+	Name:        LensCertificates,
+	Command:     "certs",
+	Description: "Certificates: expired or expiring, weak or overlong, wildcards and their hosts, and the authorities used",
 	Examples: []string{"Which of <domain>'s certificates expire this month?",
 		"Which certificate authorities does <organization> use?"},
 	Find: func(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,

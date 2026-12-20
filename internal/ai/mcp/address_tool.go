@@ -23,18 +23,13 @@ const ToolDescribeAddress = "describe_address"
 // as amass lens address and the explorer's: links is nil without an HTTP
 // server to open the explorer.
 func addressCapability(runner ai.ToolRunner, links *VizLinks, decide bool) capability {
-	desc := "Tell what Amass holds about a street address: where it is on the map and who placed it there, the " +
-		"organizations listed at it and which collectors listed each, their identifiers (an EIN, a company " +
-		"number) and their websites, a website a place listing names marked as a candidate only, and the " +
-		"domains each organization has. An address more than ten organizations are tied to is shared (an " +
-		"accountant's, a registered agent's): its organizations are listed but not described, and none is taken " +
-		"for its own. It reads what is stored and looks nothing up; to look a new address up, plan an " +
-		"enumeration from it. The address is given as stored (100 MAIN ST, ANYTOWN, NY 13500, US), by its ID, or " +
-		"by part of it; several matches are returned to choose from."
+	desc := "What is stored about a street address: where it is, the organizations listed there (with who listed " +
+		"each, their identifiers, websites and domains). An address over ten organizations share is a " +
+		"registered agent's: listed, not described. Looks nothing up. Give it as stored, by ID, or in part."
 	if links != nil {
 		desc += " Also returns interactive_url, the graph explorer showing the address, valid for eight hours."
 	}
-	return capability{tier: tierRead, tool: &mcp.Tool{Name: ToolDescribeAddress, Title: "Describe an Amass street address",
+	return capability{tier: tierRead, tool: &mcp.Tool{Name: ToolDescribeAddress, Title: "Describe an address",
 		Description: desc,
 		InputSchema: map[string]any{"type": "object", "required": []string{"address"}, "additionalProperties": false,
 			"properties": map[string]any{

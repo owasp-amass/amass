@@ -57,20 +57,14 @@ type attackPathView struct {
 // without an HTTP server to open the explorer, journal nil without a
 // review journal.
 func attackPathsCapability(runner ai.ToolRunner, links *VizLinks, journal *review.Journal, decide bool) capability {
-	desc := "Plan what an attacker could do with what Amass found about an organization or a domain: attack paths " +
-		"that chain the lenses' findings (claimable aliases, mail anyone can send, exposed remote access, " +
-		"vulnerable software, leaked credentials, open buckets and more) step by step, from a way in to an " +
-		"outcome, each step with its MITRE ATT&CK techniques, what it rests on and the fix that breaks it. " +
-		"Paths are ranked most likely first; a path is as likely as its weakest step. It only plans: nothing is " +
-		"tested, probed or contacted, and it gives no exploit detail. People are counted, never named. It reads " +
-		"thirteen lenses over the footprint, so it can take a few minutes. Present each path to the user as a short " +
-		"plain-language story with its techniques and likelihood, then the fixes that break the most paths; " +
-		"set path to give one path in full (what each step rests on, the findings, when it can be wrong). Say " +
-		"which lenses could not be read or stopped early."
+	desc := "Attack paths for a subject: its findings chained step by step from a way in to an outcome, ranked " +
+		"most likely first, each step with ATT&CK techniques and the fix that breaks it. A plan only: nothing " +
+		"is tested. Tell each path as a short story, then the best fixes; path gives one in full. Reads " +
+		"thirteen lenses, so it can take minutes: say which did not finish."
 	if links != nil {
 		desc += " Also returns interactive_url, the graph explorer with the paths drawn, valid for eight hours."
 	}
-	return capability{tier: tierRead, tool: &mcp.Tool{Name: ToolAttackPaths, Title: "Plan Amass attack paths",
+	return capability{tier: tierRead, tool: &mcp.Tool{Name: ToolAttackPaths, Title: "Plan attack paths",
 		Description: desc,
 		InputSchema: map[string]any{"type": "object", "required": []string{"subject"}, "additionalProperties": false,
 			"properties": map[string]any{

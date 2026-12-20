@@ -118,18 +118,18 @@ func toolArgs(req *mcp.CallToolRequest) json.RawMessage {
 // readToolTitles are the titles clients show for the graph and
 // investigation tools.
 var readToolTitles = map[string]string{
-	"get_asset":             "Read one Amass asset",
-	"describe_oam_schema":   "Describe the Amass relations",
-	"list_asset_fields":     "List Amass asset types and their search fields",
-	"resolve_asset":         "Find an Amass asset by a field's value",
-	"resolve_organization":  "Find an Amass organization",
-	"list_assets":           "List Amass assets of a type",
-	"walk_relations":        "Walk the Amass relations from an asset",
-	"get_evidence":          "Read the evidence of an Amass asset or relation",
-	"get_relation_evidence": "Read the evidence of an Amass relation",
-	"diagram_neighbors":     "Draw an Amass asset's neighbors",
-	"investigate":           "Answer a question from the Amass database",
-	"verify_citations":      "Check an answer's citations",
+	"get_asset":             "Read an asset",
+	"describe_oam_schema":   "Describe the relations",
+	"list_asset_fields":     "List asset types and fields",
+	"resolve_asset":         "Find an asset",
+	"resolve_organization":  "Find an organization",
+	"list_assets":           "List assets of a type",
+	"walk_relations":        "Walk relations",
+	"get_evidence":          "Read evidence",
+	"get_relation_evidence": "Read a relation's evidence",
+	"diagram_neighbors":     "Draw neighbors",
+	"investigate":           "Answer a question",
+	"verify_citations":      "Check citations",
 }
 
 // readCapabilities are the read-only tools: the graph and investigation

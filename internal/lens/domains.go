@@ -21,11 +21,10 @@ import (
 const LensDomains = "domains"
 
 var domainsLens = SubjectLens{
-	Name:    LensDomains,
-	Command: "domains",
-	Description: "List the registered domains of a domain or organization: registrar, expiry, transfer lock, " +
-		"DNSSEC and DNS providers, with those expiring soon or unlocked first. Read-only",
-	Examples: []string{"Which of <organization>'s domains expire soon?", "Which registrars does <domain> use?"},
+	Name:        LensDomains,
+	Command:     "domains",
+	Description: "Registered domains: registrar, expiry, transfer lock, DNSSEC and DNS providers; expiring or unlocked first",
+	Examples:    []string{"Which of <organization>'s domains expire soon?", "Which registrars does <domain> use?"},
 	Find: func(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
 		opts Options) (Report, error) {
 		return FindDomains(ctx, g, schema, root, opts.Limits)

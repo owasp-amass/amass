@@ -23,10 +23,9 @@ const LensIdentifiers = "identifiers"
 const identifiersExamples = 5
 
 var identifiersLens = SubjectLens{
-	Name:    LensIdentifiers,
-	Command: "ids",
-	Description: "List the registered identifiers of a domain or organization — LEI, tax, company and registry " +
-		"numbers and handles — attached to what it controls, grouped by type. Read-only",
+	Name:        LensIdentifiers,
+	Command:     "ids",
+	Description: "Registered identifiers (LEI, tax, company and registry numbers, handles), grouped by type",
 	Examples: []string{"What identifiers are on record for <organization>?",
 		"Does <organization> have an LEI or company number?",
 		"Which registry handles are tied to <domain>?"},

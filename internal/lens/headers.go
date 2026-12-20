@@ -21,11 +21,9 @@ import (
 const LensHeaders = "headers"
 
 var headersLens = SubjectLens{
-	Name:    LensHeaders,
-	Command: "headers",
-	Description: "Show the HTTP security headers of a domain or organization's sites and crawled pages: HSTS, " +
-		"CSP, clickjacking and sniffing protection, cookie flags, redirects, unhardened sign-in pages and the " +
-		"software named. Read-only",
+	Name:        LensHeaders,
+	Command:     "headers",
+	Description: "HTTP security headers of its sites: HSTS, CSP, framing, cookie flags, redirects and weak sign-in pages",
 	Examples: []string{"Does <domain> set HSTS and a content security policy?",
 		"Which of <organization>'s sites set insecure cookies?"},
 	Find: func(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,

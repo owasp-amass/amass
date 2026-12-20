@@ -514,30 +514,16 @@ func registrantOrganization(ctx context.Context, g graph.Graph, domain graph.Ass
 // HTTP server to serve drawings, and journal is nil without a review
 // journal.
 func visualizeCapability(runner ai.ToolRunner, links *VizLinks, journal *review.Journal, decide bool) capability {
-	desc := "Draw any stored asset as a Mermaid diagram, and, from the HTTP server, open the graph explorer at it. " +
-		"subject is an asset's ID, a domain, an organization's name, or any text a stored asset holds (a person's " +
-		"name, a street address, a phone number); when it names several assets, they are listed to choose from " +
-		"by ID. A subject that is neither a domain nor an organization is drawn with the assets next to it. " +
-		"For a domain or an organization, view footprint (the default) draws what it " +
-		"controls: assets grouped by type with counts and the relations joining them, and every asset when " +
-		"there are few. view correlation draws the horizontal correlation of its organization: the domains " +
-		"in scope, admitted by scope expansion, left for review and rejected, each tied to the organization " +
-		"by the signals that found it. view infrastructure draws where its names are hosted: the names, " +
-		"the aliases they follow, their addresses, the networks and autonomous systems holding those and " +
-		"the parties holding the networks, colored by party. Show the mermaid text to the user in a " +
-		"mermaid code block."
+	desc := "Draw an asset as a Mermaid diagram (show it in a mermaid code block). subject: an ID, a domain, an " +
+		"organization's name or stored text; several matches are listed by ID. For a domain or organization, " +
+		"view: footprint (what it controls; default), correlation (domains tied to its organization) or " +
+		"infrastructure (where its names are hosted)."
 	if links != nil {
-		desc += " Also returns interactive_url, valid for eight hours, the graph explorer starting at the " +
-			"subject, for the user to travel through the whole graph in a browser: a window of it at a time, " +
-			"with every asset type and relation, each asset's properties, evidence and sources, and who owns " +
-			"each asset, in 2D or 3D, with the footprint, correlation and infrastructure views, the signals, " +
-			"the proposals awaiting review and the attack paths as choices; it opens on the view asked for. " +
-			"Also returns downloads: the drawing as graph JSON, Cytoscape JSON, GraphML, Graphviz DOT and GEXF " +
-			"files for other tools. The explorer shows every view from one link: give the user one link per " +
-			"answer, not one for each view."
+		desc += " Also returns interactive_url, the graph explorer at the subject (every view; give one link per " +
+			"answer, valid eight hours), and downloads of the drawing for other tools."
 	}
 
-	return capability{tier: tierRead, tool: &mcp.Tool{Name: ToolVisualize, Title: "Draw an Amass footprint, correlation or infrastructure",
+	return capability{tier: tierRead, tool: &mcp.Tool{Name: ToolVisualize, Title: "Draw a diagram",
 		Description: desc,
 		InputSchema: map[string]any{"type": "object", "required": []string{"subject"}, "additionalProperties": false,
 			"properties": map[string]any{

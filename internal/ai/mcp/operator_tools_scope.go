@@ -29,14 +29,10 @@ var scopeViewCounted = []oam.AssetType{oam.FQDN, oam.IPAddress, oam.Netblock, oa
 func (t *operatorTools) scopeTools() {
 	op := t.op
 
-	t.add(ToolScopeView, "Amass enumeration scope",
-		"Show a running enumeration's scope: the organizations in it, and how many domains, IP addresses, "+
-			"netblocks, autonomous systems and street addresses it holds. With asset_id, also explain where "+
-			"that stored asset stands: what the expansion policy's gate sees (standing), what the asset stands "+
-			"as by itself (own), the scope entry it matches exactly (match) or only nearly (near_match, which "+
-			"the gate does not count), the admission decision made about it, and whether the gate holds it "+
-			"(held: handlers the gate kept from it run only when an admission grows the scope to take it in). "+
-			"Use it to find out why a collector did or did not run on an asset.",
+	t.add(ToolScopeView, "Enumeration scope",
+		"A running enumeration's scope: its organizations and how many domains, addresses, netblocks, ASes and "+
+			"street addresses it holds. asset_id explains where that asset stands and why a collector did or did "+
+			"not run on it.",
 		obj([]string{"run_id"}, map[string]any{
 			"run_id": map[string]any{"type": "string"},
 			"asset_id": map[string]any{"type": "string",

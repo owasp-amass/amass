@@ -21,10 +21,9 @@ import (
 const LensConcentration = "concentration"
 
 var concentrationLens = SubjectLens{
-	Name:    LensConcentration,
-	Command: "concentration",
-	Description: "Show how much a domain or organization relies on single providers for DNS, registration, " +
-		"certificates, hosting and mail, and which are single points of failure. Read-only",
+	Name:        LensConcentration,
+	Command:     "concentration",
+	Description: "How much it relies on single providers for DNS, registration, certificates, hosting and mail",
 	Examples: []string{"What breaks for <domain> if one provider goes down?",
 		"Is <organization>'s DNS concentrated on one provider?"},
 	Find: func(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,

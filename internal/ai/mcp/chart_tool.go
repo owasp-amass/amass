@@ -37,11 +37,9 @@ func chartCapability(runner ai.ToolRunner, journal *review.Journal) capability {
 			kinds = append(kinds, k.Name+": "+k.Description)
 		}
 	}
-	desc := "Draw a chart of a domain or an organization as a PNG picture, with its numbers in words beside it: " +
-		strings.Join(kinds, "; ") + ". Show the picture to the user when you can, and quote its numbers " +
-		"from the words; say when it is partial. The same chart is drawn on the command line by " +
-		"amass export chart, which also writes SVG and PDF."
-	return capability{tier: tierRead, tool: &mcp.Tool{Name: ToolChart, Title: "Chart an Amass domain or organization",
+	desc := "A PNG chart of a subject, with its numbers in words: " + strings.Join(kinds, "; ") + ". Show the " +
+		"picture when you can and quote the numbers from the words; say when it is partial."
+	return capability{tier: tierRead, tool: &mcp.Tool{Name: ToolChart, Title: "Chart",
 		Description: desc,
 		InputSchema: map[string]any{"type": "object", "required": []string{"subject", "kind"},
 			"additionalProperties": false,

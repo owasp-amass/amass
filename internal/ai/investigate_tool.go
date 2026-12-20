@@ -112,7 +112,7 @@ func InvestigationSpecs(schema graph.SchemaCatalog) []llm.ToolSpec {
 	})
 
 	var kindText strings.Builder
-	for _, line := range strings.Split(strings.TrimSpace(answerKindCatalog(lens.OwnedTypes(schema), false)), "\n") {
+	for _, line := range strings.Split(strings.TrimSpace(answerKindCatalog(lens.OwnedTypes(schema), 1)), "\n") {
 		kindText.WriteString(line + "\n")
 	}
 

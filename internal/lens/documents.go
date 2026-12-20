@@ -24,10 +24,9 @@ const LensDocuments = "documents"
 const documentsShown = 50
 
 var documentsLens = SubjectLens{
-	Name:    LensDocuments,
-	Command: "documents",
-	Description: "List the documents a domain or organization publishes (PDF, Office): who wrote them, the " +
-		"software that made them, the user accounts and the names, addresses and contacts they reveal. Read-only",
+	Name:        LensDocuments,
+	Command:     "documents",
+	Description: "Its published documents (PDF, Office): authors, software, user accounts, and the people and contacts they reveal",
 	Examples: []string{"What documents does <domain> publish?",
 		"Which usernames or authors do <organization>'s documents reveal?",
 		"What software made <domain>'s PDFs?"},

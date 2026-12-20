@@ -24,11 +24,9 @@ import (
 const LensContacts = "contacts"
 
 var contactsLens = SubjectLens{
-	Name:    LensContacts,
-	Command: "contacts",
-	Description: "Show the contact details of a domain or organization: phone numbers, email addresses, " +
-		"contact people and postal addresses, from stored contact records, mailboxes found at its domains and " +
-		"its documents. Read-only",
+	Name:        LensContacts,
+	Command:     "contacts",
+	Description: "Phone numbers, email addresses, contact people and postal addresses from its records and documents",
 	Examples: []string{"What are <organization>'s contact phone numbers?",
 		"Who are the contacts for <domain>?",
 		"What addresses and emails are on record for <organization>?"},

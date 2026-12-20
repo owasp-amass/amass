@@ -23,10 +23,9 @@ const LensSubdomains = "subdomains"
 const subdomainsExamples = 3
 
 var subdomainsLens = SubjectLens{
-	Name:    LensSubdomains,
-	Command: "subdomains",
-	Description: "List the subdomains (FQDNs) a domain or organization controls, each with its stored IP addresses, " +
-		"and a summary of how many names fall into each autonomous system and netblock. Read-only",
+	Name:        LensSubdomains,
+	Command:     "subdomains",
+	Description: "Subdomains with their IP addresses, and how many fall in each autonomous system and netblock",
 	Examples: []string{"List the subdomains of <domain>", "Which names does <organization> have and where do they resolve?",
 		"How many of <domain>'s names are in each netblock?"},
 	Find: func(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,

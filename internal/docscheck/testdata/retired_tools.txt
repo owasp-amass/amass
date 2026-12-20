@@ -10,8 +10,8 @@ find_assets              # list_assets
 describe_asset_selectors # list_asset_fields
 lookup_organization      # removed: resolve_organization takes a name
 scope_view               # enumeration_scope
-watch_target             # schedule_enumeration
-list_watches             # list_schedules
-stop_watch               # stop_schedule
+schedule_enumeration     # watch_target
+list_schedules           # list_watches
+stop_schedule            # stop_watch
 watch_decisions          # wait_for_proposals
 data_source_key_link     # add_data_source_key

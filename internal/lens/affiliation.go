@@ -25,10 +25,9 @@ import (
 const LensAffiliation = "affiliation"
 
 var affiliationLens = SubjectLens{
-	Name:    LensAffiliation,
-	Command: "affiliation",
-	Description: "Show the organizations a domain or organization is affiliated with — tied by a shared phone, " +
-		"person, funder or address — with the signals and a confidence. Read-only",
+	Name:        LensAffiliation,
+	Command:     "affiliation",
+	Description: "Organizations tied to it by a shared phone, person, funder or address, with the signals and a confidence",
 	Examples: []string{"Which organizations are affiliated with <organization>?",
 		"Who shares a phone, office or backer with <domain>'s organization?",
 		"What companies are connected to <organization> through people or funders?"},

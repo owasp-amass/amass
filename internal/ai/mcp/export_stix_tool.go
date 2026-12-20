@@ -27,20 +27,11 @@ const ToolExportSTIX = "export_stix"
 // findings as a STIX bundle: it gives the bundle and sends nothing
 // anywhere. journal is nil without a review journal.
 func exportSTIXCapability(runner ai.ToolRunner, journal *review.Journal) capability {
-	desc := "Give what an organization or a domain holds, and what Amass found about it, as a STIX 2.1 bundle, the " +
-		"same bundle amass export stix writes for a threat intelligence platform: names, addresses, networks, " +
-		"autonomous systems, web addresses, certificates and software as observables; services and storage " +
-		"buckets as infrastructure; how they relate (a name resolves to an address, an address belongs to the " +
-		"autonomous system that announces it, a service consists of its host); the organizations the assets are " +
-		"attributed to as identities; and the findings as notes, with vulnerabilities and MITRE ATT&CK " +
-		"techniques, all gathered in one report. Use it when the user wants the attack surface in STIX: to " +
-		"import into a platform, to hand to another team, or to see how Amass would write it. It only reads the " +
-		"Asset Database and returns the bundle to you: nothing is sent to a TAXII server or anywhere else (the " +
-		"operator does that with amass export stix -to taxii). Only organizations are identities: no person is " +
-		"written. Every object carries the sharing mark tlp names, TLP:AMBER unless another is asked for; say " +
-		"which mark the bundle carries when you hand it on. include narrows the bundle to the assets or the " +
-		"findings; limit is the most objects given, and a bundle cut short by it is not whole, so say so."
-	return capability{tier: tierRead, tool: &mcp.Tool{Name: ToolExportSTIX, Title: "Export a STIX bundle from Amass",
+	desc := "A subject's assets and findings as one STIX 2.1 bundle, as amass export stix writes it: observables, " +
+		"infrastructure, organizations as identities, findings as notes with ATT&CK techniques. Every object " +
+		"carries the tlp mark (amber by default): say which. A bundle cut short by limit is not whole. " +
+		"Read-only; nothing is sent."
+	return capability{tier: tierRead, tool: &mcp.Tool{Name: ToolExportSTIX, Title: "STIX bundle",
 		Description: desc,
 		InputSchema: map[string]any{"type": "object", "required": []string{"subject"}, "additionalProperties": false,
 			"properties": map[string]any{

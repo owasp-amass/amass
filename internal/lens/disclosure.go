@@ -19,10 +19,9 @@ import (
 const LensDisclosure = "disclosure"
 
 var disclosureLens = SubjectLens{
-	Name:    LensDisclosure,
-	Command: "disclosure",
-	Description: "Show how a domain or organization invites vulnerability reports: the security.txt security " +
-		"contacts, policy and encryption links, and which files are expired. Read-only",
+	Name:        LensDisclosure,
+	Command:     "disclosure",
+	Description: "How it takes vulnerability reports: security.txt contacts, policies and encryption keys, and expired files",
 	Examples: []string{"Who do I contact about security at <organization>?",
 		"Which of <domain>'s security.txt files have expired?"},
 	Find: func(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,

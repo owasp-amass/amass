@@ -46,15 +46,14 @@ const configNote = "Draft a complete configuration (start from template for a ne
 
 func describeConfigCapability(configFile string) capability {
 	return capability{tier: tierRead,
-		tool: &mcp.Tool{Name: ToolDescribeConfig, Title: "Describe the Amass configuration",
-			Description: "Explain the Amass configuration schema so you can read or write one: the sections, every " +
-				"field with its type, default, description and an example, the current configuration (data source " +
-				"credentials masked) and a commented template to start a new file from. Pass section to narrow it.",
+		tool: &mcp.Tool{Name: ToolDescribeConfig, Title: "Describe the configuration",
+			Description: "The configuration schema (sections, fields with type, default and example), the current " +
+				"configuration with credentials masked, and a template. section narrows it.",
 			InputSchema: map[string]any{"type": "object", "additionalProperties": false,
 				"properties": map[string]any{"section": map[string]any{"type": "string",
 					"description": "Limit the fields to one section: seed, scope, options, transformations " +
 						"or ai"}}},
-			Annotations: &mcp.ToolAnnotations{Title: "Describe the Amass configuration", ReadOnlyHint: true,
+			Annotations: &mcp.ToolAnnotations{Title: "Describe the configuration", ReadOnlyHint: true,
 				IdempotentHint: true, OpenWorldHint: boolPtr(false)}},
 		handle: func(_ context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			var a struct{ Section string }
@@ -110,14 +109,13 @@ func describeConfigCapability(configFile string) capability {
 
 func validateConfigCapability(configFile string) capability {
 	return capability{tier: tierRead,
-		tool: &mcp.Tool{Name: ToolValidateConfig, Title: "Validate an Amass configuration",
-			Description: "Check a complete configuration draft with the real Amass loader and show how it differs " +
-				"from the current one (credentials masked), without changing anything. Use it to get a draft right " +
-				"before apply_config.",
+		tool: &mcp.Tool{Name: ToolValidateConfig, Title: "Validate a configuration",
+			Description: "Check a complete configuration draft with the real loader and show its difference from the " +
+				"current one, changing nothing. Use before apply_config.",
 			InputSchema: map[string]any{"type": "object", "required": []string{"content"},
 				"additionalProperties": false, "properties": map[string]any{"content": map[string]any{"type": "string",
 					"description": "The complete configuration file to check, in YAML"}}},
-			Annotations: &mcp.ToolAnnotations{Title: "Validate an Amass configuration", ReadOnlyHint: true,
+			Annotations: &mcp.ToolAnnotations{Title: "Validate a configuration", ReadOnlyHint: true,
 				IdempotentHint: true, OpenWorldHint: boolPtr(false)}},
 		handle: func(_ context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			var a struct{ Content string }
@@ -153,16 +151,15 @@ func validateConfigCapability(configFile string) capability {
 
 func applyConfigCapability(configFile string) capability {
 	return capability{tier: tierOperator,
-		tool: &mcp.Tool{Name: ToolApplyConfig, Title: "Apply an Amass configuration",
-			Description: "Write a complete configuration draft to the Amass configuration file; the user is asked to " +
-				"approve the change first and sees the exact difference. Validate it with validate_config first. " +
-				"Never include data source credentials.",
+		tool: &mcp.Tool{Name: ToolApplyConfig, Title: "Apply a configuration",
+			Description: "Write a complete, validated configuration draft to the configuration file after the user " +
+				"approves the exact difference. Never include credentials.",
 			InputSchema: map[string]any{"type": "object", "required": []string{"content"},
 				"additionalProperties": false, "properties": map[string]any{
 					"content":   map[string]any{"type": "string", "description": "The complete configuration file, in YAML"},
 					"summary":   map[string]any{"type": "string", "description": "A one-line description of the change"},
 					"rationale": map[string]any{"type": "string", "description": "Why the change is made and its trade-offs"}}},
-			Annotations: &mcp.ToolAnnotations{Title: "Apply an Amass configuration", DestructiveHint: boolPtr(true),
+			Annotations: &mcp.ToolAnnotations{Title: "Apply a configuration", DestructiveHint: boolPtr(true),
 				OpenWorldHint: boolPtr(false)}},
 		approve: func(_ context.Context, _ *mcp.CallToolRequest, raw json.RawMessage) (string,
 			func(via string) (*mcp.CallToolResult, error), error) {

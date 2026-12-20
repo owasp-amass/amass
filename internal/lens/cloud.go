@@ -24,10 +24,9 @@ const LensCloud = "cloud"
 const cloudExamples = 3
 
 var cloudLens = SubjectLens{
-	Name:    LensCloud,
-	Command: "cloud",
-	Description: "Show the public cloud and CDN providers hosting a domain or organization's names, by provider, " +
-		"region and service, from the providers' own published IP ranges. Read-only",
+	Name:        LensCloud,
+	Command:     "cloud",
+	Description: "Cloud and CDN providers hosting its names, by provider, region and service, from their published IP ranges",
 	Examples: []string{"What cloud providers host <domain>?",
 		"Which of <organization>'s names are on AWS, and in which regions?",
 		"Is <domain> all in one cloud region?"},

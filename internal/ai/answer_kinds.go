@@ -65,9 +65,8 @@ var answerKinds = []AnswerKind{
 	},
 	{
 		Name: lens.LensControlled,
-		Description: "List the assets the subject owns or controls (networks, autonomous systems, domains, " +
-			"certificates, accounts), attributed through registration, contact, website and subsidiary " +
-			"relationships.",
+		Description: "The assets the subject owns or controls (networks, ASes, domains, certificates, accounts), " +
+			"attributed through registration, contact, website and subsidiary relations.",
 		Subjects:     []string{"Organization", "FQDN"},
 		Targets:      "the asset types to list, or [] for all controlled assets",
 		OwnedTargets: true,
@@ -76,8 +75,8 @@ var answerKinds = []AnswerKind{
 	},
 	{
 		Name: lens.LensThirdParty,
-		Description: "List the outside parties the subject's controlled assets depend on: vendors, suppliers, " +
-			"service providers, registrars, DNS and hosting networks, certificate authorities and software.",
+		Description: "The outside parties its assets depend on: vendors, registrars, DNS and hosting networks, " +
+			"certificate authorities, software, and the subprocessors its own pages declare.",
 		Subjects: []string{"Organization", "FQDN"},
 		Targets:  "[]",
 		Examples: []string{"Which vendors does <organization> use?", "Who hosts or provides services for <domain>?"},
@@ -103,10 +102,8 @@ var answerKinds = []AnswerKind{
 	},
 	{
 		Name: LensFamily,
-		Description: "Show the organization family of an enumerated domain: the organizations that are its " +
-			"institution (name variants and departments) or affiliates, each with the evidence tying it to the " +
-			"domain, the networks serving the domain's names, and other registered domains those networks serve. " +
-			"Read-only; nothing is written.",
+		Description: "The organizations behind a domain: its institution (name variants, departments) and " +
+			"affiliates with the evidence for each, the networks serving its names, and other domains they serve.",
 		Subjects: []string{"FQDN"},
 		Targets:  "[]",
 		Examples: []string{
@@ -117,10 +114,8 @@ var answerKinds = []AnswerKind{
 	},
 	{
 		Name: lens.LensOrgGroup,
-		Description: "Show the corporate group of an organization: its ultimate parent company and every " +
-			"subsidiary and organizational unit below it, from stored corporate relationships, with each " +
-			"organization's jurisdiction and registration. From a domain, the group of its main organization. " +
-			"Read-only; nothing is written.",
+		Description: "The corporate group: the ultimate parent and every subsidiary and unit below it, with " +
+			"jurisdictions and registrations. From a domain, its main organization's group.",
 		Subjects: []string{"Organization", "FQDN"},
 		Targets:  "[]",
 		Examples: []string{
@@ -131,10 +126,8 @@ var answerKinds = []AnswerKind{
 	},
 	{
 		Name: lens.LensGroupVendors,
-		Description: "List the outside parties a whole corporate group depends on: the vendors of each " +
-			"organization in the group (parent, subsidiaries and units) merged, with how many and which group " +
-			"organizations use each, and services one group organization provides another set apart. From a " +
-			"domain, the group of its main organization. Read-only; nothing is written.",
+		Description: "The vendors of a whole corporate group, merged, with which members use each; services " +
+			"one member provides another are set apart. From a domain, its main organization's group.",
 		Subjects: []string{"Organization", "FQDN"},
 		Targets:  "[]",
 		Examples: []string{
@@ -144,9 +137,9 @@ var answerKinds = []AnswerKind{
 	},
 	{
 		Name: lens.LensOwnershipGaps,
-		Description: "Find assets with no documented owner that share identity (contact details), hosting (resolving " +
-			"into its networks) or certificate signals with what the subject controls, each scored, with the OAM " +
-			"relationship that would record the subject as owner. Proposals only; nothing is written.",
+		Description: "Assets with no documented owner that share contact, hosting or certificate signals with " +
+			"what the subject controls, each scored, with the relation that would record it as owner. Proposals " +
+			"only; nothing is written.",
 		Subjects: []string{"Organization", "FQDN"},
 		Targets:  "[]",
 		Examples: []string{
@@ -169,6 +162,15 @@ func answerKind(name string) (AnswerKind, bool) {
 	return AnswerKind{}, false
 }
 
+// plannerExamples is how many examples of each answer kind a planner
+// prompt gives: none in a sliced prompt, all otherwise.
+func plannerExamples(sliced bool) int {
+	if sliced {
+		return 0
+	}
+	return -1
+}
+
 func answerKindNames() []string {
 	names := make([]string, 0, len(answerKinds))
 	for _, k := range answerKinds {
@@ -178,10 +180,11 @@ func answerKindNames() []string {
 	return names
 }
 
-// answerKindCatalog renders the answer kinds for the planner prompt. A
-// sliced prompt leaves out the examples: the catalog is in every prompt, so
-// it grows with every lens.
-func answerKindCatalog(owned []string, sliced bool) string {
+// answerKindCatalog renders the answer kinds with at most examples of
+// each one's examples (all when it is negative): a sliced planner prompt
+// gives none, since the catalog is in every prompt and grows with every
+// lens, and the investigate tool gives one.
+func answerKindCatalog(owned []string, examples int) string {
 	var b strings.Builder
 	for _, k := range answerKinds {
 		subjects := "any subject type"
@@ -193,8 +196,15 @@ func answerKindCatalog(owned []string, sliced bool) string {
 		if k.OwnedTargets && len(owned) > 0 {
 			fmt.Fprintf(&b, " Types an owner can control: %s.", strings.Join(owned, ", "))
 		}
-		if len(k.Examples) > 0 && !sliced {
-			fmt.Fprintf(&b, " Examples: %s", strings.Join(k.Examples, " | "))
+		shown := k.Examples
+		if examples >= 0 && len(shown) > examples {
+			shown = shown[:examples]
+		}
+		switch {
+		case len(shown) == 1:
+			fmt.Fprintf(&b, " Example: %s", shown[0])
+		case len(shown) > 1:
+			fmt.Fprintf(&b, " Examples: %s", strings.Join(shown, " | "))
 		}
 
 		b.WriteString("\n")

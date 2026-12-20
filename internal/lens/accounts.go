@@ -22,11 +22,9 @@ import (
 const LensAccounts = "accounts"
 
 var accountsLens = SubjectLens{
-	Name:    LensAccounts,
-	Command: "accounts",
-	Description: "List the platform accounts (code hosts, social media and the like) a domain or organization " +
-		"has: those computed from the profile URLs stored for it, and the profiles the collectors stored, " +
-		"verified or leads. Read-only",
+	Name:        LensAccounts,
+	Command:     "accounts",
+	Description: "Platform accounts (code hosts, social media) from its stored profile URLs and the profiles collectors found",
 	Examples: []string{"What accounts does <organization> have?",
 		"Is <organization> on GitHub, and under what handle?",
 		"Which social-media accounts are tied to <domain>?"},

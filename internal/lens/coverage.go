@@ -21,11 +21,10 @@ import (
 const LensCoverage = "coverage"
 
 var coverageLens = SubjectLens{
-	Name:    LensCoverage,
-	Command: "coverage",
-	Description: "Show how complete the stored data about a domain or organization is: assets by type, " +
-		"unresolved names, missing registrations, stale assets, and what collection would fill each gap. Read-only",
-	Examples: []string{"How complete is our data on <domain>?", "What is missing about <organization>?"},
+	Name:        LensCoverage,
+	Command:     "coverage",
+	Description: "How complete its stored data is: assets by type, unresolved names, missing registrations, stale assets",
+	Examples:    []string{"How complete is our data on <domain>?", "What is missing about <organization>?"},
 	Find: func(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
 		opts Options) (Report, error) {
 		return FindCoverage(ctx, g, schema, root, opts.Limits)

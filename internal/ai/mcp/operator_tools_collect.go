@@ -19,47 +19,37 @@ import (
 // collectionTools are the tools that plan, start, watch and stop enumerations.
 func (t *operatorTools) collectionTools() {
 	target := map[string]any{"type": "string",
-		"description": "The exact target: a domain (example.com), an IP address, a CIDR range or an AS number (AS15169)"}
+		"description": "A domain, IP address, CIDR range or AS number (AS15169)"}
 	mode := map[string]any{"type": "string", "enum": []string{string(collect.Passive), string(collect.Active)},
-		"description": "passive (default) queries data sources only; active also probes the target's hosts"}
+		"description": "passive (default): data sources only; active: also probes the target's hosts"}
 	also := map[string]any{"type": "array", "maxItems": collect.MaxAlso,
-		"items": map[string]any{"type": "string"},
-		"description": "More targets in scope for the same run, each a domain, an IP address, a CIDR range or an " +
-			"AS number, such as the organization's own netblocks and AS"}
+		"items":       map[string]any{"type": "string"},
+		"description": "More targets for the same run: domains, IP addresses, CIDR ranges or AS numbers"}
 	expand := map[string]any{"type": "boolean",
-		"description": "Allow scope expansion: domains, netblocks and ASes the engine attributes to the targets' " +
-			"organization while it runs are collected too (default false: only the listed targets)"}
+		"description": "Also collect what the engine attributes to the targets' organization (default false)"}
 	bruteForce := map[string]any{"type": "boolean",
-		"description": "Turn on DNS brute forcing: guess subdomain names from a wordlist (active mode only, " +
-			"default false). Off unless the user asks for it; it greatly increases the work and the queries sent."}
+		"description": "Guess subdomains from a wordlist (active only; default false). Only when the user asks: " +
+			"it greatly adds to the work and queries."}
 	alterations := map[string]any{"type": "boolean",
-		"description": "Turn on name alterations: permute discovered names to find more (active mode only, " +
-			"default false). Off unless the user asks for it."}
+		"description": "Permute found names to find more (active only; default false). Only when the user asks."}
 	iface := map[string]any{"type": "string", "maxLength": 64,
-		"description": "Network interface on the engine's host for the run's traffic: an interface name such as " +
-			"eth0, or one of the host's IP addresses (default: the engine's own setting). Only when the user asks."}
+		"description": "The engine host's interface or address for the run's traffic. Only when the user asks."}
 	activeRoute := map[string]any{"type": "string", "maxLength": 256,
-		"description": "Route for the run's active traffic (active mode only): an interface on the engine's host, " +
-			"or a proxy URL such as socks5h://tor:9050 (socks5h, socks5 or http CONNECT). Active traffic never " +
-			"falls back to a direct connection. Never include a password; that belongs in the configuration. " +
-			"Only when the user asks."}
+		"description": "An interface or proxy URL (socks5h://tor:9050) for active traffic, which never falls back " +
+			"to direct. No password here. Only when the user asks."}
 	activeUDPRoute := map[string]any{"type": "string", "maxLength": 64,
-		"description": "Interface for active UDP when active_route is a proxy, which carries TCP only. Only when " +
-			"the user asks."}
+		"description": "Interface for active UDP when active_route is a proxy (TCP only). Only when the user asks."}
 	phone := map[string]any{"type": "string",
-		"description": "Pivot from a phone number instead of a target: resolve the organizations tied to it and " +
-			"enumerate their registered domains. Give one of target, phone or address."}
+		"description": "Pivot from a phone number to its organizations' domains (one of target, phone, address)"}
 	address := map[string]any{"type": "string",
-		"description": "Pivot from a street address instead of a target: resolve the organizations at it and " +
-			"enumerate their registered domains. A shared or registered-agent address is held for review, not " +
-			"enumerated. Give one of target, phone or address."}
+		"description": "Pivot from a street address to its organizations' domains; a shared address goes to " +
+			"review (one of target, phone, address)"}
 	op, runner := t.op, t.runner
 
-	t.add(ToolPlanEnumeration, "Plan an Amass enumeration",
-		"Show what an enumeration would do, without starting it: the scope (one target, any more targets in also, "+
-			"and whether it may expand), the methods, their effects, and the plan_id that start_enumeration needs. "+
-			"Instead of a target you may give a phone or address to pivot from: the plan then lists the "+
-			"organizations the seed resolved to and enumerates their registered domains.",
+	t.add(ToolPlanEnumeration, "Plan an enumeration",
+		"What an enumeration would do, without starting it: scope, methods, effects, and the plan_id "+
+			"start_enumeration needs. A phone or address in place of a target pivots to the organizations it "+
+			"resolves to and their registered domains.",
 		obj(nil, map[string]any{"target": target, "mode": mode, "also": also, "expand": expand,
 			"brute_force": bruteForce, "alterations": alterations, "interface": iface, "active_route": activeRoute,
 			"active_udp_route": activeUDPRoute, "phone": phone, "address": address}),
@@ -107,9 +97,9 @@ func (t *operatorTools) collectionTools() {
 			return jsonResult(map[string]any{"plan": plan, "next": next}), nil
 		})
 
-	t.approveAction(ToolStartEnumeration, "Start an Amass enumeration",
-		"Start the enumeration a plan_enumeration call described. Collects data from the Internet about the "+
-			"target and stores it in the Asset Database; the user is asked to approve it first.",
+	t.approveAction(ToolStartEnumeration, "Start an enumeration",
+		"Start a planned enumeration (plan_id), which collects from the Internet into the Asset Database. The user "+
+			"approves it first.",
 		obj([]string{"plan_id"}, map[string]any{"target": target, "mode": mode, "also": also,
 			"expand": expand, "brute_force": bruteForce, "alterations": alterations, "interface": iface,
 			"active_route": activeRoute, "active_udp_route": activeUDPRoute, "phone": phone, "address": address,
@@ -175,13 +165,9 @@ func (t *operatorTools) collectionTools() {
 			}, nil
 		})
 
-	t.add(ToolEnumerationStatus, "Amass enumeration status",
-		"Show the enumerations this server started: state, progress and, for a finished run, what it found. "+
-			"A run that joined another engine's enumeration of the same scope shows its job and joined, and its "+
-			"progress is the whole job's. With run_id, a running run also lists the job's workers (engine "+
-			"sessions): whether each is still there, its background work, the items it holds and did, and "+
-			"modelCalls, the requests its main model was sent; model_calls is the job's total. "+
-			"Without run_id, lists every run.",
+	t.add(ToolEnumerationStatus, "Enumeration status",
+		"The enumerations this server started: state, progress and, once finished, what was found. run_id gives "+
+			"one run, with its job's workers and model calls.",
 		obj(nil, map[string]any{"run_id": map[string]any{"type": "string"}}), readOnly(),
 		func(ctx context.Context, _ *mcp.CallToolRequest, raw json.RawMessage) (*mcp.CallToolResult, error) {
 			var a struct {
@@ -238,8 +224,8 @@ func (t *operatorTools) collectionTools() {
 			return jsonResult(out), nil
 		})
 
-	t.add(ToolStopEnumeration, "Stop an Amass enumeration", "End a running enumeration and its engine session. "+
-		"When the run joined an enumeration other engines share, they carry on with it.",
+	t.add(ToolStopEnumeration, "Stop an enumeration",
+		"End a running enumeration. Other engines sharing its job carry on.",
 		obj([]string{"run_id"}, map[string]any{"run_id": map[string]any{"type": "string"}}),
 		&mcp.ToolAnnotations{DestructiveHint: boolPtr(false), IdempotentHint: true, OpenWorldHint: boolPtr(false)},
 		func(ctx context.Context, _ *mcp.CallToolRequest, raw json.RawMessage) (*mcp.CallToolResult, error) {
@@ -261,9 +247,9 @@ func (t *operatorTools) collectionTools() {
 			return jsonResult(map[string]any{"run": run}), nil
 		})
 
-	t.approveAction(ToolWatchTarget, "Watch a target with Amass",
-		"Re-run the enumeration a plan_enumeration call described on a schedule, so changes to the target are "+
-			"collected without asking each time. The user approves the watch once; it runs until stop_schedule.",
+	t.approveAction(ToolWatchTarget, "Watch a target",
+		"Re-run a planned enumeration (plan_id) on a schedule, so the target's changes are collected. The user "+
+			"approves it once; it runs until stop_watch.",
 		obj([]string{"target", "plan_id", "every_hours"}, map[string]any{"target": target, "mode": mode,
 			"also": also, "expand": expand, "brute_force": bruteForce, "alterations": alterations,
 			"interface": iface, "active_route": activeRoute, "active_udp_route": activeUDPRoute,
@@ -310,12 +296,12 @@ func (t *operatorTools) collectionTools() {
 				}
 
 				return jsonResult(map[string]any{"watch": w,
-					"next": "The first run starts within a minute. list_schedules shows what each run found."}), nil
+					"next": "The first run starts within a minute. list_watches shows what each run found."}), nil
 			}, nil
 		})
 
-	t.add(ToolListWatches, "Amass watches",
-		"List the scheduled enumerations: their scope, schedule, next run, and what the last finished run found.",
+	t.add(ToolListWatches, "List watches",
+		"The watched targets: scope, schedule, next run, and what the last run found.",
 		obj(nil, map[string]any{}), readOnly(),
 		func(context.Context, *mcp.CallToolRequest, json.RawMessage) (*mcp.CallToolResult, error) {
 			if op.Watches == nil {
@@ -325,7 +311,8 @@ func (t *operatorTools) collectionTools() {
 			return jsonResult(map[string]any{"watches": op.Watches.List()}), nil
 		})
 
-	t.add(ToolStopWatch, "Stop an Amass watch", "Remove a scheduled enumeration; a run it started finishes on its own.",
+	t.add(ToolStopWatch, "Stop a watch",
+		"Stop watching a target; a run it started finishes.",
 		obj([]string{"watch_id"}, map[string]any{"watch_id": map[string]any{"type": "string"}}),
 		&mcp.ToolAnnotations{DestructiveHint: boolPtr(false), IdempotentHint: true, OpenWorldHint: boolPtr(false)},
 		func(_ context.Context, _ *mcp.CallToolRequest, raw json.RawMessage) (*mcp.CallToolResult, error) {

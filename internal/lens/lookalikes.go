@@ -26,11 +26,9 @@ const AccountJudgedUnrelated = "unrelated"
 const LensLookalikes = "lookalike_domains"
 
 var lookalikesLens = SubjectLens{
-	Name:    LensLookalikes,
-	Command: "lookalikes",
-	Description: "List stored domains one typo from a domain's or organization's, or under another suffix, " +
-		"whether each looks like its own or another party's, and profiles under its handles that others hold. " +
-		"Read-only",
+	Name:        LensLookalikes,
+	Command:     "lookalikes",
+	Description: "Look-alike domains (a typo or another suffix away) and who holds each, and its handles others hold",
 	Examples: []string{"Are there lookalike domains of <domain>?",
 		"Is anyone holding <organization>'s handle on social platforms?",
 		"Has anyone registered typosquatting domains of <organization>?",
