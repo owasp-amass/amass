@@ -291,6 +291,53 @@ func TestClientReadsDetectedLibraries(t *testing.T) {
 	}
 }
 
+// The requests the CROWler kept of a page with their bodies are counted and
+// weighed by kind of content; an empty body and one left out weigh nothing.
+func TestClientWeighsKeptBodies(t *testing.T) {
+	f, c := fakeAPI(t)
+	ctx := context.Background()
+	const site = "https://www.example.com/"
+	id, err := c.Add(ctx, site, "x", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	with := fakeObject("<title>Home</title>", nil)
+	with["details"].(map[string]any)["scraped_data"] = map[string]any{"xhr": []map[string]any{
+		{"url": site + "api/items", "method": "GET", "response_body": map[string]any{"items": []int{1, 2, 3}},
+			"response_content_type": "application/json"},
+		{"url": site + "app.js", "response_body": "var a = 1;", "response_content_type": "text/javascript"},
+		{"url": site, "response_body": "<html></html>", "response_content_type": "text/html; charset=utf-8"},
+		{"url": site + "logo.png", "response_body": "[binary data omitted]", "response_content_type": "image/png"},
+		{"url": site + "empty", "response_body": "", "response_content_type": "text/plain"},
+		{"url": site + "none", "response_body": nil},
+	}}
+	f.sources[site].objects = []map[string]any{with, fakeObject("<title>About</title>", nil)}
+
+	var got []Object
+	if _, err := c.Objects(ctx, id, t.TempDir(), func(o Object) error {
+		got = append(got, o)
+		return nil
+	}); err != nil || len(got) != 2 {
+		t.Fatalf("%d objects, %v", len(got), err)
+	}
+	o := got[0]
+	if o.Requests != 6 || o.Odd != "" || len(o.BodyBytes) != 4 || o.BodyBytes["json"] != int64(len(`{"items":[1,2,3]}`)) ||
+		o.BodyBytes["script"] != int64(len(`"var a = 1;"`)) || o.BodyBytes["page"] == 0 || o.BodyBytes["other"] == 0 ||
+		o.BodyBytes["style"] != 0 {
+		t.Errorf("kept bodies = %d requests, %v (odd %q)", o.Requests, o.BodyBytes, o.Odd)
+	}
+	if got[1].Requests != 0 || got[1].BodyBytes != nil {
+		t.Errorf("a page with none kept: %d requests, %v", got[1].Requests, got[1].BodyBytes)
+	}
+	for mediaType, want := range map[string]string{"application/json": "json", "application/ld+json": "json",
+		"text/javascript": "script", "application/x-javascript": "script", "TEXT/HTML": "page", "text/css": "style",
+		"image/png": "other", "": "other"} {
+		if got := bodyKind(mediaType); got != want {
+			t.Errorf("bodyKind(%q) = %q, want %q", mediaType, got, want)
+		}
+	}
+}
+
 // A Source's pages are read a page of results at a time, and its states are
 // told apart.
 func TestClientPagesAndStates(t *testing.T) {

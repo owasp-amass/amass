@@ -156,7 +156,7 @@ func (j *job) run(ctx context.Context) {
 	sess.Log().Info("site crawled by the CROWler", append(attrs, "pages", st.Pages, "links", st.Links,
 		"pages_read", st.Read, "answers", st.Answers, "calls", st.Calls, "libraries", st.Libraries,
 		"products", st.Products, slog.Group("objects", "given", k.objects, "html", k.html,
-			"log", k.logs, "status", k.statuses, "odd", k.odd))...)
+			"log", k.logs, "status", k.statuses, "odd", k.odd), k.weight())...)
 }
 
 // crawl hands the site over, waits for its crawl and stores its pages. It
@@ -319,10 +319,32 @@ func pageOf(o Object, known map[string]*Page) (*Answer, string) {
 type keeps struct {
 	objects, html, logs, statuses, odd int
 	oddValue                           string
+	// what the kept pages weigh: their HTML, and the requests kept with
+	// their bodies and the bodies' size by kind, when the CROWler keeps them
+	htmlBytes int64
+	requests  int
+	bodies    map[string]int64
+}
+
+// weight returns the sizes of what was kept as log attributes, in KiB.
+func (k *keeps) weight() slog.Attr {
+	attrs := []any{"html_kb", k.htmlBytes >> 10, "requests", k.requests}
+	for _, kind := range []string{"json", "script", "page", "style", "other"} {
+		attrs = append(attrs, kind+"_kb", k.bodies[kind]>>10)
+	}
+	return slog.Group("kept", attrs...)
 }
 
 func (k *keeps) count(o Object) {
 	k.objects++
+	k.htmlBytes += int64(len(o.HTML))
+	k.requests += o.Requests
+	for kind, n := range o.BodyBytes {
+		if k.bodies == nil {
+			k.bodies = map[string]int64{}
+		}
+		k.bodies[kind] += n
+	}
 	if o.Odd != "" {
 		k.odd++
 		k.oddValue = cmp.Or(k.oddValue, o.Odd)

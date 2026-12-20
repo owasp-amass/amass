@@ -57,6 +57,12 @@ type Object struct {
 	// found running in the page with a version read from it, in the order
 	// of their names and at most maxAsked.
 	Libraries []Detected
+	// Requests counts the requests the CROWler kept of the page with their
+	// bodies (crawler.collect_xhr), and BodyBytes the size of the response
+	// bodies kept, by kind of content (bodyKind). Amass reads none of the
+	// bodies yet; the sizes say what keeping them costs.
+	Requests  int
+	BodyBytes map[string]int64
 	// Odd names the first value of the web object that was of another JSON
 	// type than is read ("details.links is a string"), "" when there was
 	// none. Such a value is left out, and the rest of the object is read.
@@ -91,6 +97,13 @@ type objectRow struct {
 	HTML    string `json:"html"`
 	Details struct {
 		Links []string `json:"links"`
+		// the requests kept with their bodies, when the CROWler keeps them
+		ScrapedData struct {
+			XHR []struct {
+				ResponseBody json.RawMessage `json:"response_body"`
+				ResponseType string          `json:"response_content_type"`
+			} `json:"xhr"`
+		} `json:"scraped_data"`
 		// what the detection rules found, by the rule's object name; read
 		// apart (detected), so that a value of another shape costs no more
 		// than itself
@@ -163,9 +176,32 @@ func detected(raw json.RawMessage) (found []Detected, odd string) {
 	return found, odd
 }
 
+// bodyKind names the kind of content a kept response body is, by its media
+// type: json, script, page, style or other.
+func bodyKind(mediaType string) string {
+	t := strings.ToLower(mediaType)
+	for _, k := range [][2]string{{"json", "json"}, {"javascript", "script"}, {"ecmascript", "script"},
+		{"html", "page"}, {"css", "style"}} {
+		if strings.Contains(t, k[0]) {
+			return k[1]
+		}
+	}
+	return "other"
+}
+
 func (r *objectRow) object() Object {
 	o := Object{HTML: r.HTML, Links: r.Details.Links}
 	o.Libraries, o.Odd = detected(r.Details.DetectedTech)
+	for _, x := range r.Details.ScrapedData.XHR {
+		o.Requests++
+		// a body that is empty, or was left out, weighs nothing
+		if n := int64(len(x.ResponseBody)); n > 2 && string(x.ResponseBody) != "null" {
+			if o.BodyBytes == nil {
+				o.BodyBytes = map[string]int64{}
+			}
+			o.BodyBytes[bodyKind(x.ResponseType)] += n
+		}
+	}
 	seen := map[string]bool{}
 	asked := func(to []string, u string) []string {
 		if seen[u] || len(to) >= maxAsked {

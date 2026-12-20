@@ -532,7 +532,8 @@ func (r VulnerableReport) Text() string {
 		}
 	}
 
-	b.WriteString("\nMatched by the version in stored headers, banners and asset URLs, and, where the same " +
+	b.WriteString("\nMatched by the version in stored headers, banners and asset URLs, and the version a library " +
+		"reported in a page a browser ran, and, where the same " +
 		"header or banner names a distribution whose security data was read (Debian, Ubuntu, Red Hat), by that " +
 		"distribution's own records, since it backports fixes without changing the version. Software can hide " +
 		"or fake its version, so confirm with the vendor's advisory. CVE data from the NVD; known exploited " +
