@@ -1,0 +1,15 @@
+{
+  "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
+  "_about": "How Amass reads urlscan.io, a service that loads web pages people submit and keeps what each scan saw. Its Search API (search_api) finds the public scans that match a query, newest first, and answers without a key under quotas counted for the asking address; Amass sends none. query is asked for each registered domain in scope, with {domain} replaced by it: page.domain matches the scans whose page was on the domain or any name under it, and task.domain those that were asked to load one. From every scan the answer lists, Amass takes the page's host and the submitted host, and keeps the names in scope; the addresses and autonomous systems a scan saw are left alone, since they say where a name was when it was scanned, not where it is. page_size scans are asked for at a time and at most max_pages pages are read, each after the one before it by the sort value of its last scan (search_after). The answer says how many days back it looked (search_date_limit_days), which Amass logs. request_seconds is the least time between two requests. Every answer carries the quota left for the asking address (X-Rate-Limit-Remaining) and the seconds until it is renewed (X-Rate-Limit-Reset-After): when none is left, or the service answers 429, Amass asks nothing more until then, and for at most max_quiet_seconds within one run.",
+  "search_api": "https://urlscan.io/api/v1/search",
+  "query": "page.domain:{domain} OR task.domain:{domain}",
+  "page_size": 100,
+  "max_pages": 5,
+  "request_seconds": 5,
+  "max_quiet_seconds": 3600,
+  "sources": [
+    "https://docs.urlscan.io/apis/urlscan-openapi/search/search.md",
+    "https://docs.urlscan.io/pages/search-api-reference",
+    "https://docs.urlscan.io/pages/api-rate-limits"
+  ]
+}

@@ -97,6 +97,7 @@ var pluginNewFuncs = []func() et.Plugin{
 	api.NewSecurityTrails,
 	api.NewTeamCymru,
 	api.NewThreatMiner,
+	api.NewURLScan,
 	api.NewVirusTotal,
 	api.NewZetalytics,
 	archive.NewWayback,
