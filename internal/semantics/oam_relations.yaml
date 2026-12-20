@@ -548,6 +548,9 @@ relations:
   - {source: URL, label: redirects_to, relation_type: SimpleRelation, destination: URL,
      attribution: shared, purpose: web,
      note: "Where the page at this URL sends clients instead of answering (its 3xx Location), as the crawler read it; see the Service redirects_to relation. Usually the organization's own site, sometimes a parked page, a shortener or another company's site."}
+  - {source: URL, label: subprocessor, relation_type: SimpleRelation, destination: Organization,
+     attribution: third_party, purpose: web,
+     note: "A third party the page at this URL names as processing data on its publisher's behalf: a vendor its subprocessor list names, or a service its status page shows as a third-party component. The publisher chose to depend on it; it does not own the publisher's assets."}
   - {source: URL, label: shares_credentials, relation_type: SimpleRelation, destination: FQDN,
      attribution: shared, purpose: web,
      note: "A site the Digital Asset Links file at this URL lets use the host's saved sign-in credentials (delegate_permission/common.get_login_creds); usually a site the same owner runs under another domain name."}

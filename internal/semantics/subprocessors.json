@@ -1,0 +1,11 @@
+{
+  "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
+  "_about": "How a crawled page's list of subprocessors is read. Under GDPR Article 28 a processor may engage another processor only with the controller's authorisation, so many organizations publish the third parties that process personal data for them, most often as a table naming each one, with its purpose and location. A crawled HTML page is read as such a list only when its title or its URL's path contains one of page_markers, case ignored. Its tables are then read: the first row whose cells are all headers, or else the first row, is the table's header, and the column read is the first whose header contains a term of name_columns, the terms tried in their order; a table with no such column is passed over. Each cell under it is a subprocessor's name, its whitespace collapsed; one longer than max_name_length characters, or that is the header's own text, is not taken, and at most max_names are taken from a page, each once, case ignored. A list written as anything but a table is not read. Each name is stored as an Organization the page's URL names as a subprocessor (URL --subprocessor--> Organization), through the shared Organization path.",
+  "page_markers": ["subprocessor", "sub-processor", "sub processor", "sub_processor"],
+  "name_columns": ["subprocessor", "sub-processor", "sub processor", "vendor", "entity", "company", "provider", "third party", "third-party", "name"],
+  "max_name_length": 80,
+  "max_names": 100,
+  "sources": [
+    "https://gdpr-info.eu/art-28/"
+  ]
+}

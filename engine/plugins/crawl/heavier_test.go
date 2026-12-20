@@ -22,6 +22,7 @@ import (
 	oam "github.com/owasp-amass/open-asset-model"
 	oamfile "github.com/owasp-amass/open-asset-model/file"
 	oamgen "github.com/owasp-amass/open-asset-model/general"
+	oamorg "github.com/owasp-amass/open-asset-model/org"
 	oamurl "github.com/owasp-amass/open-asset-model/url"
 )
 
@@ -272,6 +273,52 @@ func TestRecorderLeavesOutAChallenge(t *testing.T) {
 	if ents, _ := sess.DB().FindEntitiesByContent(ctx, oam.URL, time.Time{}, 0, dbt.ContentFilters{
 		"url": "https://protection.example.net/privacy"}); len(ents) != 0 {
 		t.Error("a link of the challenge was stored")
+	}
+}
+
+// A page that lists its publisher's subprocessors names each as an
+// Organization (URL --subprocessor--> Organization); a page that does not
+// say it is such a list names none, whatever its tables hold.
+func TestRecorderStoresSubprocessors(t *testing.T) {
+	ctx := context.Background()
+	sess, _, e := webEvent(t)
+	rec := NewRecorder(e, "Renderer", &et.Source{Name: "Renderer", Confidence: 90}, "www.example.com")
+
+	for _, pg := range []Rendered{
+		{URL: "https://www.example.com/legal/subprocessors", Title: "Sub-processors | Acme",
+			HTML: []byte(subprocessorPage), Status: http.StatusOK, ContentType: "text/html"},
+		{URL: "https://www.example.com/partners", Title: "Partners", HTML: []byte(subprocessorPage),
+			Status: http.StatusOK, ContentType: "text/html"},
+	} {
+		if !rec.Page(ctx, pg) {
+			t.Fatalf("%s was not stored", pg.URL)
+		}
+	}
+
+	names := func(raw string) []string {
+		var out []string
+		edges, err := sess.DB().OutgoingEdges(ctx, urlEntity(t, sess, raw), time.Time{}, semantics.SubprocessorRelation)
+		if err != nil {
+			return nil
+		}
+		for _, edge := range edges {
+			to, err := sess.DB().FindEntityById(ctx, edge.ToEntity.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out = append(out, to.Asset.(*oamorg.Organization).Name)
+		}
+		sort.Strings(out)
+		return out
+	}
+	// the shared Organization path stores each name's key
+	want := []string{semantics.OrgNameKey("Acme Cloud, Inc."), semantics.OrgNameKey("Example Mail Ltd.")}
+	sort.Strings(want)
+	if got := names("https://www.example.com/legal/subprocessors"); !slices.Equal(got, want) {
+		t.Errorf("subprocessors = %q, want %q", got, want)
+	}
+	if got := names("https://www.example.com/partners"); len(got) != 0 {
+		t.Errorf("a page that is no subprocessor list named %q", got)
 	}
 }
 

@@ -171,6 +171,7 @@ func (s *store) content(ctx context.Context, urlent *dbt.Entity, pg Page) bool {
 		}
 	}
 	s.contacts(ctx, fent, pg)
+	s.subprocessors(ctx, urlent, pg)
 	// the page's fingerprints, as the HTTP probe stores a service's; its
 	// content hash is left out, since a dynamic page's changes every crawl
 	for _, fp := range fingerprint.FromHTTP(pg.Headers, string(pg.Body)) {
