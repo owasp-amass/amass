@@ -95,8 +95,9 @@ func run() error {
 	if public := os.Getenv("AMASS_MCP_PUBLIC_URL"); public != "" {
 		// with a page's details the explorer shows the screenshot the
 		// CROWler took of it, read from the folder options.crowler names
+		// in the configuration file as it is when the page is shown
 		server.Viz = &mcp.VizLinks{BaseURL: public, Runner: server.Runner, Journal: journal,
-			Screenshots: cfg.CROWler.CROWlerImages()}
+			Screenshots: func() string { return config.CROWlerImagesOf(*cfgFile) }}
 	}
 
 	// Operator mode: a second, different token unlocks the tools that start

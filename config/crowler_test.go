@@ -6,6 +6,8 @@ package config
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -106,5 +108,42 @@ func TestCROWlerSettingsThatCannotBeUsed(t *testing.T) {
 		if set == nil || set.Usable() || !strings.Contains(set.Problem, tc.want) {
 			t.Errorf("%s: %+v, want a problem naming %q", name, set, tc.want)
 		}
+	}
+}
+
+// The folder of the CROWler's screenshots is read from the configuration
+// file as it is now, so a server that started before the folder was named
+// reads it all the same.
+func TestCROWlerImagesOf(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "config.yaml")
+	write := func(text string) {
+		t.Helper()
+		if err := os.WriteFile(file, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := CROWlerImagesOf(file); got != "" {
+		t.Errorf("a file that is not there names %q", got)
+	}
+	if got := CROWlerImagesOf(""); got != "" {
+		t.Errorf("no file names %q", got)
+	}
+	write("options:\n  crowler:\n    url: \"http://crowler-api:8080\"\n    allow_http: true\n")
+	if got := CROWlerImagesOf(file); got != "" {
+		t.Errorf("a section without the setting names %q", got)
+	}
+	// named after the first read
+	write("options:\n  crowler:\n    url: \"http://crowler-api:8080\"\n    allow_http: true\n    images: /crowler-images\n")
+	if got := CROWlerImagesOf(file); got != "/crowler-images" {
+		t.Errorf("CROWlerImagesOf = %q", got)
+	}
+	// a section that cannot be used, and a file that is not YAML, name none
+	write("options:\n  crowler:\n    url: \"http://crowler-api:8080\"\n    images: /crowler-images\n")
+	if got := CROWlerImagesOf(file); got != "" {
+		t.Errorf("a section with a problem names %q", got)
+	}
+	write("options: [")
+	if got := CROWlerImagesOf(file); got != "" {
+		t.Errorf("a broken file names %q", got)
 	}
 }

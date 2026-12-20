@@ -57,7 +57,8 @@ func TestDetailNamesAPagesScreenshot(t *testing.T) {
 		Content: map[string]any{"url": "https://www.acme.example/about"}}
 	g.EvidenceByID["bare"] = []graph.Evidence{mark(gone, day), mark("../secret.png", day)}
 
-	e := Explorer{Graph: g, Screenshots: dir}
+	asked := 0
+	e := Explorer{Graph: g, Screenshots: func() string { asked++; return dir }}
 	d, err := e.Detail(ctx, "page")
 	if err != nil {
 		t.Fatal(err)
@@ -87,6 +88,23 @@ func TestDetailNamesAPagesScreenshot(t *testing.T) {
 		} else if id == "bare" && !errors.Is(err, screenshot.ErrNone) {
 			t.Errorf("OpenScreenshot(%q) = %v", id, err)
 		}
+	}
+
+	// the folder is asked for a page that is marked, not for every asset
+	asked = 0
+	if _, err := e.Detail(ctx, "dom"); err != nil || asked != 0 {
+		t.Errorf("an asset marked with no screenshot asked for the folder %d times (%v)", asked, err)
+	}
+
+	// a folder named while the server runs is read from then on
+	var named string
+	late := Explorer{Graph: g, Screenshots: func() string { return named }}
+	if d, err := late.Detail(ctx, "page"); err != nil || d.Screenshot != nil {
+		t.Errorf("before the folder is named: %+v, %v", d.Screenshot, err)
+	}
+	named = dir
+	if d, err := late.Detail(ctx, "page"); err != nil || d.Screenshot == nil || d.Screenshot.File != newer {
+		t.Errorf("once the folder is named: %+v, %v", d.Screenshot, err)
 	}
 
 	// no folder named: no page has one

@@ -58,14 +58,25 @@ func screenshotsOf(ev []graph.Evidence) []marked {
 	return out
 }
 
+// screenshots returns the folder of screenshots, or "" when none is named.
+func (e Explorer) screenshots() string {
+	if e.Screenshots == nil {
+		return ""
+	}
+	return e.Screenshots()
+}
+
 // screenshotIn returns the screenshot an asset was last marked with that
 // the folder of screenshots holds, or nil.
 func (e Explorer) screenshotIn(ev []graph.Evidence) *Screenshot {
-	if e.Screenshots == "" {
+	// most assets are marked with none, and the folder is then not asked
+	shots := screenshotsOf(ev)
+	if len(shots) == 0 {
 		return nil
 	}
-	for _, m := range screenshotsOf(ev) {
-		if at, ok := screenshot.Taken(e.Screenshots, m.file); ok {
+	dir := e.screenshots()
+	for _, m := range shots {
+		if at, ok := screenshot.Taken(dir, m.file); ok {
 			return &Screenshot{File: m.file, Taken: at}
 		}
 	}
@@ -77,7 +88,8 @@ func (e Explorer) screenshotIn(ev []graph.Evidence) *Screenshot {
 // the asset's own evidence, never by the request. screenshot.ErrNone when
 // the asset has none.
 func (e Explorer) OpenScreenshot(ctx context.Context, id string) (*os.File, os.FileInfo, error) {
-	if e.Screenshots == "" || id == "" {
+	dir := e.screenshots()
+	if dir == "" || id == "" {
 		return nil, nil, screenshot.ErrNone
 	}
 	ev, err := e.Graph.Evidence(ctx, id, MaxEvidence)
@@ -85,7 +97,7 @@ func (e Explorer) OpenScreenshot(ctx context.Context, id string) (*os.File, os.F
 		return nil, nil, err
 	}
 	for _, m := range screenshotsOf(ev) {
-		if f, info, err := screenshot.Open(e.Screenshots, m.file); err == nil {
+		if f, info, err := screenshot.Open(dir, m.file); err == nil {
 			return f, info, nil
 		}
 	}

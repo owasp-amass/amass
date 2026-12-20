@@ -135,25 +135,34 @@ func exportRunOf(v interface{}) (map[string][]string, error) {
 // answer, so that a scope changed since it started is the one that
 // holds.
 func ExportScopeOf(file string) (string, error) {
-	path, err := filepath.Abs(file)
+	c, err := optionsOf(file)
 	if err != nil {
 		return "", err
 	}
+	if err := c.loadExportSettings(c); err != nil {
+		return "", err
+	}
+	return c.ExportScope(), nil
+}
+
+// optionsOf reads the options of a configuration file and nothing else of
+// it, for a server that asks for one setting again while it runs.
+func optionsOf(file string) (*Config, error) {
+	path, err := filepath.Abs(file)
+	if err != nil {
+		return nil, err
+	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	var doc struct {
 		Options map[string]interface{} `yaml:"options"`
 	}
 	if err := yaml.Unmarshal(data, &doc); err != nil {
-		return "", fmt.Errorf("%s: %w", path, err)
+		return nil, fmt.Errorf("%s: %w", path, err)
 	}
-	c := &Config{Options: doc.Options, Filepath: path}
-	if err := c.loadExportSettings(c); err != nil {
-		return "", err
-	}
-	return c.ExportScope(), nil
+	return &Config{Options: doc.Options, Filepath: path}, nil
 }
 
 // loadExportSettings checks options.export: systems by name, each with

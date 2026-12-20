@@ -28,10 +28,11 @@ type Explorer struct {
 	// Schema is the Open Asset Model's relationships, which name every
 	// relation label and tell owners apart (lens.OwnersOf).
 	Schema graph.SchemaCatalog
-	// Screenshots is the folder holding the images a browser took of
-	// crawled pages (options.crowler.images); "" when none is named, and
-	// no asset's details then name a screenshot.
-	Screenshots string
+	// Screenshots returns the folder holding the images a browser took of
+	// crawled pages (options.crowler.images), asked when an asset's details
+	// are read; nil, or "" when none is named, and no asset's details then
+	// name a screenshot.
+	Screenshots func() string
 }
 
 // Bounds of the reads one request makes.

@@ -193,6 +193,25 @@ func (s *CROWlerSettings) CROWlerImages() string {
 	return s.Images
 }
 
+// CROWlerImagesOf returns the folder of the CROWler's screenshots that the
+// configuration file names (options.crowler.images), reading only that
+// section, or "" when it names none or cannot be read. The server that
+// draws the Explorer asks again for every page it shows, so that a folder
+// named after it started is the one it reads.
+func CROWlerImagesOf(file string) string {
+	if file == "" {
+		return ""
+	}
+	c, err := optionsOf(file)
+	if err != nil {
+		return ""
+	}
+	if err := c.loadCROWlerSettings(c); err != nil {
+		return ""
+	}
+	return c.CROWler.CROWlerImages()
+}
+
 // Usable reports whether the section names a CROWler to use: it is set, it
 // is not turned off and it has no Problem.
 func (s *CROWlerSettings) Usable() bool {

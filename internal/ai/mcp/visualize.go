@@ -98,10 +98,11 @@ type VizLinks struct {
 	// Operator decides the proposals a user confirms in the explorer, for
 	// links drawn through the operator's connection; nil in read-only mode.
 	Operator *Operator
-	// Screenshots is the folder holding the images a browser took of
+	// Screenshots returns the folder holding the images a browser took of
 	// crawled pages (options.crowler.images), which the explorer shows
-	// with a page's details; "" when none is named.
-	Screenshots string
+	// with a page's details. It is asked for every page shown, so a folder
+	// named while the server runs is read; nil when none can be named.
+	Screenshots func() string
 
 	mu    sync.Mutex
 	links map[string]vizLink

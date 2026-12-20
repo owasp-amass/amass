@@ -40,8 +40,9 @@ func TestExploreScreenshot(t *testing.T) {
 		"b": {graphtest.SimpleProp(semantics.ScreenshotProperty, "../"+filepath.Base(dir)+"/"+name)},
 	}
 	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
-	links := &VizLinks{BaseURL: "http://127.0.0.1:18090", Now: func() time.Time { return now }, Screenshots: dir,
-		Runner: ai.ToolRunner{Graph: g, Catalog: graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}}}
+	links := &VizLinks{BaseURL: "http://127.0.0.1:18090", Now: func() time.Time { return now },
+		Screenshots: func() string { return dir },
+		Runner:      ai.ToolRunner{Graph: g, Catalog: graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}}}
 	link, err := links.New("a", ViewFootprint)
 	if err != nil {
 		t.Fatal(err)
