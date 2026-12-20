@@ -201,6 +201,21 @@ the same interface.
   under its CPE name (`vuln.Catalog.CPEName`), so a product
   `vulnerabilities.json` gives none stays identified at read time only. The
   Software plugin does the same for what a probe stored on a Service.
+- The screenshot a browser took of a site's start page, when the crawler
+  that took it writes its images to a folder Amass is given
+  (`options.crowler.images`; the CROWler takes one with its
+  `crawler.source_screenshot` setting): a `screenshot` property on the
+  page's URL holding the image's file name (`Recorder.Screenshot`). The
+  CROWler's API gives no image, so its plugin looks in the folder for the
+  name the CROWler gives a Source's image (`screenshotName`: `s`, the
+  Source's number, a hash of its address, `.png`) and marks the page only
+  when the file is there. Only such a name is stored
+  (`semantics.ScreenshotFile`), and only a regular PNG file of that name,
+  within the folder, is read (`internal/screenshot`). The Explorer's server
+  names the latest one the folder holds with a page's details
+  (`explore.AssetDetail.Screenshot`) and serves it at the link's
+  `api/screenshot?id=` request, which names the asset and never a file.
+  Amass writes nothing to the folder and removes nothing from it.
 - A page's contact details, as what its File contains (`store.contacts`):
   `File --contains--> Identifier` for each email address of its `mailto:`
   links and of its text whose domain is in scope (`support.LinkEmail`, then

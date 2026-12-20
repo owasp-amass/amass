@@ -253,6 +253,25 @@ func (r *Recorder) Page(ctx context.Context, rp Rendered) bool {
 	return true
 }
 
+// Screenshot marks a stored page with the image a browser took of it: the
+// name of its file in the folder the crawler writes its screenshots to.
+// It reports whether the page was marked: a name that is no screenshot's
+// file name (semantics.ScreenshotFile), and a page of another host, are not.
+func (r *Recorder) Screenshot(ctx context.Context, pageURL, name string) bool {
+	s := r.s
+	raw := PageURL(pageURL)
+	u := support.RawURLToOAM(raw)
+	if u == nil || !semantics.ScreenshotFile(name) || s.tooLong(raw) || strings.ToLower(u.Host) != s.host {
+		return false
+	}
+	urlent := support.StoreHostFile(ctx, s.e.Session, raw, s.host, s.p.source)
+	if urlent == nil {
+		return false
+	}
+	support.AddProperty(ctx, s.e.Session, urlent, semantics.ScreenshotProperty, name, s.p.source)
+	return true
+}
+
 // Done hands on what the pages named, the hosts in scope, the email
 // addresses and the documents on them, and returns what was stored.
 func (r *Recorder) Done() Stored {

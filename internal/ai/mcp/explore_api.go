@@ -42,7 +42,7 @@ const explorerStaticPath = "/static/"
 // explorer answers a drawing link's explorer requests from the link's
 // database.
 func (v *VizLinks) explorer() explore.Explorer {
-	return explore.Explorer{Graph: v.Runner.Graph, Schema: v.Runner.Catalog}
+	return explore.Explorer{Graph: v.Runner.Graph, Schema: v.Runner.Catalog, Screenshots: v.Screenshots}
 }
 
 // searchFieldsOf are the fields a search reads, by asset type.
@@ -95,6 +95,9 @@ func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLin
 		return
 	case "lookup":
 		v.serveLookup(w, r, l)
+		return
+	case "screenshot":
+		v.serveScreenshot(w, r)
 		return
 	}
 	if r.Method != http.MethodGet {

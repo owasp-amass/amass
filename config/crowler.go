@@ -52,12 +52,17 @@ type CROWlerSettings struct {
 	// Wait and Sites are the limits; zero means the default.
 	Wait  time.Duration `json:"wait,omitempty"`
 	Sites int           `json:"sites,omitempty"`
+	// Images is the folder, as Amass sees it, where the CROWler writes the
+	// screenshots it takes (its image_storage path). Set, a site's start
+	// page is marked with the screenshot the CROWler took of it, and the
+	// Explorer shows it. Not set, screenshots are left alone.
+	Images string `json:"images,omitempty"`
 	// Problem is why the section cannot be used, or "".
 	Problem string `json:"problem,omitempty"`
 }
 
 // crowlerKeys are the settings options.crowler takes.
-var crowlerKeys = []string{"url", "allow_http", "enabled", "wait", "sites"}
+var crowlerKeys = []string{"url", "allow_http", "enabled", "wait", "sites", "images"}
 
 // loadCROWlerSettings reads options.crowler. It never fails: a section that
 // cannot be used is kept with its Problem, for the engine to log, and the
@@ -72,7 +77,7 @@ func (c *Config) loadCROWlerSettings(cfg *Config) error {
 	c.CROWler = set
 	section, ok := raw.(map[string]interface{})
 	if !ok {
-		set.Problem = "options.crowler must hold settings (url, allow_http, enabled, wait, sites)"
+		set.Problem = "options.crowler must hold settings (url, allow_http, enabled, wait, sites, images)"
 		return nil
 	}
 
@@ -116,6 +121,14 @@ func (c *Config) loadCROWlerSettings(cfg *Config) error {
 				continue
 			}
 			set.Sites = n
+		case "images":
+			dir, _ := v.(string)
+			if dir = strings.TrimSpace(dir); dir == "" || strings.ContainsRune(dir, 0) {
+				problems = append(problems, "images must be the path of the folder the CROWler writes its "+
+					"screenshots to")
+				continue
+			}
+			set.Images = dir
 		default:
 			if secretNamed(k) {
 				problems = append(problems, k+" is not set here: store the account with amass secrets set CROWler "+
@@ -167,6 +180,17 @@ func (s *CROWlerSettings) CROWlerSites() int {
 		return 0
 	}
 	return s.Sites
+}
+
+// CROWlerImages returns the folder the CROWler writes its screenshots to, as
+// Amass sees it, or "" when none is named or the section has a Problem. A
+// CROWler that is turned off takes no more, and those it took are still
+// shown.
+func (s *CROWlerSettings) CROWlerImages() string {
+	if s == nil || s.Problem != "" {
+		return ""
+	}
+	return s.Images
 }
 
 // Usable reports whether the section names a CROWler to use: it is set, it

@@ -224,6 +224,31 @@ func TestRecorderStoresRenderedPages(t *testing.T) {
 	}
 }
 
+// A page of the site is marked with the screenshot a browser took of it, by
+// the image's file name; a value that is no screenshot's file name, and a
+// page of another host, are not marked.
+func TestRecorderMarksAPageWithItsScreenshot(t *testing.T) {
+	ctx := context.Background()
+	sess, _, e := webEvent(t)
+	rec := NewRecorder(e, "Renderer", &et.Source{Name: "Renderer", Confidence: 90}, "www.example.com")
+	name := "s12-" + strings.Repeat("0f", 32) + ".png"
+
+	if !rec.Screenshot(ctx, "https://www.example.com/", name) {
+		t.Fatal("the page was not marked")
+	}
+	for _, left := range [][2]string{{"https://www.example.com/", "../" + name}, {"https://www.example.com/", "home.png"},
+		{"https://www.example.com/", ""}, {"https://other.example.com/", name}, {"not a url", name}} {
+		if rec.Screenshot(ctx, left[0], left[1]) {
+			t.Errorf("%q was marked with %q", left[0], left[1])
+		}
+	}
+	tags, _ := sess.DB().FindEntityTags(ctx, urlEntity(t, sess, "https://www.example.com/"), time.Time{},
+		semantics.ScreenshotProperty)
+	if len(tags) != 1 || tags[0].Property.(*oamgen.SimpleProperty).PropertyValue != name {
+		t.Errorf("the page's screenshot property = %v", tags)
+	}
+}
+
 // A challenge that a site's protection sent in a page's place is not the
 // page: nothing of it is stored, and it is counted.
 func TestRecorderLeavesOutAChallenge(t *testing.T) {

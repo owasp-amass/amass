@@ -213,6 +213,11 @@ table.vulns tr.kev td:first-child a { color: #dc2626; font-weight: 700; }
 .whereabouts .summary { color: var(--muted); }
 .whereabouts.disagree .summary { color: #f97316; font-weight: 600; }
 
+/* the image a browser took of a crawled page: the top of it */
+.screenshot a { display: block; }
+.screenshot img { display: block; width: 100%; height: 11rem; object-fit: cover; object-position: top left;
+  border: 1px solid var(--border); border-radius: 6px; background: var(--bg2); }
+
 /* what an owner lookup found, above the asset's details */
 .lookedup {
   margin: 0 0 8px;

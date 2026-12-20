@@ -76,6 +76,22 @@ func ParseLibrary(value string) (key, version string, ok bool) {
 	return key, version, true
 }
 
+// ScreenshotProperty on a crawled page's URL holds the name of the image a
+// browser took of the page: a file in the folder the crawler that took it
+// writes its screenshots to (options.crowler.images). ScreenshotFile says
+// whether a value is such a name.
+const ScreenshotProperty = "screenshot"
+
+var screenshotFile = regexp.MustCompile(`^s[0-9]{1,20}-[0-9a-f]{64}\.png$`)
+
+// ScreenshotFile reports whether name is a screenshot's file name as the
+// CROWler writes one: the Source's number, a hash of the page's address and
+// .png, and so no path. Nothing else is stored as one or read from the
+// folder.
+func ScreenshotFile(name string) bool {
+	return screenshotFile.MatchString(name)
+}
+
 // CanonicalProperty on a crawled page's URL holds the URL the page declares
 // its own (link rel=canonical, or else og:url), when that is another URL.
 const CanonicalProperty = "canonical_url"

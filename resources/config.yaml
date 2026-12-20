@@ -410,6 +410,14 @@ options:
   #                       # at once (1 to 16). Not set, every site is
   #                       # handed over as it is found and the CROWler
   #                       # queues them.
+  #   images: "/amass-data/crowler/images"   # the folder, as Amass sees
+  #                       # it, where the CROWler writes its screenshots
+  #                       # (its image_storage path). Set, a site's start
+  #                       # page is marked with the screenshot the CROWler
+  #                       # took of it (crawler.source_screenshot there),
+  #                       # and the Explorer shows it. Both the engine and
+  #                       # the server that draws the Explorer read the
+  #                       # folder; neither writes to it.
   # document_reads: how many documents (PDF and Office files) a run reads at
   # once, from 1 to 16. Requests to one host are still spaced apart
   # (probe_pace_ms), so a higher number does not send a burst to a site.

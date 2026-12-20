@@ -49,6 +49,9 @@ type AssetDetail struct {
 	// Whereabouts is, for an IP address, where the sources place it and
 	// whether the countries they state disagree.
 	Whereabouts *lens.IPWhereabouts `json:"whereabouts,omitempty"`
+	// Screenshot is, for a crawled page, the image a browser took of it,
+	// when the folder of screenshots holds it.
+	Screenshot *Screenshot `json:"screenshot,omitempty"`
 }
 
 // EvidenceItem is one piece of evidence for an asset: a source that
@@ -71,6 +74,7 @@ func (e Explorer) Detail(ctx context.Context, id string) (AssetDetail, error) {
 	d := AssetDetail{Asset: NodeOf(a), Properties: a.Content, CreatedAt: a.CreatedAt, LastSeen: a.LastSeen,
 		Evidence: []EvidenceItem{}, Sources: []string{}, Relations: []RelationCount{}}
 	if ev, err := e.Graph.Evidence(ctx, id, MaxEvidence); err == nil {
+		d.Screenshot = e.screenshotIn(ev)
 		for _, v := range ev {
 			src := v.Collector
 			if src == "" {

@@ -49,6 +49,28 @@ func TestCROWlerSettings(t *testing.T) {
 		t.Errorf("turned off: %+v", set)
 	}
 
+	// the folder the CROWler writes its screenshots to, as Amass sees it
+	set = crowlerOf(t, map[string]interface{}{"url": "https://crowler.example.com",
+		"images": " /amass-data/crowler/images "})
+	if !set.Usable() || set.CROWlerImages() != "/amass-data/crowler/images" {
+		t.Errorf("images: %+v", set)
+	}
+	// turned off, the screenshots already taken are still read
+	set = crowlerOf(t, map[string]interface{}{"url": "https://crowler.example.com", "enabled": false,
+		"images": "/amass-data/crowler/images"})
+	if set.Usable() || set.CROWlerImages() == "" {
+		t.Errorf("images of a CROWler turned off: %+v", set)
+	}
+	for _, bad := range []any{"", "  ", 7} {
+		set = crowlerOf(t, map[string]interface{}{"url": "https://crowler.example.com", "images": bad})
+		if set.Usable() || !strings.Contains(set.Problem, "images must be") || set.CROWlerImages() != "" {
+			t.Errorf("images %v: %+v", bad, set)
+		}
+	}
+	if (*CROWlerSettings)(nil).CROWlerImages() != "" {
+		t.Error("no section names a folder")
+	}
+
 	// the settings reach an engine as they were read
 	raw, err := json.Marshal(crowlerOf(t, map[string]interface{}{"url": "https://crowler.example.com", "wait": "2h"}))
 	if err != nil {

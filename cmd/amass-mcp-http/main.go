@@ -93,7 +93,10 @@ func run() error {
 	// Interactive drawings are served at links the visualize tool returns;
 	// the correlation view reads the review journal's scope expansions.
 	if public := os.Getenv("AMASS_MCP_PUBLIC_URL"); public != "" {
-		server.Viz = &mcp.VizLinks{BaseURL: public, Runner: server.Runner, Journal: journal}
+		// with a page's details the explorer shows the screenshot the
+		// CROWler took of it, read from the folder options.crowler names
+		server.Viz = &mcp.VizLinks{BaseURL: public, Runner: server.Runner, Journal: journal,
+			Screenshots: cfg.CROWler.CROWlerImages()}
 	}
 
 	// Operator mode: a second, different token unlocks the tools that start

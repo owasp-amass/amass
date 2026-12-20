@@ -9,6 +9,8 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -189,6 +191,35 @@ func propertyValues(t *testing.T, sess *plugintest.Session, ent *dbt.Entity, nam
 		}
 	}
 	return out
+}
+
+// With the folder the CROWler writes its screenshots to named, a site's
+// start page is marked with the image taken of it, by the name the CROWler
+// gives it; when the folder holds none, the page is not marked.
+func TestJobMarksTheStartPageWithItsScreenshot(t *testing.T) {
+	for _, has := range []bool{true, false} {
+		p, f, sess, _, e := crowlerEvent(t)
+		dir := t.TempDir()
+		sess.Config().CROWler.Images = dir
+		// the fake CROWler's first Source is number 1
+		name := screenshotName(1, site)
+		if has {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte("\x89PNG\r\n\x1a\n"+"an image"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		f.site[site] = []map[string]any{fakePage(site, "Home")}
+		j, why := newJob(p, e, time.Minute)
+		j.run(context.Background())
+		if len(*why) != 0 {
+			t.Fatalf("the site was given back: %v", *why)
+		}
+
+		got := propertyValues(t, sess, urlEntity(t, sess, site), semantics.ScreenshotProperty)
+		if marked := len(got) == 1 && got[0] == name; marked != has || j.shot != has {
+			t.Errorf("a screenshot in the folder: %v; the page's property %v, the job's mark %v", has, got, j.shot)
+		}
+	}
 }
 
 // A page whose web object the browser's network log names is stored from

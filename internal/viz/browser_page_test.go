@@ -181,6 +181,18 @@ func (p *page) serve(rw http.ResponseWriter, r *http.Request) {
 		}
 		rw.Header().Set("Content-Type", ctype)
 		_, _ = rw.Write(data)
+	case path == base+"/api/screenshot":
+		// a page's screenshot is an image, not JSON
+		p.w.mu.Lock()
+		p.w.calls = append(p.w.calls, &call{Request: "screenshot", Method: r.Method, Query: r.URL.Query()})
+		data, ok := p.w.screenshots[r.URL.Query().Get("id")]
+		p.w.mu.Unlock()
+		if !ok || len(data) == 0 {
+			http.NotFound(rw, r)
+			return
+		}
+		rw.Header().Set("Content-Type", "image/png")
+		_, _ = rw.Write(data)
 	case strings.HasPrefix(path, base+"/api/"):
 		c := &call{Request: strings.TrimPrefix(path, base+"/api/"), Method: r.Method,
 			ContentType: r.Header.Get("Content-Type"), Query: r.URL.Query()}

@@ -4168,6 +4168,7 @@
       button('Leave the group', () => leaveGroup());
       box.append(actions);
       box.append(ownerBlock(a, d.ownership || {}, d.hosting || {}));
+      if (d.screenshot) box.append(screenshotBlock(a, d.screenshot));
       renderProperties(box, d, a);
       return;
     }
@@ -4204,6 +4205,7 @@
     box.append(actions);
 
     box.append(ownerBlock(a, d.ownership || {}, d.hosting || {}));
+    if (d.screenshot) box.append(screenshotBlock(a, d.screenshot));
     if (d.whereabouts) box.append(whereaboutsBlock(d.whereabouts));
     if (d.registrant_group) box.append(registrantGroupBlock(d.registrant_group));
     drawnRelations(box, a.id);
@@ -4395,6 +4397,30 @@
       det.append(t);
       box.append(det);
     }
+  }
+
+  // screenshotBlock shows the image a browser took of a crawled page: the
+  // top of it, and a link that opens the whole image in a new tab. The
+  // server names the image by the page; the file's name in the address only
+  // keeps an older image of the page from being shown in a newer one's place.
+  function screenshotBlock(a, shot) {
+    const div = el('div', null, 'screenshot');
+    div.append(el('h3', 'Screenshot'));
+    const src = base + '/api/screenshot?id=' + encodeURIComponent(a.id) + '&v=' + encodeURIComponent(shot.file || '');
+    const link = el('a');
+    link.href = src;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.title = 'Open the whole image in a new tab';
+    const img = el('img');
+    img.alt = 'Screenshot of ' + a.label;
+    // an image that is no longer there leaves no broken frame behind
+    img.addEventListener('error', () => div.remove());
+    img.src = src;
+    link.append(img);
+    div.append(link);
+    if (shot.taken) div.append(el('div', 'Taken ' + new Date(shot.taken).toLocaleString(), 'muted'));
+    return div;
   }
 
   // whereaboutsBlock says where the sources place an IP address: the

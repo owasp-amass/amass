@@ -58,6 +58,10 @@ type job struct {
 	// queued is how long the site waited its turn in the CROWler's own
 	// queue, which does not count against wait
 	queued time.Duration
+	// shot is set when the site's start page was marked with its screenshot,
+	// an image written since added, when the site was handed over
+	shot  bool
+	added time.Time
 }
 
 // errGivenBack is why a site goes back to the built-in crawler. timeLimit
@@ -155,7 +159,8 @@ func (j *job) run(ctx context.Context) {
 	}
 	sess.Log().Info("site crawled by the CROWler", append(attrs, "pages", st.Pages, "links", st.Links,
 		"pages_read", st.Read, "answers", st.Answers, "calls", st.Calls, "calls_read", st.CallsRead,
-		"scripts_read", st.ScriptsRead, "libraries", st.Libraries, "products", st.Products, slog.Group("objects", "given", k.objects, "html", k.html,
+		"scripts_read", st.ScriptsRead, "libraries", st.Libraries, "products", st.Products,
+		"screenshot", j.shot, slog.Group("objects", "given", k.objects, "html", k.html,
 			"log", k.logs, "status", k.statuses, "odd", k.odd), k.weight())...)
 }
 
@@ -183,6 +188,7 @@ func (j *job) crawl(ctx context.Context) (st crawl.Stored, added bool, err error
 		}
 	}
 
+	j.added = time.Now()
 	id, err := j.client.Add(ctx, site, "OWASP Amass: "+j.host, !j.noRobots)
 	if err != nil {
 		return st, false, err
@@ -282,6 +288,11 @@ func (j *job) store(ctx context.Context, id uint64) (crawl.Stored, error) {
 		}
 		done[key] = true
 		rec.Page(ctx, crawl.Rendered{URL: pg.URL, Title: pg.Title, ContentType: pg.Type, Links: pg.Links})
+	}
+	// the image the CROWler took of the site's start page, when the folder
+	// it writes its screenshots to is named and holds one
+	if name := screenshotOf(j.e.Session.Config().CROWler.CROWlerImages(), id, j.site(), j.added); name != "" {
+		j.shot = rec.Screenshot(ctx, j.site(), name)
 	}
 	// the scripts the pages load and what the pages called for data are
 	// asked by Amass itself, once the pages are stored, for what the
