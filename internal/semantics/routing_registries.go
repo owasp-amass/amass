@@ -27,6 +27,7 @@ type RoutingRegistries struct {
 	RegistryMaintainers []string `json:"registry_maintainers"`
 	MaxRoutes           int      `json:"max_routes"`
 	MaxOrigins          int      `json:"max_origins"`
+	MaxAnnounced        int      `json:"max_announced"`
 	Sources             []string `json:"sources"`
 }
 
@@ -38,9 +39,9 @@ var loadRoutingRegistries = sync.OnceValue(func() RoutingRegistries {
 		panic("routing_registries.json: " + err.Error())
 	}
 	if !strings.HasPrefix(c.StatAPI, "https://") || c.IRRWhois == "" || !strings.Contains(c.IRRWhois, ":") ||
-		c.MaxRoutes <= 0 || c.MaxOrigins <= 0 || len(c.Sources) == 0 {
-		panic("routing_registries.json: stat_api (https), irr_whois (host:port), max_routes, max_origins " +
-			"and sources are required")
+		c.MaxRoutes <= 0 || c.MaxOrigins <= 0 || c.MaxAnnounced <= 0 || len(c.Sources) == 0 {
+		panic("routing_registries.json: stat_api (https), irr_whois (host:port), max_routes, max_origins, " +
+			"max_announced and sources are required")
 	}
 	return c
 })

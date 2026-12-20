@@ -80,7 +80,7 @@ func TestParseRPKIValidation(t *testing.T) {
 }
 
 // TestLiveRoutingSources checks the RIPEstat and RADb answers still parse,
-// against the RIPE NCC's own prefix. It needs network access, so it runs only
+// against the RIPE NCC's own prefix and autonomous system. It needs network access, so it runs only
 // with AMASS_LIVE_ROUTING=1.
 func TestLiveRoutingSources(t *testing.T) {
 	if os.Getenv("AMASS_LIVE_ROUTING") == "" {
@@ -110,6 +110,13 @@ func TestLiveRoutingSources(t *testing.T) {
 		t.Fatalf("rpki: status %q, %v", status, err)
 	}
 	t.Logf("rpki: %s, %d ROAs", status, len(roas))
+
+	ans, err := parseAnnounced(get(c.StatAPI + "/announced-prefixes/data.json?resource=AS3333&sourceapp=" + c.SourceApp))
+	if err != nil || len(ans.prefixes) == 0 {
+		t.Fatalf("announced prefixes: %d now, %v", len(ans.prefixes), err)
+	}
+	t.Logf("announced prefixes: %d now (first %s), %d withdrawn, %d unreadable", len(ans.prefixes), ans.prefixes[0],
+		ans.withdrawn, ans.unreadable)
 
 	r := &routingRecords{catalog: c, rlimit: rate.NewLimiter(rate.Inf, 1)}
 	text, err := r.whois(context.Background(), "-s RADB -i mnt-by MAINT-AS3333")

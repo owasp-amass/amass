@@ -9,11 +9,13 @@
 // RIPEstat (no key) reads a netblock's route objects and ROAs, and stores and
 // dispatches each operator maintainer it names; RADb, a routing registry's
 // whois service, reads every other route object that maintainer keeps, which
-// finds the operator's other netblocks.
+// finds the operator's other netblocks. RIPEstat also reads the prefixes an
+// autonomous system in scope announces now (announced.go).
 //
 // Everything is an observation: a Netblock --irr_maintainer--> Identifier, a
-// Netblock --rpki_origin--> AutonomousSystem, and the netblock's rpki_status.
-// The infrastructure lens decides what they say about ownership.
+// Netblock --rpki_origin--> AutonomousSystem, the netblock's rpki_status, and
+// an AutonomousSystem --announces--> Netblock. The infrastructure lens
+// decides what they say about ownership.
 package routing
 
 import (
@@ -110,6 +112,21 @@ func (r *routingRecords) Start(reg et.Registry) error {
 	}
 	if err := reg.RegisterHandler(h); err != nil {
 		return err
+	}
+	if !r.radb {
+		// RIPEstat also reads the prefixes an autonomous system in scope
+		// announces. Another source's handler holds position 30 for itself.
+		if err := reg.RegisterHandler(&et.Handler{
+			Plugin:       r,
+			Name:         r.name + announcedHandler,
+			Position:     31,
+			MaxInstances: support.MinHandlerInstances,
+			Transforms:   []string{string(oam.Netblock)},
+			EventType:    oam.AutonomousSystem,
+			Callback:     r.announced,
+		}); err != nil {
+			return err
+		}
 	}
 
 	r.log.Info("Plugin started")
@@ -268,11 +285,7 @@ func (r *routingRecords) expand(e *et.Event, id *dbt.Entity, m maintainer) {
 	}
 
 	for _, o := range routes {
-		kind := "IPv4"
-		if o.prefix.Addr().Is6() {
-			kind = "IPv6"
-		}
-		nbent, err := support.CreateAsset(ctx, e.Session, &oamnet.Netblock{CIDR: o.prefix, Type: kind}, r.source)
+		nbent, err := support.CreateAsset(ctx, e.Session, netblockOf(o.prefix), r.source)
 		if err != nil || nbent == nil {
 			continue
 		}
