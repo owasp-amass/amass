@@ -22,7 +22,7 @@
         <button type="button" class="mi" role="menuitem" data-export="cyjs">Cytoscape JSON</button>
         <button type="button" class="mi" role="menuitem" data-export="json">Graph JSON</button>
         <hr>
-        <button type="button" class="mi" role="menuitem" id="copyLink">Copy a link to this view</button>
+        <button type="button" class="mi" role="menuitem" id="copyLink">Copy link</button>
         <hr>
         <button type="button" class="mi" role="menuitem" id="openDiffs">Open differences… <small>a file amass reconcile -o wrote</small></button>
         <input id="diffFile" type="file" accept=".jsonl,.json,.csv,.txt" hidden>
@@ -76,17 +76,17 @@
           slice or cell to select what it counts.</p>
         <div id="chartItems"></div>
         <hr>
-        <button type="button" class="mi" role="menuitem" id="chartCloseItem">Close the chart <kbd>Esc</kbd></button>
+        <button type="button" class="mi" role="menuitem" id="chartCloseItem">Close chart <kbd>Esc</kbd></button>
       </div>
     </div>
     <div class="menu">
       <button type="button" class="mtop" role="menuitem" aria-haspopup="true" aria-expanded="false" data-menu="go" title="Alt+G">Go</button>
       <div class="mdrop" role="menu" hidden>
-        <button type="button" class="mi" role="menuitem" id="goBack">Back to the last focus <kbd>b</kbd></button>
+        <button type="button" class="mi" role="menuitem" id="goBack">Back <kbd>b</kbd></button>
         <div class="mhead">Whole view of <span id="goTarget">the focus</span></div>
         <button type="button" class="mi" role="menuitem" id="goFootprint">What it controls</button>
-        <button type="button" class="mi" role="menuitem" id="goHosting">Where its names are hosted</button>
-        <button type="button" class="mi" role="menuitem" id="goAddress">What is at the address</button>
+        <button type="button" class="mi" role="menuitem" id="goHosting">Hosting</button>
+        <button type="button" class="mi" role="menuitem" id="goAddress">At this address</button>
         <div class="mhead">Where you have been</div>
         <ol id="trail" class="mlist"></ol>
         <div class="mhead">Pinned (they never leave the drawing)</div>
@@ -168,7 +168,7 @@
     <div id="graph3d" hidden></div>
     <div id="busy" hidden></div>
     <div id="chartPane" hidden><div class="bar"><select id="chartKind" title="What the chart shows"></select> <span id="chartNote" class="muted"></span>
-      <button id="chartClose" type="button" class="icon" title="Close the chart (Esc)">×</button></div>
+      <button id="chartClose" type="button" class="icon" title="Close chart (Esc)">×</button></div>
       <div id="chartBox"></div>
       <div id="chartMsg" role="status" hidden></div></div>
     <div id="reviewWin" class="win" role="dialog" aria-labelledby="reviewTitle" hidden>
@@ -228,7 +228,7 @@
         <label class="row"><input id="ovAttack" type="checkbox"> Attack paths of the focus</label>
         <div id="attackNote" class="muted"></div>
         <ol id="attackPaths" class="paths"></ol>
-        <h3 id="fixesHead" hidden>Fixes that break the most paths</h3>
+        <h3 id="fixesHead" hidden>Fixes that break most paths</h3>
         <ol id="attackFixes" class="paths"></ol>
       </div>
     </div>
@@ -305,7 +305,7 @@
         <dt><kbd>l</kbd></dt><dd>Name what is around the selection, or not</dd>
         <dt><kbd>r</kbd> <kbd>g</kbd> <kbd>p</kbd> <kbd>i</kbd></dt><dd>The review, signals, attack paths or reconcile window</dd>
         <dt><kbd>j</kbd> <kbd>k</kbd> <kbd>a</kbd> <kbd>x</kbd> <kbd>s</kbd></dt><dd>In review: next, previous, approve, reject, skip</dd>
-        <dt><kbd>b</kbd></dt><dd>Back to the last focus</dd>
+        <dt><kbd>b</kbd></dt><dd>Back</dd>
         <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>The left pane, the details pane</dd>
         <dt><kbd>c</kbd> <kbd>0</kbd> <kbd>+</kbd> <kbd>−</kbd> arrows</dt><dd>Centre, fit, zoom, pan</dd>
         <dt><kbd>m</kbd> <kbd>t</kbd></dt><dd>The overview map; turning in 3D</dd>

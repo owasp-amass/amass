@@ -224,7 +224,7 @@
       const order = [...months.keys()].sort();
       order.forEach((m) => Object.values(months.get(m)).forEach((ids) => axis(m, ids)));
       return Object.assign(base(t), {
-        title: Object.assign(base(t).title, { text: 'When the drawn assets were first stored',
+        title: Object.assign(base(t).title, { text: 'First stored',
           subtext: nodes.length.toLocaleString() + ' assets drawn, by month and type' }),
         tooltip: Object.assign(base(t).tooltip, { trigger: 'axis' }),
         legend: Object.assign(base(t).legend, { type: 'scroll', left: 12, right: 12, top: 52 }),

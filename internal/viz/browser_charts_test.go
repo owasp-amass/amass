@@ -112,12 +112,12 @@ func TestChartHostingFlowAndTimeline(t *testing.T) {
 	w.answers["infrastructure"] = hostingFlow()
 	p := open(t, w, "focus=d1")
 
-	drawChart(p, "Where its names are hosted")
+	drawChart(p, "Hosting")
 	if n := len(w.called("infrastructure")); n != 1 {
 		t.Errorf("the hosting was asked %d times", n)
 	}
 
-	p.loc("#chartKind").selectOption("When the drawn assets were first stored")
+	p.loc("#chartKind").selectOption("First stored")
 	p.loc("#chartNote").expectText("of what is drawn")
 	if n := len(w.called("chart")); n != 0 {
 		t.Errorf("the timeline asked the server %d times", n)
@@ -140,9 +140,9 @@ func TestChartOwnersAndReviewBacklog(t *testing.T) {
 	w.answers["proposals"] = obj{"proposals": []any{}, "kinds": obj{"ownership": 3, "merge": 1}, "total": 4}
 	p := open(t, w, "focus=d1")
 
-	drawChart(p, "Who owns what is drawn")
+	drawChart(p, "Owners")
 	p.loc("#chartNote").expectText("of what is drawn")
-	p.loc("#chartKind").selectOption("Proposals awaiting review")
+	p.loc("#chartKind").selectOption("Proposals to review")
 	p.loc("#chartNote").expectText("of the whole database")
 	if len(w.called("proposals")) == 0 {
 		t.Error("the proposals were not asked for")
@@ -159,7 +159,7 @@ func TestChartFixesFromTheAttackPlan(t *testing.T) {
 			obj{"step": 2, "rule": "r2", "title": "Turn on DMARC enforcement", "fix": "p=reject", "paths": 2,
 				"likelihood": "medium"}}}
 	p := open(t, w, "focus=d1")
-	drawChart(p, "Fixes that break the most attack paths")
+	drawChart(p, "Fixes that break most paths")
 	p.loc("#chartNote").expectText("of acme.example")
 	asked := w.called("attack_paths")
 	if len(asked) != 1 || asked[0].Query.Get("id") != "d1" {
@@ -178,7 +178,7 @@ func TestChartHostsGridAndExpiry(t *testing.T) {
 					"cells":  []any{[]any{1, 0, 1}, []any{2, 0, 2}, []any{1, 1, 1}, []any{0, 1, 1}},
 					"legend": obj{"1": "a port the service is expected on", "2": "a port unusual for the service"}}}
 		}
-		return obj{"kind": "expiry", "subject": chartSubject, "title": "When its certificates expire — acme.example",
+		return obj{"kind": "expiry", "subject": chartSubject, "title": "Certificate expiry — acme.example",
 			"unit": "certificates", "labels": []any{}, "series": []any{}, "warn_days": 30, "dates": []any{
 				obj{"label": "old.acme.example", "group": "Example CA", "date": "2020-01-01", "id": "c1"},
 				obj{"label": "<b>www.acme.example</b>", "group": "Example CA", "date": "2099-01-01", "id": "c2"}}}
@@ -187,7 +187,7 @@ func TestChartHostsGridAndExpiry(t *testing.T) {
 
 	drawChart(p, "Ports by host")
 	// with the pane open, choosing another chart draws it
-	p.loc("#chartKind").selectOption("When its certificates expire")
+	p.loc("#chartKind").selectOption("Certificate expiry")
 	p.waitFor(func() (bool, string) {
 		var kinds []string
 		for _, c := range w.called("chart") {
@@ -211,7 +211,7 @@ func TestChartStaysOfTheFocusWhenSelecting(t *testing.T) {
 	// an address is selected, picked from the chart
 	p.call("chartClick", nil, obj{"componentType": "series", "data": obj{"ids": []any{"ip1"}}, "name": "198.51.100.7"})
 	p.loc("#details h2").expectText("198.51.100.7")
-	p.chartFromMenu("Software its services run")
+	p.chartFromMenu("Software")
 	expectChartTitle(p, "Chart products")
 	p.loc("#chartNote").expectText("of acme.example")
 	// the details stay as they were
@@ -238,7 +238,7 @@ func TestChartThatCannotBeDrawnOffersTheSelection(t *testing.T) {
 
 	p.call("chartClick", nil, obj{"componentType": "series", "data": obj{"ids": []any{"d2"}}, "name": "www.acme.example"})
 	p.loc("#details h2").expectText("www.acme.example")
-	p.chartFromMenu("Software its services run")
+	p.chartFromMenu("Software")
 	msg := p.loc("#chartMsg")
 	msg.expectVisible()
 	msg.expectContains("cannot be drawn of acme.example")
@@ -293,8 +293,8 @@ func TestChartSlowShowsItIsBeingDrawn(t *testing.T) {
 	t.Cleanup(let)
 	drawChart(p, "Services by port")
 	expectChartTitle(p, "Chart ports")
-	p.chartFromMenu("Software its services run")
-	p.loc("#chartMsg").expectContains("Drawing software its services run, of acme.example")
+	p.chartFromMenu("Software")
+	p.loc("#chartMsg").expectContains("Drawing software, of acme.example")
 	if got := chartTitle(p); got != "" {
 		t.Errorf("the chart before it is still shown: %s", got)
 	}

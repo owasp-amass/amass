@@ -871,11 +871,11 @@
   let chartsLoading = null;
   let lastChart = null;
   // CHART_NAMES name the charts in the menu, those drawn here first
-  const CHART_NAMES = { flow: 'Where its names are hosted', timeline: 'When the drawn assets were first stored',
-    owners: 'Who owns what is drawn', fixes: 'Fixes that break the most attack paths',
-    review: 'Proposals awaiting review',
-    types: 'What it controls, by type', ports: 'Services by port', products: 'Software its services run',
-    hosts: 'Ports by host', expiry: 'When its certificates expire',
+  const CHART_NAMES = { flow: 'Hosting', timeline: 'First stored',
+    owners: 'Owners', fixes: 'Fixes that break most paths',
+    review: 'Proposals to review',
+    types: 'Assets by type', ports: 'Services by port', products: 'Software',
+    hosts: 'Ports by host', expiry: 'Certificate expiry',
     certs: 'Certificate findings', issuers: 'Certificate authorities', concentration: 'Reliance on one provider',
     changes: 'Changes, by type' };
 
@@ -1000,7 +1000,7 @@
       if (!g.types.has(n.data('type'))) g.types.set(n.data('type'), []);
       g.types.get(n.data('type')).push(n.id());
     });
-    return { title: 'Who owns what is drawn', subtitle: cy.nodes().not('.hidden, .group').length.toLocaleString() +
+    return { title: 'Owners', subtitle: cy.nodes().not('.hidden, .group').length.toLocaleString() +
       ' assets drawn, by owner and type; an owner is a link to it',
     groups: [...groups.values()].map((g) => ({ name: g.name, id: g.id, color: g.color,
       children: [...g.types].map(([type, ids]) => ({ name: type, value: ids.length, ids,
@@ -1017,7 +1017,7 @@
     if (!fixes.length) throw new Error('the attack plan found no paths to break');
     // a fix stands for the stored assets of the step it fixes
     const targets = (f) => ((v.steps || [])[f.step] || {}).targets || [];
-    return { title: 'Fixes that break the most attack paths — ' + ((v.subject || {}).label || ''),
+    return { title: 'Fixes that break most paths — ' + ((v.subject || {}).label || ''),
       subtitle: 'red: they break the likeliest paths · amber: likely · green: less likely', unit: 'paths',
       labels: fixes.map((f) => f.title), series: [{ values: fixes.map((f) => f.paths),
         colors: fixes.map((f) => LIKELIHOOD_ROLES[f.likelihood] || 'accent'),
@@ -1031,7 +1031,7 @@
     // a kind stands for the assets its proposals are about
     const assetsOf = (kind) => [...new Set((v.proposals || []).filter((p) => p.kind === kind)
       .flatMap((p) => (p.assets || []).map((a) => a.id)))];
-    return { title: 'Proposals awaiting review', unit: 'proposals',
+    return { title: 'Proposals to review', unit: 'proposals',
       subtitle: (v.total || 0).toLocaleString() + ' in all' + (v.truncated ? ', more than are read' : ''),
       labels: kinds.map(([k]) => k.replace(/_/g, ' ')), series: [{ values: kinds.map(([, n]) => n),
         members: kinds.map(([k]) => assetsOf(k)) }] };
@@ -4159,7 +4159,7 @@
           renderDetails(d);
         });
         actions.lastChild.className = 'primary';
-        button('Leave and make it the focus', async () => {
+        button('Leave and focus', async () => {
           if (!s.chosen.has(a.id)) toggleChosen(a.id);
           await leaveGroup();
           await focus(a.id);
@@ -4177,7 +4177,7 @@
     actions.lastChild.className = 'primary';
     // the drawing changes after the details are written, so what it brought
     // in is counted when the button is pressed
-    button('Put away what it brought in', () => {
+    button('Put back', () => {
       const gone = putAway(a.id);
       const b = [...actions.children].find((x) => x.dataset.putaway);
       if (b) b.textContent = gone ? 'Put away ' + gone.toLocaleString() : 'Nothing it brought in is drawn';
@@ -4186,8 +4186,8 @@
     actions.lastChild.title = 'Remove the assets this one brought into the drawing, and what they brought in (Shift-double-click)';
     button('Make focus', () => focus(a.id));
     button('What it controls', () => footprint(a.id));
-    button('Where its names are hosted', () => infrastructure(a.id));
-    if (a.type === 'StreetAddress') button('What is at this address', () => addressFill(a.id));
+    button('Hosting', () => infrastructure(a.id));
+    if (a.type === 'StreetAddress') button('At this address', () => addressFill(a.id));
     button(state.pinned.has(a.id) ? 'Unpin' : 'Pin', () => {
       if (state.pinned.has(a.id)) state.pinned.delete(a.id); else state.pinned.add(a.id);
       cy.getElementById(a.id).toggleClass('pinned', state.pinned.has(a.id));

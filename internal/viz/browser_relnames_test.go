@@ -36,7 +36,7 @@ func TestViewsHostingDrawsStoredRelationsAsStored(t *testing.T) {
 	w.answers["infrastructure"] = answerFunc(func(_ *call, w *world) any { return hostingStoredView(w) })
 	p := open(t, w, "")
 
-	p.details().role("button", "Where its names are hosted").first().click()
+	p.details().role("button", "Hosting").first().click()
 	p.loc("#fillNote").expectContains("Where acme.example's names are hosted")
 
 	classes := func(id string) []string {
@@ -93,7 +93,7 @@ func TestAddressDrawnTieNeedsNoLineOfItsOwn(t *testing.T) {
 	})
 	p := open(t, w, "")
 
-	p.details().role("button", "What is at this address").first().click()
+	p.details().role("button", "At this address").first().click()
 	p.loc("#fillNote").expectContains("At 100 MAIN ST")
 	var line map[string]string
 	p.call("edgeData", &line, "at:org1:addr1")

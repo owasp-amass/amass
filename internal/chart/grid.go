@@ -173,7 +173,7 @@ func expiry(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root
 func expiryDates(list []lens.CertificateExpiry, root graph.Asset) Chart {
 	sorted := append([]lens.CertificateExpiry(nil), list...)
 	sort.Slice(sorted, func(i, j int) bool { return sorted[i].NotAfter.Before(sorted[j].NotAfter) })
-	c := Chart{Title: title("When its certificates expire", root), Unit: "certificates",
+	c := Chart{Title: title("Certificate expiry", root), Unit: "certificates",
 		WarnDays: lens.CertificateExpiryWarningDays(), Dates: []Dated{}}
 	if len(sorted) > maxDated {
 		c.Subtitle = fmt.Sprintf("the %d that expire soonest of %d", maxDated, len(sorted))

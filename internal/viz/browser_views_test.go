@@ -32,7 +32,7 @@ func TestViewsAreInDetailsAndTheGoMenu(t *testing.T) {
 	w := newWorld()
 	p := open(t, w, "")
 
-	for _, name := range []string{"What it controls", "Where its names are hosted"} {
+	for _, name := range []string{"What it controls", "Hosting"} {
 		p.details().role("button", name).expectCount(1)
 		p.loc("#panel").role("button", name).expectCount(0)
 	}
@@ -49,7 +49,7 @@ func TestViewsHostingDrawsWithItsKey(t *testing.T) {
 	w.answers["infrastructure"] = answerFunc(func(_ *call, w *world) any { return hostingView(w) })
 	p := open(t, w, "")
 
-	p.details().role("button", "Where its names are hosted").first().click()
+	p.details().role("button", "Hosting").first().click()
 	p.loc("#fillNote").expectText("Where acme.example's names are hosted: 2 assets")
 	p.loc("#viewKey").expectVisible()
 	p.loc("#partyBox").expectVisible()
@@ -77,7 +77,7 @@ func TestViewsAreOfTheAssetWhoseDetailsAreOpen(t *testing.T) {
 	p.details().loc(".drawnrels").role("button", "www.acme.example").first().click()
 	p.details().loc("table").first().role("button", "www.acme.example").first().click()
 	p.details().loc("h2").expectText("www.acme.example")
-	p.details().role("button", "Where its names are hosted").first().click()
+	p.details().role("button", "Hosting").first().click()
 	p.loc("#fillNote").expectContains("Where www.acme.example's names are hosted")
 	if got := w.called("infrastructure")[0].Query.Get("id"); got != "d2" {
 		t.Errorf("the view is of %q", got)
@@ -109,7 +109,7 @@ func TestViewsUnreadableViewIsReported(t *testing.T) {
 	w.answers["infrastructure"] = reply{500, obj{"error": "the lens did not finish"}}
 	p := open(t, w, "")
 
-	p.details().role("button", "Where its names are hosted").first().click()
+	p.details().role("button", "Hosting").first().click()
 	p.details().loc(".error").expectText("the lens did not finish")
 	p.loc("#fillNote").expectText("")
 }
@@ -149,7 +149,7 @@ func TestAddressOfferedForAStreetAddress(t *testing.T) {
 	w := addressWorld()
 	p := open(t, w, "")
 
-	p.details().role("button", "What is at this address").expectCount(1)
+	p.details().role("button", "At this address").expectCount(1)
 	p.menu("Go")
 	p.loc("#goAddress").expectEnabled()
 	p.noProblems()
@@ -159,7 +159,7 @@ func TestAddressNotOfferedForAnotherAsset(t *testing.T) {
 	w := newWorld()
 	p := open(t, w, "")
 
-	p.details().role("button", "What is at this address").expectCount(0)
+	p.details().role("button", "At this address").expectCount(0)
 	p.menu("Go")
 	p.loc("#goAddress").expectDisabled()
 }
@@ -169,7 +169,7 @@ func TestAddressDrawsWhatIsListedAtIt(t *testing.T) {
 	w.answers["address"] = answerFunc(func(_ *call, w *world) any { return addressView(w, false) })
 	p := open(t, w, "")
 
-	p.details().role("button", "What is at this address").first().click()
+	p.details().role("button", "At this address").first().click()
 	p.loc("#fillNote").expectText("At 100 MAIN ST, ANYTOWN, NY 13500, US: 1 organization. " +
 		"On the map at 43.10000, -75.20000 (Census-Geocoder)")
 	p.loc("#viewKey").expectVisible()
@@ -201,7 +201,7 @@ func TestAddressSharedSaysSo(t *testing.T) {
 	w.answers["address"] = answerFunc(func(_ *call, w *world) any { return addressView(w, true) })
 	p := open(t, w, "")
 
-	p.details().role("button", "What is at this address").first().click()
+	p.details().role("button", "At this address").first().click()
 	p.loc("#fillNote").expectContains("A shared address: more than 10 organizations are tied to " +
 		"it, so none is taken for its own and their domains are not weighed")
 	p.loc("#addressBox").expectVisible()

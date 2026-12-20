@@ -203,7 +203,7 @@ func types(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root 
 			members.add(a.Type, a.ID)
 		}
 	}
-	c := counts(title("What it controls", root), "assets", r.FootprintTypes,
+	c := counts(title("Assets by type", root), "assets", r.FootprintTypes,
 		func(t string) string { return colors[t] }, members)
 	return cut(c, r.Truncated, r.Reason), nil
 }
@@ -235,7 +235,7 @@ func products(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, ro
 			members.add(name, s.Service.ID)
 		}
 	}
-	return cut(counts(title("Software its services run", root), "services", r.ByProduct, nil, members),
+	return cut(counts(title("Software", root), "services", r.ByProduct, nil, members),
 		r.Truncated, r.Reason), nil
 }
 

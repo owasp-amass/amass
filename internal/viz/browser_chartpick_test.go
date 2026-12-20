@@ -178,7 +178,7 @@ func TestPickHostsGridAndCertificateDate(t *testing.T) {
 					"legend": obj{"1": "a port the service is expected on"}, "cell_members": []any{[]any{"svc2"}, []any{"svc1"}},
 					"row_members": []any{[]any{"svc1", "svc2"}}}}
 		}
-		return obj{"kind": "expiry", "subject": chartSubject, "title": "When its certificates expire — acme.example",
+		return obj{"kind": "expiry", "subject": chartSubject, "title": "Certificate expiry — acme.example",
 			"unit": "certificates", "labels": []any{}, "series": []any{}, "warn_days": 30,
 			"dates": []any{obj{"label": "old.acme.example", "group": "Example CA", "date": "2020-01-01", "id": "c1"}}}
 	})
@@ -191,7 +191,7 @@ func TestPickHostsGridAndCertificateDate(t *testing.T) {
 	p.details().loc("h2").expectText("198.51.100.7")
 	p.details().loc("li").expectCount(2)
 
-	settle(p, "When its certificates expire")
+	settle(p, "Certificate expiry")
 	clickPoint(p, "2020-01-01", "Example CA")
 	p.details().loc("h2").expectText("old.acme.example")
 	if !slices.Contains(askedIDs(w, "asset"), "c1") {
@@ -208,10 +208,10 @@ func TestPickAtMostFifty(t *testing.T) {
 		w.setNode(id, "FQDN", id+".acme.example")
 		many = append(many, id)
 	}
-	w.answers["chart"] = obj{"kind": "types", "subject": chartSubject, "title": "What it controls — acme.example",
+	w.answers["chart"] = obj{"kind": "types", "subject": chartSubject, "title": "Assets by type — acme.example",
 		"unit": "assets", "labels": []any{"FQDN"}, "series": []any{obj{"values": []any{60}, "members": []any{many}}}}
 	p := open(t, w, "focus=d1")
-	settle(p, "What it controls, by type")
+	settle(p, "Assets by type")
 
 	clickPoint(p, 30, "FQDN")
 	p.details().loc("h2").expectText("FQDN")
@@ -234,7 +234,7 @@ func TestPickChartsFromTheDrawing(t *testing.T) {
 	p := open(t, w, "focus=d1")
 
 	// the owners treemap: an owner opens the owner
-	settle(p, "Who owns what is drawn")
+	settle(p, "Owners")
 	owner := p.callString("ownerOf", "org1")
 	if owner != "Acme Example" {
 		t.Fatalf("the owners chart has %q for org1", owner)
@@ -245,7 +245,7 @@ func TestPickChartsFromTheDrawing(t *testing.T) {
 	// the review backlog: a kind stands for the assets its proposals are about
 	w.set("proposals", obj{"proposals": []any{obj{"id": "own-1", "kind": "ownership", "heading": "x",
 		"assets": []any{w.node("org1"), w.node("nb1")}}}, "kinds": obj{"ownership": 1}, "total": 1})
-	settle(p, "Proposals awaiting review")
+	settle(p, "Proposals to review")
 	clickPoint(p, 0.5, "ownership")
 	p.details().loc("h2").expectText("ownership")
 	p.details().loc("li").expectCount(2)
@@ -269,7 +269,7 @@ func TestPickNodeOfTheHostingFlow(t *testing.T) {
 		"parties": obj{},
 	}
 	p := open(t, w, "focus=d1")
-	settle(p, "Where its names are hosted")
+	settle(p, "Hosting")
 	clickItem(p, "AS64500")
 	p.details().loc("h2").expectText("AS64500")
 	if !slices.Contains(askedIDs(w, "asset"), "as1") {
@@ -283,7 +283,7 @@ func TestPickMonthOfTheTimeline(t *testing.T) {
 	w.node("d1")["created_at"] = "2026-11-02T00:00:00Z"
 	w.node("d2")["created_at"] = "2026-11-20T00:00:00Z"
 	p := open(t, w, "focus=d1")
-	settle(p, "When the drawn assets were first stored")
+	settle(p, "First stored")
 
 	clickPoint(p, "2026-11", 1)
 	p.details().loc("h2").expectText("FQDN · 2026-11")
