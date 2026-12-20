@@ -6,10 +6,13 @@ package crawl
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"slices"
 	"sort"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -385,5 +388,132 @@ func TestRecorderReadsRenderedHTML(t *testing.T) {
 		if f := related(t, sess, ent, "file"); len(f) != 1 {
 			t.Errorf("%s: files = %v", raw, f)
 		}
+	}
+}
+
+// The scripts the stored pages load and the addresses they called for data
+// are asked by the crawler itself, each once (a call as the page first made
+// it), on hosts in scope and as the host's robots.txt allows; what an
+// answer discloses is stored on its address (a call's has no query), and no
+// more are asked than the catalog's limits.
+func TestRecorderReadsTheScriptsAndCallsOfItsPages(t *testing.T) {
+	ctx := context.Background()
+	sess, _, e := webEvent(t)
+	var mu sync.Mutex
+	asked := map[string]int{}
+	answer := func(contentType, body string) func(http.ResponseWriter, *http.Request) {
+		return func(rw http.ResponseWriter, r *http.Request) {
+			mu.Lock()
+			asked[r.Host+r.URL.RequestURI()]++
+			mu.Unlock()
+			rw.Header().Set("Content-Type", contentType)
+			_, _ = io.WriteString(rw, body)
+		}
+	}
+	const leak = `{"upload":"https://files.example.com/a.bin?X-Amz-Credential=ASIAY34FZKBOKMUTVV7A%2F20261128%2Fus-east-1"}`
+	sess.Web().Handle("GET www.example.com/robots.txt", answer("text/plain", "User-agent: *\nDisallow: /private/\n"))
+	sess.Web().Handle("GET www.example.com/api/config", answer("application/json; charset=utf-8", leak))
+	sess.Web().Handle("GET www.example.com/api/page", answer("text/html", leak))
+	sess.Web().Handle("GET www.example.com/private/keys", answer("application/json", leak))
+	sess.Web().Handle("GET www.example.com/app.js", answer("text/javascript", "var settings = "+leak+";"))
+	sess.Web().Handle("GET api.example.com/robots.txt", func(rw http.ResponseWriter, _ *http.Request) {
+		rw.WriteHeader(http.StatusNotFound)
+	})
+	sess.Web().Handle("GET api.example.com/v1/items", answer("application/json", `{"items":[]}`))
+	sess.Web().Handle("GET cdn.example.net/data.json", answer("application/json", leak))
+	sess.Web().Handle("GET cdn.example.net/lib.js", answer("text/javascript", "var settings = "+leak+";"))
+
+	const html = `<title>Home</title><script src="/app.js?v=3"></script><script src="https://cdn.example.net/lib.js"></script>`
+	rec := NewRecorder(e, "Renderer", &et.Source{Name: "Renderer", Confidence: 90}, "www.example.com")
+	if !rec.Page(ctx, Rendered{URL: "https://www.example.com/", Title: "Home", Status: http.StatusOK,
+		ContentType: "text/html", HTML: []byte(html),
+		Calls: []string{"/api/config?v=7", "/api/config?v=8", "/api/page", "/private/keys",
+			"https://api.example.com/v1/items?page=1", "https://cdn.example.net/data.json",
+			"http://www.example.com/plain", "data:text/plain,x"}}) {
+		t.Fatal("the page was not stored")
+	}
+	if n := rec.ReadCalls(ctx); n != 3 {
+		t.Errorf("%d answers read, want 3", n)
+	}
+	if st := rec.Done(); st.CallsRead != 2 || st.ScriptsRead != 1 {
+		t.Errorf("stored = %+v", st)
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	for at, want := range map[string]int{
+		"www.example.com/api/config?v=7":  1, // as the page first asked it
+		"www.example.com/api/config?v=8":  0,
+		"www.example.com/api/page":        1, // asked, and not read: a page
+		"www.example.com/private/keys":    0, // robots.txt
+		"api.example.com/v1/items?page=1": 1, // another host in scope
+		"cdn.example.net/data.json":       0, // out of scope
+		"www.example.com/plain":           0, // not HTTPS
+		"www.example.com/app.js?v=3":      1, // a script of the site
+		"cdn.example.net/lib.js":          0, // a script from out of scope
+	} {
+		if asked[at] != want {
+			t.Errorf("%s was asked %d times, want %d", at, asked[at], want)
+		}
+	}
+	for _, raw := range []string{"https://www.example.com/api/config", "https://www.example.com/app.js?v=3"} {
+		if found := related(t, sess, urlEntity(t, sess, raw), "discloses"); len(found) == 0 {
+			t.Errorf("what the answer of %s discloses was not stored on it", raw)
+		}
+	}
+	for _, raw := range []string{"https://www.example.com/api/page", "https://api.example.com/v1/items"} {
+		if found := related(t, sess, urlEntity(t, sess, raw), "discloses"); len(found) != 0 {
+			t.Errorf("%s discloses %d things", raw, len(found))
+		}
+		if r := responses(t, sess, urlEntity(t, sess, raw)); len(r) != 1 || r[0].Status != http.StatusOK {
+			t.Errorf("%s: answers = %+v", raw, r)
+		}
+	}
+
+	// no more are asked than the limit
+	few := NewRecorder(e, "Renderer", &et.Source{Name: "Renderer", Confidence: 90}, "www.example.com")
+	few.s.p.rules.MaxCallReads = 1
+	few.Page(ctx, Rendered{URL: "https://www.example.com/more", Title: "More", Status: http.StatusOK,
+		Calls: []string{"/api/config?v=9", "https://api.example.com/v1/items?page=2"}})
+	before := asked["www.example.com/api/config?v=9"] + asked["api.example.com/v1/items?page=2"]
+	mu.Unlock()
+	few.ReadCalls(ctx)
+	mu.Lock()
+	if n := asked["www.example.com/api/config?v=9"] + asked["api.example.com/v1/items?page=2"] - before; n != 1 {
+		t.Errorf("%d calls asked with a limit of 1", n)
+	}
+}
+
+// The built-in crawler asks the scripts its pages load too: those of hosts
+// in scope, once, and what one discloses is stored on it.
+func TestCrawlerReadsTheScriptsOfItsPages(t *testing.T) {
+	c := newTestCrawler(t)
+	c.rules.MaxFollowedHosts = 0
+	sess, _, e := webEvent(t)
+	var asked atomic.Int32
+	sess.Web().Handle("GET www.example.com/{$}", func(rw http.ResponseWriter, _ *http.Request) {
+		rw.Header().Set("Content-Type", "text/html")
+		_, _ = io.WriteString(rw, `<title>Home</title><script src="/app.js"></script>`+
+			`<script src="https://cdn.example.net/lib.js"></script>`)
+	})
+	sess.Web().Handle("GET www.example.com/app.js", func(rw http.ResponseWriter, _ *http.Request) {
+		asked.Add(1)
+		rw.Header().Set("Content-Type", "text/javascript")
+		_, _ = io.WriteString(rw, `var upload = "https://files.example.com/a.bin?X-Amz-Credential=`+
+			`ASIAY34FZKBOKMUTVV7A%2F20261128%2Fus-east-1";`)
+	})
+
+	if !c.crawl(e, "www.example.com", time.Now(), false).answered {
+		t.Fatal("the site did not answer")
+	}
+	if n := asked.Load(); n != 1 {
+		t.Errorf("the site's script was asked %d times, want 1", n)
+	}
+	script := urlEntity(t, sess, "https://www.example.com/app.js")
+	if found := related(t, sess, script, "discloses"); len(found) == 0 {
+		t.Error("what the script discloses was not stored on it")
+	}
+	if r := responses(t, sess, script); len(r) != 1 || r[0].Status != http.StatusOK {
+		t.Errorf("the script's answers = %+v", r)
 	}
 }

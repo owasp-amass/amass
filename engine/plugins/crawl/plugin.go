@@ -201,12 +201,18 @@ func (c *plugin) crawl(e *et.Event, host string, since time.Time, homeOnly bool)
 	if errors.Is(err, errSameSite) || errors.Is(err, errHomeRead) {
 		err = nil
 	}
+	// the scripts the stored pages load are asked for what they disclose. A
+	// site handed to the heavier crawler is left to it: it reads the whole
+	// site's, and gives the site back if it cannot.
+	if !homeOnly {
+		s.readAsked(ctx)
+	}
 	s.dispatch()
 
 	answered := s.answers > 0
 	attrs := []any{"host", host, "robots", answer, "pages", s.pages, "walked", s.walked, "links", s.links,
-		"redirects", s.redirects, "scripts", s.scripts, "emails", len(s.emails), "phones", s.phones, "sitemap_seeds", len(sitemap),
-		"answered", answered}
+		"redirects", s.redirects, "scripts", s.scripts, "scripts_read", s.scriptsRead, "emails", len(s.emails),
+		"phones", s.phones, "sitemap_seeds", len(sitemap), "answered", answered}
 	if sameAs != "" {
 		attrs = append(attrs, "same_site_as", sameAs)
 	}

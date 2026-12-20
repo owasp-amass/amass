@@ -176,6 +176,21 @@ the same interface.
   generator. A key no fingerprint names is stored and not reported. The
   rules and the plugin they call are in the Compose repository
   (`crowler/rules`, `crowler/plugins`); a rule's `object_name` is the key.
+- The scripts the stored pages load, and the addresses the pages called
+  for data, are asked once more by Amass itself (`store.readAsked` in
+  `calls.go`, after the pages are stored): those on hosts in scope, over
+  HTTPS on the default port, that the host's robots.txt allows, each with a
+  GET (a call as the page made it, query included), paced like a page, at
+  most `max_script_reads` scripts and `max_call_reads` calls a site
+  (`crawler.json`). The answer is stored on the address (a call's has no
+  query), and an answer of one of `call_types` is given to the secrets
+  recorder (`leaks.Recorder.Record`), so what it discloses is
+  `URL --discloses--> Identifier`. No body is kept. The built-in crawler
+  asks the scripts of the pages it read (not of a site it handed to the
+  heavier crawler); the CROWler's Recorder asks scripts and calls
+  (`Recorder.ReadCalls`). Having the CROWler keep the bodies itself
+  (`crawler.collect_xhr`) was measured on 2026-12-19 and cost it most of
+  its pages.
 - The software a page names is also stored as assets of the site's
   Service, the Service the crawl was started for (`store.software`):
   `Service --product_used--> Product`, and the `ProductRelease` too with a

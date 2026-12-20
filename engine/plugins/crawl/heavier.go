@@ -134,6 +134,10 @@ type Stored struct {
 	Libraries  int
 	Products   int
 	Challenged int
+	// CallsRead and ScriptsRead count the calls and the scripts whose
+	// answers ReadCalls read.
+	CallsRead   int
+	ScriptsRead int
 }
 
 // Recorder stores the pages another crawler read of one host's site as the
@@ -226,6 +230,7 @@ func (r *Recorder) Page(ctx context.Context, rp Rendered) bool {
 		var calls []string
 		for _, l := range rp.Calls {
 			calls = add(calls, l, false)
+			s.noteCall(resolve(base, l))
 		}
 		for _, l := range rp.Links {
 			pg.Links = add(pg.Links, l, true)
@@ -253,5 +258,6 @@ func (r *Recorder) Page(ctx context.Context, rp Rendered) bool {
 func (r *Recorder) Done() Stored {
 	r.s.dispatch()
 	return Stored{Pages: r.s.pages, Links: r.s.links, Answers: r.s.answers, Read: r.read, Calls: r.calls,
-		Libraries: r.libraries, Products: r.s.products, Challenged: r.challenged}
+		Libraries: r.libraries, Products: r.s.products, Challenged: r.challenged, CallsRead: r.s.callsRead,
+		ScriptsRead: r.s.scriptsRead}
 }

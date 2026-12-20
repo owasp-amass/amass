@@ -121,6 +121,13 @@ type CrawlerRules struct {
 	// stored as.
 	ScriptType string   `json:"script_type"`
 	PageTypes  []string `json:"page_types"`
+	// MaxCallReads is how many of the addresses a site's pages called for
+	// data the crawler asks itself, MaxScriptReads how many of the scripts
+	// its pages load, and CallTypes the media types of the answers it reads
+	// for what they disclose. 0 asks none of the kind.
+	MaxCallReads   int      `json:"max_call_reads"`
+	MaxScriptReads int      `json:"max_script_reads"`
+	CallTypes      []string `json:"call_types"`
 	// VolatileHeaders are the response headers, in lower case, left out of
 	// a stored response because their values change with every answer.
 	VolatileHeaders []string `json:"volatile_headers"`
@@ -161,6 +168,12 @@ func (r CrawlerRules) ReadsPage(contentType string) bool {
 	return slices.Contains(r.PageTypes, MediaType(contentType))
 }
 
+// ReadsCall reports whether an answer's Content-Type is one the crawler
+// reads when it asks an address a page called for data.
+func (r CrawlerRules) ReadsCall(contentType string) bool {
+	return slices.Contains(r.CallTypes, MediaType(contentType))
+}
+
 // MediaType returns a Content-Type's media type in lower case, without its
 // parameters, or "".
 func MediaType(contentType string) string {
@@ -186,6 +199,10 @@ var loadCrawlerRules = sync.OnceValue(func() CrawlerRules {
 		r.MaxContacts <= 0 || r.SameSiteMinLinks <= 0 {
 		panic("crawler.json: max_title, max_url, max_headers, max_header_values, max_header_value, " +
 			"max_contacts and same_site_min_links are positive")
+	}
+	if r.MaxCallReads < 0 || r.MaxScriptReads < 0 || (r.MaxCallReads+r.MaxScriptReads > 0 && len(r.CallTypes) == 0) {
+		panic("crawler.json: max_call_reads and max_script_reads are not negative, and call_types are given " +
+			"when either asks any")
 	}
 	for _, h := range r.VolatileHeaders {
 		if h == "" || h != strings.ToLower(h) {

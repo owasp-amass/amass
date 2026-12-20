@@ -51,6 +51,12 @@ type store struct {
 
 	// redirects are the redirects stored (URL --redirects_to--> URL)
 	redirects int
+	// asked are the scripts and calls of the stored pages to ask once the
+	// pages are stored (calls.go), and callsRead and scriptsRead how many
+	// answers were read
+	asked       asked
+	callsRead   int
+	scriptsRead int
 	// used is the software already linked to the site's service in this
 	// crawl, by product and version; products counts the products linked
 	used     map[string]bool
@@ -181,6 +187,7 @@ func (s *store) content(ctx context.Context, urlent *dbt.Entity, pg Page) bool {
 			break
 		}
 		s.script(ctx, fent, l)
+		s.noteScript(l)
 	}
 	return true
 }

@@ -154,8 +154,8 @@ func (j *job) run(ctx context.Context) {
 		attrs = append(attrs, "stopped", j.stopped)
 	}
 	sess.Log().Info("site crawled by the CROWler", append(attrs, "pages", st.Pages, "links", st.Links,
-		"pages_read", st.Read, "answers", st.Answers, "calls", st.Calls, "libraries", st.Libraries,
-		"products", st.Products, slog.Group("objects", "given", k.objects, "html", k.html,
+		"pages_read", st.Read, "answers", st.Answers, "calls", st.Calls, "calls_read", st.CallsRead,
+		"scripts_read", st.ScriptsRead, "libraries", st.Libraries, "products", st.Products, slog.Group("objects", "given", k.objects, "html", k.html,
 			"log", k.logs, "status", k.statuses, "odd", k.odd), k.weight())...)
 }
 
@@ -283,6 +283,10 @@ func (j *job) store(ctx context.Context, id uint64) (crawl.Stored, error) {
 		done[key] = true
 		rec.Page(ctx, crawl.Rendered{URL: pg.URL, Title: pg.Title, ContentType: pg.Type, Links: pg.Links})
 	}
+	// the scripts the pages load and what the pages called for data are
+	// asked by Amass itself, once the pages are stored, for what the
+	// answers disclose
+	rec.ReadCalls(ctx)
 	st := rec.Done()
 	// what the CROWler does not keep is known once all it kept was read
 	if all && st.Pages > 0 {
