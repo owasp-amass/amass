@@ -62,12 +62,29 @@ func (l *locator) forceClick() {
 	l.p.clickAt(b.X+b.Width/2, b.Y+b.Height/2, 1)
 }
 
+// selectLabel clicks a 3D label until the details pane offers what can be
+// done with the selection. The scene may still be settling when the label's
+// place is read, so one click can land beside the label and select nothing.
+func (p *page) selectLabel(id string) {
+	p.t.Helper()
+	shown := p.details().role("button", "Bring in neighbours").first()
+	for attempt := 0; attempt < 4; attempt++ {
+		p.loc(`.label3d[data-id="` + id + `"] span`).forceClick()
+		for deadline := time.Now().Add(1500 * time.Millisecond); time.Now().Before(deadline); {
+			if shown.visible() {
+				return
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+	}
+	p.t.Fatalf("clicking the label of %s did not select it", id)
+}
+
 func TestThreeDClickNearARelation(t *testing.T) {
 	w := newWorld()
 	p := open3D(t, w)
 	// selecting the focus names what it joins: www.acme.example
-	p.loc(`.label3d[data-id="d1"] span`).forceClick()
-	p.details().role("button", "Bring in neighbours").first().expectVisible()
+	p.selectLabel("d1")
 	time.Sleep(2500 * time.Millisecond)
 	p.loc(`.label3d[data-id="d2"]`).expectCount(1)
 	// a point beside the line, off it by 12 pixels, clicked. The layout

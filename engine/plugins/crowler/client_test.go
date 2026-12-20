@@ -187,8 +187,11 @@ func TestClientWatchesSourcesTogether(t *testing.T) {
 	}
 	r2, n2 := count()
 	requests, rounds = r2-requests, n2-rounds
-	// two domains, so two requests a round, give or take the round under way
-	if n := asked(pathStatus); n != 0 || rounds < 4 || requests < 2*rounds-1 || requests > 2*rounds+1 {
+	// two domains, so two requests a round. The count is taken while rounds
+	// go on, and a round asks its domains in no fixed order, so the round
+	// under way at each end of the count may add or lack one request: two
+	// either way. One request a site would be four a round.
+	if n := asked(pathStatus); n != 0 || rounds < 4 || requests < 2*rounds-2 || requests > 2*rounds+2 {
 		t.Errorf("%d requests to the one-site route, and %d requests in %d rounds for four sites of two domains",
 			n, requests, rounds)
 	}
