@@ -1,6 +1,6 @@
 {
   "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
-  "_about": "Where the vulnerable software lens gets its data, and which identified products it can check. The updater (amass vuln-update) asks the NVD CVE API for every CVE whose configurations name each product's CPE names, with the version ranges they affect, and reads CISA's Known Exploited Vulnerabilities catalog to mark the CVEs known to be exploited; it then fetches only what changed. products gives, for a product the services lens identifies (product_fingerprints.json), its CPE names as NVD's CPE dictionary writes them (cpe:2.3:part:vendor:product), with a source showing NVD using them. unchecked lists identified products whose stored version cannot be compared with NVD's, and why; one may carry the cpe that names the product in NVD's dictionary, with a source showing it, which identifies the product and is never used to check versions. Every product in product_fingerprints.json is in one list or the other. The engine stores an identified product as a Product asset under its CPE name (the first of a checked product's, or an unchecked product's own), so a product listed without one is identified when a lens is asked and not stored. distributions are the Linux distributions whose own security data the updater also reads: a distribution backports fixes without changing the upstream version a server reports, so when a server's header or banner names its distribution (distributions.json), the vulnerable lens judges each CVE by what that distribution's security team recorded for its release: not affected, fixed in the package, fixed by an update, or open. A product's packages name its source packages in each distribution family; packages shows where a package name appears in that distribution's data. Add products here, not in Go code.",
+  "_about": "Where the vulnerable software lens gets its data, and which identified products it can check. The updater (amass vuln-update) asks the NVD CVE API for every CVE whose configurations name each product's CPE names, with the version ranges they affect, and reads CISA's Known Exploited Vulnerabilities catalog to mark the CVEs known to be exploited; it then fetches only what changed. products gives, for a product the services lens identifies (product_fingerprints.json), its CPE names as NVD's CPE dictionary writes them (cpe:2.3:part:vendor:product), with a source showing NVD using them. unchecked lists identified products whose stored version cannot be compared with NVD's, and why; one may carry the cpe that names the product in NVD's dictionary, with a source showing it, which identifies the product and is never used to check versions. Every product in product_fingerprints.json is in one list or the other. The engine stores an identified product as a Product asset under its CPE name (the first of a checked product's, or an unchecked product's own), so a product listed without one is identified when a lens is asked and not stored. A fingerprint may name another product of this catalog to store what it matches as (stored_as in product_fingerprints.json): the larger product NVD writes a console's or a feature's flaws under, listed here as unchecked with its CPE name, since a part gives no version of its whole. distributions are the Linux distributions whose own security data the updater also reads: a distribution backports fixes without changing the upstream version a server reports, so when a server's header or banner names its distribution (distributions.json), the vulnerable lens judges each CVE by what that distribution's security team recorded for its release: not affected, fixed in the package, fixed by an update, or open. A product's packages name its source packages in each distribution family; packages shows where a package name appears in that distribution's data. Add products here, not in Go code.",
   "nvd_api": "https://services.nvd.nist.gov/rest/json/cves/2.0",
   "nvd_source": "https://nvd.nist.gov/developers/vulnerabilities",
   "kev_feed": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
@@ -314,7 +314,13 @@
     },
     {
       "product": "ASP.NET",
-      "reason": "its header gives the .NET runtime version, not a product release NVD names"
+      "reason": "its header gives the .NET runtime version, not a product release NVD names; NVD writes its flaws under the .NET Framework, which it is stored as when a header or cookie of ASP.NET's own names it"
+    },
+    {
+      "product": ".NET Framework",
+      "reason": "it is stored for ASP.NET, which is part of it, and ASP.NET's header gives the runtime's version, not a .NET Framework release",
+      "cpe": "cpe:2.3:a:microsoft:.net_framework",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2010-3332"
     },
     {
       "product": "Express",
@@ -354,7 +360,13 @@
     },
     {
       "product": "RabbitMQ management UI",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version; it is part of RabbitMQ, which it is stored as"
+    },
+    {
+      "product": "RabbitMQ",
+      "reason": "it is stored for its management UI, which is identified by its page title and gives no version",
+      "cpe": "cpe:2.3:a:vmware:rabbitmq",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2021-32718"
     },
     {
       "product": "Apache Solr",
@@ -466,7 +478,19 @@
     },
     {
       "product": "Nagios",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version; NVD names Nagios Core and Nagios XI apart, and a title that says which is stored as that"
+    },
+    {
+      "product": "Nagios XI",
+      "reason": "it is stored for a Nagios whose page title names it, which gives no version",
+      "cpe": "cpe:2.3:a:nagios:nagios_xi",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2021-25296"
+    },
+    {
+      "product": "Nagios Core",
+      "reason": "it is stored for a Nagios whose page title names it, which gives no version",
+      "cpe": "cpe:2.3:a:nagios:nagios",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2016-9566"
     },
     {
       "product": "Netdata",
@@ -482,11 +506,23 @@
     },
     {
       "product": "FortiGate",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version; NVD writes its flaws under FortiOS, which it is stored as"
+    },
+    {
+      "product": "FortiOS",
+      "reason": "it is stored for a FortiGate, which runs it and is identified by its page title, which gives no version",
+      "cpe": "cpe:2.3:o:fortinet:fortios",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2022-40684"
     },
     {
       "product": "GlobalProtect",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version; the portal is a feature of PAN-OS, which it is stored as"
+    },
+    {
+      "product": "PAN-OS",
+      "reason": "it is stored for its GlobalProtect portal, which is identified by its page title and gives no version",
+      "cpe": "cpe:2.3:o:paloaltonetworks:pan-os",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2024-3400"
     },
     {
       "product": "NetScaler Gateway",
@@ -524,11 +560,23 @@
     },
     {
       "product": "UniFi",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version; NVD names its applications apart, and a title that says UniFi Network is stored as the UniFi Network Application"
+    },
+    {
+      "product": "UniFi Network Application",
+      "reason": "it is stored for a UniFi whose page title names UniFi Network, which gives no version",
+      "cpe": "cpe:2.3:a:ui:unifi_network_application",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2023-41721"
     },
     {
       "product": "BIG-IP",
-      "reason": "it is identified by its page title or its persistence cookie, neither of which gives a version"
+      "reason": "it is identified by its page title or its persistence cookie, neither of which gives a version; NVD names its modules and not the system, and the cookie is local traffic management's, so a BIG-IP that sets it is stored as the Local Traffic Manager"
+    },
+    {
+      "product": "BIG-IP Local Traffic Manager",
+      "reason": "it is stored for a BIG-IP that sets its persistence cookie, which gives no version",
+      "cpe": "cpe:2.3:a:f5:big-ip_local_traffic_manager",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2022-1388"
     },
     {
       "product": "Roundcube",
@@ -544,7 +592,7 @@
     },
     {
       "product": "Outlook on the web",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version; it is part of Microsoft Exchange Server, which it is stored as"
     },
     {
       "product": "SquirrelMail",
@@ -560,7 +608,13 @@
     },
     {
       "product": "Plesk",
-      "reason": "it is identified by its page title, which gives no version"
+      "reason": "it is identified by its page title, which gives no version; NVD names its release lines apart, and a title that says Plesk Obsidian is stored as that"
+    },
+    {
+      "product": "Plesk Obsidian",
+      "reason": "it is stored for a Plesk whose page title names it, and no version is read from the title",
+      "cpe": "cpe:2.3:a:plesk:obsidian",
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2023-24044"
     },
     {
       "product": "Webmin",

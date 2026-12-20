@@ -22,26 +22,31 @@ const usedRelation = "product_used"
 // ProductRelease as well when the version is known, so the service leads
 // straight to the product whatever release it runs. Only a product the
 // vulnerability catalog gives a CPE name is stored, since a Product is
-// stored under that name; the rest stay identified when a lens is asked. A
-// product named both with and without a version is stored with it. It
-// returns how many products it linked, and the assets created or reused for
-// them, for the caller to dispatch.
+// stored under that name; the rest stay identified when a lens is asked.
+// What is identified as part of a larger product is stored as that product,
+// without a version (lens.IdentifiedProduct.Stored). A product named both
+// with and without a version is stored with it, and each product and
+// version once. It returns how many products it linked, and the assets
+// created or reused for them, for the caller to dispatch.
 func LinkUsed(sess et.Session, svc *dbt.Entity, found []lens.IdentifiedProduct, src *et.Source) (int, []*dbt.Entity) {
 	var out []*dbt.Entity
 	linked := 0
+	done := map[string]bool{}
 	for _, p := range found {
+		name, version := p.Stored()
 		cpe, ok := p.CPEName()
-		if !ok || (p.Version == "" && slices.ContainsFunc(found, func(o lens.IdentifiedProduct) bool {
-			return o.Product == p.Product && o.Version != ""
+		if !ok || done[name+"|"+version] || (version == "" && slices.ContainsFunc(found, func(o lens.IdentifiedProduct) bool {
+			n, v := o.Stored()
+			return n == name && v != ""
 		})) {
 			continue
 		}
-
+		done[name+"|"+version] = true
 		res, err := CreateProductAsset(sess, svc, &oamgen.SimpleRelation{Name: usedRelation}, Software{
 			CPE:     cpe,
-			Name:    p.Product,
+			Name:    name,
 			Vendor:  p.Vendor,
-			Version: p.Version,
+			Version: version,
 		}, src)
 		if err != nil || res == nil {
 			continue

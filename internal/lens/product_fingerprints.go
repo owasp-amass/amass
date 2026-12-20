@@ -36,6 +36,11 @@ type productFingerprint struct {
 	// Exposure is the exposure.json class the product's web interface
 	// falls in, when it is a console.
 	Exposure string `json:"exposure,omitempty"`
+	// StoredAs names the product of the vulnerability catalog that what
+	// this fingerprint matches is stored as, when that is not Product: the
+	// larger product a console or a feature is part of, or the one product
+	// of several under a name that this pattern tells apart.
+	StoredAs string `json:"stored_as,omitempty"`
 	Source   string `json:"source"`
 	re       *regexp.Regexp
 }
@@ -112,12 +117,26 @@ type IdentifiedProduct struct {
 	Source   string `json:"source"`
 	// Exposure is the exposure class of the product's web interface.
 	Exposure string `json:"exposure,omitempty"`
+	// StoredAs is the product the engine stores for it when that is another
+	// than Product: the larger product it is part of, as the vulnerability
+	// data names it (a GlobalProtect portal is stored as PAN-OS).
+	StoredAs string `json:"stored_as,omitempty"`
 	// Distribution is the Linux distribution the same header or banner
 	// names, whose data Family applies, and Package the distribution's
 	// package version when the banner gives its revision.
 	Distribution string `json:"distribution,omitempty"`
 	Family       string `json:"distribution_family,omitempty"`
 	Package      string `json:"package,omitempty"`
+}
+
+// Stored returns the product and version the engine stores for it. What is
+// stored as another product is stored without a version: the version of a
+// part is not its whole's.
+func (p IdentifiedProduct) Stored() (product, version string) {
+	if p.StoredAs != "" && !strings.EqualFold(p.StoredAs, p.Product) {
+		return p.StoredAs, ""
+	}
+	return p.Product, p.Version
 }
 
 // Label names the product, its version and distribution.
@@ -149,6 +168,8 @@ func identifyProductsIn(serviceType, output string, answer httpAnswer) []Identif
 
 	var out []IdentifiedProduct
 	seen := map[string]bool{}
+	// the products whose fingerprints disagree on what they are stored as
+	split := map[string]bool{}
 	add := func(fp productFingerprint, value string) {
 		m := fp.re.FindStringSubmatch(value)
 		if m == nil {
@@ -156,7 +177,7 @@ func identifyProductsIn(serviceType, output string, answer httpAnswer) []Identif
 		}
 
 		p := IdentifiedProduct{Product: fp.Product, Vendor: fp.Vendor, Evidence: value, Source: fp.Source,
-			Exposure: fp.Exposure}
+			Exposure: fp.Exposure, StoredAs: fp.StoredAs}
 		if fp.Version > 0 {
 			p.Version = m[fp.Version]
 		}
@@ -170,19 +191,28 @@ func identifyProductsIn(serviceType, output string, answer httpAnswer) []Identif
 
 		key := p.Product + "|" + p.Version
 		if seen[key] {
-			keepExposure(out, p)
+			keepOf(out, p, split)
 			return
 		}
 		// A versioned match replaces an unversioned one of the same product.
 		for i, o := range out {
 			if o.Product == p.Product && o.Version == "" && p.Version != "" {
+				// what the replaced match said it is stored as is kept
+				if p.StoredAs == "" {
+					p.StoredAs = o.StoredAs
+				} else if o.StoredAs != "" && o.StoredAs != p.StoredAs {
+					split[p.Product] = true
+				}
 				out = slices.Delete(out, i, i+1)
 				break
 			}
 			if o.Product == p.Product && p.Version == "" {
-				keepExposure(out, p)
+				keepOf(out, p, split)
 				return
 			}
+		}
+		if split[p.Product] {
+			p.StoredAs = ""
 		}
 
 		seen[key] = true
@@ -241,13 +271,28 @@ func libraryProducts(libraries []string) []IdentifiedProduct {
 	return out
 }
 
-// keepExposure gives the product already identified the exposure class of
-// another fingerprint of it, so a console a cookie named first still lands
-// in its class when its title names it too.
-func keepExposure(out []IdentifiedProduct, p IdentifiedProduct) {
+// keepOf gives the product already identified what another fingerprint of
+// it adds: its exposure class, so a console a cookie named first still
+// lands in its class when its title names it too, and the product it is
+// stored as. Fingerprints that name different products to store it as
+// leave it with none (split), since the evidence does not say which.
+func keepOf(out []IdentifiedProduct, p IdentifiedProduct, split map[string]bool) {
 	for i := range out {
-		if out[i].Product == p.Product && out[i].Exposure == "" {
+		if out[i].Product != p.Product {
+			continue
+		}
+		if out[i].Exposure == "" {
 			out[i].Exposure = p.Exposure
+		}
+		switch {
+		case split[p.Product] || p.StoredAs == "":
+		case out[i].StoredAs == "":
+			out[i].StoredAs = p.StoredAs
+		case out[i].StoredAs != p.StoredAs:
+			split[p.Product] = true
+		}
+		if split[p.Product] {
+			out[i].StoredAs = ""
 		}
 	}
 }

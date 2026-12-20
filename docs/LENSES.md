@@ -226,7 +226,15 @@ it. The engine identifies with the same fingerprints when it probes a service
 or crawls a page (the Software plugin and the crawlers), and stores each
 product the vulnerability catalog gives a CPE name as an asset of the
 service: `Service --product_used--> Product`, and the `ProductRelease` as
-well when the version is known. It reports first what stands out:
+well when the version is known. A fingerprint may name another product to
+store what it matches as (`stored_as`): the larger product the
+vulnerability data writes a console's or a feature's flaws under (a
+GlobalProtect portal is stored as PAN-OS, ASP.NET as the .NET Framework,
+and only on a header or cookie of ASP.NET's own), or the one product of
+several under a name that the pattern tells apart (a title that says Nagios
+XI). It is then stored without a version, the lens still reports what was
+identified, and `ExposedService.Runs` counts the two as one. It reports
+first what stands out:
 services on ports their type does not
 usually use, and certificates that have expired, expire within 30 days or were
 issued by their own subject. Services are what the HTTP, SSH and banner probes

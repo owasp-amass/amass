@@ -88,3 +88,54 @@ func TestLinkUsed(t *testing.T) {
 		t.Errorf("nothing identified linked %d products", linked)
 	}
 }
+
+// What is identified as part of a larger product is stored as that product,
+// under its CPE name and without a version, once however many signs of it
+// were found; what names no product to be stored as is not stored.
+func TestLinkUsedStoresTheLargerProduct(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	svc := sess.Asset(t, &oamplat.Service{ID: "vpn.example.com:tcp:443-0123456789abcdef", Type: "web-service"})
+	found := []lens.IdentifiedProduct{
+		{Product: "GlobalProtect", Vendor: "Palo Alto Networks", StoredAs: "PAN-OS"},
+		// the runtime's version is not the framework's release
+		{Product: "ASP.NET", Vendor: "Microsoft Corporation", Version: "4.0.30319", StoredAs: ".NET Framework"},
+		{Product: "Outlook on the web", Vendor: "Microsoft Corporation", StoredAs: "Microsoft Exchange Server"},
+		{Product: "Microsoft Exchange Server", Vendor: "Microsoft Corporation"},
+		{Product: "SonicWall", Vendor: "SonicWall"},
+	}
+	want := []string{"cpe:2.3:a:microsoft:.net_framework", "cpe:2.3:a:microsoft:exchange_server",
+		"cpe:2.3:o:paloaltonetworks:pan-os"}
+
+	ctx := context.Background()
+	for range 2 {
+		if linked, _ := LinkUsed(sess, svc, found, src); linked != 3 {
+			t.Fatalf("linked %d products, want 3", linked)
+		}
+		edges, err := sess.DB().OutgoingEdges(ctx, svc, time.Time{}, usedRelation)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got, names []string
+		for _, edge := range edges {
+			to, err := sess.DB().FindEntityById(ctx, edge.ToEntity.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got = append(got, to.Asset.Key())
+			if p, ok := to.Asset.(*oamplat.Product); ok {
+				names = append(names, p.Name)
+			} else {
+				t.Errorf("%s was stored, and no release is known", to.Asset.Key())
+			}
+		}
+		slices.Sort(got)
+		slices.Sort(names)
+		if !slices.Equal(got, want) {
+			t.Fatalf("the service uses %v, want %v", got, want)
+		}
+		// each is named as the vulnerability data names it
+		if !slices.Equal(names, []string{".NET Framework", "Microsoft Exchange Server", "PAN-OS"}) {
+			t.Errorf("the products are named %v", names)
+		}
+	}
+}

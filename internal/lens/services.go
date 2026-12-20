@@ -342,8 +342,9 @@ func describeService(w *lensWalker, svc graph.Asset, rules serviceRules) (*Expos
 // Runs returns the software the service runs, each product and version
 // once: what its own headers and banner name (Identified), then the
 // products stored for it (Products), which also hold what its crawled pages
-// named, such as a library. A stored product that an identified one names,
-// with a version or without, is the same software and is not counted again;
+// named, such as a library. A stored product that an identified one names
+// or is stored as, with a version or without, is the same software and is
+// not counted again;
 // nor is a product stored beside its own release, which the service is
 // linked to as well.
 func (s ExposedService) Runs() []string {
@@ -352,6 +353,10 @@ func (s ExposedService) Runs() []string {
 	for _, p := range s.Identified {
 		graph.AddUnique(&out, strings.TrimSpace(p.Product+" "+p.Version))
 		named[strings.ToLower(p.Product)] = true
+		// the larger product stored for it is the same software
+		if stored, _ := p.Stored(); stored != p.Product {
+			named[strings.ToLower(stored)] = true
+		}
 	}
 	for _, stored := range s.Products {
 		l := strings.ToLower(stored)

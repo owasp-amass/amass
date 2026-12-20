@@ -25,12 +25,14 @@ func PageProducts(headers map[string][]string, generator string, libraries []str
 }
 
 // CPEName returns the CPE name the vulnerability catalog identifies the
-// product by, which is what a Product asset is stored under. A product the
-// catalog gives none is identified when asked and not stored.
+// product it is stored as by (Stored), which is what a Product asset is
+// stored under. A product the catalog gives none is identified when asked
+// and not stored.
 func (p IdentifiedProduct) CPEName() (string, bool) {
 	cat, err := vuln.LoadCatalog()
 	if err != nil {
 		return "", false
 	}
-	return cat.CPEName(p.Product)
+	name, _ := p.Stored()
+	return cat.CPEName(name)
 }
