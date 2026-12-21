@@ -136,6 +136,10 @@ func (a Adapter) FindAssets(ctx context.Context, t string, since time.Time, limi
 	}
 
 	ents, err := a.Repo.FindEntitiesByType(ctx, oam.AssetType(t), since, limit)
+	if noEntities(err) {
+		// none stored is an answer, not a failure
+		return []graph.Asset{}, nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -564,4 +568,10 @@ func (a Adapter) visible(tagID string, p oam.Property) oam.Property {
 	}
 	return &oamgen.SimpleProperty{PropertyName: sp.PropertyName, PropertyValue: graph.WithheldDocumentText(tagID),
 		Source: sp.Source}
+}
+
+// noEntities reports whether a repository search failed only because it
+// found nothing, as the repositories say it.
+func noEntities(err error) bool {
+	return err != nil && strings.TrimSpace(err.Error()) == "zero entities found"
 }

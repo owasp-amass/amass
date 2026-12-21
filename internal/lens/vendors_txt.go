@@ -381,8 +381,7 @@ func FormatVendorReport(r ThirdPartyReport) string {
 			len(r.UnrecognizedTokens), strings.Join(r.UnrecognizedTokens, ", "))
 	}
 	if len(r.UnrecognizedSPF)+len(r.UnrecognizedTokens) > 0 {
-		b.WriteString("Confirm each against the vendor's documentation before adding it to " +
-			"internal/semantics/txt_vendors.json or the DNS-SD verification prefixes.\n")
+		b.WriteString("These may name vendors not recognized yet: check each with the vendor's documentation.\n")
 	}
 
 	return b.String()

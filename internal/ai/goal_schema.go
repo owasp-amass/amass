@@ -32,7 +32,6 @@ func goalJSONSchemaFor(relations []graph.RelationshipSchema, selectors []graph.A
 		types[r.SourceType], types[r.DestinationType] = true, true
 	}
 
-	str := func() map[string]any { return map[string]any{"type": "string"} }
 	enum := func(set map[string]bool) map[string]any {
 		vals := make([]string, 0, len(set))
 		for v := range set {
@@ -43,12 +42,23 @@ func goalJSONSchemaFor(relations []graph.RelationshipSchema, selectors []graph.A
 		return map[string]any{"type": "string", "enum": vals}
 	}
 	assetType := enum(types)
+	assetType["description"] = "Its OAM type: FQDN for a domain or a host name, Organization, IPAddress, Netblock..."
+	described := func(desc string) map[string]any { return map[string]any{"type": "string", "description": desc} }
 	subject := map[string]any{
 		"type": "object",
+		"description": "Who the question is about, found exactly: a domain as {type FQDN, name}, an organization " +
+			"as {type Organization, name}, any asset by field and value or by entity_id. Nothing stored by it " +
+			"is said so; a wrong field is refused.",
 		"properties": map[string]any{
-			"type": assetType, "field": str(), "value": str(), "entity_id": str(),
-			"name": str(), "legal_name": str(), "unique_id": str(),
-			"registration_id": str(), "jurisdiction": str(),
+			"type":            assetType,
+			"name":            described("A domain's or host's name (example.com), or an organization's name"),
+			"field":           described("An exact field of the type, as list_asset_fields lists them; with value"),
+			"value":           described("The field's exact value; with field"),
+			"entity_id":       described("Its database ID, as resolve_asset and earlier answers give it"),
+			"legal_name":      described("Organization: its registered legal name"),
+			"unique_id":       described("Organization: its OAM unique_id"),
+			"registration_id": described("Organization: a registration number, with jurisdiction"),
+			"jurisdiction":    described("Organization: where registration_id was issued, such as US-DE"),
 		},
 		"required":             []string{"type"},
 		"additionalProperties": false,

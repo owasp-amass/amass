@@ -292,7 +292,7 @@
         "title": "Describe the configuration"
       },
       {
-        "description": "List supported OAM relations, labels, relation types, and valid source/destination types. Use before choosing graph relationship labels.",
+        "description": "Before naming a relation's label or type: the OAM relations, with their labels and types and the asset types each joins. source_type narrows them to one type.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -308,7 +308,7 @@
         "title": "Describe the relations"
       },
       {
-        "description": "Generate a Mermaid diagram for a bounded OAM neighborhood",
+        "description": "A Mermaid diagram of the assets a few hops from one asset ID, as stored. For a subject's footprint, hosting or related domains, visualize draws a clearer view.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -794,7 +794,7 @@
         "title": "Read an asset"
       },
       {
-        "description": "Retrieve tags/properties for an asset ID or relation ID",
+        "description": "Where a stored asset came from: the sources that reported it and its properties, by its database ID. For a relation, use get_relation_evidence.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -816,7 +816,7 @@
         "title": "Read evidence"
       },
       {
-        "description": "Retrieve source and property tags for an exact OAM relation ID; never confuses an edge ID with an asset ID",
+        "description": "Where a stored relation came from: the sources that reported it and its properties, by the relation's ID (an edge ID, never an asset ID).",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -897,6 +897,7 @@
                         "type": "string"
                       },
                       "type": {
+                        "description": "Its OAM type: FQDN for a domain or a host name, Organization, IPAddress, Netblock...",
                         "enum": [
                           "FQDN"
                         ],
@@ -995,35 +996,45 @@
             },
             "subject": {
               "additionalProperties": false,
+              "description": "Who the question is about, found exactly: a domain as {type FQDN, name}, an organization as {type Organization, name}, any asset by field and value or by entity_id. Nothing stored by it is said so; a wrong field is refused.",
               "properties": {
                 "entity_id": {
+                  "description": "Its database ID, as resolve_asset and earlier answers give it",
                   "type": "string"
                 },
                 "field": {
+                  "description": "An exact field of the type, as list_asset_fields lists them; with value",
                   "type": "string"
                 },
                 "jurisdiction": {
+                  "description": "Organization: where registration_id was issued, such as US-DE",
                   "type": "string"
                 },
                 "legal_name": {
+                  "description": "Organization: its registered legal name",
                   "type": "string"
                 },
                 "name": {
+                  "description": "A domain's or host's name (example.com), or an organization's name",
                   "type": "string"
                 },
                 "registration_id": {
+                  "description": "Organization: a registration number, with jurisdiction",
                   "type": "string"
                 },
                 "type": {
+                  "description": "Its OAM type: FQDN for a domain or a host name, Organization, IPAddress, Netblock...",
                   "enum": [
                     "FQDN"
                   ],
                   "type": "string"
                 },
                 "unique_id": {
+                  "description": "Organization: its OAM unique_id",
                   "type": "string"
                 },
                 "value": {
+                  "description": "The field's exact value; with field",
                   "type": "string"
                 }
               },
@@ -1034,6 +1045,7 @@
             },
             "target_types": {
               "items": {
+                "description": "Its OAM type: FQDN for a domain or a host name, Organization, IPAddress, Netblock...",
                 "enum": [
                   "FQDN"
                 ],
@@ -1052,7 +1064,7 @@
         "title": "Answer a question"
       },
       {
-        "description": "List all OAM asset types and their supported indexed exact-match fields (entity_id works for every type).",
+        "description": "Before resolve_asset or an investigate subject: each OAM asset type and the fields it is found by exactly (an FQDN by name, an IPAddress by address); entity_id works for every type.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {},
@@ -1063,7 +1075,7 @@
         "title": "List asset types and fields"
       },
       {
-        "description": "List assets by an exact OAM asset type and optional RFC3339 last-seen lower bound",
+        "description": "To browse what is stored of one asset type (FQDN, Organization, Service...), optionally only those seen since a time (RFC 3339). None stored is an empty list.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -1076,7 +1088,7 @@
               "type": "string"
             },
             "type": {
-              "description": "e.g. Organization, FQDN, Service",
+              "description": "The exact OAM asset type, such as Organization, FQDN or Service",
               "type": "string"
             }
           },
@@ -1298,7 +1310,7 @@
         "title": "Read documents"
       },
       {
-        "description": "Resolve any OAM asset type by field/value or explicit entity_id; returns candidates and ambiguity.",
+        "description": "To find a stored asset's database ID: its type with an exact field and value (an FQDN by name), or its entity_id. Gives each match, and says when several match or none does.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -1332,7 +1344,7 @@
         "title": "Find an asset"
       },
       {
-        "description": "Resolve a company by one asserted name, legal_name, unique_id, or jurisdiction-scoped registration_id. Returns match sources and ambiguity.",
+        "description": "To find a stored organization by its name, legal name, OAM unique_id, or a registration number in a jurisdiction. Gives each match and what it matched on, and says when several match.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -1651,7 +1663,7 @@
         "title": "Wait for proposals"
       },
       {
-        "description": "Bounded graph traversal from a known asset ID",
+        "description": "To see what one asset is tied to: its stored relations, a few hops from its database ID, in, out or both, optionally by one label. For a question about a subject, investigate is shorter.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -2290,7 +2302,7 @@
         "title": "Describe the configuration"
       },
       {
-        "description": "List supported OAM relations, labels, relation types, and valid source/destination types. Use before choosing graph relationship labels.",
+        "description": "Before naming a relation's label or type: the OAM relations, with their labels and types and the asset types each joins. source_type narrows them to one type.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -2306,7 +2318,7 @@
         "title": "Describe the relations"
       },
       {
-        "description": "Generate a Mermaid diagram for a bounded OAM neighborhood",
+        "description": "A Mermaid diagram of the assets a few hops from one asset ID, as stored. For a subject's footprint, hosting or related domains, visualize draws a clearer view.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -2720,7 +2732,7 @@
         "title": "Read an asset"
       },
       {
-        "description": "Retrieve tags/properties for an asset ID or relation ID",
+        "description": "Where a stored asset came from: the sources that reported it and its properties, by its database ID. For a relation, use get_relation_evidence.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -2742,7 +2754,7 @@
         "title": "Read evidence"
       },
       {
-        "description": "Retrieve source and property tags for an exact OAM relation ID; never confuses an edge ID with an asset ID",
+        "description": "Where a stored relation came from: the sources that reported it and its properties, by the relation's ID (an edge ID, never an asset ID).",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -2823,6 +2835,7 @@
                         "type": "string"
                       },
                       "type": {
+                        "description": "Its OAM type: FQDN for a domain or a host name, Organization, IPAddress, Netblock...",
                         "enum": [
                           "FQDN"
                         ],
@@ -2921,35 +2934,45 @@
             },
             "subject": {
               "additionalProperties": false,
+              "description": "Who the question is about, found exactly: a domain as {type FQDN, name}, an organization as {type Organization, name}, any asset by field and value or by entity_id. Nothing stored by it is said so; a wrong field is refused.",
               "properties": {
                 "entity_id": {
+                  "description": "Its database ID, as resolve_asset and earlier answers give it",
                   "type": "string"
                 },
                 "field": {
+                  "description": "An exact field of the type, as list_asset_fields lists them; with value",
                   "type": "string"
                 },
                 "jurisdiction": {
+                  "description": "Organization: where registration_id was issued, such as US-DE",
                   "type": "string"
                 },
                 "legal_name": {
+                  "description": "Organization: its registered legal name",
                   "type": "string"
                 },
                 "name": {
+                  "description": "A domain's or host's name (example.com), or an organization's name",
                   "type": "string"
                 },
                 "registration_id": {
+                  "description": "Organization: a registration number, with jurisdiction",
                   "type": "string"
                 },
                 "type": {
+                  "description": "Its OAM type: FQDN for a domain or a host name, Organization, IPAddress, Netblock...",
                   "enum": [
                     "FQDN"
                   ],
                   "type": "string"
                 },
                 "unique_id": {
+                  "description": "Organization: its OAM unique_id",
                   "type": "string"
                 },
                 "value": {
+                  "description": "The field's exact value; with field",
                   "type": "string"
                 }
               },
@@ -2960,6 +2983,7 @@
             },
             "target_types": {
               "items": {
+                "description": "Its OAM type: FQDN for a domain or a host name, Organization, IPAddress, Netblock...",
                 "enum": [
                   "FQDN"
                 ],
@@ -2978,7 +3002,7 @@
         "title": "Answer a question"
       },
       {
-        "description": "List all OAM asset types and their supported indexed exact-match fields (entity_id works for every type).",
+        "description": "Before resolve_asset or an investigate subject: each OAM asset type and the fields it is found by exactly (an FQDN by name, an IPAddress by address); entity_id works for every type.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {},
@@ -2989,7 +3013,7 @@
         "title": "List asset types and fields"
       },
       {
-        "description": "List assets by an exact OAM asset type and optional RFC3339 last-seen lower bound",
+        "description": "To browse what is stored of one asset type (FQDN, Organization, Service...), optionally only those seen since a time (RFC 3339). None stored is an empty list.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -3002,7 +3026,7 @@
               "type": "string"
             },
             "type": {
-              "description": "e.g. Organization, FQDN, Service",
+              "description": "The exact OAM asset type, such as Organization, FQDN or Service",
               "type": "string"
             }
           },
@@ -3043,7 +3067,7 @@
         "title": "Plan attack paths"
       },
       {
-        "description": "Resolve any OAM asset type by field/value or explicit entity_id; returns candidates and ambiguity.",
+        "description": "To find a stored asset's database ID: its type with an exact field and value (an FQDN by name), or its entity_id. Gives each match, and says when several match or none does.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -3077,7 +3101,7 @@
         "title": "Find an asset"
       },
       {
-        "description": "Resolve a company by one asserted name, legal_name, unique_id, or jurisdiction-scoped registration_id. Returns match sources and ambiguity.",
+        "description": "To find a stored organization by its name, legal name, OAM unique_id, or a registration number in a jurisdiction. Gives each match and what it matched on, and says when several match.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -3192,7 +3216,7 @@
         "title": "Draw a diagram"
       },
       {
-        "description": "Bounded graph traversal from a known asset ID",
+        "description": "To see what one asset is tied to: its stored relations, a few hops from its database ID, in, out or both, optionally by one label. For a question about a subject, investigate is shorter.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {

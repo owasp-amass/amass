@@ -144,6 +144,9 @@ const MaxAlso = 25
 const (
 	StatusApprovalRequired = "approval_required"
 	StatusUnsupported      = "unsupported"
+	// StatusApproved is how a run shows the plan it was started from: it
+	// started only once the user approved it.
+	StatusApproved = "approved"
 )
 
 var dnsLabel = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$`)

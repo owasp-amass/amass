@@ -161,7 +161,7 @@ func (t *operatorTools) collectionTools() {
 						"joined its job (" + run.Job + ") and works under that job's configuration, sharing " +
 						"its work. Tell the user. " + next
 				}
-				return jsonResult(map[string]any{"run": run, "next": next}), nil
+				return jsonResult(map[string]any{"run": shownRun(run), "next": next}), nil
 			}, nil
 		})
 
@@ -182,7 +182,11 @@ func (t *operatorTools) collectionTools() {
 				return nil, errors.New("no engine is configured")
 			}
 			if a.RunID == "" {
-				return jsonResult(map[string]any{"runs": op.Collect.Runs()}), nil
+				runs := op.Collect.Runs()
+				for i := range runs {
+					runs[i] = shownRun(runs[i])
+				}
+				return jsonResult(map[string]any{"runs": runs}), nil
 			}
 
 			run, ok := op.Collect.Get(a.RunID)
@@ -190,7 +194,7 @@ func (t *operatorTools) collectionTools() {
 				return nil, fmt.Errorf("no enumeration run %s", a.RunID)
 			}
 
-			out := map[string]any{"run": run}
+			out := map[string]any{"run": shownRun(run)}
 			if run.Finished() && runner.Graph != nil {
 				out["found"] = foundSince(ctx, runner, run)
 			}
@@ -244,7 +248,7 @@ func (t *operatorTools) collectionTools() {
 				return nil, err
 			}
 
-			return jsonResult(map[string]any{"run": run}), nil
+			return jsonResult(map[string]any{"run": shownRun(run)}), nil
 		})
 
 	t.approveAction(ToolWatchTarget, "Watch a target",
@@ -333,4 +337,14 @@ func (t *operatorTools) collectionTools() {
 
 			return jsonResult(map[string]any{"removed": w}), nil
 		})
+}
+
+// shownRun is a run as a tool answers with it: its plan reads as approved,
+// since a run starts only once the user approves its plan, and a plan that
+// still said approval_required would read as waiting for it.
+func shownRun(r collect.Run) collect.Run {
+	if r.Plan.Status == collect.StatusApprovalRequired {
+		r.Plan.Status = collect.StatusApproved
+	}
+	return r
 }

@@ -35,18 +35,21 @@ func Specs() []ToolSpec {
 			map[string]any{"id": StringProp("OAM database asset ID")})},
 		{
 			"describe_oam_schema",
-			"List supported OAM relations, labels, relation types, and valid source/destination types. Use before choosing graph relationship labels.",
+			"Before naming a relation's label or type: the OAM relations, with their labels and types and the asset " +
+				"types each joins. source_type narrows them to one type.",
 			ObjectSchema([]string{},
 				map[string]any{"source_type": StringProp("Optional source asset type, e.g. Organization")}),
 		},
 		{
 			"list_asset_fields",
-			"List all OAM asset types and their supported indexed exact-match fields (entity_id works for every type).",
+			"Before resolve_asset or an investigate subject: each OAM asset type and the fields it is found by " +
+				"exactly (an FQDN by name, an IPAddress by address); entity_id works for every type.",
 			ObjectSchema([]string{}, map[string]any{}),
 		},
 		{
 			"resolve_asset",
-			"Resolve any OAM asset type by field/value or explicit entity_id; returns candidates and ambiguity.",
+			"To find a stored asset's database ID: its type with an exact field and value (an FQDN by name), or " +
+				"its entity_id. Gives each match, and says when several match or none does.",
 			ObjectSchema([]string{"type"},
 				map[string]any{
 					"type":      StringProp("Exact OAM asset type"),
@@ -58,7 +61,8 @@ func Specs() []ToolSpec {
 		},
 		{
 			"resolve_organization",
-			"Resolve a company by one asserted name, legal_name, unique_id, or jurisdiction-scoped registration_id. Returns match sources and ambiguity.",
+			"To find a stored organization by its name, legal name, OAM unique_id, or a registration number in a " +
+				"jurisdiction. Gives each match and what it matched on, and says when several match.",
 			ObjectSchema([]string{},
 				map[string]any{
 					"name":            StringProp("Display or trade name"),
@@ -71,17 +75,19 @@ func Specs() []ToolSpec {
 		},
 		{
 			"list_assets",
-			"List assets by an exact OAM asset type and optional RFC3339 last-seen lower bound",
+			"To browse what is stored of one asset type (FQDN, Organization, Service...), optionally only those seen " +
+				"since a time (RFC 3339). None stored is an empty list.",
 			ObjectSchema([]string{"type"},
 				map[string]any{
-					"type":  StringProp("e.g. Organization, FQDN, Service"),
+					"type":  StringProp("The exact OAM asset type, such as Organization, FQDN or Service"),
 					"since": StringProp("RFC3339 lower bound, not first-seen"),
 					"limit": integerProp("Maximum results"),
 				}),
 		},
 		{
 			"walk_relations",
-			"Bounded graph traversal from a known asset ID",
+			"To see what one asset is tied to: its stored relations, a few hops from its database ID, in, out or " +
+				"both, optionally by one label. For a question about a subject, investigate is shorter.",
 			ObjectSchema([]string{"start_id"},
 				map[string]any{
 					"start_id":  StringProp("Root asset ID"),
@@ -93,13 +99,15 @@ func Specs() []ToolSpec {
 		},
 		{
 			"get_evidence",
-			"Retrieve tags/properties for an asset ID or relation ID",
+			"Where a stored asset came from: the sources that reported it and its properties, by its database ID. " +
+				"For a relation, use get_relation_evidence.",
 			ObjectSchema([]string{"id"},
 				map[string]any{"id": StringProp("Asset or edge ID"), "limit": integerProp("Maximum evidence records")}),
 		},
 		{
 			"get_relation_evidence",
-			"Retrieve source and property tags for an exact OAM relation ID; never confuses an edge ID with an asset ID",
+			"Where a stored relation came from: the sources that reported it and its properties, by the relation's " +
+				"ID (an edge ID, never an asset ID).",
 			ObjectSchema([]string{"id"},
 				map[string]any{
 					"id":    StringProp("Exact OAM edge ID"),
@@ -108,7 +116,8 @@ func Specs() []ToolSpec {
 		},
 		{
 			"diagram_neighbors",
-			"Generate a Mermaid diagram for a bounded OAM neighborhood",
+			"A Mermaid diagram of the assets a few hops from one asset ID, as stored. For a subject's footprint, " +
+				"hosting or related domains, visualize draws a clearer view.",
 			ObjectSchema([]string{"start_id"},
 				map[string]any{
 					"start_id":  StringProp("Root asset ID"),

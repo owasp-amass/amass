@@ -6,7 +6,6 @@ package cli
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"io"
@@ -162,16 +161,10 @@ func StoredIn(ctx context.Context, g assetReader) EntityExists {
 			return v
 		}
 		_, err := g.GetAsset(ctx, id)
-		ok := err == nil || !missingEntity(err)
+		ok := err == nil || !graph.MissingEntity(err)
 		cache[id] = ok
 		return ok
 	}
-}
-
-// missingEntity reports whether a lookup error means the entity is not
-// stored, as the SQL backends report it.
-func missingEntity(err error) bool {
-	return errors.Is(err, sql.ErrNoRows) || strings.Contains(strings.ToLower(err.Error()), "no rows")
 }
 
 // pendingProposalsJSON writes the ranked pending proposals as JSON.

@@ -54,7 +54,7 @@ func (a Adapter) LookupOrganizations(ctx context.Context, name string, limit int
 		if err != nil {
 			// PostgreSQL reports an empty content query as a sentinel error.
 			// Other repository failures must never be mistaken for no matches.
-			if strings.TrimSpace(err.Error()) == "zero entities found" {
+			if noEntities(err) {
 				continue
 			}
 
@@ -186,7 +186,7 @@ func (a Adapter) ResolveOrganizations(ctx context.Context, query graph.Organizat
 		// Any overflow prevents automatic selection.
 		rows, err := a.Repo.FindEntitiesByContent(ctx, oam.Organization, time.Time{}, limit+1, filters)
 		if err != nil {
-			if strings.TrimSpace(err.Error()) == "zero entities found" {
+			if noEntities(err) {
 				return nil
 			}
 
@@ -341,7 +341,7 @@ func queryByAlias(alias graph.OrganizationAlias,
 	rows, err := repo.FindEntitiesByContent(ctx, oam.Organization, time.Time{}, limit+1,
 		dbt.ContentFilters{"unique_id": alias.UniqueID})
 	if err != nil {
-		if strings.TrimSpace(err.Error()) == "zero entities found" {
+		if noEntities(err) {
 			return nil
 		}
 
@@ -381,6 +381,11 @@ func (a Adapter) ResolveAsset(ctx context.Context, selector graph.AssetSelector,
 	}
 	if selector.EntityID != "" {
 		asset, err := a.GetAsset(ctx, selector.EntityID)
+		if graph.MissingEntity(err) {
+			// an ID that names nothing is the caller's mistake, said so
+			return result, fmt.Errorf("no stored asset has entity_id %s; resolve_asset or list_assets give "+
+				"the IDs", selector.EntityID)
+		}
 		if err != nil {
 			// Invalid or inaccessible IDs are errors, not negative evidence.
 			return result, fmt.Errorf("resolve entity_id: %w", err)
@@ -406,7 +411,7 @@ func (a Adapter) ResolveAsset(ctx context.Context, selector graph.AssetSelector,
 	filter := dbt.ContentFilters{selector.Field: value}
 	rows, err := a.Repo.FindEntitiesByContent(ctx, oam.AssetType(selector.Type), time.Time{}, limit+1, filter)
 	if err != nil {
-		if strings.TrimSpace(err.Error()) == "zero entities found" {
+		if noEntities(err) {
 			return result, nil
 		}
 

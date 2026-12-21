@@ -235,8 +235,9 @@ func RunInvestigationTool(ctx context.Context, runner ToolRunner, model llm.Mode
 			return nil, err
 		}
 		if model == nil && !q.Deterministic() {
-			return nil, errors.New("the paths answer needs a model on the Amass side; choose hierarchy, " +
-				"controlled, third_party, table or route")
+			return nil, errors.New("the paths answer needs a model configured on the Amass side; without one, " +
+				"family or org_group tell how a domain or an organization ties to others, controlled what it " +
+				"holds, third_party who it relies on, table a row for each asset, and route follows exact hops")
 		}
 
 		if a.MaxAssets > 0 {

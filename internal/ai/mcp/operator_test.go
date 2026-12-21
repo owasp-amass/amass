@@ -301,9 +301,13 @@ func TestStartEnumerationAsksTheUser(t *testing.T) {
 		t.Fatalf("run = %+v (%v)", started.Run, err)
 	}
 
+	// a run's plan reads as approved: the run started only once it was
+	if started.Run.Plan.Status != collect.StatusApproved {
+		t.Errorf("a started run's plan says %q", started.Run.Plan.Status)
+	}
 	status, _ := call(t, cs, ToolEnumerationStatus, map[string]any{})
-	if !strings.Contains(status, started.Run.ID) {
-		t.Errorf("status lacks the run: %s", status)
+	if !strings.Contains(status, started.Run.ID) || strings.Contains(status, collect.StatusApprovalRequired) {
+		t.Errorf("status lacks the run, or its plan reads as awaiting approval: %s", status)
 	}
 	one, _ := call(t, cs, ToolEnumerationStatus, map[string]any{"run_id": started.Run.ID})
 	if !strings.Contains(one, `"workers"`) || !strings.Contains(one, `"done": 2`) ||
