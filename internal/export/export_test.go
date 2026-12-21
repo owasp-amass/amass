@@ -117,7 +117,8 @@ func TestFormatsAndTitles(t *testing.T) {
 	if err := WriteFindings(&bytes.Buffer{}, "xml", nil); err == nil || !strings.Contains(err.Error(), "jsonl or csv") {
 		t.Errorf("an unknown format: %v", err)
 	}
-	for kind, want := range map[string]string{"remote_access": "Remote access", "cve": "Cve", "ci-cd": "Ci cd", "": ""} {
+	for kind, want := range map[string]string{"remote_access": "Remote access", "cve": "CVE", "ci-cd": "CI CD",
+		"internal_details_in_dns": "Internal details in DNS", "url_credentials": "URL credentials", "": ""} {
 		if got := KindTitle(kind); got != want {
 			t.Errorf("KindTitle(%q) = %q, want %q", kind, got, want)
 		}

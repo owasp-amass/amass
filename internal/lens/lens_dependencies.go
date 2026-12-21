@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v5/internal/registrant"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 )
 
@@ -131,7 +132,7 @@ func (d dependencyScan) resolve() error {
 		if err != nil {
 			return err
 		}
-		if own || name == "" {
+		if own || name == "" || name == PrivateAddresses {
 			continue
 		}
 
@@ -159,6 +160,11 @@ func (d dependencyScan) party(a graph.Asset) (string, string, bool, []graph.Witn
 	}
 	if c.own {
 		return "", "", true, c.witness(c.visited[len(c.visited)-1].ID, d.w.assets), nil
+	}
+	// a private or reserved range is no one's on the Internet: no
+	// organization stands behind it, and it is no vendor
+	if reservedAsset(a) {
+		return PrivateAddresses, "", false, nil, nil
 	}
 	// A netblock a provider publishes as its own names that provider as the
 	// operator, from the provider's authoritative range feed. This is the
@@ -222,6 +228,20 @@ func (d dependencyScan) party(a graph.Asset) (string, string, bool, []graph.Witn
 
 	name, id, own, best, err := d.fallbackName(c.visited)
 	return name, id, own, c.witness(best, d.w.assets), err
+}
+
+// reservedAsset reports whether an address or a netblock is private,
+// shared or otherwise reserved (reservedAddress).
+func reservedAsset(a graph.Asset) bool {
+	switch a.Type {
+	case "IPAddress":
+		ip, err := netip.ParseAddr(graph.ContentString(a, "address"))
+		return err == nil && reservedAddress(ip)
+	case "Netblock":
+		p, err := netip.ParsePrefix(graph.ContentString(a, "cidr"))
+		return err == nil && reservedAddress(p.Masked().Addr())
+	}
+	return false
 }
 
 // cloudProvider returns the cloud or CDN provider an address or netblock is
@@ -333,6 +353,9 @@ func (d dependencyScan) fallbackName(visited []graph.Asset) (string, string, boo
 		if err != nil {
 			return "", "", false, "", err
 		}
+		// a privacy service's mail domain stands in for the registrant, so
+		// it names no one: the contact is taken as unidentified
+		domains = slices.DeleteFunc(domains, registrant.IsPrivacyProxyName)
 		for _, dom := range domains {
 			if d.ownDomains[dom] {
 				return "", "", true, best.ID, nil

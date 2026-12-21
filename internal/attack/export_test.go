@@ -52,8 +52,11 @@ func TestExportFindings(t *testing.T) {
 		len(v.Techniques) != 2 || v.Techniques[1] != "T1210" || v.Detail != "A made-up flaw" {
 		t.Errorf("a vulnerability's record: %+v", v)
 	}
-	if got[1].Vulnerability != "CVE-2026-0002" || got[1].KnownExploited {
-		t.Errorf("the second vulnerability: %+v", got[1])
+	// a CVE beside a known exploited one is not known exploited itself: it
+	// keeps its own kind, title and severity
+	if v := got[1]; v.Vulnerability != "CVE-2026-0002" || v.KnownExploited || v.Kind != "cve" ||
+		v.Title != export.KindTitle("cve") || v.Severity != export.SeverityInfo || v.AttackStep != "" {
+		t.Errorf("the second vulnerability: %+v", v)
 	}
 	if a := got[2]; a.Asset != "vpn.acme.example" || a.AssetID != "7" || a.AssetType != "FQDN" || a.Via != "" ||
 		a.Severity != export.SeverityMedium || a.AttackStep != "Reach a service" || a.Count != 0 {

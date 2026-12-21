@@ -23,21 +23,30 @@ func (r Report) ExportFindings(c Catalog, at time.Time) []export.Finding {
 	stamp := at.UTC().Format(time.RFC3339)
 	var out []export.Finding
 	for _, f := range r.Findings {
-		base := export.Finding{Schema: export.FindingSchema, Time: stamp, Subject: subject, SubjectType: r.Root.Type,
-			Lens: f.Lens, Kind: f.Kind, Title: export.KindTitle(f.Kind), Severity: export.SeverityInfo,
-			Detail: f.Detail}
-		if rule, read, ok := c.reader(f); ok {
-			base.Severity = read.Likelihood
-			base.AttackStep, base.Tactic, base.Fix = rule.Title, rule.Tactic, rule.Fix
-			for _, t := range rule.Techniques {
-				base.Techniques = append(base.Techniques, t.ID)
+		// recordOf is the finding's record as the kind given: a CVE of
+		// software with a known exploited one is not itself known exploited
+		recordOf := func(kind string) export.Finding {
+			rec := export.Finding{Schema: export.FindingSchema, Time: stamp, Subject: subject, SubjectType: r.Root.Type,
+				Lens: f.Lens, Kind: kind, Title: export.KindTitle(kind), Severity: export.SeverityInfo,
+				Detail: f.Detail}
+			if rule, read, ok := c.reader(Finding{Lens: f.Lens, Kind: kind}); ok {
+				rec.Severity = read.Likelihood
+				rec.AttackStep, rec.Tactic, rec.Fix = rule.Title, rule.Tactic, rule.Fix
+				for _, t := range rule.Techniques {
+					rec.Techniques = append(rec.Techniques, t.ID)
+				}
 			}
+			return rec
 		}
+		base := recordOf(f.Kind)
 
 		switch {
 		case len(f.Vulns) > 0:
 			for _, v := range f.Vulns {
 				rec := base
+				if f.Kind == kindKnownExploited && !v.KEV {
+					rec = recordOf(kindCVE)
+				}
 				rec.Asset, rec.AssetType, rec.Via = v.Software, "Product", v.Where
 				rec.Vulnerability, rec.CVSS, rec.KnownExploited, rec.Software = v.ID, v.Score, v.KEV, v.Software
 				if v.Description != "" {

@@ -25,6 +25,11 @@ func TestDetectRegistrantPlaceholder(t *testing.T) {
 		// registrant's own address
 		{"MaskedDetails", true},
 		{"abc123@maskeddetails.example", true},
+		// a domain or mail address writes the wording without spaces
+		{"dataprotected.example", true},
+		{"owner@domainsbyproxy.example", true},
+		{"proxymesh.example", false},
+		{"acme.example", false},
 		// the pair rule: two of the words such services are named with
 		{"Example Privacy Protect, LLC (ExamplePrivacyProtect)", true},
 		{"example privacy protect", true},

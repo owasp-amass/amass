@@ -179,12 +179,22 @@ func safeCell(s string) string {
 }
 
 // KindTitle says a finding's kind in words: remote_access is "Remote
-// access".
+// access", and an abbreviation is written in capitals (cve is "CVE").
 func KindTitle(kind string) string {
 	words := strings.Fields(strings.NewReplacer("_", " ", "-", " ").Replace(kind))
 	if len(words) == 0 {
 		return ""
 	}
+	for i, w := range words {
+		if titleAbbreviations[w] {
+			words[i] = strings.ToUpper(w)
+		}
+	}
 	words[0] = strings.ToUpper(words[0][:1]) + words[0][1:]
 	return strings.Join(words, " ")
 }
+
+// titleAbbreviations are the words of finding kinds written in capitals.
+var titleAbbreviations = map[string]bool{"cve": true, "kev": true, "ci": true, "cd": true, "dns": true,
+	"dmarc": true, "spf": true, "dkim": true, "tls": true, "http": true, "https": true, "url": true, "hsts": true,
+	"csp": true, "ip": true, "ssh": true, "rdp": true, "axfr": true}

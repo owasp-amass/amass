@@ -54,7 +54,7 @@ func TestExportCheckTool(t *testing.T) {
 		Summary string
 		Systems []struct{ Name, Use, State, Detail string }
 		Usable  int
-		NotSet  int `json:"not_set_up"`
+		NotSet  int `json:"others_not_set_up"`
 	}
 	text, isErr := call(t, cs, ToolExportCheck, map[string]any{})
 	if isErr || json.Unmarshal([]byte(text), &got) != nil {

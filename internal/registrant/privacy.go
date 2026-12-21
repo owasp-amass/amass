@@ -83,8 +83,15 @@ func DetectRegistrantPlaceholder(value string) PrivacyDetection {
 
 	// the wording registries put in place of a registrant, and the names
 	// of privacy and proxy services, are strong signals by themselves
+	// a domain or a mail address writes the wording without its spaces
+	// (data protected as dataprotected.example)
+	squashed := ""
+	if !strings.Contains(n, " ") {
+		squashed = squash(n)
+	}
 	for _, phrase := range cat.phrases {
-		if strings.Contains(n, phrase) {
+		if strings.Contains(n, phrase) ||
+			(squashed != "" && strings.Contains(phrase, " ") && strings.Contains(squashed, squash(phrase))) {
 			add(10, phraseLabel(phrase), phrase)
 		}
 	}
@@ -274,4 +281,15 @@ func looksLikePhonePlaceholder(n string) bool {
 		return true
 	}
 	return false
+}
+
+// squash keeps only the letters and digits of a value, for comparing
+// wording with a domain or an address that writes it without spaces.
+func squash(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			return r
+		}
+		return -1
+	}, s)
 }
