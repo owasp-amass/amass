@@ -98,13 +98,13 @@ var knownKinds = map[string][]string{
 		lens.EmailParked},
 	"lookalikes": {kindClone, kindLookalikeMail, lens.LookalikeOther},
 	"exposure": {"remote_access", "network_gateways", "management", "ci_cd", "hosting_panels", "monitoring",
-		"login_pages", "webmail", "databases", "file_sharing", "url_credentials", "internal_details_in_dns",
+		"login_pages", "webmail", "databases", "cluster_management", "file_sharing", "url_credentials", "internal_details_in_dns",
 		lens.ExposureUnsupported, lens.ExposurePublicBucket, lens.ExposureFiles, lens.ExposureLeaked,
 		lens.ExposurePlaintextForm},
 	"vulns":    {kindKnownExploited, kindCVE},
 	"headers":  {lens.HeaderLoginUnhardened, lens.HeaderNoHTTPSRedirect, lens.HeaderInsecureCookie},
 	"certs":    {lens.CertExpired, lens.CertSelfIssued, lens.CertMismatch},
-	"contacts": {kindPeople},
+	"contacts": {kindPeople, kindMailboxes},
 	"network":  {kindOwnNetwork},
 	"vendors":  {kindDeclaredSubprocessor},
 	"apps":     {kindMobileApp},
@@ -119,7 +119,10 @@ const (
 	kindKnownExploited   = "known_exploited"
 	kindCVE              = "cve"
 	kindPeople           = "people"
-	kindOwnNetwork       = "own_network"
+	// kindMailboxes is the contacts finding when it knows mailboxes but no
+	// person: what a lure could reach is a role address, not a named person
+	kindMailboxes  = "mailboxes"
+	kindOwnNetwork = "own_network"
 	// the third parties the organization's own subprocessor lists name, its
 	// mobile apps, and its status pages
 	kindDeclaredSubprocessor = "declared_subprocessor"

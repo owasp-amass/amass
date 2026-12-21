@@ -106,6 +106,45 @@ func TestDescribeConfigSection(t *testing.T) {
 	}
 }
 
+// With a section or a key, the current configuration is cut to it, and the
+// whole file and the template come only when asked for.
+func TestDescribeConfigNarrowsTheCurrentFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte(secretConfig), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	describe := func(args map[string]any) (current, template string, fields int) {
+		t.Helper()
+		res, err := describeConfigCapability(path).handle(context.Background(), callReq(t, args))
+		if err != nil || res.IsError {
+			t.Fatalf("describe_config %v: %v %s", args, err, resultText(res))
+		}
+		var out struct {
+			Fields   map[string]json.RawMessage `json:"fields"`
+			Current  string                     `json:"current"`
+			Template string                     `json:"template"`
+		}
+		if err := json.Unmarshal([]byte(resultText(res)), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out.Current, out.Template, len(out.Fields)
+	}
+
+	current, template, n := describe(map[string]any{"section": "scope"})
+	if !strings.Contains(current, "owasp.org") || strings.Contains(current, "datasources") || template != "" || n == 0 {
+		t.Errorf("section scope: current %q, template %d bytes, %d fields", current, len(template), n)
+	}
+	current, _, keyFields := describe(map[string]any{"section": "scope.domains"})
+	if !strings.Contains(current, "owasp.org") || keyFields == 0 || keyFields >= n {
+		t.Errorf("key scope.domains: current %q, %d fields (the section has %d)", current, keyFields, n)
+	}
+	current, template, _ = describe(map[string]any{"section": "scope", "include_current": true,
+		"include_template": true})
+	if !strings.Contains(current, "datasources") || strings.Contains(current, "SECRET-KEY-123") || template == "" {
+		t.Errorf("asked for the whole file and the template: current %q, template %d bytes", current, len(template))
+	}
+}
+
 func TestValidateConfig(t *testing.T) {
 	vc := validateConfigCapability("")
 

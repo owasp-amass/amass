@@ -103,6 +103,12 @@
     },
     {
       "lens": "exposure",
+      "kind": "cluster_management",
+      "title": "Container and cluster control APIs reachable from the internet",
+      "priority": 2
+    },
+    {
+      "lens": "exposure",
       "kind": "remote_access",
       "title": "Remote access and shells",
       "priority": 2

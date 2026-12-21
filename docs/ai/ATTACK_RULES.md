@@ -135,6 +135,8 @@ Amass chains the findings its lenses already make into attack paths: what an att
 
 `exposed-management-and-logins` · Initial Access · T1133 External Remote Services; T1078 Valid Accounts
 
+**Reads:** the exposure lens's `cluster_management` (high)
+
 **Reads:** the exposure lens's `management`, `ci_cd`, `hosting_panels` (medium)
 
 **Reads:** the exposure lens's `monitoring`, `login_pages`, `webmail` (low)
@@ -295,6 +297,8 @@ Amass chains the findings its lenses already make into attack paths: what an att
 
 **Reads:** the contacts lens's `people` (high)
 
+**Reads:** the contacts lens's `mailboxes` (low)
+
 **Leads to:** `people`
 
 **In plain language:** The database knows {examples} of the organization: a message or page in its name could reach them.
@@ -325,7 +329,9 @@ Amass chains the findings its lenses already make into attack paths: what an att
 
 `exposed-databases` · Initial Access · T1190 Exploit Public-Facing Application
 
-**Reads:** the exposure lens's `databases`, `file_sharing` (medium)
+**Reads:** the exposure lens's `databases` (high)
+
+**Reads:** the exposure lens's `file_sharing` (medium)
 
 **Leads to:** `data`
 

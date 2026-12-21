@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"sort"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -48,15 +49,27 @@ func describeConfigCapability(configFile string) capability {
 	return capability{tier: tierRead,
 		tool: &mcp.Tool{Name: ToolDescribeConfig, Title: "Describe the configuration",
 			Description: "The configuration schema (sections, fields with type, default and example), the current " +
-				"configuration with credentials masked, and a template. section narrows it.",
+				"configuration with credentials masked, and a template. section narrows the fields and the " +
+				"current values to a section or a key; include_current and include_template add the whole file " +
+				"and the template.",
 			InputSchema: map[string]any{"type": "object", "additionalProperties": false,
-				"properties": map[string]any{"section": map[string]any{"type": "string",
-					"description": "Limit the fields to one section: seed, scope, options, transformations " +
-						"or ai"}}},
+				"properties": map[string]any{
+					"section": map[string]any{"type": "string",
+						"description": "A section (seed, scope, options, transformations or ai) or a key within " +
+							"one, such as options.export.splunk"},
+					"include_current": map[string]any{"type": "boolean",
+						"description": "With section: also the whole current configuration (default: false)"},
+					"include_template": map[string]any{"type": "boolean",
+						"description": "With section: also the commented template (default: false)"},
+				}},
 			Annotations: &mcp.ToolAnnotations{Title: "Describe the configuration", ReadOnlyHint: true,
 				IdempotentHint: true, OpenWorldHint: boolPtr(false)}},
 		handle: func(_ context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-			var a struct{ Section string }
+			var a struct {
+				Section         string `json:"section"`
+				IncludeCurrent  bool   `json:"include_current"`
+				IncludeTemplate bool   `json:"include_template"`
+			}
 			if req.Params != nil && len(req.Params.Arguments) > 0 {
 				if err := json.Unmarshal(req.Params.Arguments, &a); err != nil {
 					return errorResult(err), nil
@@ -68,24 +81,31 @@ func describeConfigCapability(configFile string) capability {
 				return errorResult(err), nil
 			}
 
+			// a section takes its fields; a key, the fields at it and below
 			section := strings.TrimSpace(a.Section)
-			if section != "" {
-				if _, ok := cat.Sections[section]; !ok {
-					return errorResult(fmt.Errorf("no configuration section %q; the sections are %s",
-						section, strings.Join(cat.SectionNames(), ", "))), nil
-				}
-			}
-
+			_, isSection := cat.Sections[section]
 			fields := map[string]confighelp.Field{}
+			keep := map[string]bool{}
 			for _, path := range cat.Paths() {
 				f, _ := cat.Lookup(path)
-				if section == "" || f.Section == section {
+				switch {
+				case section == "":
 					fields[path] = f
+				case isSection && f.Section == section:
+					fields[path] = f
+					keep[strings.SplitN(path, ".", 2)[0]] = true
+				case !isSection && (path == section || strings.HasPrefix(path, section+".")):
+					fields[path] = f
+					keep[section] = true
 				}
+			}
+			if section != "" && len(fields) == 0 {
+				return errorResult(fmt.Errorf("no configuration section or key %q; the sections are %s", section,
+					strings.Join(cat.SectionNames(), ", "))), nil
 			}
 
 			out := map[string]any{"sections": cat.Sections, "fields": fields, "note": configNote}
-			if section == "" {
+			if section == "" || a.IncludeTemplate {
 				if tmpl, err := resources.GetResourceFileData("config.yaml"); err == nil {
 					out["template"] = string(tmpl)
 				}
@@ -97,8 +117,17 @@ func describeConfigCapability(configFile string) capability {
 					if rerr != nil {
 						// Show nothing rather than risk leaking an unparsed secret.
 						out["current_error"] = "the current configuration could not be read safely"
-					} else {
+					} else if section == "" || a.IncludeCurrent {
 						out["current"] = safe
+					} else {
+						paths := make([]string, 0, len(keep))
+						for p := range keep {
+							paths = append(paths, p)
+						}
+						sort.Strings(paths)
+						if part, kerr := confighelp.Keep(safe, paths); kerr == nil {
+							out["current"] = part
+						}
 					}
 				}
 			}

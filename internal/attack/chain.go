@@ -210,7 +210,8 @@ func levelName(level int) string {
 // named).
 func examples(st Step) string {
 	if len(st.Targets) == 0 {
-		if st.Rule == "phishing-the-people" || st.Kinds != nil && slices.Contains(st.Kinds, kindPeople) {
+		if st.Rule == "phishing-the-people" || st.Kinds != nil &&
+			(slices.Contains(st.Kinds, kindPeople) || slices.Contains(st.Kinds, kindMailboxes)) {
 			return plural(st.Count, "person or mailbox", "people and mailboxes")
 		}
 		return plural(st.Count, "finding", "findings")

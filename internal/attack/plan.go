@@ -252,7 +252,13 @@ func gather(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root
 	} else {
 		var found []Finding
 		if n := len(r.People) + len(r.Emails); n > 0 {
-			found = append(found, Finding{Lens: "contacts", Kind: kindPeople, Count: n,
+			// a named person is what a lure is written for; mailboxes alone
+			// are often role addresses
+			kind := kindPeople
+			if len(r.People) == 0 {
+				kind = kindMailboxes
+			}
+			found = append(found, Finding{Lens: "contacts", Kind: kind, Count: n,
 				Detail: fmt.Sprintf("%d people and %d mailboxes", len(r.People), len(r.Emails))})
 		}
 		run("contacts", r.Truncated, nil, found)

@@ -277,12 +277,20 @@
           "readOnlyHint": true,
           "title": "Describe the configuration"
         },
-        "description": "The configuration schema (sections, fields with type, default and example), the current configuration with credentials masked, and a template. section narrows it.",
+        "description": "The configuration schema (sections, fields with type, default and example), the current configuration with credentials masked, and a template. section narrows the fields and the current values to a section or a key; include_current and include_template add the whole file and the template.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
+            "include_current": {
+              "description": "With section: also the whole current configuration (default: false)",
+              "type": "boolean"
+            },
+            "include_template": {
+              "description": "With section: also the commented template (default: false)",
+              "type": "boolean"
+            },
             "section": {
-              "description": "Limit the fields to one section: seed, scope, options, transformations or ai",
+              "description": "A section (seed, scope, options, transformations or ai) or a key within one, such as options.export.splunk",
               "type": "string"
             }
           },
@@ -2287,12 +2295,20 @@
           "readOnlyHint": true,
           "title": "Describe the configuration"
         },
-        "description": "The configuration schema (sections, fields with type, default and example), the current configuration with credentials masked, and a template. section narrows it.",
+        "description": "The configuration schema (sections, fields with type, default and example), the current configuration with credentials masked, and a template. section narrows the fields and the current values to a section or a key; include_current and include_template add the whole file and the template.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
+            "include_current": {
+              "description": "With section: also the whole current configuration (default: false)",
+              "type": "boolean"
+            },
+            "include_template": {
+              "description": "With section: also the commented template (default: false)",
+              "type": "boolean"
+            },
             "section": {
-              "description": "Limit the fields to one section: seed, scope, options, transformations or ai",
+              "description": "A section (seed, scope, options, transformations or ai) or a key within one, such as options.export.splunk",
               "type": "string"
             }
           },

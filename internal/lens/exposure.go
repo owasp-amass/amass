@@ -42,6 +42,10 @@ const (
 	ExposureUnsupported  = "unsupported_software"
 	ExposurePublicBucket = "public_bucket"
 	ExposureReputation   = "reputation_listed"
+	// ExposureFrontEnd holds what a front end answered on a name's
+	// service ports (exposure.json front_end), apart from the classes
+	// those ports would put it in.
+	ExposureFrontEnd = "front_end"
 )
 
 // ExposurePlaintextForm is the exposure class of the crawled pages' forms
@@ -89,6 +93,7 @@ type exposureRules struct {
 	PortSource string              `json:"port_source"`
 	URLTypes   []string            `json:"url_types"`
 	URLField   string              `json:"url_field"`
+	FrontEnd   frontEndRule        `json:"front_end"`
 	Classes    []exposureClassRule `json:"classes"`
 }
 
@@ -160,6 +165,8 @@ func FindExposure(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 	plainForms := ExposureClass{Name: ExposurePlaintextForm, Title: "Forms that submit over plain HTTP",
 		Rationale: "what a form sends over plain HTTP, a password or personal details, can be read and changed by " +
 			"anyone on the network path"}
+	frontEnd := ExposureClass{Name: ExposureFrontEnd, Title: rules.FrontEnd.Title, Rationale: rules.FrontEnd.Rationale}
+	answeredByFrontEnd := frontEndServices(rules, services.Services)
 	note := func(c *ExposureClass, example string) {
 		c.Count++
 		if len(c.Examples) < exposureExamples {
@@ -175,6 +182,11 @@ func FindExposure(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 	}
 	for _, svc := range services.Services {
 		label := serviceLabel(svc)
+		if answeredByFrontEnd[svc.Service.ID] {
+			// the front end's answer says nothing of the service behind it
+			note(&frontEnd, label)
+			continue
+		}
 		i, product := classOfProduct(rules, svc)
 		if i >= 0 {
 			label += " (" + product + ")"
@@ -310,7 +322,7 @@ func FindExposure(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 
 	out.Services = len(services.Services)
 	for _, c := range append(append([]ExposureClass{leaked, files}, classes...), plainForms, unsupported, unusual,
-		certs, publicBucket, listed) {
+		certs, publicBucket, listed, frontEnd) {
 		if c.Count > 0 {
 			out.Classes = append(out.Classes, c)
 		}
