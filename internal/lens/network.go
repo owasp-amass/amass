@@ -157,7 +157,9 @@ func FindNetworkInfrastructure(ctx context.Context, g graph.Graph, schema graph.
 	if err != nil {
 		return out, err
 	}
-	for _, o := range owners {
+	// what the institution holds under its other names is its own too, so
+	// its networks under a former name are not taken for a provider's
+	for _, o := range append(owners, institutionOrganizations(ctx, g, root, owners)...) {
 		out.Owners = append(out.Owners, graph.AssetLabel(o))
 		roots = append(roots, o)
 	}

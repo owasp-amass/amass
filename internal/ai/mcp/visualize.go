@@ -604,6 +604,11 @@ func visualizeCapability(runner ai.ToolRunner, links *VizLinks, journal *review.
 				}
 				out["organization"], out["domains"], out["rings"] = graph.AssetLabel(d.org), len(d.nodes)-1, rings
 				out["mermaid"] = viz.MermaidCorrelation(d.nodes, d.edges)
+				if len(d.nodes) <= 2 {
+					out["found"] = "No other domain is tied to its organization by a signal yet. investigate " +
+						"family names the organizations tied to the domain, and the infrastructure view where " +
+						"its names are hosted."
+				}
 				if journal == nil {
 					out["note"] = "no review journal is configured: only the domains the related-domains lens " +
 						"finds are drawn, as candidates"
@@ -614,6 +619,10 @@ func visualizeCapability(runner ai.ToolRunner, links *VizLinks, journal *review.
 				out["mermaid"] = viz.MermaidSummary(d.nodes, d.edges)
 				if detail := viz.MermaidDetail(d.nodes, d.edges, vizDetailNodes); detail != "" {
 					out["mermaid_detail"] = detail
+				} else {
+					out["drawn"] = fmt.Sprintf("mermaid sums the %d assets up by type, with how many of each "+
+						"relation joins them; each asset is drawn only up to %d, so the explorer (interactive_url) "+
+						"shows them one by one", len(d.nodes), vizDetailNodes)
 				}
 				if d.footprint.Truncated {
 					out["partial"] = d.footprint.Reason

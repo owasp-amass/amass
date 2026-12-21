@@ -139,7 +139,8 @@ func SearchControlled(ctx context.Context, g graph.Graph, schema graph.SchemaCat
 	if err != nil {
 		return report, err
 	}
-	for _, o := range owners {
+	// what the institution holds under its other names is its own too
+	for _, o := range append(owners, institutionOrganizations(ctx, g, root, owners)...) {
 		report.Owners = append(report.Owners, graph.AssetLabel(o))
 		roots = append(roots, o)
 	}

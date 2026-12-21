@@ -127,13 +127,16 @@ func TestVisualizeCorrelationAndFormats(t *testing.T) {
 		Rings        map[string]int `json:"rings"`
 		Mermaid      string         `json:"mermaid"`
 		Note         string         `json:"note"`
+		Found        string         `json:"found"`
 		URL          string         `json:"interactive_url"`
 		Downloads    map[string]string
 	}
 	if err := json.Unmarshal([]byte(text), &out); err != nil {
 		t.Fatal(err)
 	}
+	// with no other domain tied, the answer says so and where to look instead
 	if out.Organization != "OWASP Foundation" || out.Rings["in_scope"] != 1 || out.Note == "" ||
+		!strings.Contains(out.Found, "investigate family") ||
 		!strings.Contains(out.Mermaid, `in_scope["in scope (1)"]`) || !strings.Contains(out.URL, "ov=domains") ||
 		len(out.Downloads) != 5 {
 		t.Fatalf("correlation = %s", text)
