@@ -122,6 +122,9 @@ type FamilyReport struct {
 	Reads     int    `json:"reads"`
 	Truncated bool   `json:"truncated"`
 	Reason    string `json:"reason,omitempty"`
+	// witness are the stored edges tying its organizations to the domain
+	// (Witnesses).
+	witness []graph.WitnessEdge
 }
 
 // familyProfile adds to an organization's profile what it controls.
@@ -159,6 +162,10 @@ type familySearch struct {
 	// websites maps an organization publishing the domain as its official
 	// website to that website's address.
 	websites map[string]string
+	// witness are the stored edges that tie each organization to the
+	// domain, by its ID: a registration or certificate record and the
+	// contact naming it (familyWitnessChains at most).
+	witness map[string][][]graph.WitnessEdge
 }
 
 // FindOrganizationFamily finds the organizations tied to an enumerated
@@ -181,7 +188,7 @@ func FindOrganizationFamily(ctx context.Context, g graph.Graph, root graph.Asset
 		rules: loadFamilyRules(), table: table, report: FamilyReport{Domain: domain},
 		profiles: map[string]*familyProfile{}, holders: map[string][]string{}, cidrs: map[string]string{},
 		netNames: map[string]int{}, heldNames: map[string]map[string]bool{}, skipped: map[string]bool{},
-		websites: map[string]string{}}
+		websites: map[string]string{}, witness: map[string][][]graph.WitnessEdge{}}
 	if err := s.discoverRegistrants(root); err != nil {
 		return s.finish(), err
 	}
@@ -212,6 +219,26 @@ func (s *familySearch) finish() FamilyReport {
 		s.truncate(s.dup.report.Reason)
 	}
 
+	// the evidence follows the report: the main organization, then each
+	// member in order
+	s.report.witness = nil
+	var ids []string
+	if s.report.Main != nil {
+		ids = append(ids, s.report.Main.ID)
+	}
+	for _, m := range s.report.Members {
+		ids = append(ids, m.Organization.ID)
+	}
+	seen := map[string]bool{}
+	for _, id := range ids {
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		for _, chain := range s.witness[id] {
+			s.report.witness = append(s.report.witness, chain...)
+		}
+	}
 	return s.report
 }
 
@@ -233,7 +260,7 @@ func (s *familySearch) discoverRegistrants(root graph.Asset) error {
 		return err
 	}
 	for _, r := range regs {
-		orgs, err := s.recordOrganizations(r.ToID, false)
+		orgs, err := s.recordOrganizations(r.ToID, false, leadStep{from: root, edge: r})
 		if err != nil {
 			return err
 		}
@@ -267,11 +294,15 @@ func (s *familySearch) discoverWebsite(root graph.Asset) error {
 // common name is the given name.
 func (s *familySearch) discoverCertificates(nameID string) error {
 	certs, err := s.dup.edges(nameID, "in", "common_name")
+	if err != nil || len(certs) == 0 {
+		return err
+	}
+	name, err := s.dup.asset(nameID)
 	if err != nil {
 		return err
 	}
 	for _, c := range certs {
-		orgs, err := s.recordOrganizations(c.FromID, true)
+		orgs, err := s.recordOrganizations(c.FromID, true, leadStep{from: name, edge: c})
 		if err != nil {
 			return err
 		}
@@ -289,10 +320,14 @@ func (s *familySearch) discoverCertificates(nameID string) error {
 // records a record (a domain, network, AS or certificate record) points
 // at; with controllers set, only the contacts the semantics table marks as
 // controlling it.
-func (s *familySearch) recordOrganizations(recID string, controllers bool) ([]string, error) {
+func (s *familySearch) recordOrganizations(recID string, controllers bool, via ...leadStep) ([]string, error) {
 	rec, err := s.dup.asset(recID)
 	if err != nil {
 		return nil, err
+	}
+	var lead []graph.WitnessEdge
+	for _, v := range via {
+		lead = append(lead, WitnessOf(v.edge, v.from, rec))
 	}
 
 	out, err := s.dup.edges(recID, "out", "")
@@ -323,6 +358,13 @@ func (s *familySearch) recordOrganizations(recID string, controllers bool) ([]st
 		for _, n := range named {
 			if !slices.Contains(orgs, n.ToID) {
 				orgs = append(orgs, n.ToID)
+			}
+			if len(lead) > 0 && len(s.witness[n.ToID]) < familyWitnessChains {
+				if org, err := s.dup.asset(n.ToID); err == nil {
+					chain := append(append([]graph.WitnessEdge(nil), lead...), WitnessOf(e, rec, cr),
+						WitnessOf(n, cr, org))
+					s.witness[n.ToID] = append(s.witness[n.ToID], chain)
+				}
 			}
 		}
 	}

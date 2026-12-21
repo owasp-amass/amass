@@ -96,6 +96,19 @@ func TestFindOrganizationFamilyOfCompany(t *testing.T) {
 			t.Errorf("%s: relation %q, want %q (members %v)", id, got[id], rel, got)
 		}
 	}
+
+	// each tie is cited by the stored edges behind it: a certificate for a
+	// name and its subject, and the registration and the contact naming the
+	// department
+	labels := map[string]bool{}
+	for _, w := range r.Witnesses() {
+		labels[w.Label] = true
+	}
+	for _, l := range []string{"common_name", "subject_contact", "organization", "registration", "technical_contact"} {
+		if !labels[l] {
+			t.Errorf("no %s edge cited: %+v", l, r.Witnesses())
+		}
+	}
 }
 
 func TestRenamed(t *testing.T) {

@@ -171,3 +171,26 @@ func TestVerifyCitationsAllowsNamingTheSubject(t *testing.T) {
 		t.Error("an uncited sentence about the subject passed")
 	}
 }
+
+// witnessedReport is a lens report that names the edges it rests on.
+type witnessedReport struct{ edges []graph.WitnessEdge }
+
+func (witnessedReport) Text() string                     { return "" }
+func (witnessedReport) Facts() []string                  { return nil }
+func (witnessedReport) Partial() (bool, string)          { return false, "" }
+func (r witnessedReport) Witnesses() []graph.WitnessEdge { return r.edges }
+func (witnessedReport) SubjectNames() []string           { return []string{"acme.example"} }
+
+// A lens report that names its edges is cited by them, and its subject may
+// be named without a citation.
+func TestLensReportsAreCited(t *testing.T) {
+	edge := graph.WitnessEdge{EdgeID: "p1", Label: "port", Detail: "5984/tcp", FromID: "h", FromType: "FQDN",
+		From: "www.acme.example", ToID: "s", ToType: "Service", To: "www.acme.example:5984"}
+	b := BuildEvidenceBundle(Investigation{LensReport: witnessedReport{edges: []graph.WitnessEdge{edge, edge}}}, 10)
+	if len(b.Items) != 1 || b.Items[0].ID != "E1" || b.Items[0].Label != "port" {
+		t.Fatalf("items: %+v", b.Items)
+	}
+	if problems := VerifyCitations("acme.example answers on www.acme.example port 5984 [E1].", b); len(problems) != 0 {
+		t.Errorf("a cited answer: %v", problems)
+	}
+}

@@ -83,7 +83,14 @@ type ExposedService struct {
 	// stored are the Product assets stored for the service, which Products
 	// names; the vulnerable software lens points at them.
 	stored []graph.Asset
+	// witness are the stored edges from its hosts to it, for an answer's
+	// evidence (serviceWitnesses at most).
+	witness []graph.WitnessEdge
 }
+
+// serviceWitnesses is how many of a service's host edges are kept as its
+// evidence.
+const serviceWitnesses = 3
 
 // ServicesReport is the result of the services lens.
 type ServicesReport struct {
@@ -205,6 +212,9 @@ func FindServices(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 			}
 
 			graph.AddUnique(&svc.Endpoints, endpoint)
+			if len(svc.witness) < serviceWitnesses {
+				svc.witness = append(svc.witness, WitnessOf(s.edge, host, s.other))
+			}
 			if port != "" {
 				graph.AddUnique(&svc.Ports, port)
 				if !portExpected(rules, svc.ServiceType, port) {

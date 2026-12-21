@@ -16,8 +16,9 @@ import (
 )
 
 // BuildEvidenceBundle numbers the stored edges behind inv's answer, in
-// answer order and without repeats: witnessed paths, vendor witnesses and
-// table row witnesses. At most max items are kept.
+// answer order and without repeats: witnessed paths, vendor witnesses,
+// table row witnesses, and the edges a family or another lens report names
+// (lens.Witnessed). At most max items are kept.
 func BuildEvidenceBundle(inv Investigation, max int) review.EvidenceBundle {
 	var edges []graph.WitnessEdge
 	var subjects []string
@@ -48,6 +49,20 @@ func BuildEvidenceBundle(inv Investigation, max int) review.EvidenceBundle {
 		subjects = append(append(subjects, graph.AssetLabel(r.Root)), r.Owners...)
 		for _, w := range r.Witness {
 			edges = append(edges, w...)
+		}
+	}
+	// a lens that names the edges its answer rests on is cited by them
+	if r := inv.FamilyReport; r != nil {
+		if r.Main != nil {
+			subjects = append(subjects, graph.AssetLabel(*r.Main))
+		}
+		subjects = append(subjects, r.Domain)
+		edges = append(edges, r.Witnesses()...)
+	}
+	if r, ok := inv.LensReport.(lens.Witnessed); ok {
+		edges = append(edges, r.Witnesses()...)
+		if n, ok := inv.LensReport.(interface{ SubjectNames() []string }); ok {
+			subjects = append(subjects, n.SubjectNames()...)
 		}
 	}
 

@@ -67,7 +67,14 @@ type ExposureReport struct {
 	Services int             `json:"services"`
 	URLs     int             `json:"urls"`
 	Classes  []ExposureClass `json:"classes"`
+	// witness are the stored edges from the hosts to the services a class
+	// names (Witnesses).
+	witness []graph.WitnessEdge
 }
+
+// Witnesses are the stored edges from the hosts to the services the
+// classes name, in the order they were classed. It implements Witnessed.
+func (r ExposureReport) Witnesses() []graph.WitnessEdge { return r.witness }
 
 var exposureJSON = semantics.File("exposure.json")
 
@@ -182,9 +189,17 @@ func FindExposure(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 	}
 	for _, svc := range services.Services {
 		label := serviceLabel(svc)
+		// a service a class names is cited by the edges that reach it
+		before := countNoted(classes, frontEnd, unusual, unsupported, certs)
+		cite := func() {
+			if countNoted(classes, frontEnd, unusual, unsupported, certs) > before {
+				out.witness = append(out.witness, svc.witness...)
+			}
+		}
 		if answeredByFrontEnd[svc.Service.ID] {
 			// the front end's answer says nothing of the service behind it
 			note(&frontEnd, label)
+			cite()
 			continue
 		}
 		i, product := classOfProduct(rules, svc)
@@ -217,6 +232,7 @@ func FindExposure(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 				note(&certs, fmt.Sprintf("%s (self-issued certificate for %s)", label, c.Subject))
 			}
 		}
+		cite()
 	}
 
 	loginClass := slices.IndexFunc(classes, func(c ExposureClass) bool { return c.Name == exposureLoginPages })
@@ -550,4 +566,16 @@ func (r ExposureReport) Facts() []string {
 	}
 
 	return out
+}
+
+// countNoted is how many things the classes given have noted.
+func countNoted(classes []ExposureClass, more ...ExposureClass) int {
+	n := 0
+	for _, c := range classes {
+		n += c.Count
+	}
+	for _, c := range more {
+		n += c.Count
+	}
+	return n
 }

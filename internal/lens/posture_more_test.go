@@ -116,6 +116,16 @@ func TestFindExposure(t *testing.T) {
 	if c := classes["remote_access"]; c.Count != 2 {
 		t.Errorf("remote access = %+v (want the SSH and RDP services)", c)
 	}
+	// each service a class names is cited by the edge from its host
+	ports := 0
+	for _, w := range r.Witnesses() {
+		if w.Label == "port" && w.FromID != "" && w.ToType == "Service" {
+			ports++
+		}
+	}
+	if ports < 2 {
+		t.Errorf("the services classed are not cited: %+v", r.Witnesses())
+	}
 	if c := classes["login_pages"]; c.Count != 2 || !slices.Contains(c.Examples, url) ||
 		!slices.ContainsFunc(c.Examples, func(e string) bool {
 			return strings.Contains(e,
