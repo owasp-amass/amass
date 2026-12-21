@@ -196,6 +196,7 @@ const (
 	ToolStopWatch         = "stop_watch"
 	ToolReadDocuments     = "read_documents"
 	ToolContribute        = "contribute"
+	ToolQueryStats        = "query_stats"
 )
 
 // defaultDocumentsPerCall and maxDocumentsPerCall bound the documents one
@@ -235,6 +236,7 @@ Documents and contributions:
 Keys, exports and configuration:
 - list_data_sources shows which data sources have credentials and where from (credentials_from: the environment, or a credential set in the database's encrypted store), and the fields the others need. add_data_source_key gives the user a one-time local link to enter a key, stored encrypted in the shared credential set or the set named (such as one client's, which a configuration selects with options.secrets.set); it needs the server's secrets key. The operator can also run amass secrets set.
 - export_check tells whether each system exports send to or read from is set up and answers; use it before suggesting an export.
+- query_stats tells how the database has been read: each table's scans, the least used indexes and the slowest queries, to check its indexes.
 - To change how enumerations run, draft a complete configuration (describe_config gives the schema, current settings and a template), check it with validate_config, then call apply_config with the same content; the user approves the exact change and sees a masked diff.`
 
 func boolPtr(b bool) *bool { return &b }

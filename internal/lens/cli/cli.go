@@ -62,6 +62,7 @@ var dbOps = map[string]string{
 	"people-as-orgs": "org-named",
 	"org-units":      "org-units",
 	"doc-relations":  "doc-relations",
+	"query-stats":    "query-stats",
 }
 
 // exportOps are the amass export commands, by name, and the operation that
@@ -419,6 +420,8 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 		return listOrgUnits(ctx, g, j, format, true, out, errout)
 	case "doc-relations":
 		return listDocRelations(ctx, g, domainName, orgName, j, format, out, errout)
+	case "query-stats":
+		return printQueryStats(ctx, g, format, out)
 	case "at-address":
 		return listAtAddress(ctx, g, address, format, out)
 	case "vendors":

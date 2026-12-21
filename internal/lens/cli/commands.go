@@ -32,6 +32,7 @@ var commandHelp = map[string]string{
 	"people-as-orgs": "People stored as organizations, with proposed fixes",
 	"org-units":      "Organizations that are units of a parent, with proposed relations",
 	"doc-relations":  "Relationships its documents state, with proposed relations",
+	"query-stats":    "How the database has been read: table scans, index use, the slowest queries",
 	// review
 	"proposals":         "Proposals and their status (-pending: what awaits a decision)",
 	"approve":           "Approve a proposal: amass review approve <ID>",

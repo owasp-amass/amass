@@ -39,6 +39,7 @@ func operatorCapabilities(op *Operator, runner ai.ToolRunner) []capability {
 	t.contributeTools()
 	t.dataSourceTools()
 	t.exportTools()
+	t.statsTools()
 	return t.caps
 }
 

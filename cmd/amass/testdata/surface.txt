@@ -209,6 +209,8 @@ amass db
         Organizations stored as people, with proposed fixes
     people-as-orgs
         People stored as organizations, with proposed fixes
+    query-stats
+        How the database has been read: table scans, index use, the slowest queries
   flags:
     -config
         <string> Configuration file

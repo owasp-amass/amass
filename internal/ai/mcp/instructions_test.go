@@ -48,7 +48,7 @@ func TestOperatorInstructionsKeepEveryRule(t *testing.T) {
 	for _, name := range []string{ToolPlanEnumeration, ToolStartEnumeration, ToolEnumerationStatus,
 		ToolStopEnumeration, ToolScopeView, ToolListProposals, ToolWatchDecisions, ToolReviewProposal,
 		ToolDataSources, ToolDataSourceKey, ToolWatchTarget, ToolListWatches, ToolStopWatch, ToolReadDocuments,
-		ToolContribute, ToolExportCheck, ToolDescribeConfig, ToolValidateConfig, ToolApplyConfig} {
+		ToolContribute, ToolExportCheck, ToolDescribeConfig, ToolValidateConfig, ToolApplyConfig, ToolQueryStats} {
 		if !strings.Contains(operatorInstructions, name) {
 			t.Errorf("the operator instructions do not name %s", name)
 		}

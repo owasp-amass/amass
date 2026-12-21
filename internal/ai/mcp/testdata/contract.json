@@ -1279,6 +1279,22 @@
       },
       {
         "annotations": {
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true,
+          "title": "Database query statistics"
+        },
+        "description": "To check that the database's indexes serve the queries made of it: each table's whole-table and index scans, the least used indexes, and, where Postgres records them, the queries that took the most time, their values made parameters. A small table is read whole by choice.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {},
+          "type": "object"
+        },
+        "name": "query_stats",
+        "title": "Database query statistics"
+      },
+      {
+        "annotations": {
           "destructiveHint": false,
           "idempotentHint": false,
           "openWorldHint": true,
