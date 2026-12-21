@@ -128,6 +128,9 @@ type SweepBudget struct {
 	// watching is set while the watcher that removes the dead addresses
 	// left at the end of the session runs (watch)
 	watching bool
+	// swept are the addresses the session's sweeps have already stored or
+	// found stored (SweepNew)
+	swept map[string]bool
 }
 
 // sessionID is the budget's session's ID, or the nil UUID without one.

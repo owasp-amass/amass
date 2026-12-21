@@ -6,6 +6,7 @@ package graph
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -22,6 +23,10 @@ type GraphChanges struct {
 	// or updated since the time asked about, both ends of a relation
 	// included.
 	IDs []string
+	// Types are the asset types with an asset created or updated since
+	// then, for what no single asset holds, such as which netblock holds an
+	// address.
+	Types []string
 }
 
 // ChangeReader is a graph that reports what changed in its store since a
@@ -83,10 +88,24 @@ func (l *LastingCache) Refresh(ctx context.Context) (Graph, error) {
 		l.cache = &cachedGraph{inner: full, entries: map[string]any{}}
 	} else {
 		l.cache.forget(ch.IDs)
+		if slices.Contains(ch.Types, "Netblock") {
+			l.cache.forgetKind(kindContaining)
+		}
 	}
 
 	l.since, l.deletions = ch.Now, ch.Deletions
 	return l.cache, nil
+}
+
+// forgetKind drops every entry of one kind.
+func (c *cachedGraph) forgetKind(kind string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for key := range c.entries {
+		if k, _, _ := strings.Cut(key, "\x00"); k == kind {
+			delete(c.entries, key)
+		}
+	}
 }
 
 // forget drops what the cache holds about ids: their assets, relations and

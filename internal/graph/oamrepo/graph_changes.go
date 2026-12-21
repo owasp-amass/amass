@@ -26,5 +26,5 @@ func (a Adapter) GraphChanges(ctx context.Context, since time.Time) (graph.Graph
 		return graph.GraphChanges{}, err
 	}
 
-	return graph.GraphChanges{Now: ch.Now, Deletions: ch.Deletions, IDs: ch.EntityIDs}, nil
+	return graph.GraphChanges{Now: ch.Now, Deletions: ch.Deletions, IDs: ch.EntityIDs, Types: ch.AssetTypes}, nil
 }

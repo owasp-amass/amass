@@ -7,6 +7,7 @@ package graph
 import (
 	"context"
 	"errors"
+	"net/netip"
 	"testing"
 	"time"
 )
@@ -119,4 +120,50 @@ func TestLastingCacheWithoutChangeReports(t *testing.T) {
 	if _, ok := g.(*cachedGraph); !ok {
 		t.Errorf("a graph without change reports is read as %T, not through a cache", g)
 	}
+}
+
+// rangingGraph answers which netblock holds an address, counting the asks.
+type rangingGraph struct {
+	*changingGraph
+}
+
+func (r *rangingGraph) AddressesInRange(context.Context, netip.Prefix, int) ([]Asset, bool, error) {
+	return nil, false, nil
+}
+
+func (r *rangingGraph) NetblocksContaining(context.Context, netip.Addr, int) ([]Asset, error) {
+	r.n("containing")
+	return []Asset{{ID: "nb", Type: "Netblock"}}, nil
+}
+
+// Which netblock holds an address is kept between passes, and asked again
+// only after a netblock changed: other changes leave it.
+func TestLastingCacheKeepsContainingNetblocks(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)
+	inner := &rangingGraph{&changingGraph{countingGraph: &countingGraph{calls: map[string]int{}},
+		changes: GraphChanges{Now: now}}}
+	lc := NewLastingCache(inner)
+	addr := netip.MustParseAddr("198.51.100.7")
+
+	pass := func(step string, changes GraphChanges, want int) {
+		t.Helper()
+		inner.changes = changes
+		g, err := lc.Refresh(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for range 2 {
+			if _, err := g.(RangeReader).NetblocksContaining(ctx, addr, 1); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if inner.calls["containing"] != want {
+			t.Errorf("%s: %d asks, want %d", step, inner.calls["containing"], want)
+		}
+	}
+
+	pass("the first pass", GraphChanges{Now: now}, 1)
+	pass("a pass after other changes", GraphChanges{Now: now, IDs: []string{"x"}, Types: []string{"FQDN"}}, 1)
+	pass("a pass after a netblock changed", GraphChanges{Now: now, IDs: []string{"y"}, Types: []string{"Netblock"}}, 2)
 }

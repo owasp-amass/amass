@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"net/netip"
+	"strconv"
 	"time"
 )
 
@@ -64,14 +65,31 @@ func (c *cachedGraph) AddressesInRange(ctx context.Context, prefix netip.Prefix,
 	return r.AddressesInRange(ctx, prefix, limit)
 }
 
-// NetblocksContaining implements RangeReader for a cached graph.
+// kindContaining keys the cached answers of NetblocksContaining. They are
+// kept by address, not by asset, so a refresh drops them all when any
+// netblock changed (LastingCache.Refresh), and not by asset ID.
+const kindContaining = "n"
+
+// NetblocksContaining implements RangeReader for a cached graph. The answer
+// is kept: the lenses ask it for each address on every pass, and it changes
+// only when a netblock does.
 func (c *cachedGraph) NetblocksContaining(ctx context.Context, addr netip.Addr, limit int) ([]Asset, error) {
 	r, ok := c.inner.(RangeReader)
 	if !ok {
 		return nil, ErrUnsupported
 	}
 
-	return r.NetblocksContaining(ctx, addr, limit)
+	key := kindContaining + "\x00\x00" + addr.String() + "\x00" + strconv.Itoa(limit)
+	if v, ok := c.get(key); ok {
+		return v.([]Asset), nil
+	}
+	blocks, err := r.NetblocksContaining(ctx, addr, limit)
+	if err != nil {
+		return nil, err
+	}
+
+	c.put(key, blocks)
+	return blocks, nil
 }
 
 // CollectionRuns implements RunReader for a cached graph.

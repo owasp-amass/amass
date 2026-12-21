@@ -376,3 +376,27 @@ func TestSecondLookWaitsForTheAddressesWork(t *testing.T) {
 		t.Errorf("an address no handler held back was queued %d times, want once", n)
 	}
 }
+
+// A sweep stores an address the session does not have yet, once: an
+// address swept again, or stored before the sweep reached it, is left as it
+// is and not worked on again.
+func TestSweepNewStoresEachAddressOnce(t *testing.T) {
+	sess := sweepSession(t, config.SweepProbesAll)
+	ctx := context.Background()
+	src := &et.Source{Name: "DNS", Confidence: 100}
+	ip := func(addr string) *oamnet.IPAddress {
+		return &oamnet.IPAddress{Address: netip.MustParseAddr(addr), Type: "IPv4"}
+	}
+
+	if SweepNew(ctx, sess, ip("198.51.100.7"), src) == nil {
+		t.Fatal("a new swept address was not stored")
+	}
+	if SweepNew(ctx, sess, ip("198.51.100.7"), src) != nil {
+		t.Error("an address swept again was worked on again")
+	}
+
+	sess.Asset(t, ip("198.51.100.8"))
+	if SweepNew(ctx, sess, ip("198.51.100.8"), src) != nil {
+		t.Error("an address the session had already stored was worked on again")
+	}
+}

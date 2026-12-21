@@ -17,6 +17,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	amassnet "github.com/owasp-amass/amass/v5/internal/net"
 	dbt "github.com/owasp-amass/asset-db/types"
+	oam "github.com/owasp-amass/open-asset-model"
 	oamnet "github.com/owasp-amass/open-asset-model/network"
 )
 
@@ -88,6 +89,47 @@ func StoreSwept(ctx context.Context, sess et.Session, ip *oamnet.IPAddress, src 
 
 	AddProperty(ctx, sess, ent, graph.SweptByProp, src.Name, src)
 	return ent, nil
+}
+
+// SweepNew stores an address a sweep reached, as StoreSwept does, unless the
+// session already has it, and returns the entity it stored, or nil. Sweeps
+// around nearby hosts overlap, and the dns and horizontals plugins sweep
+// the same neighborhoods, so the session remembers each address its sweeps
+// stored or found stored and asks the database about an address only once.
+func SweepNew(ctx context.Context, sess et.Session, ip *oamnet.IPAddress, src *et.Source) *dbt.Entity {
+	b := SweepBudgetFor(sess)
+	key := ip.Address.String()
+	if b.sweptBefore(key) {
+		return nil
+	}
+
+	if _, err := sess.DB().FindEntitiesByContent(ctx, oam.IPAddress, sess.StartTime(), 1,
+		dbt.ContentFilters{"address": key}); err == nil {
+		b.markSwept(key)
+		return nil
+	}
+	ent, err := StoreSwept(ctx, sess, ip, src)
+	if err != nil || ent == nil {
+		return nil
+	}
+
+	b.markSwept(key)
+	return ent
+}
+
+func (b *SweepBudget) sweptBefore(addr string) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.swept[addr]
+}
+
+func (b *SweepBudget) markSwept(addr string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.swept == nil {
+		b.swept = map[string]bool{}
+	}
+	b.swept[addr] = true
 }
 
 // HoldSweptProbes reports whether the active probes of the event's address

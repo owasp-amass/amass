@@ -181,6 +181,9 @@ type gapSearch struct {
 	// ownerNames are the names the subject's organization is known by,
 	// read once (knownNames).
 	ownerNames []string
+	// secTxt are the values the stored security.txt files name, read once
+	// (securityTxtValues).
+	secTxt *securityTxtNamed
 	// shared caches, by asset ID, whether an address or netblock is shared
 	// infrastructure (sharedAddress).
 	shared map[string]bool

@@ -257,16 +257,8 @@ func (h *horizPlugin) submitIPAddress(e *et.Event, asset *oamnet.IPAddress, src 
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
 	defer cancel()
 
-	// ensure we do not work on an IP address that was processed previously
-	_, err := e.Session.DB().FindEntitiesByContent(ctx, oam.IPAddress, e.Session.StartTime(), 1, dbt.ContentFilters{
-		"address": asset.Address.String(),
-	})
-	if err == nil {
-		return
-	}
-
-	addr, err := support.StoreSwept(ctx, e.Session, asset, src)
-	if err == nil && addr != nil {
+	// an address this session already has is not worked on again
+	if addr := support.SweepNew(ctx, e.Session, asset, src); addr != nil {
 		_ = e.Dispatcher.DispatchEvent(&et.Event{
 			Name:    addr.Asset.Key(),
 			Entity:  addr,

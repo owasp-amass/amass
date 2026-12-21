@@ -5,6 +5,8 @@
 package lens
 
 import (
+	"errors"
+	"slices"
 	"strings"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
@@ -229,45 +231,126 @@ func (g *gapSearch) securityTxtRefSignals(apex graph.Asset) error {
 	// and a security contact mailbox at the org domain. Every one counts, the
 	// organization's own included: the candidate is the site whose
 	// security.txt names it, and how many files name it is what is limited.
-	if g.read() {
-		urls, _, err := g.values.FindByAttribute(g.w.ctx, "URL", "url", name, true, 0)
-		if err != nil {
-			return err
-		}
-		var refs []graph.Asset
-		for _, u := range urls {
-			if HostWithin(graph.ContentString(u, "host"), name) {
-				refs = append(refs, u)
-			}
-		}
-		if err := g.securityTxtRefs(apex, refs, "URL", "url", def, func(u graph.Asset) string {
-			return "link " + graph.AssetLabel(u)
-		}); err != nil {
-			return err
+	// The values are found from the security.txt files, which are few, not
+	// by searching every URL and mailbox for the name: on a large footprint
+	// that search matches nearly every URL stored, on every pass.
+	urls, ids, err := g.securityTxtValues()
+	if err != nil {
+		return err
+	}
+	var refs []graph.Asset
+	for _, u := range urls {
+		if HostWithin(graph.ContentString(u, "host"), name) {
+			refs = append(refs, u)
 		}
 	}
-	if g.read() {
-		ids, _, err := g.values.FindByAttribute(g.w.ctx, "Identifier", "id", name, true, 0)
-		if err != nil {
-			return err
+	if err := g.securityTxtRefs(apex, refs, "URL", "url", def, func(u graph.Asset) string {
+		return "link " + graph.AssetLabel(u)
+	}); err != nil {
+		return err
+	}
+
+	refs = nil
+	for _, id := range ids {
+		if !strings.EqualFold(graph.ContentString(id, "id_type"), "email") {
+			continue
 		}
-		var refs []graph.Asset
-		for _, id := range ids {
-			if !strings.EqualFold(graph.ContentString(id, "id_type"), "email") {
-				continue
-			}
-			if _, host, ok := strings.Cut(strings.ToLower(graph.ContentString(id, "id")), "@"); ok &&
-				HostWithin(host, name) {
-				refs = append(refs, id)
-			}
-		}
-		if err := g.securityTxtRefs(apex, refs, "Identifier", "id", def, func(id graph.Asset) string {
-			return "contact " + graph.ContentString(id, "id")
-		}); err != nil {
-			return err
+		if _, host, ok := strings.Cut(strings.ToLower(graph.ContentString(id, "id")), "@"); ok &&
+			HostWithin(host, name) {
+			refs = append(refs, id)
 		}
 	}
-	return nil
+	return g.securityTxtRefs(apex, refs, "Identifier", "id", def, func(id graph.Asset) string {
+		return "contact " + graph.ContentString(id, "id")
+	})
+}
+
+// securityTxtNamed are the values the stored security.txt files name.
+type securityTxtNamed struct {
+	urls, ids []graph.Asset
+}
+
+// securityTxtValues returns the URLs and identifiers the stored security.txt
+// files name through their contact records (URL(security.txt) --contact-->
+// ContactRecord --url--> URL, --id--> Identifier), ordered by ID. They are
+// read once per search, whatever the number of apexes.
+func (g *gapSearch) securityTxtValues() (urls, ids []graph.Asset, err error) {
+	if g.secTxt == nil {
+		urls, ids, err = g.readSecurityTxtValues()
+		if err != nil {
+			return nil, nil, err
+		}
+		g.secTxt = &securityTxtNamed{urls: urls, ids: ids}
+	}
+	return g.secTxt.urls, g.secTxt.ids, nil
+}
+
+func (g *gapSearch) readSecurityTxtValues() (urls, ids []graph.Asset, err error) {
+	if !g.read() {
+		return nil, nil, nil
+	}
+	found, _, err := g.values.FindByAttribute(g.w.ctx, "URL", "url", "/security.txt", true, 0)
+	if errors.Is(err, ErrValueSearchUnsupported) {
+		return nil, nil, nil
+	} else if err != nil {
+		return nil, nil, err
+	}
+	var files []string
+	for _, u := range found {
+		if isSecurityTxtURL(u) {
+			g.w.assets[u.ID] = u
+			files = append(files, u.ID)
+		}
+	}
+	if len(files) == 0 || !g.read() {
+		return nil, nil, nil
+	}
+
+	toContacts, err := graph.StepsFrom(g.w.ctx, g.w.graph, files, []graph.Step{{FromType: "URL",
+		Label: "contact", RelationType: "SimpleRelation", ToType: "ContactRecord", Forward: true}})
+	if err != nil {
+		return nil, nil, err
+	}
+	var contacts []string
+	seen := map[string]bool{}
+	for _, e := range toContacts {
+		if !seen[e.ToID] {
+			seen[e.ToID] = true
+			contacts = append(contacts, e.ToID)
+		}
+	}
+	if len(contacts) == 0 || !g.read() {
+		return nil, nil, nil
+	}
+
+	named, err := graph.StepsFrom(g.w.ctx, g.w.graph, contacts, []graph.Step{
+		{FromType: "ContactRecord", Label: "url", RelationType: "SimpleRelation", ToType: "URL", Forward: true},
+		{FromType: "ContactRecord", Label: "id", RelationType: "SimpleRelation", ToType: "Identifier", Forward: true},
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := g.w.readAssets(named); err != nil {
+		return nil, nil, err
+	}
+	seen = map[string]bool{}
+	for _, e := range named {
+		a, ok := g.w.assets[e.ToID]
+		if !ok || seen[a.ID] {
+			continue
+		}
+		seen[a.ID] = true
+		switch a.Type {
+		case "URL":
+			urls = append(urls, a)
+		case "Identifier":
+			ids = append(ids, a)
+		}
+	}
+	byID := func(a, b graph.Asset) int { return strings.Compare(a.ID, b.ID) }
+	slices.SortFunc(urls, byID)
+	slices.SortFunc(ids, byID)
+	return urls, ids, nil
 }
 
 // securityTxtRefs adds the names whose security.txt names one of refs (URLs

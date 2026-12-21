@@ -245,16 +245,8 @@ func sweepCallback(e *et.Event, ip *oamnet.IPAddress, src *et.Source) {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 10*time.Second)
 	defer cancel()
 
-	// ensure we do not work on an IP address that was processed previously
-	_, err := e.Session.DB().FindEntitiesByContent(ctx, oam.IPAddress, e.Session.StartTime(), 1, dbt.ContentFilters{
-		"address": ip.Address.String(),
-	})
-	if err == nil {
-		return
-	}
-
-	entity, err := support.StoreSwept(ctx, e.Session, ip, src)
-	if err == nil && entity != nil {
+	// an address this session already has is not worked on again
+	if entity := support.SweepNew(ctx, e.Session, ip, src); entity != nil {
 		_ = e.Dispatcher.DispatchEvent(&et.Event{
 			Name:    ip.Address.String(),
 			Entity:  entity,
