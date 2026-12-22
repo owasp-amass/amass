@@ -22,10 +22,11 @@ type frontEndRule struct {
 }
 
 // frontEndServices are the services, by ID, a front end answered for: on
-// each name, the services of a generic type with nothing identified whose
-// ports fall in classes, when they span at least the rule's MinPorts ports.
-// A server rarely runs that many different services at once; a CDN or WAF
-// answers on every port it is asked on.
+// each name whose services of a generic type with nothing identified fall
+// in classes on at least the rule's MinPorts ports, every such service of
+// the name on a classed or an unusual port. A server rarely runs that many
+// different services at once; a CDN or WAF answers on every port it is
+// asked on, so none of its answers says what runs behind it.
 func frontEndServices(rules exposureRules, services []ExposedService) map[string]bool {
 	fe := rules.FrontEnd
 	if fe.MinPorts < 1 {
@@ -33,7 +34,9 @@ func frontEndServices(rules exposureRules, services []ExposedService) map[string
 	}
 	byHost := map[string][]ExposedService{}
 	for _, svc := range services {
-		if len(svc.Identified) > 0 || classOfService(rules, svc) < 0 ||
+		// a classed port, or an unusual one; the usual web ports keep
+		// their own checks (titles, login pages)
+		if len(svc.Identified) > 0 || (classOfService(rules, svc) < 0 && len(svc.UnusualPorts) == 0) ||
 			!slices.ContainsFunc(fe.ServiceTypes, func(t string) bool { return strings.EqualFold(t, svc.ServiceType) }) {
 			continue
 		}
@@ -48,8 +51,12 @@ func frontEndServices(rules exposureRules, services []ExposedService) map[string
 
 	out := map[string]bool{}
 	for _, list := range byHost {
+		// the ports of classed services decide; the others follow
 		ports := map[string]bool{}
 		for _, svc := range list {
+			if classOfService(rules, svc) < 0 {
+				continue
+			}
 			for _, p := range svc.Ports {
 				ports[p] = true
 			}

@@ -228,3 +228,40 @@ func TestFanoutCost(t *testing.T) {
 		}
 	}
 }
+
+// A self-issued certificate's subject names no controller of what presents
+// it: its maker named it as they liked. A CA-issued one's does.
+func TestSelfIssuedSubjectNamesNoController(t *testing.T) {
+	for _, self := range []bool{true, false} {
+		g := graphtest.FakeGraph{Assets: map[string]graph.Asset{}}
+		add := func(id, typ string, content map[string]any) {
+			g.Assets[id] = graph.Asset{ID: id, Type: typ, Key: id, Content: content}
+		}
+		link := func(from, label, to string) {
+			g.Links = append(g.Links, graph.Relation{ID: from + "-" + label, FromID: from, ToID: to, Label: label,
+				Type: "SimpleRelation"})
+		}
+		issuer := "Example Issuing CA"
+		if self {
+			issuer = "DEVICE-01"
+		}
+		add("svc", "Service", map[string]any{"unique_id": "svc"})
+		add("cert", "TLSCertificate", map[string]any{"subject_common_name": "DEVICE-01",
+			"issuer_common_name": issuer})
+		add("cr", "ContactRecord", map[string]any{"discovered_at": "x509 subject"})
+		add("maker", "Organization", map[string]any{"name": "Example Devices"})
+		link("svc", "certificate", "cert")
+		link("cert", "subject_contact", "cr")
+		link("cr", "organization", "maker")
+
+		w := newOwnerTestWalker(g)
+		c, err := w.controllerOf(g.Assets["svc"], map[string]graph.Asset{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := len(c.orgs) > 0 && c.orgs[0].ID == "maker"
+		if found == self {
+			t.Errorf("self-issued %v: controller found %v", self, found)
+		}
+	}
+}

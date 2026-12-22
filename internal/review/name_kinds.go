@@ -306,8 +306,10 @@ func FormatNameKindEntries(entries []NameKindEntry) string {
 			fmt.Fprintf(&b, "  and %d more, decided with it (-only for just this one): %s\n", len(more),
 				strings.Join(more, ", "))
 		}
+		// the rules' reasons are why they could not decide, which a
+		// decision's own reason may overturn: they are not the decision's
 		if len(p.Reasons) > 0 {
-			fmt.Fprintf(&b, "  evidence: %s\n", strings.Join(p.Reasons, "; "))
+			fmt.Fprintf(&b, "  the rules left it open: %s\n", strings.Join(p.Reasons, "; "))
 		}
 		if a := groupAdvice(e, group); a != nil {
 			fmt.Fprintf(&b, "  advice from %s: %s at confidence %d. %s\n", a.Model, a.Kind, a.Confidence, a.Reason)
@@ -318,6 +320,9 @@ func FormatNameKindEntries(entries []NameKindEntry) string {
 				fmt.Fprintf(&b, " as %s [%s]", o.Kind, o.EntityID)
 			}
 			b.WriteString("\n")
+			if o.Reason != "" {
+				fmt.Fprintf(&b, "  because: %s\n", o.Reason)
+			}
 		}
 	}
 	return b.String()

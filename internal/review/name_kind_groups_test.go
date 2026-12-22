@@ -100,3 +100,19 @@ func TestGroupReasonKeepsFirstNote(t *testing.T) {
 		t.Errorf("no reason = %q", got)
 	}
 }
+
+// A decided name shows the rules' reasons as what left it open, and the
+// decision's own reason under it, so a rule's doubt does not read as the
+// decision's evidence.
+func TestNameKindDecisionShowsItsReason(t *testing.T) {
+	p := groupProposal("f9", "author", "jgordon")
+	out := FormatNameKindEntries([]NameKindEntry{{Proposal: p, Status: ProposalApplied,
+		Outcome: &NameKindOutcome{ProposalID: p.ID, Status: ProposalApplied, Reviewer: "amass-ai (model m)",
+			Kind: NameKindPerson, EntityID: "7", Reason: "it reads as the initial J and the family name Gordon"}}})
+	for _, want := range []string{"the rules left it open: it does not read as a person's name",
+		"as person [7]", "because: it reads as the initial J and the family name Gordon"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("lacks %q:\n%s", want, out)
+		}
+	}
+}

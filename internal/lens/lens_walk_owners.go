@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/registrant"
@@ -203,7 +204,7 @@ func (w *lensWalker) resolveControllers(assets []graph.Asset, owned map[string]g
 					kinds[st.edge.Label+"|"+st.other.Type]++
 				}
 				for _, st := range next[cur.ID] {
-					if s.seen[st.other.ID] {
+					if s.seen[st.other.ID] || selfIssuedSubject(cur, st) {
 						continue
 					}
 
@@ -483,4 +484,16 @@ func standIn(o graph.Asset) bool {
 	}
 	name := graph.ContentString(o, "name")
 	return registrant.IsPrivacyProxyName(name) || semantics.IsPlaceholderOrganization(name)
+}
+
+// selfIssuedSubject reports whether a step goes from a self-issued
+// certificate to its subject: whoever made the certificate named its
+// subject as they liked (a product's default, a device's model), which
+// says nothing of who controls what presents it.
+func selfIssuedSubject(cur graph.Asset, st step) bool {
+	if cur.Type != "TLSCertificate" || st.edge.Label != "subject_contact" {
+		return false
+	}
+	issuer := graph.ContentString(cur, "issuer_common_name")
+	return issuer != "" && strings.EqualFold(issuer, graph.ContentString(cur, "subject_common_name"))
 }

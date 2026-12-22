@@ -28,6 +28,10 @@ func TestFrontEndServices(t *testing.T) {
 		return s
 	}
 
+	unusual := func(s ExposedService) ExposedService {
+		s.UnusualPorts = s.Ports
+		return s
+	}
 	got := frontEndServices(rules, []ExposedService{
 		svc("a1", "www.acme.example:5984", "5984/TCP", false),
 		svc("a2", "www.acme.example:9200", "9200/TCP", false),
@@ -36,9 +40,14 @@ func TestFrontEndServices(t *testing.T) {
 		svc("b2", "db.acme.example:9200", "9200/TCP", true),
 		svc("b3", "db.acme.example:2379", "2379/TCP", false),
 		svc("c1", "api.acme.example:443", "443/TCP", false),
+		unusual(svc("a4", "www.acme.example:8444", "8444/TCP", false)),
+		svc("a5", "www.acme.example:443", "443/TCP", false),
+		unusual(svc("c2", "api.acme.example:8444", "8444/TCP", false)),
 	})
+	// a front end's answer on an unusual port is its too, not an unusual
+	// service; its usual web port keeps its own checks
 	for id, want := range map[string]bool{"a1": true, "a2": true, "a3": true, "b1": false, "b2": false, "b3": false,
-		"c1": false} {
+		"c1": false, "a4": true, "a5": false, "c2": false} {
 		if got[id] != want {
 			t.Errorf("%s answered by a front end = %v, want %v", id, got[id], want)
 		}
