@@ -54,6 +54,9 @@ type Asset struct {
 	Content   any       `json:"content,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	LastSeen  time.Time `json:"last_seen"`
+	// Display is the name to show for an asset stored under a normalized
+	// one: an organization's name as written. AssetLabel prefers it.
+	Display string `json:"display,omitempty"`
 }
 
 type Relation struct {

@@ -64,7 +64,7 @@ func (a Adapter) LookupOrganizations(ctx context.Context, name string, limit int
 			return nil, errors.New("repository exceeded organization lookup limit")
 		}
 		for _, entity := range entities {
-			asset, err := convert(entity)
+			asset, err := a.asset(ctx, entity)
 			if err != nil {
 				return nil, err
 			}
@@ -139,7 +139,7 @@ func (a Adapter) ResolveOrganizations(ctx context.Context, query graph.Organizat
 	matches := map[string]*graph.OrganizationCandidate{}
 	tooMany := false
 	add := func(ent *dbt.Entity, field, value, source string) error {
-		asset, err := convert(ent)
+		asset, err := a.asset(ctx, ent)
 		if err != nil {
 			return err
 		}
@@ -425,7 +425,7 @@ func (a Adapter) ResolveAsset(ctx context.Context, selector graph.AssetSelector,
 			break
 		}
 
-		asset, err := convert(ent)
+		asset, err := a.asset(ctx, ent)
 		if err != nil {
 			return result, err
 		}

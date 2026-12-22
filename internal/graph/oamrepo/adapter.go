@@ -47,12 +47,15 @@ type Adapter struct {
 	EvidenceAgeOff   bool
 	EvidenceAgeScale float64
 	EvidenceAgeDays  map[string]int
+	// Display keeps the organizations' written names it read (New makes
+	// one); without it they are read each time.
+	Display *DisplayNames
 }
 
 // New is the adapter for repo under cfg's settings: its Neo4j database and
 // its contribution policy.
 func New(repo repository.Repository, cfg *config.Config) Adapter {
-	a := Adapter{Repo: repo, Neo4jDatabase: Neo4jDatabaseName(cfg)}
+	a := Adapter{Repo: repo, Neo4jDatabase: Neo4jDatabaseName(cfg), Display: &DisplayNames{}}
 	if cfg != nil {
 		a.StrongContributions = cfg.AI.ContributionsStrong()
 		a.Aliases = cfg.OrganizationAliases
@@ -102,7 +105,7 @@ func (a Adapter) GetAsset(ctx context.Context, id string) (graph.Asset, error) {
 		return graph.Asset{}, err
 	}
 
-	return convert(ent)
+	return a.asset(ctx, ent)
 }
 
 func convert(e *dbt.Entity) (graph.Asset, error) {
@@ -149,7 +152,7 @@ func (a Adapter) FindAssets(ctx context.Context, t string, since time.Time, limi
 
 	out := make([]graph.Asset, 0, len(ents))
 	for _, ent := range ents {
-		v, err := convert(ent)
+		v, err := a.asset(ctx, ent)
 		if err != nil {
 			return nil, err
 		}

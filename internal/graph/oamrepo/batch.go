@@ -140,7 +140,7 @@ func (a Adapter) GetAssets(ctx context.Context, ids []string) (map[string]graph.
 			if err != nil {
 				continue // absent, as with the batch read
 			}
-			if asset, err := convert(ent); err == nil {
+			if asset, err := a.asset(ctx, ent); err == nil {
 				out[id] = asset
 			}
 		}
@@ -154,7 +154,7 @@ func (a Adapter) GetAssets(ctx context.Context, ids []string) (map[string]graph.
 			return nil, err
 		}
 		for _, ent := range ents {
-			asset, err := convert(ent)
+			asset, err := a.asset(ctx, ent)
 			if err != nil {
 				return nil, err
 			}

@@ -22,6 +22,9 @@ func AddUnique(list *[]string, v string) {
 // AssetLabel is the human name of an asset without its ID, the name an
 // answer uses for it.
 func AssetLabel(a Asset) string {
+	if a.Display != "" {
+		return a.Display
+	}
 	// a service is told apart by where it listens, not by its type
 	if a.Type == "Service" {
 		if v := serviceLabel(ContentString(a, "unique_id")); v != "" {
