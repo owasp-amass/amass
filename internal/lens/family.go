@@ -219,8 +219,8 @@ func (s *familySearch) finish() FamilyReport {
 		s.truncate(s.dup.report.Reason)
 	}
 
-	// the evidence follows the report: the main organization, then each
-	// member in order
+	// the evidence follows the report: the main organization, each member
+	// in order, then the networks' holders
 	s.report.witness = nil
 	var ids []string
 	if s.report.Main != nil {
@@ -228,6 +228,11 @@ func (s *familySearch) finish() FamilyReport {
 	}
 	for _, m := range s.report.Members {
 		ids = append(ids, m.Organization.ID)
+	}
+	for _, n := range s.report.Networks {
+		if n.HolderID != "" {
+			ids = append(ids, n.HolderID)
+		}
 	}
 	seen := map[string]bool{}
 	for _, id := range ids {
@@ -325,10 +330,7 @@ func (s *familySearch) recordOrganizations(recID string, controllers bool, via .
 	if err != nil {
 		return nil, err
 	}
-	var lead []graph.WitnessEdge
-	for _, v := range via {
-		lead = append(lead, WitnessOf(v.edge, v.from, rec))
-	}
+	lead := leadEdges(rec, via)
 
 	out, err := s.dup.edges(recID, "out", "")
 	if err != nil {
@@ -361,9 +363,8 @@ func (s *familySearch) recordOrganizations(recID string, controllers bool, via .
 			}
 			if len(lead) > 0 && len(s.witness[n.ToID]) < familyWitnessChains {
 				if org, err := s.dup.asset(n.ToID); err == nil {
-					chain := append(append([]graph.WitnessEdge(nil), lead...), WitnessOf(e, rec, cr),
-						WitnessOf(n, cr, org))
-					s.witness[n.ToID] = append(s.witness[n.ToID], chain)
+					s.witnessChain(n.ToID, append(append([]graph.WitnessEdge(nil), lead...), WitnessOf(e, rec, cr),
+						WitnessOf(n, cr, org)))
 				}
 			}
 		}

@@ -24,7 +24,8 @@ func (s *familySearch) countNameNetblocks(id string, counts map[string]int) erro
 		return err
 	}
 
-	blocks := map[string]bool{}
+	// the first address record and containing edge reaching each block
+	blocks := map[string]netTie{}
 	for _, r := range recs {
 		if rr := relationRRType(r); rr != 1 && rr != 28 {
 			continue
@@ -35,11 +36,26 @@ func (s *familySearch) countNameNetblocks(id string, counts map[string]int) erro
 			return err
 		}
 		for _, n := range nets {
-			blocks[n.FromID] = true
+			if _, ok := blocks[n.FromID]; !ok {
+				blocks[n.FromID] = netTie{record: r, contained: n}
+			}
 		}
 	}
-	for b := range blocks {
-		if err := s.holdersOf(b); err != nil {
+	for b, tie := range blocks {
+		if _, done := s.cidrs[b]; !done {
+			// the assets on the way, read once per block, for its holders'
+			// evidence
+			name, err := s.dup.asset(id)
+			if err != nil {
+				return err
+			}
+			addr, err := s.dup.asset(tie.record.ToID)
+			if err != nil {
+				return err
+			}
+			tie.name, tie.addr = name, addr
+		}
+		if err := s.holdersOf(b, tie); err != nil {
 			return err
 		}
 
@@ -57,9 +73,10 @@ func (s *familySearch) countNameNetblocks(id string, counts map[string]int) erro
 }
 
 // addHolders records the organizations a network or AS registration
-// record names as controlling it as holders of the block.
-func (s *familySearch) addHolders(block, recID string) error {
-	orgs, err := s.recordOrganizations(recID, true)
+// record names as controlling it as holders of the block; lead is the way
+// from the domain to the record, for their evidence.
+func (s *familySearch) addHolders(block, recID string, lead ...leadStep) error {
+	orgs, err := s.recordOrganizations(recID, true, lead...)
 	if err != nil {
 		return err
 	}
@@ -77,8 +94,9 @@ func (s *familySearch) addHolders(block, recID string) error {
 
 // holdersOf records who holds a netblock: the cloud or CDN provider whose
 // range feed publishes it, the registrants of its network records, or of
-// the AS numbers announcing it.
-func (s *familySearch) holdersOf(block string) error {
+// the AS numbers announcing it. tie is how a name reached the block, for
+// the holders' evidence.
+func (s *familySearch) holdersOf(block string, tie netTie) error {
 	if _, ok := s.cidrs[block]; ok {
 		return nil
 	}
@@ -97,12 +115,16 @@ func (s *familySearch) holdersOf(block string) error {
 	if err != nil {
 		return err
 	}
+	lead := tie.lead(a)
 	for _, p := range provs {
 		if err := s.profileOrganization(p.ToID); err != nil {
 			return err
 		}
 		if _, ok := s.profiles[p.ToID]; ok && !slices.Contains(s.holders[block], p.ToID) {
 			s.holders[block] = append(s.holders[block], p.ToID)
+			if org, err := s.dup.asset(p.ToID); err == nil && len(lead) > 0 {
+				s.witnessChain(p.ToID, append(leadEdges(org, lead), WitnessOf(p, a, org)))
+			}
 		}
 	}
 
@@ -111,7 +133,7 @@ func (s *familySearch) holdersOf(block string) error {
 		return err
 	}
 	for _, r := range regs {
-		if err := s.addHolders(block, r.ToID); err != nil {
+		if err := s.addHolders(block, r.ToID, toRecord(withStep(lead, leadStep{from: a}), r)...); err != nil {
 			return err
 		}
 	}
@@ -128,8 +150,15 @@ func (s *familySearch) holdersOf(block string) error {
 		if err != nil {
 			return err
 		}
+		var asLead []leadStep
+		if len(lead) > 0 && len(recs) > 0 {
+			if num, err := s.dup.asset(as.FromID); err == nil {
+				asLead = withStep(lead, leadStep{from: num, to: a, edge: as})
+				asLead = withStep(asLead, leadStep{from: num})
+			}
+		}
 		for _, r := range recs {
-			if err := s.addHolders(block, r.ToID); err != nil {
+			if err := s.addHolders(block, r.ToID, toRecord(asLead, r)...); err != nil {
 				return err
 			}
 		}

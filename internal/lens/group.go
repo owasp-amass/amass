@@ -56,6 +56,22 @@ type GroupReport struct {
 	// Truncated reports that the group has more than was read.
 	Truncated bool   `json:"truncated"`
 	Reason    string `json:"reason,omitempty"`
+	// witness are the stored edges from each member's parent to it.
+	witness []graph.WitnessEdge
+}
+
+// Witnesses are the stored edges from each member's parent to it, so an
+// answer built from the group can cite them. It implements Witnessed.
+func (r GroupReport) Witnesses() []graph.WitnessEdge { return r.witness }
+
+// SubjectNames are the organization the group was asked for and the domain
+// it was found from, which an answer may name without citing an edge.
+func (r GroupReport) SubjectNames() []string {
+	out := []string{graph.AssetLabel(r.Subject)}
+	if r.Domain != "" {
+		out = append(out, r.Domain)
+	}
+	return out
 }
 
 // corporateLabels returns the relationship labels from one organization to
@@ -292,6 +308,7 @@ func (s *groupSearch) descend(tops []graph.Asset) error {
 			}
 			seen[e.ToID] = true
 			s.report.Members = append(s.report.Members, s.member(s.assets[e.ToID], cur.id, e.Label, cur.depth+1))
+			s.report.witness = append(s.report.witness, WitnessOf(e, s.assets[cur.id], s.assets[e.ToID]))
 			queue = append(queue, queued{id: e.ToID, depth: cur.depth + 1})
 		}
 	}

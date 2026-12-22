@@ -15,7 +15,14 @@ Each kind of answer keeps its witnesses:
   `FQDN --dns_record--> IPAddress <--contains-- Netblock <--announces--
   AutonomousSystem --registration--> AutnumRecord`);
 - tables: for each row, the attribution path of the row asset and the edges
-  behind every cell.
+  behind every cell;
+- family: for each organization, the registration, certificate or contact
+  records naming it; for a network's holder, the way from one of the
+  domain's names (address record, containing netblock, and its
+  registration or the range feed naming the provider);
+- corporate group: the stored edge from each member's parent to it;
+- exposure: the edges reaching each service a class names, and the
+  footprint walk to each URL one names.
 
 `BuildEvidenceBundle` numbers these edges `E1`, `E2`, ... in answer order,
 without repeats, adding the source tags found when provenance was inspected.

@@ -73,12 +73,13 @@ type ExposureReport struct {
 	Exploited      []string `json:"known_exploited,omitempty"`
 	ExploitedCount int      `json:"known_exploited_count,omitempty"`
 	// witness are the stored edges from the hosts to the services a class
-	// names (Witnesses).
+	// names, and from the root to the URLs one names (Witnesses).
 	witness []graph.WitnessEdge
 }
 
 // Witnesses are the stored edges from the hosts to the services the
-// classes name, in the order they were classed. It implements Witnessed.
+// classes name, and the footprint walk's edges to the URLs they name, in
+// the order they were classed. It implements Witnessed.
 func (r ExposureReport) Witnesses() []graph.WitnessEdge { return r.witness }
 
 var exposureJSON = semantics.File("exposure.json")
@@ -288,6 +289,8 @@ func FindExposure(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 			if slices.ContainsFunc(c.URLFields, func(f string) bool { return graph.ContentString(a, f) != "" }) ||
 				slices.ContainsFunc(c.res, func(re *regexp.Regexp) bool { return re.MatchString(u) }) {
 				note(&classes[i], maskURL(u))
+				// a URL a class names is cited by the walk that reached it
+				out.witness = append(out.witness, PathWitness(s.w.path(id, s.owned))...)
 				if i == loginClass {
 					loginSeen[u] = true
 				}

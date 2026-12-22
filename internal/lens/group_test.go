@@ -40,6 +40,23 @@ func TestFindCorporateGroup(t *testing.T) {
 		}
 	}
 
+	// every member below a top is cited by the edge from its parent
+	ties := map[string]string{}
+	for _, w := range r.Witnesses() {
+		ties[w.ToID] = w.FromID + " " + w.Label
+	}
+	for id, tie := range map[string]string{"ab": "sa subsidiary", "usa": "ab subsidiary", "uk": "ab subsidiary", "sec": "ab org_unit"} {
+		if ties[id] != tie {
+			t.Errorf("witness to %s = %q, want %q", id, ties[id], tie)
+		}
+	}
+	if len(ties) != len(want)-1 {
+		t.Errorf("witnesses %v, want one per member below the top", ties)
+	}
+	if names := r.SubjectNames(); len(names) == 0 || names[0] != graph.AssetLabel(g.Assets["usa"]) {
+		t.Errorf("subject names = %v", names)
+	}
+
 	text := FormatGroupReport(r)
 	for _, want := range []string{"Ultimate parent: Utica Products Holdings S.A.",
 		"  subsidiary: Utica Products AB [SE 5560000001]", "    subsidiary: Utica Products USA Inc. [US-DE 1000001] <- asked about",

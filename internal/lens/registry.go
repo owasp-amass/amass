@@ -117,6 +117,10 @@ type scope struct {
 	ownNets    []netip.Prefix
 }
 
+// witnessedPathLenses are the lenses whose answers cite the footprint walk
+// to an asset they name, so the walk keeps how it reached each one.
+var witnessedPathLenses = map[string]bool{LensExposure: true}
+
 // summarizeBareAddrLenses are the lenses that report names and services, not
 // address space, so their footprint walk keeps only the member addresses of a
 // held netblock that host something and summarizes the rest. network,
@@ -160,6 +164,9 @@ func newScope(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, ro
 		s.w.expand = s.w.admitOnly
 	}
 	s.w.summarizeBareAddrs = summarizeBareAddrLenses[name]
+	if witnessedPathLenses[name] {
+		s.w.parent, s.w.via = map[string]string{}, map[string]graph.Relation{}
+	}
 	s.w.skipHostedURLs = skipsHostedURLs(name)
 
 	roots := []graph.Asset{root}

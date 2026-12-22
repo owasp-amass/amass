@@ -126,6 +126,10 @@ func TestFindExposure(t *testing.T) {
 	if ports < 2 {
 		t.Errorf("the services classed are not cited: %+v", r.Witnesses())
 	}
+	// the URL a class names is cited by the walk to it
+	if !slices.ContainsFunc(r.Witnesses(), func(w graph.WitnessEdge) bool { return w.EdgeID == "url-domain" }) {
+		t.Errorf("the URL classed is not cited: %+v", r.Witnesses())
+	}
 	if c := classes["login_pages"]; c.Count != 2 || !slices.Contains(c.Examples, url) ||
 		!slices.ContainsFunc(c.Examples, func(e string) bool {
 			return strings.Contains(e,
