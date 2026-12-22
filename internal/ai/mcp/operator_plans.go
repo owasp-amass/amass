@@ -257,7 +257,7 @@ var decisionPoll = time.Second
 // until wait passes, and returns the new items and the next cursor. Without
 // a cursor it returns at once with the cursor for the journal's end.
 func watchDecisions(ctx context.Context, journal *review.Journal, cursor string, wait time.Duration,
-	exists lenscli.EntityExists) (*mcp.CallToolResult, error) {
+	exists lenscli.EntityExists, ended func(start bool) []runEnd) (*mcp.CallToolResult, error) {
 	deadline := time.Now().Add(wait)
 	for {
 		ch, err := lenscli.DecisionsSince(journal, cursor)
@@ -266,18 +266,27 @@ func watchDecisions(ctx context.Context, journal *review.Journal, cursor string,
 		}
 		if cursor == "" {
 			// Start from now. What is already pending or applied is what
-			// enumeration_status counts and list_proposals lists.
+			// enumeration_status counts and list_proposals lists, and so
+			// are the runs that have already ended.
+			if ended != nil {
+				ended(true)
+			}
 			return jsonResult(lenscli.DecisionChanges{Items: []lenscli.DecisionItem{}, Cursor: ch.Cursor}), nil
 		}
 		// Items about assets no longer stored (left from a database since
 		// wiped) cannot be decided, so they are not announced.
 		ch.Items = slices.DeleteFunc(ch.Items, func(d lenscli.DecisionItem) bool { return !d.Live(exists) })
-		if len(ch.Items) > 0 || ch.Reset || !time.Now().Before(deadline) {
+		// a run that ended, above all one lost midway, is said at once
+		var ends []runEnd
+		if ended != nil {
+			ends = ended(false)
+		}
+		if len(ch.Items) > 0 || ch.Reset || len(ends) > 0 || !time.Now().Before(deadline) {
 			if ch.Items == nil {
 				ch.Items = []lenscli.DecisionItem{}
 			}
 
-			return jsonResult(ch), nil
+			return jsonResult(watchAnswer{DecisionChanges: ch, RunsEnded: ends}), nil
 		}
 
 		// Lines that were not decisions move the cursor on.
@@ -288,4 +297,11 @@ func watchDecisions(ctx context.Context, journal *review.Journal, cursor string,
 		case <-time.After(min(decisionPoll, time.Until(deadline))):
 		}
 	}
+}
+
+// watchAnswer is wait_for_proposals' answer: the new review items, and the
+// runs that ended since the last call.
+type watchAnswer struct {
+	lenscli.DecisionChanges
+	RunsEnded []runEnd `json:"runs_ended,omitempty"`
 }

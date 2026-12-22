@@ -111,7 +111,8 @@ func (t *operatorTools) reviewTools() {
 
 	t.add(ToolWatchDecisions, "Wait for proposals",
 		"Wait for new review items while an enumeration runs: proposals awaiting the user, and what the AI "+
-			"applied or rejected on its own. Call first without cursor, then with the cursor returned. Reads only.",
+			"applied or rejected on its own; it returns at once when a run ends (runs_ended). Call first without "+
+			"cursor, then with the cursor returned. Reads only.",
 		obj(nil, map[string]any{
 			"cursor": map[string]any{"type": "string",
 				"description": "The cursor a previous call returned; omit to start from now."},
@@ -145,7 +146,7 @@ func (t *operatorTools) reviewTools() {
 			}
 
 			return watchDecisions(ctx, op.Journal, a.Cursor, time.Duration(wait)*time.Second,
-				entityExists(ctx, runner.Graph))
+				entityExists(ctx, runner.Graph), op.endedRuns())
 		})
 
 	t.add(ToolReviewProposal, "Review a proposal",

@@ -166,8 +166,9 @@ func (t *operatorTools) collectionTools() {
 		})
 
 	t.add(ToolEnumerationStatus, "Enumeration status",
-		"The enumerations this server started: state, progress and, once finished, what was found. run_id gives "+
-			"one run, with its job's workers and model calls.",
+		"The enumerations this server started: state, progress and, once finished, what was found; ended_early "+
+			"says a run stopped before its work was done. run_id gives one run, with its job's workers and model "+
+			"calls.",
 		obj(nil, map[string]any{"run_id": map[string]any{"type": "string"}}), readOnly(),
 		func(ctx context.Context, _ *mcp.CallToolRequest, raw json.RawMessage) (*mcp.CallToolResult, error) {
 			var a struct {
@@ -186,7 +187,11 @@ func (t *operatorTools) collectionTools() {
 				for i := range runs {
 					runs[i] = shownRun(runs[i])
 				}
-				return jsonResult(map[string]any{"runs": runs}), nil
+				out := map[string]any{"runs": runs}
+				if early := earlyEnds(runs); len(early) > 0 {
+					out["ended_early"] = early
+				}
+				return jsonResult(out), nil
 			}
 
 			run, ok := op.Collect.Get(a.RunID)
@@ -195,6 +200,9 @@ func (t *operatorTools) collectionTools() {
 			}
 
 			out := map[string]any{"run": shownRun(run)}
+			if o := run.Outcome(); o != "" {
+				out["ended_early"] = o
+			}
 			if run.Finished() && runner.Graph != nil {
 				out["found"] = foundSince(ctx, runner, run)
 			}

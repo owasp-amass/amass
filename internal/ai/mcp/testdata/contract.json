@@ -383,7 +383,7 @@
           "readOnlyHint": true,
           "title": "Enumeration status"
         },
-        "description": "The enumerations this server started: state, progress and, once finished, what was found. run_id gives one run, with its job's workers and model calls.",
+        "description": "The enumerations this server started: state, progress and, once finished, what was found; ended_early says a run stopped before its work was done. run_id gives one run, with its job's workers and model calls.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -1666,7 +1666,7 @@
           "readOnlyHint": true,
           "title": "Wait for proposals"
         },
-        "description": "Wait for new review items while an enumeration runs: proposals awaiting the user, and what the AI applied or rejected on its own. Call first without cursor, then with the cursor returned. Reads only.",
+        "description": "Wait for new review items while an enumeration runs: proposals awaiting the user, and what the AI applied or rejected on its own; it returns at once when a run ends (runs_ended). Call first without cursor, then with the cursor returned. Reads only.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
