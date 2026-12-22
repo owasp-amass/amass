@@ -270,33 +270,10 @@ func (s *Session) setupJob(want string) error {
 		return nil
 	}
 
-	s.resizeClients(cfg)
 	s.cfg, s.job, s.run, s.joined = cfg, j.ID, j.Record.Run, true
 	s.scope = scope.CreateFromConfigScope(s)
 	s.log.Info("joined the running enumeration of this scope; the job's configuration is used", "job", j.ID)
 	return nil
-}
-
-// resizeClients rebuilds the session's HTTP clients for the ports cfg
-// probes, when they differ from the ports the clients were built for (a
-// pool worker's own configuration names none): the probe client allows one
-// connection per port to each host. The session's interface and route are
-// kept.
-func (s *Session) resizeClients(cfg *config.Config) {
-	n := 0
-	if cfg.Scope != nil {
-		n = len(cfg.Scope.Ports)
-	}
-	if s.clients == nil || s.cfg.Scope == nil || n == len(s.cfg.Scope.Ports) {
-		return
-	}
-	c, err := NewClients(n, cfg.ProbeTimeout(), amassnet.LocalAddrsFrom(s.ctx), amassnet.ActiveRouteFrom(s.ctx))
-	if err != nil {
-		s.log.Warn("the HTTP clients were not sized for the job's ports", slog.String("error", err.Error()))
-		return
-	}
-	s.clients.CloseIdleConnections()
-	s.clients = c
 }
 
 // findJob returns the running job named want, or, without want, the

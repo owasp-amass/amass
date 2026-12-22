@@ -103,9 +103,11 @@ func parseSBIRAwards(r io.Reader) (map[string][]grant, error) {
 			return nil, fmt.Errorf("the SBIR award file has no %q column", need)
 		}
 	}
+	// A record's fields share one string, the whole line; a field kept in
+	// the index is copied out, so the index does not keep every line whole.
 	field := func(rec []string, name string) string {
 		if i, ok := col[name]; ok && i < len(rec) {
-			return strings.TrimSpace(rec[i])
+			return strings.Clone(strings.TrimSpace(rec[i]))
 		}
 		return ""
 	}

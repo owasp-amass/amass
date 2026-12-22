@@ -56,7 +56,47 @@ var written = struct {
 	// a write that reaches one afterwards is known for what it is
 	// (entityRemoved). It is emptied when it reaches maxWrittenEntries.
 	removed map[writtenKey]bool
-}{entries: map[writtenKey]writtenEntry{}, involving: map[writtenKey][]string{}, removed: map[writtenKey]bool{}}
+	// watched are the sessions whose writes are dropped when they end
+	// (watchWrites)
+	watched map[uuid.UUID]bool
+}{entries: map[writtenKey]writtenEntry{}, involving: map[writtenKey][]string{}, removed: map[writtenKey]bool{},
+	watched: map[uuid.UUID]bool{}}
+
+// watchWrites drops what the cache holds for the session when it ends: an
+// ended session writes nothing more, and its entries would otherwise stay
+// until the cache is full. It is called with the cache locked.
+func watchWrites(sess et.Session) {
+	id := sess.ID()
+	if written.watched[id] || sess.Ctx() == nil {
+		return
+	}
+
+	written.watched[id] = true
+	context.AfterFunc(sess.Ctx(), func() { forgetSession(id) })
+}
+
+// forgetSession drops everything the cache holds for the session.
+func forgetSession(session uuid.UUID) {
+	written.Lock()
+	defer written.Unlock()
+
+	for k := range written.entries {
+		if k.session == session {
+			delete(written.entries, k)
+		}
+	}
+	for k := range written.involving {
+		if k.session == session {
+			delete(written.involving, k)
+		}
+	}
+	for k := range written.removed {
+		if k.session == session {
+			delete(written.removed, k)
+		}
+	}
+	delete(written.watched, session)
+}
 
 // writtenNow is the clock the cache uses; tests replace it.
 var writtenNow = time.Now
@@ -77,9 +117,12 @@ func recentWrite(session uuid.UUID, key string) (writtenEntry, bool) {
 // noteWrite records the session's write under key, with the edge it
 // returned, if any, the stored row's last-seen time, and the IDs of the
 // entities it involves.
-func noteWrite(session uuid.UUID, key string, edge *dbt.Edge, seen time.Time, ids ...string) {
+func noteWrite(sess et.Session, key string, edge *dbt.Edge, seen time.Time, ids ...string) {
 	written.Lock()
 	defer written.Unlock()
+
+	watchWrites(sess)
+	session := sess.ID()
 
 	now := writtenNow()
 	if len(written.entries) >= maxWrittenEntries {
@@ -120,9 +163,10 @@ func noteWrite(session uuid.UUID, key string, edge *dbt.Edge, seen time.Time, id
 // content stored again within writtenFor is answered with the entity and
 // not written. The time of an earlier write under key still within
 // writtenFor is kept, so the database is written again when that ends.
-func noteAsset(session uuid.UUID, key string, ent *dbt.Entity, sum [sha256.Size]byte) {
+func noteAsset(sess et.Session, key string, ent *dbt.Entity, sum [sha256.Size]byte) {
+	session := sess.ID()
 	if _, ok := recentWrite(session, key); !ok {
-		noteWrite(session, key, nil, time.Time{}, ent.ID)
+		noteWrite(sess, key, nil, time.Time{}, ent.ID)
 	}
 
 	written.Lock()

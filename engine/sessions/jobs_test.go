@@ -18,7 +18,6 @@ import (
 	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/engine/sessions/scope"
 	et "github.com/owasp-amass/amass/v5/engine/types"
-	amassnet "github.com/owasp-amass/amass/v5/internal/net"
 	assetdb "github.com/owasp-amass/asset-db"
 	"github.com/owasp-amass/asset-db/repository"
 	"github.com/owasp-amass/asset-db/repository/sqlite3"
@@ -253,34 +252,5 @@ func TestWorkersSeeEachOthersBackgroundWork(t *testing.T) {
 		if w.Worker == b.id.String() && (w.Leased != 1 || w.Done != 1 || w.Background != 2) {
 			t.Errorf("b = %+v; want 1 leased, 1 done and 2 units of background work", w)
 		}
-	}
-}
-
-// A worker joining a job sizes its HTTP clients for the job's ports, not the
-// ones its own configuration named.
-func TestJoiningSizesClientsForTheJobsPorts(t *testing.T) {
-	repo, err := assetdb.New(sqlite3.SQLite, filepath.Join(t.TempDir(), "assets.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = repo.Close() })
-
-	jobCfg := jobConfigFor("example.com", "k1")
-	jobCfg.Scope.Ports = []int{80, 443, 8443}
-	start(t, jobSession(t, repo, jobCfg), "")
-
-	joiner := jobSession(t, repo, jobConfigFor("example.com", "k2"))
-	c, err := NewClients(len(joiner.cfg.Scope.Ports), joiner.cfg.ProbeTimeout(), amassnet.LocalAddrs{},
-		amassnet.Route{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	joiner.clients = c
-	if err := joiner.setupJob(""); err != nil || !joiner.joined {
-		t.Fatalf("the session did not join: %v", err)
-	}
-	if joiner.clients == c || joiner.clients.probTr.MaxIdleConnsPerHost != 3 {
-		t.Errorf("the probe client allows %d connections per host, want 3 for the job's ports",
-			joiner.clients.probTr.MaxIdleConnsPerHost)
 	}
 }

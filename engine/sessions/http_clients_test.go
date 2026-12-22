@@ -18,7 +18,7 @@ import (
 // The Bulk client waits minutes for a slow index to start answering, where the
 // General client gives up after seconds; both are paced.
 func TestBulkClientWaitsForSlowIndexes(t *testing.T) {
-	c, err := NewClients(4, 2*time.Second, amassnet.LocalAddrs{}, amassnet.Route{})
+	c, err := NewClients(2*time.Second, amassnet.LocalAddrs{}, amassnet.Route{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ func TestProbeClientTakesTheActiveRoute(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	c, err := NewClients(4, 2*time.Second, amassnet.LocalAddrs{}, route)
+	c, err := NewClients(2*time.Second, amassnet.LocalAddrs{}, route)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,5 +102,19 @@ func TestProbeClientTakesTheActiveRoute(t *testing.T) {
 	}
 	if c.genTr.Proxy == nil {
 		t.Error("the General client lost the environment proxy")
+	}
+}
+
+// The probe client keeps no connection for reuse, so a long sweep leaves no
+// record of each host:port it waited on behind in the transport.
+func TestProbeClientKeepsNoConnections(t *testing.T) {
+	c, err := NewClients(2*time.Second, amassnet.LocalAddrs{}, amassnet.Route{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.CloseIdleConnections()
+
+	if !c.probTr.DisableKeepAlives {
+		t.Error("the probe client keeps connections for reuse")
 	}
 }

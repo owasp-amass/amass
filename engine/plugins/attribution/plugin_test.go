@@ -518,3 +518,33 @@ func TestAttributionSkipsOrganizationsOutsideTheEnumeratedDomains(t *testing.T) 
 		t.Errorf("attributed for an organization outside the enumerated domains: %v", edges)
 	}
 }
+
+// An ended session's tracker is let go with what its passes kept, rather
+// than kept until another session's event arrives, and an ended session
+// gets no new one.
+func TestEndedSessionsTrackerIsDropped(t *testing.T) {
+	p := NewAttribution().(*plugin)
+	env := map[string]string{"AMASS_REVIEW_JOURNAL": filepath.Join(t.TempDir(), "review.jsonl")}
+	p.lookup = func(k string) (string, bool) { v, ok := env[k]; return v, ok }
+
+	ctx, cancel := context.WithCancel(context.Background())
+	sess := &fakeSession{id: uuid.New(), ctx: ctx, cfg: config.NewConfig(), scope: &fakeScope{org: "X"},
+		stats: &et.SessionStats{}}
+	tr := p.tracker(sess)
+	if tr == nil {
+		t.Fatal("no tracker for a running session")
+	}
+	tr.lasting = graph.NewLastingCache(nil)
+
+	cancel()
+	tr.finish()
+	p.mu.Lock()
+	_, kept := p.sessions[sess.id]
+	p.mu.Unlock()
+	if kept || tr.lasting != nil {
+		t.Errorf("the ended session's tracker is kept (%v) or keeps its cache (%v)", kept, tr.lasting != nil)
+	}
+	if p.tracker(sess) != nil {
+		t.Error("an ended session got a new tracker")
+	}
+}

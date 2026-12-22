@@ -172,7 +172,7 @@ func createSession(mgr *manager, reg et.Registry, cfg *config.Config, job string
 		return nil, err
 	}
 
-	clients, err := NewClients(len(cfg.Scope.Ports), cfg.ProbeTimeout(), local, active)
+	clients, err := NewClients(cfg.ProbeTimeout(), local, active)
 	if err != nil {
 		return nil, err
 	}

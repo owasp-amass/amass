@@ -165,7 +165,7 @@ func MarkAssetMonitored(session et.Session, asset *dbt.Entity, src *et.Source) {
 		at = tag.LastSeen
 	}
 
-	noteWrite(session.ID(), wkey, nil, at, asset.ID)
+	noteWrite(session, wkey, nil, at, asset.ID)
 	monitoredMark(k, src.Name, at)
 }
 

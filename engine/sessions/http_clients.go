@@ -65,10 +65,10 @@ const (
 // zero LocalAddrs, from the engine's (see amassnet.LocalAddrsFrom). The Probe
 // client reaches the target's hosts, so it takes the active route, with its
 // timeouts lengthened through a proxy; the zero Route sends it like the rest.
-func NewClients(perHost int, probeConnect time.Duration, local amassnet.LocalAddrs,
+func NewClients(probeConnect time.Duration, local amassnet.LocalAddrs,
 	active amassnet.Route) (*Clients, error) {
 	genTr := newGeneralTransport(local)
-	probTr := newProbeTransport(perHost, probeConnect, local, active)
+	probTr := newProbeTransport(probeConnect, local, active)
 	crwlTr := newCrawlTransport(local)
 	bulkTr := newGeneralTransport(local)
 	bulkTr.ResponseHeaderTimeout = bulkHeaderTimeout
@@ -159,7 +159,7 @@ func activeTimeout(active amassnet.Route, d time.Duration) time.Duration {
 // newProbeTransport returns the Probe client's transport, which connects
 // within connect (the configuration's probe_timeout_ms, like the other
 // probes), longer through a proxy route.
-func newProbeTransport(perHost int, connect time.Duration, local amassnet.LocalAddrs,
+func newProbeTransport(connect time.Duration, local amassnet.LocalAddrs,
 	active amassnet.Route) *http.Transport {
 	if connect <= 0 {
 		connect = 5 * time.Second
@@ -175,13 +175,15 @@ func newProbeTransport(perHost int, connect time.Duration, local amassnet.LocalA
 		}
 	}
 
+	// A probe's connection is not kept for reuse: a sweep probes many
+	// host:port pairs once each, and a transport that keeps connections
+	// also keeps, for each pair that never gave one back, its record of the
+	// request that waited for one, for as long as the session lasts.
 	return &http.Transport{
 		Proxy:                 proxy,
 		DialContext:           dial,
 		ForceAttemptHTTP2:     false,
-		MaxIdleConns:          64,
-		MaxIdleConnsPerHost:   perHost,
-		IdleConnTimeout:       15 * time.Second,
+		DisableKeepAlives:     true,
 		TLSHandshakeTimeout:   activeTimeout(active, 6*time.Second),
 		ExpectContinueTimeout: 0,
 		ResponseHeaderTimeout: activeTimeout(active, 8*time.Second),

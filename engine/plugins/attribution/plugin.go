@@ -136,6 +136,9 @@ func (p *plugin) tracker(sess et.Session) *tracker {
 	if t, ok := p.sessions[sess.ID()]; ok {
 		return t.enabled()
 	}
+	if sess.Done() {
+		return nil
+	}
 
 	mode, _, err := sess.Config().AIAttribution(p.lookup)
 	t := &tracker{p: p, sess: sess, mode: mode, canary: sess.Config().AIAttributionCanaryEvery(p.lookup),
@@ -324,12 +327,34 @@ func (t *tracker) nextWait(now time.Time) time.Duration {
 
 func (t *tracker) finish() {
 	t.mu.Lock()
-	defer t.mu.Unlock()
-
 	if t.pending {
 		t.pending = false
 		t.sess.Stats().AddBackground(-1)
 	}
+	t.mu.Unlock()
+
+	if t.sess.Done() {
+		t.p.drop(t)
+	}
+}
+
+// drop lets go of an ended session's tracker and what its passes kept, the
+// lasting cache above all, rather than keeping them until another session's
+// event arrives.
+func (p *plugin) drop(t *tracker) {
+	p.mu.Lock()
+	if p.sessions[t.sess.ID()] == t {
+		delete(p.sessions, t.sess.ID())
+	}
+	p.mu.Unlock()
+
+	// emptied, not nil: an event or a merge watcher that already holds the
+	// tracker may still touch it
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.lasting = nil
+	t.orgs, t.allOrgs, t.allPersons = map[string]*dbt.Entity{}, map[string]*dbt.Entity{}, map[string]*dbt.Entity{}
+	t.dupProcessed, t.personProcessed = map[string]struct{}{}, map[string]struct{}{}
 }
 
 // pass attributes each in-scope organization's ownership gaps.

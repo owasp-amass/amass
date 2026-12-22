@@ -40,7 +40,7 @@ func AddSource(ctx context.Context, sess et.Session, ent *dbt.Entity, src *et.So
 		writeFailedFor(sess, "source property", err, ent.ID)
 		return
 	}
-	noteWrite(sess.ID(), key, nil, time.Time{}, ent.ID)
+	noteWrite(sess, key, nil, time.Time{}, ent.ID)
 }
 
 // CreateAsset creates the asset, or finds it again, with src as one of its
@@ -81,7 +81,7 @@ func CreateAsset(ctx context.Context, sess et.Session, asset oam.Asset, src *et.
 			// only an asset whose source is written is answered from the
 			// cache, so a source that failed is written with the next store
 			if _, tagged := recentWrite(sess.ID(), "src|"+ent.ID+"|"+sourceKey(src)); tagged && cached {
-				noteAsset(sess.ID(), key, ent, sum)
+				noteAsset(sess, key, ent, sum)
 			}
 		}
 		return ent, err
@@ -99,10 +99,10 @@ func CreateAsset(ctx context.Context, sess et.Session, asset oam.Asset, src *et.
 		writeFailedFor(sess, "source property", err, ent.ID)
 		return ent, nil
 	}
-	noteWrite(sess.ID(), key, nil, time.Time{}, ent.ID)
-	noteWrite(sess.ID(), "src|"+ent.ID+"|"+sourceKey(src), nil, time.Time{}, ent.ID)
+	noteWrite(sess, key, nil, time.Time{}, ent.ID)
+	noteWrite(sess, "src|"+ent.ID+"|"+sourceKey(src), nil, time.Time{}, ent.ID)
 	if cached {
-		noteAsset(sess.ID(), key, ent, sum)
+		noteAsset(sess, key, ent, sum)
 	}
 	return ent, nil
 }
@@ -197,7 +197,7 @@ func Relate(ctx context.Context, sess et.Session, from *dbt.Entity, rel oam.Rela
 
 	edge, err := writeEdge(ctx, sess, &dbt.Edge{Relation: rel, FromEntity: from, ToEntity: to}, src)
 	if err == nil && key != "" {
-		noteWrite(sess.ID(), key, edge, edge.LastSeen, from.ID, to.ID)
+		noteWrite(sess, key, edge, edge.LastSeen, from.ID, to.ID)
 	}
 	writeFailedFor(sess, "relation", err, from.ID, to.ID)
 	return edge, err
