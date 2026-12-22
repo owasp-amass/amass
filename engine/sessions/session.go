@@ -71,6 +71,9 @@ func CreateSession(mgr *manager, reg et.Registry, cfg *config.Config) (et.Sessio
 	startTime := time.Now()
 	numOfSessions := mgr.NumOfSessions() + 1
 	ctx, cancel := context.WithCancel(context.Background())
+	if resolvers := configuredDNSResolvers(cfg); len(resolvers) > 0 {
+		ctx = WithDNSResolvers(ctx, resolvers)
+	}
 	// Create a new session object
 	s := &Session{
 		id:           uuid.New(),

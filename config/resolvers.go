@@ -123,13 +123,13 @@ func (c *Config) AddResolver(resolver string) {
 		return
 	}
 
-	c.Resolvers = stringset.Deduplicate(append(c.Resolvers, resolver))
+	c.Resolvers = stringset.Deduplicate(append(c.Resolvers, r))
 }
 
 // SetTrustedResolvers assigns the trusted resolver names provided in the parameter to the list in the configuration.
 func (c *Config) SetTrustedResolvers(resolvers ...string) {
-	c.Resolvers = []string{}
-	c.AddResolvers(resolvers...)
+	c.TrustedResolvers = []string{}
+	c.AddTrustedResolvers(resolvers...)
 }
 
 // AddTrustedResolvers appends the trusted resolver names provided in the parameter to the list in the configuration.
@@ -151,7 +151,7 @@ func (c *Config) AddTrustedResolver(resolver string) {
 		return
 	}
 
-	c.TrustedResolvers = stringset.Deduplicate(append(c.TrustedResolvers, resolver))
+	c.TrustedResolvers = stringset.Deduplicate(append(c.TrustedResolvers, r))
 }
 
 // CalcMaxQPS updates the MaxDNSQueries field of the configuration based on current settings.
