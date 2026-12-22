@@ -364,3 +364,70 @@ scope:
 		})
 	}
 }
+
+func TestConvertPortRangeToSlice(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		want    []int
+		wantErr bool
+	}{
+		{
+			name:  "valid small range",
+			input: "80-82",
+			want:  []int{80, 81, 82},
+		},
+		{
+			name:  "single port range",
+			input: "443-443",
+			want:  []int{443},
+		},
+		{
+			name:  "boundary ports",
+			input: "1-2",
+			want:  []int{1, 2},
+		},
+		{
+			name:  "upper boundary ports",
+			input: "65534-65535",
+			want:  []int{65534, 65535},
+		},
+		{
+			name:    "start port zero",
+			input:   "0-80",
+			wantErr: true,
+		},
+		{
+			name:    "end port above 65535",
+			input:   "80-90000000",
+			wantErr: true,
+		},
+		{
+			name:    "reversed range",
+			input:   "90-80",
+			wantErr: true,
+		},
+		{
+			name:    "negative start port",
+			input:   "-1-80",
+			wantErr: true,
+		},
+		{
+			name:    "malformed range",
+			input:   "80-90-100",
+			wantErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := convertPortRangeToSlice(tt.input)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("convertPortRangeToSlice(%q) error = %v, wantErr %v", tt.input, err, tt.wantErr)
+			}
+			if !tt.wantErr && !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("convertPortRangeToSlice(%q) = %v, want %v", tt.input, got, tt.want)
+			}
+		})
+	}
+}

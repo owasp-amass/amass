@@ -128,23 +128,30 @@ func (s *Scope) parsePorts() error {
 }
 
 func convertPortRangeToSlice(portRange string) ([]int, error) {
-	var ports []int
-
 	parts := strings.Split(portRange, "-")
 	if len(parts) != 2 {
 		return nil, fmt.Errorf("invalid port range format")
 	}
 
-	start, err := strconv.Atoi(parts[0])
+	start, err := strconv.Atoi(strings.TrimSpace(parts[0]))
 	if err != nil {
 		return nil, fmt.Errorf("invalid start port: %v", err)
 	}
 
-	end, err := strconv.Atoi(parts[1])
+	end, err := strconv.Atoi(strings.TrimSpace(parts[1]))
 	if err != nil {
 		return nil, fmt.Errorf("invalid end port: %v", err)
 	}
 
+	if start < 1 || start > 65535 || end < 1 || end > 65535 {
+		return nil, fmt.Errorf("port range %q out of valid range (1-65535)", portRange)
+	}
+
+	if start > end {
+		return nil, fmt.Errorf("invalid port range %q: start port %d is greater than end port %d", portRange, start, end)
+	}
+
+	ports := make([]int, 0, end-start+1)
 	for i := start; i <= end; i++ {
 		ports = append(ports, i)
 	}
