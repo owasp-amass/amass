@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -142,21 +143,21 @@ func checkNames() []string {
 // be asked without being changed, whether it answers and takes them.
 // Nothing is sent and nothing is changed: a system that can only be
 // reached by sending to it (a chat channel, a SIEM's collector) is only
-// made ready. It returns what it found, and how many systems that are not
-// set up it left out.
+// made ready. It returns what it found, and the names of the systems that
+// are not set up, which it left out.
 func checkSystems(ctx context.Context, cfg *config.Config, repo repository.Repository,
-	lookup func(string) (string, bool), environ []string, named []string) ([]CheckResult, int, error) {
+	lookup func(string) (string, bool), environ []string, named []string) ([]CheckResult, []string, error) {
 	all := checkable()
 	names := named
 	if len(names) == 0 {
 		names = checkNames()
 	}
 	var out []CheckResult
-	left := 0
+	var left []string
 	for _, name := range names {
 		entries, ok := all[name]
 		if !ok {
-			return nil, 0, fmt.Errorf("%q is not a system amass export check knows: it knows %s", name,
+			return nil, nil, fmt.Errorf("%q is not a system amass export check knows: it knows %s", name,
 				strings.Join(checkNames(), ", "))
 		}
 		for _, e := range entries {
@@ -165,7 +166,9 @@ func checkSystems(ctx context.Context, cfg *config.Config, repo repository.Repos
 			switch {
 			case err != nil && cfg.ExportSettings(name) == nil && len(named) == 0:
 				// neither configured nor made: not set up, and not asked about
-				left++
+				if !slices.Contains(left, name) {
+					left = append(left, name)
+				}
 				continue
 			case err != nil:
 				r.State, r.Detail = checkNotSetUp, err.Error()
@@ -196,7 +199,7 @@ func checkSystems(ctx context.Context, cfg *config.Config, repo repository.Repos
 // writeChecks says what was found, a system a line, or as JSON Lines, and
 // returns an error when a system that is set up or was asked about is not
 // usable, so that a script can tell.
-func writeChecks(w io.Writer, format string, results []CheckResult, left int) error {
+func writeChecks(w io.Writer, format string, results []CheckResult, left []string) error {
 	bad := 0
 	for _, r := range results {
 		if r.State == checkProblem || r.State == checkUnreached || r.State == checkNotSetUp {
@@ -220,8 +223,9 @@ func writeChecks(w io.Writer, format string, results []CheckResult, left int) er
 				_, _ = fmt.Fprintf(w, "%-12s %-12s %s\n", "", "", r.Detail)
 			}
 		}
-		if left > 0 {
-			_, _ = fmt.Fprintf(w, "%d more are not set up; name one with -to to see what it lacks.\n", left)
+		if len(left) > 0 {
+			_, _ = fmt.Fprintf(w, "Not set up: %s; name one with -to to see what it lacks.\n",
+				strings.Join(left, ", "))
 		}
 	}
 	if bad > 0 {
@@ -255,10 +259,10 @@ func checkOf(ctx context.Context, api any) error {
 // CheckExports checks the systems named (each that is set up, when none
 // is) as amass export check does: the MCP server's operator tool and the
 // command share it. lookup and environ are where the secrets' key and any
-// AMASS_SECRET_ variables are read. It returns what it found, and how
-// many systems that are not set up it left out.
+// AMASS_SECRET_ variables are read. It returns what it found, and the
+// names of the systems that are not set up, which it left out.
 func CheckExports(ctx context.Context, cfg *config.Config, repo repository.Repository,
-	lookup func(string) (string, bool), environ []string, named []string) ([]CheckResult, int, error) {
+	lookup func(string) (string, bool), environ []string, named []string) ([]CheckResult, []string, error) {
 	return checkSystems(ctx, cfg, repo, lookup, environ, named)
 }
 

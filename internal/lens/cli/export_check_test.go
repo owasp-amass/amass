@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -65,8 +66,8 @@ func TestCheckSystems(t *testing.T) {
 		!strings.Contains(r.Detail, "https") {
 		t.Errorf("NetBox in the clear: %+v", r)
 	}
-	if left == 0 || len(results) != 3 {
-		t.Errorf("%d checked, %d left: %+v", len(results), left, results)
+	if len(left) == 0 || slices.Contains(left, "misp") || !slices.Contains(left, "jira") || len(results) != 3 {
+		t.Errorf("%d checked, %v left: %+v", len(results), left, results)
 	}
 	for _, r := range results {
 		if strings.Contains(r.Detail, "s3cret") || strings.Contains(r.Detail, "right-key") {
@@ -101,19 +102,19 @@ func TestWriteChecks(t *testing.T) {
 	results := []CheckResult{{Name: "misp", Use: "MISP event", State: checkOK, Detail: "answers"},
 		{Name: "slack", Use: "alerts", State: checkReady}}
 	var out bytes.Buffer
-	if err := writeChecks(&out, "text", results, 3); err != nil || !strings.Contains(out.String(), "misp") ||
-		!strings.Contains(out.String(), "3 more are not set up") {
+	if err := writeChecks(&out, "text", results, []string{"github", "jira", "teams"}); err != nil ||
+		!strings.Contains(out.String(), "misp") || !strings.Contains(out.String(), "Not set up: github, jira, teams") {
 		t.Errorf("%v\n%s", err, out.String())
 	}
 	out.Reset()
 	results = append(results, CheckResult{Name: "netbox", State: checkProblem, Detail: "x"})
-	err := writeChecks(&out, "jsonl", results, 0)
+	err := writeChecks(&out, "jsonl", results, nil)
 	if err == nil || !strings.Contains(err.Error(), "1 system is not usable") ||
 		strings.Count(out.String(), "\n") != 3 || !strings.Contains(out.String(), `"state":"problem"`) {
 		t.Errorf("%v\n%s", err, out.String())
 	}
 	out.Reset()
-	if err := writeChecks(&out, "text", nil, 0); err != nil || !strings.Contains(out.String(), "No system is set up") {
+	if err := writeChecks(&out, "text", nil, nil); err != nil || !strings.Contains(out.String(), "No system is set up") {
 		t.Errorf("%v %s", err, out.String())
 	}
 }

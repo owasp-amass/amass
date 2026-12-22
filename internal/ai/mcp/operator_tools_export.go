@@ -88,10 +88,9 @@ func exportCheckNames(given []string) ([]string, error) {
 	return out, nil
 }
 
-// checkAnswer is export_check's answer: each system checked, how many
-// others are not set up (and so were not checked), and a line that sums it
-// up. A system named is checked whether or not it is set up.
-func checkAnswer(results []lenscli.CheckResult, left int) map[string]any {
+// checkAnswer is export_check's answer: each system checked, the names of
+// the others, not set up and so not checked, and a line that sums it up. A system named is checked whether or not it is set up.
+func checkAnswer(results []lenscli.CheckResult, left []string) map[string]any {
 	usable := 0
 	for _, r := range results {
 		if r.Usable() {
@@ -111,8 +110,12 @@ func checkAnswer(results []lenscli.CheckResult, left int) map[string]any {
 		summary = fmt.Sprintf("%d of the %d systems checked %s usable; %d %s not.", usable, len(results),
 			isAre(usable), len(results)-usable, isAre(len(results)-usable))
 	}
-	if left > 0 {
-		summary += fmt.Sprintf(" %d more %s not set up; name one to see what it lacks.", left, isAre(left))
+	if len(left) > 0 {
+		summary += fmt.Sprintf(" %d more %s not set up (listed in others_not_set_up); name one to see what it "+
+			"lacks.", len(left), isAre(len(left)))
+	}
+	if left == nil {
+		left = []string{}
 	}
 	return map[string]any{"summary": summary, "systems": results, "usable": usable,
 		"unusable": len(results) - usable, "others_not_set_up": left}

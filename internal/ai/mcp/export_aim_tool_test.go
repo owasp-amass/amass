@@ -196,6 +196,21 @@ func TestExportAimTools(t *testing.T) {
 		s.FileName != "faraday.csv" || !strings.HasPrefix(s.Holds, "Faraday CSV for owasp.org: hosts ") {
 		t.Errorf("the findings for Faraday: %v, %+v\n%s", err, s, file)
 	}
+	// the summary alone counts the findings by severity and kind, with no file
+	parts, isErr := aimParts(t, cs, ToolExportReport, map[string]any{"subject": "owasp.org", "tool": "sysreptor",
+		"summary_only": true})
+	var brief struct {
+		Note   string         `json:"note"`
+		ByKind map[string]int `json:"by_kind"`
+	}
+	if isErr || len(parts) != 1 || json.Unmarshal([]byte(parts[0]), &brief) != nil || len(brief.ByKind) == 0 ||
+		!strings.Contains(brief.Note, "without summary_only") {
+		t.Errorf("the summary alone: %v", parts)
+	}
+	if res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: ToolExportTargets,
+		Arguments: map[string]any{"subject": "owasp.org", "summary_only": true}}); err == nil && !res.IsError {
+		t.Error("a list was given as a summary alone")
+	}
 	s, file = ask(ToolExportWordlist, map[string]any{"subject": "owasp.org"})
 	if !strings.Contains("\n"+file, "\nwww\n") || strings.Contains(file, "owasp.org") || s.FileName != "wordlist.txt" ||
 		!strings.HasPrefix(s.Holds, "Wordlist for owasp.org: labels ") {

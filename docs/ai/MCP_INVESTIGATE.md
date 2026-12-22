@@ -447,13 +447,16 @@ of the same name writes, made by the same code (`internal/aim`):
 - `{"subject": "example.com", "tool": "sysreptor"}` to `export_report`
   gives the findings as a pentest report tool takes them: `sysreptor`
   (`aim.SysReptorFindings`) or `faraday` (`aim.FaradayReport`, the CSV).
-  `min_severity` leaves out the less severe. It gives the file only:
+  `min_severity` leaves out the less severe, and `summary_only` gives
+  the summary alone, with `by_kind` (the findings counted by severity
+  and title) and no file. It gives the file only:
   giving findings to the tool itself is the operator's, with
   `amass export sysreptor` or `faraday`, `-to` the tool and `-apply`.
 
 The answer has two text parts: a JSON summary (`subject`, `holds`,
 `file_name`, `bytes`, `scope`, and `left_out`, `notes` and `partial`
-when there are any), then the file exactly as the command writes it. A
+when there are any; a target list holding providers' addresses says how
+many in `notes`), then the file exactly as the command writes it. A
 file of more than `exportFileMost` bytes is not given at all, and the
 summary says so in `too_large`: a part of an Nmap file or a graph is not
 a file, and a part of a list would pass for the whole.

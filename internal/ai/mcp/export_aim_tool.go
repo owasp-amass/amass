@@ -78,6 +78,7 @@ type aimArgs struct {
 	Own         bool   `json:"own"`
 	SinceDays   int    `json:"since_days"`
 	AnyAge      bool   `json:"any_age"`
+	SummaryOnly bool   `json:"summary_only"`
 }
 
 // since is the time a service must have been seen since: the days
@@ -196,7 +197,9 @@ func exportAimCapabilities(runner ai.ToolRunner, journal *review.Journal, scope 
 					"description": "The report tool the findings are written for"},
 				"min_severity": map[string]any{"type": "string",
 					"enum":        []string{export.SeverityHigh, export.SeverityMedium, export.SeverityLow, export.SeverityInfo},
-					"description": "Leave out the findings less severe than this (default: info, every finding)"}}},
+					"description": "Leave out the findings less severe than this (default: info, every finding)"},
+				"summary_only": map[string]any{"type": "boolean",
+					"description": "Give only the summary, with the findings counted by severity and kind, not the file"}}},
 		Annotations: readOnly},
 		handle: aimHandler(runner, journal, scope, ToolExportReport,
 			func(ctx context.Context, root graph.Asset, a aimArgs, r aim.Request) (aim.Made, string, error) {
@@ -248,6 +251,9 @@ func aimHandler(runner ai.ToolRunner, journal *review.Journal, scope ScopeReader
 				return errorResult(err), nil
 			}
 		}
+		if a.SummaryOnly && tool != ToolExportReport {
+			return errorResult(fmt.Errorf("%s does not take summary_only", tool)), nil
+		}
 		now := time.Now()
 		since, err := a.since(now)
 		if err != nil {
@@ -281,6 +287,9 @@ func aimHandler(runner ai.ToolRunner, journal *review.Journal, scope ScopeReader
 		out, file, err := aimAnswer(made, graph.AssetLabel(root), name, held)
 		if err != nil {
 			return errorResult(err), nil
+		}
+		if a.SummaryOnly {
+			file = summaryOnly(out, made)
 		}
 		res := exportResult(out)
 		if file != "" && !res.IsError {
@@ -333,4 +342,15 @@ func aimAnswer(made aim.Made, subject, name string, scope *engagement.Scope) (ma
 		return out, "", nil
 	}
 	return out, file.String(), nil
+}
+
+// summaryOnly turns an answer into its summary alone: what the file holds,
+// counted by severity and kind, and how to have the file. It returns the
+// file to give, which is none.
+func summaryOnly(out map[string]any, made aim.Made) string {
+	delete(out, "too_large")
+	out["by_kind"] = made.Kinds
+	out["note"] = "Only the summary was asked for: call again without summary_only for the file. Nothing was " +
+		"sent, scanned or tested."
+	return ""
 }

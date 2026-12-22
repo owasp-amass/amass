@@ -69,7 +69,7 @@ type ExposureReport struct {
 	Classes  []ExposureClass `json:"classes"`
 	// Exploited is the software with a vulnerability CISA lists as
 	// exploited, the most urgent first (knownExploited): it leads the
-	// answer, and the vulnerable_software lens lists each CVE.
+	// answer, and the vulns lens lists each CVE.
 	Exploited      []string `json:"known_exploited,omitempty"`
 	ExploitedCount int      `json:"known_exploited_count,omitempty"`
 	// witness are the stored edges from the hosts to the services a class
@@ -552,7 +552,7 @@ func (r ExposureReport) Text() string {
 	b.WriteString(r.summarizedNote())
 	if r.ExploitedCount > 0 {
 		fmt.Fprintf(&b, "\nSoftware with vulnerabilities known to be exploited (%d), the most urgent; the "+
-			"vulnerable_software lens lists each CVE:\n", r.ExploitedCount)
+			"vulns lens lists each CVE:\n", r.ExploitedCount)
 		for _, e := range r.Exploited {
 			fmt.Fprintf(&b, "  %s\n", e)
 		}
@@ -567,7 +567,7 @@ func (r ExposureReport) Text() string {
 		}
 	}
 
-	b.WriteString("\nThese come from past probes and enumerations, not a live scan; the vulnerable_software, " +
+	b.WriteString("\nThese come from past probes and enumerations, not a live scan; the vulns, " +
 		"dangling and certificates lenses report more." + r.partialNote() + "\n")
 	return b.String()
 }

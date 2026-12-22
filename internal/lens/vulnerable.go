@@ -20,7 +20,7 @@ import (
 
 // LensVulnerable asks which identified software of a domain or organization
 // has known vulnerabilities.
-const LensVulnerable = "vulnerable_software"
+const LensVulnerable = "vulns"
 
 var vulnerableLens = SubjectLens{
 	Name:        LensVulnerable,

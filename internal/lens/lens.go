@@ -107,7 +107,7 @@ type ThirdPartyReport struct {
 type vendorSet map[string]*VendorUse
 
 func (v vendorSet) add(name, id, kind, via string, user graph.Asset, witness []graph.WitnessEdge) {
-	if name == "" {
+	if name = partyName(name); name == "" {
 		return
 	}
 
@@ -237,6 +237,7 @@ func searchThirdPartiesScoped(ctx context.Context, g graph.Graph, schema graph.S
 		return report, err
 	}
 
+	mergeDomainVendors(vendors)
 	totals := map[string]int{}
 	for _, use := range vendors {
 		report.Vendors = append(report.Vendors, *use)

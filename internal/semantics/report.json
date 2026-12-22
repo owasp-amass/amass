@@ -44,7 +44,7 @@
       "title": "Services"
     },
     {
-      "lens": "vulnerable_software",
+      "lens": "vulns",
       "title": "Vulnerable software"
     },
     {
@@ -126,7 +126,7 @@
       "priority": 2
     },
     {
-      "lens": "vulnerable_software",
+      "lens": "vulns",
       "kind": "kev",
       "title": "Known exploited vulnerabilities in identified software",
       "priority": 2
@@ -234,7 +234,7 @@
       "priority": 3
     },
     {
-      "lens": "vulnerable_software",
+      "lens": "vulns",
       "kind": "cve",
       "title": "Identified software versions with CVEs",
       "priority": 4

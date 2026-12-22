@@ -406,6 +406,29 @@ func (d dependencyScan) fallbackName(visited []graph.Asset) (string, string, boo
 				return vendorNameOf(domain), "", d.ownDomains[domain], best.ID, nil
 			}
 		}
+	case "Netblock":
+		// A network with no stored holder is the subject's own when its
+		// own networks hold it, and otherwise unknown: never named by its
+		// range, which names no one.
+		if p, err := netip.ParsePrefix(graph.ContentString(best, "cidr")); err == nil {
+			for _, own := range d.ownNets {
+				if own.Bits() <= p.Bits() && own.Contains(p.Masked().Addr()) {
+					return "", "", true, best.ID, nil
+				}
+			}
+		}
+		return UnattributedAddresses, "", false, best.ID, nil
+	case "AutnumRecord":
+		// A registration record with no organization is named by the
+		// autonomous system it registers, as people write it, with the
+		// name it is registered under (AS64500 (EXAMPLE-NET)).
+		if n := graph.ContentString(best, "number"); n != "" {
+			name := "AS" + n
+			if rn := graph.ContentString(best, "name"); rn != "" && !strings.EqualFold(rn, name) {
+				name += " (" + rn + ")"
+			}
+			return name, best.ID, false, best.ID, nil
+		}
 	case "AutonomousSystem":
 		// An autonomous system with no stored registration or organization is
 		// named by its number in the form people write it.

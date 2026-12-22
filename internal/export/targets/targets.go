@@ -121,6 +121,10 @@ type List struct {
 	Count     map[string]int
 	Left      []Left
 	Endpoints []Endpoint
+	// Provider counts the addresses written that the subject does not
+	// hold, such as a provider's that its names point at: kept unless
+	// Own, and not the subject's to have scanned.
+	Provider int
 }
 
 // Write writes the list, a target to a line.
@@ -138,8 +142,10 @@ type builder struct {
 	opt Options
 	// pointsAt are the addresses each name points at, by the name
 	pointsAt map[string][]engagement.Address
-	// provider are the addresses the subject does not hold
+	// provider are the addresses the subject does not hold, and kept
+	// those of them written
 	provider map[netip.Addr]bool
+	kept     map[netip.Addr]bool
 	// endpoints are the services listed, by their line
 	endpoints map[string]Endpoint
 	// stale is why a service not seen since opt.Since is left out
@@ -164,7 +170,7 @@ func (j Judge) Host(host string) engagement.Verdict {
 // which addresses the subject does not hold.
 func newBuilder(held inventory.Held, opt Options) *builder {
 	b := &builder{opt: opt, pointsAt: map[string][]engagement.Address{}, left: map[string]int{},
-		provider: map[netip.Addr]bool{}, endpoints: map[string]Endpoint{}}
+		provider: map[netip.Addr]bool{}, kept: map[netip.Addr]bool{}, endpoints: map[string]Endpoint{}}
 	if !opt.Since.IsZero() {
 		b.stale = leftStale + opt.Since.UTC().Format("2006-01-02")
 	}
@@ -202,6 +208,7 @@ func Build(held inventory.Held, opt Options) (List, error) {
 			}
 		}
 	}
+	out.Provider = len(b.kept)
 	for _, reason := range []string{LeftOut, LeftUnlisted, LeftProvider, b.stale, LeftNotTCP} {
 		if n := b.left[reason]; n > 0 {
 			out.Left = append(out.Left, Left{Reason: reason, Count: n})
@@ -248,6 +255,9 @@ func (b *builder) reachedAt(host string, addr netip.Addr) []netip.Addr {
 		if (b.opt.Own && b.provider[a.Addr]) || b.opt.Scope.Address(a) != engagement.In {
 			continue
 		}
+		if b.provider[a.Addr] {
+			b.kept[a.Addr] = true
+		}
 		out = append(out, a.Addr)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Less(out[j]) })
@@ -283,6 +293,9 @@ func (b *builder) lines(kind string, items []inventory.Item) []string {
 			case b.opt.Own && it.Derived:
 				b.left[LeftProvider]++
 			case b.allowed(b.opt.Scope.Address(b.address(a))):
+				if it.Derived {
+					b.kept[a] = true
+				}
 				add(target{line: a.String(), addr: a})
 			}
 		case kind == Networks && it.Kind == inventory.Network && !it.Derived:

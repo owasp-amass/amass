@@ -85,6 +85,9 @@ type Made struct {
 	// lines about what a tool cannot be told; and Partial says which
 	// reading stopped early, so that what was made may lack something.
 	Left, Notes, Partial []string
+	// Kinds counts what a report holds by "severity title", for a summary
+	// given without the file.
+	Kinds map[string]int
 }
 
 // ReadScope reads the engagement's scope file at path; no path is no
@@ -183,7 +186,18 @@ func Targets(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, roo
 			Notes: unwritten(c.Unwritten, "no expression says")}
 	}
 	out.Left, out.Partial = leftOut(list.Left, more...), append(partial, out.Partial...)
+	if list.Provider > 0 {
+		out.Notes = append(out.Notes, providerNote(list.Provider, subject))
+	}
 	return out, nil
+}
+
+// providerNote warns that a list holds addresses the subject does not
+// hold, which only their holder may have scanned.
+func providerNote(n int, subject string) string {
+	return fmt.Sprintf("%d of the addresses belong to providers (cloud, CDN, hosting) that %s's names point "+
+		"at, not to %s: do not scan or test them without the provider's permission; own leaves them out.",
+		n, subject, subject)
 }
 
 // nmapFile makes the Nmap XML file of the list's services, each with
@@ -362,14 +376,16 @@ func SysReptorFindings(ctx context.Context, g graph.Graph, schema graph.SchemaCa
 		return Made{}, nil, err
 	}
 	findings := sysreptor.Build(tickets)
-	by := map[string]int{}
+	by, kinds := map[string]int{}, map[string]int{}
 	for _, t := range tickets {
 		by[t.Severity]++
+		kinds[t.Severity+" "+t.Title]++
 	}
 	return Made{Write: func(w io.Writer) error { return sysreptor.Write(w, findings) },
 		Holds: fmt.Sprintf("SysReptor findings for %s: %d (high %d, medium %d, low %d, info %d), from %d findings of "+
 			"Amass", graph.AssetLabel(root), len(findings), by[export.SeverityHigh], by[export.SeverityMedium],
-			by[export.SeverityLow], by[export.SeverityInfo], from), Left: leftOut(left), Partial: partial}, findings, nil
+			by[export.SeverityLow], by[export.SeverityInfo], from), Left: leftOut(left), Partial: partial,
+		Kinds: kinds}, findings, nil
 }
 
 // FaradayReport makes the findings of root as Faraday holds them, each
@@ -394,7 +410,16 @@ func FaradayReport(ctx context.Context, g graph.Graph, schema graph.SchemaCatalo
 	}
 	return Made{Write: report.WriteCSV, Holds: fmt.Sprintf("Faraday CSV for %s: hosts %d, services %d, "+
 		"vulnerabilities %d, from %d findings of Amass", graph.AssetLabel(root), hosts, services, vulnerabilities,
-		len(findings)), Left: leftOut(left, more...), Partial: partial}, report, nil
+		len(findings)), Left: leftOut(left, more...), Partial: partial, Kinds: findingKinds(findings)}, report, nil
+}
+
+// findingKinds counts findings by "severity title".
+func findingKinds(findings []export.Finding) map[string]int {
+	out := map[string]int{}
+	for _, f := range findings {
+		out[f.Severity+" "+f.Title]++
+	}
+	return out
 }
 
 // Wordlist makes a wordlist of what root holds, for the tools that

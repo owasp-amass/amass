@@ -8,7 +8,7 @@
     "funding": {"families": ["funding", "affiliation"], "basis": "https://schema.org/funder"},
     "partnership": {"families": ["affiliation"], "basis": "https://schema.org/member"},
     "supplier": {"families": ["vendors", "services"], "basis": "https://schema.org/provider"},
-    "product_use": {"families": ["services", "vulnerable_software"], "basis": "https://schema.org/instrument"},
+    "product_use": {"families": ["services", "vulns"], "basis": "https://schema.org/instrument"},
     "change": {"families": ["identity", "duplicates", "family"], "basis": "https://www.w3.org/TR/vocab-org/#org:ChangeEvent"},
     "location": {"families": ["geography", "contacts"], "basis": "https://schema.org/location"}
   },

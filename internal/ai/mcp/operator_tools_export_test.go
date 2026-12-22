@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -54,7 +55,7 @@ func TestExportCheckTool(t *testing.T) {
 		Summary string
 		Systems []struct{ Name, Use, State, Detail string }
 		Usable  int
-		NotSet  int `json:"others_not_set_up"`
+		NotSet  []string `json:"others_not_set_up"`
 	}
 	text, isErr := call(t, cs, ToolExportCheck, map[string]any{})
 	if isErr || json.Unmarshal([]byte(text), &got) != nil {
@@ -64,7 +65,7 @@ func TestExportCheckTool(t *testing.T) {
 	for _, s := range got.Systems {
 		states[s.Name] = s.State
 	}
-	if states["misp"] != "ok" || states["slack"] != "ready" || got.NotSet == 0 ||
+	if states["misp"] != "ok" || states["slack"] != "ready" || len(got.NotSet) == 0 || !slices.Contains(got.NotSet, "jira") ||
 		!strings.Contains(got.Summary, "are usable") {
 		t.Errorf("everything set up: %s", text)
 	}

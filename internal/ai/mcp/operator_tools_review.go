@@ -101,6 +101,9 @@ func (t *operatorTools) reviewTools() {
 				text, err = lenscli.AppliedProposalsTextLive(op.Journal, entityExists(ctx, runner.Graph))
 			case a.Pending:
 				text, err = lenscli.PendingProposalsTextLive(op.Journal, entityExists(ctx, runner.Graph))
+				if err == nil {
+					text += appliedNote(op.Journal)
+				}
 			}
 			if err != nil {
 				return nil, err
@@ -366,4 +369,22 @@ func (op *Operator) declineReview(ctx context.Context, raw json.RawMessage, revi
 
 	only := a.Only && review.IsNameKindProposal(a.ProposalID)
 	return lenscli.DecideNamed(ctx, op.Graph, op.Journal, lenscli.DecisionReject, a.ProposalID, "", "", reviewer, only)
+}
+
+// appliedNote tells, below the pending proposals, what the AI decided on
+// its own, which needs no decision but the user should hear of, so a list
+// of what awaits the user does not read as all there is to review.
+func appliedNote(j *review.Journal) string {
+	s, err := lenscli.AppliedByAISummary(j, time.Time{})
+	if err != nil || s.Empty() {
+		return ""
+	}
+
+	rejected := 0
+	if s.Rejected != nil {
+		rejected = s.Rejected.Total
+	}
+	return fmt.Sprintf("\nThe AI also decided %d on its own (%d applied, %d rejected), which wait for no "+
+		"decision but should be told; list_proposals with applied true lists them, and review_proposal "+
+		"can undo one.\n", s.Total+rejected, s.Total, rejected)
 }

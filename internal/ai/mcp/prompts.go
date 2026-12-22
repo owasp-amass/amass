@@ -107,12 +107,11 @@ func addPrompts(server *mcp.Server) {
 // promptLensNames are the answer kinds whose prompt is named as the lens's
 // command is (amass lens vulns), not as the kind.
 var promptLensNames = map[string]string{
-	"dangling_dns":        "dangling",
-	"lookalike_domains":   "lookalikes",
-	"vulnerable_software": "vulns",
-	"certificates":        "certs",
-	"identifiers":         "ids",
-	"org_group":           "group",
+	"dangling_dns":      "dangling",
+	"lookalike_domains": "lookalikes",
+	"certificates":      "certs",
+	"identifiers":       "ids",
+	"org_group":         "group",
 }
 
 // promptName is the MCP prompt name of an answer kind.

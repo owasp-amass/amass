@@ -106,12 +106,12 @@ func TestBuildWithoutScope(t *testing.T) {
 
 	l = build(t, Options{Include: "addresses"})
 	want = []string{"192.0.2.9", "192.0.2.10", "192.0.2.130", "203.0.113.9", "2001:db8::1"}
-	if !reflect.DeepEqual(l.Lines, want) || len(l.Left) != 0 {
-		t.Errorf("addresses: %v, left %v", l.Lines, l.Left)
+	if !reflect.DeepEqual(l.Lines, want) || len(l.Left) != 0 || l.Provider != 1 {
+		t.Errorf("addresses: %v, left %v, provider's %d", l.Lines, l.Left, l.Provider)
 	}
 	l = build(t, Options{Include: "addresses", Own: true})
 	want = []string{"192.0.2.9", "192.0.2.10", "192.0.2.130", "2001:db8::1"}
-	if !reflect.DeepEqual(l.Lines, want) || left(l) != "not the subject's own=1" {
+	if !reflect.DeepEqual(l.Lines, want) || left(l) != "not the subject's own=1" || l.Provider != 0 {
 		t.Errorf("its own addresses: %v, left %s", l.Lines, left(l))
 	}
 
@@ -218,8 +218,12 @@ func TestEndpoints(t *testing.T) {
 	}
 	// a provider's address is not one the subject's own services are
 	// listed under, and neither is one the scope does not cover
+	// a service listed under a provider's address counts it, once
+	if l = build(t, Options{Include: "services"}); l.Provider != 1 {
+		t.Errorf("services under the provider's address: %d", l.Provider)
+	}
 	l = build(t, Options{Include: "services", Own: true})
-	if at(l, "www.owasp.org:443") != "[]" || at(l, "192.0.2.10:443") != "[192.0.2.10]" {
+	if at(l, "www.owasp.org:443") != "[]" || at(l, "192.0.2.10:443") != "[192.0.2.10]" || l.Provider != 0 {
 		t.Errorf("its own: %+v", l.Endpoints)
 	}
 	l = build(t, Options{Include: "services", Scope: scope(t)})

@@ -111,3 +111,14 @@ func TestInScope(t *testing.T) {
 		t.Errorf("what a tool cannot be told: %v", unwritten(2, "Burp has no rule for"))
 	}
 }
+
+// A list holding a provider's addresses says they are not the subject's to
+// have scanned, and how to leave them out.
+func TestProviderNote(t *testing.T) {
+	n := providerNote(2, "owasp.org")
+	for _, want := range []string{"2 of the addresses", "not to owasp.org", "permission", "own leaves them out"} {
+		if !strings.Contains(n, want) {
+			t.Errorf("note lacks %q: %s", want, n)
+		}
+	}
+}

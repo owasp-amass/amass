@@ -256,7 +256,7 @@ the same interface.
   page; a form's query values are hidden.
 - services (`crawledSoftware`): the software each host's crawled answers
   name in their headers (`crawled`), read from up to 100 of its URLs, with
-  unsupported release lines; vulnerable_software checks those versions too,
+  unsupported release lines; the vulns lens checks those versions too,
   at the host's site (`https://host/`).
 - exposure: a crawled page answered 200 with a password form (`login_form`)
   is a login page, labeled with the software its answer names, one per path,
