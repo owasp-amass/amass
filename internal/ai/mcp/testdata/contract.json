@@ -1605,7 +1605,7 @@
         "title": "Validate a configuration"
       },
       {
-        "description": "Check prose against the evidence of an earlier investigate call: every sentence must cite evidence items like [E1], every cited item must exist, assets named in a sentence must appear in its cited items, and hostnames or IP addresses must come from the evidence.",
+        "description": "Check prose against the evidence of an earlier investigate call: every sentence must cite evidence items like [E1], every cited item must exist, assets named in a sentence must appear in its cited items and be tied to each other by one, and hostnames or IP addresses must come from the evidence. It does not check that an item bears out a date, count or judgment.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -3193,7 +3193,7 @@
         "title": "Validate a configuration"
       },
       {
-        "description": "Check prose against the evidence of an earlier investigate call: every sentence must cite evidence items like [E1], every cited item must exist, assets named in a sentence must appear in its cited items, and hostnames or IP addresses must come from the evidence.",
+        "description": "Check prose against the evidence of an earlier investigate call: every sentence must cite evidence items like [E1], every cited item must exist, assets named in a sentence must appear in its cited items and be tied to each other by one, and hostnames or IP addresses must come from the evidence. It does not check that an item bears out a date, count or judgment.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {

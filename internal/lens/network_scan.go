@@ -118,6 +118,7 @@ func (n *networkScan) resolve(name graph.Asset, out *NetworkReport) error {
 	if err != nil {
 		return err
 	}
+	out.witness = append(out.witness, res.Witness...)
 
 	switch {
 	case len(res.Addresses) > 0:
@@ -151,6 +152,9 @@ func (n *networkScan) resolve(name graph.Asset, out *NetworkReport) error {
 	for _, addr := range res.Addresses {
 		block, err := n.blockOf(addr)
 		if err != nil {
+			return err
+		}
+		if err := n.blockWitness(addr, block, out); err != nil {
 			return err
 		}
 		if net := n.ownNetwork(addr, block); net != nil {
@@ -292,6 +296,25 @@ func (n *networkScan) blockOf(ip graph.Asset) (graph.Asset, error) {
 	}
 
 	return n.w.netblockByRange(ip)
+}
+
+// blockWitness adds the stored edge that puts an address in its netblock,
+// when one is stored, to the report's witness.
+func (n *networkScan) blockWitness(ip, block graph.Asset, out *NetworkReport) error {
+	if block.ID == "" {
+		return nil
+	}
+	steps, err := n.w.steps(ip)
+	if err != nil {
+		return err
+	}
+	for _, s := range steps {
+		if !s.forward && s.other.ID == block.ID {
+			out.witness = append(out.witness, WitnessOf(s.edge, ip, block))
+			return nil
+		}
+	}
+	return nil
 }
 
 // party names who holds a netblock outside the footprint, or the address

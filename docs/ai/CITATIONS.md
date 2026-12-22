@@ -33,7 +33,16 @@ the paragraph when:
   mention (names are matched longest first, so `www.example.com` is not
   also `example.com`); the question's subject and its documented owners
   are exempt, since every item is about them;
+- a sentence names two or more assets besides the subject and its owners,
+  and the cited items do not tie one of them to another it names, directly
+  or through assets it leaves unnamed: each name appearing in some
+  cited item does not show that the items support what the sentence says of
+  them together;
 - a hostname or IP address appears that is nowhere in the evidence.
+
+Passing these checks does not show that an item bears out a date, a count or
+a judgment in the sentence; `verify_citations` says so in its `checked`
+field. Read the cited lines for that.
 
 A rejected paragraph is retried once with the problems listed; if it is
 still rejected, only the computed answer is shown and the narrative's

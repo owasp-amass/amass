@@ -232,6 +232,9 @@ type resolution struct {
 	// Loop is set when the chain returned to a name already in it, and
 	// Deep when it was longer than max_alias_depth.
 	Loop, Deep bool
+	// Witness are the stored records followed: the alias records of the
+	// chain and the address records of Addresses.
+	Witness []graph.WitnessEdge
 }
 
 // Aliased reports whether the name reaches anything through an alias.
@@ -261,6 +264,8 @@ func resolveName(w *lensWalker, name graph.Asset) (resolution, error) {
 
 		var next *graph.Asset
 		var addrs []graph.Asset
+		var addrEdges []graph.WitnessEdge
+		var alias graph.WitnessEdge
 		for _, s := range steps {
 			if !s.forward || s.purpose != rules.DNSPurpose {
 				continue
@@ -268,13 +273,16 @@ func resolveName(w *lensWalker, name graph.Asset) (resolution, error) {
 			switch {
 			case rules.addressRecord(s):
 				addrs = append(addrs, s.other)
+				addrEdges = append(addrEdges, WitnessOf(s.edge, cur, s.other))
 			case s.other.Type == cur.Type && slices.Contains(rules.AliasRRTypes, relationRRType(s.edge)) && next == nil:
 				other := s.other
 				next = &other
+				alias = WitnessOf(s.edge, cur, s.other)
 			}
 		}
 		if len(addrs) > 0 {
 			out.Addresses = addrs
+			out.Witness = append(withoutAddressRecords(out.Witness, rules), addrEdges...)
 		}
 		if next == nil {
 			return out, nil
@@ -290,8 +298,17 @@ func resolveName(w *lensWalker, name graph.Asset) (resolution, error) {
 
 		seen[next.ID] = true
 		out.Aliases = append(out.Aliases, *next)
+		out.Witness = append(out.Witness, alias)
 		cur = *next
 	}
+}
+
+// withoutAddressRecords keeps the alias records of a chain's witness, so
+// the address records of a deeper name replace an earlier name's.
+func withoutAddressRecords(w []graph.WitnessEdge, rules dnsRules) []graph.WitnessEdge {
+	return slices.DeleteFunc(w, func(e graph.WitnessEdge) bool {
+		return slices.Contains(rules.AddressTypes, e.ToType)
+	})
 }
 
 // mailRR reports whether a relation names a mail server (MX).

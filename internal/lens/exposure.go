@@ -67,6 +67,11 @@ type ExposureReport struct {
 	Services int             `json:"services"`
 	URLs     int             `json:"urls"`
 	Classes  []ExposureClass `json:"classes"`
+	// Exploited is the software with a vulnerability CISA lists as
+	// exploited, the most urgent first (knownExploited): it leads the
+	// answer, and the vulnerable_software lens lists each CVE.
+	Exploited      []string `json:"known_exploited,omitempty"`
+	ExploitedCount int      `json:"known_exploited_count,omitempty"`
 	// witness are the stored edges from the hosts to the services a class
 	// names (Witnesses).
 	witness []graph.WitnessEdge
@@ -337,6 +342,7 @@ func FindExposure(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 	}
 
 	out.Services = len(services.Services)
+	out.ExploitedCount, out.Exploited = knownExploited(ctx, g, schema, root, limits)
 	for _, c := range append(append([]ExposureClass{leaked, files}, classes...), plainForms, unsupported, unusual,
 		certs, publicBucket, listed, frontEnd) {
 		if c.Count > 0 {
@@ -541,7 +547,14 @@ func (r ExposureReport) Text() string {
 	fmt.Fprintf(&b, "Exposure of %s: %d service(s) and %d URL(s) from %d controlled asset(s).\n", subject,
 		r.Services, r.URLs, r.Footprint)
 	b.WriteString(r.summarizedNote())
-	if len(r.Classes) == 0 {
+	if r.ExploitedCount > 0 {
+		fmt.Fprintf(&b, "\nSoftware with vulnerabilities known to be exploited (%d), the most urgent; the "+
+			"vulnerable_software lens lists each CVE:\n", r.ExploitedCount)
+		for _, e := range r.Exploited {
+			fmt.Fprintf(&b, "  %s\n", e)
+		}
+	}
+	if len(r.Classes) == 0 && r.ExploitedCount == 0 {
 		b.WriteString("Nothing stored falls in a class that deserves attention.\n")
 	}
 	for _, c := range r.Classes {
@@ -551,14 +564,17 @@ func (r ExposureReport) Text() string {
 		}
 	}
 
-	b.WriteString("\nThese come from past probes and enumerations, not a live scan; the dangling and certificates " +
-		"lenses report more." + r.partialNote() + "\n")
+	b.WriteString("\nThese come from past probes and enumerations, not a live scan; the vulnerable_software, " +
+		"dangling and certificates lenses report more." + r.partialNote() + "\n")
 	return b.String()
 }
 
 // Facts implements Report.
 func (r ExposureReport) Facts() []string {
 	var out []string
+	for _, e := range r.Exploited {
+		out = append(out, "known_exploited "+e)
+	}
 	for _, c := range r.Classes {
 		for _, e := range c.Examples {
 			out = append(out, c.Name+" "+e)

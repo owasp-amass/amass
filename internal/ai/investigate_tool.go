@@ -146,7 +146,8 @@ func InvestigationSpecs(schema graph.SchemaCatalog) []llm.ToolSpec {
 			Name: ToolVerifyCitations,
 			Description: "Check prose against the evidence of an earlier investigate call: every sentence must cite " +
 				"evidence items like [E1], every cited item must exist, assets named in a sentence must appear in " +
-				"its cited items, and hostnames or IP addresses must come from the evidence.",
+				"its cited items and be tied to each other by one, and hostnames or IP addresses must come from " +
+				"the evidence. It does not check that an item bears out a date, count or judgment.",
 			Parameters: llm.ObjectSchema([]string{"investigation_id", "text"}, map[string]any{
 				"investigation_id": llm.StringProp("The investigation_id returned by investigate"),
 				"text":             llm.StringProp("The prose to verify"),
@@ -282,11 +283,19 @@ func RunInvestigationTool(ctx context.Context, runner ToolRunner, model llm.Mode
 			cited = append(cited, i.Line())
 		}
 
-		return json.Marshal(map[string]any{"verified": len(problems) == 0, "problems": problems, "cited": cited})
+		return json.Marshal(map[string]any{"verified": len(problems) == 0, "problems": problems, "cited": cited,
+			"checked": citationsChecked})
 	}
 
 	return nil, fmt.Errorf("unknown investigation tool %q", name)
 }
+
+// citationsChecked says what verified means, so it is not read as more:
+// the citations and the ties between named assets are checked, not that an
+// item bears out a date, a count or a judgment the prose states.
+const citationsChecked = "every sentence cites existing items, each asset it names is in them, and the assets it " +
+	"names together are tied by a cited item; whether an item bears out a date, a count or a judgment in the " +
+	"sentence is not checked: read the cited lines for that"
 
 // investigateResult is the client-facing summary of an investigation.
 func investigateResult(id string, q Query, inv Investigation, b review.EvidenceBundle) map[string]any {

@@ -67,6 +67,8 @@ func TestVerifyCitationsRejectsUngroundedProse(t *testing.T) {
 		"www.cloudflare.com hosts owasp.org [E1].":                "names www.cloudflare.com, which is not in",
 		"owasp.org also resolves to 192.0.2.9 [E1].":              "names 192.0.2.9, which is not in",
 		"www.owasp.org resolves to 151.101.1.1. [E6] It is [E7].": "",
+		// each name is in a cited item, but nothing cited ties them
+		"mx1.pphosted.com serves 151.101.1.1 [E1, E6].": "no cited item ties it",
 	} {
 		problems := strings.Join(VerifyCitations(text, b), "; ")
 		if want == "" && problems != "" {
@@ -192,5 +194,30 @@ func TestLensReportsAreCited(t *testing.T) {
 	}
 	if problems := VerifyCitations("acme.example answers on www.acme.example port 5984 [E1].", b); len(problems) != 0 {
 		t.Errorf("a cited answer: %v", problems)
+	}
+}
+
+// Vendors' edges more than a bundle holds are taken a round of each vendor
+// at a time, so every vendor the bundle reaches is witnessed; fewer are
+// kept together, each vendor's in order.
+func TestVendorWitnessCoversEveryVendor(t *testing.T) {
+	edge := func(id string) graph.WitnessEdge { return graph.WitnessEdge{EdgeID: id} }
+	vendors := []lens.VendorUse{
+		{Witness: []graph.WitnessEdge{edge("a1"), edge("a2"), edge("a3")}},
+		{Witness: []graph.WitnessEdge{edge("b1"), edge("b2")}},
+		{Witness: []graph.WitnessEdge{edge("c1")}},
+	}
+	ids := func(w []graph.WitnessEdge) string {
+		var out []string
+		for _, e := range w {
+			out = append(out, e.EdgeID)
+		}
+		return strings.Join(out, ",")
+	}
+	if got := ids(vendorWitness(vendors, 10)); got != "a1,a2,a3,b1,b2,c1" {
+		t.Errorf("within the limit: %s", got)
+	}
+	if got := ids(vendorWitness(vendors, 3)); got != "a1,b1,c1,a2,b2,a3" {
+		t.Errorf("over the limit: %s", got)
 	}
 }

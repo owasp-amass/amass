@@ -30,9 +30,7 @@ func BuildEvidenceBundle(inv Investigation, max int) review.EvidenceBundle {
 	}
 	if r := inv.ThirdPartyReport; r != nil {
 		subjects = append(append(subjects, graph.AssetLabel(r.Root)), r.Owners...)
-		for _, v := range r.Vendors {
-			edges = append(edges, v.Witness...)
-		}
+		edges = append(edges, vendorWitness(r.Vendors, max)...)
 	}
 	if r := inv.ControlledReport; r != nil {
 		subjects = append(append(subjects, graph.AssetLabel(r.Root)), r.Owners...)
@@ -106,6 +104,34 @@ func BuildEvidenceBundle(inv Investigation, max int) review.EvidenceBundle {
 	return b
 }
 
+// vendorWitness is the vendors' witness edges, each vendor's together, or,
+// when they are more than max, a round of each vendor's edges at a time:
+// a bundle cut at its limit then still witnesses every vendor it reaches,
+// not the first vendors' every edge.
+func vendorWitness(vendors []lens.VendorUse, max int) []graph.WitnessEdge {
+	var all []graph.WitnessEdge
+	for _, v := range vendors {
+		all = append(all, v.Witness...)
+	}
+	if len(all) <= max {
+		return all
+	}
+
+	var out []graph.WitnessEdge
+	for round := 0; ; round++ {
+		more := false
+		for _, v := range vendors {
+			if round < len(v.Witness) {
+				out = append(out, v.Witness[round])
+				more = true
+			}
+		}
+		if !more {
+			return out
+		}
+	}
+}
+
 var (
 	citationGroup = regexp.MustCompile(`\[(E\d+(?:\s*,\s*E\d+)*)\]`)
 	citationID    = regexp.MustCompile(`E\d+`)
@@ -134,7 +160,8 @@ func sentences(text string) []string {
 // a sentence without a citation, a citation of an unknown item, an asset of
 // the bundle named in a sentence whose citations do not include it, or a
 // hostname or IP address that appears nowhere in the evidence. The
-// question's subjects may be named in any cited sentence.
+// question's subjects may be named in any cited sentence. A sentence that
+// names several assets must cite what ties each to the others (unlinked).
 // Names are matched longest first, so "www.example.com" does not also count
 // as "example.com".
 func VerifyCitations(text string, bundle review.EvidenceBundle) []string {
@@ -191,6 +218,7 @@ func VerifyCitations(text string, bundle review.EvidenceBundle) []string {
 			}
 		}
 
+		var named []string
 		for _, l := range labels {
 			ll := strings.ToLower(l)
 			if !strings.Contains(plain, ll) {
@@ -198,6 +226,7 @@ func VerifyCitations(text string, bundle review.EvidenceBundle) []string {
 			}
 
 			plain = strings.ReplaceAll(plain, ll, strings.Repeat("#", len(ll)))
+			named = append(named, ll)
 			if subject[ll] {
 				continue
 			}
@@ -215,8 +244,65 @@ func VerifyCitations(text string, bundle review.EvidenceBundle) []string {
 					n+1, l))
 			}
 		}
+		problems = append(problems, unlinked(n+1, named, subject, cited, byID)...)
 	}
 
+	return problems
+}
+
+// unlinked checks that a sentence naming several assets cites what ties
+// them: each one it names, besides the question's subjects, must be joined
+// by the cited items, directly or through assets the sentence leaves
+// unnamed, to another asset the sentence names. A sentence that names one
+// asset besides the subjects needs no tie. Names that each appear in some
+// cited item do not by themselves show that the items bear out what the
+// sentence says of them together.
+func unlinked(n int, named []string, subject, cited map[string]bool, byID map[string]review.EvidenceItem) []string {
+	// the question's subjects may be named beside one other asset: every
+	// item is about them
+	others := 0
+	for _, l := range named {
+		if !subject[l] {
+			others++
+		}
+	}
+	if others < 2 {
+		return nil
+	}
+
+	parent := map[string]string{}
+	var find func(string) string
+	find = func(x string) string {
+		if p, ok := parent[x]; ok && p != x {
+			r := find(p)
+			parent[x] = r
+			return r
+		}
+		parent[x] = x
+		return x
+	}
+	for id := range cited {
+		i := byID[id]
+		parent[find(strings.ToLower(i.From))] = find(strings.ToLower(i.To))
+	}
+
+	var problems []string
+	for _, l := range named {
+		if subject[l] {
+			continue
+		}
+		linked := false
+		for _, other := range named {
+			if other != l && find(other) == find(l) {
+				linked = true
+				break
+			}
+		}
+		if !linked {
+			problems = append(problems, fmt.Sprintf("sentence %d names %s, but no cited item ties it to "+
+				"anything else the sentence names", n, l))
+		}
+	}
 	return problems
 }
 

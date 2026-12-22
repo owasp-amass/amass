@@ -97,6 +97,16 @@ type HostingPath struct {
 // maxHostingPaths bounds the paths a network report keeps for a drawing.
 const maxHostingPaths = 5000
 
+// Witnesses are the stored records the report's hosting rests on, so an
+// answer built from it can cite them. It implements Witnessed.
+func (r NetworkReport) Witnesses() []graph.WitnessEdge { return r.witness }
+
+// SubjectNames are the subject and its owners, which an answer may name
+// without citing an edge.
+func (r NetworkReport) SubjectNames() []string {
+	return append([]string{graph.AssetLabel(r.Root)}, r.Owners...)
+}
+
 // NetworkReport is the result of the network infrastructure lens.
 type NetworkReport struct {
 	Root      graph.Asset    `json:"root"`
@@ -124,6 +134,9 @@ type NetworkReport struct {
 	Reads     int           `json:"reads"`
 	Truncated bool          `json:"truncated"`
 	Reason    string        `json:"reason,omitempty"`
+	// witness are the stored records the hosting rests on: alias and
+	// address records, and the edges putting addresses in netblocks.
+	witness []graph.WitnessEdge
 }
 
 // netHostingExamples bounds the example names per hosting party.

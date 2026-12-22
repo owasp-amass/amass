@@ -38,8 +38,10 @@ kind, the computed answer, `evidence` (`E1: FQDN www.example.com
 
 `{"investigation_id": "...", "text": "..."}` checks the client's prose
 against that investigation's evidence with the same rules as `-narrate`
-(see `CITATIONS.md`) and returns `verified`, `problems` and the cited
-items. The last 64 investigations are kept in memory.
+(see `CITATIONS.md`) and returns `verified`, `problems`, the cited items and
+`checked`, which says what `verified` covers: citations and the ties between
+the assets a sentence names, not whether an item bears out a date, a count or
+a judgment. The last 64 investigations are kept in memory.
 
 ## Example
 

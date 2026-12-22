@@ -513,4 +513,14 @@ func TestSPFAuthorizedAddressIsNotHosting(t *testing.T) {
 			t.Errorf("a hosting path through the SPF-authorized address: %+v", p)
 		}
 	}
+
+	// the answer names the records it rests on, so it can be cited: the
+	// address record, not the SPF authorization
+	var ids []string
+	for _, w := range r.Witnesses() {
+		ids = append(ids, w.EdgeID)
+	}
+	if !slices.Contains(ids, "mail-a") || slices.Contains(ids, "owasp-spf") {
+		t.Errorf("witness edges = %v", ids)
+	}
 }
