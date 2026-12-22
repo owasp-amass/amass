@@ -129,7 +129,7 @@ func checkNetworkInfrastructure(t *testing.T, repo repository.Repository) {
 	for _, h := range r.Hosting {
 		hosts[h.Party] = h.Names
 	}
-	if r.Resolved != 3 || r.Aliased != 1 || hosts["own"] != 1 || hosts["EXAMPLE-CDN"] != 2 {
+	if r.Resolved != 3 || r.Aliased != 1 || hosts["own"] != 1 || hosts["AS64501 (EXAMPLE-CDN)"] != 2 {
 		t.Errorf("hosting = %+v\n%s", r.Hosting, text)
 	}
 }
