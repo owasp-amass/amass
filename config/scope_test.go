@@ -364,3 +364,28 @@ scope:
 		})
 	}
 }
+
+func TestScopeDomainAndBlacklistCaseInsensitive(t *testing.T) {
+	c := NewConfig()
+	c.Scope.Domains = []string{"Example.COM"}
+	c.Scope.Blacklist = []string{"Dev.Example.com"}
+
+	if got := c.WhichDomain("api.example.com"); got != "Example.COM" {
+		t.Errorf("WhichDomain(api.example.com) = %q, want %q", got, "Example.COM")
+	}
+	if !c.IsDomainInScope("EXAMPLE.COM") {
+		t.Errorf("IsDomainInScope(EXAMPLE.COM) = false, want true")
+	}
+	if c.IsDomainInScope("other.com") {
+		t.Errorf("IsDomainInScope(other.com) = true, want false")
+	}
+	if !c.Blacklisted("sub.dev.example.com") {
+		t.Errorf("Blacklisted(sub.dev.example.com) = false, want true")
+	}
+	if !c.Blacklisted("DEV.EXAMPLE.COM") {
+		t.Errorf("Blacklisted(DEV.EXAMPLE.COM) = false, want true")
+	}
+	if c.Blacklisted("prod.example.com") {
+		t.Errorf("Blacklisted(prod.example.com) = true, want false")
+	}
+}
