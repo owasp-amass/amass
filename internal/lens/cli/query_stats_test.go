@@ -19,6 +19,7 @@ func TestQueryStatsText(t *testing.T) {
 		Tables: []dbt.TableStats{
 			{Name: "entity", Rows: 250000, SeqScans: 900, SeqRowsRead: 225000000, IndexScans: 40},
 			{Name: "fqdn", Rows: 473, SeqScans: 12411, SeqRowsRead: 1323462, IndexScans: 5394},
+			{Name: "edge", Rows: 14992, SeqScans: 1, SeqRowsRead: 14994, IndexScans: 0},
 		},
 		Indexes:  []dbt.IndexStats{{Table: "url", Name: "trgm_url_raw_url", Scans: 0, Bytes: 1253376}},
 		Recorded: true,
@@ -38,6 +39,11 @@ func TestQueryStatsText(t *testing.T) {
 	// a small table read whole is not marked: that is Postgres's choice
 	if strings.Contains(text, "fqdn: 473 rows; 12411 whole-table scans read 1323462 rows; 5394 index scans  (") {
 		t.Errorf("a small table is marked:\n%s", text)
+	}
+
+	// nor is a large table read whole once, as by a migration's new index
+	if strings.Contains(text, "edge: 14992 rows; 1 whole-table scans read 14994 rows; 0 index scans  (") {
+		t.Errorf("a table read whole once is marked:\n%s", text)
 	}
 
 	s.Recorded, s.Statements, s.NotRecorded = false, nil, "pg_stat_statements is not loaded"

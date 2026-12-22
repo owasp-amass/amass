@@ -22,14 +22,18 @@ import (
 var dnsJSON = semantics.File("dns.json")
 
 type dnsRules struct {
-	License           string   `json:"_license"`
-	About             string   `json:"_about"`
-	DNSPurpose        string   `json:"dns_purpose"`
-	AddressTypes      []string `json:"address_types"`
-	AliasRRTypes      []int    `json:"alias_rr_types"`
-	DelegationRRTypes []int    `json:"delegation_rr_types"`
-	MailRRTypes       []int    `json:"mail_rr_types"`
-	MaxAliasDepth     int      `json:"max_alias_depth"`
+	License      string   `json:"_license"`
+	About        string   `json:"_about"`
+	DNSPurpose   string   `json:"dns_purpose"`
+	AddressTypes []string `json:"address_types"`
+	// AddressRecordLabels are the labels of the relations that are address
+	// records; another relation of purpose dns to an address, such as an
+	// SPF authorization, does not say where the name resolves.
+	AddressRecordLabels []string `json:"address_record_labels"`
+	AliasRRTypes        []int    `json:"alias_rr_types"`
+	DelegationRRTypes   []int    `json:"delegation_rr_types"`
+	MailRRTypes         []int    `json:"mail_rr_types"`
+	MaxAliasDepth       int      `json:"max_alias_depth"`
 	// RecordTypeNames maps a stored record's numeric RR type to its label.
 	RecordTypeNames map[int]string `json:"record_type_names"`
 	// NameServerProviders recognize managed-DNS providers whose name servers
@@ -141,13 +145,22 @@ func dnsPropertyRRType(ev graph.Evidence) int {
 	return p.Header.RRType
 }
 
+// addressRecord reports whether a step from a name is one of its address
+// records: a DNS relation of an address record's label to an address.
+func (r dnsRules) addressRecord(s step) bool {
+	return s.forward && s.purpose == r.DNSPurpose && slices.Contains(r.AddressTypes, s.other.Type) &&
+		slices.Contains(r.AddressRecordLabels, s.edge.Label)
+}
+
 var loadDNSRules = sync.OnceValue(func() dnsRules {
 	var r dnsRules
 	if err := graph.DecodeStrict(dnsJSON, &r); err != nil {
 		panic("dns.json: " + err.Error())
 	}
-	if r.DNSPurpose == "" || len(r.AddressTypes) == 0 || len(r.AliasRRTypes) == 0 || r.MaxAliasDepth < 1 {
-		panic("dns.json: dns_purpose, address_types, alias_rr_types and max_alias_depth are required")
+	if r.DNSPurpose == "" || len(r.AddressTypes) == 0 || len(r.AddressRecordLabels) == 0 || len(r.AliasRRTypes) == 0 ||
+		r.MaxAliasDepth < 1 {
+		panic("dns.json: dns_purpose, address_types, address_record_labels, alias_rr_types and max_alias_depth " +
+			"are required")
 	}
 	for i, p := range r.NameServerProviders {
 		if p.Provider == "" || p.Pattern == "" || !strings.HasPrefix(p.Source, "https://") {
@@ -253,7 +266,7 @@ func resolveName(w *lensWalker, name graph.Asset) (resolution, error) {
 				continue
 			}
 			switch {
-			case slices.Contains(rules.AddressTypes, s.other.Type):
+			case rules.addressRecord(s):
 				addrs = append(addrs, s.other)
 			case s.other.Type == cur.Type && slices.Contains(rules.AliasRRTypes, relationRRType(s.edge)) && next == nil:
 				other := s.other

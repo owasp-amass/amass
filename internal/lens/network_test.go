@@ -464,3 +464,53 @@ func TestOwnOrganization(t *testing.T) {
 		}
 	}
 }
+
+// A probe stores a service on the name it reached it by: an own netblock
+// counts the services of the names resolving into it as well as those on
+// its addresses, each once.
+func TestOwnNetworkCountsNamesServices(t *testing.T) {
+	g := networkFixture()
+	g.Assets["svc-mail"] = graph.Asset{ID: "svc-mail", Type: "Service", Key: "mail.owasp.org:tcp:443",
+		Content: map[string]any{"unique_id": "mail.owasp.org:tcp:443"}}
+	for _, id := range []string{"mail-port-443", "mail-port-443-again"} {
+		g.Links = append(g.Links, graph.Relation{ID: id, FromID: "mail.owasp.org", ToID: "svc-mail",
+			Label: "port", Type: "PortRelation"})
+	}
+
+	r, err := FindNetworkInfrastructure(context.Background(), g,
+		graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog},
+		g.Assets["owasp.org"], LensLimits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Networks) == 0 || r.Networks[0].CIDR != "203.0.113.0/24" || r.Networks[0].Services != 1 {
+		t.Errorf("networks = %+v", r.Networks)
+	}
+}
+
+// An address the name's SPF record authorizes to send its mail is not where
+// the name resolves: it is not counted as the name's hosting.
+func TestSPFAuthorizedAddressIsNotHosting(t *testing.T) {
+	g := networkFixture()
+	g.Assets["ip-spf"] = graph.Asset{ID: "ip-spf", Type: "IPAddress", Key: "198.51.100.7",
+		Content: map[string]any{"address": "198.51.100.7"}}
+	g.Links = append(g.Links, graph.Relation{ID: "owasp-spf", FromID: "owasp.org", ToID: "ip-spf",
+		Label: "spf_authorizes", Type: "SimpleRelation"})
+
+	r, err := FindNetworkInfrastructure(context.Background(), g,
+		graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog},
+		g.Assets["owasp.org"], LensLimits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, h := range r.Hosting {
+		if h.Party == UnattributedAddresses {
+			t.Errorf("an SPF-authorized address hosts %v", h.Examples)
+		}
+	}
+	for _, p := range r.Paths {
+		if p.Address == "198.51.100.7" {
+			t.Errorf("a hosting path through the SPF-authorized address: %+v", p)
+		}
+	}
+}

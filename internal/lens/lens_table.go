@@ -172,13 +172,13 @@ func SearchTable(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog,
 	w.expand = footprintExpansionTypes(w.relations, meaning, []string{rowType})
 	w.parent, w.via = map[string]string{}, map[string]graph.Relation{}
 	roots := []graph.Asset{root}
-	owners, err := w.owningOrganizations(root)
+	owners, err := w.footprintOwners(root)
 	if err != nil {
 		return report, err
 	}
 	// what the institution holds under its other names is its own too,
 	// and marked as the subject's
-	for _, o := range append(owners, institutionOrganizations(ctx, g, root, owners)...) {
+	for _, o := range owners {
 		report.Owners = append(report.Owners, graph.AssetLabel(o))
 		roots = append(roots, o)
 	}

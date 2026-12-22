@@ -173,7 +173,7 @@ func searchThirdPartiesScoped(ctx context.Context, g graph.Graph, schema graph.S
 	w.limit(limits)
 	w.stopAt = stopAt
 	roots := []graph.Asset{root}
-	owners, err := w.owningOrganizations(root)
+	owners, err := w.footprintOwners(root)
 	if err != nil {
 		return report, err
 	}

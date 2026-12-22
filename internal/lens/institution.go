@@ -10,6 +10,18 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/graph"
 )
 
+// footprintOwners are the organizations whose holdings are the subject's
+// own: the owners found for it and its institution's other organizations
+// (institutionOrganizations). Every lens reads its footprint from them, so
+// each counts the same footprint and names the same owners.
+func (w *lensWalker) footprintOwners(root graph.Asset) ([]graph.Asset, error) {
+	owners, err := w.owningOrganizations(root)
+	if err != nil {
+		return nil, err
+	}
+	return append(owners, institutionOrganizations(w.ctx, w.graph, root, owners)...), nil
+}
+
 // institutionOrganizations are the organizations the family lens calls a
 // domain's own institution, besides the owners already found: the same
 // institution under another name (as after a rename) and its departments.

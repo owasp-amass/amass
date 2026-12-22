@@ -187,7 +187,7 @@ func FindDanglingDNS(ctx context.Context, g graph.Graph, schema graph.SchemaCata
 	w := newLensWalker(ctx, g, bounded, meaning, schema.Relations(), root, &report)
 	w.limit(limits)
 	roots := []graph.Asset{root}
-	owners, err := w.owningOrganizations(root)
+	owners, err := w.footprintOwners(root)
 	if err != nil {
 		return out, err
 	}
@@ -451,8 +451,7 @@ func (s *danglingScan) staleAddresses(a graph.Asset) error {
 		return err
 	}
 	for _, st := range steps {
-		if !st.forward || st.purpose != dns.DNSPurpose || !slices.Contains(dns.AddressTypes, st.other.Type) ||
-			st.edge.LastSeen.IsZero() {
+		if !dns.addressRecord(st) || st.edge.LastSeen.IsZero() {
 			continue
 		}
 		if a.LastSeen.Sub(st.edge.LastSeen) < time.Duration(rules.StaleRecordDays)*24*time.Hour {

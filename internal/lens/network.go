@@ -28,7 +28,7 @@ type OwnNetwork struct {
 	Version int    `json:"version"`
 	// Names counts the subject's names resolving into the network,
 	// Addresses the subject's addresses stored inside it and Services the
-	// services stored on those addresses.
+	// services stored on those addresses or on the names resolving into it.
 	Names     int      `json:"names"`
 	Addresses int      `json:"addresses"`
 	Services  int      `json:"services"`
@@ -221,6 +221,7 @@ func FindNetworkInfrastructure(ctx context.Context, g graph.Graph, schema graph.
 
 	for _, net := range n.nets {
 		net.Names = len(n.blockNames[net.ID])
+		net.Services = len(n.services[net.ID])
 		if net.Names == 0 {
 			out.Unused = append(out.Unused, net.CIDR)
 		}

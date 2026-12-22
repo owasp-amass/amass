@@ -65,13 +65,11 @@ func FindInventory(ctx context.Context, g graph.Graph, schema graph.SchemaCatalo
 	w := newLensWalker(ctx, g, bounded, meaning, schema.Relations(), root, &report)
 	w.limit(limits)
 	roots := []graph.Asset{root}
-	owners, err := w.owningOrganizations(root)
+	owners, err := w.footprintOwners(root)
 	if err != nil {
 		return out, err
 	}
 	roots = append(roots, owners...)
-	// what the institution holds under its other names is its own too
-	roots = append(roots, institutionOrganizations(ctx, g, root, owners)...)
 	owned, order, err := w.controlledFootprint(roots)
 	if err != nil {
 		return out, err

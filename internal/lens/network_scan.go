@@ -40,6 +40,36 @@ type networkScan struct {
 	foreignSeen map[string]bool
 	// blockAS caches the autonomous system announcing each netblock.
 	blockAS map[string]string
+	// services are the services in each own netblock, by its ID: those
+	// stored on its addresses and those of the names resolving into it,
+	// since a probe stores a service on the name it reached it by.
+	services map[string]map[string]bool
+}
+
+// service counts a service in an own netblock once.
+func (n *networkScan) service(net *OwnNetwork, svc graph.Asset) {
+	if n.services == nil {
+		n.services = map[string]map[string]bool{}
+	}
+	if n.services[net.ID] == nil {
+		n.services[net.ID] = map[string]bool{}
+	}
+	n.services[net.ID][svc.ID] = true
+}
+
+// nameServices counts in an own netblock the services stored on a name
+// resolving into it.
+func (n *networkScan) nameServices(name graph.Asset, net *OwnNetwork) error {
+	steps, err := n.w.steps(name)
+	if err != nil {
+		return err
+	}
+	for _, s := range steps {
+		if s.forward && s.other.Type == "Service" {
+			n.service(net, s.other)
+		}
+	}
+	return nil
 }
 
 func (n *networkScan) addNetwork(a graph.Asset) {
@@ -128,6 +158,9 @@ func (n *networkScan) resolve(name graph.Asset, out *NetworkReport) error {
 				n.blockNames[net.ID] = map[string]bool{}
 			}
 			n.blockNames[net.ID][name.ID] = true
+			if err := n.nameServices(name, net); err != nil {
+				return err
+			}
 			n.share("own", "", true, net.CIDR, "", "", name)
 			n.path(out, HostingPath{Name: graph.FQDNName(name), Aliases: aliasNames(res),
 				Address: graph.ContentString(addr, "address"), CIDR: net.CIDR, ASN: n.announcer(block),
@@ -426,10 +459,12 @@ func (n *networkScan) address(ip graph.Asset, net *OwnNetwork) error {
 	for _, s := range steps {
 		switch {
 		case s.forward && s.other.Type == "Service":
-			net.Services++
-		case s.purpose == dns.DNSPurpose && s.other.Type == "FQDN":
+			n.service(net, s.other)
+		case s.purpose == dns.DNSPurpose && s.other.Type == "FQDN" &&
+			(s.forward || slices.Contains(dns.AddressRecordLabels, s.edge.Label)):
 			// An address record names it from the name's side; a pointer
-			// record from the address's side.
+			// record from the address's side. A name whose SPF record
+			// authorizes the address does not resolve to it.
 			n.foreignName(ip, s.other)
 		}
 	}

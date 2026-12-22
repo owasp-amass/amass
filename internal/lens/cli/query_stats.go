@@ -22,6 +22,10 @@ const (
 	// through an index is marked: Postgres reads a smaller table whole by
 	// choice, since that is cheaper than an index.
 	largeTable = 10000
+	// minWholeReads is how many whole reads a large table needs before
+	// they are marked: one or two are a migration building an index or a
+	// count since the statistics were reset, not the queries' pattern
+	minWholeReads = 10
 	// unusedIndexes is how many of the least used indexes are listed.
 	unusedIndexes = 15
 )
@@ -55,7 +59,7 @@ func QueryStatsText(s *dbt.QueryStats) string {
 	b.WriteString("Tables, by rows read in whole-table scans:\n")
 	for _, t := range s.Tables {
 		mark := ""
-		if t.Rows >= largeTable && t.SeqScans > t.IndexScans {
+		if t.Rows >= largeTable && t.SeqScans >= minWholeReads && t.SeqScans > t.IndexScans {
 			mark = "  (read whole more often than by an index)"
 		}
 		fmt.Fprintf(&b, "  %s: %d rows; %d whole-table scans read %d rows; %d index scans%s\n",

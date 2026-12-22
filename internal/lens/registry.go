@@ -106,8 +106,11 @@ type scope struct {
 	report *ThirdPartyReport
 	root   graph.Asset
 	owners []graph.Asset
-	owned  map[string]graph.Asset
-	order  []string
+	// institution are the institution's other organizations, whose
+	// holdings are in the footprint too (institutionOrganizations)
+	institution []graph.Asset
+	owned       map[string]graph.Asset
+	order       []string
 	// ownDomains are the registered domains of the footprint's names, and
 	// ownNets its netblocks.
 	ownDomains map[string]bool
@@ -166,7 +169,10 @@ func newScope(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, ro
 	}
 
 	s.owners = owners
-	roots = append(roots, owners...)
+	// what the institution holds under its other names is its own too, so
+	// every lens reads the same footprint (footprintOwners)
+	s.institution = institutionOrganizations(s.w.ctx, s.w.graph, root, owners)
+	roots = append(append(roots, owners...), s.institution...)
 
 	s.owned, s.order, err = s.w.controlledFootprint(roots)
 	if err != nil {
@@ -187,10 +193,11 @@ func newScope(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, ro
 	return s, nil
 }
 
-// ownerNames are the labels of the organizations that own the root.
+// ownerNames are the labels of the organizations that own the root and of
+// the institution's other organizations.
 func (s *scope) ownerNames() []string {
 	var out []string
-	for _, o := range s.owners {
+	for _, o := range append(append([]graph.Asset(nil), s.owners...), s.institution...) {
 		out = append(out, graph.AssetLabel(o))
 	}
 

@@ -154,7 +154,7 @@ func FindServices(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 	// netblock's empty addresses like the scoped lenses (see newScope).
 	w.summarizeBareAddrs = summarizeBareAddrLenses[LensServices]
 	roots := []graph.Asset{root}
-	owners, err := w.owningOrganizations(root)
+	owners, err := w.footprintOwners(root)
 	if err != nil {
 		return out, err
 	}
