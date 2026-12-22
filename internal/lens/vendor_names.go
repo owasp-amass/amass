@@ -99,3 +99,23 @@ func vendorNameOf(domain string) string {
 
 	return domain
 }
+
+// groupedVendor is the name group's vendor of the first domain among
+// visited that a group of the vendor name catalog covers, or "".
+func groupedVendor(visited []graph.Asset) string {
+	for _, v := range visited {
+		var dom string
+		switch v.Type {
+		case "FQDN":
+			dom = graph.RegisteredDomain(graph.AssetLabel(v))
+		case "DomainRecord":
+			dom = graph.ContentString(v, "domain")
+		default:
+			continue
+		}
+		if name := vendorNameOf(dom); dom != "" && name != dom {
+			return name
+		}
+	}
+	return ""
+}

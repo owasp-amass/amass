@@ -13,7 +13,6 @@ import (
 	"strings"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/registrant"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 )
 
@@ -349,13 +348,18 @@ func (d dependencyScan) fallbackName(visited []graph.Asset) (string, string, boo
 		// A contact with no organization is named by its email domain: one of
 		// the subject's own domains makes it the subject's own contact (a
 		// university's network engineer), any other names the outside party.
-		domains, err := d.w.contactEmailDomains(best)
+		// a domain the vendor name catalog groups names its party, as the
+		// catalog says, before its registration's contact does
+		if name := groupedVendor(visited); name != "" {
+			return name, "", false, best.ID, nil
+		}
+		// a relay mailbox (the registrar's, the registry's or a privacy
+		// service's) stands in for the registrant, so it names no one: the
+		// contact is taken as unidentified
+		domains, err := d.w.partyEmailDomains(best, registrationOf(visited, best))
 		if err != nil {
 			return "", "", false, "", err
 		}
-		// a privacy service's mail domain stands in for the registrant, so
-		// it names no one: the contact is taken as unidentified
-		domains = slices.DeleteFunc(domains, registrant.IsPrivacyProxyName)
 		for _, dom := range domains {
 			if d.ownDomains[dom] {
 				return "", "", true, best.ID, nil

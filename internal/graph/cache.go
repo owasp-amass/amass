@@ -232,6 +232,22 @@ func (c *cachedGraph) FindByAttribute(ctx context.Context, assetType, key, value
 	return nil, false, ErrUnsupported
 }
 
+// RelationsIntoReader reads every relation with a label that ends at an
+// asset of a type whose field equals a value, or contains it, without
+// reading the assets: the redirects into a domain's pages, say.
+type RelationsIntoReader interface {
+	RelationsInto(ctx context.Context, label, assetType, key, value string, contains bool) ([]Relation, error)
+}
+
+// RelationsInto passes the read to the inner graph, uncached.
+func (c *cachedGraph) RelationsInto(ctx context.Context, label, assetType, key, value string,
+	contains bool) ([]Relation, error) {
+	if r, ok := c.inner.(RelationsIntoReader); ok {
+		return r.RelationsInto(ctx, label, assetType, key, value, contains)
+	}
+	return nil, ErrUnsupported
+}
+
 func (c *cachedGraph) GetAssets(ctx context.Context, ids []string) (map[string]Asset, error) {
 	out := make(map[string]Asset, len(ids))
 	var missing []string

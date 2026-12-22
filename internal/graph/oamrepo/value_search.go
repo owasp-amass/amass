@@ -107,3 +107,40 @@ func convertAll(ents []*dbt.Entity, more bool) ([]graph.Asset, bool, error) {
 
 	return out, more, nil
 }
+
+// edgeValueFinder is asset-db's reader of the edges into the assets a value
+// search matches (Postgres); without it RelationsInto answers
+// graph.ErrUnsupported.
+type edgeValueFinder interface {
+	FindEdgesIntoAttribute(ctx context.Context, label string, atype oam.AssetType, key, value string, contains bool,
+		after string, limit int) ([]*dbt.Edge, bool, error)
+}
+
+// RelationsInto implements graph.RelationsIntoReader: every relation with
+// the label that ends at an asset of the type whose field equals value, or
+// contains it, read page after page without reading the assets.
+func (a Adapter) RelationsInto(ctx context.Context, label, assetType, key, value string,
+	contains bool) ([]graph.Relation, error) {
+	ef, ok := a.Repo.(edgeValueFinder)
+	if !ok {
+		return nil, graph.ErrUnsupported
+	}
+
+	defer a.Stats.record("RelationsInto", time.Now())
+	var out []graph.Relation
+	after := ""
+	for {
+		edges, more, err := ef.FindEdgesIntoAttribute(ctx, label, oam.AssetType(assetType), key, value,
+			contains, after, valuePage)
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range edges {
+			out = append(out, relationOf(e, e.ToEntity.ID))
+		}
+		if !more || len(edges) == 0 {
+			return out, nil
+		}
+		after = edges[len(edges)-1].ID
+	}
+}

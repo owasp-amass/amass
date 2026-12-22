@@ -7,6 +7,7 @@ package lens
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/url"
 	"slices"
 	"sort"
@@ -110,6 +111,18 @@ func (g *gapSearch) redirectSignals(apex graph.Asset) error {
 	if !ok || name == "" || !g.read() {
 		return nil
 	}
+	// The store that can read the redirects into the namespace's pages
+	// directly is asked for those alone (from services and crawled pages),
+	// not for every service and page naming it.
+	if r, ok := g.w.graph.(graph.RelationsIntoReader); ok {
+		rels, err := r.RelationsInto(g.w.ctx, "redirects_to", "URL", "url", name, true)
+		if err == nil {
+			return g.redirectsInto(def, apex, name, rels)
+		}
+		if !errors.Is(err, graph.ErrUnsupported) {
+			return err
+		}
+	}
 
 	services, _, err := g.values.FindByAttribute(g.w.ctx, "Service", "attributes", name, true, 0)
 	if err != nil {
@@ -164,6 +177,7 @@ func (g *gapSearch) pageRedirectSignals(def OwnershipSignal, apex graph.Asset, n
 	if err != nil {
 		return err
 	}
+	var rels []graph.Relation
 	for _, target := range targets {
 		if !HostWithin(graph.ContentString(target, "host"), name) {
 			continue
@@ -174,26 +188,13 @@ func (g *gapSearch) pageRedirectSignals(def OwnershipSignal, apex graph.Asset, n
 			return err
 		}
 		for _, in := range steps {
-			if in.forward || in.edge.Label != "redirects_to" || in.other.Type != "URL" ||
-				HostWithin(graph.ContentString(in.other, "host"), name) {
-				continue
-			}
-			hosts, err := g.w.steps(in.other)
-			if err != nil {
-				return err
-			}
-			for _, h := range hosts {
-				if !h.forward || h.edge.Label != "domain" || h.other.Type != "FQDN" {
-					continue
-				}
-				witness := append(g.pathTo(apex.ID), matched(target, apex, "redirects_to", graph.AssetLabel(target)),
-					WitnessOf(in.edge, in.other, target), WitnessOf(h.edge, in.other, h.other))
-				g.add(h.other, def.ID, "URL redirects_to URL", witness)
+			if !in.forward && in.edge.Label == "redirects_to" && in.other.Type == "URL" {
+				rels = append(rels, in.edge)
 			}
 		}
 	}
 
-	return nil
+	return g.redirectsInto(def, apex, name, rels)
 }
 
 // nameserverSignals finds the domain registrations that list every name
@@ -405,4 +406,48 @@ func nameTokens(name string, params SignalParams) []string {
 	}
 
 	return out
+}
+
+// redirectsInto adds the candidates the redirects read into apex's pages
+// name: the host of a crawled page of another host (URL --redirects_to-->
+// URL), and the names and addresses serving a service (Service
+// --redirects_to--> URL).
+func (g *gapSearch) redirectsInto(def OwnershipSignal, apex graph.Asset, name string, rels []graph.Relation) error {
+	if err := g.w.readAssets(rels); err != nil {
+		return err
+	}
+
+	for _, rel := range rels {
+		target, source := g.w.assets[rel.ToID], g.w.assets[rel.FromID]
+		if !HostWithin(graph.ContentString(target, "host"), name) ||
+			(source.Type == "URL" && HostWithin(graph.ContentString(source, "host"), name)) {
+			continue
+		}
+		var keep func(step) bool
+		switch source.Type {
+		case "URL":
+			keep = func(s step) bool { return s.forward && s.edge.Label == "domain" && s.other.Type == "FQDN" }
+		case "Service":
+			keep = func(s step) bool {
+				return !s.forward && s.edge.Label == "port" && (s.other.Type == "FQDN" || s.other.Type == "IPAddress")
+			}
+		default:
+			continue
+		}
+
+		steps, err := g.w.steps(source)
+		if err != nil {
+			return err
+		}
+		for _, s := range steps {
+			if !keep(s) {
+				continue
+			}
+			witness := append(g.pathTo(apex.ID), matched(target, apex, "redirects_to", graph.AssetLabel(target)),
+				WitnessOf(rel, source, target), WitnessOf(s.edge, source, s.other))
+			g.add(s.other, def.ID, source.Type+" redirects_to URL", witness)
+		}
+	}
+
+	return nil
 }
