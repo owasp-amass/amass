@@ -8,10 +8,13 @@ import (
 	"context"
 	"errors"
 	"runtime"
+	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/miekg/dns"
+	"github.com/owasp-amass/amass/v5/engine/sessions"
 	"github.com/owasp-amass/resolve/conn"
 	"github.com/owasp-amass/resolve/pool"
 	"github.com/owasp-amass/resolve/selectors"
@@ -90,18 +93,31 @@ var baselineResolvers = []baseline{
 	{"38.132.106.139", 1},  // CyberGhost
 }
 
-var trusted *pool.Pool
-var detector *wildcards.Detector
+type resolverPool struct {
+	pool     *pool.Pool
+	detector *wildcards.Detector
+}
+
+var (
+	trusted         *pool.Pool
+	detector        *wildcards.Detector
+	sessionPoolsMu  sync.Mutex
+	sessionPools    = make(map[string]*resolverPool)
+)
 
 func PerformQuery(ctx context.Context, name string, qtype uint16) ([]dns.RR, error) {
+	queryPool, queryDetector := resolversForContext(ctx)
 	for i := 1; i <= 10; i++ {
+		if ctx != nil && ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		msg := utils.QueryMsg(name, qtype)
 		if qtype == dns.TypePTR {
 			msg = utils.ReverseMsg(name)
 		}
 
-		if resp, err := dnsQuery(ctx, msg, trusted); err == nil && resp != nil {
-			if wildcardDetected(ctx, resp, detector) {
+		if resp, err := dnsQuery(ctx, msg, queryPool); err == nil && resp != nil {
+			if wildcardDetected(ctx, resp, queryDetector) {
 				return nil, errors.New("wildcard detected")
 			}
 			if len(resp.Answer) > 0 {
@@ -114,6 +130,55 @@ func PerformQuery(ctx context.Context, name string, qtype uint16) ([]dns.RR, err
 		}
 	}
 	return nil, ErrFailedMaxDNSAttempts
+}
+
+func resolversForContext(ctx context.Context) (*pool.Pool, *wildcards.Detector) {
+	addrs := sessions.DNSResolversFromContext(ctx)
+	if len(addrs) == 0 {
+		return trusted, detector
+	}
+	rp := getOrCreateResolverPool(addrs)
+	return rp.pool, rp.detector
+}
+
+func getOrCreateResolverPool(addrs []string) *resolverPool {
+	normalized := make([]string, len(addrs))
+	copy(normalized, addrs)
+	sort.Strings(normalized)
+	key := strings.Join(normalized, ",")
+
+	sessionPoolsMu.Lock()
+	defer sessionPoolsMu.Unlock()
+
+	if rp, ok := sessionPools[key]; ok {
+		return rp
+	}
+
+	rp := newResolverPool(normalized)
+	sessionPools[key] = rp
+	return rp
+}
+
+func newResolverPool(addrs []string) *resolverPool {
+	timeout := 250 * time.Millisecond
+	cpus := runtime.NumCPU()
+
+	var servs []types.Nameserver
+	for _, addr := range addrs {
+		servs = append(servs, servers.NewNameserver(addr))
+	}
+
+	// Use the first configured resolver for wildcard detection instead of a hardcoded public IP.
+	wserv := servs[0]
+	wconns := conn.New(cpus, selectors.NewSingle(timeout, wserv))
+	wdet := wildcards.NewDetector(wserv, wconns, nil)
+
+	sel := selectors.NewRoundRobin(timeout, servs...)
+	conns := conn.New(cpus, sel)
+	return &resolverPool{
+		pool:     pool.New(0, sel, conns, nil),
+		detector: wdet,
+	}
 }
 
 func wildcardDetected(ctx context.Context, resp *dns.Msg, r *wildcards.Detector) bool {

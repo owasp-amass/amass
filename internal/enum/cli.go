@@ -53,6 +53,7 @@ type Args struct {
 	Names             *stringset.Set
 	Ports             afmt.ParseInts
 	Resolvers         *stringset.Set
+	TrustedResolvers  *stringset.Set
 	Timeout           int
 	Options           struct {
 		Active       bool
@@ -108,7 +109,7 @@ func defineArgumentFlags(fs *flag.FlagSet, args *Args) {
 	fs.IntVar(&args.MinForRecursive, "min-for-recursive", 1, "Subdomain labels seen before recursive brute forcing (Default: 1)")
 	fs.Var(&args.Ports, "p", "Ports separated by commas (default: 80, 443)")
 	fs.Var(args.Resolvers, "r", "IP addresses of untrusted DNS resolvers (can be used multiple times)")
-	fs.Var(args.Resolvers, "tr", "IP addresses of trusted DNS resolvers (can be used multiple times)")
+	fs.Var(args.TrustedResolvers, "tr", "IP addresses of trusted DNS resolvers (can be used multiple times)")
 	fs.IntVar(&args.Timeout, "timeout", 30, "Minutes to run without progress before terminating (Default: 30)")
 }
 
@@ -344,6 +345,7 @@ func argsAndConfig(cmdName string, clArgs []string) (*config.Config, *Args) {
 		Included:          stringset.New(),
 		Names:             stringset.New(),
 		Resolvers:         stringset.New(),
+		TrustedResolvers:  stringset.New(),
 	}
 
 	fs := NewFlagset(&args, flag.ContinueOnError)
@@ -481,8 +483,11 @@ func (e Args) OverrideConfig(conf *config.Config) error {
 	if e.Options.Verbose {
 		conf.Verbose = true
 	}
-	if e.Resolvers.Len() > 0 {
+	if e.Resolvers != nil && e.Resolvers.Len() > 0 {
 		conf.SetResolvers(e.Resolvers.Slice()...)
+	}
+	if e.TrustedResolvers != nil && e.TrustedResolvers.Len() > 0 {
+		conf.SetTrustedResolvers(e.TrustedResolvers.Slice()...)
 	}
 	// Attempt to add the provided domains to the configuration
 	conf.AddDomains(e.Domains.Slice()...)
