@@ -294,6 +294,23 @@ func TestParseASNs(t *testing.T) {
 		}, {
 			label: "Extraneous_Comma",
 			input: "AS1234,",
+		}, {
+			label: "Negative_ASN",
+			input: "-5",
+		}, {
+			label: "Negative_ASN_With_Prefix",
+			input: "AS-5",
+		}, {
+			label: "Out_Of_Range_Uint32_ASN",
+			input: "4294967296",
+		}, {
+			label: "Out_Of_Range_Uint32_ASN_With_Prefix",
+			input: "AS4294967296",
+		}, {
+			label:    "Zero_And_Max_Uint32_ASN",
+			input:    "0,AS4294967295",
+			ok:       true,
+			expected: "0,4294967295",
 		},
 	}
 

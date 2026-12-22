@@ -197,12 +197,15 @@ func (p *ParseASNs) Set(s string) error {
 	}
 
 	asns := strings.Split(s, ",")
+	parsed := make([]int, 0, len(asns))
 	for _, asn := range asns {
-		i, err := strconv.Atoi(strings.TrimPrefix(strings.TrimSpace(asn), "AS"))
+		trimmed := strings.TrimPrefix(strings.TrimSpace(asn), "AS")
+		v, err := strconv.ParseUint(trimmed, 10, 32)
 		if err != nil {
-			return err
+			return fmt.Errorf("invalid ASN %q: %w", asn, err)
 		}
-		*p = append(*p, i)
+		parsed = append(parsed, int(v))
 	}
+	*p = append(*p, parsed...)
 	return nil
 }
