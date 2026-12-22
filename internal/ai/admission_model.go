@@ -19,6 +19,13 @@ import (
 // for it to be admitted into scope (0..100).
 const DefaultAdmissionConfidence = 80
 
+// MinAdmissionSignals is how many different signals the model needs to
+// admit an asset on supporting evidence alone. One supporting signal, such
+// as a site allowing another's origin, fits a vendor as well as a sister
+// site, and the model's answer on it is not steady: with one, its admission
+// is advice and a person decides.
+const MinAdmissionSignals = 2
+
 // AdmissionModel lets the main model decide, on its own, the admissions the
 // evidence leaves open: an asset tied to an in-scope organization by
 // supporting evidence only. It decides in the background (the scope parks
@@ -109,6 +116,10 @@ func (a *AdmissionModel) ask(ctx context.Context, req *et.AdmissionRequest) (et.
 		need = DefaultAdmissionConfidence
 	}
 	need = max(need, req.PolicyConfidence)
+	if reply.Decision == "admit" && conf >= need && !req.Check && distinctSignals(req) < MinAdmissionSignals {
+		return et.AdmissionVerdict{Outcome: et.Rejected, Confidence: conf, Conclusion: et.Admitted,
+			Rationale: "the model would admit on one signal alone, which a person decides: " + reason}, nil
+	}
 	if reply.Decision == "admit" && conf >= need {
 		return et.AdmissionVerdict{Outcome: et.Admitted, Confidence: conf, Rationale: reason,
 			Conclusion: et.Admitted}, nil
@@ -118,6 +129,18 @@ func (a *AdmissionModel) ask(ctx context.Context, req *et.AdmissionRequest) (et.
 			Rationale: fmt.Sprintf("the model leaned to admit at confidence %d, below %d: %s", conf, need, reason)}, nil
 	}
 	return et.AdmissionVerdict{Outcome: et.Rejected, Confidence: conf, Rationale: reason, Conclusion: et.Rejected}, nil
+}
+
+// distinctSignals counts the different signals the request's evidence
+// names.
+func distinctSignals(req *et.AdmissionRequest) int {
+	seen := map[string]bool{}
+	for _, ev := range req.Evidence {
+		if ev.Signal != "" {
+			seen[ev.Signal] = true
+		}
+	}
+	return len(seen)
 }
 
 // admissionCase describes the request for the model: the organization, the

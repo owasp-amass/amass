@@ -285,3 +285,14 @@ func TestDomainOwners(t *testing.T) {
 		t.Error("a missing journal gave owners")
 	}
 }
+
+// What the main model applied on its own is listed with its reason, as
+// what it rejected is.
+func TestAppliedScopeExpansionShowsTheModelsReason(t *testing.T) {
+	e := ScopeExpansion{OrgID: "org-1", Org: "Acme", Asset: "acme.org", Status: ProposalApplied,
+		Reviewer: DeciderReviewer("model test"), DecidedConfidence: 90,
+		Advice: &ScopeAdvice{Model: "model test", Decision: ScopeAdviceAdmit, Confidence: 90, Reason: "same favicon"}}
+	if text := FormatScopeExpansions([]ScopeExpansion{e}); !strings.Contains(text, "would admit (confidence 90): same favicon") {
+		t.Errorf("the model's reason is not listed:\n%s", text)
+	}
+}

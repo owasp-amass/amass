@@ -22,7 +22,8 @@ func admissionRequest(strength string) *et.AdmissionRequest {
 		Via:        "Horizontals",
 		Confidence: 60,
 		Evidence: []et.AdmissionEvidence{{Signal: "shared-favicon", Strength: strength,
-			Cites: []*dbt.Entity{{ID: "3", Asset: &oamdns.FQDN{Name: "www.owasp.org"}}}}},
+			Cites: []*dbt.Entity{{ID: "3", Asset: &oamdns.FQDN{Name: "www.owasp.org"}}}},
+			{Signal: "shared-page-title", Strength: strength}},
 	}
 }
 
@@ -99,5 +100,30 @@ func TestAdmissionModelDecides(t *testing.T) {
 	v, _, _ = a.Decide(context.Background(), nil, admissionRequest(et.StrengthSupporting))
 	if _, err := v.Later(context.Background()); err == nil {
 		t.Error("an unreadable reply must be an error, which leaves the asset out")
+	}
+}
+
+// On one supporting signal, which fits a vendor as well as a sister site,
+// the model's admission is advice: a person decides. A request the rule
+// would admit on its own is not held to it.
+func TestAdmissionModelNeedsTwoSignals(t *testing.T) {
+	a := &AdmissionModel{Model: &replyModel{reply: `{"decision":"admit","confidence":0.95,"reason":"allowed"}`},
+		ModelID: "test"}
+	lone := admissionRequest(et.StrengthSupporting)
+	lone.Evidence = []et.AdmissionEvidence{{Signal: "allowed-origin", Strength: et.StrengthSupporting},
+		{Signal: "allowed-origin", Strength: et.StrengthSupporting}}
+	v, _, _ := a.Decide(context.Background(), nil, lone)
+	got, err := v.Later(context.Background())
+	if err != nil || got.Outcome != et.Rejected || got.Conclusion != et.Admitted ||
+		!strings.Contains(got.Rationale, "one signal alone") {
+		t.Errorf("one signal: %+v, %v", got, err)
+	}
+
+	checked := admissionRequest(et.StrengthStrong)
+	checked.Check = true
+	checked.Evidence = checked.Evidence[:1]
+	v, _, _ = a.Decide(context.Background(), nil, checked)
+	if got, err := v.Later(context.Background()); err != nil || got.Outcome != et.Admitted {
+		t.Errorf("a checked request on one strong signal: %+v, %v", got, err)
 	}
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/sessions/scope"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	"github.com/owasp-amass/amass/v5/internal/voices"
+	dbt "github.com/owasp-amass/asset-db/types"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
 )
@@ -326,5 +327,51 @@ func TestEvidenceIsWeighedByWhoSpeaks(t *testing.T) {
 		ev(et.SignalReviewApproved, et.StrengthStrong, ""))
 	if d.Outcome != et.Admitted {
 		t.Errorf("a person's approval: %+v", d)
+	}
+}
+
+// An organization tied to the scope only through an asset admitted
+// automatically is not admitted: an automatic admission that was wrong
+// would bring in the organization, and the organization its own assets.
+// Once a person approves that asset, the same tie admits it.
+func TestAnOrganizationTiedOnlyToAnAutomaticAdmissionWaits(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	sc := sess.Scope().(*scope.Scope)
+	sc.AddDomain("example.com")
+
+	dec := &decider{outcome: et.Admitted}
+	sc.SetAdmissionDeciders(dec)
+	auto := request(t, sess, "acme.example", "allowed-origin")
+	if d, err := sc.Admit(auto); err != nil || d.Outcome != et.Admitted {
+		t.Fatalf("the automatic admission: %+v, %v", d, err)
+	}
+	sc.SetAdmissionDeciders()
+
+	org := sess.Asset(t, &oamorg.Organization{ID: "org-acme", Name: "acme"})
+	tied := func(to *dbt.Entity) *et.AdmissionRequest {
+		return &et.AdmissionRequest{Entity: org, Via: "Horizontals", Evidence: []et.AdmissionEvidence{
+			{Signal: et.SignalAssociation, Strength: et.StrengthStrong, Cites: []*dbt.Entity{to}}}}
+	}
+	d, err := sc.Admit(tied(auto.Entity))
+	if err != nil || d.Outcome != et.Rejected || d.DecidedBy != "policy" ||
+		!strings.Contains(d.Rationale, "admitted automatically") {
+		t.Fatalf("an organization tied to an automatic admission: %+v, %v", d, err)
+	}
+
+	approval := request(t, sess, "acme.example", et.SignalReviewApproved)
+	if d, _ := sc.Admit(approval); d.Outcome != et.Admitted {
+		t.Fatalf("the approval: %+v", d)
+	}
+	if d, _ := sc.Admit(tied(auto.Entity)); d.Outcome != et.Admitted {
+		t.Errorf("an organization tied to an approved asset: %+v", d)
+	}
+
+	// a tie to the scope the run was given admits as before
+	given := sess.Asset(t, &oamdns.FQDN{Name: "example.com"})
+	other := &et.AdmissionRequest{Entity: sess.Asset(t, &oamorg.Organization{ID: "org-ex", Name: "example"}),
+		Via: "Horizontals", Evidence: []et.AdmissionEvidence{
+			{Signal: et.SignalAssociation, Strength: et.StrengthStrong, Cites: []*dbt.Entity{given}}}}
+	if d, _ := sc.Admit(other); d.Outcome != et.Admitted {
+		t.Errorf("an organization tied to the given scope: %+v", d)
 	}
 }

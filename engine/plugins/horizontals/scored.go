@@ -344,8 +344,10 @@ func (h *horizPlugin) decideOpenCandidate(ctx context.Context, sess et.Session, 
 				slog.Group("plugin", "name", h.name))
 			// An amass-ai-prefixed reviewer marks this an automatic decision,
 			// so the reevaluation sweep can reconsider it.
+			// the model's reason goes with what it applied, so the user can
+			// see why
 			h.recordExpansion(j, orgEnt.ID, org, d, review.ProposalApplied, review.DeciderReviewer(dec.DecidedBy),
-				dec.Confidence, nil)
+				dec.Confidence, scopeAdvice(dec))
 		}}
 	if _, err := sess.Scope().Admit(req); err != nil {
 		pending(nil)
@@ -437,14 +439,14 @@ func (h *horizPlugin) admitChecked(ctx context.Context, sess et.Session, j *revi
 			switch {
 			case dec.Outcome == et.Admitted:
 				h.admittedOne(sess)
-				reviewer, conf := review.AutomaticReviewer, 0
+				reviewer, conf, advice := review.AutomaticReviewer, 0, (*review.ScopeAdvice)(nil)
 				if byModel {
-					reviewer, conf = review.DeciderReviewer(dec.DecidedBy), dec.Confidence
+					reviewer, conf, advice = review.DeciderReviewer(dec.DecidedBy), dec.Confidence, scopeAdvice(dec)
 				}
 				sess.Log().Info("horizontal correlation widened scope", "domain", d.Domain, "org", org,
 					"confidence", d.Confidence, "signals", strings.Join(d.SignalIDs, ","),
 					"decided_by", dec.DecidedBy, slog.Group("plugin", "name", h.name))
-				h.recordExpansion(j, orgEnt.ID, org, d, review.ProposalApplied, reviewer, conf, nil)
+				h.recordExpansion(j, orgEnt.ID, org, d, review.ProposalApplied, reviewer, conf, advice)
 			case byModel:
 				// the model did not confirm what the rule would admit: a
 				// person decides, with its answer as advice
@@ -464,8 +466,8 @@ func (h *horizPlugin) admitChecked(ctx context.Context, sess et.Session, j *revi
 	return false, strings.TrimSuffix(dec.DecidedBy+": "+dec.Rationale, ": ")
 }
 
-// scopeAdvice is a model's own answer on an admission it did not make, or
-// nil when no model answered.
+// scopeAdvice is a model's own answer on an admission, whether it made it
+// or left it to a person, or nil when no model answered.
 func scopeAdvice(dec *et.AdmissionDecision) *review.ScopeAdvice {
 	var decision string
 	switch dec.Conclusion {
@@ -693,14 +695,14 @@ func (h *horizPlugin) admitInfraChecked(ctx context.Context, sess et.Session, j 
 			switch {
 			case dec.Outcome == et.Admitted:
 				h.admittedOne(sess)
-				reviewer, conf := review.AutomaticReviewer, 0
+				reviewer, conf, advice := review.AutomaticReviewer, 0, (*review.ScopeAdvice)(nil)
 				if byModel {
-					reviewer, conf = review.DeciderReviewer(dec.DecidedBy), dec.Confidence
+					reviewer, conf, advice = review.DeciderReviewer(dec.DecidedBy), dec.Confidence, scopeAdvice(dec)
 				}
 				sess.Log().Info("infrastructure correlation widened scope", "type", a.AssetType, "asset", a.Asset,
 					"org", org, "confidence", a.Confidence, "signals", strings.Join(a.SignalIDs, ","),
 					"decided_by", dec.DecidedBy, slog.Group("plugin", "name", h.name))
-				h.recordInfraExpansion(j, orgEnt.ID, org, a, review.ProposalApplied, reviewer, conf, nil)
+				h.recordInfraExpansion(j, orgEnt.ID, org, a, review.ProposalApplied, reviewer, conf, advice)
 			case byModel:
 				h.recordInfraExpansion(j, orgEnt.ID, org, a, review.ProposalPending, "", 0, scopeAdvice(dec))
 				h.say(sess, ev, a.AssetType+" "+a.Asset, "infrastructure correlation left a candidate for review", "",

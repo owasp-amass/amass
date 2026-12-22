@@ -74,9 +74,10 @@ type ScopeExpansion struct {
 	// DecidedConfidence is the confidence of the model or classifier that
 	// applied the expansion (0..100); Confidence is the signals' score.
 	DecidedConfidence int `json:"decided_confidence,omitempty"`
-	// Advice is the model's answer when it did not apply the expansion: on
-	// a pending one it rejected below the policy's confidence or would admit
-	// below it (a person still decides), or on one it rejected on its own.
+	// Advice is the model's answer: on a pending one it rejected below the
+	// policy's confidence or would admit below it or on one signal (a
+	// person still decides), and on one it applied or rejected on its own,
+	// so the user sees why.
 	Advice *ScopeAdvice `json:"advice,omitempty"`
 	// Ownership is the ID of the ownership proposal that brought the asset
 	// under the organization, when the expansion is proposed on that

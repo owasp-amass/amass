@@ -104,6 +104,14 @@ func (s *Scope) Admit(req *et.AdmissionRequest) (*et.AdmissionDecision, error) {
 
 	s.adm.Lock()
 	if e, ok := s.adm.byAsset[key]; ok && e.decision.Outcome != et.Rejected {
+		// a person's approval of what was admitted automatically is kept
+		// with the decision, so what rests on it is admitted
+		// (restsOnAutomatic)
+		if e.decision.Outcome == et.Admitted && personApproved(req) && !personApproved(e.decision.Request) {
+			approved := *e.decision
+			approved.Request = req
+			e.decision = &approved
+		}
 		d := e.decision
 		s.adm.Unlock()
 		return d, nil
@@ -141,6 +149,15 @@ func (s *Scope) Admit(req *et.AdmissionRequest) (*et.AdmissionDecision, error) {
 		return s.decide(req, et.AdmissionVerdict{Outcome: et.Rejected, Rationale: privacyServiceRationale},
 			"policy"), nil
 	}
+	// an organization tied only to what was admitted automatically waits
+	// for a person to approve that: an automatic admission that was wrong
+	// would otherwise bring in an organization, and that organization its
+	// own assets
+	if s.restsOnAutomatic(req) {
+		d := s.decide(req, et.AdmissionVerdict{Outcome: et.Rejected, Rationale: automaticTieRationale}, "policy")
+		s.forgetEvidence(key)
+		return d, nil
+	}
 
 	ctx := context.Background()
 	if s.Session != nil {
@@ -175,6 +192,49 @@ const (
 func privacyService(a oam.Asset) bool {
 	o, ok := a.(*oamorg.Organization)
 	return ok && (registrant.IsPrivacyProxyName(o.Name) || registrant.IsPrivacyProxyName(o.LegalName))
+}
+
+// automaticTieRationale is why the policy refuses an organization tied only
+// to assets admitted automatically.
+const automaticTieRationale = "the organization is tied to the scope only through assets admitted automatically; " +
+	"it is admitted once a person approves one of them"
+
+// restsOnAutomatic reports whether the request is for an organization whose
+// every piece of evidence is an association with an in-scope asset that the
+// scope admitted automatically, not one it was given, one a person
+// approved, or one it admitted by matching.
+func (s *Scope) restsOnAutomatic(req *et.AdmissionRequest) bool {
+	if _, ok := req.Entity.Asset.(*oamorg.Organization); !ok || personApproved(req) || len(req.Evidence) == 0 {
+		return false
+	}
+	for _, ev := range req.Evidence {
+		if ev.Signal != et.SignalAssociation || len(ev.Cites) == 0 || ev.Cites[0] == nil ||
+			ev.Cites[0].Asset == nil || !s.admittedAutomatically(ev.Cites[0].Asset) {
+			return false
+		}
+	}
+	return true
+}
+
+// admittedAutomatically reports whether the scope admitted the asset by a
+// rule or a decider, without a person's approval: not by matching, and
+// not as part of the scope it was given.
+func (s *Scope) admittedAutomatically(a oam.Asset) bool {
+	s.adm.Lock()
+	defer s.adm.Unlock()
+	e, ok := s.adm.byAsset[admissionKey(a)]
+	return ok && e.decision.Outcome == et.Admitted && e.decision.DecidedBy != "matching" &&
+		!personApproved(e.decision.Request)
+}
+
+// forgetEvidence lets the asset's next request be decided again whatever
+// its evidence, as when what it rests on is approved later.
+func (s *Scope) forgetEvidence(key string) {
+	s.adm.Lock()
+	defer s.adm.Unlock()
+	if e, ok := s.adm.byAsset[key]; ok {
+		e.seen = map[string]bool{}
+	}
 }
 
 // personApproved reports whether the request carries a person's approval.
