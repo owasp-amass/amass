@@ -56,7 +56,6 @@ evidence does and nothing is left behind to clean up.
 | `amass review signals` | Why each ownership signal counts ([SIGNALS.md](ai/SIGNALS.md)) |
 | `amass review signals duplicates` | Why each duplicate signal counts ([DUPLICATES.md](ai/DUPLICATES.md)) |
 | `amass review precision` | How people judged the decisions each signal stood behind, in four lists: ownership proposals (ownership signals), scope expansions to a domain (related-domain signals), to a netblock or autonomous system (infrastructure signals), and the scope expansions an ownership brought (ownership signals again, judged by the scope decision; `ScopeExpansion.Ownership` names the proposal). Each signal is shown with its catalog weight and its precision, applied over applied plus rejected, counting a person's decisions only: an approval is applied; a rejection, or a person's retraction of what a rule or a model had applied, is rejected. What a rule or a model decided and nobody reviewed is counted as automatic, and what a re-check or a merge took back as retracted; neither enters the precision. Signals with fewer than 5 decisions by a person are flagged. A scope expansion that names no signal, or one no catalog has, is left out, with a count (`internal/review/precision.go`). `-format json` gives one object with a list per kind |
-| `amass review keep-merged-names` | Once, after upgrading to merges that keep every name: for each merge applied before, shows the more complete of the two names on the merged record and keeps the other as a name claim (organizations) or an `also_known_as` property (people). Undoing such a merge removes them and gives the record its name back |
 
 Every command takes `-format text` (the default) or `-format json`, `-dir`
 and `-config` like the other subcommands, and `-journal` for the review
@@ -1153,16 +1152,3 @@ at least two of each kind) and sets its thresholds from people's decisions
 alone. With `classifier_applies`, one name in ten it is sure of
 (`nameKindAudited`, by hash) is still asked of the main model; a
 disagreement is kept as advice for a person.
-
-## Earlier command names
-
-<!-- docscheck:off -->
-These commands were first released under `amass ai`, which no longer runs
-them: `amass ai family` is `amass lens family`, `amass ai identity-conflicts`
-is `amass db identity`, and `amass ai proposals`, `approve`, `reject`,
-`retract` and `signals` are under `amass review`. Several were renamed since
-(`amass lens attack`, `certs`, `ids`, `vulns`, `group`, `related`,
-`related-nets`; `amass db dup-orgs`, `dup-people`, `orgs-as-people`,
-`people-as-orgs`; `amass review signals duplicates|domains|nets` and
-`precision`), and a proposal's ID now follows the review command.
-<!-- docscheck:on -->

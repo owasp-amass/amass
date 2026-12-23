@@ -761,8 +761,6 @@ amass review
         Write the database's review journal to a file (-output)
     import-journal
         Move a file review journal into the database's journal
-    keep-merged-names
-        Give earlier merges the names they dropped
     lead
         A document lead and what it led to: amass review lead <ID>
     next
@@ -789,7 +787,7 @@ amass review
         Use the fixed hub limits in signals.json, not those the data derives
     -format
         <string> Output format: text or json
-            applied, approve, export-journal, import-journal, keep-merged-names, lead, next, precision, proposals, reject, retract
+            applied, approve, export-journal, import-journal, lead, next, precision, proposals, reject, retract
         <string> Output format: text, json or markdown
             signals
     -journal

@@ -165,21 +165,3 @@ func retractMerge(ctx context.Context, m review.OrganizationMerger, j *review.Jo
 	}
 	return err
 }
-
-// keepMergedNames gives merges applied before merges kept every name the
-// names their duplicates had (review.Journal.KeepMergedNames).
-func keepMergedNames(ctx context.Context, k review.MergeNameKeeper, j *review.Journal, out io.Writer) error {
-	if j == nil {
-		return errors.New("-journal required")
-	}
-
-	kept, gone, err := j.KeepMergedNames(ctx, k)
-	msg := fmt.Sprintf("Kept the names of %d earlier merges; undoing a merge removes them.\n", kept)
-	if gone > 0 {
-		msg += fmt.Sprintf("Skipped %d whose merged record is no longer in the database.\n", gone)
-	}
-	if _, werr := fmt.Fprint(out, msg); err == nil {
-		err = werr
-	}
-	return err
-}

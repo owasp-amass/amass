@@ -7,7 +7,6 @@ package oamrepo
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"slices"
 	"strings"
 	"unicode"
@@ -273,46 +272,4 @@ func nameWords(name string) []string {
 		}
 	}
 	return out
-}
-
-// KeepMergedNames gives the record now holding a merge's survivor the
-// duplicate's names (keepOrgNames, keepPersonNames), for a merge made before
-// merges kept every name, and returns what it added.
-func (a Adapter) KeepMergedNames(ctx context.Context, survivorID string, duplicate json.RawMessage,
-	confidence int) (review.MergeRecord, error) {
-	rec := review.MergeRecord{SurvivorID: survivorID, DuplicateAsset: duplicate}
-	surv, err := a.Repo.FindEntityById(ctx, survivorID)
-	if missing(err) || (err == nil && (surv == nil || surv.Asset == nil)) {
-		return rec, fmt.Errorf("entity %s: %w", survivorID, review.ErrRecordGone)
-	} else if err != nil {
-		return rec, fmt.Errorf("entity %s: %w", survivorID, err)
-	}
-
-	src := &general.SourceProperty{Source: review.InferenceSource, Confidence: confidence}
-	var renamed bool
-	var merged oam.Asset
-	switch s := surv.Asset.(type) {
-	case *oamorg.Organization:
-		var dup oamorg.Organization
-		if err := json.Unmarshal(duplicate, &dup); err != nil {
-			return rec, err
-		}
-		next := *s
-		merged = &next
-		renamed, err = a.keepOrgNames(ctx, surv, &next, &dup, src, &rec)
-	case *oampeople.Person:
-		var dup oampeople.Person
-		if err := json.Unmarshal(duplicate, &dup); err != nil {
-			return rec, err
-		}
-		next := *s
-		merged = &next
-		renamed, err = a.keepPersonNames(ctx, surv, &next, &dup, &rec)
-	default:
-		return rec, fmt.Errorf("entity %s is neither an organization nor a person", survivorID)
-	}
-	if err == nil && renamed {
-		err = a.storeContent(ctx, merged)
-	}
-	return rec, err
 }

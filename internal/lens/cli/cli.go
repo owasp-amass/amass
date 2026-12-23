@@ -100,24 +100,21 @@ func init() {
 }
 
 // reviewOps are the amass review commands. Only approve and retract change
-// the Asset Database for a proposal a reviewer names; keep-merged-names
-// gives merges applied before merges kept every name the names they dropped;
-// import-journal moves a file journal into the database's journal, and
-// export-journal writes the database's journal to a file it can be imported
-// from.
+// the Asset Database for a proposal a reviewer names; import-journal moves a
+// file journal into the database's journal, and export-journal writes the
+// database's journal to a file it can be imported from.
 var reviewOps = map[string]string{
-	"proposals":         "proposals",
-	"approve":           "approve",
-	"reject":            "reject",
-	"retract":           "retract",
-	"signals":           "signals",
-	"applied":           "applied",
-	"precision":         "signal-precision",
-	"keep-merged-names": "keep-merged-names",
-	"import-journal":    "import-journal",
-	"export-journal":    "export-journal",
-	"lead":              "lead",
-	"next":              "next",
+	"proposals":      "proposals",
+	"approve":        "approve",
+	"reject":         "reject",
+	"retract":        "retract",
+	"signals":        "signals",
+	"applied":        "applied",
+	"precision":      "signal-precision",
+	"import-journal": "import-journal",
+	"export-journal": "export-journal",
+	"lead":           "lead",
+	"next":           "next",
 }
 
 // LensWorkflow runs amass lens.
@@ -401,8 +398,6 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 			err = werr
 		}
 		return err
-	case "keep-merged-names":
-		return keepMergedNames(ctx, g, j, out)
 	case "duplicates":
 		return listDuplicates(ctx, g, j, format, true, out, errout)
 	case "person-duplicates":

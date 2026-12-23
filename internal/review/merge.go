@@ -295,14 +295,6 @@ func duplicateStateOf(lines []json.RawMessage) (map[string]*DuplicateEntry, erro
 			if e, ok := state[o.ProposalID]; ok {
 				e.Status, e.Outcome = o.Status, &o
 			}
-		case "duplicate_names":
-			var m mergeNames
-			if err := json.Unmarshal(rec.Data, &m); err != nil {
-				return nil, err
-			}
-			if e, ok := state[m.ProposalID]; ok && e.Status == ProposalApplied && e.Outcome.Merge != nil {
-				e.Outcome.Merge.addNames(m.Merge)
-			}
 		}
 	}
 
