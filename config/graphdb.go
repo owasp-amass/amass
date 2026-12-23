@@ -6,6 +6,7 @@ package config
 
 import (
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"strings"
@@ -39,9 +40,9 @@ func (c *Config) loadDatabaseSettings(cfg *Config) error {
 
 	dbURIInterface, ok := c.Options["database"]
 	if !ok {
-		if err := c.LoadDatabaseEnvSettings(); err != nil {
-			return nil
-		}
+		// no database in the configuration: the environment's, if it names one
+		_ = c.LoadDatabaseEnvSettings()
+		return nil
 	}
 
 	dbURI, ok := dbURIInterface.(string)
@@ -57,9 +58,9 @@ func (c *Config) loadDatabaseSettings(cfg *Config) error {
 	return nil
 }
 
-// LoadDatabaseEnvSettings initializes the DB structure with the Environment variables.
+// LoadDatabaseEnvSettings adds the PostgreSQL database that the AMASS_DB_*
+// environment variables name. It is used when the configuration names none.
 func (c *Config) LoadDatabaseEnvSettings() error {
-	dbURI := ""
 	db := &Database{
 		Primary: true,
 		System:  "postgres",
@@ -87,13 +88,13 @@ func (c *Config) LoadDatabaseEnvSettings() error {
 		n = nEnv
 	}
 	db.DBName = n
+	// escaped, so a password may hold any character
+	uri := url.URL{Scheme: db.System, User: url.User(u), Host: net.JoinHostPort(h, port), Path: "/" + n}
 	if p, set := os.LookupEnv(amassPass); set {
 		db.Password = p
-		dbURI = "postgres://" + u + ":" + p + "@" + h + ":" + port + "/" + n
-	} else {
-		dbURI = "postgres://" + u + "@" + h + ":" + port + "/" + n
+		uri.User = url.UserPassword(u, p)
 	}
-	db.URL = dbURI
+	db.URL = uri.String()
 	if c.GraphDBs == nil {
 		c.GraphDBs = make([]*Database, 0)
 	}

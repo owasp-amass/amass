@@ -5,6 +5,7 @@
 package config
 
 import (
+	"net/url"
 	"os"
 	"testing"
 )
@@ -101,6 +102,40 @@ func TestLocalDatabaseSettings(t *testing.T) {
 		t.Errorf("Expected localDB.Primary to be false when a primary database is in the slice, got true")
 	}
 }
+
+// A configuration that names no database uses the one the environment names;
+// one that names a database ignores the environment.
+func TestDatabaseFromTheEnvironment(t *testing.T) {
+	t.Setenv(amassUser, "amass")
+	t.Setenv(amassPass, "p@ss/w:rd")
+	t.Setenv(assetDB, "assetdb")
+
+	c := NewConfig()
+	c.Options = map[string]any{}
+	if err := c.loadDatabaseSettings(c); err != nil {
+		t.Fatal(err)
+	}
+	if len(c.GraphDBs) != 1 {
+		t.Fatalf("%d databases, want the environment's", len(c.GraphDBs))
+	}
+	u, err := url.Parse(c.GraphDBs[0].URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := u.User.Password(); p != "p@ss/w:rd" || u.Host != "assetdb:5432" || u.Path != "/assetdb" {
+		t.Errorf("URL = %s", c.GraphDBs[0].URL)
+	}
+
+	c = NewConfig()
+	c.Options = map[string]any{"database": "postgres://me@db.example.com:5432/mine"}
+	if err := c.loadDatabaseSettings(c); err != nil {
+		t.Fatal(err)
+	}
+	if len(c.GraphDBs) != 1 || c.GraphDBs[0].Host != "db.example.com" {
+		t.Errorf("databases = %+v", c.GraphDBs)
+	}
+}
+
 func TestLoadDatabaseEnvSettings(t *testing.T) {
 	c := NewConfig()
 
