@@ -76,7 +76,7 @@ var subcommands = []subDesc{
 }
 
 func main() {
-	// amass db people-as-orgs records the name classifier's advice; lens/cli
+	// amass db orgs-as-people records the name classifier's advice; lens/cli
 	// cannot import internal/ai itself
 	lenscli.OrgNamedAdvice = ai.OrgNamedAdvice
 

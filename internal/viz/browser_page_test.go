@@ -47,7 +47,10 @@ var (
 func theBrowser(t *testing.T) context.Context {
 	t.Helper()
 	browserOnce.Do(func() {
-		opts := append(chromedp.DefaultExecAllocatorOptions[:], chromedp.WindowSize(1400, 900))
+		// a CI runner that has just started can take longer than the usual
+		// 30 seconds to start Chrome the first time
+		opts := append(chromedp.DefaultExecAllocatorOptions[:], chromedp.WindowSize(1400, 900),
+			chromedp.StartTimeout(2*time.Minute))
 		if runtime.GOOS == "linux" {
 			// The 3D drawing needs WebGL, which a Linux machine with no GPU
 			// (a CI runner) has only in software, and newer Chrome no longer

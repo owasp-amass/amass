@@ -56,8 +56,9 @@ flowchart LR
   are, what changed, and how an attacker could use it.
 - **Shows its evidence.** Findings keep the sources they came from, and how much
   each source is trusted.
-- **Leaves decisions to you.** When signals suggest that a domain, network or
-  company belongs to the organization, Amass can propose it for your review.
+- **Keeps you in charge.** Amass records what strong evidence supports and
+  proposes the rest for your review. You can undo anything it decided, or have it
+  decide nothing.
 - **Works with AI assistants.** An MCP server lets Claude, Cursor, VS Code and
   others query the graph. Language models are optional: collection, the lenses
   and the exports need none.

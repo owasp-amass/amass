@@ -44,8 +44,8 @@ evidence does and nothing is left behind to clean up.
 | `amass lens group-vendors -org <name>` or `-d <domain>` | The outside parties a whole corporate group depends on, and which of its organizations use each |
 | `amass db dup-orgs` | Organizations stored more than once, recorded as merge proposals |
 | `amass db identity` | Organizations whose legal identity contradicts their own evidence, recorded as correction proposals |
-| `amass db orgs-as-people` | Organizations recorded under a person's name, recorded as removal proposals |
-| `amass db people-as-orgs` | People recorded under an organization's name, recorded as conversion proposals |
+| `amass db people-as-orgs` | People stored as organizations, recorded as removal proposals |
+| `amass db orgs-as-people` | Organizations stored as people, recorded as conversion proposals |
 | `amass review proposals` | Every proposal in the journal and its status |
 | `amass review proposals -pending` | Only what awaits a decision, numbered most pressing first (`rankPending` in `internal/lens/cli/proposal_rank.go`: merges and identity corrections, then proposals that bring in assets by how many, then by score with unscored last, then merges applied at the run's end; ties oldest first). `PendingRecords` (explorer) and the MCP `list_proposals` `pending` listing use the same order |
 | `amass review next -reviewer <name>` | Steps through the `rankPending` list one proposal at a time (`internal/lens/cli/review_next.go`): shows `ProposalDetailText` and `ApprovalEffect`, asks a/r/s/q, asks `-as` for a name proposal and whether a merge takes its institution with it, re-ranks after each decision; each decision gets the run timeout, the session none |
@@ -1011,7 +1011,7 @@ they record are in `internal/semantics/identity_checks.json`.
 ## Organizations recorded under a person's name
 
 ```bash
-amass db orgs-as-people
+amass db people-as-orgs
 amass review approve pno-<id> -reviewer jeff
 amass review retract pno-<id> -reviewer jeff
 ```
@@ -1029,7 +1029,7 @@ relationships and their sources. Removals are never applied automatically.
 ## People recorded under an organization's name
 
 ```bash
-amass db people-as-orgs
+amass db orgs-as-people
 amass review approve onp-<id> -reviewer jeff
 amass review reject onp-<id> -reviewer jeff
 amass review retract onp-<id> -reviewer jeff

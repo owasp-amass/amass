@@ -24,3 +24,16 @@ func TestEveryCommandHasHelp(t *testing.T) {
 		t.Error("an unknown group has commands")
 	}
 }
+
+// "X-as-Y" names what was stored as what: the check that finds people stored
+// as organizations is people-as-orgs, as its help says.
+func TestStoredAsCommandsRunWhatTheyName(t *testing.T) {
+	for command, operation := range map[string]string{
+		"people-as-orgs": "person-named", // an organization that is a person's name
+		"orgs-as-people": "org-named",    // a person that is an organization's name
+	} {
+		if dbOps[command] != operation {
+			t.Errorf("amass db %s runs %s, want %s", command, dbOps[command], operation)
+		}
+	}
+}
