@@ -164,7 +164,12 @@ func CLIWorkflow(cmdName string, clArgs []string) {
 		os.Exit(1)
 	}
 	amassdns.SetResolverQPS(qps)
-	sessions.SetProbeLimits(engineProbeLimits(args, os.LookupEnv))
+	limits, err := engineProbeLimits(args, os.LookupEnv)
+	if err != nil {
+		_, _ = afmt.R.Fprintf(color.Error, "Failed to load the engine's configuration: %v\n", err)
+		os.Exit(1)
+	}
+	sessions.SetProbeLimits(limits)
 
 	local, err := engineInterface(args.Options.Interface, os.LookupEnv)
 	if err != nil {
@@ -247,13 +252,14 @@ func resolverQPS(flagValue int, lookup func(string) (string, bool)) (int, error)
 // engineProbeLimits returns the engine's probe limits: each flag's when
 // given, else the environment's, else the probe_per_* options of the
 // configuration file the engine is started with (-config), else the default.
-func engineProbeLimits(args Args, lookup func(string) (string, bool)) amassnet.ProbeLimits {
+func engineProbeLimits(args Args, lookup func(string) (string, bool)) (amassnet.ProbeLimits, error) {
 	l := amassnet.DefaultProbeLimits
 	if args.Filepaths.ConfigFile != "" {
 		cfg := config.NewConfig()
-		if err := config.AcquireConfig(args.Filepaths.Dir, args.Filepaths.ConfigFile, cfg); err == nil {
-			l = sessions.ProbeLimitsFromConfig(cfg, l)
+		if err := config.AcquireConfig(args.Filepaths.Dir, args.Filepaths.ConfigFile, cfg); err != nil {
+			return l, err
 		}
+		l = sessions.ProbeLimitsFromConfig(cfg, l)
 	}
 	l = sessions.ProbeLimitsFromEnv(l, lookup)
 	for _, f := range []struct{ flag, field *int }{{&args.Options.ProbePerDomain, &l.PerDomain},
@@ -262,7 +268,7 @@ func engineProbeLimits(args Args, lookup func(string) (string, bool)) amassnet.P
 			*f.field = *f.flag
 		}
 	}
-	return l
+	return l, nil
 }
 
 // engineInterface returns the local addresses of the engine's network

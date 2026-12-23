@@ -7,7 +7,6 @@ package tools
 import (
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 
@@ -32,30 +31,41 @@ func CreateOutputDirectory(dirpath string) error {
 	return nil
 }
 
+// CreateDefaultConfigFiles writes the default configuration files that are
+// not in the directory yet. One an earlier release wrote and nobody changed
+// is replaced; a file of the user's is never touched.
 func CreateDefaultConfigFiles(dirpath string) error {
-	for _, filename := range resources.DefaultFilesList {
-		filepath := filepath.Join(dirpath, filename)
-		if _, err := os.Stat(filepath); !os.IsNotExist(err) {
-			// If the file already exists, skip creating it
-			continue
+	for _, name := range resources.DefaultFilesList {
+		path := filepath.Join(dirpath, name)
+		if have, err := os.ReadFile(path); err == nil {
+			if !resources.IsEarlierDefault(name, have) {
+				continue
+			}
+		} else if !errors.Is(err, os.ErrNotExist) {
+			continue // there, and not ours to judge
 		}
 
-		file, err := resources.GetResourceFile(filename)
+		data, err := resources.GetResourceFileData(name)
 		if err != nil {
-			return fmt.Errorf("failed to obtain the embedded file %s: %v", filename, err)
+			return fmt.Errorf("failed to obtain the embedded file %s: %v", name, err)
 		}
-		defer func() { _ = file.Close() }()
-
-		// Create the default config file in the specified directory
-		outFile, err := os.Create(filepath)
-		if err != nil {
-			return fmt.Errorf("failed to create the output file %s: %v", filepath, err)
-		}
-		defer func() { _ = outFile.Close() }()
-
-		if _, err := io.Copy(outFile, file); err != nil {
-			return fmt.Errorf("failed to copy the file %s: %v", filepath, err)
+		if err := os.WriteFile(path, data, 0644); err != nil {
+			return fmt.Errorf("failed to create the output file %s: %v", path, err)
 		}
 	}
 	return nil
+}
+
+// UnreadKeysNotice says that the directory holds a data sources file of the
+// user's, which Amass no longer reads, and what to do with its keys. It is
+// empty when there is none, or only the one an earlier release wrote.
+func UnreadKeysNotice(dirpath string) string {
+	const name = "datasources.yaml"
+	path := filepath.Join(dirpath, name)
+	data, err := os.ReadFile(path)
+	if err != nil || resources.IsEarlierDefault(name, data) {
+		return ""
+	}
+	return path + " is no longer read. Store each of its keys with \"amass secrets set <source> apikey\", then " +
+		"delete the file."
 }

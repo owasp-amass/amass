@@ -63,6 +63,47 @@ func TestCreateDefaultConfigFiles(t *testing.T) {
 	}
 }
 
+// The configuration v5 wrote and nobody changed is replaced by this
+// release's, so upgrading needs no hand; one line of the user's keeps it.
+func TestAnUntouchedV5ConfigurationIsReplaced(t *testing.T) {
+	v5, err := os.ReadFile(filepath.Join("testdata", "config-v5.1.3.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ours, err := resources.GetResourceFileData("config.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	changed := append(bytes.Clone(v5), "# mine\n"...)
+	for _, c := range []struct{ have, want []byte }{{v5, ours}, {changed, changed}, {ours, ours}} {
+		dir := t.TempDir()
+		path := filepath.Join(dir, "config.yaml")
+		if err := os.WriteFile(path, c.have, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := CreateDefaultConfigFiles(dir); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := os.ReadFile(path); err != nil || !bytes.Equal(got, c.want) {
+			t.Errorf("a file of %d bytes became one of %d, want %d (%v)", len(c.have), len(got), len(c.want), err)
+		}
+	}
+}
+
+func TestUnreadKeysNotice(t *testing.T) {
+	dir := t.TempDir()
+	if n := UnreadKeysNotice(dir); n != "" {
+		t.Errorf("with no data sources file: %q", n)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "datasources.yaml"), []byte("datasources: []\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if n := UnreadKeysNotice(dir); !strings.Contains(n, dir) || !strings.Contains(n, "amass secrets set") {
+		t.Errorf("with the user's data sources file: %q", n)
+	}
+}
+
 func TestNewFileLogger(t *testing.T) {
 	if _, err := NewFileLogger(t.TempDir(), ""); err == nil {
 		t.Error("a logger without a file name was created")

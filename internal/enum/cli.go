@@ -176,6 +176,9 @@ func CLIWorkflow(cmdName string, clArgs []string) {
 		_, _ = afmt.R.Fprintf(color.Error, "Failed to create the default config files: %v\n", err)
 		os.Exit(1)
 	}
+	if notice := tools.UnreadKeysNotice(dir); notice != "" {
+		_, _ = afmt.Y.Fprintln(color.Error, notice)
+	}
 
 	// A phone or address seed resolves to the registered domains of the
 	// organizations tied to it, which are added to the scope before the run.

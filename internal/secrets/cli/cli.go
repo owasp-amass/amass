@@ -65,7 +65,7 @@ func Commands() [][2]string {
 // Tests replace it.
 var OpenStore = func(dir, configPath string, key *secrets.Key) (*secrets.Store, func(), error) {
 	cfg := config.NewConfig()
-	if err := config.AcquireConfig(dir, configPath, cfg); err != nil && configPath != "" {
+	if err := config.AcquireIfPresent(dir, configPath, cfg); err != nil {
 		return nil, nil, fmt.Errorf("load Amass config: %w", err)
 	}
 

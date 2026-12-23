@@ -125,12 +125,7 @@ func CLIWorkflow(cmdName string, clArgs []string) {
 	}
 
 	cfg := config.NewConfig()
-	// Check if a configuration file was provided, and if so, load the settings
-	if err := config.AcquireConfig(args.Filepaths.Directory, args.Filepaths.ConfigFile, cfg); err == nil {
-		if args.Filepaths.Directory == "" {
-			args.Filepaths.Directory = cfg.Dir
-		}
-	} else if args.Filepaths.ConfigFile != "" {
+	if err := config.AcquireIfPresent(args.Filepaths.Directory, args.Filepaths.ConfigFile, cfg); err != nil {
 		_, _ = afmt.R.Fprintf(color.Error, "Failed to load the configuration file: %v\n", err)
 		os.Exit(1)
 	}

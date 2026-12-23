@@ -99,7 +99,7 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string) error
 	}
 
 	cfg := config.NewConfig()
-	if err := config.AcquireConfig(o.dir, o.configPath, cfg); err != nil && o.configPath != "" {
+	if err := config.AcquireIfPresent(o.dir, o.configPath, cfg); err != nil {
 		return fmt.Errorf("load Amass config: %w", err)
 	}
 	if err := o.resolve(fs, cfg); err != nil {

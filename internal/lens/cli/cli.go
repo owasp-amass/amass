@@ -313,7 +313,7 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 	}
 
 	cfg := config.NewConfig()
-	if err := config.AcquireConfig(dir, configPath, cfg); err != nil && configPath != "" {
+	if err := config.AcquireIfPresent(dir, configPath, cfg); err != nil {
 		return fmt.Errorf("load Amass config: %w", err)
 	}
 	// The review journal defaults to the one automatic attribution uses.

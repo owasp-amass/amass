@@ -393,6 +393,9 @@ func (c *Config) LoadSettings(path string) error {
 	if err := refuseTopLevelAI(data); err != nil {
 		return err
 	}
+	if err := refuseV5Settings(c.Filepath, data); err != nil {
+		return err
+	}
 
 	if err := c.loadSeedandScopeSettings(); err != nil {
 		return err
@@ -421,7 +424,6 @@ func (c *Config) LoadSettings(path string) error {
 		c.loadSecretsSettings,
 		c.loadExportSettings,
 		c.loadDispatchSettings,
-		c.refuseRemovedSettings,
 	}
 	for _, load := range loads {
 		if err := load(c); err != nil {
@@ -488,6 +490,11 @@ func AcquireConfig(dir, file string, cfg *Config) error {
 		path = syscfg
 	}
 
+	if path == "" {
+		_ = cfg.LoadDatabaseEnvSettings()
+		_ = cfg.LoadEngineEnvSettings()
+		return ErrNoConfig
+	}
 	return cfg.LoadSettings(path)
 }
 

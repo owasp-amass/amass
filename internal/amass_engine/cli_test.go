@@ -192,8 +192,15 @@ func TestEngineProbeLimits(t *testing.T) {
 	var args Args
 	args.Options.ProbePerDomain, args.Options.ProbePerName, args.Options.ProbePerAddress = -1, 3, -1
 	env := map[string]string{sessions.ProbePerAddressEnv: "6", sessions.ProbePerNameEnv: "5"}
-	l := engineProbeLimits(args, func(k string) (string, bool) { v, ok := env[k]; return v, ok })
-	if l != (amassnet.ProbeLimits{PerDomain: 16, PerName: 3, PerAddress: 6}) {
-		t.Errorf("limits = %+v", l)
+	lookup := func(k string) (string, bool) { v, ok := env[k]; return v, ok }
+	l, err := engineProbeLimits(args, lookup)
+	if err != nil || l != (amassnet.ProbeLimits{PerDomain: 16, PerName: 3, PerAddress: 6}) {
+		t.Errorf("limits = %+v, %v", l, err)
+	}
+
+	// a configuration that does not load is not passed over
+	args.Filepaths.ConfigFile = filepath.Join(t.TempDir(), "missing.yaml")
+	if _, err := engineProbeLimits(args, lookup); err == nil {
+		t.Error("the engine would start without the configuration it was given")
 	}
 }

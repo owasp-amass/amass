@@ -5,12 +5,17 @@
 package resources
 
 import (
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io/fs"
+	"slices"
+	"sync"
 )
 
-//go:embed alterations.txt config.yaml namelist.txt
+//go:embed alterations.txt config.yaml earlier_defaults.json namelist.txt
 var resourceFS embed.FS
 
 var DefaultFilesList = []string{
@@ -31,4 +36,31 @@ func GetResourceFile(path string) (fs.File, error) {
 
 func GetResourceFileData(path string) ([]byte, error) {
 	return resourceFS.ReadFile(path)
+}
+
+var earlierDefaults = sync.OnceValue(func() map[string][]string {
+	data, err := resourceFS.ReadFile("earlier_defaults.json")
+	if err != nil {
+		panic("earlier_defaults.json: " + err.Error())
+	}
+	var raw map[string]any
+	if err := json.Unmarshal(data, &raw); err != nil {
+		panic("earlier_defaults.json: " + err.Error())
+	}
+	out := map[string][]string{}
+	for name, v := range raw {
+		sums, _ := v.([]any)
+		for _, sum := range sums {
+			out[name] = append(out[name], fmt.Sprint(sum))
+		}
+	}
+	return out
+})
+
+// IsEarlierDefault reports whether data is the file name exactly as an
+// earlier release wrote it (earlier_defaults.json), with nothing of the
+// user's in it.
+func IsEarlierDefault(name string, data []byte) bool {
+	sum := sha256.Sum256(data)
+	return slices.Contains(earlierDefaults()[name], hex.EncodeToString(sum[:]))
 }

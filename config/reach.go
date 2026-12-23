@@ -164,16 +164,6 @@ func MatchConfidence(conf int) int {
 	return min(conf, 100)
 }
 
-// refuseRemovedSettings refuses the settings Amass v6 removed, so a
-// configuration that relied on one is not silently run without it.
-func (c *Config) refuseRemovedSettings(_ *Config) error {
-	if _, ok := c.Options["rigid_boundaries"]; ok {
-		return fmt.Errorf("options.rigid_boundaries was removed in Amass v6: set an expansion policy instead " +
-			"(policy-strict.yaml in the examples beside config.yaml holds a run to its given scope)")
-	}
-	return nil
-}
-
 // reachRank orders reaches from the narrowest.
 func reachRank(r string) int {
 	switch r {

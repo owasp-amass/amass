@@ -1,0 +1,10 @@
+{
+  "_about": "The SHA-256 of files earlier Amass releases wrote into a user's directory. One still as it was written holds nothing of the user's: config.yaml is replaced by this release's, and datasources.yaml, no longer read, is not worth a word about it.",
+  "config.yaml": [
+    "235dca738e2c8462c90ce304481a69ac2ca72d51be850bc8b016b60e2782e124",
+    "c6bac3b10c52183d65ac7e9873ecf7916d3ee032bddca2d69a1ea7bc4d55e21c"
+  ],
+  "datasources.yaml": [
+    "9660640a557250f466ce5f7282ff20cb5c8579bc606edaa46413e0b676b93435"
+  ]
+}

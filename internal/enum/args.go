@@ -88,15 +88,13 @@ func argsAndConfig(cmdName string, clArgs []string) (*config.Config, *Args) {
 	}
 
 	cfg := config.NewConfig()
-	// Check if a configuration file was provided, and if so, load the settings
-	if err := config.AcquireConfig(args.Filepaths.Directory, args.Filepaths.ConfigFile, cfg); err == nil {
-		// Check if a config file was provided that has DNS resolvers specified
-		if len(cfg.Resolvers) > 0 && args.Resolvers.Len() == 0 {
-			args.Resolvers = stringset.New(cfg.Resolvers...)
-		}
-	} else if args.Filepaths.ConfigFile != "" {
+	if err := config.AcquireIfPresent(args.Filepaths.Directory, args.Filepaths.ConfigFile, cfg); err != nil {
 		_, _ = afmt.R.Fprintf(color.Error, "Failed to load the configuration file: %v\n", err)
 		os.Exit(1)
+	}
+	// Check if a config file was provided that has DNS resolvers specified
+	if len(cfg.Resolvers) > 0 && args.Resolvers.Len() == 0 {
+		args.Resolvers = stringset.New(cfg.Resolvers...)
 	}
 	// Override configuration file settings with command-line arguments
 	if err := cfg.UpdateConfig(args); err != nil {

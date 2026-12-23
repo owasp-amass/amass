@@ -123,13 +123,8 @@ func (t *Transformation) fill(from *Transformation) {
 const DefaultTransformationKey = "default"
 
 // loadDefaultTransformation takes transformations.default out of the
-// transformations, into DefaultTransformations. The values once set under
-// options are refused, so a policy is never silently lost.
+// transformations, into DefaultTransformations.
 func (c *Config) loadDefaultTransformation() error {
-	if _, ok := c.Options["default_transform_values"]; ok {
-		return errors.New("options.default_transform_values moved to transformations.default: move it there")
-	}
-
 	for key, t := range c.Transformations {
 		if !strings.EqualFold(key, DefaultTransformationKey) {
 			continue

@@ -78,11 +78,6 @@ func TestTransformationReach(t *testing.T) {
 	if reach, _ := plain.TransformationReach("FQDN", "DNS", "IPAddress"); reach != ReachScope || plain.Widens() {
 		t.Errorf("strict policy: reach %s, widens %v", reach, plain.Widens())
 	}
-	removed := NewConfig()
-	removed.Options = map[string]interface{}{"rigid_boundaries": true}
-	if err := removed.refuseRemovedSettings(removed); err == nil {
-		t.Error("the removed rigid_boundaries option was accepted")
-	}
 }
 
 func TestReachValidation(t *testing.T) {
@@ -92,7 +87,6 @@ func TestReachValidation(t *testing.T) {
 		"transformations:\n  FQDN->ALL:\n    reach: connected\n    hops: 9\n": "hops must be",
 		"transformations:\n  default:\n    reach: wide\n":                     "transformations.default: reach must be",
 		"transformations:\n  default:\n    exclude: [FQDN]\n":                 "exclude applies",
-		"options:\n  default_transform_values:\n    reach: footprint\n":       "moved to transformations.default",
 	} {
 		if _, err := prepareConfig([]byte(yaml)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: error %v, want %q", yaml, err, want)
