@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -54,12 +55,24 @@ type fakeCROWler struct {
 	asked       map[string]int // requests, by route
 	down        bool           // the status routes fail
 	nullStatus  bool           // status columns as database/sql's nullable text
+	old         bool           // lists do not say whether there is more of them
 }
 
 func newFakeCROWler() *fakeCROWler {
 	return &fakeCROWler{user: "amass", pass: "pw", token: "t1", ready: true, sources: map[string]*fakeSource{},
 		site: map[string][]map[string]any{}, kept: map[string][]map[string]any{}, finishAfter: 1,
 		asked: map[string]int{}}
+}
+
+// pageOfRows returns the rows of a list that a request asks for, as the API
+// does: 10 when it names no number.
+func pageOfRows(r *http.Request, rows []map[string]any) ([]map[string]any, int, bool) {
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+	limit = cmp.Or(limit, 10)
+	start := min(offset, len(rows))
+	end := min(start+limit, len(rows))
+	return rows[start:end], limit, end < len(rows)
 }
 
 func (f *fakeCROWler) text(s string) any {
@@ -103,18 +116,20 @@ func (f *fakeCROWler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// the web objects of a Source are given to anyone who asks, in one answer
+	// the web objects of a Source are given to anyone who asks
 	if r.URL.Path == pathObjects {
 		id, _ := strconv.ParseUint(r.URL.Query().Get("source_id"), 10, 64)
-		var items any // null when there are none, as the API writes it
+		f.asked[r.URL.Path]++
+		items := []map[string]any{}
 		for _, s := range f.sources {
-			if s.id == id && len(s.objects) > 0 {
-				items = s.objects
+			if s.id == id {
+				items = append(items, s.objects...)
 			}
 		}
+		items, limit, more := pageOfRows(r, items)
 		raw, _ := json.Marshal(map[string]any{"kind": "webobjects_by_source#search",
-			"url": map[string]any{"type": "application/json"}, "queries": map[string]any{"limit": 0, "offset": 0},
-			"items": items})
+			"url":     map[string]any{"type": "application/json"},
+			"queries": map[string]any{"limit": limit, "has_more": more}, "items": items})
 		if f.cutAt > 0 && f.cutAt < len(raw) {
 			raw = raw[:f.cutAt]
 		}
@@ -181,7 +196,15 @@ func (f *fakeCROWler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			items = append(items, map[string]any{"source_id": s.id, "url": f.text(s.url), "status": f.text(s.state),
 				"last_error": f.text(lastErr), "config": map[string]any{"custom": custom}})
 		}
-		answer(http.StatusOK, map[string]any{"message": "status", "items": items})
+		slices.SortFunc(items, func(a, b map[string]any) int {
+			return cmp.Compare(a["source_id"].(uint64), b["source_id"].(uint64))
+		})
+		items, limit, more := pageOfRows(r, items)
+		out := map[string]any{"message": "status", "items": items, "limit": limit, "has_more": more}
+		if f.old {
+			delete(out, "has_more")
+		}
+		answer(http.StatusOK, out)
 	case pathPages:
 		id, _ := strconv.ParseUint(r.URL.Query().Get("source_id"), 10, 64)
 		offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
@@ -222,13 +245,13 @@ func fakePage(u, title string, links ...string) map[string]any {
 }
 
 // fakeAnswer is an entry of the browser's network log as the CROWler keeps
-// one: the answer of kind ("Document", "Script") the browser got for u. The
-// status is written under the CROWler's own name for it and, like every
-// number the CROWler stores in a web object's details, as text.
+// one: the answer of kind ("Document", "Script") the browser got for u. Like
+// every number the CROWler stores in a web object's details, the status is
+// written as text.
 func fakeAnswer(kind, u string, status int, headers map[string]string) map[string]any {
 	return map[string]any{"webview": "w", "message": map[string]any{"method": responseReceived,
 		"params": map[string]any{"type": kind, "timestamp": 1.5, "response": map[string]any{"url": u,
-			"statusCode": strconv.Itoa(status), "statusText": "", "mimeType": "text/html", "headers": headers}}}}
+			"status": strconv.Itoa(status), "statusText": "", "mimeType": "text/html", "headers": headers}}}}
 }
 
 // fakeLibrary is a detection as the CROWler stores one for a rule that
@@ -245,14 +268,13 @@ func detecting(object map[string]any, found map[string]any) map[string]any {
 	return object
 }
 
-// fakeObject is a web object as the API gives one: a page's HTML, the links
-// the CROWler found in it and the browser's network log. Like the API, it
-// does not name the page.
-func fakeObject(html string, links []string, log ...map[string]any) map[string]any {
+// fakeObject is a web object as the API gives one: a page's URL and HTML, the
+// links the CROWler found in it and the browser's network log.
+func fakeObject(page, html string, links []string, log ...map[string]any) map[string]any {
 	if log == nil {
 		log = []map[string]any{}
 	}
-	return map[string]any{"source_uid": "uid", "link": "db", "type": "text/html", "hash": "h", "content": "",
+	return map[string]any{"source_uid": "uid", "page_url": page, "link": "db", "type": "text/html", "hash": "h", "content": "",
 		"html": html, "details": map[string]any{"links": links, "detected_tech": map[string]any{},
 			"performance": map[string]any{"page_load": "0.5", "log_entries": log}}}
 }

@@ -10,7 +10,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"strings"
 	"sync"
 	"time"
 
@@ -99,8 +98,6 @@ type crawled struct {
 	canonical string
 	sameSite  bool
 	home      int
-	// noRobots is set when the origin has no robots.txt (a 4xx answer)
-	noRobots bool
 }
 
 // homeOnlyPages bounds a crawl that reads a site's home page alone: the
@@ -227,6 +224,5 @@ func (c *plugin) crawl(e *et.Event, host string, since time.Time, homeOnly bool)
 	}
 	attrs = append(attrs, slog.Group("plugin", "name", c.name, "handler", c.name+"-Handler"))
 	e.Session.Log().Info("site crawled", attrs...)
-	return crawled{answered: answered, found: s.found(), canonical: canonical, sameSite: sameAs != "", home: home,
-		noRobots: strings.HasPrefix(answer, "none:")}
+	return crawled{answered: answered, found: s.found(), canonical: canonical, sameSite: sameAs != "", home: home}
 }

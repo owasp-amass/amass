@@ -33,7 +33,7 @@ const (
 	pathLogin  = "/v1/auth/login"
 	pathAdd    = "/v1/source/add"
 	pathStatus = "/v1/source/status"
-	// every Source whose URL holds what is asked by, in one answer
+	// every Source whose URL holds what is asked by
 	pathStatuses = "/v1/source/statuses/filter"
 	pathRemove   = "/v1/source/remove"
 	pathPages    = "/v1/console/source/pages"
@@ -43,6 +43,15 @@ const (
 // pagesLimit is how many pages one request for a Source's pages asks for,
 // the most the API gives.
 const pagesLimit = 500
+
+// The API gives 10 rows of a list that is asked for without a number, and any
+// number that is asked for. rowsLimit is how many statuses one request asks
+// for: as many as Sources of one domain are likely to be, so that a round is
+// one request and one moment's view. A var for the tests.
+var rowsLimit = 5000
+
+// errOldCROWler is a list that does not say whether there is more of it.
+var errOldCROWler = errors.New("the CROWler is older than version 2.3.3, the first that Amass can read lists from")
 
 // maxAnswer bounds how much of an answer that is read whole is read, and
 // callTimeout how long one may take.
@@ -276,10 +285,9 @@ func apiError(raw []byte) string {
 }
 
 // Add hands site, the URL of a host's home page, to the CROWler as a
-// Source that stays on the host, and returns the Source's ID. With robots,
-// the CROWler fetches the site's robots.txt and keeps to it; without, it
-// does not look for one, which is for a site known to have none.
-func (c *Client) Add(ctx context.Context, site, name string, robots bool) (uint64, error) {
+// Source that stays on the host and keeps to its robots.txt, and returns the
+// Source's ID.
+func (c *Client) Add(ctx context.Context, site, name string) (uint64, error) {
 	body, _ := json.Marshal(map[string]any{
 		"url": site,
 		// the URL and what is under it on the same host
@@ -291,7 +299,7 @@ func (c *Client) Add(ctx context.Context, site, name string, robots bool) (uint6
 			"crawling_config": map[string]any{
 				"site":                    site,
 				"source_type":             "website",
-				"check_for_robots":        robots,
+				"check_for_robots":        true,
 				"enforce_final_url_scope": true,
 			},
 			"custom": map[string]any{"created_by": createdBy},
@@ -318,16 +326,33 @@ func (c *Client) Sources(ctx context.Context, site string) ([]Source, error) {
 }
 
 // Statuses returns every Source whose URL holds what is given, as its status
-// reports it: one answer for all the sites of a domain.
+// reports it: all the sites of a domain.
 func (c *Client) Statuses(ctx context.Context, holds string) ([]Source, error) {
 	return c.statuses(ctx, pathStatuses, holds)
 }
 
-// statuses reads the Sources a status route of the API answers with.
+// statuses reads all the Sources a status route of the API has for q.
 func (c *Client) statuses(ctx context.Context, path, q string) ([]Source, error) {
-	raw, err := c.call(ctx, http.MethodGet, path, url.Values{"q": {q}}, nil)
+	var srcs []Source
+	for {
+		batch, more, err := c.statusRows(ctx, path, q, len(srcs))
+		if err != nil {
+			return nil, err
+		}
+		srcs = append(srcs, batch...)
+		if !more || len(batch) == 0 {
+			return srcs, nil
+		}
+	}
+}
+
+// statusRows reads the Sources a status route has for q from offset on, and
+// whether there are more.
+func (c *Client) statusRows(ctx context.Context, path, q string, offset int) ([]Source, bool, error) {
+	raw, err := c.call(ctx, http.MethodGet, path, url.Values{"q": {q}, "limit": {strconv.Itoa(rowsLimit)},
+		"offset": {strconv.Itoa(offset)}}, nil)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	var out struct {
 		Items []struct {
@@ -339,9 +364,13 @@ func (c *Client) statuses(ctx context.Context, path, q string) ([]Source, error)
 				Custom map[string]any `json:"custom"`
 			} `json:"config"`
 		} `json:"items"`
+		HasMore *bool `json:"has_more"`
 	}
 	if err := json.Unmarshal(raw, &out); err != nil {
-		return nil, errors.New("the CROWler's status answer could not be read")
+		return nil, false, errors.New("the CROWler's status answer could not be read")
+	}
+	if out.HasMore == nil {
+		return nil, false, errOldCROWler
 	}
 	srcs := make([]Source, 0, len(out.Items))
 	for _, it := range out.Items {
@@ -350,7 +379,7 @@ func (c *Client) statuses(ctx context.Context, path, q string) ([]Source, error)
 			State: strings.ToLower(strings.TrimSpace(string(it.Status))), LastError: string(it.LastError),
 			Ours: by == createdBy})
 	}
-	return srcs, nil
+	return srcs, *out.HasMore, nil
 }
 
 // SameSite reports whether two Source URLs name the same site: the same

@@ -18,7 +18,6 @@ import (
 	"time"
 
 	"github.com/owasp-amass/amass/v5/config"
-	"github.com/owasp-amass/amass/v5/engine/plugins/crawl"
 	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
@@ -168,7 +167,7 @@ func TestJobStoresThePagesAndRemovesTheSource(t *testing.T) {
 		t.Error("the web service does not remember the crawl")
 	}
 	// within the TTL the site is taken and left as it is
-	if !p.Take(e, crawl.Site{Host: "www.example.com"}, func(string) {}) || len(f.added) != 1 {
+	if !p.Take(e, "www.example.com", func(string) {}) || len(f.added) != 1 {
 		t.Errorf("a site crawled within its TTL was handed over again: %d sources added", len(f.added))
 	}
 }
@@ -222,36 +221,38 @@ func TestJobMarksTheStartPageWithItsScreenshot(t *testing.T) {
 	}
 }
 
-// A page whose web object the browser's network log names is stored from
+// A page whose web object holds the page's own answer is stored from
 // the HTML the browser built, as the built-in crawler stores a page it
-// fetched, with the answer the browser got when its status is given. A web
-// object that names no one page is no page's: that page is stored with its
-// title and links.
+// fetched, with the answer the browser got when its status is given. A page
+// whose web object holds no answer of its own is stored with its title and
+// links.
 func TestJobStoresPagesFromTheirWebObjects(t *testing.T) {
 	for name, status := range map[string]int{"no status is given": 0, "the status is given": 200} {
 		p, f, sess, _, e := crowlerEvent(t)
 		var logged bytes.Buffer
 		sess.SetLog(slog.New(slog.NewTextHandler(&logged, nil)))
-		wrap := site + "wrap"
+		wrap, moved := site+"wrap", site+"moved"
 		f.site[site] = []map[string]any{fakePage(site, "Home", site+"app/orders"), fakePage(wrap, "Wrapped"),
-			fakePage(site+"app/orders", "Orders")}
+			fakePage(site+"app/orders", "Orders"), fakePage(moved, "Moved")}
 		headers := map[string]string{"server": "nginx", "date": "Fri, 18 Dec 2026 10:00:00 GMT"}
 		f.kept[site] = []map[string]any{
 			// the page's own answer, a script's, and a frame's from elsewhere
 			// with what the detection rules found the page running
-			detecting(fakeObject(signIn, []string{site + "late"}, fakeAnswer("Document", "HTTPS://www.example.com", status, headers),
+			detecting(fakeObject(site, signIn, []string{site + "late"}, fakeAnswer("Document", "HTTPS://www.example.com", status, headers),
 				fakeAnswer("Script", "https://cdn.example.net/lib.js", status, nil),
 				fakeAnswer("Document", "https://frames.example.net/embed", status, nil),
 				// what the page's scripts asked for while the browser ran it
 				fakeAnswer("XHR", "https://api.example.com/v1/orders?id=7", status, nil),
 				fakeAnswer("Fetch", "https://api.example.com/v1/orders?id=8", status, nil)),
 				map[string]any{"jquery": fakeLibrary("3.6.0", "jQuery.fn.jquery")}),
-			// a page that frames another page of the site names two
-			fakeObject(signIn, nil, fakeAnswer("Document", wrap, status, headers),
+			// a page that frames another page of the site
+			fakeObject(wrap, "<title>Framing</title>"+signIn, nil, fakeAnswer("Document", wrap, status, headers),
 				fakeAnswer("Document", site, status, headers)),
-			// an older object of the home page, and one without a network log
-			fakeObject("<title>Old</title>", nil, fakeAnswer("Document", site, status, headers)),
-			fakeObject(signIn, nil),
+			// an older object of the home page, one without a network log, and
+			// one of a page that sent the browser to another
+			fakeObject(site, "<title>Old</title>", nil, fakeAnswer("Document", site, status, headers)),
+			fakeObject(site+"app/orders", signIn, nil),
+			fakeObject(moved, signIn, nil, fakeAnswer("Document", site, status, headers)),
 		}
 		j, why := newJob(p, e, time.Minute)
 		j.run(context.Background())
@@ -314,20 +315,23 @@ func TestJobStoresPagesFromTheirWebObjects(t *testing.T) {
 			t.Errorf("%s: the home page's answer = %+v", name, answers)
 		}
 
-		// the page that names two is stored with its title and links alone
-		wrapped := urlEntity(t, sess, wrap)
-		if got := propertyValues(t, sess, wrapped, semantics.FormProperty); len(got) != 0 {
-			t.Errorf("%s: a web object of no one page was read as a page's: %v", name, got)
-		}
-		if files := related(t, sess, wrapped, "file"); len(files) != 1 ||
-			!slices.Equal(propertyValues(t, sess, files[0], "title"), []string{"Wrapped"}) {
-			t.Errorf("%s: the framing page's files = %v", name, files)
-		}
-		if len(related(t, sess, urlEntity(t, sess, site+"app/orders"), "file")) != 1 {
-			t.Errorf("%s: a page without a web object was not stored", name)
+		// a page that frames another is read as itself, and one whose own
+		// answer is not known is stored with its title and links alone
+		for u, want := range map[string]struct {
+			title string
+			forms int
+		}{wrap: {"Wrapped", 1}, site + "app/orders": {"Orders", 0}, moved: {"Moved", 0}} {
+			ent := urlEntity(t, sess, u)
+			if got := propertyValues(t, sess, ent, semantics.FormProperty); len(got) != want.forms {
+				t.Errorf("%s: forms of %s = %v", name, u, got)
+			}
+			if files := related(t, sess, ent, "file"); len(files) != 1 ||
+				!slices.Equal(propertyValues(t, sess, files[0], "title"), []string{want.title}) {
+				t.Errorf("%s: files of %s = %v", name, u, files)
+			}
 		}
 		// the log counts the page read, and what the CROWler gave of the pages
-		for _, want := range []string{"pages_read=1", "calls=1", "objects.given=4", "objects.html=4", "objects.log=3",
+		for _, want := range []string{"pages_read=2", "calls=1", "objects.given=5", "objects.html=5", "objects.log=4",
 			"objects.odd=0"} {
 			if !strings.Contains(logged.String(), want) {
 				t.Errorf("%s: the log lacks %s: %s", name, want, logged.String())
@@ -341,8 +345,8 @@ func TestJobStoresPagesFromTheirWebObjects(t *testing.T) {
 func TestJobSaysWhatTheCROWlerDoesNotKeep(t *testing.T) {
 	doc := fakeAnswer("Document", site, 0, nil)
 	for want, objects := range map[string][]map[string]any{
-		"crawler.collect_html":   {fakeObject("", nil, doc)},
-		"crawler.collect_events": {fakeObject(signIn, nil)},
+		"crawler.collect_html":   {fakeObject(site, "", nil, doc)},
+		"crawler.collect_events": {fakeObject(site, signIn, nil)},
 		// no web objects at all, and one with a value of another type
 		pathObjects + " route":            nil,
 		"left out: html is a JSON number": {{"html": 7, "details": map[string]any{}}},
@@ -410,7 +414,7 @@ func TestJobGivesBackASiteThatSentAChallenge(t *testing.T) {
 	const challenge = `<html><head><title>Just a moment...</title></head><body>
 <a href="https://protection.example.net/privacy">Privacy</a></body></html>`
 	f.site[site] = []map[string]any{fakePage(site, "Just a moment...", "https://protection.example.net/privacy")}
-	f.kept[site] = []map[string]any{fakeObject(challenge, nil,
+	f.kept[site] = []map[string]any{fakeObject(site, challenge, nil,
 		fakeAnswer("Document", site, 0, map[string]string{"cf-mitigated": "challenge", "server": "edge"}))}
 	j, why := newJob(p, e, time.Minute)
 	j.run(context.Background())
@@ -514,7 +518,7 @@ func TestTakeHandsSitesOverAtOnce(t *testing.T) {
 		f.finishAfter = 0 // no crawl finishes until the test lets it
 		f.mu.Unlock()
 		for _, host := range []string{"www.example.com", "app.example.com"} {
-			if !p.Take(e, crawl.Site{Host: host}, func(string) {}) {
+			if !p.Take(e, host, func(string) {}) {
 				t.Fatalf("%s: %s was not taken", name, host)
 			}
 		}
@@ -563,7 +567,7 @@ func TestTakeGivesBackASiteNotBegunWhenTheRunIsHeld(t *testing.T) {
 
 	var mu sync.Mutex
 	var why []string
-	if !p.Take(e, crawl.Site{Host: "www.example.com"}, func(w string) {
+	if !p.Take(e, "www.example.com", func(w string) {
 		mu.Lock()
 		defer mu.Unlock()
 		why = append(why, w)
@@ -627,7 +631,7 @@ func TestReady(t *testing.T) {
 		if p.Ready(e) {
 			t.Errorf("%s: the CROWler is used", name)
 		}
-		if p.Take(e, crawl.Site{Host: "www.example.com"}, func(string) {}) {
+		if p.Take(e, "www.example.com", func(string) {}) {
 			t.Errorf("%s: a site was taken", name)
 		}
 		if len(f.added) != 0 {
@@ -663,12 +667,11 @@ func TestReadyAsksAgain(t *testing.T) {
 }
 
 // Take queues the site and returns at once; its pages arrive in the
-// background. A site known to have no robots.txt is handed over as one, so
-// the CROWler does not go looking for it.
+// background.
 func TestTakeCrawlsInTheBackground(t *testing.T) {
 	p, f, sess, _, e := crowlerEvent(t)
 	f.site[site] = []map[string]any{fakePage(site, "Home", site+"about")}
-	if !p.Take(e, crawl.Site{Host: "WWW.example.com", NoRobots: true},
+	if !p.Take(e, "WWW.example.com",
 		func(why string) { t.Errorf("given back: %s", why) }) {
 		t.Fatal("the site was not taken")
 	}
@@ -684,11 +687,5 @@ func TestTakeCrawlsInTheBackground(t *testing.T) {
 			t.Fatal("the job did not finish")
 		}
 		time.Sleep(5 * time.Millisecond)
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	cfg, _ := f.added[0]["config"].(map[string]any)
-	if cc, _ := cfg["crawling_config"].(map[string]any); cc["check_for_robots"] != false {
-		t.Errorf("a site without a robots.txt was handed over to be checked for one: %v", cc)
 	}
 }

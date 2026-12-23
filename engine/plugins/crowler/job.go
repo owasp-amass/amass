@@ -47,9 +47,6 @@ type job struct {
 	// own is set when the event is of the host's own web service, which is
 	// then marked as crawled by the CROWler
 	own bool
-	// noRobots is set for a site known to have no robots.txt, which the
-	// CROWler is then not asked to fetch
-	noRobots bool
 	// kept is what the CROWler gave of the site's pages (store)
 	kept keeps
 	// stopped is why the crawl did not finish, when a time limit stopped it
@@ -189,7 +186,7 @@ func (j *job) crawl(ctx context.Context) (st crawl.Stored, added bool, err error
 	}
 
 	j.added = time.Now()
-	id, err := j.client.Add(ctx, site, "OWASP Amass: "+j.host, !j.noRobots)
+	id, err := j.client.Add(ctx, site, "OWASP Amass: "+j.host)
 	if err != nil {
 		return st, false, err
 	}
@@ -229,13 +226,11 @@ func (j *job) crawl(ctx context.Context) (st crawl.Stored, added bool, err error
 }
 
 // store reads what the Source's crawl found and stores it. The Source's
-// pages name each page, with its title and links. Its web objects hold each
-// page as the browser built it and the answers the browser got, but do not
-// name their page: a web object is a page's when, of the documents the
-// browser was answered with while it read the page, exactly one is a page
-// of the Source. Such a page is stored from its web object, read as the
-// built-in crawler reads a page it fetched; any other page is stored with
-// its title and links alone.
+// pages give each page's title and links. Its web objects hold each page as
+// the browser built it and the answers the browser got. A page whose web
+// object holds the page's own answer is stored from it, read as the built-in
+// crawler reads a page it fetched; any other page is stored with its title
+// and links alone, since what the browser was sent for it is not known.
 func (j *job) store(ctx context.Context, id uint64) (crawl.Stored, error) {
 	var pages []Page
 	var err error
@@ -306,25 +301,21 @@ func (j *job) store(ctx context.Context, id uint64) (crawl.Stored, error) {
 	return st, err
 }
 
-// pageOf returns the page of the Source that a web object is of, as the
-// page's own answer and its key in known: the one page of known among the
-// documents the browser was answered with, by its latest answer. It returns
-// nil when no document is a page of known, or more than one is (a page that
-// frames another page of the site), since the object then names no one page.
+// pageOf returns the page of known that a web object is of, as the page's own
+// answer, the latest of the documents the browser was answered with that is
+// the page, and its key in known. It returns nil when the object is of no
+// page of known, or holds no answer for its page (a redirect to another).
 func pageOf(o Object, known map[string]*Page) (*Answer, string) {
-	var doc *Answer
-	var key string
-	for i := range o.Documents {
-		k := crawl.PageURL(o.Documents[i].URL)
-		if k == "" || known[k] == nil {
-			continue
-		}
-		if key != "" && k != key {
-			return nil, ""
-		}
-		doc, key = &o.Documents[i], k
+	key := crawl.PageURL(o.Page)
+	if key == "" || known[key] == nil {
+		return nil, ""
 	}
-	return doc, key
+	for i := len(o.Documents) - 1; i >= 0; i-- {
+		if crawl.PageURL(o.Documents[i].URL) == key {
+			return &o.Documents[i], key
+		}
+	}
+	return nil, ""
 }
 
 // keeps counts what a CROWler gave of a site's pages: its web objects, how

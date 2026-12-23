@@ -39,7 +39,7 @@ func TestClientHandsASiteOverAndReadsItBack(t *testing.T) {
 		if err := c.Ready(ctx); err != nil {
 			t.Fatalf("ready: %v", err)
 		}
-		id, err := c.Add(ctx, site, "OWASP Amass: www.example.com", true)
+		id, err := c.Add(ctx, site, "OWASP Amass: www.example.com")
 		if err != nil || id == 0 {
 			t.Fatalf("add: %d, %v", id, err)
 		}
@@ -108,19 +108,6 @@ func TestClientSignsInAgainAndReportsARefusedAccount(t *testing.T) {
 	}
 }
 
-// A site known to have no robots.txt is added as a Source the CROWler does
-// not check for one.
-func TestClientAddsASourceWithoutTheRobotsCheck(t *testing.T) {
-	f, c := fakeAPI(t)
-	if _, err := c.Add(context.Background(), "https://www.example.com/", "x", false); err != nil {
-		t.Fatal(err)
-	}
-	cfg, _ := f.added[0]["config"].(map[string]any)
-	if cc, _ := cfg["crawling_config"].(map[string]any); cc["check_for_robots"] != false {
-		t.Errorf("the source sent: %v", f.added[0])
-	}
-}
-
 // Sources that are waited for are asked after together: one request a round
 // for all under one domain, however many they are. Each watcher is told how
 // its own Source stands, that it is gone, or that the round failed, and the
@@ -141,7 +128,7 @@ func TestClientWatchesSourcesTogether(t *testing.T) {
 	stops := make([]func(), len(sites))
 	ids := make([]uint64, len(sites))
 	for i, s := range sites {
-		id, err := c.Add(ctx, s, "x", true)
+		id, err := c.Add(ctx, s, "x")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -251,12 +238,12 @@ func TestClientReadsDetectedLibraries(t *testing.T) {
 	f, c := fakeAPI(t)
 	ctx := context.Background()
 	const site = "https://www.example.com/"
-	id, err := c.Add(ctx, site, "x", true)
+	id, err := c.Add(ctx, site, "x")
 	if err != nil {
 		t.Fatal(err)
 	}
 	f.sources[site].objects = []map[string]any{
-		detecting(fakeObject("<title>Home</title>", nil), map[string]any{
+		detecting(fakeObject(site, "<title>Home</title>", nil), map[string]any{
 			"jquery":    fakeLibrary("3.6.0", "jQuery.fn.jquery"),
 			"bootstrap": fakeLibrary("4.6.2", "jQuery.fn.tooltip.Constructor.VERSION"),
 			// a rule that matched a header: no version read from the page
@@ -265,10 +252,10 @@ func TestClientReadsDetectedLibraries(t *testing.T) {
 			// a plugin of another kind
 			"other": map[string]any{"confidence": "10", "plugin_result": map[string]any{"version": "1.0"}},
 		}),
-		detecting(fakeObject("<title>About</title>", nil), map[string]any{
+		detecting(fakeObject(site+"about", "<title>About</title>", nil), map[string]any{
 			"angularjs": fakeLibrary("1.8.3", "angular.version.full"), "odd": "not a detection"}),
-		detecting(fakeObject("<title>Old</title>", nil), nil),
-		detecting(fakeObject("<title>Odd</title>", nil), map[string]any{}),
+		detecting(fakeObject(site, "<title>Old</title>", nil), nil),
+		detecting(fakeObject(site+"odd", "<title>Odd</title>", nil), map[string]any{}),
 	}
 	f.sources[site].objects[3]["details"].(map[string]any)["detected_tech"] = []string{"a list"}
 
@@ -303,11 +290,11 @@ func TestClientWeighsKeptBodies(t *testing.T) {
 	f, c := fakeAPI(t)
 	ctx := context.Background()
 	const site = "https://www.example.com/"
-	id, err := c.Add(ctx, site, "x", true)
+	id, err := c.Add(ctx, site, "x")
 	if err != nil {
 		t.Fatal(err)
 	}
-	with := fakeObject("<title>Home</title>", nil)
+	with := fakeObject(site, "<title>Home</title>", nil)
 	with["details"].(map[string]any)["scraped_data"] = map[string]any{"xhr": []map[string]any{
 		{"url": site + "api/items", "method": "GET", "response_body": map[string]any{"items": []int{1, 2, 3}},
 			"response_content_type": "application/json"},
@@ -317,7 +304,7 @@ func TestClientWeighsKeptBodies(t *testing.T) {
 		{"url": site + "empty", "response_body": "", "response_content_type": "text/plain"},
 		{"url": site + "none", "response_body": nil},
 	}}
-	f.sources[site].objects = []map[string]any{with, fakeObject("<title>About</title>", nil)}
+	f.sources[site].objects = []map[string]any{with, fakeObject(site+"about", "<title>About</title>", nil)}
 
 	var got []Object
 	if _, err := c.Objects(ctx, id, t.TempDir(), func(o Object) error {
@@ -353,7 +340,7 @@ func TestClientPagesAndStates(t *testing.T) {
 	for i := range pagesLimit + 3 {
 		f.site[site] = append(f.site[site], fakePage(fmt.Sprintf("%sp/%d", site, i), ""))
 	}
-	id, err := c.Add(ctx, site, "x", true)
+	id, err := c.Add(ctx, site, "x")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -390,7 +377,7 @@ func TestClientReadsWebObjects(t *testing.T) {
 	site := "https://www.example.com/"
 	script := fakeAnswer("Script", "https://cdn.example.net/lib.js", 0, nil)
 	f.kept[site] = []map[string]any{
-		fakeObject("<title>Home</title>", []string{site + "about"},
+		fakeObject(site, "<title>Home</title>", []string{site + "about"},
 			fakeAnswer("Document", site, 0, map[string]string{"server": "nginx", "set-cookie": "a=1\nb=2"}), script,
 			fakeAnswer("document", "https://frames.example.net/embed", 0, nil),
 			// what the page's scripts asked for, one of them twice
@@ -401,13 +388,13 @@ func TestClientReadsWebObjects(t *testing.T) {
 		// a value of another type than is read is left out and named, and
 		// the rest of the object is read: here an answer's media type. A
 		// header that is not text is left out without a word.
-		fakeObject("<title>Odd</title>", []string{site + "odd"}, fakeAnswer("Document", site+"odd", 0, nil),
+		fakeObject(site+"odd", "<title>Odd</title>", []string{site + "odd"}, fakeAnswer("Document", site+"odd", 0, nil),
 			map[string]any{"message": map[string]any{"method": responseReceived, "params": map[string]any{
 				"type": "Document", "response": map[string]any{"url": site + "frame", "mimeType": 5,
 					"headers": map[string]any{"server": "nginx", "nel": map[string]any{"max_age": 1}}}}}}),
-		fakeObject("", nil),
+		fakeObject(site, "", nil),
 	}
-	id, err := c.Add(ctx, site, "www.example.com", true)
+	id, err := c.Add(ctx, site, "www.example.com")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -432,7 +419,7 @@ func TestClientReadsWebObjects(t *testing.T) {
 	}
 	got = append(got[:1], got[2:]...)
 	home := got[0]
-	if home.HTML != "<title>Home</title>" || !slices.Equal(home.Links, []string{site + "about"}) ||
+	if home.Page != site || home.HTML != "<title>Home</title>" || !slices.Equal(home.Links, []string{site + "about"}) ||
 		len(home.Documents) != 2 {
 		t.Fatalf("the home page's object = %+v", home)
 	}
@@ -468,29 +455,88 @@ func TestClientReadsWebObjects(t *testing.T) {
 	}
 }
 
-// An answer's status is read under the browser's name for it and under the
-// CROWler's, as a number or as text; a status that is none is not known.
+// An answer's status is read as a number or as text; one that is no status is
+// not known.
 func TestClientReadsAnAnswersStatus(t *testing.T) {
-	for name, tc := range map[string]struct {
-		field string
-		value string
-		want  int
-	}{"the browser's name": {"status", "404", 404}, "the CROWler's name": {"statusCode", "200", 200},
-		"not kept": {"statusCode", "0", 0}, "no status": {"status", "7", 0},
+	for value, want := range map[string]int{"404": 404, "0": 0, "7": 0,
 		// the CROWler stores the numbers of a web object's details as text
-		"as text": {"statusCode", `"301"`, 301}, "as text, not kept": {"statusCode", `"0"`, 0},
-		"no number": {"statusCode", `"OK"`, 0}, "nothing": {"statusCode", "null", 0}} {
-		raw := fmt.Sprintf(`{"items":[{"html":"","details":{"performance":{"log_entries":[{"message":{"method":`+
-			`"Network.responseReceived","params":{"type":"Document","response":{"url":"https://www.example.com/",`+
-			`"%s":%s}}}}]}}}]}`, tc.field, tc.value)
+		`"301"`: 301, `"0"`: 0, `"OK"`: 0, "null": 0} {
+		raw := fmt.Sprintf(`{"queries":{"has_more":false},"items":[{"html":"","details":{"performance":{"log_entries":[`+
+			`{"message":{"method":"Network.responseReceived","params":{"type":"Document","response":`+
+			`{"url":"https://www.example.com/","status":%s}}}}]}}}]}`, value)
 		var docs []Answer
 		var odd string
-		if _, err := readObjects(strings.NewReader(raw), func(o Object) error {
+		if _, _, err := readObjects(strings.NewReader(raw), func(o Object) error {
 			docs, odd = o.Documents, o.Odd
 			return nil
-		}); err != nil || len(docs) != 1 || docs[0].Status != tc.want || odd != "" {
-			t.Errorf("%s: %+v, odd %q, %v", name, docs, odd, err)
+		}); err != nil || len(docs) != 1 || docs[0].Status != want || odd != "" {
+			t.Errorf("%s: %+v, odd %q, %v", value, docs, odd, err)
 		}
+	}
+}
+
+// The API gives 10 rows of a list that is asked for without a number. Every
+// Source of a domain and every web object of a Source is read all the same,
+// each once and in order, over as many requests as it takes.
+func TestClientReadsWholeLists(t *testing.T) {
+	ctx := context.Background()
+	f, c := fakeAPI(t)
+	const site, held = "https://www.example.com/", 23
+	id, err := c.Add(ctx, site, "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range held {
+		u := fmt.Sprintf("https://h%d.example.com/", i)
+		if _, err := c.Add(ctx, u, "x"); err != nil {
+			t.Fatal(err)
+		}
+		f.sources[site].objects = append(f.sources[site].objects, fakeObject(fmt.Sprint(site, i), "", nil))
+	}
+
+	oldRows, oldObjects := rowsLimit, objectsLimit
+	t.Cleanup(func() { rowsLimit, objectsLimit = oldRows, oldObjects })
+	for _, limit := range []int{oldObjects, 7} {
+		rowsLimit, objectsLimit = limit, limit
+		srcs, err := c.Statuses(ctx, "example.com")
+		if err != nil || len(srcs) != held+1 {
+			t.Fatalf("%d at a time: %d sources, %v", limit, len(srcs), err)
+		}
+		for i, s := range srcs {
+			if s.ID != id+uint64(i) {
+				t.Errorf("%d at a time: source %d is %d", limit, i, s.ID)
+			}
+		}
+		var pages []string
+		n, err := c.Objects(ctx, id, t.TempDir(), func(o Object) error {
+			pages = append(pages, o.Page)
+			return nil
+		})
+		if err != nil || n != held || len(pages) != held {
+			t.Fatalf("%d at a time: %d web objects (%d given), %v", limit, n, len(pages), err)
+		}
+		for i, p := range pages {
+			if p != fmt.Sprint(site, i) {
+				t.Errorf("%d at a time: web object %d is of %s", limit, i, p)
+			}
+		}
+	}
+	if f.asked[pathObjects] != 1+4 || f.asked[pathStatuses] != 1+4 {
+		t.Errorf("requests for web objects %d, for statuses %d", f.asked[pathObjects], f.asked[pathStatuses])
+	}
+}
+
+// A CROWler whose lists do not say whether there is more of them is named as
+// too old, and none of its lists is taken for whole.
+func TestClientNamesAnOldCROWler(t *testing.T) {
+	f, c := fakeAPI(t)
+	f.old = true
+	if _, err := c.Sources(context.Background(), "https://www.example.com/"); !errors.Is(err, errOldCROWler) {
+		t.Errorf("statuses: %v", err)
+	}
+	if _, _, err := readObjects(strings.NewReader(`{"queries":{"limit":0},"items":[]}`),
+		func(Object) error { return nil }); !errors.Is(err, errOldCROWler) {
+		t.Errorf("web objects: %v", err)
 	}
 }
 
@@ -500,9 +546,9 @@ func TestClientReadsWhatCameOfACutAnswer(t *testing.T) {
 	ctx := context.Background()
 	f, c := fakeAPI(t)
 	site := "https://www.example.com/"
-	first := fakeObject("<title>One</title>", nil)
-	f.kept[site] = []map[string]any{first, fakeObject("<title>Two</title>"+strings.Repeat(" ", 4096), nil)}
-	id, err := c.Add(ctx, site, "www.example.com", true)
+	first := fakeObject(site, "<title>One</title>", nil)
+	f.kept[site] = []map[string]any{first, fakeObject(site, "<title>Two</title>"+strings.Repeat(" ", 4096), nil)}
+	id, err := c.Add(ctx, site, "www.example.com")
 	if err != nil {
 		t.Fatal(err)
 	}

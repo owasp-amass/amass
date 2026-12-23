@@ -73,7 +73,7 @@ func (c *plugin) walk(e *et.Event, host string, since time.Time, follow bool) bo
 		offer := res.home == http.StatusOK || (res.home >= http.StatusBadRequest &&
 			res.home != http.StatusNotFound && res.home != http.StatusGone)
 		back := func(why string) { c.takeBack(e, host, since, follow, why) }
-		if !offer || !h.Take(e, Site{Host: host, NoRobots: res.noRobots}, back) {
+		if !offer || !h.Take(e, host, back) {
 			// what was read a moment ago is walked, not fetched again
 			res = c.crawl(e, host, since, false)
 		}

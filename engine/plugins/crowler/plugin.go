@@ -179,7 +179,7 @@ func (p *plugin) hint(sess et.Session, k keeps) {
 			"stored with their titles and links only"
 	case k.logs == 0:
 		msg = "the CROWler gives no network log of the browser (its crawler.collect_events setting), so the " +
-			"HTML it keeps cannot be told page from page, and the pages it reads are stored with their titles " +
+			"answer each page came with is not known, and the pages it reads are stored with their titles " +
 			"and links only"
 	case k.statuses == 0:
 		msg = "the CROWler gives no status for a page's answer, so the pages it reads are stored without " +
@@ -275,13 +275,13 @@ func (p *plugin) ready(e *et.Event) (*Client, bool) {
 // session caps the sites it keeps there, and reports whether it did: not
 // when the CROWler is not ready. A site the CROWler crawled within
 // its TTL (the Service->File transformation's) is taken and left as it is.
-func (p *plugin) Take(e *et.Event, site crawl.Site, back func(why string)) bool {
+func (p *plugin) Take(e *et.Event, site string, back func(why string)) bool {
 	client, ok := p.ready(e)
 	if !ok {
 		return false
 	}
 	sess := e.Session
-	host := strings.ToLower(site.Host)
+	host := strings.ToLower(site)
 	// the event's own web service remembers that the CROWler crawled it
 	own := support.WebHost(e) == host
 	if since, err := support.TTLStartTime(sess.Config(), string(oam.Service), string(oam.File), p.name); own &&
@@ -290,8 +290,7 @@ func (p *plugin) Take(e *et.Event, site crawl.Site, back func(why string)) bool 
 	}
 
 	set := sess.Config().CROWler
-	j := &job{p: p, e: e, client: client, host: host, wait: set.CROWlerWait(), back: back, own: own,
-		noRobots: site.NoRobots}
+	j := &job{p: p, e: e, client: client, host: host, wait: set.CROWlerWait(), back: back, own: own}
 	if n := set.CROWlerSites(); n > 0 {
 		// a cap on the sites the CROWler holds of the session at once
 		lane := p.lanes[p.next.Add(1)%uint64(n)]

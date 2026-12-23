@@ -19,11 +19,14 @@ import (
 	"strings"
 )
 
-// maxObjects bounds how much of a Source's web objects is read. The API
-// gives them all in one answer, each with its page's HTML and the browser's
-// network log, so they are read one at a time and never held in memory
-// together. A var for the tests.
-var maxObjects int64 = 1 << 30
+// maxObjects bounds how much of a Source's web objects is read, and
+// objectsLimit how many one request asks for: each holds its page's HTML and
+// the browser's network log, so an answer of many is large. They are read one
+// at a time and never held in memory together. Vars for the tests.
+var (
+	maxObjects   int64 = 1 << 30
+	objectsLimit       = 50
+)
 
 // Answer is an answer the browser got for a document while it read a page.
 type Answer struct {
@@ -35,10 +38,10 @@ type Answer struct {
 	Headers map[string][]string
 }
 
-// Object is what the CROWler kept of one page it read. It does not name the
-// page: the documents the browser was answered with while it read the page
-// do, when the CROWler keeps the browser's network log.
+// Object is what the CROWler kept of one page it read.
 type Object struct {
+	// Page is the page's URL.
+	Page string
 	// HTML is the page as the browser built it, when the CROWler keeps it
 	// (crawler.collect_html).
 	HTML string
@@ -91,9 +94,9 @@ func (n *looseInt) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 
-// objectRow is a web object as the API gives one. The browser names an
-// answer's status "status"; the CROWler has stored it as "statusCode".
+// objectRow is a web object as the API gives one.
 type objectRow struct {
+	PageURL string `json:"page_url"`
 	HTML    string `json:"html"`
 	Details struct {
 		Links []string `json:"links"`
@@ -115,11 +118,10 @@ type objectRow struct {
 					Params struct {
 						Type     string `json:"type"`
 						Response struct {
-							URL        string         `json:"url"`
-							Status     looseInt       `json:"status"`
-							StatusCode looseInt       `json:"statusCode"`
-							MimeType   string         `json:"mimeType"`
-							Headers    map[string]any `json:"headers"`
+							URL      string         `json:"url"`
+							Status   looseInt       `json:"status"`
+							MimeType string         `json:"mimeType"`
+							Headers  map[string]any `json:"headers"`
 						} `json:"response"`
 					} `json:"params"`
 				} `json:"message"`
@@ -190,7 +192,7 @@ func bodyKind(mediaType string) string {
 }
 
 func (r *objectRow) object() Object {
-	o := Object{HTML: r.HTML, Links: r.Details.Links}
+	o := Object{Page: r.PageURL, HTML: r.HTML, Links: r.Details.Links}
 	o.Libraries, o.Odd = detected(r.Details.DetectedTech)
 	for _, x := range r.Details.ScrapedData.XHR {
 		o.Requests++
@@ -226,9 +228,6 @@ func (r *objectRow) object() Object {
 			continue
 		}
 		a := Answer{URL: resp.URL, Status: int(resp.Status), Type: resp.MimeType, Headers: map[string][]string{}}
-		if a.Status == 0 {
-			a.Status = int(resp.StatusCode)
-		}
 		if a.Status < 100 || a.Status > 599 {
 			a.Status = 0
 		}
@@ -254,17 +253,34 @@ var errObjects = errors.New("the CROWler's web objects could not be read in full
 // reading and is returned. What was read before an error
 // was given to each all the same.
 //
-// The API sends the whole answer within its own write deadline, however
-// slowly it is read, so the answer is first taken off the wire into a
-// temporary file in dir (the system's own when dir is ""), which is removed
-// before Objects returns, and then read from there.
+// They are asked for objectsLimit at a time. The API sends an answer within
+// its own write deadline, however slowly it is read, so each is first taken
+// off the wire into a temporary file in dir (the system's own when dir is
+// ""), which is removed before the next is asked for, and read from there.
 func (c *Client) Objects(ctx context.Context, id uint64, dir string, each func(Object) error) (int, error) {
-	q := url.Values{"source_id": {strconv.FormatUint(id, 10)}}
+	read, left := 0, maxObjects
+	for {
+		n, size, more, err := c.objectRows(ctx, id, read, left, dir, each)
+		read += n
+		left -= size
+		if err != nil || !more || n == 0 {
+			return read, err
+		}
+	}
+}
+
+// objectRows reads the web objects of one answer, those from offset on and
+// at most limit bytes of them, and returns how many it read, the answer's size
+// and whether there are more.
+func (c *Client) objectRows(ctx context.Context, id uint64, offset int, limit int64, dir string,
+	each func(Object) error) (n int, size int64, more bool, err error) {
+	q := url.Values{"source_id": {strconv.FormatUint(id, 10)}, "limit": {strconv.Itoa(objectsLimit)},
+		"offset": {strconv.Itoa(offset)}}
 	var resp *http.Response
 	for attempt := 0; resp == nil; attempt++ {
 		token, err := c.bearer(ctx, attempt > 0)
 		if err != nil {
-			return 0, err
+			return 0, 0, false, err
 		}
 		r, err := c.open(ctx, http.MethodGet, pathObjects, q, nil, token)
 		var st *errStatus
@@ -272,7 +288,7 @@ func (c *Client) Objects(ctx context.Context, id uint64, dir string, each func(O
 			continue
 		}
 		if err != nil {
-			return 0, err
+			return 0, 0, false, err
 		}
 		resp = r
 	}
@@ -280,48 +296,61 @@ func (c *Client) Objects(ctx context.Context, id uint64, dir string, each func(O
 
 	f, err := os.CreateTemp(dir, "crowler-objects-*.json")
 	if err != nil {
-		return 0, errors.New("no temporary file could be made for the CROWler's web objects")
+		return 0, 0, false, errors.New("no temporary file could be made for the CROWler's web objects")
 	}
 	defer func() {
 		_ = f.Close()
 		_ = os.Remove(f.Name())
 	}()
 	// an answer cut short is read as far as it came
-	_, cut := io.Copy(f, io.LimitReader(resp.Body, maxObjects))
+	size, cut := io.Copy(f, io.LimitReader(resp.Body, limit))
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
-		return 0, errObjects
+		return 0, size, false, errObjects
 	}
-	n, err := readObjects(bufio.NewReaderSize(f, 1<<20), each)
+	n, more, err = readObjects(bufio.NewReaderSize(f, 1<<20), each)
 	if err == nil && cut != nil {
 		err = errObjects
 	}
-	return n, err
+	return n, size, more, err
 }
 
 // readObjects reads the items of a web objects answer one at a time, and
-// returns how many it read. A value of an item that is of another type than
-// is read is left out and named in the item's Odd.
-func readObjects(r io.Reader, each func(Object) error) (int, error) {
+// returns how many it read and whether the answer says there are more. A
+// value of an item that is of another type than is read is left out and named
+// in the item's Odd.
+func readObjects(r io.Reader, each func(Object) error) (n int, more bool, err error) {
 	dec := json.NewDecoder(r)
 	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
-		return 0, errObjects
+		return 0, false, errObjects
 	}
-	n := 0
 	for dec.More() {
 		key, err := dec.Token()
 		if err != nil {
-			return n, errObjects
+			return n, false, errObjects
+		}
+		if key == "queries" {
+			var queries struct {
+				HasMore *bool `json:"has_more"`
+			}
+			if err := dec.Decode(&queries); err != nil {
+				return n, false, errObjects
+			}
+			if queries.HasMore == nil {
+				return n, false, errOldCROWler
+			}
+			more = *queries.HasMore
+			continue
 		}
 		if key != "items" {
 			var skip json.RawMessage
 			if err := dec.Decode(&skip); err != nil {
-				return n, errObjects
+				return n, false, errObjects
 			}
 			continue
 		}
 		tok, err := dec.Token()
 		if err != nil {
-			return n, errObjects
+			return n, false, errObjects
 		}
 		if tok != json.Delim('[') {
 			// null: the Source has no web objects
@@ -335,7 +364,7 @@ func readObjects(r io.Reader, each func(Object) error) (int, error) {
 				// rest of the object was read all the same
 				var te *json.UnmarshalTypeError
 				if !errors.As(err, &te) {
-					return n, errObjects
+					return n, false, errObjects
 				}
 				odd = cmp.Or(te.Field, "a value") + " is a JSON " + te.Value
 			}
@@ -343,12 +372,12 @@ func readObjects(r io.Reader, each func(Object) error) (int, error) {
 			o := row.object()
 			o.Odd, odd = cmp.Or(odd, o.Odd), ""
 			if err := each(o); err != nil {
-				return n, err
+				return n, false, err
 			}
 		}
 		if _, err := dec.Token(); err != nil {
-			return n, errObjects
+			return n, false, errObjects
 		}
 	}
-	return n, nil
+	return n, more, nil
 }

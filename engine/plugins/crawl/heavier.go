@@ -33,16 +33,7 @@ type Heavier interface {
 	// reports whether it took it. A site it took and cannot crawl after all
 	// is given back with back, once, saying why; the built-in crawler then
 	// crawls it.
-	Take(e *et.Event, site Site, back func(why string)) bool
-}
-
-// Site is a site handed to the heavier crawler.
-type Site struct {
-	Host string
-	// NoRobots is set when the site has no robots.txt: its origin answered
-	// the request for one with a 4xx, which leaves everything allowed. The
-	// heavier crawler then has no policy to fetch for itself.
-	NoRobots bool
+	Take(e *et.Event, host string, back func(why string)) bool
 }
 
 var (

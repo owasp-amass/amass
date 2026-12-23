@@ -32,17 +32,16 @@ type fakeHeavier struct {
 	ready bool
 	takes bool
 	taken []string
-	sites []Site
 	back  func(why string)
 }
 
 func (h *fakeHeavier) Ready(*et.Event) bool { return h.ready }
 
-func (h *fakeHeavier) Take(_ *et.Event, site Site, back func(why string)) bool {
+func (h *fakeHeavier) Take(_ *et.Event, host string, back func(why string)) bool {
 	if !h.takes {
 		return false
 	}
-	h.taken, h.sites, h.back = append(h.taken, site.Host), append(h.sites, site), back
+	h.taken, h.back = append(h.taken, host), back
 	return true
 }
 
@@ -75,9 +74,8 @@ func TestCrawlerReadsOnlyTheHomePageOfASiteHandedOver(t *testing.T) {
 	if got := sortedRequests(sess.Web().Requests()); !slices.Equal(got, want) {
 		t.Fatalf("requests = %v, want %v", got, want)
 	}
-	// the site has a robots.txt, which the heavier crawler reads for itself
-	if !slices.Equal(h.taken, []string{"www.example.com"}) || h.sites[0].NoRobots {
-		t.Fatalf("handed over = %+v", h.sites)
+	if !slices.Equal(h.taken, []string{"www.example.com"}) {
+		t.Fatalf("handed over = %v", h.taken)
 	}
 	home := urlEntity(t, sess, "https://www.example.com/")
 	if r := responses(t, sess, home); len(r) != 1 || r[0].Status != 200 {
@@ -123,25 +121,30 @@ func TestCrawlerCrawlsWhatTheHeavierCrawlerDoesNotTake(t *testing.T) {
 
 // A site whose home page answers an error is handed over when a browser may
 // be answered otherwise (a site that turns other clients away), and not when
-// the page is not there. A site without a robots.txt is handed over as one.
+// the page is not there. A site whose robots.txt cannot be read is not handed
+// over: nothing of it may be crawled, and the CROWler would crawl it.
 func TestCrawlerHandsOverASiteByItsHomePagesAnswer(t *testing.T) {
-	for status, handed := range map[int]bool{http.StatusForbidden: true, http.StatusServiceUnavailable: true,
-		http.StatusNotFound: false, http.StatusGone: false} {
+	for _, tc := range []struct {
+		robots, home int
+		handed       bool
+	}{
+		{http.StatusNotFound, http.StatusForbidden, true}, {http.StatusNotFound, http.StatusServiceUnavailable, true},
+		{http.StatusNotFound, http.StatusNotFound, false}, {http.StatusNotFound, http.StatusGone, false},
+		{http.StatusServiceUnavailable, http.StatusOK, false},
+	} {
 		c := newTestCrawler(t)
 		sess, _, e := webEvent(t)
 		w := sess.Web()
-		w.Reply("GET www.example.com/robots.txt", http.StatusNotFound, "")
-		w.Reply("GET www.example.com/{$}", status, "")
+		w.Reply("GET www.example.com/robots.txt", tc.robots, "")
+		w.Reply("GET www.example.com/{$}", tc.home, "")
 		h := &fakeHeavier{ready: true, takes: true}
 		withHeavier(t, h)
 		if err := c.check(e); err != nil {
 			t.Fatal(err)
 		}
-		if got := len(h.taken) == 1; got != handed {
-			t.Errorf("a home page that answers %d: handed over = %v, want %v", status, got, handed)
-		}
-		if handed && len(h.sites) == 1 && !h.sites[0].NoRobots {
-			t.Errorf("a site without a robots.txt was not handed over as one: %+v", h.sites[0])
+		if got := len(h.taken) == 1; got != tc.handed {
+			t.Errorf("robots.txt answers %d, the home page %d: handed over = %v, want %v", tc.robots, tc.home, got,
+				tc.handed)
 		}
 	}
 }
