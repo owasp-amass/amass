@@ -24,6 +24,9 @@ type lensRules struct {
 	// VendorKinds are, by relation label, the vendors lens headings for the
 	// parties third_party relations name; see lens.json's _about.
 	VendorKinds map[string]string `json:"vendor_kinds"`
+	// ContactMailboxKind is the heading of a party known only by the mail
+	// domain of a contact on the subject's own registrations.
+	ContactMailboxKind string `json:"contact_mailbox_kind"`
 	// Crawled bounds what the lenses read of the pages stored for a host.
 	Crawled crawledLimits `json:"crawled"`
 }
@@ -48,6 +51,9 @@ var loadLensRules = sync.OnceValue(func() lensRules {
 	}
 	if c := r.Crawled; c.PagesPerHost < 1 || c.ProductPages < 1 || c.ScriptExamples < 1 {
 		panic("lens.json: crawled pages_per_host, product_pages and script_examples must be at least 1")
+	}
+	if r.ContactMailboxKind == "" {
+		panic("lens.json: contact_mailbox_kind is required")
 	}
 
 	return r

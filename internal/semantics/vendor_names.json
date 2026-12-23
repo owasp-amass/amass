@@ -17,6 +17,16 @@
       "vendor": "Amazon Route 53",
       "pattern": "^awsdns-[0-9]+\\.(com|net|org|co\\.uk)$",
       "source": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/SOA-NSrecords.html"
+    },
+    {
+      "vendor": "Google",
+      "pattern": "^(google|googleapis|googleusercontent|gstatic|googledrive|gvt1|googlegroups|google-analytics|googletagmanager|ytimg|ggpht|withgoogle|youtube)\\.com$|^doubleclick\\.net$",
+      "source": "https://knowledge.workspace.google.com/admin/security/firewall-and-proxy-settings"
+    },
+    {
+      "vendor": "Microsoft",
+      "pattern": "^(microsoft|office|office365|outlook|live|onedrive|onmicrosoft|microsoftonline|sharepoint|sharepointonline|skype|lync|azure)\\.com$|^(office|live|msauth|msftauth|msecnd|msedge|azure|azureedge|windows)\\.net$",
+      "source": "https://learn.microsoft.com/en-us/microsoft-365/networking/urls-and-ip-address-ranges"
     }
   ]
 }

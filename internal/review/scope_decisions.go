@@ -171,6 +171,39 @@ func DecideScopeExpansion(j *Journal, id, status, reviewer string) (ScopeExpansi
 	return ScopeExpansion{}, fmt.Errorf("no scope expansion %s in the journal", id)
 }
 
+// noteElsewhere tells each pending expansion how the same asset was decided
+// for other organizations. Each organization is decided on its own evidence,
+// so one may be rejected and the other still wait; whoever reviews it should
+// know of the decision already made.
+func noteElsewhere(all []ScopeExpansion) {
+	key := func(e ScopeExpansion) string { return e.Kind() + "\x00" + strings.ToLower(e.Asset) }
+	decided := map[string][]int{}
+	for i, e := range all {
+		if e.Kind() != ScopeGainsType && (e.Status == ProposalApplied || e.Status == ProposalRejected) {
+			decided[key(e)] = append(decided[key(e)], i)
+		}
+	}
+	for i, e := range all {
+		if e.Status != ProposalPending || e.Kind() == ScopeGainsType {
+			continue
+		}
+		for _, o := range decided[key(e)] {
+			d := all[o]
+			if d.OrgID == e.OrgID {
+				continue
+			}
+			note := d.Status + " for " + d.Org
+			if d.Reviewer != "" {
+				note += " by " + d.Reviewer
+			}
+			if d.Advice != nil && d.Advice.Reason != "" && IsAIReviewer(d.Reviewer) {
+				note += ": " + d.Advice.Reason
+			}
+			all[i].Elsewhere = append(all[i].Elsewhere, note)
+		}
+	}
+}
+
 // FormatScopeExpansions renders scope expansions for review.
 func FormatScopeExpansions(entries []ScopeExpansion) string {
 	if len(entries) == 0 {
@@ -205,6 +238,9 @@ func FormatScopeExpansions(entries []ScopeExpansion) string {
 				fmt.Fprintf(&b, ": %s", a.Reason)
 			}
 			b.WriteString("\n")
+		}
+		for _, d := range e.Elsewhere {
+			fmt.Fprintf(&b, "  the same asset was %s\n", d)
 		}
 		if e.Reviewer != "" {
 			fmt.Fprintf(&b, "  by %s\n", e.Reviewer)

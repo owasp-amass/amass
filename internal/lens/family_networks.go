@@ -215,11 +215,16 @@ func (s *familySearch) directTies(domain string) map[string][]string {
 // servingBlocks lists the networks serving enough of the domain's sampled
 // names to be classified, most names first.
 func (s *familySearch) servingBlocks() []string {
+	blocks := s.blocksByNames()
+	return slices.DeleteFunc(blocks, func(b string) bool { return s.netNames[b] < s.rules.MinHostedNames })
+}
+
+// blocksByNames lists the networks the sampled names resolve into, those
+// with the most names first.
+func (s *familySearch) blocksByNames() []string {
 	blocks := make([]string, 0, len(s.netNames))
-	for b, n := range s.netNames {
-		if n >= s.rules.MinHostedNames {
-			blocks = append(blocks, b)
-		}
+	for b := range s.netNames {
+		blocks = append(blocks, b)
 	}
 
 	sort.Slice(blocks, func(i, j int) bool {
@@ -251,21 +256,8 @@ func (s *familySearch) blocksToClassify(direct map[string][]string) []string {
 		}
 	}
 
-	byNames := make([]string, 0, len(s.netNames))
-	for b := range s.netNames {
-		byNames = append(byNames, b)
-	}
-
-	sort.Slice(byNames, func(i, j int) bool {
-		if s.netNames[byNames[i]] != s.netNames[byNames[j]] {
-			return s.netNames[byNames[i]] > s.netNames[byNames[j]]
-		}
-
-		return byNames[i] < byNames[j]
-	})
-
 	added := map[string]int{}
-	for _, b := range byNames {
+	for _, b := range s.blocksByNames() {
 		if s.netNames[b] >= s.rules.MinHostedNames {
 			continue
 		}
@@ -382,13 +374,7 @@ func (s *familySearch) classifyNetworks(domain string, direct map[string][]strin
 // the names stored for them are the domain's: a company's network serving
 // owaspfdn.org and its other domains is not a provider's.
 func (s *familySearch) memberNetworks(domain string, dedicated map[string]bool) {
-	own := map[string]int{}
-	for i, m := range s.report.Members {
-		if m.Relation == FamilySame || m.Relation == FamilyDepartment {
-			own[m.Organization.ID] = i
-		}
-	}
-
+	own := s.ownMembers()
 	for i, n := range s.report.Networks {
 		if n.Dedicated {
 			continue
@@ -405,12 +391,71 @@ func (s *familySearch) memberNetworks(domain string, dedicated map[string]bool) 
 
 				s.report.Networks[i].Dedicated = true
 				dedicated[b] = true
-				s.report.Members[m].Evidence = append(s.report.Members[m].Evidence, fmt.Sprintf(
-					"holds %s, which serves %d of the sampled %s names", cidr, n.Names, domain))
+				s.holdsNetwork(m, cidr, n.Names, domain)
 				break
 			}
 		}
 	}
+}
+
+// ownMembers are the members that are the institution itself (a
+// same-institution member or a department), by organization ID, with their
+// place in the report.
+func (s *familySearch) ownMembers() map[string]int {
+	own := map[string]int{}
+	for i, m := range s.report.Members {
+		if m.Relation == FamilySame || m.Relation == FamilyDepartment {
+			own[m.Organization.ID] = i
+		}
+	}
+	return own
+}
+
+// holdsNetwork adds to a member's evidence that it holds a network serving
+// some of the domain's names.
+func (s *familySearch) holdsNetwork(member int, cidr string, names int, domain string) {
+	m := &s.report.Members[member]
+	m.Evidence = append(m.Evidence, fmt.Sprintf("holds %s, which serves %d of the sampled %s names", cidr, names,
+		domain))
+}
+
+// smallNetworks lists the networks the institution itself holds that serve
+// too few of the domain's sampled names to be classified, at most
+// familySmallBlocks of them, most names first: a second network of its own
+// is its own, however few names it serves.
+func (s *familySearch) smallNetworks(domain string, dedicated map[string]bool,
+	sampled map[string]map[string]int) error {
+	listed := map[string]bool{}
+	for _, n := range s.report.Networks {
+		listed[n.CIDR] = true
+	}
+	own := s.ownMembers()
+	added := 0
+	for _, b := range s.blocksByNames() {
+		if listed[s.cidrs[b]] || added >= familySmallBlocks {
+			continue
+		}
+		holder := slices.IndexFunc(s.holders[b], func(h string) bool { _, ok := own[h]; return ok })
+		if holder < 0 {
+			continue
+		}
+
+		d, total, err := s.sampleNetwork(b)
+		if err != nil {
+			return err
+		}
+		sampled[b], dedicated[b] = d, true
+		share := 0.0
+		if total > 0 {
+			share = float64(d[domain]) / float64(total)
+		}
+		id := s.holders[b][holder]
+		s.report.Networks = append(s.report.Networks, FamilyNetwork{CIDR: s.cidrs[b], Names: s.netNames[b],
+			Share: share, Dedicated: true, Holder: graph.AssetLabel(s.profiles[id].asset), HolderID: id})
+		s.holdsNetwork(own[id], s.cidrs[b], s.netNames[b], domain)
+		added++
+	}
+	return nil
 }
 
 // providerNetworks marks the networks whose holders turned out to be

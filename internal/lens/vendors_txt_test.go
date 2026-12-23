@@ -71,7 +71,8 @@ func TestVendorNameCatalog(t *testing.T) {
 		t.Error("reverse zones misjudged")
 	}
 	for domain, want := range map[string]string{"awsdns-64.com": "Amazon Route 53",
-		"awsdns-67.co.uk": "Amazon Route 53", "awsdns.com": "awsdns.com", "ultradns.net": "ultradns.net"} {
+		"awsdns-67.co.uk": "Amazon Route 53", "awsdns.com": "awsdns.com", "ultradns.net": "ultradns.net",
+		"gstatic.com": "Google", "outlook.com": "Microsoft", "ngoogle.com": "ngoogle.com"} {
 		if got := vendorNameOf(domain); got != want {
 			t.Errorf("vendorNameOf(%s) = %q, want %q", domain, got, want)
 		}

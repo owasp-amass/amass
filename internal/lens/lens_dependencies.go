@@ -141,6 +141,9 @@ func (d dependencyScan) resolve() error {
 		if k := vendorKindOf(p.s.edge.Label); k != "" && p.s.attr == graph.AttrThirdParty {
 			kind = k
 		}
+		if id == "" && p.s.other.Type == "ContactRecord" && graph.DomainName.MatchString(name) {
+			kind = loadLensRules().ContactMailboxKind
+		}
 		d.vendors.add(name, id, kind, p.via, p.cur, chain)
 	}
 
@@ -177,7 +180,7 @@ func (d dependencyScan) party(a graph.Asset) (string, string, bool, []graph.Witn
 		witness := append(c.witness(from.ID, d.w.assets), WitnessOf(s.edge, from, org))
 		return graph.AssetLabel(org), org.ID, own, witness, nil
 	}
-	if org, ok := namedOrganization(c.orgs); ok {
+	if org, ok := namedOrganization(c.nearest()); ok {
 		_, own := d.owned[org.ID]
 		return graph.AssetLabel(org), org.ID, own, c.witness(org.ID, d.w.assets), nil
 	}
@@ -200,7 +203,7 @@ func (d dependencyScan) party(a graph.Asset) (string, string, bool, []graph.Witn
 			}
 
 			base := append(c.witness(v.ID, d.w.assets), WitnessOf(s.edge, v, s.other))
-			if org, ok := namedOrganization(oc.orgs); ok {
+			if org, ok := namedOrganization(oc.nearest()); ok {
 				return graph.AssetLabel(org), org.ID, false, append(base, oc.witness(org.ID, d.w.assets)...), nil
 			}
 
@@ -365,7 +368,10 @@ func (d dependencyScan) fallbackName(visited []graph.Asset) (string, string, boo
 				return "", "", true, best.ID, nil
 			}
 		}
-		if len(domains) > 0 {
+		// An outside domain is named by itself below, not by the mailbox of
+		// its registration's contact, which is as often its registrar's or a
+		// brand protection firm's as its holder's.
+		if len(domains) > 0 && start.Type != "FQDN" && start.Type != "URL" {
 			return vendorNameOf(domains[0]), "", false, best.ID, nil
 		}
 		// Nothing identifies the contact (a redacted WHOIS contact), so its

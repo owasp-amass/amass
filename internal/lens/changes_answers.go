@@ -20,7 +20,8 @@ import (
 // while it stays the same and adds a record when its status or headers
 // change, so a URL's records, in the order they were first stored, are the
 // page's history. The changes lens compares each answer first stored since
-// its time with the one before it, for at most crawledPagesPerHost pages of
+// its time with the one before it from the same collector (collectors keep
+// different headers), for at most crawledPagesPerHost pages of
 // each of the subject's hosts, and reports what changed: the hardening the
 // headers lens checks (lost or gained), the status, and the software the
 // headers name.
@@ -49,7 +50,8 @@ type AnswerChange struct {
 // storedAnswer is one stored answer of a URL.
 type storedAnswer struct {
 	httpAnswer
-	first time.Time
+	first     time.Time
+	collector string
 }
 
 // answerChanges returns the changed answers of the subject's hosts' crawled
@@ -93,23 +95,40 @@ func answerChanges(ctx context.Context, g graph.Graph, owned map[string]graph.As
 }
 
 // urlChanges compares each of a URL's answers first stored after since with
-// the one stored before it.
+// the one the same collector stored before it: a browser-based crawler keeps
+// fewer headers than the light one (no Set-Cookie), so one's answer against
+// the other's would report a change the site never made. A change both
+// collectors saw on one day is reported once.
 func urlChanges(ctx context.Context, g graph.Graph, u graph.Asset, since time.Time) []AnswerChange {
 	answers := storedAnswers(ctx, g, u.ID)
 	raw := graph.ContentString(u, "url")
 	https := strings.HasPrefix(strings.ToLower(raw), "https://")
 	var out []AnswerChange
-	for i := 1; i < len(answers); i++ {
-		prev, next := answers[i-1], answers[i]
-		if !next.first.After(since) {
+	last := map[string]storedAnswer{}
+	for _, next := range answers {
+		prev, ok := last[next.collector]
+		last[next.collector] = next
+		if !ok || !next.first.After(since) {
 			continue
 		}
-		if c, ok := compareAnswers(prev, next, https); ok {
-			c.URL, c.At = maskQuery(raw), next.first
+		c, ok := compareAnswers(prev, next, https)
+		if !ok {
+			continue
+		}
+		c.URL, c.At = maskQuery(raw), next.first
+		if !slices.ContainsFunc(out, c.sameChange) {
 			out = append(out, c)
 		}
 	}
 	return out
+}
+
+// sameChange reports whether two changes of one URL are the same change,
+// seen on the same day.
+func (c AnswerChange) sameChange(o AnswerChange) bool {
+	return c.At.UTC().Format(time.DateOnly) == o.At.UTC().Format(time.DateOnly) && c.Status == o.Status &&
+		slices.Equal(c.Lost, o.Lost) && slices.Equal(c.Gained, o.Gained) &&
+		slices.Equal(c.SoftwareBefore, o.SoftwareBefore) && slices.Equal(c.SoftwareAfter, o.SoftwareAfter)
 }
 
 // storedAnswers returns a URL's stored answers in the order they were first
@@ -122,7 +141,8 @@ func storedAnswers(ctx context.Context, g graph.Graph, id string) []storedAnswer
 	var out []storedAnswer
 	for _, ev := range evidence {
 		if a, ok := responseAnswer(ev); ok {
-			out = append(out, storedAnswer{httpAnswer: a, first: cmp.Or(ev.CreatedAt, ev.LastSeen)})
+			out = append(out, storedAnswer{httpAnswer: a, first: cmp.Or(ev.CreatedAt, ev.LastSeen),
+				collector: ev.Collector})
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].first.Before(out[j].first) })
@@ -132,7 +152,8 @@ func storedAnswers(ctx context.Context, g graph.Graph, id string) []storedAnswer
 // compareAnswers says what changed from prev to next, and false when none
 // of what the lens reports did. Hardening is compared only when both
 // answers are of one kind (a page, or a redirect), since a redirect is not
-// expected to carry a page's headers.
+// expected to carry a page's headers, and cookie flags only when both set a
+// cookie: an answer that sets none neither lost nor gained them.
 func compareAnswers(prev, next storedAnswer, https bool) (AnswerChange, bool) {
 	var c AnswerChange
 	if prev.Status != next.Status {
@@ -140,6 +161,10 @@ func compareAnswers(prev, next storedAnswer, https bool) (AnswerChange, bool) {
 	}
 	if redirectStatus(prev.Status) == redirectStatus(next.Status) {
 		before, after := hardeningGaps(prev, https), hardeningGaps(next, https)
+		if len(prev.cookies()) == 0 || len(next.cookies()) == 0 {
+			delete(before, cookieFlags)
+			delete(after, cookieFlags)
+		}
 		for name := range after {
 			if !before[name] {
 				c.Lost = append(c.Lost, name)
@@ -164,14 +189,17 @@ func compareAnswers(prev, next storedAnswer, https bool) (AnswerChange, bool) {
 // redirectStatus reports whether a status is a redirect.
 func redirectStatus(status int) bool { return status >= 300 && status < 400 }
 
+// cookieFlags names the gap of a cookie set without Secure or HttpOnly.
+const cookieFlags = "cookie flags"
+
 // hardeningGaps returns the headers lens's gaps in an answer, by header
-// name ("cookie flags" for a cookie without Secure or HttpOnly).
+// name (cookieFlags for a cookie without its flags).
 func hardeningGaps(a storedAnswer, https bool) map[string]bool {
 	out := map[string]bool{}
 	for _, gap := range evaluateHeaders(a.httpAnswer, https, redirectStatus(a.Status)) {
 		name := gap.header
 		if name == "" {
-			name = "cookie flags"
+			name = cookieFlags
 		}
 		out[name] = true
 	}

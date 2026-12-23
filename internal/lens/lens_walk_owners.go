@@ -7,6 +7,7 @@ package lens
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -97,6 +98,30 @@ func (c controller) witness(id string, assets map[string]graph.Asset) []graph.Wi
 	}
 
 	return out
+}
+
+// registrantLabels are the relations from a registration to its holder's
+// contact, before those to whoever administers it.
+var registrantLabels = []string{"registrant_contact", "registrant"}
+
+// nearest returns the closest organizations found, those a registration's
+// registrant contact names first: an administrative or technical contact is
+// often the registrar's or a provider's.
+func (c controller) nearest() []graph.Asset {
+	out := slices.Clone(c.orgs)
+	slices.SortStableFunc(out, func(a, b graph.Asset) int {
+		return c.registrantRank(a) - c.registrantRank(b)
+	})
+	return out
+}
+
+// registrantRank is 0 for an organization a registrant contact names, and 1
+// for any other.
+func (c controller) registrantRank(org graph.Asset) int {
+	if l, ok := c.links[c.links[org.ID].parent.ID]; ok && slices.Contains(registrantLabels, l.edge.Label) {
+		return 0
+	}
+	return 1
 }
 
 // controllerOf searches from a toward the Organization that controls it

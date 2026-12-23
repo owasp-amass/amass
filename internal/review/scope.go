@@ -86,7 +86,11 @@ type ScopeExpansion struct {
 	Ownership string `json:"ownership,omitempty"`
 	// Gains are the assets a ScopeGainsType expansion stands for.
 	Gains []ScopeGain `json:"gains,omitempty"`
-	At    time.Time   `json:"at"`
+	// Elsewhere says, on a pending expansion, how the same asset's expansion
+	// was decided for other organizations. It is worked out when the journal
+	// is read and never recorded.
+	Elsewhere []string  `json:"elsewhere,omitempty"`
+	At        time.Time `json:"at"`
 }
 
 // ScopeAdvice is a model's answer on a scope expansion.
@@ -150,6 +154,7 @@ func (j *Journal) RecordScopeExpansion(e ScopeExpansion) error {
 		e.At = time.Now().UTC()
 	}
 
+	e.Elsewhere = nil
 	return j.append("scope_expansion", e)
 }
 
@@ -200,6 +205,7 @@ func (j *Journal) ScopeExpansions() ([]ScopeExpansion, error) {
 	if err := settleMergedExpansions(hist, out); err != nil {
 		return nil, err
 	}
+	noteElsewhere(out)
 
 	return out, nil
 }

@@ -109,6 +109,7 @@ func urlResponse(ctx context.Context, g graph.Graph, u graph.Asset) (crawledResp
 		r.Path = "/"
 	}
 	var latest time.Time
+	newest := map[string]seenAnswer{}
 	found := false
 	for _, ev := range evidence {
 		data, err := json.Marshal(ev.Property)
@@ -128,6 +129,9 @@ func urlResponse(ctx context.Context, g graph.Graph, u graph.Asset) (crawledResp
 			if !found || ev.LastSeen.After(latest) {
 				latest, found = ev.LastSeen, true
 				r.httpAnswer = a
+			}
+			if n, ok := newest[ev.Collector]; !ok || ev.LastSeen.After(n.at) {
+				newest[ev.Collector] = seenAnswer{httpAnswer: a, at: ev.LastSeen}
 			}
 			continue
 		}
@@ -149,10 +153,36 @@ func urlResponse(ctx context.Context, g graph.Graph, u graph.Asset) (crawledResp
 			}
 		}
 	}
+	if found && len(r.Header["set-cookie"]) == 0 {
+		if c := newestCookies(newest); len(c) > 0 {
+			r.Header["set-cookie"] = c
+		}
+	}
 	sort.Strings(r.Forms)
 	sort.Strings(r.Unpinned)
 	sort.Strings(r.Libraries)
 	return r, found
+}
+
+// seenAnswer is a stored answer and when it was last seen.
+type seenAnswer struct {
+	httpAnswer
+	at time.Time
+}
+
+// newestCookies returns the Set-Cookie values of the latest answer that sets
+// any, among each collector's own latest: a browser-based crawler's answer
+// carries no Set-Cookie, so the cookies are those the light crawler was last
+// sent.
+func newestCookies(newest map[string]seenAnswer) []string {
+	var cookies []string
+	var at time.Time
+	for _, a := range newest {
+		if c := a.Header["set-cookie"]; len(c) > 0 && (cookies == nil || a.at.After(at)) {
+			cookies, at = c, a.at
+		}
+	}
+	return cookies
 }
 
 // CrawledSoftware is the software the stored answers of one host's crawled

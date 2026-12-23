@@ -60,7 +60,7 @@ const (
 	// FamilyOther is an organization on the domain's assets that is not
 	// family by name or registration, such as a hosting provider or a
 	// vendor named on a certificate.
-	FamilyOther = "other"
+	FamilyOther = "provider_or_vendor"
 )
 
 // FamilyMember is an organization tied to the domain, how it relates to
@@ -207,6 +207,9 @@ func FindOrganizationFamily(ctx context.Context, g graph.Graph, root graph.Asset
 
 	s.members(domain, direct, dedicated)
 	s.memberNetworks(domain, dedicated)
+	if err := s.smallNetworks(domain, dedicated, sampled); err != nil {
+		return s.finish(), err
+	}
 	s.relatedDomains(domain, dedicated, sampled)
 	s.providerNetworks()
 	return s.finish(), nil
