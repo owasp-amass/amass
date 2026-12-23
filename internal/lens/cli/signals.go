@@ -108,24 +108,3 @@ func listSignalPrecision(j *review.Journal, format string, out io.Writer) error 
 
 	return fmt.Errorf("signal-precision format %q: use text or json", format)
 }
-
-// migrateSignals rewrites the review journal's records with the merged signal
-// catalog's IDs (amass review migrate-signals), once, keeping the journal as
-// it was beside it. Retrain the ownership model afterwards.
-func migrateSignals(j *review.Journal, out io.Writer) error {
-	if j == nil {
-		return errors.New("-journal required")
-	}
-
-	n, err := j.MigrateSignalIDs()
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		_, err = fmt.Fprintln(out, "The review journal already uses the current signal IDs.")
-		return err
-	}
-	_, err = fmt.Fprintf(out, "Renamed the signals in %d journal records; the journal as it was is kept beside it. "+
-		"Retrain the ownership model with: amass ai train -kind ownership\n", n)
-	return err
-}

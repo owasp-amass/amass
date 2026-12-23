@@ -56,8 +56,7 @@ func (j *Journal) FileNotImported() bool {
 // shared journal, in order, and reports how many. A file is imported once:
 // a record of the import, keyed by the hash of the file's contents, keeps a
 // second import of the same file from appending its records again (done
-// reports it was imported before). Run migrate-signals on the file first, as
-// a shared journal is never rewritten.
+// reports it was imported before).
 func (j *Journal) ImportJournal(path string) (n int, done bool, err error) {
 	if !j.Shared() {
 		return 0, false, errors.New("the journal is not kept in the Asset Database")

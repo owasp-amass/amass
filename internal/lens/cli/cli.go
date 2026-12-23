@@ -113,7 +113,6 @@ var reviewOps = map[string]string{
 	"signals":           "signals",
 	"applied":           "applied",
 	"precision":         "signal-precision",
-	"migrate-signals":   "migrate-signals",
 	"keep-merged-names": "keep-merged-names",
 	"import-journal":    "import-journal",
 	"export-journal":    "export-journal",
@@ -383,8 +382,6 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 		return listReviewProposals(ctx, g, j, format, pending, out)
 	case "signal-precision":
 		return listSignalPrecision(j, format, out)
-	case "migrate-signals":
-		return migrateSignals(j, out)
 	case "import-journal":
 		return importJournal(j, journalPath, out)
 	case "export-journal":

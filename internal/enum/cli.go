@@ -68,7 +68,6 @@ type Args struct {
 		NoColor      bool
 		NoJoin       bool
 		NoRecursive  bool
-		Passive      bool
 		Silent       bool
 		Verbose      bool
 	}
@@ -138,7 +137,6 @@ func defineOptionFlags(fs *flag.FlagSet, args *Args) {
 	fs.BoolVar(&args.Options.NoJoin, "no-join", false, "Start a new enumeration even when other engines on the "+
 		"database are already enumerating this scope, instead of joining theirs")
 	fs.BoolVar(&args.Options.NoRecursive, "norecursive", false, "Turn off recursive brute forcing")
-	fs.BoolVar(&args.Options.Passive, "passive", false, "Deprecated since passive is the default setting")
 	fs.BoolVar(&args.Options.Silent, "silent", false, "Disable all output during execution")
 	fs.BoolVar(&args.Options.Verbose, "v", false, "Output status / debug / troubleshooting info")
 }

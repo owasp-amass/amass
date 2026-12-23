@@ -345,8 +345,6 @@ amass enum
         <string> Path prefix used for naming all output files
     -p
         <value> Ports separated by commas (default: the FTP, SSH and mail ports and common web and management API ports)
-    -passive
-        Deprecated since passive is the default setting
     -phone
         <string> Pivot from a phone number: enumerate the registered domains of the organizations tied to it
     -r
@@ -767,8 +765,6 @@ amass review
         Give earlier merges the names they dropped
     lead
         A document lead and what it led to: amass review lead <ID>
-    migrate-signals
-        Rename old signal IDs in the review journal
     next
         Step through what awaits a decision, most pressing first
     precision
@@ -793,7 +789,7 @@ amass review
         Use the fixed hub limits in signals.json, not those the data derives
     -format
         <string> Output format: text or json
-            applied, approve, export-journal, import-journal, keep-merged-names, lead, migrate-signals, next, precision, proposals, reject, retract
+            applied, approve, export-journal, import-journal, keep-merged-names, lead, next, precision, proposals, reject, retract
         <string> Output format: text, json or markdown
             signals
     -journal

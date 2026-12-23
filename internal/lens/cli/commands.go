@@ -41,7 +41,6 @@ var commandHelp = map[string]string{
 	"signals":           "The signals: ownership (when none is named), duplicates, domains or nets",
 	"applied":           "What the AI applied or rejected on its own",
 	"precision":         "How often each signal's proposals were approved",
-	"migrate-signals":   "Rename old signal IDs in the review journal",
 	"keep-merged-names": "Give earlier merges the names they dropped",
 	"import-journal":    "Move a file review journal into the database's journal",
 	"export-journal":    "Write the database's review journal to a file (-output)",

@@ -61,8 +61,7 @@ train` builds them again from the imported decisions.
 
 `amass review import-journal -journal <file>`:
 
-- renames old signal IDs in the file (`migrate-signals`), then appends its
-  records to the database journal in order;
+- appends the file's records to the database journal in order;
 - records a `journal_import` marker keyed by the SHA-256 of the file;
 - does nothing on a second import of the same file;
 - leaves the file in place.

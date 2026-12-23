@@ -13,7 +13,7 @@ import (
 )
 
 // importJournal moves the file journal at path into the database's journal
-// (amass review import-journal), once, after renaming its old signal IDs.
+// (amass review import-journal), once.
 func importJournal(j *review.Journal, path string, out io.Writer) error {
 	if j == nil || path == "" {
 		return errors.New("-journal required: the file journal to import")
@@ -23,9 +23,6 @@ func importJournal(j *review.Journal, path string, out io.Writer) error {
 			"the file journal stays where it is")
 	}
 
-	if _, err := (&review.Journal{Path: path}).MigrateSignalIDs(); err != nil {
-		return err
-	}
 	n, done, err := j.ImportJournal(path)
 	if err != nil {
 		return fmt.Errorf("imported %d records before: %w", n, err)
