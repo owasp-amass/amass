@@ -19,7 +19,7 @@
     ],
     "ContactRecord": [
       {"labels": ["registrant_contact", "admin_contact", "technical_contact", "billing_contact"], "from": ["DomainRecord"]},
-      {"labels": ["registrant", "admin_contact"], "from": ["IPNetRecord", "AutnumRecord"]},
+      {"labels": ["registrant_contact", "admin_contact"], "from": ["IPNetRecord", "AutnumRecord"]},
       {"labels": ["subject_contact"], "from": ["TLSCertificate"]},
       {"labels": ["contact"], "from": ["URL", "Account"]},
       {"labels": ["organization"], "from": ["Organization"], "outgoing": true}

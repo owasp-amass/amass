@@ -70,7 +70,7 @@ meaning rather than by wording rules:
 | `group_vendors` | Organization or FQDN | vendors across the corporate group (`amass lens group-vendors`) |
 
 `validateAnswer` rejects a kind that does not fit the subject, targets or
-purpose (for example `controlled` with a type that the semantics table
+purpose (for example `controlled` with a type that the Open Asset Model
 cannot attribute to an owner), and the planner retries with the reason.
 Registering a new kind makes it available to the model with no other
 change.
@@ -115,8 +115,8 @@ parties that the subject's controlled assets depend on:
    authorities).
 
 Nothing in the lens names an OAM type or relationship label: a new OAM
-relationship takes part as soon as its row in the semantics table is
-annotated (a test adds a hypothetical CloudResource and CloudAccount this
+relationship takes part as soon as the Open Asset Model gives it a
+meaning (a test adds a hypothetical ComputeInstance and CloudAccount this
 way).
 
 Questions such as "Which third-party vendors are used by OWASP

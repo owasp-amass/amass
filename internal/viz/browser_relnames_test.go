@@ -24,7 +24,7 @@ func hostingStoredView(w *world) obj {
 			obj{"from": "d2", "to": "ip1", "label": "dns_record", "title": "dns_record (A or AAAA)"},
 			obj{"from": "nb1", "to": "ip1", "label": "contains"},
 			obj{"from": "nb1", "to": "org2", "label": "held_by", "derived": true,
-				"title": "Netblock --registration--> IPNetRecord --registrant--> ContactRecord " +
+				"title": "Netblock --registration--> IPNetRecord --registrant_contact--> ContactRecord " +
 					"--organization--> Organization"}},
 		"layers": []any{"domain", "name", "address", "network", "provider"}, "parties": obj{"Example Vendor": 4}}
 }

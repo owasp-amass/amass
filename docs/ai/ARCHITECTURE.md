@@ -25,7 +25,7 @@ A package imports only those above it in its list:
 | `internal/ai/classify` | Trained evidence classifiers and their training. |
 | `internal/ai` | Question planning and adaptive investigation: the `Agent`, query compilation, guided search, routing, narratives, the answer kinds that dispatch to the lenses, and training the ownership model that may decide automatic attribution. |
 | `internal/ai/mcp` | The MCP server: read-only tools and prompts, and, with the operator token, the tools that start enumerations, review proposals and manage data sources. |
-| `internal/ai/cli` | `amass ai`, which still runs the lens and review commands by their old names, with a note. |
+| `internal/ai/cli` | `amass ai`: questions, the MCP server, model-assisted review and training. |
 
 New work goes in the package its job belongs to. A new lens goes in
 `internal/lens` with its rules in `internal/semantics`; one answered from its

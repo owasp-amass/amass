@@ -1150,7 +1150,7 @@ The same evidence is also ownership evidence: see [Web page names the organizati
 
 `dmarc-reports-accepted`: strong infrastructure signal, weight 0.85 (confidence 85).
 
-**Finds:** A registered domain another signal already ties to the organization, whose DMARC record sends its reports to a domain the organization owns, when that domain publishes the record that accepts them: a TXT record beginning v=DMARC1 at <the domain>._report._dmarc.<the organization's domain> (RFC 7489, section 7.1). The acceptance is kept on the domain's name as the property dmarc_reports_accepted_by, beside its reference to the receiving domain (FQDN --dmarc_reports_to--> FQDN).
+**Finds:** A registered domain another signal already ties to the organization, whose DMARC record sends its reports to a domain the organization owns, when that domain publishes the record that accepts them: a TXT record beginning v=DMARC1 at <the domain>._report._dmarc.<the organization's domain> (RFC 7489, section 7.1). The acceptance is kept on the domain's name as the property dmarc_reports_accepted_by, beside its reference to the receiving domain (FQDN --reports_to--> FQDN).
 
 **Why it counts:** A domain can point its DMARC reports anywhere, so the reference alone is the domain's own word. The standard has the receiver say whether it wants them: a receiver that publishes the acceptance record for one sender has agreed, in its own zone, to take that sender's reports, which an organization does for its own domains. Two parties agree: the domain names the organization's domain, and the organization's zone names the domain.
 

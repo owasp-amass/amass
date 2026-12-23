@@ -37,9 +37,6 @@ func identityGraph(holders int) graphtest.FakeGraph {
 	link("fq_acme_net", "tenant", "account_id")
 	link("fq_acme_ops", "tenant", "account_id")
 	link("fq_acme_com", "tenant", "account_id")
-	// a tenant an earlier version stored under its own relation
-	fqdn("fq_acme_legacy", "acme-legacy.org")
-	link("fq_acme_legacy", "tenant", "identity_tenant")
 	for i := 0; i < holders; i++ {
 		id := fmt.Sprintf("fq_msp%d", i)
 		fqdn(id, fmt.Sprintf("client%d.example", i))
@@ -75,7 +72,6 @@ func TestIdentityPivot(t *testing.T) {
 	got := identitySignals(t, identityGraph(0))
 	for domain, want := range map[string]string{
 		"acme-ops.org":     SigSharedIdentityTenant,
-		"acme-legacy.org":  SigSharedIdentityTenant,
 		"acme-partner.org": SigSharedSigningCert,
 		"acme-shop.org":    SigSharedSigningCert,
 	} {

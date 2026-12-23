@@ -161,7 +161,7 @@ func (w *lensWalker) readLabel(id, dir, label string) ([]graph.Relation, bool, i
 }
 
 // labelsFor returns the relationship labels the schema allows for an asset
-// type in one direction that the semantics table gives a meaning, sorted.
+// type in one direction that the Open Asset Model gives a meaning, sorted.
 func (w *lensWalker) labelsFor(kind, dir string) []string {
 	set := map[string]bool{}
 	for _, r := range w.relations {

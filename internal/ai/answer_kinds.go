@@ -37,7 +37,7 @@ type AnswerKind struct {
 	// planner as guidance on meaning, never matched against questions.
 	Examples []string
 	// OwnedTargets marks kinds whose target_types must be types an owner can
-	// control; the prompt lists them from the semantics table.
+	// control; the prompt lists them from the Open Asset Model.
 	OwnedTargets bool
 }
 
@@ -214,7 +214,7 @@ func answerKindCatalog(owned []string, examples int) string {
 }
 
 // validateAnswer checks the planner's answer kind against the subject,
-// targets and purpose, and against the semantics table for lenses.
+// targets and purpose, and against the Open Asset Model for lenses.
 func validateAnswer(goal InvestigationGoal, schema graph.SchemaCatalog) error {
 	k, ok := answerKind(goal.Answer)
 	if !ok {
@@ -272,7 +272,7 @@ func validateAnswer(goal InvestigationGoal, schema graph.SchemaCatalog) error {
 // Two goal structures are answered deterministically whatever kind the
 // model chose: a goal that follows only the FQDN node hierarchy is a
 // hierarchy listing, and an unconstrained connected goal from an
-// Organization to asset types the semantics table can attribute to an
+// Organization to asset types the Open Asset Model can attribute to an
 // owner is the controlled lens, which reads the same attribution paths
 // without model path selection.
 func queryFromPlannedGoal(goal InvestigationGoal, question string, schema graph.SchemaCatalog) Query {
@@ -469,7 +469,7 @@ func repairRowType(goal InvestigationGoal, question string, schema graph.SchemaC
 // after the planner chose that kind but filled it in wrongly: the answer is
 // fixed, the subject types are the kind's, target_types allow only what the
 // kind can list (for controlled and table, the types an owner can control,
-// from the semantics table), and fields the kind does not use must be
+// from the Open Asset Model), and fields the kind does not use must be
 // empty. A provider that enforces schemas then cannot repeat the mistake.
 func narrowGoalSchema(base llm.JSONSchema, kind AnswerKind, schema graph.SchemaCatalog) llm.JSONSchema {
 	props := map[string]any{}

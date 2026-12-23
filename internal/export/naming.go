@@ -24,7 +24,7 @@ var kindOfType = map[string]string{
 	"AutonomousSystem": "asn",
 	"URL":              "url",
 	"Service":          "service",
-	"StorageBucket":    "bucket",
+	"CloudResource":    "bucket",
 	"Product":          "software",
 	"ProductRelease":   "software",
 	"Organization":     "organization",

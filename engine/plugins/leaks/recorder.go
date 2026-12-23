@@ -13,6 +13,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/secrets"
 	"github.com/owasp-amass/amass/v5/internal/secretscan"
 	dbt "github.com/owasp-amass/asset-db/types"
@@ -113,7 +114,7 @@ func (r *Recorder) accountOf(ctx context.Context, e *et.Event, keyID *dbt.Entity
 		return
 	}
 	if acct := secretscan.AWSAccountFromKeyID(value); acct != "" {
-		_ = support.LinkAsset(ctx, e.Session, keyID, "cloud_account", &general.Identifier{
+		_ = support.LinkAsset(ctx, e.Session, keyID, graph.AccountIDLabel, &general.Identifier{
 			UniqueID: general.AWSAccountID + ":" + acct, ID: acct, Type: general.AWSAccountID}, r.source)
 	}
 }

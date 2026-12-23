@@ -77,7 +77,7 @@ func networkFixture() graphtest.VendorGraph {
 	add("nb-spare", "Netblock", "2620:0:2810::/48", map[string]any{"cidr": "2620:0:2810::/48"})
 	add("ipnet-spare", "IPNetRecord", "2620:0:2810::/48", map[string]any{"name": "OWASP-V6"})
 	link("nb-spare", "registration", "ipnet-spare")
-	link("ipnet-spare", "registrant", "cr-owasp")
+	link("ipnet-spare", "registrant_contact", "cr-owasp")
 	return g
 }
 
@@ -207,7 +207,7 @@ func testNetworkHostingNamesCloudProvider(t *testing.T, withRegistrant bool) {
 		add("cr-amazon", "ContactRecord", "cr-amazon", map[string]any{"discovered_at": "rdap"})
 		add("org-amazon", "Organization", "org-amazon", map[string]any{"name": "amazon.com"})
 		link("nb-cloud", "registration", "ipnet-cloud")
-		link("ipnet-cloud", "registrant", "cr-amazon")
+		link("ipnet-cloud", "registrant_contact", "cr-amazon")
 		link("cr-amazon", "organization", "org-amazon")
 	}
 	g.EvidenceByID = map[string][]graph.Evidence{

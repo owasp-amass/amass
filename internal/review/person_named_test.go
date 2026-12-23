@@ -45,7 +45,7 @@ func personNamedGraph() graphtest.FakeGraph {
 	g.Org("smith", "john smith", "", "", "")
 	registrant("smith.example", "cr-smith", "smith", "p-smith", "John Smith")
 	a("ipnet", "IPNetRecord", map[string]any{"cidr": "192.0.2.0/24"})
-	g.Link("ipnet", "cr-smith", "registrant")
+	g.Link("ipnet", "cr-smith", "registrant_contact")
 
 	g.Org("legal", "ralph lauren", "ralph lauren corporation", "US-DE", "1")
 	registrant("rl.example", "cr-rl", "legal", "p-rl", "Ralph Lauren")

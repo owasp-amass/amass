@@ -135,7 +135,7 @@ func awsAccountsDisclosed(ctx context.Context, g graph.Graph, id string) ([]stri
 		if err != nil || graph.ContentString(key, "id_type") != accessKeyIDType {
 			continue
 		}
-		links, err := g.Edges(ctx, key.ID, "out", "cloud_account", time.Time{})
+		links, err := g.Edges(ctx, key.ID, "out", graph.AccountIDLabel, time.Time{})
 		if err != nil {
 			return nil, err
 		}

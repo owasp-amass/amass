@@ -141,7 +141,7 @@ func TestDomainHandles(t *testing.T) {
 	if pages := targets(sess, kb, "profile_page"); len(pages) != 1 {
 		t.Errorf("keybase profile page = %v", pages)
 	}
-	if seeds := targets(sess, kb, "username_seed"); len(seeds) != 1 || seeds[0].ID != apex.ID {
+	if seeds := targets(sess, kb, "shares_username"); len(seeds) != 1 || seeds[0].ID != apex.ID {
 		t.Errorf("keybase seed = %v", seeds)
 	}
 	if sites := targets(sess, kb, "website"); len(sites) != 1 {
@@ -228,7 +228,7 @@ func TestLinkedProfiles(t *testing.T) {
 	if cb == nil || x == nil {
 		t.Fatalf("accounts = %v, %v", cb, x)
 	}
-	if seeds := targets(sess, x, "username_seed"); len(seeds) != 1 || seeds[0].ID != cb.ID {
+	if seeds := targets(sess, x, "shares_username"); len(seeds) != 1 || seeds[0].ID != cb.ID {
 		t.Errorf("linked account's seed = %v", seeds)
 	}
 	if pages := targets(sess, x, "profile_page"); len(pages) != 1 {
@@ -294,7 +294,7 @@ func TestDirectoryHandle(t *testing.T) {
 	if d == nil {
 		t.Fatalf("docker hub account missing; requests %v", web.Requests())
 	}
-	if seeds := targets(sess, d, "username_seed"); len(seeds) != 1 || seeds[0].ID != in.ID {
+	if seeds := targets(sess, d, "shares_username"); len(seeds) != 1 || seeds[0].ID != in.ID {
 		t.Errorf("seed = %v", seeds)
 	}
 	for _, r := range web.Requests() {

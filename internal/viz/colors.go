@@ -35,7 +35,7 @@ var typeColors = map[string]string{
 	string(oam.Product):          "mediumpurple",
 	string(oam.ProductRelease):   "plum",
 	string(oam.Service):          "teal",
-	string(oam.StorageBucket):    "sienna",
+	string(oam.CloudResource):    "sienna",
 	string(oam.TLSCertificate):   "deeppink",
 	string(oam.URL):              "lightskyblue",
 }

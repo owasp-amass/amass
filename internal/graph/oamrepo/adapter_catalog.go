@@ -6,10 +6,8 @@ package oamrepo
 
 import (
 	"sort"
-	"sync"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
 	oam "github.com/owasp-amass/open-asset-model"
 )
 
@@ -50,34 +48,16 @@ func (Catalog) Relations() []graph.RelationshipSchema {
 	return results
 }
 
-var (
-	semanticsOnce  sync.Once
-	semanticsTable *semantics.Table
-)
-
 // Attribution returns what an OAM relationship says about who controls its
-// source asset, from internal/semantics. The embedded table is validated
-// in CI against the OAM taxonomy; an unknown relationship never attributes
-// ownership.
+// source asset. An unknown relationship never attributes ownership.
 func (Catalog) Attribution(source, label, relationType, destination string) (string, bool) {
-	semanticsOnce.Do(func() { semanticsTable, _ = semantics.Load() })
-	if semanticsTable == nil {
-		return "", false
-	}
-
-	r, ok := semanticsTable.Lookup(source, label, relationType, destination)
-	return r.Attribution, ok
+	m, ok := graph.ModelMeaning(source, label, relationType, destination)
+	return m.Attribution, ok
 }
 
-// Meaning returns the full semantics table entry of an OAM relationship.
+// Meaning returns what the model says an OAM relationship means.
 func (Catalog) Meaning(source, label, relationType, destination string) (graph.RelationMeaning, bool) {
-	semanticsOnce.Do(func() { semanticsTable, _ = semantics.Load() })
-	if semanticsTable == nil {
-		return graph.RelationMeaning{}, false
-	}
-
-	r, ok := semanticsTable.Lookup(source, label, relationType, destination)
-	return graph.RelationMeaning{Attribution: r.Attribution, Purpose: r.Purpose, Vendor: !r.NotVendor}, ok
+	return graph.ModelMeaning(source, label, relationType, destination)
 }
 
 // SearchFields enumerates indexed typed selectors for each OAM asset kind.
@@ -117,7 +97,7 @@ func (Catalog) SearchFields() []graph.AssetSearchSchema {
 		"Product":        {"unique_id", "product_name", "product_type"},
 		"ProductRelease": {"name"},
 		"Service":        {"unique_id", "service_type"},
-		"StorageBucket":  {"unique_id", "bucket_name", "provider", "service"},
+		"CloudResource":  {"unique_id", "name", "provider", "service"},
 		"TLSCertificate": {"serial_number", "subject_common_name"},
 		"URL":            {"url", "scheme"},
 	}

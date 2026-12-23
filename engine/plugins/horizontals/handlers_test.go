@@ -73,7 +73,7 @@ func TestRegistrationInScopeAdmitsItsRegistrant(t *testing.T) {
 		"autonomous system": {func(s et.Scope) { s.AddASN(64500) },
 			func(t *testing.T, sess *plugintest.Session, cr *dbt.Entity) *dbt.Entity {
 				r := sess.Asset(t, &oamreg.AutnumRecord{Number: 64500, Handle: "AS64500", Name: "ACME-AS"})
-				sess.Edge(t, r, link("registrant"), cr)
+				sess.Edge(t, r, link("registrant_contact"), cr)
 				return r
 			}},
 		"netblock": {func(s et.Scope) { s.AddCIDR(cidr.String()) },
@@ -81,7 +81,7 @@ func TestRegistrationInScopeAdmitsItsRegistrant(t *testing.T) {
 				r := sess.Asset(t, &oamreg.IPNetRecord{CIDR: cidr, Handle: "NET-192-0-2-0-1", Type: "IPv4",
 					StartAddress: netip.MustParseAddr("192.0.2.0"), EndAddress: netip.MustParseAddr("192.0.2.255"),
 					Name: "ACME-NET"})
-				sess.Edge(t, r, link("registrant"), cr)
+				sess.Edge(t, r, link("registrant_contact"), cr)
 				return r
 			}},
 	} {

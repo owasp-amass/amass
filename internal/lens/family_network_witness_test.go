@@ -31,7 +31,7 @@ func TestFamilyNetworkHolderIsCited(t *testing.T) {
 		want []string
 	}{
 		"registered": {servedFamily("acme hosting cooperative"),
-			[]string{"dns_record", "contains", "registration", "registrant", "organization"}},
+			[]string{"dns_record", "contains", "registration", "registrant_contact", "organization"}},
 		"feed": {feed, []string{"dns_record", "contains", "provider"}},
 	} {
 		root, _ := tc.g.GetAsset(context.Background(), "acme.example")

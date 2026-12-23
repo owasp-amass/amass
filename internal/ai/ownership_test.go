@@ -12,8 +12,8 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
 )
 
-// testAttribution mirrors the reviewed entries of oam_relations.yaml that
-// these tests traverse.
+// testAttribution mirrors what the model says of the relationships these
+// tests traverse.
 type testAttribution map[string]string
 
 func (t testAttribution) Attribution(src, label, rt, dst string) (string, bool) {

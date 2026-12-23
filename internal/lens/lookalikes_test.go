@@ -122,7 +122,7 @@ func TestLookalikeHandles(t *testing.T) {
 				Kind: "property", Property: map[string]any{"property_name": name, "property_value": value}})
 		}
 		g.Links = append(g.Links, graph.Relation{ID: id + "-seed", FromID: id, ToID: "owasp.org",
-			Label: "username_seed", Type: "SimpleRelation"})
+			Label: "shares_username", Type: "SimpleRelation"})
 	}
 	lead("a-md", "mastodon.social:owasp", "owasp", "organization",
 		map[string]string{"relevance": "unrelated", "relevance_by": "rule: nothing in common with the scope"})
@@ -161,7 +161,7 @@ func TestLookalikeReceivingTheReportsIsOwn(t *testing.T) {
 			Type: "SimpleRelation"},
 		graph.Relation{ID: "url-fp", FromID: "url-owaspp", ToID: "fp-ga", Label: "fingerprint", Type: "SimpleRelation"},
 		graph.Relation{ID: "svc-fp", FromID: "svc-web", ToID: "fp-ga", Label: "fingerprint", Type: "SimpleRelation"},
-		graph.Relation{ID: "dmarc", FromID: "owasp.org", ToID: "owaspp.org", Label: "dmarc_reports_to",
+		graph.Relation{ID: "dmarc", FromID: "owasp.org", ToID: "owaspp.org", Label: "reports_to",
 			Type: "SimpleRelation"})
 
 	r, err := FindLookalikes(context.Background(), g, postureCatalog(), g.Assets["owasp.org"], LensLimits{})

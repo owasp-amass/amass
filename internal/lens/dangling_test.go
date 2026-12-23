@@ -91,11 +91,11 @@ func danglingFixture() graphtest.VendorGraph {
 	record("cdn.owasp.org", "owasp-assets.s3.amazonaws.com", 5)
 	ip("ip-bucket", "52.216.0.1")
 	record("owasp-assets.s3.amazonaws.com", "ip-bucket", 1)
-	g.Assets["sb-owasp-assets"] = graph.Asset{ID: "sb-owasp-assets", Type: "StorageBucket", Key: "s3:owasp-assets",
-		Content: map[string]any{"unique_id": "s3:owasp-assets", "bucket_name": "owasp-assets", "provider": "Amazon Web Services",
+	g.Assets["sb-owasp-assets"] = graph.Asset{ID: "sb-owasp-assets", Type: "CloudResource", Key: "s3:owasp-assets",
+		Content: map[string]any{"unique_id": "s3:owasp-assets", "name": "owasp-assets", "provider": "Amazon Web Services",
 			"service": "s3", "exists": false, "public": false}}
 	g.Links = append(g.Links, graph.Relation{ID: "owasp-assets-bucket", FromID: "owasp-assets.s3.amazonaws.com",
-		ToID: "sb-owasp-assets", Label: "bucket", Type: "SimpleRelation"})
+		ToID: "sb-owasp-assets", Label: "cloud_resource", Type: "SimpleRelation"})
 
 	// Aliases that resolve, with the page the HTTP probes stored for each
 	// name: the GitHub Pages one is the service's page for a name no site

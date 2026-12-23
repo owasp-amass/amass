@@ -92,7 +92,7 @@ func confirmations(ctx context.Context, g graph.Graph, candidates map[string]*Ho
 // The relations a domain's mail policy gives: where its DMARC reports go,
 // and what its SPF record authorizes.
 const (
-	relDMARCReportsTo = "dmarc_reports_to"
+	relDMARCReportsTo = "reports_to"
 	relSPFAuthorizes  = "spf_authorizes"
 )
 

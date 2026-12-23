@@ -92,7 +92,7 @@ func TestURLDisclosures(t *testing.T) {
 	if v, err := vault.Found("github_token", hash, "test"); err != nil || v != fakeToken {
 		t.Errorf("the sealed value = %q, %v", v, err)
 	}
-	if accts := targets(t, sess, keyID, "cloud_account"); len(accts) != 1 ||
+	if accts := targets(t, sess, keyID, "account_id"); len(accts) != 1 ||
 		accts[0].Asset.(*general.Identifier).ID != "609629065308" {
 		t.Errorf("the key's account = %v", accts)
 	}

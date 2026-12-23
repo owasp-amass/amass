@@ -4,7 +4,9 @@
 
 package graph
 
-// RelationMeaning is the semantics table entry for one OAM transition.
+import oam "github.com/owasp-amass/open-asset-model"
+
+// RelationMeaning is what the model says about one OAM transition.
 type RelationMeaning struct {
 	Attribution string
 	Purpose     string
@@ -14,8 +16,17 @@ type RelationMeaning struct {
 	Vendor bool
 }
 
+// ModelMeaning is what the Open Asset Model says a relationship means, and
+// whether it defines one.
+func ModelMeaning(source, label, relationType, destination string) (RelationMeaning, bool) {
+	m, ok := oam.RelationshipMeaning(oam.AssetType(source), label, oam.RelationType(relationType),
+		oam.AssetType(destination))
+	return RelationMeaning{Attribution: string(m.Attribution), Purpose: string(m.Purpose),
+		Vendor: m.Vendor || m.Attribution != oam.ThirdParty}, ok
+}
+
 // SemanticsCatalog is implemented by schema catalogs that carry the full
-// relationship semantics table (see internal/semantics).
+// relationship semantics (see ModelMeaning).
 type SemanticsCatalog interface {
 	Meaning(source, label, relationType, destination string) (RelationMeaning, bool)
 }
@@ -62,20 +73,19 @@ type WitnessEdge struct {
 // marked as computed, and is never written to the graph.
 const ComputedRelation = "computed"
 
-// Attribution values, matching internal/semantics.
+// Attribution values, the model's.
 const (
-	AttrController  = "controller"
-	AttrControls    = "controls"
-	AttrSameSubject = "same_subject"
-	AttrThirdParty  = "third_party"
-	AttrShared      = "shared"
+	AttrController  = string(oam.Controller)
+	AttrControls    = string(oam.Controls)
+	AttrSameSubject = string(oam.SameSubject)
+	AttrThirdParty  = string(oam.ThirdParty)
+	AttrShared      = string(oam.Shared)
 	// attrInfrastructure is a technical dependency such as DNS resolution.
-	AttrInfrastructure = "infrastructure"
+	AttrInfrastructure = string(oam.Infrastructure)
 )
 
 // AttributionCatalog is implemented by schema catalogs that know what each
-// OAM relationship says about who controls an asset (see
-// internal/semantics/oam_relations.yaml).
+// OAM relationship says about who controls an asset (see ModelMeaning).
 type AttributionCatalog interface {
 	Attribution(source, label, relationType, destination string) (string, bool)
 }

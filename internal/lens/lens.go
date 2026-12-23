@@ -22,13 +22,13 @@ import (
 // assets depend on (registrars, DNS and hosting networks, certificate
 // authorities, service providers, software). Which relationships are
 // dependencies, and who controls the assets they reach, both come from the
-// relationship semantics table, so new OAM types and relationships take
+// Open Asset Model, so new OAM types and relationships take
 // part once they are annotated. The answer is built in Go and never
 // reaches the model.
 const LensThirdParty = "third_party"
 
 // VendorUse is one outside party and the controlled assets that depend on
-// it. Kind is "<Purpose>: <types>" from the semantics table: the purpose of
+// it. Kind is "<Purpose>: <types>" from the Open Asset Model: the purpose of
 // the dependency relationship and the type of asset depended on.
 type VendorUse struct {
 	Vendor   string   `json:"vendor"`
@@ -271,7 +271,7 @@ const UnattributedAddresses = "IP addresses with no recorded network owner"
 // reserved addresses: they point inside some network, at no provider.
 const PrivateAddresses = "private or reserved addresses"
 
-// dependencyKind names a vendor group from the semantics table: the purpose
+// dependencyKind names a vendor group from the Open Asset Model: the purpose
 // of the dependency relationship and the type of asset depended on, such as
 // "DNS: IP addresses" or "Certificate: contact records".
 func dependencyKind(purpose, kind string) string {

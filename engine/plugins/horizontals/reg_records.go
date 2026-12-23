@@ -22,7 +22,6 @@ func (h *horRegRec) Name() string {
 }
 
 func (h *horRegRec) check(e *et.Event) error {
-	var rlabel string
 	t := e.Entity.Asset.AssetType()
 
 	// the expansion policy may admit nothing at all
@@ -31,20 +30,16 @@ func (h *horRegRec) check(e *et.Event) error {
 	}
 
 	switch t {
-	case oam.AutnumRecord:
-		rlabel = "registrant"
+	case oam.AutnumRecord, oam.IPNetRecord:
 	case oam.DomainRecord:
-		rlabel = "registrant_contact"
 		// the registration of a candidate being examined has just been
 		// stored: score what it says, whoever its registrant is
 		h.plugin.scoreExamined(e)
-	case oam.IPNetRecord:
-		rlabel = "registrant"
 	default:
 		return fmt.Errorf("asset type not supported: %s", t)
 	}
 
-	cr, err := h.plugin.getContactRecord(e.Session, e.Entity, rlabel)
+	cr, err := h.plugin.getContactRecord(e.Session, e.Entity, "registrant_contact")
 	if err != nil {
 		return nil
 	}

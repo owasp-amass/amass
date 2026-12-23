@@ -150,8 +150,8 @@ func TestStore(t *testing.T) {
 	if err != nil || len(scope) != 3 {
 		t.Fatalf("in_scope edges: %d, %v", len(scope), err)
 	}
-	if pages, err := sess.DB().OutgoingEdges(ctx, acct, time.Time{}, "program_page"); err != nil || len(pages) != 1 {
-		t.Errorf("program_page edges: %d, %v", len(pages), err)
+	if pages, err := sess.DB().OutgoingEdges(ctx, acct, time.Time{}, "profile_page"); err != nil || len(pages) != 1 {
+		t.Errorf("profile_page edges: %d, %v", len(pages), err)
 	}
 
 	tags, _ := sess.DB().FindEntityTags(ctx, acct, time.Time{})

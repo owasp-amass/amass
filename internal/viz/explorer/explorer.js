@@ -164,7 +164,7 @@
     URL: 'ellipse', File: 'round-rectangle', TLSCertificate: 'tag', IPAddress: 'diamond',
     Netblock: 'round-rectangle', IPNetRecord: 'round-rectangle', AutonomousSystem: 'octagon',
     AutnumRecord: 'octagon', Service: 'round-triangle', Product: 'round-pentagon', ProductRelease: 'round-pentagon',
-    Identifier: 'round-diamond', FundsTransfer: 'barrel', GeoLocation: 'star', StorageBucket: 'barrel',
+    Identifier: 'round-diamond', FundsTransfer: 'barrel', GeoLocation: 'star', CloudResource: 'barrel',
   };
 
   function typeShape(type) { return TYPE_SHAPES[type] || 'ellipse'; }
@@ -4734,8 +4734,7 @@
     state.fill = ['footprint', 'infrastructure', 'address'].includes(p.get('fill')) ? p.get('fill') : '';
     state.partyColor = p.get('parties') === 'on';
     $('partyColor').checked = state.partyColor;
-    // correlation is the related domains' old name
-    split(p.get('ov')).map((o) => (o === 'correlation' ? 'domains' : o))
+    split(p.get('ov'))
       .filter((o) => o === 'proposals' || o === 'attack' || FAMILIES.some(([f]) => f === o))
       .forEach((o) => state.overlays.add(o));
     $('ovProposals').checked = state.overlays.has('proposals');

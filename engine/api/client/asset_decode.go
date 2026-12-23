@@ -69,8 +69,8 @@ func NewAsset(atype oam.AssetType) (oam.Asset, bool) {
 		return &oamplat.ProductRelease{}, true
 	case oam.Service:
 		return &oamplat.Service{}, true
-	case oam.StorageBucket:
-		return &oamplat.StorageBucket{}, true
+	case oam.CloudResource:
+		return &oamplat.CloudResource{}, true
 	case oam.StreetAddress:
 		return &oamcon.StreetAddress{}, true
 	case oam.TLSCertificate:

@@ -62,7 +62,7 @@ var kinds = []kindInfo{
 		"cert_serial", "public_key_sha256", "spki_sha256"}, false, HexKey},
 	{Service, "Service", []string{"service", "endpoint"}, false, ServiceKey},
 	{URL, "URL", []string{"url", "uri", "link", "web_address", "application_url"}, false, URLKey},
-	{Bucket, "StorageBucket", []string{"bucket", "bucket_name", "storage_bucket"}, false, BucketKey},
+	{Bucket, "CloudResource", []string{"bucket", "bucket_name", "storage_bucket"}, false, BucketKey},
 	{Account, "Account", []string{"account", "account_id", "account_number", "cloud_account", "tenant_id",
 		"subscription_id", "project_id"}, false, AccountKey},
 	{Software, "Product", []string{"software", "product", "product_name", "application", "package"}, true,

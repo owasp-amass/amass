@@ -176,7 +176,7 @@ func defaultContentFilter(asset oam.Asset) (dbt.ContentFilters, error) {
 		return dbt.ContentFilters{"name": asset.Key()}, nil
 	case oam.Service:
 		return dbt.ContentFilters{"unique_id": asset.Key()}, nil
-	case oam.StorageBucket:
+	case oam.CloudResource:
 		return dbt.ContentFilters{"unique_id": asset.Key()}, nil
 	case oam.URL:
 		return dbt.ContentFilters{"url": asset.Key()}, nil

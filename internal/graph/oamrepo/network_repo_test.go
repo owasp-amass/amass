@@ -39,7 +39,7 @@ func checkNetworkInfrastructure(t *testing.T, repo repository.Repository) {
 	org := f.asset(&oamorg.Organization{ID: "example:1", Name: "Example University"})
 	registrant := func(rec *dbt.Entity, url string) {
 		cr := f.asset(&contact.ContactRecord{DiscoveredAt: url})
-		f.edge(rec, cr, "registrant", "RDAP")
+		f.edge(rec, cr, "registrant_contact", "RDAP")
 		f.edge(cr, org, "organization", "RDAP")
 	}
 	resolve := func(name *dbt.Entity, addr string) *dbt.Entity {

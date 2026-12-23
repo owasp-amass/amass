@@ -396,7 +396,7 @@
             ]
           },
           "finds": "A name or domain registration the organization does not yet own whose NS or MX records, SOA primary name server, or registered name servers are names the organization controls.",
-          "rationale": "Pointing a domain's name servers or mail exchangers at another party's hosts hands that party the domain's DNS or email. Organizations do that for their own domains; DNS and email providers do it for customers, but those providers' names are third parties in the semantics table, not part of the organization's footprint.",
+          "rationale": "Pointing a domain's name servers or mail exchangers at another party's hosts hands that party the domain's DNS or email. Organizations do that for their own domains; DNS and email providers do it for customers, but those providers' names are third parties in the Open Asset Model, not part of the organization's footprint.",
           "asserted_by": "candidate",
           "asserted_reason": "The candidate's own DNS records or registration name the organization's servers; whether those servers answer for it is not checked.",
           "stale_after_days": 60,
@@ -1994,7 +1994,7 @@
           "kind": "infrastructure",
           "strength": "strong",
           "weight": 0.7,
-          "matcher": "dmarc_reports_to",
+          "matcher": "reports_to",
           "params": {
             "hub": {
               "limit": 25
@@ -2336,7 +2336,7 @@
           "strength": "strong",
           "weight": 0.85,
           "matcher": "dmarc_reports_accepted",
-          "finds": "A registered domain another signal already ties to the organization, whose DMARC record sends its reports to a domain the organization owns, when that domain publishes the record that accepts them: a TXT record beginning v=DMARC1 at <the domain>._report._dmarc.<the organization's domain> (RFC 7489, section 7.1). The acceptance is kept on the domain's name as the property dmarc_reports_accepted_by, beside its reference to the receiving domain (FQDN --dmarc_reports_to--> FQDN).",
+          "finds": "A registered domain another signal already ties to the organization, whose DMARC record sends its reports to a domain the organization owns, when that domain publishes the record that accepts them: a TXT record beginning v=DMARC1 at <the domain>._report._dmarc.<the organization's domain> (RFC 7489, section 7.1). The acceptance is kept on the domain's name as the property dmarc_reports_accepted_by, beside its reference to the receiving domain (FQDN --reports_to--> FQDN).",
           "rationale": "A domain can point its DMARC reports anywhere, so the reference alone is the domain's own word. The standard has the receiver say whether it wants them: a receiver that publishes the acceptance record for one sender has agreed, in its own zone, to take that sender's reports, which an organization does for its own domains. Two parties agree: the domain names the organization's domain, and the organization's zone names the domain.",
           "asserted_by": "mutual",
           "asserted_reason": "The domain's DMARC record names the organization's domain, and the organization's own zone publishes the record that accepts that domain's reports.",

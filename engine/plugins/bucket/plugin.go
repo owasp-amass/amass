@@ -8,12 +8,12 @@
 // It never guesses bucket names and never lists or fetches objects: in active
 // mode it makes a single paced request to the bucket root to tell whether the
 // bucket exists, is missing (the subdomain-takeover case), or is world-readable,
-// and records that as an observation: a StorageBucket asset (identified by
+// and records that as an observation: a CloudResource asset (identified by
 // provider service and bucket name, with whether it exists and is
-// world-listable) on the host's "bucket" relation, and the provider
+// world-listable) on the host's "cloud_resource" relation, and the provider
 // Organization on the bucket's "provider" relation. Recognition of a bucket
 // endpoint from a stored name is left to the lenses (a computed conclusion);
-// only the probe outcome is stored. See claude/storage-bucket-oam-type-spec.md.
+// only the probe outcome is stored.
 package bucket
 
 import (
@@ -65,7 +65,7 @@ func (p *bucketProbe) Start(r et.Registry) error {
 		Name:         p.name + "-Handler",
 		Position:     43,
 		MaxInstances: support.MidHandlerInstances,
-		Transforms:   []string{string(oam.StorageBucket)},
+		Transforms:   []string{string(oam.CloudResource)},
 		EventType:    oam.FQDN,
 		Callback:     p.check,
 	}); err != nil {
@@ -98,7 +98,7 @@ func (p *bucketProbe) check(e *et.Event) error {
 		return nil
 	}
 
-	since, err := support.TTLStartTime(e.Session.Config(), string(oam.FQDN), string(oam.StorageBucket), p.name)
+	since, err := support.TTLStartTime(e.Session.Config(), string(oam.FQDN), string(oam.CloudResource), p.name)
 	if err != nil {
 		return err
 	}
@@ -196,10 +196,10 @@ func matchSig(sig semantics.BucketSignature, resp *amasshttp.Response) bool {
 	return true
 }
 
-// store records the probe outcome as a StorageBucket: one node per provider
+// store records the probe outcome as a CloudResource: one node per provider
 // service and bucket name, however many host names reach it, holding the
 // latest state (an absent bucket is kept as the claimable takeover target).
-// The host reaches it on its "bucket" relation and the provider that operates
+// The host reaches it on its "cloud_resource" relation and the provider that operates
 // the namespace is an Organization on the bucket's "provider" relation. The
 // services, exposure and dangling lenses read the bucket from the host.
 func (p *bucketProbe) store(e *et.Event, host *dbt.Entity, name string, prov semantics.BucketProvider,
@@ -207,7 +207,7 @@ func (p *bucketProbe) store(e *et.Event, host *dbt.Entity, name string, prov sem
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 15*time.Second)
 	defer cancel()
 
-	sb := newStorageBucket(prov, bucket, status)
+	sb := newCloudResource(prov, bucket, status)
 	sbEnt, err := support.CreateAsset(ctx, e.Session, sb, p.source)
 	if err != nil || sbEnt == nil {
 		p.log.Warn("failed to store the storage bucket", "bucket", sb.ID, "error", err)
@@ -218,8 +218,8 @@ func (p *bucketProbe) store(e *et.Event, host *dbt.Entity, name string, prov sem
 		From:     host,
 		FromName: host.Asset.Key(),
 		To:       sbEnt,
-		ToName:   "StorageBucket: " + sb.ID,
-		Rel:      &oamgen.SimpleRelation{Name: "bucket"},
+		ToName:   "CloudResource: " + sb.ID,
+		Rel:      &oamgen.SimpleRelation{Name: "cloud_resource"},
 	}}, p.source, p.name, p.name+"-Handler")
 
 	// The provider operates the bucket's namespace, reconciled with any
@@ -234,10 +234,10 @@ func (p *bucketProbe) store(e *et.Event, host *dbt.Entity, name string, prov sem
 		slog.Group("plugin", "name", p.name, "handler", p.name+"-Handler"))
 }
 
-// newStorageBucket builds the bucket asset for a probe outcome: exists unless
+// newCloudResource builds the asset for a probe outcome: exists unless
 // the provider reported it missing, public when its listing was readable.
-func newStorageBucket(prov semantics.BucketProvider, bucket, status string) *oamplat.StorageBucket {
-	return &oamplat.StorageBucket{
+func newCloudResource(prov semantics.BucketProvider, bucket, status string) *oamplat.CloudResource {
+	return &oamplat.CloudResource{
 		ID:       prov.Service + ":" + bucket,
 		Name:     bucket,
 		Provider: prov.Organization,

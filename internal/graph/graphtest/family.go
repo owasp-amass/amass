@@ -41,7 +41,7 @@ func FamilyGraph() FakeGraph {
 		g.Link(block, rec, "registration")
 		cr := "cr-" + block
 		a(cr, "ContactRecord", nil)
-		g.Link(rec, cr, "registrant")
+		g.Link(rec, cr, "registrant_contact")
 		g.Link(cr, org, "organization")
 	}
 
@@ -179,7 +179,7 @@ func (g brandGraph) Network(block, cidr, org string) {
 	g.Link(block, rec, "registration")
 	cr := "cr-" + block
 	g.asset(cr, "ContactRecord", nil)
-	g.Link(rec, cr, "registrant")
+	g.Link(rec, cr, "registrant_contact")
 	g.Link(cr, org, "organization")
 }
 

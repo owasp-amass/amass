@@ -70,7 +70,7 @@ func sampleInput() Input {
 			asset("service", "www.acme.example:443", "Service"),
 			asset("service", "[2001:db8::10]:udp:53", "Service"),
 			asset("url", "https://www.acme.example/login?next=/a&b=c", "URL"),
-			asset("bucket", "acme-backups", "StorageBucket"),
+			asset("bucket", "acme-backups", "CloudResource"),
 			asset("account", "123456789012", "Account"),
 			asset("software", "nginx 1.18.0", "Product"),
 			org,

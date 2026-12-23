@@ -29,8 +29,8 @@ func TestReportsFromScope(t *testing.T) {
 	own := sess.Asset(t, &oamdns.FQDN{Name: "acme.net"})
 	other := sess.Asset(t, &oamdns.FQDN{Name: "acme.org"})
 	sess.Asset(t, &oamdns.FQDN{Name: "acme.biz"})
-	sess.Edge(t, apex, &general.SimpleRelation{Name: "dmarc_reports_to"}, own)
-	sess.Edge(t, stranger, &general.SimpleRelation{Name: "dmarc_reports_to"}, other)
+	sess.Edge(t, apex, &general.SimpleRelation{Name: "reports_to"}, own)
+	sess.Edge(t, stranger, &general.SimpleRelation{Name: "reports_to"}, other)
 
 	ctx := context.Background()
 	if got := l.reportsFromScope(ctx, e, "acme.net"); got != "acme.com" {

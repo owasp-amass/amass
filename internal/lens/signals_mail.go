@@ -20,13 +20,11 @@ import (
 // asset types that carry it. A service's candidates are the names and
 // addresses serving it; a URL is its own candidate.
 // registrationContactLabels are the registration relations whose contact the
-// registrant email-domain signal pivots from, across domain records
-// (registrant_contact, …) and IP network and autonomous-system records
-// (registrant). Abuse contacts are left out: they are usually the provider's
+// registrant email-domain signal pivots from, across domain, IP network and
+// autonomous-system records. Abuse contacts are left out: they are usually the provider's
 // abuse desk, not the owner's.
 var registrationContactLabels = map[string]bool{
 	"registrant_contact": true, "admin_contact": true, "technical_contact": true, "billing_contact": true,
-	"registrant": true,
 }
 
 // emailDomainSignals finds other registration contacts whose email address is

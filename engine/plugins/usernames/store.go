@@ -40,7 +40,7 @@ func (u *usernames) store(e *et.Event, f support.Footprint, s seed, h hit) {
 	if acct == nil {
 		return
 	}
-	support.Link(ctx, e.Session, acct, "username_seed", s.from, src)
+	support.Link(ctx, e.Session, acct, "shares_username", s.from, src)
 	support.AddProperty(ctx, e.Session, acct, "verified", boolText(verified), src)
 	support.AddProperty(ctx, e.Session, acct, "seed_kind", s.kind, src)
 	support.AddProperty(ctx, e.Session, acct, "profile_summary", summary(h.platform, h.body), src)
@@ -125,7 +125,7 @@ func (u *usernames) linked(ctx context.Context, e *et.Event, s seed, from *dbt.E
 		if acct == nil {
 			continue
 		}
-		support.Link(ctx, e.Session, acct, "username_seed", from, u.source)
+		support.Link(ctx, e.Session, acct, "shares_username", from, u.source)
 		support.AddProperty(ctx, e.Session, acct, "verified", "true", u.source)
 		support.AddProperty(ctx, e.Session, acct, "seed_kind", s.kind, u.source)
 		support.AddProperty(ctx, e.Session, acct, "verified_by", h.platform.Platform+" profile "+h.handle, u.source)

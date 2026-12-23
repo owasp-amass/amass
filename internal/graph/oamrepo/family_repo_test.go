@@ -50,7 +50,7 @@ func checkOrganizationFamily(t *testing.T, repo repository.Repository) {
 		StartAddress: prefix.Addr(), EndAddress: prefix.Addr(), Name: "SUNYPOLY"})
 	f.edge(nb, rec, "registration", "RDAP")
 	crNet := f.asset(&contact.ContactRecord{DiscoveredAt: "https://rdap.arin.net/registry/entity/SUNYP-1"})
-	f.edge(rec, crNet, "registrant", "RDAP")
+	f.edge(rec, crNet, "registrant_contact", "RDAP")
 	f.edge(crNet, arin, "organization", "RDAP")
 
 	apex := f.asset(&oamdns.FQDN{Name: "sunyit.edu"})

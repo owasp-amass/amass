@@ -79,7 +79,7 @@ social sites of `account_platforms.json`, or a `registry_hosts` site). The URL
 stays in the footprint; the platform's domain does not. This also covers an
 organization's `social_media_profile` and `website` URLs on those hosts.
 
-`namespace_domain` is an `attribute` relation in `oam_relations.yaml`, so
+`namespace_domain` is an `attribute` relation in the Open Asset Model, so
 control does not flow through it in the controlled-footprint walk. The
 evidence comes from the related lens instead (`lens.packagePivot`):
 from each own apex through `namespace_domain`, `package` and `website`, the

@@ -125,13 +125,13 @@ func TestFindAccountsStored(t *testing.T) {
 	account("a-kb", "keybase:owasp", "platform_profile", "owasp",
 		map[string]string{"verified": "true", "verified_by": "owasp.org", "seed_kind": "organization"})
 	link("a-kb", "profile_page", "u-kb")
-	link("a-kb", "username_seed", "owasp.org")
+	link("a-kb", "shares_username", "owasp.org")
 	account("a-md", "mastodon.social:owasp", "platform_profile", "owasp",
 		map[string]string{"verified": "false", "seed_kind": "organization"})
-	link("a-md", "username_seed", "owasp.org")
+	link("a-md", "shares_username", "owasp.org")
 	account("a-x", "x:owaspfdn", "platform_profile", "owaspfdn",
 		map[string]string{"verified": "true", "verified_by": "Keybase profile owasp"})
-	link("a-x", "username_seed", "a-kb")
+	link("a-x", "shares_username", "a-kb")
 	account("a-gh", "github:owasp", "code_host_organization", "owasp", nil)
 	link("owasp", "account", "a-gh")
 	link("owasp", "social_media_profile", "u-gh")

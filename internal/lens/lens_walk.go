@@ -103,10 +103,12 @@ func footprintPass(s step) bool {
 
 // SharedPlatformHost reports whether a host is a shared platform where many
 // unrelated parties each have a page under the one host: a code host or
-// social network (semantics account_platforms.json) or a package registry's
-// or documentation site (package_registries.json registry_hosts).
+// social network (semantics account_platforms.json), a package registry's or
+// documentation site (package_registries.json registry_hosts), or a
+// bug-bounty platform (bounty_platforms.json).
 func SharedPlatformHost(host string) bool {
-	return semantics.AccountPlatformHost(host) || semantics.PackageRegistryCatalog().RegistryHost(host)
+	return semantics.AccountPlatformHost(host) || semantics.PackageRegistryCatalog().RegistryHost(host) ||
+		semantics.BountyPlatformHost(host)
 }
 
 // platformStep reports whether s joins a URL and its host on a shared
@@ -366,7 +368,7 @@ func (w *lensWalker) neighbors(id string) ([]graph.Relation, error) {
 }
 
 // neighborsByLabel reads the edges of id in one direction label by label,
-// for the labels the schema allows there and the semantics table gives a
+// for the labels the schema allows there and the Open Asset Model gives a
 // meaning. A label that alone has more than lensMaxPerAsset edges is still
 // partial, and the report names it.
 func (w *lensWalker) neighborsByLabel(id, dir string) ([]graph.Relation, error) {

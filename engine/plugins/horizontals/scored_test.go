@@ -198,13 +198,13 @@ func TestExpandRelatedInfrastructureWidensScope(t *testing.T) {
 	nbCIDR := netip.MustParsePrefix("192.0.2.0/24")
 	ipr := sess.Asset(t, &oamreg.IPNetRecord{CIDR: nbCIDR, Handle: "NET-192-0-2-0-1", Type: "IPv4",
 		StartAddress: netip.MustParseAddr("192.0.2.0"), EndAddress: netip.MustParseAddr("192.0.2.255"), Name: "ACME"})
-	sess.Edge(t, ipr, link("registrant"), cr)
+	sess.Edge(t, ipr, link("registrant_contact"), cr)
 	sess.Asset(t, &oamnet.Netblock{CIDR: nbCIDR, Type: "IPv4"})
 
 	// An AS registered to the org (strong) that announces one prefix: a small
 	// enterprise network, so the prefix it announces is strong too.
 	asr := sess.Asset(t, &oamreg.AutnumRecord{Number: 64500, Handle: "AS64500", Name: "ACME"})
-	sess.Edge(t, asr, link("registrant"), cr)
+	sess.Edge(t, asr, link("registrant_contact"), cr)
 	as := sess.Asset(t, &oamnet.AutonomousSystem{Number: 64500})
 	sess.Edge(t, as, link("registration"), asr)
 	annCIDR := netip.MustParsePrefix("203.0.113.0/24")
@@ -214,7 +214,7 @@ func TestExpandRelatedInfrastructureWidensScope(t *testing.T) {
 	// A second AS registered to the org announcing many prefixes: those are
 	// supporting only, review not expansion.
 	bigr := sess.Asset(t, &oamreg.AutnumRecord{Number: 64501, Handle: "AS64501", Name: "ACME"})
-	sess.Edge(t, bigr, link("registrant"), cr)
+	sess.Edge(t, bigr, link("registrant_contact"), cr)
 	big := sess.Asset(t, &oamnet.AutonomousSystem{Number: 64501})
 	sess.Edge(t, big, link("registration"), bigr)
 	var bigCIDR netip.Prefix
@@ -260,7 +260,7 @@ func TestInfrastructureInScopeIsNotLeftForReview(t *testing.T) {
 	// an AS registered to the organization that announces many prefixes:
 	// each prefix has supporting evidence only
 	asr := sess.Asset(t, &oamreg.AutnumRecord{Number: 64501, Handle: "AS64501", Name: "ACME"})
-	sess.Edge(t, asr, link("registrant"), cr)
+	sess.Edge(t, asr, link("registrant_contact"), cr)
 	as := sess.Asset(t, &oamnet.AutonomousSystem{Number: 64501})
 	sess.Edge(t, as, link("registration"), asr)
 	for i := 0; i < 40; i++ {

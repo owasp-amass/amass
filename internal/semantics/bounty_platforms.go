@@ -8,6 +8,7 @@ import (
 	"bytes"
 	_ "embed"
 	"encoding/json"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -80,6 +81,12 @@ var loadBountyPlatforms = sync.OnceValue(func() []BountyPlatform {
 
 // BountyPlatforms returns the bug-bounty platform catalog.
 func BountyPlatforms() []BountyPlatform { return loadBountyPlatforms() }
+
+// BountyPlatformHost reports whether a host is a bug-bounty platform's, where
+// every program has its page.
+func BountyPlatformHost(host string) bool {
+	return slices.ContainsFunc(loadBountyPlatforms(), func(p BountyPlatform) bool { return p.OwnsHost(host) })
+}
 
 // BountyPlatformByKey returns the platform with key.
 func BountyPlatformByKey(key string) (BountyPlatform, bool) {

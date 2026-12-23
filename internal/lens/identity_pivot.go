@@ -17,9 +17,8 @@ import (
 // its identity system (engine/plugins/identity):
 //   - another domain whose identity tenant is the same Identifier (an Entra
 //     tenant GUID or an Okta organization, FQDN --account_id--> Identifier of
-//     one of semantics.IdentityTenantTypes, or the identity_tenant relation it
-//     was stored under before) as one of the organization's domains
-//     (SigSharedIdentityTenant);
+//     one of semantics.IdentityTenantTypes) as one of the organization's
+//     domains (SigSharedIdentityTenant);
 //   - a domain signing in at a federation server whose token-signing
 //     certificate is also one of the organization's own federation servers'
 //     (SigSharedSigningCert).
@@ -116,7 +115,7 @@ func sharedSigningCerts(ctx context.Context, g graph.Graph, ie graph.Relation, o
 
 // tenantEdges returns the identity tenant edges of the asset with id in
 // direction: the account_id edges to an Identifier of an identity tenant
-// type, and the identity_tenant edges an earlier version stored.
+// type.
 func tenantEdges(ctx context.Context, g graph.Graph, id, direction string) []graph.Relation {
 	types := semantics.IdentityTenantTypes()
 	var out []graph.Relation
@@ -131,8 +130,7 @@ func tenantEdges(ctx context.Context, g graph.Graph, id, direction string) []gra
 			out = append(out, e)
 		}
 	}
-	legacy, _ := g.Edges(ctx, id, direction, graph.LegacyIdentityTenantLabel, time.Time{})
-	return append(out, legacy...)
+	return out
 }
 
 // hostOf is the name of the FQDN with id, or "".

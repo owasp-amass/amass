@@ -100,8 +100,7 @@ Why each one had nothing to store:
   (Microsoft 365 message center MC1081538), for everyone who asks. The
   lookup and the `federated-sibling` signal that read its answers are
   removed. Two domains on one tenant are still tied when both are asked
-  about and resolve to the same tenant (`shared-identity-tenant`). The
-  `federated_with` relation stays in the model for what older runs stored.
+  about and resolve to the same tenant (`shared-identity-tenant`).
 
 ### A target whose registrant is hidden
 
@@ -478,7 +477,7 @@ however strong the catalog rates them, do not show ownership.
   sides clears the candidate.
 - A lookalike that copies the organization's site is reported as a
   likely clone only when nothing ties it to the organization. One that a
-  domain in scope sends its DMARC reports to (`dmarc_reports_to`) is
+  domain in scope sends its DMARC reports to (`reports_to`) is
   likely the organization's own: the run logs `lookalike domain shares the
   organization's site and receives its DMARC reports`
   (`dmarc_reports_from`; `reportsFromScope`,
@@ -634,7 +633,7 @@ candidate's name up (`graph.AssetResolver`), reads the two properties, and
 adds `zone-on-own-name-server` or `dmarc-reports-accepted` when the server
 or the receiver is inside the organization's own domains and the
 candidate's own record is there to witness it: its NS record to that
-server, its `dmarc_reports_to` relation to that domain. A property alone
+server, its `reports_to` relation to that domain. A property alone
 confirms nothing, since a property carries no source. The confirmations
 propose no domain, and run before the impersonation guard, which they
 clear.

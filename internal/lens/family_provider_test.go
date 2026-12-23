@@ -75,7 +75,7 @@ func TestFamilyListsItsSmallNetworks(t *testing.T) {
 		link(name, "dns_record", n.ip, map[string]any{"header": map[string]any{"rr_type": 1}})
 		link(n.block, "contains", n.ip, nil)
 		link(n.block, "registration", "rec-"+n.block, nil)
-		link("rec-"+n.block, "registrant", n.contact, nil)
+		link("rec-"+n.block, "registrant_contact", n.contact, nil)
 	}
 
 	r, err := FindOrganizationFamily(context.Background(), g, g.Assets["acme.example"])

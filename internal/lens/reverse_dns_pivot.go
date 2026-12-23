@@ -32,7 +32,7 @@ type registeredNetblock struct {
 }
 
 // registeredNetblocks returns the netblocks registered to the organization
-// the contacts name (Netblock --registration--> IPNetRecord --registrant-->
+// the contacts name (Netblock --registration--> IPNetRecord --registrant_contact-->
 // ContactRecord), each once, in the order of their IDs. Netblocks the
 // organization only announces, or that a routing registry lists, are not
 // its registered address space and are left out.
@@ -40,7 +40,7 @@ func registeredNetblocks(ctx context.Context, g graph.Graph, contacts []graph.Re
 	seen := map[string]bool{}
 	var out []registeredNetblock
 	for _, ce := range contacts {
-		records, err := g.Edges(ctx, ce.FromID, "in", "registrant", time.Time{})
+		records, err := g.Edges(ctx, ce.FromID, "in", "registrant_contact", time.Time{})
 		if err != nil {
 			continue
 		}

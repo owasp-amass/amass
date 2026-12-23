@@ -12,12 +12,12 @@ import (
 	"strings"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	oam "github.com/owasp-amass/open-asset-model"
 )
 
 // LensOrgGroup asks for the corporate group of an organization: its ultimate
 // parent and every organization below it. The links are the stored
-// relationships the semantics table marks as one organization controlling
+// relationships the Open Asset Model marks as one organization controlling
 // another for corporate reasons (subsidiary, org_unit), so a new corporate
 // relationship takes part once it is annotated. The answer is built in Go
 // and never reaches the model; nothing is written.
@@ -75,19 +75,14 @@ func (r GroupReport) SubjectNames() []string {
 }
 
 // corporateLabels returns the relationship labels from one organization to
-// another that the semantics table marks as control for corporate reasons.
-func corporateLabels(t *semantics.Table) []string {
-	set := map[string]bool{}
-	for _, r := range t.Relations {
-		if r.Source == "Organization" && r.Destination == "Organization" && r.Attribution == semantics.Controls &&
-			r.Purpose == "corporate" {
-			set[r.Label] = true
+// another that the model marks as control for corporate reasons.
+func corporateLabels() []string {
+	var out []string
+	for _, m := range oam.RelationshipMeanings() {
+		if m.Source == oam.Organization && m.Destination == oam.Organization && m.Attribution == oam.Controls &&
+			m.Purpose == oam.PurposeCorporate {
+			graph.AddUnique(&out, m.Label)
 		}
-	}
-
-	out := make([]string, 0, len(set))
-	for l := range set {
-		out = append(out, l)
 	}
 
 	sort.Strings(out)
@@ -172,19 +167,14 @@ func (s *groupSearch) links(id, dir string) ([]graph.Relation, error) {
 
 // FindCorporateGroup climbs from an organization to the organizations with
 // no stored parent above it, then lists every organization below them,
-// following the corporate relationships the semantics table defines. root
+// following the corporate relationships the model defines. root
 // is an Organization, or an enumerated domain's FQDN, whose main
 // organization the family lens decides. It reads only.
 func FindCorporateGroup(ctx context.Context, g graph.Graph, root graph.Asset) (GroupReport, error) {
-	table, err := relationTable()
-	if err != nil {
-		return GroupReport{}, err
-	}
-
-	s := &groupSearch{ctx: ctx, graph: g, labels: corporateLabels(table), assets: map[string]graph.Asset{}}
+	s := &groupSearch{ctx: ctx, graph: g, labels: corporateLabels(), assets: map[string]graph.Asset{}}
 	s.report.Labels = s.labels
 	if len(s.labels) == 0 {
-		return s.report, errors.New("the semantics table defines no corporate relationships")
+		return s.report, errors.New("the model defines no corporate relationships")
 	}
 
 	subject := root

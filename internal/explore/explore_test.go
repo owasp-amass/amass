@@ -40,7 +40,7 @@ func exploreGraph() graphtest.FakeGraph {
 	add("cr", "ContactRecord", map[string]any{"discovered_at": "rdap"})
 	link("nb", "contains", "ip")
 	link("nb", "registration", "rec")
-	link("rec", "registrant", "cr")
+	link("rec", "registrant_contact", "cr")
 	link("cr", "organization", "acme")
 	for i := range 7 {
 		id := fmt.Sprintf("h%d", i)
@@ -94,7 +94,7 @@ func TestSummary(t *testing.T) {
 	if byType["FQDN"] != 8 || byType["Phone"] != 1 {
 		t.Errorf("counts = %v", byType)
 	}
-	if _, ok := byType["StorageBucket"]; !ok {
+	if _, ok := byType["CloudResource"]; !ok {
 		t.Error("a type with no assets is not listed")
 	}
 	labels := map[string]int64{}

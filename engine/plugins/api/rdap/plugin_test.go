@@ -144,7 +144,7 @@ func TestAutonomousSystemRegistration(t *testing.T) {
 	if len(outgoing(t, sess, ev.Entity, "rdap_url")) != 1 || len(outgoing(t, sess, ev.Entity, "whois_server")) != 1 {
 		t.Error("the RDAP URL or the in-scope WHOIS server was not linked")
 	}
-	contacts := outgoing(t, sess, ev.Entity, "registrant")
+	contacts := outgoing(t, sess, ev.Entity, "registrant_contact")
 	if len(contacts) != 1 {
 		t.Fatalf("registrant contacts = %v", contacts)
 	}

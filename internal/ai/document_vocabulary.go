@@ -30,7 +30,7 @@ import (
 var documentAssetTypes = []oam.AssetType{
 	oam.Organization, oam.Person, oam.FQDN, oam.IPAddress, oam.Netblock, oam.AutonomousSystem, oam.URL,
 	oam.Identifier, oam.Phone, oam.StreetAddress, oam.GeoLocation, oam.Product, oam.ProductRelease,
-	oam.StorageBucket,
+	oam.CloudResource,
 }
 
 // assetHints tell the model what value to give for each asset type.
@@ -48,7 +48,7 @@ var assetHints = map[string]string{
 	"GeoLocation":      "latitude,longitude in decimal degrees",
 	"Product":          "a product or software name, such as Workday or Microsoft 365",
 	"ProductRelease":   "a product with its version, such as Apache HTTP Server 2.4.62",
-	"StorageBucket":    "a cloud storage bucket name or URL",
+	"CloudResource":    "a cloud storage bucket name or URL",
 }
 
 // documentAttributeTypes are the asset types the model may give field values
@@ -195,7 +195,7 @@ func checkValue(t, value string) string {
 		ok = digits(value) > 0 && strings.IndexFunc(value, func(r rune) bool { return r > '9' }) >= 0
 	case "GeoLocation":
 		ok = geoPoint(value)
-	case "StorageBucket":
+	case "CloudResource":
 		ok = !strings.ContainsAny(value, " \t")
 	default:
 		if nameTypes[t] {

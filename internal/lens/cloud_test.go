@@ -125,7 +125,7 @@ func cloudAliasFixture() graphtest.VendorGraph {
 	add("s3site.owasp.org", "FQDN", "s3site.owasp.org", map[string]any{"name": "s3site.owasp.org"})
 	link("cr-amazon", "organization", "org-amazon")
 	link("nb-aws2", "registration", "ipnet-aws2")
-	link("ipnet-aws2", "registrant", "cr-amazon")
+	link("ipnet-aws2", "registrant_contact", "cr-amazon")
 	link("nb-aws2", "contains", "ip-aws2")
 	link("owasp.org", "node", "s3site.owasp.org")
 	rr("s3site.owasp.org", "ip-aws2", 1) // A record

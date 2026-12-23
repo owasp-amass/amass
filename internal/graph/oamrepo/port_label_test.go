@@ -55,6 +55,6 @@ func TestPortRelationsReadAsPort(t *testing.T) {
 		t.Errorf("read with label port = %+v, %v", edges, err)
 	}
 	if _, ok := (Catalog{}).Meaning("FQDN", edges[0].Label, edges[0].Type, "Service"); !ok {
-		t.Error("the semantics table has no meaning for the port relation as read")
+		t.Error("the Open Asset Model has no meaning for the port relation as read")
 	}
 }

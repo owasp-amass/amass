@@ -13,12 +13,12 @@
       "out street_address"
     ],
     [
-      "out registrant",
+      "out registrant_contact",
       "out street_address"
     ],
     [
       "out registration",
-      "out registrant",
+      "out registrant_contact",
       "out street_address"
     ]
   ]

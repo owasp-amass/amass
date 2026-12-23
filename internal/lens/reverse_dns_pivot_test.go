@@ -53,7 +53,7 @@ func reverseGraph(tenants int) graphtest.FakeGraph {
 	}
 
 	add("ipr", "IPNetRecord", "ipr", map[string]any{"cidr": "192.0.2.0/24"})
-	link("ipr", "cr1", "registrant")
+	link("ipr", "cr1", "registrant_contact")
 	add("nb", "Netblock", "192.0.2.0/24", map[string]any{"cidr": "192.0.2.0/24"})
 	link("nb", "ipr", "registration")
 

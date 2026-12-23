@@ -200,7 +200,7 @@ func (s *scope) lookalike(a graph.Asset, domain, imitates string) (Lookalike, er
 			}
 		}
 		// a domain of the subject's sends its DMARC reports here
-		if !st.forward && st.edge.Label == "dmarc_reports_to" && l.ReportsFrom == "" &&
+		if !st.forward && st.edge.Label == "reports_to" && l.ReportsFrom == "" &&
 			s.ownDomains[graph.RegisteredDomain(graph.FQDNName(st.other))] {
 			l.ReportsFrom = graph.FQDNName(st.other)
 		}
@@ -247,7 +247,7 @@ func (s *scope) registrantOf(rec graph.Asset) (string, bool, error) {
 		return "", false, err
 	}
 	for _, st := range steps {
-		if st.forward && st.edge.Label == "registrant" {
+		if st.forward && st.edge.Label == "registrant_contact" {
 			name, _, own, err := s.party(st.other)
 			return name, own, err
 		}

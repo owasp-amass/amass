@@ -32,7 +32,7 @@ import (
 //   - the origins CORS Access-Control-Allow-Origin and CSP frame-ancestors
 //     let call or embed it (Service --allowed_origin--> FQDN), often the
 //     organization's sibling sites;
-//   - where it sends browser reports (Service --report_endpoint--> URL);
+//   - where it sends browser reports (Service --reports_to--> URL);
 //   - internal host names that proxy and backend headers leak (Via,
 //     X-Backend-Server, …), kept only when in scope.
 //
@@ -105,7 +105,7 @@ func (hr *headerRefs) check(e *et.Event) error {
 	}
 	for _, u := range refs.reportEndpoints {
 		if ent, err := support.CreateAsset(ctx, e.Session, u, hr.source); err == nil && ent != nil {
-			hr.link(ctx, e, "report_endpoint", ent)
+			hr.link(ctx, e, "reports_to", ent)
 		}
 	}
 	for _, h := range refs.leaked {

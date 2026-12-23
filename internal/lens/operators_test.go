@@ -38,7 +38,7 @@ func TestFindOperatorParents(t *testing.T) {
 		g.Graph.Assets[rec] = graph.Asset{ID: rec, Type: "IPNetRecord", Key: rec}
 		g.Link(id, operator, "provider")
 		g.Link(id, rec, "registration")
-		g.Link(rec, contact, "registrant")
+		g.Link(rec, contact, "registrant_contact")
 	}
 	// the cloud's networks: four registered to the parent, one to another
 	for n := 1; n <= 4; n++ {

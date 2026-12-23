@@ -122,7 +122,7 @@ as `verified_confidence`.
   `kind` (default `platform_profile`). GitHub and GitLab use `code_host_user`, or
   `code_host_organization` when GitHub says the handle is an organization, so they
   share IDs with the code-host plugins.
-- `profile_page` points to the profile URL, and `username_seed` to the seed
+- `profile_page` points to the profile URL, and `shares_username` to the seed
   asset.
 - The property `verified` is `true` or `false`, `verified_by` says what tied
   it, `seed_kind` is `organization` or `person`, and `profile_summary` (`summary.go`)
@@ -143,7 +143,7 @@ as `verified_confidence`.
 - Its footprint website is linked and dispatched.
 - Up to 20 other platforms' profiles that a verified profile links
   (`semantics.AccountHandle` on the URLs in its answer) are stored as verified
-  accounts. Their `username_seed` points to the profile that links them. They are
+  accounts. Their `shares_username` points to the profile that links them. They are
   not asked about further. An unverified profile's links are ignored.
 - Up to 20 of its links to other sites (`siteLinks`: off-platform, not a
   platform profile, not the footprint website) are stored as its `website`

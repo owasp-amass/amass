@@ -288,25 +288,25 @@ func (c extendedCatalog) Relations() []graph.RelationshipSchema {
 // table, take part in both lenses without code changes.
 func TestNewOAMRelationshipsJoinLensesWithoutCode(t *testing.T) {
 	cat := extendedCatalog{VendorCatalog: graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}, extra: map[string]graph.RelationMeaning{
-		"FQDN|hosted_on|SimpleRelation|CloudResource":            {Attribution: "infrastructure", Purpose: "network", Vendor: true},
-		"CloudResource|tenant_of|SimpleRelation|CloudAccount":    {Attribution: "same_subject", Purpose: "network", Vendor: true},
-		"CloudAccount|operated_by|SimpleRelation|Organization":   {Attribution: "controller", Purpose: "network", Vendor: true},
-		"Organization|cloud_account|SimpleRelation|CloudAccount": {Attribution: "controls", Purpose: "network", Vendor: true},
-		"CloudAccount|billing_portal|SimpleRelation|URL":         {Attribution: "third_party", Purpose: "financial", Vendor: false},
-		"CloudResource|managed_by|SimpleRelation|ContactRecord":  {Attribution: "third_party", Purpose: "network", Vendor: true},
+		"FQDN|hosted_on|SimpleRelation|ComputeInstance":           {Attribution: "infrastructure", Purpose: "network", Vendor: true},
+		"ComputeInstance|tenant_of|SimpleRelation|CloudAccount":   {Attribution: "same_subject", Purpose: "network", Vendor: true},
+		"CloudAccount|operated_by|SimpleRelation|Organization":    {Attribution: "controller", Purpose: "network", Vendor: true},
+		"Organization|holds_account|SimpleRelation|CloudAccount":  {Attribution: "controls", Purpose: "network", Vendor: true},
+		"CloudAccount|billing_portal|SimpleRelation|URL":          {Attribution: "third_party", Purpose: "financial", Vendor: false},
+		"ComputeInstance|managed_by|SimpleRelation|ContactRecord": {Attribution: "third_party", Purpose: "network", Vendor: true},
 	}}
 
 	g := graphtest.VendorFixture()
-	g.Assets["bucket"] = graph.Asset{ID: "bucket", Type: "CloudResource", Key: "assets-bucket"}
+	g.Assets["instance"] = graph.Asset{ID: "instance", Type: "ComputeInstance", Key: "assets-instance"}
 	g.Assets["tenant"] = graph.Asset{ID: "tenant", Type: "CloudAccount", Key: "tenant-1"}
 	g.Assets["cloudco"] = graph.Asset{ID: "cloudco", Type: "Organization", Key: "cloudco",
 		Content: map[string]any{"name": "Example Cloud"}}
 	g.Assets["own-acct"] = graph.Asset{ID: "own-acct", Type: "CloudAccount", Key: "owasp-acct"}
 	g.Links = append(g.Links,
-		graph.Relation{ID: "h1", FromID: "www.owasp.org", ToID: "bucket", Label: "hosted_on", Type: "SimpleRelation"},
-		graph.Relation{ID: "h2", FromID: "bucket", ToID: "tenant", Label: "tenant_of", Type: "SimpleRelation"},
+		graph.Relation{ID: "h1", FromID: "www.owasp.org", ToID: "instance", Label: "hosted_on", Type: "SimpleRelation"},
+		graph.Relation{ID: "h2", FromID: "instance", ToID: "tenant", Label: "tenant_of", Type: "SimpleRelation"},
 		graph.Relation{ID: "h3", FromID: "tenant", ToID: "cloudco", Label: "operated_by", Type: "SimpleRelation"},
-		graph.Relation{ID: "h4", FromID: "owasp", ToID: "own-acct", Label: "cloud_account", Type: "SimpleRelation"})
+		graph.Relation{ID: "h4", FromID: "owasp", ToID: "own-acct", Label: "holds_account", Type: "SimpleRelation"})
 	agent := Agent{Runner: ToolRunner{Graph: g, Catalog: cat, Limits: graph.DefaultLimits()}}
 
 	result, err := agent.AskQuery(context.Background(),
@@ -315,7 +315,7 @@ func TestNewOAMRelationshipsJoinLensesWithoutCode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if kind := vendorNames(result.ThirdPartyReport)["Example Cloud"]; kind != "Network: cloud resources" {
+	if kind := vendorNames(result.ThirdPartyReport)["Example Cloud"]; kind != "Network: compute instances" {
 		t.Errorf("new hosting relationship not reported: %v", vendorNames(result.ThirdPartyReport))
 	}
 

@@ -116,7 +116,7 @@ func relatedDomainsGraph() graphtest.FakeGraph {
 	// there (strong); spf-pub-example.org authorizes it in SPF (supporting). The edge
 	// runs from the publishing apex to the referenced org domain.
 	fqdn("fq_dmarc_pub", "dmarc-pub-example.org")
-	link("fq_dmarc_pub", "fq_acme_net", "dmarc_reports_to")
+	link("fq_dmarc_pub", "fq_acme_net", "reports_to")
 	fqdn("fq_spf_pub", "spf-pub-example.org")
 	link("fq_spf_pub", "fq_acme_net", "spf_authorizes")
 	// spf-pub-example.org also sends through an outside mailer, so it does not
@@ -198,8 +198,8 @@ func TestRelatedDomainsAreNamesARegistryHolds(t *testing.T) {
 	internal := map[string]string{"fq_dmarc_local": "acme.local", "fq_dmarc_label": "mail.acme-internal"}
 	for id, name := range internal {
 		g.Assets[id] = graph.Asset{ID: id, Type: "FQDN", Key: name, Content: map[string]any{"name": name}}
-		g.Links = append(g.Links, graph.Relation{ID: "dmarc_reports_to" + id + "fq_acme_net", FromID: id,
-			ToID: "fq_acme_net", Label: "dmarc_reports_to", Type: "SimpleRelation"})
+		g.Links = append(g.Links, graph.Relation{ID: "reports_to" + id + "fq_acme_net", FromID: id,
+			ToID: "fq_acme_net", Label: "reports_to", Type: "SimpleRelation"})
 	}
 
 	r, err := FindRelatedDomains(context.Background(), g, nil, "acme")

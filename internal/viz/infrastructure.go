@@ -89,10 +89,10 @@ func (b *infraBuilder) add(e Edge) {
 const (
 	// heldByHops is a network's registration, read to the organization
 	// holding it.
-	heldByHops = "Netblock --registration--> IPNetRecord --registrant--> ContactRecord " +
+	heldByHops = "Netblock --registration--> IPNetRecord --registrant_contact--> ContactRecord " +
 		"--organization--> Organization"
 	// heldAddressHops is the same for an address no stored network holds.
-	heldAddressHops = "the network holding the address --registration--> IPNetRecord --registrant--> " +
+	heldAddressHops = "the network holding the address --registration--> IPNetRecord --registrant_contact--> " +
 		"ContactRecord --organization--> Organization"
 	// announcesAddressHops is an autonomous system announcing the network an
 	// address is in, when that network is not stored.

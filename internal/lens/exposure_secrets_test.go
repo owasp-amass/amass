@@ -64,7 +64,7 @@ func TestLeakedCredentials(t *testing.T) {
 		Links: []graph.Relation{
 			{ID: "e1", FromID: "u1", ToID: "s1", Label: "discloses"},
 			{ID: "e2", FromID: "u1", ToID: "k1", Label: "discloses"},
-			{ID: "e3", FromID: "k1", ToID: "a1", Label: "cloud_account"},
+			{ID: "e3", FromID: "k1", ToID: "a1", Label: "account_id"},
 			{ID: "e4", FromID: "u2", ToID: "s2", Label: "discloses"},
 			{ID: "e5", FromID: "u3", ToID: "f1", Label: "file"},
 			{ID: "e6", FromID: "f1", ToID: "s3", Label: "discloses"},

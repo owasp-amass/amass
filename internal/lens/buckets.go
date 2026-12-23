@@ -67,8 +67,8 @@ func bucketHost(w *lensWalker, a graph.Asset) (graph.Asset, bool, error) {
 	return target, true, nil
 }
 
-// storedBucket returns the StorageBucket the probe recorded on a bucket
-// host's "bucket" relation, if any.
+// storedBucket returns the CloudResource the probe recorded on a bucket
+// host's "cloud_resource" relation, if any.
 func storedBucket(w *lensWalker, host graph.Asset) (graph.Asset, bool, error) {
 	steps, err := w.steps(host)
 	if err != nil {
@@ -76,7 +76,7 @@ func storedBucket(w *lensWalker, host graph.Asset) (graph.Asset, bool, error) {
 	}
 
 	for _, s := range steps {
-		if s.forward && s.edge.Label == "bucket" && s.other.Type == "StorageBucket" {
+		if s.forward && s.edge.Label == "cloud_resource" && s.other.Type == "CloudResource" {
 			return s.other, true, nil
 		}
 	}
@@ -103,7 +103,7 @@ func (inv *bucketInventory) add(bucket, host, name graph.Asset) {
 	if !ok {
 		b = &StoredBucket{
 			Bucket:   bucket,
-			Name:     graph.ContentString(bucket, "bucket_name"),
+			Name:     graph.ContentString(bucket, "name"),
 			Provider: graph.ContentString(bucket, "provider"),
 			Exists:   bucketExists(bucket),
 			Public:   bucketPublic(bucket),

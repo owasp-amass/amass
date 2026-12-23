@@ -57,7 +57,7 @@ func TestClassifyUsesRealCatalog(t *testing.T) {
 	}
 }
 
-func TestNewStorageBucketFromProbeStatus(t *testing.T) {
+func TestNewCloudResourceFromProbeStatus(t *testing.T) {
 	var s3 semantics.BucketProvider
 	for _, p := range semantics.BucketProviders() {
 		if p.Key == "aws_s3" {
@@ -77,7 +77,7 @@ func TestNewStorageBucketFromProbeStatus(t *testing.T) {
 		{"absent", false, false},
 	}
 	for _, c := range cases {
-		b := newStorageBucket(s3, "example-assets", c.status)
+		b := newCloudResource(s3, "example-assets", c.status)
 		if b.ID != "s3:example-assets" || b.Name != "example-assets" || b.Service != "s3" ||
 			b.Provider != "Amazon Web Services" {
 			t.Errorf("%s: identity = %+v", c.status, *b)

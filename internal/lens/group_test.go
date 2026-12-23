@@ -23,7 +23,7 @@ func TestFindCorporateGroup(t *testing.T) {
 		t.Fatalf("tops = %+v, truncated %v (%s)", r.Tops, r.Truncated, r.Reason)
 	}
 	if strings.Join(r.Labels, ",") != "org_unit,subsidiary" {
-		t.Errorf("labels from the semantics table = %v", r.Labels)
+		t.Errorf("labels from the Open Asset Model = %v", r.Labels)
 	}
 
 	depth := map[string]int{}

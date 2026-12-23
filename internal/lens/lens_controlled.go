@@ -14,7 +14,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/graph"
 )
 
-// OwnedTypes lists, from the semantics table, the asset types an owner can
+// OwnedTypes lists, from the Open Asset Model, the asset types an owner can
 // control: the valid targets of the controlled and table answers.
 func OwnedTypes(schema graph.SchemaCatalog) []string {
 	if schema == nil || graph.MeaningsOf(schema) == nil {
@@ -53,7 +53,7 @@ type ControlledReport struct {
 }
 
 // footprintExpansionTypes returns the asset types from which a controlled
-// walk can still reach one of targets, from the semantics table, so the
+// walk can still reach one of targets, from the Open Asset Model, so the
 // walk need not read assets (such as hundreds of URLs) that cannot lead to
 // an answer.
 func footprintExpansionTypes(relations []graph.RelationshipSchema, meaning graph.MeaningFunc, targets []string) map[string]bool {

@@ -50,8 +50,6 @@ var loadFamilyRules = sync.OnceValue(func() familyRules {
 	return r
 })
 
-var relationTable = sync.OnceValues(semantics.Load)
-
 // Family relations.
 const (
 	FamilySame       = "same_institution"
@@ -144,7 +142,6 @@ type familyProfile struct {
 type familySearch struct {
 	dup      *dupSearch
 	rules    familyRules
-	table    *semantics.Table
 	report   FamilyReport
 	profiles map[string]*familyProfile
 	// holders maps a netblock to the organizations holding it.
@@ -174,18 +171,13 @@ type familySearch struct {
 // registered domains that serve them. root is the domain's FQDN asset. It
 // reads only.
 func FindOrganizationFamily(ctx context.Context, g graph.Graph, root graph.Asset) (FamilyReport, error) {
-	table, err := relationTable()
-	if err != nil {
-		return FamilyReport{}, err
-	}
-
 	domain := strings.ToLower(strings.TrimSuffix(graph.ContentString(root, "name"), "."))
 	if domain == "" {
 		domain = strings.ToLower(root.Key)
 	}
 
 	s := &familySearch{dup: &dupSearch{ctx: ctx, graph: g, profiles: map[string]*orgProfile{}},
-		rules: loadFamilyRules(), table: table, report: FamilyReport{Domain: domain},
+		rules: loadFamilyRules(), report: FamilyReport{Domain: domain},
 		profiles: map[string]*familyProfile{}, holders: map[string][]string{}, cidrs: map[string]string{},
 		netNames: map[string]int{}, heldNames: map[string]map[string]bool{}, skipped: map[string]bool{},
 		websites: map[string]string{}, witness: map[string][][]graph.WitnessEdge{}}
@@ -326,7 +318,7 @@ func (s *familySearch) discoverCertificates(nameID string) error {
 
 // recordOrganizations returns the organizations named by the contact
 // records a record (a domain, network, AS or certificate record) points
-// at; with controllers set, only the contacts the semantics table marks as
+// at; with controllers set, only the contacts the Open Asset Model marks as
 // controlling it.
 func (s *familySearch) recordOrganizations(recID string, controllers bool, via ...leadStep) ([]string, error) {
 	rec, err := s.dup.asset(recID)
@@ -350,8 +342,8 @@ func (s *familySearch) recordOrganizations(recID string, controllers bool, via .
 			continue
 		}
 		if controllers {
-			m, ok := s.table.Lookup(rec.Type, e.Label, e.Type, cr.Type)
-			if !ok || m.Attribution != semantics.Controller {
+			m, ok := graph.ModelMeaning(rec.Type, e.Label, e.Type, cr.Type)
+			if !ok || m.Attribution != graph.AttrController {
 				continue
 			}
 		}
@@ -425,8 +417,8 @@ func (s *familySearch) controls(p *familyProfile) error {
 				return err
 			}
 
-			meaning, ok := s.table.Lookup(src.Type, e.Label, e.Type, "ContactRecord")
-			controller := ok && meaning.Attribution == semantics.Controller
+			meaning, ok := graph.ModelMeaning(src.Type, e.Label, e.Type, "ContactRecord")
+			controller := ok && meaning.Attribution == graph.AttrController
 			switch src.Type {
 			case "DomainRecord":
 				if d := strings.ToLower(graph.ContentString(src, "domain")); d != "" {

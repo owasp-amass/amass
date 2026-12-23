@@ -8,26 +8,21 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	oam "github.com/owasp-amass/open-asset-model"
 )
 
 // Every heading the vendors lens can give has a place in vendor_order, and
 // what the subject depends on most comes first.
 func TestVendorOrderCoversTheHeadings(t *testing.T) {
-	table, err := semantics.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
 	kinds := []string{KindVerification, KindSPF, KindDocument, loadLensRules().ContactMailboxKind}
-	for _, r := range table.Relations {
-		if r.Attribution != graph.AttrThirdParty {
+	for _, r := range oam.RelationshipMeanings() {
+		if r.Attribution != oam.ThirdParty {
 			continue
 		}
 		if k := vendorKindOf(r.Label); k != "" {
 			kinds = append(kinds, k)
 		} else {
-			kinds = append(kinds, dependencyKind(r.Purpose, r.Destination))
+			kinds = append(kinds, dependencyKind(string(r.Purpose), string(r.Destination)))
 		}
 	}
 	last := len(loadLensRules().VendorOrder)

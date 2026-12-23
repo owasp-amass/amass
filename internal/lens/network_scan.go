@@ -13,7 +13,6 @@ import (
 	"strings"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
 )
 
 type networkScan struct {
@@ -549,7 +548,7 @@ func (n *networkScan) autonomousSystem(as graph.Asset, out *NetworkReport) error
 			} else {
 				graph.AddUnique(&o.Foreign, cidr)
 			}
-		case s.attr == semantics.SameSubject && o.Name == "":
+		case s.attr == graph.AttrSameSubject && o.Name == "":
 			o.Name = graph.ContentString(s.other, "name")
 		}
 	}

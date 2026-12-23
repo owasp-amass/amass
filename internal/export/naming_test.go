@@ -102,7 +102,7 @@ func TestHostOf(t *testing.T) {
 		{Asset: "Acme Example", AssetType: "Organization"},
 		{Asset: "a person", AssetType: "Person", Via: "files.acme.example"},
 		{Count: 12},
-		{Asset: "acme-backups", AssetType: "StorageBucket", Via: "a bucket nobody holds"},
+		{Asset: "acme-backups", AssetType: "CloudResource", Via: "a bucket nobody holds"},
 	}
 	want := []string{"vpn.acme.example", "198.51.100.7", "rdp.acme.example", "2001:db8::10", "shop.acme.example",
 		"www.acme.example", "198.51.100.9", "", "files.acme.example", "", ""}

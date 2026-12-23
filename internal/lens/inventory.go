@@ -14,6 +14,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/export"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/inventory"
+	"github.com/owasp-amass/amass/v5/internal/semantics"
 )
 
 // InventoryReport is what a domain or an organization holds, as an asset
@@ -259,8 +260,11 @@ func (c *inventoryCollector) asset(a graph.Asset, derived bool) {
 		}
 	case "URL":
 		c.add(inventory.URL, a, graph.ContentString(a, "url"), derived)
-	case "StorageBucket":
-		c.add(inventory.Bucket, a, graph.ContentString(a, "bucket_name", "unique_id"), derived)
+	case "CloudResource":
+		// one of another kind, such as a function or a queue, is no bucket
+		if semantics.BucketService(graph.ContentString(a, "service")) {
+			c.add(inventory.Bucket, a, graph.ContentString(a, "name", "unique_id"), derived)
+		}
 	case "Account":
 		// by its number: a user name could name a person
 		c.add(inventory.Account, a, graph.ContentString(a, "account_number"), derived)

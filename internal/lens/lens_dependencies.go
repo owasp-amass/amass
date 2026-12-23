@@ -17,7 +17,7 @@ import (
 )
 
 // dependencyScan finds the outside parties that controlled assets depend
-// on. Every rule comes from the semantics table:
+// on. Every rule comes from the Open Asset Model:
 //   - a third_party edge marked as a vendor names a dependency directly;
 //   - an infrastructure edge names a dependency on the asset it reaches,
 //     whose own vendor third_party edges are dependencies too (a service's

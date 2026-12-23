@@ -43,7 +43,7 @@ type OperatorParent struct {
 // FindOperatorParents reads each stored organization that operates
 // networks (Netblock --provider--> Organization) and the registrant of
 // each network's registration (Netblock --registration--> IPNetRecord
-// --registrant--> ContactRecord --organization--> Organization). An
+// --registrant_contact--> ContactRecord --organization--> Organization). An
 // operator whose networks are mostly registered to one other
 // organization, at least operatorMinBlocks of them, is reported with it,
 // unless the two are already linked as parent and subsidiary. It only
@@ -138,7 +138,7 @@ func readRelations(ctx context.Context, g graph.Graph, id, dir, label string, ma
 // operatorBlocks reads the networks an organization operates
 // (Netblock --provider--> Organization), at most operatorMaxBlocks, and
 // each one's registry records (Netblock --registration--> IPNetRecord):
-// the organizations a record's registrant names (--registrant-->
+// the organizations a record's registrant names (--registrant_contact-->
 // ContactRecord --organization--> Organization) and its other contacts.
 // An organization operating fewer than operatorMinBlocks networks gives
 // none.
@@ -159,7 +159,7 @@ func operatorBlocks(ctx context.Context, g graph.Graph, op graph.Asset) []operat
 		b := operatorBlock{label: graph.AssetLabel(block)}
 		for _, reg := range readRelations(ctx, g, block.ID, "out", "registration", 5) {
 			var r operatorRecord
-			for _, rt := range readRelations(ctx, g, reg.ToID, "out", "registrant", 5) {
+			for _, rt := range readRelations(ctx, g, reg.ToID, "out", "registrant_contact", 5) {
 				for _, o := range readRelations(ctx, g, rt.ToID, "out", "organization", 5) {
 					if o.ToID != op.ID {
 						r.registrants = append(r.registrants, o.ToID)

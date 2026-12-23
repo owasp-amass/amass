@@ -183,7 +183,7 @@ func TestContactsTakeTheirHoldersStanding(t *testing.T) {
 		a["vendor"] = sess.Asset(t, &oamorg.Organization{ID: "msft:test", Name: "microsoft corporation"})
 		a["away"] = sess.Asset(t, &oamcon.StreetAddress{Address: "1 Microsoft Way Redmond WA 98052 US",
 			BuildingNumber: "1", StreetName: "Microsoft Way", City: "Redmond", Country: "US"})
-		rel("netrec", "registrant", "operator")
+		rel("netrec", "registrant_contact", "operator")
 		rel("operator", "organization", "vendor")
 		rel("operator", "street_address", "away")
 		if vendorInScope {

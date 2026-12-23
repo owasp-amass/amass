@@ -94,7 +94,7 @@ func ToolTimeout(name string) time.Duration {
 }
 
 // InvestigationSpecs describes the investigation tools, with enums
-// generated from the catalog, the answer kinds and the semantics table.
+// generated from the catalog, the answer kinds and the Open Asset Model.
 func InvestigationSpecs(schema graph.SchemaCatalog) []llm.ToolSpec {
 	if schema == nil {
 		return nil

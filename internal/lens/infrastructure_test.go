@@ -35,8 +35,8 @@ func relatedInfraGraph() graphtest.FakeGraph {
 		Content: map[string]any{"cidr": "203.0.113.0/24"}}
 
 	link("cr1", "acme", "organization")
-	link("ipr1", "cr1", "registrant")
-	link("asr1", "cr1", "registrant")
+	link("ipr1", "cr1", "registrant_contact")
+	link("asr1", "cr1", "registrant_contact")
 	link("as1", "asr1", "registration")
 	link("as1", "nb1", "announces")
 
@@ -48,7 +48,7 @@ func relatedInfraGraph() graphtest.FakeGraph {
 	g.Assets["ipr2"] = graph.Asset{ID: "ipr2", Type: "IPNetRecord", Key: "ipr2",
 		Content: map[string]any{"cidr": "198.51.100.0/24"}}
 	link("cr2", "proxy", "organization")
-	link("ipr2", "cr2", "registrant")
+	link("ipr2", "cr2", "registrant_contact")
 
 	return g
 }

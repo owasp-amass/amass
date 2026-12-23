@@ -30,7 +30,7 @@ import (
 // are derived from them.
 const (
 	relSPFAuthorizes  = "spf_authorizes"
-	relDMARCReportsTo = "dmarc_reports_to"
+	relDMARCReportsTo = "reports_to"
 )
 
 // storeSPFEdges queries the apex's own TXT records, and for an SPF record
@@ -125,7 +125,7 @@ func (d *dnsSubs) storeSPFRange(e *et.Event, apex *dbt.Entity, p netip.Prefix) {
 	_, _ = support.Relate(ctx, e.Session, apex, &general.SimpleRelation{Name: relSPFAuthorizes}, to, d.plugin.source)
 }
 
-// storeDMARCEdges records a dmarc_reports_to edge from the apex to each domain
+// storeDMARCEdges records a reports_to edge from the apex to each domain
 // the DMARC record's rua or ruf reporting addresses name, and asks a
 // receiver in scope whether it accepts the reports of a domain that is not
 // (confirmDMARCReports).

@@ -453,7 +453,7 @@ func TestEmailDomainSignalSpansIPAndDomainRegistrations(t *testing.T) {
 	// at a custom mail domain.
 	add("cr-netops", "ContactRecord", "https://rdap.example/netops", nil)
 	email("email:noc@owasp-net.example", "noc@owasp-net.example")
-	link("ipnet-own", "registrant", "cr-netops")
+	link("ipnet-own", "registrant_contact", "cr-netops")
 	link("cr-netops", "id", "email:noc@owasp-net.example")
 
 	// An unowned domain registered with a different mailbox at that same mail

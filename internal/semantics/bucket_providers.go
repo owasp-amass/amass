@@ -9,6 +9,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -78,6 +79,12 @@ var loadBucketProviders = sync.OnceValue(func() []BucketProvider {
 
 // BucketProviders returns the object-storage provider catalog.
 func BucketProviders() []BucketProvider { return loadBucketProviders() }
+
+// BucketService reports whether a cloud service (CloudResource "service")
+// holds object-storage buckets.
+func BucketService(service string) bool {
+	return slices.ContainsFunc(loadBucketProviders(), func(p BucketProvider) bool { return p.Service == service })
+}
 
 // MatchBucketHost reports whether host is a known object-storage bucket
 // endpoint, returning the matching provider and the bucket or storage-account

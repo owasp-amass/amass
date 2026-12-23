@@ -23,7 +23,7 @@ import (
 const LensOwnershipGaps = "ownership_gaps"
 
 // Signal kinds, each defined by the attribution of the bridging edge in the
-// semantics table.
+// Open Asset Model.
 const (
 	// SignalIdentity: an unowned asset shares an attribute value (phone,
 	// address, identifier, URL) with a controlled asset, such as another

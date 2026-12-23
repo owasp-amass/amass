@@ -202,14 +202,14 @@ func (l *lookalikes) carriedByOwn(ctx context.Context, e *et.Event, ident *dbt.E
 }
 
 // reportsFromScope returns a domain in scope whose DMARC record sends its
-// reports to the lookalike (domain --dmarc_reports_to--> lookalike), or "".
+// reports to the lookalike (domain --reports_to--> lookalike), or "".
 func (l *lookalikes) reportsFromScope(ctx context.Context, e *et.Event, name string) string {
 	ents, err := e.Session.DB().FindEntitiesByContent(ctx, oam.FQDN, time.Time{}, 1,
 		dbt.ContentFilters{"name": name})
 	if err != nil || len(ents) == 0 {
 		return ""
 	}
-	edges, err := e.Session.DB().IncomingEdges(ctx, ents[0], time.Time{}, "dmarc_reports_to")
+	edges, err := e.Session.DB().IncomingEdges(ctx, ents[0], time.Time{}, "reports_to")
 	if err != nil {
 		return ""
 	}

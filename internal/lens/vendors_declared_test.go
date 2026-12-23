@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
+	oam "github.com/owasp-amass/open-asset-model"
 )
 
 // The organizations an organization's own subprocessor list names are
@@ -52,16 +52,12 @@ func TestDeclaredSubprocessorVendors(t *testing.T) {
 	}
 }
 
-// Every vendor heading lens.json gives is for a relation the semantics
-// table says names a third party.
+// Every vendor heading lens.json gives is for a relation the model says
+// names a third party.
 func TestVendorKindsNameThirdPartyRelations(t *testing.T) {
-	table, err := semantics.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
 	third := map[string]bool{}
-	for _, r := range table.Relations {
-		if r.Attribution == graph.AttrThirdParty {
+	for _, r := range oam.RelationshipMeanings() {
+		if r.Attribution == oam.ThirdParty {
 			third[r.Label] = true
 		}
 	}

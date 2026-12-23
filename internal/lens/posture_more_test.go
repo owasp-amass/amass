@@ -59,7 +59,7 @@ func TestFindExposure(t *testing.T) {
 		Label: "domain", Type: "SimpleRelation"})
 
 	// A name aliased to a world-readable S3 bucket, stored by the probe as a
-	// public StorageBucket on the host's bucket relation.
+	// public CloudResource on the host's bucket relation.
 	g.Assets["docs.owasp.org"] = graph.Asset{ID: "docs.owasp.org", Type: "FQDN", Key: "docs.owasp.org",
 		Content: map[string]any{"name": "docs.owasp.org"}}
 	g.Assets["owasp-public.s3.amazonaws.com"] = graph.Asset{ID: "owasp-public.s3.amazonaws.com", Type: "FQDN",
@@ -69,11 +69,11 @@ func TestFindExposure(t *testing.T) {
 			Label: "node", Type: "SimpleRelation"},
 		graph.Relation{ID: "docs-cname-bucket", FromID: "docs.owasp.org", ToID: "owasp-public.s3.amazonaws.com",
 			Label: "dns_record", Type: "BasicDNSRelation", Content: map[string]any{"header": map[string]any{"rr_type": 5}}})
-	g.Assets["sb-owasp-public"] = graph.Asset{ID: "sb-owasp-public", Type: "StorageBucket", Key: "s3:owasp-public",
-		Content: map[string]any{"unique_id": "s3:owasp-public", "bucket_name": "owasp-public", "provider": "Amazon Web Services",
+	g.Assets["sb-owasp-public"] = graph.Asset{ID: "sb-owasp-public", Type: "CloudResource", Key: "s3:owasp-public",
+		Content: map[string]any{"unique_id": "s3:owasp-public", "name": "owasp-public", "provider": "Amazon Web Services",
 			"service": "s3", "exists": true, "public": true}}
 	g.Links = append(g.Links, graph.Relation{ID: "owasp-public-bucket", FromID: "owasp-public.s3.amazonaws.com",
-		ToID: "sb-owasp-public", Label: "bucket", Type: "SimpleRelation"})
+		ToID: "sb-owasp-public", Label: "cloud_resource", Type: "SimpleRelation"})
 
 	// A bucket host that is itself a footprint member (not reached via a CNAME),
 	// also recorded world-readable; it must be flagged on its own, not only when
@@ -82,19 +82,19 @@ func TestFindExposure(t *testing.T) {
 		Key: "owasp-direct.s3.amazonaws.com", Content: map[string]any{"name": "owasp-direct.s3.amazonaws.com"}}
 	g.Links = append(g.Links, graph.Relation{ID: "owasp.org-node-directbucket", FromID: "owasp.org",
 		ToID: "owasp-direct.s3.amazonaws.com", Label: "node", Type: "SimpleRelation"})
-	g.Assets["sb-owasp-direct"] = graph.Asset{ID: "sb-owasp-direct", Type: "StorageBucket", Key: "s3:owasp-direct",
-		Content: map[string]any{"unique_id": "s3:owasp-direct", "bucket_name": "owasp-direct", "provider": "Amazon Web Services",
+	g.Assets["sb-owasp-direct"] = graph.Asset{ID: "sb-owasp-direct", Type: "CloudResource", Key: "s3:owasp-direct",
+		Content: map[string]any{"unique_id": "s3:owasp-direct", "name": "owasp-direct", "provider": "Amazon Web Services",
 			"service": "s3", "exists": true, "public": true}}
 	g.Links = append(g.Links, graph.Relation{ID: "owasp-direct-bucket", FromID: "owasp-direct.s3.amazonaws.com",
-		ToID: "sb-owasp-direct", Label: "bucket", Type: "SimpleRelation"})
+		ToID: "sb-owasp-direct", Label: "cloud_resource", Type: "SimpleRelation"})
 
 	// A private bucket behind another name is not world-readable.
 	g.Assets["private.owasp.org"] = graph.Asset{ID: "private.owasp.org", Type: "FQDN", Key: "private.owasp.org",
 		Content: map[string]any{"name": "private.owasp.org"}}
 	g.Assets["owasp-private.s3.amazonaws.com"] = graph.Asset{ID: "owasp-private.s3.amazonaws.com", Type: "FQDN",
 		Key: "owasp-private.s3.amazonaws.com", Content: map[string]any{"name": "owasp-private.s3.amazonaws.com"}}
-	g.Assets["sb-owasp-private"] = graph.Asset{ID: "sb-owasp-private", Type: "StorageBucket", Key: "s3:owasp-private",
-		Content: map[string]any{"unique_id": "s3:owasp-private", "bucket_name": "owasp-private", "provider": "Amazon Web Services",
+	g.Assets["sb-owasp-private"] = graph.Asset{ID: "sb-owasp-private", Type: "CloudResource", Key: "s3:owasp-private",
+		Content: map[string]any{"unique_id": "s3:owasp-private", "name": "owasp-private", "provider": "Amazon Web Services",
 			"service": "s3", "exists": true, "public": false}}
 	g.Links = append(g.Links,
 		graph.Relation{ID: "owasp.org-node-private", FromID: "owasp.org", ToID: "private.owasp.org",
@@ -102,7 +102,7 @@ func TestFindExposure(t *testing.T) {
 		graph.Relation{ID: "private-cname-bucket", FromID: "private.owasp.org", ToID: "owasp-private.s3.amazonaws.com",
 			Label: "dns_record", Type: "BasicDNSRelation", Content: map[string]any{"header": map[string]any{"rr_type": 5}}},
 		graph.Relation{ID: "owasp-private-bucket", FromID: "owasp-private.s3.amazonaws.com",
-			ToID: "sb-owasp-private", Label: "bucket", Type: "SimpleRelation"})
+			ToID: "sb-owasp-private", Label: "cloud_resource", Type: "SimpleRelation"})
 
 	r, err := FindExposure(context.Background(), g, postureCatalog(), g.Assets["owasp.org"], LensLimits{})
 	if err != nil {
@@ -273,7 +273,7 @@ func TestFindGeography(t *testing.T) {
 			ID:     "cdn-reg",
 			FromID: "autnum-cdn",
 			ToID:   "cr-cdn",
-			Label:  "registrant",
+			Label:  "registrant_contact",
 			Type:   "SimpleRelation",
 		},
 		graph.Relation{ID: "cdn-loc", FromID: "cr-cdn", ToID: "loc-cdn", Label: "street_address", Type: "SimpleRelation"})

@@ -51,24 +51,22 @@ func (d *orgUnitDomains) of(orgID string) map[string]string {
 		return ds
 	}
 	for _, ce := range contacts {
-		for _, label := range []string{"registrant_contact", "registrant"} {
-			recs, err := d.g.Edges(d.ctx, ce.FromID, "in", label, time.Time{})
+		recs, err := d.g.Edges(d.ctx, ce.FromID, "in", "registrant_contact", time.Time{})
+		if err != nil {
+			continue
+		}
+		for _, re := range recs {
+			apexes, err := d.g.Edges(d.ctx, re.FromID, "in", "registration", time.Time{})
 			if err != nil {
 				continue
 			}
-			for _, re := range recs {
-				apexes, err := d.g.Edges(d.ctx, re.FromID, "in", "registration", time.Time{})
-				if err != nil {
+			for _, ae := range apexes {
+				apex, err := d.g.GetAsset(d.ctx, ae.FromID)
+				if err != nil || apex.Type != "FQDN" {
 					continue
 				}
-				for _, ae := range apexes {
-					apex, err := d.g.GetAsset(d.ctx, ae.FromID)
-					if err != nil || apex.Type != "FQDN" {
-						continue
-					}
-					if reg := graph.RegisteredDomain(graph.FQDNName(apex)); reg != "" {
-						ds[reg] = apex.ID
-					}
+				if reg := graph.RegisteredDomain(graph.FQDNName(apex)); reg != "" {
+					ds[reg] = apex.ID
 				}
 			}
 		}

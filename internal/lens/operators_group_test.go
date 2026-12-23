@@ -82,7 +82,7 @@ func TestRegistrantGroupOf(t *testing.T) {
 		g.Graph.Assets[rec] = graph.Asset{ID: rec, Type: "IPNetRecord", Key: rec}
 		g.Link(id, "cloud", "provider")
 		g.Link(id, rec, "registration")
-		g.Link(rec, registrant, "registrant")
+		g.Link(rec, registrant, "registrant_contact")
 		g.Link(rec, "abuse", "abuse_contact")
 	}
 	block(1, "cr-a")

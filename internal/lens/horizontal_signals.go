@@ -159,7 +159,7 @@ const (
 	matchHorCertOrg       = "certificate_subject_org"
 	matchHorNameServer    = "shared_name_server"
 	matchHorMX            = "shared_mx"
-	matchHorDMARC         = "dmarc_reports_to"
+	matchHorDMARC         = "reports_to"
 	matchHorSPF           = "spf_authorizes"
 	matchHorWebsite       = "official_website"
 	matchHorWebsitePage   = "website_page"

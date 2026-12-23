@@ -33,7 +33,7 @@ var storedPlatformTypes = map[string]bool{
 
 // storedAccounts are the platform accounts stored for the footprint: those
 // an owner holds (account), those whose handle was taken from one of its
-// registered domains, email addresses or directory accounts (username_seed),
+// registered domains, email addresses or directory accounts (shares_username),
 // and those a stored account's profile links.
 func (s *scope) storedAccounts() []AccountEntry {
 	g, ctx := s.w.graph, s.w.ctx
@@ -50,7 +50,7 @@ func (s *scope) storedAccounts() []AccountEntry {
 		}
 	}
 	seeded := func(id string) {
-		if rels, err := g.Edges(ctx, id, "in", "username_seed", time.Time{}); err == nil {
+		if rels, err := g.Edges(ctx, id, "in", "shares_username", time.Time{}); err == nil {
 			for _, r := range rels {
 				add(r.FromID)
 			}

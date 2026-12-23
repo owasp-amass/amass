@@ -28,7 +28,7 @@ func servedFamily(holder string) graphtest.FakeGraph {
 	a("cr-host", "ContactRecord", nil)
 	g.Org("host", holder, "", "", "")
 	g.Link("nb", "ipnet", "registration")
-	g.Link("ipnet", "cr-host", "registrant")
+	g.Link("ipnet", "cr-host", "registrant_contact")
 	g.Link("cr-host", "host", "organization")
 	// more names than the family rules need to classify a network
 	// (min_hosted_names)

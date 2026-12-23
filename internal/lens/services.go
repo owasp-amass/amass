@@ -225,7 +225,7 @@ func FindServices(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 	}
 
 	// Object-storage buckets are not listening services: the bucket probe
-	// stores each as a StorageBucket on its host's "bucket" relation. Bucket
+	// stores each as a CloudResource on its host's "cloud_resource" relation. Bucket
 	// hosts are usually CNAME targets rather than footprint members, so
 	// inventory the buckets the footprint's names are, or alias to.
 	var buckets bucketInventory

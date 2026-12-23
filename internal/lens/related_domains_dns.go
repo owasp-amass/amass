@@ -23,7 +23,7 @@ func isMailProvider(host string) bool {
 // policyReferencePivot adds related domains that point their published mail
 // policy at one of the organization's own apex domains: another domain whose SPF
 // record authorizes the org's domain to send (spf_authorizes) or whose DMARC
-// record sends its reports to the org's domain (dmarc_reports_to). The engine
+// record sends its reports to the org's domain (reports_to). The engine
 // derives both edges from the publishing domain's TXT records and runs them from
 // the publishing apex to the referenced domain, so this walks the incoming edges
 // of the given label on each of the organization's own apexes. A referenced

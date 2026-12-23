@@ -249,17 +249,10 @@ func (rd *rdapPlugin) storeEntity(e *et.Event, level int, entity *rdap.Entity, a
 
 	_, isDomain := asset.Asset.(*oamreg.DomainRecord)
 
-	// A domain record's contacts use the DomainRecord relation labels the
-	// semantics catalog knows (registrant_contact, …); an IP record keeps the
-	// labels the IP handlers already use.
 	var rel string
 	switch {
 	case roles.Has("registrant") && level == 1:
-		if isDomain {
-			rel = "registrant_contact"
-		} else {
-			rel = "registrant"
-		}
+		rel = "registrant_contact"
 	case roles.Has("administrative"):
 		rel = "admin_contact"
 	case roles.Has("technical"):

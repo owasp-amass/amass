@@ -12,7 +12,7 @@ import (
 )
 
 // The user-language vocabulary lives in data next to the relationship
-// semantics table, so synonyms for new or existing OAM types, labels and
+// Open Asset Model, so synonyms for new or existing OAM types, labels and
 // selector fields are added without code changes. It is an interpretation
 // aid, not an OAM schema extension: only names registered by the active
 // OAM catalog are ever used, and "addresses" stays ambiguous between

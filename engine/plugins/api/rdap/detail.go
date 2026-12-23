@@ -52,7 +52,7 @@ func newRecordDetail(rd *rdapPlugin, recType oam.AssetType) *recordDetail {
 		plugin:     rd,
 		recType:    recType,
 		servers:    []string{"whois_server"},
-		contacts:   []string{"registrant", "admin_contact", "abuse_contact", "technical_contact"},
+		contacts:   []string{"registrant_contact", "admin_contact", "abuse_contact", "technical_contact"},
 		transforms: recordDetailTransforms,
 	}
 

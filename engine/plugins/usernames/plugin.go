@@ -12,7 +12,7 @@
 // domain handles, the domain itself; and people's: the local parts of
 // in-scope email addresses that are a person's, and the usernames of
 // in-scope directory accounts. Every profile found is stored as an Account
-// with its profile page and the asset its handle came from (username_seed).
+// with its profile page and the asset its handle came from (shares_username).
 // A profile that ties to the scope is verified; an unverified one is a lead
 // (two people can hold one handle) and is stored with low confidence. A
 // verified profile's links to other platforms' profiles are stored too.

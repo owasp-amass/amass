@@ -39,7 +39,7 @@ func (g *gleif) createLEIFromRecord(e *et.Event, orgent *dbt.Entity, lei *LEIRec
 		ID:             lei.ID,
 		Type:           general.LEICode,
 		Status:         lei.Attributes.Registration.Status,
-		CreationDate:   lei.Attributes.Registration.InitialRegistrationDate,
+		CreatedDate:    lei.Attributes.Registration.InitialRegistrationDate,
 		UpdatedDate:    lei.Attributes.Registration.LastUpdateDate,
 		ExpirationDate: lei.Attributes.Registration.NextRenewalDate,
 	}, conf)

@@ -17,7 +17,7 @@ import (
 // LensTable builds a table from the subject's controlled assets: one row
 // per controlled asset of the single target type, and one column per
 // TableColumn. Like the other lenses it is answered in Go from the
-// relationship semantics table.
+// Open Asset Model.
 const LensTable = "table"
 
 // Column roles.

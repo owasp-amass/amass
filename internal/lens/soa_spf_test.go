@@ -81,7 +81,7 @@ func TestSPFDeclaredRanges(t *testing.T) {
 	}
 	add("dr", "DomainRecord", "acme.example", map[string]any{"domain": "acme.example"})
 	add("apex", "FQDN", "acme.example", map[string]any{"name": "acme.example"})
-	link("dr", "cr1", "registrant")
+	link("dr", "cr1", "registrant_contact")
 	link("apex", "dr", "registration")
 	add("nb-spf", "Netblock", "198.18.32.0/24", map[string]any{"cidr": "198.18.32.0/24"})
 	link("apex", "nb-spf", "spf_authorizes")

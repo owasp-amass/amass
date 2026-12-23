@@ -64,13 +64,13 @@ func TestFindServicesInventoriesAliasedBuckets(t *testing.T) {
 
 	g := graphtest.ServicesFixture()
 	// A footprint name aliased to an object-storage bucket host (a CNAME target,
-	// not a footprint member) whose bucket the probe stored as a StorageBucket.
+	// not a footprint member) whose bucket the probe stored as a CloudResource.
 	g.Assets["media.owasp.org"] = graph.Asset{ID: "media.owasp.org", Type: "FQDN", Key: "media.owasp.org",
 		Content: map[string]any{"name": "media.owasp.org"}}
 	g.Assets["owasp-media.s3.amazonaws.com"] = graph.Asset{ID: "owasp-media.s3.amazonaws.com", Type: "FQDN",
 		Key: "owasp-media.s3.amazonaws.com", Content: map[string]any{"name": "owasp-media.s3.amazonaws.com"}}
-	g.Assets["sb-media"] = graph.Asset{ID: "sb-media", Type: "StorageBucket", Key: "s3:owasp-media",
-		Content: map[string]any{"unique_id": "s3:owasp-media", "bucket_name": "owasp-media",
+	g.Assets["sb-media"] = graph.Asset{ID: "sb-media", Type: "CloudResource", Key: "s3:owasp-media",
+		Content: map[string]any{"unique_id": "s3:owasp-media", "name": "owasp-media",
 			"provider": "Amazon Web Services", "service": "s3", "exists": true, "public": true}}
 	g.Links = append(g.Links,
 		graph.Relation{ID: "owasp.org-node-media", FromID: "owasp.org", ToID: "media.owasp.org",
@@ -78,7 +78,7 @@ func TestFindServicesInventoriesAliasedBuckets(t *testing.T) {
 		graph.Relation{ID: "media-cname-bucket", FromID: "media.owasp.org", ToID: "owasp-media.s3.amazonaws.com",
 			Label: "dns_record", Type: "BasicDNSRelation", Content: map[string]any{"header": map[string]any{"rr_type": 5}}},
 		graph.Relation{ID: "media-host-bucket", FromID: "owasp-media.s3.amazonaws.com", ToID: "sb-media",
-			Label: "bucket", Type: "SimpleRelation"})
+			Label: "cloud_resource", Type: "SimpleRelation"})
 
 	r, err := FindServices(context.Background(), g,
 		graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}, g.Assets["owasp.org"], LensLimits{})

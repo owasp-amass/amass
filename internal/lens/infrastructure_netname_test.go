@@ -53,7 +53,7 @@ func netNameFixture() netNameGraph {
 	asset("ip1", "IPAddress", map[string]any{"address": "192.0.2.10"})
 	asset("ip2", "IPAddress", map[string]any{"address": "203.0.113.10"})
 	link("cr1", "acme", "organization")
-	link("dr1", "cr1", "registrant")
+	link("dr1", "cr1", "registrant_contact")
 	link("acme.com", "dr1", "registration")
 	link("acme.com", "www.acme.com", "node")
 	link("www.acme.com", "ip1", "dns_record")

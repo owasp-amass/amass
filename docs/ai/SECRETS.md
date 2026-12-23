@@ -153,7 +153,7 @@ File, before the text is dropped.
 
 - An identifier (an AWS access key ID, an AWS account ID from an ARN) is an
   `Identifier` in full, linked by `discloses` from where it was found. An
-  access key ID is linked by `cloud_account` to the account it carries
+  access key ID is linked by `account_id` to the account it carries
   (`secretscan.AWSAccountFromKeyID`).
 - A secret is an `exposed_secret` Identifier, `<kind>:<SHA-256>`, with the
   properties `secret_kind` and `secret_preview` (masked). Its value is sealed

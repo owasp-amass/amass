@@ -1,11 +1,15 @@
 # OAM relationship semantics
 
-`internal/semantics/oam_relations.yaml` records what every Open Asset
-Model relationship means for AI investigations. It is keyed exactly like
-OAM's relationship table (source type, label, relation type, destination
-type) so it can move into open-asset-model unchanged. A CI test fails when
-OAM defines a relationship the table lacks, or the table lists one OAM does
-not have, and when any entry is still marked `review: true`.
+The Open Asset Model says what each of its relationships means, in
+`meanings.json` of the open-asset-model repository. An entry is keyed by
+source type, label, relation type and destination type, and gives the
+relationship's attribution, its purpose and a note on the choice. Amass reads
+them through `graph.ModelMeaning` (`oam.RelationshipMeaning`) and keeps no
+table of its own. The model's tests fail when a relationship has no meaning,
+or a meaning no relationship.
+
+A label is one the model defines now. Amass knows no earlier label: stored
+data is given the current ones once, by the Asset Database's migrations.
 
 ## Attribution
 
@@ -22,16 +26,16 @@ What an edge says about who controls its **source** asset:
 | `attribute` | Descriptive data | identifiers, addresses, phones |
 
 The baseline follows the engine's scope association rules, which already
-treat `registrant`, `registrant_contact`, `common_name`, `subject_contact`,
-`node` and `registration` as tying assets together, and skip SANs.
+treat `registrant_contact`, `common_name`, `subject_contact`, `node` and
+`registration` as tying assets together, and skip SANs.
 
 ## Vendor flag
 
-`vendor: false` (third_party rows only) marks a destination that is registry
-or protocol infrastructure rather than a party the source chose to depend
-on: abuse contacts, RDAP and WHOIS servers, OCSP and issuing-certificate
-URLs, and issuing CA certificates. The third-party lens skips these rows;
-every other `third_party` row is a vendor dependency.
+Without `vendor`, a `third_party` destination is registry or protocol
+infrastructure rather than a party the source chose to depend on: abuse
+contacts, RDAP and WHOIS servers, OCSP and issuing-certificate URLs, and
+issuing CA certificates. The vendors lens skips these relationships; every
+other `third_party` one is a vendor dependency.
 
 ## Highest parent questions
 
@@ -52,10 +56,10 @@ issuers or registrars, not owners): let's encrypt (asset 2355) via
 TLSCertificate issuer_contact.
 ```
 
-## Next uses
+## Other uses
 
-The same table can answer "what does this organization control?" (walk
-owner-attributing edges outward from it) and "which third parties does this
-asset depend on?" (collect `third_party` and `infrastructure` connections).
-The `purpose` field can focus planning on registration, certificate,
-corporate, DNS or network relationships.
+The lenses read the same meanings: what an organization controls comes from
+walking owner-attributing edges outward from it, and the parties it depends on
+from its `third_party` and `infrastructure` connections. The `purpose` field
+narrows a walk to registration, certificate, corporate, DNS or network
+relationships.

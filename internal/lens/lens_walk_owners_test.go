@@ -34,7 +34,7 @@ func ownerTestGraph() graphtest.FakeGraph {
 	link("nb", "contains", "ip1")
 	link("nb", "contains", "ip2")
 	link("nb", "registration", "rec")
-	link("rec", "registrant", "cr")
+	link("rec", "registrant_contact", "cr")
 	link("cr", "organization", "acme")
 	return g
 }

@@ -330,7 +330,7 @@ The same evidence also ties other domains to the organization: see [Listed in th
 
 **Finds:** A name or domain registration the organization does not yet own whose NS or MX records, SOA primary name server, or registered name servers are names the organization controls.
 
-**Why it counts:** Pointing a domain's name servers or mail exchangers at another party's hosts hands that party the domain's DNS or email. Organizations do that for their own domains; DNS and email providers do it for customers, but those providers' names are third parties in the semantics table, not part of the organization's footprint.
+**Why it counts:** Pointing a domain's name servers or mail exchangers at another party's hosts hands that party the domain's DNS or email. Organizations do that for their own domains; DNS and email providers do it for customers, but those providers' names are third parties in the Open Asset Model, not part of the organization's footprint.
 
 **Asserted by:** `candidate`. The candidate's own DNS records or registration name the organization's servers; whether those servers answer for it is not checked.
 

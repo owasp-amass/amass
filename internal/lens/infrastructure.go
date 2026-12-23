@@ -161,8 +161,8 @@ func FindRelatedInfrastructure(ctx context.Context, g graph.Graph, orgID string)
 	}
 
 	for _, ce := range contacts {
-		// IPNetRecord / AutnumRecord --registrant--> ContactRecord.
-		records, err := g.Edges(ctx, ce.FromID, "in", "registrant", time.Time{})
+		// IPNetRecord / AutnumRecord --registrant_contact--> ContactRecord.
+		records, err := g.Edges(ctx, ce.FromID, "in", "registrant_contact", time.Time{})
 		if err != nil {
 			return report, err
 		}
@@ -173,7 +173,7 @@ func FindRelatedInfrastructure(ctx context.Context, g graph.Graph, orgID string)
 			}
 			switch rec.Type {
 			case "IPNetRecord":
-				w := graph.WitnessEdge{EdgeID: re.ID, Label: "registrant", RelationType: re.Type,
+				w := graph.WitnessEdge{EdgeID: re.ID, Label: "registrant_contact", RelationType: re.Type,
 					FromID: re.FromID, FromType: "IPNetRecord", ToID: re.ToID, ToType: "ContactRecord"}
 				add("Netblock", graph.ContentString(rec, "cidr"), SigIPNetRegistrantOrg, ipnetSig,
 					w, orgWitness(ce))
@@ -193,7 +193,7 @@ func FindRelatedInfrastructure(ctx context.Context, g graph.Graph, orgID string)
 					spfRanges(ctx, g, ae.FromID, name, add)
 				}
 			case "AutnumRecord":
-				w := graph.WitnessEdge{EdgeID: re.ID, Label: "registrant", RelationType: re.Type,
+				w := graph.WitnessEdge{EdgeID: re.ID, Label: "registrant_contact", RelationType: re.Type,
 					FromID: re.FromID, FromType: "AutnumRecord", ToID: re.ToID, ToType: "ContactRecord"}
 				add("AutonomousSystem", graph.ContentString(rec, "number"), SigASNRegistrantOrg, asnSig,
 					w, orgWitness(ce))

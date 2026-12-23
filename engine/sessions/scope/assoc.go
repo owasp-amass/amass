@@ -217,11 +217,11 @@ func (s *Scope) awayFromAssetsWithAssociation(assoc *dbt.Entity) ([]*dbt.Entity,
 		outSince = s.ttlStartTime(oam.DomainRecord, oam.ContactRecord)
 	case oam.IPNetRecord:
 		out = true
-		outRels = append(outRels, "registrant")
+		outRels = append(outRels, "registrant_contact")
 		outSince = s.ttlStartTime(oam.IPNetRecord, oam.ContactRecord)
 	case oam.AutnumRecord:
 		out = true
-		outRels = append(outRels, "registrant")
+		outRels = append(outRels, "registrant_contact")
 		outSince = s.ttlStartTime(oam.AutnumRecord, oam.ContactRecord)
 	case oam.TLSCertificate:
 		out = true
@@ -314,7 +314,7 @@ func (s *Scope) towardsAssetsWithAssociation(asset *dbt.Entity) ([]*dbt.Entity, 
 		inSince = s.ttlStartTime(oam.StreetAddress, oam.ContactRecord)
 	case oam.ContactRecord:
 		in = true
-		inRels = append(inRels, "registrant", "registrant_contact")
+		inRels = append(inRels, "registrant_contact")
 		since1 := s.ttlStartTime(oam.ContactRecord, oam.DomainRecord)
 		since2 := s.ttlStartTime(oam.ContactRecord, oam.IPNetRecord)
 		inSince = s.ttlStartTime(oam.ContactRecord, oam.AutnumRecord)

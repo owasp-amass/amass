@@ -20,13 +20,11 @@ const (
 // type: a site-verification record's token, the ACME account a CAA record
 // binds issuance to, the customer accounts at mail and DMARC services its
 // CNAME, SPF and DMARC records name (semantics.DNSAccount), and its identity
-// tenant (semantics.IdentityTenantTypes). LegacyIdentityTenantLabel is the
-// relation an identity tenant was stored under before; it is still read.
+// tenant (semantics.IdentityTenantTypes).
 const (
-	AccountIDLabel            = "account_id"
-	LegacyIdentityTenantLabel = "identity_tenant"
-	VerificationTokenType     = "domain_verification"
-	ACMEAccountType           = "acme_account"
+	AccountIDLabel        = "account_id"
+	VerificationTokenType = "domain_verification"
+	ACMEAccountType       = "acme_account"
 )
 
 const (
