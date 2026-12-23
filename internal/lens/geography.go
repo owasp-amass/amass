@@ -275,7 +275,7 @@ func (r GeographyReport) Text() string {
 		subject += " and " + strings.Join(r.Owners, ", ")
 	}
 
-	fmt.Fprintf(&b, "Geography of %s, from %d controlled asset(s) (%d reads).\n", subject, r.Footprint, r.Reads)
+	fmt.Fprintf(&b, "Geography of %s, from %s (%d reads).\n", subject, r.footprintText(), r.Reads)
 	if len(r.Primary) > 0 {
 		p := r.Primary[0]
 		fmt.Fprintf(&b, "\nInferred country: %s (confidence %d, from %s).\n",

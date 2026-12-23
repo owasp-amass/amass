@@ -230,7 +230,8 @@ func (t *operatorTools) collectionTools() {
 				// Surface what the AI applied, and rejected, automatically
 				// during this run, so the assistant can tell the user what it
 				// decided on its own, not only what awaits review.
-				if a, err := lenscli.AppliedByAISummary(op.Journal, run.StartedAt); err == nil && !a.Empty() {
+				if a, err := lenscli.AppliedByAISummary(op.Journal, run.StartedAt,
+					entityExists(ctx, runner.Graph)); err == nil && !a.Empty() {
 					out["applied_by_ai"] = a
 				}
 			}

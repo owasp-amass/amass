@@ -64,7 +64,7 @@ func TestFocusedFootprintSpendsLimitOnWhatItReads(t *testing.T) {
 // table can reach.
 func TestLensFocusEntries(t *testing.T) {
 	for name, targets := range loadLensRules().Focus {
-		if _, ok := SubjectLensNamed(name); !ok {
+		if l, ok := SubjectLensNamed(name); !ok || l.Name != name {
 			t.Errorf("lens.json focus names an unknown lens %q", name)
 		}
 		if len(targets) == 0 {
@@ -251,7 +251,7 @@ func TestLensesThatDoNotReadURLsSkipHostedURLs(t *testing.T) {
 // Every lens that skips hosted URLs is a registered lens.
 func TestSkipHostedURLsNamesLenses(t *testing.T) {
 	for _, name := range loadLensRules().SkipHostedURLs {
-		if _, ok := SubjectLensNamed(name); !ok {
+		if l, ok := SubjectLensNamed(name); !ok || l.Name != name {
 			t.Errorf("lens.json skip_hosted_urls names an unknown lens %q", name)
 		}
 	}
@@ -259,5 +259,28 @@ func TestSkipHostedURLsNamesLenses(t *testing.T) {
 		if skipsHostedURLs(reader) {
 			t.Errorf("%s reads URLs but skips them", reader)
 		}
+	}
+}
+
+// The lookalikes lens leaves out the pages of the subject's hosts under the
+// name lens.json gives it, and still tells a page as the subject's own.
+func TestLookalikesSkipsHostedURLs(t *testing.T) {
+	if !skipsHostedURLs(LensLookalikes) || len(lensFocus(LensLookalikes)) == 0 {
+		t.Fatal("lens.json does not name the lookalikes lens")
+	}
+	g := graphtest.ServicesFixture()
+	page := "https://www.owasp.org/page"
+	g.Assets[page] = graph.Asset{ID: page, Type: "URL", Key: page, Content: map[string]any{"url": page}}
+	g.Links = append(g.Links, graph.Relation{ID: "page-domain", FromID: page, ToID: "www.owasp.org",
+		Label: "domain", Type: "SimpleRelation"})
+	s, err := newScope(context.Background(), g, postureCatalog(), g.Assets["owasp.org"], LensLimits{}, LensLookalikes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, read := s.owned[page]; read {
+		t.Error("the page was read")
+	}
+	if own, err := s.ownCarrier(g.Assets[page]); err != nil || !own {
+		t.Errorf("the subject's page is not its own (%v)", err)
 	}
 }

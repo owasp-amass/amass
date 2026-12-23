@@ -97,7 +97,7 @@ func FindLookalikes(ctx context.Context, g graph.Graph, schema graph.SchemaCatal
 
 	out.Sources = []string{rules.TypoSource, rules.TLDSource}
 
-	s, err := newScope(ctx, g, schema, root, limits, "lookalikes")
+	s, err := newScope(ctx, g, schema, root, limits, LensLookalikes)
 	if err != nil {
 		return out, err
 	}

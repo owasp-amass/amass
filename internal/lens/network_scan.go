@@ -125,6 +125,7 @@ func (n *networkScan) resolve(name graph.Asset, out *NetworkReport) error {
 		out.Resolved++
 	case res.Aliased():
 		out.Resolved++
+		out.AliasOnly++
 		target := res.Target(name)
 		party, id, own, _, err := n.d.party(target)
 		if err != nil {

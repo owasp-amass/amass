@@ -19,7 +19,7 @@ import (
 // be confused with the package-level resolveName, which follows a name's DNS
 // alias chain.)
 func (s *familySearch) countNameNetblocks(id string, counts map[string]int) error {
-	recs, err := s.dup.edges(id, "out", "dns_record")
+	at, recs, err := s.addressRecords(id)
 	if err != nil {
 		return err
 	}
@@ -27,10 +27,6 @@ func (s *familySearch) countNameNetblocks(id string, counts map[string]int) erro
 	// the first address record and containing edge reaching each block
 	blocks := map[string]netTie{}
 	for _, r := range recs {
-		if rr := relationRRType(r); rr != 1 && rr != 28 {
-			continue
-		}
-
 		nets, err := s.dup.edges(r.ToID, "in", "contains")
 		if err != nil {
 			return err
@@ -45,7 +41,7 @@ func (s *familySearch) countNameNetblocks(id string, counts map[string]int) erro
 		if _, done := s.cidrs[b]; !done {
 			// the assets on the way, read once per block, for its holders'
 			// evidence
-			name, err := s.dup.asset(id)
+			name, err := s.dup.asset(at)
 			if err != nil {
 				return err
 			}
@@ -70,6 +66,52 @@ func (s *familySearch) countNameNetblocks(id string, counts map[string]int) erro
 	}
 
 	return nil
+}
+
+// familyAliases is how many aliases in a row a name is followed through.
+const familyAliases = 5
+
+// addressRecords returns the address records of a name, and the ID of the
+// name that holds them: the name itself, or the one its aliases lead to
+// within the same registered domain. An alias to another domain is not
+// followed: whose network that is says nothing of this domain.
+func (s *familySearch) addressRecords(id string) (string, []graph.Relation, error) {
+	domain := ""
+	for hop := 0; ; hop++ {
+		recs, err := s.dup.edges(id, "out", "dns_record")
+		if err != nil {
+			return id, nil, err
+		}
+		alias := ""
+		var addrs []graph.Relation
+		for _, r := range recs {
+			switch relationRRType(r) {
+			case 1, 28:
+				addrs = append(addrs, r)
+			case 5:
+				alias = r.ToID
+			}
+		}
+		if len(addrs) > 0 || alias == "" || hop == familyAliases {
+			return id, addrs, nil
+		}
+
+		if domain == "" {
+			name, err := s.dup.asset(id)
+			if err != nil {
+				return id, nil, err
+			}
+			domain = graph.RegisteredDomain(graph.FQDNName(name))
+		}
+		target, err := s.dup.asset(alias)
+		if err != nil {
+			return id, nil, err
+		}
+		if target.Type != "FQDN" || graph.RegisteredDomain(graph.FQDNName(target)) != domain {
+			return id, nil, nil
+		}
+		id = alias
+	}
 }
 
 // addHolders records the organizations a network or AS registration

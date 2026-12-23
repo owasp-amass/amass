@@ -7,6 +7,7 @@ package lens
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -62,6 +63,11 @@ type SubdomainsReport struct {
 	WithRecords    int             `json:"with_records"`
 	Resolving      int             `json:"resolving"`
 	DiscoveredOnly int             `json:"discovered_only"`
+	// Domains counts those of Names that are registered domains, not names
+	// below one, and TextOnly those whose only records are TXT, such as a
+	// policy or a verification, which are no hosts.
+	Domains  int `json:"registered_domains"`
+	TextOnly int `json:"text_only"`
 	// ByAutonomousSystem and ByNetblock count the names whose addresses fall
 	// into each, most names first.
 	ByAutonomousSystem []ChangeGroup `json:"by_autonomous_system,omitempty"`
@@ -122,6 +128,12 @@ func FindSubdomains(ctx context.Context, g graph.Graph, schema graph.SchemaCatal
 		}
 
 		out.Names = append(out.Names, entry)
+		if entry.Name == graph.RegisteredDomain(entry.Name) {
+			out.Domains++
+		}
+		if slices.Equal(entry.Records, []string{"TXT"}) {
+			out.TextOnly++
+		}
 		if len(entry.Records) > 0 {
 			out.WithRecords++
 		} else {
@@ -319,8 +331,9 @@ func (r SubdomainsReport) Text() string {
 		subject += " and " + strings.Join(r.Owners, ", ")
 	}
 
-	fmt.Fprintf(&b, "Subdomains of %s: %d name(s), %d with DNS records, %d resolving to an address, "+
-		"%d discovered without records (%d reads).\n", subject, len(r.Names), r.WithRecords, r.Resolving,
+	fmt.Fprintf(&b, "Subdomains of %s: %d, and %d registered domain(s). Of these %d name(s), %d have DNS records, "+
+		"%d resolve to an address, %d hold only TXT records and %d were discovered without records (%d reads).\n",
+		subject, len(r.Names)-r.Domains, r.Domains, len(r.Names), r.WithRecords, r.Resolving, r.TextOnly,
 		r.DiscoveredOnly, r.Reads)
 
 	if len(r.Names) == 0 {

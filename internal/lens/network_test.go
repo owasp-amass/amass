@@ -107,6 +107,12 @@ func TestFindNetworkInfrastructure(t *testing.T) {
 	if r.Resolved != 5 || r.Aliased != 2 || r.Unresolved != 1 || len(r.Hosting) != 4 {
 		t.Fatalf("resolved %d, unresolved %d, hosting %+v", r.Resolved, r.Unresolved, r.Hosting)
 	}
+	// the names with an address are those the subdomains lens says resolve
+	if sub, err := FindSubdomains(context.Background(), g, graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog},
+		r.Root, LensLimits{}); err != nil || sub.Resolving != r.Resolved-r.AliasOnly {
+		t.Errorf("subdomains counts %d resolving names, network %d less %d (%v)", sub.Resolving, r.Resolved,
+			r.AliasOnly, err)
+	}
 	// mail.owasp.org resolves to an address with no stored netblock; its
 	// range puts it in the university's own space.
 	byParty := map[string]HostingShare{}
@@ -152,7 +158,8 @@ func TestFindNetworkInfrastructure(t *testing.T) {
 
 	text := FormatNetworkReport(r)
 	for _, want := range []string{"1 IPv4 and 1 IPv6 netblock(s)", "announced by AS64500",
-		"its own networks: 2 (40%)", "FASTLY: 1 (20%)", "(2 through an alias)", "none of its names use (1): 2620:0:2810::/48",
+		"its own networks: 2 (40%)", "FASTLY: 1 (20%)",
+		"(2 through an alias, 1 of them to a name with no stored address)", "none of its names use (1): 2620:0:2810::/48",
 		"Names with no stored address: 1", "partner-co.com: 2 name(s) on 203.0.113.55"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("report lacks %q:\n%s", want, text)

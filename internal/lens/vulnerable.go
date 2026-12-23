@@ -60,7 +60,10 @@ type VulnerableSoftware struct {
 	CVEs         []vuln.Match        `json:"cves"`
 	Update       []vuln.Match        `json:"fixed_by_update,omitempty"`
 	Settled      []vuln.Match        `json:"settled,omitempty"`
-	KEV          int                 `json:"kev"`
+	// KEV counts the known exploited among CVEs, and UpdateKEV among
+	// Update.
+	KEV       int `json:"kev"`
+	UpdateKEV int `json:"kev_fixed_by_update,omitempty"`
 	// witness is the evidence of the first places the version was
 	// identified, and places how many those are (identified).
 	witness []graph.WitnessEdge
@@ -214,10 +217,10 @@ func FindVulnerable(ctx context.Context, g graph.Graph, schema graph.SchemaCatal
 				order = append(order, k)
 			}
 
-			list := endpoints[k]
-			graph.AddUnique(&list, a.Site)
-			endpoints[k] = list
-			at(k, "URL", a.Site, nil)
+			if !hostListed(endpoints[k], a.Site) {
+				endpoints[k] = append(endpoints[k], a.Site)
+				at(k, "URL", a.Site, nil)
+			}
 		}
 	}
 
@@ -229,11 +232,10 @@ func FindVulnerable(ctx context.Context, g graph.Graph, schema graph.SchemaCatal
 				order = append(order, k)
 			}
 
-			list := endpoints[k]
-			site := "https://" + c.Host + "/"
-			graph.AddUnique(&list, site)
-			endpoints[k] = list
-			at(k, "URL", site, nil)
+			if site := "https://" + c.Host + "/"; !hostListed(endpoints[k], site) {
+				endpoints[k] = append(endpoints[k], site)
+				at(k, "URL", site, nil)
+			}
 		}
 	}
 
@@ -285,11 +287,7 @@ func FindVulnerable(ctx context.Context, g graph.Graph, schema graph.SchemaCatal
 			out.Clean = append(out.Clean, label)
 			continue
 		}
-		for _, m := range slices.Concat(v.CVEs, v.Update) {
-			if m.KEV {
-				v.KEV++
-			}
-		}
+		v.KEV, v.UpdateKEV = exploited(v.CVEs), exploited(v.Update)
 
 		out.Software = append(out.Software, v)
 	}
@@ -362,6 +360,10 @@ func (r VulnerableReport) Text() string {
 
 	fmt.Fprintf(&b, "Vulnerable software of %s: %d identified version(s) with CVEs, %d with known exploited ones, "+
 		"from %d service(s) (%d reads).\n", scope, len(r.Software), kev, r.Services, r.Reads)
+	if n := r.FactCounts(); n["kev"]+n["cve"] > 0 {
+		fmt.Fprintf(&b, "Different CVEs, however many versions have each: %d, %d of them known exploited.\n",
+			n["kev"]+n["cve"], n["kev"])
+	}
 	if r.UpdatedAt.IsZero() {
 		fmt.Fprintf(&b, "\nNo vulnerability data at %s: run `amass vuln-update` to fetch it.\n", r.DataPath)
 	} else {
@@ -377,6 +379,9 @@ func (r VulnerableReport) Text() string {
 		fmt.Fprintf(&b, "\n%s on %s: %d CVE(s)", s.label(), where, len(s.CVEs)+len(s.Update))
 		if s.KEV > 0 {
 			fmt.Fprintf(&b, ", %d known exploited", s.KEV)
+		}
+		if s.UpdateKEV > 0 {
+			fmt.Fprintf(&b, ", %d known exploited unless the update is installed", s.UpdateKEV)
 		}
 		if s.Distro() {
 			unlisted := s.unlisted()
@@ -495,6 +500,34 @@ func writeMatches(b *strings.Builder, matches []vuln.Match, indent string) {
 
 		fmt.Fprintf(b, " https://nvd.nist.gov/vuln/detail/%s\n", m.CVE)
 	}
+}
+
+// FactCounts implements FactCounter: how many different CVEs the facts of
+// each kind name, since several versions may have the same one.
+func (r VulnerableReport) FactCounts() map[string]int {
+	seen := map[string]bool{}
+	out := map[string]int{}
+	count := func(kind string, m vuln.Match) {
+		if !seen[m.CVE] {
+			seen[m.CVE] = true
+			out[kind]++
+		}
+	}
+	for _, s := range r.Software {
+		for _, m := range s.CVEs {
+			if m.KEV {
+				count("kev", m)
+			} else {
+				count("cve", m)
+			}
+		}
+	}
+	for _, s := range r.Software {
+		for _, m := range s.Update {
+			count("update", m)
+		}
+	}
+	return out
 }
 
 // Facts implements Report: "kev" for each known exploited CVE and "cve"

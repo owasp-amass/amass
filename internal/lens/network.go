@@ -116,9 +116,12 @@ type NetworkReport struct {
 	ASNs      []OwnAS        `json:"asns"`
 	Hosting   []HostingShare `json:"hosting"`
 	// Resolved counts the subject's names with a stored address or an
-	// alias (CNAME) to another name, Aliased those reached through an
-	// alias, and Unresolved those with neither.
+	// alias (CNAME) to another name, AliasOnly those of them with an alias
+	// and no stored address (the subdomains lens does not count them as
+	// resolving), Aliased those reached through an alias, and Unresolved
+	// those with neither.
 	Resolved   int `json:"resolved"`
+	AliasOnly  int `json:"alias_only"`
 	Aliased    int `json:"aliased"`
 	Unresolved int `json:"unresolved"`
 	// Unused are the subject's netblocks no name of the subject resolves
@@ -329,8 +332,15 @@ func FormatNetworkReport(r NetworkReport) string {
 
 	if total := r.Resolved; total > 0 {
 		fmt.Fprintf(&b, "\nWhere its %d resolving name(s) are hosted", total)
+		var how []string
 		if r.Aliased > 0 {
-			fmt.Fprintf(&b, " (%d through an alias)", r.Aliased)
+			how = append(how, fmt.Sprintf("%d through an alias", r.Aliased))
+		}
+		if r.AliasOnly > 0 {
+			how = append(how, fmt.Sprintf("%d of them to a name with no stored address", r.AliasOnly))
+		}
+		if len(how) > 0 {
+			fmt.Fprintf(&b, " (%s)", strings.Join(how, ", "))
 		}
 		b.WriteString(":\n")
 		for _, h := range r.Hosting {

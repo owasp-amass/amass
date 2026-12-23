@@ -69,6 +69,10 @@ func TestFindSubdomains(t *testing.T) {
 	if r.Resolving != 2 {
 		t.Errorf("resolving = %d, expected 2 (%+v)", r.Resolving, r.Names)
 	}
+	// the apex is a registered domain, not a subdomain
+	if r.Domains != 1 || r.TextOnly != 0 {
+		t.Errorf("%d registered domains, %d names with only TXT", r.Domains, r.TextOnly)
+	}
 	if r.WithRecords < 3 {
 		t.Errorf("with_records = %d, expected at least 3 (%+v)", r.WithRecords, r.Names)
 	}

@@ -27,7 +27,7 @@
     "certificates": [
       "TLSCertificate"
     ],
-    "lookalikes": [
+    "lookalike_domains": [
       "FQDN"
     ],
     "subdomains": [

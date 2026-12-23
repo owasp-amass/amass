@@ -8,7 +8,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/netip"
+	"slices"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
@@ -111,6 +113,8 @@ type scope struct {
 	institution []graph.Asset
 	owned       map[string]graph.Asset
 	order       []string
+	// focus are the only types the walk follows, sorted, or nil for all
+	focus []string
 	// ownDomains are the registered domains of the footprint's names, and
 	// ownNets its netblocks.
 	ownDomains map[string]bool
@@ -162,6 +166,7 @@ func newScope(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, ro
 	if targets := lensFocus(name); len(targets) > 0 {
 		s.w.admitOnly = footprintFocusTypes(s.w.relations, meaning, targets)
 		s.w.expand = s.w.admitOnly
+		s.focus = slices.Sorted(maps.Keys(s.w.admitOnly))
 	}
 	s.w.summarizeBareAddrs = summarizeBareAddrLenses[name]
 	if witnessedPathLenses[name] {
@@ -251,19 +256,38 @@ func (s *scope) subject() string {
 
 // lensBase is what every scoped report carries.
 type lensBase struct {
-	Root                graph.Asset `json:"root"`
-	Owners              []string    `json:"owners,omitempty"`
-	Footprint           int         `json:"footprint"`
-	SummarizedAddresses int         `json:"summarized_addresses,omitempty"`
-	Reads               int         `json:"reads"`
-	Truncated           bool        `json:"truncated"`
-	Reason              string      `json:"reason,omitempty"`
+	Root      graph.Asset `json:"root"`
+	Owners    []string    `json:"owners,omitempty"`
+	Footprint int         `json:"footprint"`
+	// FootprintTypes are the only types a lens's walk follows, when it needs
+	// no others, and SkippedURLs counts the URLs on its hosts it left out:
+	// Footprint then counts less than the subject controls.
+	FootprintTypes      []string `json:"footprint_types,omitempty"`
+	SkippedURLs         int      `json:"skipped_urls,omitempty"`
+	SummarizedAddresses int      `json:"summarized_addresses,omitempty"`
+	Reads               int      `json:"reads"`
+	Truncated           bool     `json:"truncated"`
+	Reason              string   `json:"reason,omitempty"`
 }
 
 func (s *scope) base() lensBase {
 	return lensBase{Root: s.root, Owners: s.ownerNames(), Footprint: len(s.owned),
+		FootprintTypes: s.focus, SkippedURLs: s.report.SkippedURLs,
 		SummarizedAddresses: s.report.SummarizedAddresses, Reads: s.report.Reads,
 		Truncated: s.report.Truncated, Reason: s.report.Reason}
+}
+
+// footprintText words how many controlled assets the lens read, saying when
+// that is not all the subject controls.
+func (b lensBase) footprintText() string {
+	text := fmt.Sprintf("%d controlled asset(s)", b.Footprint)
+	switch {
+	case len(b.FootprintTypes) > 0:
+		return text + " of the kinds this lens reads"
+	case b.SkippedURLs > 0:
+		return text + ", the URLs on its hosts not counted"
+	}
+	return text
 }
 
 // Partial implements Report.

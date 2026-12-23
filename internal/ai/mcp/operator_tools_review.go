@@ -123,7 +123,7 @@ func (t *operatorTools) reviewTools() {
 			case a.Pending:
 				text, err = lenscli.PendingProposalsTextLive(op.Journal, entityExists(ctx, runner.Graph), page)
 				if err == nil {
-					text += appliedNote(op.Journal)
+					text += appliedNote(op.Journal, entityExists(ctx, runner.Graph))
 				}
 			case a.Target != "" || a.RunID != "" || a.Offset != 0 || a.Limit != 0:
 				return nil, errors.New("target, run_id, offset and limit go with pending or applied")
@@ -403,8 +403,8 @@ func (op *Operator) declineReview(ctx context.Context, raw json.RawMessage, revi
 // appliedNote tells, below the pending proposals, what the AI decided on
 // its own, which needs no decision but the user should hear of, so a list
 // of what awaits the user does not read as all there is to review.
-func appliedNote(j *review.Journal) string {
-	s, err := lenscli.AppliedByAISummary(j, time.Time{})
+func appliedNote(j *review.Journal, exists lenscli.EntityExists) string {
+	s, err := lenscli.AppliedByAISummary(j, time.Time{}, exists)
 	if err != nil || s.Empty() {
 		return ""
 	}

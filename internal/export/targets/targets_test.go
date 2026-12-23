@@ -261,3 +261,15 @@ func TestJudge(t *testing.T) {
 		t.Error("no scope refused a host")
 	}
 }
+
+// The addresses no name points at are counted, so a list can say where they
+// come from; a provider's are not among them.
+func TestUnnamedAddresses(t *testing.T) {
+	l, err := Build(held(t), Options{Include: Addresses})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l.Unnamed != 2 || l.Provider != 1 || l.Count[Addresses] != 5 {
+		t.Errorf("%d unnamed and %d of a provider among %d addresses", l.Unnamed, l.Provider, l.Count[Addresses])
+	}
+}

@@ -297,8 +297,8 @@ func (r CertificatesReport) Text() string {
 	if len(r.Owners) > 0 {
 		subject += " and " + strings.Join(r.Owners, ", ")
 	}
-	fmt.Fprintf(&b, "Certificates of %s: %d from %d controlled asset(s) (%d reads).\n", subject, r.Certificates,
-		r.Footprint, r.Reads)
+	fmt.Fprintf(&b, "Certificates of %s: %d from %s (%d reads).\n", subject, r.Certificates,
+		r.footprintText(), r.Reads)
 	if len(r.Issuers) > 0 {
 		b.WriteString("\nIssued by:\n")
 		for _, i := range r.Issuers {

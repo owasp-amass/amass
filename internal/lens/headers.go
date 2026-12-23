@@ -481,8 +481,8 @@ func (r HeadersReport) Text() string {
 		subject += " and " + strings.Join(r.Owners, ", ")
 	}
 
-	fmt.Fprintf(&b, "HTTP security headers of %s, from %d controlled asset(s) (%d reads).\n",
-		subject, r.Footprint, r.Reads)
+	fmt.Fprintf(&b, "HTTP security headers of %s, from %s (%d reads).\n",
+		subject, r.footprintText(), r.Reads)
 	b.WriteString(r.summarizedNote())
 	if len(r.Services) == 0 && len(r.Sites) == 0 {
 		b.WriteString("\nNo web service with stored response headers.\n")

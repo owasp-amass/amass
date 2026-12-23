@@ -236,7 +236,7 @@
     {
       "lens": "vulns",
       "kind": "cve",
-      "title": "Identified software versions with CVEs",
+      "title": "CVEs matching identified software versions",
       "priority": 4
     },
     {

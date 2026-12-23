@@ -355,8 +355,8 @@ func (r DomainsReport) Text() string {
 		subject += " and " + strings.Join(r.Owners, ", ")
 	}
 
-	fmt.Fprintf(&b, "Registered domains of %s: %d from %d controlled asset(s) (%d reads).\n", subject, len(r.Domains),
-		r.Footprint, r.Reads)
+	fmt.Fprintf(&b, "Registered domains of %s: %d from %s (%d reads).\n", subject, len(r.Domains),
+		r.footprintText(), r.Reads)
 
 	titles := map[string]string{DomainZoneTransfer: "Zone transfer exposed", DomainExpired: "Expired",
 		DomainExpiring: "Expiring soon", DomainUnlocked: "No transfer lock",

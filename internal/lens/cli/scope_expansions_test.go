@@ -132,7 +132,7 @@ func TestAutomaticRejectionsAreReported(t *testing.T) {
 	}
 	arts := review.ScopeExpansionID("org-1", "", "acme-arts.org")
 
-	s, err := AppliedByAISummary(j, time.Time{})
+	s, err := AppliedByAISummary(j, time.Time{}, nil)
 	if err != nil || s.ScopeExpansions != 1 || s.Rejected == nil || s.Rejected.ScopeExpansions != 1 ||
 		s.Rejected.Total != 1 || s.Empty() {
 		t.Fatalf("summary = %+v, %v", s, err)

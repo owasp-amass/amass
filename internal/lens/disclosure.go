@@ -116,8 +116,8 @@ func (r DisclosureReport) Text() string {
 		subject += " and " + strings.Join(r.Owners, ", ")
 	}
 
-	fmt.Fprintf(&b, "Vulnerability-disclosure posture of %s, from %d controlled asset(s) (%d reads).\n",
-		subject, r.Footprint, r.Reads)
+	fmt.Fprintf(&b, "Vulnerability-disclosure posture of %s, from %s (%d reads).\n",
+		subject, r.footprintText(), r.Reads)
 	b.WriteString(r.summarizedNote())
 	if len(r.Files) == 0 {
 		b.WriteString("\nNo security.txt is stored for its domains.\n")

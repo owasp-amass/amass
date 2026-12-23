@@ -34,7 +34,7 @@ func TestDocumentLeadsAreAppliedDecisions(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	s, err := AppliedByAISummary(journal, time.Time{})
+	s, err := AppliedByAISummary(journal, time.Time{}, nil)
 	if err != nil || s.DocumentLeads != 1 || s.Total != 1 {
 		t.Fatalf("summary %+v, %v", s, err)
 	}

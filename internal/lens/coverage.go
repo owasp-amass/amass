@@ -7,6 +7,7 @@ package lens
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -44,7 +45,11 @@ type CoverageGap struct {
 type CoverageReport struct {
 	lensBase
 	ByType map[string]int `json:"by_type"`
-	Gaps   []CoverageGap  `json:"gaps"`
+	// Listening counts the services stored on the subject's names, addresses
+	// and URLs, which the services and exposure lenses report. The footprint
+	// holds only those tied to it otherwise, such as by a certificate.
+	Listening int           `json:"services_listening"`
+	Gaps      []CoverageGap `json:"gaps"`
 }
 
 var coverageJSON = semantics.File("coverage.json")
@@ -122,11 +127,15 @@ func FindCoverage(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 		}
 	}
 
+	listening := map[string]bool{}
 	for _, id := range s.order {
 		if s.spent() {
 			break
 		}
 		a := s.owned[id]
+		if err := s.listening(a, listening); err != nil {
+			return out, err
+		}
 		switch a.Type {
 		case "FQDN":
 			gaps["names_without_records"].Of++
@@ -184,7 +193,7 @@ func FindCoverage(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 		}
 	}
 
-	out.lensBase = s.base()
+	out.lensBase, out.Listening = s.base(), len(listening)
 	for _, g := range gaps {
 		if g.Of > 0 {
 			out.Gaps = append(out.Gaps, *g)
@@ -198,6 +207,25 @@ func FindCoverage(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 		return a.Name < b.Name
 	})
 	return out, nil
+}
+
+// listening adds the services stored on a name, an address or a URL to
+// found, as the services lens finds them.
+func (s *scope) listening(a graph.Asset, found map[string]bool) error {
+	if a.Type != "FQDN" && a.Type != "IPAddress" && a.Type != "URL" {
+		return nil
+	}
+	steps, err := s.w.steps(a)
+	if err != nil {
+		return err
+	}
+	types := loadServiceRules().ServiceRelationTypes
+	for _, st := range steps {
+		if st.forward && slices.Contains(types, st.edge.Type) {
+			found[st.other.ID] = true
+		}
+	}
+	return nil
 }
 
 // Text implements Report.
@@ -225,6 +253,13 @@ func (r CoverageReport) Text() string {
 	}
 	if len(parts) > 0 {
 		fmt.Fprintf(&b, "By type: %s.\n", strings.Join(parts, ", "))
+	}
+	if r.Listening > 0 {
+		fmt.Fprintf(&b, "Services listening on its names, addresses and URLs: %d.", r.Listening)
+		if n := r.ByType["Service"]; n > 0 {
+			fmt.Fprintf(&b, " The %d above are those tied to it otherwise too, such as by a certificate.", n)
+		}
+		b.WriteString("\n")
 	}
 
 	for _, g := range r.Gaps {

@@ -17,7 +17,7 @@ import (
 // decision is not counted, and with none of the AI's it says nothing.
 func TestPendingNotesWhatTheAIDecided(t *testing.T) {
 	j := &review.Journal{Path: filepath.Join(t.TempDir(), "review.jsonl")}
-	if note := appliedNote(j); note != "" {
+	if note := appliedNote(j, nil); note != "" {
 		t.Errorf("an empty journal gave %q", note)
 	}
 
@@ -33,10 +33,16 @@ func TestPendingNotesWhatTheAIDecided(t *testing.T) {
 		}
 	}
 
-	note := appliedNote(j)
+	note := appliedNote(j, nil)
 	for _, want := range []string{"decided 2 on its own (1 applied, 1 rejected)", "applied true"} {
 		if !strings.Contains(note, want) {
 			t.Errorf("note lacks %q: %s", want, note)
 		}
+	}
+
+	// it counts what the list of applied decisions shows: not one about an
+	// asset no longer stored
+	if note := appliedNote(j, func(string) bool { return false }); note != "" {
+		t.Errorf("decisions about assets that are gone were counted: %s", note)
 	}
 }

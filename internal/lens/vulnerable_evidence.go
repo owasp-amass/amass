@@ -6,7 +6,10 @@ package lens
 
 import (
 	"fmt"
+	"net"
+	"net/url"
 	"slices"
+	"strings"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/vuln"
@@ -24,6 +27,34 @@ const (
 func computedEdge(fromType, from, label, toType, to, detail string) graph.WitnessEdge {
 	return graph.WitnessEdge{RelationType: graph.ComputedRelation, Label: label, FromID: fromType + ":" + from,
 		FromType: fromType, From: from, ToID: toType + ":" + to, ToType: toType, To: to, Detail: detail}
+}
+
+// exploited counts the known exploited among matches.
+func exploited(matches []vuln.Match) int {
+	n := 0
+	for _, m := range matches {
+		if m.KEV {
+			n++
+		}
+	}
+	return n
+}
+
+// hostListed reports whether the places a version was identified already
+// hold the site's host: a site read by the crawler and by a service probe is
+// one place, not two.
+func hostListed(places []string, site string) bool {
+	host := func(place string) string {
+		if u, err := url.Parse(place); err == nil && u.Host != "" {
+			return strings.ToLower(u.Hostname())
+		}
+		if h, _, err := net.SplitHostPort(place); err == nil {
+			return strings.ToLower(h)
+		}
+		return strings.ToLower(place)
+	}
+	want := host(site)
+	return slices.ContainsFunc(places, func(p string) bool { return host(p) == want })
 }
 
 // software is the version's name in evidence.

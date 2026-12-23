@@ -527,8 +527,8 @@ func (r EmailReport) Text() string {
 		subject += " and " + strings.Join(r.Owners, ", ")
 	}
 
-	fmt.Fprintf(&b, "Mail security of %s: %d domain(s) from %d controlled asset(s) (%d reads).\n", subject,
-		len(r.Domains), r.Footprint, r.Reads)
+	fmt.Fprintf(&b, "Mail security of %s: %d domain(s) from %s (%d reads).\n", subject,
+		len(r.Domains), r.footprintText(), r.Reads)
 
 	titles := map[string]string{EmailSPFPermissive: "SPF lets anyone send", EmailNoSPF: "No SPF record",
 		EmailParked: "Domains without mail that can still be spoofed", EmailNoDMARC: "No DMARC record",

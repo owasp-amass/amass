@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
@@ -479,59 +478,6 @@ func (s *scope) classifyTXT(rules exposureRules, name graph.Asset, note func(int
 	return nil
 }
 
-// maskURL hides a password written into a URL.
-func maskURL(raw string) string {
-	u, err := url.Parse(raw)
-	if err != nil {
-		if at := strings.LastIndex(raw, "@"); at >= 0 {
-			if scheme := strings.Index(raw, "://"); scheme >= 0 && scheme < at {
-				return raw[:scheme+3] + "xxxxx" + raw[at:]
-			}
-		}
-
-		return raw
-	}
-
-	return u.Redacted()
-}
-
-// maskQuery is maskURL that also hides the value of each query parameter
-// and the fragment, and keeps the parameters' names. A redirect's target
-// carries what the service hands on to the next site (a sign-in request, a
-// state token): the names say what kind of handover it is, and the values
-// are of no use in a report and are not ours to repeat.
-func maskQuery(raw string) string {
-	u, err := url.Parse(raw)
-	if err != nil {
-		if i := strings.IndexAny(raw, "?#"); i >= 0 {
-			raw = raw[:i+1] + "xxxxx"
-		}
-		return maskURL(raw)
-	}
-
-	if u.RawQuery != "" {
-		params := strings.Split(u.RawQuery, "&")
-		for i, p := range params {
-			name, value, named := strings.Cut(p, "=")
-			switch {
-			case named && value != "":
-				params[i] = name + "=xxxxx"
-			case !named && len(p) > maxBareParameter:
-				params[i] = "xxxxx"
-			}
-		}
-		u.RawQuery = strings.Join(params, "&")
-	}
-	if u.Fragment != "" {
-		u.Fragment, u.RawFragment = "xxxxx", ""
-	}
-	return u.Redacted()
-}
-
-// maxBareParameter is the longest query parameter without a value that
-// maskQuery shows: a longer one is a token written without a name.
-const maxBareParameter = 24
-
 func serviceLabel(svc ExposedService) string {
 	label := strings.Join(svc.Endpoints[:min(2, len(svc.Endpoints))], ", ")
 	if len(svc.Ports) > 0 {
@@ -555,14 +501,17 @@ func (r ExposureReport) Text() string {
 		subject += " and " + strings.Join(r.Owners, ", ")
 	}
 
-	fmt.Fprintf(&b, "Exposure of %s: %d service(s) and %d URL(s) from %d controlled asset(s).\n", subject,
-		r.Services, r.URLs, r.Footprint)
+	fmt.Fprintf(&b, "Exposure of %s: %d service(s) listening on its names, addresses and URLs, and %d stored "+
+		"URL(s).\n", subject, r.Services, r.URLs)
 	b.WriteString(r.summarizedNote())
 	if r.ExploitedCount > 0 {
-		fmt.Fprintf(&b, "\nSoftware with vulnerabilities known to be exploited (%d), the most urgent; the "+
-			"vulns lens lists each CVE:\n", r.ExploitedCount)
+		fmt.Fprintf(&b, "\nSoftware with vulnerabilities known to be exploited (%d version(s)), the most "+
+			"urgent; the vulns lens lists each CVE:\n", r.ExploitedCount)
 		for _, e := range r.Exploited {
 			fmt.Fprintf(&b, "  %s\n", e)
+		}
+		if more := r.ExploitedCount - len(r.Exploited); more > 0 {
+			fmt.Fprintf(&b, "  and %d more\n", more)
 		}
 	}
 	if len(r.Classes) == 0 && r.ExploitedCount == 0 {
@@ -573,11 +522,24 @@ func (r ExposureReport) Text() string {
 		for _, e := range c.Examples {
 			fmt.Fprintf(&b, "  %s\n", e)
 		}
+		if more := c.Count - len(c.Examples); more > 0 {
+			fmt.Fprintf(&b, "  and %d more\n", more)
+		}
 	}
 
 	b.WriteString("\nThese come from past probes and enumerations, not a live scan; the vulns, " +
 		"dangling and certificates lenses report more." + r.partialNote() + "\n")
 	return b.String()
+}
+
+// FactCounts implements FactCounter: the facts name a class's examples, and
+// this how many it has.
+func (r ExposureReport) FactCounts() map[string]int {
+	out := make(map[string]int, len(r.Classes))
+	for _, c := range r.Classes {
+		out[c.Name] = c.Count
+	}
+	return out
 }
 
 // Facts implements Report.

@@ -189,6 +189,10 @@ func Targets(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, roo
 	if list.Provider > 0 {
 		out.Notes = append(out.Notes, providerNote(list.Provider, subject))
 	}
+	if list.Unnamed > 0 {
+		out.Notes = append(out.Notes, fmt.Sprintf("%d of the addresses have no stored name pointing at them: they "+
+			"were found in %s's own networks.", list.Unnamed, subject))
+	}
 	return out, nil
 }
 

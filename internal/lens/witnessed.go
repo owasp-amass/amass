@@ -18,6 +18,13 @@ func (b lensBase) SubjectNames() []string {
 	return append([]string{graph.AssetLabel(b.Root)}, b.Owners...)
 }
 
+// FactCounter is a report whose facts do not number what they are about: it
+// names only examples of a kind, or one thing in several facts. FactCounts
+// says how many there are, by the facts' first word.
+type FactCounter interface {
+	FactCounts() map[string]int
+}
+
 // Briefer is a report with a short form: what it found first, without each
 // part's detail.
 type Briefer interface {

@@ -125,6 +125,9 @@ type List struct {
 	// hold, such as a provider's that its names point at: kept unless
 	// Own, and not the subject's to have scanned.
 	Provider int
+	// Unnamed counts the addresses written that no stored name points at:
+	// they were found in the subject's own networks.
+	Unnamed int
 }
 
 // Write writes the list, a target to a line.
@@ -146,6 +149,10 @@ type builder struct {
 	// those of them written
 	provider map[netip.Addr]bool
 	kept     map[netip.Addr]bool
+	// named are the addresses a name points at, and unnamed counts the
+	// others written
+	named   map[netip.Addr]bool
+	unnamed int
 	// endpoints are the services listed, by their line
 	endpoints map[string]Endpoint
 	// stale is why a service not seen since opt.Since is left out
@@ -170,7 +177,8 @@ func (j Judge) Host(host string) engagement.Verdict {
 // which addresses the subject does not hold.
 func newBuilder(held inventory.Held, opt Options) *builder {
 	b := &builder{opt: opt, pointsAt: map[string][]engagement.Address{}, left: map[string]int{},
-		provider: map[netip.Addr]bool{}, kept: map[netip.Addr]bool{}, endpoints: map[string]Endpoint{}}
+		provider: map[netip.Addr]bool{}, kept: map[netip.Addr]bool{}, endpoints: map[string]Endpoint{},
+		named: map[netip.Addr]bool{}}
 	if !opt.Since.IsZero() {
 		b.stale = leftStale + opt.Since.UTC().Format("2006-01-02")
 	}
@@ -183,6 +191,7 @@ func newBuilder(held inventory.Held, opt Options) *builder {
 		}
 		for _, key := range it.Addresses {
 			if a, err := netip.ParseAddr(key); err == nil {
+				b.named[a] = true
 				b.pointsAt[it.Key] = append(b.pointsAt[it.Key], b.address(a))
 			}
 		}
@@ -208,7 +217,7 @@ func Build(held inventory.Held, opt Options) (List, error) {
 			}
 		}
 	}
-	out.Provider = len(b.kept)
+	out.Provider, out.Unnamed = len(b.kept), b.unnamed
 	for _, reason := range []string{LeftOut, LeftUnlisted, LeftProvider, b.stale, LeftNotTCP} {
 		if n := b.left[reason]; n > 0 {
 			out.Left = append(out.Left, Left{Reason: reason, Count: n})
@@ -295,6 +304,8 @@ func (b *builder) lines(kind string, items []inventory.Item) []string {
 			case b.allowed(b.opt.Scope.Address(b.address(a))):
 				if it.Derived {
 					b.kept[a] = true
+				} else if !b.named[a] {
+					b.unnamed++
 				}
 				add(target{line: a.String(), addr: a})
 			}

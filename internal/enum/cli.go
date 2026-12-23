@@ -401,7 +401,7 @@ func printPendingProposals(cfg *config.Config) {
 	}
 
 	if cfg.AnnounceAIDecisions(os.LookupEnv) {
-		if applied, aerr := lenscli.AppliedByAISummary(journal, time.Time{}); aerr == nil {
+		if applied, aerr := lenscli.AppliedByAISummary(journal, time.Time{}, nil); aerr == nil {
 			if line := applied.Line(); line != "" {
 				_, _ = afmt.G.Fprintf(color.Error, "\n%s\n", line)
 			}

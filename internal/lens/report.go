@@ -208,6 +208,13 @@ func FindReport(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, 
 				break
 			}
 		}
+		if c, ok := r.(FactCounter); ok {
+			for kind, n := range c.FactCounts() {
+				if kf := found[[2]string{sec.Lens, kind}]; kf != nil {
+					kf.Count = n
+				}
+			}
+		}
 	}
 
 	for _, kf := range found {
