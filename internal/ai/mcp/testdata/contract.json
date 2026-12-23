@@ -383,11 +383,16 @@
           "readOnlyHint": true,
           "title": "Enumeration status"
         },
-        "description": "The enumerations this server started: state, progress and, once finished, what was found; ended_early says a run stopped before its work was done. run_id gives one run, with its job's workers and model calls.",
+        "description": "To see whether an enumeration finished: the runs this server started, latest first, with their progress; ended_early says one stopped before its work was done, and stalled that a running one makes no progress. run_id gives one in full: its workers and model calls, and once finished, what changed since it started.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
             "run_id": {
+              "description": "Show this one run in full.",
+              "type": "string"
+            },
+            "target": {
+              "description": "List only the runs whose scope holds this domain, address, range or AS number.",
               "type": "string"
             }
           },
@@ -1609,7 +1614,7 @@
         "title": "Validate a configuration"
       },
       {
-        "description": "Check prose against the evidence of an earlier investigate call: every sentence must cite evidence items like [E1], every cited item must exist, assets named in a sentence must appear in its cited items and be tied to each other by one, and hostnames or IP addresses must come from the evidence. It does not check that an item bears out a date, count or judgment.",
+        "description": "Check prose against the evidence of an earlier investigate call: every sentence must cite evidence items like [E1], every cited item must exist, assets named in a sentence must appear in its cited items and be tied to each other by one, and hostnames or IP addresses must come from the evidence. not_checked lists sentences naming only the subject, which any item would pass: compare those, and every date, count or judgment, with the cited lines.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -3201,7 +3206,7 @@
         "title": "Validate a configuration"
       },
       {
-        "description": "Check prose against the evidence of an earlier investigate call: every sentence must cite evidence items like [E1], every cited item must exist, assets named in a sentence must appear in its cited items and be tied to each other by one, and hostnames or IP addresses must come from the evidence. It does not check that an item bears out a date, count or judgment.",
+        "description": "Check prose against the evidence of an earlier investigate call: every sentence must cite evidence items like [E1], every cited item must exist, assets named in a sentence must appear in its cited items and be tied to each other by one, and hostnames or IP addresses must come from the evidence. not_checked lists sentences naming only the subject, which any item would pass: compare those, and every date, count or judgment, with the cited lines.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {

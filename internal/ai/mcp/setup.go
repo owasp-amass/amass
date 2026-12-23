@@ -142,7 +142,7 @@ func NewOperator(cfg *config.Config, g oamrepo.Adapter, opts OperatorOptions) (*
 		op.Watches = &collect.Watches{Manager: m, Path: opts.WatchFile, Topic: coord.Open(g.Repo, "watches"),
 			Leases: m.Leases,
 			Summarize: func(ctx context.Context, run collect.Run) string {
-				if s, ok := foundSince(ctx, runner, run).(string); ok {
+				if s, ok := changesSinceStart(ctx, runner, run).(string); ok {
 					return s
 				}
 

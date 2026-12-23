@@ -215,9 +215,10 @@ func selectorFor(target string) graph.AssetSelector {
 	return graph.AssetSelector{Type: "FQDN", Field: "name", Value: target}
 }
 
-// foundSince reports what was first stored under a finished run's target
-// since the run started, as the changes lens computes it.
-func foundSince(ctx context.Context, runner ai.ToolRunner, run collect.Run) any {
+// changesSinceStart reports what was first stored under a finished run's
+// target since the run started, a later run's finds included, as the changes
+// lens computes it.
+func changesSinceStart(ctx context.Context, runner ai.ToolRunner, run collect.Run) any {
 	resolver, ok := runner.Graph.(graph.AssetResolver)
 	if !ok || run.Plan.Target.Type == "" {
 		return "the database cannot look up the target"
@@ -276,6 +277,9 @@ func watchDecisions(ctx context.Context, journal *review.Journal, cursor string,
 		// Items about assets no longer stored (left from a database since
 		// wiped) cannot be decided, so they are not announced.
 		ch.Items = slices.DeleteFunc(ch.Items, func(d lenscli.DecisionItem) bool { return !d.Live(exists) })
+		for i := range ch.Items {
+			ch.Items[i].Summary = review.MaskContacts(ch.Items[i].Summary)
+		}
 		// a run that ended, above all one lost midway, is said at once
 		var ends []runEnd
 		if ended != nil {

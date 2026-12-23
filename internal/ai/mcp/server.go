@@ -20,6 +20,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/owasp-amass/amass/v5/internal/ai"
 	"github.com/owasp-amass/amass/v5/internal/ai/llm"
+	"github.com/owasp-amass/amass/v5/internal/collect"
 	"github.com/owasp-amass/amass/v5/internal/review"
 )
 
@@ -116,6 +117,9 @@ func newSDKServer(runner ai.ToolRunner, model llm.Model, store *ai.EvidenceStore
 	}
 	if journal == nil && op != nil {
 		journal = op.Journal
+	}
+	if op != nil && op.Collect != nil {
+		runner.RunNote = func(subject string) string { return collect.SubjectNote(op.Collect.Runs(), subject) }
 	}
 	caps := readCapabilities(runner, model, store, journal)
 	if runner.Catalog != nil {

@@ -5,6 +5,7 @@
 package ai
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -147,7 +148,8 @@ func InvestigationSpecs(schema graph.SchemaCatalog) []llm.ToolSpec {
 			Description: "Check prose against the evidence of an earlier investigate call: every sentence must cite " +
 				"evidence items like [E1], every cited item must exist, assets named in a sentence must appear in " +
 				"its cited items and be tied to each other by one, and hostnames or IP addresses must come from " +
-				"the evidence. It does not check that an item bears out a date, count or judgment.",
+				"the evidence. not_checked lists sentences naming only the subject, which any item would pass: " +
+				"compare those, and every date, count or judgment, with the cited lines.",
 			Parameters: llm.ObjectSchema([]string{"investigation_id", "text"}, map[string]any{
 				"investigation_id": llm.StringProp("The investigation_id returned by investigate"),
 				"text":             llm.StringProp("The prose to verify"),
@@ -262,7 +264,13 @@ func RunInvestigationTool(ctx context.Context, runner ToolRunner, model llm.Mode
 			return nil, err
 		}
 
-		return json.Marshal(investigateResult(id, q, inv, bundle))
+		out := investigateResult(id, q, inv, bundle)
+		if runner.RunNote != nil {
+			if note := runner.RunNote(cmp.Or(q.Subject.Name, q.Subject.Value)); note != "" {
+				out["run_note"] = note
+			}
+		}
+		return json.Marshal(out)
 	case ToolVerifyCitations:
 		var a struct {
 			InvestigationID string `json:"investigation_id"`
@@ -284,7 +292,7 @@ func RunInvestigationTool(ctx context.Context, runner ToolRunner, model llm.Mode
 		}
 
 		return json.Marshal(map[string]any{"verified": len(problems) == 0, "problems": problems, "cited": cited,
-			"checked": citationsChecked})
+			"not_checked": NotChecked(a.Text, bundle), "checked": citationsChecked})
 	}
 
 	return nil, fmt.Errorf("unknown investigation tool %q", name)

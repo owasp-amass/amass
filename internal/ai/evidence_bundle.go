@@ -6,7 +6,9 @@ package ai
 
 import (
 	"fmt"
+	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -142,7 +144,93 @@ var (
 	sentenceEnd   = regexp.MustCompile(`([.!?])\s+`)
 	// identifiers finds hostnames and IPv4 addresses in prose.
 	identifiers = regexp.MustCompile(`(?i)\b(?:\d{1,3}(?:\.\d{1,3}){3}|(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,})\b`)
+	cveID       = regexp.MustCompile(`(?i)\bcve-\d{4}-\d{4,}\b`)
+	// serviceLabel is a Service's label: its host, protocol and port.
+	serviceLabel = regexp.MustCompile(`^([^:/\s]+):(?:tcp|udp):\d+$`)
 )
+
+// hostOf returns the host a URL's or a Service's label names, in lower
+// case, or "" for any other label.
+func hostOf(label string) string {
+	label = strings.ToLower(label)
+	if strings.Contains(label, "://") {
+		if u, err := url.Parse(label); err == nil {
+			return u.Hostname()
+		}
+		return ""
+	}
+	if m := serviceLabel.FindStringSubmatch(label); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
+// mentions reports whether an item names an asset: as one of its two
+// assets, or as the host of a URL or a Service among them.
+func mentions(i review.EvidenceItem, label string) bool {
+	for _, l := range []string{i.From, i.To} {
+		if strings.EqualFold(l, label) || strings.EqualFold(hostOf(l), label) {
+			return true
+		}
+	}
+	return false
+}
+
+// bundleLabels are the names prose about a bundle may use, longest first:
+// its subjects, its items' assets, and the hosts of their URLs and Services.
+// Names under four characters are left out, as they match by chance.
+func bundleLabels(bundle review.EvidenceBundle) []string {
+	var labels []string
+	seen := map[string]bool{}
+	add := func(l string) {
+		if key := strings.ToLower(l); len(l) >= 4 && !seen[key] {
+			seen[key] = true
+			labels = append(labels, l)
+		}
+	}
+	for _, l := range bundle.Subjects {
+		add(l)
+	}
+	for _, i := range bundle.Items {
+		for _, l := range []string{i.From, i.To} {
+			add(l)
+			add(hostOf(l))
+		}
+	}
+	sort.SliceStable(labels, func(i, j int) bool { return len(labels[i]) > len(labels[j]) })
+	return labels
+}
+
+// NotChecked lists the sentences whose citations could not be checked
+// against what they say: each names nothing but the question's subjects, so
+// any item of the bundle would do as its citation. They are not problems,
+// but whoever relies on the check should read their cited lines.
+func NotChecked(text string, bundle review.EvidenceBundle) []string {
+	subject := map[string]bool{}
+	for _, l := range bundle.Subjects {
+		subject[strings.ToLower(l)] = true
+	}
+	labels := bundleLabels(bundle)
+
+	out := []string{}
+	for n, s := range sentences(text) {
+		plain := strings.ToLower(citationGroup.ReplaceAllString(s, ""))
+		checked := cveID.MatchString(plain)
+		for _, l := range labels {
+			ll := strings.ToLower(l)
+			if !strings.Contains(plain, ll) {
+				continue
+			}
+			plain = strings.ReplaceAll(plain, ll, strings.Repeat("#", len(ll)))
+			checked = checked || !subject[ll]
+		}
+		if !checked {
+			out = append(out, fmt.Sprintf("sentence %d names nothing its citations could be checked against: %q",
+				n+1, s))
+		}
+	}
+	return out
+}
 
 // sentences splits prose into sentences, keeping citations that follow the
 // final punctuation with their sentence ("... vendor. [E2] Next").
@@ -162,35 +250,23 @@ func sentences(text string) []string {
 
 // VerifyCitations checks prose against bundle and returns every problem:
 // a sentence without a citation, a citation of an unknown item, an asset of
-// the bundle named in a sentence whose citations do not include it, or a
-// hostname or IP address that appears nowhere in the evidence. The
+// the bundle or a CVE named in a sentence whose citations do not include it,
+// or a hostname or IP address that appears nowhere in the evidence. A host is
+// included in an item naming one of its URLs or Services. The
 // question's subjects may be named in any cited sentence. A sentence that
 // names several assets must cite what ties each to the others (unlinked).
 // Names are matched longest first, so "www.example.com" does not also count
 // as "example.com".
 func VerifyCitations(text string, bundle review.EvidenceBundle) []string {
 	byID := map[string]review.EvidenceItem{}
-	var labels []string
-	seenLabel := map[string]bool{}
 	subject := map[string]bool{}
 	for _, l := range bundle.Subjects {
 		subject[strings.ToLower(l)] = true
-		if len(l) >= 4 && !seenLabel[strings.ToLower(l)] {
-			seenLabel[strings.ToLower(l)] = true
-			labels = append(labels, l)
-		}
 	}
 	for _, i := range bundle.Items {
 		byID[i.ID] = i
-		for _, l := range []string{i.From, i.To} {
-			if len(l) >= 4 && !seenLabel[strings.ToLower(l)] {
-				seenLabel[strings.ToLower(l)] = true
-				labels = append(labels, l)
-			}
-		}
 	}
-
-	sort.Slice(labels, func(i, j int) bool { return len(labels[i]) > len(labels[j]) })
+	labels := bundleLabels(bundle)
 
 	var problems []string
 	ss := sentences(text)
@@ -222,6 +298,19 @@ func VerifyCitations(text string, bundle review.EvidenceBundle) []string {
 			}
 		}
 
+		for _, cve := range cveID.FindAllString(plain, -1) {
+			// one that is itself an asset of the bundle is checked as such
+			supported := slices.ContainsFunc(labels, func(l string) bool { return strings.EqualFold(l, cve) })
+			for id := range cited {
+				i := byID[id]
+				supported = supported || strings.Contains(strings.ToLower(i.From+" "+i.To), cve)
+			}
+			if !supported {
+				problems = append(problems, fmt.Sprintf("sentence %d names %s but none of its citations mention it",
+					n+1, strings.ToUpper(cve)))
+			}
+		}
+
 		var named []string
 		for _, l := range labels {
 			ll := strings.ToLower(l)
@@ -237,8 +326,7 @@ func VerifyCitations(text string, bundle review.EvidenceBundle) []string {
 
 			supported := false
 			for id := range cited {
-				i := byID[id]
-				if strings.EqualFold(i.From, l) || strings.EqualFold(i.To, l) {
+				if mentions(byID[id], l) {
 					supported = true
 					break
 				}
@@ -287,6 +375,11 @@ func unlinked(n int, named []string, subject, cited map[string]bool, byID map[st
 	}
 	for id := range cited {
 		i := byID[id]
+		for _, l := range []string{i.From, i.To} {
+			if h := hostOf(l); h != "" {
+				parent[find(h)] = find(strings.ToLower(l))
+			}
+		}
 		parent[find(strings.ToLower(i.From))] = find(strings.ToLower(i.To))
 	}
 

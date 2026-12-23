@@ -73,12 +73,35 @@ func TestWatchSaysARunEndedAtOnce(t *testing.T) {
 	}
 }
 
-// enumeration_status's list names the runs that ended early, not those
-// that finished or were stopped.
-func TestEarlyEnds(t *testing.T) {
-	got := earlyEnds([]collect.Run{{ID: "a", State: collect.StateFinished}, {ID: "b", State: collect.StateFailed},
-		{ID: "c", State: collect.StateStopped}, {ID: "d", State: collect.StateRunning}})
-	if len(got) != 1 || got[0].RunID != "b" || !strings.Contains(got[0].EndedEarly, "failed") {
-		t.Errorf("ended early = %+v", got)
+// enumeration_status's list says on each run itself whether it ended early
+// or is stalled, and lists only the runs covering a target when one is given.
+func TestRunRows(t *testing.T) {
+	now := time.Date(2026, time.December, 1, 12, 0, 0, 0, time.UTC)
+	plan := func(value string) collect.Plan { return collect.Plan{ScopeType: "domain", ScopeValue: value} }
+	runs := []collect.Run{
+		{ID: "a", Plan: plan("owasp.org"), State: collect.StateRunning, LastProgressAt: now.Add(-20 * time.Minute),
+			Completed: 3, Total: 9},
+		{ID: "b", Plan: plan("example.com"), State: collect.StateFailed},
+		{ID: "c", Plan: plan("example.com"), State: collect.StateStopped},
+		{ID: "d", Plan: plan("owasp.org"), State: collect.StateRunning, LastProgressAt: now.Add(-time.Minute)},
+	}
+	got := runRows(runs, "", now)
+	if len(got) != 4 || !strings.Contains(got[1].EndedEarly, "failed") || !strings.Contains(got[0].Stalled, "20m") {
+		t.Fatalf("rows = %+v", got)
+	}
+	for _, i := range []int{0, 2, 3} {
+		if got[i].EndedEarly != "" {
+			t.Errorf("run %s reads as ended early: %+v", got[i].RunID, got[i])
+		}
+	}
+	if got[1].Stalled != "" || got[3].Stalled != "" {
+		t.Errorf("a run that ended or is moving reads as stalled: %+v", got)
+	}
+
+	if got = runRows(runs, "WWW.OWASP.org.", now); len(got) != 2 || got[0].RunID != "a" || got[1].RunID != "d" {
+		t.Errorf("runs of owasp.org = %+v", got)
+	}
+	if got = runRows(runs, "notowasp.org", now); got == nil || len(got) != 0 {
+		t.Errorf("runs of another domain = %+v, want an empty list", got)
 	}
 }

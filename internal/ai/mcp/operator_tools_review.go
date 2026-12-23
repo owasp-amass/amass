@@ -108,6 +108,10 @@ func (t *operatorTools) reviewTools() {
 			if err != nil {
 				return nil, err
 			}
+			if masked := review.MaskContacts(text); masked != text {
+				text = masked + "\nEmail addresses and phone numbers are masked in this list; id shows one " +
+					"proposal with them.\n"
+			}
 
 			return textResult(text), nil
 		})

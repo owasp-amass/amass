@@ -4,7 +4,12 @@
 
 package collect
 
-import "fmt"
+import (
+	"fmt"
+	"net/netip"
+	"strings"
+	"time"
+)
 
 // EndedEarly reports whether the run ended before its work was done for a
 // reason nobody chose: the engine lost its session or stopped answering,
@@ -39,4 +44,67 @@ func (r Run) Outcome() string {
 	return s + ". What it found before then is stored and can be used, but answers about its scope may " +
 		"lack what the rest would have found; enumerating the scope again, with the user's approval, " +
 		"finishes it."
+}
+
+// StallAfter is how long a running run goes without finishing or gaining a
+// work item before it is said to be stalled.
+const StallAfter = 10 * time.Minute
+
+// Stalled says that a running run has made no progress for StallAfter, and
+// for how long, or "" for a run that is moving or has ended.
+func (r Run) Stalled(now time.Time) string {
+	idle := now.Sub(r.LastProgressAt)
+	if r.Finished() || r.LastProgressAt.IsZero() || idle < StallAfter {
+		return ""
+	}
+	if r.Total > 0 && r.Completed >= r.Total {
+		return fmt.Sprintf("Its engine work has been done for %s; it stays open for what works beside it, such as "+
+			"the document model.", idle.Round(time.Minute))
+	}
+	return fmt.Sprintf("No work item was finished or added for %s: it may be waiting on a slow source, and it "+
+		"ends as timed out when nothing moves for long enough.", idle.Round(time.Minute))
+}
+
+// Covers reports whether the run's scope holds a name: its target or one of
+// the others beside it, a name below such a domain, or an address in such a
+// range.
+func (r Run) Covers(name string) bool {
+	name = scopeName(name)
+	if name == "" {
+		return false
+	}
+	addr, addrErr := netip.ParseAddr(name)
+	scope := []ScopeEntry{{Type: r.Plan.ScopeType, Value: r.Plan.ScopeValue}, {Value: r.Plan.Target.Value}}
+	for _, e := range append(scope, r.Plan.Also...) {
+		v := scopeName(e.Value)
+		if v != "" && (name == v || strings.HasSuffix(name, "."+v)) {
+			return true
+		}
+		if p, err := netip.ParsePrefix(v); err == nil && addrErr == nil && p.Contains(addr) {
+			return true
+		}
+	}
+	return false
+}
+
+// scopeName is a scope value as names are compared.
+func scopeName(s string) string {
+	return strings.TrimSuffix(strings.ToLower(strings.TrimSpace(s)), ".")
+}
+
+// SubjectNote says what the runs leave unfinished about a subject: that an
+// enumeration of it is running, or that its latest one ended early. runs are
+// the most recently started first, as Runs lists them; "" says neither.
+func SubjectNote(runs []Run, subject string) string {
+	for _, r := range runs {
+		if !r.Covers(subject) {
+			continue
+		}
+		if !r.Finished() {
+			return fmt.Sprintf("Enumeration %s of this subject is still running (%d of %d work items done), so "+
+				"this answer may miss what it has yet to find.", r.ID, r.Completed, r.Total)
+		}
+		return r.Outcome()
+	}
+	return ""
 }

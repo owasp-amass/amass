@@ -13,6 +13,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/owasp-amass/amass/v5/internal/collect"
+	"github.com/owasp-amass/amass/v5/internal/graph"
 	lenscli "github.com/owasp-amass/amass/v5/internal/lens/cli"
 )
 
@@ -166,16 +167,22 @@ func (t *operatorTools) collectionTools() {
 		})
 
 	t.add(ToolEnumerationStatus, "Enumeration status",
-		"The enumerations this server started: state, progress and, once finished, what was found; ended_early "+
-			"says a run stopped before its work was done. run_id gives one run, with its job's workers and model "+
-			"calls.",
-		obj(nil, map[string]any{"run_id": map[string]any{"type": "string"}}), readOnly(),
+		"To see whether an enumeration finished: the runs this server started, latest first, with their progress; "+
+			"ended_early says one stopped before its work was done, and stalled that a running one makes no "+
+			"progress. run_id gives one in full: its workers and model calls, and once finished, what changed "+
+			"since it started.",
+		obj(nil, map[string]any{
+			"run_id": map[string]any{"type": "string", "description": "Show this one run in full."},
+			"target": map[string]any{"type": "string",
+				"description": "List only the runs whose scope holds this domain, address, range or AS number."},
+		}), readOnly(),
 		func(ctx context.Context, _ *mcp.CallToolRequest, raw json.RawMessage) (*mcp.CallToolResult, error) {
 			var a struct {
-				RunID string `json:"run_id"`
+				RunID  string `json:"run_id"`
+				Target string `json:"target"`
 			}
 			if len(raw) > 0 {
-				if err := json.Unmarshal(raw, &a); err != nil {
+				if err := graph.DecodeStrict(raw, &a); err != nil {
 					return nil, err
 				}
 			}
@@ -183,15 +190,7 @@ func (t *operatorTools) collectionTools() {
 				return nil, errors.New("no engine is configured")
 			}
 			if a.RunID == "" {
-				runs := op.Collect.Runs()
-				for i := range runs {
-					runs[i] = shownRun(runs[i])
-				}
-				out := map[string]any{"runs": runs}
-				if early := earlyEnds(runs); len(early) > 0 {
-					out["ended_early"] = early
-				}
-				return jsonResult(out), nil
+				return jsonResult(map[string]any{"runs": runRows(op.Collect.Runs(), a.Target, time.Now())}), nil
 			}
 
 			run, ok := op.Collect.Get(a.RunID)
@@ -203,8 +202,11 @@ func (t *operatorTools) collectionTools() {
 			if o := run.Outcome(); o != "" {
 				out["ended_early"] = o
 			}
+			if s := run.Stalled(time.Now()); s != "" {
+				out["stalled"] = s
+			}
 			if run.Finished() && runner.Graph != nil {
-				out["found"] = foundSince(ctx, runner, run)
+				out["changes_since_start"] = changesSinceStart(ctx, runner, run)
 			}
 			// the engine sessions sharing the run's job, when engines share work
 			if ws, err := op.Collect.Workers(ctx, run.ID); err == nil && len(ws) > 0 {

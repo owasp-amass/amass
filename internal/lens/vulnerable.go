@@ -44,9 +44,11 @@ const vulnerableExamples = 5
 
 // VulnerableSoftware is one identified product version with CVEs. When
 // its header or banner names its distribution and that distribution's
-// data was read, CVEs holds those that still apply by that data, Update
-// those a distribution update fixes, and Settled those the distribution
-// says do not affect it or are fixed in its package.
+// data was read, CVEs holds those that data does not settle (each one's
+// distro verdict says whether the distribution lists it as open or does
+// not list it at all), Update those a distribution update fixes, and
+// Settled those the distribution says do not affect it or are fixed in its
+// package.
 type VulnerableSoftware struct {
 	Product      string              `json:"product"`
 	Version      string              `json:"version"`
@@ -464,8 +466,10 @@ func (r VulnerableReport) Text() string {
 			fmt.Fprintf(&b, ", %d known exploited", s.KEV)
 		}
 		if s.Distro() {
-			fmt.Fprintf(&b, "; by %s's data, %d still apply, %d fixed by an update, and %d more settled (not "+
-				"affected, or fixed in this package)", s.Distribution, len(s.CVEs), len(s.Update), len(s.Settled))
+			unlisted := s.unlisted()
+			fmt.Fprintf(&b, "; by %s's records, %d open, %d not listed there (matched by version alone), %d fixed "+
+				"by an update, and %d more settled (not affected, or fixed in this package)", s.Distribution,
+				len(s.CVEs)-unlisted, unlisted, len(s.Update), len(s.Settled))
 		}
 
 		b.WriteString("\n")
@@ -578,59 +582,6 @@ func writeMatches(b *strings.Builder, matches []vuln.Match, indent string) {
 
 		fmt.Fprintf(b, " https://nvd.nist.gov/vuln/detail/%s\n", m.CVE)
 	}
-}
-
-// distroNames are the families' names for the report.
-var distroNames = map[string]string{vuln.FamilyDebian: "Debian", vuln.FamilyUbuntu: "Ubuntu",
-	vuln.FamilyRedHat: "Red Hat"}
-
-// judgeByDistribution sorts a version's CVEs by its distribution's data:
-// those that still apply, those a distribution update fixes, and those
-// the distribution settled (not affected, or fixed in the package the
-// banner names). Without a family, or without its data, they all stand,
-// and the note says why.
-func judgeByDistribution(v *VulnerableSoftware, data *vuln.Data, family string) {
-	switch {
-	case v.Distribution == "":
-		return
-	case family == "":
-		v.DistroNote = v.Distribution + " backports fixes without changing the version, and its own errata " +
-			"are not read, so these are matched by version alone"
-		return
-	}
-
-	ids := make([]string, 0, len(v.CVEs))
-	for _, m := range v.CVEs {
-		ids = append(ids, m.CVE)
-	}
-
-	verdicts := data.Judge(v.Product, vuln.DistroServer{Family: family, Upstream: v.Version, Package: v.Package},
-		ids)
-	if verdicts == nil {
-		v.DistroNote = fmt.Sprintf("no %s security data has been fetched for it yet: run `amass vuln-update`",
-			distroNames[family])
-		return
-	}
-
-	var still []vuln.Match
-	for _, m := range v.CVEs {
-		verdict := verdicts[m.CVE]
-		m.Distro = &verdict
-		if len(v.Releases) == 0 {
-			v.Releases = verdict.Releases
-		}
-
-		switch verdict.Verdict {
-		case vuln.VerdictNotAffected, vuln.VerdictFixed:
-			v.Settled = append(v.Settled, m)
-		case vuln.VerdictUpdate:
-			v.Update = append(v.Update, m)
-		default:
-			still = append(still, m)
-		}
-	}
-
-	v.CVEs = still
 }
 
 // Facts implements Report: "kev" for each known exploited CVE and "cve"

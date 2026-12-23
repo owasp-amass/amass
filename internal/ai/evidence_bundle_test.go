@@ -221,3 +221,37 @@ func TestVendorWitnessCoversEveryVendor(t *testing.T) {
 		t.Errorf("over the limit: %s", got)
 	}
 }
+
+// A host is in an item that names one of its URLs or Services; a CVE must
+// be in the items cited for it; and a sentence that names only the subject
+// is said not to have been checked.
+func TestVerifyCitationsHostsAndCVEs(t *testing.T) {
+	item := func(id, from, label, to string) review.EvidenceItem {
+		return review.EvidenceItem{ID: id, WitnessEdge: graph.WitnessEdge{From: from, Label: label, To: to}}
+	}
+	b := review.EvidenceBundle{Subjects: []string{"owasp.org"}, Items: []review.EvidenceItem{
+		item("E1", "https://vpn.owasp.org/login", "service", "Example Gateway"),
+		item("E2", "vpn.owasp.org", "dns_record", "192.0.2.7"),
+		item("E3", "www.owasp.org:tcp:443", "product_used", "nginx 1.18.0"),
+		item("E4", "nginx 1.18.0", "vulnerability", "CVE-2021-23017"),
+	}}
+	for text, want := range map[string]string{
+		"vpn.owasp.org runs Example Gateway [E1].":           "",
+		"www.owasp.org runs nginx 1.18.0 [E3].":              "",
+		"vpn.owasp.org runs nginx 1.18.0 [E3].":              "names vpn.owasp.org but none",
+		"nginx 1.18.0 has CVE-2021-23017 [E4].":              "",
+		"owasp.org is exposed to CVE-2021-23017 [E1].":       "names CVE-2021-23017 but none",
+		"owasp.org runs known exploited software [E2].":      "",
+		"www.owasp.org runs nginx 1.18.0 on 192.0.2.7 [E3].": "names 192.0.2.7 but none",
+	} {
+		problems := strings.Join(VerifyCitations(text, b), "; ")
+		if (want == "") != (problems == "") || !strings.Contains(problems, want) {
+			t.Errorf("%q: problems %q, want %q", text, problems, want)
+		}
+	}
+
+	text := "owasp.org runs known exploited software [E2]. www.owasp.org runs nginx 1.18.0 [E3]."
+	if got := NotChecked(text, b); len(got) != 1 || !strings.Contains(got[0], "sentence 1") {
+		t.Errorf("not checked = %v, want the first sentence", got)
+	}
+}

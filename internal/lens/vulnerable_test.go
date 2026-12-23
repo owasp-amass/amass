@@ -107,7 +107,7 @@ func TestVulnerabilityCatalogCoversFingerprints(t *testing.T) {
 
 // When the server header names the distribution, its own data judges the
 // CVEs: those it settled are not counted, those an update fixes are said
-// so, and the rest still apply.
+// so, and the open ones are told apart from those it does not list.
 func TestFindVulnerableByDistribution(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "vulnerabilities.json")
 	defer func(f func() string) { VulnDataPath = f }(VulnDataPath)
@@ -126,6 +126,8 @@ func TestFindVulnerableByDistribution(t *testing.T) {
 			"CVE-2099-0002": {ID: "CVE-2099-0002", Score: 5.3, Severity: "MEDIUM",
 				Ranges: []vuln.Range{{Version: "1.18.0"}}},
 			"CVE-2099-0003": {ID: "CVE-2099-0003", Score: 9.8, Severity: "CRITICAL",
+				Ranges: []vuln.Range{{EndExcl: "1.30.0"}}},
+			"CVE-2099-0004": {ID: "CVE-2099-0004", Score: 4.3, Severity: "MEDIUM",
 				Ranges: []vuln.Range{{EndExcl: "1.30.0"}}},
 		}}},
 		KEV: map[string]vuln.KEVEntry{"CVE-2099-0002": {Name: "Example exploited flaw", DateAdded: "2026-01-02"}},
@@ -150,14 +152,15 @@ func TestFindVulnerableByDistribution(t *testing.T) {
 	}
 
 	s := r.Software[0]
-	if s.Distribution != "Ubuntu" || strings.Join(s.Releases, ",") != "focal" || len(s.CVEs) != 1 ||
+	if s.Distribution != "Ubuntu" || strings.Join(s.Releases, ",") != "focal" || len(s.CVEs) != 2 ||
 		s.CVEs[0].CVE != "CVE-2099-0003" || len(s.Update) != 1 || s.Update[0].CVE != "CVE-2021-23017" ||
 		len(s.Settled) != 1 || s.KEV != 0 {
 		t.Errorf("nginx 1.18.0 on Ubuntu: %+v", s)
 	}
 
 	text := r.Text()
-	for _, want := range []string{"nginx 1.18.0 (Ubuntu focal)", "by Ubuntu's data, 1 still apply, 1 fixed by an update",
+	for _, want := range []string{"nginx 1.18.0 (Ubuntu focal)", "by Ubuntu's records, 1 open, 1 not listed there",
+		"1 fixed by an update",
 		"Fixed by an Ubuntu update", "fixed in 1.18.0-0ubuntu1.2"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("report lacks %q:\n%s", want, text)
@@ -175,7 +178,7 @@ func TestFindVulnerableByDistribution(t *testing.T) {
 		LensLimits{}); err != nil {
 		t.Fatal(err)
 	}
-	if len(r.Software) != 1 || len(r.Software[0].CVEs) != 3 ||
+	if len(r.Software) != 1 || len(r.Software[0].CVEs) != 4 ||
 		!strings.Contains(r.Text(), "Rocky Linux backports fixes") {
 		t.Errorf("Rocky Linux: %+v\n%s", r.Software, r.Text())
 	}

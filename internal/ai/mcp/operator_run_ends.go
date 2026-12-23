@@ -5,7 +5,9 @@
 package mcp
 
 import (
+	"cmp"
 	"sync"
+	"time"
 
 	"github.com/owasp-amass/amass/v5/internal/collect"
 )
@@ -58,14 +60,39 @@ func (op *Operator) endedRuns() func(start bool) []runEnd {
 	return func(start bool) []runEnd { return op.ends.check(op.Collect.Runs(), start) }
 }
 
-// earlyEnds are the runs among runs that ended early, each with its
-// outcome, for enumeration_status's list.
-func earlyEnds(runs []collect.Run) []runEnd {
-	var out []runEnd
+// runRow is a run as enumeration_status lists it; run_id gives its whole
+// plan and result.
+type runRow struct {
+	RunID     string    `json:"run_id"`
+	Target    string    `json:"target"`
+	Also      []string  `json:"also,omitempty"`
+	Mode      string    `json:"mode"`
+	State     string    `json:"state"`
+	StartedAt time.Time `json:"started_at"`
+	EndedAt   time.Time `json:"ended_at,omitzero"`
+	Completed int       `json:"work_items_completed"`
+	Total     int       `json:"work_items_total"`
+	// EndedEarly is the run's Outcome when it ended before its work was
+	// done, and Stalled says a running one makes no progress.
+	EndedEarly string `json:"ended_early,omitempty"`
+	Stalled    string `json:"stalled,omitempty"`
+}
+
+// runRows lists runs in their order, only those covering target when it is
+// given.
+func runRows(runs []collect.Run, target string, now time.Time) []runRow {
+	rows := []runRow{}
 	for _, r := range runs {
-		if o := r.Outcome(); o != "" {
-			out = append(out, runEnd{RunID: r.ID, State: r.State, EndedEarly: o})
+		if target != "" && !r.Covers(target) {
+			continue
 		}
+		row := runRow{RunID: r.ID, Target: cmp.Or(r.Plan.ScopeValue, r.Plan.Target.Value), Mode: string(r.Plan.Mode),
+			State: r.State, StartedAt: r.StartedAt, EndedAt: r.EndedAt, Completed: r.Completed, Total: r.Total,
+			EndedEarly: r.Outcome(), Stalled: r.Stalled(now)}
+		for _, e := range r.Plan.Also {
+			row.Also = append(row.Also, e.Value)
+		}
+		rows = append(rows, row)
 	}
-	return out
+	return rows
 }

@@ -29,6 +29,10 @@ type ToolRunner struct {
 	// answer ranks and decides its candidates with it, the same way automatic
 	// attribution does; without one, the signal rules decide.
 	Attribution review.OwnershipScorer
+	// RunNote, when set, says for a subject's name that an enumeration of it
+	// is still running or that its latest one ended early, so an answer about
+	// it can say its data is unfinished; "" says neither.
+	RunNote func(subject string) string
 }
 
 func (r ToolRunner) Run(ctx context.Context, name string, args json.RawMessage) (json.RawMessage, error) {
