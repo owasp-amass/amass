@@ -36,6 +36,9 @@ type DecisionItem struct {
 	// EntityIDs are the stored assets the item is about, so a listing can
 	// leave out items left over from a database that was since wiped.
 	EntityIDs []string `json:"entity_ids,omitempty"`
+	// At is when it was proposed, or, decided on its own, when it was
+	// decided.
+	At time.Time `json:"at,omitzero"`
 }
 
 // Live reports whether every entity the item is about is still stored.
@@ -131,10 +134,11 @@ func DecisionItems(j *review.Journal) ([]DecisionItem, error) {
 			return nil, err
 		}
 		recs.each(func(r record, text string) {
-			item := DecisionItem{Kind: k.name, ID: r.id, Summary: strings.TrimSpace(text), EntityIDs: r.entities}
+			item := DecisionItem{Kind: k.name, ID: r.id, Summary: strings.TrimSpace(text), EntityIDs: r.entities,
+				At: r.decided}
 			switch {
 			case k.heading != "" && r.isPending():
-				item.Status = DecisionPending
+				item.Status, item.At = DecisionPending, r.created
 			case k.applied[0] != "" && r.appliedByAI(time.Time{}):
 				item.Status, item.Reviewer = DecisionApplied, r.reviewer
 			case k.rejected[0] != "" && r.rejectedByAI(time.Time{}):

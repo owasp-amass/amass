@@ -28,11 +28,13 @@ import (
 // the client's prose against that evidence. Every answer kind except paths
 // runs without a model on the Amass side.
 const (
-	ToolInvestigate      = "investigate"
-	ToolVerifyCitations  = "verify_citations"
-	investigateTimeout   = 2 * time.Minute
-	investigateMaxItems  = 200
-	investigateMaxRows   = 200
+	ToolInvestigate     = "investigate"
+	ToolVerifyCitations = "verify_citations"
+	investigateTimeout  = 2 * time.Minute
+	investigateMaxItems = 200
+	investigateMaxRows  = 200
+	// summaryMaxItems is how many evidence items a summary carries.
+	summaryMaxItems      = 60
 	evidenceStoreEntries = 64
 )
 
@@ -141,6 +143,9 @@ func InvestigationSpecs(schema graph.SchemaCatalog) []llm.ToolSpec {
 				"owner_depth": map[string]any{"type": "integer", "minimum": 1,
 					"description": fmt.Sprintf("How many levels the search for the subject's own owner climbs "+
 						"(default %d); raise it when the subject's owner is not found", lens.DefaultOwnerDepth)},
+				"summary": map[string]any{"type": "boolean",
+					"description": "A short answer first: a report's key findings without its sections, the main " +
+						"vendors of each kind, and no structured copy of what the answer says (default false)"},
 			}),
 		},
 		{
@@ -150,9 +155,13 @@ func InvestigationSpecs(schema graph.SchemaCatalog) []llm.ToolSpec {
 				"its cited items and be tied to each other by one, and hostnames or IP addresses must come from " +
 				"the evidence. not_checked lists sentences naming only the subject, which any item would pass: " +
 				"compare those, and every date, count or judgment, with the cited lines.",
-			Parameters: llm.ObjectSchema([]string{"investigation_id", "text"}, map[string]any{
+			Parameters: llm.ObjectSchema([]string{"text"}, map[string]any{
 				"investigation_id": llm.StringProp("The investigation_id returned by investigate"),
-				"text":             llm.StringProp("The prose to verify"),
+				"investigation_ids": map[string]any{"type": "array", "maxItems": maxVerified,
+					"items": map[string]any{"type": "string"},
+					"description": "Several, for prose that cites more than one: cite an item by its " +
+						"investigation's place in this list, [1:E4] or [2:E1]"},
+				"text": llm.StringProp("The prose to verify"),
 			}),
 		},
 	}
@@ -168,6 +177,7 @@ type investigateArgs struct {
 	MaxAssets   int                `json:"max_assets"`
 	OwnerSteps  int                `json:"owner_steps"`
 	OwnerDepth  int                `json:"owner_depth"`
+	Summary     bool               `json:"summary"`
 }
 
 // queryFromArgs builds and validates the Query an investigate call asks
@@ -258,13 +268,18 @@ func RunInvestigationTool(ctx context.Context, runner ToolRunner, model llm.Mode
 			return nil, err
 		}
 
-		bundle := BuildEvidenceBundle(inv, investigateMaxItems)
+		maxItems := investigateMaxItems
+		if a.Summary {
+			maxItems = summaryMaxItems
+			inv = summarized(inv)
+		}
+		bundle := BuildEvidenceBundle(inv, maxItems)
 		id, err := store.put(bundle)
 		if err != nil {
 			return nil, err
 		}
 
-		out := investigateResult(id, q, inv, bundle)
+		out := investigateResult(id, q, inv, bundle, a.Summary)
 		if runner.RunNote != nil {
 			if note := runner.RunNote(cmp.Or(q.Subject.Name, q.Subject.Value)); note != "" {
 				out["run_note"] = note
@@ -273,16 +288,17 @@ func RunInvestigationTool(ctx context.Context, runner ToolRunner, model llm.Mode
 		return json.Marshal(out)
 	case ToolVerifyCitations:
 		var a struct {
-			InvestigationID string `json:"investigation_id"`
-			Text            string `json:"text"`
+			InvestigationID  string   `json:"investigation_id"`
+			InvestigationIDs []string `json:"investigation_ids"`
+			Text             string   `json:"text"`
 		}
 		if err := graph.DecodeStrict(args, &a); err != nil {
 			return nil, fmt.Errorf("invalid verify_citations arguments: %w", err)
 		}
 
-		bundle, ok := store.get(a.InvestigationID)
-		if !ok {
-			return nil, errors.New("unknown or expired investigation_id; run investigate again")
+		bundle, err := store.cited(a.InvestigationID, a.InvestigationIDs)
+		if err != nil {
+			return nil, err
 		}
 
 		problems := VerifyCitations(a.Text, bundle)
@@ -298,6 +314,49 @@ func RunInvestigationTool(ctx context.Context, runner ToolRunner, model llm.Mode
 	return nil, fmt.Errorf("unknown investigation tool %q", name)
 }
 
+// summarized is inv as summary asks for it: the first few vendors of each
+// heading instead of them all. The other answers are shortened by leaving
+// out their structured copies (investigateResult).
+func summarized(inv Investigation) Investigation {
+	if r := inv.ThirdPartyReport; r != nil {
+		if short, left := r.Shortened(); left != "" {
+			inv.ThirdPartyReport = &short
+			inv.Answer = thirdPartyText(short) + "\n" + left
+		}
+	}
+	return inv
+}
+
+// maxVerified is how many investigations one text may cite.
+const maxVerified = 10
+
+// cited returns the evidence of one investigation, or of several in one
+// bundle.
+func (s *EvidenceStore) cited(id string, ids []string) (review.EvidenceBundle, error) {
+	var none review.EvidenceBundle
+	if (id == "") == (len(ids) == 0) {
+		return none, errors.New("give investigation_id, or investigation_ids for several")
+	}
+	if len(ids) > maxVerified {
+		return none, fmt.Errorf("at most %d investigations can be checked together", maxVerified)
+	}
+	if id != "" {
+		ids = []string{id}
+	}
+	bundles := make([]review.EvidenceBundle, 0, len(ids))
+	for _, i := range ids {
+		b, ok := s.get(i)
+		if !ok {
+			return none, fmt.Errorf("unknown or expired investigation_id %q; run investigate again", i)
+		}
+		bundles = append(bundles, b)
+	}
+	if id != "" {
+		return bundles[0], nil
+	}
+	return MergeBundles(bundles), nil
+}
+
 // citationsChecked says what verified means, so it is not read as more:
 // the citations and the ties between named assets are checked, not that an
 // item bears out a date, a count or a judgment the prose states.
@@ -306,13 +365,19 @@ const citationsChecked = "every sentence cites existing items, each asset it nam
 	"sentence is not checked: read the cited lines for that"
 
 // investigateResult is the client-facing summary of an investigation.
-func investigateResult(id string, q Query, inv Investigation, b review.EvidenceBundle) map[string]any {
+// summary leaves out the structured copies of what the answer already says.
+func investigateResult(id string, q Query, inv Investigation, b review.EvidenceBundle, summary bool) map[string]any {
 	evidence := make([]string, 0, len(b.Items))
 	for _, i := range b.Items {
 		evidence = append(evidence, i.Line())
 	}
 
+	// a report with a brief form answers with it: its parts are in the
+	// structured result, once
 	answer := inv.Answer
+	if r, ok := inv.LensReport.(lens.Briefer); ok {
+		answer = r.Brief()
+	}
 	if len(answer) > 20000 {
 		answer = answer[:20000] + "\n[answer truncated; see the structured result]"
 	}
@@ -325,6 +390,13 @@ func investigateResult(id string, q Query, inv Investigation, b review.EvidenceB
 		"incomplete":         inv.Incomplete,
 		"evidence":           evidence,
 		"evidence_truncated": b.Truncated,
+	}
+	if len(evidence) == 0 {
+		out["evidence_note"] = "This answer names no stored relations to cite: it counts or lists what is stored, or " +
+			"says what is missing. Say it comes from this query instead of citing an item."
+	}
+	if summary {
+		return out
 	}
 	if r := inv.ThirdPartyReport; r != nil {
 		vendors := make([]lens.VendorUse, 0, len(r.Vendors))

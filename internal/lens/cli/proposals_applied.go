@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"time"
 
@@ -167,31 +168,38 @@ func listApplied(j *review.Journal, format string, out io.Writer) error {
 // detail "amass review" shows — the counterpart of PendingProposalsText.
 // (enumeration_status gives the counts; this gives the items.)
 func AppliedProposalsText(j *review.Journal) (string, error) {
-	return AppliedProposalsTextLive(j, nil)
+	return AppliedProposalsTextLive(j, nil, ProposalPage{})
 }
 
 // AppliedProposalsTextLive is AppliedProposalsText, leaving out the
-// decisions whose entities exists says are gone.
-func AppliedProposalsTextLive(j *review.Journal, exists EntityExists) (string, error) {
+// decisions whose entities exists says are gone, and showing the page asked
+// for.
+func AppliedProposalsTextLive(j *review.Journal, exists EntityExists, page ProposalPage) (string, error) {
 	items, err := DecisionItems(j)
 	if err != nil {
 		return "", err
 	}
 
+	items = slices.DeleteFunc(items, func(d DecisionItem) bool {
+		return (d.Status != DecisionApplied && d.Status != DecisionRejected) || !page.keeps(d.At) ||
+			!live(exists, d.EntityIDs...)
+	})
+	if len(items) == 0 {
+		return "The AI has made no decisions on its own" + page.scope() + ".", nil
+	}
+
 	var b strings.Builder
-	n := 0
-	for _, d := range items {
-		if (d.Status != DecisionApplied && d.Status != DecisionRejected) || !live(exists, d.EntityIDs...) {
-			continue
-		}
-
-		n++
+	fmt.Fprintf(&b, "%d decision(s)%s the AI made automatically; retract an applied one, or approve or "+
+		"retract a rejected one, to undo it:\n", len(items), page.scope())
+	start, end := page.span(len(items))
+	for _, d := range items[start:end] {
 		fmt.Fprintf(&b, "\n%s %s (%s by %s)\n%s\n", d.Kind, d.ID, d.Status, d.Reviewer, d.Summary)
+		if o := page.origin(d.At); o != "" {
+			fmt.Fprintf(&b, "decided during: %s\n", o)
+		}
 	}
-	if n == 0 {
-		return "The AI has made no decisions on its own.", nil
+	if rest := page.rest(len(items)); rest != "" {
+		b.WriteString("\n" + rest + "\n")
 	}
-
-	return fmt.Sprintf("%d decision(s) the AI made automatically; retract an applied one, or approve or "+
-		"retract a rejected one, to undo it:\n", n) + b.String(), nil
+	return b.String(), nil
 }

@@ -35,16 +35,16 @@ func ProposalsText(j *review.Journal) (string, error) {
 // wading through already-decided ones.
 func PendingProposalsText(j *review.Journal) (string, error) {
 	var out bytes.Buffer
-	err := pendingProposals(j, &out)
+	err := pendingProposalsLive(j, nil, ProposalPage{}, &out)
 	return out.String(), err
 }
 
 // PendingProposalsTextLive is PendingProposalsText, hiding the proposals
 // whose entities are no longer in the database (exists), with a count of how
-// many it hid.
-func PendingProposalsTextLive(j *review.Journal, exists EntityExists) (string, error) {
+// many it hid, and showing the page asked for.
+func PendingProposalsTextLive(j *review.Journal, exists EntityExists, page ProposalPage) (string, error) {
 	var out bytes.Buffer
-	err := pendingProposalsLive(j, exists, &out)
+	err := pendingProposalsLive(j, exists, page, &out)
 	return out.String(), err
 }
 

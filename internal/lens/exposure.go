@@ -180,11 +180,16 @@ func FindExposure(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 			"anyone on the network path"}
 	frontEnd := ExposureClass{Name: ExposureFrontEnd, Title: rules.FrontEnd.Title, Rationale: rules.FrontEnd.Rationale}
 	answeredByFrontEnd := frontEndServices(rules, services.Services)
-	note := func(c *ExposureClass, example string) {
+	// note counts an example under a class, and says whether the class names
+	// it: only what an answer names is cited, so a class with hundreds of
+	// URLs does not fill the evidence.
+	note := func(c *ExposureClass, example string) bool {
 		c.Count++
-		if len(c.Examples) < exposureExamples {
+		named := len(c.Examples)
+		if named < exposureExamples {
 			graph.AddUnique(&c.Examples, example)
 		}
+		return len(c.Examples) > named
 	}
 
 	// URLs and page titles come from the controlled footprint the services
@@ -196,16 +201,12 @@ func FindExposure(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 	for _, svc := range services.Services {
 		label := serviceLabel(svc)
 		// a service a class names is cited by the edges that reach it
-		before := countNoted(classes, frontEnd, unusual, unsupported, certs)
-		cite := func() {
-			if countNoted(classes, frontEnd, unusual, unsupported, certs) > before {
-				out.witness = append(out.witness, svc.witness...)
-			}
-		}
+		named := false
 		if answeredByFrontEnd[svc.Service.ID] {
 			// the front end's answer says nothing of the service behind it
-			note(&frontEnd, label)
-			cite()
+			if note(&frontEnd, label) {
+				out.witness = append(out.witness, svc.witness...)
+			}
 			continue
 		}
 		i, product := classOfProduct(rules, svc)
@@ -222,23 +223,26 @@ func FindExposure(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 			}
 		}
 		if i >= 0 {
-			note(&classes[i], label)
+			named = note(&classes[i], label)
 		}
 		if len(svc.UnusualPorts) > 0 {
-			note(&unusual, label)
+			named = note(&unusual, label) || named
 		}
 		for _, u := range svc.Unsupported {
-			note(&unsupported, fmt.Sprintf("%s: %s", strings.Join(svc.Endpoints[:min(2, len(svc.Endpoints))], ", "), u))
+			named = note(&unsupported, fmt.Sprintf("%s: %s",
+				strings.Join(svc.Endpoints[:min(2, len(svc.Endpoints))], ", "), u)) || named
 		}
 		for _, c := range svc.Certificates {
 			switch {
 			case c.Expired:
-				note(&certs, fmt.Sprintf("%s (expired certificate for %s)", label, c.Subject))
+				named = note(&certs, fmt.Sprintf("%s (expired certificate for %s)", label, c.Subject)) || named
 			case c.SelfIssued:
-				note(&certs, fmt.Sprintf("%s (self-issued certificate for %s)", label, c.Subject))
+				named = note(&certs, fmt.Sprintf("%s (self-issued certificate for %s)", label, c.Subject)) || named
 			}
 		}
-		cite()
+		if named {
+			out.witness = append(out.witness, svc.witness...)
+		}
 	}
 
 	loginClass := slices.IndexFunc(classes, func(c ExposureClass) bool { return c.Name == exposureLoginPages })
@@ -288,9 +292,10 @@ func FindExposure(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 		for i, c := range rules.Classes {
 			if slices.ContainsFunc(c.URLFields, func(f string) bool { return graph.ContentString(a, f) != "" }) ||
 				slices.ContainsFunc(c.res, func(re *regexp.Regexp) bool { return re.MatchString(u) }) {
-				note(&classes[i], maskURL(u))
 				// a URL a class names is cited by the walk that reached it
-				out.witness = append(out.witness, PathWitness(s.w.path(id, s.owned))...)
+				if note(&classes[i], maskURL(u)) {
+					out.witness = append(out.witness, PathWitness(s.w.path(id, s.owned))...)
+				}
 				if i == loginClass {
 					loginSeen[u] = true
 				}
@@ -345,7 +350,10 @@ func FindExposure(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 	}
 
 	out.Services = len(services.Services)
-	out.ExploitedCount, out.Exploited = knownExploited(ctx, g, schema, root, limits)
+	var exploited []graph.WitnessEdge
+	out.ExploitedCount, out.Exploited, exploited = knownExploited(ctx, g, schema, root, limits)
+	// they lead the answer, so they lead its evidence
+	out.witness = append(exploited, out.witness...)
 	for _, c := range append(append([]ExposureClass{leaked, files}, classes...), plainForms, unsupported, unusual,
 		certs, publicBucket, listed, frontEnd) {
 		if c.Count > 0 {
@@ -585,16 +593,4 @@ func (r ExposureReport) Facts() []string {
 	}
 
 	return out
-}
-
-// countNoted is how many things the classes given have noted.
-func countNoted(classes []ExposureClass, more ...ExposureClass) int {
-	n := 0
-	for _, c := range classes {
-		n += c.Count
-	}
-	for _, c := range more {
-		n += c.Count
-	}
-	return n
 }

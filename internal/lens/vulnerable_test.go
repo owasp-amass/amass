@@ -166,6 +166,22 @@ func TestFindVulnerableByDistribution(t *testing.T) {
 			t.Errorf("report lacks %q:\n%s", want, text)
 		}
 	}
+	// the evidence says where the version was identified and names the CVEs
+	// the text does, as computed, with how each was matched
+	cited := map[string]graph.WitnessEdge{}
+	where := false
+	for _, w := range r.Witnesses() {
+		cited[w.To] = w
+		where = where || w.To == "nginx 1.18.0" && w.FromType == "Service"
+	}
+	open := cited["CVE-2099-0003"]
+	if !where || open.RelationType != graph.ComputedRelation || open.From != "nginx 1.18.0" ||
+		!strings.Contains(open.Detail, "open in Ubuntu's records") {
+		t.Errorf("witnesses = %+v", r.Witnesses())
+	}
+	if _, ok := cited["CVE-2099-0002"]; ok {
+		t.Error("a CVE the distribution settled is cited")
+	}
 	if strings.Contains(text, "known exploited (CISA") {
 		t.Errorf("a CVE Ubuntu says does not affect it was reported as exploited:\n%s", text)
 	}

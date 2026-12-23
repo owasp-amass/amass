@@ -130,12 +130,16 @@ func decideCommand(id string) string {
 }
 
 // rankedText writes one ranked proposal: its place, kind and why it ranks
-// there, its text indented under it, and how to approve or reject it.
-func (x rankedRecord) rankedText(place int) string {
+// there, its text indented under it, what it came from when origin says so,
+// and how to approve or reject it.
+func (x rankedRecord) rankedText(place int, origin string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%d. %s · %s\n", place, x.kind.name, x.reason())
 	for _, line := range strings.Split(strings.TrimRight(x.text, "\n"), "\n") {
 		b.WriteString("   " + line + "\n")
+	}
+	if origin != "" {
+		fmt.Fprintf(&b, "   raised during: %s\n", origin)
 	}
 	fmt.Fprintf(&b, "   decide: %s, or amass review reject %s\n", decideCommand(x.rec.id), x.rec.id)
 	return b.String()

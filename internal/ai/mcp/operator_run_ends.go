@@ -5,7 +5,6 @@
 package mcp
 
 import (
-	"cmp"
 	"sync"
 	"time"
 
@@ -86,7 +85,7 @@ func runRows(runs []collect.Run, target string, now time.Time) []runRow {
 		if target != "" && !r.Covers(target) {
 			continue
 		}
-		row := runRow{RunID: r.ID, Target: cmp.Or(r.Plan.ScopeValue, r.Plan.Target.Value), Mode: string(r.Plan.Mode),
+		row := runRow{RunID: r.ID, Target: r.Target(), Mode: string(r.Plan.Mode),
 			State: r.State, StartedAt: r.StartedAt, EndedAt: r.EndedAt, Completed: r.Completed, Total: r.Total,
 			EndedEarly: r.Outcome(), Stalled: r.Stalled(now)}
 		for _, e := range r.Plan.Also {

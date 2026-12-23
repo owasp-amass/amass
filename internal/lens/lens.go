@@ -259,6 +259,7 @@ func searchThirdPartiesScoped(ctx context.Context, g graph.Graph, schema graph.S
 
 		return a.Vendor < b.Vendor
 	})
+	orderVendors(report.Vendors)
 	return report, nil
 }
 

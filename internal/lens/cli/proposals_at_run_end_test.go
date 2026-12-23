@@ -37,7 +37,7 @@ func TestMergesAtRunEndAreNotAwaitingReview(t *testing.T) {
 		t.Errorf("line = %q", line)
 	}
 
-	listed, err := PendingProposalsTextLive(j, nil)
+	listed, err := PendingProposalsTextLive(j, nil, ProposalPage{})
 	if err != nil || !strings.HasPrefix(listed,
 		"1 proposal(s) awaiting review, and 1 merge(s) the enumeration applies when it ends:") {
 		t.Errorf("pending listing (%v):\n%s", err, listed)

@@ -17,3 +17,9 @@ type Witnessed interface {
 func (b lensBase) SubjectNames() []string {
 	return append([]string{graph.AssetLabel(b.Root)}, b.Owners...)
 }
+
+// Briefer is a report with a short form: what it found first, without each
+// part's detail.
+type Briefer interface {
+	Brief() string
+}

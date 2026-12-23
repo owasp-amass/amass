@@ -115,7 +115,22 @@ type SurfaceReport struct {
 	Date     time.Time       `json:"date"`
 	Findings []KeyFinding    `json:"findings"`
 	Sections []ReportSection `json:"sections"`
+	// subjects and witness are the names the sections are about and the
+	// edges they rest on, reportWitnesses of each at most.
+	subjects []string
+	witness  []graph.WitnessEdge
 }
+
+// reportWitnesses is how many edges the report cites of one section, so the
+// first sections do not fill an answer's evidence.
+const reportWitnesses = 40
+
+// Witnesses implements Witnessed.
+func (r SurfaceReport) Witnesses() []graph.WitnessEdge { return r.witness }
+
+// SubjectNames are the names the report is about, which an answer may name
+// without citing an edge.
+func (r SurfaceReport) SubjectNames() []string { return r.subjects }
 
 // reportNow is the date a report carries.
 var reportNow = time.Now
@@ -127,7 +142,7 @@ func FindReport(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, 
 	limits LensLimits) (SurfaceReport, error) {
 	rules := loadReportRules()
 	g = graph.Cached(g)
-	out := SurfaceReport{Root: root, Date: reportNow()}
+	out := SurfaceReport{Root: root, Date: reportNow(), subjects: []string{graph.AssetLabel(root)}}
 	found := map[[2]string]*KeyFinding{}
 
 	for _, sec := range rules.Sections {
@@ -154,6 +169,15 @@ func FindReport(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, 
 		}
 
 		out.Sections = append(out.Sections, part)
+		if w, ok := r.(Witnessed); ok {
+			edges := w.Witnesses()
+			out.witness = append(out.witness, edges[:min(len(edges), reportWitnesses)]...)
+		}
+		if n, ok := r.(interface{ SubjectNames() []string }); ok {
+			for _, name := range n.SubjectNames() {
+				graph.AddUnique(&out.subjects, name)
+			}
+		}
 
 		for _, fact := range r.Facts() {
 			words := strings.Fields(fact)
@@ -204,11 +228,10 @@ func FindReport(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, 
 	return out, nil
 }
 
-// Text implements Report: the report in Markdown.
-func (r SurfaceReport) Text() string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "# Attack surface report: %s\n\n", graph.AssetLabel(r.Root))
-	fmt.Fprintf(&b, "_Computed %s from the Amass Asset Database: what past enumerations stored, not a live "+
+// writeFindings writes the report's heading and key findings.
+func (r SurfaceReport) writeFindings(b *strings.Builder) {
+	fmt.Fprintf(b, "# Attack surface report: %s\n\n", graph.AssetLabel(r.Root))
+	fmt.Fprintf(b, "_Computed %s from the Amass Asset Database: what past enumerations stored, not a live "+
 		"scan._\n\n", r.Date.Format("2006-01-02"))
 
 	b.WriteString("## Key findings\n\n")
@@ -216,9 +239,9 @@ func (r SurfaceReport) Text() string {
 		b.WriteString("Nothing stored falls in a key finding category.\n")
 	}
 	for _, f := range r.Findings {
-		fmt.Fprintf(&b, "- **%s** (%d)", f.Title, f.Count)
+		fmt.Fprintf(b, "- **%s** (%d)", f.Title, f.Count)
 		if len(f.Examples) > 0 {
-			fmt.Fprintf(&b, ": %s", strings.Join(f.Examples, "; "))
+			fmt.Fprintf(b, ": %s", strings.Join(f.Examples, "; "))
 			if f.Count > len(f.Examples) {
 				b.WriteString("; ...")
 			}
@@ -226,6 +249,35 @@ func (r SurfaceReport) Text() string {
 
 		b.WriteString("\n")
 	}
+}
+
+// Brief implements Briefer: the key findings, and each section's title with
+// the lens that gives it.
+func (r SurfaceReport) Brief() string {
+	var b strings.Builder
+	r.writeFindings(&b)
+	b.WriteString("\n## Sections\n\n")
+	for _, s := range r.Sections {
+		name := s.Lens
+		if l, ok := SubjectLensNamed(name); ok {
+			name = l.Name
+		}
+		fmt.Fprintf(&b, "- %s (%s)", s.Title, name)
+		switch {
+		case s.Error != "":
+			b.WriteString(": could not be computed: " + s.Error)
+		case s.Partial != "":
+			b.WriteString(": partial: " + s.Partial)
+		}
+		b.WriteString("\n")
+	}
+	return b.String()
+}
+
+// Text implements Report: the report in Markdown.
+func (r SurfaceReport) Text() string {
+	var b strings.Builder
+	r.writeFindings(&b)
 
 	var partial []string
 	for _, s := range r.Sections {

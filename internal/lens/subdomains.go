@@ -66,7 +66,13 @@ type SubdomainsReport struct {
 	// into each, most names first.
 	ByAutonomousSystem []ChangeGroup `json:"by_autonomous_system,omitempty"`
 	ByNetblock         []ChangeGroup `json:"by_netblock,omitempty"`
+	// witness are the DNS records followed from each name, and the stored
+	// edges that put its addresses in their netblock and autonomous system.
+	witness []graph.WitnessEdge
 }
+
+// Witnesses implements Witnessed.
+func (r SubdomainsReport) Witnesses() []graph.WitnessEdge { return r.witness }
 
 // asInfo is an autonomous system's number and name, cached per run.
 type asInfo struct {
@@ -83,6 +89,8 @@ type subScan struct {
 	asOrd  []string
 	netOrd []string
 	asOf   map[string]asInfo
+	// witness gathers the report's; see SubdomainsReport.
+	witness []graph.WitnessEdge
 }
 
 // FindSubdomains lists the names a domain or organization controls with
@@ -127,7 +135,7 @@ func FindSubdomains(ctx context.Context, g graph.Graph, schema graph.SchemaCatal
 	sort.Slice(out.Names, func(i, j int) bool { return out.Names[i].Name < out.Names[j].Name })
 	out.ByAutonomousSystem = sc.groups(sc.byAS, sc.asOrd)
 	out.ByNetblock = sc.groups(sc.byNet, sc.netOrd)
-	out.lensBase = s.base()
+	out.lensBase, out.witness = s.base(), sc.witness
 	return out, nil
 }
 
@@ -147,6 +155,7 @@ func (sc *subScan) resolve(name graph.Asset) (SubdomainName, error) {
 		return entry, err
 	}
 
+	sc.witness = append(sc.witness, res.Witness...)
 	entry.Aliased = res.Aliased()
 	for _, alias := range res.Aliases {
 		graph.AddUnique(&entry.Aliases, graph.FQDNName(alias))
@@ -210,6 +219,7 @@ func (sc *subScan) blockOf(ip graph.Asset) (graph.Asset, error) {
 	}
 	for _, st := range steps {
 		if !st.forward && st.other.Type == "Netblock" {
+			sc.witness = append(sc.witness, WitnessOf(st.edge, ip, st.other))
 			return st.other, nil
 		}
 	}
@@ -234,6 +244,7 @@ func (sc *subScan) autonomousSystem(block graph.Asset) (asInfo, error) {
 	for _, st := range steps {
 		if st.other.Type == "AutonomousSystem" {
 			as = st.other
+			sc.witness = append(sc.witness, WitnessOf(st.edge, block, as))
 			break
 		}
 	}

@@ -1060,6 +1060,10 @@
               ],
               "type": "object"
             },
+            "summary": {
+              "description": "A short answer first: a report's key findings without its sections, the main vendors of each kind, and no structured copy of what the answer says (default false)",
+              "type": "boolean"
+            },
             "target_types": {
               "items": {
                 "description": "Its OAM type: FQDN for a domain or a host name, Organization, IPAddress, Netblock...",
@@ -1156,13 +1160,32 @@
               "description": "Show one document lead (doclead:<run>:<entity>, as applied lists them) instead: its document, how it settled and, when confirmed, each asset it led to.",
               "type": "string"
             },
+            "limit": {
+              "description": "With pending or applied: how many to show (default 20).",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            },
             "links": {
               "description": "List instead what became of the approval links given in the last week: approved (and whether it worked), declined, still awaiting or expired unused.",
               "type": "boolean"
             },
+            "offset": {
+              "description": "With pending or applied: how many to skip, to see the next ones.",
+              "minimum": 0,
+              "type": "integer"
+            },
             "pending": {
               "description": "List only proposals that are still awaiting a decision, the most pressing first.",
               "type": "boolean"
+            },
+            "run_id": {
+              "description": "With pending or applied: only those from this run.",
+              "type": "string"
+            },
+            "target": {
+              "description": "With pending or applied: only those from the enumerations of this domain, address, range or AS number.",
+              "type": "string"
             }
           },
           "type": "object"
@@ -1622,13 +1645,20 @@
               "description": "The investigation_id returned by investigate",
               "type": "string"
             },
+            "investigation_ids": {
+              "description": "Several, for prose that cites more than one: cite an item by its investigation's place in this list, [1:E4] or [2:E1]",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 10,
+              "type": "array"
+            },
             "text": {
               "description": "The prose to verify",
               "type": "string"
             }
           },
           "required": [
-            "investigation_id",
             "text"
           ],
           "type": "object"
@@ -3026,6 +3056,10 @@
               ],
               "type": "object"
             },
+            "summary": {
+              "description": "A short answer first: a report's key findings without its sections, the main vendors of each kind, and no structured copy of what the answer says (default false)",
+              "type": "boolean"
+            },
             "target_types": {
               "items": {
                 "description": "Its OAM type: FQDN for a domain or a host name, Organization, IPAddress, Netblock...",
@@ -3214,13 +3248,20 @@
               "description": "The investigation_id returned by investigate",
               "type": "string"
             },
+            "investigation_ids": {
+              "description": "Several, for prose that cites more than one: cite an item by its investigation's place in this list, [1:E4] or [2:E1]",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 10,
+              "type": "array"
+            },
             "text": {
               "description": "The prose to verify",
               "type": "string"
             }
           },
           "required": [
-            "investigation_id",
             "text"
           ],
           "type": "object"

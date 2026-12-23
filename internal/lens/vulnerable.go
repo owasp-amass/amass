@@ -6,7 +6,6 @@ package lens
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"maps"
 	"slices"
@@ -62,6 +61,10 @@ type VulnerableSoftware struct {
 	Update       []vuln.Match        `json:"fixed_by_update,omitempty"`
 	Settled      []vuln.Match        `json:"settled,omitempty"`
 	KEV          int                 `json:"kev"`
+	// witness is the evidence of the first places the version was
+	// identified, and places how many those are (identified).
+	witness []graph.WitnessEdge
+	places  int
 }
 
 // VulnerableService is a stored service the software was identified on:
@@ -123,111 +126,6 @@ type UncheckedSoftware struct {
 	Endpoints int         `json:"endpoints"`
 }
 
-// StoredVulnerability is a vulnerability stored on a service or on the
-// product a service runs (an OAM VulnProperty), as another tool or a
-// contribution recorded it, rather than matched from the local data. Score,
-// Severity and KEV come from the local data when it holds the ID.
-type StoredVulnerability struct {
-	ID          string  `json:"id"`
-	Description string  `json:"description,omitempty"`
-	Reference   string  `json:"reference,omitempty"`
-	DataSource  string  `json:"data_source,omitempty"`
-	Source      string  `json:"source,omitempty"`
-	AssetID     string  `json:"asset_id"`
-	AssetType   string  `json:"asset_type"`
-	Asset       string  `json:"asset"`
-	Endpoint    string  `json:"endpoint,omitempty"`
-	ServiceID   string  `json:"service_id,omitempty"`
-	Score       float64 `json:"score,omitempty"`
-	Severity    string  `json:"severity,omitempty"`
-	KEV         bool    `json:"kev,omitempty"`
-}
-
-// maxStoredVulnReads bounds the evidence read for one asset's stored
-// vulnerabilities.
-const maxStoredVulnReads = 200
-
-// storedVulnerabilities reads the vulnerabilities stored on each service and
-// on the products stored for it, once per asset.
-func storedVulnerabilities(ctx context.Context, g graph.Graph, services []ExposedService, data *vuln.Data) (
-	[]StoredVulnerability, int) {
-	var out []StoredVulnerability
-	reads := 0
-	seen := map[string]bool{}
-	read := func(a graph.Asset, s ExposedService) {
-		if a.ID == "" || seen[a.ID] {
-			return
-		}
-		seen[a.ID] = true
-		ev, err := g.Evidence(ctx, a.ID, maxStoredVulnReads)
-		reads++
-		if err != nil {
-			return
-		}
-		for _, e := range ev {
-			if e.Kind != "VulnProperty" {
-				continue
-			}
-			raw, err := json.Marshal(e.Property)
-			if err != nil {
-				continue
-			}
-			var p struct {
-				ID          string `json:"id"`
-				Description string `json:"desc"`
-				DataSource  string `json:"data_source"`
-				Reference   string `json:"ref"`
-				Source      string `json:"source"`
-			}
-			if json.Unmarshal(raw, &p) != nil || strings.TrimSpace(p.ID) == "" {
-				continue
-			}
-			v := StoredVulnerability{ID: strings.TrimSpace(p.ID), Description: p.Description, Reference: p.Reference,
-				DataSource: p.DataSource, Source: p.Source, AssetID: a.ID, AssetType: a.Type,
-				Asset: graph.AssetLabel(a), ServiceID: s.Service.ID}
-			if v.Source == "" {
-				v.Source = e.Collector
-			}
-			if len(s.Endpoints) > 0 {
-				v.Endpoint = s.Endpoints[0]
-			}
-			v.Score, v.Severity, v.KEV = cveFacts(data, v.ID)
-			out = append(out, v)
-		}
-	}
-	for _, s := range services {
-		read(s.Service, s)
-		for _, p := range s.stored {
-			read(p, s)
-		}
-	}
-	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].KEV != out[j].KEV {
-			return out[i].KEV
-		}
-		return out[i].Score > out[j].Score
-	})
-	return out, reads
-}
-
-// cveFacts is what the local data says of a CVE: its score and severity,
-// and whether CISA lists it as exploited.
-func cveFacts(data *vuln.Data, id string) (float64, string, bool) {
-	if data == nil {
-		return 0, "", false
-	}
-	_, kev := data.KEV[id]
-	for _, p := range data.Products {
-		if p == nil {
-			continue
-		}
-		if c, ok := p.CVEs[id]; ok && c != nil {
-			return c.Score, c.Severity, kev
-		}
-	}
-	return 0, "", kev
-}
-
 // VulnerableReport is the result of the vulnerable software lens.
 type VulnerableReport struct {
 	Root      graph.Asset          `json:"root"`
@@ -272,6 +170,14 @@ func FindVulnerable(ctx context.Context, g graph.Graph, schema graph.SchemaCatal
 	type key struct{ product, version, distro, family, pkg string }
 	endpoints := map[key][]string{}
 	onServices := map[key][]VulnerableService{}
+	// found gathers each version's evidence of where it was identified
+	found := map[key]*VulnerableSoftware{}
+	at := func(k key, fromType, from string, reach []graph.WitnessEdge) {
+		if found[k] == nil {
+			found[k] = &VulnerableSoftware{Product: k.product, Version: k.version}
+		}
+		found[k].identified(fromType, from, reach)
+	}
 	var order []key
 	for _, s := range services.Services {
 		for _, p := range s.Identified {
@@ -292,6 +198,7 @@ func FindVulnerable(ctx context.Context, g graph.Graph, schema graph.SchemaCatal
 					vs.ProductID, vs.Product = a.ID, graph.AssetLabel(a)
 				}
 				onServices[k] = append(onServices[k], vs)
+				at(k, s.Service.Type, graph.AssetLabel(s.Service), s.witness)
 			}
 		}
 	}
@@ -310,6 +217,7 @@ func FindVulnerable(ctx context.Context, g graph.Graph, schema graph.SchemaCatal
 			list := endpoints[k]
 			graph.AddUnique(&list, a.Site)
 			endpoints[k] = list
+			at(k, "URL", a.Site, nil)
 		}
 	}
 
@@ -322,8 +230,10 @@ func FindVulnerable(ctx context.Context, g graph.Graph, schema graph.SchemaCatal
 			}
 
 			list := endpoints[k]
-			graph.AddUnique(&list, "https://"+c.Host+"/")
+			site := "https://" + c.Host + "/"
+			graph.AddUnique(&list, site)
 			endpoints[k] = list
+			at(k, "URL", site, nil)
 		}
 	}
 
@@ -361,6 +271,9 @@ func FindVulnerable(ctx context.Context, g graph.Graph, schema graph.SchemaCatal
 
 		v := VulnerableSoftware{Product: k.product, Version: k.version, Distribution: k.distro, Package: k.pkg,
 			Endpoints: endpoints[k], Services: onServices[k], CVEs: ranged}
+		if f := found[k]; f != nil {
+			v.witness, v.places = f.witness, f.places
+		}
 		judgeByDistribution(&v, data, k.family)
 
 		if len(v.CVEs)+len(v.Update) == 0 {

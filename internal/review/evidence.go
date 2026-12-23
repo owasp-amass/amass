@@ -12,8 +12,9 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/graph"
 )
 
-// EvidenceItem is one stored relationship an answer rests on, numbered so
-// that prose can cite it as [E1].
+// EvidenceItem is one stored relationship an answer rests on, or what a lens
+// computed from them (graph.ComputedRelation), numbered so that prose can
+// cite it as [E1].
 type EvidenceItem struct {
 	ID string `json:"id"`
 	graph.WitnessEdge
@@ -40,6 +41,9 @@ func (i EvidenceItem) Line() string {
 	}
 
 	line := fmt.Sprintf("%s: %s %s --%s--> %s %s", i.ID, i.FromType, i.From, label, i.ToType, i.To)
+	if i.RelationType == graph.ComputedRelation {
+		line += " (computed from the stored data, not a stored relation)"
+	}
 	if len(i.Sources) > 0 {
 		line += " (sources: " + strings.Join(i.Sources, ", ") + ")"
 	}

@@ -68,4 +68,13 @@ func TestFindReport(t *testing.T) {
 			t.Errorf("findings out of priority order: %+v", r.Findings)
 		}
 	}
+
+	brief := r.Brief()
+	if !strings.Contains(brief, "## Key findings") || !strings.Contains(brief, "- Dangling DNS (dangling_dns)") ||
+		strings.Contains(brief, "```") || len(brief) >= len(text) {
+		t.Errorf("brief:\n%s", brief)
+	}
+	if len(r.Witnesses()) == 0 || len(r.SubjectNames()) == 0 || r.SubjectNames()[0] != "owasp.org" {
+		t.Errorf("the report cites %d edges about %v", len(r.Witnesses()), r.SubjectNames())
+	}
 }

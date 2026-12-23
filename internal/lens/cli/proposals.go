@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
@@ -48,13 +49,6 @@ func listProposals(j *review.Journal, format string, explicit bool, out io.Write
 	return nil
 }
 
-// pendingProposals prints only the journal's proposals that are still awaiting
-// a decision, so new ones can be surfaced for immediate review. The output has
-// the same shape as listProposals, limited to Status == ProposalPending.
-func pendingProposals(j *review.Journal, out io.Writer) error {
-	return pendingProposalsLive(j, nil, out)
-}
-
 // EntityExists reports whether an entity is still in the Asset Database. The
 // review listings use it to hide proposals left over from a database that was
 // since wiped: their entities no longer exist, so they cannot be decided.
@@ -74,11 +68,12 @@ func live(exists EntityExists, ids ...string) bool {
 	return true
 }
 
-// pendingProposalsLive is pendingProposals, leaving out the proposals whose
-// entities exists says are gone, and saying how many it left out. The
-// proposals are numbered, the most pressing first (rankPending), each with
-// why it ranks there and how to decide it.
-func pendingProposalsLive(j *review.Journal, exists EntityExists, out io.Writer) error {
+// pendingProposalsLive prints the proposals still awaiting a decision,
+// leaving out those whose entities exists says are gone, and saying how many
+// it left out. The proposals are numbered, the most pressing first
+// (rankPending), each with why it ranks there and how to decide it; page
+// chooses which are shown, and each keeps its number among those it keeps.
+func pendingProposalsLive(j *review.Journal, exists EntityExists, page ProposalPage, out io.Writer) error {
 	if j == nil {
 		return errors.New("-journal required")
 	}
@@ -87,6 +82,9 @@ func pendingProposalsLive(j *review.Journal, exists EntityExists, out io.Writer)
 	if err != nil {
 		return err
 	}
+	everything := len(ranked)
+	ranked = slices.DeleteFunc(ranked, func(x rankedRecord) bool { return !page.keeps(x.rec.created) })
+	others := everything - len(ranked)
 	// atRunEnd are the merges the enumeration applies when it ends: listed,
 	// but not counted as awaiting a person
 	atRunEnd := 0
@@ -107,13 +105,16 @@ func pendingProposalsLive(j *review.Journal, exists EntityExists, out io.Writer)
 	}
 
 	if len(ranked) == 0 {
-		if _, err := fmt.Fprintln(out, "No proposals are awaiting review."); err != nil {
+		if _, err := fmt.Fprintf(out, "No proposals%s are awaiting review.\n", page.scope()); err != nil {
+			return err
+		}
+		if err := othersNote(out, others); err != nil {
 			return err
 		}
 		return staleNote()
 	}
 
-	heading := fmt.Sprintf("%d proposal(s) awaiting review", total)
+	heading := fmt.Sprintf("%d proposal(s)%s awaiting review", total, page.scope())
 	if atRunEnd > 0 {
 		heading += fmt.Sprintf(", and %d merge(s) the enumeration applies when it ends", atRunEnd)
 	}
@@ -121,12 +122,31 @@ func pendingProposalsLive(j *review.Journal, exists EntityExists, out io.Writer)
 		"in the most assets, then the surest.\n", heading); err != nil {
 		return err
 	}
-	for i, x := range ranked {
-		if _, err := fmt.Fprint(out, "\n"+x.rankedText(i+1)); err != nil {
+	start, end := page.span(len(ranked))
+	for i := start; i < end; i++ {
+		x := ranked[i]
+		if _, err := fmt.Fprint(out, "\n"+x.rankedText(i+1, page.origin(x.rec.created))); err != nil {
 			return err
 		}
 	}
+	if rest := page.rest(len(ranked)); rest != "" {
+		if _, err := fmt.Fprintln(out, "\n"+rest); err != nil {
+			return err
+		}
+	}
+	if err := othersNote(out, others); err != nil {
+		return err
+	}
 	return staleNote()
+}
+
+// othersNote says how many pending proposals the page's choice left out.
+func othersNote(out io.Writer, n int) error {
+	if n == 0 {
+		return nil
+	}
+	_, err := fmt.Fprintf(out, "\n%d other proposal(s) await review.\n", n)
+	return err
 }
 
 // listReviewProposals is amass review proposals: every proposal, or with
@@ -140,7 +160,7 @@ func listReviewProposals(ctx context.Context, g assetReader, j *review.Journal, 
 	if format == "json" {
 		return pendingProposalsJSON(j, StoredIn(ctx, g), out)
 	}
-	return pendingProposalsLive(j, StoredIn(ctx, g), out)
+	return pendingProposalsLive(j, StoredIn(ctx, g), ProposalPage{}, out)
 }
 
 // assetReader reads one stored asset.

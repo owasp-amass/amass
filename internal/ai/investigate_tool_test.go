@@ -59,7 +59,7 @@ func TestInvestigateThenVerifyCitations(t *testing.T) {
 	}
 
 	id := out["investigation_id"].(string)
-	res, err := verify(t, store, id, "www.owasp.org resolves to 151.101.1.1 [E6].")
+	res, err := verify(t, store, id, "www.owasp.org resolves to 151.101.1.1 [E3].")
 	if err != nil || res["verified"] != true {
 		t.Fatalf("grounded prose not verified: %v %v", res, err)
 	}
@@ -70,6 +70,26 @@ func TestInvestigateThenVerifyCitations(t *testing.T) {
 	}
 	if _, err := verify(t, store, "inv-unknown", "x [E1]."); err == nil {
 		t.Fatal("unknown investigation_id accepted")
+	}
+}
+
+// A summary keeps the answer and its evidence and drops the structured
+// copies; an answer that names no stored relation says so.
+func TestInvestigateSummary(t *testing.T) {
+	store := NewEvidenceStore()
+	const subject = `"subject":{"type":"FQDN","field":"name","value":"owasp.org"}`
+	full := investigate(t, store, `{`+subject+`,"answer":"third_party"}`)
+	short := investigate(t, store, `{`+subject+`,"answer":"third_party","summary":true}`)
+	if full["vendors"] == nil || short["vendors"] != nil || short["answer"] == "" || len(short["evidence"].([]any)) == 0 {
+		t.Errorf("full vendors %v, summary %v", full["vendors"] != nil, short)
+	}
+
+	coverage := investigate(t, store, `{`+subject+`,"answer":"coverage"}`)
+	if len(coverage["evidence"].([]any)) != 0 || coverage["evidence_note"] == nil || coverage["lens_report"] == nil {
+		t.Errorf("coverage = %v", coverage)
+	}
+	if full["evidence_note"] != nil {
+		t.Error("an answer with evidence says it has none")
 	}
 }
 

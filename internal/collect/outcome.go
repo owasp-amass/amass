@@ -5,6 +5,7 @@
 package collect
 
 import (
+	"cmp"
 	"fmt"
 	"net/netip"
 	"strings"
@@ -108,3 +109,29 @@ func SubjectNote(runs []Run, subject string) string {
 	}
 	return ""
 }
+
+// runGrace is how long after a run ends what it raised is still being
+// recorded, such as the merges applied at its end.
+const runGrace = 10 * time.Minute
+
+// RunsAt are the runs under way at a time, or, when none was, those that had
+// ended shortly before it.
+func RunsAt(runs []Run, at time.Time) []Run {
+	var during, after []Run
+	for _, r := range runs {
+		switch {
+		case at.Before(r.StartedAt):
+		case !r.Finished() || !at.After(r.EndedAt):
+			during = append(during, r)
+		case at.Sub(r.EndedAt) <= runGrace:
+			after = append(after, r)
+		}
+	}
+	if len(during) > 0 {
+		return during
+	}
+	return after
+}
+
+// Target names what the run enumerates.
+func (r Run) Target() string { return cmp.Or(r.Plan.ScopeValue, r.Plan.Target.Value) }

@@ -56,6 +56,12 @@ type WitnessEdge struct {
 	Detail string `json:"detail,omitempty"`
 }
 
+// ComputedRelation is the RelationType of a WitnessEdge no database holds:
+// what a lens worked out from stored data and its own catalogs, such as the
+// vulnerabilities a software version matches. It is evidence to cite, always
+// marked as computed, and is never written to the graph.
+const ComputedRelation = "computed"
+
 // Attribution values, matching internal/semantics.
 const (
 	AttrController  = "controller"

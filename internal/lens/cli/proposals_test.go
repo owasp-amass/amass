@@ -7,6 +7,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -178,7 +179,7 @@ func TestPendingProposalsListsOnlyAwaitingDecision(t *testing.T) {
 	path, p := journalWithProposal(t)
 
 	var out bytes.Buffer
-	if err := pendingProposals(path, &out); err != nil {
+	if err := pendingProposalsLive(path, nil, ProposalPage{}, &out); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "awaiting review") || !strings.Contains(out.String(), p.Owner) {
@@ -190,7 +191,7 @@ func TestPendingProposalsListsOnlyAwaitingDecision(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if err := pendingProposals(path, &out); err != nil {
+	if err := pendingProposalsLive(path, nil, ProposalPage{}, &out); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "No proposals are awaiting review") {
@@ -291,7 +292,7 @@ func TestLiveListingsHideProposalsForMissingAssets(t *testing.T) {
 	path, p := journalWithProposal(t) // its contact record is entity "1"
 	gone := func(id string) bool { return id != "1" }
 
-	text, err := PendingProposalsTextLive(path, gone)
+	text, err := PendingProposalsTextLive(path, gone, ProposalPage{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -310,11 +311,48 @@ func TestLiveListingsHideProposalsForMissingAssets(t *testing.T) {
 		&bytes.Buffer{}); err != nil {
 		t.Fatal(err)
 	}
-	applied, err := AppliedProposalsTextLive(path, gone)
+	applied, err := AppliedProposalsTextLive(path, gone, ProposalPage{})
 	if err != nil || strings.Contains(applied, p.ID) {
 		t.Errorf("live applied listing:\n%s (%v)", applied, err)
 	}
-	if applied, err := AppliedProposalsTextLive(path, nil); err != nil || !strings.Contains(applied, p.ID) {
+	if applied, err := AppliedProposalsTextLive(path, nil, ProposalPage{}); err != nil || !strings.Contains(applied, p.ID) {
 		t.Errorf("unchecked applied listing:\n%s (%v)", applied, err)
+	}
+}
+
+// A page keeps the proposals of one origin, shows a few at a time with where
+// each came from, and counts what it leaves out.
+func TestPendingProposalsPage(t *testing.T) {
+	j := &review.Journal{Path: filepath.Join(t.TempDir(), "review.jsonl")}
+	day := func(d int) time.Time { return time.Date(2026, time.December, d, 0, 0, 0, 0, time.UTC) }
+	for i, at := range []time.Time{day(1), day(1), day(1), day(5)} {
+		if err := j.RecordScopeExpansion(review.ScopeExpansion{OrgID: fmt.Sprintf("org-%d", i), Org: "Acme",
+			Asset: fmt.Sprintf("acme%d.example", i), Status: review.ProposalPending, At: at}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	page := ProposalPage{What: "enumerations of acme.example", Limit: 2,
+		Keep:   func(at time.Time) bool { return at.Before(day(3)) },
+		Origin: func(time.Time) string { return "enumeration of acme.example (r1)" }}
+	text, err := PendingProposalsTextLive(j, nil, page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"3 proposal(s) from enumerations of acme.example awaiting review",
+		"raised during: enumeration of acme.example (r1)", "Shown: 1 to 2 of 3. For the next, offset 2.",
+		"1 other proposal(s) await review"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("first page lacks %q:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "\n3. ") || strings.Contains(text, "acme3.example") {
+		t.Errorf("the first page shows too much:\n%s", text)
+	}
+
+	page.Offset = 2
+	if text, err = PendingProposalsTextLive(j, nil, page); err != nil || !strings.Contains(text, "\n3. ") ||
+		strings.Contains(text, "\n1. ") || !strings.Contains(text, "Shown: 3 to 3 of 3.") {
+		t.Errorf("second page (%v):\n%s", err, text)
 	}
 }

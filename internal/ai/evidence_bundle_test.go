@@ -18,7 +18,7 @@ import (
 // goodVendorNarrative cites the owasp.org vendor bundle correctly.
 const goodVendorNarrative = "owasp.org receives mail through mx1.pphosted.com and uses pdns1.ultradns.net as a " +
 	"name server [E1, E2]. www.owasp.org resolves to 151.101.1.1, which AutonomousSystem 54113 announces and " +
-	"whose registration names FASTLY [E6, E7, E8, E9]. Its certificate was issued by DigiCert Inc [E3, E4, E5]. " +
+	"whose registration names FASTLY [E3, E4, E5, E6]. Its certificate was issued by DigiCert Inc [E7, E8, E9]. " +
 	"The domain's registrar contact belongs to EDUCAUSE [E10, E11]."
 
 func vendorBundle(t *testing.T) (Investigation, review.EvidenceBundle) {
@@ -62,13 +62,13 @@ func TestVerifyCitationsRejectsUngroundedProse(t *testing.T) {
 	for text, want := range map[string]string{
 		"owasp.org uses several vendors.":                         "has no citation",
 		"owasp.org uses FASTLY [E99].":                            "E99, which is not in the evidence",
-		"www.owasp.org is hosted by FASTLY [E6].":                 "names FASTLY but none of its citations",
+		"www.owasp.org is hosted by FASTLY [E3].":                 "names FASTLY but none of its citations",
 		"Cloudflare hosts owasp.org [E1]. It is fast [E1].":       "",
 		"www.cloudflare.com hosts owasp.org [E1].":                "names www.cloudflare.com, which is not in",
 		"owasp.org also resolves to 192.0.2.9 [E1].":              "names 192.0.2.9, which is not in",
-		"www.owasp.org resolves to 151.101.1.1. [E6] It is [E7].": "",
+		"www.owasp.org resolves to 151.101.1.1. [E3] It is [E4].": "",
 		// each name is in a cited item, but nothing cited ties them
-		"mx1.pphosted.com serves 151.101.1.1 [E1, E6].": "no cited item ties it",
+		"mx1.pphosted.com serves 151.101.1.1 [E1, E3].": "no cited item ties it",
 	} {
 		problems := strings.Join(VerifyCitations(text, b), "; ")
 		if want == "" && problems != "" {
@@ -83,7 +83,7 @@ func TestVerifyCitationsRejectsUngroundedProse(t *testing.T) {
 // "www.owasp.org" must not also count as a mention of "owasp.org".
 func TestVerifyCitationsMatchesLongestName(t *testing.T) {
 	_, b := vendorBundle(t)
-	if problems := VerifyCitations("www.owasp.org resolves to 151.101.1.1 [E6].", b); len(problems) != 0 {
+	if problems := VerifyCitations("www.owasp.org resolves to 151.101.1.1 [E3].", b); len(problems) != 0 {
 		t.Fatalf("problems: %v", problems)
 	}
 }
@@ -160,7 +160,7 @@ func TestVerifyCitationsAllowsNamingTheSubject(t *testing.T) {
 		t.Fatalf("subjects = %v, want owasp.org first", b.Subjects)
 	}
 
-	text := "owasp.org depends on FASTLY, which announces the network behind www.owasp.org [E6, E7, E8, E9]."
+	text := "owasp.org depends on FASTLY, which announces the network behind www.owasp.org [E3, E4, E5, E6]."
 	if problems := VerifyCitations(text, b); len(problems) != 0 {
 		t.Fatalf("naming the subject was rejected: %v", problems)
 	}
@@ -253,5 +253,41 @@ func TestVerifyCitationsHostsAndCVEs(t *testing.T) {
 	text := "owasp.org runs known exploited software [E2]. www.owasp.org runs nginx 1.18.0 [E3]."
 	if got := NotChecked(text, b); len(got) != 1 || !strings.Contains(got[0], "sentence 1") {
 		t.Errorf("not checked = %v, want the first sentence", got)
+	}
+}
+
+// Prose may cite several investigations, each item by its investigation's
+// place, and a computed item says it is no stored relation.
+func TestVerifyCitationsOverSeveralInvestigations(t *testing.T) {
+	item := func(id, from, label, to string) review.EvidenceItem {
+		return review.EvidenceItem{ID: id, WitnessEdge: graph.WitnessEdge{From: from, Label: label, To: to}}
+	}
+	b := MergeBundles([]review.EvidenceBundle{
+		{Subjects: []string{"owasp.org"}, Items: []review.EvidenceItem{item("E1", "www.owasp.org", "dns_record", "192.0.2.7")}},
+		{Subjects: []string{"owasp.org"}, Items: []review.EvidenceItem{item("E1", "mail.owasp.org", "dns_record", "192.0.2.8")}},
+	})
+	if len(b.Subjects) != 1 || len(b.Items) != 2 {
+		t.Fatalf("merged = %+v", b)
+	}
+	good := "www.owasp.org is at 192.0.2.7 [1:E1]. mail.owasp.org is at 192.0.2.8. [2:E1] owasp.org has both [1:E1, 2:E1]."
+	if problems := VerifyCitations(good, b); len(problems) != 0 {
+		t.Errorf("problems: %v", problems)
+	}
+	for text, want := range map[string]string{
+		"mail.owasp.org is at 192.0.2.8 [1:E1].": "none of its citations",
+		"mail.owasp.org is at 192.0.2.8 [E1].":   "cites E1, which is not in the evidence",
+	} {
+		if problems := strings.Join(VerifyCitations(text, b), "; "); !strings.Contains(problems, want) {
+			t.Errorf("%q: problems %q, want %q", text, problems, want)
+		}
+	}
+	if got := CitedItems(good, b); len(got) != 2 {
+		t.Errorf("cited = %+v", got)
+	}
+
+	computed := item("E1", "nginx 1.18.0", "affected_by", "CVE-2021-23017")
+	computed.RelationType = graph.ComputedRelation
+	if !strings.Contains(computed.Line(), "not a stored relation") || strings.Contains(b.Items[0].Line(), "computed") {
+		t.Errorf("lines: %s / %s", computed.Line(), b.Items[0].Line())
 	}
 }

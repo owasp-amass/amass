@@ -310,10 +310,16 @@ func (a Agent) thirdPartyLens(ctx context.Context, root graph.Asset, out Investi
 	out.ToolCalls++
 	out.ThirdPartyReport = &report
 	out.Incomplete = report.Truncated
-	out.Answer = lens.ThirdPartyAnswer(report)
-	if root.Type == "FQDN" {
-		out.Answer = strings.TrimRight(lens.FormatVendorReport(report), "\n")
-	}
+	out.Answer = thirdPartyText(report)
 
 	return out, nil
+}
+
+// thirdPartyText is a third_party answer's text: a domain's says also what
+// its TXT records name that nothing recognizes, and its family.
+func thirdPartyText(r lens.ThirdPartyReport) string {
+	if r.Root.Type == "FQDN" {
+		return strings.TrimRight(lens.FormatVendorReport(r), "\n")
+	}
+	return lens.ThirdPartyAnswer(r)
 }

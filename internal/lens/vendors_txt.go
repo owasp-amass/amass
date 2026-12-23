@@ -294,6 +294,7 @@ func FindVendors(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog,
 	}
 
 	sort.Strings(r.UnrecognizedTokens)
+	orderVendors(r.Vendors)
 
 	return r, nil
 }
@@ -365,7 +366,7 @@ func mergeVerified(vendors, verified []VendorUse) []VendorUse {
 // FormatVendorReport renders a vendors report for a terminal.
 func FormatVendorReport(r ThirdPartyReport) string {
 	var b strings.Builder
-	b.WriteString(ThirdPartyAnswer(groupVendorKinds(r)))
+	b.WriteString(ThirdPartyAnswer(r))
 	b.WriteString("\n")
 	if r.Truncated {
 		b.WriteString("Results are partial (" + r.Reason + ")" + partialAdvice(r.Reason) + "\n")
@@ -385,20 +386,4 @@ func FormatVendorReport(r ThirdPartyReport) string {
 	}
 
 	return b.String()
-}
-
-// groupVendorKinds orders the report's vendors so each kind is listed once,
-// after FindVendors has added kinds the lens's own sort did not see.
-func groupVendorKinds(r ThirdPartyReport) ThirdPartyReport {
-	first := map[string]int{}
-	for i, v := range r.Vendors {
-		if _, ok := first[v.Kind]; !ok {
-			first[v.Kind] = i
-		}
-	}
-
-	vendors := append([]VendorUse(nil), r.Vendors...)
-	sort.SliceStable(vendors, func(i, j int) bool { return first[vendors[i].Kind] < first[vendors[j].Kind] })
-	r.Vendors = vendors
-	return r
 }

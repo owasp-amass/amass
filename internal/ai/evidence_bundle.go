@@ -110,6 +110,9 @@ func BuildEvidenceBundle(inv Investigation, max int) review.EvidenceBundle {
 	return b
 }
 
+// citation matches one cited item.
+const citation = `(?:\d+:)?E\d+`
+
 // vendorWitness is the vendors' witness edges, each vendor's together, or,
 // when they are more than max, a round of each vendor's edges at a time:
 // a bundle cut at its limit then still witnesses every vendor it reaches,
@@ -139,8 +142,10 @@ func vendorWitness(vendors []lens.VendorUse, max int) []graph.WitnessEdge {
 }
 
 var (
-	citationGroup = regexp.MustCompile(`\[(E\d+(?:\s*,\s*E\d+)*)\]`)
-	citationID    = regexp.MustCompile(`E\d+`)
+	// a citation of several investigations' evidence says whose it is by
+	// place: [2:E5] (MergeBundles)
+	citationGroup = regexp.MustCompile(`\[(` + citation + `(?:\s*,\s*` + citation + `)*)\]`)
+	citationID    = regexp.MustCompile(citation)
 	sentenceEnd   = regexp.MustCompile(`([.!?])\s+`)
 	// identifiers finds hostnames and IPv4 addresses in prose.
 	identifiers = regexp.MustCompile(`(?i)\b(?:\d{1,3}(?:\.\d{1,3}){3}|(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,})\b`)
@@ -201,6 +206,24 @@ func bundleLabels(bundle review.EvidenceBundle) []string {
 	return labels
 }
 
+// MergeBundles puts several investigations' evidence in one bundle, for
+// prose that cites more than one: the items of the second are numbered 2:E1
+// and on.
+func MergeBundles(bundles []review.EvidenceBundle) review.EvidenceBundle {
+	var out review.EvidenceBundle
+	for n, b := range bundles {
+		for _, s := range b.Subjects {
+			graph.AddUnique(&out.Subjects, s)
+		}
+		for _, i := range b.Items {
+			i.ID = fmt.Sprintf("%d:%s", n+1, i.ID)
+			out.Items = append(out.Items, i)
+		}
+		out.Truncated = out.Truncated || b.Truncated
+	}
+	return out
+}
+
 // NotChecked lists the sentences whose citations could not be checked
 // against what they say: each names nothing but the question's subjects, so
 // any item of the bundle would do as its citation. They are not problems,
@@ -236,7 +259,7 @@ func NotChecked(text string, bundle review.EvidenceBundle) []string {
 // final punctuation with their sentence ("... vendor. [E2] Next").
 func sentences(text string) []string {
 	text = strings.TrimSpace(strings.Join(strings.Fields(text), " "))
-	text = regexp.MustCompile(`([.!?])\s*(\[E\d+(?:\s*,\s*E\d+)*\])`).ReplaceAllString(text, " $2$1")
+	text = regexp.MustCompile(`([.!?])\s*(`+citationGroup.String()+`)`).ReplaceAllString(text, " $2$1")
 
 	var out []string
 	for _, s := range sentenceEnd.Split(text, -1) {

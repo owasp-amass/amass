@@ -14,6 +14,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/owasp-amass/amass/v5/internal/ai"
+	"github.com/owasp-amass/amass/v5/internal/collect"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
 	lenscli "github.com/owasp-amass/amass/v5/internal/lens/cli"
@@ -40,6 +41,14 @@ func (t *operatorTools) reviewTools() {
 					"(and whether it worked), declined, still awaiting or expired unused."},
 			"id": map[string]any{"type": "string",
 				"description": "Show this one proposal in full, with what the database holds about its assets."},
+			"target": map[string]any{"type": "string",
+				"description": "With pending or applied: only those from the enumerations of this domain, " +
+					"address, range or AS number."},
+			"run_id": map[string]any{"type": "string", "description": "With pending or applied: only those from this run."},
+			"offset": map[string]any{"type": "integer", "minimum": 0,
+				"description": "With pending or applied: how many to skip, to see the next ones."},
+			"limit": map[string]any{"type": "integer", "minimum": 1, "maximum": maxProposalsShown,
+				"description": fmt.Sprintf("With pending or applied: how many to show (default %d).", proposalsShown)},
 			"lead": map[string]any{"type": "string",
 				"description": "Show one document lead (doclead:<run>:<entity>, as applied lists them) instead: " +
 					"its document, how it settled and, when confirmed, each asset it led to."},
@@ -55,9 +64,13 @@ func (t *operatorTools) reviewTools() {
 				Lead    string `json:"lead"`
 				Links   bool   `json:"links"`
 				ID      string `json:"id"`
+				Target  string `json:"target"`
+				RunID   string `json:"run_id"`
+				Offset  int    `json:"offset"`
+				Limit   int    `json:"limit"`
 			}
 			if len(raw) > 0 {
-				if err := json.Unmarshal(raw, &a); err != nil {
+				if err := graph.DecodeStrict(raw, &a); err != nil {
 					return nil, err
 				}
 			}
@@ -95,15 +108,27 @@ func (t *operatorTools) reviewTools() {
 				return textResult(text), nil
 			}
 
-			text, err := lenscli.ProposalsText(op.Journal)
+			var runs []collect.Run
+			if op.Collect != nil {
+				runs = op.Collect.Runs()
+			}
+			page, err := proposalPage(runs, a.Target, a.RunID, a.Offset, a.Limit)
+			if err != nil {
+				return nil, err
+			}
+			var text string
 			switch {
 			case a.Applied:
-				text, err = lenscli.AppliedProposalsTextLive(op.Journal, entityExists(ctx, runner.Graph))
+				text, err = lenscli.AppliedProposalsTextLive(op.Journal, entityExists(ctx, runner.Graph), page)
 			case a.Pending:
-				text, err = lenscli.PendingProposalsTextLive(op.Journal, entityExists(ctx, runner.Graph))
+				text, err = lenscli.PendingProposalsTextLive(op.Journal, entityExists(ctx, runner.Graph), page)
 				if err == nil {
 					text += appliedNote(op.Journal)
 				}
+			case a.Target != "" || a.RunID != "" || a.Offset != 0 || a.Limit != 0:
+				return nil, errors.New("target, run_id, offset and limit go with pending or applied")
+			default:
+				text, err = lenscli.ProposalsText(op.Journal)
 			}
 			if err != nil {
 				return nil, err
