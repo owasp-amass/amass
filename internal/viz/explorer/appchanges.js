@@ -33,6 +33,7 @@
   const ABOUT = { web: 'Pages and what they mention', network: 'Addresses, networks and open ports', dns: 'DNS records', financial: 'Money and awards',
     certificate: 'Certificates and the names on them', hierarchy: 'Names under names', product: 'Software in use', contact: 'Contacts', registration: 'Registrations',
     identity: 'Accounts and identities', corporate: 'Parent and subsidiary companies', location: 'Places', vulnerability: 'Vulnerabilities' };
+  const about = (purpose) => ABOUT[purpose] || title(words(purpose));
   // a relation as a sentence says it, from its first asset to its second
   const SAYS = { node: 'has the name', dns_record: 'points to', port: 'answers on', account_id: 'has the account ID', verified_for: 'is verified for', recipient: 'was given to',
     san_dns_name: 'is valid for', common_name: 'is issued to', product_used: 'runs', organization: 'belongs to', registration: 'is registered in', subsidiary: 'is the parent of',
@@ -49,6 +50,9 @@
     // a contact record is named by the parts it has
     return text.replace(/^[\s,]+/, '').replace(/, (\w+) Contact Info$/, (_, role) => ', ' + role.toLowerCase() + ' contact') || text;
   }
+
+  // the other pages name types, relations and assets the same way
+  Object.assign(window.AmassApp, { named, title, about, label });
 
   // group is one line that opens to all it counts
   function group(name, count, hint, open) {
@@ -79,7 +83,7 @@
   }
 
   function relations(groups) {
-    return groups.map((g) => group(ABOUT[g.purpose] || title(words(g.purpose)), g.count, '', () => h('div', {},
+    return groups.map((g) => group(about(g.purpose), g.count, '', () => h('div', {},
       h('table', { class: 'ties' }, h('tbody', {}, g.items.map((t) => h('tr', {}, h('td', {}, graphLink(t.from.id, {}, label('', t.from.label))),
         h('td', { class: 'm' }, says(t, g.purpose)), h('td', {}, graphLink(t.to.id, {}, label('', t.to.label))))))),
       g.count > g.items.length ? h('p', { class: 'm' }, num(g.items.length) + ' of ' + num(g.count) + ' are shown.') : null)));

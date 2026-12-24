@@ -13,6 +13,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/owasp-amass/amass/v5/internal/ai"
 	"github.com/owasp-amass/amass/v5/internal/attack"
+	"github.com/owasp-amass/amass/v5/internal/explore"
 	"github.com/owasp-amass/amass/v5/internal/export"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/lens"
@@ -40,7 +41,7 @@ const (
 // returns an answer to give as it is when the subject is not one asset
 // (several match) or cannot be found; tool names the tool to call again.
 func exportRoot(ctx context.Context, runner ai.ToolRunner, subject, tool string) (graph.Asset, *mcp.CallToolResult) {
-	start, candidates, err := findStart(ctx, runner, subject)
+	root, candidates, err := lensRoot(ctx, runner, subject)
 	if err != nil {
 		return graph.Asset{}, errorResult(err)
 	}
@@ -48,15 +49,25 @@ func exportRoot(ctx context.Context, runner ai.ToolRunner, subject, tool string)
 		return graph.Asset{}, jsonResult(map[string]any{"candidates": candidates,
 			"next": "Several assets match; ask the user which one, then call " + tool + " with its id."})
 	}
+	return root, nil
+}
+
+// lensRoot finds the organization or domain a lens starts from for a
+// subject, or the assets it could mean.
+func lensRoot(ctx context.Context, runner ai.ToolRunner, subject string) (graph.Asset, []explore.SearchHit, error) {
+	start, candidates, err := findStart(ctx, runner, subject)
+	if err != nil || len(candidates) > 0 {
+		return graph.Asset{}, candidates, err
+	}
 	if start.Type == "Organization" || start.Type == "FQDN" {
-		return start, nil
+		return start, nil, nil
 	}
 	org, _, err := subjectOrganization(ctx, runner.Graph, start.ID)
 	if err != nil {
-		return graph.Asset{}, errorResult(fmt.Errorf("records are exported for an organization or a domain, and %s "+
-			"is a %s with no organization found for it", graph.AssetLabel(start), start.Type))
+		return graph.Asset{}, nil, fmt.Errorf("records are exported for an organization or a domain, and %s "+
+			"is a %s with no organization found for it", graph.AssetLabel(start), start.Type)
 	}
-	return org, nil
+	return org, nil, nil
 }
 
 // exportResult is an answer of records as a tool gives it. A record's

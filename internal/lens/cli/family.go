@@ -37,6 +37,12 @@ func familyDomain(ctx context.Context, g groupGraph, domain, org string) (string
 	if err != nil {
 		return "", err
 	}
+	return WebsiteDomain(ctx, g, root)
+}
+
+// WebsiteDomain is the registered domain of an organization's stored
+// website, for a lens that starts from a domain.
+func WebsiteDomain(ctx context.Context, g graph.Graph, root graph.Asset) (string, error) {
 	edges, err := g.Edges(ctx, root.ID, "out", "website", time.Time{})
 	if err != nil {
 		edges = nil
@@ -59,13 +65,13 @@ func familyDomain(ctx context.Context, g groupGraph, domain, org string) (string
 	}
 	switch len(domains) {
 	case 0:
-		return "", fmt.Errorf("%s has no stored website, so the family lens has no domain to start from: use "+
-			"-d with one of its domains", graph.AssetLabel(root))
+		return "", fmt.Errorf("%s has no stored website, so there is no domain to start from: name one of its "+
+			"domains instead", graph.AssetLabel(root))
 	case 1:
 		return domains[0], nil
 	}
 	slices.Sort(domains)
-	return "", fmt.Errorf("%s has websites on %d domains: use -d with one of %s", graph.AssetLabel(root),
+	return "", fmt.Errorf("%s has websites on %d domains: name one of %s instead", graph.AssetLabel(root),
 		len(domains), strings.Join(domains, ", "))
 }
 

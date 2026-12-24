@@ -1,0 +1,2928 @@
+{
+  "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
+  "_about": "How the Reports page of the web interface shows each lens. A report has the part of the menu it is under, a title, and what it answers in a sentence. numbers are single values; tables are lists the lens gives, each with its columns. path says where a value is in the lens's report, with dots: through a list it gives every item's value. A list of plain values has the column value, a map key and value. kind says how a value reads: date, size, percent, amount, yes (a mark when it is so), type (an asset type), purpose (what a relation is for), asset (a whole asset), most (the highest of several), code (one of values, which words it) or severity. id is the path of the asset a cell stands for in the Asset Database; find marks a column of names the page can look up. left_out are the parts of a report the page does not show. A test checks that every registered lens is here and that every part of its report is shown or left out.",
+  "reports": [
+    {
+      "lens": "findings",
+      "title": "Findings",
+      "part": "What to act on",
+      "about": "Everything that stands out, most severe first, with what fixes it. Severity is how likely it is to be used, not a measured risk.",
+      "tables": [
+        {
+          "path": "findings",
+          "title": "Findings",
+          "columns": [
+            {
+              "path": "severity",
+              "title": "Severity",
+              "kind": "severity"
+            },
+            {
+              "path": "title",
+              "title": "What it is"
+            },
+            {
+              "path": "asset",
+              "title": "Where",
+              "id": "asset_id",
+              "find": true
+            },
+            {
+              "path": "via",
+              "title": "Through"
+            },
+            {
+              "path": "detail",
+              "title": "Details"
+            },
+            {
+              "path": "vulnerability",
+              "title": "CVE"
+            },
+            {
+              "path": "cvss",
+              "title": "CVSS"
+            },
+            {
+              "path": "known_exploited",
+              "title": "Known exploited",
+              "kind": "yes"
+            },
+            {
+              "path": "software",
+              "title": "Software"
+            },
+            {
+              "path": "count",
+              "title": "How many"
+            },
+            {
+              "path": "techniques",
+              "title": "ATT&CK"
+            },
+            {
+              "path": "fix",
+              "title": "What fixes it"
+            }
+          ]
+        }
+      ],
+      "left_out": [
+        "findings.schema",
+        "findings.time",
+        "findings.subject",
+        "findings.subject_type",
+        "findings.lens",
+        "findings.kind",
+        "findings.asset_type",
+        "findings.attack_step",
+        "findings.tactic",
+        "unread"
+      ]
+    },
+    {
+      "lens": "dangling_dns",
+      "title": "Dangling DNS",
+      "part": "What to act on",
+      "about": "DNS records that may point at what is no longer held, so someone else could take it over.",
+      "numbers": [
+        {
+          "path": "names",
+          "title": "Names checked"
+        }
+      ],
+      "tables": [
+        {
+          "path": "findings",
+          "title": "Records",
+          "columns": [
+            {
+              "path": "kind",
+              "title": "What is wrong",
+              "kind": "code",
+              "values": {
+                "confirmed_takeover": "Takeover confirmed",
+                "claimable_alias": "Alias anyone may claim",
+                "expired_domain": "Points to an expired domain",
+                "expiring_domain": "Points to a domain about to expire",
+                "unresolved_alias": "Alias leads nowhere",
+                "alias_loop": "Aliases go in a circle",
+                "stale_address": "Address no longer answers"
+              }
+            },
+            {
+              "path": "name",
+              "title": "Name",
+              "id": "name_id",
+              "find": true
+            },
+            {
+              "path": "target",
+              "title": "Points to",
+              "find": true
+            },
+            {
+              "path": "service",
+              "title": "Service"
+            },
+            {
+              "path": "via",
+              "title": "By way of"
+            },
+            {
+              "path": "detail",
+              "title": "Details"
+            }
+          ]
+        }
+      ],
+      "left_out": [
+        "findings.source"
+      ]
+    },
+    {
+      "lens": "vulns",
+      "title": "Vulnerable software",
+      "part": "What to act on",
+      "about": "Known vulnerabilities in the software seen running.",
+      "numbers": [
+        {
+          "path": "services",
+          "title": "Services checked"
+        },
+        {
+          "path": "data_updated",
+          "title": "Vulnerability data from",
+          "kind": "date"
+        }
+      ],
+      "tables": [
+        {
+          "path": "software",
+          "title": "Software with known vulnerabilities",
+          "columns": [
+            {
+              "path": "product",
+              "title": "Software"
+            },
+            {
+              "path": "version",
+              "title": "Version"
+            },
+            {
+              "path": "cves.cve",
+              "title": "CVEs"
+            },
+            {
+              "path": "kev",
+              "title": "Known exploited"
+            },
+            {
+              "path": "cves.severity",
+              "title": "Severity",
+              "kind": "severity"
+            },
+            {
+              "path": "cves.score",
+              "title": "Highest score",
+              "kind": "most"
+            },
+            {
+              "path": "endpoints",
+              "title": "Where",
+              "find": true
+            },
+            {
+              "path": "distribution",
+              "title": "Distribution"
+            },
+            {
+              "path": "distribution_note",
+              "title": "Note"
+            },
+            {
+              "path": "fixed_by_update.cve",
+              "title": "Fixed by its distribution"
+            }
+          ]
+        },
+        {
+          "path": "stored",
+          "title": "Reported by a data source",
+          "columns": [
+            {
+              "path": "id",
+              "title": "CVE"
+            },
+            {
+              "path": "severity",
+              "title": "Severity",
+              "kind": "severity"
+            },
+            {
+              "path": "score",
+              "title": "Score"
+            },
+            {
+              "path": "kev",
+              "title": "Known exploited",
+              "kind": "yes"
+            },
+            {
+              "path": "asset",
+              "title": "Asset",
+              "id": "asset_id",
+              "find": true
+            },
+            {
+              "path": "endpoint",
+              "title": "Where"
+            },
+            {
+              "path": "description",
+              "title": "Details"
+            },
+            {
+              "path": "data_source",
+              "title": "Source"
+            }
+          ]
+        },
+        {
+          "path": "all_versions",
+          "title": "Vulnerable in every version",
+          "columns": [
+            {
+              "path": "product",
+              "title": "Software"
+            },
+            {
+              "path": "version",
+              "title": "Version"
+            },
+            {
+              "path": "cves",
+              "title": "CVEs"
+            }
+          ]
+        },
+        {
+          "path": "unchecked",
+          "title": "Could not be checked",
+          "columns": [
+            {
+              "path": "product",
+              "title": "Software"
+            },
+            {
+              "path": "version",
+              "title": "Version"
+            },
+            {
+              "path": "status",
+              "title": "Why",
+              "kind": "code",
+              "values": {
+                "no_data": "No vulnerability data for it",
+                "no_version": "Its version is not known",
+                "unchecked": "Not checked",
+                "unknown": "Not a known product",
+                "checked": "Checked"
+              }
+            },
+            {
+              "path": "reason",
+              "title": "Details"
+            },
+            {
+              "path": "endpoints",
+              "title": "Services"
+            }
+          ]
+        },
+        {
+          "path": "clean",
+          "title": "No known vulnerability",
+          "columns": [
+            {
+              "path": "value",
+              "title": "Software"
+            }
+          ]
+        }
+      ],
+      "left_out": [
+        "data_path",
+        "software.package",
+        "software.distribution_releases",
+        "software.services",
+        "software.cves",
+        "software.fixed_by_update",
+        "software.settled",
+        "software.kev_fixed_by_update",
+        "stored.reference",
+        "stored.source",
+        "stored.asset_type",
+        "stored.service_id"
+      ]
+    },
+    {
+      "lens": "exposure",
+      "title": "What it exposes",
+      "part": "What to act on",
+      "about": "Services and pages that are rarely meant for everyone: remote access, databases, consoles and logins.",
+      "numbers": [
+        {
+          "path": "services",
+          "title": "Services looked at"
+        },
+        {
+          "path": "urls",
+          "title": "Web pages looked at"
+        },
+        {
+          "path": "known_exploited_count",
+          "title": "With a known exploited vulnerability"
+        }
+      ],
+      "tables": [
+        {
+          "path": "classes",
+          "title": "By kind",
+          "columns": [
+            {
+              "path": "title",
+              "title": "What it is"
+            },
+            {
+              "path": "count",
+              "title": "How many"
+            },
+            {
+              "path": "examples",
+              "title": "For example",
+              "find": true
+            },
+            {
+              "path": "rationale",
+              "title": "Why it matters"
+            }
+          ]
+        },
+        {
+          "path": "known_exploited",
+          "title": "With a known exploited vulnerability",
+          "columns": [
+            {
+              "path": "value",
+              "title": "Where",
+              "find": true
+            }
+          ]
+        }
+      ],
+      "left_out": [
+        "classes.name"
+      ]
+    },
+    {
+      "lens": "certificates",
+      "title": "Certificates",
+      "part": "What to act on",
+      "about": "Certificates that expired, soon will or are weak, and who issues them.",
+      "numbers": [
+        {
+          "path": "certificates",
+          "title": "Certificates"
+        }
+      ],
+      "tables": [
+        {
+          "path": "findings",
+          "title": "What stands out",
+          "columns": [
+            {
+              "path": "kind",
+              "title": "What it is",
+              "kind": "code",
+              "values": {
+                "expired": "Expired",
+                "expiring": "Expires soon",
+                "name_mismatch": "Does not match its host",
+                "weak_signature": "Weak signature",
+                "weak_key": "Weak key",
+                "self_issued": "Self-signed",
+                "overlong_validity": "Valid for too long",
+                "wildcard": "Wildcard",
+                "covers_other_domains": "Covers other domains too",
+                "no_caa": "Any authority may issue"
+              }
+            },
+            {
+              "path": "subject",
+              "title": "Certificate",
+              "id": "id"
+            },
+            {
+              "path": "issuer",
+              "title": "Issued by"
+            },
+            {
+              "path": "not_after",
+              "title": "Expires",
+              "kind": "date"
+            },
+            {
+              "path": "names",
+              "title": "Names covered"
+            },
+            {
+              "path": "services",
+              "title": "Services"
+            },
+            {
+              "path": "examples",
+              "title": "For example",
+              "find": true
+            },
+            {
+              "path": "detail",
+              "title": "Details"
+            }
+          ]
+        },
+        {
+          "path": "issuers",
+          "title": "Issued by",
+          "columns": [
+            {
+              "path": "key",
+              "title": "Authority"
+            },
+            {
+              "path": "count",
+              "title": "Certificates"
+            },
+            {
+              "path": "examples",
+              "title": "For example",
+              "find": true
+            }
+          ]
+        },
+        {
+          "path": "authorized_cas",
+          "title": "Who may issue",
+          "columns": [
+            {
+              "path": "domain",
+              "title": "Domain",
+              "find": true
+            },
+            {
+              "path": "cas",
+              "title": "Authorities"
+            }
+          ]
+        },
+        {
+          "path": "mark_certificates",
+          "title": "Certified logos for email",
+          "columns": [
+            {
+              "path": "subject",
+              "title": "Certificate",
+              "id": "id"
+            },
+            {
+              "path": "organization",
+              "title": "Organization"
+            },
+            {
+              "path": "issuer",
+              "title": "Issued by"
+            },
+            {
+              "path": "not_after",
+              "title": "Expires",
+              "kind": "date"
+            },
+            {
+              "path": "domains",
+              "title": "Domains",
+              "find": true
+            },
+            {
+              "path": "mark_type",
+              "title": "Kind of mark"
+            },
+            {
+              "path": "trademark",
+              "title": "Trademark"
+            }
+          ]
+        }
+      ],
+      "left_out": [
+        "mark_certificates.word_mark",
+        "mark_certificates.trademark_office",
+        "mark_certificates.lei",
+        "mark_certificates.logo"
+      ]
+    },
+    {
+      "lens": "domains",
+      "title": "Registered domains",
+      "part": "What to act on",
+      "about": "Each domain registered: with whom, until when, and how it is protected.",
+      "tables": [
+        {
+          "path": "findings",
+          "title": "What stands out",
+          "columns": [
+            {
+              "path": "kind",
+              "title": "What it is",
+              "kind": "code",
+              "values": {
+                "zone_transfer": "Gives away its whole zone",
+                "expired": "Expired",
+                "expiring": "Expires soon",
+                "no_transfer_lock": "Can be transferred away",
+                "no_registration": "No registration stored",
+                "unsigned": "Not signed (DNSSEC)",
+                "weak_dnssec_algorithm": "Weakly signed (DNSSEC)"
+              }
+            },
+            {
+              "path": "domain",
+              "title": "Domain",
+              "find": true
+            },
+            {
+              "path": "detail",
+              "title": "Details"
+            }
+          ]
+        },
+        {
+          "path": "domains",
+          "title": "Domains",
+          "columns": [
+            {
+              "path": "domain",
+              "title": "Domain",
+              "find": true
+            },
+            {
+              "path": "names",
+              "title": "Host names"
+            },
+            {
+              "path": "registrar",
+              "title": "Registrar"
+            },
+            {
+              "path": "created",
+              "title": "Registered",
+              "kind": "date"
+            },
+            {
+              "path": "expires",
+              "title": "Expires",
+              "kind": "date"
+            },
+            {
+              "path": "dnssec",
+              "title": "Signed",
+              "kind": "yes"
+            },
+            {
+              "path": "name_servers",
+              "title": "Name servers",
+              "find": true
+            },
+            {
+              "path": "status",
+              "title": "Status"
+            },
+            {
+              "path": "zone_transfer",
+              "title": "Gives its zone away at"
+            }
+          ]
+        },
+        {
+          "path": "registrars",
+          "title": "Registrars",
+          "columns": [
+            {
+              "path": "key",
+              "title": "Registrar"
+            },
+            {
+              "path": "count",
+              "title": "Domains"
+            },
+            {
+              "path": "examples",
+              "title": "For example",
+              "find": true
+            }
+          ]
+        },
+        {
+          "path": "dns_providers",
+          "title": "DNS providers",
+          "columns": [
+            {
+              "path": "key",
+              "title": "Provider"
+            },
+            {
+              "path": "count",
+              "title": "Domains"
+            },
+            {
+              "path": "examples",
+              "title": "For example",
+              "find": true
+            }
+          ]
+        }
+      ],
+      "left_out": [
+        "domains.registered",
+        "domains.ds"
+      ]
+    },
+    {
+      "lens": "email",
+      "title": "Email security",
+      "part": "What to act on",
+      "about": "Whether others can send mail in the name of each domain.",
+      "tables": [
+        {
+          "path": "findings",
+          "title": "What stands out",
+          "columns": [
+            {
+              "path": "kind",
+              "title": "What it is",
+              "kind": "code",
+              "values": {
+                "spf_allows_anyone": "Anyone may send (SPF)",
+                "spf_too_many_lookups": "SPF needs too many lookups",
+                "no_spf": "No SPF",
+                "unprotected_non_mail_domain": "Sends no mail, and does not say so",
+                "no_dmarc": "No DMARC",
+                "dmarc_monitor_only": "DMARC only watches",
+                "weak_dkim_key": "Weak DKIM key",
+                "mta_sts_not_enforced": "MTA-STS not enforced",
+                "dmarc_partial": "DMARC covers only part",
+                "spf_softfail": "SPF only marks forged mail",
+                "revoked_dkim_key": "Revoked DKIM key"
+              }
+            },
+            {
+              "path": "domain",
+              "title": "Domain",
+              "find": true
+            },
+            {
+              "path": "detail",
+              "title": "Details"
+            }
+          ]
+        },
+        {
+          "path": "domains",
+          "title": "Domains",
+          "columns": [
+            {
+              "path": "domain",
+              "title": "Domain",
+              "find": true
+            },
+            {
+              "path": "mail_providers",
+              "title": "Mail at"
+            },
+            {
+              "path": "dmarc_policy",
+              "title": "DMARC policy"
+            },
+            {
+              "path": "spf",
+              "title": "SPF"
+            },
+            {
+              "path": "spf_lookups",
+              "title": "SPF lookups"
+            },
+            {
+              "path": "dkim_selectors",
+              "title": "DKIM keys"
+            },
+            {
+              "path": "mta_sts_mode",
+              "title": "MTA-STS"
+            }
+          ]
+        },
+        {
+          "path": "providers",
+          "title": "Mail providers",
+          "columns": [
+            {
+              "path": "key",
+              "title": "Provider"
+            },
+            {
+              "path": "count",
+              "title": "Domains"
+            },
+            {
+              "path": "examples",
+              "title": "For example",
+              "find": true
+            }
+          ]
+        }
+      ],
+      "left_out": [
+        "findings.source",
+        "domains.dmarc",
+        "domains.dkim_weak",
+        "domains.dkim_revoked"
+      ]
+    },
+    {
+      "lens": "headers",
+      "title": "Web security headers",
+      "part": "What to act on",
+      "about": "What each website leaves out of its answers that would protect its visitors.",
+      "tables": [
+        {
+          "path": "findings",
+          "title": "What stands out",
+          "columns": [
+            {
+              "path": "kind",
+              "title": "What it is",
+              "kind": "code",
+              "values": {
+                "insecure_cookie": "Cookie sent without protection",
+                "login_page_unhardened": "Login page without protection",
+                "no_https_redirect": "Does not move to HTTPS",
+                "no_hsts": "No HSTS",
+                "no_content_security_policy": "No content security policy",
+                "no_clickjacking_protection": "Can be framed by other sites",
+                "no_content_type_options": "Lets browsers guess file types",
+                "redirects_off_site": "Redirects to another site",
+                "unpinned_third_party_script": "Outside script that is not pinned",
+                "form_posts_off_site": "Form sends to another site",
+                "form_over_plain_http": "Form sent without encryption"
+              }
+            },
+            {
+              "path": "host",
+              "title": "Host",
+              "find": true
+            },
+            {
+              "path": "detail",
+              "title": "Details"
+            },
+            {
+              "path": "platform",
+              "title": "Platform"
+            }
+          ]
+        },
+        {
+          "path": "services",
+          "title": "Web servers",
+          "columns": [
+            {
+              "path": "host",
+              "title": "Host",
+              "find": true
+            },
+            {
+              "path": "https",
+              "title": "HTTPS",
+              "kind": "yes"
+            },
+            {
+              "path": "missing",
+              "title": "Leaves out"
+            },
+            {
+              "path": "redirects_to",
+              "title": "Redirects to"
+            },
+            {
+              "path": "platform",
+              "title": "Platform"
+            }
+          ]
+        },
+        {
+          "path": "sites",
+          "title": "Crawled sites",
+          "columns": [
+            {
+              "path": "host",
+              "title": "Host",
+              "find": true
+            },
+            {
+              "path": "answers",
+              "title": "Answers read"
+            },
+            {
+              "path": "products",
+              "title": "Software"
+            },
+            {
+              "path": "login_pages.path",
+              "title": "Login pages"
+            },
+            {
+              "path": "insecure_cookies",
+              "title": "Unprotected cookies"
+            },
+            {
+              "path": "unpinned_scripts",
+              "title": "Unpinned scripts"
+            },
+            {
+              "path": "off_site_forms",
+              "title": "Forms sent elsewhere"
+            },
+            {
+              "path": "plaintext_forms",
+              "title": "Forms without encryption"
+            }
+          ]
+        }
+      ],
+      "left_out": [
+        "services.from_crawl",
+        "sites.partial",
+        "sites.login_pages",
+        "sites.unpinned_pages"
+      ]
+    },
+    {
+      "lens": "disclosure",
+      "title": "Vulnerability disclosure",
+      "part": "What to act on",
+      "about": "Which websites say how to report a vulnerability (security.txt).",
+      "tables": [
+        {
+          "path": "files",
+          "title": "security.txt files",
+          "columns": [
+            {
+              "path": "host",
+              "title": "Host",
+              "find": true
+            },
+            {
+              "path": "contacts",
+              "title": "Contacts"
+            },
+            {
+              "path": "links",
+              "title": "Links"
+            },
+            {
+              "path": "expires",
+              "title": "Expires",
+              "kind": "date"
+            },
+            {
+              "path": "expired",
+              "title": "Expired",
+              "kind": "yes"
+            }
+          ]
+        },
+        {
+          "path": "findings",
+          "title": "What stands out",
+          "columns": [
+            {
+              "path": "kind",
+              "title": "What it is",
+              "kind": "code",
+              "values": {
+                "expired": "Expired"
+              }
+            },
+            {
+              "path": "host",
+              "title": "Host",
+              "find": true
+            },
+            {
+              "path": "detail",
+              "title": "Details"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lens": "lookalike_domains",
+      "title": "Lookalike domains",
+      "part": "What to act on",
+      "about": "Registered domains that imitate one of its own.",
+      "numbers": [
+        {
+          "path": "checked",
+          "title": "Domains compared"
+        }
+      ],
+      "tables": [
+        {
+          "path": "lookalikes",
+          "title": "Lookalikes",
+          "columns": [
+            {
+              "path": "domain",
+              "title": "Domain",
+              "find": true
+            },
+            {
+              "path": "imitates",
+              "title": "Imitates",
+              "find": true
+            },
+            {
+              "path": "likely_clone",
+              "title": "Copies a page",
+              "kind": "yes"
+            },
+            {
+              "path": "mail",
+              "title": "Can take mail",
+              "kind": "yes"
+            },
+            {
+              "path": "owner",
+              "title": "Owner"
+            },
+            {
+              "path": "registrant",
+              "title": "Registered by"
+            },
+            {
+              "path": "name_server_hosts",
+              "title": "Name servers"
+            },
+            {
+              "path": "copies",
+              "title": "Copies"
+            },
+            {
+              "path": "dmarc_reports_from",
+              "title": "DMARC reports from"
+            }
+          ]
+        },
+        {
+          "path": "handles",
+          "title": "Accounts that imitate it",
+          "columns": [
+            {
+              "path": "platform",
+              "title": "Platform"
+            },
+            {
+              "path": "handle",
+              "title": "Account",
+              "id": "account_id"
+            },
+            {
+              "path": "url",
+              "title": "Address",
+              "id": "url_id"
+            },
+            {
+              "path": "status",
+              "title": "Status"
+            }
+          ]
+        }
+      ],
+      "left_out": [
+        "domains",
+        "sources",
+        "handles.type",
+        "handles.verified_by",
+        "handles.seed",
+        "handles.relevance",
+        "handles.relevance_answer",
+        "handles.relevance_by",
+        "handles.relevance_confidence",
+        "handles.relevance_features"
+      ]
+    },
+    {
+      "lens": "subdomains",
+      "title": "Host names",
+      "part": "What there is",
+      "about": "Every host name under its domains and where each points.",
+      "numbers": [
+        {
+          "path": "resolving",
+          "title": "Point to an address"
+        },
+        {
+          "path": "with_records",
+          "title": "Have DNS records"
+        },
+        {
+          "path": "discovered_only",
+          "title": "Only mentioned somewhere"
+        },
+        {
+          "path": "registered_domains",
+          "title": "Registered domains"
+        },
+        {
+          "path": "text_only",
+          "title": "Have only text records"
+        }
+      ],
+      "tables": [
+        {
+          "path": "names",
+          "title": "Host names",
+          "columns": [
+            {
+              "path": "name",
+              "title": "Name",
+              "find": true
+            },
+            {
+              "path": "addresses",
+              "title": "Addresses",
+              "find": true
+            },
+            {
+              "path": "aliases",
+              "title": "Alias of",
+              "find": true
+            },
+            {
+              "path": "records",
+              "title": "Records"
+            }
+          ]
+        },
+        {
+          "path": "by_autonomous_system",
+          "title": "By autonomous system",
+          "columns": [
+            {
+              "path": "key",
+              "title": "Autonomous system"
+            },
+            {
+              "path": "count",
+              "title": "Names"
+            },
+            {
+              "path": "examples",
+              "title": "For example",
+              "find": true
+            }
+          ]
+        },
+        {
+          "path": "by_netblock",
+          "title": "By network",
+          "columns": [
+            {
+              "path": "key",
+              "title": "Network"
+            },
+            {
+              "path": "count",
+              "title": "Names"
+            },
+            {
+              "path": "examples",
+              "title": "For example",
+              "find": true
+            }
+          ]
+        }
+      ],
+      "left_out": [
+        "names.aliased"
+      ]
+    },
+    {
+      "lens": "services",
+      "title": "Services",
+      "part": "What there is",
+      "about": "What listens where, and the software behind it.",
+      "numbers": [
+        {
+          "path": "hosts",
+          "title": "Hosts"
+        }
+      ],
+      "tables": [
+        {
+          "path": "services",
+          "title": "Services",
+          "columns": [
+            {
+              "path": "endpoints",
+              "title": "Where",
+              "find": true
+            },
+            {
+              "path": "service_type",
+              "title": "Kind"
+            },
+            {
+              "path": "ports",
+              "title": "Ports"
+            },
+            {
+              "path": "products",
+              "title": "Software"
+            },
+            {
+              "path": "identified.version",
+              "title": "Versions"
+            },
+            {
+              "path": "certificates.subject",
+              "title": "Certificates"
+            },
+            {
+              "path": "unusual_ports",
+              "title": "Unusual ports"
+            },
+            {
+              "path": "unsupported.product",
+              "title": "No longer supported"
+            }
+          ]
+        },
+        {
+          "path": "applications",
+          "title": "Web applications",
+          "columns": [
+            {
+              "path": "site",
+              "title": "Site",
+              "find": true
+            },
+            {
+              "path": "product",
+              "title": "Application"
+            },
+            {
+              "path": "vendor",
+              "title": "Made by"
+            },
+            {
+              "path": "urls",
+              "title": "Pages"
+            },
+            {
+              "path": "identified.version",
+              "title": "Versions"
+            },
+            {
+              "path": "components.name",
+              "title": "Plugins and themes"
+            }
+          ]
+        },
+        {
+          "path": "crawled",
+          "title": "Software seen on web pages",
+          "columns": [
+            {
+              "path": "host",
+              "title": "Host",
+              "find": true
+            },
+            {
+              "path": "identified.product",
+              "title": "Software"
+            },
+            {
+              "path": "identified.version",
+              "title": "Versions"
+            },
+            {
+              "path": "unsupported.product",
+              "title": "No longer supported"
+            },
+            {
+              "path": "answers",
+              "title": "Answers read"
+            }
+          ]
+        },
+        {
+          "path": "buckets",
+          "title": "Storage buckets",
+          "columns": [
+            {
+              "path": "name",
+              "title": "Bucket"
+            },
+            {
+              "path": "provider",
+              "title": "Provider"
+            },
+            {
+              "path": "exists",
+              "title": "Exists",
+              "kind": "yes"
+            },
+            {
+              "path": "public",
+              "title": "Anyone can list it",
+              "kind": "yes"
+            },
+            {
+              "path": "hosts",
+              "title": "Named by",
+              "find": true
+            }
+          ]
+        },
+        {
+          "path": "by_product",
+          "title": "By software",
+          "columns": [
+            {
+              "path": "key",
+              "title": "Software"
+            },
+            {
+              "path": "value",
+              "title": "Services"
+            }
+          ]
+        },
+        {
+          "path": "by_port",
+          "title": "By port",
+          "columns": [
+            {
+              "path": "key",
+              "title": "Port"
+            },
+            {
+              "path": "value",
+              "title": "Services"
+            }
+          ]
+        },
+        {
+          "path": "by_type",
+          "title": "By kind",
+          "columns": [
+            {
+              "path": "key",
+              "title": "Kind"
+            },
+            {
+              "path": "value",
+              "title": "Services"
+            }
+          ]
+        }
+      ],
+      "left_out": [
+        "services.service",
+        "services.software",
+        "services.identified",
+        "services.certificates",
+        "services.unsupported",
+        "applications.source",
+        "applications.identified",
+        "applications.components",
+        "crawled.identified",
+        "crawled.unsupported",
+        "buckets.bucket",
+        "buckets.via"
+      ]
+    },
+    {
+      "lens": "web",
+      "title": "Websites",
+      "part": "What there is",
+      "about": "The web addresses, applications and outside scripts of its sites.",
+      "numbers": [
+        {
+          "path": "total",
+          "title": "Web addresses"
+        },
+        {
+          "path": "archived",
+          "title": "Known from web archives"
+        }
+      ],
+      "tables": [
+        {
+          "path": "endpoints",
+          "title": "Web addresses",
+          "columns": [
+            {
+              "path": "url",
+              "title": "Address",
+              "find": true
+            },
+            {
+              "path": "host",
+              "title": "Host",
+              "find": true
+            },
+            {
+              "path": "addresses",
+              "title": "IP addresses",
+              "find": true
+            },
+            {
+              "path": "service",
+              "title": "Server"
+            },
+            {
+              "path": "archived_since",
+              "title": "In archives since",
+              "kind": "date"
+            }
+          ]
+        },
+        {
+          "path": "applications",
+          "title": "Applications",
+          "columns": [
+            {
+              "path": "site",
+              "title": "Site",
+              "find": true
+            },
+            {
+              "path": "product",
+              "title": "Application"
+            },
+            {
+              "path": "vendor",
+              "title": "Made by"
+            },
+            {
+              "path": "urls",
+              "title": "Pages"
+            },
+            {
+              "path": "identified.version",
+              "title": "Versions"
+            }
+          ]
+        },
+        {
+          "path": "scripts",
+          "title": "Scripts from other sites",
+          "columns": [
+            {
+              "path": "domain",
+              "title": "From",
+              "find": true
+            },
+            {
+              "path": "hosts",
+              "title": "Hosts"
+            },
+            {
+              "path": "pages",
+              "title": "Pages"
+            },
+            {
+              "path": "sites",
+              "title": "Used by",
+              "find": true
+            },
+            {
+              "path": "plaintext",
+              "title": "Without encryption",
+              "kind": "yes"
+            },
+            {
+              "path": "unpinned",
+              "title": "Not pinned"
+            }
+          ]
+        },
+        {
+          "path": "same_sites",
+          "title": "Hosts with the same content",
+          "columns": [
+            {
+              "path": "site",
+              "title": "Site",
+              "find": true
+            },
+            {
+              "path": "hosts",
+              "title": "Hosts",
+              "find": true
+            }
+          ]
+        },
+        {
+          "path": "status_pages",
+          "title": "Status pages",
+          "columns": [
+            {
+              "path": "host",
+              "title": "Host",
+              "find": true
+            },
+            {
+              "path": "components",
+              "title": "What they report on"
+            }
+          ]
+        },
+        {
+          "path": "external",
+          "title": "Linked sites of others",
+          "columns": [
+            {
+              "path": "url",
+              "title": "Address",
+              "find": true
+            },
+            {
+              "path": "host",
+              "title": "Host"
+            }
+          ]
+        },
+        {
+          "path": "historical",
+          "title": "Only in web archives",
+          "columns": [
+            {
+              "path": "url",
+              "title": "Address",
+              "find": true
+            },
+            {
+              "path": "host",
+              "title": "Host"
+            },
+            {
+              "path": "archived_since",
+              "title": "Since",
+              "kind": "date"
+            }
+          ]
+        }
+      ],
+      "left_out": [
+        "endpoints.scheme",
+        "endpoints.historical",
+        "applications.source",
+        "applications.identified",
+        "applications.components",
+        "scripts.scripts",
+        "external.scheme",
+        "external.addresses",
+        "external.service",
+        "external.archived_since",
+        "external.historical",
+        "historical.scheme",
+        "historical.addresses",
+        "historical.service",
+        "historical.historical"
+      ]
+    },
+    {
+      "lens": "network",
+      "title": "Networks",
+      "part": "What there is",
+      "about": "Its own address space, and whose networks its names are hosted on.",
+      "numbers": [
+        {
+          "path": "resolved",
+          "title": "Names with an address"
+        },
+        {
+          "path": "aliased",
+          "title": "Names that are aliases"
+        },
+        {
+          "path": "unresolved",
+          "title": "Names without an address"
+        }
+      ],
+      "tables": [
+        {
+          "path": "networks",
+          "title": "Its own networks",
+          "columns": [
+            {
+              "path": "cidr",
+              "title": "Network",
+              "id": "id"
+            },
+            {
+              "path": "names",
+              "title": "Names"
+            },
+            {
+              "path": "addresses",
+              "title": "Addresses"
+            },
+            {
+              "path": "services",
+              "title": "Services"
+            },
+            {
+              "path": "announced_by",
+              "title": "Announced by"
+            }
+          ]
+        },
+        {
+          "path": "asns",
+          "title": "Its own autonomous systems",
+          "columns": [
+            {
+              "path": "number",
+              "title": "Number",
+              "id": "id"
+            },
+            {
+              "path": "name",
+              "title": "Name"
+            },
+            {
+              "path": "announces",
+              "title": "Announces",
+              "find": true
+            },
+            {
+              "path": "foreign",
+              "title": "Networks of others"
+            }
+          ]
+        },
+        {
+          "path": "hosting",
+          "title": "Where its names are hosted",
+          "columns": [
+            {
+              "path": "party",
+              "title": "Provider",
+              "id": "party_id"
+            },
+            {
+              "path": "own",
+              "title": "Its own",
+              "kind": "yes"
+            },
+            {
+              "path": "names",
+              "title": "Names"
+            },
+            {
+              "path": "networks",
+              "title": "Networks",
+              "find": true
+            },
+            {
+              "path": "regions",
+              "title": "Regions"
+            },
+            {
+              "path": "services",
+              "title": "Services"
+            },
+            {
+              "path": "examples",
+              "title": "For example",
+              "find": true
+            }
+          ]
+        },
+        {
+          "path": "unused",
+          "title": "Networks nothing was found on",
+          "columns": [
+            {
+              "path": "value",
+              "title": "Network",
+              "find": true
+            }
+          ]
+        },
+        {
+          "path": "foreign",
+          "title": "Names of others on its networks",
+          "columns": [
+            {
+              "path": "domain",
+              "title": "Domain",
+              "find": true
+            },
+            {
+              "path": "names",
+              "title": "Names"
+            },
+            {
+              "path": "addresses",
+              "title": "Addresses",
+              "find": true
+            },
+            {
+              "path": "examples",
+              "title": "For example",
+              "find": true
+            }
+          ]
+        }
+      ],
+      "left_out": [
+        "alias_only",
+        "networks.version"
+      ]
+    },
+    {
+      "lens": "cloud",
+      "title": "Cloud use",
+      "part": "What there is",
+      "about": "Which cloud providers and regions host its names.",
+      "numbers": [
+        {
+          "path": "names",
+          "title": "Names"
+        },
+        {
+          "path": "resolving",
+          "title": "Point to an address"
+        },
+        {
+          "path": "on_cloud",
+          "title": "In a cloud"
+        }
+      ],
+      "tables": [
+        {
+          "path": "providers",
+          "title": "Providers",
+          "columns": [
+            {
+              "path": "provider",
+              "title": "Provider"
+            },
+            {
+              "path": "names",
+              "title": "Names"
+            },
+            {
+              "path": "regions",
+              "title": "Regions"
+            },
+            {
+              "path": "services",
+              "title": "Services"
+            },
+            {
+              "path": "networks",
+              "title": "Networks",
+              "find": true
+            },
+            {
+              "path": "examples",
+              "title": "For example",
+              "find": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lens": "apps",
+      "title": "Mobile apps",
+      "part": "What there is",
+      "about": "The apps it or its sites offer in the app stores.",
+      "tables": [
+        {
+          "path": "apps",
+          "title": "Apps",
+          "columns": [
+            {
+              "path": "name",
+              "title": "App"
+            },
+            {
+              "path": "store",
+              "title": "Store"
+            },
+            {
+              "path": "category",
+              "title": "Category"
+            },
+            {
+              "path": "maker",
+              "title": "Made by"
+            },
+            {
+              "path": "release",
+              "title": "Version"
+            },
+            {
+              "path": "released",
+              "title": "Released",
+              "kind": "date"
+            },
+            {
+              "path": "sites",
+              "title": "Sites",
+              "find": true
+            },
+            {
+              "path": "id",
+              "title": "App ID"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lens": "documents",
+      "title": "Documents",
+      "part": "What there is",
+      "about": "The files it publishes and what they give away: authors, software and accounts.",
+      "numbers": [
+        {
+          "path": "total",
+          "title": "Documents"
+        },
+        {
+          "path": "archived",
+          "title": "Known from web archives"
+        }
+      ],
+      "tables": [
+        {
+          "path": "documents",
+          "title": "Documents",
+          "columns": [
+            {
+              "path": "name",
+              "title": "File"
+            },
+            {
+              "path": "title",
+              "title": "Title"
+            },
+            {
+              "path": "url",
+              "title": "Address",
+              "find": true
+            },
+            {
+              "path": "type",
+              "title": "Kind"
+            },
+            {
+              "path": "size",
+              "title": "Size",
+              "kind": "size"
+            },
+            {
+              "path": "modified",
+              "title": "Changed",
+              "kind": "date"
+            },
+            {
+              "path": "authors",
+              "title": "Authors"
+            },
+            {
+              "path": "software",
+              "title": "Software"
+            },
+            {
+              "path": "accounts",
+              "title": "Accounts"
+            },
+            {
+              "path": "emails",
+              "title": "Email addresses"
+            }
+          ]
+        },
+        {
+          "path": "authors",
+          "title": "Authors",
+          "columns": [
+            {
+              "path": "key",
+              "title": "Author"
+            },
+            {
+              "path": "value",
+              "title": "Documents"
+            }
+          ]
+        },
+        {
+          "path": "software",
+          "title": "Software used",
+          "columns": [
+            {
+              "path": "key",
+              "title": "Software"
+            },
+            {
+              "path": "value",
+              "title": "Documents"
+            }
+          ]
+        },
+        {
+          "path": "accounts",
+          "title": "Accounts named",
+          "columns": [
+            {
+              "path": "key",
+              "title": "Account"
+            },
+            {
+              "path": "value",
+              "title": "Documents"
+            }
+          ]
+        },
+        {
+          "path": "places",
+          "title": "Places in photos",
+          "columns": [
+            {
+              "path": "key",
+              "title": "Place"
+            },
+            {
+              "path": "value",
+              "title": "Documents"
+            }
+          ]
+        },
+        {
+          "path": "cameras",
+          "title": "Cameras",
+          "columns": [
+            {
+              "path": "key",
+              "title": "Camera"
+            },
+            {
+              "path": "value",
+              "title": "Documents"
+            }
+          ]
+        },
+        {
+          "path": "by_type",
+          "title": "By kind",
+          "columns": [
+            {
+              "path": "key",
+              "title": "Kind"
+            },
+            {
+              "path": "value",
+              "title": "Documents"
+            }
+          ]
+        }
+      ],
+      "left_out": [
+        "documents.created",
+        "documents.archived",
+        "documents.mentions",
+        "documents.names",
+        "documents.places",
+        "documents.photographers",
+        "documents.cameras",
+        "documents.statements",
+        "documents.copies"
+      ]
+    },
+    {
+      "lens": "accounts",
+      "title": "Accounts",
+      "part": "What there is",
+      "about": "Its accounts on other platforms, and how sure each one is.",
+      "tables": [
+        {
+          "path": "accounts",
+          "title": "Accounts",
+          "columns": [
+            {
+              "path": "platform",
+              "title": "Platform"
+            },
+            {
+              "path": "handle",
+              "title": "Account",
+              "id": "account_id"
+            },
+            {
+              "path": "url",
+              "title": "Address",
+              "id": "url_id"
+            },
+            {
+              "path": "type",
+              "title": "Kind"
+            },
+            {
+              "path": "status",
+              "title": "Status"
+            },
+            {
+              "path": "verified_by",
+              "title": "Shown by"
+            },
+            {
+              "path": "relevance",
+              "title": "Relevance"
+            }
+          ]
+        },
+        {
+          "path": "by_platform",
+          "title": "By platform",
+          "columns": [
+            {
+              "path": "key",
+              "title": "Platform"
+            },
+            {
+              "path": "count",
+              "title": "Accounts"
+            },
+            {
+              "path": "examples",
+              "title": "For example",
+              "find": true
+            }
+          ]
+        }
+      ],
+      "left_out": [
+        "owner",
+        "owner_id",
+        "accounts.seed",
+        "accounts.relevance_answer",
+        "accounts.relevance_by",
+        "accounts.relevance_confidence",
+        "accounts.relevance_features"
+      ]
+    },
+    {
+      "lens": "identifiers",
+      "title": "Registered identifiers",
+      "part": "What there is",
+      "about": "The numbers registers know it by, and those found in a data breach.",
+      "numbers": [
+        {
+          "path": "exposed",
+          "title": "Found in a breach"
+        }
+      ],
+      "tables": [
+        {
+          "path": "identifiers",
+          "title": "Identifiers",
+          "columns": [
+            {
+              "path": "type",
+              "title": "Kind"
+            },
+            {
+              "path": "value",
+              "title": "Identifier"
+            },
+            {
+              "path": "holder",
+              "title": "Belongs to",
+              "find": true
+            },
+            {
+              "path": "holder_type",
+              "title": "Which is",
+              "kind": "type"
+            },
+            {
+              "path": "status",
+              "title": "Status"
+            },
+            {
+              "path": "breaches",
+              "title": "Breaches"
+            }
+          ]
+        },
+        {
+          "path": "by_type",
+          "title": "By kind",
+          "columns": [
+            {
+              "path": "key",
+              "title": "Kind"
+            },
+            {
+              "path": "count",
+              "title": "How many"
+            },
+            {
+              "path": "examples",
+              "title": "For example",
+              "find": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lens": "contacts",
+      "title": "Contacts",
+      "part": "What there is",
+      "about": "Phone numbers, email addresses, people and street addresses it publishes or registers.",
+      "tables": [
+        {
+          "path": "emails",
+          "title": "Email addresses",
+          "columns": [
+            {
+              "path": "value",
+              "title": "Email address",
+              "find": true
+            },
+            {
+              "path": "@sources",
+              "title": "From"
+            }
+          ]
+        },
+        {
+          "path": "phones",
+          "title": "Phone numbers",
+          "columns": [
+            {
+              "path": "value",
+              "title": "Phone number",
+              "find": true
+            },
+            {
+              "path": "@sources",
+              "title": "From"
+            }
+          ]
+        },
+        {
+          "path": "people",
+          "title": "People",
+          "columns": [
+            {
+              "path": "value",
+              "title": "Name",
+              "find": true
+            },
+            {
+              "path": "@sources",
+              "title": "From"
+            }
+          ]
+        },
+        {
+          "path": "addresses",
+          "title": "Street addresses",
+          "columns": [
+            {
+              "path": "value",
+              "title": "Address",
+              "find": true
+            },
+            {
+              "path": "@sources",
+              "title": "From"
+            }
+          ]
+        }
+      ],
+      "left_out": [
+        "sources"
+      ]
+    },
+    {
+      "lens": "family",
+      "title": "Organizations and networks",
+      "part": "Who is behind it",
+      "about": "The organizations tied to it, how each is, and the networks and domains that serve them.",
+      "numbers": [
+        {
+          "path": "sampled_names",
+          "title": "Host names looked at"
+        }
+      ],
+      "tables": [
+        {
+          "path": "members",
+          "title": "Organizations",
+          "columns": [
+            {
+              "path": "organization",
+              "title": "Organization",
+              "kind": "asset"
+            },
+            {
+              "path": "relation",
+              "title": "How it is tied",
+              "kind": "code",
+              "values": {
+                "same_institution": "The same organization",
+                "department": "A part of it",
+                "affiliate": "An affiliate",
+                "provider_or_vendor": "A provider or vendor"
+              }
+            },
+            {
+              "path": "evidence",
+              "title": "Why"
+            },
+            {
+              "path": "website",
+              "title": "Website",
+              "find": true
+            }
+          ]
+        },
+        {
+          "path": "networks",
+          "title": "Networks",
+          "columns": [
+            {
+              "path": "cidr",
+              "title": "Network",
+              "find": true
+            },
+            {
+              "path": "holder",
+              "title": "Held by",
+              "id": "holder_id"
+            },
+            {
+              "path": "names",
+              "title": "Names"
+            },
+            {
+              "path": "dedicated",
+              "title": "Only for it",
+              "kind": "yes"
+            },
+            {
+              "path": "share",
+              "title": "Share of names",
+              "kind": "percent"
+            }
+          ]
+        },
+        {
+          "path": "related_domains",
+          "title": "Domains on them",
+          "columns": [
+            {
+              "path": "domain",
+              "title": "Domain",
+              "find": true
+            },
+            {
+              "path": "names",
+              "title": "Names"
+            },
+            {
+              "path": "cidr",
+              "title": "Network",
+              "find": true
+            },
+            {
+              "path": "own",
+              "title": "Its own",
+              "kind": "yes"
+            }
+          ]
+        }
+      ],
+      "left_out": [
+        "domain",
+        "main",
+        "more_names",
+        "members.by_name",
+        "members.score",
+        "related_domains.own_network"
+      ]
+    },
+    {
+      "lens": "third_party",
+      "title": "Vendors",
+      "part": "Who is behind it",
+      "about": "The outside parties it depends on, from its DNS, network, certificate and web records.",
+      "tables": [
+        {
+          "path": "vendors",
+          "title": "Vendors",
+          "columns": [
+            {
+              "path": "vendor",
+              "title": "Name",
+              "id": "vendor_id"
+            },
+            {
+              "path": "kind",
+              "title": "What for"
+            },
+            {
+              "path": "assets",
+              "title": "Assets that need it"
+            },
+            {
+              "path": "examples",
+              "title": "For example",
+              "find": true
+            },
+            {
+              "path": "via",
+              "title": "By way of"
+            }
+          ]
+        },
+        {
+          "path": "institution_own",
+          "title": "Its own",
+          "columns": [
+            {
+              "path": "vendor",
+              "title": "Name",
+              "id": "vendor_id"
+            },
+            {
+              "path": "kind",
+              "title": "What for"
+            },
+            {
+              "path": "assets",
+              "title": "Assets that need it"
+            },
+            {
+              "path": "examples",
+              "title": "For example",
+              "find": true
+            },
+            {
+              "path": "via",
+              "title": "By way of"
+            }
+          ]
+        },
+        {
+          "path": "affiliates",
+          "title": "Affiliates",
+          "columns": [
+            {
+              "path": "vendor",
+              "title": "Name",
+              "id": "vendor_id"
+            },
+            {
+              "path": "kind",
+              "title": "What for"
+            },
+            {
+              "path": "assets",
+              "title": "Assets that need it"
+            },
+            {
+              "path": "examples",
+              "title": "For example",
+              "find": true
+            },
+            {
+              "path": "via",
+              "title": "By way of"
+            }
+          ]
+        },
+        {
+          "path": "hosted",
+          "title": "Others it hosts",
+          "columns": [
+            {
+              "path": "vendor",
+              "title": "Name",
+              "id": "vendor_id"
+            },
+            {
+              "path": "kind",
+              "title": "What for"
+            },
+            {
+              "path": "assets",
+              "title": "Assets that need it"
+            },
+            {
+              "path": "examples",
+              "title": "For example",
+              "find": true
+            },
+            {
+              "path": "via",
+              "title": "By way of"
+            }
+          ]
+        }
+      ],
+      "left_out": [
+        "institution",
+        "family_note",
+        "unrecognized_spf",
+        "unrecognized_tokens",
+        "vendors.witness",
+        "institution_own.witness",
+        "affiliates.witness",
+        "hosted.witness"
+      ]
+    },
+    {
+      "lens": "concentration",
+      "title": "Dependence on providers",
+      "part": "Who is behind it",
+      "about": "Where one provider carries most of it, so its failure would be theirs.",
+      "tables": [
+        {
+          "path": "categories",
+          "title": "What it depends on",
+          "columns": [
+            {
+              "path": "category",
+              "title": "For"
+            },
+            {
+              "path": "level",
+              "title": "How much",
+              "kind": "code",
+              "values": {
+                "single_point_of_failure": "All on one provider",
+                "concentrated": "Mostly on one provider",
+                "diverse": "Spread over several",
+                "own": "It runs its own",
+                "too_few": "Too few to say"
+              }
+            },
+            {
+              "path": "top_share",
+              "title": "Largest share",
+              "kind": "percent"
+            },
+            {
+              "path": "providers.key",
+              "title": "Providers"
+            },
+            {
+              "path": "total",
+              "title": "In all"
+            },
+            {
+              "path": "unit",
+              "title": "Of"
+            }
+          ]
+        }
+      ],
+      "left_out": [
+        "categories.providers"
+      ]
+    },
+    {
+      "lens": "affiliation",
+      "title": "Affiliated organizations",
+      "part": "Who is behind it",
+      "about": "Organizations that signals connect with it.",
+      "tables": [
+        {
+          "path": "candidates",
+          "title": "Organizations",
+          "columns": [
+            {
+              "path": "name",
+              "title": "Organization",
+              "id": "id"
+            },
+            {
+              "path": "confidence",
+              "title": "Sure, of 100"
+            },
+            {
+              "path": "signals",
+              "title": "Why"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lens": "geography",
+      "title": "Where it is",
+      "part": "Who is behind it",
+      "about": "The countries it and its hosting are in.",
+      "tables": [
+        {
+          "path": "primary",
+          "title": "Its country",
+          "columns": [
+            {
+              "path": "country",
+              "title": "Country"
+            },
+            {
+              "path": "confidence",
+              "title": "Sure, of 100"
+            },
+            {
+              "path": "why",
+              "title": "Why"
+            }
+          ]
+        },
+        {
+          "path": "own",
+          "title": "What it holds",
+          "columns": [
+            {
+              "path": "key",
+              "title": "Country"
+            },
+            {
+              "path": "count",
+              "title": "How many"
+            },
+            {
+              "path": "examples",
+              "title": "For example",
+              "find": true
+            }
+          ]
+        },
+        {
+          "path": "hosting",
+          "title": "What it is hosted on",
+          "columns": [
+            {
+              "path": "key",
+              "title": "Country"
+            },
+            {
+              "path": "count",
+              "title": "How many"
+            },
+            {
+              "path": "examples",
+              "title": "For example",
+              "find": true
+            }
+          ]
+        }
+      ],
+      "left_out": [
+        "primary.signal",
+        "primary.source_id",
+        "primary.signals"
+      ]
+    },
+    {
+      "lens": "funding",
+      "title": "Funding",
+      "part": "Who is behind it",
+      "about": "Its funding rounds and who invested.",
+      "numbers": [
+        {
+          "path": "total",
+          "title": "Total raised",
+          "kind": "amount"
+        }
+      ],
+      "tables": [
+        {
+          "path": "rounds",
+          "title": "Rounds",
+          "columns": [
+            {
+              "path": "round",
+              "title": "Round"
+            },
+            {
+              "path": "amount",
+              "title": "Amount",
+              "kind": "amount"
+            },
+            {
+              "path": "date",
+              "title": "Date",
+              "kind": "date"
+            },
+            {
+              "path": "investors",
+              "title": "Investors",
+              "find": true
+            }
+          ]
+        },
+        {
+          "path": "investors",
+          "title": "Investors",
+          "columns": [
+            {
+              "path": "value",
+              "title": "Investor",
+              "find": true
+            }
+          ]
+        }
+      ],
+      "left_out": [
+        "currency",
+        "rounds.currency",
+        "rounds.parts"
+      ]
+    },
+    {
+      "lens": "group_funding",
+      "title": "Funding of its group",
+      "part": "Who is behind it",
+      "about": "What the companies of its corporate group raised.",
+      "numbers": [
+        {
+          "path": "total",
+          "title": "Total raised",
+          "kind": "amount"
+        },
+        {
+          "path": "skipped",
+          "title": "Companies not read"
+        }
+      ],
+      "tables": [
+        {
+          "path": "rounds",
+          "title": "Rounds",
+          "columns": [
+            {
+              "path": "recipient",
+              "title": "Company",
+              "id": "recipient_id"
+            },
+            {
+              "path": "round",
+              "title": "Round"
+            },
+            {
+              "path": "amount",
+              "title": "Amount",
+              "kind": "amount"
+            },
+            {
+              "path": "date",
+              "title": "Date",
+              "kind": "date"
+            },
+            {
+              "path": "investors",
+              "title": "Investors",
+              "find": true
+            }
+          ]
+        },
+        {
+          "path": "recipients",
+          "title": "Companies",
+          "columns": [
+            {
+              "path": "name",
+              "title": "Company",
+              "id": "asset_id"
+            },
+            {
+              "path": "rounds",
+              "title": "Rounds"
+            },
+            {
+              "path": "total",
+              "title": "Total",
+              "kind": "amount"
+            }
+          ]
+        },
+        {
+          "path": "investors",
+          "title": "Investors",
+          "columns": [
+            {
+              "path": "value",
+              "title": "Investor",
+              "find": true
+            }
+          ]
+        }
+      ],
+      "left_out": [
+        "currency",
+        "rounds.currency",
+        "recipients.currency",
+        "rounds.parts",
+        "group"
+      ]
+    },
+    {
+      "lens": "changes",
+      "title": "Recent changes",
+      "part": "What changed",
+      "about": "What was first stored in the last 30 days, and what was not seen again.",
+      "numbers": [
+        {
+          "path": "since",
+          "title": "Since",
+          "kind": "date"
+        },
+        {
+          "path": "last_seen",
+          "title": "Last seen",
+          "kind": "date"
+        }
+      ],
+      "tables": [
+        {
+          "path": "new_assets",
+          "title": "New assets",
+          "columns": [
+            {
+              "path": "key",
+              "title": "Kind",
+              "kind": "type"
+            },
+            {
+              "path": "count",
+              "title": "How many"
+            },
+            {
+              "path": "examples",
+              "title": "For example",
+              "find": true
+            }
+          ]
+        },
+        {
+          "path": "quiet_assets",
+          "title": "Assets not seen again",
+          "columns": [
+            {
+              "path": "key",
+              "title": "Kind",
+              "kind": "type"
+            },
+            {
+              "path": "count",
+              "title": "How many"
+            },
+            {
+              "path": "examples",
+              "title": "For example",
+              "find": true
+            }
+          ]
+        },
+        {
+          "path": "new_relations",
+          "title": "New connections",
+          "columns": [
+            {
+              "path": "key",
+              "title": "About",
+              "kind": "purpose"
+            },
+            {
+              "path": "count",
+              "title": "How many"
+            },
+            {
+              "path": "examples",
+              "title": "For example",
+              "find": true
+            }
+          ]
+        },
+        {
+          "path": "quiet_relations",
+          "title": "Connections not seen again",
+          "columns": [
+            {
+              "path": "key",
+              "title": "About",
+              "kind": "purpose"
+            },
+            {
+              "path": "count",
+              "title": "How many"
+            },
+            {
+              "path": "examples",
+              "title": "For example",
+              "find": true
+            }
+          ]
+        },
+        {
+          "path": "answers",
+          "title": "Web pages that answer differently",
+          "columns": [
+            {
+              "path": "url",
+              "title": "Address",
+              "find": true
+            },
+            {
+              "path": "at",
+              "title": "When",
+              "kind": "date"
+            },
+            {
+              "path": "status",
+              "title": "Status"
+            },
+            {
+              "path": "lost",
+              "title": "No longer sends"
+            },
+            {
+              "path": "gained",
+              "title": "Now sends"
+            },
+            {
+              "path": "software_before",
+              "title": "Software before"
+            },
+            {
+              "path": "software_after",
+              "title": "Software now"
+            }
+          ]
+        }
+      ],
+      "left_out": [
+        "answers_cut",
+        "run"
+      ]
+    },
+    {
+      "lens": "coverage",
+      "title": "What is not known yet",
+      "part": "What changed",
+      "about": "What the enumerations have not filled in, and what would.",
+      "numbers": [
+        {
+          "path": "services_listening",
+          "title": "Services"
+        }
+      ],
+      "tables": [
+        {
+          "path": "gaps",
+          "title": "Gaps",
+          "columns": [
+            {
+              "path": "name",
+              "title": "What is missing"
+            },
+            {
+              "path": "missing",
+              "title": "Missing"
+            },
+            {
+              "path": "of",
+              "title": "Of"
+            },
+            {
+              "path": "examples",
+              "title": "For example",
+              "find": true
+            },
+            {
+              "path": "fill",
+              "title": "What fills it"
+            }
+          ]
+        },
+        {
+          "path": "by_type",
+          "title": "What is stored",
+          "columns": [
+            {
+              "path": "key",
+              "title": "Kind",
+              "kind": "type"
+            },
+            {
+              "path": "value",
+              "title": "How many"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lens": "compare",
+      "title": "Compare with another",
+      "part": "What changed",
+      "about": "What it shares with a second domain or organization, and what sets them apart.",
+      "numbers": [
+        {
+          "path": "only_a",
+          "title": "Only the first"
+        },
+        {
+          "path": "only_b",
+          "title": "Only the second"
+        }
+      ],
+      "tables": [
+        {
+          "path": "shared",
+          "title": "What both have",
+          "columns": [
+            {
+              "path": "key",
+              "title": "Kind",
+              "kind": "type"
+            },
+            {
+              "path": "count",
+              "title": "How many"
+            },
+            {
+              "path": "examples",
+              "title": "For example",
+              "find": true
+            }
+          ]
+        },
+        {
+          "path": "shared_vendors",
+          "title": "Vendors of both",
+          "columns": [
+            {
+              "path": "key",
+              "title": "Vendor"
+            },
+            {
+              "path": "count",
+              "title": "How many"
+            },
+            {
+              "path": "examples",
+              "title": "For example",
+              "find": true
+            }
+          ]
+        }
+      ],
+      "left_out": [
+        "a",
+        "b",
+        "a_subject",
+        "b_subject"
+      ],
+      "needs_other": true
+    }
+  ]
+}

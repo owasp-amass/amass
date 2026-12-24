@@ -87,6 +87,9 @@ func searchFieldsOf(catalog graph.SchemaCatalog) []graph.AssetSearchSchema {
 //	config     ?name= or ?example=   one configuration, its passwords hidden
 //	config_edit   POST   changes a draft's settings in its text (serveConfigEdit)
 //	config_save   POST   saves a draft the user confirmed (serveConfigSave)
+//	reports    the reports of the Reports page, in the order of its menu
+//	report     ?name=&subject=[&other=]   one report of a subject, as tables
+//	assets     ?subject=   what a subject holds, by kind, for the Assets page
 //	tool       POST   a page calls one of the MCP tools (serveTool)
 func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLink, request string) {
 	switch request {
@@ -159,6 +162,8 @@ func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLin
 		out, err = v.webRunChanges(fctx, l, q.Get("id"))
 	case "run_scope":
 		out, err = v.webRunScope(ctx, l, q.Get("id"))
+	case "reports", "report", "assets":
+		out, err = v.webReports(r.Context(), request, q)
 	case "summary":
 		// with the colors of the types, the same in the explorer as in
 		// every other drawing

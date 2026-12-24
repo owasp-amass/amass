@@ -1,0 +1,352 @@
+// Copyright © by Jeff Foley 2017-2026. All rights reserved.
+// Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
+// SPDX-License-Identifier: Apache-2.0
+
+package lens
+
+import (
+	"cmp"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v5/internal/semantics"
+)
+
+// A lens's report as tables: report_tables.json says which of its parts
+// are numbers and which are tables, and what their columns are called, so a
+// page can show any lens and none needs a drawing of its own.
+
+// ReportColumn is one column of a table, or a single value of a report.
+type ReportColumn struct {
+	Path  string `json:"path"`
+	Title string `json:"title"`
+	// Kind says how its values read; see the catalog's _about.
+	Kind string `json:"kind,omitempty"`
+	// ID is where the asset is that a value stands for, and Find marks
+	// names that can be looked up.
+	ID   string `json:"id,omitempty"`
+	Find bool   `json:"find,omitempty"`
+	// Values words the values of a column of codes.
+	Values map[string]string `json:"values,omitempty"`
+}
+
+type reportTableRule struct {
+	Path    string         `json:"path"`
+	Title   string         `json:"title"`
+	About   string         `json:"about,omitempty"`
+	Columns []ReportColumn `json:"columns"`
+}
+
+// ReportRule is how one lens's report is shown.
+type ReportRule struct {
+	Lens  string `json:"lens"`
+	Title string `json:"title"`
+	// Part is the part of the menu it is under, and About what it answers.
+	Part  string `json:"part"`
+	About string `json:"about"`
+	// NeedsOther marks a report about two subjects.
+	NeedsOther bool              `json:"needs_other,omitempty"`
+	Numbers    []ReportColumn    `json:"numbers,omitempty"`
+	Tables     []reportTableRule `json:"tables"`
+	LeftOut    []string          `json:"left_out,omitempty"`
+}
+
+var reportTablesJSON = semantics.File("report_tables.json")
+
+var loadReportTables = sync.OnceValue(func() []ReportRule {
+	var c struct {
+		License string       `json:"_license"`
+		About   string       `json:"_about"`
+		Reports []ReportRule `json:"reports"`
+	}
+	if err := graph.DecodeStrict(reportTablesJSON, &c); err != nil {
+		panic("report_tables.json: " + err.Error())
+	}
+	return c.Reports
+})
+
+// ReportRules are the reports a page can show, in the order of its menu.
+func ReportRules() []ReportRule { return loadReportTables() }
+
+// ReportTable is one table of a report.
+type ReportTable struct {
+	Title   string         `json:"title"`
+	About   string         `json:"about,omitempty"`
+	Columns []ReportColumn `json:"columns"`
+	Rows    []ReportRow    `json:"rows"`
+	// Total is how many rows there are when not all are given.
+	Total int `json:"total,omitempty"`
+}
+
+// ReportRow is a row: a value for each column, and the ID of the asset a
+// value stands for, by the column's place.
+type ReportRow struct {
+	Cells []any          `json:"cells"`
+	IDs   map[int]string `json:"ids,omitempty"`
+}
+
+// ReportNumber is a single value of a report.
+type ReportNumber struct {
+	Title string `json:"title"`
+	Kind  string `json:"kind,omitempty"`
+	Value any    `json:"value"`
+}
+
+// ReportView is a lens's report as numbers and tables.
+type ReportView struct {
+	Lens    string         `json:"lens"`
+	Title   string         `json:"title"`
+	About   string         `json:"about"`
+	Owners  []string       `json:"owners"`
+	Numbers []ReportNumber `json:"numbers"`
+	Tables  []ReportTable  `json:"tables"`
+	// Partial says which limit cut the report short.
+	Partial string `json:"partial,omitempty"`
+}
+
+// ReportSeverities are the severities a value can have, worst first.
+var reportSeverities = []string{"critical", "high", "medium", "low", "info", "none"}
+
+// ViewReport shows a lens's report as its catalog entry says, up to most
+// rows of each table. Tables and columns that hold nothing are left out.
+func ViewReport(name string, report any, most int) (ReportView, error) {
+	rules := loadReportTables()
+	at := slices.IndexFunc(rules, func(r ReportRule) bool { return r.Lens == name })
+	if at < 0 {
+		return ReportView{}, fmt.Errorf("there is no report %q", name)
+	}
+	rule := rules[at]
+	raw, err := json.Marshal(report)
+	if err != nil {
+		return ReportView{}, err
+	}
+	var root map[string]any
+	if err := json.Unmarshal(raw, &root); err != nil {
+		return ReportView{}, err
+	}
+
+	out := ReportView{Lens: rule.Lens, Title: rule.Title, About: rule.About, Owners: []string{},
+		Numbers: []ReportNumber{}, Tables: []ReportTable{}}
+	for _, o := range listOf(root["owners"]) {
+		out.Owners = append(out.Owners, fmt.Sprint(o))
+	}
+	if cut, _ := root["truncated"].(bool); cut {
+		out.Partial, _ = root["reason"].(string)
+	}
+	for _, n := range rule.Numbers {
+		if v := reportCell(n, root, root); v != nil && v != 0.0 {
+			out.Numbers = append(out.Numbers, ReportNumber{Title: n.Title, Kind: n.Kind, Value: v})
+		}
+	}
+	for _, t := range rule.Tables {
+		if table, ok := viewTable(t, root, most); ok {
+			out.Tables = append(out.Tables, table)
+		}
+	}
+	return out, nil
+}
+
+func viewTable(t reportTableRule, root map[string]any, most int) (ReportTable, bool) {
+	rows := reportRows(root[t.Path])
+	if len(rows) == 0 {
+		return ReportTable{}, false
+	}
+	out := ReportTable{Title: t.Title, About: t.About, Rows: make([]ReportRow, 0, min(most, len(rows)))}
+	if len(rows) > most {
+		out.Total, rows = len(rows), rows[:most]
+	}
+
+	cells := make([][]any, len(rows))
+	holds := make([]bool, len(t.Columns))
+	for i, row := range rows {
+		cells[i] = make([]any, len(t.Columns))
+		for j, c := range t.Columns {
+			cells[i][j] = reportCell(c, row, root)
+			holds[j] = holds[j] || cells[i][j] != nil
+		}
+	}
+	for j, c := range t.Columns {
+		if holds[j] {
+			c.Values = nil // the cells hold the words
+			out.Columns = append(out.Columns, c)
+		}
+	}
+	for i, row := range rows {
+		r := ReportRow{Cells: make([]any, 0, len(out.Columns))}
+		for j, c := range t.Columns {
+			if !holds[j] {
+				continue
+			}
+			path := c.ID
+			if c.Kind == "asset" {
+				path = c.Path + ".id"
+			}
+			if id, ok := valueAt(row, path).(string); ok && path != "" && id != "" && cells[i][j] != nil {
+				if r.IDs == nil {
+					r.IDs = map[int]string{}
+				}
+				r.IDs[len(r.Cells)] = id
+			}
+			r.Cells = append(r.Cells, cells[i][j])
+		}
+		out.Rows = append(out.Rows, r)
+	}
+	return out, len(out.Columns) > 0
+}
+
+// reportRows are the rows of a table's value: a list's items, a plain one
+// as the column value, or a map's entries as the columns key and value, the
+// largest first.
+func reportRows(v any) []map[string]any {
+	var out []map[string]any
+	if m, ok := v.(map[string]any); ok {
+		for k, x := range m {
+			out = append(out, map[string]any{"key": k, "value": x})
+		}
+		slices.SortFunc(out, func(a, b map[string]any) int {
+			x, _ := a["value"].(float64)
+			y, _ := b["value"].(float64)
+			return cmp.Or(cmp.Compare(y, x), strings.Compare(a["key"].(string), b["key"].(string)))
+		})
+		return out
+	}
+	for _, x := range listOf(v) {
+		if m, ok := x.(map[string]any); ok {
+			out = append(out, m)
+		} else {
+			out = append(out, map[string]any{"value": x})
+		}
+	}
+	return out
+}
+
+func listOf(v any) []any {
+	l, _ := v.([]any)
+	return l
+}
+
+// valueAt is the value at a dotted path: through a list, every item's,
+// each once.
+func valueAt(v any, path string) any {
+	for i, name := range strings.Split(path, ".") {
+		if l, ok := v.([]any); ok {
+			rest := strings.Join(strings.Split(path, ".")[i:], ".")
+			out := []any{}
+			for _, x := range l {
+				got := valueAt(x, rest)
+				for _, y := range append(listOf(got), scalarsOf(got)...) {
+					if !slices.Contains(out, y) {
+						out = append(out, y)
+					}
+				}
+			}
+			return out
+		}
+		m, ok := v.(map[string]any)
+		if !ok {
+			return nil
+		}
+		v = m[name]
+	}
+	return v
+}
+
+func scalarsOf(v any) []any {
+	switch v.(type) {
+	case nil, []any, map[string]any:
+		return nil
+	}
+	return []any{v}
+}
+
+// reportCell is a column's value in a row as the page writes it: a text, a
+// number, true, a list of texts, or an amount with its currency; nil for
+// one that says nothing.
+func reportCell(c ReportColumn, row, root map[string]any) any {
+	var v any
+	if from, ok := strings.CutPrefix(c.Path, "@"); ok {
+		// what the report keeps beside the list, by the row's value
+		m, _ := root[from].(map[string]any)
+		key, _ := row["value"].(string)
+		v = m[key]
+	} else {
+		v = valueAt(row, c.Path)
+	}
+
+	switch c.Kind {
+	case "asset":
+		raw, err := json.Marshal(v)
+		if err != nil {
+			return nil
+		}
+		var a graph.Asset
+		if json.Unmarshal(raw, &a) != nil || a.ID == "" {
+			return nil
+		}
+		return graph.AssetLabel(a)
+	case "code":
+		s, _ := v.(string)
+		if word := c.Values[s]; word != "" {
+			return word
+		}
+		v = strings.ReplaceAll(s, "_", " ")
+	case "severity":
+		all := append(listOf(v), scalarsOf(v)...)
+		for _, s := range reportSeverities {
+			if slices.ContainsFunc(all, func(x any) bool { return strings.EqualFold(fmt.Sprint(x), s) }) {
+				return s
+			}
+		}
+		return nil
+	case "most":
+		top := 0.0
+		for _, x := range append(listOf(v), scalarsOf(v)...) {
+			n, _ := x.(float64)
+			top = max(top, n)
+		}
+		v = top
+	case "amount":
+		currency := row["currency"]
+		if currency == nil {
+			currency = root["currency"]
+		}
+		if n, _ := v.(float64); n != 0 {
+			return map[string]any{"amount": n, "currency": currency}
+		}
+		return nil
+	case "date":
+		s, _ := v.(string)
+		if strings.HasPrefix(s, "0001-") {
+			return nil
+		}
+	}
+
+	switch x := v.(type) {
+	case nil:
+		return nil
+	case string:
+		if x = strings.TrimSpace(x); x == "" {
+			return nil
+		}
+		return x
+	case bool:
+		if !x {
+			return nil
+		}
+	case float64:
+		if x == 0 && c.Kind != "" {
+			return nil
+		}
+	case []any:
+		if len(x) == 0 {
+			return nil
+		}
+	case map[string]any:
+		return nil
+	}
+	return v
+}

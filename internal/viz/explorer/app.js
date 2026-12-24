@@ -134,9 +134,11 @@
     runs: 'M7 4l12 8-12 8z',
     watches: 'M12 3a9 9 0 100 18 9 9 0 000-18M12 7v5l3.5 2',
     review: 'M4 12l5 5L20 6',
+    reports: 'M6 3.5h8.5L19 8v12.5H6zM14 3.5V8.5h5M9 12.5h7M9 16.5h7',
+    assets: 'M4 5.5h16v4H4zM4 14.5h16v4H4zM7 7.5h1M7 16.5h1',
     settings: 'M4 7h9.5M18.5 7H20M4 17h1.5M10.5 17H20M16 4.8a2.2 2.2 0 100 4.4 2.2 2.2 0 000-4.4M8 14.8a2.2 2.2 0 100 4.4 2.2 2.2 0 000-4.4',
   };
-  const MENU = [['home', 'Home'], ['graph', 'Graph'], ['runs', 'Enumerations'], ['watches', 'Watches'], ['review', 'Review'], ['settings', 'Settings']];
+  const MENU = [['home', 'Home'], ['graph', 'Graph'], ['runs', 'Enumerations'], ['watches', 'Watches'], ['review', 'Review'], ['reports', 'Reports'], ['assets', 'Assets'], ['settings', 'Settings']];
 
   function icon(name) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');

@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	dnssd "github.com/owasp-amass/amass/v5/engine/plugins/service_discovery/dns"
+	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
 	"github.com/owasp-amass/amass/v5/internal/lens"
 )
@@ -33,13 +34,7 @@ func listVendors(ctx context.Context, g groupGraph, domain, org string, limits l
 		return err
 	}
 
-	var r lens.ThirdPartyReport
-	if root.Type == "FQDN" {
-		r, err = lens.FindVendors(ctx, g, oamrepo.Catalog{}, root,
-			lens.VendorOptions{KnownVerification: dnssd.IsVerificationRecord, Limits: limits})
-	} else {
-		r, err = lens.SearchThirdPartiesWithin(ctx, g, oamrepo.Catalog{}, root, limits)
-	}
+	r, err := FindVendors(ctx, g, root, limits)
 	if err != nil {
 		return err
 	}
@@ -53,4 +48,16 @@ func listVendors(ctx context.Context, g groupGraph, domain, org string, limits l
 	}
 
 	return fmt.Errorf("vendors format %q: use text or json", format)
+}
+
+// FindVendors finds the outside parties a domain or an organization
+// depends on: for a domain, with what its own DNS records and documents
+// name.
+func FindVendors(ctx context.Context, g graph.Graph, root graph.Asset, limits lens.LensLimits) (lens.ThirdPartyReport,
+	error) {
+	if root.Type == "FQDN" {
+		return lens.FindVendors(ctx, g, oamrepo.Catalog{}, root,
+			lens.VendorOptions{KnownVerification: dnssd.IsVerificationRecord, Limits: limits})
+	}
+	return lens.SearchThirdPartiesWithin(ctx, g, oamrepo.Catalog{}, root, limits)
 }
