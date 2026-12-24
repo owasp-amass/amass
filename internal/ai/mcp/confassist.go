@@ -112,6 +112,13 @@ func describeConfigCapability(configFile string) capability {
 			}
 			if configFile != "" {
 				out["current_path"] = configFile
+				if files, err := (confighelp.Files{Current: configFile}).List(); err == nil && len(files) > 1 {
+					names := make([]string, 0, len(files))
+					for _, f := range files {
+						names = append(names, f.Name)
+					}
+					out["saved_files"] = names
+				}
 				if raw, err := os.ReadFile(configFile); err == nil {
 					safe, rerr := confighelp.RedactSecrets(string(raw))
 					if rerr != nil {
@@ -155,7 +162,7 @@ func validateConfigCapability(configFile string) capability {
 			}
 
 			out := map[string]any{}
-			edit := confighelp.ProposedEdit{Content: a.Content}
+			edit := confighelp.ProposedEdit{Content: a.Content, Path: configFile}
 			if err := edit.Validate(); err != nil {
 				out["valid"] = false
 				out["error"] = err.Error()
@@ -213,7 +220,8 @@ func applyConfigCapability(configFile string) capability {
 			if err != nil {
 				return "", nil, err
 			}
-			edit := confighelp.ProposedEdit{Summary: a.Summary, Rationale: a.Rationale, Content: content}
+			edit := confighelp.ProposedEdit{Summary: a.Summary, Rationale: a.Rationale, Content: content,
+				Path: configFile}
 			if err := edit.Validate(); err != nil {
 				return "", nil, err
 			}

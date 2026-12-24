@@ -132,9 +132,12 @@ const finishTimeout = 5 * time.Minute
 type Manager struct {
 	Engine Engine
 	// Config returns a freshly loaded configuration for each session.
-	Config   func() (*config.Config, error)
-	Journal  string
-	RunTopic *coord.Topic
+	Config func() (*config.Config, error)
+	// ConfigFile loads a saved configuration by its name, for a plan that
+	// asks for one; nil refuses such a plan.
+	ConfigFile func(name string) (*config.Config, error)
+	Journal    string
+	RunTopic   *coord.Topic
 	// Leases keeps managers on one database from supervising one run
 	// twice; nil supervises every run.
 	Leases       *coord.Leases
@@ -247,7 +250,14 @@ func (m *Manager) Start(ctx context.Context, plan Plan, approvedBy string) (Run,
 	}
 	m.mu.Unlock()
 
-	cfg, err := m.Config()
+	load := m.Config
+	if plan.ConfigFile != "" {
+		if m.ConfigFile == nil {
+			return Run{}, errors.New("this server has no saved configurations")
+		}
+		load = func() (*config.Config, error) { return m.ConfigFile(plan.ConfigFile) }
+	}
+	cfg, err := load()
 	if err != nil {
 		return Run{}, fmt.Errorf("load configuration: %w", err)
 	}

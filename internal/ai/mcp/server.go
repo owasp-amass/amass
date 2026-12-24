@@ -143,6 +143,7 @@ func newSDKServer(runner ai.ToolRunner, model llm.Model, store *ai.EvidenceStore
 	if links != nil {
 		// the web interface behind the links calls the same tools
 		links.setTools(op != nil, caps)
+		links.setConfigFile(configFile)
 	}
 
 	if runner.Catalog != nil {

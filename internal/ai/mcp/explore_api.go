@@ -82,6 +82,11 @@ func searchFieldsOf(catalog graph.SchemaCatalog) []graph.AssetSearchSchema {
 //	home       what the web interface's Home shows (webHome)
 //	run_changes ?id=   what a finished enumeration found new, and what it did not see
 //	run_scope  ?id=   a running enumeration's scope, and why each entry is in it
+//	config_form   the settings of a configuration, in groups, for the Settings page
+//	config_files  the saved configurations, and whether they can be saved
+//	config     ?name= or ?example=   one configuration, its passwords hidden
+//	config_edit   POST   changes a draft's settings in its text (serveConfigEdit)
+//	config_save   POST   saves a draft the user confirmed (serveConfigSave)
 //	tool       POST   a page calls one of the MCP tools (serveTool)
 func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLink, request string) {
 	switch request {
@@ -105,6 +110,12 @@ func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLin
 		return
 	case "tool":
 		v.serveTool(w, r, l)
+		return
+	case "config_edit":
+		v.serveConfigEdit(w, r)
+		return
+	case "config_save":
+		v.serveConfigSave(w, r, l)
 		return
 	}
 	if r.Method != http.MethodGet {
@@ -136,6 +147,12 @@ func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLin
 		out = explore.NodeOf(a)
 	case "home":
 		out, err = v.webHome(ctx, l)
+	case "config_form":
+		out, err = webConfigForm()
+	case "config_files":
+		out, err = v.webConfigFiles(l)
+	case "config":
+		out, err = v.webConfig(q.Get("name"), q.Get("example"))
 	case "run_changes":
 		fctx, fcancel := context.WithTimeout(r.Context(), footprintTimeout)
 		defer fcancel()

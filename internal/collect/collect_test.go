@@ -855,3 +855,27 @@ func TestConfigureSeveralDomains(t *testing.T) {
 		}
 	}
 }
+
+// A plan that names a saved configuration runs with it, and is another
+// plan than one without.
+func TestManagerRunsWithASavedConfiguration(t *testing.T) {
+	sel := graph.AssetSelector{Type: "FQDN", Field: "name", Value: "a.example"}
+	plan := NewPlanWith(sel, Passive, Options{ConfigFile: "quiet.yaml"})
+	if plan.ID == NewPlan(sel, Passive).ID || !strings.Contains(plan.Summary(), "quiet.yaml") {
+		t.Errorf("the plan does not name the configuration: %+v", plan)
+	}
+
+	m := newManager(newFake(), filepath.Join(t.TempDir(), "runs.jsonl"))
+	defer m.Close()
+	if _, err := m.Start(context.Background(), plan, "tester"); err == nil {
+		t.Error("a configuration was used that the server does not have")
+	}
+	var asked string
+	m.ConfigFile = func(name string) (*config.Config, error) {
+		asked = name
+		return config.NewConfig(), nil
+	}
+	if _, err := m.Start(context.Background(), plan, "tester"); err != nil || asked != "quiet.yaml" {
+		t.Errorf("started with %q, %v", asked, err)
+	}
+}

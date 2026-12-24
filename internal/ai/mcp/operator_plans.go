@@ -31,11 +31,13 @@ type planArgs struct {
 	Interface      string
 	ActiveRoute    string `json:"active_route"`
 	ActiveUDPRoute string `json:"active_udp_route"`
+	ConfigFile     string `json:"config_file"`
 }
 
 func (a planArgs) options() collect.Options {
 	return collect.Options{Expand: a.Expand, BruteForce: a.BruteForce, Alterations: a.Alterations,
-		Interface: a.Interface, ActiveRoute: a.ActiveRoute, ActiveUDPRoute: a.ActiveUDPRoute}
+		Interface: a.Interface, ActiveRoute: a.ActiveRoute, ActiveUDPRoute: a.ActiveUDPRoute,
+		ConfigFile: a.ConfigFile}
 }
 
 // planMode reads a mode as a user writes it; passive when none is given.

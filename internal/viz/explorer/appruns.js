@@ -63,7 +63,7 @@
       '% done. What it found stays stored. The rest of its work is not done, and it cannot be continued.', 'Stop it',
     async () => { await tool('stop_enumeration', { run_id: id }); }).then((done) => done && again());
     return h('section', { id: 'run', 'data-state': r.state },
-      h('div', { class: 'top' }, h('h1', {}, target), h('span', { class: 'm' }, r.plan.mode + (r.plan.expand ? ', expanding its scope' : '') + ', started ' + when(r.started_at)),
+      h('div', { class: 'top' }, h('h1', {}, target), h('span', { class: 'm' }, r.plan.mode + (r.plan.expand ? ', expanding its scope' : '') + (r.plan.config_file ? ', with ' + r.plan.config_file : '') + ', started ' + when(r.started_at)),
         h('span', { class: 'gap' }), live ? h('button', { class: 'stops', id: 'stop', onclick: stop }, 'Stop…') : null),
       live ? bar(r) : null,
       answer.ended_early ? h('p', { class: 'note bad' }, answer.ended_early) : null,
@@ -136,10 +136,14 @@
     const hours = h('input', { type: 'number', id: 'hours', min: 6, max: 2160, value: 24, 'aria-label': 'Hours between enumerations', disabled: true, onchange: () => review() });
     const repeat = h('input', { type: 'checkbox', id: 'repeat', onchange: () => { hours.disabled = !repeat.checked; review(); } });
 
+    const saved = await get('config_files').then((x) => x.files, () => []);
+    const config = h('select', { id: 'configFile', onchange: () => review() }, saved.map((f) => h('option', { value: f.in_use ? '' : f.name }, f.name + (f.in_use ? ' (in use)' : ''))));
+
     const args = () => {
       const [first, ...also] = target.value.split(/[\s,]+/).filter(Boolean);
       const a = { target: first, mode: want.mode, expand: !!want.expand };
       if (also.length) a.also = also;
+      if (config.value) a.config_file = config.value;
       if (want.mode === 'active') Object.assign(a, { alterations: !!want.alterations, brute_force: !!want.brute_force });
       return a;
     };
@@ -207,7 +211,8 @@
       h('div', { class: 'field' }, h('span', { class: 'label' }, 'How'), h('div', { class: 'segmented', role: 'group', 'aria-label': 'How' }, modes),
         h('div', { class: 'm' }, 'Passive asks data sources only. Active also connects to the target’s own hosts.')),
       h('div', { class: 'field' }, h('span', { class: 'label' }, 'Also'), tick('expand', 'Expand the scope', 'Follow the domains and networks that prove to be theirs'), activeOnly,
-        h('label', { class: 'tick' }, repeat, h('span', {}, 'Repeat it every ', hours, ' hours'), h('span', { class: 'm' }, 'As a watch, until you stop it')))), plan));
+        h('label', { class: 'tick' }, repeat, h('span', {}, 'Repeat it every ', hours, ' hours'), h('span', { class: 'm' }, 'As a watch, until you stop it'))),
+      saved.length > 1 ? h('div', { class: 'field' }, h('label', { for: 'configFile' }, 'Configuration file'), config, h('div', { class: 'm' }, 'Its scope is not used: the target is what you name above. ', h('a', { href: '#/settings' }, 'Settings'))) : null), plan));
     review();
     target.focus();
   };

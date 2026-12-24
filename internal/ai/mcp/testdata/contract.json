@@ -1278,6 +1278,11 @@
               "description": "Guess subdomains from a wordlist (active only; default false). Only when the user asks: it greatly adds to the work and queries.",
               "type": "boolean"
             },
+            "config_file": {
+              "description": "A saved configuration file for the run, by name (describe_config lists them). Only when the user asks; the one in use otherwise.",
+              "maxLength": 80,
+              "type": "string"
+            },
             "expand": {
               "description": "Also collect what the engine attributes to the targets' organization (default false)",
               "type": "boolean"
@@ -1525,6 +1530,11 @@
             "brute_force": {
               "description": "Guess subdomains from a wordlist (active only; default false). Only when the user asks: it greatly adds to the work and queries.",
               "type": "boolean"
+            },
+            "config_file": {
+              "description": "A saved configuration file for the run, by name (describe_config lists them). Only when the user asks; the one in use otherwise.",
+              "maxLength": 80,
+              "type": "string"
             },
             "expand": {
               "description": "Also collect what the engine attributes to the targets' organization (default false)",
@@ -1796,6 +1806,11 @@
             "brute_force": {
               "description": "Guess subdomains from a wordlist (active only; default false). Only when the user asks: it greatly adds to the work and queries.",
               "type": "boolean"
+            },
+            "config_file": {
+              "description": "A saved configuration file for the run, by name (describe_config lists them). Only when the user asks; the one in use otherwise.",
+              "maxLength": 80,
+              "type": "string"
             },
             "every_hours": {
               "description": "Hours between runs, such as 24 for daily or 168 for weekly",

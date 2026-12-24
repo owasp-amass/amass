@@ -383,9 +383,23 @@ func (c *Config) LoadSettings(path string) error {
 		_ = c.LoadEngineEnvSettings()
 		return fmt.Errorf("failed to load the main configuration file: %v", err)
 	}
+	return c.loadData(data)
+}
 
-	err = yaml.Unmarshal(data, c)
+// LoadDraft loads data as LoadSettings would load it from the file at path,
+// which need not exist: the files it names are read from beside it.
+func (c *Config) LoadDraft(path string, data []byte) error {
+	absolutePath, err := filepath.Abs(path)
 	if err != nil {
+		return err
+	}
+	c.Filepath = absolutePath
+	return c.loadData(data)
+}
+
+// loadData applies the settings of the file at c.Filepath.
+func (c *Config) loadData(data []byte) error {
+	if err := yaml.Unmarshal(data, c); err != nil {
 		_ = c.LoadDatabaseEnvSettings()
 		_ = c.LoadEngineEnvSettings()
 		return fmt.Errorf("error mapping configuration settings to internal values: %v", err)

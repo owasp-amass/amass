@@ -52,23 +52,26 @@ const (
 // compute it, so it confirms that the approver saw this exact scope but is
 // not a secret or an authorization credential.
 type Plan struct {
-	ID               string              `json:"id,omitempty"`
-	Target           graph.AssetSelector `json:"target"`
-	Status           string              `json:"status"`
-	Mode             Mode                `json:"mode,omitempty"`
-	ScopeType        string              `json:"scope_type,omitempty"`
-	ScopeValue       string              `json:"scope_value,omitempty"`
-	Also             []ScopeEntry        `json:"also,omitempty"`
-	Expand           bool                `json:"expand,omitempty"`
-	BruteForce       bool                `json:"brute_force,omitempty"`
-	Alterations      bool                `json:"alterations,omitempty"`
-	Interface        string              `json:"interface,omitempty"`
-	ActiveRoute      string              `json:"active_route,omitempty"`
-	ActiveUDPRoute   string              `json:"active_udp_route,omitempty"`
-	Methods          []string            `json:"methods,omitempty"`
-	Effects          string              `json:"effects,omitempty"`
-	RequiresApproval bool                `json:"requires_approval"`
-	Reason           string              `json:"reason,omitempty"`
+	ID             string              `json:"id,omitempty"`
+	Target         graph.AssetSelector `json:"target"`
+	Status         string              `json:"status"`
+	Mode           Mode                `json:"mode,omitempty"`
+	ScopeType      string              `json:"scope_type,omitempty"`
+	ScopeValue     string              `json:"scope_value,omitempty"`
+	Also           []ScopeEntry        `json:"also,omitempty"`
+	Expand         bool                `json:"expand,omitempty"`
+	BruteForce     bool                `json:"brute_force,omitempty"`
+	Alterations    bool                `json:"alterations,omitempty"`
+	Interface      string              `json:"interface,omitempty"`
+	ActiveRoute    string              `json:"active_route,omitempty"`
+	ActiveUDPRoute string              `json:"active_udp_route,omitempty"`
+	// ConfigFile names the saved configuration the run uses, in the folder of
+	// the one in use; empty for the one in use.
+	ConfigFile       string   `json:"config_file,omitempty"`
+	Methods          []string `json:"methods,omitempty"`
+	Effects          string   `json:"effects,omitempty"`
+	RequiresApproval bool     `json:"requires_approval"`
+	Reason           string   `json:"reason,omitempty"`
 	// Pivot records the phone or address this plan resolved from, when it was
 	// reached by a seed pivot rather than named directly. Nil for a direct
 	// target plan.
@@ -135,6 +138,8 @@ type Options struct {
 	// password; that belongs in options.active_route of the configuration.
 	ActiveRoute    string
 	ActiveUDPRoute string
+	// ConfigFile names a saved configuration for the run (Plan.ConfigFile).
+	ConfigFile string
 }
 
 // MaxAlso is how many targets a plan may add beside its own.
@@ -207,6 +212,7 @@ func NewPlanWith(target graph.AssetSelector, mode Mode, opts Options) Plan {
 	plan.Alterations = mode == Active && opts.Alterations
 	plan.Interface = iface
 	plan.ActiveRoute, plan.ActiveUDPRoute = route, udp
+	plan.ConfigFile = strings.TrimSpace(opts.ConfigFile)
 	plan.Mode = mode
 	plan.Status = StatusApprovalRequired
 	plan.ID = plan.expectedID()
@@ -437,7 +443,8 @@ func PlanID(scopeType, scopeValue string, mode Mode) string {
 // one exact target, as before, and otherwise one that also covers the added
 // targets and scope expansion.
 func (p Plan) expectedID() string {
-	if len(p.Also) == 0 && !p.Expand && p.Interface == "" && p.ActiveRoute == "" && p.ActiveUDPRoute == "" {
+	if len(p.Also) == 0 && !p.Expand && p.Interface == "" && p.ActiveRoute == "" && p.ActiveUDPRoute == "" &&
+		p.ConfigFile == "" {
 		return PlanID(p.ScopeType, p.ScopeValue, p.Mode)
 	}
 
@@ -457,6 +464,9 @@ func (p Plan) expectedID() string {
 	}
 	if p.ActiveUDPRoute != "" {
 		b.WriteString("\x00active_udp_route\x00" + p.ActiveUDPRoute)
+	}
+	if p.ConfigFile != "" {
+		b.WriteString("\x00config_file\x00" + p.ConfigFile)
 	}
 
 	sum := sha256.Sum256([]byte(b.String()))
@@ -488,6 +498,9 @@ func (p Plan) Summary() string {
 	}
 	if p.Expand {
 		out += ", allowing scope expansion"
+	}
+	if p.ConfigFile != "" {
+		out += ", with the configuration " + p.ConfigFile
 	}
 	if p.Interface != "" {
 		out += ", through interface " + p.Interface

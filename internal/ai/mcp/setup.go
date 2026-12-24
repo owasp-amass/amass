@@ -16,6 +16,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins"
 	"github.com/owasp-amass/amass/v5/internal/ai"
 	"github.com/owasp-amass/amass/v5/internal/collect"
+	"github.com/owasp-amass/amass/v5/internal/confighelp"
 	"github.com/owasp-amass/amass/v5/internal/coord"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
@@ -79,6 +80,9 @@ func NewOperator(cfg *config.Config, g oamrepo.Adapter, opts OperatorOptions) (*
 			}
 
 			return fresh, nil
+		},
+		ConfigFile: func(name string) (*config.Config, error) {
+			return confighelp.Files{Current: opts.ConfigFile}.Load(opts.Dir, name)
 		},
 		Journal:     opts.RunJournal,
 		RunTopic:    coord.Open(g.Repo, "runs"),

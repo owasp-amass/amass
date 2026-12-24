@@ -59,6 +59,9 @@ type VizLinks struct {
 	// tools are what the web interface's pages may call, by whether the
 	// link is the operator's (setTools)
 	tools map[bool]map[string]capability
+	// configFile is the configuration in use, whose folder holds the saved
+	// ones the Settings page shows (setConfigFile)
+	configFile string
 }
 
 type vizLink struct {
@@ -130,10 +133,10 @@ func (v *VizLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Referrer-Policy", "no-referrer")
-	// only an export, a decision, an owner lookup and a tool call, from a
-	// page on this origin, are posted
+	// only an export, a decision, an owner lookup, a tool call and a change of
+	// a configuration, from a page on this origin, are posted
 	posted := r.Method == http.MethodPost && slices.ContainsFunc([]string{"export", "decide", "train",
-		"classify_names", "lookup", "tool"}, func(request string) bool { return strings.HasSuffix(r.URL.Path, exploreAPIPath+request) })
+		"classify_names", "lookup", "tool", "config_edit", "config_save"}, func(request string) bool { return strings.HasSuffix(r.URL.Path, exploreAPIPath+request) })
 	if (r.Method != http.MethodGet && !posted) || !validOrigin(r) {
 		http.Error(w, "not allowed", http.StatusForbidden)
 		return

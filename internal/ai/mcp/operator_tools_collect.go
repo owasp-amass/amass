@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -40,6 +41,9 @@ func (t *operatorTools) collectionTools() {
 			"to direct. No password here. Only when the user asks."}
 	activeUDPRoute := map[string]any{"type": "string", "maxLength": 64,
 		"description": "Interface for active UDP when active_route is a proxy (TCP only). Only when the user asks."}
+	configFile := map[string]any{"type": "string", "maxLength": 80,
+		"description": "A saved configuration file for the run, by name (describe_config lists them). Only when " +
+			"the user asks; the one in use otherwise."}
 	phone := map[string]any{"type": "string",
 		"description": "Pivot from a phone number to its organizations' domains (one of target, phone, address)"}
 	address := map[string]any{"type": "string",
@@ -53,7 +57,7 @@ func (t *operatorTools) collectionTools() {
 			"resolves to and their registered domains.",
 		obj(nil, map[string]any{"target": target, "mode": mode, "also": also, "expand": expand,
 			"brute_force": bruteForce, "alterations": alterations, "interface": iface, "active_route": activeRoute,
-			"active_udp_route": activeUDPRoute, "phone": phone, "address": address}),
+			"active_udp_route": activeUDPRoute, "config_file": configFile, "phone": phone, "address": address}),
 		readOnly(),
 		func(ctx context.Context, _ *mcp.CallToolRequest, raw json.RawMessage) (*mcp.CallToolResult, error) {
 			var a struct {
@@ -71,6 +75,9 @@ func (t *operatorTools) collectionTools() {
 				return nil, err
 			}
 
+			if err := op.knowsConfig(a.ConfigFile); err != nil {
+				return nil, err
+			}
 			plan, err := enumerationPlan(ctx, runner, a.Target, a.Phone, a.Address, a.Mode, a.Also,
 				a.options())
 			if err != nil {
@@ -88,12 +95,12 @@ func (t *operatorTools) collectionTools() {
 			}
 
 			next := "Show the user the scope and effects, then call start_enumeration with the same target, " +
-				"mode, also, expand, brute_force, alterations, interface and active routes, and this plan_id. The user " +
+				"mode, also, expand, brute_force, alterations, interface, active routes and config_file, and this plan_id. The user " +
 				"is asked to approve it."
 			if plan.Pivot != nil {
 				next = "Show the user the phone/address, the organizations it resolved to and the domains to be " +
 					"enumerated, then call start_enumeration with the same phone or address, mode, expand, " +
-					"brute_force, alterations, interface and active routes, and this plan_id. The user is asked to approve it."
+					"brute_force, alterations, interface, active routes and config_file, and this plan_id. The user is asked to approve it."
 			}
 			return jsonResult(map[string]any{"plan": plan, "next": next}), nil
 		})
@@ -103,7 +110,7 @@ func (t *operatorTools) collectionTools() {
 			"approves it first.",
 		obj([]string{"plan_id"}, map[string]any{"target": target, "mode": mode, "also": also,
 			"expand": expand, "brute_force": bruteForce, "alterations": alterations, "interface": iface,
-			"active_route": activeRoute, "active_udp_route": activeUDPRoute, "phone": phone, "address": address,
+			"active_route": activeRoute, "active_udp_route": activeUDPRoute, "config_file": configFile, "phone": phone, "address": address,
 			"plan_id": map[string]any{
 				"type":        "string",
 				"description": "The plan_id plan_enumeration returned",
@@ -130,6 +137,9 @@ func (t *operatorTools) collectionTools() {
 				return "", nil, errors.New("this server cannot start enumerations: no engine is configured")
 			}
 
+			if err := op.knowsConfig(a.ConfigFile); err != nil {
+				return "", nil, err
+			}
 			plan, err := enumerationPlan(ctx, runner, a.Target, a.Phone, a.Address, a.Mode, a.Also,
 				a.options())
 			if err != nil {
@@ -267,7 +277,7 @@ func (t *operatorTools) collectionTools() {
 			"approves it once; it runs until stop_watch.",
 		obj([]string{"target", "plan_id", "every_hours"}, map[string]any{"target": target, "mode": mode,
 			"also": also, "expand": expand, "brute_force": bruteForce, "alterations": alterations,
-			"interface": iface, "active_route": activeRoute, "active_udp_route": activeUDPRoute,
+			"interface": iface, "active_route": activeRoute, "active_udp_route": activeUDPRoute, "config_file": configFile,
 			"plan_id": map[string]any{
 				"type":        "string",
 				"description": "The plan_id plan_enumeration returned",
@@ -292,13 +302,16 @@ func (t *operatorTools) collectionTools() {
 				return "", nil, errors.New("this server cannot keep watches")
 			}
 
+			if err := op.knowsConfig(a.ConfigFile); err != nil {
+				return "", nil, err
+			}
 			plan := planFor(a.Target, a.Mode, a.Also, a.options())
 			if plan.Status != collect.StatusApprovalRequired {
 				return "", nil, errors.New("cannot enumerate this target: " + plan.Reason)
 			}
 			if a.PlanID != plan.ID {
 				return "", nil, errors.New("plan_id does not match this target, mode, also, expand, brute_force, " +
-					"alterations, interface and active routes; call plan_enumeration again")
+					"alterations, interface, active routes and config_file; call plan_enumeration again")
 			}
 
 			every := time.Duration(a.EveryHours) * time.Hour
@@ -348,6 +361,19 @@ func (t *operatorTools) collectionTools() {
 
 			return jsonResult(map[string]any{"removed": w}), nil
 		})
+}
+
+// knowsConfig reports why a saved configuration cannot be used for a run,
+// before anyone is asked to approve one.
+func (op *Operator) knowsConfig(name string) error {
+	if strings.TrimSpace(name) == "" {
+		return nil
+	}
+	if op.Collect == nil || op.Collect.ConfigFile == nil {
+		return errors.New("this server has no saved configurations")
+	}
+	_, err := op.Collect.ConfigFile(strings.TrimSpace(name))
+	return err
 }
 
 // shownRun is a run as a tool answers with it: its plan reads as approved,

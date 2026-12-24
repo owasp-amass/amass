@@ -4,7 +4,7 @@
 
 // The web interface: what its pages share (requests, dialogs, times, the
 // menu, the search) and the router. Each page is a function of its own file
-// (apphome.js, appchanges.js, appruns.js), registered in AmassApp.pages by its address:
+// (apphome.js, appruns.js and the like), registered in AmassApp.pages by its address:
 // #/runs/<id> calls pages.runs(view, id). The explorer page loads this file
 // too, for the menu alone.
 (function () {
@@ -134,8 +134,9 @@
     runs: 'M7 4l12 8-12 8z',
     watches: 'M12 3a9 9 0 100 18 9 9 0 000-18M12 7v5l3.5 2',
     review: 'M4 12l5 5L20 6',
+    settings: 'M4 7h9.5M18.5 7H20M4 17h1.5M10.5 17H20M16 4.8a2.2 2.2 0 100 4.4 2.2 2.2 0 000-4.4M8 14.8a2.2 2.2 0 100 4.4 2.2 2.2 0 000-4.4',
   };
-  const MENU = [['home', 'Home'], ['graph', 'Graph'], ['runs', 'Enumerations'], ['watches', 'Watches'], ['review', 'Review']];
+  const MENU = [['home', 'Home'], ['graph', 'Graph'], ['runs', 'Enumerations'], ['watches', 'Watches'], ['review', 'Review'], ['settings', 'Settings']];
 
   function icon(name) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');

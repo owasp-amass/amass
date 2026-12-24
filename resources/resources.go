@@ -16,7 +16,7 @@ import (
 	"sync"
 )
 
-//go:embed alterations.txt config.yaml earlier_defaults.json namelist.txt
+//go:embed alterations.txt config.yaml earlier_defaults.json namelist.txt examples/*.yaml
 var resourceFS embed.FS
 
 var DefaultFilesList = []string{
@@ -33,6 +33,20 @@ func GetResourceFile(path string) (fs.File, error) {
 	}
 
 	return file, err
+}
+
+// Examples are the names of the example configurations, which
+// GetResourceFileData reads as examples/<name>.
+func Examples() ([]string, error) {
+	entries, err := resourceFS.ReadDir("examples")
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(entries))
+	for _, e := range entries {
+		out = append(out, e.Name())
+	}
+	return out, nil
 }
 
 func GetResourceFileData(path string) ([]byte, error) {

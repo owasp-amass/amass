@@ -25,6 +25,8 @@ type ProposedEdit struct {
 	Rationale string `json:"rationale"`
 	// Content is the proposed configuration file in full.
 	Content string `json:"content"`
+	// Path is the file it is for, whose folder holds the files it names.
+	Path string `json:"-"`
 }
 
 // Validate checks that a proposed configuration parses and is accepted by
@@ -45,26 +47,19 @@ func (e ProposedEdit) Warnings() []string {
 	return []string{config.NoPolicyWarning}
 }
 
-// load loads the proposed configuration with the real loader.
+// load loads the proposed configuration with the real loader, as the file it
+// is for: what it names is looked for beside that file.
 func (e ProposedEdit) load() (*config.Config, error) {
 	if strings.TrimSpace(e.Content) == "" {
 		return nil, errors.New("the proposed configuration is empty")
 	}
-
-	dir, err := os.MkdirTemp("", "amass-confighelp")
-	if err != nil {
-		return nil, err
-	}
-
-	defer func() { _ = os.RemoveAll(dir) }()
-
-	path := filepath.Join(dir, "config.yaml")
-	if err := os.WriteFile(path, []byte(e.Content), 0o600); err != nil {
-		return nil, err
+	path := e.Path
+	if path == "" {
+		path = filepath.Join(os.TempDir(), "config.yaml")
 	}
 
 	cfg := config.NewConfig()
-	if err := cfg.LoadSettings(path); err != nil {
+	if err := cfg.LoadDraft(path, []byte(e.Content)); err != nil {
 		return nil, fmt.Errorf("the proposed configuration is not valid: %w", err)
 	}
 
@@ -78,6 +73,7 @@ func (e ProposedEdit) Apply(path string) error {
 	if strings.TrimSpace(path) == "" {
 		return errors.New("no configuration file path was given")
 	}
+	e.Path = path
 	if err := e.Validate(); err != nil {
 		return err
 	}
@@ -139,4 +135,29 @@ func Diff(current, proposed string) string {
 	}
 
 	return b.String()
+}
+
+// Excerpt is what a Diff changes, with a few lines around each change.
+func Excerpt(diff string) string {
+	const around = 2
+	lines := strings.Split(strings.TrimRight(diff, "\n"), "\n")
+	keep := make([]bool, len(lines))
+	for i, l := range lines {
+		if strings.HasPrefix(l, "- ") || strings.HasPrefix(l, "+ ") {
+			for j := max(0, i-around); j <= min(len(lines)-1, i+around); j++ {
+				keep[j] = true
+			}
+		}
+	}
+
+	var out []string
+	for i, l := range lines {
+		switch {
+		case keep[i]:
+			out = append(out, l)
+		case i > 0 && keep[i-1]:
+			out = append(out, "…")
+		}
+	}
+	return strings.Join(out, "\n")
 }
