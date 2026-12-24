@@ -120,8 +120,13 @@ func TestConfigureNarrowsScope(t *testing.T) {
 	cfg.Scope.Ports = []int{22, 443, 8443}
 	cfg.ProvidedNames = []string{"other.example"}
 	plan := NewPlan(graph.AssetSelector{Type: "FQDN", Field: "name", Value: "example.org"}, Active)
+	cfg.Scope.Domains, cfg.Scope.Blacklist = []string{"example.net"}, []string{"payroll.example.org"}
 	if _, err := Configure(cfg, plan); err != nil {
 		t.Fatal(err)
+	}
+	// the names never to be investigated are, whatever is enumerated
+	if !cfg.Blacklisted("vpn.payroll.example.org") || cfg.Blacklisted("www.example.org") {
+		t.Errorf("the blacklist is %v", cfg.Scope.Blacklist)
 	}
 	// Active mode alone must NOT turn on brute forcing or alterations.
 	if !cfg.Active || cfg.BruteForcing || cfg.Alterations || cfg.Passive || cfg.Widens() ||

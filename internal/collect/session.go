@@ -20,8 +20,8 @@ import (
 
 // Configure narrows cfg, a freshly loaded configuration, to exactly the
 // plan's scope and mode, and returns the asset of the plan's target. No
-// inherited scope, seed names or expansion survive; data source settings,
-// resolvers and word lists do. Active mode keeps the configured ports.
+// inherited scope, seed names or expansion survive; the names never to be
+// investigated, data source settings, resolvers and word lists do. Active mode keeps the configured ports.
 func Configure(cfg *config.Config, plan Plan) (oam.Asset, error) {
 	assets, err := configure(cfg, plan)
 	if err != nil {
@@ -47,7 +47,12 @@ func configure(cfg *config.Config, plan Plan) ([]oam.Asset, error) {
 		ports = slices.Clone(cfg.Scope.Ports)
 	}
 
-	cfg.Scope = &config.Scope{Ports: ports}
+	// the names the configuration says are never to be investigated stay so
+	var never []string
+	if cfg.Scope != nil {
+		never = cfg.Scope.Blacklist
+	}
+	cfg.Scope = &config.Scope{Ports: ports, Blacklist: never}
 	cfg.Seed = cfg.Scope
 	cfg.ProvidedNames = nil
 	// A plan approved without expansion is held to its exact scope: nothing
