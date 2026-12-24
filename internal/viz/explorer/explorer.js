@@ -4997,6 +4997,7 @@
     const away = { x: c.x - look.x, y: c.y - look.y, z: c.z - look.z };
     const dist = Math.max(1, Math.hypot(away.x, away.y, away.z));
     if (action === 'fit') {
+      view3d.level();
       fg.zoomToFit(400, 40);
     } else if (action === 'in' || action === 'out') {
       const f = action === 'in' ? 0.75 : 1.33;

@@ -49,7 +49,7 @@
     const T = X.THREE;
     const css2d = new X.CSS2DRenderer();
     css2d.domElement.classList.add('labels3d');
-    const fg = window.ForceGraph3D({ extraRenderers: [css2d], controlType: 'orbit',
+    const fg = window.ForceGraph3D({ extraRenderers: [css2d], controlType: 'trackball',
       rendererConfig: { antialias: true, powerPreference: 'high-performance' } })(box);
     let theme = opts.theme in LOOKS ? opts.theme : 'dark';
     let look = LOOKS[theme];
@@ -76,18 +76,49 @@
     const bloom = new X.UnrealBloomPass(new T.Vector2(box.clientWidth || 1, box.clientHeight || 1), 0.5, 0.4, 0.9);
     fg.postProcessingComposer().addPass(bloom);
     const controls = fg.controls();
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.08;
-    controls.autoRotateSpeed = 0.5;
+    // the drawing turns any way and as far as it is dragged, over the top
+    // and round again; the page has its own keys
+    controls.rotateSpeed = 2.5;
+    controls.dynamicDampingFactor = 0.12;
+    controls.keys = ['', '', ''];
+    new ResizeObserver(() => controls.handleResize()).observe(box);
+    // said on the drawing: whether its top is up
+    const upright = () => { box.dataset.upright = String(fg.camera().up.y >= 0); };
+    controls.addEventListener('change', upright);
     // a person moving the view stops the turn, which resumes when they stop
     controls.addEventListener('start', () => {
       clearTimeout(resumeTimer);
-      controls.autoRotate = false;
+      slowTurn(false);
     });
     controls.addEventListener('end', () => {
       clearTimeout(resumeTimer);
-      if (turning) resumeTimer = setTimeout(() => { controls.autoRotate = turning; }, 4000);
+      if (turning) resumeTimer = setTimeout(() => slowTurn(turning), 4000);
     });
+
+    // slowTurn turns the drawing about the screen's upright, once in two
+    // minutes, until it is stopped
+    let turnFrame = 0;
+    function slowTurn(on) {
+      cancelAnimationFrame(turnFrame);
+      turnFrame = 0;
+      if (!on) return;
+      let last = 0;
+      const step = (now) => {
+        turnFrame = requestAnimationFrame(step);
+        const camera = fg.camera();
+        // a page left in the background goes on where it was
+        const angle = last ? -Math.min(now - last, 100) * Math.PI / 60000 : 0;
+        last = now;
+        camera.position.sub(controls.target).applyAxisAngle(camera.up, angle).add(controls.target);
+      };
+      turnFrame = requestAnimationFrame(step);
+    }
+
+    // level puts the drawing's top up again
+    function level() {
+      fg.camera().up.set(0, 1, 0);
+      upright();
+    }
 
     function gradient(top, bottom) {
       const c = document.createElement('canvas');
@@ -439,11 +470,11 @@
     function turn(on) {
       turning = on;
       clearTimeout(resumeTimer);
-      controls.autoRotate = on;
+      slowTurn(on);
     }
 
     setTheme(theme);
-    return { fg, setTheme, setData, marks, turn, nearestLink, isLite: () => lite };
+    return { fg, setTheme, setData, marks, turn, level, nearestLink, isLite: () => lite };
   }
 
   window.Amass3D = { create, LOOKS, LITE };

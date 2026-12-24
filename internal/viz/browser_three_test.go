@@ -181,6 +181,38 @@ func turnView(p *page) {
 	p.eval(afterFrames, nil)
 }
 
+// The 3D drawing turns as far as it is dragged: over the top, upside down
+// and round to upright again. Fitting it sets it upright from any way up.
+func TestThreeDTurnsWithoutLimit(t *testing.T) {
+	w := newWorld()
+	p := open3D(t, w)
+	g := p.loc("#graph3d")
+	// drag pulls the drawing down the height of the view, beside its middle
+	drag := func() {
+		b := g.box()
+		x := b.X + b.Width*0.55
+		p.mouseMove(x, b.Y+60, 1)
+		p.mouseDown()
+		p.mouseMove(x, b.Y+b.Height-60, 12)
+		p.mouseUp()
+		p.eval(afterFrames, nil)
+	}
+	until := func(want string) {
+		t.Helper()
+		p.waitForWithin(60*time.Second, func() (bool, string) {
+			drag()
+			got := g.attr("data-upright")
+			return got == want, fmt.Sprintf("dragging down left data-upright=%q, want %q", got, want)
+		})
+	}
+	until("false")
+	until("true")
+	until("false")
+	p.press("0")
+	g.expectAttr("data-upright", "true")
+	p.noProblems()
+}
+
 func TestThreeDSlowTurn(t *testing.T) {
 	w := newWorld()
 	p := open3D(t, w)
