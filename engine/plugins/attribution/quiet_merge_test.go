@@ -40,7 +40,7 @@ func TestQuietMergesWhileTheRunGoesOn(t *testing.T) {
 			p := NewAttribution().(*plugin)
 			p.mergeQuiet = time.Hour
 			tr := &tracker{p: p, sess: sess, mode: mode, journal: review.OpenJournal(journal, db),
-				orgs: map[string]*dbt.Entity{}, allOrgs: map[string]*dbt.Entity{}, dupProcessed: map[string]struct{}{}}
+				orgs: map[string]*dbt.Entity{}, allOrgs: map[string]*dbt.Entity{}, dupProcessed: map[string]string{}}
 			touchOrgs(tr, ents)
 
 			adapter := oamrepo.Adapter{Repo: db}

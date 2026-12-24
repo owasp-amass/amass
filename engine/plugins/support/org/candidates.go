@@ -6,14 +6,17 @@ package org
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/caffix/stringset"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	dbt "github.com/owasp-amass/asset-db/types"
+	oam "github.com/owasp-amass/open-asset-model"
 	oamcon "github.com/owasp-amass/open-asset-model/contact"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
+	oamurl "github.com/owasp-amass/open-asset-model/url"
 )
 
 // OrgsSharingName returns the organizations recorded under one of the given
@@ -50,6 +53,79 @@ func OrgsSharingIdentifier(sess et.Session, orgent *dbt.Entity) []*dbt.Entity {
 // orgent is never returned.
 func OrgsSharingAccount(sess et.Session, orgent *dbt.Entity) []*dbt.Entity {
 	return orgsSharing(sess, orgent, "account")
+}
+
+// OrgsSharingWebsite returns the other organizations that give the same
+// official website as orgent (Organization --website--> URL), the site
+// written with or without a leading www, and over http or https, included.
+// One organization stored under a former name and its current one gives one
+// site in both records, and so may a parent and its units, so these
+// candidates are scored, never merged on the website alone. Read-only;
+// orgent is never returned.
+func OrgsSharingWebsite(sess et.Session, orgent *dbt.Entity) []*dbt.Entity {
+	if orgent == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(sess.Ctx(), 30*time.Second)
+	defer cancel()
+
+	edges, err := sess.DB().OutgoingEdges(ctx, orgent, time.Time{}, "website")
+	if err != nil {
+		return nil
+	}
+	seen := stringset.New(orgent.ID)
+	defer seen.Close()
+	asked := stringset.New()
+	defer asked.Close()
+
+	var out []*dbt.Entity
+	for _, site := range amassdb.EachEdgeEnd(ctx, sess.DB(), edges, false) {
+		u, ok := site.Asset.(*oamurl.URL)
+		if !ok {
+			continue
+		}
+		for _, raw := range websiteForms(u) {
+			if asked.Has(raw) {
+				continue
+			}
+			asked.Insert(raw)
+			urls, err := sess.DB().FindEntitiesByContent(ctx, oam.URL, time.Time{}, 1, dbt.ContentFilters{"url": raw})
+			if err != nil || len(urls) == 0 {
+				continue
+			}
+			holders, err := sess.DB().IncomingEdges(ctx, urls[0], time.Time{}, "website")
+			if err != nil {
+				continue
+			}
+			for _, a := range amassdb.EachEdgeEnd(ctx, sess.DB(), holders, true) {
+				if _, ok := a.Asset.(*oamorg.Organization); ok && !seen.Has(a.ID) {
+					seen.Insert(a.ID)
+					out = append(out, a)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// websiteForms returns the ways one site's address is written: over http and
+// https, with and without a leading www.
+func websiteForms(u *oamurl.URL) []string {
+	host := strings.TrimPrefix(strings.ToLower(u.Host), "www.")
+	if host == "" {
+		return []string{u.Raw}
+	}
+	path := u.Path
+	if path == "" {
+		path = "/"
+	}
+	forms := []string{u.Raw}
+	for _, scheme := range []string{"https", "http"} {
+		for _, h := range []string{host, "www." + host} {
+			forms = append(forms, scheme+"://"+h+path)
+		}
+	}
+	return forms
 }
 
 // orgsSharing walks orgent's label edges to the entities they reach, which

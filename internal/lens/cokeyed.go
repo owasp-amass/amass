@@ -44,6 +44,10 @@ const (
 	CoKeyStreetAddress
 	// CoKeyPersonName groups persons sharing a person_name_key tag.
 	CoKeyPersonName
+	// CoKeyWebsite groups organizations that give the same website.
+	CoKeyWebsite
+	// CoKeyAccount groups organizations linked to the same Account.
+	CoKeyAccount
 )
 
 // CoKeyGroup is a set of organization asset ids that share one blocking key.

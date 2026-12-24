@@ -142,7 +142,7 @@ func (p *plugin) tracker(sess et.Session) *tracker {
 
 	mode, _, err := sess.Config().AIAttribution(p.lookup)
 	t := &tracker{p: p, sess: sess, mode: mode, canary: sess.Config().AIAttributionCanaryEvery(p.lookup),
-		orgs: map[string]*dbt.Entity{}, allOrgs: map[string]*dbt.Entity{}, dupProcessed: map[string]struct{}{},
+		orgs: map[string]*dbt.Entity{}, allOrgs: map[string]*dbt.Entity{}, dupProcessed: map[string]string{},
 		allPersons: map[string]*dbt.Entity{}, personProcessed: map[string]struct{}{}}
 	switch {
 	case err != nil:
@@ -189,10 +189,13 @@ type tracker struct {
 	// re-touched them and so their duplicates are ours to raise.
 	allOrgs map[string]*dbt.Entity
 	// dupProcessed are the organizations the incremental duplicate/identity
-	// pass has already compared, so each debounced pass does only the orgs
-	// touched since the last one and proposals accumulate mid-run without
-	// re-scanning what was already raised.
-	dupProcessed map[string]struct{}
+	// pass has already compared, with what identified each at the time, so
+	// each debounced pass does only the orgs touched since the last one, or
+	// better identified since (reconsider), and proposals accumulate mid-run
+	// without re-scanning what was already raised. dupSince is the time the
+	// store's changes were read up to.
+	dupProcessed map[string]string
+	dupSince     time.Time
 	// allPersons are every person this session touched; they seed the
 	// person-duplicate search. personProcessed is its incremental cursor.
 	allPersons      map[string]*dbt.Entity
@@ -354,7 +357,7 @@ func (p *plugin) drop(t *tracker) {
 	defer t.mu.Unlock()
 	t.lasting = nil
 	t.orgs, t.allOrgs, t.allPersons = map[string]*dbt.Entity{}, map[string]*dbt.Entity{}, map[string]*dbt.Entity{}
-	t.dupProcessed, t.personProcessed = map[string]struct{}{}, map[string]struct{}{}
+	t.dupProcessed, t.personProcessed = map[string]string{}, map[string]struct{}{}
 }
 
 // pass attributes each in-scope organization's ownership gaps.

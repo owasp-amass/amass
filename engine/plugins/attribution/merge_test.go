@@ -22,9 +22,11 @@ import (
 	"github.com/owasp-amass/asset-db/repository"
 	"github.com/owasp-amass/asset-db/repository/sqlite3"
 	dbt "github.com/owasp-amass/asset-db/types"
+	oam "github.com/owasp-amass/open-asset-model"
 	"github.com/owasp-amass/open-asset-model/contact"
 	"github.com/owasp-amass/open-asset-model/general"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
+	oamurl "github.com/owasp-amass/open-asset-model/url"
 )
 
 // seedDuplicates stores GlobalSign twice with the same LEI and registration,
@@ -210,7 +212,7 @@ func TestIncrementalProposalsRecordWithoutMerging(t *testing.T) {
 	tr := &tracker{
 		p: NewAttribution().(*plugin), sess: sess, mode: config.AttributionJournal,
 		journal: review.OpenJournal(journal, db), orgs: map[string]*dbt.Entity{},
-		allOrgs: map[string]*dbt.Entity{}, dupProcessed: map[string]struct{}{},
+		allOrgs: map[string]*dbt.Entity{}, dupProcessed: map[string]string{},
 	}
 	touchOrgs(tr, ents)
 
@@ -459,5 +461,87 @@ func TestBusyOtherSessionsDoNotHoldADrainedSession(t *testing.T) {
 				t.Fatalf("proposals were not recorded: %+v, %v", entries, err)
 			}
 		})
+	}
+}
+
+// Two records of one organization, under its former name and its current
+// one, are stored before the website both give: once it is, they are
+// compared again and proposed for a person to decide.
+func TestIncrementalProposalsCompareAgainWhenMoreIdentifies(t *testing.T) {
+	db, err := assetdb.New(sqlite3.SQLite, filepath.Join(t.TempDir(), "again.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+
+	ctx := context.Background()
+	create := func(a oam.Asset) *dbt.Entity {
+		t.Helper()
+		e, err := db.CreateAsset(ctx, a)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return e
+	}
+	link := func(from *dbt.Entity, label string, to *dbt.Entity) {
+		t.Helper()
+		if _, err := db.CreateEdge(ctx, &dbt.Edge{FromEntity: from, ToEntity: to,
+			Relation: &general.SimpleRelation{Name: label}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	addr := create(&contact.StreetAddress{Address: "1 Example Rd Acmeville", City: "Acmeville", Country: "US"})
+	former := create(&oamorg.Organization{ID: "acme:former", Name: "Acme School of Mines"})
+	current := create(&oamorg.Organization{ID: "acme:current", Name: "Polytechnic of the Lakes"})
+	link(former, "legal_address", addr)
+	link(current, "legal_address", addr)
+	link(current, "website", create(&oamurl.URL{Raw: "https://www.example.org/", Scheme: "https",
+		Host: "www.example.org", Path: "/"}))
+
+	journal := filepath.Join(t.TempDir(), "review.jsonl")
+	sess := &fakeSession{id: uuid.New(), ctx: ctx, cfg: config.NewConfig(), db: db,
+		scope: &fakeScope{org: "none"}, backlog: &fakeBacklog{}, stats: &et.SessionStats{}}
+	tr := &tracker{
+		p: NewAttribution().(*plugin), sess: sess, mode: config.AttributionAuto,
+		journal: review.OpenJournal(journal, db), orgs: map[string]*dbt.Entity{},
+		allOrgs: map[string]*dbt.Entity{}, dupProcessed: map[string]string{},
+	}
+	touchOrgs(tr, map[string]*dbt.Entity{"former": former, "current": current})
+	adapter := oamrepo.Adapter{Repo: db}
+
+	proposed := func() []review.DuplicateEntry {
+		t.Helper()
+		tr.incrementalProposals(ctx, adapter)
+		entries, err := review.OpenJournal(journal, db).DuplicateEntries()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return entries
+	}
+	if got := proposed(); len(got) != 0 {
+		t.Fatalf("an address alone proposed %+v", got)
+	}
+
+	link(former, "website", create(&oamurl.URL{Raw: "https://example.org/", Scheme: "https",
+		Host: "example.org", Path: "/"}))
+	got := proposed()
+	if len(got) != 1 {
+		t.Fatalf("after the website arrived: %d proposals, want 1", len(got))
+	}
+	if got[0].Status != review.ProposalPending || got[0].Proposal.Decision == lens.GapPropose {
+		t.Errorf("a shared website and address were not left for a person: %+v", got[0])
+	}
+
+	// the search of the whole database finds the pair by the website too
+	report, err := lens.FindDuplicateOrganizations(ctx, adapter)
+	if err != nil || len(report.Candidates) != 1 {
+		t.Errorf("the whole-database search found %+v, %v; want the pair", report.Candidates, err)
+	}
+
+	// a relation that identifies nothing asks for no comparison
+	link(former, "legal_address", addr)
+	tr.reconsider(ctx, adapter)
+	if len(tr.dupProcessed) != 2 {
+		t.Errorf("an organization that nothing new identifies is compared again: %v", tr.dupProcessed)
 	}
 }

@@ -288,7 +288,7 @@ func (s *dupSearch) resolveOrg(name string) (string, bool) {
 // duplicateCohort is the set of organizations the sweep profiles. When the
 // repository can group organizations by a shared blocking key in the database
 // (CoKeyedGrouper), the cohort is the union of the organizations that share an
-// identifier, contact record, registration or brand with another — the only
+// identifier, contact record, registration, brand, website or account with another — the only
 // organizations that can pair — loaded in one batch, so the sweep never reads
 // the whole type. Otherwise it falls back to the bounded scan of every stored
 // organization. The pairing and scoring that follow are identical either way.
@@ -312,7 +312,8 @@ func (s *dupSearch) duplicateCohort() ([]graph.Asset, error) {
 // grouping relies on the brand_key tag the backfill materializes; abbreviation
 // matches among the loaded organizations are still found by pairs().
 func (s *dupSearch) coKeyedCohort(cg CoKeyedGrouper) ([]graph.Asset, error) {
-	kinds := []CoKeyKind{CoKeyIdentifier, CoKeyContactRecord, CoKeyRegistration, CoKeyBrand}
+	kinds := []CoKeyKind{CoKeyIdentifier, CoKeyContactRecord, CoKeyRegistration, CoKeyBrand, CoKeyWebsite,
+		CoKeyAccount}
 
 	ids, err := coKeyedCohortIDs(s.ctx, cg, "Organization", kinds, dupMaxBucket)
 	if err != nil {

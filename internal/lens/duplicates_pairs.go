@@ -28,8 +28,8 @@ func parentChildLabels() []string {
 }
 
 // pairs returns the organization pairs that share a name, an identifier,
-// a registration, a contact record or an abbreviation. Pairs that share
-// only an address are not compared.
+// a registration, a contact record, an account, a website or an
+// abbreviation. Pairs that share only an address are not compared.
 func (s *dupSearch) pairs() [][2]string {
 	buckets := map[string][]string{}
 	add := func(key, id string) {

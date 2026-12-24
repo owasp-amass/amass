@@ -53,6 +53,10 @@ func (a Adapter) CoKeyedGroups(ctx context.Context, assetType string, kind lens.
 		key = dbt.CoKeyStreetAddress
 	case lens.CoKeyPersonName:
 		key, param = dbt.CoKeyTag, lens.PersonNameKeyProperty
+	case lens.CoKeyWebsite:
+		key = dbt.CoKeyWebsite
+	case lens.CoKeyAccount:
+		key = dbt.CoKeyAccount
 	default:
 		return nil, lens.ErrCoKeyedUnsupported
 	}

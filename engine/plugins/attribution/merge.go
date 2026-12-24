@@ -240,8 +240,8 @@ func (t *tracker) mergeDuplicates(write bool) {
 
 // duplicateReport compares the organizations this enumeration touched — in
 // scope or not, since the run created or re-touched them — against one another
-// and against the others that share a name, identifier, phone or address with
-// one of them, and returns the duplicate candidates. It drives
+// and against the others that share a name, identifier, account, website,
+// phone or address with one of them, and returns the duplicate candidates. It drives
 // the comparison from the touched organizations and bounded reverse lookups
 // rather than a whole-database scan, so its cost tracks the enumeration's own
 // size: a session that brings in a handful of organizations reads a handful of
@@ -262,10 +262,11 @@ func (t *tracker) duplicateReport(ctx context.Context, adapter oamrepo.Adapter) 
 }
 
 // duplicateReportFor compares the given organizations against one another and
-// against the others that share a name, identifier, platform account, phone or
-// address with one of them, and returns the duplicate candidates. It is the bounded core the
-// at-drain pass (over every touched organization) and the incremental pass
-// (over the organizations touched since the last pass) both drive.
+// against the others that share a name, identifier, platform account, website,
+// phone or address with one of them, and returns the duplicate candidates. It
+// is the bounded core the at-drain pass (over every touched organization) and
+// the incremental pass (over the organizations touched, or better identified,
+// since the last pass) both drive.
 func (t *tracker) duplicateReportFor(ctx context.Context, adapter oamrepo.Adapter,
 	touched []*dbt.Entity) (lens.DuplicateReport, error) {
 	seedIDs := make([]string, 0, len(touched))
@@ -289,6 +290,7 @@ func (t *tracker) duplicateReportFor(ctx context.Context, adapter oamrepo.Adapte
 			orgsupport.OrgsSharingName(t.sess, names),
 			orgsupport.OrgsSharingIdentifier(t.sess, o),
 			orgsupport.OrgsSharingAccount(t.sess, o),
+			orgsupport.OrgsSharingWebsite(t.sess, o),
 			orgsupport.OrgsSharingPhone(t.sess, o),
 			orgsupport.OrgsSharingAddress(t.sess, o),
 		}
@@ -317,13 +319,16 @@ func (t *tracker) duplicateReportFor(ctx context.Context, adapter oamrepo.Adapte
 // while the enumeration runs rather than only at drain. It records proposals
 // only: quietMerges applies the strong ones once their organizations have
 // gone unwritten, and the drain pass the rest. Each organization is
-// compared once (tracked in dupProcessed), so the per-pass cost is bounded by
-// what changed, not the run's total, and the de-dupe in the journal makes a
-// proposal the drain pass also finds harmless.
+// compared when it is first touched and again once more identifies it
+// (reconsider), so the per-pass cost is bounded by what changed, not the
+// run's total, and the de-dupe in the journal makes a proposal the drain
+// pass also finds harmless.
 func (t *tracker) incrementalProposals(ctx context.Context, adapter oamrepo.Adapter) {
 	if t.journal == nil {
 		return
 	}
+
+	t.reconsider(ctx, adapter)
 
 	t.mu.Lock()
 	var delta []*dbt.Entity
@@ -332,11 +337,12 @@ func (t *tracker) incrementalProposals(ctx context.Context, adapter oamrepo.Adap
 		if _, done := t.dupProcessed[id]; done {
 			continue
 		}
-		t.dupProcessed[id] = struct{}{}
+		t.dupProcessed[id] = ""
 		delta = append(delta, o)
 		ids = append(ids, id)
 	}
 	t.mu.Unlock()
+	t.noteIdentity(ctx, delta)
 
 	if len(delta) == 0 {
 		return

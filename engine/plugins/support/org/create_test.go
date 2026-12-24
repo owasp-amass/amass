@@ -231,9 +231,25 @@ func TestOrgsSharing(t *testing.T) {
 		t.Errorf("OrgsSharingAddress = %v; want globex", got)
 	}
 
+	// a and c give one website, written differently; b gives a page of it
+	for _, w := range []struct {
+		org            *dbt.Entity
+		raw, host, pth string
+	}{
+		{a, "http://www.acme.example/", "www.acme.example", "/"},
+		{c, "https://acme.example/", "acme.example", "/"},
+		{b, "https://acme.example/shop", "acme.example", "/shop"},
+	} {
+		u := sess.Asset(t, &oamurl.URL{Raw: w.raw, Host: w.host, Path: w.pth})
+		sess.Edge(t, w.org, &oamgen.SimpleRelation{Name: "website"}, u)
+	}
+	if got := ids(OrgsSharingWebsite(sess, a)); len(got) != 1 || !got[c.ID] {
+		t.Errorf("OrgsSharingWebsite = %v; want globex", got)
+	}
+
 	for name, got := range map[string][]*dbt.Entity{
 		"identifier": OrgsSharingIdentifier(sess, nil), "phone": OrgsSharingPhone(sess, nil),
-		"address": OrgsSharingAddress(sess, nil),
+		"address": OrgsSharingAddress(sess, nil), "website": OrgsSharingWebsite(sess, nil),
 	} {
 		if len(got) != 0 {
 			t.Errorf("%s with no organization = %v", name, got)
