@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -47,6 +48,25 @@ type webToolCall struct {
 	Tool    string          `json:"tool"`
 	Args    json.RawMessage `json:"args"`
 	Confirm string          `json:"confirm"`
+	// Reviewer is the name the user gave themselves, recorded with what
+	// they approve.
+	Reviewer string `json:"reviewer"`
+}
+
+// maxPersonName bounds the name a user gives themselves.
+const maxPersonName = 60
+
+// personAtPage is the name a user gave themselves on a page, on one line and
+// without what separates it from the rest of a record. It says who they say
+// they are: the link, not the name, is what lets them decide.
+func personAtPage(name string) string {
+	name = strings.Join(strings.FieldsFunc(name, func(r rune) bool {
+		return unicode.IsSpace(r) || unicode.IsControl(r) || strings.ContainsRune("()<>:;\"", r)
+	}), " ")
+	if r := []rune(name); len(r) > maxPersonName {
+		name = strings.TrimSpace(string(r[:maxPersonName]))
+	}
+	return name
 }
 
 // webToolAnswer is a tool's answer, or the question an action asks first.
@@ -109,7 +129,11 @@ func (v *VizLinks) serveTool(w http.ResponseWriter, r *http.Request, l vizLink) 
 
 func callWebTool(ctx context.Context, c capability, call webToolCall) (webToolAnswer, error) {
 	req := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: call.Tool, Arguments: call.Args}}
-	replayedClients.Store(req, webClient)
+	client := webClient
+	if name := personAtPage(call.Reviewer); name != "" {
+		client += ":" + name
+	}
+	replayedClients.Store(req, client)
 	defer replayedClients.Delete(req)
 
 	var res *mcp.CallToolResult

@@ -174,7 +174,8 @@ type decisionResult struct {
 }
 
 // serveDecide carries out the decisions the user confirmed in the explorer,
-// posted as JSON: {"decisions": [{"id", "decision", "as", "name", "only"}]}.
+// posted as JSON: {"decisions": [{"id", "decision", "as", "name", "only"}],
+// "reviewer": "the name the user gave themselves"}.
 // Each is decided as review_proposal decides it, and one that fails does not
 // stop the others.
 func (v *VizLinks) serveDecide(w http.ResponseWriter, r *http.Request, l vizLink) {
@@ -184,6 +185,7 @@ func (v *VizLinks) serveDecide(w http.ResponseWriter, r *http.Request, l vizLink
 
 	var req struct {
 		Decisions []exploreDecision `json:"decisions"`
+		Reviewer  string            `json:"reviewer"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxDecideBytes)).Decode(&req); err != nil {
 		writeExploreError(w, http.StatusBadRequest, fmt.Errorf("the decisions could not be read: %w", err))
@@ -197,6 +199,11 @@ func (v *VizLinks) serveDecide(w http.ResponseWriter, r *http.Request, l vizLink
 		writeExploreError(w, http.StatusBadRequest,
 			fmt.Errorf("at most %d proposals are decided at once", maxExploreDecisions))
 		return
+	}
+
+	reviewer := exploreReviewer
+	if name := personAtPage(req.Reviewer); name != "" {
+		reviewer = fmt.Sprintf("mcp:%s:%s (%s)", webClient, name, webVia)
 	}
 
 	op := v.Operator
@@ -215,7 +222,7 @@ func (v *VizLinks) serveDecide(w http.ResponseWriter, r *http.Request, l vizLink
 		}
 		if err == nil {
 			res.Text, err = lenscli.DecideNamed(ctx, op.Graph, op.Journal, d.Decision, d.ID, d.As, d.Name,
-				exploreReviewer, d.Only)
+				reviewer, d.Only)
 		}
 		if err != nil {
 			res.Error = err.Error()

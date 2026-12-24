@@ -50,7 +50,19 @@
 
   // tool calls one of the server's tools. An action that needs approval is
   // answered with its question and what confirms it.
-  const tool = (name, args, confirm) => post('tool', { tool: name, args: args || {}, confirm: confirm || '' });
+  const tool = (name, args, confirm) => post('tool', { tool: name, args: args || {}, confirm: confirm || '', reviewer: reviewer() });
+
+  // reviewer is the name the user gave themselves, kept in this browser and
+  // recorded with what they decide.
+  const REVIEWER = 'amass-reviewer';
+  function reviewer(name) {
+    try {
+      if (name !== undefined) localStorage.setItem(REVIEWER, name.trim());
+      return localStorage.getItem(REVIEWER) || '';
+    } catch {
+      return name || '';
+    }
+  }
 
   // ---- words ----
 
@@ -172,7 +184,7 @@
     return last;
   }
 
-  window.AmassApp = { base, h, get, post, tool, num, plural, span, ago, when, ask, home, drawMenu, pages: {},
+  window.AmassApp = { base, h, get, post, tool, reviewer, num, plural, span, ago, when, ask, home, drawMenu, pages: {},
     // graphLink opens the Graph page at an asset
     graphLink: (id, attrs, ...text) => h('a', { ...attrs, href: base + '#focus=' + encodeURIComponent(id) }, ...text) };
 

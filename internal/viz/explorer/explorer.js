@@ -2185,9 +2185,17 @@
       cancel.disabled = true;
       decide(ready).catch(showError);
     });
+    const you = el('label', 'Your name ', 'row');
+    const mine = el('input');
+    mine.type = 'text';
+    mine.maxLength = 60;
+    mine.value = window.AmassApp.reviewer();
+    mine.placeholder = 'Optional: recorded with the decision';
+    mine.addEventListener('input', () => window.AmassApp.reviewer(mine.value));
+    you.append(mine);
     const actions = el('div', null, 'actions');
     actions.append(confirm, cancel);
-    box.append(actions);
+    box.append(you, actions);
   }
 
   // decide carries out the confirmed decisions, shows what became of each,
@@ -2198,7 +2206,7 @@
     busy('Deciding…', true);
     let ans;
     try {
-      ans = await apiPost('decide', { decisions });
+      ans = await apiPost('decide', { decisions, reviewer: window.AmassApp.reviewer() || undefined });
     } finally {
       busy('Deciding…', false);
     }

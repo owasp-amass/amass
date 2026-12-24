@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -15,6 +16,8 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/ai"
 	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
 	"github.com/owasp-amass/amass/v5/internal/review"
+	assetdb "github.com/owasp-amass/asset-db"
+	"github.com/owasp-amass/asset-db/repository/sqlite3"
 )
 
 // webFixture is an operator's server whose links serve the web interface.
@@ -213,5 +216,41 @@ func TestWebLinkOpensHomeAndGraph(t *testing.T) {
 	rec = httptest.NewRecorder()
 	if f.links.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, link+"/app/api/home", nil)); rec.Code == http.StatusOK {
 		t.Error("an address under /app answered")
+	}
+}
+
+// The name a user gives themselves is recorded with what they decide and
+// approve, on one line, and can never read as the AI's.
+func TestWebRecordsWhoDecided(t *testing.T) {
+	for give, want := range map[string]string{" Pat\tExample ": "Pat Example", "": "", "amass-ai (model x)": "amass-ai model x",
+		"a\nb: c": "a b c", strings.Repeat("é", 80): strings.Repeat("é", maxPersonName)} {
+		if got := personAtPage(give); got != want {
+			t.Errorf("personAtPage(%q) = %q, want %q", give, got, want)
+		}
+	}
+
+	f := newWebFixture(t)
+	if err := f.op.Journal.RecordScopeExpansion(review.ScopeExpansion{ID: "hdom-2", OrgID: "a", Org: "acme",
+		Asset: "acme.example", Confidence: 50, Status: review.ProposalPending}); err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodPost, f.link(true)+"/api/decide",
+		strings.NewReader(`{"decisions":[{"id":"hdom-2","decision":"reject"}],"reviewer":"amass-ai"}`))
+	req.Header.Set("Content-Type", "application/json")
+	repo, err := assetdb.New(sqlite3.SQLite, filepath.Join(t.TempDir(), "who.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = repo.Close() })
+	f.op.Graph.Repo = repo
+	rec := httptest.NewRecorder()
+	f.links.ServeHTTP(rec, req)
+	all, err := f.op.Journal.ScopeExpansions()
+	if err != nil || len(all) != 1 {
+		t.Fatalf("%d %s: %v", rec.Code, rec.Body, err)
+	}
+	if got := all[0]; got.Status != review.ProposalRejected ||
+		got.Reviewer != "mcp:web:amass-ai (confirmed in the web interface)" || review.IsAIReviewer(got.Reviewer) {
+		t.Errorf("recorded %s by %q", got.Status, got.Reviewer)
 	}
 }

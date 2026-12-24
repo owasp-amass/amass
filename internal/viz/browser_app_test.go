@@ -150,9 +150,22 @@ func TestAppHome(t *testing.T) {
 	if n := len(w.called("decide")); n != 0 {
 		t.Fatalf("%d decisions were posted before Confirm", n)
 	}
+	p.loc("#reviewer").fill("Pat Example")
 	p.loc("#askYes").click()
 	page.loc(".ask").expectCount(1)
 	p.loc(".rail .n.waits").expectText("1")
+
+	// the name the user gave is recorded with it, and there the next time
+	if got := w.called("decide")[0].Body.(map[string]any); got["reviewer"] != "Pat Example" {
+		t.Errorf("decided with %v", got)
+	}
+	page.loc(".ask").first().role("button", "Reject…").click()
+	p.loc("#reviewer").expectVisible()
+	var kept string
+	if p.loc("#reviewer").prop("value", &kept); kept != "Pat Example" {
+		t.Errorf("the name kept is %q", kept)
+	}
+	p.loc("#askNo").click()
 
 	// the running enumeration is a click away
 	page.getText("Watch it").click()
@@ -298,5 +311,36 @@ func TestAppMenuAndSearch(t *testing.T) {
 	p.press("Enter")
 	p.ready()
 	p.expectHash("focus", "ip1")
+	p.noProblems()
+}
+
+// A name of one word is recorded as a person's once the user says how the
+// whole of it is written.
+func TestAppWritesAPersonsFullName(t *testing.T) {
+	w := newWorld()
+	withRuns(w)
+	w.proposals = []obj{{"id": "nk-3", "kind": "name_kind", "heading": "Names to decide", "assets": []any{},
+		"question": "Is PatExample a person or an organization?"}}
+	w.answers["confirm"] = answerFunc(func(c *call, _ *world) any {
+		if c.Query.Get("as") == "person" && c.Query.Get("name") == "" {
+			return reply{400, obj{"error": "a person is written with a given and a family name"}}
+		}
+		return obj{"writes": true, "message": "Approve proposal nk-3 as person?"}
+	})
+	p := openApp(t, w, "review")
+	p.loc(".ask").role("button", "A person…").click()
+	p.loc("#ask").expectContains("a given and a family name")
+	p.loc("#askYes").click()
+	p.loc("#askError").expectContains("a given and a family name")
+	if n := len(w.called("decide")); n != 0 {
+		t.Fatalf("%d decisions were posted without the name", n)
+	}
+	p.loc("#writtenAs").fill("Pat Example")
+	p.loc("#askYes").click()
+	p.loc("#ask").expectHidden()
+	d := w.called("decide")[0].Body.(map[string]any)["decisions"].([]any)[0].(map[string]any)
+	if d["as"] != "person" || d["name"] != "Pat Example" {
+		t.Errorf("decided %v", d)
+	}
 	p.noProblems()
 }

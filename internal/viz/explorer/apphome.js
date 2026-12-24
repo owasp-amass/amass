@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const { h, get, post, num, plural, ago, when, ask, home, graphLink, pages } = window.AmassApp;
+  const { h, get, post, reviewer, num, plural, ago, when, ask, home, graphLink, pages } = window.AmassApp;
 
   // progress is how much of a run's known work is done, in percent; the work
   // grows while a run finds more, so it is never shown as finished early
@@ -28,10 +28,29 @@
   // gives whether it was decided.
   async function decide(id, decision, extra) {
     const d = { id, decision, ...extra };
-    const q = await get('confirm', { ...d, only: d.only ? 'true' : '' });
+    const question = () => get('confirm', { ...d, only: d.only ? 'true' : '' }).then((q) => q.message);
+    const person = decision === 'approve' && d.as === 'person';
+    let says;
+    try {
+      says = await question();
+    } catch (err) {
+      // one word cannot be recorded as a person's name: the user can say how
+      // the whole of it is written
+      if (!person) throw err;
+      says = err.message;
+    }
+    const said = h('pre', { class: 'said' }, says);
+    const written = h('input', { type: 'text', id: 'writtenAs', maxlength: 200, autocomplete: 'off', placeholder: 'Given name and family name' });
+    const you = h('input', { type: 'text', id: 'reviewer', maxlength: 60, autocomplete: 'name', value: reviewer(), placeholder: 'Optional' });
+    const body = h('div', {}, said,
+      person ? h('div', { class: 'field' }, h('label', { for: 'writtenAs' }, 'Their full name'), written,
+        h('div', { class: 'm' }, 'Only if the name above is not the whole of it. It must have the same letters.')) : null,
+      h('div', { class: 'field' }, h('label', { for: 'reviewer' }, 'Your name'), you, h('div', { class: 'm' }, 'Recorded with this decision, and kept in this browser for the next one.')));
     const title = { approve: 'Approve this?', reject: 'Reject this?', retract: 'Take this back?' }[decision];
-    return ask(title, q.message, 'Confirm', async () => {
-      const out = await post('decide', { decisions: [d] });
+    return ask(title, body, 'Confirm', async () => {
+      d.name = person && written.value.trim() ? written.value.trim() : undefined;
+      if (person) said.textContent = await question();
+      const out = await post('decide', { decisions: [d], reviewer: reviewer(you.value) || undefined });
       const bad = out.results.find((r) => !r.ok);
       if (bad) throw new Error(bad.error);
     });
