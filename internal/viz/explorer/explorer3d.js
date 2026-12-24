@@ -291,6 +291,9 @@
 
     const state = () => opts.state();
 
+    // the library's lines are 30 long: a little longer, they are easier to follow
+    fg.d3Force('link').distance(45);
+
     fg.nodeThreeObject(nodeObject)
       .nodeLabel((n) => opts.tooltip(n))
       .linkLabel((l) => opts.linkTooltip(l))

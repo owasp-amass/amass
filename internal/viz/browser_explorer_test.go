@@ -7,6 +7,7 @@
 package viz
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -126,28 +127,52 @@ func TestExplorerRefusedRequestIsShown(t *testing.T) {
 	p.details().loc(".error").expectText("the database did not answer")
 }
 
-// litStyle is the drawing's style for what is lit around the selection.
-func litStyle(p *page) map[string]any {
-	var s map[string]any
-	p.call("litStyle", &s)
-	return s
+// drawnName is how a drawn asset's name is drawn: whether it shows at all, and
+// at any zoom.
+func drawnName(p *page, id string) (shown, always bool) {
+	var n struct{ Opacity, Smallest float64 }
+	p.call("drawnName", &n, id)
+	return n.Opacity > 0, n.Opacity > 0 && n.Smallest == 0
 }
 
+func pointAt(p *page, id string, on bool) {
+	var ok bool
+	p.call("pointAt", &ok, id, on)
+}
+
+// Off, the names around the selection are gone, at any zoom and while the
+// pointer is on it; the focus, the selection and what is pointed at keep
+// theirs.
 func TestExplorerLabelsAroundTheSelection(t *testing.T) {
 	w := newWorld()
 	p := open(t, w, "focus=d1")
+	check := func(when string, want bool) {
+		t.Helper()
+		p.waitFor(func() (bool, string) {
+			shown, _ := drawnName(p, "d2")
+			return shown == want, when + ": the neighbour's name shown is not " + strconv.FormatBool(want)
+		})
+		pointAt(p, "d1", true)
+		if shown, always := drawnName(p, "d2"); shown != want || always != want {
+			t.Errorf("%s, pointed at the selection: the neighbour's name shows %v, always %v", when, shown, always)
+		}
+		pointAt(p, "d1", false)
+		if shown, _ := drawnName(p, "d1"); !shown {
+			t.Errorf("%s: the selection has no name", when)
+		}
+		pointAt(p, "d2", true)
+		if shown, _ := drawnName(p, "d2"); !shown {
+			t.Errorf("%s: what is pointed at has no name", when)
+		}
+		pointAt(p, "d2", false)
+	}
 	p.menu("View")
 	b := p.loc("#popLabels")
 	b.expectChecked(true)
-	if got := litStyle(p)["min-zoomed-font-size"]; got != "0px" {
-		t.Errorf("the lit labels' smallest size is %v", got)
-	}
+	check("on", true)
 
 	b.uncheck()
-	p.waitFor(func() (bool, string) {
-		_, ok := litStyle(p)["min-zoomed-font-size"]
-		return !ok, "the lit labels are still named"
-	})
+	check("off", false)
 	if got := p.storage("amass-explorer-labels"); got != "off" {
 		t.Errorf("the choice kept is %q", got)
 	}
@@ -155,20 +180,29 @@ func TestExplorerLabelsAroundTheSelection(t *testing.T) {
 	// another colour scheme keeps it off, and so does the next visit
 	p.menu("View")
 	p.loc("#theme").selectOption("Studio light")
-	if _, ok := litStyle(p)["min-zoomed-font-size"]; ok {
-		t.Error("another colour scheme named the lit labels again")
-	}
+	check("another colour scheme", false)
 	p.reload()
 	p.menu("View")
 	p.loc("#popLabels").expectChecked(false)
-	if _, ok := litStyle(p)["min-zoomed-font-size"]; ok {
-		t.Error("the next visit named the lit labels again")
-	}
+	check("the next visit", false)
 
 	p.loc("#popLabels").check()
-	p.waitFor(func() (bool, string) {
-		return litStyle(p)["min-zoomed-font-size"] == "0px", "the lit labels are not named again"
-	})
+	check("on again", true)
+	p.noProblems()
+}
+
+// The lines are long enough to follow, in each layout that draws them.
+func TestExplorerLinesAreLong(t *testing.T) {
+	p := open(t, newWorld(), "focus=d1")
+	p.menu("View")
+	for _, layout := range []string{"force", "radial", "hierarchy"} {
+		p.loc("#layout").selectOption(layout)
+		p.waitFor(func() (bool, string) {
+			var n float64
+			p.call("lineLength", &n, "d1", "d2")
+			return n >= 90, fmt.Sprintf("the %s layout's line is %.0f long", layout, n)
+		})
+	}
 	p.noProblems()
 }
 

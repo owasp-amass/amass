@@ -205,10 +205,23 @@
 
   cy() { return document.getElementById('graph')._cyreg.cy; },
 
-  // litStyle is the drawing's style for what is lit around the selection
-  litStyle() {
-    const rule = this.cy().style().json().find((r) => r.selector === 'node.lit');
-    return rule ? rule.style : null;
+  // drawnName is how a drawn asset's name is drawn: how solid it is, and the
+  // smallest size on the screen it shows at
+  drawnName(id) {
+    const n = this.cy().getElementById(id);
+    return { Opacity: Number(n.style('text-opacity')), Smallest: parseFloat(n.style('min-zoomed-font-size')) };
+  },
+
+  // pointAt moves the pointer onto a drawn asset, or off it
+  pointAt(id, on) {
+    this.cy().getElementById(id).emit({ type: on ? 'mouseover' : 'mouseout', renderedPosition: { x: 5, y: 5 } });
+    return true;
+  },
+
+  // lineLength is how long a drawn line is, in the drawing's own units
+  lineLength(from, to) {
+    const [a, b] = [from, to].map((id) => this.cy().getElementById(id).position());
+    return Math.hypot(a.x - b.x, a.y - b.y);
   },
 
   // edgeData is a drawn relation's label and sources, or null

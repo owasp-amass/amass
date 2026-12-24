@@ -60,7 +60,8 @@
     expansions: new Map(), // id -> {key -> {next, total}}
     ownership: new Map(), ownerColors: new Map(),
     typeColors: new Map(), palette: {}, summary: null, selected: '', chart: '',
-    // popLabels names what is around the selection whatever the zoom
+    // popLabels names what is around the selection whatever the zoom; without
+    // it only what NAMED lists keeps its name
     popLabels: true,
     // findings are the signal findings drawn, by asset; signalEdges each
     // signal line's finding and signal; signalViews each family's answer
@@ -230,6 +231,12 @@
     unknown: { color: '#eab308', label: 'the inventory does not list it' },
   };
 
+  // NAMED keeps its name when the names around the selection are off: the
+  // focus, the selection, what is pointed at, how many a group holds, and
+  // what the user asked to see drawn over the assets
+  const NAMED = ['node.focus', 'node:selected', 'node.pointed', 'node.group', 'node.insideparent', 'node.spot', 'node.attackend',
+    'edge:selected', 'edge.spot', 'edge.attack', 'edge.signal', 'edge.proposal'].join(', ');
+
   function styles(t) {
     return [
       { selector: 'node', style: {
@@ -321,6 +328,8 @@
     ]).concat(Object.entries(DECISIONS).flatMap(([family, list]) => list.map(([d, , color]) => ({
       selector: 'node.dec-' + family + '-' + d, style: {
         'underlay-color': color, 'underlay-opacity': 0.4, 'underlay-padding': 9, 'underlay-shape': 'ellipse' } }))))
+      .concat(state.popLabels ? [] : [{ selector: 'node, edge', style: { 'text-opacity': 0 } },
+        { selector: NAMED, style: { 'text-opacity': 1 } }])
       .concat([
         // hovering an asset lights it and its neighbours, and fades the rest
         { selector: '.faded', style: { 'opacity': 0.12, 'text-opacity': 0 } },
@@ -480,7 +489,7 @@
     let pos = { x: 0, y: 0 };
     if (near && near.nonempty()) {
       const p = near.position();
-      const r = 80 + 14 * Math.sqrt(count || 1);
+      const r = LONGER * (80 + 14 * Math.sqrt(count || 1));
       const a = (2 * Math.PI * (index || 0)) / (count || 1);
       pos = { x: p.x + r * Math.cos(a), y: p.y + r * Math.sin(a) };
     }
@@ -1308,6 +1317,10 @@
     if (fg && state.dims === 3) fg.width($('graph3d').clientWidth).height($('graph3d').clientHeight);
   }
 
+  // LONGER is how much a layout is stretched, so the lines are long enough
+  // to follow and to read between
+  const LONGER = 1.4;
+
   function arrange() {
     scheduleMap();
     if (state.dims === 3) {
@@ -1318,14 +1331,14 @@
     const n = cy.getElementById(state.focus);
     let options;
     if (state.layout === 'hierarchy') {
-      options = { name: 'breadthfirst', roots: n.nonempty() ? n : undefined, directed: false, spacingFactor: 1.2 };
+      options = { name: 'breadthfirst', roots: n.nonempty() ? n : undefined, directed: false, spacingFactor: 1.6 };
     } else if (state.layout === 'layers') {
       options = layersLayout();
     } else if (state.layout === 'owners') {
       options = ownersLayout();
     } else if (state.layout === 'radial') {
       const dj = n.nonempty() ? cy.elements().dijkstra({ root: n, directed: false }) : null;
-      options = { name: 'concentric', minNodeSpacing: 12, levelWidth: () => 1,
+      options = { name: 'concentric', minNodeSpacing: 12, spacingFactor: LONGER, levelWidth: () => 1,
         concentric: (node) => {
           const ring = node.hasClass('fam-domains') ? (state.findings.get(node.id()) || [])
             .filter((x) => x.family === 'domains').map((x) => x.f.decision)[0] : '';
@@ -1336,7 +1349,7 @@
         } };
     } else {
       options = { name: 'cose', randomize: false, nodeRepulsion: () => 9000, idealEdgeLength: () => 70,
-        edgeElasticity: () => 80, gravity: 0.35, numIter: cy.nodes().length > 1500 ? 300 : 1000, nodeOverlap: 8 };
+        edgeElasticity: () => 80, gravity: 0.35, numIter: cy.nodes().length > 1500 ? 300 : 1000, nodeOverlap: 8, spacingFactor: LONGER };
     }
     // a window of moderate size settles in motion; a large one at once
     const animate = cy.nodes().length <= 400 && options.name !== 'preset';
@@ -4886,12 +4899,14 @@
   });
   // hovering an asset lights it and what it joins, and fades the rest
   cy.on('mouseover', 'node', (ev) => {
+    ev.target.addClass('pointed');
     showTip(ev.target, ev.renderedPosition);
     if (state.spot || cy.nodes().length < 2 || cy.nodes().length > 1500) return;
     cy.elements().addClass('faded');
     ev.target.closedNeighborhood().removeClass('faded').addClass('lit');
   });
-  cy.on('mouseout', 'node', () => {
+  cy.on('mouseout', 'node', (ev) => {
+    ev.target.removeClass('pointed');
     $('tip').hidden = true;
     cy.elements().removeClass('faded lit');
   });
