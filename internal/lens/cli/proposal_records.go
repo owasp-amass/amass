@@ -15,7 +15,7 @@ import (
 // PendingRecord is a proposal awaiting a decision, with the stored assets
 // it is about, for a reader that draws them (the graph explorer). Kind is
 // the proposal's kind as Decide names it; Heading introduces the kind in the
-// listings; Reason says why it ranks where it does.
+// listings; Reason says, in plain words, why it ranks where it does.
 type PendingRecord struct {
 	ID       string   `json:"id"`
 	Kind     string   `json:"kind"`
@@ -27,13 +27,17 @@ type PendingRecord struct {
 	About   string        `json:"about,omitempty"`
 	Asset   ProposedAsset `json:"asset,omitzero"`
 	Created time.Time     `json:"created_at,omitzero"`
+	// Alike is the same for the proposals a person can decide together
+	// (ExplainAlike), empty for one that stands alone, and AskAll is their
+	// question for n of them.
+	Alike  string             `json:"-"`
+	AskAll func(n int) string `json:"-"`
 	// AtRunEnd marks a merge the enumeration applies when it ends, which
 	// waits for the run and not for a person.
 	AtRunEnd bool `json:"at_run_end,omitempty"`
 	// Question is what a person is asked, in one line (the heading for a
-	// kind that has none), and Why the signals it rests on.
-	Question string   `json:"question"`
-	Why      []string `json:"why,omitempty"`
+	// kind that has none).
+	Question string `json:"question"`
 }
 
 // ProposedAsset is an asset a proposal knows by its type and name.
@@ -56,9 +60,10 @@ func PendingRecords(j *review.Journal, exists EntityExists) ([]PendingRecord, er
 
 	out := make([]PendingRecord, 0, len(ranked))
 	for _, x := range ranked {
-		p := PendingRecord{ID: x.rec.id, Kind: x.kind.name, Heading: x.kind.heading, Reason: x.reason(),
+		p := PendingRecord{ID: x.rec.id, Kind: x.kind.name, Heading: x.kind.heading, Reason: x.plainReason(),
 			Entities: []string{}, About: x.rec.about, Asset: x.rec.asset, Created: x.rec.created, AtRunEnd: x.rec.atRunEnd,
-			Question: cmp.Or(x.rec.question, x.kind.heading), Why: x.rec.why}
+			Alike: x.rec.alike, AskAll: x.rec.askAll,
+			Question: cmp.Or(x.rec.question, x.kind.heading)}
 		for _, e := range x.rec.entities {
 			if e != "" {
 				p.Entities = append(p.Entities, e)

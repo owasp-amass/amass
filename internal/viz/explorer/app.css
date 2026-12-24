@@ -40,6 +40,10 @@ div > .sec:first-child { margin-top: 0; }
 .page td b { font-weight: 620; }
 #scope td:first-child { white-space: nowrap; }
 .ask { padding: .7rem 0; border-bottom: 1px solid var(--border); }
+.ask .names { margin-top: .3rem; font-size: 13.5px; overflow-wrap: anywhere; }
+.ask .each { margin: .7rem 0 0 1.1rem; border-left: 1px solid var(--border); padding-left: 1rem; }
+.ask .each .ask:last-child { border-bottom: none; }
+.ask.asked { scroll-margin-top: 1rem; border-left: 3px solid var(--accent); padding-left: .9rem; background: var(--panel); border-radius: 4px; }
 .ask .q { font-weight: 600; overflow-wrap: anywhere; }
 .ask .acts { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin-top: .45rem; }
 .ask .acts a { margin-left: .3rem; font-size: 13px; }
@@ -95,6 +99,7 @@ div > .sec:first-child { margin-top: 0; }
 .plan li.warn::before { background: var(--warn); }
 .plan .go { border-top: 1px solid var(--border); margin-top: 1rem; padding-top: .7rem; }
 .acts { display: flex; flex-wrap: wrap; gap: .6rem; }
+#askBody .asked { font-weight: 600; margin: 0 0 .4rem; }
 pre.said { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: .4rem 0; }
 dialog#ask { border: 1px solid var(--border); border-radius: 12px; background: var(--panel); color: var(--fg); box-shadow: var(--shadow); width: min(44rem, calc(100vw - 2rem)); padding: 1.2rem 1.4rem; }
 dialog#ask::backdrop { background: rgba(4, 7, 15, .55); }

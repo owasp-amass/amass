@@ -356,3 +356,26 @@ ul.plist li.current { background: var(--accent-soft); box-shadow: inset 3px 0 0 
 .rail.slim .t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .rail.slim .n { position: absolute; top: 2px; right: 0; width: 8px; height: 8px; padding: 0; overflow: hidden; text-indent: 99px; background: var(--accent); border-radius: 50%; }
 .rail.slim .n.waits { padding: 0; background: var(--badge); }
+
+/* why a proposal was made (appwhy.js), on the pages and in the graph */
+.why { max-width: 46rem; margin-top: .7rem; font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.why p { margin: 0 0 .35rem; }
+.why .means { font-size: 14.5px; }
+.why section { margin-top: .95rem; }
+.why h4 { margin: 0 0 .3rem; font-size: 13.5px; font-weight: 650; color: var(--fg); }
+.why ul { list-style: none; margin: 0; padding: 0; }
+.why li { padding: .1rem 0 .1rem .8rem; border-left: 3px solid var(--border); margin-bottom: .6rem; }
+.why li.good { border-color: var(--good); } .why li.warn { border-color: var(--warn); } .why li.bad { border-color: var(--error); }
+.why li b { display: block; font-size: 12.5px; font-weight: 650; }
+.why li.good b { color: var(--good); } .why li.warn b { color: var(--warn); } .why li.bad b { color: var(--error); }
+.why li, .why li span { color: var(--fg); }
+.why .doubt { color: var(--muted); font-size: 13px; }
+.why dl { display: grid; grid-template-columns: 7.6rem minmax(0, 1fr); gap: .25rem .8rem; margin: 0; }
+.why dt { color: var(--muted); } .why dd { margin: 0; }
+.why .strength { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .8rem; }
+.why .meter { width: 7rem; height: 7px; border-radius: 9px; background: var(--input); overflow: hidden; }
+.why .meter i { display: block; height: 100%; background: var(--warn); }
+.why .meter.strong i { background: var(--good); }
+.record { margin-top: .95rem; }
+.record summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+#details .why dl { grid-template-columns: 1fr; gap: 0; } #details .why dd { margin-bottom: .4rem; }

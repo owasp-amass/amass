@@ -45,7 +45,8 @@
           ev.target.replaceWith(h('span', { class: 'error' }, err.message));
         }
       } }, 'Undo…') : null)));
-    const waits = (scope.waiting || []).map((q) => h('tr', { class: 'waits' }, h('td', { colspan: 2 }, h('span', { class: 'warn' }, q)), h('td', { class: 'n' }, h('a', { href: '#/review' }, 'Decide'))));
+    const waits = (scope.waiting || []).map((p) => h('tr', { class: 'waits' }, h('td', { colspan: 2 }, h('span', { class: 'warn' }, p.question)),
+      h('td', { class: 'n' }, h('a', { href: '#/review/' + encodeURIComponent(p.id) }, 'Decide'))));
     return [h('table', { id: 'scope' }, h('tbody', {}, rows, waits)),
       orgs || ips ? h('p', { class: 'm' }, 'Also ' + [orgs ? num(orgs) + ' organizations' : '', ips ? num(ips) + ' addresses' : ''].filter(Boolean).join(' and ') + '.') : null];
   }

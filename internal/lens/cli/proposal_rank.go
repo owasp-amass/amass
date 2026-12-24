@@ -35,6 +35,8 @@ type rankedRecord struct {
 	rec  record
 	text string
 	rank int
+	// others are the pending proposals of the same name decided with it.
+	others int
 }
 
 // rankOf is where a pending proposal of kind ranks.
@@ -80,15 +82,39 @@ func (x rankedRecord) reason() string {
 	return why
 }
 
+// plainReason is reason in the words of a person who reads the web
+// interface.
+func (x rankedRecord) plainReason() string {
+	var says []string
+	switch {
+	case x.rank == rankAtRunEnd:
+		return "Amass decides it when the enumeration ends, unless you do first."
+	case x.rank == rankSettles && x.kind.name == "merge":
+		says = append(says, "Best decided first: it settles which record is which organization.")
+	case x.rank == rankSettles:
+		says = append(says, "Best decided first: other questions rely on it.")
+	case x.rank == rankAdds:
+		says = append(says, fmt.Sprintf("Brings in %d more %s.", x.rec.adds, plural(x.rec.adds, "asset", "assets")))
+	}
+	if x.rec.scored {
+		s := strengthOf(x.rec.sure)
+		says = append(says, fmt.Sprintf("The evidence is %s (%d of 100).", s.Word, s.Score))
+	}
+	return strings.Join(says, " ")
+}
+
 // rankPending lists the proposals awaiting a decision whose assets exists
 // says are all stored, the most pressing first: by rank, then the surest
 // (a proposal with no score after those with one), then the oldest. stale
-// counts the pending proposals left out because their assets are gone.
+// counts the pending proposals left out because their assets are gone. The
+// proposals of one name, decided together, are one (nameRecords).
 func rankPending(j *review.Journal, exists EntityExists) (out []rankedRecord, stale int, err error) {
 	kinds, recs, err := listedKinds(j)
 	if err != nil {
 		return nil, 0, err
 	}
+	names := nameRecords{}
+	var kept []*rankedRecord
 	for i, k := range kinds {
 		recs[i].each(func(r record, text string) {
 			if !r.isPending() {
@@ -98,8 +124,16 @@ func rankPending(j *review.Journal, exists EntityExists) (out []rankedRecord, st
 				stale++
 				return
 			}
-			out = append(out, rankedRecord{kind: k, rec: r, text: text, rank: rankOf(k.name, r)})
+			if x := (&rankedRecord{kind: k, rec: r, text: text, rank: rankOf(k.name, r)}); !names.folds(x) {
+				kept = append(kept, x)
+			}
 		})
+	}
+	for _, x := range kept {
+		if x.others > 0 {
+			x.text = strings.TrimRight(x.text, "\n") + fmt.Sprintf("\n  and %d more of this name, decided with it\n", x.others)
+		}
+		out = append(out, *x)
 	}
 	sort.SliceStable(out, func(a, b int) bool {
 		x, y := out[a], out[b]

@@ -54,11 +54,18 @@ type record struct {
 	sure   float64
 	scored bool
 	adds   int
-	// question is what a person is asked about it, in one line, and why
-	// the signals it rests on; empty question for a kind whose heading says
-	// it.
+	// question is what a person is asked about it, in one line; empty for a
+	// kind whose heading says it.
 	question string
-	why      []string
+	// explain says why it was proposed in plain words (ExplainProposal).
+	explain func(explained) Explanation
+	// sameName is the name and field of a name proposal, which are decided
+	// for every record at once. alike is the same for proposals a person can
+	// decide together (alikeKey), alikeOf what their assets are called, and
+	// askAll their question for n of them.
+	sameName       string
+	alike, alikeOf string
+	askAll         func(n int) string
 }
 
 func (r record) isPending() bool { return r.status == review.ProposalPending }
@@ -127,9 +134,9 @@ func (t typedRecords[E]) each(fn func(r record, text string)) {
 // scopeQuestion asks about a scope expansion in one line.
 func scopeQuestion(e review.ScopeExpansion) string {
 	if e.Kind() == review.ScopeGainsType {
-		return fmt.Sprintf("Add the %d other assets an ownership brought to %s's scope?", len(e.Gains), e.Org)
+		return fmt.Sprintf("Are %d more assets part of %s?", len(e.Gains), e.Org)
 	}
-	return fmt.Sprintf("Add %s to %s's scope?", e.Asset, e.Org)
+	return fmt.Sprintf("Is %s part of %s?", e.Asset, e.Org)
 }
 
 // readRecords adapts a journal reader to kindRecords.
@@ -152,9 +159,13 @@ var proposalKinds = []proposalKind{
 			return readRecords(j.OwnershipEntries, func(e review.OwnershipEntry) record {
 				r := record{id: e.Proposal.ID, status: e.Status, created: e.Proposal.CreatedAt,
 					entities: []string{e.Proposal.Edge.FromID, e.Proposal.Edge.ToID}, about: e.Proposal.AssetID, sure: e.Proposal.Score,
-					scored: true, adds: len(e.Proposal.Gains),
-					question: fmt.Sprintf("Does %s own %s?", e.Proposal.Owner, e.Proposal.Asset),
-					why:      e.Proposal.Signals}
+					explain: func(x explained) Explanation { return explainOwnership(e.Proposal, e.Advice, x) },
+					scored:  true, adds: len(e.Proposal.Gains),
+					question: fmt.Sprintf("Does %s own %s?", e.Proposal.Owner, e.Proposal.Asset)}
+				if p := e.Proposal; p.Kind == "" && len(p.Gains) == 0 {
+					r.alike, r.alikeOf = alikeKey("ownership", p.OwnerID, p.AssetType, p.Signals), alikeNoun(p.AssetType)
+					r.askAll = func(n int) string { return fmt.Sprintf("Does %s own these %d %s?", p.Owner, n, r.alikeOf) }
+				}
 				if e.Outcome != nil {
 					r.reviewer, r.decided = e.Outcome.Reviewer, e.Outcome.At
 				}
@@ -169,9 +180,9 @@ var proposalKinds = []proposalKind{
 				r := record{id: e.Proposal.ID, status: e.Status, created: e.Proposal.CreatedAt,
 					entities: []string{e.Proposal.SurvivorID, e.Proposal.DuplicateID}, about: e.Proposal.DuplicateID,
 					atRunEnd: e.Proposal.AtRunEnd,
+					explain:  func(x explained) Explanation { return explainMerge(e.Proposal, x) },
 					sure:     e.Proposal.Score, scored: true,
-					question: fmt.Sprintf("Merge %s into %s?", e.Proposal.Duplicate, e.Proposal.Survivor),
-					why:      e.Proposal.Signals}
+					question: fmt.Sprintf("Merge %s into %s?", e.Proposal.Duplicate, e.Proposal.Survivor)}
 				if e.Outcome != nil {
 					r.reviewer, r.decided = e.Outcome.Reviewer, e.Outcome.At
 				}
@@ -188,7 +199,8 @@ var proposalKinds = []proposalKind{
 		read: func(j *review.Journal) (kindRecords, error) {
 			return readRecords(j.IdentityEntries, func(e review.IdentityEntry) record {
 				r := record{id: e.Proposal.ID, status: e.Status, created: e.Proposal.CreatedAt,
-					entities: []string{e.Proposal.OrgID}}
+					entities: []string{e.Proposal.OrgID},
+					explain:  func(x explained) Explanation { return explainIdentity(e.Proposal, x) }}
 				if e.Outcome != nil {
 					r.reviewer, r.decided = e.Outcome.Reviewer, e.Outcome.At
 				}
@@ -201,7 +213,8 @@ var proposalKinds = []proposalKind{
 		read: func(j *review.Journal) (kindRecords, error) {
 			return readRecords(j.PersonNamedEntries, func(e review.PersonNamedEntry) record {
 				r := record{id: e.Proposal.ID, status: e.Status, created: e.Proposal.CreatedAt,
-					entities: []string{e.Proposal.OrgID, e.Proposal.PersonID}}
+					entities: []string{e.Proposal.OrgID, e.Proposal.PersonID},
+					explain:  func(x explained) Explanation { return explainPersonNamed(e.Proposal, x) }}
 				if e.Outcome != nil {
 					r.reviewer, r.decided = e.Outcome.Reviewer, e.Outcome.At
 				}
@@ -214,7 +227,8 @@ var proposalKinds = []proposalKind{
 		read: func(j *review.Journal) (kindRecords, error) {
 			return readRecords(j.OrgNamedEntries, func(e review.OrgNamedEntry) record {
 				r := record{id: e.Proposal.ID, status: e.Status, created: e.Proposal.CreatedAt,
-					entities: []string{e.Proposal.PersonID}}
+					entities: []string{e.Proposal.PersonID},
+					explain:  func(x explained) Explanation { return explainOrgNamed(e.Proposal, x) }}
 				if e.Outcome != nil {
 					r.reviewer, r.decided = e.Outcome.Reviewer, e.Outcome.At
 				}
@@ -228,8 +242,7 @@ var proposalKinds = []proposalKind{
 				func(e review.RelationEntry) record {
 					return record{id: e.Proposal.ID, status: e.Status, created: e.Proposal.CreatedAt,
 						entities: []string{e.Proposal.FromID, e.Proposal.ToID}, sure: percent(e.Proposal.Confidence),
-						scored: true, question: fmt.Sprintf("Is %s related to %s?", e.Proposal.From, e.Proposal.To),
-						why: e.Proposal.Signals}
+						scored: true, question: fmt.Sprintf("Is %s related to %s?", e.Proposal.From, e.Proposal.To), explain: func(x explained) Explanation { return explainRelation(e.Proposal, x) }}
 				}, review.FormatRelationEntries)
 		}},
 	{name: "name_kind", key: "name_kinds", heading: "Names to decide as a person or an organization",
@@ -241,7 +254,8 @@ var proposalKinds = []proposalKind{
 			return readRecords(j.NameKindEntries, func(e review.NameKindEntry) record {
 				r := record{id: e.Proposal.ID, status: e.Status, created: e.Proposal.CreatedAt,
 					entities: []string{e.Proposal.RecordID},
-					question: fmt.Sprintf("Is %s a person or an organization?", e.Proposal.Name), why: e.Proposal.Reasons}
+					question: fmt.Sprintf("Is %s a person or an organization?", e.Proposal.Name), sameName: e.Proposal.Group(),
+					explain: func(x explained) Explanation { return explainNameKind(e, x) }}
 				if e.Outcome != nil {
 					r.reviewer, r.decided = e.Outcome.Reviewer, e.Outcome.At
 					if e.Status == review.ProposalApplied {
@@ -261,7 +275,8 @@ var proposalKinds = []proposalKind{
 					entities: []string{e.Proposal.OwnerID, e.Proposal.AccountID}, about: cmp.Or(e.Proposal.AccountID, e.Proposal.EvidenceID),
 					sure:   percent(e.Proposal.Confidence),
 					scored: true, question: fmt.Sprintf("Is the %s account %s %s's?", e.Proposal.Platform,
-						e.Proposal.Handle, e.Proposal.Owner)}
+						e.Proposal.Handle, e.Proposal.Owner),
+					explain: func(x explained) Explanation { return explainAccount(e.Proposal, x) }}
 				if e.Outcome != nil {
 					r.reviewer, r.decided = e.Outcome.Reviewer, e.Outcome.At
 				}
@@ -278,9 +293,16 @@ var proposalKinds = []proposalKind{
 				if e.Kind() != review.ScopeGainsType {
 					asset = ProposedAsset{Type: e.Kind(), Name: e.Asset}
 				}
-				return record{id: e.ID, status: e.Status, reviewer: e.Reviewer, created: e.At, decided: e.At,
+				r := record{id: e.ID, status: e.Status, reviewer: e.Reviewer, created: e.At, decided: e.At,
 					entities: []string{e.OrgID}, asset: asset, sure: percent(e.Confidence), scored: true, adds: len(e.Gains),
-					question: scopeQuestion(e), why: e.Signals}
+					question: scopeQuestion(e),
+					explain:  func(x explained) Explanation { return explainScope(e, x) }}
+				if e.Kind() != review.ScopeGainsType {
+					evidence := append([]string{e.Ownership}, e.Signals...)
+					r.alike, r.alikeOf = alikeKey("scope", e.OrgID, e.Kind(), evidence), alikeNoun(e.Kind())
+					r.askAll = func(n int) string { return fmt.Sprintf("Are these %d %s part of %s?", n, r.alikeOf, e.Org) }
+				}
+				return r
 			}, review.FormatScopeExpansions)
 		}},
 	{name: "contribution", key: "contributions", heading: "Contributions from assistants",

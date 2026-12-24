@@ -1,0 +1,406 @@
+{
+  "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
+  "_about": "Each signal in the words a person deciding a proposal reads: says is what was seen, and doubt when it can mislead. {org} stands for the organization and {asset} for what the proposal asks about (for a merge, the organization kept and the one merged into it). The rules' own definitions are in signals.json, infrastructure_signals.json and duplicate_signals.json; every signal there needs its words here.",
+  "signals": {
+    "shared-registrant-details": {
+      "says": "{asset} was registered with the same contact details (such as a phone number or address) as something {org} controls.",
+      "doubt": "A reseller or agency can register things for its clients with its own details."
+    },
+    "shared-registrant-email-domain": {
+      "says": "{asset} was registered with an email address at the same domain as one of {org}'s own registrations.",
+      "doubt": "A parent company or shared office can register things for several organizations."
+    },
+    "dkim-key-reuse": {
+      "says": "{asset} signs its email with the same key as one of {org}'s domains.",
+      "doubt": "A mail provider can use one key for many of its customers."
+    },
+    "txt-verification-token": {
+      "says": "{asset} carries the same online service verification code as one of {org}'s domains, so one account proved it controls both.",
+      "doubt": "An agency can verify its clients' domains under its own account."
+    },
+    "certificate-key-reuse": {
+      "says": "{asset} uses a certificate with the same key as one of {org}'s certificates.",
+      "doubt": "A hosting company can reuse one key for many customers."
+    },
+    "certificate-public-key-reuse": {
+      "says": "{asset} uses a certificate with the same public key as one of {org}'s certificates.",
+      "doubt": "A hosting company can reuse one key for many customers."
+    },
+    "private-ca-issuance": {
+      "says": "The certificate of {asset} was issued by the same private certificate authority as one of {org}'s.",
+      "doubt": "A company that runs certificates for others can issue them all from one private authority."
+    },
+    "security-txt-reference": {
+      "says": "The security contact file (security.txt) on {asset} points to {org}.",
+      "doubt": "A security company can publish one contact for several clients."
+    },
+    "bug-bounty-scope": {
+      "says": "{org}'s bug-bounty program lists {asset} as something researchers may test.",
+      "doubt": "A program can list a supplier's or partner's system that the organization uses but does not own."
+    },
+    "roa-authorizes-own-asn": {
+      "says": "The holder of {asset} signed a statement that {org}'s network may announce it on the internet.",
+      "doubt": "A provider can sign one for space it still holds and only lends to the organization."
+    },
+    "self-hosted-dns": {
+      "says": "{asset} is served by name servers or mail servers that {org} runs.",
+      "doubt": "Universities and holding companies sometimes run these for partners and customers."
+    },
+    "spf-authorizes": {
+      "says": "{asset} lets {org}'s mail servers send its email, or sends its email reports there.",
+      "doubt": "A mail or hosting provider is allowed the same way by every customer."
+    },
+    "hosting-in-footprint": {
+      "says": "{asset} runs on {org}'s servers or network.",
+      "doubt": "Customers, tenants and partners can be hosted there too."
+    },
+    "certificate-colisting": {
+      "says": "{asset} is named on the same certificate as one of {org}'s names.",
+      "doubt": "A hosting company can put several customers on one certificate."
+    },
+    "web-redirect-to-organization": {
+      "says": "Visiting {asset} sends you on to {org}'s website.",
+      "doubt": "Anyone can point a domain at someone else's website, including a look-alike or a partner."
+    },
+    "organization-redirects-to": {
+      "says": "{org}'s website sends its visitors on to {asset}.",
+      "doubt": "Sign-in, payment, ticket and donation pages often belong to a supplier."
+    },
+    "reverse-dns-in-namespace": {
+      "says": "The address of {asset} names itself with one of {org}'s names.",
+      "doubt": "A hosting company can set that name for a customer on addresses it still controls."
+    },
+    "dns-provider-delegation-set": {
+      "says": "{asset} has exactly the same set of name servers as one of {org}'s domains, from a provider that gives each account its own set.",
+      "doubt": "An agency can keep many clients' domains in one account."
+    },
+    "shared-nameserver-set": {
+      "says": "{asset} uses all the same name servers as one of {org}'s domains.",
+      "doubt": "Some providers give every customer the same name servers."
+    },
+    "tls-fingerprint-match": {
+      "says": "The server at {asset} is set up the same way as one of {org}'s servers.",
+      "doubt": "Many unrelated servers share a common setup."
+    },
+    "name-token": {
+      "says": "The name of {asset} contains a distinctive word from {org}'s name.",
+      "doubt": "Fans, critics, resellers and unrelated organizations use the same words."
+    },
+    "document-operator": {
+      "says": "A document says that {org} runs {asset}.",
+      "doubt": "The document can be old, or describe a service that a supplier runs."
+    },
+    "hijacked-address-space": {
+      "says": "{asset} is on a list of hijacked or criminal address space.",
+      "doubt": "A range its owner got back can stay on the list for a while."
+    },
+    "parked-for-sale": {
+      "says": "The web page at {asset} says the domain is parked or for sale.",
+      "doubt": "Organizations sometimes park spare domains with a registrar's default page."
+    },
+    "shared-analytics-id": {
+      "says": "{asset} and {org}'s website report their visitors to the same analytics account.",
+      "doubt": "A marketing agency can use one account for several clients, and a copied page keeps the code."
+    },
+    "shared-favicon": {
+      "says": "{asset} shows the same browser-tab icon as {org}'s website.",
+      "doubt": "Website builders and hosting panels give many sites the same icon."
+    },
+    "shared-page-content": {
+      "says": "{asset} shows exactly the same web page as one of {org}'s sites.",
+      "doubt": "Parked and placeholder pages are the same everywhere, and a page can be copied."
+    },
+    "shared-page-title": {
+      "says": "The web page at {asset} has the same title as one of {org}'s pages.",
+      "doubt": "Titles are short and easily copied."
+    },
+    "ssh-host-key-reuse": {
+      "says": "{asset} answers with the same server key (SSH) as one of {org}'s servers.",
+      "doubt": "Some appliances and ready-made server images are all shipped with the same key."
+    },
+    "caa-account-binding": {
+      "says": "{asset} and one of {org}'s domains allow certificates only from the same account.",
+      "doubt": "A hosting service can use its own account for all its customers."
+    },
+    "shared-private-addresses": {
+      "says": "{asset} points to the same internal addresses as {org}'s own names.",
+      "doubt": "Two organizations that share an IT provider can publish the same internal addresses."
+    },
+    "mark-certificate-identifier": {
+      "says": "The brand certificate of {asset} was issued to {org}'s own legal entity number.",
+      "doubt": "A brand can be licensed to another company."
+    },
+    "security-txt-shared-key": {
+      "says": "The security contact files on {asset} and on {org}'s domain name the same encryption key.",
+      "doubt": "A security company can publish its own key for several clients."
+    },
+    "page-names-organization": {
+      "says": "The web page at {asset} names {org} as its publisher.",
+      "doubt": "A fan club, a foundation or a news site can carry the organization's name too."
+    },
+    "page-references-bucket": {
+      "says": "{org}'s web pages load files from {asset}.",
+      "doubt": "Widgets, fonts and other tools load from their supplier's storage."
+    },
+    "shared-registrant-org": {
+      "says": "The registration of {asset} names {org}.",
+      "doubt": "A reseller or agency can register a client's domain under its own name."
+    },
+    "cert-subject-org": {
+      "says": "A certificate that covers {asset} was issued to {org}.",
+      "doubt": "A hosting company can put its own name on certificates for its customers."
+    },
+    "shared-name-server": {
+      "says": "{asset} uses one of the same name servers as {org}'s domains.",
+      "doubt": "Hosting companies run name servers for many unrelated customers."
+    },
+    "allowed-origin": {
+      "says": "{org}'s website lets pages on {asset} use or display its content.",
+      "doubt": "A partner or supplier is allowed in exactly the same way."
+    },
+    "shared-app-association": {
+      "says": "{asset} and {org}'s website both name {org}'s own mobile app.",
+      "doubt": "A file copied from another site can keep that site's apps."
+    },
+    "shared-vendor-app": {
+      "says": "{asset} and {org}'s website both name the same mobile app, made by someone else.",
+      "doubt": "Every customer of that app's maker names it."
+    },
+    "shared-app-publisher": {
+      "says": "{asset} names a mobile app from the same developer account as an app {org} names.",
+      "doubt": "An agency can publish many clients' apps from one account."
+    },
+    "shared-sign-in": {
+      "says": "{org}'s website lets people use the same saved password on {asset}.",
+      "doubt": "A file copied from another site can keep that site's settings."
+    },
+    "shared-ads-seller": {
+      "says": "{asset} and {org}'s website sell their advertising through the same account.",
+      "doubt": "A sales agency can use its own account on every site it manages."
+    },
+    "ads-seller-domain": {
+      "says": "The advertising account {org} uses is registered to {asset}.",
+      "doubt": "It can belong to an agency that manages the advertising."
+    },
+    "ads-owner-domain": {
+      "says": "{org}'s advertising file names {asset} as the site's owner.",
+      "doubt": "It can name a parent company that is a separate organization."
+    },
+    "ads-owned-by": {
+      "says": "The advertising file on {asset} names {org} as its owner.",
+      "doubt": "A fake site can name a well-known owner to sell its advertising for more."
+    },
+    "package-publisher-site": {
+      "says": "Software that {org} publishes names {asset} as its publisher's website.",
+      "doubt": "A copied project file can keep another organization's address."
+    },
+    "package-website": {
+      "says": "Software that {org} publishes names {asset} as its website.",
+      "doubt": "An open-source project can have a website that no organization owns."
+    },
+    "soa-mailbox-own-domain": {
+      "says": "The administrator of {asset}, as its DNS states, has a mailbox at {org}.",
+      "doubt": "Settings copied from the organization can stay after a domain changes hands."
+    },
+    "shared-soa-mailbox": {
+      "says": "{asset} and one of {org}'s domains name the same administrator's mailbox.",
+      "doubt": "A contractor can look after unrelated clients' domains from one mailbox."
+    },
+    "name-server-own-domain": {
+      "says": "{asset} is served by a name server that {org} runs.",
+      "doubt": "Universities and providers run name servers for partners and customers."
+    },
+    "mx-own-domain": {
+      "says": "The email of {asset} is handled by a mail server that {org} runs.",
+      "doubt": "An organization can handle email for partners or customers."
+    },
+    "spf-authorizes-exclusive": {
+      "says": "{asset} sends all of its email through {org}, and nobody else.",
+      "doubt": "If the organization sells email or hosting, this can be a small customer."
+    },
+    "shared-mx": {
+      "says": "{asset} uses the same mail server as one of {org}'s domains.",
+      "doubt": "Mail providers handle email for many unrelated customers."
+    },
+    "dmarc-reports-to": {
+      "says": "{asset} sends its email security reports to {org}.",
+      "doubt": "A reporting service receives them for many unrelated customers."
+    },
+    "official-website": {
+      "says": "A public source lists {asset} as {org}'s official website.",
+      "doubt": "The source can list a campaign site that someone else hosts."
+    },
+    "website-page": {
+      "says": "{org} lists a page on {asset} as one of its own web pages.",
+      "doubt": "The page can sit on a supplier's site, such as a ticket or donation service."
+    },
+    "shared-identity-tenant": {
+      "says": "{asset} and one of {org}'s domains sign in through the same company account.",
+      "doubt": "An IT provider can run several clients in its own account."
+    },
+    "shared-verification-token": {
+      "says": "{asset} carries the same online service verification code as one of {org}'s domains.",
+      "doubt": "An agency can verify its clients' domains under its own account."
+    },
+    "shared-acme-account": {
+      "says": "{asset} and one of {org}'s domains get their certificates through the same account.",
+      "doubt": "A hosting provider can use its own account for its customers."
+    },
+    "shared-service-account": {
+      "says": "{asset} and one of {org}'s domains use the same customer account at a mail, reporting or status page service.",
+      "doubt": "An agency can send or receive for its clients from its own account."
+    },
+    "shared-signing-certificate": {
+      "says": "The sign-in server of {asset} uses the same certificate as {org}'s.",
+      "doubt": "An outsourced sign-in service can use one certificate for several customers."
+    },
+    "reverse-dns-own-network": {
+      "says": "An address inside {org}'s network says it is {asset}.",
+      "doubt": "The organization can be hosting a partner's or tenant's server."
+    },
+    "host-in-own-network": {
+      "says": "{asset} has a server inside {org}'s network, and both the name and the address say so.",
+      "doubt": "The organization can be hosting a partner, a tenant or a former part of itself."
+    },
+    "zone-on-own-name-server": {
+      "says": "One of {org}'s name servers answers for {asset}.",
+      "doubt": "Universities and agencies answer for partners' and customers' domains too."
+    },
+    "dmarc-reports-accepted": {
+      "says": "{org} has agreed, in its own DNS, to receive the email security reports of {asset}.",
+      "doubt": "An organization that receives reports for partners agrees to each of them."
+    },
+    "resolves-into-own-network": {
+      "says": "{asset} points to an address inside {org}'s network.",
+      "doubt": "The organization can be hosting a partner's or tenant's site."
+    },
+    "lookalike-name": {
+      "says": "The name {asset} looks like an imitation of one of {org}'s domains.",
+      "doubt": "The organization can have registered the misspelling itself, to protect its name."
+    },
+    "partner-redirect-name": {
+      "says": "The only link is that {org}'s website sends visitors to {asset}, whose name has nothing to do with {org}.",
+      "doubt": "The organization can have taken a new name that Amass does not know yet."
+    },
+    "soa-primary-server": {
+      "says": "The main name server of one of {org}'s domains is under {asset}.",
+      "doubt": "It can belong to the company that hosts the DNS."
+    },
+    "profile-website": {
+      "says": "One of {org}'s social media or link pages links to {asset}.",
+      "doubt": "Such pages also link to fundraisers, ticket sites and partners."
+    },
+    "homepage-link-named": {
+      "says": "{org}'s home page links to {asset}, which is named after {org}.",
+      "doubt": "It can be a booster club, a foundation or a local business of the same name."
+    },
+    "homepage-link": {
+      "says": "{org}'s home page links to {asset}.",
+      "doubt": "Home pages also link to sponsors, partners and suppliers."
+    },
+    "site-link-named": {
+      "says": "Many of {org}'s pages link to {asset}, which is named after {org}.",
+      "doubt": "It can be a booster club, a foundation or a local business of the same name."
+    },
+    "links-to-organization": {
+      "says": "The home page of {asset} links to {org}'s website.",
+      "doubt": "Clubs, sponsors, suppliers and fan sites do this too."
+    },
+    "code-host-website": {
+      "says": "{org}'s account on a code-sharing site gives {asset} as its website or a project's website.",
+      "doubt": "An open-source project can have a website that no organization owns."
+    },
+    "ipnet-registrant-org": {
+      "says": "The internet registry lists {org} as the holder of {asset}.",
+      "doubt": "A provider can be listed for space it lends to customers, and old entries can name a former organization."
+    },
+    "asn-registrant-org": {
+      "says": "The internet registry lists {org} as the holder of {asset}.",
+      "doubt": "A parent company or provider can hold the registration for another organization."
+    },
+    "asn-peeringdb-org": {
+      "says": "PeeringDB, where networks describe themselves, lists {asset} under {org}.",
+      "doubt": "A provider can list a customer's network, and an entry can stay after a network is sold."
+    },
+    "asn-announced-netblock": {
+      "says": "{org}'s network announces {asset} on the internet.",
+      "doubt": "A network often announces addresses that belong to its customers."
+    },
+    "irr-maintainer-own-origins": {
+      "says": "The account that looks after {org}'s own network routes, and nobody else's, also looks after {asset}.",
+      "doubt": "A consultant can keep an account for one client, and old entries are not always removed."
+    },
+    "shared-irr-maintainer": {
+      "says": "The account that keeps the routing records of {org}'s network also keeps those of {asset}.",
+      "doubt": "An internet provider keeps these records for many unrelated customers, so this alone says little about who owns it."
+    },
+    "spf-declared-range": {
+      "says": "{org} lists {asset} as addresses that may send its email.",
+      "doubt": "Mailing and ticketing services are listed in exactly the same way."
+    },
+    "small-asn-announced-netblock": {
+      "says": "{org}'s own small network announces {asset} on the internet.",
+      "doubt": "A small network can also announce addresses for a customer or partner."
+    },
+    "ipnet-name-own-domain": {
+      "says": "The network {asset} is named after {org}'s domain, and one of {org}'s names points into it.",
+      "doubt": "Two organizations can share the same initials, and a name can stay after a customer leaves."
+    },
+    "shared_registry_identifier": {
+      "says": "Both records carry the same official company number.",
+      "doubt": "A subsidiary matched to its parent's entry can be given the parent's number."
+    },
+    "shared_registration": {
+      "says": "Both records have the same registration number in the same place.",
+      "doubt": "The number can have been copied onto the wrong organization."
+    },
+    "shared_network_handle": {
+      "says": "Both records have the same internet registry account.",
+      "doubt": "After a takeover the account can sit on both the old and the new company."
+    },
+    "shared_contact_record": {
+      "says": "One registration names both of them.",
+      "doubt": "A registration can name an owner and a separate administrator."
+    },
+    "shared_platform_account": {
+      "says": "Both are linked to the same online account.",
+      "doubt": "An agency or a parent can run one account for several organizations."
+    },
+    "shared_official_website": {
+      "says": "Both give the same official website.",
+      "doubt": "Related organizations, such as a foundation and its school, can share one website."
+    },
+    "bare_record_of_one_organization": {
+      "says": "{asset} is only a name with nothing else known about it, and {org} is the only organization with that name.",
+      "doubt": "There can be another organization of the same name that Amass knows nothing about."
+    },
+    "same_brand_name": {
+      "says": "Both have the same name, once endings such as Inc or Ltd are left out.",
+      "doubt": "Unrelated organizations in different places can have the same name."
+    },
+    "shared_location": {
+      "says": "Both have the same address.",
+      "doubt": "Office buildings and campuses house unrelated organizations."
+    },
+    "name_abbreviation": {
+      "says": "One name is the initials of the other.",
+      "doubt": "Unrelated organizations can have the same initials."
+    },
+    "document_former_name": {
+      "says": "A document says that one used to be called the other, or merged with it.",
+      "doubt": "A merger can create a new company, so they can be two organizations after all."
+    },
+    "jurisdiction_conflict": {
+      "says": "They are registered in different places, or under different numbers.",
+      "doubt": "One of the places can come from a wrong match."
+    },
+    "conflicting_registry_identifier": {
+      "says": "They have different legal entity numbers.",
+      "doubt": "One of the numbers can be on the wrong record."
+    },
+    "parent_or_subsidiary": {
+      "says": "They are already recorded as a parent and a part of it.",
+      "doubt": "That link can come from a wrong match."
+    }
+  }
+}

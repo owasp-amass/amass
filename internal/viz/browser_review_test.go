@@ -17,9 +17,9 @@ import (
 func withProposals(w *world) {
 	w.proposals = []obj{
 		{"id": "dup-1", "kind": "merge", "heading": "Acme Example and Example Vendor are one organization",
-			"reason": "settles which organization is which, so the proposals about either are decided once; score 0.60",
+			"reason": "Best decided first: it settles which record is which organization. The evidence is fair (60 of 100).",
 			"about":  "org2", "assets": []any{w.node("org1"), w.node("org2")}},
-		{"id": "own-2", "kind": "ownership", "heading": "Acme Example owns 198.51.100.0/24", "reason": "score 0.90",
+		{"id": "own-2", "kind": "ownership", "heading": "Acme Example owns 198.51.100.0/24", "reason": "The evidence is strong (90 of 100).",
 			"about": "nb1", "assets": []any{w.node("org1"), w.node("nb1")}},
 	}
 	w.answers["confirm"] = answerFunc(func(c *call, _ *world) any {
@@ -76,9 +76,9 @@ func TestReviewKeepsTheServersOrder(t *testing.T) {
 	items := p.loc("#proposalList li")
 	items.nth(0).loc(".rank").expectText("1.")
 	items.nth(0).expectContains("one organization")
-	items.nth(0).loc(".why").expectContains("settles which organization is which")
+	items.nth(0).loc(".why").expectContains("Best decided first: it settles")
 	items.nth(1).loc(".rank").expectText("2.")
-	items.nth(1).loc(".why").expectText("score 0.90")
+	items.nth(1).loc(".why").expectText("The evidence is strong (90 of 100).")
 
 	// a kind shown alone keeps each proposal's place among them all
 	p.loc("#proposalKind").selectOption("ownership")
@@ -107,7 +107,7 @@ func TestReviewConfirmPostsWhatWasTicked(t *testing.T) {
 
 	p.details().roleExact("button", "Confirm").first().click()
 	p.details().loc("h2").expectText("Decided")
-	p.details().expectContains("Approved own-2")
+	p.details().expectContains("✓ Approved: Acme Example owns 198.51.100.0/24")
 	posts := w.called("decide")
 	if len(posts) != 1 {
 		t.Fatalf("%d decisions were posted", len(posts))
@@ -171,7 +171,7 @@ func TestReviewReadOnlyLinkCannotDecide(t *testing.T) {
 	p.loc("#reviewActions").expectHidden()
 	p.loc("#reviewReason").expectText("This explorer was opened through a read-only connection.")
 	p.loc("#proposalList").role("button", "").first().click()
-	p.details().expectContains("Evidence: made up.")
+	p.details().loc(".why .means").expectContains("Amass found signs that")
 	p.details().expectContains("Decide through your assistant")
 	p.details().role("button", "Approve…").expectCount(0)
 	if n := len(w.called("decide")); n != 0 {
@@ -188,11 +188,11 @@ func TestReviewOneProposalApprovedFromItsDetails(t *testing.T) {
 
 	p.loc("#proposalList").roleRe("button", `owns 198\.51\.100\.0/24`).first().click()
 	p.details().loc("h2").expectText("Acme Example owns 198.51.100.0/24")
-	p.details().expectContains("The database is changed as the proposal says.")
+	p.details().loc(".why").expectContains("What your decision does")
 	p.details().role("button", "Approve…").first().click()
 	p.details().loc(".confirm").first().expectContains("Approve proposal own-2?")
 	p.details().roleExact("button", "Confirm").first().click()
-	p.details().expectContains("Approved own-2")
+	p.details().expectContains("✓ Approved: Acme Example owns 198.51.100.0/24")
 	if got := jsonOf(w.called("decide")[0].Body); got != `{"decisions":[{"decision":"approve","id":"own-2"}]}` {
 		t.Errorf("posted %s", got)
 	}
@@ -238,5 +238,161 @@ func TestReviewLinkOfADecidedProposal(t *testing.T) {
 	p := open(t, w, "focus=nb1&proposal=own-9")
 	p.expectHash("focus", "nb1")
 	p.details().loc("h2").first().expectText("198.51.100.0/24")
+	p.noProblems()
+}
+
+// Why? says in plain words what a proposal means, what it rests on, what is
+// known about the asset and what each decision does; the record is under
+// them for who wants it.
+func TestWhyIsInPlainWords(t *testing.T) {
+	w := newWorld()
+	withRuns(w)
+	p := openApp(t, w, "review")
+	ask := p.loc(`.ask[data-id="own-2"]`)
+	ask.getText("Why?").click()
+	why := ask.loc(".why")
+	why.loc(".means").expectText("Amass found signs that 198.51.100.0/24 belongs to Acme Example.")
+	why.loc("li.warn").expectCount(1)
+	for _, want := range []string{"Weak clue", "Keep in mind: An internet provider", "Together the evidence is weak (50 of 100)",
+		"It would reject this, and is 70% sure. Nothing else ties", "What is known about 198.51.100.0/24",
+		"None recorded. The registration of 198.51.100.0/24", "198.51.100.7 (IP address)", "RDAP, DNS",
+		"will be recorded as belonging to Acme Example"} {
+		why.expectContains(want)
+	}
+	why.loc(".record pre").expectHidden()
+	why.loc(".record summary").click()
+	why.loc(".record pre").expectContains("evidence: made up")
+	// pressing it again puts it away
+	ask.getText("Why?").click()
+	why.expectHidden()
+	p.noProblems()
+}
+
+// In the graph too a proposal is asked, confirmed and told in plain words:
+// no ID, kind or score of the model, but in the full record.
+func TestGraphReviewIsInPlainWords(t *testing.T) {
+	w := newWorld()
+	withRuns(w)
+	p := open(t, w, "")
+	showProposals(p)
+	item := p.loc(`#proposalList li[data-proposal="own-2"]`)
+	item.expectContains("Does Acme Example own 198.51.100.0/24?")
+	item.loc(".kindbadge").expectText("Ownership")
+	item.role("button", "").first().click()
+	p.details().loc("h2").expectText("Does Acme Example own 198.51.100.0/24?")
+	p.details().loc(".why").expectContains("Weak clue")
+	p.details().loc(".why .record pre").expectHidden()
+
+	p.details().loc(".decide").role("button", "Reject…").first().click()
+	card := p.details().loc(".confirm").first()
+	card.loc("h3").expectText("Reject: Does Acme Example own 198.51.100.0/24?")
+	card.loc("p").expectText("Nothing will be recorded, and Amass will not ask about it again.")
+	card.loc(".record pre").expectHidden()
+	p.details().roleExact("button", "Confirm").first().click()
+	p.details().loc(".results").expectContains("✓ Rejected: Does Acme Example own 198.51.100.0/24?")
+	p.noProblems()
+}
+
+// A link to one proposal brings it into view with its reasons open, and one
+// decided meanwhile is said to be.
+func TestReviewOpensAtTheProposalAsked(t *testing.T) {
+	w := newWorld()
+	withRuns(w)
+	// enough before it that it starts out of view
+	for i := range 20 {
+		w.proposals = slices.Insert(w.proposals, 0, obj{"id": "rel-" + string(rune('a'+i)), "kind": "relation", "heading": "Relationship proposals",
+			"question": "Is Acme Example related to Example Vendor?", "about": "org2", "assets": []any{w.node("org1"), w.node("org2")}})
+	}
+	p := openApp(t, w, "review/own-2")
+	ask := p.loc(".ask.asked")
+	ask.expectCount(1)
+	ask.expectAttr("data-id", "own-2")
+	ask.loc(".why .means").expectContains("Amass found signs that")
+	p.waitFor(func() (bool, string) {
+		var seen bool
+		p.eval(`(() => { const { top, bottom } = document.querySelector('.ask.asked .q').getBoundingClientRect(); return top >= 0 && bottom <= innerHeight; })()`, &seen)
+		return seen, "the proposal asked for is out of view"
+	})
+	p.noProblems()
+}
+
+func TestReviewSaysWhenTheProposalAskedIsDecided(t *testing.T) {
+	w := newWorld()
+	withRuns(w)
+	p := openApp(t, w, "review/own-9")
+	p.loc("#notWaiting").expectContains("not waiting any more")
+	p.loc(".ask").expectCount(2)
+	p.noProblems()
+}
+
+// Proposals that ask the same on the same evidence are one card, decided at
+// once, or one by one.
+func TestReviewAsksTheSameOnce(t *testing.T) {
+	w := newWorld()
+	withRuns(w)
+	var ids []any
+	for _, block := range []string{"203.0.113.0/25", "203.0.113.128/25", "192.0.2.0/24"} {
+		id := "hdom-" + block
+		ids = append(ids, id)
+		w.proposals = append(w.proposals, obj{"id": id, "kind": "scope_expansion", "heading": "Scope expansions",
+			"reason": "The evidence is weak (50 of 100).", "question": "Is " + block + " part of Acme Example?", "about": block,
+			"assets": []any{w.node("org1"), obj{"id": block, "type": "Netblock", "label": block}}})
+	}
+	w.together = []obj{{"ids": ids, "question": "Are these 3 networks part of Acme Example?",
+		"reason": "The evidence is weak (50 of 100)."}}
+	w.answers["proposals_alike"] = answerFunc(func(c *call, _ *world) any {
+		return obj{"status": "proposed", "text": "", "plain": obj{
+			"means":   "Amass found signs that each of these 3 networks may belong to Acme Example.",
+			"approve": "Amass will count each of these 3 networks as part of Acme Example.",
+			"reject":  "Amass will leave each of these 3 networks out of Acme Example."}}
+	})
+	p := openApp(t, w, "review")
+	group := p.loc(".ask.group")
+	group.expectCount(1)
+	group.loc(".q").first().expectText("Are these 3 networks part of Acme Example?")
+	group.loc(".names").expectText("203.0.113.0/25, 203.0.113.128/25, 192.0.2.0/24")
+	p.loc("#page .m").first().expectContains("5 proposals wait")
+	group.loc(".whys").first().click()
+	group.loc(".why .means").first().expectContains("each of these 3 networks")
+
+	// one of them alone
+	group.loc(".each").expectHidden()
+	group.loc(".opens").click()
+	group.loc(".each .ask").expectCount(3)
+	group.loc(".each .ask").nth(1).role("button", "Approve…").click()
+	p.loc("#ask .asked").expectText("Is 203.0.113.128/25 part of Acme Example?")
+	p.loc("#askNo").click()
+
+	// all of them at once
+	group.role("button", "Reject all…").first().click()
+	p.loc("#askTitle").expectText("Reject all 3?")
+	p.loc("#ask").expectContains("Amass will leave each of these 3 networks out")
+	if n := len(w.called("decide")); n != 0 {
+		t.Fatalf("%d decisions were posted before Confirm", n)
+	}
+	w.mu.Lock()
+	w.together = nil
+	w.mu.Unlock()
+	p.loc("#askYes").click()
+	p.loc(".ask").expectCount(2)
+	got := w.called("decide")
+	if len(got) != 1 {
+		t.Fatalf("decided in %d requests", len(got))
+	}
+	list := got[0].Body.(map[string]any)["decisions"].([]any)
+	if len(list) != 3 || list[2].(map[string]any)["id"] != ids[2] || list[0].(map[string]any)["decision"] != "reject" {
+		t.Errorf("decided %v", list)
+	}
+	p.noProblems()
+}
+
+// A link to a proposal asked with others opens the card at that one.
+func TestReviewOpensAtOneOfThoseAskedTogether(t *testing.T) {
+	w := newWorld()
+	withRuns(w)
+	w.together = []obj{{"ids": []any{"dup-1", "own-2"}, "question": "Both?"}}
+	p := openApp(t, w, "review/own-2")
+	p.loc(".group .each .ask.asked").expectAttr("data-id", "own-2")
+	p.loc(".group .ask.asked .why .means").expectContains("Amass found signs that")
 	p.noProblems()
 }

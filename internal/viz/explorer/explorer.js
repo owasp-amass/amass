@@ -1826,8 +1826,7 @@
     v.proposals.forEach((p, i) => { ids.push(...drawProposal(p, anchor, i, v.proposals.length)); });
     makeRoom();
     fetchOwners(ids);
-    const kinds = Object.entries(v.kinds || {}).map(([k, n]) => n + ' ' + k).join(', ');
-    note.textContent = v.total ? v.total.toLocaleString() + ' awaiting a decision' + (kinds ? ': ' + kinds : '') +
+    note.textContent = v.total ? v.total.toLocaleString() + ' awaiting a decision' +
       (v.truncated ? ' (the first ' + v.proposals.length + ' drawn)' : '') : 'No proposals are awaiting a decision.';
     updateShown();
     renderProposalList();
@@ -1911,7 +1910,7 @@
     kinds.replaceChildren(el('option', 'Every kind (' + v.proposals.length.toLocaleString() + ')'));
     kinds.firstChild.value = '';
     Object.entries(v.kinds || {}).sort((a, b) => b[1] - a[1]).forEach(([k, n]) => {
-      const o = el('option', k + ' (' + n.toLocaleString() + ')');
+      const o = el('option', window.AmassApp.asks(k) + ' (' + n.toLocaleString() + ')');
       o.value = k;
       kinds.append(o);
     });
@@ -1938,11 +1937,11 @@
       // the server lists them the most pressing first: the place is the
       // proposal's rank among them all, whatever kind is shown
       b.append(el('span', (v.proposals.indexOf(p) + 1).toLocaleString() + '.', 'rank'),
-        el('span', p.kind, 'badge kindbadge'), document.createTextNode(' ' + p.heading));
+        el('span', window.AmassApp.asks(p.kind), 'badge kindbadge'), document.createTextNode(' ' + askedOf(p)));
       if (p.advice) {
         b.append(el('span', 'classifier: ' + p.advice.kind + ' ' + p.advice.confidence, 'advice'));
       }
-      b.title = p.id + ' · click to show it and read it in full';
+      b.title = 'Show it in the graph, with why it is asked';
       b.addEventListener('click', () => { reviewMove(p.id); showProposal(p.id); });
       li.append(b);
       if (p.reason) li.append(el('span', p.reason, 'why'));
@@ -2054,6 +2053,9 @@
     box.append(actions);
   }
 
+  // askedOf is what a proposal asks, in one line
+  const askedOf = (p) => p.question || p.heading;
+
   function shownProposals() {
     const v = state.proposalsView;
     if (!v) return [];
@@ -2126,7 +2128,7 @@
       only = el('input');
       only.type = 'checkbox';
       row.append(only, document.createTextNode(NAME_KIND.test(p.id) ? ' Only this proposal, not the others of ' +
-        'the same name' : ' Approve only this merge, not the institution\'s other pending merges'));
+        'the same name' : ' Approve only this merge, not the others of the same organization'));
       wrap.append(row);
     }
     const actions = el('div', null, 'actions');
@@ -2149,7 +2151,8 @@
   }
 
   // confirmDecisions asks, in the details, what the approval page asks: each
-  // decision's question in full, then Confirm. A name approved without
+  // decision's question and what it does, with the full record under them,
+  // then Confirm. A name approved without
   // saying whether it is a person or an organization asks that first.
   async function confirmDecisions(decisions) {
     const box = $('details');
@@ -2170,21 +2173,26 @@
     for (const x of items) {
       const p = proposalByID(x.d.id);
       const card = el('div', null, 'confirm');
-      card.append(el('h3', (x.d.decision === 'approve' ? 'Approve ' : 'Reject ') + x.d.id +
-        (p ? ' · ' + p.heading : '')));
-      const msg = el('pre', 'Reading the question…', 'proposal');
+      card.append(el('h3', (x.d.decision === 'approve' ? 'Approve: ' : 'Reject: ') + (p ? askedOf(p) : x.d.id)));
+      const msg = el('p', 'Reading the question…');
+      const full = window.AmassApp.record('');
+      full.hidden = true;
       const ask = async () => {
         x.ok = false;
         update();
         try {
           const c = await api('confirm', { id: x.d.id, decision: x.d.decision, as: x.d.as, name: x.d.name,
             only: x.d.only ? 'true' : '' }, true);
-          msg.textContent = c.message;
+          const does = await api('proposal', { id: x.d.id }, true);
+          msg.textContent = window.AmassApp.effect(does, x.d.decision);
+          full.querySelector('pre').textContent = c.message;
+          full.hidden = false;
           msg.classList.remove('error');
           x.ok = true;
         } catch (err) {
           msg.textContent = String(err.message || err) + ' This one will not be decided.';
           msg.classList.add('error');
+          full.hidden = true;
         }
         update();
       };
@@ -2205,7 +2213,7 @@
       } else {
         ask();
       }
-      card.append(msg);
+      card.append(msg, full);
       list.append(card);
     }
     const cancel = el('button', 'Cancel');
@@ -2252,16 +2260,20 @@
     const ok = ans.results.filter((r) => r.ok).length;
     box.replaceChildren(el('h2', ok === ans.results.length ? title : title + ': ' + ok + ' of ' + ans.results.length));
     const ul = el('ul', null, 'results');
+    const named = (id) => (proposalByID(id) ? askedOf(proposalByID(id)) : id);
     ans.results.forEach((r) => {
       const li = el('li', null, r.ok ? 'ok' : 'failed');
-      li.append(el('strong', (r.ok ? '✓ ' : '✗ ') + (r.decision === 'approve' ? 'Approved ' : 'Rejected ') + r.id),
-        document.createTextNode(': ' + (r.ok ? r.text || 'done' : r.error)));
+      const did = r.ok ? (r.decision === 'approve' ? '✓ Approved: ' : '✓ Rejected: ') :
+        (r.decision === 'approve' ? '✗ Not approved: ' : '✗ Not rejected: ');
+      li.append(el('strong', did + named(r.id)));
+      if (!r.ok) li.append(el('div', r.error));
+      else if (r.text) li.append(window.AmassApp.record(r.text));
       ul.append(li);
     });
     box.append(ul);
     const others = (ans.decided || []).filter((id) => !ans.results.some((r) => r.id === id));
     if (others.length) {
-      box.append(el('p', 'Decided with them: ' + others.join(', ') + ' (the other proposals of the same name).',
+      box.append(el('p', 'Decided with them: ' + others.map(named).join(' ') + ' (the others of the same name).',
         'hint'));
     }
     (ans.decided || []).forEach((id) => state.ticked.delete(id));
@@ -2334,8 +2346,8 @@
     const p = state.proposalEdges.get(edge.id());
     if (!p) return;
     const box = $('details');
-    box.replaceChildren(el('h2', p.heading), el('div', p.id + (p.at_run_end ? ' · applied when the enumeration ends' : ''),
-      'muted'));
+    box.replaceChildren(el('h2', askedOf(p)));
+    if (p.at_run_end) box.append(el('div', 'Amass decides it when the enumeration ends, unless you do first.', 'muted'));
     const about = el('div', null, 'actions');
     p.assets.forEach((a) => about.append(endLink(a.id, a.label, a.type)));
     box.append(el('h3', 'About'), about, el('p', 'Reading the proposal…', 'hint'));
@@ -2348,9 +2360,7 @@
     }
     if (state.selectedEdge !== edge.id()) return;
     box.lastChild.remove();
-    box.append(el('pre', d.text, 'proposal'));
-    if (d.approve) box.append(el('h3', 'Approving'), el('p', d.approve));
-    if (d.decline) box.append(el('h3', 'Declining'), el('p', d.decline));
+    box.append(window.AmassApp.why(d));
     if (d.status === 'proposed' && state.review && state.review.can_decide) {
       box.append(decisionControls(p));
     } else if (d.status === 'proposed') {

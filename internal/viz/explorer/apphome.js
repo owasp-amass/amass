@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const { h, get, post, reviewer, num, plural, ago, when, ask, home, graphLink, base, pages } = window.AmassApp;
+  const { h, get, post, reviewer, num, plural, ago, when, ask, why, asks, record, effect, home, graphLink, base, pages } = window.AmassApp;
 
   // progress is how much of a run's known work is done, in percent; the work
   // grows while a run finds more, so it is never shown as finished early
@@ -26,11 +26,16 @@
   }
 
   // decide asks a decision's question and carries it out when confirmed; it
-  // gives whether it was decided.
-  async function decide(id, decision, extra) {
-    const d = { id, decision, ...extra };
-    const question = () => get('confirm', { ...d, only: d.only ? 'true' : '' }).then((q) => q.message);
-    const person = decision === 'approve' && d.as === 'person';
+  // gives whether it was decided. What it does is said in plain words, with
+  // the full record under them; taking a decision back has only the record.
+  // id is a proposal's, or a list of those decided together.
+  async function decide(id, decision, extra, asked) {
+    const ids = [id].flat();
+    const each = ids.map((one) => ({ id: one, decision, ...extra }));
+    const question = () => Promise.all(each.map((d) => get('confirm', { ...d, only: d.only ? 'true' : '' }))).then((all) => all.map((q) => q.message).join('\n\n'));
+    const person = decision === 'approve' && each[0].as === 'person';
+    const does = decision === 'retract' ? '' : await explained(ids).then((d) => effect(d, decision), () => '');
+    let failed = false;
     let says;
     try {
       says = await question();
@@ -38,56 +43,110 @@
       // one word cannot be recorded as a person's name: the user can say how
       // the whole of it is written
       if (!person) throw err;
+      failed = true;
       says = err.message;
     }
-    const said = h('pre', { class: 'said' }, says);
+    const full = does && !failed ? record(says) : null;
+    const said = full ? full.querySelector('pre') : h('pre', { class: 'said' }, says);
     const written = h('input', { type: 'text', id: 'writtenAs', maxlength: 200, autocomplete: 'off', placeholder: 'Given name and family name' });
     const you = h('input', { type: 'text', id: 'reviewer', maxlength: 60, autocomplete: 'name', value: reviewer(), placeholder: 'Optional' });
-    const body = h('div', {}, said,
+    const body = h('div', {}, asked ? h('p', { class: 'asked' }, asked) : null, does ? h('p', {}, does) : null,
+      full ? null : said,
       person ? h('div', { class: 'field' }, h('label', { for: 'writtenAs' }, 'Their full name'), written,
         h('div', { class: 'm' }, 'Only if the name above is not the whole of it. It must have the same letters.')) : null,
-      h('div', { class: 'field' }, h('label', { for: 'reviewer' }, 'Your name'), you, h('div', { class: 'm' }, 'Recorded with this decision, and kept in this browser for the next one.')));
-    const title = { approve: 'Approve this?', reject: 'Reject this?', retract: 'Take this back?' }[decision];
-    return ask(title, body, 'Confirm', async () => {
-      d.name = person && written.value.trim() ? written.value.trim() : undefined;
+      h('div', { class: 'field' }, h('label', { for: 'reviewer' }, 'Your name'), you, h('div', { class: 'm' }, 'Recorded with this decision, and kept in this browser for the next one.')), full);
+    const title = { approve: 'Approve', reject: 'Reject', retract: 'Take back' }[decision] + (ids.length > 1 ? ' all ' + num(ids.length) + '?' : ' this?');
+    // of several, those that fail are the ones Confirm tries again; what was
+    // decided stays so when the rest is left
+    let left = each;
+    const all = await ask(title, body, 'Confirm', async () => {
+      each[0].name = person && written.value.trim() ? written.value.trim() : undefined;
       if (person) said.textContent = await question();
-      const out = await post('decide', { decisions: [d], reviewer: reviewer(you.value) || undefined });
-      const bad = out.results.find((r) => !r.ok);
-      if (bad) throw new Error(bad.error);
+      const out = await post('decide', { decisions: left, reviewer: reviewer(you.value) || undefined });
+      const bad = out.results.filter((r) => !r.ok);
+      left = left.filter((d) => bad.some((r) => r.id === d.id));
+      if (bad.length) throw new Error((ids.length > 1 ? num(bad.length) + ' of ' + num(ids.length) + ' could not be decided: ' : '') + bad[0].error);
     });
+    return all || left.length < each.length;
   }
 
-  // proposal is one proposal to decide; done runs once it is
-  function proposal(p, operator, done) {
+  // explained reads why a proposal was made, or those decided together
+  const explained = (ids) => (ids.length > 1 ? get('proposals_alike', { ids: ids.join(',') }) : get('proposal', { id: ids[0] }));
+
+  // reasons is the Why? button of a card, with what it opens
+  function reasons(ids) {
+    const answer = h('div', { hidden: true });
+    const more = h('button', { class: 'whys', 'aria-expanded': 'false', onclick: async () => {
+      answer.hidden = !answer.hidden;
+      more.setAttribute('aria-expanded', String(!answer.hidden));
+      if (!answer.hidden && !answer.firstChild) {
+        answer.replaceChildren(h('p', { class: 'm' }, 'Reading…'));
+        answer.replaceChildren(await explained(ids).then(why, (err) => h('p', { class: 'error' }, err.message)));
+      }
+    } }, 'Why?');
+    return [more, answer];
+  }
+
+  // acting carries out a card's decision and shows under it what went wrong
+  function acting(id, asked, done) {
     const fail = h('p', { class: 'error', role: 'alert', hidden: true });
     const act = (decision, extra) => async () => {
       fail.hidden = true;
       try {
-        if (await decide(p.id, decision, extra)) done();
+        if (await decide(id, decision, extra, asked)) done();
       } catch (err) {
         fail.textContent = err.message;
         fail.hidden = false;
       }
     };
-    const why = h('pre', { class: 'said m', hidden: true });
-    const more = h('button', { 'aria-expanded': 'false', onclick: async () => {
-      why.hidden = !why.hidden;
-      more.setAttribute('aria-expanded', String(!why.hidden));
-      if (!why.hidden && !why.textContent) {
-        why.textContent = 'Reading…';
-        why.textContent = await get('proposal', { id: p.id }).then((d) => d.text, (err) => err.message);
-      }
-    } }, 'Why?');
+    return [act, fail];
+  }
+
+  // proposal is one proposal to decide; done runs once it is
+  function proposal(p, operator, done) {
+    const [act, fail] = acting(p.id, p.question, done);
+    const [more, answer] = reasons([p.id]);
     const kinds = p.kind === 'name_kind';
     return h('div', { class: 'ask', 'data-id': p.id }, h('div', { class: 'q' }, p.question || p.heading),
-      p.why && p.why.length ? h('div', { class: 'm' }, p.why.join('; ')) : null,
-      p.at_run_end ? h('div', { class: 'm' }, 'Applied when the enumeration ends, unless you decide first') : null,
+      p.reason ? h('div', { class: 'm' }, p.reason) : null,
       h('div', { class: 'acts' },
         operator && !kinds ? h('button', { class: 'primary', onclick: act('approve') }, 'Approve…') : null,
         operator && kinds ? h('button', { onclick: act('approve', { as: 'person' }) }, 'A person…') : null,
         operator && kinds ? h('button', { onclick: act('approve', { as: 'organization' }) }, 'An organization…') : null,
         operator ? h('button', { onclick: act('reject') }, 'Reject…') : null, more,
-        p.about ? h('a', { href: base + '#focus=' + encodeURIComponent(p.about) + '&proposal=' + encodeURIComponent(p.id), title: 'Show in the graph what this asks about' }, 'Graph') : null), why, fail);
+        p.about ? h('a', { href: base + '#focus=' + encodeURIComponent(p.about) + '&proposal=' + encodeURIComponent(p.id), title: 'Show in the graph what this asks about' }, 'Graph') : null), answer, fail);
+  }
+
+  // together is one card for proposals that ask the same on the same
+  // evidence: decided all at once, or one by one
+  function together(g, list, operator, done) {
+    const [act, fail] = acting(g.ids, g.question, done);
+    const [more, answer] = reasons(g.ids);
+    const each = h('div', { class: 'each', hidden: true }, list.map((p) => proposal(p, operator, done)));
+    const open = h('button', { class: 'opens', 'aria-expanded': 'false', onclick: () => {
+      each.hidden = !each.hidden;
+      open.setAttribute('aria-expanded', String(!each.hidden));
+    } }, 'One by one');
+    const names = list.map((p) => ((p.assets || []).find((a) => a.id === p.about) || { label: p.question }).label);
+    return h('div', { class: 'ask group' }, h('div', { class: 'q' }, g.question), g.reason ? h('div', { class: 'm' }, 'For each: ' + g.reason[0].toLowerCase() + g.reason.slice(1)) : null,
+      h('div', { class: 'names' }, names.join(', ')),
+      h('div', { class: 'acts' }, operator ? h('button', { class: 'primary', onclick: act('approve') }, 'Approve all…') : null,
+        operator ? h('button', { onclick: act('reject') }, 'Reject all…') : null, more, open), answer, fail, each);
+  }
+
+  // cards are the proposals to decide, each with its kind, with those asked
+  // together in one card where the first of them stands
+  function cards(all, operator, done) {
+    const byID = new Map(all.proposals.map((p) => [p.id, p]));
+    const groupOf = new Map((all.together || []).flatMap((g) => g.ids.map((id) => [id, g])));
+    const shown = new Set();
+    return all.proposals.flatMap((p) => {
+      const g = groupOf.get(p.id);
+      if (!g) return [{ p, card: () => proposal(p, operator, done) }];
+      if (shown.has(g)) return [];
+      shown.add(g);
+      return [{ p, card: () => together(g, g.ids.map((id) => byID.get(id)), operator, done) }];
+    });
   }
 
   // what each asset type is called when there are many of it
@@ -149,8 +208,8 @@
       const [now, waiting] = await Promise.all([home(), get('proposals').catch(() => ({ proposals: [] })),
         get('summary').then((s) => { sum = s; }, () => {})]);
       const op = now.access.operator;
-      const first = waiting.proposals.filter((p) => !p.at_run_end).slice(0, 3);
       const again = () => draw().catch(view.fail);
+      const first = cards(waiting, op, again).filter((c) => !c.p.at_run_end).slice(0, 3);
       view.show(
         h('div', { class: 'top' }, h('h1', {}, 'Home'), h('span', { class: 'gap' }), h('a', { href: window.AmassApp.base }, 'Open the graph'),
           op ? h('button', { class: 'primary', onclick: () => { location.hash = '#/new'; } }, 'New enumeration') : null),
@@ -167,27 +226,45 @@
           now.newest.length ? h('table', { id: 'newest' }, h('tbody', {}, now.newest.map((n) => h('tr', {}, h('td', {}, graphLink(n.id, {}, n.name)),
             h('td', { class: 'n m' }, ago(n.stored_at)))))) : null),
         h('div', {}, h('div', { class: 'sec' }, h('h2', {}, 'Waiting for you'), now.pending ? h('a', { href: '#/review' }, 'All ' + num(now.pending)) : null),
-          first.length ? first.map((p) => proposal(p, op, again)) : h('p', { class: 'm' }, 'Nothing waits for a decision.'),
+          first.length ? first.map((c) => c.card()) : h('p', { class: 'm' }, 'Nothing waits for a decision.'),
           h('div', { class: 'sec' }, h('h2', {}, 'In the database'), h('a', { href: '#/assets' }, 'Browse')), sum ? database(sum) : h('p', { class: 'm' }, 'The database could not be counted.'))));
     };
     await draw();
     view.refresh(15000, draw);
   };
 
-  pages.review = async (view) => {
+  // showAsked brings the proposal another page links to into view, marked and
+  // with its reasons open, and says so when it waits no more
+  function showAsked(box, id) {
+    const card = [...box.querySelectorAll('.ask')].find((a) => a.dataset.id === id);
+    if (!card) {
+      box.querySelector('.top').after(h('p', { class: 'note', id: 'notWaiting' }, 'That proposal is not waiting any more: it has been decided. What still waits is below.'));
+      return;
+    }
+    const group = card.closest('.group');
+    if (group) group.querySelector('.opens').click();
+    card.classList.add('asked');
+    card.querySelector('.whys').click();
+    card.scrollIntoView({ block: 'start' });
+  }
+
+  // review lists what waits for a decision; asked is the ID of the one a
+  // link leads to
+  pages.review = async (view, asked) => {
     const draw = async () => {
       const [now, all] = await Promise.all([home(), get('proposals')]);
       const again = () => draw().catch(view.fail);
       const kinds = new Map();
-      all.proposals.forEach((p) => kinds.set(p.heading, [...(kinds.get(p.heading) || []), p]));
+      cards(all, now.access.operator, again).forEach((c) => kinds.set(c.p.kind, [...(kinds.get(c.p.kind) || []), c]));
       view.show(h('div', { class: 'top' }, h('h1', {}, 'Review'), h('span', { class: 'm' }, plural(all.total, 'proposal waits', 'proposals wait') + ' for a decision')),
         now.access.operator ? null : h('p', { class: 'note' }, now.access.reason),
         all.truncated ? h('p', { class: 'm' }, 'The most pressing ' + num(all.proposals.length) + ' are listed.') : null,
-        [...kinds].map(([heading, list]) => h('section', {}, h('div', { class: 'sec' }, h('h2', {}, heading), h('span', { class: 'm' }, num(list.length))),
-          list.map((p) => proposal(p, now.access.operator, again)))),
+        [...kinds].map(([kind, list]) => h('section', {}, h('div', { class: 'sec' }, h('h2', {}, asks(kind)), h('span', { class: 'm' }, num(all.kinds[kind]))),
+          list.map((c) => c.card()))),
         all.total ? null : h('p', { class: 'm' }, 'Nothing waits for a decision.'));
     };
     await draw();
+    if (asked && view.live()) showAsked(view.box, asked);
   };
 
   Object.assign(window.AmassApp, { bar, progress, STATES, early, decide });

@@ -169,7 +169,8 @@ func TestWebScopeSaysWhyAnEntryIsInIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.get(link+"/api/run_scope?id="+home.Running[0].RunID, &scope)
-	if len(scope.Waiting) != 1 || !strings.Contains(scope.Waiting[0], "example.net") {
+	if len(scope.Waiting) != 1 || scope.Waiting[0].ID != "hdom-2" ||
+		!strings.Contains(scope.Waiting[0].Question, "example.net") {
 		t.Errorf("waiting = %v", scope.Waiting)
 	}
 }

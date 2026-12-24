@@ -28,8 +28,7 @@ func withRuns(w *world) {
 		"work_items_completed": 900, "work_items_total": 900}
 	runs := []any{running, finished}
 	withProposals(w)
-	w.proposals[0]["question"], w.proposals[0]["why"] = "Merge Acme Example into Example Vendor?",
-		[]any{"same official website", "same street address"}
+	w.proposals[0]["question"] = "Merge Acme Example into Example Vendor?"
 	w.proposals[1]["question"] = "Does Acme Example own 198.51.100.0/24?"
 	w.answers["home"] = answerFunc(func(_ *call, w *world) any {
 		w.mu.Lock()
@@ -66,7 +65,7 @@ func withRuns(w *world) {
 		obj{"id": "d2", "name": "www.acme.example", "stored_at": at(12 * time.Second)}}}
 	w.answers["sources"] = obj{"can_add": true, "sources": []any{obj{"name": "Censys", "from": []any{}},
 		obj{"name": "Shodan", "from": []any{"shared"}}}}
-	w.answers["run_scope"] = obj{"waiting": []any{"Add 203.0.113.0/24 to the scope?"}, "counts": obj{"FQDN": 1, "Netblock": 1, "Organization": 2}, "entries": []any{
+	w.answers["run_scope"] = obj{"waiting": []any{obj{"id": "own-2", "question": "Is 203.0.113.0/24 part of Acme Example?"}}, "counts": obj{"FQDN": 1, "Netblock": 1, "Organization": 2}, "entries": []any{
 		obj{"type": "FQDN", "value": "acme.example", "named": true},
 		obj{"type": "Netblock", "value": "198.51.100.0/24", "expansion": "hdom-7", "org": "Acme Example",
 			"confidence": 96, "signals": []any{"registered to it"}},
@@ -169,9 +168,14 @@ func TestAppHome(t *testing.T) {
 	// a proposal is decided from Home: its question first
 	page.loc(".ask").expectCount(2)
 	page.loc(".ask").first().expectContains("Merge Acme Example into Example Vendor?")
-	page.loc(".ask").first().expectContains("same official website; same street address")
+	page.loc(".ask").first().expectContains("The evidence is fair (60 of 100).")
 	page.loc(".ask").first().role("button", "Approve…").click()
-	p.loc("#ask").expectContains("Approve proposal dup-1? This changes the Asset Database.")
+	// what it does is said first; the record is there for who opens it
+	p.loc("#ask .asked").expectText("Merge Acme Example into Example Vendor?")
+	p.loc("#ask").expectContains("You can take it back later.")
+	p.loc("#ask .record pre").expectHidden()
+	p.loc("#ask .record summary").click()
+	p.loc("#ask .record pre").expectContains("Approve proposal dup-1? This changes the Asset Database.")
 	if n := len(w.called("decide")); n != 0 {
 		t.Fatalf("%d decisions were posted before Confirm", n)
 	}
@@ -232,8 +236,8 @@ func TestAppWatchesARun(t *testing.T) {
 	run.expectContains("1 source has no credentials, so enumerations skip it.")
 	p.loc("#latest a").expectText("www.acme.example")
 	p.loc("#scope tr").expectCount(3)
-	p.loc("#scope tr").nth(2).expectContains("Add 203.0.113.0/24 to the scope?")
-	p.loc("#scope tr.waits a").expectAttr("href", "#/review")
+	p.loc("#scope tr").nth(2).expectContains("Is 203.0.113.0/24 part of Acme Example?")
+	p.loc("#scope tr").nth(2).getText("Decide").expectAttr("href", "#/review/own-2")
 	p.loc("#scope tr").nth(0).expectContains("you named it")
 	p.loc("#scope tr").nth(1).expectContains("added as Acme Example’s: registered to it, 96 of 100 sure")
 

@@ -168,7 +168,7 @@ type webScope struct {
 	Entries []webScopeEntry `json:"entries"`
 	// Waiting are the questions whether to add something that the run
 	// raised and nobody answered.
-	Waiting []string `json:"waiting"`
+	Waiting []webWaiting `json:"waiting"`
 	// Counts is how many entries of each type the scope holds, those the
 	// page does not list (addresses, organizations) included.
 	Counts map[string]int `json:"counts"`
@@ -188,9 +188,15 @@ type webScopeEntry struct {
 	Reviewer   string   `json:"reviewer,omitempty"`
 }
 
+// webWaiting is a proposal the run raised that waits for a decision.
+type webWaiting struct {
+	ID       string `json:"id"`
+	Question string `json:"question"`
+}
+
 // webRunScope lists a running enumeration's scope.
 func (v *VizLinks) webRunScope(ctx context.Context, l vizLink, runID string) (webScope, error) {
-	out := webScope{Entries: []webScopeEntry{}, Waiting: []string{}, Counts: map[string]int{}}
+	out := webScope{Entries: []webScopeEntry{}, Waiting: []webWaiting{}, Counts: map[string]int{}}
 	run, err := v.liveRun(l, runID)
 	if err != nil {
 		return out, err
@@ -213,7 +219,7 @@ func (v *VizLinks) webRunScope(ctx context.Context, l vizLink, runID string) (we
 		}
 		for _, p := range pending {
 			if p.Kind == "scope_expansion" && !p.Created.Before(run.StartedAt) {
-				out.Waiting = append(out.Waiting, p.Question)
+				out.Waiting = append(out.Waiting, webWaiting{ID: p.ID, Question: v.askedOf(ctx, p)})
 			}
 		}
 	}

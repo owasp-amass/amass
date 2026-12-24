@@ -72,6 +72,8 @@ type world struct {
 	review   obj
 	// proposals awaiting a decision
 	proposals []obj
+	// together are those of them asked in one card
+	together []obj
 	// answers a test sets for one request, by name: a value, a reply or an
 	// answerFunc
 	answers map[string]any
@@ -319,13 +321,25 @@ func (w *world) answer(c *call) (int, any) {
 		if list == nil {
 			list = []obj{}
 		}
-		return 200, obj{"proposals": list, "kinds": kinds, "total": len(w.proposals)}
+		return 200, obj{"proposals": list, "together": w.together, "kinds": kinds, "total": len(w.proposals)}
 	case "proposal":
 		for _, p := range w.proposals {
 			if p["id"] == q.Get("id") {
-				return 200, obj{"id": p["id"], "status": "proposed", "text": p["heading"].(string) +
-					"\n\nEvidence: made up.", "approve": "The database is changed as the proposal says.",
-					"decline": "Nothing changes."}
+				return 200, obj{"id": p["id"], "status": "proposed", "text": p["id"].(string) +
+					"  PROPOSED\n  evidence: made up", "plain": obj{
+					"means":    "Amass found signs that 198.51.100.0/24 belongs to Acme Example.",
+					"strength": obj{"word": "weak", "score": 50},
+					"clues": []any{obj{"strength": "supporting", "doubt": "An internet provider keeps these records for many customers.",
+						"says": "The account that keeps the routing records of Acme Example's network also keeps those of 198.51.100.0/24."}},
+					"advice": obj{"model": "example-model", "says": "would reject this", "confidence": 70,
+						"reason": "Nothing else ties the network to Acme Example."},
+					"notes":   []any{"Approving also ties 1 more asset to Acme Example: 198.51.100.7."},
+					"approve": "198.51.100.0/24 will be recorded as belonging to Acme Example. You can take it back later.",
+					"reject":  "Nothing will be recorded, and Amass will not ask about it again."},
+					"assets": []any{obj{"id": "nb1", "type": "Netblock", "label": "198.51.100.0/24",
+						"missing": "The registration of 198.51.100.0/24 has not been looked up yet.",
+						"hosts":   []any{"Example Vendor"}, "sources": []any{"RDAP", "DNS"},
+						"linked": []any{obj{"id": "ip1", "type": "IPAddress", "label": "198.51.100.7"}}}}}
 			}
 		}
 		return 404, obj{"error": "no such proposal"}

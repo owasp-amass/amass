@@ -92,7 +92,15 @@ func TestPendingProposalsAreRanked(t *testing.T) {
 		t.Errorf("ranked:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 
-	// the explorer is given the same order and the same reasons
+	// the explorer is given the same order, and the reasons in plain words
+	want = []string{
+		"merge:Best decided first: it settles which record is which organization. The evidence is fair (60 of 100).",
+		"scope_expansion:Brings in 3 more assets. The evidence is fair (70 of 100).",
+		"relation:The evidence is strong (90 of 100).",
+		"relation:The evidence is weak (40 of 100).",
+		"name_kind:",
+		"merge:Amass decides it when the enumeration ends, unless you do first.",
+	}
 	recs, err := PendingRecords(j, nil)
 	if err != nil || len(recs) != len(want) {
 		t.Fatalf("records = %+v, %v", recs, err)

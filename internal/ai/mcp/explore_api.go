@@ -73,6 +73,7 @@ func searchFieldsOf(catalog graph.SchemaCatalog) []graph.AssetSearchSchema {
 //	attack_paths ?id=   the attack paths of an organization or a domain (attack.Plan)
 //	proposals  the proposals awaiting a decision, with the assets each is about
 //	proposal   ?id=   one proposal in full, as the user is shown it to decide
+//	proposals_alike   ?ids=   why the proposals listed together were made, as one
 //	export     POST   what the explorer shows, written as a file (serveExport)
 //	review     whether the link may decide proposals, and why not
 //	confirm    ?id=&decision=&as=&name=&only=   the question a decision asks
@@ -262,6 +263,8 @@ func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLin
 		out, err = v.proposalsOverlay(ctx)
 	case "proposal":
 		out, err = v.proposalOverlayDetail(ctx, q.Get("id"))
+	case "proposals_alike":
+		out, err = v.alikeDetail(ctx, commaList(q.Get("ids")))
 	case "review":
 		out = v.reviewStatus(l)
 	case "confirm":

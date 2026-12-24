@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 
 	"github.com/owasp-amass/amass/v5/internal/ai"
 	"github.com/owasp-amass/amass/v5/internal/explore"
@@ -23,10 +24,54 @@ const maxExploreProposals = 300
 // overlays them: each with the stored assets it is about.
 type proposalsView struct {
 	Proposals []exploreProposal `json:"proposals"`
+	// Together are those that ask the same of one organization on the same
+	// evidence, which a page can ask at once.
+	Together []proposalsAlike `json:"together,omitempty"`
 	// Kinds counts the proposals by kind.
 	Kinds     map[string]int `json:"kinds"`
 	Total     int            `json:"total"`
 	Truncated bool           `json:"truncated,omitempty"`
+}
+
+// proposalsAlike are proposals of one question and one evidence.
+type proposalsAlike struct {
+	IDs      []string `json:"ids"`
+	Question string   `json:"question"`
+	Reason   string   `json:"reason,omitempty"`
+}
+
+// alikeOf finds the proposals listed that a person can decide together, in
+// the order of the first of each.
+func (v *VizLinks) alikeOf(ctx context.Context, listed []lenscli.PendingRecord) []proposalsAlike {
+	byKey := map[string][]lenscli.PendingRecord{}
+	var keys []string
+	for _, r := range listed {
+		if r.Alike == "" {
+			continue
+		}
+		if byKey[r.Alike] == nil {
+			keys = append(keys, r.Alike)
+		}
+		byKey[r.Alike] = append(byKey[r.Alike], r)
+	}
+
+	var out []proposalsAlike
+	for _, k := range keys {
+		// one confirmation decides no more
+		for some := range slices.Chunk(byKey[k], maxExploreDecisions) {
+			if len(some) < 2 {
+				continue
+			}
+			first := some[0]
+			first.Question = first.AskAll(len(some))
+			g := proposalsAlike{Question: v.askedOf(ctx, first), Reason: first.Reason}
+			for _, r := range some {
+				g.IDs = append(g.IDs, r.ID)
+			}
+			out = append(out, g)
+		}
+	}
+	return out
 }
 
 // exploreProposal is one proposal of the overlay.
@@ -36,7 +81,6 @@ type exploreProposal struct {
 	Heading  string         `json:"heading"`
 	Reason   string         `json:"reason,omitempty"`
 	Question string         `json:"question"`
-	Why      []string       `json:"why,omitempty"`
 	Assets   []explore.Node `json:"assets"`
 	// About is the ID of the asset the question is about, one of Assets;
 	// empty when it is not stored.
@@ -70,18 +114,11 @@ func (v *VizLinks) proposalsOverlay(ctx context.Context) (proposalsView, error) 
 			continue
 		}
 		p := exploreProposal{ID: r.ID, Kind: r.Kind, Heading: r.Heading, Reason: r.Reason, Question: r.Question,
-			Why: r.Why, Assets: []explore.Node{}, AtRunEnd: r.AtRunEnd}
+			Assets: v.nodesOf(ctx, r.Entities), AtRunEnd: r.AtRunEnd}
 		if a, ok := advice[r.ID]; ok {
 			p.Advice = &a
 		}
-		for _, id := range r.Entities {
-			if v.Runner.Graph == nil {
-				break
-			}
-			if a, err := v.Runner.Graph.GetAsset(ctx, id); err == nil {
-				p.Assets = append(p.Assets, explore.NodeOf(a))
-			}
-		}
+		p.Question = foldNames(p.Question, p.Assets)
 		p.About = r.About
 		if a, ok := proposedAsset(ctx, v.Runner.Graph, r.Asset); ok {
 			p.About = a.ID
@@ -93,7 +130,17 @@ func (v *VizLinks) proposalsOverlay(ctx context.Context) (proposalsView, error) 
 		}
 		out.Proposals = append(out.Proposals, p)
 	}
+	out.Together = v.alikeOf(ctx, recs[:len(out.Proposals)])
 	return out, nil
+}
+
+// alikeDetail explains proposals a person decides together as one.
+func (v *VizLinks) alikeDetail(ctx context.Context, ids []string) (proposalDetail, error) {
+	plain, err := lenscli.ExplainAlike(v.Journal, ids, writtenAs(ctx, v.Runner.Graph))
+	if err != nil {
+		return proposalDetail{}, err
+	}
+	return proposalDetail{Status: review.ProposalPending, Plain: &plain}, nil
 }
 
 // proposedAsset looks up an asset a proposal knows by its type and name.
@@ -113,15 +160,168 @@ func proposedAsset(ctx context.Context, g graph.Graph, p lenscli.ProposedAsset) 
 	return res.Candidates[0].Asset, true
 }
 
-// proposalDetail is one proposal in full, as the user is shown it when asked
-// to approve it, with what approving and declining do.
+// proposalDetail is one proposal in full: Text as the user is shown it when
+// asked to approve it.
 type proposalDetail struct {
-	ID      string `json:"id"`
-	Kind    string `json:"kind"`
-	Status  string `json:"status"`
-	Text    string `json:"text"`
-	Approve string `json:"approve,omitempty"`
-	Decline string `json:"decline,omitempty"`
+	ID     string `json:"id"`
+	Kind   string `json:"kind"`
+	Status string `json:"status"`
+	Text   string `json:"text"`
+	// Plain is why it was proposed and what deciding it does, in plain
+	// words, and Assets what the database holds about what it asks about,
+	// while it awaits a decision.
+	Plain  *lenscli.Explanation `json:"plain,omitempty"`
+	Assets []proposalAsset      `json:"assets,omitempty"`
+}
+
+// proposalAsset is a stored asset as a person deciding a proposal needs it:
+// whose it is, who hosts it, what it is linked to and who found it.
+type proposalAsset struct {
+	explore.Node
+	// Owners are the organizations recorded as its owner, and Hosts those
+	// that host or run it.
+	Owners []string `json:"owners,omitempty"`
+	Hosts  []string `json:"hosts,omitempty"`
+	// Missing says what would name an owner, when none is recorded.
+	Missing string         `json:"missing,omitempty"`
+	Linked  []explore.Node `json:"linked,omitempty"`
+	More    bool           `json:"more,omitempty"`
+	Sources []string       `json:"sources,omitempty"`
+}
+
+// maxProposalAssets bounds the assets described beside a proposal, and
+// maxProposalLinks the linked assets named of each.
+const (
+	maxProposalAssets = 2
+	maxProposalLinks  = 6
+)
+
+// plainlyLinked are the types of linked asset that tell a person something:
+// the records and identifiers behind them do not.
+var plainlyLinked = []string{"FQDN", "IPAddress", "Netblock", "AutonomousSystem", "Organization", "Person", "Location",
+	"URL", "Account"}
+
+// proposalAssetOf describes one stored asset.
+func (v *VizLinks) proposalAssetOf(ctx context.Context, id string) (proposalAsset, bool) {
+	g := v.Runner.Graph
+	d, err := v.explorer().Detail(ctx, id)
+	if err != nil {
+		return proposalAsset{}, false
+	}
+	out := proposalAsset{Node: d.Asset, Missing: d.Hosting.Missing, Sources: d.Sources}
+	for _, o := range d.Ownership.Owners {
+		if !o.StandIn {
+			out.Owners = append(out.Owners, graph.AssetLabel(o.Org))
+		}
+	}
+	for _, h := range d.Hosting.Hosts {
+		if name := graph.AssetLabel(h.Org); !slices.Contains(out.Hosts, name) {
+			out.Hosts = append(out.Hosts, name)
+		}
+	}
+	seen := map[string]bool{id: true}
+	for _, dir := range []string{"out", "in"} {
+		edges, more := contextEdgesOf(ctx, g, id, dir)
+		out.More = out.More || more
+		for _, e := range edges {
+			other := e.ToID
+			if dir == "in" {
+				other = e.FromID
+			}
+			if seen[other] {
+				continue
+			}
+			seen[other] = true
+			a, err := g.GetAsset(ctx, other)
+			switch {
+			case err != nil || !slices.Contains(plainlyLinked, a.Type):
+			case len(out.Linked) == maxProposalLinks:
+				out.More = true
+			default:
+				out.Linked = append(out.Linked, explore.NodeOf(a))
+			}
+		}
+	}
+	return out, true
+}
+
+// writtenAs gives a stored asset's name as the database writes it, when it
+// is the recorded name but for its case.
+func writtenAs(ctx context.Context, g graph.Graph) lenscli.NameOf {
+	return func(id, recorded string) string {
+		if g == nil || id == "" {
+			return recorded
+		}
+		if a, err := g.GetAsset(ctx, id); err == nil {
+			if label := graph.AssetLabel(a); strings.EqualFold(label, recorded) {
+				return label
+			}
+		}
+		return recorded
+	}
+}
+
+// foldInto writes name in text the way the database does, where text has it
+// in another case.
+func foldInto(text, name string) string {
+	low, find := strings.ToLower(text), strings.ToLower(name)
+	i := strings.Index(low, find)
+	if name == "" || i < 0 || len(low) != len(text) || len(find) != len(name) {
+		return text
+	}
+	return text[:i] + name + text[i+len(name):]
+}
+
+// foldNames is foldInto for each of the assets a question is about.
+func foldNames(question string, assets []explore.Node) string {
+	for _, a := range assets {
+		question = foldInto(question, a.Label)
+	}
+	return question
+}
+
+// askedOf is a pending proposal's question, with its assets named the way
+// the database writes them.
+func (v *VizLinks) askedOf(ctx context.Context, r lenscli.PendingRecord) string {
+	return foldNames(r.Question, v.nodesOf(ctx, r.Entities))
+}
+
+// nodesOf reads the stored assets with the IDs.
+func (v *VizLinks) nodesOf(ctx context.Context, ids []string) []explore.Node {
+	out := []explore.Node{}
+	if v.Runner.Graph == nil {
+		return out
+	}
+	for _, id := range ids {
+		if a, err := v.Runner.Graph.GetAsset(ctx, id); err == nil {
+			out = append(out, explore.NodeOf(a))
+		}
+	}
+	return out
+}
+
+// explain adds a proposal's explanation in plain words to its detail.
+func (v *VizLinks) explain(ctx context.Context, out *proposalDetail) {
+	plain, err := lenscli.ExplainProposal(v.Journal, out.ID, writtenAs(ctx, v.Runner.Graph))
+	if err != nil {
+		return
+	}
+	out.Plain = &plain
+	if v.Runner.Graph == nil {
+		return
+	}
+	ids, named := plain.Describe()
+	if a, ok := proposedAsset(ctx, v.Runner.Graph, named); ok {
+		ids = append(ids, a.ID)
+	}
+	for _, id := range ids {
+		if len(out.Assets) == maxProposalAssets {
+			return
+		}
+		if a, ok := v.proposalAssetOf(ctx, id); ok {
+			out.Assets = append(out.Assets, a)
+		}
+	}
 }
 
 // proposalOverlayDetail reads one proposal in full.
@@ -138,7 +338,7 @@ func (v *VizLinks) proposalOverlayDetail(ctx context.Context, id string) (propos
 	}
 	out := proposalDetail{ID: id, Kind: d.Kind, Status: d.Status, Text: d.Text}
 	if d.Status == review.ProposalPending {
-		out.Approve, out.Decline = lenscli.ApprovalEffect(d.Kind, false, "")
+		v.explain(ctx, &out)
 	}
 	return out, nil
 }

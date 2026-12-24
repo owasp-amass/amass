@@ -61,10 +61,15 @@ func PendingProposalsSince(j *review.Journal, since time.Time) (PendingSummary, 
 			continue // never pending, such as a contribution
 		}
 		n := s.counter(k.key)
+		names := map[string]bool{}
 		for _, r := range recs[i].records() {
 			if !r.isPending() || (!since.IsZero() && r.created.Before(since)) {
 				continue
 			}
+			if names[r.sameName] {
+				continue // decided with the first of its name
+			}
+			names[r.sameName] = r.sameName != ""
 			if r.atRunEnd {
 				s.MergesAtRunEnd++
 				continue
