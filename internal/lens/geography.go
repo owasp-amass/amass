@@ -128,17 +128,20 @@ func FindGeography(ctx context.Context, g graph.Graph, schema graph.SchemaCatalo
 	var order []string
 	for _, h := range network.Hosting {
 		c := rules.Unknown
-		if h.Own {
-			c = "its own networks"
-		} else if h.PartyID != "" {
-			party, err := graph.AssetFrom(ctx, g, read, h.PartyID)
-			if err == nil {
-				if locs, err := s.locations(party, rules); err == nil && len(locs) > 0 {
-					c = country(locs[0], rules)
-				}
-				if c == rules.Unknown {
-					c = s.partyCountry(party, rules)
-				}
+		// the subject's networks are where its organization is
+		party := ownOrganization(s.root, s.owners)
+		if !h.Own {
+			party = graph.Asset{}
+			if h.PartyID != "" {
+				party, _ = graph.AssetFrom(ctx, g, read, h.PartyID)
+			}
+		}
+		if party.ID != "" {
+			if locs, err := s.locations(party, rules); err == nil && len(locs) > 0 {
+				c = country(locs[0], rules)
+			}
+			if c == rules.Unknown {
+				c = s.partyCountry(party, rules)
 			}
 		}
 
@@ -294,7 +297,7 @@ func (r GeographyReport) Text() string {
 			fmt.Fprintf(&b, "  %s: %d, e.g. %s\n", c.Key, c.Count, strings.Join(c.Examples, "; "))
 		}
 	} else {
-		b.WriteString("\nNo address of its own is stored.\n")
+		b.WriteString("\nNo address of it is stored.\n")
 	}
 	if len(r.Hosting) > 0 {
 		b.WriteString("\nWhere the parties hosting its names are registered, by names hosted:\n")

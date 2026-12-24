@@ -16,13 +16,15 @@
   // a while to read
   const kept = new Map();
   async function read(request, params, again, of) {
-    const key = JSON.stringify([request, params, of]);
+    const key = JSON.stringify(of ? [request, params, of] : [request, params]);
     if (again || !kept.has(key)) kept.set(key, { at: Date.now(), answer: await get(request, params) });
+    // what the Dashboard read after a run is what the report shows next
+    if (of) kept.set(JSON.stringify([request, params]), kept.get(key));
     return kept.get(key);
   }
 
-  // standsOut is what is most worth a look at a target after its last run
-  window.AmassApp.standsOut = async (target, run) => (await read('report', { name: 'findings', subject: target }, false, run)).answer;
+  // reportOf is a report of a target as it is after its last run
+  window.AmassApp.reportOf = async (name, target, run) => (await read('report', { name, subject: target }, false, run)).answer;
 
   // load shows that an answer is read, then the answer, or why not
   function load(view, box, request, params, draw) {
@@ -46,7 +48,7 @@
   // ---- reports ----
 
   let menu = null;
-  pages.reports = async (view, wanted, subject, other) => {
+  pages.reports = async (view, wanted, subject, other, only) => {
     menu = menu || await get('reports');
     const rep = menu.find((r) => r.name === wanted) || menu[0];
     const s = await subjectBar(subject, (x) => { location.hash = path('reports', rep.name, x, rep.needs_other ? second.value.trim() : ''); });
@@ -67,12 +69,12 @@
       box.replaceChildren(h('p', {}, 'Name what to compare ' + s.subject + ' with.'));
       return;
     }
-    await load(view, box, 'report', { name: rep.name, subject: s.subject, other }, (r, foot) => {
+    await load(view, box, 'report', { name: rep.name, subject: s.subject, other: other || undefined }, (r, foot) => {
       if (r.candidates) return [choices(r.candidates, (id) => { location.hash = path('reports', rep.name, id, other); })];
       return [h('p', { class: 'lead' }, 'About ', h('b', {}, r.subject), r.owners.length ? ' and all that belongs to ' + r.owners.join(', ') : '', '.'),
         r.partial ? h('p', { class: 'note warn' }, 'This is not all: ' + r.partial) : null,
         r.numbers.length ? h('dl', { class: 'figures' }, r.numbers.map((n) => h('div', {}, h('dt', {}, n.title), h('dd', {}, figure(n))))) : null,
-        ...sections(r), foot];
+        ...sections(r, only), foot];
     });
   };
   const figure = (n) => (n.kind === 'date' ? new Date(n.value).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' }) :
@@ -86,13 +88,26 @@
     return paths.length ? base + '#' + new URLSearchParams({ focus: r.id, evidence: paths.join(','), finding: name, of: r.subject }) : null;
   }
 
-  // sections are a report's tables, under the charts drawn from them
-  function sections(r) {
+  // enumerate leads from a report's row of domains nobody enumerated to a new
+  // enumeration that names them
+  const AT_ONCE = 20;
+  function enumerate(t, row) {
+    if (row.key !== 'domains_not_enumerated') return null;
+    const names = row.cells[t.columns.findIndex((c) => c.path === 'examples')] || [];
+    return names.length ? { href: path('new', names.slice(0, AT_ONCE).join(' ')), text: names.length > AT_ONCE ? 'Enumerate the first ' + AT_ONCE : 'Enumerate them' } : null;
+  }
+
+  // sections are a report's tables, under the charts drawn from them. only is
+  // the label of a chart's mark that is pressed as they open.
+  function sections(r, only) {
     if (!r.tables.length) return [h('p', { id: 'nothing' }, 'Nothing stored has anything to say here.')];
     const made = new Map(r.tables.map((t) => {
       const at = Math.max(0, t.columns.findIndex((c) => c.path === 'title'));
       const graphOf = (rows) => evidence(r, said('', rows[0].cells[at]), rows);
-      t.rows.forEach((row) => { row.graph = graphOf([row]); });
+      t.rows.forEach((row) => {
+        row.graph = graphOf([row]);
+        row.leads = enumerate(t, row);
+      });
       const f = t.fold ? folded(t, graphOf) : t;
       return [t.path, { ...f, title: t.title, view: table(r.subject + ' ' + t.title, f.columns, f.rows, t.total, t.fold ? t : null) }];
     }));
@@ -117,6 +132,7 @@
       x.view.onClear = clear;
       x.section = h('section', { class: 'rtable' }, h('div', { class: 'sec' }, h('h3', {}, x.title, ' ', x.view.count), x.view.chip, h('span', { class: 'gap' }), x.view.tools), x.view.box);
     });
+    if (only) setTimeout(() => drawn.some((c) => c.press(only)), 0);
     return [drawn.length ? h('div', { class: 'rcharts' }, drawn.map((c) => c.box)) : null, ...[...made.values()].map((x) => x.section)];
   }
 

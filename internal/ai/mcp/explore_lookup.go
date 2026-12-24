@@ -18,7 +18,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/graph"
 )
 
-// The explorer's "Look up the owner" button: for an asset with no owner, the
+// The explorer's "Look up who holds it" button: for an asset with no owner, the
 // engine asks the registries for the registration that would name one, in a
 // session of its own that does only that (collect.Manager.LookupOwner), and
 // the explorer shows the asset again with what was found. Only a link the
@@ -97,8 +97,8 @@ func (v *VizLinks) serveLookup(w http.ResponseWriter, r *http.Request, l vizLink
 	}
 	lk := before.Hosting.Lookup
 	if lk == nil {
-		writeExploreError(w, http.StatusBadRequest, errors.New("no registration lookup would name an owner "+
-			"of this asset"))
+		writeExploreError(w, http.StatusBadRequest, errors.New("no registration lookup would name who "+
+			"this asset belongs to"))
 		return
 	}
 
@@ -120,14 +120,14 @@ func lookupText(res collect.OwnerLookupResult, after explore.AssetDetail) string
 	what := fmt.Sprintf("The registration of %s", res.Value)
 	switch {
 	case len(after.Ownership.Owners) > 0:
-		return fmt.Sprintf("%s was looked up: owned by %s.", what, ownerNames(after))
+		return fmt.Sprintf("%s was looked up: it belongs to %s.", what, ownerNames(after))
 	case !res.Finished:
 		return what + " was asked for, and the registry had not answered all of it in time; what it did " +
 			"answer is kept. Try again later."
 	case after.Hosting.Missing != "":
-		return what + " was looked up, and still names no owner. " + after.Hosting.Missing
+		return what + " was looked up, and still does not say who it belongs to. " + after.Hosting.Missing
 	}
-	return what + " was looked up, and names no owner."
+	return what + " was looked up, and does not say who it belongs to."
 }
 
 func ownerNames(d explore.AssetDetail) string {

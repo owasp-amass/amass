@@ -20,7 +20,7 @@ func lookedUp(c *call, w *world) any {
 	w.own("ip1", "org2")
 	id, _ := c.Body.(map[string]any)["id"].(string)
 	return obj{"lookup": obj{"kind": "netblock", "value": "198.51.100.0/24", "finished": true},
-		"asset": w.detail(id), "text": "The registration of 198.51.100.0/24 was looked up: owned by Example Vendor."}
+		"asset": w.detail(id), "text": "The registration of 198.51.100.0/24 was looked up: it belongs to Example Vendor."}
 }
 
 func TestOwnerMissingSaysWhat(t *testing.T) {
@@ -28,10 +28,10 @@ func TestOwnerMissingSaysWhat(t *testing.T) {
 	p := open(t, w, "focus=nb1")
 
 	owner := p.details().loc(".owner").first()
-	owner.expectContains("No owner is recorded.")
+	owner.expectContains("Who it belongs to is not recorded.")
 	owner.expectContains("The registration of 198.51.100.0/24 has not been looked up yet.")
 	owner.expectContains("Reading the registration of the address block 198.51.100.0/24 would name it.")
-	p.loc("#owners").expectContains("No owner known")
+	p.loc("#owners").expectContains("Not known")
 	p.noProblems()
 }
 
@@ -40,11 +40,11 @@ func TestOwnerLookUp(t *testing.T) {
 	w.answers["lookup"] = answerFunc(lookedUp)
 	p := open(t, w, "focus=nb1")
 
-	p.details().role("button", "Look up the owner").first().click()
+	p.details().role("button", "Look up who holds it").first().click()
 	p.details().loc(".lookedup").expectText(
-		"The registration of 198.51.100.0/24 was looked up: owned by Example Vendor.")
-	p.details().loc(".owner").first().expectContains("Owned by Example Vendor")
-	p.details().role("button", "Look up the owner").expectCount(0)
+		"The registration of 198.51.100.0/24 was looked up: it belongs to Example Vendor.")
+	p.details().loc(".owner").first().expectContains("Belongs to Example Vendor")
+	p.details().role("button", "Look up who holds it").expectCount(0)
 
 	posts := w.called("lookup")
 	if len(posts) != 1 {
@@ -56,7 +56,7 @@ func TestOwnerLookUp(t *testing.T) {
 	}
 	// the address in the block had no owner either: it was asked about again
 	p.loc("#owners").expectContains("Example Vendor")
-	p.loc("#owners").expectNotContains("No owner known")
+	p.loc("#owners").expectNotContains("Not known")
 	p.noProblems()
 }
 
@@ -65,14 +65,14 @@ func TestOwnerLookUpFails(t *testing.T) {
 	w.answers["lookup"] = reply{502, obj{"error": "the engine did not start the lookup"}}
 	p := open(t, w, "focus=nb1")
 
-	button := p.details().role("button", "Look up the owner").first()
+	button := p.details().role("button", "Look up who holds it").first()
 	button.click()
 	p.details().loc(".lookup").first().expectContains("The lookup failed: the engine did not start the lookup")
 	button.expectEnabled()
 
 	w.set("lookup", answerFunc(lookedUp))
 	button.click()
-	p.details().loc(".owner").first().expectContains("Owned by Example Vendor")
+	p.details().loc(".owner").first().expectContains("Belongs to Example Vendor")
 }
 
 func TestOwnerReadOnlyLinkOffersNoLookup(t *testing.T) {
@@ -83,7 +83,7 @@ func TestOwnerReadOnlyLinkOffersNoLookup(t *testing.T) {
 
 	lookup := p.details().loc(".lookup").first()
 	lookup.expectContains("would name it.")
-	p.details().role("button", "Look up the owner").expectCount(0)
+	p.details().role("button", "Look up who holds it").expectCount(0)
 	lookup.expectAttr("title", "This explorer was opened through a read-only connection.")
 	if n := len(w.called("lookup")); n != 0 {
 		t.Errorf("%d lookups were posted", n)
@@ -103,11 +103,11 @@ func TestOwnerRangesAndWiderBlocksAreNotOwnership(t *testing.T) {
 
 	p.load("focus=ip1")
 	p.details().loc(".owner").first().expectContains(
-		"Owned by Example Vendor (registered for 198.51.0.0/16, which holds it)")
+		"Belongs to Example Vendor (registered for 198.51.0.0/16, which holds it)")
 
 	p.load("focus=d2")
 	owner := p.details().loc(".owner").first()
-	owner.expectContains("Owned by Acme Example")
+	owner.expectContains("Belongs to Acme Example")
 	owner.loc(".hosts").first().expectContains("Hosted or run by")
 	owner.loc(".hosts").first().expectContains("Cloud provider Example Vendor · 198.51.100.7")
 }

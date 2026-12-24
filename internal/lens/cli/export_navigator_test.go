@@ -99,7 +99,7 @@ func TestExportNavigator(t *testing.T) {
 }
 
 // A Navigator layer is held to a scope like the other exports that aim
-// tools, is sent nowhere, and takes neither -include nor -own.
+// tools, is sent nowhere, and takes neither -include nor -held-only.
 func TestExportNavigatorRequest(t *testing.T) {
 	layer := func(req exportRequest, d delivery) error {
 		req.operation = "export-navigator"

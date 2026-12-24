@@ -96,7 +96,7 @@ func TestExportAimTools(t *testing.T) {
 		!strings.Contains("\n"+file, "\nwww.owasp.org\n") || !strings.Contains("\n"+file, "\nportal.owasp.org\n") {
 		t.Errorf("the list: %+v\n%s", s, file)
 	}
-	_, file = ask(ToolExportTargets, map[string]any{"subject": "owasp.org", "include": "addresses", "own": true})
+	_, file = ask(ToolExportTargets, map[string]any{"subject": "owasp.org", "include": "addresses", "held_only": true})
 	if !strings.Contains("\n"+file, "\n203.0.113.11\n") || strings.Contains(file, "owasp.org") {
 		t.Errorf("its own addresses: %s", file)
 	}

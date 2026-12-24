@@ -167,7 +167,7 @@ func TestInvestigateOwnerLimits(t *testing.T) {
 	store := NewEvidenceStore()
 	for _, answer := range []string{"third_party", "controlled", "ownership_gaps"} {
 		out := investigate(t, store, `{"subject":{"type":"FQDN","field":"name","value":"owasp.org"},"answer":"`+
-			answer+`","owner_steps":200,"owner_depth":10}`)
+			answer+`","holder_steps":200,"holder_depth":10}`)
 		if id, _ := out["investigation_id"].(string); id == "" {
 			t.Errorf("%s with owner limits gave no investigation: %v", answer, out)
 		}

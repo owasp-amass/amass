@@ -234,7 +234,7 @@ func TestPickChartsFromTheDrawing(t *testing.T) {
 	p := open(t, w, "focus=d1")
 
 	// the owners treemap: an owner opens the owner
-	settle(p, "Owners")
+	settle(p, "By organization")
 	owner := p.callString("ownerOf", "org1")
 	if owner != "Acme Example" {
 		t.Fatalf("the owners chart has %q for org1", owner)

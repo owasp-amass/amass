@@ -200,7 +200,7 @@ func explainOwnership(p review.OwnershipProposal, advice *review.OwnershipAdvice
 			plural(n, "asset", "assets"), owner, someOf(p.Gains)))
 	}
 	if p.ModelID != "" {
-		out.Notes = append(out.Notes, fmt.Sprintf("The ownership model, trained on decisions like this one, gives it %d out of 100.",
+		out.Notes = append(out.Notes, fmt.Sprintf("The model for these questions, trained on decisions like this one, gives it %d out of 100.",
 			int(math.Round(100*p.ModelScore))))
 	}
 	if advice != nil && advice.Verified {
@@ -287,7 +287,7 @@ func explainPersonNamed(p lens.PersonNamedOrg, x explained) Explanation {
 	out := Explanation{describe: []string{p.OrgID},
 		Means: fmt.Sprintf("%s is stored as an organization, but looks like a person's name.", x.name(p.OrgID, p.Organization)),
 		Clues: []Clue{{Says: fmt.Sprintf("The same registration also names the person %s.", x.name(p.PersonID, p.Person)),
-			Doubt: "A business can be named after its owner."}},
+			Doubt: "A business can be named after the person who started it."}},
 		Approve: "The organization will be removed, and the person stays." + canUndo,
 		Reject:  "The organization stays, and Amass will not ask about it again."}
 	if len(p.Domains) > 0 {

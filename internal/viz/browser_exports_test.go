@@ -158,7 +158,7 @@ func TestAppDataSources(t *testing.T) {
 
 func TestAppExportsReadOnly(t *testing.T) {
 	w := newWorld()
-	w.answers["home"] = obj{"access": obj{"operator": false, "reason": "This link only reads.",
+	w.answers["dashboard"] = obj{"access": obj{"operator": false, "reason": "This link only reads.",
 		"expires": "2126-01-01T00:00:00Z"}, "pending": 0, "watches": 0, "running": []any{}, "targets": []any{},
 		"newest": []any{}}
 	w.answers["exports"] = obj{"files": exportFiles(t), "deliveries": []any{}, "scope": "/etc/amass/scope.yaml"}

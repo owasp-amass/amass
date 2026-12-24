@@ -27,7 +27,7 @@ import (
 //go:generate go -C explorer/update run .
 //go:embed explorer/explorer.html explorer/explorer.js explorer/explorer3d.js explorer/explorercharts.js
 //go:embed explorer/explorerdiffs.js
-//go:embed explorer/app.html explorer/app.js explorer/apphome.js explorer/appchanges.js explorer/appruns.js
+//go:embed explorer/app.html explorer/app.js explorer/appdashboard.js explorer/appreview.js explorer/appchanges.js explorer/appruns.js
 //go:embed explorer/apptable.js explorer/appreports.js explorer/appexports.js explorer/appcontrols.js explorer/appconfig.js explorer/appwhy.js explorer/appcharts.js explorer/app.css
 //go:embed explorer/explorer.css explorer/amass_icon.svg explorer/cytoscape.min.js explorer/echarts.min.js
 //go:embed explorer/3d-force-graph.min.js explorer/LICENSES.txt explorer/package.json

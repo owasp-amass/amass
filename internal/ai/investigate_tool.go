@@ -136,13 +136,13 @@ func InvestigationSpecs(schema graph.SchemaCatalog) []llm.ToolSpec {
 				"max_assets": map[string]any{"type": "integer", "minimum": 1,
 					"description": "An optional limit on the assets a lens reads from the footprint, for a quick, " +
 						"partial answer; by default it reads the whole footprint, bounded only by time"},
-				"owner_steps": map[string]any{"type": "integer", "minimum": 1,
-					"description": fmt.Sprintf("How many assets the search for an asset's owner visits before "+
+				"holder_steps": map[string]any{"type": "integer", "minimum": 1,
+					"description": fmt.Sprintf("How many assets the search for who holds an asset visits before "+
 						"giving up (default %d). It stops at the nearest organization, so raise it only when an "+
-						"answer reports assets with no owner found", lens.DefaultOwnerSteps)},
-				"owner_depth": map[string]any{"type": "integer", "minimum": 1,
-					"description": fmt.Sprintf("How many levels the search for the subject's own owner climbs "+
-						"(default %d); raise it when the subject's owner is not found", lens.DefaultOwnerDepth)},
+						"answer reports assets whose holder was not found", lens.DefaultOwnerSteps)},
+				"holder_depth": map[string]any{"type": "integer", "minimum": 1,
+					"description": fmt.Sprintf("How many levels the search for who holds the subject climbs "+
+						"(default %d); raise it when that is not found", lens.DefaultOwnerDepth)},
 				"summary": map[string]any{"type": "boolean",
 					"description": "A short answer first: a report's key findings without its sections, the main " +
 						"vendors of each kind, and no structured copy of what the answer says (default false)"},
@@ -175,8 +175,8 @@ type investigateArgs struct {
 	Purpose     string             `json:"purpose"`
 	Hops        []PlanHop          `json:"hops"`
 	MaxAssets   int                `json:"max_assets"`
-	OwnerSteps  int                `json:"owner_steps"`
-	OwnerDepth  int                `json:"owner_depth"`
+	OwnerSteps  int                `json:"holder_steps"`
+	OwnerDepth  int                `json:"holder_depth"`
 	Summary     bool               `json:"summary"`
 }
 

@@ -161,10 +161,10 @@ var proposalKinds = []proposalKind{
 					entities: []string{e.Proposal.Edge.FromID, e.Proposal.Edge.ToID}, about: e.Proposal.AssetID, sure: e.Proposal.Score,
 					explain: func(x explained) Explanation { return explainOwnership(e.Proposal, e.Advice, x) },
 					scored:  true, adds: len(e.Proposal.Gains),
-					question: fmt.Sprintf("Does %s own %s?", e.Proposal.Owner, e.Proposal.Asset)}
+					question: fmt.Sprintf("Does %s belong to %s?", e.Proposal.Asset, e.Proposal.Owner)}
 				if p := e.Proposal; p.Kind == "" && len(p.Gains) == 0 {
 					r.alike, r.alikeOf = alikeKey("ownership", p.OwnerID, p.AssetType, p.Signals), alikeNoun(p.AssetType)
-					r.askAll = func(n int) string { return fmt.Sprintf("Does %s own these %d %s?", p.Owner, n, r.alikeOf) }
+					r.askAll = func(n int) string { return fmt.Sprintf("Do these %d %s belong to %s?", n, r.alikeOf, p.Owner) }
 				}
 				if e.Outcome != nil {
 					r.reviewer, r.decided = e.Outcome.Reviewer, e.Outcome.At

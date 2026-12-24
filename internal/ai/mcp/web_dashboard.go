@@ -5,6 +5,7 @@
 package mcp
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -18,11 +19,11 @@ import (
 	oam "github.com/owasp-amass/open-asset-model"
 )
 
-// What the web interface's Home and Enumerations pages read that no tool
+// What the web interface's Dashboard and Enumerations pages read that no tool
 // gives in one answer.
 
 const (
-	// webTargets bounds the targets Home sums up, and webNewest the newest
+	// webTargets bounds the targets the Dashboard sums up, and webNewest the newest
 	// names it lists.
 	webTargets = 50
 	webNewest  = 8
@@ -38,9 +39,9 @@ type webAccess struct {
 	Expires time.Time `json:"expires"`
 }
 
-// webHome is the Home page. Runs and Targets are given to the operator's
+// webDashboard is the Dashboard page. Runs and Targets are given to the operator's
 // link only, as the tools that list them are.
-type webHome struct {
+type webDashboard struct {
 	Access  webAccess   `json:"access"`
 	Pending int         `json:"pending"`
 	Running []runRow    `json:"running"`
@@ -84,9 +85,9 @@ func (v *VizLinks) webAccess(l vizLink) webAccess {
 	return out
 }
 
-// webHome sums up what Home shows.
-func (v *VizLinks) webHome(ctx context.Context, l vizLink) (webHome, error) {
-	out := webHome{Access: v.webAccess(l), Running: []runRow{}, Targets: []webTarget{}, Newest: []webName{}}
+// webDashboard sums up what the Dashboard shows.
+func (v *VizLinks) webDashboard(ctx context.Context, l vizLink) (webDashboard, error) {
+	out := webDashboard{Access: v.webAccess(l), Running: []runRow{}, Targets: []webTarget{}, Newest: []webName{}}
 	var pending []lenscli.PendingRecord
 	if j := v.reviewJournal(); j != nil {
 		var err error
@@ -160,6 +161,92 @@ func (v *VizLinks) webTarget(ctx context.Context, e collect.ScopeEntry, last col
 		}
 	}
 	return t
+}
+
+// webMostRuns bounds the enumerations webNamesByRun counts the names of.
+const webMostRuns = 8
+
+// webRunNames is how many host names were first stored between the start of
+// an enumeration and the start of the next.
+type webRunNames struct {
+	RunID     string    `json:"run_id"`
+	StartedAt time.Time `json:"started_at"`
+	New       int64     `json:"new"`
+}
+
+// webNamesByRun is what each enumeration of a target found new, the latest
+// last. First is the one before them all, for which everything was new.
+type webNamesByRun struct {
+	First *webRunNames  `json:"first,omitempty"`
+	Runs  []webRunNames `json:"runs"`
+}
+
+func (v *VizLinks) webNamesByRun(ctx context.Context, l vizLink, target string) (webNamesByRun, error) {
+	out := webNamesByRun{Runs: []webRunNames{}}
+	if access := v.webAccess(l); !access.Operator || v.Operator.Collect == nil {
+		return out, errors.New(cmp.Or(access.Reason, "the server starts no enumerations"))
+	}
+	reader, ok := v.Runner.Graph.(graph.NameReader)
+	if !ok {
+		return out, nil
+	}
+	var runs []collect.Run
+	for _, r := range v.Operator.Collect.Runs() {
+		if r.State != collect.StateFailed && slices.ContainsFunc(r.Plan.Entries(),
+			func(e collect.ScopeEntry) bool { return e.Type == "domain" && e.Value == target }) {
+			runs = append(runs, r)
+		}
+	}
+	if len(runs) < 2 {
+		return out, nil
+	}
+
+	// those stored since a run began, less those since the next did
+	since := func(at int) (int64, error) {
+		if at < 0 {
+			return 0, nil
+		}
+		names, err := reader.NamesUnder(ctx, target, runs[at].StartedAt, 0)
+		return names.New, err
+	}
+	count := func(at int) (webRunNames, error) {
+		all, err := since(at)
+		if err != nil {
+			return webRunNames{}, err
+		}
+		later, err := since(at - 1)
+		return webRunNames{RunID: runs[at].ID, StartedAt: runs[at].StartedAt, New: all - later}, err
+	}
+	first, err := count(len(runs) - 1)
+	if err != nil {
+		return out, err
+	}
+	out.First = &first
+	for at := min(len(runs)-1, webMostRuns) - 1; at >= 0; at-- {
+		r, err := count(at)
+		if err != nil {
+			return out, err
+		}
+		out.Runs = append(out.Runs, r)
+	}
+	return out, nil
+}
+
+// enumerated says whether an enumeration was started here for a domain:
+// one that named it, or one that took it into its scope.
+func (v *VizLinks) enumerated() func(domain string) bool {
+	runs := slices.DeleteFunc(v.Operator.Collect.Runs(), func(r collect.Run) bool { return r.State == collect.StateFailed })
+	admitted := map[string]bool{}
+	if j := v.Operator.Journal; j != nil {
+		// without them, a domain counts as enumerated only when it was named
+		expansions, _ := j.AppliedScopeExpansions()
+		for _, e := range expansions {
+			admitted[e.Asset] = true
+		}
+	}
+	return func(domain string) bool {
+		return admitted[domain] || slices.ContainsFunc(runs, func(r collect.Run) bool { return r.Covers(domain) })
+	}
 }
 
 // webScope is a running enumeration's scope, each domain, network and

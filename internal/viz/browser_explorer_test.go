@@ -37,7 +37,7 @@ func TestExplorerOpensOnItsSubject(t *testing.T) {
 
 	p.details().loc("h2").expectText("acme.example")
 	p.details().expectContains("FQDN · d1")
-	p.details().expectContains("Owned by Acme Example")
+	p.details().expectContains("Belongs to Acme Example")
 	p.loc("#assetTotal").expectText("6")
 	p.loc("#relationTotal").expectText("3")
 	// the focus's neighbours were brought in, and their owners asked for

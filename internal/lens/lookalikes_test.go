@@ -80,7 +80,7 @@ func TestFindLookalikes(t *testing.T) {
 	text := r.Text()
 	for _, want := range []string{"Not tied to it (2)", "owsp.org (like owasp.org): receives mail",
 		"LIKELY CLONE, its homepage shares analytics ID GTM-K9X2ZQ, title OWASP Foundation",
-		"On its own name servers", "not necessarily hostile"} {
+		"On its name servers", "not necessarily hostile"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("report lacks %q:\n%s", want, text)
 		}
@@ -147,7 +147,7 @@ func TestLookalikeHandles(t *testing.T) {
 }
 
 // A lookalike that copies the subject's site but receives the DMARC
-// reports of one of its domains is likely its own, not a clone.
+// reports of one of its domains is likely part of it, not a clone.
 func TestLookalikeReceivingTheReportsIsOwn(t *testing.T) {
 	g := graphtest.ServicesFixture()
 	g.Assets["owaspp.org"] = graph.Asset{ID: "owaspp.org", Type: "FQDN", Key: "owaspp.org",
@@ -178,7 +178,7 @@ func TestLookalikeReceivingTheReportsIsOwn(t *testing.T) {
 		t.Fatalf("lookalike %+v", l)
 	}
 	text := r.Text()
-	if strings.Contains(text, "LIKELY CLONE") || !strings.Contains(text, "Receiving its DMARC reports (likely its own) (1)") ||
+	if strings.Contains(text, "LIKELY CLONE") || !strings.Contains(text, "Receiving its DMARC reports (likely part of it) (1)") ||
 		!strings.Contains(text, "receives the DMARC reports of owasp.org") {
 		t.Errorf("report:\n%s", text)
 	}

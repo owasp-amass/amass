@@ -234,7 +234,7 @@ func TestReconcileReadsCSV(t *testing.T) {
 		"disagreement,owner_differs,name,www.acme.example,d2,\"Acme, Inc.\",Acme Example\r\n"
 	p.openFile("#diffFile", "diffs.csv", csv)
 	p.loc("#diffNote").expectText("diffs.csv: 1 difference.")
-	p.loc("#diffList li.diff").first().expectContains("its owner differs · inventory: Acme, Inc., Amass: Acme Example")
+	p.loc("#diffList li.diff").first().expectContains("it belongs to someone else · inventory: Acme, Inc., Amass: Acme Example")
 	p.noProblems()
 }
 

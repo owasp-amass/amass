@@ -306,7 +306,7 @@ func TestReportTablesGather(t *testing.T) {
 				slices.ContainsFunc(r.Tables[i].Columns, func(c ReportColumn) bool { return c.Path == column }))
 		}
 		for _, c := range r.Charts {
-			if !slices.Contains([]string{reportBars, reportShare, reportDates, reportYears}, c.Kind) || c.Title == "" ||
+			if !slices.Contains([]string{reportBars, reportShare, reportDates, reportYears, reportCover}, c.Kind) || c.Title == "" ||
 				len(c.Label) == 0 {
 				t.Errorf("%s: the chart %+v", r.Lens, c)
 			}
@@ -318,7 +318,8 @@ func TestReportTablesGather(t *testing.T) {
 			if f := c.Filters; f != nil && !has(f.Table, f.Column) {
 				t.Errorf("%s, %s: a click narrows %s by %s, which it lacks", r.Lens, c.Title, f.Table, f.Column)
 			}
-			if (c.Kind == reportDates || c.Kind == reportYears) && c.Value == "" {
+			if (c.Kind == reportDates || c.Kind == reportYears || c.Kind == reportCover) && c.Value == "" ||
+				(c.Kind == reportCover) != (c.Of != "") {
 				t.Errorf("%s, %s: no value", r.Lens, c.Title)
 			}
 		}
@@ -335,6 +336,20 @@ func TestReportTablesGather(t *testing.T) {
 					t.Errorf("%s, %s: gather %q", r.Lens, c.Title, c.Gather)
 				}
 			}
+		}
+	}
+}
+
+// A title names the organization a report is about: the one its domain
+// belongs to, or the domain when there is not one.
+func TestReportsNameTheOrganization(t *testing.T) {
+	r := NetworkReport{Root: graph.Asset{ID: "d", Type: "FQDN", Key: "acme.example"},
+		Networks: []OwnNetwork{{CIDR: "198.51.100.0/24", Names: 2}}}
+	for want, owners := range map[string][]string{"Acme Corporation": {"Acme Corporation"}, "acme.example": {"One", "Two"}} {
+		r.Owners = owners
+		v, err := ViewReport(LensNetwork, r, 10)
+		if err != nil || v.Tables[0].Title != "Networks of "+want {
+			t.Errorf("%v: %+v, %v", owners, v.Tables, err)
 		}
 	}
 }

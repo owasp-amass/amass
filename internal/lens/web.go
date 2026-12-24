@@ -5,13 +5,17 @@
 package lens
 
 import (
+	"cmp"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v5/internal/semantics"
 )
 
 // LensWeb asks for the web presence of a domain or organization: the URLs it
@@ -22,6 +26,9 @@ const LensWeb = "web"
 
 // webExamples bounds the example endpoints kept per summary.
 const webExamples = 50
+
+// webLargest bounds the websites a report in words lists by size.
+const webLargest = 10
 
 var webLens = SubjectLens{
 	Name:        LensWeb,
@@ -66,6 +73,12 @@ type WebReport struct {
 	// hosting pages) that the subject still controls.
 	Endpoints []WebEndpoint `json:"endpoints"`
 	External  []WebEndpoint `json:"external,omitempty"`
+	// OnDomains and OffDomain count them all: the lists hold the first few.
+	OnDomains int `json:"on_domains,omitempty"`
+	OffDomain int `json:"off_domain,omitempty"`
+	// Sites are the subject's websites with a stored address, by how many
+	// pages of each are stored, the most first.
+	Sites []WebSite `json:"sites,omitempty"`
 	// Applications are the web applications recognized on the subject's sites
 	// from the stored URLs.
 	Applications []WebApplication `json:"applications,omitempty"`
@@ -84,6 +97,62 @@ type WebReport struct {
 	// StatusPages are the subject's hosts that serve its status page, with
 	// the components each reports.
 	StatusPages []WebStatusPage `json:"status_pages,omitempty"`
+
+	// every endpoint, for a page that shows them all
+	all map[string][]WebEndpoint
+}
+
+// WebSite is a website of the subject. Its pages are the stored addresses
+// that differ in more than their scheme, query or fragment, without the
+// static files (images, scripts, styles).
+type WebSite struct {
+	Host  string `json:"host"`
+	ID    string `json:"id,omitempty"`
+	Pages int    `json:"pages"`
+}
+
+// webSites counts the pages of each site.
+func webSites(endpoints []WebEndpoint) []WebSite {
+	files := semantics.WebFilesCatalog().Sitemaps
+	seen := map[string]bool{}
+	at := map[string]int{}
+	var out []WebSite
+	for _, e := range endpoints {
+		u, err := url.Parse(e.URL)
+		if err != nil || e.Historical || e.Host == "" || files.SkipsPage(u.Path) {
+			continue
+		}
+		host := strings.ToLower(e.Host)
+		key := host + "/" + strings.Trim(u.Path, "/")
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		i, ok := at[host]
+		if !ok {
+			i = len(out)
+			at[host] = i
+			out = append(out, WebSite{Host: host})
+		}
+		out[i].Pages++
+		out[i].ID = cmp.Or(out[i].ID, e.host.ID)
+	}
+	slices.SortFunc(out, func(a, b WebSite) int {
+		return cmp.Or(cmp.Compare(b.Pages, a.Pages), strings.Compare(a.Host, b.Host))
+	})
+	return out
+}
+
+// viewRows gives the page every endpoint, not the first few.
+func (r WebReport) viewRows() map[string]any {
+	out := map[string]any{}
+	for name, list := range r.all {
+		var rows []any
+		if raw, err := json.Marshal(list); err == nil && json.Unmarshal(raw, &rows) == nil && len(rows) > 0 {
+			out[name] = rows
+		}
+	}
+	return out
 }
 
 // FindWeb lists the URLs a domain or organization controls, where each
@@ -139,15 +208,13 @@ func FindWeb(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, roo
 		}
 		return out.Applications[i].Product < out.Applications[j].Product
 	})
-	if len(out.Endpoints) > webExamples {
-		out.Endpoints = out.Endpoints[:webExamples]
-	}
-	if len(out.External) > webExamples {
-		out.External = out.External[:webExamples]
-	}
-	if len(out.Historical) > webExamples {
-		out.Historical = out.Historical[:webExamples]
-	}
+	out.OnDomains, out.OffDomain = len(out.Endpoints), len(out.External)
+	out.Sites = webSites(out.Endpoints)
+	out.all = map[string][]WebEndpoint{"endpoints": out.Endpoints, "external": out.External, "historical": out.Historical}
+	out.Endpoints = out.Endpoints[:min(webExamples, len(out.Endpoints))]
+	out.External = out.External[:min(webExamples, len(out.External))]
+	out.Historical = out.Historical[:min(webExamples, len(out.Historical))]
+	out.Sites = out.Sites[:min(webExamples, len(out.Sites))]
 	out.lensBase = s.base()
 	return out, nil
 }
@@ -291,8 +358,8 @@ func (r WebReport) Text() string {
 		subject += " and " + strings.Join(r.Owners, ", ")
 	}
 
-	fmt.Fprintf(&b, "Web presence of %s: %d URL(s) — %d on its own domains, %d off-domain (%d reads).\n",
-		subject, r.Total, len(r.Endpoints), len(r.External), r.Reads)
+	fmt.Fprintf(&b, "Web presence of %s: %d URL(s) — %d on its domains, %d off-domain (%d reads).\n",
+		subject, r.Total, r.OnDomains, r.OffDomain, r.Reads)
 	b.WriteString(r.summarizedNote())
 	if r.Archived > 0 {
 		fmt.Fprintf(&b, "%d of them were captured by web archives (Wayback Machine, Common Crawl).\n", r.Archived)
@@ -303,8 +370,14 @@ func (r WebReport) Text() string {
 		return b.String()
 	}
 
+	if len(r.Sites) > 0 {
+		b.WriteString("\nIts largest websites, by pages stored:\n")
+		for _, s := range r.Sites[:min(webLargest, len(r.Sites))] {
+			fmt.Fprintf(&b, "  %s: %d\n", s.Host, s.Pages)
+		}
+	}
 	if len(r.Endpoints) > 0 {
-		b.WriteString("\nEndpoints on its own domains:\n")
+		b.WriteString("\nEndpoints on its domains:\n")
 		for _, e := range r.Endpoints {
 			writeEndpoint(&b, e)
 		}

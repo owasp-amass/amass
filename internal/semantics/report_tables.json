@@ -1,6 +1,6 @@
 {
   "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
-  "_about": "How the Reports page of the web interface shows each lens. A report has the part of the menu it is under, a title, and what it answers in a sentence. numbers are single values; tables are lists the lens gives, each with its columns. path says where a value is in the lens's report, with dots: through a list it gives every item's value. A list of plain values has the column value, a map key and value. kind says how a value reads: date, size, percent, amount, yes (a mark when it is so), type (an asset type), purpose (what a relation is for), asset (a whole asset), most (the highest of several), code (one of values, which words it) or severity. gather puts rows that differ in that column alone in one: list keeps each value, most the highest. fold shows rows alike in the columns of by as one, which lists their places and opens to them all, with the columns of same beside it when they agree. evidence is where a row has the paths of stored assets it rests on, which the graph can show. charts are drawn above the tables from their rows: bars and share count the rows of each label, or add up value (a list counts its items); dates places each row at its date value, in a line a label; years adds up value for each year of a date. label names one column or several joined; color a severity column that colours them; filters the table and column a click narrows, when not the chart's own. id is the path of the asset a cell stands for in the Asset Database; find marks a column of names the page can look up. left_out are the parts of a report the page does not show. A test checks that every registered lens is here and that every part of its report is shown or left out.",
+  "_about": "How the Reports page of the web interface shows each lens. A report has the part of the menu it is under, a title, and what it answers in a sentence. numbers are single values; tables are lists the lens gives, each with its columns. path says where a value is in the lens's report, with dots: through a list it gives every item's value. A list of plain values has the column value, a map key and value. kind says how a value reads: date, size, percent, amount, yes (a mark when it is so), type (an asset type), purpose (what a relation is for), asset (a whole asset), most (the highest of several), code (one of values, which words it) or severity. gather puts rows that differ in that column alone in one: list keeps each value, most the highest. fold shows rows alike in the columns of by as one, which lists their places and opens to them all, with the columns of same beside it when they agree. evidence is where a row has the paths of stored assets it rests on, which the graph can show, and key what the page tells the row by. charts are drawn above the tables from their rows: bars and share count the rows of each label, or add up value (a list counts its items); dates places each row at its date value, in a line a label; years adds up value for each year of a date; cover draws of value and of how much is not missing. {org} in a title or in the words of a code is the organization the report is about. label names one column or several joined; color a severity column that colours them; filters the table and column a click narrows, when it is not the table drawn. id is the path of the asset a cell stands for in the Asset Database; find marks a column of names the page can look up. left_out are the parts of a report the page does not show. A test checks that every registered lens is here and that every part of its report is shown or left out.",
   "reports": [
     {
       "lens": "findings",
@@ -996,7 +996,7 @@
       "lens": "lookalike_domains",
       "title": "Lookalike domains",
       "part": "What to act on",
-      "about": "Registered domains that imitate one of its own.",
+      "about": "Registered domains that imitate one of its domains.",
       "numbers": [
         {
           "path": "checked",
@@ -1030,7 +1030,14 @@
             },
             {
               "path": "owner",
-              "title": "Owner"
+              "title": "Tie to {org}",
+              "kind": "code",
+              "values": {
+                "other": "None found",
+                "own": "Belongs to it",
+                "own_name_servers": "On its name servers, or registered by it",
+                "own_mail_reports": "Receives its DMARC reports"
+              }
             },
             {
               "path": "registrant",
@@ -1404,10 +1411,25 @@
         }
       ],
       "charts": [
-        {"title": "Web addresses, by host", "kind": "bars", "table": "endpoints", "label": ["host"]},
+        {"title": "Largest websites, by pages found", "kind": "bars", "table": "sites", "label": ["host"], "value": "pages", "filters": {"table": "endpoints", "column": "host"}},
         {"title": "Scripts from other sites, by pages", "kind": "bars", "table": "scripts", "label": ["domain"], "value": "pages"}
       ],
       "tables": [
+        {
+          "path": "sites",
+          "title": "Websites",
+          "columns": [
+            {
+              "path": "host",
+              "title": "Website",
+              "id": "id"
+            },
+            {
+              "path": "pages",
+              "title": "Pages found"
+            }
+          ]
+        },
         {
           "path": "endpoints",
           "title": "Web addresses",
@@ -1566,6 +1588,8 @@
         }
       ],
       "left_out": [
+        "on_domains",
+        "off_domain",
         "endpoints.scheme",
         "endpoints.historical",
         "applications.source",
@@ -1587,7 +1611,7 @@
       "lens": "network",
       "title": "Networks",
       "part": "What there is",
-      "about": "Its own address space, and whose networks its names are hosted on.",
+      "about": "The networks registered to it, and whose networks its names are hosted on.",
       "numbers": [
         {
           "path": "resolved",
@@ -1604,12 +1628,12 @@
       ],
       "charts": [
         {"title": "Where its names are hosted", "kind": "bars", "table": "hosting", "label": ["party"], "value": "names"},
-        {"title": "Names on its own networks", "kind": "bars", "table": "networks", "label": ["cidr"], "value": "names"}
+        {"title": "Names on the networks of {org}", "kind": "bars", "table": "networks", "label": ["cidr"], "value": "names"}
       ],
       "tables": [
         {
           "path": "networks",
-          "title": "Its own networks",
+          "title": "Networks of {org}",
           "columns": [
             {
               "path": "cidr",
@@ -1636,7 +1660,7 @@
         },
         {
           "path": "asns",
-          "title": "Its own autonomous systems",
+          "title": "Autonomous systems of {org}",
           "columns": [
             {
               "path": "number",
@@ -1666,11 +1690,6 @@
               "path": "party",
               "title": "Provider",
               "id": "party_id"
-            },
-            {
-              "path": "own",
-              "title": "Its own",
-              "kind": "yes"
             },
             {
               "path": "names",
@@ -1735,7 +1754,8 @@
       ],
       "left_out": [
         "alias_only",
-        "networks.version"
+        "networks.version",
+        "hosting.own"
       ]
     },
     {
@@ -2319,7 +2339,7 @@
             },
             {
               "path": "own",
-              "title": "Its own",
+              "title": "Of {org}",
               "kind": "yes"
             }
           ]
@@ -2374,7 +2394,7 @@
         },
         {
           "path": "institution_own",
-          "title": "Its own",
+          "title": "Run by {org} itself",
           "columns": [
             {
               "path": "vendor",
@@ -2493,7 +2513,7 @@
                 "single_point_of_failure": "All on one provider",
                 "concentrated": "Mostly on one provider",
                 "diverse": "Spread over several",
-                "own": "It runs its own",
+                "own": "Run by {org} itself",
                 "too_few": "Too few to say"
               }
             },
@@ -2928,17 +2948,18 @@
         }
       ],
       "charts": [
-        {"title": "What is missing", "kind": "bars", "table": "gaps", "label": ["name"], "value": "missing"},
+        {"title": "What is covered", "kind": "cover", "table": "gaps", "label": ["covers"], "value": "missing", "of": "of"},
         {"title": "What is stored", "kind": "bars", "table": "by_type", "label": ["key"], "value": "value"}
       ],
       "tables": [
         {
           "path": "gaps",
+          "key": "name",
           "title": "Gaps",
           "columns": [
             {
-              "path": "name",
-              "title": "What is missing"
+              "path": "covers",
+              "title": "What is counted"
             },
             {
               "path": "missing",
@@ -2974,6 +2995,9 @@
             }
           ]
         }
+      ],
+      "left_out": [
+        "gaps.name"
       ]
     },
     {

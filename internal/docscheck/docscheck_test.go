@@ -129,7 +129,7 @@ func TestCheck(t *testing.T) {
 		"```\ndocker compose run --rm lens attack -d example.com\n```",
 		"```\ndocker compose run --rm export-files nmap -o example.xml\n```",
 		"```\namass enum -d example.com \\\n  -active\n```",
-		"The `list_assets` tool and the `get_asset` MCP tool; a `data_sources` key; MCP `owner_steps`.",
+		"The `list_assets` tool and the `get_asset` MCP tool; a `data_sources` key; MCP `holder_steps`.",
 		"The attack lens, and the `family` lens.",
 		"Earlier names:\n\n" + Off + "\n`amass lens attack-paths` was the attack-paths lens.\n" + On +
 			"\n\nNow `amass lens attack`.",

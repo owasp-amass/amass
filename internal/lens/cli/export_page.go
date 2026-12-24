@@ -109,7 +109,7 @@ func WriteExportFile(ctx context.Context, g graph.Graph, cfg *config.Config, roo
 	req := pageRequest(root)
 	req.operation = "export-" + name
 	req.include, req.tlp, req.since, req.minSeverity, req.own = value["include"], value["tlp"], value["since"],
-		value["min_severity"], value["own"] != ""
+		value["min_severity"], value["held-only"] != ""
 	if err := connectExport(&req, &d, cfg, nil, os.LookupEnv, nil); err != nil {
 		return ExportFile{}, err
 	}

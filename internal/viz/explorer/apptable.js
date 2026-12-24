@@ -9,7 +9,7 @@
 (function () {
   'use strict';
 
-  const { h, get, base, num, plural, home, save, graphLink, named, title, about } = window.AmassApp;
+  const { h, get, base, num, plural, dashboard, save, graphLink, named, title, about } = window.AmassApp;
 
   const order = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
   const SEVERITY = ['critical', 'high', 'medium', 'low', 'info', 'none'];
@@ -133,7 +133,7 @@
     const count = h('span', { class: 'm', role: 'status' });
     const more = h('button', { class: 'more', onclick: () => { shown += 5 * STEP; draw(); } });
     const find = h('input', { type: 'search', placeholder: 'Find in this table', 'aria-label': 'Find in ' + name, oninput: () => { shown = STEP; draw(); } });
-    const leads = Boolean(all) || rows.some((r) => r.graph);
+    const leads = Boolean(all) || rows.some((r) => r.graph || r.leads);
     const words = (cols, r) => cols.map((c, i) => said(c.kind, r.cells[i])).join('\n').toLowerCase();
     const text = rows.map((r) => (all ? r.of.map((x) => words(all.columns, x)).join('\n') : words(columns, r)));
     let now = rows;
@@ -179,7 +179,7 @@
       }
       body.replaceChildren(...now.slice(0, shown).map((r) => {
         const tr = h('tr', {}, r.cells.map((v, i) => h('td', { class: figures[i] ? 'fig' : all && columns[i].path === all.fold.places ? 'places' : null }, cell(columns[i], v, (r.ids || {})[i]))));
-        if (leads) tr.append(h('td', { class: 'leads' }, all ? opener(tr, r) : null, r.graph ? h('a', { href: r.graph, title: 'Show in the graph what this rests on' }, 'Graph') : null));
+        if (leads) tr.append(h('td', { class: 'leads' }, all ? opener(tr, r) : null, r.graph ? h('a', { href: r.graph, title: 'Show in the graph what this rests on' }, 'Graph') : null, r.leads ? h('a', { href: r.leads.href }, r.leads.text) : null));
         return tr;
       }));
       count.textContent = q || only ? num(now.length) + ' of ' + num(rows.length) : total ? 'The first ' + num(all ? all.rows.length : rows.length) + ' of ' + num(total) : num(rows.length);
@@ -207,7 +207,7 @@
   // the last subject is kept while the page stays open
   let last = '';
   window.AmassApp.subjectBar = async (value, go) => {
-    const targets = (await home()).targets.map((t) => t.target);
+    const targets = (await dashboard()).targets.map((t) => t.target);
     const subject = value || last || targets[0] || '';
     last = subject;
     const input = h('input', { type: 'text', id: 'subject', list: 'subjects', value: subject, placeholder: 'A domain or an organization', 'aria-label': 'Domain or organization', autocomplete: 'off', spellcheck: 'false' });

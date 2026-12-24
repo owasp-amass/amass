@@ -44,8 +44,10 @@ type reportTableRule struct {
 	About   string         `json:"about,omitempty"`
 	Columns []ReportColumn `json:"columns"`
 	Fold    *ReportFold    `json:"fold,omitempty"`
-	// Evidence is where a row has the paths of stored assets it rests on.
+	// Evidence is where a row has the paths of stored assets it rests on,
+	// and Key what a page tells the row by.
 	Evidence string `json:"evidence,omitempty"`
+	Key      string `json:"key,omitempty"`
 }
 
 // ReportFold shows a table's rows folded: those alike in the columns By are
@@ -68,6 +70,8 @@ type ReportChart struct {
 	Label []string `json:"label"`
 	Value string   `json:"value,omitempty"`
 	Color string   `json:"color,omitempty"`
+	// Of is the column of what Value is missing from.
+	Of string `json:"of,omitempty"`
 	// Filters is what a click narrows, when it is not the table drawn.
 	Filters *ReportFilter `json:"filters,omitempty"`
 }
@@ -84,6 +88,7 @@ const (
 	reportShare = "share"
 	reportDates = "dates"
 	reportYears = "years"
+	reportCover = "cover"
 )
 
 // ReportRule is how one lens's report is shown.
@@ -138,6 +143,7 @@ type ReportRow struct {
 	// Evidence is the stored assets the row rests on, each a path of IDs
 	// that ends at what it is about.
 	Evidence [][]string `json:"evidence,omitempty"`
+	Key      string     `json:"key,omitempty"`
 }
 
 // maxRowEvidence bounds the paths of a row.
@@ -216,6 +222,7 @@ func ViewReport(name string, report any, most int) (ReportView, error) {
 	if cut, _ := root["truncated"].(bool); cut {
 		out.Partial, _ = root["reason"].(string)
 	}
+	org := reportOrg(root)
 	for _, n := range rule.Numbers {
 		if v := reportCell(n, root, root); v != nil && v != 0.0 {
 			out.Numbers = append(out.Numbers, ReportNumber{Title: n.Title, Kind: n.Kind, Value: v})
@@ -223,15 +230,40 @@ func ViewReport(name string, report any, most int) (ReportView, error) {
 	}
 	for _, t := range rule.Tables {
 		if table, ok := viewTable(t, root, most); ok {
+			table.Title = strings.ReplaceAll(table.Title, orgToken, org)
+			for i := range table.Columns {
+				table.Columns[i].Title = strings.ReplaceAll(table.Columns[i].Title, orgToken, org)
+			}
 			out.Tables = append(out.Tables, table)
 		}
 	}
 	for _, c := range rule.Charts {
 		if slices.ContainsFunc(out.Tables, func(t ReportTable) bool { return t.Path == c.Table }) {
+			c.Title = strings.ReplaceAll(c.Title, orgToken, org)
 			out.Charts = append(out.Charts, c)
 		}
 	}
 	return out, nil
+}
+
+// orgToken stands in the catalog's words for the organization a report is
+// about.
+const orgToken = "{org}"
+
+// reportOrg names it: the subject, or the one organization its domain
+// belongs to, as selfName does.
+func reportOrg(root map[string]any) string {
+	var a graph.Asset
+	if raw, err := json.Marshal(root["root"]); err == nil {
+		_ = json.Unmarshal(raw, &a)
+	}
+	if owners := listOf(root["owners"]); a.Type != "Organization" && len(owners) == 1 {
+		return fmt.Sprint(owners[0])
+	}
+	if label := graph.AssetLabel(a); label != "" {
+		return label
+	}
+	return "the organization"
 }
 
 // viewedRows is a report that gives a page rows its JSON leaves out.
@@ -269,6 +301,9 @@ func viewTable(t reportTableRule, root map[string]any, most int) (ReportTable, b
 	}
 	for i, row := range rows {
 		r := ReportRow{Cells: make([]any, 0, len(out.Columns)), Evidence: evidenceOf(t, row)}
+		if t.Key != "" {
+			r.Key, _ = row[t.Key].(string)
+		}
 		for j, c := range t.Columns {
 			if !holds[j] {
 				continue
@@ -445,7 +480,7 @@ func reportCell(c ReportColumn, row, root map[string]any) any {
 	case "code":
 		s, _ := v.(string)
 		if word := c.Values[s]; word != "" {
-			return word
+			return strings.ReplaceAll(word, orgToken, reportOrg(root))
 		}
 		v = strings.ReplaceAll(s, "_", " ")
 	case "severity":

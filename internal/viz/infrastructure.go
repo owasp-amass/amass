@@ -97,8 +97,8 @@ const (
 	// announcesAddressHops is an autonomous system announcing the network an
 	// address is in, when that network is not stored.
 	announcesAddressHops = "AutonomousSystem --announces--> the network holding the address"
-	// ownsNameHops ties an organization to a name of one of its domains.
-	ownsNameHops = "the organization's domains (their registration's registrant, or its website), " +
+	// holdsNameHops ties an organization to a name of one of its domains.
+	holdsNameHops = "the organization's domains (their registration's registrant, or its website), " +
 		"--node--> the name"
 )
 
@@ -112,7 +112,7 @@ const (
 // an autonomous system --announces--> a network, a domain --node--> a name.
 // The step from a network to the organization holding it, and from an
 // organization to its names, each stand for several stored relations: they
-// are Derived edges, named held_by and owns. A party no
+// are Derived edges, named held_by and holds. A party no
 // stored organization stands for (one known only by a registration's name
 // or a domain, addresses with no recorded owner, reserved addresses) is
 // drawn as no organization: the path ends where the data does. Every node
@@ -129,16 +129,13 @@ func InfrastructureGraph(r lens.NetworkReport) ([]Node, []Edge) {
 
 	for _, p := range r.Paths {
 		party := p.Party
-		if p.Own {
-			party = "own"
-		}
 		cur := root
 		if !strings.EqualFold(p.Name, rootLabel) {
 			cur = b.node(LayerName, "FQDN", p.Name, party, "name: "+p.Name+" — "+party)
 			if r.Root.Type == "FQDN" {
 				b.edge(root, cur, "node", "")
 			} else {
-				b.derived(root, cur, "owns", ownsNameHops)
+				b.derived(root, cur, "holds", holdsNameHops)
 			}
 		}
 		for _, a := range p.Aliases {

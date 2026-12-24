@@ -167,9 +167,9 @@ func TestConcentrationLevels(t *testing.T) {
 		{[]ChangeGroup{{Key: "Cloudflare", Count: 3}}, ConcentrationSingle},
 		{[]ChangeGroup{{Key: "Cloudflare", Count: 4}, {Key: "NS1", Count: 1}}, ConcentrationDominant},
 		{[]ChangeGroup{{Key: "Cloudflare", Count: 2}, {Key: "NS1", Count: 2}}, ConcentrationDiverse},
-		{[]ChangeGroup{{Key: "own name servers", Count: 5}}, ConcentrationOwn},
-		{[]ChangeGroup{{Key: "own name servers", Count: 5}, {Key: "NS1", Count: 1}}, ConcentrationFew},
-		{[]ChangeGroup{{Key: "own name servers", Count: 1}, {Key: "NS1", Count: 4}}, ConcentrationSingle},
+		{[]ChangeGroup{{Key: "Acme", Own: true, Count: 5}}, ConcentrationOwn},
+		{[]ChangeGroup{{Key: "Acme", Own: true, Count: 5}, {Key: "NS1", Count: 1}}, ConcentrationFew},
+		{[]ChangeGroup{{Key: "Acme", Own: true, Count: 1}, {Key: "NS1", Count: 4}}, ConcentrationSingle},
 	}
 	for _, c := range cases {
 		got, ok := concentrationOf("DNS providers", "domain(s)", c.groups)
@@ -218,7 +218,7 @@ func TestFindCoverage(t *testing.T) {
 	ns.LastSeen = time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)
 	g.Assets["ns1.owasp.org"] = ns
 
-	r, err := FindCoverage(context.Background(), g, postureCatalog(), root, LensLimits{})
+	r, err := FindCoverage(context.Background(), g, postureCatalog(), root, LensLimits{}, CoverageOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -237,6 +237,23 @@ func TestFindCoverage(t *testing.T) {
 	}
 	if r.ByType["FQDN"] != 4 || !strings.Contains(r.Text(), "names without records: 0 of 4 (0%)") {
 		t.Errorf("report:\n%s", r.Text())
+	}
+	if _, told := gaps[gapNotEnumerated]; told {
+		t.Error("a caller that knows no enumeration was told of domains not enumerated")
+	}
+
+	// one that knows them is told which domains none was started for
+	for enumerated, missing := range map[bool]int{true: 0, false: 1} {
+		r, err := FindCoverage(context.Background(), g, postureCatalog(), root, LensLimits{},
+			CoverageOptions{Examples: 100, Enumerated: func(string) bool { return enumerated }})
+		if err != nil {
+			t.Fatal(err)
+		}
+		i := slices.IndexFunc(r.Gaps, func(gp CoverageGap) bool { return gp.Name == gapNotEnumerated })
+		if i < 0 || r.Gaps[i].Of != 1 || r.Gaps[i].Missing != missing || r.Gaps[i].Covers == "" ||
+			missing == 1 && r.Gaps[i].Examples[0] != "owasp.org" {
+			t.Errorf("enumerated %v: %+v", enumerated, r.Gaps)
+		}
 	}
 }
 
@@ -259,7 +276,7 @@ func TestFindGeography(t *testing.T) {
 	for _, h := range r.Hosting {
 		hosted[h.Key] = h.Count
 	}
-	if hosted["its own networks"] != 1 {
+	if hosted["US"] != 1 {
 		t.Errorf("hosting = %+v", r.Hosting)
 	}
 
@@ -286,7 +303,7 @@ func TestFindGeography(t *testing.T) {
 	for _, h := range r.Hosting {
 		hosted[h.Key] = h.Count
 	}
-	if hosted["US"] != 1 || hosted["unknown"] != 0 {
+	if hosted["US"] != 2 || hosted["unknown"] != 0 {
 		t.Errorf("hosting after registrant = %+v", r.Hosting)
 	}
 }

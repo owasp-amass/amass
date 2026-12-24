@@ -84,7 +84,8 @@ func searchFieldsOf(catalog graph.SchemaCatalog) []graph.AssetSearchSchema {
 //	decide     POST   the decisions the user confirmed (serveDecide)
 //	train      POST   train the name-kind classifier (serveTrain)
 //	classify_names POST   the classifier decides the pending names it is sure of
-//	home       what the web interface's Home shows (webHome)
+//	dashboard  what the web interface's Dashboard shows (webDashboard)
+//	names_by_run ?target=   how many host names each enumeration of a target stored first
 //	run_changes ?id=   what a finished enumeration found new, and what it did not see
 //	run_scope  ?id=   a running enumeration's scope, and why each entry is in it
 //	config_form   the settings of a configuration, in groups, for the Settings page
@@ -165,8 +166,10 @@ func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLin
 			a, err = resolveSubject(ctx, v.Runner.Graph, l.subject)
 		}
 		out = explore.NodeOf(a)
-	case "home":
-		out, err = v.webHome(ctx, l)
+	case "dashboard":
+		out, err = v.webDashboard(ctx, l)
+	case "names_by_run":
+		out, err = v.webNamesByRun(ctx, l, q.Get("target"))
 	case "config_form":
 		out, err = webConfigForm()
 	case "config_files":
@@ -186,7 +189,7 @@ func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLin
 	case "run_scope":
 		out, err = v.webRunScope(ctx, l, q.Get("id"))
 	case "reports", "report", "assets", "export_file":
-		out, err = v.webReports(r.Context(), request, q)
+		out, err = v.webReports(r.Context(), l, request, q)
 	case "summary":
 		// with the colors of the types, the same in the explorer as in
 		// every other drawing

@@ -4,7 +4,7 @@
 
 // The web interface: what its pages share (requests, dialogs, times, the
 // menu, the search) and the router. Each page is a function of its own file
-// (apphome.js, appruns.js and the like), registered in AmassApp.pages by its address:
+// (appdashboard.js, appruns.js and the like), registered in AmassApp.pages by its address:
 // #/runs/<id> calls pages.runs(view, id). The explorer page loads this file
 // too, for the menu alone.
 (function () {
@@ -13,7 +13,7 @@
   const base = document.body.dataset.base;
   const $ = (id) => document.getElementById(id);
 
-  // h makes an element: h('a', { href: '#/home', class: 'x' }, 'text', child).
+  // h makes an element: h('a', { href: '#/runs', class: 'x' }, 'text', child).
   // What is null or false is left out; onX adds a listener; text is never
   // read as markup.
   function h(tag, attrs, ...children) {
@@ -136,7 +136,7 @@
   // ---- the menu ----
 
   const ICONS = {
-    home: 'M3 11l9-8 9 8M5 9.5V21h14V9.5',
+    dashboard: 'M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z',
     graph: 'M7.3 14.7l3.4-6.4M13.6 8l3.9 5M8.6 16.7l7.8-1.3M6 14.4a2.6 2.6 0 100 5.2 2.6 2.6 0 000-5.2M12 3.4a2.6 2.6 0 100 5.2 2.6 2.6 0 000-5.2M19 12.4a2.6 2.6 0 100 5.2 2.6 2.6 0 000-5.2',
     runs: 'M7 4l12 8-12 8z',
     watches: 'M12 3a9 9 0 100 18 9 9 0 000-18M12 7v5l3.5 2',
@@ -147,7 +147,7 @@
     sources: 'M12 4c4.4 0 7 1.2 7 2.8S16.4 9.5 12 9.5 5 8.4 5 6.8 7.6 4 12 4M5 6.8v10.4c0 1.6 2.6 2.8 7 2.8s7-1.2 7-2.8V6.8M5 12c0 1.6 2.6 2.8 7 2.8s7-1.2 7-2.8',
     settings: 'M4 7h9.5M18.5 7H20M4 17h1.5M10.5 17H20M16 4.8a2.2 2.2 0 100 4.4 2.2 2.2 0 000-4.4M8 14.8a2.2 2.2 0 100 4.4 2.2 2.2 0 000-4.4',
   };
-  const MENU = [['home', 'Home'], ['graph', 'Graph'], ['runs', 'Enumerations'], ['watches', 'Watches'], ['review', 'Review'], ['reports', 'Reports'], ['assets', 'Assets'], ['exports', 'Exports'], ['sources', 'Data sources'], ['settings', 'Settings']];
+  const MENU = [['dashboard', 'Dashboard'], ['graph', 'Graph'], ['runs', 'Enumerations'], ['watches', 'Watches'], ['review', 'Review'], ['reports', 'Reports'], ['assets', 'Assets'], ['exports', 'Exports'], ['sources', 'Data sources'], ['settings', 'Settings']];
 
   function icon(name) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -167,7 +167,7 @@
   }
 
   // counts writes beside the menu's pages how much runs and how much waits
-  function counts(home) {
+  function counts(now) {
     const set = (key, n, waits, what) => {
       const e = document.querySelector('nav.rail a[data-page="' + key + '"] .n');
       if (!e) return;
@@ -176,16 +176,16 @@
       e.title = plural(n, what[0], what[1]);
       e.classList.toggle('waits', waits);
     };
-    set('runs', home.running.length, false, ['enumeration running', 'enumerations running']);
-    set('watches', home.watches, false, ['watch', 'watches']);
-    set('review', home.pending, true, ['proposal waits for you', 'proposals wait for you']);
+    set('runs', now.running.length, false, ['enumeration running', 'enumerations running']);
+    set('watches', now.watches, false, ['watch', 'watches']);
+    set('review', now.pending, true, ['proposal waits for you', 'proposals wait for you']);
   }
 
-  // home is the last answer of the home request, which every page needs
+  // dashboard is the last answer of that request, which every page needs
   // for the menu's counts and for what the link may do.
   let last = null;
-  async function home() {
-    last = await get('home');
+  async function dashboard() {
+    last = await get('dashboard');
     counts(last);
     const box = $('access');
     if (box) {
@@ -196,7 +196,7 @@
     return last;
   }
 
-  window.AmassApp = { base, h, get, post, tool, reviewer, num, plural, span, ago, when, save, ask, home, drawMenu, pages: {},
+  window.AmassApp = { base, h, get, post, tool, reviewer, num, plural, span, ago, when, save, ask, dashboard, drawMenu, pages: {},
     // graphLink opens the Graph page at an asset
     graphLink: (id, attrs, ...text) => h('a', { ...attrs, href: base + '#focus=' + encodeURIComponent(id) }, ...text) };
 
@@ -208,7 +208,7 @@
   if (!document.body.classList.contains('webapp')) {
     // the explorer: the menu alone
     drawMenu('graph');
-    home().catch(() => { /* the explorer says itself when the link has expired */ });
+    dashboard().catch(() => { /* the explorer says itself when the link has expired */ });
     return;
   }
   const dark = window.matchMedia('(prefers-color-scheme: dark)');
@@ -225,7 +225,7 @@
   function route() {
     const mine = ++visit;
     const [name, ...rest] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
-    const page = window.AmassApp.pages[name] ? name : 'home';
+    const page = window.AmassApp.pages[name] ? name : 'dashboard';
     const box = $('page');
     const timers = [];
     const live = () => mine === visit;
@@ -258,7 +258,7 @@
   }
   window.addEventListener('hashchange', route);
   // the pages' own files load after this one
-  window.addEventListener('DOMContentLoaded', () => { route(); if (location.hash && !location.hash.startsWith('#/home')) home().catch(() => {}); });
+  window.addEventListener('DOMContentLoaded', () => { route(); if (location.hash && !location.hash.startsWith('#/dashboard')) dashboard().catch(() => {}); });
 
   // ---- the search ----
 

@@ -200,7 +200,7 @@ func Targets(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, roo
 // hold, which only their holder may have scanned.
 func providerNote(n int, subject string) string {
 	return fmt.Sprintf("%d of the addresses belong to providers (cloud, CDN, hosting) that %s's names point "+
-		"at, not to %s: do not scan or test them without the provider's permission; own leaves them out.",
+		"at, not to %s: do not scan or test them without the provider's permission; held_only leaves them out.",
 		n, subject, subject)
 }
 

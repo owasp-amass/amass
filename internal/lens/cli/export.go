@@ -183,7 +183,7 @@ func (req exportRequest) check(d delivery) error {
 	case aim && report == "" && d.to != "":
 		return fmt.Errorf("what aims another tool goes to a file (-o) or to standard output, not to %s", d.to)
 	case !aim && (req.scopePath != "" || req.own):
-		return errors.New("-scope and -own are for the exports that aim other tools: targets, nmap, burp, zap, " +
+		return errors.New("-scope and -held-only are for the exports that aim other tools: targets, nmap, burp, zap, " +
 			"wordlist, navigator, bloodhound; -scope also holds the findings for a report tool: " +
 			strings.Join(reportNames(), ", "))
 	case tickets && !toTicket:

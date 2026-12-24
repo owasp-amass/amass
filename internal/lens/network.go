@@ -189,7 +189,7 @@ func FindNetworkInfrastructure(ctx context.Context, g graph.Graph, schema graph.
 	n := networkScan{w: w, owned: owned, nets: map[string]*OwnNetwork{}, hosting: map[string]*HostingShare{},
 		blockNames: map[string]map[string]bool{}}
 	n.d = dependencyScan{w: w, owned: owned, ownDomains: map[string]bool{}}
-	n.ownOrg = ownOrganization(root, owners)
+	n.ownOrg, n.self = ownOrganization(root, owners), selfName(root, owners)
 	for _, id := range order {
 		a := owned[id]
 		switch a.Type {
@@ -304,7 +304,7 @@ func FormatNetworkReport(r NetworkReport) string {
 	if len(r.Networks) == 0 && len(r.ASNs) == 0 {
 		b.WriteString("No netblock or autonomous system registered to it is stored.\n")
 	} else {
-		fmt.Fprintf(&b, "\nIts own address space: %d IPv4 and %d IPv6 netblock(s)", v4, v6)
+		fmt.Fprintf(&b, "\nNetworks registered to it: %d IPv4 and %d IPv6 netblock(s)", v4, v6)
 		if len(r.ASNs) > 0 {
 			fmt.Fprintf(&b, ", %d autonomous system(s)", len(r.ASNs))
 		}
@@ -324,7 +324,7 @@ func FormatNetworkReport(r NetworkReport) string {
 			}
 			fmt.Fprintf(&b, " announces %d prefix(es)", len(a.Announces))
 			if len(a.Foreign) > 0 {
-				fmt.Fprintf(&b, ", %d of them not its own: %s", len(a.Foreign), strings.Join(a.Foreign, ", "))
+				fmt.Fprintf(&b, ", %d of them of others: %s", len(a.Foreign), strings.Join(a.Foreign, ", "))
 			}
 			b.WriteString("\n")
 		}
@@ -346,7 +346,7 @@ func FormatNetworkReport(r NetworkReport) string {
 		for _, h := range r.Hosting {
 			party := h.Party
 			if h.Own {
-				party = "its own networks"
+				party += " (its networks)"
 			}
 			fmt.Fprintf(&b, "  %s: %d (%.0f%%)", party, h.Names, 100*float64(h.Names)/float64(total))
 			if len(h.Regions) > 0 {

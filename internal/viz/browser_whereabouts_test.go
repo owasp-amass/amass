@@ -14,7 +14,7 @@ func TestIPDetailsSayWhereItIs(t *testing.T) {
 	w := newWorld()
 	w.whereabouts["ip1"] = obj{
 		"disagree": true,
-		"summary":  "The sources disagree: DB-IP and RIPE-IPmap say US; the network's own geofeed says DE.",
+		"summary":  "The sources disagree: DB-IP and RIPE-IPmap say US; the network's geofeed says DE.",
 		"countries": []any{
 			obj{"country": "US", "sources": []any{"DB-IP", "RIPE-IPmap"}},
 			obj{"country": "DE", "sources": []any{"Geofeed"}, "geofeed": "https://noc.acme.example/geofeed.csv"},
@@ -26,7 +26,7 @@ func TestIPDetailsSayWhereItIs(t *testing.T) {
 
 	box := p.details().loc(".whereabouts").first()
 	box.expectContains("Where it is")
-	box.expectContains("The sources disagree: DB-IP and RIPE-IPmap say US; the network's own geofeed says DE.")
+	box.expectContains("The sources disagree: DB-IP and RIPE-IPmap say US; the network's geofeed says DE.")
 	box.expectContains("42.1000, -75.2000 ±25 km")
 	p.details().loc(".whereabouts.disagree").expectCount(1)
 	box.loc(".country").expectCount(2)
@@ -41,14 +41,14 @@ func TestIPDetailsSayWhereItIs(t *testing.T) {
 func TestIPDetailsAgreeing(t *testing.T) {
 	w := newWorld()
 	w.whereabouts["ip1"] = obj{
-		"summary": "DB-IP and the network's own geofeed say US.",
+		"summary": "DB-IP and the network's geofeed say US.",
 		"countries": []any{obj{"country": "US", "sources": []any{"DB-IP", "Geofeed"},
 			"geofeed": "http://noc.acme.example/geofeed.csv"}},
 	}
 	p := open(t, w, "focus=ip1")
 
 	box := p.details().loc(".whereabouts").first()
-	box.expectContains("DB-IP and the network's own geofeed say US.")
+	box.expectContains("DB-IP and the network's geofeed say US.")
 	p.details().loc(".whereabouts.disagree").expectCount(0)
 	box.role("link", "geofeed").expectCount(0)
 

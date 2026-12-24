@@ -65,7 +65,7 @@ func TestMenuBarLeftPaneKeepsTheFilters(t *testing.T) {
 	for _, h := range p.loc("#panel details.sect summary").texts() {
 		heads = append(heads, count.ReplaceAllString(h, ""))
 	}
-	if want := []string{"Asset types", "Relations", "Owners", "Time"}; !slices.Equal(heads, want) {
+	if want := []string{"Asset types", "Relations", "Belongs to", "Time"}; !slices.Equal(heads, want) {
 		t.Errorf("the left pane's sections are %q, want %q", heads, want)
 	}
 	for _, id := range []string{"exportFormat", "chartDraw", "fillSect", "chartSect"} {

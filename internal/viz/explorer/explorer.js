@@ -22,7 +22,7 @@
   // DECISIONS are what the ownership and network lenses decide of a
   // finding, with their colours; a related domain's decision is its ring
   const DECISIONS = {
-    ownership: [['propose', 'Proposed: enough to record the owner', '#2e7d32'],
+    ownership: [['propose', 'Proposed: enough to record who it belongs to', '#2e7d32'],
       ['review', 'Needs review by a person', '#f9a825'], ['weak', 'Weak: reported only', '#90a4ae']],
     domains: RINGS,
     networks: [['expand', 'A strong signal: add to scope', '#2e7d32'], ['review', 'Needs review by a person', '#f9a825']],
@@ -881,7 +881,7 @@
   let lastChart = null;
   // CHART_NAMES name the charts in the menu, those drawn here first
   const CHART_NAMES = { flow: 'Hosting', timeline: 'First stored',
-    owners: 'Owners', fixes: 'Fixes that break most paths',
+    owners: 'By organization', fixes: 'Fixes that break most paths',
     review: 'Proposals to review',
     types: 'Assets by type', ports: 'Services by port', products: 'Software',
     hosts: 'Ports by host', expiry: 'Certificate expiry',
@@ -1002,15 +1002,15 @@
       const w = ownerOf(n.id());
       const key = w && !w.standIn ? w.id : '';
       if (!groups.has(key)) {
-        groups.set(key, { name: key ? w.label : 'No owner known', id: key,
+        groups.set(key, { name: key ? w.label : 'Not known', id: key,
           color: key ? ownerColor(key) : THEMES[resolvedTheme()].faint, types: new Map() });
       }
       const g = groups.get(key);
       if (!g.types.has(n.data('type'))) g.types.set(n.data('type'), []);
       g.types.get(n.data('type')).push(n.id());
     });
-    return { title: 'Owners', subtitle: cy.nodes().not('.hidden, .group').length.toLocaleString() +
-      ' assets drawn, by owner and type; an owner is a link to it',
+    return { title: 'Assets by organization', subtitle: cy.nodes().not('.hidden, .group').length.toLocaleString() +
+      ' assets drawn, by the organization they belong to and type; a name is a link to it',
     groups: [...groups.values()].map((g) => ({ name: g.name, id: g.id, color: g.color,
       children: [...g.types].map(([type, ids]) => ({ name: type, value: ids.length, ids,
         color: state.typeColors.get(type) || '#94a3b8' })) })) };
@@ -1501,7 +1501,7 @@
     let text = 'At ' + f.root.label + ': ' + v.total.toLocaleString() + ' organization' + (v.total === 1 ? '' : 's');
     if (v.shared) {
       text += '. A shared address: more than ' + v.shared_limit.toLocaleString() +
-        ' organizations are tied to it, so none is taken for its own and their domains are not weighed';
+        ' organizations are tied to it, so none is taken as based there and their domains are not weighed';
     }
     if (v.truncated) text += ' (the first ' + v.organizations.length.toLocaleString() + ' are drawn)';
     if (v.position) {
@@ -1525,7 +1525,7 @@
     (v.organizations || []).forEach((o) => {
       const li = el('li', null, 'spotable');
       const head = el('span', o.name || o.id);
-      if (o.principal) head.append(el('span', ' · its own address', 'muted'));
+      if (o.principal) head.append(el('span', ' · its address', 'muted'));
       li.append(head);
       const facts = [];
       if (o.sources && o.sources.length) facts.push('listed by ' + o.sources.join(', '));
@@ -1545,7 +1545,7 @@
 
   function partyColor(party) {
     if (!state.partyColors.has(party)) {
-      state.partyColors.set(party, party === 'own' ? '#2e7d32' : OWNER_COLORS[(state.partyColors.size + 3) % OWNER_COLORS.length]);
+      state.partyColors.set(party, OWNER_COLORS[(state.partyColors.size + 3) % OWNER_COLORS.length]);
     }
     return state.partyColors.get(party);
   }
@@ -1566,8 +1566,7 @@
       const li = el('li');
       const sw = el('span', null, 'swatch');
       sw.style.background = partyColor(party);
-      const name = party === 'own' ? 'its own network' : party;
-      li.append(sw, el('span', name), el('span', n.toLocaleString(), 'count'));
+      li.append(sw, el('span', party), el('span', n.toLocaleString(), 'count'));
       li.dataset.spot = 'party:' + party;
       li.classList.add('spotable');
       li.title = 'Click to light what ' + name + ' hosts and dim the rest; click again to clear';
@@ -2928,7 +2927,7 @@
       // an own domain is tied by no one stored relation: its line is named by what ties it (in scope,
       // registrant or website) and says which stored relations it stands for
       const signals = f.signals.length ? f.signals :
-        [{ id: '', title: f.decision === 'in_scope' ? (f.tie || 'own domain') : 'found', strength: '',
+        [{ id: '', title: f.decision === 'in_scope' ? (f.tie || 'its domain') : 'found', strength: '',
           stands: f.tie_hops || '' }];
       signals.forEach((sg) => {
         const eid = 'sig:' + family + ':' + v.org.id + ':' + nid + ':' + (sg.id || sg.title);
@@ -3028,7 +3027,7 @@
     if (!v) return;
     const sg = v.signal;
     // an own domain's line is no signal: it is the organization's tie to its own domain
-    relationHead(box, sg.title, sg.stands ? 'The organization\'s own domain · not one stored relation' :
+    relationHead(box, sg.title, sg.stands ? 'A domain of the organization · not one stored relation' :
       'A signal · ' + FAMILIES.find(([f]) => f === v.family)[1].toLowerCase(),
       endOf(edge.data('source')), endOf(edge.data('target')));
     let def = null;
@@ -3203,12 +3202,12 @@
       const ring = el('span', null, 'ring');
       ring.style.borderColor = ownerColor(id);
       const name = el('button', names.get(id) || id, 'link');
-      name.title = 'Make this owner the focus';
+      name.title = 'Make it the focus';
       name.addEventListener('click', () => focus(id).catch(showError));
       li.append(ring, name, el('span', n, 'count'));
       list.append(li);
     });
-    for (const [label, n, dashed] of [['Registered through a privacy service', standIn, true], ['No owner known', none, false]]) {
+    for (const [label, n, dashed] of [['Registered through a privacy service', standIn, true], ['Not known', none, false]]) {
       if (!n) continue;
       const li = el('li');
       const ring = el('span', null, 'ring');
@@ -4190,7 +4189,7 @@
       box.replaceChildren(el('h2', n.nonempty() ? n.data('label') : id), el('div', n.data('type') || '', 'muted'),
         el('p', 'The network lens names this ' + (LAYER_NAMES[n.data('layer')] || 'asset') +
           ', and the database holds no asset for it.', 'hint'));
-      if (n.data('party')) box.append(el('p', 'Hosted by: ' + (n.data('party') === 'own' ? 'its own network' : n.data('party'))));
+      if (n.data('party')) box.append(el('p', 'Hosted by: ' + n.data('party')));
       return;
     }
     if (id.startsWith(VIRTUAL)) {
@@ -4292,7 +4291,7 @@
     const drawn = cy.getElementById(a.id);
     if (drawn.nonempty() && drawn.data('party')) {
       box.append(el('div', (LAYER_NAMES[drawn.data('layer')] || '') + ' · hosted by ' +
-        (drawn.data('party') === 'own' ? 'its own network' : drawn.data('party')), 'muted'));
+        drawn.data('party'), 'muted'));
     }
 
     const actions = el('div', null, 'actions');
@@ -4467,7 +4466,7 @@
     }
     if (edge.hasClass('listedat')) {
       relationHead(box, label, 'Drawn by the address view', from, to);
-      box.append(el('p', (edge.data('via') === 'address_edge' ? 'The organization\'s own address relation' :
+      box.append(el('p', (edge.data('via') === 'address_edge' ? 'An address relation of the organization' :
         'A contact record ties the organization to the address') +
         (edge.data('sources') ? ', recorded by ' + edge.data('sources') : '') + '. It is not one stored relation.',
       'hint'));
@@ -4515,7 +4514,7 @@
     const props = el('table');
     if (!flatten(d.properties, '').length) {
       const tr = el('tr');
-      tr.append(el('td', 'none'), el('td', 'it has no fields of its own'));
+      tr.append(el('td', 'none'), el('td', 'nothing more is stored'));
       props.append(tr);
     }
     flatten(d.properties, '').forEach(([k, v]) => {
@@ -4638,12 +4637,12 @@
   function ownerBlock(a, o, hosting) {
     const div = el('div', null, 'owner');
     if (o.self) {
-      div.append(el('div', 'An organization: its own owner.'));
+      div.append(el('div', 'This is an organization.'));
       return div;
     }
     const owners = o.owners || [];
     if (!owners.length) {
-      div.append(el('div', o.undetermined ? 'No owner was found within the search limits.' : 'No owner is recorded.'));
+      div.append(el('div', o.undetermined ? 'Who it belongs to was not found within the search limits.' : 'Who it belongs to is not recorded.'));
       if (hosting && hosting.missing) div.append(el('div', hosting.missing, 'path'));
       if (hosting && hosting.lookup) div.append(lookupControl(hosting.lookup, a));
       hostsBlock(div, hosting);
@@ -4653,7 +4652,7 @@
       const line = el('div');
       if (w.stand_in) {
         line.append(el('span', 'Registered through '), el('strong', orgLabel(w.org)),
-          el('span', ', a privacy service: the real owner is not stated.'));
+          el('span', ', a privacy service: who it really belongs to is not stated.'));
       } else {
         const ring = el('span', null, 'ring');
         ring.style.borderColor = ownerColor(w.org.id);
@@ -4661,7 +4660,7 @@
         ring.style.verticalAlign = 'middle';
         const name = el('button', orgLabel(w.org), 'link');
         name.addEventListener('click', () => focus(w.org.id).catch(showError));
-        line.append(ring, el('span', w.basis === 'provider_range' ? ' Address space held by ' : ' Owned by '), name);
+        line.append(ring, el('span', w.basis === 'provider_range' ? ' Address space held by ' : ' Belongs to '), name);
         if (w.basis === 'provider_range') {
           line.append(el('span', ' (in its published IP ranges)', 'muted'));
         } else if (w.basis === 'covering_block') {
@@ -4733,7 +4732,7 @@
       if (access.look_up_reason) wrap.title = access.look_up_reason;
       return wrap;
     }
-    const b = el('button', 'Look up the owner');
+    const b = el('button', 'Look up who holds it');
     b.type = 'button';
     b.title = 'Ask the registry now, through the engine (a few seconds; up to two minutes)';
     const said = el('div', null, 'path');
@@ -4756,7 +4755,7 @@
         }
       } catch (err) {
         b.disabled = false;
-        b.textContent = 'Look up the owner';
+        b.textContent = 'Look up who holds it';
         said.textContent = 'The lookup failed: ' + err.message;
       }
     });
@@ -5083,7 +5082,7 @@
     } else {
       tip.append(el('div', n.data('label'), 't'));
       const w = ownerOf(n.id());
-      tip.append(el('div', n.data('type') + (w && w.label ? ' · owned by ' + w.label : ''), 'k'));
+      tip.append(el('div', n.data('type') + (w && w.label ? ' · belongs to ' + w.label : ''), 'k'));
       let left = 0;
       (state.expansions.get(n.id()) || new Map()).forEach((r) => { if (r.next) left = Math.max(left, r.total - r.shown); });
       const groups = cy.nodes('.group').filter((g) => g.data('of') === n.id()).length;

@@ -449,6 +449,15 @@ amass export
     -from
         <string> Read the inventory from a system or an account: aws-ips, azure-dns, azure-ips, cloudflare, google-dns, google-ips, jira-assets, netbox, route53, servicenow
             reconcile
+    -held-only
+        Leave out addresses its names point at that it does not hold, such as a provider's
+            bloodhound, burp, nmap, targets, zap
+    -holder-depth
+        <int> Levels the search for who holds it climbs (default: 8)
+            alerts, bloodhound, burp, changes, chart, faraday, findings, inventory, misp, navigator, nmap, reconcile, run, sarif, stix, sysreptor, targets, tickets, wordlist, zap
+    -holder-steps
+        <int> Assets the search for who holds an asset visits (default: 100)
+            alerts, bloodhound, burp, changes, chart, faraday, findings, inventory, misp, navigator, nmap, reconcile, run, sarif, stix, sysreptor, targets, tickets, wordlist, zap
     -include
         <string> What the graph holds: all, assets or findings
             bloodhound
@@ -493,15 +502,6 @@ amass export
             inventory
     -org
         <string> Organization to start from (or -d for a domain)
-            alerts, bloodhound, burp, changes, chart, faraday, findings, inventory, misp, navigator, nmap, reconcile, run, sarif, stix, sysreptor, targets, tickets, wordlist, zap
-    -own
-        Leave out addresses its names point at that it does not hold, such as a provider's
-            bloodhound, burp, nmap, targets, zap
-    -owner-depth
-        <int> Levels the search for its own owner climbs (default: 8)
-            alerts, bloodhound, burp, changes, chart, faraday, findings, inventory, misp, navigator, nmap, reconcile, run, sarif, stix, sysreptor, targets, tickets, wordlist, zap
-    -owner-steps
-        <int> Assets the search for an asset's owner visits (default: 100)
             alerts, bloodhound, burp, changes, chart, faraday, findings, inventory, misp, navigator, nmap, reconcile, run, sarif, stix, sysreptor, targets, tickets, wordlist, zap
     -proposals
         Tell of proposals newly awaiting review, in place of findings (-min-severity default low)
@@ -636,7 +636,7 @@ amass lens
     subdomains
         Subdomains with their IP addresses, and how many fall in each autonomous system and netblock
     vendors
-        Vendors its records reveal, and those its own pages declare
+        Vendors its records reveal, and those its pages declare
     vulns
         Software versions with known vulnerabilities (NVD), known exploited (CISA KEV) first; matched by version
     web
@@ -663,6 +663,12 @@ amass lens
         Use the fixed hub limits in signals.json, not those the data derives
     -format
         <string> Output format: text or json
+    -holder-depth
+        <int> Levels the search for who holds it climbs (default: 8)
+            affiliation, apps, attack, certs, changes, cloud, compare, concentration, contacts, coverage, dangling, disclosure, documents, domains, email, exposure, funding, geography, group-funding, group-vendors, headers, ids, lookalikes, network, report, services, subdomains, vendors, vulns, web
+    -holder-steps
+        <int> Assets the search for who holds an asset visits (default: 100)
+            affiliation, apps, attack, certs, changes, cloud, compare, concentration, contacts, coverage, dangling, disclosure, documents, domains, email, exposure, funding, geography, group-funding, group-vendors, headers, ids, lookalikes, network, report, services, subdomains, vendors, vulns, web
     -journal
         <string> Review journal file (default: review.jsonl in the output directory)
     -max-assets
@@ -674,12 +680,6 @@ amass lens
     -org
         <string> Organization to start from (or -d for a domain)
             accounts, affiliation, apps, attack, certs, changes, cloud, compare, concentration, contacts, coverage, dangling, disclosure, documents, domains, email, exposure, family, funding, geography, group, group-funding, group-vendors, headers, ids, lookalikes, network, related, related-nets, report, services, subdomains, vendors, vulns, web
-    -owner-depth
-        <int> Levels the search for its own owner climbs (default: 8)
-            affiliation, apps, attack, certs, changes, cloud, compare, concentration, contacts, coverage, dangling, disclosure, documents, domains, email, exposure, funding, geography, group-funding, group-vendors, headers, ids, lookalikes, network, report, services, subdomains, vendors, vulns, web
-    -owner-steps
-        <int> Assets the search for an asset's owner visits (default: 100)
-            affiliation, apps, attack, certs, changes, cloud, compare, concentration, contacts, coverage, dangling, disclosure, documents, domains, email, exposure, funding, geography, group-funding, group-vendors, headers, ids, lookalikes, network, report, services, subdomains, vendors, vulns, web
     -path
         <int> Show this path in full, by its number in the listing
             attack
@@ -719,6 +719,10 @@ amass reconcile
         <string> Output format: jsonl or csv
     -from
         <string> Read the inventory from a system or an account: aws-ips, azure-dns, azure-ips, cloudflare, google-dns, google-ips, jira-assets, netbox, route53, servicenow
+    -holder-depth
+        <int> Levels the search for who holds it climbs (default: 8)
+    -holder-steps
+        <int> Assets the search for who holds an asset visits (default: 100)
     -inventory
         <string> Inventory file to compare with: CSV with a header row, or JSON (or use -from)
     -journal
@@ -731,10 +735,6 @@ amass reconcile
         <string> File the records are written to (default: standard output)
     -org
         <string> Organization to start from (or -d for a domain)
-    -owner-depth
-        <int> Levels the search for its own owner climbs (default: 8)
-    -owner-steps
-        <int> Assets the search for an asset's owner visits (default: 100)
     -read-stats
         Print the database reads made, and their time, to standard error
     -retired
@@ -754,7 +754,7 @@ amass review
     Review and apply inferred changes: ownership, merges, identities, relationships
   commands:
     applied
-        What the AI applied or rejected on its own
+        What the AI applied or rejected by itself
     approve
         Approve a proposal: amass review approve <ID>
     export-journal

@@ -215,7 +215,7 @@ func FindDomains(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog,
 
 	sort.SliceStable(findings, func(i, j int) bool { return rank[findings[i].Kind] < rank[findings[j].Kind] })
 	out.lensBase = s.base()
-	out.Registrars, out.DNS = registrars.list("registrars"), registrars.list("dns")
+	out.Registrars, out.DNS = registrars.list("registrars"), markOwn(registrars.list("dns"), selfName(s.root, s.owners))
 	out.Findings = findings
 	return out, nil
 }
@@ -287,7 +287,7 @@ func (s *scope) readDomainRecord(e *DomainEntry, rec graph.Asset, rules domainRu
 
 			provider := vendorNameOf(ns)
 			if s.ownDomains[ns] {
-				provider = "own name servers"
+				provider = selfName(s.root, s.owners)
 			}
 
 			graph.AddUnique(&e.NameServers, provider)

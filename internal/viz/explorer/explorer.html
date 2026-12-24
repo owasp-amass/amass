@@ -51,7 +51,7 @@
             <option value="hierarchy">Hierarchy</option>
             <option value="radial">Radial around the focus</option>
             <option value="layers">Layers (hosting)</option>
-            <option value="owners">Grouped by owner</option>
+            <option value="owners">Grouped by organization</option>
           </select>
           <button id="arrange" type="button">Arrange again</button></span></div>
         <hr>
@@ -144,11 +144,11 @@
       <ul id="labels" class="legend"></ul>
     </details>
     <details class="sect" open>
-      <summary>Owners</summary>
-      <p class="help">An asset's outline is the colour of its owner. Click an owner to make it the focus.</p>
+      <summary>Belongs to</summary>
+      <p class="help">An asset's outline is the colour of the organization it belongs to. Click a name to make it the focus.</p>
       <ul id="owners" class="legend"></ul>
-      <label class="row"><input id="ownerColor" type="checkbox" checked> Outline by owner</label>
-      <label class="row"><input id="scopeDim" type="checkbox"> Dim what the focus's organization does not own</label>
+      <label class="row"><input id="ownerColor" type="checkbox" checked> Outline by organization</label>
+      <label class="row"><input id="scopeDim" type="checkbox"> Dim what does not belong to the focus's organization</label>
     </details>
     <details class="sect">
       <summary>Time</summary>

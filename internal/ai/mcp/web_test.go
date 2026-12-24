@@ -115,19 +115,19 @@ func TestWebStartsWhatWasConfirmed(t *testing.T) {
 		t.Fatalf("start = %d %s", code, body)
 	}
 
-	// Home shows it running, and its scope says what was named
-	var home webHome
-	if code := f.get(link+"/api/home", &home); code != http.StatusOK || !home.Access.Operator ||
-		len(home.Running) != 1 || len(home.Targets) != 1 || home.Targets[0].Target != "owasp.org" {
-		t.Fatalf("home = %d %+v", code, home)
+	// the Dashboard shows it running, and its scope says what was named
+	var now webDashboard
+	if code := f.get(link+"/api/dashboard", &now); code != http.StatusOK || !now.Access.Operator ||
+		len(now.Running) != 1 || len(now.Targets) != 1 || now.Targets[0].Target != "owasp.org" {
+		t.Fatalf("now = %d %+v", code, now)
 	}
 	var scope webScope
-	if code := f.get(link+"/api/run_scope?id="+home.Running[0].RunID, &scope); code != http.StatusOK ||
+	if code := f.get(link+"/api/run_scope?id="+now.Running[0].RunID, &scope); code != http.StatusOK ||
 		len(scope.Entries) != 1 || !scope.Entries[0].Named || scope.Counts["Organization"] != 1 {
 		t.Errorf("scope = %d %+v", code, scope)
 	}
 
-	if code, _, body := f.tool(link, ToolStopEnumeration, map[string]any{"run_id": home.Running[0].RunID}, ""); code !=
+	if code, _, body := f.tool(link, ToolStopEnumeration, map[string]any{"run_id": now.Running[0].RunID}, ""); code !=
 		http.StatusOK {
 		t.Errorf("stop = %d %s", code, body)
 	}
@@ -153,10 +153,10 @@ func TestWebScopeSaysWhyAnEntryIsInIt(t *testing.T) {
 	if _, _, body := f.tool(link, ToolStartEnumeration, args, ans.Confirm); f.started() != 1 {
 		t.Fatalf("start: %s", body)
 	}
-	var home webHome
-	f.get(link+"/api/home", &home)
+	var now webDashboard
+	f.get(link+"/api/dashboard", &now)
 	var scope webScope
-	f.get(link+"/api/run_scope?id="+home.Running[0].RunID, &scope)
+	f.get(link+"/api/run_scope?id="+now.Running[0].RunID, &scope)
 	if len(scope.Entries) != 1 || scope.Entries[0].Expansion != "hdom-1" || scope.Entries[0].Confidence != 96 ||
 		scope.Entries[0].Org != "acme" || len(scope.Waiting) != 0 {
 		t.Errorf("scope = %+v", scope)
@@ -168,7 +168,7 @@ func TestWebScopeSaysWhyAnEntryIsInIt(t *testing.T) {
 		Status: review.ProposalPending}); err != nil {
 		t.Fatal(err)
 	}
-	f.get(link+"/api/run_scope?id="+home.Running[0].RunID, &scope)
+	f.get(link+"/api/run_scope?id="+now.Running[0].RunID, &scope)
 	if len(scope.Waiting) != 1 || scope.Waiting[0].ID != "hdom-2" ||
 		!strings.Contains(scope.Waiting[0].Question, "example.net") {
 		t.Errorf("waiting = %v", scope.Waiting)
@@ -191,9 +191,9 @@ func TestWebReadOnlyLinkOnlyReads(t *testing.T) {
 		http.StatusNotFound {
 		t.Errorf("a tool the pages do not use = %d", code)
 	}
-	var home webHome
-	if f.get(link+"/api/home", &home); home.Access.Operator || home.Access.Reason == "" || len(home.Running) != 0 {
-		t.Errorf("home = %+v", home)
+	var now webDashboard
+	if f.get(link+"/api/dashboard", &now); now.Access.Operator || now.Access.Reason == "" || len(now.Running) != 0 {
+		t.Errorf("now = %+v", now)
 	}
 	if code := f.get(link+"/api/run_scope?id="+uuid.NewString(), nil); code == http.StatusOK {
 		t.Error("a read-only link was given a run's scope")
@@ -216,7 +216,7 @@ func TestWebReadOnlyLinkOnlyReads(t *testing.T) {
 
 // A link serves the web interface at /app, and its Graph page begins at a
 // stored asset when the link names none.
-func TestWebLinkOpensHomeAndGraph(t *testing.T) {
+func TestWebLinkOpensDashboardAndGraph(t *testing.T) {
 	f := newWebFixture(t)
 	link := f.link(false)
 	rec := httptest.NewRecorder()
@@ -230,7 +230,7 @@ func TestWebLinkOpensHomeAndGraph(t *testing.T) {
 		t.Errorf("start = %d %+v", code, start)
 	}
 	rec = httptest.NewRecorder()
-	if f.links.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, link+"/app/api/home", nil)); rec.Code == http.StatusOK {
+	if f.links.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, link+"/app/api/dashboard", nil)); rec.Code == http.StatusOK {
 		t.Error("an address under /app answered")
 	}
 }

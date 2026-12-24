@@ -6,7 +6,17 @@
 (function () {
   'use strict';
 
-  const { h, get, tool, num, span, ago, when, ask, home, bar, progress, STATES, early, decide, changes, graphLink, base, pages } = window.AmassApp;
+  const { h, get, tool, num, span, ago, when, ask, dashboard, decide, changes, graphLink, base, pages } = window.AmassApp;
+
+  // progress is how much of a run's known work is done, in percent; the work
+  // grows while a run finds more, so it is never shown as finished early
+  const progress = (r) => (r.work_items_total ? Math.min(99, Math.floor(100 * r.work_items_completed / r.work_items_total)) : 0);
+  const bar = (r) => h('div', { class: 'bar', role: 'progressbar', 'aria-label': 'Work done', 'aria-valuenow': progress(r), 'aria-valuemin': 0, 'aria-valuemax': 100 },
+    h('i', { style: 'width:' + progress(r) + '%' }));
+
+  // how is a run's mode and state in words
+  const STATES = { running: 'running', finished: 'finished', stopped: 'stopped by a person', timed_out: 'timed out', failed: 'failed', lost: 'lost' };
+  const early = (r) => ['timed_out', 'failed', 'lost'].includes(r.state);
 
   const figure = (n, what) => h('div', {}, h('b', {}, n), what);
   const newButton = () => h('button', { class: 'primary', onclick: () => { location.hash = '#/new'; } }, 'New enumeration');
@@ -112,7 +122,7 @@
   }
 
   pages.runs = async (view, id) => {
-    const now = await home();
+    const now = await dashboard();
     if (!now.access.operator) {
       view.show(h('div', { class: 'top' }, h('h1', {}, 'Enumerations')), h('p', { class: 'note' }, now.access.reason));
       return;
@@ -140,14 +150,14 @@
 
   // ---- starting one ----
 
-  pages.new = async (view) => {
-    const now = await home();
+  pages.new = async (view, names) => {
+    const now = await dashboard();
     if (!now.access.operator) {
       view.show(h('div', { class: 'top' }, h('h1', {}, 'New enumeration')), h('p', { class: 'note' }, now.access.reason));
       return;
     }
     const want = { mode: 'passive' };
-    const target = h('input', { id: 'target', type: 'text', autocomplete: 'off', spellcheck: 'false', placeholder: 'example.com', 'aria-describedby': 'targetHint' });
+    const target = h('input', { id: 'target', type: 'text', autocomplete: 'off', spellcheck: 'false', value: names || '', placeholder: 'example.com', 'aria-describedby': 'targetHint' });
     const plan = h('div', { class: 'plan empty', id: 'plan', 'aria-live': 'polite' });
     const tick = (key, name, hint) => {
       const box = h('input', { type: 'checkbox', id: 'opt-' + key, onchange: () => { want[key] = box.checked; review(); } });
@@ -237,7 +247,7 @@
       h('div', { class: 'field' }, h('label', { for: 'target' }, 'What to enumerate'), target,
         h('div', { class: 'm', id: 'targetHint' }, 'A domain, an IP address, a network or an AS number. Put a space between several.')),
       h('div', { class: 'field' }, h('span', { class: 'label' }, 'How'), h('div', { class: 'segmented', role: 'group', 'aria-label': 'How' }, modes),
-        h('div', { class: 'm' }, 'Passive asks data sources only. Active also connects to the target’s own hosts.')),
+        h('div', { class: 'm' }, 'Passive asks data sources only. Active also connects to the target’s hosts.')),
       h('div', { class: 'field' }, h('span', { class: 'label' }, 'Also'), tick('expand', 'Expand the scope', 'Follow the domains and networks that prove to be theirs'), activeOnly,
         h('label', { class: 'tick' }, repeat, h('span', {}, 'Repeat it every ', hours, ' hours'), h('span', { class: 'm' }, 'As a watch, until you stop it'))),
       saved.length > 1 ? h('div', { class: 'field' }, h('label', { for: 'configFile' }, 'Configuration file'), config, h('div', { class: 'm' }, 'Its scope is not used: the target is what you name above. ', h('a', { href: '#/settings' }, 'Settings'))) : null), plan));
@@ -248,7 +258,7 @@
   // ---- watches ----
 
   pages.watches = async (view) => {
-    const now = await home();
+    const now = await dashboard();
     const top = h('div', { class: 'top' }, h('h1', {}, 'Watches'), h('span', { class: 'gap' }), now.access.operator ? newButton() : null);
     if (!now.access.operator) {
       view.show(top, h('p', { class: 'note' }, now.access.reason));
@@ -271,4 +281,6 @@
     await draw();
     view.refresh(30000, draw);
   };
+
+  Object.assign(window.AmassApp, { bar, progress, STATES, early });
 })();

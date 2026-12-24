@@ -207,7 +207,7 @@ func TestReviewLeadsToWhatIsAskedAbout(t *testing.T) {
 	withRuns(w)
 	p := openApp(t, w, "review")
 	ask := p.loc(`.ask[data-id="own-2"]`)
-	ask.expectContains("Does Acme Example own 198.51.100.0/24?")
+	ask.expectContains("Does 198.51.100.0/24 belong to Acme Example?")
 	ask.getText("Graph").click()
 	p.ready()
 	p.expectHash("focus", "nb1")
@@ -255,7 +255,7 @@ func TestWhyIsInPlainWords(t *testing.T) {
 	why.loc("li.warn").expectCount(1)
 	for _, want := range []string{"Weak clue", "Keep in mind: An internet provider", "Together the evidence is weak (50 of 100)",
 		"It would reject this, and is 70% sure. Nothing else ties", "What is known about 198.51.100.0/24",
-		"None recorded. The registration of 198.51.100.0/24", "198.51.100.7 (IP address)", "RDAP, DNS",
+		"Not recorded. The registration of 198.51.100.0/24", "198.51.100.7 (IP address)", "RDAP, DNS",
 		"will be recorded as belonging to Acme Example"} {
 		why.expectContains(want)
 	}
@@ -276,20 +276,20 @@ func TestGraphReviewIsInPlainWords(t *testing.T) {
 	p := open(t, w, "")
 	showProposals(p)
 	item := p.loc(`#proposalList li[data-proposal="own-2"]`)
-	item.expectContains("Does Acme Example own 198.51.100.0/24?")
-	item.loc(".kindbadge").expectText("Ownership")
+	item.expectContains("Does 198.51.100.0/24 belong to Acme Example?")
+	item.loc(".kindbadge").expectText("Who it belongs to")
 	item.role("button", "").first().click()
-	p.details().loc("h2").expectText("Does Acme Example own 198.51.100.0/24?")
+	p.details().loc("h2").expectText("Does 198.51.100.0/24 belong to Acme Example?")
 	p.details().loc(".why").expectContains("Weak clue")
 	p.details().loc(".why .record pre").expectHidden()
 
 	p.details().loc(".decide").role("button", "Reject…").first().click()
 	card := p.details().loc(".confirm").first()
-	card.loc("h3").expectText("Reject: Does Acme Example own 198.51.100.0/24?")
+	card.loc("h3").expectText("Reject: Does 198.51.100.0/24 belong to Acme Example?")
 	card.loc("p").expectText("Nothing will be recorded, and Amass will not ask about it again.")
 	card.loc(".record pre").expectHidden()
 	p.details().roleExact("button", "Confirm").first().click()
-	p.details().loc(".results").expectContains("✓ Rejected: Does Acme Example own 198.51.100.0/24?")
+	p.details().loc(".results").expectContains("✓ Rejected: Does 198.51.100.0/24 belong to Acme Example?")
 	p.noProblems()
 }
 

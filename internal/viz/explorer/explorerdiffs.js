@@ -25,7 +25,7 @@
     not_since: 'not seen lately',
     addresses_differ: 'its addresses differ',
     retired_but_seen: 'retired in the inventory, still seen',
-    owner_differs: 'its owner differs',
+    owner_differs: 'it belongs to someone else',
     version_differs: 'its version differs',
     expiry_differs: 'its expiry differs',
     dangling_address: 'names point at it, and the cloud account does not hold it',

@@ -8,7 +8,7 @@
 (function () {
   'use strict';
 
-  const { h, get, post, tool, num, ask, home, when, subjectBar, choices, pages, save } = window.AmassApp;
+  const { h, get, post, tool, num, ask, dashboard, when, subjectBar, choices, pages, save } = window.AmassApp;
 
   const path = (...parts) => '#/' + parts.filter(Boolean).map(encodeURIComponent).join('/');
 
@@ -32,7 +32,7 @@
 
   pages.exports = async (view, wanted) => {
     const go = (x) => { location.hash = path('exports', x); };
-    const [now, menu, s] = await Promise.all([home(), get('exports'), subjectBar(wanted, go)]);
+    const [now, menu, s] = await Promise.all([dashboard(), get('exports'), subjectBar(wanted, go)]);
     const subject = () => s.input.value.trim();
     s.bar.querySelector('button').hidden = true; // each file is made for what is typed
 
@@ -71,7 +71,7 @@
       i === parts.size - 1 ? h('p', { class: 'm' }, menu.scope ? 'These hold only what the engagement’s scope allows: ' + menu.scope + '.' :
         ['No engagement scope is set, so these hold everything the target uses, a provider’s addresses among it. ', h('a', { href: '#/settings/exports' }, 'Set one')]) : null, list.map(file)));
 
-    view.show(h('div', { class: 'top' }, h('h1', {}, 'Exports'), s.bar), h('div', { class: 'home' }, h('div', { id: 'files' }, files),
+    view.show(h('div', { class: 'top' }, h('h1', {}, 'Exports'), s.bar), h('div', { class: 'beside' }, h('div', { id: 'files' }, files),
       h('div', { id: 'send' }, now.access.operator ? [deliveries(), systems()] : [h('h2', {}, 'Send to your tools'), h('p', { class: 'note' }, now.access.reason)])));
 
     function deliveries() {
@@ -120,7 +120,7 @@
   // ---- data sources ----
 
   pages.sources = async (view) => {
-    const now = await home();
+    const now = await dashboard();
     if (!now.access.operator) {
       view.show(h('h1', {}, 'Data sources'), h('p', { class: 'note' }, now.access.reason));
       return;
@@ -145,7 +145,7 @@
         const set = h('input', { type: 'text', id: 'keySet', list: 'keySets', placeholder: 'shared', autocomplete: 'off', spellcheck: 'false' });
         const sets = [...new Set(['shared', ...list.sources.flatMap((x) => x.from.filter((f) => f !== 'environment'))])];
         let page = null;
-        const done = await ask('Credentials for ' + s.name, h('div', {}, h('p', {}, 'You enter them on a page of their own, which stores them encrypted. It asks for: ' + s.needs.join(', ') + '.'),
+        const done = await ask('Credentials for ' + s.name, h('div', {}, h('p', {}, 'You enter them on a separate page, which stores them encrypted. It asks for: ' + s.needs.join(', ') + '.'),
           h('div', { class: 'field' }, h('label', { for: 'keySet' }, 'Credential set'), set, h('datalist', { id: 'keySets' }, sets.map((x) => h('option', { value: x }))),
             h('div', { class: 'm' }, 'Leave it empty unless you keep a set for each client.'))), 'Get the page', async () => { page = (await tool('add_data_source_key', { source: s.name, set: set.value.trim() })).result; });
         if (done) act.replaceChildren(h('a', { href: page.url, target: '_blank', rel: 'noopener', class: 'keypage' }, 'Enter the credentials'), h('div', { class: 'm' }, 'Works once, until ' + when(page.expires).replace(/^today, /, '')));

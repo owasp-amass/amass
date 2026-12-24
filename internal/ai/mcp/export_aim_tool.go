@@ -75,7 +75,7 @@ type aimArgs struct {
 	Tool        string `json:"tool"`
 	Include     string `json:"include"`
 	MinSeverity string `json:"min_severity"`
-	Own         bool   `json:"own"`
+	HeldOnly    bool   `json:"held_only"`
 	SinceDays   int    `json:"since_days"`
 	AnyAge      bool   `json:"any_age"`
 	SummaryOnly bool   `json:"summary_only"`
@@ -102,7 +102,7 @@ func (a aimArgs) since(now time.Time) (time.Time, error) {
 var (
 	aimSubject = map[string]any{"type": "string",
 		"description": "An organization's name, a domain such as example.com, or an asset's ID"}
-	aimOwn = map[string]any{"type": "boolean",
+	aimHeld = map[string]any{"type": "boolean",
 		"description": "Keep only the addresses the subject holds itself, leaving out a provider's addresses " +
 			"that its names point at (default: false)"}
 	aimSinceDays = map[string]any{"type": "integer", "minimum": 1, "maximum": exportToolDays,
@@ -137,7 +137,7 @@ func exportAimCapabilities(runner ai.ToolRunner, journal *review.Journal, scope 
 					"description": "The kinds of target, separated by commas: names (the default), addresses, " +
 						"networks, urls, services. A Burp scope and a ZAP context hold names and addresses; an " +
 						"Nmap file holds services, and takes no include"},
-				"own": aimOwn, "since_days": aimSinceDays, "any_age": aimAnyAge}},
+				"held_only": aimHeld, "since_days": aimSinceDays, "any_age": aimAnyAge}},
 		Annotations: readOnly},
 		handle: aimHandler(runner, journal, scope, ToolExportTargets,
 			func(ctx context.Context, root graph.Asset, a aimArgs, r aim.Request) (aim.Made, string, error) {
@@ -176,7 +176,7 @@ func exportAimCapabilities(runner ai.ToolRunner, journal *review.Journal, scope 
 				"include": map[string]any{"type": "string", "enum": bloodhound.Includes(),
 					"description": "What the graph holds: the assets, the findings (with the assets they are " +
 						"about), or both (default: all)"},
-				"own": aimOwn, "since_days": aimSinceDays, "any_age": aimAnyAge}},
+				"held_only": aimHeld, "since_days": aimSinceDays, "any_age": aimAnyAge}},
 		Annotations: readOnly},
 		handle: aimHandler(runner, journal, scope, ToolExportBloodHound,
 			func(ctx context.Context, root graph.Asset, _ aimArgs, r aim.Request) (aim.Made, string, error) {
@@ -279,7 +279,7 @@ func aimHandler(runner ai.ToolRunner, journal *review.Journal, scope ScopeReader
 		if root.Type != "FQDN" {
 			command = fmt.Sprintf("amass export nmap -org %q", graph.AssetLabel(root))
 		}
-		made, name, err := build(ctx, root, a, aim.Request{Include: a.Include, Own: a.Own, Since: since,
+		made, name, err := build(ctx, root, a, aim.Request{Include: a.Include, Own: a.HeldOnly, Since: since,
 			MinSeverity: a.MinSeverity, Scope: held, Command: command})
 		if err != nil {
 			return errorResult(err), nil

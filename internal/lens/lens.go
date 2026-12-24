@@ -265,7 +265,7 @@ func searchThirdPartiesScoped(ctx context.Context, g graph.Graph, schema graph.S
 
 // UnattributedAddresses names the party behind public addresses with no
 // stored network, autonomous system or organization.
-const UnattributedAddresses = "IP addresses with no recorded network owner"
+const UnattributedAddresses = "No known holder"
 
 // PrivateAddresses is the hosting party of names that resolve to private or
 // reserved addresses: they point inside some network, at no provider.

@@ -146,7 +146,7 @@ func simpleProperty(e graph.Evidence) (string, string, string) {
 
 // whereaboutsSummary says where the sources place the address: "DB-IP and
 // RIPE-IPmap say US." or, when they disagree, "The sources disagree: DB-IP
-// says US; the network's own geofeed says DE."
+// says US; the network's geofeed says DE."
 func whereaboutsSummary(w *IPWhereabouts) string {
 	if len(w.Countries) == 0 {
 		return ""
@@ -161,12 +161,12 @@ func whereaboutsSummary(w *IPWhereabouts) string {
 	return "The sources disagree: " + strings.Join(parts, "; ") + "."
 }
 
-// sourcesPhrase names the sources, the geofeed as the network's own.
+// sourcesPhrase names the sources, the geofeed as the network's.
 func sourcesPhrase(sources []string) string {
 	var names []string
 	for _, s := range sources {
 		if s == geofeedSource {
-			s = "the network's own geofeed"
+			s = "the network's geofeed"
 		}
 		names = append(names, s)
 	}

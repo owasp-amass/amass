@@ -7,6 +7,7 @@ package lens
 import (
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -72,6 +73,11 @@ func TestFindWeb(t *testing.T) {
 	if len(www.Addresses) == 0 {
 		t.Errorf("website endpoint has no stored address: %+v", www)
 	}
+	// a site is as large as its pages: neither its files nor one page's
+	// other addresses count
+	if len(r.Sites) != 1 || r.Sites[0].Host != "www.owasp.org" || r.Sites[0].Pages != 1 || r.Sites[0].ID != "www.owasp.org" {
+		t.Errorf("sites = %+v", r.Sites)
+	}
 	// The social profile is off-domain.
 	if _, ok := webEndpointByURL(r.External, "https://twitter.com/owasp"); !ok {
 		t.Errorf("social profile not classified off-domain: %+v", r.External)
@@ -88,10 +94,36 @@ func TestFindWeb(t *testing.T) {
 	}
 
 	text := r.Text()
-	for _, want := range []string{"Web presence of", "Endpoints on its own domains", "WordPress"} {
+	for _, want := range []string{"Web presence of", "Endpoints on its domains", "WordPress"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("report lacks %q:\n%s", want, text)
 		}
+	}
+}
+
+func TestWebSites(t *testing.T) {
+	at := func(host, raw string) WebEndpoint { return WebEndpoint{Host: host, URL: raw} }
+	got := webSites([]WebEndpoint{at("a.example", "https://a.example/"), at("a.example", "http://a.example"),
+		at("a.example", "https://a.example/news?page=2"), at("a.example", "https://a.example/news/"),
+		at("a.example", "https://a.example/logo.png"), at("b.example", "https://b.example/x"),
+		at("B.example", "https://b.example/y"), at("b.example", "https://b.example/z"),
+		{Host: "gone.example", URL: "https://gone.example/", Historical: true}})
+	want := []WebSite{{Host: "b.example", Pages: 3}, {Host: "a.example", Pages: 2}}
+	if !slices.Equal(got, want) {
+		t.Errorf("sites = %+v", got)
+	}
+}
+
+// A page shows every address, not the few a report in words lists.
+func TestWebReportViewsEveryAddress(t *testing.T) {
+	all := make([]WebEndpoint, 120)
+	for i := range all {
+		all[i] = WebEndpoint{Host: "a.example", URL: "https://a.example/" + strconv.Itoa(i)}
+	}
+	v, err := ViewReport(LensWeb, WebReport{Endpoints: all[:webExamples], Sites: webSites(all),
+		all: map[string][]WebEndpoint{"endpoints": all}}, 1000)
+	if err != nil || len(v.Tables) != 2 || len(v.Tables[1].Rows) != 120 || len(v.Charts) != 1 {
+		t.Errorf("%d tables, %d charts, %v", len(v.Tables), len(v.Charts), err)
 	}
 }
 

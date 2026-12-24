@@ -7,7 +7,6 @@ package lens
 import (
 	"context"
 	"fmt"
-	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -61,11 +60,10 @@ type ConcentrationReport struct {
 var concentrationJSON = semantics.File("concentration.json")
 
 type concentrationRules struct {
-	License       string   `json:"_license"`
-	About         string   `json:"_about"`
-	DominantShare float64  `json:"dominant_share"`
-	MinItems      int      `json:"min_items"`
-	OwnLabels     []string `json:"own_labels"`
+	License       string  `json:"_license"`
+	About         string  `json:"_about"`
+	DominantShare float64 `json:"dominant_share"`
+	MinItems      int     `json:"min_items"`
 }
 
 var loadConcentrationRules = sync.OnceValue(func() concentrationRules {
@@ -110,12 +108,7 @@ func FindConcentration(ctx context.Context, g graph.Graph, schema graph.SchemaCa
 
 	var hosting []ChangeGroup
 	for _, h := range network.Hosting {
-		key := h.Party
-		if h.Own {
-			key = ConcentrationOwn
-		}
-
-		hosting = append(hosting, ChangeGroup{Key: key, Count: h.Names, Examples: h.Examples})
+		hosting = append(hosting, ChangeGroup{Key: h.Party, Count: h.Names, Examples: h.Examples, Own: h.Own})
 	}
 
 	out.lensBase = domains.lensBase
@@ -157,7 +150,7 @@ func concentrationOf(category, unit string, groups []ChangeGroup) (Concentration
 	var outside []ChangeGroup
 	for _, g := range groups {
 		c.Total += g.Count
-		if !slices.Contains(rules.OwnLabels, g.Key) {
+		if !g.Own {
 			outside = append(outside, g)
 		}
 	}
@@ -209,7 +202,7 @@ func (r ConcentrationReport) Text() string {
 	}
 
 	levels := map[string]string{ConcentrationSingle: "SINGLE POINT OF FAILURE", ConcentrationDominant: "concentrated",
-		ConcentrationDiverse: "spread", ConcentrationOwn: "all its own",
+		ConcentrationDiverse: "spread", ConcentrationOwn: "all run by the organization itself",
 		ConcentrationFew: "too little stored to judge"}
 	for _, c := range r.Categories {
 		if c.Level == ConcentrationOwn || c.Level == ConcentrationFew {

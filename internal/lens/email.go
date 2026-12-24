@@ -271,7 +271,7 @@ func FindEmailSecurity(ctx context.Context, g graph.Graph, schema graph.SchemaCa
 	sort.SliceStable(out.Findings,
 		func(i, j int) bool { return rank[out.Findings[i].Kind] < rank[out.Findings[j].Kind] })
 	out.lensBase = s.base()
-	out.Providers = providers.list("providers")
+	out.Providers = markOwn(providers.list("providers"), selfName(s.root, s.owners))
 	return out, nil
 }
 
@@ -326,7 +326,7 @@ func (s *scope) mailDomain(domain string, apex graph.Asset, rules emailRules) (M
 			provider = vendorNameOf(host)
 		}
 		if s.ownDomains[host] {
-			provider = "own mail servers"
+			provider = selfName(s.root, s.owners)
 		}
 
 		graph.AddUnique(&m.MailServers, provider)

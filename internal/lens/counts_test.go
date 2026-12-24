@@ -107,7 +107,7 @@ func TestCoverageCountsListeningServices(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := FindCoverage(context.Background(), g, postureCatalog(), g.Assets["owasp.org"], LensLimits{})
+	r, err := FindCoverage(context.Background(), g, postureCatalog(), g.Assets["owasp.org"], LensLimits{}, CoverageOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

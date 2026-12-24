@@ -17,7 +17,7 @@ func infraReport() lens.NetworkReport {
 		Root: graph.Asset{ID: "1", Type: "FQDN", Key: "acme.example", Content: map[string]any{"name": "acme.example"}},
 		Hosting: []lens.HostingShare{
 			{Party: "Example CDN", Names: 2, Networks: []string{"198.51.100.0/24"}},
-			{Party: "own", Own: true, Names: 1, Networks: []string{"192.0.2.0/24"}},
+			{Party: "Acme Example", Own: true, Names: 1, Networks: []string{"192.0.2.0/24"}},
 			{Party: lens.UnattributedAddresses, Names: 1, Networks: []string{"203.0.113.0/24"}},
 		},
 		Paths: []lens.HostingPath{
@@ -26,7 +26,7 @@ func infraReport() lens.NetworkReport {
 			{Name: "www.acme.example", Aliases: []string{"acme.cdn.example"}, Address: "198.51.100.7",
 				CIDR: "198.51.100.0/24", ASN: "AS64500", Party: "Example CDN", Holder: "Example CDN",
 				HolderID: "org-cdn"},
-			{Name: "vpn.acme.example", Address: "192.0.2.10", CIDR: "192.0.2.0/24", Party: "own", Own: true,
+			{Name: "vpn.acme.example", Address: "192.0.2.10", CIDR: "192.0.2.0/24", Party: "Acme Example", Own: true,
 				Holder: "Acme Example", HolderID: "org-acme"},
 			// known only by a domain, and by a statement: no organization
 			{Name: "shop.acme.example", Aliases: []string{"shops.saas.example"}, Party: "saas.example"},
@@ -56,7 +56,7 @@ func TestInfrastructureGraph(t *testing.T) {
 		t.Error("the subject is drawn again as one of its names")
 	}
 	// a party no stored organization stands for is drawn as none, and the
-	// subject's own space is held by its own organization, not by "own"
+	// subject's networks are held by its organization, not by "own"
 	for _, label := range []string{"own", "saas.example", lens.UnattributedAddresses} {
 		if _, ok := at["provider|"+label]; ok {
 			t.Errorf("%q is drawn as an organization", label)
@@ -92,7 +92,7 @@ func TestInfrastructureGraph(t *testing.T) {
 	}
 
 	cdn, own := at["address|198.51.100.7"], at["provider|Acme Example"]
-	if NodeColor(cdn) != GroupColor("Example CDN") || NodeColor(own) != "#2e7d32" ||
+	if NodeColor(cdn) != GroupColor("Example CDN") || NodeColor(own) != GroupColor("Acme Example") ||
 		NodeColor(at["domain|acme.example"]) != "aqua" {
 		t.Errorf("colors: %s %s %s", NodeColor(cdn), NodeColor(own), NodeColor(at["domain|acme.example"]))
 	}
@@ -168,7 +168,7 @@ func TestInfrastructureEdgesAreTheStoredRelations(t *testing.T) {
 		Content: map[string]any{"name": "Acme Example"}}
 	nodes, edges = InfrastructureGraph(r)
 	for _, e := range edges {
-		if e.From == 0 && (e.Label != "owns" || !e.Derived) {
+		if e.From == 0 && (e.Label != "holds" || !e.Derived) {
 			t.Errorf("the organization's edge to %s = %+v", nodes[e.To].Label, e)
 		}
 	}

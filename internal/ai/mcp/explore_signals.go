@@ -240,7 +240,7 @@ func (v *VizLinks) ownershipSignals(ctx context.Context, id string) (signalView,
 			f.Notes = append(f.Notes, "Would be recorded as: "+c.Attachment.String())
 		}
 		if len(c.Alternatives) > 0 {
-			f.Notes = append(f.Notes, fmt.Sprintf("%d other relationships could record the owner: a reviewer chooses",
+			f.Notes = append(f.Notes, fmt.Sprintf("%d other relationships could record who it belongs to: a reviewer chooses",
 				len(c.Alternatives)))
 		}
 		if len(c.Gains) > 0 {
@@ -316,7 +316,7 @@ func (v *VizLinks) domainSignals(ctx context.Context, id string) (signalView, er
 		seen[name] = true
 		out.Findings = append(out.Findings, signalFinding{ID: storedFQDN(ctx, resolver, n.Label), Type: "FQDN",
 			Name: n.Label, Decision: n.Ring, Score: n.Score, Signals: []signalUse{}, Nodes: []explore.Node{},
-			Edges: []explore.Edge{}, Notes: []string{"The organization's own domain"},
+			Edges: []explore.Edge{}, Notes: []string{"A domain of the organization"},
 			Tie: report.OwnTie, TieHops: lens.OwnTieHops[report.OwnTie]})
 	}
 	return out, nil

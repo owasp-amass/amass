@@ -55,7 +55,7 @@
       {"path": "options.expansion.model_decisions", "title": "Most questions to the AI model", "about": "Candidates one run may ask the model about. Empty is no limit.", "control": "number", "min": 0, "max": 10000},
       {"path": "options.examine.candidates", "title": "Uncertain domains to look into", "about": "Domains left for review that get a closer look first.", "control": "number", "min": 0, "max": 1000},
       {"path": "options.examine.names", "title": "Known names checked for each", "about": "How many names under each uncertain domain are looked at.", "control": "number", "min": 0, "max": 10000},
-      {"path": "options.hubs.derive", "title": "Learn which shared values mean little", "about": "Your own data decides when a value is shared by too many to tie two assets together.", "control": "switch"},
+      {"path": "options.hubs.derive", "title": "Learn which shared values mean little", "about": "Your data decides when a value is shared by too many to tie two assets together.", "control": "switch"},
       {"path": "options.organization_aliases", "title": "Other names of organizations", "about": "A JSON file of trade names and former names you have checked.", "control": "file"}
      ]},
     {"id": "age", "title": "How long evidence counts", "part": "What it collects",
@@ -80,10 +80,10 @@
       {"path": "options.active_route", "title": "Route for active traffic", "about": "An interface, or a proxy such as socks5h://tor:9050. Active traffic never goes around it.", "control": "text", "wide": true},
       {"path": "options.active_udp_route", "title": "Route for active UDP", "about": "An interface, when the route above is a proxy: proxies carry only TCP.", "control": "text"},
       {"path": "options.nominatim_url", "title": "Server that finds street addresses", "about": "A Nominatim server.", "control": "text", "wide": true},
-      {"path": "options.photon_url", "title": "Your own Photon server", "about": "Gives precise positions for street addresses.", "control": "text", "wide": true}
+      {"path": "options.photon_url", "title": "A Photon server you run", "about": "Gives precise positions for street addresses.", "control": "text", "wide": true}
      ]},
     {"id": "crowler", "title": "Heavier crawler", "part": "How it runs",
-     "about": "The CROWler reads sites with a real browser. Amass’s own crawler reads them when it is not set.",
+     "about": "The CROWler reads sites with a real browser. The crawler built into Amass reads them when it is not set.",
      "fields": [
       {"path": "options.crowler", "title": "The CROWler", "about": "", "control": "parts", "parts": [["url", "Address of its API", "text"], ["enabled", "Use it", "switch"], ["allow_http", "Allow plain HTTP", "switch"], ["wait", "Longest wait for a site", "duration"], ["sites", "Sites at once", "number"], ["images", "Folder of its screenshots", "text"]]}
      ]},
@@ -97,12 +97,12 @@
      "fields": [
       {"path": "options.ai.provider", "title": "Provider", "about": "", "control": "choice", "choices": {"compatible": "Any OpenAI-compatible service", "anthropic": "Anthropic", "ollama": "Ollama"}},
       {"path": "options.ai.model", "title": "Model", "about": "Its name at the provider.", "control": "text"},
-      {"path": "options.ai.endpoint", "title": "Address", "about": "Empty uses the provider’s own.", "control": "text", "wide": true},
+      {"path": "options.ai.endpoint", "title": "Address", "about": "Empty uses the provider’s default.", "control": "text", "wide": true},
       {"path": "options.ai.api_key_env", "title": "Variable that holds the API key", "about": "The name of an environment variable, never the key itself.", "control": "text"},
       {"path": "options.ai.allow_http", "title": "Allow plain HTTP", "about": "For a model on a network you trust.", "control": "switch"},
       {"path": "options.ai.model_timeout", "title": "Longest wait for an answer", "about": "", "control": "duration"},
       {"path": "options.ai.investigation_timeout", "title": "Longest time for a question", "about": "", "control": "duration"},
-      {"path": "options.ai.max_tokens", "title": "Longest answer", "about": "In tokens. 0 is the provider’s own.", "control": "number", "min": 0, "max": 128000},
+      {"path": "options.ai.max_tokens", "title": "Longest answer", "about": "In tokens. 0 is the provider’s default.", "control": "number", "min": 0, "max": 128000},
       {"path": "options.ai.temperature", "title": "Temperature", "about": "0 gives the most repeatable answers.", "control": "decimal", "min": 0, "max": 2},
       {"path": "options.ai.context_tokens", "title": "Context window for Ollama", "about": "In tokens.", "control": "number", "min": 2048, "max": 262144},
       {"path": "options.ai.think", "title": "Let an Ollama model think first", "about": "Slower, and sometimes better.", "control": "switch"},
@@ -164,7 +164,7 @@
       {"path": "options.export.gitlab", "title": "GitLab issues", "about": "", "control": "parts", "parts": [["project", "Project", "text"], ["url", "Address", "text"], ["close", "Close", "text"]], "fold": true},
       {"path": "options.export.netbox", "title": "NetBox", "about": "", "control": "parts", "parts": [["url", "Address", "text"], ["rir", "Registry (RIR)", "text"], ["tag", "Tag", "text"]], "fold": true},
       {"path": "options.export.servicenow", "title": "ServiceNow", "about": "", "control": "parts", "parts": [["url", "Address", "text"], ["tables", "Tables", "text"], ["source", "Source", "text"], ["name_class", "Name class", "text"], ["address_class", "Address class", "text"], ["network_class", "Network class", "text"], ["ticket_table", "Ticket table", "text"], ["ticket_close_state", "Ticket close state", "text"], ["ticket_close_code", "Ticket close code", "text"]], "fold": true},
-      {"path": "options.export.jira-assets", "title": "Jira Assets", "about": "", "control": "parts", "parts": [["url", "Address", "text"], ["source", "Source", "text"], ["status_attribute", "Status attribute", "text"], ["owner_attribute", "Owner attribute", "text"], ["version_attribute", "Version attribute", "text"], ["expires_attribute", "Expires attribute", "text"], ["source_attribute", "Source attribute", "text"]], "fold": true},
+      {"path": "options.export.jira-assets", "title": "Jira Assets", "about": "", "control": "parts", "parts": [["url", "Address", "text"], ["source", "Source", "text"], ["status_attribute", "Status attribute", "text"], ["owner_attribute", "Attribute that says whose it is", "text"], ["version_attribute", "Version attribute", "text"], ["expires_attribute", "Expires attribute", "text"], ["source_attribute", "Source attribute", "text"]], "fold": true},
       {"path": "options.export.route53", "title": "Amazon Route 53", "about": "", "control": "parts", "parts": [["zones", "Zones", "text"]], "fold": true},
       {"path": "options.export.cloudflare", "title": "Cloudflare DNS", "about": "", "control": "parts", "parts": [["zones", "Zones", "text"]], "fold": true},
       {"path": "options.export.azure-dns", "title": "Azure DNS", "about": "", "control": "parts", "parts": [["tenant", "Tenant", "text"], ["subscription", "Subscription", "text"], ["zones", "Zones", "text"]], "fold": true},

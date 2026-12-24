@@ -406,8 +406,8 @@ func FormatOwnershipEntries(entries []OwnershipEntry) string {
 			fmt.Fprintf(&b, "%s [%s, %s] %s is a subsidiary of %s\n  would record: %s\n", p.ID, e.Status,
 				p.Decision, p.Asset, p.Owner, p.Edge)
 		default:
-			fmt.Fprintf(&b, "%s [%s, %s %.2f] %s owns %s %s\n  would record: %s\n", p.ID, e.Status, p.Decision,
-				p.Score, p.Owner, p.AssetType, p.Asset, p.Edge)
+			fmt.Fprintf(&b, "%s [%s, %s %.2f] %s %s belongs to %s\n  would record: %s\n", p.ID, e.Status, p.Decision,
+				p.Score, p.AssetType, p.Asset, p.Owner, p.Edge)
 		}
 		if len(p.Gains) > 0 {
 			fmt.Fprintf(&b, "  brings: %s\n", strings.Join(p.Gains, ", "))

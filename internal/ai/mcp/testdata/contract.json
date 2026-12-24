@@ -415,6 +415,10 @@
               "description": "Keep every service, whatever its age (default: false)",
               "type": "boolean"
             },
+            "held_only": {
+              "description": "Keep only the addresses the subject holds itself, leaving out a provider's addresses that its names point at (default: false)",
+              "type": "boolean"
+            },
             "include": {
               "description": "What the graph holds: the assets, the findings (with the assets they are about), or both (default: all)",
               "enum": [
@@ -423,10 +427,6 @@
                 "findings"
               ],
               "type": "string"
-            },
-            "own": {
-              "description": "Keep only the addresses the subject holds itself, leaving out a provider's addresses that its names point at (default: false)",
-              "type": "boolean"
             },
             "since_days": {
               "description": "Leave out a service last seen more than this many days ago (default 30)",
@@ -738,13 +738,13 @@
               ],
               "type": "string"
             },
+            "held_only": {
+              "description": "Keep only the addresses the subject holds itself, leaving out a provider's addresses that its names point at (default: false)",
+              "type": "boolean"
+            },
             "include": {
               "description": "The kinds of target, separated by commas: names (the default), addresses, networks, urls, services. A Burp scope and a ZAP context hold names and addresses; an Nmap file holds services, and takes no include",
               "type": "string"
-            },
-            "own": {
-              "description": "Keep only the addresses the subject holds itself, leaving out a provider's addresses that its names point at (default: false)",
-              "type": "boolean"
             },
             "since_days": {
               "description": "Leave out a service last seen more than this many days ago (default 30)",
@@ -954,6 +954,16 @@
               "maxItems": 5,
               "type": "array"
             },
+            "holder_depth": {
+              "description": "How many levels the search for who holds the subject climbs (default 8); raise it when that is not found",
+              "minimum": 1,
+              "type": "integer"
+            },
+            "holder_steps": {
+              "description": "How many assets the search for who holds an asset visits before giving up (default 100). It stops at the nearest organization, so raise it only when an answer reports assets whose holder was not found",
+              "minimum": 1,
+              "type": "integer"
+            },
             "hops": {
               "items": {
                 "additionalProperties": false,
@@ -991,16 +1001,6 @@
             },
             "max_assets": {
               "description": "An optional limit on the assets a lens reads from the footprint, for a quick, partial answer; by default it reads the whole footprint, bounded only by time",
-              "minimum": 1,
-              "type": "integer"
-            },
-            "owner_depth": {
-              "description": "How many levels the search for the subject's own owner climbs (default 8); raise it when the subject's owner is not found",
-              "minimum": 1,
-              "type": "integer"
-            },
-            "owner_steps": {
-              "description": "How many assets the search for an asset's owner visits before giving up (default 100). It stops at the nearest organization, so raise it only when an answer reports assets with no owner found",
               "minimum": 1,
               "type": "integer"
             },
@@ -2451,6 +2451,10 @@
               "description": "Keep every service, whatever its age (default: false)",
               "type": "boolean"
             },
+            "held_only": {
+              "description": "Keep only the addresses the subject holds itself, leaving out a provider's addresses that its names point at (default: false)",
+              "type": "boolean"
+            },
             "include": {
               "description": "What the graph holds: the assets, the findings (with the assets they are about), or both (default: all)",
               "enum": [
@@ -2459,10 +2463,6 @@
                 "findings"
               ],
               "type": "string"
-            },
-            "own": {
-              "description": "Keep only the addresses the subject holds itself, leaving out a provider's addresses that its names point at (default: false)",
-              "type": "boolean"
             },
             "since_days": {
               "description": "Leave out a service last seen more than this many days ago (default 30)",
@@ -2749,13 +2749,13 @@
               ],
               "type": "string"
             },
+            "held_only": {
+              "description": "Keep only the addresses the subject holds itself, leaving out a provider's addresses that its names point at (default: false)",
+              "type": "boolean"
+            },
             "include": {
               "description": "The kinds of target, separated by commas: names (the default), addresses, networks, urls, services. A Burp scope and a ZAP context hold names and addresses; an Nmap file holds services, and takes no include",
               "type": "string"
-            },
-            "own": {
-              "description": "Keep only the addresses the subject holds itself, leaving out a provider's addresses that its names point at (default: false)",
-              "type": "boolean"
             },
             "since_days": {
               "description": "Leave out a service last seen more than this many days ago (default 30)",
@@ -2965,6 +2965,16 @@
               "maxItems": 5,
               "type": "array"
             },
+            "holder_depth": {
+              "description": "How many levels the search for who holds the subject climbs (default 8); raise it when that is not found",
+              "minimum": 1,
+              "type": "integer"
+            },
+            "holder_steps": {
+              "description": "How many assets the search for who holds an asset visits before giving up (default 100). It stops at the nearest organization, so raise it only when an answer reports assets whose holder was not found",
+              "minimum": 1,
+              "type": "integer"
+            },
             "hops": {
               "items": {
                 "additionalProperties": false,
@@ -3002,16 +3012,6 @@
             },
             "max_assets": {
               "description": "An optional limit on the assets a lens reads from the footprint, for a quick, partial answer; by default it reads the whole footprint, bounded only by time",
-              "minimum": 1,
-              "type": "integer"
-            },
-            "owner_depth": {
-              "description": "How many levels the search for the subject's own owner climbs (default 8); raise it when the subject's owner is not found",
-              "minimum": 1,
-              "type": "integer"
-            },
-            "owner_steps": {
-              "description": "How many assets the search for an asset's owner visits before giving up (default 100). It stops at the nearest organization, so raise it only when an answer reports assets with no owner found",
               "minimum": 1,
               "type": "integer"
             },

@@ -29,8 +29,8 @@ func withRuns(w *world) {
 	runs := []any{running, finished}
 	withProposals(w)
 	w.proposals[0]["question"] = "Merge Acme Example into Example Vendor?"
-	w.proposals[1]["question"] = "Does Acme Example own 198.51.100.0/24?"
-	w.answers["home"] = answerFunc(func(_ *call, w *world) any {
+	w.proposals[1]["question"] = "Does 198.51.100.0/24 belong to Acme Example?"
+	w.answers["dashboard"] = answerFunc(func(_ *call, w *world) any {
 		w.mu.Lock()
 		defer w.mu.Unlock()
 		live := []any{}
@@ -61,6 +61,7 @@ func withRuns(w *world) {
 			"label": "www.example.org"}, "label": "dns_record", "to": obj{"id": "ip1", "label": "198.51.100.7"}}}}},
 		"gone_relations": []any{},
 		"answers":        []any{obj{"url": "https://www.example.org/", "status": "200 -> 301", "lost": []any{"HSTS"}}}}
+	w.answers["names_by_run"] = obj{"runs": []any{}}
 	w.answers["run_found"] = obj{"names": 312, "addresses": 88, "latest": []any{
 		obj{"id": "d2", "name": "www.acme.example", "stored_at": at(12 * time.Second)}}}
 	w.answers["sources"] = obj{"can_add": true, "sources": []any{obj{"name": "Censys", "from": []any{}},
@@ -144,10 +145,10 @@ func (w *world) tools(name string) []map[string]any {
 	return out
 }
 
-func TestAppHome(t *testing.T) {
+func TestAppDashboard(t *testing.T) {
 	w := newWorld()
 	withRuns(w)
-	p := openApp(t, w, "home")
+	p := openApp(t, w, "dashboard")
 	page := p.loc("#page")
 	page.loc(".run").expectContains("2,502 of 3,953 items done")
 	page.loc("#targets tbody tr").expectCount(2)
@@ -158,14 +159,17 @@ func TestAppHome(t *testing.T) {
 	page.loc("#targets tbody tr").nth(1).loc("td:last-child a").expectAttr("href", "/viz/t#focus=d2")
 	page.loc(".run").expectContains("active, expanding its scope")
 	page.loc(".run").expectContains("Found so far: 312 new host names.")
-	// what stands out is not worked out while an enumeration runs
+	// what stands out is not worked out while an enumeration runs, and
+	// nothing is said of the enumerations before the first two
+	page.loc("#glance").expectContains("The rest is read when no enumeration runs.")
+	page.loc("#glance .cchart").expectCount(0)
 	page.loc("#standing").expectCount(0)
 	page.loc("#newest").expectContains("www.acme.example")
 	page.loc(".types").expectContains("Host names")
 	p.loc(".rail .n.waits").expectText("2")
 	p.loc("#access").expectContains("Operator link, 6 h 59 min left")
 
-	// a proposal is decided from Home: its question first
+	// a proposal is decided from the Dashboard: its question first
 	page.loc(".ask").expectCount(2)
 	page.loc(".ask").first().expectContains("Merge Acme Example into Example Vendor?")
 	page.loc(".ask").first().expectContains("The evidence is fair (60 of 100).")
@@ -202,13 +206,13 @@ func TestAppHome(t *testing.T) {
 	p.noProblems()
 }
 
-func TestAppHomeReadOnly(t *testing.T) {
+func TestAppDashboardReadOnly(t *testing.T) {
 	w := newWorld()
 	withProposals(w)
-	w.answers["home"] = obj{"access": obj{"operator": false, "reason": "This link only reads.",
+	w.answers["dashboard"] = obj{"access": obj{"operator": false, "reason": "This link only reads.",
 		"expires": "2126-01-01T00:00:00Z"}, "pending": 2, "watches": 0, "running": []any{}, "targets": []any{},
 		"newest": []any{}}
-	p := openApp(t, w, "home")
+	p := openApp(t, w, "dashboard")
 	p.loc("#page .note").expectText("This link only reads.")
 	p.loc("#page .ask").expectCount(2)
 	p.loc("#page").role("button", "Approve").expectCount(0)

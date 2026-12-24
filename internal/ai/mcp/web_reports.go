@@ -46,13 +46,18 @@ type webReportAnswer struct {
 
 // webReport gives one report of a subject; other is the second subject of
 // one that compares two.
-func (v *VizLinks) webReport(ctx context.Context, name, subject, other string) (webReportAnswer, error) {
+func (v *VizLinks) webReport(ctx context.Context, l vizLink, name, subject, other string) (webReportAnswer, error) {
 	root, out, err := v.webRoot(ctx, subject)
 	if err != nil || len(out.Candidates) > 0 {
 		return webReportAnswer{webSubject: out}, err
 	}
 
-	report, err := v.runReport(ctx, name, root, other)
+	var report any
+	if name == lens.LensCoverage {
+		report, err = v.runCoverage(ctx, l, root)
+	} else {
+		report, err = v.runReport(ctx, name, root, other)
+	}
 	if err != nil {
 		return webReportAnswer{}, err
 	}
@@ -126,6 +131,19 @@ func (v *VizLinks) runReport(ctx context.Context, name string, root graph.Asset,
 	return l.Find(ctx, g, schema, root, opts)
 }
 
+// webCoverageExamples bounds the assets a gap lists on the page.
+const webCoverageExamples = 500
+
+// runCoverage says what is not known yet, for the operator with the domains
+// that were never enumerated.
+func (v *VizLinks) runCoverage(ctx context.Context, l vizLink, root graph.Asset) (any, error) {
+	opts := lens.CoverageOptions{Examples: webCoverageExamples}
+	if v.webAccess(l).Operator && v.Operator.Collect != nil {
+		opts.Enumerated = v.enumerated()
+	}
+	return lens.FindCoverage(ctx, v.Runner.Graph, v.Runner.Catalog, root, lens.LensLimits{}, opts)
+}
+
 // webAssetList is the inventory of a subject.
 type webAssetList struct {
 	webSubject
@@ -183,7 +201,7 @@ func (v *VizLinks) webAssets(ctx context.Context, subject string) (webAssetList,
 
 // webReports are the requests that read a subject for these pages and
 // the Exports page.
-func (v *VizLinks) webReports(ctx context.Context, request string, q url.Values) (any, error) {
+func (v *VizLinks) webReports(ctx context.Context, l vizLink, request string, q url.Values) (any, error) {
 	ctx, cancel := context.WithTimeout(lens.WithUnvetted(lens.WithAdmitted(ctx, v.Journal.AdmittedDomains()),
 		v.Journal.UnvettedDomains()), attackTimeout)
 	defer cancel()
@@ -193,7 +211,7 @@ func (v *VizLinks) webReports(ctx context.Context, request string, q url.Values)
 	case "export_file":
 		return v.webExportFile(ctx, q)
 	case "report":
-		return v.webReport(ctx, q.Get("name"), q.Get("subject"), q.Get("other"))
+		return v.webReport(ctx, l, q.Get("name"), q.Get("subject"), q.Get("other"))
 	}
 	return webReportMenu(), nil
 }

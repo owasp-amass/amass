@@ -62,7 +62,7 @@ type VizLinks struct {
 	// configFile is the configuration in use, whose folder holds the saved
 	// ones the Settings page shows (setConfigFile)
 	configFile string
-	// roots are the targets Home looked up (targetRoot)
+	// roots are the targets the Dashboard looked up (targetRoot)
 	roots map[string]webRootOf
 	// findings are those read last of each subject, by its ID
 	// (keepFindings)

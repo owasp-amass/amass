@@ -82,7 +82,6 @@ var groupPalette = []string{"#f6a623", "#4fc3f7", "#ef5350", "#ab47bc", "#26a69a
 
 // fixedGroupColors are the groups that mean the same in every drawing.
 var fixedGroupColors = map[string]string{
-	"own":                      "#2e7d32",
 	lens.PrivateAddresses:      "#9e9e9e",
 	lens.UnattributedAddresses: "#757575",
 }

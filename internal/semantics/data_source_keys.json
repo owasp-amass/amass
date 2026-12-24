@@ -9,7 +9,7 @@
       "finds": "Host names under a domain"
     },
     "CROWler": {
-      "finds": "Web pages as a browser builds them. It runs on your own server"
+      "finds": "Web pages as a browser builds them. It runs on a server of yours"
     },
     "Censys": {
       "finds": "Hosts that serve the same page or TLS fingerprint, such as the servers behind a CDN"

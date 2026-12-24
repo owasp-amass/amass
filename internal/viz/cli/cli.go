@@ -264,7 +264,7 @@ func report(ans answer, operator bool, out, errout io.Writer) error {
 		what = ans.Organization
 	}
 	switch {
-	case ans.View == amassmcp.ViewHome:
+	case ans.View == amassmcp.ViewDashboard:
 		_, _ = fmt.Fprintln(errout, "Opens the web interface at Home. The link works for eight hours.")
 	case what != "":
 		_, _ = fmt.Fprintf(errout, "Opens the explorer at %s (%s view). The link works for eight hours.\n",

@@ -67,9 +67,9 @@ func TestViewsAreOfTheAssetWhoseDetailsAreOpen(t *testing.T) {
 	w.answers["infrastructure"] = answerFunc(func(_ *call, w *world) any {
 		v := hostingView(w)
 		v["root"] = w.node("d2")
-		v["nodes"] = []any{merged(w.node("ip1"), obj{"layer": "address", "party": "own", "stored": true})}
+		v["nodes"] = []any{merged(w.node("ip1"), obj{"layer": "address", "party": "Acme Example", "stored": true})}
 		v["edges"] = []any{obj{"from": "d2", "to": "ip1", "label": "dns_record"}}
-		v["parties"] = obj{"own": 1}
+		v["parties"] = obj{"Acme Example": 1}
 		return v
 	})
 	p := open(t, w, "")
@@ -203,7 +203,7 @@ func TestAddressSharedSaysSo(t *testing.T) {
 
 	p.details().role("button", "At this address").first().click()
 	p.loc("#fillNote").expectContains("A shared address: more than 10 organizations are tied to " +
-		"it, so none is taken for its own and their domains are not weighed")
+		"it, so none is taken as based there and their domains are not weighed")
 	p.loc("#addressBox").expectVisible()
 
 	p.loc("#menubar .mtop").hasText("Go").first().click()

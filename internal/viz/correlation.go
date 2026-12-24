@@ -114,7 +114,7 @@ func CorrelationGraph(org graph.Asset, report lens.RelatedDomainsReport,
 	nodes := []Node{{ID: 0, Type: org.Type, Label: label, Title: "Organization: " + label, Ring: RingOrganization}}
 	tie, hops := report.OwnTie, lens.OwnTieHops[report.OwnTie]
 	if tie == "" {
-		tie, hops = "own domain", "what ties it is not known"
+		tie, hops = "its domain", "what ties it is not known"
 	}
 	var edges []Edge
 	for _, d := range names {

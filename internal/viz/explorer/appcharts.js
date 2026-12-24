@@ -3,8 +3,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The charts above a report's tables, drawn from the rows the tables have:
-// bars, a ring of shares, dates on a line, and sums by year. Every mark is a
-// button that narrows a table to the rows it stands for.
+// bars, a ring of shares, dates on a line, sums by year, how much of each is
+// covered, and columns side by side. Every mark is a button that narrows a
+// table to the rows it stands for, or a link to where they are.
 (function () {
   'use strict';
 
@@ -58,12 +59,12 @@
     return [...by.values()].filter((s) => s.n > 0);
   }
 
-  function bars(items, write, pick) {
+  function bars(items, write, pick, listed) {
     const top = Math.max(...items.map((s) => s.n));
     const shown = items.slice(0, MOST);
     return [h('div', { class: 'cbars' }, shown.map((s) => pick(s.label, { class: 'cbar' }, h('span', { class: 'cl', title: s.label }, s.label),
       h('span', { class: 'ct' }, h('i', { class: s.severity ? 'is-' + s.severity : null, style: 'width:' + Math.max(1, 100 * s.n / top) + '%' })), h('span', { class: 'cn' }, write(s.n))))),
-    items.length > shown.length ? h('p', { class: 'm' }, 'And ' + num(items.length - shown.length) + ' more, in the table.') : null];
+    items.length > shown.length ? h('p', { class: 'm' }, 'And ' + num(items.length - shown.length) + ' more' + (listed ? ', in the table.' : '.')) : null];
   }
 
   const SVG = 'http://www.w3.org/2000/svg';
@@ -125,17 +126,39 @@
     h('p', { class: 'm ckeyline' }, h('i', { class: 'is-high' }), 'passed ', h('i', { class: 'is-medium' }), 'within ' + SOON + ' days ', h('i', { class: 'is-later' }), 'later; the line is today')];
   }
 
+  // cover draws how much of each row is not missing, the widest gap first
+  function cover(c, columns, rows, pickRow) {
+    const at = (path) => columns.findIndex((x) => x.path === path);
+    const [label, value, of] = [at(c.label[0]), at(c.value), at(c.of)];
+    const share = (r) => (r.cells[value] || 0) / r.cells[of];
+    const shown = rows.filter((r) => r.cells[of] > 0).sort((a, b) => share(b) - share(a));
+    if (!shown.length) return null;
+    return [h('div', { class: 'cbars' }, shown.map((r) => pickRow(r, { class: 'cbar' }, h('span', { class: 'cl', title: r.cells[label] }, r.cells[label]),
+      h('span', { class: 'ct' }, h('i', { style: 'width:' + 100 * (1 - share(r)) + '%' }), share(r) ? h('span', { class: 'cgap' }) : null),
+      h('span', { class: 'cn' }, num(r.cells[of] - (r.cells[value] || 0)) + ' of ' + num(r.cells[of]))))),
+    shown.some(share) ? h('p', { class: 'm ckeyline' }, h('i', { class: 'cgap' }), 'what is missing') : null];
+  }
+
+  // side draws the rows as columns side by side, in their order
+  function side(rows, read, pickRow) {
+    const top = Math.max(1, ...rows.map(read.value));
+    return h('div', { class: 'ccols' }, rows.map((r) => pickRow(r, { class: 'ccol' }, h('span', { class: 'ct' },
+      h('span', { class: 'cn' }, num(read.value(r))), h('i', { style: 'height:calc((100% - 1.4rem) * ' + (read.value(r) / top).toFixed(3) + ')' })), h('span', { class: 'm' }, read.labels(r)[0]))));
+  }
+
   // chart draws a chart of a table's rows, or nothing when it would say
   // nothing. pick(label, test) narrows a table to the rows that pass, and
-  // says whether it did; can(test) is whether any would.
+  // says whether it did; can(test) is whether any would. With href(label,
+  // row) in its place, a mark is a link there.
   window.AmassApp.chart = (c, columns, rows, narrows) => {
     const read = reader(c, columns);
     const marks = [];
     // mark is a button that narrows the table, or a plain part when no row
     // of it would be left
-    function mark(label, name, test, attrs, inside) {
+    function mark(label, name, test, attrs, inside, row) {
+      if (narrows.href) return h('a', { ...attrs, title: name, 'aria-label': name, href: narrows.href(label, row) }, inside);
       if (!narrows.can(test)) return h('span', { ...attrs, title: name }, inside);
-      const b = h('button', { ...attrs, title: name, 'aria-label': name, 'aria-pressed': 'false', onclick: () => {
+      const b = h('button', { ...attrs, 'data-mark': label, title: name, 'aria-label': name, 'aria-pressed': 'false', onclick: () => {
         const on = b.getAttribute('aria-pressed') !== 'true';
         narrows.to(on ? label : '', on ? test : null);
         if (on) b.setAttribute('aria-pressed', 'true');
@@ -143,14 +166,18 @@
       marks.push(b);
       return b;
     }
-    const pick = (label, attrs, ...inside) => mark(label, label + ': show only these', narrows.by ? narrows.by(label) : (r) => read.labels(r).includes(label), attrs, inside);
-    const pickRow = (r, attrs) => {
+    const pick = (label, attrs, ...inside) => mark(label, label + (narrows.href ? '' : ': show only these'), narrows.by ? narrows.by(label) : (r) => read.labels(r).includes(label), attrs, inside);
+    const pickRow = (r, attrs, ...inside) => {
       const name = said(columns[0].kind, r.cells[0]);
-      return mark(name, name + ', ' + said('date', r.cells[columns.indexOf(read.column)]), (x) => x === r, attrs, []);
+      const count = inside.map((x) => x.querySelector('.cn') || (x.matches('.cn') ? x : null)).find(Boolean);
+      const says = count ? count.textContent : said('date', r.cells[columns.indexOf(read.column)]);
+      return mark(name, name + ', ' + says, (x) => x === r, attrs, inside, r);
     };
 
     let drawn = null;
     if (c.kind === 'dates') drawn = dates(rows, read, pickRow);
+    else if (c.kind === 'cover') drawn = cover(c, columns, rows, pickRow);
+    else if (c.kind === 'side') drawn = side(rows, read, pickRow);
     else {
       const years = c.kind === 'years';
       const labels = years ? (r) => [String(list(r.cells[columns.findIndex((x) => x.path === c.label[0])])[0] || '').slice(0, 4) || NONE] : read.labels;
@@ -162,14 +189,17 @@
         if (years) {
           // the latest years, in their order
           const latest = items.sort((a, b) => b.label.localeCompare(a.label)).slice(0, MOST).reverse();
-          drawn = bars(latest, write, (label, attrs, ...inside) => mark(label, label + ': show only these', (r) => labels(r).includes(label), attrs, inside));
+          drawn = bars(latest, write, (label, attrs, ...inside) => mark(label, label + ': show only these', (r) => labels(r).includes(label), attrs, inside), true);
         } else if (c.kind === 'share') {
           if (!c.color) items.sort((a, b) => b.n - a.n);
           drawn = share(items, write, pick);
-        } else drawn = bars(items.sort((a, b) => b.n - a.n), write, pick);
+        } else drawn = bars(items.sort((a, b) => b.n - a.n), write, pick, !narrows.href);
       }
     }
     if (!drawn) return null;
-    return { box: h('figure', { class: 'cchart c-' + c.kind }, h('figcaption', {}, c.title), drawn), clear: () => marks.forEach((b) => b.setAttribute('aria-pressed', 'false')) };
+    return { box: h('figure', { class: 'cchart c-' + c.kind }, h('figcaption', {}, c.title), drawn, c.note ? h('p', { class: 'm' }, c.note) : null),
+      // press presses the mark of a label, as a link to this report asks
+      press: (label) => marks.filter((b) => b.dataset.mark === label).slice(0, 1).map((b) => b.click()).length > 0,
+      clear: () => marks.forEach((b) => b.setAttribute('aria-pressed', 'false')) };
   };
 })();

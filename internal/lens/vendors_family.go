@@ -267,6 +267,6 @@ func familyLines(r ThirdPartyReport) string {
 
 	list("The institution's own", r.InstitutionOwn)
 	list("Affiliated organizations and domains", r.Affiliates)
-	list("Domains hosted on the institution's networks (not shown to be its own)", r.Hosted)
+	list("Domains hosted on the institution's networks (not shown to be part of it)", r.Hosted)
 	return b.String()
 }

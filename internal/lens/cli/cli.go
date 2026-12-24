@@ -216,9 +216,9 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 	if group == "lens" || exporting {
 		fs.IntVar(&lensAssets, "max-assets", 0, "Most of its assets one run follows (default: no limit but -timeout)")
 		fs.IntVar(&lensReads, "max-reads", 0, "Most database reads one run makes (default: no limit)")
-		fs.IntVar(&ownerSteps, "owner-steps", 0, fmt.Sprintf("Assets the search for an asset's owner visits "+
+		fs.IntVar(&ownerSteps, "holder-steps", 0, fmt.Sprintf("Assets the search for who holds an asset visits "+
 			"(default: %d)", lens.DefaultOwnerSteps))
-		fs.IntVar(&ownerDepth, "owner-depth", 0, fmt.Sprintf("Levels the search for its own owner climbs "+
+		fs.IntVar(&ownerDepth, "holder-depth", 0, fmt.Sprintf("Levels the search for who holds it climbs "+
 			"(default: %d)", lens.DefaultOwnerDepth))
 		fs.StringVar(&vulnData, "vuln-data", "", "Vulnerability data file "+
 			"(default: AMASS_VULN_DATA, or vulnerabilities.json in the output directory)")
@@ -248,7 +248,7 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 		fs.StringVar(&include, "include", "", "What it holds")
 		fs.StringVar(&scopePath, "scope", "", "The engagement's scope file")
 		fs.BoolVar(&definition, "definition", false, "Write the extension definition")
-		fs.BoolVar(&own, "own", false, "Leave out addresses it does not hold")
+		fs.BoolVar(&own, "held-only", false, "Leave out addresses it does not hold")
 	}
 	if group == "review" {
 		// what each of these means to each command is in flagHelp

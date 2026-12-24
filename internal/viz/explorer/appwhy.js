@@ -16,7 +16,7 @@
 
   // ASKS is each kind of proposal as a short word, and what a list of the
   // kinds calls it
-  const ASKS = { ownership: 'Ownership', merge: 'Same organization?', identity: 'Wrong company details', person_named: 'Stored as an organization',
+  const ASKS = { ownership: 'Who it belongs to', merge: 'Same organization?', identity: 'Wrong company details', person_named: 'Stored as an organization',
     org_named: 'Stored as a person', relation: 'Link', name_kind: 'Person or organization?', account: 'Online account', scope_expansion: 'Part of the organization?' };
   const asks = (kind) => ASKS[kind] || kind.replace(/_/g, ' ');
 
@@ -32,7 +32,7 @@
   function known(a) {
     const linked = (a.linked || []).map((n) => n.label + ' (' + (KINDS[n.type] || n.type) + ')');
     return section('What is known about ' + a.label, facts([
-      ['Owner', (a.owners || []).join(', ') || (a.type === 'Organization' ? '' : 'None recorded. ' + (a.missing || ''))],
+      ['Belongs to', (a.owners || []).join(', ') || (a.type === 'Organization' ? '' : 'Not recorded. ' + (a.missing || ''))],
       ['Hosted or run by', (a.hosts || []).join(', ')],
       ['Linked to', linked.join(', ') + (linked.length && a.more ? ', and more' : '')],
       ['Found by', (a.sources || []).slice(0, 5).join(', ') + ((a.sources || []).length > 5 ? ' and ' + (a.sources.length - 5) + ' more' : '')]]));

@@ -157,7 +157,7 @@ func listApplied(j *review.Journal, format string, out io.Writer) error {
 
 	line := s.Line()
 	if line == "" {
-		_, err = fmt.Fprintln(out, "The AI has made no decisions on its own.")
+		_, err = fmt.Fprintln(out, "The AI has decided nothing by itself.")
 		return err
 	}
 	text, err := AppliedProposalsText(j)
@@ -190,7 +190,7 @@ func AppliedProposalsTextLive(j *review.Journal, exists EntityExists, page Propo
 			!live(exists, d.EntityIDs...)
 	})
 	if len(items) == 0 {
-		return "The AI has made no decisions on its own" + page.scope() + ".", nil
+		return "The AI has decided nothing by itself" + page.scope() + ".", nil
 	}
 
 	var b strings.Builder

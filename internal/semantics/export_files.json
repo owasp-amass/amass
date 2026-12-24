@@ -339,7 +339,7 @@
           ]
         },
         {
-          "name": "own",
+          "name": "held-only",
           "title": "Addresses",
           "choices": [
             [
@@ -381,7 +381,7 @@
       "type": "application/xml",
       "options": [
         {
-          "name": "own",
+          "name": "held-only",
           "title": "Addresses",
           "choices": [
             [
@@ -423,7 +423,7 @@
       "type": "application/json",
       "options": [
         {
-          "name": "own",
+          "name": "held-only",
           "title": "Addresses",
           "choices": [
             [
@@ -465,7 +465,7 @@
       "type": "application/xml",
       "options": [
         {
-          "name": "own",
+          "name": "held-only",
           "title": "Addresses",
           "choices": [
             [
@@ -525,7 +525,7 @@
           ]
         },
         {
-          "name": "own",
+          "name": "held-only",
           "title": "Addresses",
           "choices": [
             [

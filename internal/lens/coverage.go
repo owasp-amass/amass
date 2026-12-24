@@ -5,6 +5,7 @@
 package lens
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -28,13 +29,24 @@ var coverageLens = SubjectLens{
 	Examples:    []string{"How complete is our data on <domain>?", "What is missing about <organization>?"},
 	Find: func(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
 		opts Options) (Report, error) {
-		return FindCoverage(ctx, g, schema, root, opts.Limits)
+		return FindCoverage(ctx, g, schema, root, opts.Limits, CoverageOptions{})
 	},
+}
+
+// CoverageOptions is what a caller knows beside the database.
+type CoverageOptions struct {
+	// Enumerated says whether an enumeration was started for a registered
+	// domain. Without it, that gap is not among those reported.
+	Enumerated func(domain string) bool
+	// Examples bounds the examples of a gap, coverageExamples when 0.
+	Examples int
 }
 
 // CoverageGap is one kind of missing data.
 type CoverageGap struct {
-	Name     string   `json:"name"`
+	Name string `json:"name"`
+	// Covers says what the assets that are not missing have.
+	Covers   string   `json:"covers"`
 	Missing  int      `json:"missing"`
 	Of       int      `json:"of"`
 	Examples []string `json:"examples"`
@@ -55,11 +67,16 @@ type CoverageReport struct {
 var coverageJSON = semantics.File("coverage.json")
 
 type coverageRules struct {
-	License             string            `json:"_license"`
-	About               string            `json:"_about"`
-	StaleDays           int               `json:"stale_days"`
-	RegistrationPurpose string            `json:"registration_purpose"`
-	Gaps                map[string]string `json:"gaps"`
+	License             string                  `json:"_license"`
+	About               string                  `json:"_about"`
+	StaleDays           int                     `json:"stale_days"`
+	RegistrationPurpose string                  `json:"registration_purpose"`
+	Gaps                map[string]coverageRule `json:"gaps"`
+}
+
+type coverageRule struct {
+	Covers string `json:"covers"`
+	Fill   string `json:"fill"`
 }
 
 var loadCoverageRules = sync.OnceValue(func() coverageRules {
@@ -68,8 +85,8 @@ var loadCoverageRules = sync.OnceValue(func() coverageRules {
 		panic("coverage.json: " + err.Error())
 	}
 	for _, g := range []string{"names_without_records", "domains_without_registration",
-		"netblocks_without_registration", "addresses_without_netblock", "stale_assets"} {
-		if r.Gaps[g] == "" {
+		"netblocks_without_registration", "addresses_without_netblock", "stale_assets", gapNotEnumerated} {
+		if r.Gaps[g].Covers == "" || r.Gaps[g].Fill == "" {
 			panic("coverage.json: gaps." + g + " is required")
 		}
 	}
@@ -79,10 +96,14 @@ var loadCoverageRules = sync.OnceValue(func() coverageRules {
 
 const coverageExamples = 5
 
+// gapNotEnumerated is the gap only a caller that knows the enumerations can
+// tell.
+const gapNotEnumerated = "domains_not_enumerated"
+
 // FindCoverage walks the controlled footprint of a domain or organization
 // and reports what is stored about it and what is missing. It reads only.
 func FindCoverage(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
-	limits LensLimits) (CoverageReport, error) {
+	limits LensLimits, opts CoverageOptions) (CoverageReport, error) {
 	out := CoverageReport{ByType: map[string]int{}}
 	s, err := newScope(ctx, g, schema, root, limits, "coverage")
 	if err != nil {
@@ -91,13 +112,14 @@ func FindCoverage(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 
 	rules := loadCoverageRules()
 	gaps := map[string]*CoverageGap{}
-	for name, fill := range rules.Gaps {
-		gaps[name] = &CoverageGap{Name: name, Fill: fill}
+	for name, rule := range rules.Gaps {
+		gaps[name] = &CoverageGap{Name: name, Covers: rule.Covers, Fill: rule.Fill}
 	}
+	examples := cmp.Or(opts.Examples, coverageExamples)
 	miss := func(name, example string) {
 		g := gaps[name]
 		g.Missing++
-		if len(g.Examples) < coverageExamples {
+		if len(g.Examples) < examples {
 			g.Examples = append(g.Examples, example)
 		}
 	}
@@ -190,6 +212,14 @@ func FindCoverage(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 			return out, err
 		} else if !ok {
 			miss("domains_without_registration", d)
+		}
+	}
+	if opts.Enumerated != nil {
+		gaps[gapNotEnumerated].Of = len(keys)
+		for _, d := range keys {
+			if !opts.Enumerated(d) {
+				miss(gapNotEnumerated, d)
+			}
 		}
 	}
 

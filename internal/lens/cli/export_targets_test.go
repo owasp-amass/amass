@@ -127,7 +127,7 @@ func TestExportTargets(t *testing.T) {
 }
 
 // A target list is plain lines to a file or to standard output; -scope
-// and -own are its alone, and -include its and a STIX bundle's.
+// and -held-only are its alone, and -include its and a STIX bundle's.
 func TestExportTargetsRequest(t *testing.T) {
 	aim := func(operation string, req exportRequest, d delivery) error {
 		req.operation = operation

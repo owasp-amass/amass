@@ -9,7 +9,7 @@
 (function () {
   'use strict';
 
-  const { h, get, post, num, plural, ask, home, control, pages, save: saveFile } = window.AmassApp;
+  const { h, get, post, num, plural, ask, dashboard, control, pages, save: saveFile } = window.AmassApp;
 
   // the draft, kept while the user looks at other pages: opened is what was
   // opened, now what it has become, and name the file it is for
@@ -45,7 +45,7 @@
   }
 
   pages.settings = async (view, wanted) => {
-    const [now, f, list] = await Promise.all([home(), form || get('config_form'), get('config_files')]);
+    const [now, f, list] = await Promise.all([dashboard(), form || get('config_form'), get('config_files')]);
     form = f;
     files = list;
     if (!S) {

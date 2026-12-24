@@ -272,8 +272,8 @@ func (r LookalikeReport) Text() string {
 		b.WriteString("\nNone stored. Lookalikes are collected during enumeration of the domain.\n")
 	}
 
-	titles := map[string]string{LookalikeOther: "Not tied to it", LookalikeOwnDNS: "On its own name servers or registrant",
-		LookalikeOwnMail: "Receiving its DMARC reports (likely its own)", LookalikeOwn: "In its own footprint"}
+	titles := map[string]string{LookalikeOther: "Not tied to it", LookalikeOwnDNS: "On its name servers or registrant",
+		LookalikeOwnMail: "Receiving its DMARC reports (likely part of it)", LookalikeOwn: "Part of it"}
 	for _, owner := range []string{LookalikeOther, LookalikeOwnDNS, LookalikeOwnMail, LookalikeOwn} {
 		var lines []string
 		for _, l := range r.Lookalikes {

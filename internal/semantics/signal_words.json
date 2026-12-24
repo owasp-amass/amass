@@ -1,13 +1,13 @@
 {
   "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
-  "_about": "Each signal in the words a person deciding a proposal reads: says is what was seen, and doubt when it can mislead. {org} stands for the organization and {asset} for what the proposal asks about (for a merge, the organization kept and the one merged into it). The rules' own definitions are in signals.json, infrastructure_signals.json and duplicate_signals.json; every signal there needs its words here.",
+  "_about": "Each signal in the words a person deciding a proposal reads: says is what was seen, and doubt when it can mislead. {org} stands for the organization and {asset} for what the proposal asks about (for a merge, the organization kept and the one merged into it). The definitions of the rules are in signals.json, infrastructure_signals.json and duplicate_signals.json; every signal there needs its words here.",
   "signals": {
     "shared-registrant-details": {
       "says": "{asset} was registered with the same contact details (such as a phone number or address) as something {org} controls.",
-      "doubt": "A reseller or agency can register things for its clients with its own details."
+      "doubt": "A reseller or agency can register things for its clients with the agency's details."
     },
     "shared-registrant-email-domain": {
-      "says": "{asset} was registered with an email address at the same domain as one of {org}'s own registrations.",
+      "says": "{asset} was registered with an email address at the same domain as one of {org}'s registrations.",
       "doubt": "A parent company or shared office can register things for several organizations."
     },
     "dkim-key-reuse": {
@@ -16,7 +16,7 @@
     },
     "txt-verification-token": {
       "says": "{asset} carries the same online service verification code as one of {org}'s domains, so one account proved it controls both.",
-      "doubt": "An agency can verify its clients' domains under its own account."
+      "doubt": "An agency can verify its clients' domains under the agency's account."
     },
     "certificate-key-reuse": {
       "says": "{asset} uses a certificate with the same key as one of {org}'s certificates.",
@@ -36,7 +36,7 @@
     },
     "bug-bounty-scope": {
       "says": "{org}'s bug-bounty program lists {asset} as something researchers may test.",
-      "doubt": "A program can list a supplier's or partner's system that the organization uses but does not own."
+      "doubt": "A program can list a supplier's or partner's system that the organization uses but that is not part of it."
     },
     "roa-authorizes-own-asn": {
       "says": "The holder of {asset} signed a statement that {org}'s network may announce it on the internet.",
@@ -71,7 +71,7 @@
       "doubt": "A hosting company can set that name for a customer on addresses it still controls."
     },
     "dns-provider-delegation-set": {
-      "says": "{asset} has exactly the same set of name servers as one of {org}'s domains, from a provider that gives each account its own set.",
+      "says": "{asset} has exactly the same set of name servers as one of {org}'s domains, from a provider that gives each account a different set.",
       "doubt": "An agency can keep many clients' domains in one account."
     },
     "shared-nameserver-set": {
@@ -92,7 +92,7 @@
     },
     "hijacked-address-space": {
       "says": "{asset} is on a list of hijacked or criminal address space.",
-      "doubt": "A range its owner got back can stay on the list for a while."
+      "doubt": "A range that was returned to its holder can stay on the list for a while."
     },
     "parked-for-sale": {
       "says": "The web page at {asset} says the domain is parked or for sale.",
@@ -120,19 +120,19 @@
     },
     "caa-account-binding": {
       "says": "{asset} and one of {org}'s domains allow certificates only from the same account.",
-      "doubt": "A hosting service can use its own account for all its customers."
+      "doubt": "A hosting service can use one account for all its customers."
     },
     "shared-private-addresses": {
-      "says": "{asset} points to the same internal addresses as {org}'s own names.",
+      "says": "{asset} points to the same internal addresses as {org}'s names.",
       "doubt": "Two organizations that share an IT provider can publish the same internal addresses."
     },
     "mark-certificate-identifier": {
-      "says": "The brand certificate of {asset} was issued to {org}'s own legal entity number.",
+      "says": "The brand certificate of {asset} was issued to {org}'s legal entity number.",
       "doubt": "A brand can be licensed to another company."
     },
     "security-txt-shared-key": {
       "says": "The security contact files on {asset} and on {org}'s domain name the same encryption key.",
-      "doubt": "A security company can publish its own key for several clients."
+      "doubt": "A security company can publish one key for several clients."
     },
     "page-names-organization": {
       "says": "The web page at {asset} names {org} as its publisher.",
@@ -144,11 +144,11 @@
     },
     "shared-registrant-org": {
       "says": "The registration of {asset} names {org}.",
-      "doubt": "A reseller or agency can register a client's domain under its own name."
+      "doubt": "A reseller or agency can register a client's domain under the agency's name."
     },
     "cert-subject-org": {
       "says": "A certificate that covers {asset} was issued to {org}.",
-      "doubt": "A hosting company can put its own name on certificates for its customers."
+      "doubt": "A hosting company can put the hosting company's name on certificates for its customers."
     },
     "shared-name-server": {
       "says": "{asset} uses one of the same name servers as {org}'s domains.",
@@ -159,7 +159,7 @@
       "doubt": "A partner or supplier is allowed in exactly the same way."
     },
     "shared-app-association": {
-      "says": "{asset} and {org}'s website both name {org}'s own mobile app.",
+      "says": "{asset} and {org}'s website both name {org}'s mobile app.",
       "doubt": "A file copied from another site can keep that site's apps."
     },
     "shared-vendor-app": {
@@ -176,19 +176,19 @@
     },
     "shared-ads-seller": {
       "says": "{asset} and {org}'s website sell their advertising through the same account.",
-      "doubt": "A sales agency can use its own account on every site it manages."
+      "doubt": "A sales agency can use one account on every site it manages."
     },
     "ads-seller-domain": {
       "says": "The advertising account {org} uses is registered to {asset}.",
       "doubt": "It can belong to an agency that manages the advertising."
     },
     "ads-owner-domain": {
-      "says": "{org}'s advertising file names {asset} as the site's owner.",
+      "says": "{org}'s advertising file says the site belongs to {asset}.",
       "doubt": "It can name a parent company that is a separate organization."
     },
     "ads-owned-by": {
-      "says": "The advertising file on {asset} names {org} as its owner.",
-      "doubt": "A fake site can name a well-known owner to sell its advertising for more."
+      "says": "The advertising file on {asset} says the site belongs to {org}.",
+      "doubt": "A fake site can name a well-known company to sell its advertising for more."
     },
     "package-publisher-site": {
       "says": "Software that {org} publishes names {asset} as its publisher's website.",
@@ -196,7 +196,7 @@
     },
     "package-website": {
       "says": "Software that {org} publishes names {asset} as its website.",
-      "doubt": "An open-source project can have a website that no organization owns."
+      "doubt": "An open-source project can have a website that belongs to no organization."
     },
     "soa-mailbox-own-domain": {
       "says": "The administrator of {asset}, as its DNS states, has a mailbox at {org}.",
@@ -231,24 +231,24 @@
       "doubt": "The source can list a campaign site that someone else hosts."
     },
     "website-page": {
-      "says": "{org} lists a page on {asset} as one of its own web pages.",
+      "says": "{org} lists a page on {asset} as one of its web pages.",
       "doubt": "The page can sit on a supplier's site, such as a ticket or donation service."
     },
     "shared-identity-tenant": {
       "says": "{asset} and one of {org}'s domains sign in through the same company account.",
-      "doubt": "An IT provider can run several clients in its own account."
+      "doubt": "An IT provider can run several clients in one account."
     },
     "shared-verification-token": {
       "says": "{asset} carries the same online service verification code as one of {org}'s domains.",
-      "doubt": "An agency can verify its clients' domains under its own account."
+      "doubt": "An agency can verify its clients' domains under the agency's account."
     },
     "shared-acme-account": {
       "says": "{asset} and one of {org}'s domains get their certificates through the same account.",
-      "doubt": "A hosting provider can use its own account for its customers."
+      "doubt": "A hosting provider can use one account for its customers."
     },
     "shared-service-account": {
       "says": "{asset} and one of {org}'s domains use the same customer account at a mail, reporting or status page service.",
-      "doubt": "An agency can send or receive for its clients from its own account."
+      "doubt": "An agency can send or receive for its clients from one account."
     },
     "shared-signing-certificate": {
       "says": "The sign-in server of {asset} uses the same certificate as {org}'s.",
@@ -267,7 +267,7 @@
       "doubt": "Universities and agencies answer for partners' and customers' domains too."
     },
     "dmarc-reports-accepted": {
-      "says": "{org} has agreed, in its own DNS, to receive the email security reports of {asset}.",
+      "says": "{org} has agreed, in its DNS, to receive the email security reports of {asset}.",
       "doubt": "An organization that receives reports for partners agrees to each of them."
     },
     "resolves-into-own-network": {
@@ -308,7 +308,7 @@
     },
     "code-host-website": {
       "says": "{org}'s account on a code-sharing site gives {asset} as its website or a project's website.",
-      "doubt": "An open-source project can have a website that no organization owns."
+      "doubt": "An open-source project can have a website that belongs to no organization."
     },
     "ipnet-registrant-org": {
       "says": "The internet registry lists {org} as the holder of {asset}.",
@@ -327,19 +327,19 @@
       "doubt": "A network often announces addresses that belong to its customers."
     },
     "irr-maintainer-own-origins": {
-      "says": "The account that looks after {org}'s own network routes, and nobody else's, also looks after {asset}.",
+      "says": "The account that looks after {org}'s network routes, and nobody else's, also looks after {asset}.",
       "doubt": "A consultant can keep an account for one client, and old entries are not always removed."
     },
     "shared-irr-maintainer": {
       "says": "The account that keeps the routing records of {org}'s network also keeps those of {asset}.",
-      "doubt": "An internet provider keeps these records for many unrelated customers, so this alone says little about who owns it."
+      "doubt": "An internet provider keeps these records for many unrelated customers, so this alone says little about whose it is."
     },
     "spf-declared-range": {
       "says": "{org} lists {asset} as addresses that may send its email.",
       "doubt": "Mailing and ticketing services are listed in exactly the same way."
     },
     "small-asn-announced-netblock": {
-      "says": "{org}'s own small network announces {asset} on the internet.",
+      "says": "{org}'s small network announces {asset} on the internet.",
       "doubt": "A small network can also announce addresses for a customer or partner."
     },
     "ipnet-name-own-domain": {
@@ -360,7 +360,7 @@
     },
     "shared_contact_record": {
       "says": "One registration names both of them.",
-      "doubt": "A registration can name an owner and a separate administrator."
+      "doubt": "A registration can name one party as the holder and another as the administrator."
     },
     "shared_platform_account": {
       "says": "Both are linked to the same online account.",

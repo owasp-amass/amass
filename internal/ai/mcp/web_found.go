@@ -115,7 +115,7 @@ type webRootOf struct {
 	at      time.Time
 }
 
-// targetRoot looks a target up, and keeps the answer for a while: Home asks
+// targetRoot looks a target up, and keeps the answer for a while: the Dashboard asks
 // for every target each time it is drawn.
 func (v *VizLinks) targetRoot(ctx context.Context, target string) webRootOf {
 	v.mu.Lock()

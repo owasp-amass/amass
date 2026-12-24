@@ -140,7 +140,7 @@ func TestChartOwnersAndReviewBacklog(t *testing.T) {
 	w.answers["proposals"] = obj{"proposals": []any{}, "kinds": obj{"ownership": 3, "merge": 1}, "total": 4}
 	p := open(t, w, "focus=d1")
 
-	drawChart(p, "Owners")
+	drawChart(p, "By organization")
 	p.loc("#chartNote").expectText("of what is drawn")
 	p.loc("#chartKind").selectOption("Proposals to review")
 	p.loc("#chartNote").expectText("of the whole database")

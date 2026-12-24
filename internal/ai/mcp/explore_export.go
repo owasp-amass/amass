@@ -75,7 +75,7 @@ func (v *VizLinks) serveExport(w http.ResponseWriter, r *http.Request) {
 		}
 		title := n.Type + ": " + n.Label
 		if n.Owner != "" {
-			title += " — owned by " + n.Owner
+			title += " — belongs to " + n.Owner
 		}
 		if n.Party != "" {
 			title += " — hosted by " + n.Party

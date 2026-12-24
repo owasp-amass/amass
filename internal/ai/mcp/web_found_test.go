@@ -72,7 +72,7 @@ func TestTopmostDomains(t *testing.T) {
 	}
 }
 
-// Home names whose a target is, and leaves out what is not known.
+// The Dashboard names whose a target is, and leaves out what is not known.
 func TestWebTargetRoot(t *testing.T) {
 	f := newWebFixture(t)
 	f.links.Runner.Graph = namedGraph{graphtest.ServicesFixture()}
@@ -84,7 +84,7 @@ func TestWebTargetRoot(t *testing.T) {
 	if r.id == "" {
 		t.Errorf("owasp.org is %+v", r)
 	}
-	// the answer is kept, so Home does not look it up each time
+	// the answer is kept, so the Dashboard does not look it up each time
 	f.links.Runner.Graph = nil
 	if again := f.links.targetRoot(ctx, "owasp.org"); again != r {
 		t.Errorf("looked up again: %+v", again)

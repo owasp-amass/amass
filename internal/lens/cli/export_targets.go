@@ -72,19 +72,19 @@ func (req exportRequest) checkKinds() error {
 		return bloodhound.Options{Include: req.include}.Check()
 	case "export-wordlist":
 		if req.own {
-			return errors.New("a wordlist holds the subject's own words: -own is not for it")
+			return errors.New("a wordlist holds the subject's own words: -held-only is not for it")
 		}
 		_, err := wordlist.Options{Include: req.include}.Included()
 		return err
 	case "export-navigator":
 		if req.include != "" || req.own {
-			return errors.New("an ATT&CK Navigator layer holds techniques: -include and -own are not for it")
+			return errors.New("an ATT&CK Navigator layer holds techniques: -include and -held-only are not for it")
 		}
 		return nil
 	}
 	if reportOps[req.operation] != "" {
 		if req.include != "" || req.own {
-			return errors.New("the findings for a report tool are every kind of finding: -include and -own are " +
+			return errors.New("the findings for a report tool are every kind of finding: -include and -held-only are " +
 				"not for them (-min-severity leaves out the less severe)")
 		}
 		_, err := export.MostSevere(nil, req.minSeverity)

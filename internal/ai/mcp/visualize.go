@@ -56,8 +56,9 @@ const (
 	// opens by default: a window of the whole graph, starting at the
 	// subject, that the user moves through.
 	ViewExplore = "explore"
-	// ViewHome is the web interface's first page, for a link to no subject.
-	ViewHome = "home"
+	// ViewDashboard is the web interface's first page, for a link to no
+	// subject.
+	ViewDashboard = "dashboard"
 	// ViewNeighbors is what a subject that is neither a domain nor an
 	// organization (a person, a street address, a phone number) is drawn
 	// as: the assets next to it.
@@ -345,7 +346,7 @@ func visualizeCapability(runner ai.ToolRunner, links *VizLinks, journal *review.
 	if links != nil {
 		desc += " Also returns interactive_url, the graph explorer at the subject (every view; give one link per " +
 			"answer, valid eight hours), and downloads of the drawing for other tools. With no subject, it returns " +
-			"only a link to the web interface's Home."
+			"only a link to the web interface's Dashboard."
 	}
 	required := []string{"subject"}
 	if links != nil {
@@ -376,7 +377,7 @@ func visualizeCapability(runner ai.ToolRunner, links *VizLinks, journal *review.
 				if err != nil {
 					return errorResult(err), nil
 				}
-				return jsonResult(map[string]any{"view": ViewHome, "interactive_url": link + webAppPath}), nil
+				return jsonResult(map[string]any{"view": ViewDashboard, "interactive_url": link + webAppPath}), nil
 			}
 			askedView := a.View != ""
 			if !askedView {

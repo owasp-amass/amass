@@ -236,7 +236,7 @@ func undeterminedText(u []UndeterminedOwner) string {
 		}
 		names = append(names, o.Type+" "+o.Asset)
 	}
-	return fmt.Sprintf(" %d asset(s) with signals were left out because the search for their owner stopped at its limit "+
-		"before reaching one (%s); a higher owner step limit (-owner-steps, MCP owner_steps) settles them.",
+	return fmt.Sprintf(" %d asset(s) with signals were left out because the search for who holds them stopped at its limit "+
+		"before reaching one (%s); a higher step limit (-holder-steps, MCP holder_steps) settles them.",
 		len(u), strings.Join(names, ", "))
 }

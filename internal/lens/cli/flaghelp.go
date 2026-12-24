@@ -47,10 +47,10 @@ var flagHelp = map[string]map[string]map[string]string{
 		"address":   {"address": "The street address as stored (100 MAIN ST, ANYTOWN, NY 13500, US) or its ID", "*": hidden},
 		"vuln-data": {"vulns report attack": "Vulnerability data file (default: AMASS_VULN_DATA, or vulnerabilities.json in the output directory)", "*": hidden},
 		// these lenses walk no footprint, so the limits on one mean nothing
-		"max-assets":  {"address family group related related-nets accounts": hidden},
-		"max-reads":   {"address family group related related-nets accounts": hidden},
-		"owner-steps": {"address family group related related-nets accounts": hidden},
-		"owner-depth": {"address family group related related-nets accounts": hidden},
+		"max-assets":   {"address family group related related-nets accounts": hidden},
+		"max-reads":    {"address family group related related-nets accounts": hidden},
+		"holder-steps": {"address family group related related-nets accounts": hidden},
+		"holder-depth": {"address family group related related-nets accounts": hidden},
 	},
 	"db": {
 		"domain": {"doc-relations": "Domain whose published documents are read", "*": hidden},
@@ -144,7 +144,7 @@ func exportFlagHelp() map[string]map[string]string {
 		},
 		"scope": {aimed: "The engagement's scope file; only what it allows is written (default: options.export.scope)",
 			"*": hidden},
-		"own": {"targets nmap burp zap bloodhound": "Leave out addresses its names point at that it does not hold, " +
+		"held-only": {"targets nmap burp zap bloodhound": "Leave out addresses its names point at that it does not hold, " +
 			"such as a provider's", "*": hidden},
 		"definition": {"bloodhound": "Write the extension definition BloodHound needs, in place of a graph",
 			"*": hidden},
@@ -171,11 +171,11 @@ func exportFlagHelp() map[string]map[string]string {
 			"*": hidden},
 		"scan": {"reconcile": "Compare with a scan's results: Nuclei JSON Lines, Greenbone or OpenVAS XML, " +
 			"or a Nessus file", "*": hidden},
-		"max-assets":  {noSubject: hidden},
-		"max-reads":   {noSubject: hidden},
-		"owner-steps": {noSubject: hidden},
-		"owner-depth": {noSubject: hidden},
-		"vuln-data":   {noSubject: hidden},
+		"max-assets":   {noSubject: hidden},
+		"max-reads":    {noSubject: hidden},
+		"holder-steps": {noSubject: hidden},
+		"holder-depth": {noSubject: hidden},
+		"vuln-data":    {noSubject: hidden},
 	}
 }
 

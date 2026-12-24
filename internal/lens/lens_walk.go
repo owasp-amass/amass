@@ -38,10 +38,10 @@ type LensLimits struct {
 	// OwnerSteps bounds the best-first search for an asset's controller, in
 	// assets visited; the search stops at the nearest organization, so the
 	// bound only matters when none is near. DefaultOwnerSteps when 0.
-	OwnerSteps int `json:"owner_steps,omitempty"`
+	OwnerSteps int `json:"holder_steps,omitempty"`
 	// OwnerDepth bounds the search for the subject's own owner, in levels.
 	// DefaultOwnerDepth when 0.
-	OwnerDepth int `json:"owner_depth,omitempty"`
+	OwnerDepth int `json:"holder_depth,omitempty"`
 }
 
 // Validate rejects negative limits.

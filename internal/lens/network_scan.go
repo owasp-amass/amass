@@ -34,6 +34,8 @@ type networkScan struct {
 	// ownOrg is the stored organization holding the subject's own space,
 	// when there is one (see ownOrganization).
 	ownOrg graph.Asset
+	// self is what the subject's own space is called (selfName).
+	self string
 	// foreign collects other domains' names on the subject's addresses.
 	foreign     map[string]*ForeignNames
 	foreignSeen map[string]bool
@@ -131,7 +133,7 @@ func (n *networkScan) resolve(name graph.Asset, out *NetworkReport) error {
 			return err
 		}
 		if own {
-			party = "own"
+			party = n.self
 		} else if party == "" {
 			party = vendorNameOf(graph.RegisteredDomain(graph.FQDNName(target)))
 		}
@@ -165,10 +167,10 @@ func (n *networkScan) resolve(name graph.Asset, out *NetworkReport) error {
 			if err := n.nameServices(name, net); err != nil {
 				return err
 			}
-			n.share("own", "", true, net.CIDR, "", "", name)
+			n.share(n.self, n.ownOrg.ID, true, net.CIDR, "", "", name)
 			n.path(out, HostingPath{Name: graph.FQDNName(name), Aliases: aliasNames(res),
 				Address: graph.ContentString(addr, "address"), CIDR: net.CIDR, ASN: n.announcer(block),
-				Party: "own", Own: true, Holder: graph.AssetLabel(n.ownOrg), HolderID: n.ownOrg.ID})
+				Party: n.self, Own: true, Holder: graph.AssetLabel(n.ownOrg), HolderID: n.ownOrg.ID})
 			continue
 		}
 		if ip, err := netip.ParseAddr(graph.ContentString(addr, "address")); err == nil && reservedAddress(ip) {
@@ -212,6 +214,15 @@ func ownOrganization(root graph.Asset, owners []graph.Asset) graph.Asset {
 		return owners[0]
 	}
 	return graph.Asset{}
+}
+
+// selfName is what a report calls what is the subject's own, such as its
+// name servers: the organization, else the domain it is about.
+func selfName(root graph.Asset, owners []graph.Asset) string {
+	if o := ownOrganization(root, owners); o.ID != "" {
+		return graph.AssetLabel(o)
+	}
+	return graph.AssetLabel(root)
 }
 
 // holder is the stored Organization a party is, by the ID the party was
@@ -339,7 +350,7 @@ func (n *networkScan) party(block, ip graph.Asset) (string, string, bool, error)
 		name = UnattributedAddresses
 	}
 	if own {
-		name = "own"
+		name = n.self
 	}
 	n.blockParty[target.ID] = &HostingShare{Party: name, PartyID: id, Own: own}
 	return name, id, own, nil
@@ -350,9 +361,10 @@ func (n *networkScan) party(block, ip graph.Asset) (string, string, bool, error)
 func (n *networkScan) share(party, id string, own bool, cidr, region, service string, name graph.Asset) {
 	h, ok := n.hosting[party]
 	if !ok {
-		h = &HostingShare{Party: party, PartyID: id, Own: own}
+		h = &HostingShare{Party: party, PartyID: id}
 		n.hosting[party] = h
 	}
+	h.Own = h.Own || own
 	if cidr != "" {
 		graph.AddUnique(&h.Networks, cidr)
 	}

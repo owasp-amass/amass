@@ -119,7 +119,7 @@ func TestFindNetworkInfrastructure(t *testing.T) {
 	for _, h := range r.Hosting {
 		byParty[h.Party] = h
 	}
-	own, cdn := byParty["own"], byParty["FASTLY"]
+	own, cdn := byParty["OWASP Foundation"], byParty["FASTLY"]
 	if !own.Own || own.Names != 2 || !strings.Contains(strings.Join(own.Examples, ","), "mail.owasp.org") {
 		t.Errorf("own hosting = %+v", own)
 	}
@@ -158,7 +158,7 @@ func TestFindNetworkInfrastructure(t *testing.T) {
 
 	text := FormatNetworkReport(r)
 	for _, want := range []string{"1 IPv4 and 1 IPv6 netblock(s)", "announced by AS64500",
-		"its own networks: 2 (40%)", "FASTLY: 1 (20%)",
+		"OWASP Foundation (its networks): 2 (40%)", "FASTLY: 1 (20%)",
 		"(2 through an alias, 1 of them to a name with no stored address)", "none of its names use (1): 2620:0:2810::/48",
 		"Names with no stored address: 1", "partner-co.com: 2 name(s) on 203.0.113.55"} {
 		if !strings.Contains(text, want) {

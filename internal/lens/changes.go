@@ -30,6 +30,17 @@ type ChangeGroup struct {
 	// IDs are the stored assets the group counts, at most MaxGroupIDs, for
 	// a reader that points at them (the explorer's charts); not written.
 	IDs []string `json:"-"`
+	// Own marks the subject's own group, such as the names on its networks;
+	// Key then names the organization (selfName). Not written.
+	Own bool `json:"-"`
+}
+
+// markOwn marks the group that is called name as the subject's own.
+func markOwn(groups []ChangeGroup, name string) []ChangeGroup {
+	for i := range groups {
+		groups[i].Own = groups[i].Own || groups[i].Key == name
+	}
+	return groups
 }
 
 // MaxGroupIDs bounds the stored assets a ChangeGroup keeps.

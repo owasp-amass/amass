@@ -13,7 +13,7 @@ import (
 )
 
 // ipGraph is a made-up address two sources place in one city and three
-// sources name a country for, the network's own geofeed among them.
+// sources name a country for, the network's geofeed among them.
 func ipGraph(countries map[string]string) graphtest.FakeGraph {
 	g := graphtest.FakeGraph{Assets: map[string]graph.Asset{}, EvidenceByID: map[string][]graph.Evidence{}}
 	g.Assets["ip1"] = graph.Asset{ID: "ip1", Type: "IPAddress", Key: "198.51.100.7",
@@ -51,7 +51,7 @@ func TestIPWhereaboutsAgree(t *testing.T) {
 		c.Geofeed != "https://noc.acme.example/geofeed.csv" {
 		t.Errorf("country %+v", c)
 	}
-	if want := "DB-IP, the network's own geofeed and RIPE-IPmap say US."; w.Summary != want {
+	if want := "DB-IP, the network's geofeed and RIPE-IPmap say US."; w.Summary != want {
 		t.Errorf("summary %q, want %q", w.Summary, want)
 	}
 }
@@ -66,7 +66,7 @@ func TestIPWhereaboutsDisagree(t *testing.T) {
 	if w.Countries[0].Geofeed != "" || w.Countries[1].Geofeed == "" {
 		t.Errorf("the geofeed's URL goes with the geofeed's country: %+v", w.Countries)
 	}
-	if want := "The sources disagree: DB-IP and RIPE-IPmap say US; the network's own geofeed says DE."; w.Summary != want {
+	if want := "The sources disagree: DB-IP and RIPE-IPmap say US; the network's geofeed says DE."; w.Summary != want {
 		t.Errorf("summary %q, want %q", w.Summary, want)
 	}
 }
