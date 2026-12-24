@@ -864,6 +864,13 @@ const docTemplate = `{
         "v1.SessionStatsResponse": {
             "type": "object",
             "properties": {
+                "unansweredSources": {
+                    "description": "UnansweredSources names the data sources that gave no answer.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "workItemsCompleted": {
                     "type": "integer"
                 },

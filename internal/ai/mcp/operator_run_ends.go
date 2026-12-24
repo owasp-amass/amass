@@ -75,6 +75,8 @@ type runRow struct {
 	// done, and Stalled says a running one makes no progress.
 	EndedEarly string `json:"ended_early,omitempty"`
 	Stalled    string `json:"stalled,omitempty"`
+	// Unanswered names the data sources that gave no answer.
+	Unanswered []string `json:"unanswered_sources,omitempty"`
 }
 
 // runRows lists runs in their order, only those covering target when it is
@@ -87,7 +89,7 @@ func runRows(runs []collect.Run, target string, now time.Time) []runRow {
 		}
 		row := runRow{RunID: r.ID, Target: r.Target(), Mode: string(r.Plan.Mode),
 			State: r.State, StartedAt: r.StartedAt, EndedAt: r.EndedAt, Completed: r.Completed, Total: r.Total,
-			EndedEarly: r.Outcome(), Stalled: r.Stalled(now)}
+			EndedEarly: r.Outcome(), Stalled: r.Stalled(now), Unanswered: r.Unanswered}
 		for _, e := range r.Plan.Also {
 			row.Also = append(row.Also, e.Value)
 		}

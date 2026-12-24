@@ -84,21 +84,9 @@ func (t *threatMiner) check(e *et.Event) error {
 		return nil
 	}
 
-	since, err := support.TTLStartTime(e.Session.Config(), string(oam.FQDN), string(oam.FQDN), t.name)
-	if err != nil {
-		return err
-	}
-
-	var names []*dbt.Entity
-	if !support.AssetMonitoredWithinTTL(e.Session, e.Entity, t.source, since) {
-		names = append(names, t.query(e, fqdn.Name)...)
-		support.MarkAssetMonitored(e.Session, e.Entity, t.source)
-	}
-
-	if len(names) > 0 {
-		t.process(e, names)
-	}
-	return nil
+	return support.AskNames(e, t.name, t.source, t.check, func(e *et.Event) []*dbt.Entity {
+		return t.query(e, fqdn.Name)
+	})
 }
 
 func (t *threatMiner) query(e *et.Event, name string) []*dbt.Entity {
@@ -172,8 +160,4 @@ func parseThreatMiner(body []byte) []string {
 
 func (t *threatMiner) store(e *et.Event, names []string) []*dbt.Entity {
 	return support.StoreFQDNsWithSource(e.Session, names, t.source, t.name, t.name+"-Handler")
-}
-
-func (t *threatMiner) process(e *et.Event, assets []*dbt.Entity) {
-	support.ProcessFQDNsWithSource(e, assets, t.source)
 }

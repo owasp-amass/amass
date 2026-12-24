@@ -80,21 +80,9 @@ func (ht *hackerTarget) check(e *et.Event) error {
 		return nil
 	}
 
-	since, err := support.TTLStartTime(e.Session.Config(), string(oam.FQDN), string(oam.FQDN), ht.name)
-	if err != nil {
-		return err
-	}
-
-	var names []*dbt.Entity
-	if !support.AssetMonitoredWithinTTL(e.Session, e.Entity, ht.source, since) {
-		names = append(names, ht.query(e, fqdn.Name)...)
-		support.MarkAssetMonitored(e.Session, e.Entity, ht.source)
-	}
-
-	if len(names) > 0 {
-		ht.process(e, names)
-	}
-	return nil
+	return support.AskNames(e, ht.name, ht.source, ht.check, func(e *et.Event) []*dbt.Entity {
+		return ht.query(e, fqdn.Name)
+	})
 }
 
 func (ht *hackerTarget) query(e *et.Event, name string) []*dbt.Entity {
@@ -130,8 +118,4 @@ func (ht *hackerTarget) query(e *et.Event, name string) []*dbt.Entity {
 
 func (ht *hackerTarget) store(e *et.Event, names []string) []*dbt.Entity {
 	return support.StoreFQDNsWithSource(e.Session, names, ht.source, ht.name, ht.name+"-Handler")
-}
-
-func (ht *hackerTarget) process(e *et.Event, assets []*dbt.Entity) {
-	support.ProcessFQDNsWithSource(e, assets, ht.source)
 }

@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -167,6 +168,9 @@ type SessionStats struct {
 	sync.RWMutex
 	WorkItemsCompleted int `json:"workItemsCompleted"`
 	WorkItemsTotal     int `json:"workItemsTotal"`
+	// UnansweredSources names the data sources that gave no answer about a
+	// domain (NoteUnanswered), in order.
+	UnansweredSources []string `json:"unansweredSources,omitempty"`
 	// background counts work running outside the backlog, such as an
 	// attribution pass, so the session is not reported finished while a
 	// plugin still has work that can produce new assets; backgroundDone the
@@ -200,6 +204,27 @@ func (ss *SessionStats) NoteWriteFailure(kind string) int {
 	}
 	ss.writeFailures[kind]++
 	return ss.writeFailures[kind]
+}
+
+// NoteUnanswered records that the data source named gave no answer, so the
+// run may lack what it knows, until NoteAnswered.
+func (ss *SessionStats) NoteUnanswered(source string) {
+	ss.Lock()
+	defer ss.Unlock()
+
+	if i, found := slices.BinarySearch(ss.UnansweredSources, source); !found {
+		ss.UnansweredSources = slices.Insert(ss.UnansweredSources, i, source)
+	}
+}
+
+// NoteAnswered records that the data source named answered after all.
+func (ss *SessionStats) NoteAnswered(source string) {
+	ss.Lock()
+	defer ss.Unlock()
+
+	if i, found := slices.BinarySearch(ss.UnansweredSources, source); found {
+		ss.UnansweredSources = slices.Delete(ss.UnansweredSources, i, i+1)
+	}
 }
 
 // NoteLateWrite counts a write that reached an asset the session had

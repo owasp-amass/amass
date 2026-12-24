@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"strings"
 	"time"
 
 	"github.com/caffix/stringset"
@@ -369,6 +370,7 @@ func CLIWorkflow(cmdName string, clArgs []string) {
 		progress.Finish()
 		fmt.Printf("\nSession Scope\n")
 		printScope(c, token)
+		printUnanswered(c, token)
 		printPendingProposals(cfg)
 	}
 }
@@ -415,6 +417,25 @@ func getStats(c *client.Client, token uuid.UUID) (*et.SessionStats, error) {
 	defer cancel()
 
 	return c.SessionStats(ctx, token)
+}
+
+// printUnanswered names the data sources that gave the session no answer.
+func printUnanswered(c *client.Client, token uuid.UUID) {
+	if stats, err := getStats(c, token); err == nil && stats != nil {
+		if msg := unansweredNote(stats.UnansweredSources); msg != "" {
+			fmt.Println()
+			_, _ = afmt.Y.Fprintln(color.Output, msg)
+		}
+	}
+}
+
+// unansweredNote says which data sources gave no answer, "" when all did.
+func unansweredNote(sources []string) string {
+	if len(sources) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("These data sources gave no answer, so names may be missing: %s. The next run asks again.",
+		strings.Join(sources, ", "))
 }
 
 func printScope(c *client.Client, token uuid.UUID) {

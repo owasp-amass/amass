@@ -41,6 +41,8 @@ type ListSessionsResponse struct {
 type SessionStatsResponse struct {
 	WorkItemsCompleted int `json:"workItemsCompleted"`
 	WorkItemsTotal     int `json:"workItemsTotal"`
+	// UnansweredSources names the data sources that gave no answer.
+	UnansweredSources []string `json:"unansweredSources,omitempty"`
 }
 
 type ScopeResponse struct {

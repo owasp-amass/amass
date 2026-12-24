@@ -98,21 +98,9 @@ func (vt *virusTotal) check(e *et.Event) error {
 		}
 	}
 
-	since, err := support.TTLStartTime(e.Session.Config(), string(oam.FQDN), string(oam.FQDN), vt.name)
-	if err != nil {
-		return err
-	}
-
-	var names []*dbt.Entity
-	if !support.AssetMonitoredWithinTTL(e.Session, e.Entity, vt.source, since) {
-		names = append(names, vt.query(e, fqdn.Name, keys)...)
-		support.MarkAssetMonitored(e.Session, e.Entity, vt.source)
-	}
-
-	if len(names) > 0 {
-		vt.process(e, names)
-	}
-	return nil
+	return support.AskNames(e, vt.name, vt.source, vt.check, func(e *et.Event) []*dbt.Entity {
+		return vt.query(e, fqdn.Name, keys)
+	})
 }
 
 func (vt *virusTotal) query(e *et.Event, name string, keys []string) []*dbt.Entity {
@@ -155,8 +143,4 @@ func (vt *virusTotal) query(e *et.Event, name string, keys []string) []*dbt.Enti
 
 func (vt *virusTotal) store(e *et.Event, names []string) []*dbt.Entity {
 	return support.StoreFQDNsWithSource(e.Session, names, vt.source, vt.name, vt.name+"-Handler")
-}
-
-func (vt *virusTotal) process(e *et.Event, assets []*dbt.Entity) {
-	support.ProcessFQDNsWithSource(e, assets, vt.source)
 }

@@ -69,6 +69,9 @@ type Run struct {
 	// the document model read and the leads it submitted. It is replaced, not
 	// changed in place, so a copy of the Run can be read without the lock.
 	Activity map[string]int `json:"activity,omitempty"`
+	// Unanswered names the data sources that gave the run no answer, so what
+	// they know may be missing. It is replaced, not changed in place.
+	Unanswered []string `json:"unanswered_sources,omitempty"`
 }
 
 // Finished reports whether the run has ended.
@@ -439,6 +442,7 @@ func (m *Manager) poll(ctx context.Context, token uuid.UUID, id string, pending 
 			errs = 0
 			stats.RLock()
 			completed, total := stats.WorkItemsCompleted, stats.WorkItemsTotal
+			r.Unanswered = slices.Clone(stats.UnansweredSources)
 			stats.RUnlock()
 			if completed != r.Completed || total != r.Total {
 				r.LastProgressAt = now

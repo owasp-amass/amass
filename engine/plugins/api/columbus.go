@@ -82,21 +82,9 @@ func (c *columbus) check(e *et.Event) error {
 		return nil
 	}
 
-	since, err := support.TTLStartTime(e.Session.Config(), string(oam.FQDN), string(oam.FQDN), c.name)
-	if err != nil {
-		return err
-	}
-
-	var names []*dbt.Entity
-	if !support.AssetMonitoredWithinTTL(e.Session, e.Entity, c.source, since) {
-		names = append(names, c.query(e, fqdn.Name)...)
-		support.MarkAssetMonitored(e.Session, e.Entity, c.source)
-	}
-
-	if len(names) > 0 {
-		c.process(e, names)
-	}
-	return nil
+	return support.AskNames(e, c.name, c.source, c.check, func(e *et.Event) []*dbt.Entity {
+		return c.query(e, fqdn.Name)
+	})
 }
 
 func (c *columbus) query(e *et.Event, name string) []*dbt.Entity {
@@ -173,8 +161,4 @@ func parseColumbus(body []byte, domain string) []string {
 
 func (c *columbus) store(e *et.Event, names []string) []*dbt.Entity {
 	return support.StoreFQDNsWithSource(e.Session, names, c.source, c.name, c.name+"-Handler")
-}
-
-func (c *columbus) process(e *et.Event, assets []*dbt.Entity) {
-	support.ProcessFQDNsWithSource(e, assets, c.source)
 }

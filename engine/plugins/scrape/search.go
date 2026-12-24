@@ -83,21 +83,9 @@ func (s *search) check(e *et.Event) error {
 		return nil
 	}
 
-	since, err := support.TTLStartTime(e.Session.Config(), string(oam.FQDN), string(oam.FQDN), s.name)
-	if err != nil {
-		return err
-	}
-
-	var names []*dbt.Entity
-	if !support.AssetMonitoredWithinTTL(e.Session, e.Entity, s.source, since) {
-		names = append(names, s.query(e, fqdn.Name)...)
-		support.MarkAssetMonitored(e.Session, e.Entity, s.source)
-	}
-
-	if len(names) > 0 {
-		s.process(e, names)
-	}
-	return nil
+	return support.AskNames(e, s.name, s.source, s.check, func(e *et.Event) []*dbt.Entity {
+		return s.query(e, fqdn.Name)
+	})
 }
 
 func (s *search) query(e *et.Event, name string) []*dbt.Entity {
@@ -108,8 +96,4 @@ func (s *search) query(e *et.Event, name string) []*dbt.Entity {
 
 func (s *search) store(e *et.Event, names []string) []*dbt.Entity {
 	return support.StoreFQDNsWithSource(e.Session, names, s.source, s.name, s.name+"-Handler")
-}
-
-func (s *search) process(e *et.Event, assets []*dbt.Entity) {
-	support.ProcessFQDNsWithSource(e, assets, s.source)
 }

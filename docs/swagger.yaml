@@ -269,6 +269,11 @@ definitions:
     type: object
   v1.SessionStatsResponse:
     properties:
+      unansweredSources:
+        description: UnansweredSources names the data sources that gave no answer.
+        items:
+          type: string
+        type: array
       workItemsCompleted:
         type: integer
       workItemsTotal:

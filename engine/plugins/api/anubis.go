@@ -81,21 +81,9 @@ func (a *anubis) check(e *et.Event) error {
 		return nil
 	}
 
-	since, err := support.TTLStartTime(e.Session.Config(), string(oam.FQDN), string(oam.FQDN), a.name)
-	if err != nil {
-		return err
-	}
-
-	var names []*dbt.Entity
-	if !support.AssetMonitoredWithinTTL(e.Session, e.Entity, a.source, since) {
-		names = append(names, a.query(e, fqdn.Name)...)
-		support.MarkAssetMonitored(e.Session, e.Entity, a.source)
-	}
-
-	if len(names) > 0 {
-		a.process(e, names)
-	}
-	return nil
+	return support.AskNames(e, a.name, a.source, a.check, func(e *et.Event) []*dbt.Entity {
+		return a.query(e, fqdn.Name)
+	})
 }
 
 func (a *anubis) query(e *et.Event, name string) []*dbt.Entity {
@@ -165,8 +153,4 @@ func parseAnubis(body []byte) []string {
 
 func (a *anubis) store(e *et.Event, names []string) []*dbt.Entity {
 	return support.StoreFQDNsWithSource(e.Session, names, a.source, a.name, a.name+"-Handler")
-}
-
-func (a *anubis) process(e *et.Event, assets []*dbt.Entity) {
-	support.ProcessFQDNsWithSource(e, assets, a.source)
 }

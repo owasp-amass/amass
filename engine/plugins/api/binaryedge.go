@@ -96,21 +96,9 @@ func (be *binaryEdge) check(e *et.Event) error {
 		}
 	}
 
-	since, err := support.TTLStartTime(e.Session.Config(), string(oam.FQDN), string(oam.FQDN), be.name)
-	if err != nil {
-		return err
-	}
-
-	var names []*dbt.Entity
-	if !support.AssetMonitoredWithinTTL(e.Session, e.Entity, be.source, since) {
-		names = append(names, be.query(e, fqdn.Name, keys)...)
-		support.MarkAssetMonitored(e.Session, e.Entity, be.source)
-	}
-
-	if len(names) > 0 {
-		be.process(e, names)
-	}
-	return nil
+	return support.AskNames(e, be.name, be.source, be.check, func(e *et.Event) []*dbt.Entity {
+		return be.query(e, fqdn.Name, keys)
+	})
 }
 
 func (be *binaryEdge) query(e *et.Event, name string, keys []string) []*dbt.Entity {
@@ -170,8 +158,4 @@ loop:
 
 func (be *binaryEdge) store(e *et.Event, names []string) []*dbt.Entity {
 	return support.StoreFQDNsWithSource(e.Session, names, be.source, be.name, be.name+"-Handler")
-}
-
-func (be *binaryEdge) process(e *et.Event, assets []*dbt.Entity) {
-	support.ProcessFQDNsWithSource(e, assets, be.source)
 }

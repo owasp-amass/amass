@@ -304,6 +304,7 @@ func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	t.p.logFailure(req, caller, resp, err, t.p.now().Sub(start))
 	if !t.pages {
 		t.p.denial(req, resp, host, s)
+		fail(caller, host, resp, err)
 	}
 	switch {
 	case err != nil && caller.Err() != nil:

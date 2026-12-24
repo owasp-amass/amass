@@ -80,32 +80,24 @@ func (c *crtsh) check(e *et.Event) error {
 		return nil
 	}
 
-	since, err := support.TTLStartTime(e.Session.Config(), string(oam.FQDN), string(oam.FQDN), c.name)
-	if err != nil {
-		return err
-	}
-
-	var names []*dbt.Entity
-	if !support.AssetMonitoredWithinTTL(e.Session, e.Entity, c.source, since) {
-		names = append(names, c.query(e, fqdn.Name)...)
-		support.MarkAssetMonitored(e.Session, e.Entity, c.source)
-	}
-
-	if len(names) > 0 {
-		c.process(e, names)
-	}
-	return nil
+	return support.AskNames(e, c.name, c.source, c.check, func(e *et.Event) []*dbt.Entity {
+		return c.query(e, fqdn.Name)
+	})
 }
 
+// query asks crt.sh for the names of the unexpired certificates issued for
+// hosts under the domain. The search finds those only with a wildcard before
+// the domain, and can take a minute to begin its answer, so it uses the
+// session's client for slow answers (support.BulkClient).
 func (c *crtsh) query(e *et.Event, name string) []*dbt.Entity {
 	_ = support.WaitLimit(e.Session.Ctx(), c.rlimit)
 	e.Session.NetSem().Acquire()
 
-	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 2*time.Minute)
 	defer cancel()
 
-	resp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().General, &amasshttp.Request{
-		URL: "https://crt.sh/?CN=" + neturl.QueryEscape(name) + "&output=json&exclude=expired",
+	resp, err := amasshttp.RequestWebPage(ctx, support.BulkClient(e), &amasshttp.Request{
+		URL: "https://crt.sh/?q=" + neturl.QueryEscape("%."+name) + "&output=json&exclude=expired&deduplicate=Y",
 	})
 	e.Session.NetSem().Release()
 	if err != nil {
@@ -137,8 +129,4 @@ func (c *crtsh) query(e *et.Event, name string) []*dbt.Entity {
 
 func (c *crtsh) store(e *et.Event, names []string) []*dbt.Entity {
 	return support.StoreFQDNsWithSource(e.Session, names, c.source, c.name, c.name+"-Handler")
-}
-
-func (c *crtsh) process(e *et.Event, assets []*dbt.Entity) {
-	support.ProcessFQDNsWithSource(e, assets, c.source)
 }

@@ -95,21 +95,9 @@ func (ix *leakix) check(e *et.Event) error {
 		}
 	}
 
-	since, err := support.TTLStartTime(e.Session.Config(), string(oam.FQDN), string(oam.FQDN), ix.name)
-	if err != nil {
-		return err
-	}
-
-	var names []*dbt.Entity
-	if !support.AssetMonitoredWithinTTL(e.Session, e.Entity, ix.source, since) {
-		names = append(names, ix.query(e, fqdn.Name, keys)...)
-		support.MarkAssetMonitored(e.Session, e.Entity, ix.source)
-	}
-
-	if len(names) > 0 {
-		ix.process(e, names)
-	}
-	return nil
+	return support.AskNames(e, ix.name, ix.source, ix.check, func(e *et.Event) []*dbt.Entity {
+		return ix.query(e, fqdn.Name, keys)
+	})
 }
 
 func (ix *leakix) query(e *et.Event, name string, keys []string) []*dbt.Entity {
@@ -155,8 +143,4 @@ func (ix *leakix) query(e *et.Event, name string, keys []string) []*dbt.Entity {
 
 func (ix *leakix) store(e *et.Event, names []string) []*dbt.Entity {
 	return support.StoreFQDNsWithSource(e.Session, names, ix.source, ix.name, ix.name+"-Handler")
-}
-
-func (ix *leakix) process(e *et.Event, assets []*dbt.Entity) {
-	support.ProcessFQDNsWithSource(e, assets, ix.source)
 }

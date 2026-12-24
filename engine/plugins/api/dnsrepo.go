@@ -92,21 +92,9 @@ func (d *dnsrepo) check(e *et.Event) error {
 	// add an empty API key
 	keys = append(keys, "")
 
-	since, err := support.TTLStartTime(e.Session.Config(), string(oam.FQDN), string(oam.FQDN), d.name)
-	if err != nil {
-		return err
-	}
-
-	var names []*dbt.Entity
-	if !support.AssetMonitoredWithinTTL(e.Session, e.Entity, d.source, since) {
-		names = append(names, d.query(e, fqdn.Name, keys)...)
-		support.MarkAssetMonitored(e.Session, e.Entity, d.source)
-	}
-
-	if len(names) > 0 {
-		d.process(e, names)
-	}
-	return nil
+	return support.AskNames(e, d.name, d.source, d.check, func(e *et.Event) []*dbt.Entity {
+		return d.query(e, fqdn.Name, keys)
+	})
 }
 
 func (d *dnsrepo) query(e *et.Event, name string, keys []string) []*dbt.Entity {
@@ -201,8 +189,4 @@ func (d *dnsrepo) parseJSON(e *et.Event, body string) []string {
 
 func (d *dnsrepo) store(e *et.Event, names []string) []*dbt.Entity {
 	return support.StoreFQDNsWithSource(e.Session, names, d.source, d.name, d.name+"-Handler")
-}
-
-func (d *dnsrepo) process(e *et.Event, assets []*dbt.Entity) {
-	support.ProcessFQDNsWithSource(e, assets, d.source)
 }

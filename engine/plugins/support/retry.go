@@ -45,6 +45,11 @@ var lookupTries = struct {
 // when the session has ended. check runs outside the pipeline, one retry at
 // a time, and decides for itself what is left to ask.
 func RetryHandler(e *et.Event, plugin string, check func(*et.Event) error) bool {
+	return retryHandler(e, plugin, check, lookupRetries)
+}
+
+// retryHandler is RetryHandler with waits of its own.
+func retryHandler(e *et.Event, plugin string, check func(*et.Event) error, waits []time.Duration) bool {
 	if e == nil || e.Session == nil || e.Entity == nil || e.Session.Done() {
 		return false
 	}
@@ -54,7 +59,7 @@ func RetryHandler(e *et.Event, plugin string, check func(*et.Event) error) bool 
 
 	lookupTries.mu.Lock()
 	n := lookupTries.n[counted]
-	if n >= len(lookupRetries) {
+	if n >= len(waits) {
 		lookupTries.mu.Unlock()
 		return false
 	}
@@ -69,7 +74,7 @@ func RetryHandler(e *et.Event, plugin string, check func(*et.Event) error) bool 
 		})
 	}
 
-	after := lookupRetries[n]
+	after := waits[n]
 	what := e.Entity.Asset.Key()
 	sess.Log().Info("failed lookup will be tried again", "asset", what, "type", string(e.Entity.Asset.AssetType()),
 		"in", after.String(), "retry", n+1, slog.Group("plugin", "name", plugin))
