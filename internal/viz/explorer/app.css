@@ -54,6 +54,25 @@ div > .sec:first-child { margin-top: 0; }
 .figures { display: flex; flex-wrap: wrap; gap: .8rem 2.4rem; margin: 1rem 0 1.4rem; }
 .figures div { font-size: 13px; color: var(--muted); }
 .figures b { display: block; font-size: 22px; color: var(--fg); font-weight: 620; font-variant-numeric: tabular-nums; }
+#changes .lead { font-size: 15px; margin: .1rem 0 .4rem; max-width: 46rem; }
+#changes h3 { font-size: 14px; color: var(--fg); margin: 1.2rem 0 .3rem; font-weight: 650; }
+.chg { border-bottom: 1px solid var(--border); }
+.chg > summary { display: grid; grid-template-columns: 4.2rem minmax(9rem, auto) minmax(0, 1fr); gap: .2rem .8rem; align-items: baseline; padding: .5rem .3rem; cursor: pointer; list-style: none; }
+.chg > summary::-webkit-details-marker { display: none; }
+.chg > summary:hover { background: var(--hover); }
+.chg .ct::after { content: "▸"; display: inline-block; margin-left: .45rem; color: var(--faint); transition: transform .15s; }
+.chg[open] .ct::after { transform: rotate(90deg); }
+.chg .cn { text-align: right; font-weight: 650; font-size: 15px; font-variant-numeric: tabular-nums; }
+.chg .ce { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chg[open] .ce { visibility: hidden; }
+.chg .inside { padding: .2rem .3rem .9rem 5.3rem; }
+.chg .inside input { width: 16rem; max-width: 100%; padding: .3rem .6rem; margin-bottom: .5rem; }
+.chg .inside ul { columns: 17rem; column-gap: 1.6rem; max-height: 24rem; overflow: auto; }
+.chg .inside ul.gone { columns: 1; }
+.chg .inside li { break-inside: avoid; padding: .1rem 0; overflow-wrap: anywhere; }
+.page .ties td { padding: .28rem .5rem .28rem 0; border-bottom: none; }
+.more { margin-top: 1.2rem; }
+.more > summary { cursor: pointer; font-weight: 650; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
 .plan-page { display: grid; grid-template-columns: 25rem minmax(0, 1fr); gap: 2.6rem; align-items: start; }
 .field { margin: 0 0 1.15rem; }
@@ -93,4 +112,4 @@ dialog#ask .actions { display: flex; gap: .6rem; margin-top: 1rem; }
   .webapp #access { display: none; }
   .page { padding: 1rem; }
 }
-@media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .bar i, .chg .ct::after { transition: none; } }

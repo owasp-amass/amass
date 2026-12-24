@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const { h, get, tool, num, span, ago, when, ask, home, bar, progress, STATES, early, decide, pages } = window.AmassApp;
+  const { h, get, tool, num, span, ago, when, ask, home, bar, progress, STATES, early, decide, changes, pages } = window.AmassApp;
 
   const figure = (n, what) => h('div', {}, h('b', {}, n), what);
   const newButton = () => h('button', { class: 'primary', onclick: () => { location.hash = '#/new'; } }, 'New enumeration');
@@ -16,6 +16,15 @@
       h('span', { class: early(r) ? 'bad' : '' }, STATES[r.state].replace(/^./, (c) => c.toUpperCase()));
     return h('a', { href: '#/runs/' + r.run_id, 'aria-current': r.run_id === current ? 'true' : null }, h('b', {}, r.target, r.also ? ' and ' + num(r.also.length) + ' more' : ''), h('br'),
       h('span', { class: 'm' }, state, ', ' + r.mode + ', ' + (r.state === 'running' ? progress(r) + '%' : when(r.ended_at || r.started_at))));
+  }
+
+  // startedBy says who let a run begin, from what was recorded: the client
+  // that asked, the name a person gave, and how they approved it
+  function startedBy(by) {
+    const m = /^mcp:([^:(]+)(?::([^(]*))? \((.*)\)$/.exec(by);
+    if (!m) return 'Approved by ' + by + '.';
+    if (m[1] === 'web') return 'Started ' + (m[2] ? 'by ' + m[2].trim() + ' ' : '') + 'in the web interface.';
+    return 'Asked for by the assistant ' + m[1].trim() + ', and approved by a person' + (m[3] === 'approval link' ? ' with a link' : '') + '.';
   }
 
   // why an entry is in a run's scope
@@ -70,9 +79,8 @@
         h('div', {}, h('div', { class: 'sec' }, h('h2', {}, 'Data sources')),
           silent.length ? h('p', {}, h('span', { class: 'bad' }, 'Gave no answer: '), silent.join(', ') + '. What they know may be missing.') :
             h('p', { class: 'm' }, 'Every source asked for host names has answered.'),
-          answer.changes_since_start ? h('div', { class: 'sec' }, h('h2', {}, 'What it changed')) : null,
-          answer.changes_since_start ? h('pre', { class: 'said' }, typeof answer.changes_since_start === 'string' ? answer.changes_since_start : JSON.stringify(answer.changes_since_start, null, 2)) : null,
-          r.approved_by ? h('p', { class: 'm' }, 'Approved by ' + r.approved_by) : null)));
+          r.approved_by ? h('p', { class: 'm' }, startedBy(r.approved_by)) : null)),
+      live ? null : [h('div', { class: 'sec' }, h('h2', {}, 'What it changed')), changes(id)]);
   }
 
   pages.runs = async (view, id) => {
@@ -221,7 +229,7 @@
         h('tbody', {}, list.map((w) => h('tr', {}, h('td', {}, h('b', {}, w.plan.scope_value), h('br'), h('span', { class: 'm' }, w.plan.mode + (w.plan.expand ? ', expanding its scope' : ''))),
           h('td', {}, 'every ' + hoursOf(w) + ' h'), h('td', {}, when(w.next_run_at)),
           h('td', {}, w.last_run_id ? h('a', { href: '#/runs/' + w.last_run_id }, ago(w.last_run_at)) : 'not yet', w.last_error ? h('div', { class: 'bad' }, w.last_error) : null,
-            w.changes ? h('details', {}, h('summary', {}, 'What it changed'), h('pre', { class: 'said m' }, w.changes)) : null),
+),
           h('td', { class: 'n' }, h('button', { class: 'stops', onclick: stop(w) }, 'Stop…')))))) :
         h('p', { class: 'm' }, 'No target is watched. Tick Repeat it in a new enumeration to watch one.'));
     };

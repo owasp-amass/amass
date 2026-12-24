@@ -274,8 +274,7 @@ func exportChangesAnswer(r lens.ChangesReport, limit int, at time.Time) map[stri
 		out["pages_cut"] = fmt.Sprintf("Only the newest %d changed pages are given.", len(r.Answers))
 	}
 	if !r.LastSeen.After(r.Since.Add(24*time.Hour)) && r.Run == nil {
-		out["nothing_quiet"] = "No enumeration has seen the subject in that time, so nothing can be said to have " +
-			"gone quiet."
+		out["nothing_quiet"] = "The subject has not been enumerated in that time, so what is gone cannot be told."
 	}
 	return out
 }

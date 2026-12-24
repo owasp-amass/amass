@@ -228,9 +228,23 @@ func selectorFor(target string) graph.AssetSelector {
 // target since the run started, a later run's finds included, as the changes
 // lens computes it.
 func changesSinceStart(ctx context.Context, runner ai.ToolRunner, run collect.Run) any {
+	report, err := runChanges(ctx, runner, run)
+	if err != nil {
+		return err.Error()
+	}
+	return lens.FormatChangesReport(report)
+}
+
+// runMargin is how long before this server recorded a run the engine may
+// have recorded it: the engine starts its session first. Without it, the
+// run would not count as one that looked at the target since.
+const runMargin = time.Minute
+
+// runChanges is what the changes lens finds since a run started.
+func runChanges(ctx context.Context, runner ai.ToolRunner, run collect.Run) (lens.ChangesReport, error) {
 	resolver, ok := runner.Graph.(graph.AssetResolver)
 	if !ok || run.Plan.Target.Type == "" {
-		return "the database cannot look up the target"
+		return lens.ChangesReport{}, errors.New("the database cannot look up the target")
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
@@ -239,16 +253,15 @@ func changesSinceStart(ctx context.Context, runner ai.ToolRunner, run collect.Ru
 	sel := graph.AssetSelector{Type: run.Plan.Target.Type, Field: run.Plan.Target.Field, Value: run.Plan.ScopeValue}
 	res, err := resolver.ResolveAsset(ctx, sel, 1)
 	if err != nil || len(res.Candidates) == 0 {
-		return "the target is not in the database yet"
+		return lens.ChangesReport{}, errors.New("the target is not in the database yet")
 	}
 
-	report, err := lens.FindChanges(ctx, runner.Graph, runner.Catalog, res.Candidates[0].Asset, run.StartedAt,
-		lens.LensLimits{})
+	report, err := lens.FindChanges(ctx, runner.Graph, runner.Catalog, res.Candidates[0].Asset,
+		run.StartedAt.Add(-runMargin), lens.LensLimits{})
 	if err != nil {
-		return "the changes lens could not run: " + err.Error()
+		return report, fmt.Errorf("the changes could not be worked out: %w", err)
 	}
-
-	return lens.FormatChangesReport(report)
+	return report, nil
 }
 
 // Bounds of a wait_for_proposals call: long enough to save the assistant most

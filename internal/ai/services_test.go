@@ -116,7 +116,7 @@ func TestAskChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !isReport[lens.ChangesReport](res.LensReport) || model.calls != 1 || !strings.Contains(res.Answer,
-		"Changes to owasp.org and OWASP Foundation since") {
+		"What changed in owasp.org since") {
 		t.Fatalf("calls %d, answer:\n%s", model.calls, res.Answer)
 	}
 }

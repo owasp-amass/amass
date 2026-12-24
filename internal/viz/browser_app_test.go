@@ -7,6 +7,7 @@
 package viz
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -47,6 +48,20 @@ func withRuns(w *world) {
 			"newest": []any{obj{"id": "d2", "name": "www.acme.example", "stored_at": at(12 * time.Second),
 				"target": "acme.example"}}}
 	})
+	names := []any{}
+	for i := range 40 {
+		names = append(names, obj{"id": fmt.Sprintf("n%d", i), "label": fmt.Sprintf("host%d.example.org", i)})
+	}
+	w.answers["run_changes"] = obj{"target": "example.org", "owners": []any{"Example Institute"}, "known": 900,
+		"new": []any{obj{"type": "FQDN", "count": 41, "items": names},
+			obj{"type": "URL", "count": 1, "items": []any{obj{"id": "u1", "label": "https://www.example.org/"}}},
+			obj{"type": "AutonomousSystem", "count": 1, "items": []any{obj{"id": "as1", "label": "64500"}}}},
+		"gone": []any{obj{"type": "IPAddress", "count": 1, "items": []any{obj{"id": "ip1", "label": "198.51.100.7",
+			"last_seen": at(100 * time.Hour)}}}},
+		"relations": []any{obj{"purpose": "dns", "count": 1, "items": []any{obj{"from": obj{"id": "d2",
+			"label": "www.example.org"}, "label": "dns_record", "to": obj{"id": "ip1", "label": "198.51.100.7"}}}}},
+		"gone_relations": []any{},
+		"answers":        []any{obj{"url": "https://www.example.org/", "status": "200 -> 301", "lost": []any{"HSTS"}}}}
 	w.answers["run_scope"] = obj{"counts": obj{"FQDN": 1, "Netblock": 1, "Organization": 2}, "entries": []any{
 		obj{"type": "FQDN", "value": "acme.example", "named": true},
 		obj{"type": "Netblock", "value": "198.51.100.0/24", "expansion": "hdom-7", "org": "Acme Example",
@@ -201,6 +216,7 @@ func TestAppWatchesARun(t *testing.T) {
 	run := p.loc("#run")
 	run.expectContains("2,502")
 	run.expectContains("Gave no answer: DNSRepo")
+	run.expectContains("Started in the web interface.")
 	p.loc("#scope tr").expectCount(2)
 	p.loc("#scope tr").nth(0).expectContains("you named it")
 	p.loc("#scope tr").nth(1).expectContains("added as Acme Example’s: registered to it, 96 of 100 sure")
@@ -222,7 +238,27 @@ func TestAppWatchesARun(t *testing.T) {
 	p.loc("#stop").expectCount(0)
 
 	p.loc(".runs nav a").nth(1).click()
-	run.expectContains("41 host names are new.")
+	changes := p.loc("#changes")
+	changes.expectContains("It found 43 new assets: 41 host names, 1 autonomous system and 1 web page. " +
+		"1 asset known before was not seen again.")
+	changes.expectContains("This covers everything that belongs to Example Institute.")
+	changes.loc(".chg").expectCount(5)
+	names := changes.loc(".chg").first()
+	names.loc("summary").expectContains("host names")
+	names.loc("summary").click()
+	names.loc("li").expectCount(40)
+	names.expectContains("The first 40 of 41 are listed.")
+	names.loc("input").fill("host7.")
+	p.waitFor(func() (bool, string) {
+		n := names.loc("li:not([hidden])").count()
+		return n == 1, fmt.Sprintf("%d names match", n)
+	})
+	changes.loc(".chg").nth(1).expectContains("AS64500")
+	changes.expectContains("Status 200 became 301")
+	changes.loc(".more summary").first().click()
+	changes.loc(".more .chg summary").first().click()
+	changes.loc(".ties").expectContains("www.example.org")
+	changes.loc(".ties").expectContains("points to")
 	p.noProblems()
 }
 

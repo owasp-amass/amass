@@ -356,13 +356,12 @@ func runCovers(t graph.RunTarget, a graph.Asset) bool {
 	return domain != "" && strings.HasSuffix(name, "."+domain)
 }
 
-// FormatChangesReport renders the changes lens for a terminal.
 // writeAnswerChanges writes the crawled pages whose answer changed.
 func writeAnswerChanges(b *strings.Builder, changes []AnswerChange, cut bool) {
 	if len(changes) == 0 {
 		return
 	}
-	b.WriteString("\nCrawled pages whose answer changed (newest first):\n")
+	b.WriteString("\nCrawled pages that answer differently now, newest first:\n")
 	for _, c := range changes {
 		var parts []string
 		if c.Status != "" {
@@ -380,7 +379,7 @@ func writeAnswerChanges(b *strings.Builder, changes []AnswerChange, cut bool) {
 		fmt.Fprintf(b, "  %s %s: %s\n", c.At.Format("2006-01-02"), c.URL, strings.Join(parts, "; "))
 	}
 	if cut {
-		fmt.Fprintf(b, "  (only the newest %d listed)\n", len(changes))
+		fmt.Fprintf(b, "  (the newest %d are listed)\n", len(changes))
 	}
 }
 
@@ -392,50 +391,50 @@ func listOrNone(list []string) string {
 	return strings.Join(list, ", ")
 }
 
+// FormatChangesReport renders the changes lens for a terminal.
 func FormatChangesReport(r ChangesReport) string {
 	var b strings.Builder
-	scope := graph.AssetLabel(r.Root)
+	fmt.Fprintf(&b, "What changed in %s since %s", graph.AssetLabel(r.Root), r.Since.Format("2006-01-02"))
 	if len(r.Owners) > 0 {
-		scope += " and " + strings.Join(r.Owners, ", ")
+		fmt.Fprintf(&b, ", with all that belongs to %s", strings.Join(r.Owners, " and "))
 	}
-	fmt.Fprintf(&b, "Changes to %s since %s, across %d controlled asset(s) (%d reads).\n", scope,
-		r.Since.Format("2006-01-02"), r.Footprint, r.Reads)
+	fmt.Fprintf(&b, ". Assets compared: %d (%d reads).\n", r.Footprint, r.Reads)
 
-	write := func(title, unit string, groups []ChangeGroup) {
+	write := func(title string, groups []ChangeGroup) {
 		if len(groups) == 0 {
 			return
 		}
 		fmt.Fprintf(&b, "\n%s:\n", title)
 		for _, g := range groups {
-			fmt.Fprintf(&b, "  %s: %d %s, e.g. %s\n", g.Key, g.Count, unit, strings.Join(g.Examples, "; "))
+			fmt.Fprintf(&b, "  %s: %d, such as %s\n", g.Key, g.Count, strings.Join(g.Examples, "; "))
 		}
 	}
-	write("First stored since then (assets, by type)", "new", r.NewAssets)
-	write("First stored since then (relationships, by purpose)", "new", r.NewRelations)
+	write("New assets, by type", r.NewAssets)
+	write("New relations, by what they are for", r.NewRelations)
 	if r.Run != nil {
-		fmt.Fprintf(&b, "\nCompared with the %s run that started %s and covered it", r.Run.Tool,
+		fmt.Fprintf(&b, "\nCompared with the latest enumeration of it, which %s started %s", r.Run.Tool,
 			r.Run.StartedAt.Format("2006-01-02 15:04"))
 		if r.Run.ExternalID != "" {
 			fmt.Fprintf(&b, " (%s)", r.Run.ExternalID)
 		}
 
 		b.WriteString(".\n")
-		write("Not seen by that run (assets, by type)", "quiet", r.QuietAssets)
-		write("Not seen by that run (relationships, by purpose)", "quiet", r.QuietRelations)
+		write("Assets it did not see again, by type", r.QuietAssets)
+		write("Relations it did not see again, by what they are for", r.QuietRelations)
 	} else if r.LastSeen.After(r.Since.Add(24 * time.Hour)) {
-		write("Not seen again since then (assets, by type)", "quiet", r.QuietAssets)
-		write("Not seen again since then (relationships, by purpose)", "quiet", r.QuietRelations)
+		write("Assets not seen again since then, by type", r.QuietAssets)
+		write("Relations not seen again since then, by what they are for", r.QuietRelations)
 	} else {
-		fmt.Fprintf(&b, "\nNo enumeration has seen it since %s, so nothing can be said to have gone quiet.\n",
+		fmt.Fprintf(&b, "\nIt has not been enumerated since %s, so what is gone cannot be told.\n",
 			r.Since.Format("2006-01-02"))
 	}
 	writeAnswerChanges(&b, r.Answers, r.AnswersCut)
 	if len(r.NewAssets)+len(r.NewRelations)+len(r.QuietAssets)+len(r.QuietRelations)+len(r.Answers) == 0 {
-		b.WriteString("Nothing changed in the stored records.\n")
+		b.WriteString("Nothing changed.\n")
 	}
 
-	b.WriteString("These compare when records were first stored and last seen; " +
-		"quiet means not observed again, not proven removed.")
+	b.WriteString("New means first stored since then. What was not seen again may still be there: " +
+		"it is not proven removed.")
 	if r.Truncated {
 		fmt.Fprintf(&b, " Results are partial (%s)%s", r.Reason, partialAdvice(r.Reason))
 	}

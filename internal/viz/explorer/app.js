@@ -4,7 +4,7 @@
 
 // The web interface: what its pages share (requests, dialogs, times, the
 // menu, the search) and the router. Each page is a function of its own file
-// (apphome.js, appruns.js), registered in AmassApp.pages by its address:
+// (apphome.js, appchanges.js, appruns.js), registered in AmassApp.pages by its address:
 // #/runs/<id> calls pages.runs(view, id). The explorer page loads this file
 // too, for the menu alone.
 (function () {

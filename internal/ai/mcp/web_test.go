@@ -11,10 +11,14 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/owasp-amass/amass/v5/internal/ai"
+	"github.com/owasp-amass/amass/v5/internal/collect"
+	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
+	"github.com/owasp-amass/amass/v5/internal/lens"
 	"github.com/owasp-amass/amass/v5/internal/review"
 	assetdb "github.com/owasp-amass/asset-db"
 	"github.com/owasp-amass/asset-db/repository/sqlite3"
@@ -252,5 +256,47 @@ func TestWebRecordsWhoDecided(t *testing.T) {
 	if got := all[0]; got.Status != review.ProposalRejected ||
 		got.Reviewer != "mcp:web:amass-ai (confirmed in the web interface)" || review.IsAIReviewer(got.Reviewer) {
 		t.Errorf("recorded %s by %q", got.Status, got.Reviewer)
+	}
+}
+
+// A run's changes are what it stored and what it did not see: not what was
+// stored by a later run, or last seen by one.
+func TestChangesOfOneRun(t *testing.T) {
+	start := time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)
+	run := collect.Run{StartedAt: start, EndedAt: start.Add(time.Hour)}
+	name := func(id, label string) graph.Asset {
+		return graph.Asset{ID: id, Type: "FQDN", Key: label, Content: map[string]any{"name": label}}
+	}
+	c := changesOfRun(lens.ChangesReport{Root: name("0", "acme.example"), Owners: []string{"Acme"}, Footprint: 6,
+		Truncated: true, Reason: "database read limit",
+		All: []lens.Change{
+			{Kind: lens.ChangeNewAssets, Key: "FQDN", Asset: name("2", "www.acme.example"), FirstStored: start.Add(time.Minute)},
+			{Kind: lens.ChangeNewAssets, Key: "FQDN", Asset: name("1", "API.acme.example"), FirstStored: start.Add(2 * time.Minute)},
+			{Kind: lens.ChangeNewAssets, Key: "FQDN", Asset: name("3", "later.acme.example"), FirstStored: start.Add(48 * time.Hour)},
+			{Kind: lens.ChangeQuietAssets, Key: "FQDN", Asset: name("4", "old.acme.example"), LastSeen: start.Add(-24 * time.Hour)},
+			{Kind: lens.ChangeQuietAssets, Key: "FQDN", Asset: name("5", "seen.acme.example"), LastSeen: start.Add(time.Minute)},
+			{Kind: lens.ChangeNewRelations, Key: "dns", Asset: name("2", "www.acme.example"), To: name("6", "acme.example"),
+				Label: "dns_record", FirstStored: start.Add(time.Minute)},
+		},
+		Answers: []lens.AnswerChange{{URL: "https://acme.example/", At: start.Add(48 * time.Hour)}}}, run)
+
+	if c.Known != 3 || len(c.New) != 1 || c.New[0].Count != 2 || c.New[0].Items[0].Label != "API.acme.example" {
+		t.Errorf("known %d, new %+v", c.Known, c.New)
+	}
+	if len(c.Gone) != 1 || c.Gone[0].Count != 1 || c.Gone[0].Items[0].ID != "4" || c.Gone[0].Items[0].LastSeen.IsZero() {
+		t.Errorf("gone %+v", c.Gone)
+	}
+	if len(c.Relations) != 1 || c.Relations[0].Items[0].To.ID != "6" || len(c.GoneTies) != 0 || len(c.Answers) != 0 ||
+		c.Partial == "" {
+		t.Errorf("changes %+v", c)
+	}
+}
+
+func TestWebRunChangesNeedsAnOperatorAndAFinishedRun(t *testing.T) {
+	f := newWebFixture(t)
+	for _, operator := range []bool{false, true} {
+		if code := f.get(f.link(operator)+"/api/run_changes?id="+uuid.NewString(), nil); code == http.StatusOK {
+			t.Errorf("operator %v: the changes of no run were given", operator)
+		}
 	}
 }

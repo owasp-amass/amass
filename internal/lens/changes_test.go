@@ -77,8 +77,8 @@ func TestFindChanges(t *testing.T) {
 	}
 
 	text := FormatChangesReport(r)
-	for _, w := range []string{"since 2026-11-01", "First stored since then", "Not seen again since then",
-		"not proven removed"} {
+	for _, w := range []string{"since 2026-11-01", "New assets, by type", "not seen again since then",
+		"not proven removed", "New relations, by what they are for"} {
 		if !strings.Contains(text, w) {
 			t.Errorf("report lacks %q:\n%s", w, text)
 		}
@@ -95,7 +95,7 @@ func TestFindChangesWithoutALaterEnumeration(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(r.QuietAssets)+len(r.QuietRelations) != 0 ||
-		!strings.Contains(FormatChangesReport(r), "No enumeration has seen it since") {
+		!strings.Contains(FormatChangesReport(r), "It has not been enumerated since") {
 		t.Errorf("quiet without a later enumeration: %+v", r)
 	}
 }
@@ -166,8 +166,8 @@ func TestFindChangesComparesWithTheLatestRun(t *testing.T) {
 	}
 
 	text := FormatChangesReport(r)
-	if !strings.Contains(text, "Compared with the amass run that started 2026-11-12") ||
-		!strings.Contains(text, "session-9") || !strings.Contains(text, "Not seen by that run") {
+	if !strings.Contains(text, "the latest enumeration of it, which amass started 2026-11-12") ||
+		!strings.Contains(text, "session-9") || !strings.Contains(text, "Assets it did not see again") {
 		t.Errorf("report does not name the run:\n%s", text)
 	}
 

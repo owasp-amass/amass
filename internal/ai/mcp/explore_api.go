@@ -80,6 +80,7 @@ func searchFieldsOf(catalog graph.SchemaCatalog) []graph.AssetSearchSchema {
 //	train      POST   train the name-kind classifier (serveTrain)
 //	classify_names POST   the classifier decides the pending names it is sure of
 //	home       what the web interface's Home shows (webHome)
+//	run_changes ?id=   what a finished enumeration found new, and what it did not see
 //	run_scope  ?id=   a running enumeration's scope, and why each entry is in it
 //	tool       POST   a page calls one of the MCP tools (serveTool)
 func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLink, request string) {
@@ -135,6 +136,10 @@ func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLin
 		out = explore.NodeOf(a)
 	case "home":
 		out, err = v.webHome(ctx, l)
+	case "run_changes":
+		fctx, fcancel := context.WithTimeout(r.Context(), footprintTimeout)
+		defer fcancel()
+		out, err = v.webRunChanges(fctx, l, q.Get("id"))
 	case "run_scope":
 		out, err = v.webRunScope(ctx, l, q.Get("id"))
 	case "summary":
