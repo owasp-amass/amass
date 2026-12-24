@@ -789,7 +789,7 @@
     // another focus chosen meanwhile (Back, pressed quickly) has the last word
     if (state.focus !== id) return;
     if (!opts.keepLayout) arrange();
-    select(id);
+    if (!opts.noSelect) select(id);
     saveHash();
     // a chart that is open is of the focus, so it follows it
     if (state.chart && !$('chartPane').hidden && !lastChartOf(id)) drawChart(state.chart).catch(showError);
@@ -1823,35 +1823,7 @@
     state.proposalsView = v;
     const anchor = cy.getElementById(state.focus);
     const ids = [];
-    v.proposals.forEach((p, i) => {
-      const nodes = p.assets.map((a, k) => {
-        const fresh = cy.getElementById(a.id).empty();
-        const n = addNode(a, k === 0 ? anchor : cy.getElementById(p.assets[0].id), k === 0 ? i : k, k === 0 ?
-          v.proposals.length : p.assets.length);
-        if (fresh) {
-          n.data('overlay', 'proposals');
-          ids.push(a.id);
-        }
-        return n;
-      });
-      if (!nodes.length) return;
-      const ends = nodes.length === 1 ? [nodes[0], nodes[0]] : [nodes[0], nodes[1]];
-      const eid = 'prop:' + p.id;
-      if (cy.getElementById(eid).empty()) {
-        cy.add({ group: 'edges', classes: 'proposal', data: { id: eid, source: ends[0].id(), target: ends[1].id(),
-          label: p.kind, overlay: 'proposals' } });
-      }
-      // a proposal about more than two assets joins the rest to the first
-      nodes.slice(2).forEach((n, k) => {
-        const more = eid + ':' + (k + 2);
-        if (cy.getElementById(more).empty()) {
-          cy.add({ group: 'edges', classes: 'proposal', data: { id: more, source: nodes[0].id(), target: n.id(),
-            label: p.kind, overlay: 'proposals' } });
-        }
-        state.proposalEdges.set(more, p);
-      });
-      state.proposalEdges.set(eid, p);
-    });
+    v.proposals.forEach((p, i) => { ids.push(...drawProposal(p, anchor, i, v.proposals.length)); });
     makeRoom();
     fetchOwners(ids);
     const kinds = Object.entries(v.kinds || {}).map(([k, n]) => n + ' ' + k).join(', ');
@@ -1859,6 +1831,53 @@
       (v.truncated ? ' (the first ' + v.proposals.length + ' drawn)' : '') : 'No proposals are awaiting a decision.';
     updateShown();
     renderProposalList();
+  }
+
+  // drawProposal draws one proposal, the index-th of count around an asset,
+  // and gives the IDs of the assets that were not drawn before.
+  function drawProposal(p, anchor, index, count) {
+    const ids = [];
+    const nodes = p.assets.map((a, k) => {
+      const fresh = cy.getElementById(a.id).empty();
+      const n = addNode(a, k === 0 ? anchor : cy.getElementById(p.assets[0].id), k === 0 ? index : k, k === 0 ?
+        count : p.assets.length);
+      if (fresh) {
+        n.data('overlay', 'proposals');
+        ids.push(a.id);
+      }
+      return n;
+    });
+    if (!nodes.length) return ids;
+    const ends = nodes.length === 1 ? [nodes[0], nodes[0]] : [nodes[0], nodes[1]];
+    const eid = 'prop:' + p.id;
+    if (cy.getElementById(eid).empty()) {
+      cy.add({ group: 'edges', classes: 'proposal', data: { id: eid, source: ends[0].id(), target: ends[1].id(),
+        label: p.kind, overlay: 'proposals' } });
+    }
+    // a proposal about more than two assets joins the rest to the first
+    nodes.slice(2).forEach((n, k) => {
+      const more = eid + ':' + (k + 2);
+      if (cy.getElementById(more).empty()) {
+        cy.add({ group: 'edges', classes: 'proposal', data: { id: more, source: nodes[0].id(), target: n.id(),
+          label: p.kind, overlay: 'proposals' } });
+      }
+      state.proposalEdges.set(more, p);
+    });
+    state.proposalEdges.set(eid, p);
+    return ids;
+  }
+
+  // focusProposal opens the graph at the asset a proposal asks about, for a
+  // page that lists proposals: the asset is selected, and the others it is
+  // about are drawn around it with the proposal's line. One decided in the
+  // meantime is not drawn, and the asset is still shown.
+  async function focusProposal(id, asset) {
+    const v = await api('proposals', {}).catch(() => ({ proposals: [] }));
+    const p = v.proposals.find((x) => x.id === id);
+    await focus(p && p.about ? p.about : asset, { keepLayout: true });
+    if (p) fetchOwners(drawProposal(p, cy.getElementById(state.focus), 0, 1));
+    arrange();
+    updateShown();
   }
 
   function clearProposals() {
@@ -2260,8 +2279,19 @@
   // joined record), reads the proposals again, and draws the relations the
   // decisions wrote between assets already drawn; what changed is lit.
   async function drawDecided(ans) {
+    // the focus itself can be what was joined to another asset
+    const next = ans.changed.find((id) => cy.getElementById(id).nonempty());
+    if (ans.gone.includes(state.focus) && next) {
+      await focus(next, { noExpand: true, noOverlay: true, keepLayout: true, noSelect: true });
+    }
     ans.gone.forEach((id) => {
       if (id !== state.focus) cy.remove(cy.getElementById(id));
+    });
+    // a decided proposal's line goes, also one drawn on its own
+    state.proposalEdges.forEach((p, eid) => {
+      if (!(ans.decided || []).includes(p.id)) return;
+      cy.remove(cy.getElementById(eid));
+      state.proposalEdges.delete(eid);
     });
     // an asset the proposals overlay brought in stays when its proposal is
     // decided, so what the decision changed can be seen
@@ -5257,6 +5287,8 @@
   });
 
   async function start() {
+    // a page that lists proposals opens the graph at one of them
+    const proposal = new URLSearchParams(location.hash.slice(1)).get('proposal');
     const wanted = loadHash();
     applyTheme();
     applyPanels();
@@ -5278,6 +5310,7 @@
       if (state.fill === 'footprint') await footprint(first);
       else if (state.fill === 'infrastructure') await infrastructure(first);
       else if (state.fill === 'address') await addressFill(first);
+      else if (proposal) await focusProposal(proposal, first);
       else await focus(first);
       if (state.chart) drawChart(state.chart).catch(showError);
     } catch (err) {

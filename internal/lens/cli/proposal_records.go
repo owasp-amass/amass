@@ -17,12 +17,16 @@ import (
 // the proposal's kind as Decide names it; Heading introduces the kind in the
 // listings; Reason says why it ranks where it does.
 type PendingRecord struct {
-	ID       string    `json:"id"`
-	Kind     string    `json:"kind"`
-	Heading  string    `json:"heading"`
-	Reason   string    `json:"reason"`
-	Entities []string  `json:"entities"`
-	Created  time.Time `json:"created_at,omitzero"`
+	ID       string   `json:"id"`
+	Kind     string   `json:"kind"`
+	Heading  string   `json:"heading"`
+	Reason   string   `json:"reason"`
+	Entities []string `json:"entities"`
+	// About is the ID of the asset the question is about, or Asset names it
+	// when only its type and name are known.
+	About   string        `json:"about,omitempty"`
+	Asset   ProposedAsset `json:"asset,omitzero"`
+	Created time.Time     `json:"created_at,omitzero"`
 	// AtRunEnd marks a merge the enumeration applies when it ends, which
 	// waits for the run and not for a person.
 	AtRunEnd bool `json:"at_run_end,omitempty"`
@@ -30,6 +34,12 @@ type PendingRecord struct {
 	// kind that has none), and Why the signals it rests on.
 	Question string   `json:"question"`
 	Why      []string `json:"why,omitempty"`
+}
+
+// ProposedAsset is an asset a proposal knows by its type and name.
+type ProposedAsset struct {
+	Type string `json:"type"`
+	Name string `json:"name"`
 }
 
 // PendingRecords lists the proposals awaiting a decision whose assets are
@@ -47,12 +57,15 @@ func PendingRecords(j *review.Journal, exists EntityExists) ([]PendingRecord, er
 	out := make([]PendingRecord, 0, len(ranked))
 	for _, x := range ranked {
 		p := PendingRecord{ID: x.rec.id, Kind: x.kind.name, Heading: x.kind.heading, Reason: x.reason(),
-			Entities: []string{}, Created: x.rec.created, AtRunEnd: x.rec.atRunEnd,
+			Entities: []string{}, About: x.rec.about, Asset: x.rec.asset, Created: x.rec.created, AtRunEnd: x.rec.atRunEnd,
 			Question: cmp.Or(x.rec.question, x.kind.heading), Why: x.rec.why}
 		for _, e := range x.rec.entities {
 			if e != "" {
 				p.Entities = append(p.Entities, e)
 			}
+		}
+		if p.About == "" && p.Asset == (ProposedAsset{}) && len(p.Entities) > 0 {
+			p.About = p.Entities[0]
 		}
 		out = append(out, p)
 	}

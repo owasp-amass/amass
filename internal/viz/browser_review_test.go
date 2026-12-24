@@ -18,9 +18,9 @@ func withProposals(w *world) {
 	w.proposals = []obj{
 		{"id": "dup-1", "kind": "merge", "heading": "Acme Example and Example Vendor are one organization",
 			"reason": "settles which organization is which, so the proposals about either are decided once; score 0.60",
-			"assets": []any{w.node("org1"), w.node("org2")}},
+			"about":  "org2", "assets": []any{w.node("org1"), w.node("org2")}},
 		{"id": "own-2", "kind": "ownership", "heading": "Acme Example owns 198.51.100.0/24", "reason": "score 0.90",
-			"assets": []any{w.node("org1"), w.node("nb1")}},
+			"about": "nb1", "assets": []any{w.node("org1"), w.node("nb1")}},
 	}
 	w.answers["confirm"] = answerFunc(func(c *call, _ *world) any {
 		verb := "Reject"
@@ -196,5 +196,47 @@ func TestReviewOneProposalApprovedFromItsDetails(t *testing.T) {
 	if got := jsonOf(w.called("decide")[0].Body); got != `{"decisions":[{"decision":"approve","id":"own-2"}]}` {
 		t.Errorf("posted %s", got)
 	}
+	p.noProblems()
+}
+
+// The Graph link of a proposal opens the graph at the asset its question is
+// about, selected, with the others and the proposal's line around it; once
+// decided there, the line goes.
+func TestReviewLeadsToWhatIsAskedAbout(t *testing.T) {
+	w := newWorld()
+	withRuns(w)
+	p := openApp(t, w, "review")
+	ask := p.loc(`.ask[data-id="own-2"]`)
+	ask.expectContains("Does Acme Example own 198.51.100.0/24?")
+	ask.getText("Graph").click()
+	p.ready()
+	p.expectHash("focus", "nb1")
+	p.details().loc("h2").first().expectText("198.51.100.0/24")
+	line := func() (bool, string) {
+		var e *struct{ Label string }
+		p.call("edgeData", &e, "prop:own-2")
+		return e != nil && e.Label == "ownership", "the proposal's line is not drawn"
+	}
+	p.waitFor(line)
+	var tapped bool
+	if p.call("tapEdge", &tapped, "prop:own-2"); !tapped {
+		t.Fatal("the proposal's line cannot be clicked")
+	}
+	p.details().loc(".decide").role("button", "Approve").first().click()
+	p.details().role("button", "Confirm").first().click()
+	p.waitFor(func() (bool, string) {
+		drawn, _ := line()
+		return !drawn, "the decided proposal's line is still drawn"
+	})
+	p.noProblems()
+}
+
+// A proposal decided in the meantime still leads to its asset.
+func TestReviewLinkOfADecidedProposal(t *testing.T) {
+	w := newWorld()
+	withProposals(w)
+	p := open(t, w, "focus=nb1&proposal=own-9")
+	p.expectHash("focus", "nb1")
+	p.details().loc("h2").first().expectText("198.51.100.0/24")
 	p.noProblems()
 }

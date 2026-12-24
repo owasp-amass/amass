@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const { h, get, post, reviewer, num, plural, ago, when, ask, home, graphLink, pages } = window.AmassApp;
+  const { h, get, post, reviewer, num, plural, ago, when, ask, home, graphLink, base, pages } = window.AmassApp;
 
   // progress is how much of a run's known work is done, in percent; the work
   // grows while a run finds more, so it is never shown as finished early
@@ -87,7 +87,7 @@
         operator && kinds ? h('button', { onclick: act('approve', { as: 'person' }) }, 'A person…') : null,
         operator && kinds ? h('button', { onclick: act('approve', { as: 'organization' }) }, 'An organization…') : null,
         operator ? h('button', { onclick: act('reject') }, 'Reject…') : null, more,
-        p.assets && p.assets.length ? graphLink(p.assets[0].id, {}, 'Graph') : null), why, fail);
+        p.about ? h('a', { href: base + '#focus=' + encodeURIComponent(p.about) + '&proposal=' + encodeURIComponent(p.id), title: 'Show in the graph what this asks about' }, 'Graph') : null), why, fail);
   }
 
   // what each asset type is called when there are many of it

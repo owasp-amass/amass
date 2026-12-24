@@ -52,6 +52,10 @@ func TestExploreProposalsRequest(t *testing.T) {
 		v.Proposals[0].Assets[0].ID != "a" {
 		t.Errorf("proposals = %+v", v)
 	}
+	// a merge is about the organization that would be joined to another
+	if v.Proposals[0].ID != "dup-a" || v.Proposals[0].About != "b" {
+		t.Errorf("%s is about %q", v.Proposals[0].ID, v.Proposals[0].About)
+	}
 	// each says why it is placed where it is
 	if !strings.HasPrefix(v.Proposals[0].Reason, "settles which organization is which") {
 		t.Errorf("reason = %q", v.Proposals[0].Reason)
@@ -75,5 +79,38 @@ func TestExploreProposalsRequest(t *testing.T) {
 	links.Journal = nil
 	if rec := get("proposals"); rec.Code != http.StatusBadRequest {
 		t.Errorf("no journal = %d", rec.Code)
+	}
+}
+
+// A scope expansion knows its asset by name alone: it is looked up, and
+// joins the organization among the proposal's assets. One that is not
+// stored leaves the organization.
+func TestScopeProposalIsAboutTheAssetAskedFor(t *testing.T) {
+	f := newWebFixture(t)
+	g := namedGraph{graphtest.ServicesFixture()}
+	f.links.Runner.Graph = g
+	domain, err := resolveSubject(t.Context(), g, "owasp.org")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, name := range map[string]string{"hdom-1": "owasp.org", "hdom-2": "missing.example"} {
+		if err := f.op.Journal.RecordScopeExpansion(review.ScopeExpansion{ID: id, OrgID: "nginx", Org: "acme",
+			Asset: name, Confidence: 60, Signals: []string{"same registrant"},
+			Status: review.ProposalPending}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var v proposalsView
+	if code := f.get(f.link(true)+"/api/proposals", &v); code != http.StatusOK || len(v.Proposals) != 2 {
+		t.Fatalf("proposals = %d %+v", code, v)
+	}
+	for _, p := range v.Proposals {
+		want, assets := domain.ID, 2
+		if p.ID == "hdom-2" {
+			want, assets = "nginx", 1
+		}
+		if p.About != want || len(p.Assets) != assets {
+			t.Errorf("%s is about %q, with %d assets", p.ID, p.About, len(p.Assets))
+		}
 	}
 }

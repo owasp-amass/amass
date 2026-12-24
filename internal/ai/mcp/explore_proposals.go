@@ -7,9 +7,11 @@ package mcp
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/owasp-amass/amass/v5/internal/ai"
 	"github.com/owasp-amass/amass/v5/internal/explore"
+	"github.com/owasp-amass/amass/v5/internal/graph"
 	lenscli "github.com/owasp-amass/amass/v5/internal/lens/cli"
 	"github.com/owasp-amass/amass/v5/internal/review"
 )
@@ -36,7 +38,10 @@ type exploreProposal struct {
 	Question string         `json:"question"`
 	Why      []string       `json:"why,omitempty"`
 	Assets   []explore.Node `json:"assets"`
-	AtRunEnd bool           `json:"at_run_end,omitempty"`
+	// About is the ID of the asset the question is about, one of Assets;
+	// empty when it is not stored.
+	About    string `json:"about,omitempty"`
+	AtRunEnd bool   `json:"at_run_end,omitempty"`
 	// Advice is the trained name-kind classifier's answer for a name
 	// proposal it is sure of.
 	Advice *ai.NameKindPendingAnswer `json:"advice,omitempty"`
@@ -77,9 +82,35 @@ func (v *VizLinks) proposalsOverlay(ctx context.Context) (proposalsView, error) 
 				p.Assets = append(p.Assets, explore.NodeOf(a))
 			}
 		}
+		p.About = r.About
+		if a, ok := proposedAsset(ctx, v.Runner.Graph, r.Asset); ok {
+			p.About = a.ID
+			if !slices.ContainsFunc(p.Assets, func(n explore.Node) bool { return n.ID == a.ID }) {
+				p.Assets = append(p.Assets, explore.NodeOf(a))
+			}
+		} else if p.About == "" && len(p.Assets) > 0 {
+			p.About = p.Assets[0].ID
+		}
 		out.Proposals = append(out.Proposals, p)
 	}
 	return out, nil
+}
+
+// proposedAsset looks up an asset a proposal knows by its type and name.
+func proposedAsset(ctx context.Context, g graph.Graph, p lenscli.ProposedAsset) (graph.Asset, bool) {
+	resolver, ok := g.(graph.AssetResolver)
+	if !ok || p.Name == "" {
+		return graph.Asset{}, false
+	}
+	s := selectorFor(p.Name)
+	if s.Type != p.Type {
+		return graph.Asset{}, false
+	}
+	res, err := resolver.ResolveAsset(ctx, s, 1)
+	if err != nil || len(res.Candidates) == 0 {
+		return graph.Asset{}, false
+	}
+	return res.Candidates[0].Asset, true
 }
 
 // proposalDetail is one proposal in full, as the user is shown it when asked

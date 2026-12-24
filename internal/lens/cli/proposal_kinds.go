@@ -5,6 +5,7 @@
 package cli
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 	"time"
@@ -38,6 +39,11 @@ type record struct {
 	created, decided time.Time
 	// entities are the stored assets it is about.
 	entities []string
+	// about is the ID of the one its question is about; empty when that is
+	// the first of entities, or asset, which a scope expansion knows by its
+	// type and name alone.
+	about string
+	asset ProposedAsset
 	// atRunEnd marks a pending proposal the enumeration applies when it
 	// ends, which waits for the run and not for a person (a merge whose
 	// evidence allows it, review.DuplicateProposal.AtRunEnd).
@@ -145,7 +151,7 @@ var proposalKinds = []proposalKind{
 		read: func(j *review.Journal) (kindRecords, error) {
 			return readRecords(j.OwnershipEntries, func(e review.OwnershipEntry) record {
 				r := record{id: e.Proposal.ID, status: e.Status, created: e.Proposal.CreatedAt,
-					entities: []string{e.Proposal.Edge.FromID, e.Proposal.Edge.ToID}, sure: e.Proposal.Score,
+					entities: []string{e.Proposal.Edge.FromID, e.Proposal.Edge.ToID}, about: e.Proposal.AssetID, sure: e.Proposal.Score,
 					scored: true, adds: len(e.Proposal.Gains),
 					question: fmt.Sprintf("Does %s own %s?", e.Proposal.Owner, e.Proposal.Asset),
 					why:      e.Proposal.Signals}
@@ -161,8 +167,9 @@ var proposalKinds = []proposalKind{
 		read: func(j *review.Journal) (kindRecords, error) {
 			return readRecords(j.DuplicateEntries, func(e review.DuplicateEntry) record {
 				r := record{id: e.Proposal.ID, status: e.Status, created: e.Proposal.CreatedAt,
-					entities: []string{e.Proposal.SurvivorID, e.Proposal.DuplicateID}, atRunEnd: e.Proposal.AtRunEnd,
-					sure: e.Proposal.Score, scored: true,
+					entities: []string{e.Proposal.SurvivorID, e.Proposal.DuplicateID}, about: e.Proposal.DuplicateID,
+					atRunEnd: e.Proposal.AtRunEnd,
+					sure:     e.Proposal.Score, scored: true,
 					question: fmt.Sprintf("Merge %s into %s?", e.Proposal.Duplicate, e.Proposal.Survivor),
 					why:      e.Proposal.Signals}
 				if e.Outcome != nil {
@@ -170,7 +177,7 @@ var proposalKinds = []proposalKind{
 				}
 				if e.Status == review.ProposalApplied {
 					// the merge deleted the duplicate
-					r.entities = r.entities[:1]
+					r.entities, r.about = r.entities[:1], ""
 				}
 				return r
 			}, review.FormatDuplicateEntries)
@@ -251,7 +258,8 @@ var proposalKinds = []proposalKind{
 		read: func(j *review.Journal) (kindRecords, error) {
 			return readRecords(j.AccountEntries, func(e review.AccountEntry) record {
 				r := record{id: e.Proposal.ID, status: e.Status, created: e.Proposal.CreatedAt,
-					entities: []string{e.Proposal.OwnerID, e.Proposal.AccountID}, sure: percent(e.Proposal.Confidence),
+					entities: []string{e.Proposal.OwnerID, e.Proposal.AccountID}, about: cmp.Or(e.Proposal.AccountID, e.Proposal.EvidenceID),
+					sure:   percent(e.Proposal.Confidence),
 					scored: true, question: fmt.Sprintf("Is the %s account %s %s's?", e.Proposal.Platform,
 						e.Proposal.Handle, e.Proposal.Owner)}
 				if e.Outcome != nil {
@@ -266,8 +274,12 @@ var proposalKinds = []proposalKind{
 		rejected: [2]string{"scope expansion", "scope expansions"},
 		read: func(j *review.Journal) (kindRecords, error) {
 			return readRecords(j.ScopeExpansions, func(e review.ScopeExpansion) record {
+				var asset ProposedAsset
+				if e.Kind() != review.ScopeGainsType {
+					asset = ProposedAsset{Type: e.Kind(), Name: e.Asset}
+				}
 				return record{id: e.ID, status: e.Status, reviewer: e.Reviewer, created: e.At, decided: e.At,
-					entities: []string{e.OrgID}, sure: percent(e.Confidence), scored: true, adds: len(e.Gains),
+					entities: []string{e.OrgID}, asset: asset, sure: percent(e.Confidence), scored: true, adds: len(e.Gains),
 					question: scopeQuestion(e), why: e.Signals}
 			}, review.FormatScopeExpansions)
 		}},
