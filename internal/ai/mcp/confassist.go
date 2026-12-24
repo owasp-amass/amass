@@ -208,7 +208,12 @@ func applyConfigCapability(configFile string) capability {
 					"the operator add keys through add_data_source_key")
 			}
 
-			edit := confighelp.ProposedEdit{Summary: a.Summary, Rationale: a.Rationale, Content: a.Content}
+			// the passwords describe_config hides are the file's own
+			content, err := withFilePasswords(configFile, a.Content)
+			if err != nil {
+				return "", nil, err
+			}
+			edit := confighelp.ProposedEdit{Summary: a.Summary, Rationale: a.Rationale, Content: content}
 			if err := edit.Validate(); err != nil {
 				return "", nil, err
 			}
@@ -231,6 +236,16 @@ func applyConfigCapability(configFile string) capability {
 					"next": "The new configuration applies to the next enumeration."}), nil
 			}, nil
 		}}
+}
+
+// withFilePasswords is a configuration written from the file as it is shown,
+// with its passwords hidden, with those passwords put back.
+func withFilePasswords(configFile, content string) (string, error) {
+	current, err := os.ReadFile(configFile)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return "", err
+	}
+	return confighelp.RestoreSecrets(content, string(current))
 }
 
 // configDiff returns a readable, credential-masked difference between the

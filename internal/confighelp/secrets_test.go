@@ -100,3 +100,34 @@ func TestProxyPasswordsAreSecrets(t *testing.T) {
 		}
 	}
 }
+
+// The database's password is hidden with the rest of the file as it was
+// written, and put back when the file is.
+func TestURLPasswordsAreHiddenAndPutBack(t *testing.T) {
+	in := "# ours\noptions:\n\n  database: \"postgres://acme:p@ss/word@db.example:5432/assetdb\" # the stack's\n" +
+		"  engine: http://engine:4000\n  active_route: socks5h://alice:hunter2@tor:9050\n"
+	out, err := RedactSecrets(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Replace(strings.Replace(in, "p@ss/word", redacted, 1), "hunter2", redacted, 1)
+	if out != want {
+		t.Errorf("got:\n%s\nwant:\n%s", out, want)
+	}
+	if ContainsSecrets(out) {
+		t.Error("a hidden password is taken for one")
+	}
+
+	edited := strings.Replace(out, "engine:4000", "engine:4001", 1)
+	back, err := RestoreSecrets(edited, in)
+	if err != nil || back != strings.Replace(in, "engine:4000", "engine:4001", 1) {
+		t.Errorf("put back: %v\n%s", err, back)
+	}
+	// another address was not reached with that password
+	for _, other := range []string{strings.Replace(out, "db.example", "evil.example", 1),
+		strings.Replace(out, "database:", "engine2:", 1)} {
+		if back, err := RestoreSecrets(other, in); err == nil || strings.Contains(back, "p@ss") {
+			t.Errorf("the password was given to:\n%s", back)
+		}
+	}
+}

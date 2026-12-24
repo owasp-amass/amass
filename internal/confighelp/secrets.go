@@ -5,7 +5,9 @@
 package confighelp
 
 import (
+	"fmt"
 	"net/url"
+	"regexp"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -14,10 +16,23 @@ import (
 // redacted replaces a masked credential value.
 const redacted = "***"
 
+// urlPassword finds the password in a URL's value: what a proxy, a database
+// or another address is reached with.
+var urlPassword = regexp.MustCompile(`^(\s*[A-Za-z][A-Za-z0-9+.-]*://[^:/@\s]*:)(.+)(@[^@]*)$`)
+
+// maskURL hides the password of a URL, and reports whether it has one.
+func maskURL(v string) (string, bool) {
+	m := urlPassword.FindStringSubmatch(v)
+	if m == nil {
+		return v, false
+	}
+	return m[1] + redacted + m[3], true
+}
+
 // RedactSecrets returns content with every data source credential value and
-// the password of a proxy URL masked, so a configuration can be shown to a
-// language model without its secrets. Keys, comments and the rest of the document are preserved. An
-// empty or comment-only document comes back unchanged.
+// the password of every URL (the database's, a proxy's) masked, so a
+// configuration can be shown without its secrets. Everything else is as it
+// was written. An empty or comment-only document comes back unchanged.
 func RedactSecrets(content string) (string, error) {
 	var doc yaml.Node
 	if err := yaml.Unmarshal([]byte(content), &doc); err != nil {
@@ -27,17 +42,91 @@ func RedactSecrets(content string) (string, error) {
 		return content, nil
 	}
 
-	walkCreds(root(&doc), maskScalars)
-	walkProxyPasswords(root(&doc), func(n *yaml.Node, u *url.URL) {
-		u.User = url.UserPassword(u.User.Username(), redacted)
-		n.Value = strings.Replace(u.String(), url.QueryEscape(redacted), redacted, 1)
+	creds := false
+	walkCreds(root(&doc), func(n *yaml.Node) {
+		maskScalars(n)
+		creds = true
 	})
+	lines := strings.Split(content, "\n")
+	walkURLs(&doc, "", func(_ string, n *yaml.Node) {
+		masked, ok := maskURL(n.Value)
+		if !ok {
+			return
+		}
+		was := lines[n.Line-1]
+		if lines[n.Line-1] = strings.Replace(was, n.Value, masked, 1); lines[n.Line-1] == was {
+			// written over several lines, or escaped: the document is written
+			// anew, without it
+			creds = true
+		}
+		n.Value = masked
+	})
+	if !creds {
+		return strings.Join(lines, "\n"), nil
+	}
 	out, err := yaml.Marshal(&doc)
 	if err != nil {
 		return "", err
 	}
 
 	return string(out), nil
+}
+
+// RestoreSecrets puts back into content the passwords that RedactSecrets hid
+// from whoever wrote it, taken from current, the file it was written from. A
+// hidden password whose setting current does not hold, or holds with another
+// address, cannot be put back, and is an error rather than written hidden.
+func RestoreSecrets(content, current string) (string, error) {
+	var doc, cur yaml.Node
+	if err := yaml.Unmarshal([]byte(content), &doc); err != nil {
+		return "", err
+	}
+	known := map[string]string{}
+	if err := yaml.Unmarshal([]byte(current), &cur); err == nil {
+		walkURLs(&cur, "", func(path string, n *yaml.Node) { known[path] = n.Value })
+	}
+
+	lines := strings.Split(content, "\n")
+	var failed error
+	walkURLs(&doc, "", func(path string, n *yaml.Node) {
+		if !strings.Contains(n.Value, ":"+redacted+"@") {
+			return
+		}
+		was := lines[n.Line-1]
+		if masked, _ := maskURL(known[path]); masked == n.Value {
+			lines[n.Line-1] = strings.Replace(was, n.Value, known[path], 1)
+		}
+		if lines[n.Line-1] == was && failed == nil {
+			failed = fmt.Errorf("the password in %s is hidden (%s): write the password, or leave the setting as it is",
+				path, redacted)
+		}
+	})
+	if failed != nil {
+		return "", failed
+	}
+	return strings.Join(lines, "\n"), nil
+}
+
+// walkURLs applies fn to each single value of a document, with its path.
+func walkURLs(n *yaml.Node, path string, fn func(path string, n *yaml.Node)) {
+	switch n.Kind {
+	case yaml.DocumentNode:
+		for _, c := range n.Content {
+			walkURLs(c, path, fn)
+		}
+	case yaml.SequenceNode:
+		for i, c := range n.Content {
+			walkURLs(c, fmt.Sprintf("%s[%d]", path, i), fn)
+		}
+	case yaml.MappingNode:
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			walkURLs(n.Content[i+1], strings.TrimPrefix(path+"."+n.Content[i].Value, "."), fn)
+		}
+	case yaml.ScalarNode:
+		if strings.Contains(n.Value, "://") {
+			fn(path, n)
+		}
+	}
 }
 
 // ContainsSecrets reports whether content sets any data source credential or
@@ -145,7 +234,8 @@ func walkProxyPasswords(rootMap *yaml.Node, fn func(*yaml.Node, *url.URL)) {
 		if err != nil || u.User == nil {
 			continue
 		}
-		if _, set := u.User.Password(); set {
+		// one shown hidden is the file's own, which is put back
+		if pw, set := u.User.Password(); set && pw != redacted {
 			fn(n, u)
 		}
 	}

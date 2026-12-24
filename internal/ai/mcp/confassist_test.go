@@ -191,6 +191,39 @@ func TestApplyConfigWritesAfterApproval(t *testing.T) {
 	}
 }
 
+// The database's password is hidden from the assistant, and a draft it wrote
+// from what it was shown is written with the password the file has.
+func TestApplyConfigKeepsTheDatabasePassword(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	current := "options:\n  database: postgres://acme:s3cret@db.example:5432/assetdb\n"
+	if err := os.WriteFile(path, []byte(current), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	res, err := describeConfigCapability(path).handle(context.Background(), &mcp.CallToolRequest{})
+	if err != nil || strings.Contains(resultText(res), "s3cret") {
+		t.Fatalf("describe_config shows the password: %v", err)
+	}
+
+	draft := "options:\n  database: postgres://acme:***@db.example:5432/assetdb\n  probe_pace_ms: 900\n"
+	msg, act, err := applyConfigCapability(path).approve(context.Background(), nil,
+		mustJSON(t, map[string]any{"content": draft}))
+	if err != nil || strings.Contains(msg, "s3cret") {
+		t.Fatalf("the question: %v\n%s", err, msg)
+	}
+	if _, err := act("test"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(path); string(got) != strings.Replace(draft, "***", "s3cret", 1) {
+		t.Errorf("written:\n%s", got)
+	}
+
+	// a hidden password for another address is not the file's
+	if _, _, err := applyConfigCapability(path).approve(context.Background(), nil,
+		mustJSON(t, map[string]any{"content": strings.Replace(draft, "db.example", "evil.example", 1)})); err == nil {
+		t.Error("the password was sent to another address")
+	}
+}
+
 func TestApplyConfigGuards(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
 
