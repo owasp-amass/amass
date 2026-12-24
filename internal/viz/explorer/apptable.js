@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The table of the Reports and Assets pages: sorted by any column, searched,
-// read a part at a time and downloaded as CSV. Beside it, the choice of what
+// read a part at a time and downloaded as CSV. Rows alike can be folded into
+// one that opens to them. Beside it, the choice of what
 // a page is about.
 (function () {
   'use strict';
@@ -81,10 +82,48 @@
     save(name.toLowerCase() + '.csv', 'text/csv', text);
   }
 
+  // folded puts the rows alike in the columns fold.by in one, with their
+  // values of fold.places as a list and how many they are; each has the rows
+  // it was made of. The columns of fold.same stay when all of them agree.
+  window.AmassApp.folded = (t) => {
+    const at = (path) => t.columns.findIndex((c) => c.path === path);
+    const by = t.fold.by.map(at).filter((i) => i >= 0);
+    const same = (t.fold.same || []).map(at).filter((i) => i >= 0);
+    const places = at(t.fold.places);
+    const groups = new Map();
+    t.rows.forEach((r) => {
+      const key = JSON.stringify(by.map((i) => r.cells[i]));
+      groups.set(key, [...(groups.get(key) || []), r]);
+    });
+    // in the order of the table's own columns
+    const kept = t.columns.map((_, i) => i).filter((i) => by.includes(i) || same.includes(i) || i === places);
+    const columns = kept.flatMap((i) => (i === places ? [t.columns[i], { path: 'places', title: 'Places' }] : [t.columns[i]]));
+    const rows = [...groups.values()].map((list) => {
+      const where = [...new Set(list.map((r) => r.cells[places]).filter((v) => v !== null))];
+      const cells = kept.flatMap((i) => {
+        if (i === places) return [where.length > 1 ? where : where[0] || null, where.length || null];
+        return [list.every((r) => JSON.stringify(r.cells[i]) === JSON.stringify(list[0].cells[i])) ? list[0].cells[i] : null];
+      });
+      const id = (list[0].ids || {})[places];
+      return { cells, ids: where.length === 1 && id ? { [columns.findIndex((c) => c.path === t.fold.places)]: id } : {}, of: list };
+    });
+    return { columns, rows };
+  };
+
+  // inside is what a folded row opens to: its rows, in the columns that say
+  // more than the row itself
+  function inside(name, columns, fold, rows) {
+    const show = columns.map((_, i) => i).filter((i) => !fold.by.includes(columns[i].path) && rows.some((r) => r.cells[i] !== null));
+    const x = window.AmassApp.table(name, show.map((i) => columns[i]), rows.map((r) => ({ cells: show.map((i) => r.cells[i]),
+      ids: Object.fromEntries(show.map((i, j) => [j, (r.ids || {})[i]]).filter(([, id]) => id)) })));
+    return x.box;
+  }
+
   // table draws columns and rows: { cells, ids }. name is what a download
-  // is called.
+  // is called. all is the table that folded rows come from: a row opens to
+  // its own, a search looks in them, and a download holds them.
   const STEP = 100;
-  window.AmassApp.table = (name, columns, rows, total) => {
+  window.AmassApp.table = (name, columns, rows, total, all) => {
     let by = -1;
     let down = false;
     let shown = STEP;
@@ -92,7 +131,8 @@
     const count = h('span', { class: 'm', role: 'status' });
     const more = h('button', { class: 'more', onclick: () => { shown += 5 * STEP; draw(); } });
     const find = h('input', { type: 'search', placeholder: 'Find in this table', 'aria-label': 'Find in ' + name, oninput: () => { shown = STEP; draw(); } });
-    const text = rows.map((r) => columns.map((c, i) => said(c.kind, r.cells[i])).join('\n').toLowerCase());
+    const words = (cols, r) => cols.map((c, i) => said(c.kind, r.cells[i])).join('\n').toLowerCase();
+    const text = rows.map((r) => (all ? r.of.map((x) => words(all.columns, x)).join('\n') : words(columns, r)));
     let now = rows;
     const heads = columns.map((c, i) => h('th', { scope: 'col' }, h('button', { onclick: () => {
       // numbers and severities are first read from the top
@@ -105,6 +145,23 @@
       draw();
     } }, c.title)));
     const figures = columns.map((c, i) => rows.every((r) => r.cells[i] === null || typeof r.cells[i] === 'number'));
+    // opener is the button that opens a folded row, under it
+    function opener(tr, r) {
+      let under = null;
+      const b = h('button', { class: 'link', 'aria-expanded': 'false', onclick: () => {
+        if (under) {
+          under.remove();
+          under = null;
+        } else {
+          under = h('tr', { class: 'under' }, h('td', { colspan: columns.length + 1 }, inside(name, all.columns, all.fold, r.of)));
+          tr.after(under);
+        }
+        b.textContent = under ? 'Close' : 'Open';
+        b.setAttribute('aria-expanded', String(Boolean(under)));
+      } }, 'Open');
+      return b;
+    }
+
     function draw() {
       const q = find.value.trim().toLowerCase();
       now = q ? rows.filter((_, i) => text[i].includes(q)) : rows;
@@ -116,14 +173,18 @@
           return down && x !== null && y !== null ? -c : c;
         });
       }
-      body.replaceChildren(...now.slice(0, shown).map((r) => h('tr', {}, r.cells.map((v, i) => h('td', { class: figures[i] ? 'fig' : null }, cell(columns[i], v, (r.ids || {})[i]))))));
-      count.textContent = q ? num(now.length) + ' of ' + num(rows.length) : total ? 'The first ' + num(rows.length) + ' of ' + num(total) : num(rows.length);
+      body.replaceChildren(...now.slice(0, shown).map((r) => {
+        const tr = h('tr', {}, r.cells.map((v, i) => h('td', { class: figures[i] ? 'fig' : all && columns[i].path === all.fold.places ? 'places' : null }, cell(columns[i], v, (r.ids || {})[i]))));
+        if (all) tr.append(h('td', {}, opener(tr, r)));
+        return tr;
+      }));
+      count.textContent = q ? num(now.length) + ' of ' + num(rows.length) : total ? 'The first ' + num(all ? all.rows.length : rows.length) + ' of ' + num(total) : num(rows.length);
       more.hidden = now.length <= shown;
       more.textContent = 'Show more (' + num(now.length - shown) + ' left)';
     }
     draw();
-    return { count, tools: [rows.length > 8 ? find : null, h('button', { class: 'csv', onclick: () => download(name, columns, now) }, 'Download CSV')],
-      box: h('div', {}, h('div', { class: 'scroll' }, h('table', { class: 'rows' }, h('thead', {}, h('tr', {}, heads)), body)), more) };
+    return { count, tools: [rows.length > 8 ? find : null, h('button', { class: 'csv', onclick: () => (all ? download(name, all.columns, now.flatMap((r) => r.of)) : download(name, columns, now)) }, 'Download CSV')],
+      box: h('div', {}, h('div', { class: 'scroll' }, h('table', { class: 'rows' }, h('thead', {}, h('tr', {}, heads, all ? h('th', {}) : null)), body)), more) };
   };
 
   // ---- what a page is about ----

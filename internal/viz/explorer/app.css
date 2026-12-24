@@ -187,6 +187,9 @@ table.rows th[aria-sort="ascending"] button::after { content: " ↑"; }
 table.rows th[aria-sort="descending"] button::after { content: " ↓"; }
 table.rows td { padding: .42rem .9rem .42rem 0; border-bottom: 1px solid var(--border); vertical-align: top; overflow-wrap: anywhere; min-width: 5rem; }
 table.rows td.fig { font-variant-numeric: tabular-nums; min-width: 0; }
+table.rows td.places { min-width: 12rem; }
+table.rows tr.under > td { padding: .2rem 0 1rem 1.2rem; background: var(--panel); }
+table.rows tr.under table.rows { font-size: 13px; }
 .sev { font-weight: 600; } .sev.critical, .sev.high { color: var(--error); } .sev.medium { color: var(--warn); } .sev.low, .sev.info { color: var(--muted); }
 .webapp button.more { margin-top: .7rem; }
 .filters { display: flex; flex-wrap: wrap; gap: .5rem 1.4rem; margin: .5rem 0 .9rem; font-size: 13.5px; color: var(--muted); }

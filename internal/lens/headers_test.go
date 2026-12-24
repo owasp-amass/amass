@@ -83,6 +83,11 @@ func TestFindHeaders(t *testing.T) {
 	add("cert-weak", "TLSCertificate", map[string]any{"serial_number": "1"})
 	link("owasp.org", "port", "svc-weak", "PortRelation")
 	link("svc-weak", "certificate", "cert-weak", "SimpleRelation")
+	// the host answers the same over HTTPS on another port
+	add("svc-same", "Service", map[string]any{"service_type": "web-service",
+		"attributes": map[string]any{"Server": []any{"nginx"}, "Set-Cookie": []any{"sid=abc; Path=/"}}})
+	link("owasp.org", "port", "svc-same", "PortRelation")
+	link("svc-same", "certificate", "cert-weak", "SimpleRelation")
 
 	r, err := FindHeaders(context.Background(), g,
 		graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}, g.Assets["owasp.org"], LensLimits{})
@@ -90,7 +95,7 @@ func TestFindHeaders(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if len(r.Services) != 1 || r.Services[0].Host != "owasp.org" || !r.Services[0].HTTPS {
+	if len(r.Services) != 2 || r.Services[0].Host != "owasp.org" || !r.Services[0].HTTPS {
 		t.Fatalf("services = %+v", r.Services)
 	}
 	// Missing lists missing hardening headers only; the insecure cookie is a
@@ -100,6 +105,9 @@ func TestFindHeaders(t *testing.T) {
 	}
 	kinds := map[string]bool{}
 	for _, f := range r.Findings {
+		if kinds[f.Kind] {
+			t.Errorf("%s is told twice of one host", f.Kind)
+		}
 		kinds[f.Kind] = true
 	}
 	for _, want := range []string{HeaderNoHSTS, HeaderNoCSP, HeaderInsecureCookie} {

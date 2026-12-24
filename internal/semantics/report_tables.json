@@ -1,16 +1,21 @@
 {
   "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
-  "_about": "How the Reports page of the web interface shows each lens. A report has the part of the menu it is under, a title, and what it answers in a sentence. numbers are single values; tables are lists the lens gives, each with its columns. path says where a value is in the lens's report, with dots: through a list it gives every item's value. A list of plain values has the column value, a map key and value. kind says how a value reads: date, size, percent, amount, yes (a mark when it is so), type (an asset type), purpose (what a relation is for), asset (a whole asset), most (the highest of several), code (one of values, which words it) or severity. id is the path of the asset a cell stands for in the Asset Database; find marks a column of names the page can look up. left_out are the parts of a report the page does not show. A test checks that every registered lens is here and that every part of its report is shown or left out.",
+  "_about": "How the Reports page of the web interface shows each lens. A report has the part of the menu it is under, a title, and what it answers in a sentence. numbers are single values; tables are lists the lens gives, each with its columns. path says where a value is in the lens's report, with dots: through a list it gives every item's value. A list of plain values has the column value, a map key and value. kind says how a value reads: date, size, percent, amount, yes (a mark when it is so), type (an asset type), purpose (what a relation is for), asset (a whole asset), most (the highest of several), code (one of values, which words it) or severity. gather puts rows that differ in that column alone in one: list keeps each value, most the highest. fold shows rows alike in the columns of by as one, which lists their places and opens to them all, with the columns of same beside it when they agree. id is the path of the asset a cell stands for in the Asset Database; find marks a column of names the page can look up. left_out are the parts of a report the page does not show. A test checks that every registered lens is here and that every part of its report is shown or left out.",
   "reports": [
     {
       "lens": "findings",
       "title": "Findings",
       "part": "What to act on",
-      "about": "Everything that stands out, most severe first, with what fixes it. Severity is how likely it is to be used, not a measured risk.",
+      "about": "Every problem that stands out, most severe first, with where it is and what fixes it. Severity is how likely it is to be used, not a measured risk.",
       "tables": [
         {
           "path": "findings",
           "title": "Findings",
+          "fold": {
+            "by": ["severity", "title", "fix"],
+            "places": "asset",
+            "same": ["detail"]
+          },
           "columns": [
             {
               "path": "severity",
@@ -37,11 +42,13 @@
             },
             {
               "path": "vulnerability",
-              "title": "CVE"
+              "title": "CVE",
+              "gather": "list"
             },
             {
               "path": "cvss",
-              "title": "CVSS"
+              "title": "Highest CVSS",
+              "gather": "most"
             },
             {
               "path": "known_exploited",

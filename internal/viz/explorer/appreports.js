@@ -8,7 +8,7 @@
 (function () {
   'use strict';
 
-  const { h, get, num, plural, ago, table, subjectBar, choices, pages, title } = window.AmassApp;
+  const { h, get, num, plural, ago, table, folded, subjectBar, choices, pages, title } = window.AmassApp;
 
   const path = (...parts) => '#/' + parts.filter(Boolean).map(encodeURIComponent).join('/');
 
@@ -79,7 +79,8 @@
     n.kind === 'amount' ? (n.value.currency || '') + ' ' + num(n.value.amount) : num(n.value));
 
   function section(r, t) {
-    const x = table(r.subject + ' ' + t.title, t.columns, t.rows, t.total);
+    const f = t.fold ? folded(t) : null;
+    const x = f ? table(r.subject + ' ' + t.title, f.columns, f.rows, t.total, t) : table(r.subject + ' ' + t.title, t.columns, t.rows, t.total);
     return h('section', { class: 'rtable' }, h('div', { class: 'sec' }, h('h3', {}, t.title, ' ', x.count), h('span', { class: 'gap' }), x.tools), x.box);
   }
 

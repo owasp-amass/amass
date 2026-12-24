@@ -193,10 +193,12 @@
     if (wait) box.append(h('p', { class: 'm' }, 'Reading what is stored…'));
     else if (error) box.append(h('p', { class: 'error' }, error));
     else if (!found) box.append(h('p', { class: 'm' }, 'Nothing.'));
-    else box.append(window.AmassApp.table(t.target + ' findings', found.columns.filter((c) => STANDS.includes(c.path)), found.rows.slice(0, SHOWN).map((r) => {
-      const at = found.columns.map((c, i) => [c.path, i]).filter(([p]) => STANDS.includes(p)).map(([, i]) => i);
-      return { cells: at.map((i) => r.cells[i]), ids: Object.fromEntries(at.map((i, j) => [j, (r.ids || {})[i]]).filter(([, id]) => id)) };
-    })).box);
+    else {
+      const { columns, rows } = window.AmassApp.folded(found);
+      const at = STANDS.map((path) => columns.findIndex((c) => c.path === path)).filter((k) => k >= 0);
+      box.append(window.AmassApp.table(t.target + ' findings', at.map((k) => columns[k]), rows.slice(0, SHOWN).map((r) => ({ cells: at.map((k) => r.cells[k]),
+        ids: Object.fromEntries(at.map((k, n) => [n, r.ids[k]]).filter(([, id]) => id)) }))).box);
+    }
     return box;
   }
   const STANDS = ['severity', 'title', 'asset'];

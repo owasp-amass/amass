@@ -30,6 +30,9 @@ type ReportColumn struct {
 	// names that can be looked up.
 	ID   string `json:"id,omitempty"`
 	Find bool   `json:"find,omitempty"`
+	// Gather puts rows that differ in this column alone in one row: list
+	// keeps each of its values, and most the highest.
+	Gather string `json:"gather,omitempty"`
 	// Values words the values of a column of codes.
 	Values map[string]string `json:"values,omitempty"`
 }
@@ -39,6 +42,17 @@ type reportTableRule struct {
 	Title   string         `json:"title"`
 	About   string         `json:"about,omitempty"`
 	Columns []ReportColumn `json:"columns"`
+	Fold    *ReportFold    `json:"fold,omitempty"`
+}
+
+// ReportFold shows a table's rows folded: those alike in the columns By are
+// one, which lists their values of the column Places and opens to all of
+// them. Same are the columns shown beside it when every one of them agrees.
+// Columns are named by path.
+type ReportFold struct {
+	By     []string `json:"by"`
+	Places string   `json:"places"`
+	Same   []string `json:"same,omitempty"`
 }
 
 // ReportRule is how one lens's report is shown.
@@ -79,7 +93,8 @@ type ReportTable struct {
 	Columns []ReportColumn `json:"columns"`
 	Rows    []ReportRow    `json:"rows"`
 	// Total is how many rows there are when not all are given.
-	Total int `json:"total,omitempty"`
+	Total int         `json:"total,omitempty"`
+	Fold  *ReportFold `json:"fold,omitempty"`
 }
 
 // ReportRow is a row: a value for each column, and the ID of the asset a
@@ -155,23 +170,28 @@ func viewTable(t reportTableRule, root map[string]any, most int) (ReportTable, b
 	if len(rows) == 0 {
 		return ReportTable{}, false
 	}
-	out := ReportTable{Title: t.Title, About: t.About, Rows: make([]ReportRow, 0, min(most, len(rows)))}
-	if len(rows) > most {
-		out.Total, rows = len(rows), rows[:most]
-	}
-
 	cells := make([][]any, len(rows))
-	holds := make([]bool, len(t.Columns))
 	for i, row := range rows {
 		cells[i] = make([]any, len(t.Columns))
 		for j, c := range t.Columns {
 			cells[i][j] = reportCell(c, row, root)
-			holds[j] = holds[j] || cells[i][j] != nil
+		}
+	}
+	rows, cells = gatherRows(t.Columns, rows, cells)
+
+	out := ReportTable{Title: t.Title, About: t.About, Fold: t.Fold, Rows: make([]ReportRow, 0, min(most, len(rows)))}
+	if len(rows) > most {
+		out.Total, rows, cells = len(rows), rows[:most], cells[:most]
+	}
+	holds := make([]bool, len(t.Columns))
+	for _, row := range cells {
+		for j, v := range row {
+			holds[j] = holds[j] || v != nil
 		}
 	}
 	for j, c := range t.Columns {
 		if holds[j] {
-			c.Values = nil // the cells hold the words
+			c.Values, c.Gather = nil, "" // the cells hold the words, gathered
 			out.Columns = append(out.Columns, c)
 		}
 	}
@@ -196,6 +216,68 @@ func viewTable(t reportTableRule, root map[string]any, most int) (ReportTable, b
 		out.Rows = append(out.Rows, r)
 	}
 	return out, len(out.Columns) > 0
+}
+
+// How a column's values are gathered (ReportColumn.Gather).
+const (
+	gatherList = "list"
+	gatherMost = "most"
+)
+
+// gatherRows puts the rows that differ in the gathered columns alone in
+// one, at the place of the first, such as the vulnerabilities of one version
+// of a program on one host. A table without such a column keeps its rows.
+func gatherRows(columns []ReportColumn, rows []map[string]any, cells [][]any) ([]map[string]any, [][]any) {
+	if !slices.ContainsFunc(columns, func(c ReportColumn) bool { return c.Gather != "" }) {
+		return rows, cells
+	}
+
+	var keptRows []map[string]any
+	var kept [][]any
+	first := map[string]int{}
+	for i, row := range cells {
+		same := make([]any, 0, 2*len(columns))
+		for j, c := range columns {
+			if c.Gather == "" {
+				same = append(same, row[j], valueAt(rows[i], c.ID))
+			}
+		}
+		raw, _ := json.Marshal(same)
+		at, ok := first[string(raw)]
+		if !ok {
+			first[string(raw)] = len(kept)
+			keptRows, kept = append(keptRows, rows[i]), append(kept, row)
+			continue
+		}
+		for j, c := range columns {
+			if c.Gather != "" {
+				kept[at][j] = gathered(c.Gather, kept[at][j], row[j])
+			}
+		}
+	}
+	return keptRows, kept
+}
+
+// gathered adds a value to those a cell holds.
+func gathered(how string, have, v any) any {
+	if v == nil {
+		return have
+	}
+	if how == gatherMost {
+		a, _ := have.(float64)
+		b, _ := v.(float64)
+		return max(a, b)
+	}
+	all := append(slices.Clone(listOf(have)), scalarsOf(have)...)
+	for _, x := range append(slices.Clone(listOf(v)), scalarsOf(v)...) {
+		if !slices.Contains(all, x) {
+			all = append(all, x)
+		}
+	}
+	if len(all) == 1 {
+		return all[0]
+	}
+	return all
 }
 
 // reportRows are the rows of a table's value: a list's items, a plain one

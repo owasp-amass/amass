@@ -107,7 +107,7 @@ type ServiceHeaders struct {
 	FromCrawl bool `json:"from_crawl,omitempty"`
 }
 
-// HeadersFinding is a hardening gap on one service.
+// HeadersFinding is a hardening gap of one host.
 type HeadersFinding struct {
 	Kind     string `json:"kind"`
 	Host     string `json:"host"`
@@ -126,6 +126,15 @@ func FindHeaders(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog,
 		return out, err
 	}
 
+	// a host answers on several ports, over HTTP and HTTPS, and a gap they
+	// share is one finding of the host
+	found := map[HeadersFinding]bool{}
+	add := func(f HeadersFinding) {
+		if !found[f] {
+			found[f] = true
+			out.Findings = append(out.Findings, f)
+		}
+	}
 	seen := map[string]bool{}
 	for _, id := range s.order {
 		if s.spent() {
@@ -174,7 +183,7 @@ func FindHeaders(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog,
 				if f.header != "" {
 					sh.Missing = append(sh.Missing, f.header)
 				}
-				out.Findings = append(out.Findings, HeadersFinding{Kind: f.kind, Host: sh.Host, Detail: f.detail,
+				add(HeadersFinding{Kind: f.kind, Host: sh.Host, Detail: f.detail,
 					Platform: sh.Platform})
 				kinds[f.kind] = true
 			}
@@ -195,7 +204,7 @@ func FindHeaders(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog,
 		if !judged {
 			if sh, gaps, ok := crawledHome(name, pages, s.ownDomains); ok {
 				for _, f := range gaps {
-					out.Findings = append(out.Findings, HeadersFinding{Kind: f.kind, Host: name, Detail: f.detail})
+					add(HeadersFinding{Kind: f.kind, Host: name, Detail: f.detail})
 					kinds[f.kind] = true
 				}
 				out.Services = append(out.Services, sh)
@@ -204,7 +213,7 @@ func FindHeaders(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog,
 		site, gaps := crawledSite(name, pages, partial, s.ownDomains)
 		for _, f := range gaps {
 			if !kinds[f.kind] {
-				out.Findings = append(out.Findings, HeadersFinding{Kind: f.kind, Host: name, Detail: f.detail})
+				add(HeadersFinding{Kind: f.kind, Host: name, Detail: f.detail})
 			}
 		}
 		out.Sites = append(out.Sites, site)

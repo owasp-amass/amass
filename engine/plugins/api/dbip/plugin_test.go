@@ -218,9 +218,16 @@ func TestDBIPKeepsAndReplacesItsDatabase(t *testing.T) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	// Windows does not remove a file that is still open
-	if _, err := os.Stat(old); !os.IsNotExist(err) && runtime.GOOS != "windows" {
-		t.Errorf("the old database was not removed: %v", err)
+	// the old file goes just after the new database is in place; Windows does
+	// not remove a file that is still open
+	for runtime.GOOS != "windows" {
+		if _, err := os.Stat(old); os.IsNotExist(err) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the old database was not removed")
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 }
 

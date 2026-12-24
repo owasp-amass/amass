@@ -267,3 +267,51 @@ func TestViewReport(t *testing.T) {
 		t.Error("a report that is not there was given")
 	}
 }
+
+// The vulnerabilities of one program on one host are one row, with each of
+// them and the highest score; what differs otherwise stays apart.
+func TestFindingsGatherVulnerabilities(t *testing.T) {
+	row := func(asset, severity, cve string, cvss float64) map[string]any {
+		return map[string]any{"severity": severity, "title": "CVE", "asset": asset, "asset_id": "s1", "via": "www.acme.example:443",
+			"vulnerability": cve, "cvss": cvss}
+	}
+	report := map[string]any{"findings": []any{row("nginx 1.2", "high", "CVE-2020-0009", 9.8), row("nginx 1.2", "medium", "CVE-2020-0001", 7.1),
+		row("nginx 1.2", "medium", "CVE-2020-0002", 7.8), row("php 5", "medium", "CVE-2020-0003", 5),
+		row("nginx 1.2", "medium", "CVE-2020-0002", 7.8), map[string]any{"severity": "low", "title": "No HSTS", "asset": "a.example"}}}
+	v, err := ViewReport("findings", report, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := json.Marshal(v.Tables[0].Rows)
+	want := `[{"cells":["high","CVE","nginx 1.2","www.acme.example:443","CVE-2020-0009",9.8],"ids":{"2":"s1"}},` +
+		`{"cells":["medium","CVE","nginx 1.2","www.acme.example:443",["CVE-2020-0001","CVE-2020-0002"],7.8],"ids":{"2":"s1"}},` +
+		`{"cells":["medium","CVE","php 5","www.acme.example:443","CVE-2020-0003",5],"ids":{"2":"s1"}}]`
+	if string(got) != want {
+		t.Errorf("rows = %s\nwant   %s", got, want)
+	}
+	// the bound counts the rows shown
+	if v.Tables[0].Total != 4 {
+		t.Errorf("total = %d", v.Tables[0].Total)
+	}
+}
+
+// A column gathers in a way the page knows, and a table folds by columns it
+// has.
+func TestReportTablesGather(t *testing.T) {
+	for _, r := range ReportRules() {
+		for _, table := range r.Tables {
+			if f := table.Fold; f != nil {
+				for _, path := range slices.Concat(f.By, f.Same, []string{f.Places}) {
+					if !slices.ContainsFunc(table.Columns, func(c ReportColumn) bool { return c.Path == path }) {
+						t.Errorf("%s folds by %s, which is no column", r.Lens, path)
+					}
+				}
+			}
+			for _, c := range table.Columns {
+				if c.Gather != "" && c.Gather != gatherList && c.Gather != gatherMost {
+					t.Errorf("%s, %s: gather %q", r.Lens, c.Title, c.Gather)
+				}
+			}
+		}
+	}
+}

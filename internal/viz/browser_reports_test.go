@@ -164,6 +164,13 @@ func TestAppHomeStandsOut(t *testing.T) {
 		found = append(found, obj{"severity": "high", "title": "Alias anyone may claim", "asset_id": "d2",
 			"asset": "old" + strconv.Itoa(i) + ".example.org", "detail": "points to nothing", "fix": "remove it"})
 	}
+	// a problem of several hosts is one of them
+	for _, host := range []string{"www.example.org", "api.example.org"} {
+		found = append([]any{obj{"severity": "critical", "title": "Known exploited", "asset": host, "fix": "update it"}}, found...)
+	}
+	for i := range found[2:] {
+		found[2+i].(obj)["title"] = "Alias " + strconv.Itoa(i) + " anyone may claim"
+	}
 	view, err := lens.ViewReport("findings", obj{"findings": found}, 100)
 	if err != nil {
 		t.Fatal(err)
@@ -180,7 +187,9 @@ func TestAppHomeStandsOut(t *testing.T) {
 	p.loc("#standing h2").expectText("What stands out at example.org")
 	p.loc("#standing tbody tr").expectCount(5)
 	p.loc("#standing thead th").expectTexts("Severity", "What it is", "Where")
-	p.loc("#standing tbody tr").first().expectContains("old0.example.org")
+	p.loc("#standing tbody tr").first().expectContains("api.example.org")
+	p.loc("#standing tbody tr").first().expectContains("www.example.org")
+	p.loc("#standing tbody tr").nth(1).expectContains("old0.example.org")
 	p.eval(`location.hash = "#/watches"`, nil)
 	p.loc("#watches").expectVisible()
 	p.eval(`location.hash = "#/home"`, nil)
@@ -190,5 +199,86 @@ func TestAppHomeStandsOut(t *testing.T) {
 	}
 	p.loc("#standing").getText("All findings").click()
 	p.loc("#page h1").expectText("Reports")
+	p.noProblems()
+}
+
+// A program's vulnerabilities on one host are one row of the findings: a few
+// of them, and the rest when asked for.
+func TestReportsGatherVulnerabilities(t *testing.T) {
+	w := newWorld()
+	withReports(t, w)
+	var found []any
+	for i := range 6 {
+		found = append(found, obj{"severity": "medium", "title": "CVE", "asset": "nginx 1.2", "via": "www.acme.example:443",
+			"vulnerability": "CVE-2020-000" + strconv.Itoa(i), "cvss": 5 + float64(i)/2})
+	}
+	view, err := lens.ViewReport("findings", obj{"findings": found}, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.answers["report"] = obj{"subject": "acme.example", "id": "d1", "owners": []any{}, "numbers": []any{}, "tables": view.Tables}
+	p := openApp(t, w, "reports/findings/acme.example")
+	row := p.loc("table.rows tbody tr")
+	row.expectCount(1)
+	row.roleExact("button", "Open").first().click()
+	row = p.loc("tr.under tbody tr")
+	row.expectCount(1)
+	row.expectContains("CVE-2020-0002")
+	row.expectContains("7.5")
+	row.getText("3 more").click()
+	row.expectContains("CVE-2020-0005")
+	p.noProblems()
+}
+
+// The findings are one row a problem, with where it is; a row opens to every
+// host with what is said of it, a search looks in them, and a download holds
+// them all.
+func TestReportsFindingsAreOneRowAProblem(t *testing.T) {
+	w := newWorld()
+	withReports(t, w)
+	var found []any
+	for i := range 5 {
+		found = append(found, obj{"severity": "medium", "title": "Redirects off site", "asset": "host" + strconv.Itoa(i) + ".acme.example",
+			"asset_id": "d2", "detail": "goes to place" + strconv.Itoa(i), "fix": "check it"})
+	}
+	for i := range 2 {
+		found = append(found, obj{"severity": "info", "title": "No HSTS", "asset": "www" + strconv.Itoa(i) + ".acme.example",
+			"detail": "no Strict-Transport-Security", "fix": "send it"})
+	}
+	view, err := lens.ViewReport("findings", obj{"findings": found}, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.answers["report"] = obj{"subject": "acme.example", "id": "d1", "owners": []any{}, "numbers": []any{}, "tables": view.Tables}
+	p := openApp(t, w, "reports/findings/acme.example")
+	rows := p.loc("table.rows tbody tr")
+	rows.expectCount(2)
+	p.loc("table.rows thead th button").expectTexts("Severity", "What it is", "Where", "Places", "Details", "What fixes it")
+	first := rows.nth(0)
+	first.expectContains("host2.acme.example")
+	first.expectContains("2 more")
+	first.loc("td.fig").expectText("5")
+	// what is the same of all is said in the row
+	rows.nth(1).expectContains("no Strict-Transport-Security")
+
+	first.roleExact("button", "Open").first().click()
+	under := p.loc("tr.under table.rows tbody tr")
+	under.expectCount(5)
+	under.nth(4).expectContains("goes to place4")
+	under.nth(4).loc("a").expectAttr("href", "/viz/t#focus=d2")
+	first.getText("Close").click()
+	p.loc("tr.under").expectCount(0)
+
+	// the search looks in what the rows open to
+	p.loc(".sec input").expectCount(0) // too few rows to need one
+	p.eval(`URL.createObjectURL = (b) => { b.text().then((t) => { window.saved = t; }); return "blob:x"; };
+		HTMLAnchorElement.prototype.click = function () {}`, nil)
+	p.loc(".csv").click()
+	p.waitFor(func() (bool, string) {
+		var lines, last int
+		p.eval(`(window.saved || "").trim().split("\r\n").length`, &lines)
+		p.eval(`(window.saved || "").indexOf("goes to place3")`, &last)
+		return lines == 8 && last > 0, "the file does not hold every host"
+	})
 	p.noProblems()
 }
