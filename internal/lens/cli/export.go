@@ -98,8 +98,10 @@ func (d delivery) deliver(ctx context.Context, columns []string, records []expor
 type exportRequest struct {
 	operation   string
 	domain, org string
-	since       string
-	limits      lens.LensLimits
+	// root is the subject when it was found already
+	root   *graph.Asset
+	since  string
+	limits lens.LensLimits
 	// reconcile: the inventory file, the columns the user named and the
 	// statuses that say an asset is out of use
 	inventory, columns, retired string
@@ -281,7 +283,7 @@ func runExport(ctx context.Context, g groupGraph, req exportRequest, d delivery)
 		return err
 	}
 	if req.operation == "export-findings" {
-		return exportFindings(ctx, g, req.domain, req.org, req.limits, d)
+		return exportFindings(ctx, g, req, d)
 	}
 	if req.proposals {
 		if req.operation != "export-alerts" {
@@ -300,7 +302,7 @@ func runExport(ctx context.Context, g groupGraph, req exportRequest, d delivery)
 			return err
 		}
 	}
-	root, err := groupRoot(ctx, g, req.domain, req.org)
+	root, err := req.subject(ctx, g)
 	if err != nil {
 		return err
 	}
@@ -348,19 +350,18 @@ func runExport(ctx context.Context, g groupGraph, req exportRequest, d delivery)
 // (-org) as records, one for each asset: the findings the lenses give the
 // attack-path planner, each with the attack step that uses it. It reads
 // only.
-func exportFindings(ctx context.Context, g groupGraph, domain, org string, limits lens.LensLimits,
-	d delivery) error {
-	if err := limits.Validate(); err != nil {
+func exportFindings(ctx context.Context, g groupGraph, req exportRequest, d delivery) error {
+	if err := req.limits.Validate(); err != nil {
 		return err
 	}
 	if err := d.check(); err != nil {
 		return err
 	}
-	root, err := groupRoot(ctx, g, domain, org)
+	root, err := req.subject(ctx, g)
 	if err != nil {
 		return err
 	}
-	r, err := attack.Plan(ctx, g, oamrepo.Catalog{}, root, limits)
+	r, err := attack.Plan(ctx, g, oamrepo.Catalog{}, root, req.limits)
 	if err != nil {
 		return err
 	}

@@ -180,7 +180,8 @@ func (v *VizLinks) webAssets(ctx context.Context, subject string) (webAssetList,
 	return out, nil
 }
 
-// webReports are the requests of both pages.
+// webReports are the requests that read a subject for these pages and
+// the Exports page.
 func (v *VizLinks) webReports(ctx context.Context, request string, q url.Values) (any, error) {
 	ctx, cancel := context.WithTimeout(lens.WithUnvetted(lens.WithAdmitted(ctx, v.Journal.AdmittedDomains()),
 		v.Journal.UnvettedDomains()), attackTimeout)
@@ -188,6 +189,8 @@ func (v *VizLinks) webReports(ctx context.Context, request string, q url.Values)
 	switch request {
 	case "assets":
 		return v.webAssets(ctx, q.Get("subject"))
+	case "export_file":
+		return v.webExportFile(ctx, q)
 	case "report":
 		return v.webReport(ctx, q.Get("name"), q.Get("subject"), q.Get("other"))
 	}

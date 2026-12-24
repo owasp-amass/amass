@@ -185,6 +185,14 @@ table.rows td.fig { font-variant-numeric: tabular-nums; min-width: 0; }
 .webapp button.more { margin-top: .7rem; }
 .filters { display: flex; flex-wrap: wrap; gap: .5rem 1.4rem; margin: .5rem 0 .9rem; font-size: 13.5px; color: var(--muted); }
 .filters select { padding: .3rem .4rem; }
+.xfile { display: flex; gap: 1.2rem; justify-content: space-between; align-items: start; padding: .8rem 0; border-bottom: 1px solid var(--border); }
+.xfile > button { flex: none; min-width: 7rem; }
+.xfile .filters { margin: .45rem 0 0; }
+.xfile .said p { margin: .4rem 0 0; font-size: 13px; }
+#files section + section, #send section + section { margin-top: 2rem; }
+#send li { padding: .45rem 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+#send .deliveries { margin-bottom: .8rem; }
+#sources td:first-child { white-space: nowrap; }
 @media (max-width: 1250px) {
   .cfg { grid-template-columns: 12.5rem minmax(0, 1fr); }
   .cfgright { grid-column: 2; position: static; }

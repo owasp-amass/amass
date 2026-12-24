@@ -9,7 +9,7 @@
 (function () {
   'use strict';
 
-  const { h, get, post, num, plural, ask, home, control, pages } = window.AmassApp;
+  const { h, get, post, num, plural, ask, home, control, pages, save: saveFile } = window.AmassApp;
 
   // the draft, kept while the user looks at other pages: opened is what was
   // opened, now what it has become, and name the file it is for
@@ -265,11 +265,7 @@
       if (done) drawAll();
     } }, 'New file…');
 
-    const download = h('button', { id: 'cfgDownload', onclick: () => {
-      const a = h('a', { download: S.name || 'config.yaml', href: URL.createObjectURL(new Blob([S.now.content], { type: 'application/yaml' })) });
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    }, title: 'Hidden passwords stay hidden in a downloaded file' }, 'Download');
+    const download = h('button', { id: 'cfgDownload', onclick: () => saveFile(S.name || 'config.yaml', 'application/yaml', S.now.content), title: 'Hidden passwords stay hidden in a downloaded file' }, 'Download');
 
     const diff = (text) => h('pre', { class: 'diff' }, text.split('\n').map((l) => h('div', { class: l.startsWith('+ ') ? 'add' : l.startsWith('- ') ? 'del' : 'm' }, l || ' ')));
     const save = h('button', { id: 'cfgSave', class: 'primary', title: files.can_save ? null : files.reason, onclick: async () => {

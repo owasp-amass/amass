@@ -175,7 +175,7 @@ func TestWebReadOnlyLinkOnlyReads(t *testing.T) {
 			t.Errorf("%s = %d %s", name, code, body)
 		}
 	}
-	if code, _, _ := f.tool(f.link(true), ToolDataSourceKey, map[string]any{"source": "Shodan"}, ""); code !=
+	if code, _, _ := f.tool(f.link(true), ToolQueryStats, map[string]any{}, ""); code !=
 		http.StatusNotFound {
 		t.Errorf("a tool the pages do not use = %d", code)
 	}

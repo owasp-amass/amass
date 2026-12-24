@@ -1,0 +1,590 @@
+{
+  "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
+  "_about": "The files the web interface's Exports page makes. name is the amass export command that writes the same file (report is amass lens report), file what it is saved as, with {ext} for the format chosen, and options what the user can choose: each choice is the value of the command's flag and its words, the first being the usual one. A test makes every file with every choice.",
+  "files": [
+    {
+      "name": "report",
+      "title": "Attack surface report",
+      "about": "Key findings first, then a section for each question, in Markdown.",
+      "part": "To read and report",
+      "file": "report.md",
+      "type": "text/markdown"
+    },
+    {
+      "name": "findings",
+      "title": "Findings",
+      "about": "Each finding with its severity, details and fix.",
+      "part": "To read and report",
+      "file": "findings.{ext}",
+      "type": "text/csv",
+      "options": [
+        {
+          "name": "format",
+          "title": "As",
+          "choices": [
+            [
+              "csv",
+              "CSV, for a spreadsheet"
+            ],
+            [
+              "jsonl",
+              "JSON Lines, for a SIEM"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "inventory",
+      "title": "Inventory",
+      "about": "Every asset, with where it points and when it was seen.",
+      "part": "To read and report",
+      "file": "inventory.{ext}",
+      "type": "text/csv",
+      "options": [
+        {
+          "name": "format",
+          "title": "As",
+          "choices": [
+            [
+              "csv",
+              "CSV, for a spreadsheet"
+            ],
+            [
+              "jsonl",
+              "JSON Lines, for a SIEM"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "changes",
+      "title": "Changes",
+      "about": "What appeared and what went quiet.",
+      "part": "To read and report",
+      "file": "changes.{ext}",
+      "type": "text/csv",
+      "options": [
+        {
+          "name": "format",
+          "title": "As",
+          "choices": [
+            [
+              "csv",
+              "CSV, for a spreadsheet"
+            ],
+            [
+              "jsonl",
+              "JSON Lines, for a SIEM"
+            ]
+          ]
+        },
+        {
+          "name": "since",
+          "title": "Since",
+          "choices": [
+            [
+              "30d",
+              "30 days ago"
+            ],
+            [
+              "1d",
+              "Yesterday"
+            ],
+            [
+              "7d",
+              "7 days ago"
+            ],
+            [
+              "90d",
+              "90 days ago"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "stix",
+      "title": "STIX bundle",
+      "about": "Assets and findings as STIX 2.1, for a threat intelligence platform.",
+      "part": "For security systems",
+      "file": "bundle.json",
+      "type": "application/json",
+      "options": [
+        {
+          "name": "include",
+          "title": "Holds",
+          "choices": [
+            [
+              "",
+              "Assets and findings"
+            ],
+            [
+              "assets",
+              "Assets"
+            ],
+            [
+              "findings",
+              "Findings"
+            ]
+          ]
+        },
+        {
+          "name": "tlp",
+          "title": "Who may see it (TLP)",
+          "choices": [
+            [
+              "",
+              "Not marked"
+            ],
+            [
+              "clear",
+              "Clear: anyone"
+            ],
+            [
+              "green",
+              "Green: the community"
+            ],
+            [
+              "amber",
+              "Amber: those who need it"
+            ],
+            [
+              "amber+strict",
+              "Amber+strict: one organization"
+            ],
+            [
+              "red",
+              "Red: the recipient alone"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "misp",
+      "title": "MISP event",
+      "about": "Assets and findings as an event that MISP imports.",
+      "part": "For security systems",
+      "file": "misp-event.json",
+      "type": "application/json",
+      "options": [
+        {
+          "name": "include",
+          "title": "Holds",
+          "choices": [
+            [
+              "",
+              "Assets and findings"
+            ],
+            [
+              "assets",
+              "Assets"
+            ],
+            [
+              "findings",
+              "Findings"
+            ]
+          ]
+        },
+        {
+          "name": "tlp",
+          "title": "Who may see it (TLP)",
+          "choices": [
+            [
+              "",
+              "Not marked"
+            ],
+            [
+              "clear",
+              "Clear: anyone"
+            ],
+            [
+              "green",
+              "Green: the community"
+            ],
+            [
+              "amber",
+              "Amber: those who need it"
+            ],
+            [
+              "amber+strict",
+              "Amber+strict: one organization"
+            ],
+            [
+              "red",
+              "Red: the recipient alone"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "sarif",
+      "title": "SARIF log",
+      "about": "Findings as SARIF 2.1.0, for code scanning tools and DefectDojo.",
+      "part": "For security systems",
+      "file": "findings.sarif",
+      "type": "application/json"
+    },
+    {
+      "name": "navigator",
+      "title": "ATT&CK Navigator layer",
+      "about": "The attack techniques its findings open up.",
+      "part": "For security systems",
+      "file": "navigator-layer.json",
+      "type": "application/json"
+    },
+    {
+      "name": "sysreptor",
+      "title": "Findings for SysReptor",
+      "about": "The file reptor reads into a pentest report.",
+      "part": "For security systems",
+      "file": "sysreptor-findings.json",
+      "type": "application/json",
+      "options": [
+        {
+          "name": "min_severity",
+          "title": "Leave out",
+          "choices": [
+            [
+              "",
+              "Nothing"
+            ],
+            [
+              "low",
+              "What is only information"
+            ],
+            [
+              "medium",
+              "Low and less"
+            ],
+            [
+              "high",
+              "All but the high ones"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "faraday",
+      "title": "Findings for Faraday",
+      "about": "The CSV that Faraday imports.",
+      "part": "For security systems",
+      "file": "faraday.csv",
+      "type": "text/csv",
+      "options": [
+        {
+          "name": "min_severity",
+          "title": "Leave out",
+          "choices": [
+            [
+              "",
+              "Nothing"
+            ],
+            [
+              "low",
+              "What is only information"
+            ],
+            [
+              "medium",
+              "Low and less"
+            ],
+            [
+              "high",
+              "All but the high ones"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "targets",
+      "title": "Target list",
+      "about": "One target on each line, for a script or a scanner.",
+      "part": "To aim other tools",
+      "file": "targets.txt",
+      "type": "text/plain",
+      "options": [
+        {
+          "name": "include",
+          "title": "Holds",
+          "choices": [
+            [
+              "names",
+              "Host names"
+            ],
+            [
+              "addresses",
+              "IP addresses"
+            ],
+            [
+              "networks",
+              "Networks"
+            ],
+            [
+              "urls",
+              "Web addresses"
+            ],
+            [
+              "services",
+              "Services"
+            ],
+            [
+              "names,addresses",
+              "Host names and IP addresses"
+            ]
+          ]
+        },
+        {
+          "name": "own",
+          "title": "Addresses",
+          "choices": [
+            [
+              "",
+              "All it uses"
+            ],
+            [
+              "yes",
+              "Only those it holds itself"
+            ]
+          ]
+        },
+        {
+          "name": "since",
+          "title": "Services seen",
+          "choices": [
+            [
+              "30d",
+              "In the last 30 days"
+            ],
+            [
+              "90d",
+              "In the last 90 days"
+            ],
+            [
+              "all",
+              "At any time"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "nmap",
+      "title": "Nmap XML",
+      "about": "Its open services, for the tools that import an Nmap scan.",
+      "part": "To aim other tools",
+      "file": "amass-nmap.xml",
+      "type": "application/xml",
+      "options": [
+        {
+          "name": "own",
+          "title": "Addresses",
+          "choices": [
+            [
+              "",
+              "All it uses"
+            ],
+            [
+              "yes",
+              "Only those it holds itself"
+            ]
+          ]
+        },
+        {
+          "name": "since",
+          "title": "Services seen",
+          "choices": [
+            [
+              "30d",
+              "In the last 30 days"
+            ],
+            [
+              "90d",
+              "In the last 90 days"
+            ],
+            [
+              "all",
+              "At any time"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "burp",
+      "title": "Burp Suite scope",
+      "about": "Host names and addresses as a target scope.",
+      "part": "To aim other tools",
+      "file": "burp-scope.json",
+      "type": "application/json",
+      "options": [
+        {
+          "name": "own",
+          "title": "Addresses",
+          "choices": [
+            [
+              "",
+              "All it uses"
+            ],
+            [
+              "yes",
+              "Only those it holds itself"
+            ]
+          ]
+        },
+        {
+          "name": "since",
+          "title": "Services seen",
+          "choices": [
+            [
+              "30d",
+              "In the last 30 days"
+            ],
+            [
+              "90d",
+              "In the last 90 days"
+            ],
+            [
+              "all",
+              "At any time"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "zap",
+      "title": "ZAP context",
+      "about": "Host names and addresses as a context file.",
+      "part": "To aim other tools",
+      "file": "amass.context",
+      "type": "application/xml",
+      "options": [
+        {
+          "name": "own",
+          "title": "Addresses",
+          "choices": [
+            [
+              "",
+              "All it uses"
+            ],
+            [
+              "yes",
+              "Only those it holds itself"
+            ]
+          ]
+        },
+        {
+          "name": "since",
+          "title": "Services seen",
+          "choices": [
+            [
+              "30d",
+              "In the last 30 days"
+            ],
+            [
+              "90d",
+              "In the last 90 days"
+            ],
+            [
+              "all",
+              "At any time"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bloodhound",
+      "title": "BloodHound graph",
+      "about": "Assets and findings as a graph BloodHound ingests.",
+      "part": "To aim other tools",
+      "file": "bloodhound-graph.json",
+      "type": "application/json",
+      "options": [
+        {
+          "name": "include",
+          "title": "Holds",
+          "choices": [
+            [
+              "",
+              "Assets and findings"
+            ],
+            [
+              "assets",
+              "Assets"
+            ],
+            [
+              "findings",
+              "Findings"
+            ]
+          ]
+        },
+        {
+          "name": "own",
+          "title": "Addresses",
+          "choices": [
+            [
+              "",
+              "All it uses"
+            ],
+            [
+              "yes",
+              "Only those it holds itself"
+            ]
+          ]
+        },
+        {
+          "name": "since",
+          "title": "Services seen",
+          "choices": [
+            [
+              "30d",
+              "In the last 30 days"
+            ],
+            [
+              "90d",
+              "In the last 90 days"
+            ],
+            [
+              "all",
+              "At any time"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "wordlist",
+      "title": "Word list",
+      "about": "The words it uses, most used first, to guess more names or pages.",
+      "part": "To aim other tools",
+      "file": "wordlist.txt",
+      "type": "text/plain",
+      "options": [
+        {
+          "name": "include",
+          "title": "Words from",
+          "choices": [
+            [
+              "labels",
+              "Host names"
+            ],
+            [
+              "paths",
+              "Web addresses"
+            ],
+            [
+              "labels,paths",
+              "Both"
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

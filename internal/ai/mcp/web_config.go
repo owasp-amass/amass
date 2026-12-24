@@ -4,9 +4,6 @@
 package mcp
 
 import (
-	"crypto/sha256"
-	"crypto/subtle"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -202,16 +199,8 @@ type configSaveAnswer struct {
 // hidden passwords are put back; version is what the file named was, empty
 // for a new one. Without the confirmation it answers with the question.
 func (v *VizLinks) serveConfigSave(w http.ResponseWriter, r *http.Request, l vizLink) {
-	if !jsonPost(w, r) {
-		return
-	}
-	if a := v.webAccess(l); !a.Operator {
-		writeExploreError(w, http.StatusForbidden, errors.New(a.Reason))
-		return
-	}
 	var req struct{ Name, From, Content, Version, Confirm string }
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxConfigDraft)).Decode(&req); err != nil {
-		writeExploreError(w, http.StatusBadRequest, fmt.Errorf("the draft could not be read: %w", err))
+	if !v.webPost(w, r, l, &req) {
 		return
 	}
 	ans, err := v.saveConfig(req.Name, req.From, req.Content, req.Version, req.Confirm)
@@ -263,9 +252,8 @@ func (v *VizLinks) saveConfig(name, from, draft, version, confirm string) (confi
 
 	// what was shown is what is saved: the confirmation is of these very
 	// texts, a password in them included
-	sum := sha256.Sum256([]byte(name + "\x00" + at + "\x00" + content))
-	digest := hex.EncodeToString(sum[:])
-	if subtle.ConstantTimeCompare([]byte(confirm), []byte(digest)) != 1 {
+	digest := confirmation(name, at, content)
+	if !confirms(confirm, digest) {
 		safe, err := confighelp.RedactSecrets(was)
 		if err != nil {
 			safe = ""

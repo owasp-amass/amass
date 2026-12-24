@@ -103,6 +103,8 @@ type exportRunner struct {
 	// limits, -since, -min-severity, the alert memory and -apply
 	base        exportRequest
 	out, errout io.Writer
+	// onPage leaves out how the command is run again to deliver
+	onPage bool
 	// run runs one export; tests replace it
 	run func(ctx context.Context, req exportRequest, d delivery) error
 }
@@ -116,7 +118,7 @@ func (r *exportRunner) runAll(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if !r.base.apply {
+	if !r.base.apply && !r.onPage {
 		_, _ = fmt.Fprintln(r.out, "A preview: nothing is sent. Run again with -apply to deliver.")
 	}
 	var failed []string

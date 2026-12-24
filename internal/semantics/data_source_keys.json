@@ -1,0 +1,65 @@
+{
+  "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
+  "_about": "What each data source that needs credentials finds, as the web interface's Data sources page says it, by plugin name. free marks one whose key costs nothing. A test checks that every such source is here.",
+  "sources": {
+    "Aviato": {
+      "finds": "A company's profile, funding rounds and employees"
+    },
+    "BinaryEdge": {
+      "finds": "Host names under a domain"
+    },
+    "CROWler": {
+      "finds": "Web pages as a browser builds them. It runs on your own server"
+    },
+    "Censys": {
+      "finds": "Hosts that serve the same page or TLS fingerprint, such as the servers behind a CDN"
+    },
+    "Chaos": {
+      "finds": "Host names under a domain"
+    },
+    "Companies-House": {
+      "finds": "UK companies registered at a street address",
+      "free": true
+    },
+    "DNSRepo": {
+      "finds": "Host names under a domain"
+    },
+    "FOFA": {
+      "finds": "Hosts that serve the same page or TLS fingerprint, such as the servers behind a CDN"
+    },
+    "HaveIBeenPwned": {
+      "finds": "Data breaches that hold an email address"
+    },
+    "IPinfo": {
+      "finds": "The country an IP address is in",
+      "free": true
+    },
+    "LeakIX": {
+      "finds": "Host names under a domain"
+    },
+    "OpenCage": {
+      "finds": "The position of a street address"
+    },
+    "PassiveTotal": {
+      "finds": "Host names under a domain"
+    },
+    "Prospeo": {
+      "finds": "Email addresses at a domain"
+    },
+    "SecurityTrails": {
+      "finds": "Host names under a domain"
+    },
+    "Shodan": {
+      "finds": "Hosts that serve the same page or TLS fingerprint, such as the servers behind a CDN"
+    },
+    "VirusTotal": {
+      "finds": "Host names under a domain"
+    },
+    "ZETAlytics": {
+      "finds": "Host names under a domain"
+    },
+    "ZoomEye": {
+      "finds": "Hosts that serve the same page or TLS fingerprint, such as the servers behind a CDN"
+    }
+  }
+}

@@ -92,6 +92,13 @@
     return d.toLocaleDateString([], { day: 'numeric', month: 'long', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' }) + ', ' + time;
   }
 
+  // save gives the user a file made here
+  function save(name, type, content) {
+    const a = h('a', { download: name.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[-.]+/, ''), href: URL.createObjectURL(new Blob([content], { type })) });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
   // ---- the one dialog ----
 
   // ask shows a question and carries the action out when it is confirmed; a
@@ -136,9 +143,11 @@
     review: 'M4 12l5 5L20 6',
     reports: 'M6 3.5h8.5L19 8v12.5H6zM14 3.5V8.5h5M9 12.5h7M9 16.5h7',
     assets: 'M4 5.5h16v4H4zM4 14.5h16v4H4zM7 7.5h1M7 16.5h1',
+    exports: 'M12 15V4M8 7.5L12 3.5l4 4M5 12.5v8h14v-8',
+    sources: 'M12 4c4.4 0 7 1.2 7 2.8S16.4 9.5 12 9.5 5 8.4 5 6.8 7.6 4 12 4M5 6.8v10.4c0 1.6 2.6 2.8 7 2.8s7-1.2 7-2.8V6.8M5 12c0 1.6 2.6 2.8 7 2.8s7-1.2 7-2.8',
     settings: 'M4 7h9.5M18.5 7H20M4 17h1.5M10.5 17H20M16 4.8a2.2 2.2 0 100 4.4 2.2 2.2 0 000-4.4M8 14.8a2.2 2.2 0 100 4.4 2.2 2.2 0 000-4.4',
   };
-  const MENU = [['home', 'Home'], ['graph', 'Graph'], ['runs', 'Enumerations'], ['watches', 'Watches'], ['review', 'Review'], ['reports', 'Reports'], ['assets', 'Assets'], ['settings', 'Settings']];
+  const MENU = [['home', 'Home'], ['graph', 'Graph'], ['runs', 'Enumerations'], ['watches', 'Watches'], ['review', 'Review'], ['reports', 'Reports'], ['assets', 'Assets'], ['exports', 'Exports'], ['sources', 'Data sources'], ['settings', 'Settings']];
 
   function icon(name) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -187,7 +196,7 @@
     return last;
   }
 
-  window.AmassApp = { base, h, get, post, tool, reviewer, num, plural, span, ago, when, ask, home, drawMenu, pages: {},
+  window.AmassApp = { base, h, get, post, tool, reviewer, num, plural, span, ago, when, save, ask, home, drawMenu, pages: {},
     // graphLink opens the Graph page at an asset
     graphLink: (id, attrs, ...text) => h('a', { ...attrs, href: base + '#focus=' + encodeURIComponent(id) }, ...text) };
 

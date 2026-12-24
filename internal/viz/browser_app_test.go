@@ -336,7 +336,7 @@ func TestAppMenuAndSearch(t *testing.T) {
 	w := newWorld()
 	withRuns(w)
 	p := open(t, w, "")
-	p.loc(".rail.slim a").expectCount(8)
+	p.loc(".rail.slim a").expectCount(10)
 	p.loc(`.rail a[data-page="graph"]`).expectAttr("aria-current", "page")
 	p.loc(`.rail a[data-page="review"]`).click()
 	p.loc("#page h1").expectText("Review")

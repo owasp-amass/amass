@@ -90,6 +90,11 @@ func searchFieldsOf(catalog graph.SchemaCatalog) []graph.AssetSearchSchema {
 //	reports    the reports of the Reports page, in the order of its menu
 //	report     ?name=&subject=[&other=]   one report of a subject, as tables
 //	assets     ?subject=   what a subject holds, by kind, for the Assets page
+//	exports    the files the Exports page makes, and the deliveries configured
+//	export_file   ?name=&subject=[&choices]   one file, as its command writes it
+//	deliver    POST   previews the deliveries, or runs them once confirmed (serveDeliver)
+//	sources    the data sources that need credentials, and which have them
+//	key_remove    POST   removes a source's credentials once confirmed (serveKeyRemove)
 //	tool       POST   a page calls one of the MCP tools (serveTool)
 func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLink, request string) {
 	switch request {
@@ -113,6 +118,12 @@ func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLin
 		return
 	case "tool":
 		v.serveTool(w, r, l)
+		return
+	case "deliver":
+		v.serveDeliver(w, r, l)
+		return
+	case "key_remove":
+		v.serveKeyRemove(w, r, l)
 		return
 	case "config_edit":
 		v.serveConfigEdit(w, r)
@@ -156,13 +167,17 @@ func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLin
 		out, err = v.webConfigFiles(l)
 	case "config":
 		out, err = v.webConfig(q.Get("name"), q.Get("example"))
+	case "exports":
+		out, err = v.webExports(l)
+	case "sources":
+		out, err = v.webSources(l)
 	case "run_changes":
 		fctx, fcancel := context.WithTimeout(r.Context(), footprintTimeout)
 		defer fcancel()
 		out, err = v.webRunChanges(fctx, l, q.Get("id"))
 	case "run_scope":
 		out, err = v.webRunScope(ctx, l, q.Get("id"))
-	case "reports", "report", "assets":
+	case "reports", "report", "assets", "export_file":
 		out, err = v.webReports(r.Context(), request, q)
 	case "summary":
 		// with the colors of the types, the same in the explorer as in

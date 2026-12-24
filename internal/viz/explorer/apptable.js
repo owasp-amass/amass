@@ -8,7 +8,7 @@
 (function () {
   'use strict';
 
-  const { h, get, base, num, plural, home, graphLink, named, title, about } = window.AmassApp;
+  const { h, get, base, num, plural, home, save, graphLink, named, title, about } = window.AmassApp;
 
   const order = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
   const SEVERITY = ['critical', 'high', 'medium', 'low', 'info', 'none'];
@@ -78,9 +78,7 @@
       return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
     };
     const text = [columns.map((c) => c.title), ...rows.map((r) => columns.map((c, i) => raw(c.kind, r.cells[i])))].map((line) => line.map(quote).join(',')).join('\r\n') + '\r\n';
-    const a = h('a', { download: name.toLowerCase().replace(/[^a-z0-9.]+/g, '-').replace(/^-|-$/g, '') + '.csv', href: URL.createObjectURL(new Blob([text], { type: 'text/csv' })) });
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    save(name.toLowerCase() + '.csv', 'text/csv', text);
   }
 
   // table draws columns and rows: { cells, ids }. name is what a download

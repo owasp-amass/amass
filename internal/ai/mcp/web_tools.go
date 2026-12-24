@@ -31,6 +31,7 @@ import (
 var webTools = map[string]bool{
 	ToolPlanEnumeration: true, ToolStartEnumeration: true, ToolEnumerationStatus: true, ToolStopEnumeration: true,
 	ToolWatchTarget: true, ToolListWatches: true, ToolStopWatch: true,
+	ToolExportCheck: true, ToolDataSourceKey: true,
 }
 
 const (
@@ -145,9 +146,9 @@ func callWebTool(ctx context.Context, c capability, call webToolCall) (webToolAn
 		if aerr != nil {
 			return webToolAnswer{}, aerr
 		}
-		digest := questionDigest(call.Tool, question)
+		digest := confirmation(call.Tool, question)
 		// the action is carried out only for the question the user was shown
-		if subtle.ConstantTimeCompare([]byte(call.Confirm), []byte(digest)) != 1 {
+		if !confirms(call.Confirm, digest) {
 			return webToolAnswer{Question: question, Confirm: digest}, nil
 		}
 		res, err = act(webVia)
@@ -175,7 +176,14 @@ func callWebTool(ctx context.Context, c capability, call webToolCall) (webToolAn
 	return webToolAnswer{Result: raw}, nil
 }
 
-func questionDigest(tool, question string) string {
-	sum := sha256.Sum256([]byte(tool + "\x00" + question))
+// confirmation is what a page posts back to have an action carried out on
+// exactly these: a tool and the question asked, or what is changed.
+func confirmation(parts ...string) string {
+	sum := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
 	return hex.EncodeToString(sum[:])
+}
+
+// confirms reports whether a page posted the confirmation wanted.
+func confirms(given, want string) bool {
+	return subtle.ConstantTimeCompare([]byte(given), []byte(want)) == 1
 }

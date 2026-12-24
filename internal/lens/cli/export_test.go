@@ -37,7 +37,7 @@ func TestExportFindings(t *testing.T) {
 	to := func(format, path string) delivery {
 		return delivery{format: format, path: path, out: &out, errout: &out}
 	}
-	if err := exportFindings(ctx, g, "acme.example", "", lens.LensLimits{}, to(export.FormatJSONL, "")); err != nil {
+	if err := exportFindings(ctx, g, exportRequest{domain: "acme.example"}, to(export.FormatJSONL, "")); err != nil {
 		t.Fatal(err)
 	}
 	for _, line := range strings.Split(strings.TrimSpace(out.String()), "\n") {
@@ -53,7 +53,7 @@ func TestExportFindings(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "findings.csv")
 	out.Reset()
-	if err := exportFindings(ctx, g, "acme.example", "", lens.LensLimits{}, to(export.FormatCSV, path)); err != nil {
+	if err := exportFindings(ctx, g, exportRequest{domain: "acme.example"}, to(export.FormatCSV, path)); err != nil {
 		t.Fatal(err)
 	}
 	if out.Len() != 0 {
@@ -69,9 +69,9 @@ func TestExportFindings(t *testing.T) {
 	}
 
 	for name, err := range map[string]error{
-		"no subject": exportFindings(ctx, g, "", "", lens.LensLimits{}, to(export.FormatJSONL, "")),
-		"not stored": exportFindings(ctx, g, "missing.example", "", lens.LensLimits{}, to(export.FormatJSONL, "")),
-		"text":       exportFindings(ctx, g, "acme.example", "", lens.LensLimits{}, to("text", "")),
+		"no subject": exportFindings(ctx, g, exportRequest{domain: ""}, to(export.FormatJSONL, "")),
+		"not stored": exportFindings(ctx, g, exportRequest{domain: "missing.example"}, to(export.FormatJSONL, "")),
+		"text":       exportFindings(ctx, g, exportRequest{domain: "acme.example"}, to("text", "")),
 	} {
 		if err == nil {
 			t.Errorf("%s was not refused", name)
@@ -106,7 +106,7 @@ func TestExportFindingsSent(t *testing.T) {
 	send := &fakeSender{}
 	path := filepath.Join(t.TempDir(), "findings.jsonl")
 	d := delivery{format: export.FormatJSONL, path: path, send: send, to: "splunk", out: &out, errout: &out}
-	if err := exportFindings(ctx, g, "acme.example", "", lens.LensLimits{}, d); err != nil {
+	if err := exportFindings(ctx, g, exportRequest{domain: "acme.example"}, d); err != nil {
 		t.Fatal(err)
 	}
 	if want := fmt.Sprintf("Sent %d findings to splunk\n", len(send.got)); out.String() != want {
@@ -123,7 +123,7 @@ func TestExportFindingsSent(t *testing.T) {
 	out.Reset()
 	send.err = errors.New("splunk took 0 of 3 findings: refused")
 	d.path = ""
-	if err := exportFindings(ctx, g, "acme.example", "", lens.LensLimits{}, d); err == nil || out.Len() != 0 {
+	if err := exportFindings(ctx, g, exportRequest{domain: "acme.example"}, d); err == nil || out.Len() != 0 {
 		t.Errorf("a refusal: %v, printed %q", err, out.String())
 	}
 }
