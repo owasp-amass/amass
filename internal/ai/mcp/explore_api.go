@@ -90,6 +90,7 @@ func searchFieldsOf(catalog graph.SchemaCatalog) []graph.AssetSearchSchema {
 //	reports    the reports of the Reports page, in the order of its menu
 //	report     ?name=&subject=[&other=]   one report of a subject, as tables
 //	assets     ?subject=   what a subject holds, by kind, for the Assets page
+//	run_found  ?id=   what a running enumeration has stored first so far
 //	exports    the files the Exports page makes, and the deliveries configured
 //	export_file   ?name=&subject=[&choices]   one file, as its command writes it
 //	deliver    POST   previews the deliveries, or runs them once confirmed (serveDeliver)
@@ -171,6 +172,8 @@ func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLin
 		out, err = v.webExports(l)
 	case "sources":
 		out, err = v.webSources(l)
+	case "run_found":
+		out, err = v.webRunFound(r.Context(), l, q.Get("id"))
 	case "run_changes":
 		fctx, fcancel := context.WithTimeout(r.Context(), footprintTimeout)
 		defer fcancel()

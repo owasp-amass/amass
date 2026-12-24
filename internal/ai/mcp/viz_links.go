@@ -62,6 +62,8 @@ type VizLinks struct {
 	// configFile is the configuration in use, whose folder holds the saved
 	// ones the Settings page shows (setConfigFile)
 	configFile string
+	// roots are the targets Home looked up (targetRoot)
+	roots map[string]webRootOf
 }
 
 type vizLink struct {

@@ -153,3 +153,42 @@ func TestAppAssets(t *testing.T) {
 	}
 	p.noProblems()
 }
+
+// With no enumeration running, Home shows what stands out at the target
+// enumerated last, worked out once.
+func TestAppHomeStandsOut(t *testing.T) {
+	w := newWorld()
+	withReports(t, w)
+	var found []any
+	for i := range 7 {
+		found = append(found, obj{"severity": "high", "title": "Alias anyone may claim", "asset_id": "d2",
+			"asset": "old" + strconv.Itoa(i) + ".example.org", "detail": "points to nothing", "fix": "remove it"})
+	}
+	view, err := lens.ViewReport("findings", obj{"findings": found}, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.answers["report"] = obj{"subject": "example.org", "id": "d2", "owners": []any{}, "numbers": []any{},
+		"tables": view.Tables}
+	home := w.answers["home"].(answerFunc)
+	w.answers["home"] = answerFunc(func(c *call, w *world) any {
+		now := home(c, w).(obj)
+		now["running"], now["targets"] = []any{}, now["targets"].([]any)[1:]
+		return now
+	})
+	p := openApp(t, w, "home")
+	p.loc("#standing h2").expectText("What stands out at example.org")
+	p.loc("#standing tbody tr").expectCount(5)
+	p.loc("#standing thead th").expectTexts("Severity", "What it is", "Where")
+	p.loc("#standing tbody tr").first().expectContains("old0.example.org")
+	p.eval(`location.hash = "#/watches"`, nil)
+	p.loc("#watches").expectVisible()
+	p.eval(`location.hash = "#/home"`, nil)
+	p.loc("#standing tbody tr").expectCount(5)
+	if n := len(w.called("report")); n != 1 {
+		t.Errorf("the findings were worked out %d times", n)
+	}
+	p.loc("#standing").getText("All findings").click()
+	p.loc("#page h1").expectText("Reports")
+	p.noProblems()
+}

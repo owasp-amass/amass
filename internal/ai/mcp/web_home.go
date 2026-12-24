@@ -53,7 +53,11 @@ type webHome struct {
 // is stored under it.
 type webTarget struct {
 	Target string `json:"target"`
-	Last   runRow `json:"last"`
+	// ID is the target's asset once it is stored, and Organization whose
+	// it is known to be.
+	ID           string `json:"id,omitempty"`
+	Organization string `json:"organization,omitempty"`
+	Last         runRow `json:"last"`
 	// EveryHours is how often a watch enumerates it, 0 without one.
 	EveryHours float64 `json:"every_hours,omitempty"`
 	// Names counts the host names under a domain, those first stored since
@@ -142,7 +146,8 @@ func (v *VizLinks) webHome(ctx context.Context, l vizLink) (webHome, error) {
 
 func (v *VizLinks) webTarget(ctx context.Context, e collect.ScopeEntry, last collect.Run, row runRow,
 	runs []collect.Run, pending []lenscli.PendingRecord, every float64) webTarget {
-	t := webTarget{Target: e.Value, Last: row, EveryHours: every}
+	root := v.targetRoot(ctx, e.Value)
+	t := webTarget{Target: e.Value, ID: root.id, Organization: root.org, Last: row, EveryHours: every}
 	for _, p := range pending {
 		if slices.ContainsFunc(collect.RunsAt(runs, p.Created),
 			func(r collect.Run) bool { return r.Covers(e.Value) }) {
@@ -161,6 +166,9 @@ func (v *VizLinks) webTarget(ctx context.Context, e collect.ScopeEntry, last col
 // autonomous system with how it came into it.
 type webScope struct {
 	Entries []webScopeEntry `json:"entries"`
+	// Waiting are the questions whether to add something that the run
+	// raised and nobody answered.
+	Waiting []string `json:"waiting"`
 	// Counts is how many entries of each type the scope holds, those the
 	// page does not list (addresses, organizations) included.
 	Counts map[string]int `json:"counts"`
@@ -182,21 +190,12 @@ type webScopeEntry struct {
 
 // webRunScope lists a running enumeration's scope.
 func (v *VizLinks) webRunScope(ctx context.Context, l vizLink, runID string) (webScope, error) {
-	out := webScope{Entries: []webScopeEntry{}, Counts: map[string]int{}}
-	if a := v.webAccess(l); !a.Operator {
-		return out, errors.New(a.Reason)
+	out := webScope{Entries: []webScopeEntry{}, Waiting: []string{}, Counts: map[string]int{}}
+	run, err := v.liveRun(l, runID)
+	if err != nil {
+		return out, err
 	}
 	op := v.Operator
-	if op.Collect == nil {
-		return out, errors.New("no engine is configured")
-	}
-	run, ok := op.Collect.Get(runID)
-	if !ok {
-		return out, errors.New("no such enumeration")
-	}
-	if run.Finished() {
-		return out, errors.New("the enumeration has ended, so its scope is gone")
-	}
 
 	named := map[string]bool{}
 	for _, e := range run.Plan.Entries() {
@@ -205,9 +204,17 @@ func (v *VizLinks) webRunScope(ctx context.Context, l vizLink, runID string) (we
 	admitted := map[string]int{}
 	var expansions []review.ScopeExpansion
 	if op.Journal != nil {
-		var err error
 		if expansions, err = op.Journal.AppliedScopeExpansions(); err != nil {
 			return out, err
+		}
+		pending, err := lenscli.PendingRecords(op.Journal, entityExists(ctx, v.Runner.Graph))
+		if err != nil {
+			return out, err
+		}
+		for _, p := range pending {
+			if p.Kind == "scope_expansion" && !p.Created.Before(run.StartedAt) {
+				out.Waiting = append(out.Waiting, p.Question)
+			}
 		}
 	}
 	for i, e := range expansions {

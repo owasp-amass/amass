@@ -66,6 +66,7 @@ type runRow struct {
 	Target    string    `json:"target"`
 	Also      []string  `json:"also,omitempty"`
 	Mode      string    `json:"mode"`
+	Expand    bool      `json:"expand,omitempty"`
 	State     string    `json:"state"`
 	StartedAt time.Time `json:"started_at"`
 	EndedAt   time.Time `json:"ended_at,omitzero"`
@@ -87,7 +88,7 @@ func runRows(runs []collect.Run, target string, now time.Time) []runRow {
 		if target != "" && !r.Covers(target) {
 			continue
 		}
-		row := runRow{RunID: r.ID, Target: r.Target(), Mode: string(r.Plan.Mode),
+		row := runRow{RunID: r.ID, Target: r.Target(), Mode: string(r.Plan.Mode), Expand: r.Plan.Expand,
 			State: r.State, StartedAt: r.StartedAt, EndedAt: r.EndedAt, Completed: r.Completed, Total: r.Total,
 			EndedEarly: r.Outcome(), Stalled: r.Stalled(now), Unanswered: r.Unanswered}
 		for _, e := range r.Plan.Also {

@@ -21,7 +21,7 @@ const theRun = "11111111-1111-4111-8111-111111111111"
 func withRuns(w *world) {
 	now := time.Now().UTC()
 	at := func(ago time.Duration) string { return now.Add(-ago).Format(time.RFC3339) }
-	running := obj{"run_id": theRun, "target": "acme.example", "mode": "active", "state": "running",
+	running := obj{"run_id": theRun, "target": "acme.example", "mode": "active", "expand": true, "state": "running",
 		"started_at": at(38 * time.Minute), "work_items_completed": 2502, "work_items_total": 3953}
 	finished := obj{"run_id": "22222222-2222-4222-8222-222222222222", "target": "example.org", "mode": "passive",
 		"state": "finished", "started_at": at(50 * time.Hour), "ended_at": at(49 * time.Hour),
@@ -41,8 +41,8 @@ func withRuns(w *world) {
 		return obj{"access": obj{"operator": true, "expires": now.Add(7 * time.Hour).Format(time.RFC3339)},
 			"pending": len(w.proposals), "watches": 1, "running": live,
 			"targets": []any{
-				obj{"target": "acme.example", "last": running, "pending": 2, "names": obj{"total": 1310, "new": 312}},
-				obj{"target": "example.org", "last": finished, "pending": 0, "every_hours": 24,
+				obj{"target": "acme.example", "id": "d1", "organization": "Acme Corporation", "last": running, "pending": 2, "names": obj{"total": 1310, "new": 312}},
+				obj{"target": "example.org", "id": "d2", "last": finished, "pending": 0, "every_hours": 24,
 					"names": obj{"total": 932, "new": 0}},
 			},
 			"newest": []any{obj{"id": "d2", "name": "www.acme.example", "stored_at": at(12 * time.Second),
@@ -62,7 +62,11 @@ func withRuns(w *world) {
 			"label": "www.example.org"}, "label": "dns_record", "to": obj{"id": "ip1", "label": "198.51.100.7"}}}}},
 		"gone_relations": []any{},
 		"answers":        []any{obj{"url": "https://www.example.org/", "status": "200 -> 301", "lost": []any{"HSTS"}}}}
-	w.answers["run_scope"] = obj{"counts": obj{"FQDN": 1, "Netblock": 1, "Organization": 2}, "entries": []any{
+	w.answers["run_found"] = obj{"names": 312, "addresses": 88, "latest": []any{
+		obj{"id": "d2", "name": "www.acme.example", "stored_at": at(12 * time.Second)}}}
+	w.answers["sources"] = obj{"can_add": true, "sources": []any{obj{"name": "Censys", "from": []any{}},
+		obj{"name": "Shodan", "from": []any{"shared"}}}}
+	w.answers["run_scope"] = obj{"waiting": []any{"Add 203.0.113.0/24 to the scope?"}, "counts": obj{"FQDN": 1, "Netblock": 1, "Organization": 2}, "entries": []any{
 		obj{"type": "FQDN", "value": "acme.example", "named": true},
 		obj{"type": "Netblock", "value": "198.51.100.0/24", "expansion": "hdom-7", "org": "Acme Example",
 			"confidence": 96, "signals": []any{"registered to it"}},
@@ -150,7 +154,13 @@ func TestAppHome(t *testing.T) {
 	page.loc("#targets tbody tr").expectCount(2)
 	page.loc("#targets tbody tr").nth(0).expectContains("1,310")
 	page.loc("#targets tbody tr").nth(0).expectContains("+312")
+	page.loc("#targets tbody tr").nth(0).expectContains("Acme Corporation")
 	page.loc("#targets tbody tr").nth(1).expectContains("every 24 h")
+	page.loc("#targets tbody tr").nth(1).loc("td:last-child a").expectAttr("href", "/viz/t#focus=d2")
+	page.loc(".run").expectContains("active, expanding its scope")
+	page.loc(".run").expectContains("Found so far: 312 new host names.")
+	// what stands out is not worked out while an enumeration runs
+	page.loc("#standing").expectCount(0)
 	page.loc("#newest").expectContains("www.acme.example")
 	page.loc(".types").expectContains("Host names")
 	p.loc(".rail .n.waits").expectText("2")
@@ -217,7 +227,13 @@ func TestAppWatchesARun(t *testing.T) {
 	run.expectContains("2,502")
 	run.expectContains("Gave no answer: DNSRepo")
 	run.expectContains("Started in the web interface.")
-	p.loc("#scope tr").expectCount(2)
+	run.expectContains("312new host names")
+	run.expectContains("88new addresses")
+	run.expectContains("1 source has no credentials, so enumerations skip it.")
+	p.loc("#latest a").expectText("www.acme.example")
+	p.loc("#scope tr").expectCount(3)
+	p.loc("#scope tr").nth(2).expectContains("Add 203.0.113.0/24 to the scope?")
+	p.loc("#scope tr.waits a").expectAttr("href", "#/review")
 	p.loc("#scope tr").nth(0).expectContains("you named it")
 	p.loc("#scope tr").nth(1).expectContains("added as Acme Example’s: registered to it, 96 of 100 sure")
 
@@ -236,6 +252,7 @@ func TestAppWatchesARun(t *testing.T) {
 	p.loc("#askYes").click()
 	run.expectAttr("data-state", "stopped")
 	p.loc("#stop").expectCount(0)
+	p.loc("#latest").expectCount(0)
 
 	p.loc(".runs nav a").nth(1).click()
 	changes := p.loc("#changes")

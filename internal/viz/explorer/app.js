@@ -161,7 +161,7 @@
 
   function drawMenu(current) {
     const rail = document.querySelector('nav.rail');
-    rail.replaceChildren(...MENU.map(([key, name]) => h('a', { href: key === 'graph' ? base : base + '/app#/' + key,
+    rail.replaceChildren(...MENU.map(([key, name]) => h('a', { class: ['reports', 'sources'].includes(key) ? 'part' : null, href: key === 'graph' ? base : base + '/app#/' + key,
       title: rail.classList.contains('slim') ? name : null, 'data-page': key, 'aria-current': key === current ? 'page' : null },
     icon(key), h('span', { class: 't' }, name), h('span', { class: 'n', hidden: true }))));
   }

@@ -15,11 +15,14 @@
   // an answer is kept while the page stays open, since a large target takes
   // a while to read
   const kept = new Map();
-  async function read(request, params, again) {
-    const key = JSON.stringify([request, params]);
+  async function read(request, params, again, of) {
+    const key = JSON.stringify([request, params, of]);
     if (again || !kept.has(key)) kept.set(key, { at: Date.now(), answer: await get(request, params) });
     return kept.get(key);
   }
+
+  // standsOut is what is most worth a look at a target after its last run
+  window.AmassApp.standsOut = async (target, run) => (await read('report', { name: 'findings', subject: target }, false, run)).answer;
 
   // load shows that an answer is read, then the answer, or why not
   function load(view, box, request, params, draw) {

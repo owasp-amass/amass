@@ -158,8 +158,19 @@ func TestWebScopeSaysWhyAnEntryIsInIt(t *testing.T) {
 	var scope webScope
 	f.get(link+"/api/run_scope?id="+home.Running[0].RunID, &scope)
 	if len(scope.Entries) != 1 || scope.Entries[0].Expansion != "hdom-1" || scope.Entries[0].Confidence != 96 ||
-		scope.Entries[0].Org != "acme" {
-		t.Errorf("scope = %+v", scope.Entries)
+		scope.Entries[0].Org != "acme" || len(scope.Waiting) != 0 {
+		t.Errorf("scope = %+v", scope)
+	}
+
+	// what the run asks a person waits beside it
+	if err := f.op.Journal.RecordScopeExpansion(review.ScopeExpansion{ID: "hdom-2", OrgID: "a", Org: "acme",
+		Asset: "example.net", Confidence: 60, Signals: []string{"same registrant"},
+		Status: review.ProposalPending}); err != nil {
+		t.Fatal(err)
+	}
+	f.get(link+"/api/run_scope?id="+home.Running[0].RunID, &scope)
+	if len(scope.Waiting) != 1 || !strings.Contains(scope.Waiting[0], "example.net") {
+		t.Errorf("waiting = %v", scope.Waiting)
 	}
 }
 

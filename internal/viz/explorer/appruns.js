@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const { h, get, tool, num, span, ago, when, ask, home, bar, progress, STATES, early, decide, changes, pages } = window.AmassApp;
+  const { h, get, tool, num, span, ago, when, ask, home, bar, progress, STATES, early, decide, changes, graphLink, base, pages } = window.AmassApp;
 
   const figure = (n, what) => h('div', {}, h('b', {}, n), what);
   const newButton = () => h('button', { class: 'primary', onclick: () => { location.hash = '#/new'; } }, 'New enumeration');
@@ -45,15 +45,35 @@
           ev.target.replaceWith(h('span', { class: 'error' }, err.message));
         }
       } }, 'Undo…') : null)));
-    return [h('table', { id: 'scope' }, h('tbody', {}, rows)),
+    const waits = (scope.waiting || []).map((q) => h('tr', { class: 'waits' }, h('td', { colspan: 2 }, h('span', { class: 'warn' }, q)), h('td', { class: 'n' }, h('a', { href: '#/review' }, 'Decide'))));
+    return [h('table', { id: 'scope' }, h('tbody', {}, rows, waits)),
       orgs || ips ? h('p', { class: 'm' }, 'Also ' + [orgs ? num(orgs) + ' organizations' : '', ips ? num(ips) + ' addresses' : ''].filter(Boolean).join(' and ') + '.') : null];
+  }
+
+  // found is what a running enumeration stored first so far. It is counted
+  // anew a few times a minute, not each time the page is drawn.
+  let count = { id: '', at: 0, found: null };
+  async function foundBy(id) {
+    if (count.id !== id || Date.now() - count.at > 15000) {
+      const found = await get('run_found', { id }).catch(() => null);
+      count = { id, at: Date.now(), found: found || (count.id === id ? count.found : null) };
+    }
+    return count.found;
+  }
+
+  // skipped says how many data sources have no credentials, so no run asks
+  // them; that changes only when some are added
+  let without = null;
+  async function skipped() {
+    without = await get('sources').then((x) => x.sources.filter((s) => !s.from.length).length, () => without);
+    return without;
   }
 
   async function runDetail(id, again) {
     const answer = (await tool('enumeration_status', { run_id: id })).result;
     const r = answer.run;
     const live = r.state === 'running';
-    const scope = live ? await get('run_scope', { id }).catch(() => null) : null;
+    const [scope, found, keyless] = await Promise.all([live ? get('run_scope', { id }).catch(() => null) : null, live ? foundBy(id) : null, skipped()]);
     const act = r.activity || {};
     const pending = answer.pending_proposals ? answer.pending_proposals.total : 0;
     const ai = answer.applied_by_ai ? answer.applied_by_ai.total : 0;
@@ -64,12 +84,17 @@
     async () => { await tool('stop_enumeration', { run_id: id }); }).then((done) => done && again());
     return h('section', { id: 'run', 'data-state': r.state },
       h('div', { class: 'top' }, h('h1', {}, target), h('span', { class: 'm' }, r.plan.mode + (r.plan.expand ? ', expanding its scope' : '') + (r.plan.config_file ? ', with ' + r.plan.config_file : '') + ', started ' + when(r.started_at)),
-        h('span', { class: 'gap' }), live ? h('button', { class: 'stops', id: 'stop', onclick: stop }, 'Stop…') : null),
+        h('span', { class: 'gap' }), h('button', { id: 'toGraph', onclick: async () => {
+          const hits = await get('search', { q: target }).catch(() => null) || [];
+          const hit = hits.find((x) => x.label.toLowerCase() === target.toLowerCase()) || hits[0];
+          location.href = base + (hit ? '#focus=' + encodeURIComponent(hit.id) : '');
+        } }, 'Open in graph'), live ? h('button', { class: 'stops', id: 'stop', onclick: stop }, 'Stop…') : null),
       live ? bar(r) : null,
       answer.ended_early ? h('p', { class: 'note bad' }, answer.ended_early) : null,
       answer.stalled ? h('p', { class: 'note warn' }, answer.stalled) : null,
       r.error && !answer.ended_early ? h('p', { class: 'note bad' }, r.error) : null,
       h('div', { class: 'figures' }, figure(num(r.work_items_completed), 'of ' + num(r.work_items_total) + ' items'),
+        found ? [figure(num(found.names), 'new host names'), figure(num(found.addresses) + (found.more ? '+' : ''), 'new addresses')] : null,
         act.documents_read ? figure(num(act.documents_read), 'documents read') : null,
         ai ? figure(num(ai), 'decided by the AI') : null,
         figure(span((live ? Date.now() : new Date(r.ended_at || r.last_progress_at)) - new Date(r.started_at)), live ? 'so far' : 'in all')),
@@ -77,8 +102,10 @@
       h('div', { class: scope ? 'pair' : '' },
         scope ? h('div', {}, h('div', { class: 'sec' }, h('h2', {}, 'Scope')), scopeTable(scope, again)) : null,
         h('div', {}, h('div', { class: 'sec' }, h('h2', {}, 'Data sources')),
-          silent.length ? h('p', {}, h('span', { class: 'bad' }, 'Gave no answer: '), silent.join(', ') + '. What they know may be missing.') :
+          silent.length ? h('p', {}, h('span', { class: 'bad' }, 'Gave no answer: '), silent.join(', ') + '. What ' + (silent.length === 1 ? 'it knows' : 'they know') + ' may be missing.') :
             h('p', { class: 'm' }, 'Every source asked for host names has answered.'),
+          keyless ? h('p', { class: 'm' }, num(keyless) + (keyless === 1 ? ' source has' : ' sources have') + ' no credentials, so enumerations skip ' + (keyless === 1 ? 'it' : 'them') + '. ', h('a', { href: '#/sources' }, 'Add them')) : null,
+          found && found.latest.length ? [h('div', { class: 'sec' }, h('h2', {}, 'Latest finds')), h('table', { id: 'latest' }, h('tbody', {}, found.latest.map((n) => h('tr', {}, h('td', {}, graphLink(n.id, {}, n.name)), h('td', { class: 'n m' }, ago(n.stored_at))))))] : null,
           r.approved_by ? h('p', { class: 'm' }, startedBy(r.approved_by)) : null)),
       live ? null : [h('div', { class: 'sec' }, h('h2', {}, 'What it changed')), changes(id)]);
   }

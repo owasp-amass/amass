@@ -345,6 +345,8 @@ ul.plist li.current { background: var(--accent-soft); box-shadow: inset 3px 0 0 
 .rail a { display: flex; align-items: center; gap: .6rem; padding: .45rem .65rem; border-radius: 7px; color: var(--muted); font-size: 14px; }
 .rail a:hover { background: var(--hover); color: var(--fg); }
 .rail a[aria-current] { background: var(--accent-soft); color: var(--fg); font-weight: 600; }
+.rail a.part { margin-top: .75rem; position: relative; }
+.rail a.part::before { content: ""; position: absolute; left: .3rem; right: .3rem; top: -.4rem; border-top: 1px solid var(--border); }
 .rail svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .rail a[aria-current] svg { color: var(--accent); }
 .rail .n { margin-left: auto; font-size: 12px; font-variant-numeric: tabular-nums; }

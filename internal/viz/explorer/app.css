@@ -158,6 +158,7 @@ button.switch[aria-checked="true"]::after { transform: translateX(17px); backgro
 #cfgText { width: 100%; height: calc(100vh - 17rem); min-height: 16rem; font: 12.5px/1.6 ui-monospace, Menlo, monospace; color: var(--fg); background: var(--input); border: 1px solid var(--accent); border-radius: 10px; padding: .6rem .9rem; white-space: pre; }
 pre.diff { font: 12.5px/1.6 ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; margin: .3rem 0; }
 .diff .add { color: var(--good); } .diff .del { color: var(--error); }
+#standing > .sec:first-child { margin-top: 1.6rem; }
 .subject { display: flex; gap: .45rem; flex: 1; max-width: 34rem; }
 .subject input { flex: 1; min-width: 0; padding: .4rem .7rem; font-size: 14px; }
 .reports { display: grid; grid-template-columns: 12.5rem minmax(0, 1fr); gap: 1.6rem; align-items: start; }

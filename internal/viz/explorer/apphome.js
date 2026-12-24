@@ -18,9 +18,10 @@
   const STATES = { running: 'running', finished: 'finished', stopped: 'stopped by a person', timed_out: 'timed out', failed: 'failed', lost: 'lost' };
   const early = (r) => ['timed_out', 'failed', 'lost'].includes(r.state);
 
-  function runCard(r) {
-    return h('div', { class: 'run' }, h('div', {}, h('div', { class: 't' }, r.target, h('span', { class: 'm' }, r.mode + ', started ' + ago(r.started_at))),
-      bar(r), h('div', { class: 'm' }, num(r.work_items_completed) + ' of ' + num(r.work_items_total) + ' items done')),
+  function runCard(r, targets) {
+    const found = targets.filter((t) => t.last.run_id === r.run_id && t.names).reduce((n, t) => n + t.names.new, 0);
+    return h('div', { class: 'run' }, h('div', {}, h('div', { class: 't' }, r.target, h('span', { class: 'm' }, r.mode + (r.expand ? ', expanding its scope' : '') + ', started ' + ago(r.started_at))),
+      bar(r), h('div', { class: 'm' }, num(r.work_items_completed) + ' of ' + num(r.work_items_total) + ' items done.' + (found ? ' Found so far: ' + plural(found, 'new host name') + '.' : ''))),
     h('a', { href: '#/runs/' + r.run_id }, 'Watch it'));
   }
 
@@ -105,12 +106,42 @@
     const r = t.last;
     const state = r.state === 'running' ? h('span', { class: 'warn' }, 'running now') : h('span', {}, when(r.ended_at || r.started_at),
       early(r) ? h('span', { class: 'bad' }, ' ' + STATES[r.state]) : null);
-    return h('tr', {}, h('td', {}, h('b', {}, t.target)),
+    return h('tr', {}, h('td', {}, h('b', {}, t.target), t.organization ? h('div', { class: 'm' }, t.organization) : null),
       h('td', {}, h('a', { href: '#/runs/' + r.run_id }, state), t.every_hours ? h('span', { class: 'm' }, ' every ' + t.every_hours + ' h') : null),
       h('td', { class: 'n' }, t.names ? num(t.names.total) : ''),
       h('td', { class: 'n' + (t.names && t.names.new ? ' good' : '') }, t.names ? (t.names.new ? '+' : '') + num(t.names.new) : ''),
-      h('td', { class: 'n' }, num(t.pending)));
+      h('td', { class: 'n' }, num(t.pending)), h('td', { class: 'n' }, t.id ? graphLink(t.id, { 'aria-label': 'Graph of ' + t.target }, 'Graph') : null));
   }
+
+  // standing lists what is most worth a look at the target enumerated last.
+  // It takes a while to work out, so the page does not wait for it, and it
+  // is not asked for while an enumeration runs.
+  const SHOWN = 5;
+  function standing(now, redraw) {
+    const t = now.targets.find((x) => x.last.state === 'finished' && x.id);
+    if (!t || now.running.length) return null;
+    const link = { href: '#/reports/findings/' + encodeURIComponent(t.target) };
+    const box = h('div', { id: 'standing' }, h('div', { class: 'sec' }, h('h2', {}, 'What stands out at ' + t.target), h('a', link, 'All findings')));
+    const known = outs.get(t.last.run_id);
+    if (!known) {
+      outs.set(t.last.run_id, { wait: true });
+      window.AmassApp.standsOut(t.target, t.last.run_id).then((r) => ({ found: r.tables[0] }), (err) => ({ error: err.message })).then((x) => {
+        outs.set(t.last.run_id, x);
+        redraw();
+      });
+    }
+    const { wait, error, found } = outs.get(t.last.run_id);
+    if (wait) box.append(h('p', { class: 'm' }, 'Reading what is stored…'));
+    else if (error) box.append(h('p', { class: 'error' }, error));
+    else if (!found) box.append(h('p', { class: 'm' }, 'Nothing.'));
+    else box.append(window.AmassApp.table(t.target + ' findings', found.columns.filter((c) => STANDS.includes(c.path)), found.rows.slice(0, SHOWN).map((r) => {
+      const at = found.columns.map((c, i) => [c.path, i]).filter(([p]) => STANDS.includes(p)).map(([, i]) => i);
+      return { cells: at.map((i) => r.cells[i]), ids: Object.fromEntries(at.map((i, j) => [j, (r.ids || {})[i]]).filter(([, id]) => id)) };
+    })).box);
+    return box;
+  }
+  const STANDS = ['severity', 'title', 'asset'];
+  const outs = new Map();
 
   pages.home = async (view) => {
     let sum = null;
@@ -124,19 +155,20 @@
         h('div', { class: 'top' }, h('h1', {}, 'Home'), h('span', { class: 'gap' }), h('a', { href: window.AmassApp.base }, 'Open the graph'),
           op ? h('button', { class: 'primary', onclick: () => { location.hash = '#/new'; } }, 'New enumeration') : null),
         op ? null : h('p', { class: 'note' }, now.access.reason),
-        now.running.map(runCard),
+        now.running.map((r) => runCard(r, now.targets)),
         h('div', { class: 'home' }, h('div', {},
           op ? h('div', { class: 'sec' }, h('h2', {}, 'Targets')) : null,
           op && !now.targets.length ? h('p', { class: 'm' }, 'Nothing has been enumerated from here yet. Start with New enumeration.') : null,
           now.targets.length ? h('table', { id: 'targets' }, h('thead', {}, h('tr', {}, h('th', {}, 'Target'), h('th', {}, 'Last enumerated'), h('th', { class: 'n' }, 'Host names'),
-            h('th', { class: 'n', title: 'First stored since the last enumeration began' }, 'New in it'), h('th', { class: 'n' }, 'To review'))),
+            h('th', { class: 'n', title: 'First stored since the last enumeration began' }, 'New in it'), h('th', { class: 'n' }, 'To review'), h('th', {}))),
           h('tbody', {}, now.targets.map(targetRow))) : null,
-          now.newest.length ? h('div', { class: 'sec' }, h('h2', {}, 'Newest host names')) : null,
+          op ? standing(now, () => view.live() && draw().catch(view.fail)) : null,
+          now.newest.length ? h('div', { class: 'sec' }, h('h2', {}, 'Newest host names'), h('a', { href: '#/reports/changes/' + encodeURIComponent(now.newest[0].target) }, 'All changes')) : null,
           now.newest.length ? h('table', { id: 'newest' }, h('tbody', {}, now.newest.map((n) => h('tr', {}, h('td', {}, graphLink(n.id, {}, n.name)),
             h('td', { class: 'n m' }, ago(n.stored_at)))))) : null),
         h('div', {}, h('div', { class: 'sec' }, h('h2', {}, 'Waiting for you'), now.pending ? h('a', { href: '#/review' }, 'All ' + num(now.pending)) : null),
           first.length ? first.map((p) => proposal(p, op, again)) : h('p', { class: 'm' }, 'Nothing waits for a decision.'),
-          h('div', { class: 'sec' }, h('h2', {}, 'In the database')), sum ? database(sum) : h('p', { class: 'm' }, 'The database could not be counted.'))));
+          h('div', { class: 'sec' }, h('h2', {}, 'In the database'), h('a', { href: '#/assets' }, 'Browse')), sum ? database(sum) : h('p', { class: 'm' }, 'The database could not be counted.'))));
     };
     await draw();
     view.refresh(15000, draw);
