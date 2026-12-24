@@ -74,6 +74,7 @@ func (v *VizLinks) runReport(ctx context.Context, name string, root graph.Asset,
 		if err != nil {
 			return nil, err
 		}
+		plan.ResolveFindings(ctx, g)
 		rules, err := attack.Rules()
 		if err != nil {
 			return nil, err
@@ -82,7 +83,7 @@ func (v *VizLinks) runReport(ctx context.Context, name string, root graph.Asset,
 		if err != nil {
 			return nil, err
 		}
-		out := map[string]any{"findings": found}
+		out := map[string]any{"findings": v.keepFindings(root, found)}
 		// what could not be read, or not to the end, is missing from them
 		unread, partial := plan.Unread()
 		if missing := append(unread, partial...); len(missing) > 0 {

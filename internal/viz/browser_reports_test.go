@@ -47,7 +47,7 @@ func withReports(t *testing.T, w *world) {
 			return obj{"subject": "acme.example", "id": "d1", "owners": []any{}, "numbers": []any{}, "tables": []any{}}
 		}
 		return obj{"subject": "acme.example", "id": "d1", "owners": view.Owners, "numbers": view.Numbers,
-			"tables": view.Tables}
+			"charts": view.Charts, "tables": view.Tables}
 	})
 	now := time.Now().UTC()
 	day := func(n int) string { return now.AddDate(0, 0, -n).Format(time.RFC3339) }
@@ -280,5 +280,121 @@ func TestReportsFindingsAreOneRowAProblem(t *testing.T) {
 		p.eval(`(window.saved || "").indexOf("goes to place3")`, &last)
 		return lines == 8 && last > 0, "the file does not hold every host"
 	})
+	p.noProblems()
+}
+
+// report answers one report as the server gives it.
+func report(t *testing.T, w *world, name string, r any) {
+	t.Helper()
+	view, err := lens.ViewReport(name, r, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.answers["report"] = obj{"subject": "acme.example", "id": "d1", "owners": []any{}, "numbers": view.Numbers,
+		"charts": view.Charts, "tables": view.Tables}
+}
+
+// The charts above a report's tables are drawn from their rows, and a click
+// on a mark shows the rows it stands for alone, until it is taken back.
+func TestReportsChartsNarrowTheTable(t *testing.T) {
+	w := newWorld()
+	withReports(t, w)
+	var found []any
+	add := func(severity, title string, n int) {
+		for i := range n {
+			found = append(found, obj{"severity": severity, "title": title, "asset": "host" + strconv.Itoa(i) + ".acme.example"})
+		}
+	}
+	add("high", "No DMARC", 1)
+	add("low", "Login pages", 6)
+	add("info", "No HSTS", 11)
+	add("info", "No content security policy", 4)
+	report(t, w, "findings", obj{"findings": found})
+	p := openApp(t, w, "reports/findings/acme.example")
+	p.loc(".rcharts figure").expectCount(2)
+
+	severity := p.loc(".c-share")
+	severity.loc("figcaption").expectText("By severity")
+	severity.loc(".ckey").expectCount(3)
+	severity.loc(".cring text").expectText("4")
+	severity.loc(".ckey").nth(2).expectText("Info2")
+	widespread := p.loc(".c-bars")
+	widespread.loc(".cbar").nth(0).expectText("No HSTS11")
+	widespread.loc(".cbar").nth(3).expectText("No DMARC1")
+
+	rows := p.loc("table.rows tbody tr")
+	rows.expectCount(4)
+	severity.loc(".ckey").nth(2).click()
+	rows.expectCount(2)
+	severity.loc(".ckey").nth(2).expectAttr("aria-pressed", "true")
+	p.loc(".chip").expectText("Only Info ×")
+	// one mark at a time
+	widespread.loc(".cbar").nth(1).click()
+	rows.expectCount(1)
+	rows.first().expectContains("Login pages")
+	severity.loc(".ckey").nth(2).expectAttr("aria-pressed", "false")
+	p.loc(".chip").click()
+	rows.expectCount(4)
+	widespread.loc(".cbar").nth(1).expectAttr("aria-pressed", "false")
+	p.noProblems()
+}
+
+// Dates are dots on a line for each authority, and a click on a bar of one
+// table can narrow another.
+func TestReportsChartsOfDates(t *testing.T) {
+	w := newWorld()
+	withReports(t, w)
+	r := lens.CertificatesReport{Issuers: []lens.ChangeGroup{{Key: "Example CA", Count: 3}, {Key: "Sample Trust", Count: 1}}}
+	now := time.Now()
+	for i, days := range []int{-20, 10, 200} {
+		r.Expiries = append(r.Expiries, lens.CertificateExpiry{Subject: string(rune('a'+i)) + ".acme.example", ID: "d2",
+			Issuer: "Example CA", NotAfter: now.AddDate(0, 0, days)})
+	}
+	r.Expiries = append(r.Expiries, lens.CertificateExpiry{Subject: "z.acme.example", ID: "d2", Issuer: "Sample Trust",
+		NotAfter: now.AddDate(0, 0, 90)})
+	report(t, w, lens.LensCertificates, r)
+	p := openApp(t, w, "reports/certificates/acme.example")
+	line := p.loc(".c-dates")
+	line.loc("figcaption").expectText("When they expire")
+	line.loc(".cdot").expectCount(4)
+	line.loc(".cdot.is-high").expectCount(1)
+	line.loc(".cdot.is-medium").expectCount(1)
+
+	expiries := p.loc(".rtable").nth(1).loc("tbody tr")
+	expiries.expectCount(4)
+	expiries.nth(0).expectContains("a.acme.example")
+	p.loc(".c-bars .cbar").nth(1).click()
+	expiries.expectCount(1)
+	expiries.nth(0).expectContains("z.acme.example")
+	p.loc(".rtable").nth(0).loc("tbody tr").expectCount(2)
+	line.loc(".cdot.is-high").click()
+	expiries.expectCount(1)
+	expiries.nth(0).expectContains("a.acme.example")
+	p.noProblems()
+}
+
+// A chart that would say nothing is left out: one bar alone, or sums of two
+// currencies.
+func TestReportsChartsLeftOut(t *testing.T) {
+	w := newWorld()
+	withReports(t, w)
+	r := lens.FundingReport{}
+	for i, c := range []string{"USD", "EUR"} {
+		r.Rounds = append(r.Rounds, lens.FundingRound{Round: "Round " + c, Amount: 1000, Currency: c, Date: "202" + strconv.Itoa(i) + "-01-01",
+			Investors: []string{"Example Fund"}})
+	}
+	report(t, w, lens.LensFunding, r)
+	p := openApp(t, w, "reports/funding/acme.example")
+	p.loc(".rtable").expectCount(1)
+	p.loc(".rcharts").expectCount(0)
+
+	r.Rounds[1].Currency = "USD"
+	r.Rounds[1].Amount = 3000
+	report(t, w, lens.LensFunding, r)
+	p.loc(".read button").click()
+	p.loc(".c-years .cbar").expectCount(2)
+	p.loc(".c-years .cbar").nth(1).expectText("2021USD 3,000")
+	p.loc(".c-years .cbar").nth(1).click()
+	p.loc("table.rows tbody tr").expectCount(1)
 	p.noProblems()
 }

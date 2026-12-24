@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"net/netip"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -415,9 +416,62 @@ func softwareTarget(s lens.VulnerableSoftware, sv lens.VulnerableService) Target
 }
 
 func resolveTargets(ctx context.Context, g graph.Graph, steps []Step) {
+	names := namer{ctx: ctx, g: g}
+	for i := range steps {
+		for k := range steps[i].Targets {
+			names.resolve(&steps[i].Targets[k])
+		}
+	}
+}
+
+// ResolveFindings finds the stored asset each finding's targets name, for a
+// reader that leads from a finding to its evidence. Plan does so for the
+// steps alone, which name fewer.
+func (r Report) ResolveFindings(ctx context.Context, g graph.Graph) {
+	names := namer{ctx: ctx, g: graph.Cached(g), found: map[string]graph.Asset{}}
+	for i := range r.Findings {
+		for k := range r.Findings[i].Targets {
+			names.resolve(&r.Findings[i].Targets[k])
+		}
+	}
+}
+
+// namer resolves targets; found keeps each name looked up, when it is set.
+type namer struct {
+	ctx   context.Context
+	g     graph.Graph
+	found map[string]graph.Asset
+}
+
+func (n namer) resolve(t *Target) {
+	for k := range t.Via {
+		n.resolve(&t.Via[k])
+	}
+	// a product is named for the reader, not by a stored field
+	if t.ID != "" || t.Type == "Product" {
+		return
+	}
+	a, known := n.found[t.Name]
+	if !known {
+		a, _ = Named(n.ctx, n.g, t.Name)
+		if n.found != nil {
+			n.found[t.Name] = a
+		}
+	}
+	if a.ID != "" {
+		t.ID, t.Type = a.ID, a.Type
+	}
+}
+
+// numberedAS is an autonomous system as the reports write it.
+var numberedAS = regexp.MustCompile(`^AS(\d+)$`)
+
+// Named finds the stored asset a report names: a URL, a network, an
+// autonomous system (AS64500), an address or a host name, also with a port.
+func Named(ctx context.Context, g graph.Graph, name string) (graph.Asset, bool) {
 	resolver, ok := g.(graph.AssetResolver)
 	if !ok {
-		return
+		return graph.Asset{}, false
 	}
 	find := func(typ, field, value string) (graph.Asset, bool) {
 		res, err := resolver.ResolveAsset(ctx, graph.AssetSelector{Type: typ, Field: field, Value: value}, 1)
@@ -426,37 +480,25 @@ func resolveTargets(ctx context.Context, g graph.Graph, steps []Step) {
 		}
 		return res.Candidates[0].Asset, true
 	}
-	var resolve func(t *Target)
-	resolve = func(t *Target) {
-		for k := range t.Via {
-			resolve(&t.Via[k])
+
+	name = strings.TrimSpace(name)
+	if strings.Contains(name, "://") {
+		if a, ok := find("URL", "url", name); ok {
+			return a, true
 		}
-		// a product is named for the reader, not by a stored field
-		if t.ID != "" || t.Type == "Product" {
-			return
-		}
-		var a graph.Asset
-		var found bool
-		if strings.Contains(t.Name, "://") {
-			a, found = find("URL", "url", t.Name)
-		}
-		host := endpointHost(t.Name)
-		if !found && host != "" {
-			if _, err := netip.ParseAddr(host); err == nil {
-				a, found = find("IPAddress", "address", host)
-			} else {
-				a, found = find("FQDN", "name", host)
-			}
-		}
-		if found {
-			t.ID, t.Type = a.ID, a.Type
-		}
+	} else if p, err := netip.ParsePrefix(name); err == nil {
+		return find("Netblock", "cidr", p.String())
+	} else if m := numberedAS.FindStringSubmatch(name); m != nil {
+		return find("AutonomousSystem", "number", m[1])
 	}
-	for i := range steps {
-		for k := range steps[i].Targets {
-			resolve(&steps[i].Targets[k])
-		}
+	host := endpointHost(name)
+	if host == "" {
+		return graph.Asset{}, false
 	}
+	if _, err := netip.ParseAddr(host); err == nil {
+		return find("IPAddress", "address", host)
+	}
+	return find("FQDN", "name", host)
 }
 
 // endpointHost is the host of an endpoint as the lenses write it: a name,

@@ -31,6 +31,7 @@
       default: return typeof v === 'number' ? num(v) : String(v);
     }
   }
+  window.AmassApp.said = said;
   // raw is a value as the CSV file holds it: a day and a number stay ones
   // another program reads
   const raw = (kind, v) => (typeof v === 'number' ? String(v) : kind === 'date' && typeof v === 'string' ? v : kind === 'amount' && v ? v.currency + ' ' + v.amount : said(kind, v));
@@ -44,14 +45,14 @@
     return order.compare(said(kind === 'date' ? '' : kind, a), said(kind === 'date' ? '' : kind, b));
   }
 
-  // look opens the graph at the asset a name is of, once it is found
+  // look opens the graph at the asset with a name. The name is looked up when
+  // it is clicked, and one that is not stored stays on the page as text.
   function look(text) {
-    const a = h('a', { href: '#', title: 'Show it in the graph', onclick: async (ev) => {
+    const a = h('a', { href: base + '#name=' + encodeURIComponent(text), title: 'Show it in the graph', onclick: async (ev) => {
+      // a new tab opens the graph, which looks the name up itself
+      if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button) return;
       ev.preventDefault();
-      const name = text.replace(/^AS(?=\d+$)/, '');
-      const hits = await get('search', { q: name }).catch(() => []) || [];
-      const host = name.replace(/:\d+(\/\w+)?$/, '');
-      const hit = hits.find((x) => x.label.toLowerCase() === name.toLowerCase()) || (host !== name && (await get('search', { q: host }).catch(() => []) || [])[0]) || hits[0];
+      const hit = await get('named', { name: text }).catch(() => null);
       if (hit) location.href = base + '#focus=' + encodeURIComponent(hit.id);
       else a.replaceWith(h('span', { title: 'Nothing stored has this name' }, text));
     } }, text);
@@ -85,7 +86,7 @@
   // folded puts the rows alike in the columns fold.by in one, with their
   // values of fold.places as a list and how many they are; each has the rows
   // it was made of. The columns of fold.same stay when all of them agree.
-  window.AmassApp.folded = (t) => {
+  window.AmassApp.folded = (t, graphOf) => {
     const at = (path) => t.columns.findIndex((c) => c.path === path);
     const by = t.fold.by.map(at).filter((i) => i >= 0);
     const same = (t.fold.same || []).map(at).filter((i) => i >= 0);
@@ -105,7 +106,7 @@
         return [list.every((r) => JSON.stringify(r.cells[i]) === JSON.stringify(list[0].cells[i])) ? list[0].cells[i] : null];
       });
       const id = (list[0].ids || {})[places];
-      return { cells, ids: where.length === 1 && id ? { [columns.findIndex((c) => c.path === t.fold.places)]: id } : {}, of: list };
+      return { cells, graph: graphOf ? graphOf(list) : null, ids: where.length === 1 && id ? { [columns.findIndex((c) => c.path === t.fold.places)]: id } : {}, of: list };
     });
     return { columns, rows };
   };
@@ -114,14 +115,15 @@
   // more than the row itself
   function inside(name, columns, fold, rows) {
     const show = columns.map((_, i) => i).filter((i) => !fold.by.includes(columns[i].path) && rows.some((r) => r.cells[i] !== null));
-    const x = window.AmassApp.table(name, show.map((i) => columns[i]), rows.map((r) => ({ cells: show.map((i) => r.cells[i]),
+    const x = window.AmassApp.table(name, show.map((i) => columns[i]), rows.map((r) => ({ cells: show.map((i) => r.cells[i]), graph: r.graph,
       ids: Object.fromEntries(show.map((i, j) => [j, (r.ids || {})[i]]).filter(([, id]) => id)) })));
     return x.box;
   }
 
   // table draws columns and rows: { cells, ids }. name is what a download
   // is called. all is the table that folded rows come from: a row opens to
-  // its own, a search looks in them, and a download holds them.
+  // its own, a search looks in them, and a download holds them. A row with a
+  // graph, an address, leads to its evidence there.
   const STEP = 100;
   window.AmassApp.table = (name, columns, rows, total, all) => {
     let by = -1;
@@ -131,9 +133,11 @@
     const count = h('span', { class: 'm', role: 'status' });
     const more = h('button', { class: 'more', onclick: () => { shown += 5 * STEP; draw(); } });
     const find = h('input', { type: 'search', placeholder: 'Find in this table', 'aria-label': 'Find in ' + name, oninput: () => { shown = STEP; draw(); } });
+    const leads = Boolean(all) || rows.some((r) => r.graph);
     const words = (cols, r) => cols.map((c, i) => said(c.kind, r.cells[i])).join('\n').toLowerCase();
     const text = rows.map((r) => (all ? r.of.map((x) => words(all.columns, x)).join('\n') : words(columns, r)));
     let now = rows;
+    let only = null;
     const heads = columns.map((c, i) => h('th', { scope: 'col' }, h('button', { onclick: () => {
       // numbers and severities are first read from the top
       if (by === i) down = !down;
@@ -164,7 +168,7 @@
 
     function draw() {
       const q = find.value.trim().toLowerCase();
-      now = q ? rows.filter((_, i) => text[i].includes(q)) : rows;
+      now = rows.filter((r, i) => (!q || text[i].includes(q)) && (!only || only(r)));
       // a row without a value stays last, whichever way
       if (by >= 0) {
         now = [...now].sort((a, b) => {
@@ -175,16 +179,27 @@
       }
       body.replaceChildren(...now.slice(0, shown).map((r) => {
         const tr = h('tr', {}, r.cells.map((v, i) => h('td', { class: figures[i] ? 'fig' : all && columns[i].path === all.fold.places ? 'places' : null }, cell(columns[i], v, (r.ids || {})[i]))));
-        if (all) tr.append(h('td', {}, opener(tr, r)));
+        if (leads) tr.append(h('td', { class: 'leads' }, all ? opener(tr, r) : null, r.graph ? h('a', { href: r.graph, title: 'Show in the graph what this rests on' }, 'Graph') : null));
         return tr;
       }));
-      count.textContent = q ? num(now.length) + ' of ' + num(rows.length) : total ? 'The first ' + num(all ? all.rows.length : rows.length) + ' of ' + num(total) : num(rows.length);
+      count.textContent = q || only ? num(now.length) + ' of ' + num(rows.length) : total ? 'The first ' + num(all ? all.rows.length : rows.length) + ' of ' + num(total) : num(rows.length);
       more.hidden = now.length <= shown;
       more.textContent = 'Show more (' + num(now.length - shown) + ' left)';
     }
     draw();
-    return { count, tools: [rows.length > 8 ? find : null, h('button', { class: 'csv', onclick: () => (all ? download(name, all.columns, now.flatMap((r) => r.of)) : download(name, columns, now)) }, 'Download CSV')],
-      box: h('div', {}, h('div', { class: 'scroll' }, h('table', { class: 'rows' }, h('thead', {}, h('tr', {}, heads, all ? h('th', {}) : null)), body)), more) };
+    // to shows only the rows that pass a test, as a chart above asks, until
+    // it is taken back
+    const chip = h('button', { class: 'chip', hidden: true, title: 'Show all again', onclick: () => x.to('', null) });
+    const x = { count, rows, chip, onClear: null, to: (label, test) => {
+      only = test;
+      shown = STEP;
+      chip.hidden = !test;
+      chip.textContent = test ? 'Only ' + label + ' ×' : '';
+      if (x.onClear) x.onClear();
+      draw();
+    }, tools: [rows.length > 8 ? find : null, h('button', { class: 'csv', onclick: () => (all ? download(name, all.columns, now.flatMap((r) => r.of)) : download(name, columns, now)) }, 'Download CSV')],
+      box: h('div', {}, h('div', { class: 'scroll' }, h('table', { class: 'rows' }, h('thead', {}, h('tr', {}, heads, leads ? h('th', {}) : null)), body)), more) };
+    return x;
   };
 
   // ---- what a page is about ----

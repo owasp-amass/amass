@@ -31,6 +31,18 @@ func (t Target) Where() string {
 	return t.Name + " on " + t.Via[len(t.Via)-1].Name
 }
 
+// path is the IDs of the stored assets that lead to the target and its own,
+// without those not known.
+func (t Target) path() []string {
+	var out []string
+	for _, v := range append(slices.Clone(t.Via), t) {
+		if v.ID != "" && !slices.Contains(out, v.ID) {
+			out = append(out, v.ID)
+		}
+	}
+	return out
+}
+
 // Vuln is one vulnerability a finding rests on: matched from the local data
 // against an identified version, or stored in the database (Stored) by
 // another tool or a contribution.

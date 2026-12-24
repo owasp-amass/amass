@@ -8,6 +8,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -43,6 +44,8 @@ type reportTableRule struct {
 	About   string         `json:"about,omitempty"`
 	Columns []ReportColumn `json:"columns"`
 	Fold    *ReportFold    `json:"fold,omitempty"`
+	// Evidence is where a row has the paths of stored assets it rests on.
+	Evidence string `json:"evidence,omitempty"`
 }
 
 // ReportFold shows a table's rows folded: those alike in the columns By are
@@ -55,6 +58,34 @@ type ReportFold struct {
 	Same   []string `json:"same,omitempty"`
 }
 
+// ReportChart draws a table's rows above it; see the catalog's _about.
+type ReportChart struct {
+	Title string `json:"title"`
+	// Kind is one of the chart kinds, Table the path of the table drawn, and
+	// Label, Value and Color the paths of its columns.
+	Kind  string   `json:"kind"`
+	Table string   `json:"table"`
+	Label []string `json:"label"`
+	Value string   `json:"value,omitempty"`
+	Color string   `json:"color,omitempty"`
+	// Filters is what a click narrows, when it is not the table drawn.
+	Filters *ReportFilter `json:"filters,omitempty"`
+}
+
+// ReportFilter names a table and the column a label is looked for in.
+type ReportFilter struct {
+	Table  string `json:"table"`
+	Column string `json:"column"`
+}
+
+// The kinds of chart a report draws.
+const (
+	reportBars  = "bars"
+	reportShare = "share"
+	reportDates = "dates"
+	reportYears = "years"
+)
+
 // ReportRule is how one lens's report is shown.
 type ReportRule struct {
 	Lens  string `json:"lens"`
@@ -65,6 +96,7 @@ type ReportRule struct {
 	// NeedsOther marks a report about two subjects.
 	NeedsOther bool              `json:"needs_other,omitempty"`
 	Numbers    []ReportColumn    `json:"numbers,omitempty"`
+	Charts     []ReportChart     `json:"charts,omitempty"`
 	Tables     []reportTableRule `json:"tables"`
 	LeftOut    []string          `json:"left_out,omitempty"`
 }
@@ -88,6 +120,7 @@ func ReportRules() []ReportRule { return loadReportTables() }
 
 // ReportTable is one table of a report.
 type ReportTable struct {
+	Path    string         `json:"path"`
 	Title   string         `json:"title"`
 	About   string         `json:"about,omitempty"`
 	Columns []ReportColumn `json:"columns"`
@@ -102,6 +135,32 @@ type ReportTable struct {
 type ReportRow struct {
 	Cells []any          `json:"cells"`
 	IDs   map[int]string `json:"ids,omitempty"`
+	// Evidence is the stored assets the row rests on, each a path of IDs
+	// that ends at what it is about.
+	Evidence [][]string `json:"evidence,omitempty"`
+}
+
+// maxRowEvidence bounds the paths of a row.
+const maxRowEvidence = 60
+
+// evidenceOf reads a row's paths.
+func evidenceOf(t reportTableRule, row map[string]any) [][]string {
+	if t.Evidence == "" {
+		return nil
+	}
+	var out [][]string
+	for _, p := range listOf(row[t.Evidence]) {
+		var ids []string
+		for _, id := range listOf(p) {
+			if s, _ := id.(string); s != "" {
+				ids = append(ids, s)
+			}
+		}
+		if len(ids) > 0 && len(out) < maxRowEvidence {
+			out = append(out, ids)
+		}
+	}
+	return out
 }
 
 // ReportNumber is a single value of a report.
@@ -118,6 +177,7 @@ type ReportView struct {
 	About   string         `json:"about"`
 	Owners  []string       `json:"owners"`
 	Numbers []ReportNumber `json:"numbers"`
+	Charts  []ReportChart  `json:"charts,omitempty"`
 	Tables  []ReportTable  `json:"tables"`
 	// Partial says which limit cut the report short.
 	Partial string `json:"partial,omitempty"`
@@ -144,6 +204,10 @@ func ViewReport(name string, report any, most int) (ReportView, error) {
 		return ReportView{}, err
 	}
 
+	if more, ok := report.(viewedRows); ok {
+		maps.Copy(root, more.viewRows())
+	}
+
 	out := ReportView{Lens: rule.Lens, Title: rule.Title, About: rule.About, Owners: []string{},
 		Numbers: []ReportNumber{}, Tables: []ReportTable{}}
 	for _, o := range listOf(root["owners"]) {
@@ -162,8 +226,16 @@ func ViewReport(name string, report any, most int) (ReportView, error) {
 			out.Tables = append(out.Tables, table)
 		}
 	}
+	for _, c := range rule.Charts {
+		if slices.ContainsFunc(out.Tables, func(t ReportTable) bool { return t.Path == c.Table }) {
+			out.Charts = append(out.Charts, c)
+		}
+	}
 	return out, nil
 }
+
+// viewedRows is a report that gives a page rows its JSON leaves out.
+type viewedRows interface{ viewRows() map[string]any }
 
 func viewTable(t reportTableRule, root map[string]any, most int) (ReportTable, bool) {
 	rows := reportRows(root[t.Path])
@@ -179,7 +251,7 @@ func viewTable(t reportTableRule, root map[string]any, most int) (ReportTable, b
 	}
 	rows, cells = gatherRows(t.Columns, rows, cells)
 
-	out := ReportTable{Title: t.Title, About: t.About, Fold: t.Fold, Rows: make([]ReportRow, 0, min(most, len(rows)))}
+	out := ReportTable{Path: t.Path, Title: t.Title, About: t.About, Fold: t.Fold, Rows: make([]ReportRow, 0, min(most, len(rows)))}
 	if len(rows) > most {
 		out.Total, rows, cells = len(rows), rows[:most], cells[:most]
 	}
@@ -196,7 +268,7 @@ func viewTable(t reportTableRule, root map[string]any, most int) (ReportTable, b
 		}
 	}
 	for i, row := range rows {
-		r := ReportRow{Cells: make([]any, 0, len(out.Columns))}
+		r := ReportRow{Cells: make([]any, 0, len(out.Columns)), Evidence: evidenceOf(t, row)}
 		for j, c := range t.Columns {
 			if !holds[j] {
 				continue

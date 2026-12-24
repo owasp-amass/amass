@@ -8,7 +8,7 @@
 (function () {
   'use strict';
 
-  const { h, get, num, plural, ago, table, folded, subjectBar, choices, pages, title } = window.AmassApp;
+  const { h, get, base, num, plural, ago, table, folded, said, chart, subjectBar, choices, pages, title } = window.AmassApp;
 
   const path = (...parts) => '#/' + parts.filter(Boolean).map(encodeURIComponent).join('/');
 
@@ -72,16 +72,52 @@
       return [h('p', { class: 'lead' }, 'About ', h('b', {}, r.subject), r.owners.length ? ' and all that belongs to ' + r.owners.join(', ') : '', '.'),
         r.partial ? h('p', { class: 'note warn' }, 'This is not all: ' + r.partial) : null,
         r.numbers.length ? h('dl', { class: 'figures' }, r.numbers.map((n) => h('div', {}, h('dt', {}, n.title), h('dd', {}, figure(n))))) : null,
-        r.tables.length ? r.tables.map((t) => section(r, t)) : h('p', { id: 'nothing' }, 'Nothing stored has anything to say here.'), foot];
+        ...sections(r), foot];
     });
   };
   const figure = (n) => (n.kind === 'date' ? new Date(n.value).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' }) :
     n.kind === 'amount' ? (n.value.currency || '') + ' ' + num(n.value.amount) : num(n.value));
 
-  function section(r, t) {
-    const f = t.fold ? folded(t) : null;
-    const x = f ? table(r.subject + ' ' + t.title, f.columns, f.rows, t.total, t) : table(r.subject + ' ' + t.title, t.columns, t.rows, t.total);
-    return h('section', { class: 'rtable' }, h('div', { class: 'sec' }, h('h3', {}, t.title, ' ', x.count), h('span', { class: 'gap' }), x.tools), x.box);
+  // evidence is the address of the graph at the stored assets rows rest on,
+  // or nothing for rows that name none
+  const PATHS = 60;
+  function evidence(r, name, rows) {
+    const paths = [...new Set(rows.flatMap((row) => (row.evidence || []).map((p) => p.join('~'))))].slice(0, PATHS);
+    return paths.length ? base + '#' + new URLSearchParams({ focus: r.id, evidence: paths.join(','), finding: name, of: r.subject }) : null;
+  }
+
+  // sections are a report's tables, under the charts drawn from them
+  function sections(r) {
+    if (!r.tables.length) return [h('p', { id: 'nothing' }, 'Nothing stored has anything to say here.')];
+    const made = new Map(r.tables.map((t) => {
+      const at = Math.max(0, t.columns.findIndex((c) => c.path === 'title'));
+      const graphOf = (rows) => evidence(r, said('', rows[0].cells[at]), rows);
+      t.rows.forEach((row) => { row.graph = graphOf([row]); });
+      const f = t.fold ? folded(t, graphOf) : t;
+      return [t.path, { ...f, title: t.title, view: table(r.subject + ' ' + t.title, f.columns, f.rows, t.total, t.fold ? t : null) }];
+    }));
+    const drawn = [];
+    // one mark at a time is on, over all the charts
+    const clear = () => drawn.forEach((c) => c.clear());
+    (r.charts || []).forEach((c) => {
+      const from = made.get(c.table);
+      const target = c.filters ? made.get(c.filters.table) : from;
+      const at = c.filters && target ? target.columns.findIndex((x) => x.path === c.filters.column) : -1;
+      const narrows = target ? { can: (test) => target.rows.some(test),
+        by: at < 0 ? null : (label) => (row) => [row.cells[at]].flat().some((v) => said(target.columns[at].kind, v) === label),
+        to: (label, test) => {
+          made.forEach((x) => x.view.to('', null));
+          target.view.to(label, test);
+          if (test) target.section.scrollIntoView({ block: 'nearest' });
+        } } : { can: () => false, to: () => {} };
+      const x = chart(c, from.columns, from.rows, narrows);
+      if (x) drawn.push(x);
+    });
+    made.forEach((x) => {
+      x.view.onClear = clear;
+      x.section = h('section', { class: 'rtable' }, h('div', { class: 'sec' }, h('h3', {}, x.title, ' ', x.view.count), x.view.chip, h('span', { class: 'gap' }), x.view.tools), x.view.box);
+    });
+    return [drawn.length ? h('div', { class: 'rcharts' }, drawn.map((c) => c.box)) : null, ...[...made.values()].map((x) => x.section)];
   }
 
   // ---- assets ----

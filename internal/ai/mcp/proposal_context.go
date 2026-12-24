@@ -91,8 +91,14 @@ func assetContext(ctx context.Context, g graph.Graph) lenscli.AssetContext {
 // contextEdgesOf reads at most contextEdges of an asset's relationships in
 // one direction, and whether there are more.
 func contextEdgesOf(ctx context.Context, g graph.Graph, id, dir string) ([]graph.Relation, bool) {
+	return edgesUpTo(ctx, g, id, dir, contextEdges)
+}
+
+// edgesUpTo reads at most limit of an asset's relationships in one
+// direction, and whether there are more.
+func edgesUpTo(ctx context.Context, g graph.Graph, id, dir string, limit int) ([]graph.Relation, bool) {
 	if b, ok := g.(graph.BoundedGraph); ok {
-		edges, more, err := b.EdgesLimited(ctx, id, dir, "", time.Time{}, contextEdges)
+		edges, more, err := b.EdgesLimited(ctx, id, dir, "", time.Time{}, limit)
 		if err != nil {
 			return nil, false
 		}
@@ -103,8 +109,8 @@ func contextEdgesOf(ctx context.Context, g graph.Graph, id, dir string) ([]graph
 	if err != nil {
 		return nil, false
 	}
-	if len(edges) > contextEdges {
-		return edges[:contextEdges], true
+	if len(edges) > limit {
+		return edges[:limit], true
 	}
 	return edges, false
 }

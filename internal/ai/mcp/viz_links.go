@@ -64,6 +64,9 @@ type VizLinks struct {
 	configFile string
 	// roots are the targets Home looked up (targetRoot)
 	roots map[string]webRootOf
+	// findings are those read last of each subject, by its ID
+	// (keepFindings)
+	findings map[string]foundAt
 }
 
 type vizLink struct {

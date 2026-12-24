@@ -261,6 +261,25 @@ func (w *world) summary() obj {
 		"total_relations": len(w.edges), "exact": true, "colors": obj{}}
 }
 
+// evidence draws the paths and the world's relations among their assets.
+func (w *world) evidence(root, paths string) obj {
+	lit, nodes, drawn := []any{}, []any{w.nodes[root]}, map[string]bool{root: true}
+	for _, id := range strings.FieldsFunc(paths, func(r rune) bool { return r == ',' || r == '~' }) {
+		lit = append(lit, id)
+		if !drawn[id] {
+			drawn[id] = true
+			nodes = append(nodes, w.nodes[id])
+		}
+	}
+	edges := []any{}
+	for _, e := range w.edges {
+		if drawn[e.From] && drawn[e.To] {
+			edges = append(edges, w.edgeObj(e))
+		}
+	}
+	return obj{"nodes": nodes, "edges": edges, "lit": lit}
+}
+
 // answer is the status and JSON of one API request.
 func (w *world) answer(c *call) (int, any) {
 	if set, ok := w.answers[c.Request]; ok {
@@ -301,6 +320,17 @@ func (w *world) answer(c *call) (int, any) {
 			out[id] = w.ownership(id)
 		}
 		return 200, out
+	case "named":
+		for _, id := range w.order {
+			if strings.EqualFold(w.nodes[id]["label"].(string), q.Get("name")) {
+				return 200, w.nodes[id]
+			}
+		}
+		return 400, obj{"error": "nothing stored is named that"}
+	case "asset_findings":
+		return 200, obj{"read": false, "findings": []any{}}
+	case "evidence":
+		return 200, w.evidence(q.Get("root"), q.Get("paths"))
 	case "search":
 		text := strings.ToLower(q.Get("q"))
 		hits := []any{}

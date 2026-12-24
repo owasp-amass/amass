@@ -68,6 +68,10 @@ type Finding struct {
 	Tactic     string   `json:"tactic,omitempty"`
 	Techniques []string `json:"techniques,omitempty"`
 	Fix        string   `json:"fix,omitempty"`
+	// Evidence is the stored assets the finding rests on, each a path of IDs
+	// that ends at what it is about, such as a host, its service and the
+	// software. The records leave it out: an ID means nothing elsewhere.
+	Evidence [][]string `json:"-"`
 }
 
 // Formats are the formats records are written in.

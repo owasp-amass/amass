@@ -379,3 +379,11 @@ ul.plist li.current { background: var(--accent-soft); box-shadow: inset 3px 0 0 
 .record { margin-top: .95rem; }
 .record summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 #details .why dl { grid-template-columns: 1fr; gap: 0; } #details .why dd { margin-bottom: .4rem; }
+
+/* how severe a problem is, and the problems found on an asset */
+.sev { font-weight: 600; } .sev.critical, .sev.high { color: var(--error); } .sev.medium { color: var(--warn); } .sev.low, .sev.info { color: var(--muted); }
+.problems { margin: .6rem 0; }
+.problems .problem { padding: .4rem 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.problems .problem > div + div { margin-top: .15rem; }
+ul.evidence { list-style: none; margin: .5rem 0; padding: 0; }
+ul.evidence li { padding: .15rem 0; overflow-wrap: anywhere; }

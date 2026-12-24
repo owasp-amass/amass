@@ -73,6 +73,10 @@ func searchFieldsOf(catalog graph.SchemaCatalog) []graph.AssetSearchSchema {
 //	attack_paths ?id=   the attack paths of an organization or a domain (attack.Plan)
 //	proposals  the proposals awaiting a decision, with the assets each is about
 //	proposal   ?id=   one proposal in full, as the user is shown it to decide
+//	named      ?name=   the stored asset a report names (attack.Named)
+//	evidence   ?root=&paths=a~b,c   the assets of the paths, what joins them, and
+//	           what leads to them from the root (evidence)
+//	asset_findings ?id=&read=   the problems found on an asset; read looks for them
 //	proposals_alike   ?ids=   why the proposals listed together were made, as one
 //	export     POST   what the explorer shows, written as a file (serveExport)
 //	review     whether the link may decide proposals, and why not
@@ -263,6 +267,15 @@ func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLin
 		out, err = v.proposalsOverlay(ctx)
 	case "proposal":
 		out, err = v.proposalOverlayDetail(ctx, q.Get("id"))
+	case "named":
+		out, err = v.assetNamed(ctx, q.Get("name"))
+	case "evidence":
+		out, err = v.evidence(ctx, q.Get("root"), q.Get("paths"))
+	case "asset_findings":
+		fctx, fcancel := context.WithTimeout(lens.WithUnvetted(lens.WithAdmitted(r.Context(),
+			v.Journal.AdmittedDomains()), v.Journal.UnvettedDomains()), attackTimeout)
+		defer fcancel()
+		out, err = v.assetFindings(fctx, q.Get("id"), q.Get("read") == "true")
 	case "proposals_alike":
 		out, err = v.alikeDetail(ctx, commaList(q.Get("ids")))
 	case "review":

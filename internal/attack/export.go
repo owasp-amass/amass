@@ -39,6 +39,12 @@ func (r Report) ExportFindings(c Catalog, at time.Time) []export.Finding {
 			return rec
 		}
 		base := recordOf(f.Kind)
+		var evidence [][]string
+		for _, t := range f.Targets {
+			if p := t.path(); len(p) > 0 {
+				evidence = append(evidence, p)
+			}
+		}
 
 		switch {
 		case len(f.Vulns) > 0:
@@ -47,7 +53,7 @@ func (r Report) ExportFindings(c Catalog, at time.Time) []export.Finding {
 				if f.Kind == kindKnownExploited && !v.KEV {
 					rec = recordOf(kindCVE)
 				}
-				rec.Asset, rec.AssetType, rec.Via = v.Software, "Product", v.Where
+				rec.Asset, rec.AssetType, rec.Via, rec.Evidence = v.Software, "Product", v.Where, evidence
 				rec.Vulnerability, rec.CVSS, rec.KnownExploited, rec.Software = v.ID, v.Score, v.KEV, v.Software
 				if v.Description != "" {
 					rec.Detail = v.Description
@@ -58,6 +64,9 @@ func (r Report) ExportFindings(c Catalog, at time.Time) []export.Finding {
 			for _, t := range f.Targets {
 				rec := base
 				rec.Asset, rec.AssetType, rec.AssetID = t.Name, t.Type, t.ID
+				if p := t.path(); len(p) > 0 {
+					rec.Evidence = [][]string{p}
+				}
 				if len(t.Via) > 0 {
 					rec.Via = t.Via[len(t.Via)-1].Name
 				}

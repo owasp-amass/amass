@@ -5,6 +5,7 @@
 package attack
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -64,6 +65,17 @@ func TestExportFindings(t *testing.T) {
 	}
 	if a := got[3]; a.Asset != "3389/tcp" || a.Via != "198.51.100.7" || a.AssetID != "" {
 		t.Errorf("a service's record: %+v", a)
+	}
+	// what each rests on is kept beside the record, from the asset it is
+	// reached through; one that is not stored is left out
+	if e := got[2].Evidence; len(e) != 1 || !slices.Equal(e[0], []string{"7"}) {
+		t.Errorf("evidence = %v", e)
+	}
+	if e := got[3].Evidence; len(e) != 1 || !slices.Equal(e[0], []string{"9"}) {
+		t.Errorf("evidence of a service = %v", e)
+	}
+	if got[0].Evidence != nil || got[5].Evidence != nil {
+		t.Errorf("evidence of what is not stored = %v, %v", got[0].Evidence, got[5].Evidence)
 	}
 	if rest := got[4]; rest.Asset != "" || rest.Count != 3 || rest.Kind != "remote_access" {
 		t.Errorf("the assets not named: %+v", rest)

@@ -1879,6 +1879,96 @@
     updateShown();
   }
 
+  // ---- what a finding rests on ----
+
+  // showEvidence draws the stored assets a finding of a report rests on, and
+  // what leads to them from the domain or organization it was found for. The
+  // evidence is lit, and the rest dimmed.
+  async function showEvidence(root, paths, title, of) {
+    await focus(root, { noExpand: true, noOverlay: true, keepLayout: true, noSelect: true });
+    const v = await api('evidence', { root, paths });
+    v.nodes.forEach((n, i) => addNode(n, cy.getElementById(root), i, v.nodes.length));
+    v.edges.forEach(addEdge);
+    fetchOwners(v.nodes.map((n) => n.id));
+    state.evidence = { root, paths, title, of };
+    arrange();
+    updateShown();
+    spotlight('evidence', title, () => {
+      let lit = cy.collection();
+      v.lit.forEach((id) => { lit = lit.union(cy.getElementById(id)); });
+      return { main: lit.union(lit.edgesWith(lit)), near: cy.collection() };
+    }, true);
+    renderEvidence(v);
+    saveHash();
+  }
+
+  // renderEvidence says in the details which finding is shown, and lists
+  // what it rests on
+  function renderEvidence(v) {
+    const { title, of } = state.evidence;
+    const box = $('details');
+    const lit = v.nodes.filter((n) => v.lit.includes(n.id));
+    const ul = el('ul', null, 'evidence');
+    lit.forEach((n) => {
+      const li = el('li');
+      li.append(endLink(n.id, n.label, n.type), el('span', ' ' + n.type, 'muted'));
+      ul.append(li);
+    });
+    box.replaceChildren(el('h2', title), el('div', 'Found at ' + (of || 'the focus') + '. It rests on ' + (lit.length === 1 ? 'this stored asset' :
+      'these ' + lit.length.toLocaleString() + ' stored assets') + ', lit in the drawing:', 'muted'), ul);
+    if (of) box.append(reportLink('Back to the findings', of));
+  }
+
+  // reportLink leads to the findings of a domain or an organization
+  function reportLink(text, of) {
+    const p = el('p');
+    const a = el('a', text);
+    a.href = document.body.dataset.base + '/app#/reports/findings/' + encodeURIComponent(of);
+    p.append(a);
+    return p;
+  }
+
+  // problemsBlock lists the problems the findings report holds of an asset.
+  // Looking for them reads every report of its domain, so it waits to be
+  // asked when they were not read lately.
+  function problemsBlock(a) {
+    const box = el('div', null, 'problems');
+    const read = async (look) => {
+      const v = await api('asset_findings', { id: a.id, read: look ? 'true' : '' }, true);
+      if (!v.read) {
+        if (!v.subject) return;
+        const b = el('button', 'Look for problems here');
+        b.type = 'button';
+        b.title = 'Reads every report of ' + v.subject.label + ', which takes a while for a large one';
+        b.addEventListener('click', () => {
+          b.disabled = true;
+          b.textContent = 'Looking…';
+          read(true).catch((err) => box.replaceChildren(el('p', String(err.message || err), 'error')));
+        });
+        box.replaceChildren(b);
+        return;
+      }
+      box.replaceChildren(el('h3', 'Problems found here'));
+      if (!v.findings.length) {
+        box.append(el('p', 'None.', 'muted'));
+        return;
+      }
+      v.findings.forEach((f) => {
+        const row = el('div', null, 'problem');
+        const name = el('div');
+        name.append(el('span', f.severity[0].toUpperCase() + f.severity.slice(1), 'sev ' + f.severity), el('strong', ' ' + f.title));
+        if (f.vulnerabilities) name.append(el('span', ' ' + f.vulnerabilities.toLocaleString() + (f.vulnerabilities === 1 ? ' vulnerability' : ' vulnerabilities'), 'muted'));
+        row.append(name);
+        if (f.detail) row.append(el('div', f.detail, 'muted'));
+        if (f.fix) row.append(el('div', 'What fixes it: ' + f.fix));
+        box.append(row);
+      });
+      box.append(reportLink('All findings of ' + v.subject.label, v.subject.label));
+    };
+    read(false).catch(() => {});
+    return box;
+  }
+
   function clearProposals() {
     cy.remove(cy.elements().filter((x) => x.data('overlay') === 'proposals' && x.id() !== state.focus &&
       !state.pinned.has(x.id())));
@@ -4267,6 +4357,7 @@
     box.append(actions);
 
     box.append(ownerBlock(a, d.ownership || {}, d.hosting || {}));
+    box.append(problemsBlock(a));
     if (d.screenshot) box.append(screenshotBlock(a, d.screenshot));
     if (d.declared) box.append(declaredBlock(d.declared));
     if (d.whereabouts) box.append(whereaboutsBlock(d.whereabouts));
@@ -4762,6 +4853,13 @@
     if (state.scopeDim) p.set('scope', 'dim');
     if (!state.minimap) p.set('map', 'off');
     if (state.overlays.has('attack') && state.attackPath) p.set('ap', String(state.attackPath));
+    // the evidence of a finding is drawn again when the page is, or its
+    // address shared
+    if (state.evidence && state.evidence.root === state.focus) {
+      p.set('evidence', state.evidence.paths);
+      p.set('finding', state.evidence.title);
+      if (state.evidence.of) p.set('of', state.evidence.of);
+    }
     history.replaceState(null, '', '#' + p.toString());
   }
 
@@ -5297,8 +5395,10 @@
   });
 
   async function start() {
-    // a page that lists proposals opens the graph at one of them
-    const proposal = new URLSearchParams(location.hash.slice(1)).get('proposal');
+    // a page that lists proposals opens the graph at one of them, and a
+    // report at what a finding rests on, or at a name it holds
+    const asked = new URLSearchParams(location.hash.slice(1));
+    const proposal = asked.get('proposal');
     const wanted = loadHash();
     applyTheme();
     applyPanels();
@@ -5316,11 +5416,13 @@
       }).catch(() => {});
       state.palette = state.summary.colors || {};
       renderSummary();
-      const first = wanted || (await api('start')).id;
+      const named = !wanted && asked.get('name');
+      const first = wanted || (await (named ? api('named', { name: named }) : api('start'))).id;
       if (state.fill === 'footprint') await footprint(first);
       else if (state.fill === 'infrastructure') await infrastructure(first);
       else if (state.fill === 'address') await addressFill(first);
       else if (proposal) await focusProposal(proposal, first);
+      else if (asked.get('evidence')) await showEvidence(first, asked.get('evidence'), asked.get('finding') || 'Evidence', asked.get('of') || '');
       else await focus(first);
       if (state.chart) drawChart(state.chart).catch(showError);
     } catch (err) {

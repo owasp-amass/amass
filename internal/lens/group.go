@@ -115,6 +115,7 @@ func (s *groupSearch) asset(id string) (graph.Asset, error) {
 		return a, nil
 	}
 	if a, ok := s.batch.get(id); ok {
+		s.assets[id] = a
 		return a, nil
 	}
 	s.spend()

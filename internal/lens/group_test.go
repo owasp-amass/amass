@@ -124,3 +124,36 @@ func TestCorporateGroupFromDomain(t *testing.T) {
 		t.Errorf("domain %q subject %s tops %+v", r.Domain, r.Subject.ID, r.Tops)
 	}
 }
+
+// batchedGraph reads assets several at a time, as the Asset Database does.
+type batchedGraph struct{ graph.Graph }
+
+func (g batchedGraph) GetAssets(ctx context.Context, ids []string) (map[string]graph.Asset, error) {
+	out := map[string]graph.Asset{}
+	for _, id := range ids {
+		if a, err := g.GetAsset(ctx, id); err == nil {
+			out[id] = a
+		}
+	}
+	return out, nil
+}
+
+// An organization with several parents and children, which are read
+// together, has them all in its group.
+func TestCorporateGroupReadsSeveralAtOnce(t *testing.T) {
+	g := graphtest.GroupFixture()
+	g.Assets["fund"] = graph.Asset{ID: "fund", Type: "Organization", Content: map[string]any{"name": "Utica Foundation"}}
+	g.Links = append(g.Links, graph.Relation{ID: "fund-ab", FromID: "fund", ToID: "ab", Label: "subsidiary", Type: "SimpleRelation"})
+	r, err := FindCorporateGroup(t.Context(), batchedGraph{g}, g.Assets["ab"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Tops) != 2 || len(r.Members) != 6 {
+		t.Errorf("%d tops, %d members", len(r.Tops), len(r.Members))
+	}
+	for _, m := range r.Members {
+		if m.Organization.ID == "" {
+			t.Errorf("a member is no organization: %+v", m)
+		}
+	}
+}

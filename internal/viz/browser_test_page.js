@@ -230,6 +230,12 @@
     return e.nonempty() ? { label: e.data('label'), sources: e.data('sources') } : null;
   },
 
+  // nodeClasses is a drawn asset's classes, or null
+  nodeClasses(id) {
+    const n = this.cy().getElementById(id);
+    return n.nonempty() ? n.classes() : null;
+  },
+
   // edgeClasses is a drawn line's classes, or null
   edgeClasses(id) {
     const e = this.cy().getElementById(id);

@@ -1,12 +1,16 @@
 {
   "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
-  "_about": "How the Reports page of the web interface shows each lens. A report has the part of the menu it is under, a title, and what it answers in a sentence. numbers are single values; tables are lists the lens gives, each with its columns. path says where a value is in the lens's report, with dots: through a list it gives every item's value. A list of plain values has the column value, a map key and value. kind says how a value reads: date, size, percent, amount, yes (a mark when it is so), type (an asset type), purpose (what a relation is for), asset (a whole asset), most (the highest of several), code (one of values, which words it) or severity. gather puts rows that differ in that column alone in one: list keeps each value, most the highest. fold shows rows alike in the columns of by as one, which lists their places and opens to them all, with the columns of same beside it when they agree. id is the path of the asset a cell stands for in the Asset Database; find marks a column of names the page can look up. left_out are the parts of a report the page does not show. A test checks that every registered lens is here and that every part of its report is shown or left out.",
+  "_about": "How the Reports page of the web interface shows each lens. A report has the part of the menu it is under, a title, and what it answers in a sentence. numbers are single values; tables are lists the lens gives, each with its columns. path says where a value is in the lens's report, with dots: through a list it gives every item's value. A list of plain values has the column value, a map key and value. kind says how a value reads: date, size, percent, amount, yes (a mark when it is so), type (an asset type), purpose (what a relation is for), asset (a whole asset), most (the highest of several), code (one of values, which words it) or severity. gather puts rows that differ in that column alone in one: list keeps each value, most the highest. fold shows rows alike in the columns of by as one, which lists their places and opens to them all, with the columns of same beside it when they agree. evidence is where a row has the paths of stored assets it rests on, which the graph can show. charts are drawn above the tables from their rows: bars and share count the rows of each label, or add up value (a list counts its items); dates places each row at its date value, in a line a label; years adds up value for each year of a date. label names one column or several joined; color a severity column that colours them; filters the table and column a click narrows, when not the chart's own. id is the path of the asset a cell stands for in the Asset Database; find marks a column of names the page can look up. left_out are the parts of a report the page does not show. A test checks that every registered lens is here and that every part of its report is shown or left out.",
   "reports": [
     {
       "lens": "findings",
       "title": "Findings",
       "part": "What to act on",
       "about": "Every problem that stands out, most severe first, with where it is and what fixes it. Severity is how likely it is to be used, not a measured risk.",
+      "charts": [
+        {"title": "By severity", "kind": "share", "table": "findings", "label": ["severity"], "color": "severity"},
+        {"title": "Most widespread", "kind": "bars", "table": "findings", "label": ["title"], "value": "places", "color": "severity"}
+      ],
       "tables": [
         {
           "path": "findings",
@@ -16,6 +20,7 @@
             "places": "asset",
             "same": ["detail"]
           },
+          "evidence": "evidence",
           "columns": [
             {
               "path": "severity",
@@ -98,6 +103,9 @@
           "title": "Names checked"
         }
       ],
+      "charts": [
+        {"title": "What is wrong", "kind": "bars", "table": "findings", "label": ["kind"]}
+      ],
       "tables": [
         {
           "path": "findings",
@@ -162,6 +170,9 @@
           "title": "Vulnerability data from",
           "kind": "date"
         }
+      ],
+      "charts": [
+        {"title": "Known vulnerabilities, by software", "kind": "bars", "table": "software", "label": ["product", "version"], "value": "cves.cve", "color": "cves.severity"}
       ],
       "tables": [
         {
@@ -352,6 +363,9 @@
           "title": "With a known exploited vulnerability"
         }
       ],
+      "charts": [
+        {"title": "What is exposed", "kind": "bars", "table": "classes", "label": ["title"], "value": "count"}
+      ],
       "tables": [
         {
           "path": "classes",
@@ -402,6 +416,10 @@
           "path": "certificates",
           "title": "Certificates"
         }
+      ],
+      "charts": [
+        {"title": "When they expire", "kind": "dates", "table": "expiries", "label": ["issuer"], "value": "not_after"},
+        {"title": "Who issues them", "kind": "bars", "table": "issuers", "label": ["key"], "value": "count", "filters": {"table": "expiries", "column": "issuer"}}
       ],
       "tables": [
         {
@@ -478,6 +496,26 @@
           ]
         },
         {
+          "path": "expiries",
+          "title": "When each expires",
+          "columns": [
+            {
+              "path": "subject",
+              "title": "Certificate",
+              "id": "id"
+            },
+            {
+              "path": "issuer",
+              "title": "Issued by"
+            },
+            {
+              "path": "not_after",
+              "title": "Expires",
+              "kind": "date"
+            }
+          ]
+        },
+        {
           "path": "authorized_cas",
           "title": "Who may issue",
           "columns": [
@@ -542,6 +580,10 @@
       "title": "Registered domains",
       "part": "What to act on",
       "about": "Each domain registered: with whom, until when, and how it is protected.",
+      "charts": [
+        {"title": "When they expire", "kind": "dates", "table": "domains", "label": ["registrar"], "value": "expires"},
+        {"title": "Host names of each", "kind": "bars", "table": "domains", "label": ["domain"], "value": "names"}
+      ],
       "tables": [
         {
           "path": "findings",
@@ -668,6 +710,10 @@
       "title": "Email security",
       "part": "What to act on",
       "about": "Whether others can send mail in the name of each domain.",
+      "charts": [
+        {"title": "DMARC policy", "kind": "share", "table": "domains", "label": ["dmarc_policy"]},
+        {"title": "What stands out", "kind": "bars", "table": "findings", "label": ["kind"]}
+      ],
       "tables": [
         {
           "path": "findings",
@@ -769,6 +815,10 @@
       "title": "Web security headers",
       "part": "What to act on",
       "about": "What each website leaves out of its answers that would protect its visitors.",
+      "charts": [
+        {"title": "What stands out", "kind": "bars", "table": "findings", "label": ["kind"]},
+        {"title": "What servers leave out", "kind": "bars", "table": "services", "label": ["missing"]}
+      ],
       "tables": [
         {
           "path": "findings",
@@ -1065,6 +1115,10 @@
           "title": "Have only text records"
         }
       ],
+      "charts": [
+        {"title": "Where they are, by network", "kind": "bars", "table": "by_netblock", "label": ["key"], "value": "count"},
+        {"title": "By autonomous system", "kind": "bars", "table": "by_autonomous_system", "label": ["key"], "value": "count"}
+      ],
       "tables": [
         {
           "path": "names",
@@ -1144,6 +1198,10 @@
           "path": "hosts",
           "title": "Hosts"
         }
+      ],
+      "charts": [
+        {"title": "By port", "kind": "bars", "table": "by_port", "label": ["key"], "value": "value", "filters": {"table": "services", "column": "ports"}},
+        {"title": "By software", "kind": "bars", "table": "by_product", "label": ["key"], "value": "value", "filters": {"table": "services", "column": "products"}}
       ],
       "tables": [
         {
@@ -1345,6 +1403,10 @@
           "title": "Known from web archives"
         }
       ],
+      "charts": [
+        {"title": "Web addresses, by host", "kind": "bars", "table": "endpoints", "label": ["host"]},
+        {"title": "Scripts from other sites, by pages", "kind": "bars", "table": "scripts", "label": ["domain"], "value": "pages"}
+      ],
       "tables": [
         {
           "path": "endpoints",
@@ -1540,6 +1602,10 @@
           "title": "Names without an address"
         }
       ],
+      "charts": [
+        {"title": "Where its names are hosted", "kind": "bars", "table": "hosting", "label": ["party"], "value": "names"},
+        {"title": "Names on its own networks", "kind": "bars", "table": "networks", "label": ["cidr"], "value": "names"}
+      ],
       "tables": [
         {
           "path": "networks",
@@ -1691,6 +1757,9 @@
           "title": "In a cloud"
         }
       ],
+      "charts": [
+        {"title": "Names in each cloud", "kind": "bars", "table": "providers", "label": ["provider"], "value": "names"}
+      ],
       "tables": [
         {
           "path": "providers",
@@ -1788,6 +1857,10 @@
           "path": "archived",
           "title": "Known from web archives"
         }
+      ],
+      "charts": [
+        {"title": "By kind", "kind": "share", "table": "by_type", "label": ["key"], "value": "value", "filters": {"table": "documents", "column": "type"}},
+        {"title": "Software that made them", "kind": "bars", "table": "software", "label": ["key"], "value": "value", "filters": {"table": "documents", "column": "software"}}
       ],
       "tables": [
         {
@@ -1941,6 +2014,9 @@
       "title": "Accounts",
       "part": "What there is",
       "about": "Its accounts on other platforms, and how sure each one is.",
+      "charts": [
+        {"title": "By platform", "kind": "bars", "table": "by_platform", "label": ["key"], "value": "count", "filters": {"table": "accounts", "column": "platform"}}
+      ],
       "tables": [
         {
           "path": "accounts",
@@ -2018,6 +2094,9 @@
           "path": "exposed",
           "title": "Found in a breach"
         }
+      ],
+      "charts": [
+        {"title": "By kind", "kind": "bars", "table": "by_type", "label": ["key"], "value": "count", "filters": {"table": "identifiers", "column": "type"}}
       ],
       "tables": [
         {
@@ -2155,6 +2234,9 @@
           "title": "Host names looked at"
         }
       ],
+      "charts": [
+        {"title": "Names on each network", "kind": "bars", "table": "networks", "label": ["cidr"], "value": "names"}
+      ],
       "tables": [
         {
           "path": "members",
@@ -2257,6 +2339,10 @@
       "title": "Vendors",
       "part": "Who is behind it",
       "about": "The outside parties it depends on, from its DNS, network, certificate and web records.",
+      "charts": [
+        {"title": "What its vendors are for", "kind": "bars", "table": "vendors", "label": ["kind"]},
+        {"title": "Most depended on", "kind": "bars", "table": "vendors", "label": ["vendor"], "value": "assets"}
+      ],
       "tables": [
         {
           "path": "vendors",
@@ -2387,6 +2473,9 @@
       "title": "Dependence on providers",
       "part": "Who is behind it",
       "about": "Where one provider carries most of it, so its failure would be theirs.",
+      "charts": [
+        {"title": "Share of the largest provider", "kind": "bars", "table": "categories", "label": ["category"], "value": "top_share"}
+      ],
       "tables": [
         {
           "path": "categories",
@@ -2464,6 +2553,10 @@
       "title": "Where it is",
       "part": "Who is behind it",
       "about": "The countries it and its hosting are in.",
+      "charts": [
+        {"title": "What it holds, by country", "kind": "bars", "table": "own", "label": ["key"], "value": "count"},
+        {"title": "What it is hosted on, by country", "kind": "bars", "table": "hosting", "label": ["key"], "value": "count"}
+      ],
       "tables": [
         {
           "path": "primary",
@@ -2540,6 +2633,10 @@
           "kind": "amount"
         }
       ],
+      "charts": [
+        {"title": "Raised each year", "kind": "years", "table": "rounds", "label": ["date"], "value": "amount"},
+        {"title": "Largest investors, by rounds", "kind": "bars", "table": "rounds", "label": ["investors"]}
+      ],
       "tables": [
         {
           "path": "rounds",
@@ -2599,6 +2696,10 @@
           "path": "skipped",
           "title": "Companies not read"
         }
+      ],
+      "charts": [
+        {"title": "Raised each year", "kind": "years", "table": "rounds", "label": ["date"], "value": "amount"},
+        {"title": "Who raised it", "kind": "bars", "table": "recipients", "label": ["name"], "value": "rounds", "filters": {"table": "rounds", "column": "recipient"}}
       ],
       "tables": [
         {
@@ -2687,6 +2788,10 @@
           "title": "Last seen",
           "kind": "date"
         }
+      ],
+      "charts": [
+        {"title": "New assets", "kind": "bars", "table": "new_assets", "label": ["key"], "value": "count"},
+        {"title": "Not seen again", "kind": "bars", "table": "quiet_assets", "label": ["key"], "value": "count"}
       ],
       "tables": [
         {
@@ -2822,6 +2927,10 @@
           "title": "Services"
         }
       ],
+      "charts": [
+        {"title": "What is missing", "kind": "bars", "table": "gaps", "label": ["name"], "value": "missing"},
+        {"title": "What is stored", "kind": "bars", "table": "by_type", "label": ["key"], "value": "value"}
+      ],
       "tables": [
         {
           "path": "gaps",
@@ -2881,6 +2990,9 @@
           "path": "only_b",
           "title": "Only the second"
         }
+      ],
+      "charts": [
+        {"title": "What both have", "kind": "bars", "table": "shared", "label": ["key"], "value": "count"}
       ],
       "tables": [
         {

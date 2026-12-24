@@ -299,6 +299,29 @@ func TestFindingsGatherVulnerabilities(t *testing.T) {
 // has.
 func TestReportTablesGather(t *testing.T) {
 	for _, r := range ReportRules() {
+		// a chart draws a table of the report, by columns it has
+		has := func(path, column string) bool {
+			i := slices.IndexFunc(r.Tables, func(t reportTableRule) bool { return t.Path == path })
+			return i >= 0 && (column == "places" && r.Tables[i].Fold != nil ||
+				slices.ContainsFunc(r.Tables[i].Columns, func(c ReportColumn) bool { return c.Path == column }))
+		}
+		for _, c := range r.Charts {
+			if !slices.Contains([]string{reportBars, reportShare, reportDates, reportYears}, c.Kind) || c.Title == "" ||
+				len(c.Label) == 0 {
+				t.Errorf("%s: the chart %+v", r.Lens, c)
+			}
+			for _, column := range append(slices.Clone(c.Label), c.Value, c.Color) {
+				if column != "" && !has(c.Table, column) {
+					t.Errorf("%s, %s: %s has no column %s", r.Lens, c.Title, c.Table, column)
+				}
+			}
+			if f := c.Filters; f != nil && !has(f.Table, f.Column) {
+				t.Errorf("%s, %s: a click narrows %s by %s, which it lacks", r.Lens, c.Title, f.Table, f.Column)
+			}
+			if (c.Kind == reportDates || c.Kind == reportYears) && c.Value == "" {
+				t.Errorf("%s, %s: no value", r.Lens, c.Title)
+			}
+		}
 		for _, table := range r.Tables {
 			if f := table.Fold; f != nil {
 				for _, path := range slices.Concat(f.By, f.Same, []string{f.Places}) {

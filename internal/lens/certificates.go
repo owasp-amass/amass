@@ -5,6 +5,7 @@
 package lens
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -92,6 +93,18 @@ type CertificateExpiry struct {
 	ID       string
 	Issuer   string
 	NotAfter time.Time
+}
+
+// viewRows gives the page when each certificate expires, the soonest first.
+func (r CertificatesReport) viewRows() map[string]any {
+	soonest := slices.SortedStableFunc(slices.Values(r.Expiries),
+		func(a, b CertificateExpiry) int { return a.NotAfter.Compare(b.NotAfter) })
+	rows := make([]any, 0, len(soonest))
+	for _, e := range soonest {
+		rows = append(rows, map[string]any{"subject": cmp.Or(e.Subject, e.ID), "id": e.ID, "issuer": e.Issuer,
+			"not_after": e.NotAfter.UTC().Format(time.DateOnly)})
+	}
+	return map[string]any{"expiries": rows}
 }
 
 // MarkCertificate is a mark certificate (a Verified or Common Mark

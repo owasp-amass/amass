@@ -102,8 +102,10 @@ func TestColumnsMatchTheRecord(t *testing.T) {
 	typ := reflect.TypeOf(Finding{})
 	var fields []string
 	for i := 0; i < typ.NumField(); i++ {
-		name, _, _ := strings.Cut(typ.Field(i).Tag.Get("json"), ",")
-		fields = append(fields, name)
+		// a field that is no part of the record has no name in it
+		if name, _, _ := strings.Cut(typ.Field(i).Tag.Get("json"), ","); name != "-" {
+			fields = append(fields, name)
+		}
 	}
 	if !reflect.DeepEqual(fields, findingColumns) {
 		t.Errorf("columns %v\nfields  %v", findingColumns, fields)
