@@ -5,6 +5,7 @@
 package resources
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
@@ -59,8 +60,9 @@ var earlierDefaults = sync.OnceValue(func() map[string][]string {
 
 // IsEarlierDefault reports whether data is the file name exactly as an
 // earlier release wrote it (earlier_defaults.json), with nothing of the
-// user's in it.
+// user's in it. Windows line endings, which a build from a checkout there
+// gives it, make no difference.
 func IsEarlierDefault(name string, data []byte) bool {
-	sum := sha256.Sum256(data)
+	sum := sha256.Sum256(bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n")))
 	return slices.Contains(earlierDefaults()[name], hex.EncodeToString(sum[:]))
 }

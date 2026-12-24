@@ -75,8 +75,11 @@ func TestAnUntouchedV5ConfigurationIsReplaced(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// a checkout may give the file either line ending
+	unix := bytes.ReplaceAll(v5, []byte("\r\n"), []byte("\n"))
+	windows := bytes.ReplaceAll(unix, []byte("\n"), []byte("\r\n"))
 	changed := append(bytes.Clone(v5), "# mine\n"...)
-	for _, c := range []struct{ have, want []byte }{{v5, ours}, {changed, changed}, {ours, ours}} {
+	for _, c := range []struct{ have, want []byte }{{unix, ours}, {windows, ours}, {changed, changed}, {ours, ours}} {
 		dir := t.TempDir()
 		path := filepath.Join(dir, "config.yaml")
 		if err := os.WriteFile(path, c.have, 0600); err != nil {
