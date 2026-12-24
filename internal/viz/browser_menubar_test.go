@@ -8,6 +8,7 @@ package viz
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"regexp"
 	"slices"
@@ -38,6 +39,22 @@ func menuProposals(w *world) {
 		}
 		return obj{"writes": true, "message": verb + " proposal " + c.Query.Get("id") + "?"}
 	})
+}
+
+// The page shows the project's mark in its bar and in the browser's tab.
+func TestPageCarriesTheMark(t *testing.T) {
+	p := open(t, newWorld(), "")
+	p.ready()
+	p.waitFor(func() (bool, string) {
+		var width int
+		p.eval(`document.querySelector(".brand img.mark").naturalWidth`, &width)
+		return width > 0, fmt.Sprintf("the mark is drawn %d pixels wide", width)
+	})
+	var icon string
+	p.eval(`document.querySelector("link[rel=icon]").getAttribute("href")`, &icon)
+	if icon != base+"/static/amass_icon.svg" {
+		t.Errorf("the tab's icon is %q", icon)
+	}
 }
 
 func TestMenuBarLeftPaneKeepsTheFilters(t *testing.T) {

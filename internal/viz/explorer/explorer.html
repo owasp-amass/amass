@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>Amass explorer</title>
+<link rel="icon" type="image/svg+xml" href="{{.Base}}/static/amass_icon.svg">
 <link rel="stylesheet" href="{{.Base}}/static/explorer.css">
 </head>
 <body>
 <header>
   <button id="togglePanel" class="icon" type="button" title="Show or hide the panel" aria-pressed="true">☰</button>
-  <span class="brand"><span class="mark" aria-hidden="true"></span>Amass <span>explorer</span></span>
+  <span class="brand"><img class="mark" src="{{.Base}}/static/amass_icon.svg" alt="">Amass <span>explorer</span></span>
   <nav id="menubar" role="menubar" aria-label="Menus">
     <div class="menu">
       <button type="button" class="mtop" role="menuitem" aria-haspopup="true" aria-expanded="false" data-menu="file" title="Alt+F">File</button>

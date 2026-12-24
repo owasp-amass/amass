@@ -27,7 +27,7 @@ import (
 //go:generate go -C explorer/update run .
 //go:embed explorer/explorer.html explorer/explorer.js explorer/explorer3d.js explorer/explorercharts.js
 //go:embed explorer/explorerdiffs.js
-//go:embed explorer/explorer.css explorer/cytoscape.min.js explorer/echarts.min.js
+//go:embed explorer/explorer.css explorer/amass_icon.svg explorer/cytoscape.min.js explorer/echarts.min.js
 //go:embed explorer/3d-force-graph.min.js explorer/LICENSES.txt explorer/package.json
 var explorerFiles embed.FS
 
@@ -38,6 +38,7 @@ var explorerTypes = map[string]string{
 	".js":  "text/javascript; charset=utf-8",
 	".css": "text/css; charset=utf-8",
 	".txt": "text/plain; charset=utf-8",
+	".svg": "image/svg+xml",
 }
 
 // WriteExplorer writes the explorer page of the link at base (its path,

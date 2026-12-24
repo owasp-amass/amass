@@ -28,8 +28,8 @@ func TestExplorerPage(t *testing.T) {
 		t.Error("the page loads something from elsewhere")
 	}
 
-	for _, name := range []string{"explorer.js", "explorer3d.js", "explorercharts.js", "explorerdiffs.js", "explorer.css",
-		"cytoscape.min.js", "3d-force-graph.min.js", "echarts.min.js", "LICENSES.txt"} {
+	for _, name := range []string{"explorer.js", "explorer3d.js", "explorercharts.js", "explorerdiffs.js", "explorer.css", "amass_icon.svg",
+		"amass_icon.svg", "cytoscape.min.js", "3d-force-graph.min.js", "echarts.min.js", "LICENSES.txt"} {
 		if data, ctype, ok := ExplorerFile(name); !ok || len(data) == 0 || ctype == "" {
 			t.Errorf("%s is not served", name)
 		}
