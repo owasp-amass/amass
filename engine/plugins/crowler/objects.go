@@ -66,6 +66,10 @@ type Object struct {
 	// bodies yet; the sizes say what keeping them costs.
 	Requests  int
 	BodyBytes map[string]int64
+	// NoAnswer says that the browser got no answer for the page, and why when
+	// that is known ("tls"): what the web object holds is then the browser's
+	// own error page.
+	NoAnswer string
 	// Odd names the first value of the web object that was of another JSON
 	// type than is read ("details.links is a string"), "" when there was
 	// none. Such a value is left out, and the rest of the object is read.
@@ -111,7 +115,13 @@ type objectRow struct {
 		// apart (detected), so that a value of another shape costs no more
 		// than itself
 		DetectedTech json.RawMessage `json:"detected_tech"`
-		Performance  struct {
+		// what came of the browser asking for the page
+		Outcome struct {
+			Status   looseInt `json:"http_status"`
+			Failure  string   `json:"transport_failure"`
+			Evidence string   `json:"evidence"`
+		} `json:"document_outcome"`
+		Performance struct {
 			LogEntries []struct {
 				Message struct {
 					Method string `json:"method"`
@@ -140,6 +150,10 @@ const (
 	fetchType        = "Fetch"
 	scriptType       = "Script"
 )
+
+// noDocument is the CROWler's evidence for a page that no answer in the
+// browser's network log is of.
+const noDocument = "performance_log_no_document_response"
 
 // maxAsked bounds the calls, and the scripts, kept of one page.
 const maxAsked = 500
@@ -202,6 +216,11 @@ func (r *objectRow) object() Object {
 				o.BodyBytes = map[string]int64{}
 			}
 			o.BodyBytes[bodyKind(x.ResponseType)] += n
+		}
+	}
+	if out := r.Details.Outcome; out.Status == 0 {
+		if o.NoAnswer = out.Failure; o.NoAnswer == "" && out.Evidence == noDocument {
+			o.NoAnswer = "unknown"
 		}
 	}
 	seen := map[string]bool{}

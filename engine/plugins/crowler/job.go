@@ -49,6 +49,9 @@ type job struct {
 	own bool
 	// kept is what the CROWler gave of the site's pages (store)
 	kept keeps
+	// unanswered are the pages the CROWler's browser got no answer for, each
+	// with why (Object.NoAnswer): nothing of them is stored
+	unanswered map[string]string
 	// stopped is why the crawl did not finish, when a time limit stopped it
 	// and the pages it had read by then were stored
 	stopped string
@@ -94,6 +97,19 @@ func libraries(found []Detected) []crawl.Library {
 // as a plain client, may be answered with the site.
 func challenged(st crawl.Stored) error {
 	return givenBack("the site sent the CROWler's browser a challenge in place of %d of its pages", st.Challenged)
+}
+
+// noAnswer is givenBack for a site the CROWler's browser got no answer from:
+// the built-in crawler, which reads a site whatever its certificate, may.
+func (j *job) noAnswer() error {
+	why := "the CROWler's browser got no answer from the site"
+	switch j.unanswered[crawl.PageURL(j.site())] {
+	case "tls":
+		why = "the CROWler's browser refused the site's certificate"
+	case "dns":
+		why = "the CROWler's browser could not find the site's address"
+	}
+	return givenBack("%s", why)
 }
 
 // timedOut reports whether a Source's crawl was stopped by the CROWler's own
@@ -155,8 +171,8 @@ func (j *job) run(ctx context.Context) {
 		attrs = append(attrs, "stopped", j.stopped)
 	}
 	sess.Log().Info("site crawled by the CROWler", append(attrs, "pages", st.Pages, "links", st.Links,
-		"pages_read", st.Read, "answers", st.Answers, "calls", st.Calls, "calls_read", st.CallsRead,
-		"scripts_read", st.ScriptsRead, "libraries", st.Libraries, "products", st.Products,
+		"pages_read", st.Read, "answers", st.Answers, "unanswered", len(j.unanswered), "calls", st.Calls,
+		"calls_read", st.CallsRead, "scripts_read", st.ScriptsRead, "libraries", st.Libraries, "products", st.Products,
 		"screenshot", j.shot, slog.Group("objects", "given", k.objects, "html", k.html,
 			"log", k.logs, "status", k.statuses, "odd", k.odd), k.weight())...)
 }
@@ -204,6 +220,8 @@ func (j *job) crawl(ctx context.Context) (st crawl.Stored, added bool, err error
 		switch {
 		case st.Challenged > 0:
 			return st, true, challenged(st)
+		case st.Pages == 0 && len(j.unanswered) > 0:
+			return st, true, j.noAnswer()
 		case st.Pages == 0:
 			return st, true, err
 		}
@@ -220,6 +238,8 @@ func (j *job) crawl(ctx context.Context) (st crawl.Stored, added bool, err error
 		return st, true, nil
 	case err != nil:
 		return st, true, err
+	case len(j.unanswered) > 0:
+		return st, true, j.noAnswer()
 	}
 	// a crawl that finished with nothing may be a CROWler that cannot browse
 	return st, true, givenBack("the CROWler read no page of it")
@@ -230,7 +250,9 @@ func (j *job) crawl(ctx context.Context) (st crawl.Stored, added bool, err error
 // the browser built it and the answers the browser got. A page whose web
 // object holds the page's own answer is stored from it, read as the built-in
 // crawler reads a page it fetched; any other page is stored with its title
-// and links alone, since what the browser was sent for it is not known.
+// and links alone, since what the browser was sent for it is not known. A
+// page the browser got no answer for is not stored: what the CROWler holds of
+// it is the browser's own error page.
 func (j *job) store(ctx context.Context, id uint64) (crawl.Stored, error) {
 	var pages []Page
 	var err error
@@ -251,12 +273,22 @@ func (j *job) store(ctx context.Context, id uint64) (crawl.Stored, error) {
 
 	rec := crawl.NewRecorder(j.e, j.p.name, j.p.source, j.host)
 	done := make(map[string]bool, len(known))
+	j.unanswered = map[string]string{}
 	kept, all := &j.kept, false
 	*kept = keeps{}
 	if len(known) > 0 {
 		_, oerr := j.client.Objects(ctx, id, j.e.Session.TmpDir(), func(o Object) error {
 			kept.count(o)
 			doc, key := pageOf(o, known)
+			if doc == nil && o.NoAnswer != "" {
+				// what the browser showed is its own error page: neither
+				// its title nor its HTML is the site's
+				if key := crawl.PageURL(o.Page); known[key] != nil && !done[key] {
+					done[key] = true
+					j.unanswered[key] = o.NoAnswer
+				}
+				return ctx.Err()
+			}
 			// the newest object of a page is given first, and is the page
 			if doc == nil || done[key] {
 				return ctx.Err()
@@ -285,8 +317,10 @@ func (j *job) store(ctx context.Context, id uint64) (crawl.Stored, error) {
 		rec.Page(ctx, crawl.Rendered{URL: pg.URL, Title: pg.Title, ContentType: pg.Type, Links: pg.Links})
 	}
 	// the image the CROWler took of the site's start page, when the folder
-	// it writes its screenshots to is named and holds one
-	if name := screenshotOf(j.e.Session.Config().CROWler.CROWlerImages(), id, j.site(), j.added); name != "" {
+	// it writes its screenshots to is named and holds one, and the page is
+	// not the browser's own error page
+	name := screenshotOf(j.e.Session.Config().CROWler.CROWlerImages(), id, j.site(), j.added)
+	if name != "" && j.unanswered[crawl.PageURL(j.site())] == "" {
 		j.shot = rec.Screenshot(ctx, j.site(), name)
 	}
 	// the scripts the pages load and what the pages called for data are

@@ -431,6 +431,75 @@ func TestJobGivesBackASiteThatSentAChallenge(t *testing.T) {
 	}
 }
 
+// errorPage is a page as a browser draws one for a site it could not read.
+const errorPage = `<html><head><title>Privacy error</title></head><body>
+<a href="https://browser.example.net/help">Learn more</a></body></html>`
+
+// A site whose certificate the CROWler's browser refuses, or that it cannot
+// reach, is given back: what the CROWler holds is the browser's own error
+// page, so neither it nor the image taken of it is stored as the site's.
+func TestJobGivesBackASiteTheBrowserGotNoAnswerFrom(t *testing.T) {
+	for failure, want := range map[string]string{"tls": "refused the site's certificate",
+		"dns": "could not find the site's address", "": "got no answer from the site"} {
+		p, f, sess, _, e := crowlerEvent(t)
+		dir := t.TempDir()
+		sess.Config().CROWler.Images = dir
+		if err := os.WriteFile(filepath.Join(dir, screenshotName(1, site)), []byte("an image"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		f.site[site] = []map[string]any{fakePage(site, "Privacy error", "https://browser.example.net/help")}
+		f.kept[site] = []map[string]any{unanswered(fakeObject(site, errorPage, nil), failure)}
+		j, why := newJob(p, e, time.Minute)
+		j.run(context.Background())
+
+		if len(*why) != 1 || !strings.Contains((*why)[0], want) {
+			t.Errorf("%q: given back for %v, want %q", failure, *why, want)
+		}
+		if len(f.removed) != 1 {
+			t.Errorf("%q: the source was left with the CROWler", failure)
+		}
+		home := urlEntity(t, sess, site)
+		if files := related(t, sess, home, "file"); len(files) != 0 {
+			t.Errorf("%q: the error page was stored: %v", failure, files)
+		}
+		if got := propertyValues(t, sess, home, semantics.ScreenshotProperty); len(got) != 0 || j.shot {
+			t.Errorf("%q: the start page was marked with %v", failure, got)
+		}
+		if ents, _ := sess.DB().FindEntitiesByContent(context.Background(), oam.URL, time.Time{}, 0, dbt.ContentFilters{
+			"url": "https://browser.example.net/help"}); len(ents) != 0 {
+			t.Errorf("%q: a link of the error page was stored", failure)
+		}
+	}
+}
+
+// A page the browser got no answer for is left out alone: the site's other
+// pages are stored, and the site stays the CROWler's. An answer that the
+// network log holds counts whatever the outcome says.
+func TestJobLeavesOutAPageTheBrowserGotNoAnswerFor(t *testing.T) {
+	p, f, sess, _, e := crowlerEvent(t)
+	const about, down = site + "about", site + "down"
+	f.site[site] = []map[string]any{fakePage(site, "Home"), fakePage(about, "About"), fakePage(down, "Privacy error")}
+	f.kept[site] = []map[string]any{
+		unanswered(fakeObject(site, "<html><title>Home</title></html>", nil, fakeAnswer("Document", site, 200, nil)), ""),
+		fakeObject(about, "<html><title>About</title></html>", nil, fakeAnswer("Document", about, 200, nil)),
+		unanswered(fakeObject(down, errorPage, nil), ""),
+	}
+	j, why := newJob(p, e, time.Minute)
+	j.run(context.Background())
+
+	if len(*why) != 0 {
+		t.Fatalf("the site was given back: %v", *why)
+	}
+	for u, want := range map[string]int{site: 1, about: 1, down: 0} {
+		if files := related(t, sess, urlEntity(t, sess, u), "file"); len(files) != want {
+			t.Errorf("files of %s = %v, want %d", u, files, want)
+		}
+	}
+	if len(j.unanswered) != 1 {
+		t.Errorf("unanswered = %v", j.unanswered)
+	}
+}
+
 // A crawl that a time limit stopped, Amass's wait or the CROWler's own, read
 // pages until then: they are stored and the site is not given back. A crawl
 // that ended for another reason is given back as before.

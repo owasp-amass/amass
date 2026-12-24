@@ -278,3 +278,17 @@ func fakeObject(page, html string, links []string, log ...map[string]any) map[st
 		"html": html, "details": map[string]any{"links": links, "detected_tech": map[string]any{},
 			"performance": map[string]any{"page_load": "0.5", "log_entries": log}}}
 }
+
+// unanswered returns the web object as the CROWler keeps one of a page its
+// browser got no answer for: the page is the browser's own error page, and
+// the outcome says so, by a failure when it is known.
+func unanswered(object map[string]any, failure string) map[string]any {
+	out := map[string]any{"requested_url": object["page_url"], "http_status_known": false}
+	if failure != "" {
+		out["transport_failure"], out["evidence"] = failure, "performance_log_url_only"
+	} else {
+		out["evidence"] = noDocument
+	}
+	object["details"].(map[string]any)["document_outcome"] = out
+	return object
+}
