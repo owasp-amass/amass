@@ -48,6 +48,11 @@ type record struct {
 	sure   float64
 	scored bool
 	adds   int
+	// question is what a person is asked about it, in one line, and why
+	// the signals it rests on; empty question for a kind whose heading says
+	// it.
+	question string
+	why      []string
 }
 
 func (r record) isPending() bool { return r.status == review.ProposalPending }
@@ -113,6 +118,14 @@ func (t typedRecords[E]) each(fn func(r record, text string)) {
 	}
 }
 
+// scopeQuestion asks about a scope expansion in one line.
+func scopeQuestion(e review.ScopeExpansion) string {
+	if e.Kind() == review.ScopeGainsType {
+		return fmt.Sprintf("Add the %d other assets an ownership brought to %s's scope?", len(e.Gains), e.Org)
+	}
+	return fmt.Sprintf("Add %s to %s's scope?", e.Asset, e.Org)
+}
+
 // readRecords adapts a journal reader to kindRecords.
 func readRecords[E any](load func() ([]E, error), describe func(E) record,
 	format func([]E) string) (kindRecords, error) {
@@ -133,7 +146,9 @@ var proposalKinds = []proposalKind{
 			return readRecords(j.OwnershipEntries, func(e review.OwnershipEntry) record {
 				r := record{id: e.Proposal.ID, status: e.Status, created: e.Proposal.CreatedAt,
 					entities: []string{e.Proposal.Edge.FromID, e.Proposal.Edge.ToID}, sure: e.Proposal.Score,
-					scored: true, adds: len(e.Proposal.Gains)}
+					scored: true, adds: len(e.Proposal.Gains),
+					question: fmt.Sprintf("Does %s own %s?", e.Proposal.Owner, e.Proposal.Asset),
+					why:      e.Proposal.Signals}
 				if e.Outcome != nil {
 					r.reviewer, r.decided = e.Outcome.Reviewer, e.Outcome.At
 				}
@@ -147,7 +162,9 @@ var proposalKinds = []proposalKind{
 			return readRecords(j.DuplicateEntries, func(e review.DuplicateEntry) record {
 				r := record{id: e.Proposal.ID, status: e.Status, created: e.Proposal.CreatedAt,
 					entities: []string{e.Proposal.SurvivorID, e.Proposal.DuplicateID}, atRunEnd: e.Proposal.AtRunEnd,
-					sure: e.Proposal.Score, scored: true}
+					sure: e.Proposal.Score, scored: true,
+					question: fmt.Sprintf("Merge %s into %s?", e.Proposal.Duplicate, e.Proposal.Survivor),
+					why:      e.Proposal.Signals}
 				if e.Outcome != nil {
 					r.reviewer, r.decided = e.Outcome.Reviewer, e.Outcome.At
 				}
@@ -204,7 +221,8 @@ var proposalKinds = []proposalKind{
 				func(e review.RelationEntry) record {
 					return record{id: e.Proposal.ID, status: e.Status, created: e.Proposal.CreatedAt,
 						entities: []string{e.Proposal.FromID, e.Proposal.ToID}, sure: percent(e.Proposal.Confidence),
-						scored: true}
+						scored: true, question: fmt.Sprintf("Is %s related to %s?", e.Proposal.From, e.Proposal.To),
+						why: e.Proposal.Signals}
 				}, review.FormatRelationEntries)
 		}},
 	{name: "name_kind", key: "name_kinds", heading: "Names to decide as a person or an organization",
@@ -215,7 +233,8 @@ var proposalKinds = []proposalKind{
 		read: func(j *review.Journal) (kindRecords, error) {
 			return readRecords(j.NameKindEntries, func(e review.NameKindEntry) record {
 				r := record{id: e.Proposal.ID, status: e.Status, created: e.Proposal.CreatedAt,
-					entities: []string{e.Proposal.RecordID}}
+					entities: []string{e.Proposal.RecordID},
+					question: fmt.Sprintf("Is %s a person or an organization?", e.Proposal.Name), why: e.Proposal.Reasons}
 				if e.Outcome != nil {
 					r.reviewer, r.decided = e.Outcome.Reviewer, e.Outcome.At
 					if e.Status == review.ProposalApplied {
@@ -233,7 +252,8 @@ var proposalKinds = []proposalKind{
 			return readRecords(j.AccountEntries, func(e review.AccountEntry) record {
 				r := record{id: e.Proposal.ID, status: e.Status, created: e.Proposal.CreatedAt,
 					entities: []string{e.Proposal.OwnerID, e.Proposal.AccountID}, sure: percent(e.Proposal.Confidence),
-					scored: true}
+					scored: true, question: fmt.Sprintf("Is the %s account %s %s's?", e.Proposal.Platform,
+						e.Proposal.Handle, e.Proposal.Owner)}
 				if e.Outcome != nil {
 					r.reviewer, r.decided = e.Outcome.Reviewer, e.Outcome.At
 				}
@@ -247,7 +267,8 @@ var proposalKinds = []proposalKind{
 		read: func(j *review.Journal) (kindRecords, error) {
 			return readRecords(j.ScopeExpansions, func(e review.ScopeExpansion) record {
 				return record{id: e.ID, status: e.Status, reviewer: e.Reviewer, created: e.At, decided: e.At,
-					entities: []string{e.OrgID}, sure: percent(e.Confidence), scored: true, adds: len(e.Gains)}
+					entities: []string{e.OrgID}, sure: percent(e.Confidence), scored: true, adds: len(e.Gains),
+					question: scopeQuestion(e), why: e.Signals}
 			}, review.FormatScopeExpansions)
 		}},
 	{name: "contribution", key: "contributions", heading: "Contributions from assistants",

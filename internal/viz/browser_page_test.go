@@ -98,6 +98,25 @@ type page struct {
 // the first visit's help, which covers the drawing, is closed.
 func open(t *testing.T, w *world, hash string) *page {
 	t.Helper()
+	p := tab(t, w)
+	p.load(hash)
+	return p
+}
+
+// openApp opens the web interface at one of its pages ("runs").
+func openApp(t *testing.T, w *world, name string) *page {
+	t.Helper()
+	p := tab(t, w)
+	if err := chromedp.Do(p.ctx, chromedp.Navigate(p.server.URL+base+"/app#/"+name)); err != nil {
+		t.Fatal(err)
+	}
+	p.loc("#page h1").expectVisible()
+	return p
+}
+
+// tab is a browser tab with the world answering, and no page loaded yet.
+func tab(t *testing.T, w *world) *page {
+	t.Helper()
 	t.Parallel()
 	ctx, cancel := chromedp.NewContext(theBrowser(t), chromedp.WithNewBrowserContext())
 	t.Cleanup(cancel)
@@ -128,7 +147,6 @@ func open(t *testing.T, w *world, hash string) *page {
 			}
 		}
 	}()
-	p.load(hash)
 	return p
 }
 
@@ -176,6 +194,10 @@ func (p *page) serve(rw http.ResponseWriter, r *http.Request) {
 		rw.Header().Set("Content-Security-Policy", ExplorerPolicy())
 		rw.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_ = WriteExplorer(rw, base)
+	case path == base+"/app":
+		rw.Header().Set("Content-Security-Policy", ExplorerPolicy())
+		rw.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_ = WriteApp(rw, base)
 	case strings.HasPrefix(path, base+"/static/"):
 		data, ctype, ok := ExplorerFile(strings.TrimPrefix(path, base+"/static/"))
 		if !ok {

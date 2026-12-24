@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Amass</title>
+<link rel="icon" type="image/svg+xml" href="{{.Base}}/static/amass_icon.svg">
+<link rel="stylesheet" href="{{.Base}}/static/explorer.css">
+<link rel="stylesheet" href="{{.Base}}/static/app.css">
+</head>
+<body class="webapp" data-base="{{.Base}}">
+<header>
+  <a class="brand" href="#/home"><img class="mark" src="{{.Base}}/static/amass_icon.svg" alt="">Amass</a>
+  <div class="search" role="search">
+    <input id="search" type="search" autocomplete="off" spellcheck="false" placeholder="Find a domain, address, organization or person"
+      aria-label="Find an asset" role="combobox" aria-expanded="false" aria-controls="results">
+    <ul id="results" role="listbox" hidden></ul>
+  </div>
+  <span id="access"></span>
+</header>
+<main>
+  <nav class="rail" aria-label="Pages"></nav>
+  <div class="page" id="page" tabindex="-1"></div>
+</main>
+<dialog id="ask" aria-labelledby="askTitle">
+  <h2 id="askTitle"></h2>
+  <div id="askBody"></div>
+  <p id="askError" class="error" role="alert" hidden></p>
+  <div class="actions"><button id="askYes" type="button" class="primary">Confirm</button>
+    <button id="askNo" type="button">Cancel</button></div>
+</dialog>
+<script src="{{.Base}}/static/app.js"></script>
+<script src="{{.Base}}/static/apphome.js"></script>
+<script src="{{.Base}}/static/appruns.js"></script>
+</body>
+</html>

@@ -335,3 +335,22 @@ ul.plist li.current { background: var(--accent-soft); box-shadow: inset 3px 0 0 
   touch-action: none; border-bottom-right-radius: 9px;
   background: linear-gradient(135deg, transparent 0 55%, var(--border) 55% 62%, transparent 62% 72%,
     var(--border) 72% 79%, transparent 79%); }
+
+/* the web interface's menu, on every page; here on the Graph page it is a
+   strip of icons */
+:root { --good: #047857; --warn: #92400e; --badge: #b45309; --badge-fg: #fff; --on-accent: #fff; }
+:root[data-theme="dark"], :root[data-theme="graphite"] { --good: #34d399; --warn: #fbbf24; --badge: #fbbf24; --badge-fg: #0c1424; --on-accent: #04121f; }
+
+.rail { width: 12.5rem; flex: none; border-right: 1px solid var(--border); background: var(--panel); padding: .8rem .6rem; display: flex; flex-direction: column; gap: 2px; overflow: auto; }
+.rail a { display: flex; align-items: center; gap: .6rem; padding: .45rem .65rem; border-radius: 7px; color: var(--muted); font-size: 14px; }
+.rail a:hover { background: var(--hover); color: var(--fg); }
+.rail a[aria-current] { background: var(--accent-soft); color: var(--fg); font-weight: 600; }
+.rail svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.rail a[aria-current] svg { color: var(--accent); }
+.rail .n { margin-left: auto; font-size: 12px; font-variant-numeric: tabular-nums; }
+.rail .n.waits { color: var(--badge-fg); background: var(--badge); border-radius: 99px; padding: 0 7px; font-weight: 650; }
+.rail.slim { width: 44px; padding: .5rem 4px; }
+.rail.slim a { padding: 0; width: 36px; height: 36px; justify-content: center; position: relative; }
+.rail.slim .t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.rail.slim .n { position: absolute; top: 2px; right: 0; width: 8px; height: 8px; padding: 0; overflow: hidden; text-indent: 99px; background: var(--accent); border-radius: 50%; }
+.rail.slim .n.waits { padding: 0; background: var(--badge); }

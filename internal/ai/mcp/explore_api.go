@@ -79,6 +79,9 @@ func searchFieldsOf(catalog graph.SchemaCatalog) []graph.AssetSearchSchema {
 //	decide     POST   the decisions the user confirmed (serveDecide)
 //	train      POST   train the name-kind classifier (serveTrain)
 //	classify_names POST   the classifier decides the pending names it is sure of
+//	home       what the web interface's Home shows (webHome)
+//	run_scope  ?id=   a running enumeration's scope, and why each entry is in it
+//	tool       POST   a page calls one of the MCP tools (serveTool)
 func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLink, request string) {
 	switch request {
 	case "export":
@@ -98,6 +101,9 @@ func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLin
 		return
 	case "screenshot":
 		v.serveScreenshot(w, r)
+		return
+	case "tool":
+		v.serveTool(w, r, l)
 		return
 	}
 	if r.Method != http.MethodGet {
@@ -121,8 +127,16 @@ func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLin
 	switch request {
 	case "start":
 		var a graph.Asset
-		a, err = resolveSubject(ctx, v.Runner.Graph, l.subject)
+		if l.subject == "" {
+			a, err = v.graphStart(ctx, l)
+		} else {
+			a, err = resolveSubject(ctx, v.Runner.Graph, l.subject)
+		}
 		out = explore.NodeOf(a)
+	case "home":
+		out, err = v.webHome(ctx, l)
+	case "run_scope":
+		out, err = v.webRunScope(ctx, l, q.Get("id"))
 	case "summary":
 		// with the colors of the types, the same in the explorer as in
 		// every other drawing

@@ -3,9 +3,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package cli is the amass viz command, which asks the Amass MCP HTTP server
-// (amass-mcp-http) for a link that opens the graph explorer at a subject.
-// The server keeps the link, and serves the explorer behind it, for eight
-// hours; the command prints it and exits.
+// (amass-mcp-http) for a link that opens the web interface, at Home or in the
+// graph at a subject. The server keeps the link, and serves the interface
+// behind it, for eight hours; the command prints it and exits.
 package cli
 
 import (
@@ -32,7 +32,7 @@ import (
 )
 
 // Description is shown in the amass subcommand list.
-const Description = "Print a link that opens the graph explorer at an asset (asks the MCP HTTP server)"
+const Description = "Print a link that opens the web interface, at Home or at an asset"
 
 // The environment the command reads: where the Amass MCP HTTP server is,
 // and its tokens. Tokens are read only from the environment, never from a
@@ -77,13 +77,14 @@ func Run(ctx context.Context, cmdName string, args []string, out, errout io.Writ
 		" (default footprint)")
 	fs.StringVar(&server, "server", "", "Amass MCP HTTP server's address (default from "+ServerEnv+", or "+
 		DefaultServer+")")
-	fs.BoolVar(&operator, "operator", false, "Ask with the operator token ("+OperatorTokenEnv+"), so proposals "+
-		"can be decided in the explorer; otherwise "+TokenEnv+" is used")
+	fs.BoolVar(&operator, "operator", false, "Use the operator token ("+OperatorTokenEnv+"), to start "+
+		"enumerations and decide proposals")
 	fs.DurationVar(&timeout, "timeout", 3*time.Minute, "Longest to wait for the link")
 	fs.Usage = func() {
-		_, _ = fmt.Fprintf(errout, "Usage: %s [flags] [subject]\n\n%s.\nThe subject is a domain (-d), an "+
-			"organization (-org), an asset ID (-id) or any text a stored asset holds, such as a person's name "+
-			"or a street address. The link works for eight hours.\n\nFlags:\n", cmdName, Description)
+		_, _ = fmt.Fprintf(errout, "Usage: %s [flags] [subject]\n\n%s.\nWithout a subject it opens at Home. "+
+			"The subject is a domain (-d), an organization (-org), an asset ID (-id) or any text a stored asset "+
+			"holds, such as a person's name or a street address. The Amass MCP HTTP server gives the link, which "+
+			"works for eight hours.\n\nFlags:\n", cmdName, Description)
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -155,8 +156,8 @@ func oneSubject(domain, org, id, text string) (string, error) {
 	}
 	switch len(named) {
 	case 0:
-		return "", errors.New("name what the explorer opens at: -d domain, -org name, -id asset ID, or text " +
-			"a stored asset holds")
+		// the web interface opens at Home
+		return "", nil
 	case 1:
 		return named[0], nil
 	}
@@ -204,7 +205,10 @@ func askLink(ctx context.Context, endpoint, token, env, subject, view string) (a
 	}
 	defer func() { _ = cs.Close() }()
 
-	args := map[string]any{"subject": subject}
+	args := map[string]any{}
+	if subject != "" {
+		args["subject"] = subject
+	}
 	if view != "" {
 		args["view"] = view
 	}
@@ -259,7 +263,10 @@ func report(ans answer, operator bool, out, errout io.Writer) error {
 	if what == "" {
 		what = ans.Organization
 	}
-	if what != "" {
+	switch {
+	case ans.View == amassmcp.ViewHome:
+		_, _ = fmt.Fprintln(errout, "Opens the web interface at Home. The link works for eight hours.")
+	case what != "":
 		_, _ = fmt.Fprintf(errout, "Opens the explorer at %s (%s view). The link works for eight hours.\n",
 			what, ans.View)
 	}
@@ -267,7 +274,7 @@ func report(ans answer, operator bool, out, errout io.Writer) error {
 		_, _ = fmt.Fprintf(errout, "The first drawing is cut: %s.\n", strings.TrimSuffix(ans.Partial, "."))
 	}
 	if operator {
-		_, _ = fmt.Fprintln(errout, "Proposals can be decided in it.")
+		_, _ = fmt.Fprintln(errout, "Enumerations can be started and proposals decided in it.")
 	}
 	return nil
 }

@@ -105,8 +105,12 @@ func TestExploreDecidesProposals(t *testing.T) {
 	if !c.Writes || !strings.HasPrefix(c.Message, "Approve proposal dup-a? This changes the Asset Database.") {
 		t.Errorf("confirm = %+v", c)
 	}
-	if rec := get(operator, "confirm?id=dup-a&decision=retract"); rec.Code != http.StatusBadRequest {
-		t.Errorf("a retraction from the explorer = %d", rec.Code)
+	if rec := get(operator, "confirm?id=dup-a&decision=retract"); rec.Code != http.StatusOK ||
+		!strings.Contains(rec.Body.String(), "Take back proposal dup-a? This changes the Asset Database.") {
+		t.Errorf("the question of a retraction = %d %s", rec.Code, rec.Body)
+	}
+	if rec := get(operator, "confirm?id=dup-a&decision=burn"); rec.Code != http.StatusBadRequest {
+		t.Errorf("an unknown decision = %d", rec.Code)
 	}
 	if rec := get(operator, "confirm?id=nk-x&decision=approve"); rec.Code != http.StatusBadRequest {
 		t.Errorf("a name approved without as = %d", rec.Code)

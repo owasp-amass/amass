@@ -55,6 +55,15 @@ func planFor(target, mode string, also []string, opts collect.Options) collect.P
 	return collect.NewPlanWith(selectorFor(target), planMode(mode), opts)
 }
 
+// planArticle is a plan's summary as a question names it: a PASSIVE
+// enumeration, an ACTIVE one.
+func planArticle(p collect.Plan) string {
+	if p.Mode == collect.Active {
+		return "an " + p.Summary()
+	}
+	return "a " + p.Summary()
+}
+
 // oneSeed requires exactly one of target, phone or address: a request pivots
 // from a phone or an address, or names a direct target, never more than one.
 func oneSeed(target, phone, address string) error {

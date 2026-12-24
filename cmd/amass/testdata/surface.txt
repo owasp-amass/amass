@@ -840,14 +840,14 @@ amass secrets
         <string> Credential set: set and delete use shared without one, and list shows every set
 
 amass viz
-    Print a link that opens the graph explorer at an asset (asks the MCP HTTP server)
+    Print a link that opens the web interface, at Home or at an asset
   flags:
     -d
         <string> Domain the explorer opens at
     -id
         <string> Asset ID the explorer opens at (as a list of matches gives it)
     -operator
-        Ask with the operator token (AMASS_MCP_OPERATOR_TOKEN), so proposals can be decided in the explorer; otherwise AMASS_MCP_TOKEN is used
+        Use the operator token (AMASS_MCP_OPERATOR_TOKEN), to start enumerations and decide proposals
     -org
         <string> Organization's name the explorer opens at
     -server

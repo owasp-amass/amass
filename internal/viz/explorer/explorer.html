@@ -8,7 +8,7 @@
 <link rel="icon" type="image/svg+xml" href="{{.Base}}/static/amass_icon.svg">
 <link rel="stylesheet" href="{{.Base}}/static/explorer.css">
 </head>
-<body>
+<body data-base="{{.Base}}">
 <header>
   <button id="togglePanel" class="icon" type="button" title="Show or hide the panel" aria-pressed="true">☰</button>
   <span class="brand"><img class="mark" src="{{.Base}}/static/amass_icon.svg" alt="">Amass <span>explorer</span></span>
@@ -122,6 +122,7 @@
   <button id="toggleDetails" class="icon" type="button" title="Show or hide the details" aria-pressed="true">ⓘ</button>
 </header>
 <main>
+  <nav class="rail slim" aria-label="Pages"></nav>
   <aside id="panel">
     <section class="card focuscard">
       <div class="eyebrow">Focus</div>
@@ -317,6 +318,7 @@
   </div>
   <aside id="details"><p class="hint">Click an asset, or a relation, to see everything about it. Double-click (in 3D, right-click) to bring in more of its neighbours.</p></aside>
 </main>
+<script src="{{.Base}}/static/app.js"></script>
 <script src="{{.Base}}/static/cytoscape.min.js"></script>
 <script src="{{.Base}}/static/explorer.js"></script>
 </body>

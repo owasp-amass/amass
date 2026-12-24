@@ -27,11 +27,15 @@ import (
 //go:generate go -C explorer/update run .
 //go:embed explorer/explorer.html explorer/explorer.js explorer/explorer3d.js explorer/explorercharts.js
 //go:embed explorer/explorerdiffs.js
+//go:embed explorer/app.html explorer/app.js explorer/apphome.js explorer/appruns.js explorer/app.css
 //go:embed explorer/explorer.css explorer/amass_icon.svg explorer/cytoscape.min.js explorer/echarts.min.js
 //go:embed explorer/3d-force-graph.min.js explorer/LICENSES.txt explorer/package.json
 var explorerFiles embed.FS
 
-var explorerPage = template.Must(template.ParseFS(explorerFiles, "explorer/explorer.html"))
+var (
+	explorerPage = template.Must(template.ParseFS(explorerFiles, "explorer/explorer.html"))
+	appPage      = template.Must(template.ParseFS(explorerFiles, "explorer/app.html"))
+)
 
 // explorerTypes are the content types of the files the explorer loads.
 var explorerTypes = map[string]string{
@@ -48,10 +52,17 @@ func WriteExplorer(w io.Writer, base string) error {
 	return explorerPage.Execute(w, struct{ Base string }{Base: base})
 }
 
+// WriteApp writes the web interface of the link at base: Home, the
+// enumerations and the other pages beside the explorer, which is its Graph
+// page. app.js holds what the pages share, and a file of its own each page.
+func WriteApp(w io.Writer, base string) error {
+	return appPage.Execute(w, struct{ Base string }{Base: base})
+}
+
 // ExplorerFile returns a file the explorer page loads, by name
 // (explorer.js), and its content type.
 func ExplorerFile(name string) ([]byte, string, bool) {
-	if name == "" || name == "explorer.html" || strings.ContainsAny(name, `/\`) {
+	if name == "" || path.Ext(name) == ".html" || strings.ContainsAny(name, `/\`) {
 		return nil, "", false
 	}
 	ctype, ok := explorerTypes[path.Ext(name)]

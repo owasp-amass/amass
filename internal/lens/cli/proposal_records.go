@@ -5,6 +5,7 @@
 package cli
 
 import (
+	"cmp"
 	"errors"
 	"time"
 
@@ -25,6 +26,10 @@ type PendingRecord struct {
 	// AtRunEnd marks a merge the enumeration applies when it ends, which
 	// waits for the run and not for a person.
 	AtRunEnd bool `json:"at_run_end,omitempty"`
+	// Question is what a person is asked, in one line (the heading for a
+	// kind that has none), and Why the signals it rests on.
+	Question string   `json:"question"`
+	Why      []string `json:"why,omitempty"`
 }
 
 // PendingRecords lists the proposals awaiting a decision whose assets are
@@ -42,7 +47,8 @@ func PendingRecords(j *review.Journal, exists EntityExists) ([]PendingRecord, er
 	out := make([]PendingRecord, 0, len(ranked))
 	for _, x := range ranked {
 		p := PendingRecord{ID: x.rec.id, Kind: x.kind.name, Heading: x.kind.heading, Reason: x.reason(),
-			Entities: []string{}, Created: x.rec.created, AtRunEnd: x.rec.atRunEnd}
+			Entities: []string{}, Created: x.rec.created, AtRunEnd: x.rec.atRunEnd,
+			Question: cmp.Or(x.rec.question, x.kind.heading), Why: x.rec.why}
 		for _, e := range x.rec.entities {
 			if e != "" {
 				p.Entities = append(p.Entities, e)

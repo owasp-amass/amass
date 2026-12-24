@@ -33,6 +33,8 @@ type exploreProposal struct {
 	Kind     string         `json:"kind"`
 	Heading  string         `json:"heading"`
 	Reason   string         `json:"reason,omitempty"`
+	Question string         `json:"question"`
+	Why      []string       `json:"why,omitempty"`
 	Assets   []explore.Node `json:"assets"`
 	AtRunEnd bool           `json:"at_run_end,omitempty"`
 	// Advice is the trained name-kind classifier's answer for a name
@@ -62,8 +64,8 @@ func (v *VizLinks) proposalsOverlay(ctx context.Context) (proposalsView, error) 
 			out.Truncated = true
 			continue
 		}
-		p := exploreProposal{ID: r.ID, Kind: r.Kind, Heading: r.Heading, Reason: r.Reason, Assets: []explore.Node{},
-			AtRunEnd: r.AtRunEnd}
+		p := exploreProposal{ID: r.ID, Kind: r.Kind, Heading: r.Heading, Reason: r.Reason, Question: r.Question,
+			Why: r.Why, Assets: []explore.Node{}, AtRunEnd: r.AtRunEnd}
 		if a, ok := advice[r.ID]; ok {
 			p.Advice = &a
 		}

@@ -283,6 +283,9 @@ func (w *world) answer(c *call) (int, any) {
 		return 200, w.nodes[w.start]
 	case "review":
 		return 200, w.review
+	case "home":
+		return 200, obj{"access": obj{"operator": true, "expires": "2126-12-24T00:00:00Z"}, "pending": len(w.proposals),
+			"running": []any{}, "targets": []any{}, "watches": 0, "newest": []any{}}
 	case "neighbors":
 		return 200, w.neighbors(q)
 	case "asset":

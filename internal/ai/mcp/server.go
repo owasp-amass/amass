@@ -140,6 +140,10 @@ func newSDKServer(runner ai.ToolRunner, model llm.Model, store *ai.EvidenceStore
 	}
 
 	registerCapabilities(server, caps, op)
+	if links != nil {
+		// the web interface behind the links calls the same tools
+		links.setTools(op != nil, caps)
+	}
 
 	if runner.Catalog != nil {
 		// The prompts ask for the investigate tool, which needs the catalog.

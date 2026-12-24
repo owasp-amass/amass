@@ -143,9 +143,9 @@ func (t *operatorTools) collectionTools() {
 					"show the user the new plan (a pivot's resolved domains can change as data is collected)")
 			}
 
-			msg := fmt.Sprintf("Start a %s?\n\n%s", plan.Summary(), plan.Effects)
+			msg := fmt.Sprintf("Start %s?\n\n%s", planArticle(plan), plan.Effects)
 			if plan.Pivot != nil {
-				msg = fmt.Sprintf("Start a %s?\n\n%s\n\n%s", plan.Summary(), pivotApprovalText(plan.Pivot),
+				msg = fmt.Sprintf("Start %s?\n\n%s\n\n%s", planArticle(plan), pivotApprovalText(plan.Pivot),
 					plan.Effects)
 			}
 			return msg, func(via string) (*mcp.CallToolResult, error) {
@@ -302,8 +302,8 @@ func (t *operatorTools) collectionTools() {
 			}
 
 			every := time.Duration(a.EveryHours) * time.Hour
-			msg := fmt.Sprintf("Run a %s every %d hours, starting now, until the watch is stopped?\n\n%s",
-				plan.Summary(), a.EveryHours, plan.Effects)
+			msg := fmt.Sprintf("Run %s every %d hours, starting now, until the watch is stopped?\n\n%s",
+				planArticle(plan), a.EveryHours, plan.Effects)
 			return msg, func(via string) (*mcp.CallToolResult, error) {
 				w, err := op.Watches.Add(plan, every, approver(req, via))
 				if err != nil {

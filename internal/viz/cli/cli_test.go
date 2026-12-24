@@ -112,8 +112,22 @@ func TestVizPrintsTheLink(t *testing.T) {
 	if got := f.args[1]; got["subject"] != "utica university" || got["view"] != "infrastructure" {
 		t.Errorf("visualize was called with %v", got)
 	}
-	if f.tokens[len(f.tokens)-1] != operatorToken || !strings.Contains(errout, "Proposals can be decided") {
+	if f.tokens[len(f.tokens)-1] != operatorToken || !strings.Contains(errout, "Enumerations can be started") {
 		t.Errorf("-operator did not use the operator token (%q)", errout)
+	}
+}
+
+// With no subject the link opens the web interface at Home.
+func TestVizOpensHome(t *testing.T) {
+	f := &fakeServer{answer: func(map[string]any) *mcp.CallToolResult {
+		return toolText(map[string]any{"view": "home", "interactive_url": "http://127.0.0.1:18090/viz/abc/app"})
+	}}
+	out, errout, err := run(t, env(map[string]string{TokenEnv: readToken, ServerEnv: f.start(t)}))
+	if err != nil || out != "http://127.0.0.1:18090/viz/abc/app\n" || !strings.Contains(errout, "at Home") {
+		t.Errorf("out %q, errout %q, %v", out, errout, err)
+	}
+	if _, named := f.args[0]["subject"]; named {
+		t.Errorf("visualize was called with %v", f.args[0])
 	}
 }
 
@@ -154,7 +168,6 @@ func TestVizFailures(t *testing.T) {
 		args   []string
 		want   string
 	}{
-		{"no subject", good, nil, "name what the explorer opens at"},
 		{"two subjects", good, []string{"-d", "acme.example", "-org", "Acme"}, "name one subject"},
 		{"bad view", good, []string{"-view", "3d", "acme.example"}, "-view is one of"},
 		{"no token", env(map[string]string{ServerEnv: base}), []string{"acme.example"}, TokenEnv + " is not set"},

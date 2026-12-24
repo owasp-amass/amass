@@ -60,10 +60,7 @@ type namesStatus struct {
 func (v *VizLinks) reviewStatus(l vizLink) reviewAccess {
 	out := v.reviewAccess(l)
 	out.CanLookUp, out.LookUpReason = v.lookupAccess(l)
-	j := v.Journal
-	if v.Operator != nil && v.Operator.Journal != nil {
-		j = v.Operator.Journal
-	}
+	j := v.reviewJournal()
 	if j == nil {
 		return out
 	}
@@ -71,6 +68,14 @@ func (v *VizLinks) reviewStatus(l vizLink) reviewAccess {
 		out.Names = &namesStatus{NameKindStatus: st, Applies: v.Operator != nil && v.Operator.ClassifierApplies}
 	}
 	return out
+}
+
+// reviewJournal is the journal the proposals are read from and decided in.
+func (v *VizLinks) reviewJournal() *review.Journal {
+	if v.Operator != nil && v.Operator.Journal != nil {
+		return v.Operator.Journal
+	}
+	return v.Journal
 }
 
 func (v *VizLinks) reviewAccess(l vizLink) reviewAccess {
@@ -102,8 +107,9 @@ func (d exploreDecision) check() error {
 	switch {
 	case d.ID == "":
 		return errors.New("a proposal ID is required")
-	case d.Decision != lenscli.DecisionApprove && d.Decision != lenscli.DecisionReject:
-		return errors.New("the explorer approves or rejects a proposal; retract it with amass review")
+	case d.Decision != lenscli.DecisionApprove && d.Decision != lenscli.DecisionReject &&
+		d.Decision != lenscli.DecisionRetract:
+		return errors.New("a proposal is approved, rejected or retracted")
 	case review.IsNameKindProposal(d.ID) && d.Decision == lenscli.DecisionApprove &&
 		d.As != review.NameKindPerson && d.As != review.NameKindOrganization:
 		return errors.New("approving a name proposal needs whether the name is a person or an organization")
@@ -126,10 +132,7 @@ func (v *VizLinks) confirmDecision(ctx context.Context, d exploreDecision) (deci
 	if err := d.check(); err != nil {
 		return decisionConfirm{}, err
 	}
-	j := v.Journal
-	if v.Operator != nil && v.Operator.Journal != nil {
-		j = v.Operator.Journal
-	}
+	j := v.reviewJournal()
 	if j == nil {
 		return decisionConfirm{}, errors.New("no review journal is configured")
 	}
@@ -147,10 +150,13 @@ func (v *VizLinks) confirmDecision(ctx context.Context, d exploreDecision) (deci
 	if review.IsNameKindProposal(d.ID) && !d.Only {
 		target += ", and every pending proposal of the same name in the same field"
 	}
-	out := decisionConfirm{ID: d.ID, Decision: d.Decision, Writes: d.Decision == lenscli.DecisionApprove}
-	if out.Writes {
+	out := decisionConfirm{ID: d.ID, Decision: d.Decision, Writes: d.Decision != lenscli.DecisionReject}
+	switch d.Decision {
+	case lenscli.DecisionApprove:
 		out.Message = fmt.Sprintf("Approve proposal %s? This changes the Asset Database.", target)
-	} else {
+	case lenscli.DecisionRetract:
+		out.Message = fmt.Sprintf("Take back proposal %s? This changes the Asset Database.", target)
+	default:
 		out.Message = fmt.Sprintf("Reject proposal %s? This records your decision; the Asset Database is not "+
 			"changed.", target)
 	}
@@ -227,20 +233,29 @@ func (v *VizLinks) serveDecide(w http.ResponseWriter, r *http.Request, l vizLink
 // but a JSON POST, or a link that may not decide. It reports whether the
 // request may go on.
 func (v *VizLinks) operatorPost(w http.ResponseWriter, r *http.Request, l vizLink) bool {
+	if !jsonPost(w, r) {
+		return false
+	}
+	if access := v.reviewAccess(l); !access.CanDecide {
+		writeExploreError(w, http.StatusForbidden, errors.New(access.Reason))
+		return false
+	}
+	return true
+}
+
+// jsonPost answers anything but a JSON POST, and reports whether the request
+// is one.
+func jsonPost(w http.ResponseWriter, r *http.Request) bool {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'")
 	if r.Method != http.MethodPost {
-		writeExploreError(w, http.StatusMethodNotAllowed, errors.New("a decision is posted"))
+		writeExploreError(w, http.StatusMethodNotAllowed, errors.New("this request is posted"))
 		return false
 	}
 	// a form another page posts cannot carry JSON without the browser
 	// asking this server first, which it never allows
 	if ct, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || ct != "application/json" {
-		writeExploreError(w, http.StatusUnsupportedMediaType, errors.New("a decision is posted as JSON"))
-		return false
-	}
-	if access := v.reviewAccess(l); !access.CanDecide {
-		writeExploreError(w, http.StatusForbidden, errors.New(access.Reason))
+		writeExploreError(w, http.StatusUnsupportedMediaType, errors.New("this request is posted as JSON"))
 		return false
 	}
 	return true

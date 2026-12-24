@@ -1,0 +1,233 @@
+// Copyright © by Jeff Foley 2017-2026. All rights reserved.
+// Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
+// SPDX-License-Identifier: Apache-2.0
+
+// The web interface's Enumerations, New enumeration and Watches pages.
+(function () {
+  'use strict';
+
+  const { h, get, tool, num, span, ago, when, ask, home, bar, progress, STATES, early, decide, pages } = window.AmassApp;
+
+  const figure = (n, what) => h('div', {}, h('b', {}, n), what);
+  const newButton = () => h('button', { class: 'primary', onclick: () => { location.hash = '#/new'; } }, 'New enumeration');
+
+  function runLink(r, current) {
+    const state = r.state === 'running' ? h('span', { class: 'warn' }, 'Running') :
+      h('span', { class: early(r) ? 'bad' : '' }, STATES[r.state].replace(/^./, (c) => c.toUpperCase()));
+    return h('a', { href: '#/runs/' + r.run_id, 'aria-current': r.run_id === current ? 'true' : null }, h('b', {}, r.target, r.also ? ' and ' + num(r.also.length) + ' more' : ''), h('br'),
+      h('span', { class: 'm' }, state, ', ' + r.mode + ', ' + (r.state === 'running' ? progress(r) + '%' : when(r.ended_at || r.started_at))));
+  }
+
+  // why an entry is in a run's scope
+  function reason(e) {
+    if (e.named) return 'you named it';
+    if (!e.expansion) return 'added while it runs';
+    return 'added' + (e.org ? ' as ' + e.org + '’s' : '') + (e.signals && e.signals.length ? ': ' + e.signals[0] : '') + (e.confidence ? ', ' + e.confidence + ' of 100 sure' : '');
+  }
+
+  function scopeTable(scope, again) {
+    const orgs = scope.counts.Organization || 0;
+    const ips = scope.counts.IPAddress || 0;
+    const rows = scope.entries.map((e) => h('tr', {}, h('td', {}, h('b', {}, (e.type === 'AutonomousSystem' ? 'AS' : '') + e.value)), h('td', { class: 'm' }, reason(e)),
+      h('td', { class: 'n' }, e.expansion ? h('button', { class: 'link', onclick: async (ev) => {
+        try {
+          if (await decide(e.expansion, 'retract')) again();
+        } catch (err) {
+          ev.target.replaceWith(h('span', { class: 'error' }, err.message));
+        }
+      } }, 'Undo…') : null)));
+    return [h('table', { id: 'scope' }, h('tbody', {}, rows)),
+      orgs || ips ? h('p', { class: 'm' }, 'Also ' + [orgs ? num(orgs) + ' organizations' : '', ips ? num(ips) + ' addresses' : ''].filter(Boolean).join(' and ') + '.') : null];
+  }
+
+  async function runDetail(id, again) {
+    const answer = (await tool('enumeration_status', { run_id: id })).result;
+    const r = answer.run;
+    const live = r.state === 'running';
+    const scope = live ? await get('run_scope', { id }).catch(() => null) : null;
+    const act = r.activity || {};
+    const pending = answer.pending_proposals ? answer.pending_proposals.total : 0;
+    const ai = answer.applied_by_ai ? answer.applied_by_ai.total : 0;
+    const silent = r.unanswered_sources || [];
+    const target = r.plan.scope_value || r.plan.target.value;
+    const stop = () => ask('Stop this enumeration?', target + ' is ' + progress({ work_items_completed: r.work_items_completed, work_items_total: r.work_items_total }) +
+      '% done. What it found stays stored. The rest of its work is not done, and it cannot be continued.', 'Stop it',
+    async () => { await tool('stop_enumeration', { run_id: id }); }).then((done) => done && again());
+    return h('section', { id: 'run', 'data-state': r.state },
+      h('div', { class: 'top' }, h('h1', {}, target), h('span', { class: 'm' }, r.plan.mode + (r.plan.expand ? ', expanding its scope' : '') + ', started ' + when(r.started_at)),
+        h('span', { class: 'gap' }), live ? h('button', { class: 'stops', id: 'stop', onclick: stop }, 'Stop…') : null),
+      live ? bar(r) : null,
+      answer.ended_early ? h('p', { class: 'note bad' }, answer.ended_early) : null,
+      answer.stalled ? h('p', { class: 'note warn' }, answer.stalled) : null,
+      r.error && !answer.ended_early ? h('p', { class: 'note bad' }, r.error) : null,
+      h('div', { class: 'figures' }, figure(num(r.work_items_completed), 'of ' + num(r.work_items_total) + ' items'),
+        act.documents_read ? figure(num(act.documents_read), 'documents read') : null,
+        ai ? figure(num(ai), 'decided by the AI') : null,
+        figure(span((live ? Date.now() : new Date(r.ended_at || r.last_progress_at)) - new Date(r.started_at)), live ? 'so far' : 'in all')),
+      pending ? h('p', {}, h('a', { href: '#/review' }, num(pending) + (pending === 1 ? ' proposal waits' : ' proposals wait') + ' for you')) : null,
+      h('div', { class: scope ? 'pair' : '' },
+        scope ? h('div', {}, h('div', { class: 'sec' }, h('h2', {}, 'Scope')), scopeTable(scope, again)) : null,
+        h('div', {}, h('div', { class: 'sec' }, h('h2', {}, 'Data sources')),
+          silent.length ? h('p', {}, h('span', { class: 'bad' }, 'Gave no answer: '), silent.join(', ') + '. What they know may be missing.') :
+            h('p', { class: 'm' }, 'Every source asked for host names has answered.'),
+          answer.changes_since_start ? h('div', { class: 'sec' }, h('h2', {}, 'What it changed')) : null,
+          answer.changes_since_start ? h('pre', { class: 'said' }, typeof answer.changes_since_start === 'string' ? answer.changes_since_start : JSON.stringify(answer.changes_since_start, null, 2)) : null,
+          r.approved_by ? h('p', { class: 'm' }, 'Approved by ' + r.approved_by) : null)));
+  }
+
+  pages.runs = async (view, id) => {
+    const now = await home();
+    if (!now.access.operator) {
+      view.show(h('div', { class: 'top' }, h('h1', {}, 'Enumerations')), h('p', { class: 'note' }, now.access.reason));
+      return;
+    }
+    let state = '';
+    const draw = async () => {
+      const runs = (await tool('enumeration_status')).result.runs;
+      if (!view.live()) return;
+      const current = id || (runs[0] && runs[0].run_id);
+      const top = h('div', { class: 'top' }, h('h1', {}, 'Enumerations'), h('span', { class: 'gap' }), newButton());
+      if (!runs.length) {
+        view.show(top, h('p', { class: 'm' }, 'Nothing has been enumerated from here yet.'));
+        return;
+      }
+      const list = h('nav', { 'aria-label': 'Enumerations' }, runs.map((r) => runLink(r, current)));
+      // a finished run's changes take a while to work out
+      if (!state) view.show(top, h('div', { class: 'runs' }, list, h('p', { class: 'm' }, 'Reading the enumeration…')));
+      const detail = await runDetail(current, () => draw().catch(view.fail));
+      state = detail.dataset.state;
+      view.show(top, h('div', { class: 'runs' }, list, detail));
+    };
+    await draw();
+    view.refresh(5000, async () => { if (state === 'running') await draw(); });
+  };
+
+  // ---- starting one ----
+
+  pages.new = async (view) => {
+    const now = await home();
+    if (!now.access.operator) {
+      view.show(h('div', { class: 'top' }, h('h1', {}, 'New enumeration')), h('p', { class: 'note' }, now.access.reason));
+      return;
+    }
+    const want = { mode: 'passive' };
+    const target = h('input', { id: 'target', type: 'text', autocomplete: 'off', spellcheck: 'false', placeholder: 'example.com', 'aria-describedby': 'targetHint' });
+    const plan = h('div', { class: 'plan empty', id: 'plan', 'aria-live': 'polite' });
+    const tick = (key, name, hint) => {
+      const box = h('input', { type: 'checkbox', id: 'opt-' + key, onchange: () => { want[key] = box.checked; review(); } });
+      return h('label', { class: 'tick' }, box, h('span', {}, name), h('span', { class: 'm' }, hint));
+    };
+    const activeOnly = h('div', { hidden: true }, tick('alterations', 'Try variations of found names', 'dev-, -2, staging and the like'),
+      tick('brute_force', 'Guess names from a word list', 'Many more DNS queries'));
+    const modes = ['passive', 'active'].map((m) => h('button', { id: 'mode-' + m, 'aria-pressed': String(m === want.mode), onclick: () => {
+      want.mode = m;
+      modes.forEach((b) => b.setAttribute('aria-pressed', String(b.id === 'mode-' + m)));
+      activeOnly.hidden = m !== 'active';
+      review();
+    } }, m === 'passive' ? 'Passive' : 'Active'));
+    const hours = h('input', { type: 'number', id: 'hours', min: 6, max: 2160, value: 24, 'aria-label': 'Hours between enumerations', disabled: true, onchange: () => review() });
+    const repeat = h('input', { type: 'checkbox', id: 'repeat', onchange: () => { hours.disabled = !repeat.checked; review(); } });
+
+    const args = () => {
+      const [first, ...also] = target.value.split(/[\s,]+/).filter(Boolean);
+      const a = { target: first, mode: want.mode, expand: !!want.expand };
+      if (also.length) a.also = also;
+      if (want.mode === 'active') Object.assign(a, { alterations: !!want.alterations, brute_force: !!want.brute_force });
+      return a;
+    };
+
+    // review asks the server what the enumeration would do, and shows the
+    // question that starting it asks; only what was shown can be confirmed
+    let asked = 0;
+    let waiting = 0;
+    function review() {
+      const mine = ++asked;
+      clearTimeout(waiting);
+      if (!args().target) {
+        plan.className = 'plan empty';
+        plan.replaceChildren(h('p', { class: 'm' }, 'Name a target to see what an enumeration of it would do.'));
+        return;
+      }
+      const go = plan.querySelector('#start');
+      if (go) go.disabled = true;
+      waiting = setTimeout(async () => {
+        try {
+          const a = args();
+          const p = (await tool('plan_enumeration', a)).result.plan;
+          const starts = { ...a, plan_id: p.id };
+          const name = repeat.checked ? 'watch_target' : 'start_enumeration';
+          if (repeat.checked) starts.every_hours = Number(hours.value);
+          const q = await tool(name, starts);
+          if (mine === asked && view.live()) showPlan(p, q, name, starts);
+        } catch (err) {
+          if (mine !== asked) return;
+          plan.className = 'plan empty';
+          plan.replaceChildren(h('p', { class: 'error', role: 'alert' }, err.message));
+        }
+      }, 350);
+    }
+
+    function showPlan(p, q, name, starts) {
+      const active = p.mode === 'active';
+      const [title, ...rest] = q.question.split('\n\n');
+      const says = rest.join(' ').split(/(?<=\.)\s+/).filter(Boolean);
+      const sure = h('input', { type: 'checkbox', id: 'authorized', onchange: () => { start.disabled = !sure.checked; } });
+      const fail = h('p', { class: 'error', role: 'alert', hidden: true });
+      const start = h('button', { id: 'start', class: 'primary', disabled: active, onclick: async () => {
+        start.disabled = true;
+        fail.hidden = true;
+        try {
+          const out = await tool(name, starts, q.confirm);
+          if (!out.result) throw new Error('What it would do has changed since you were shown it. Read it again.');
+          location.hash = out.result.run ? '#/runs/' + out.result.run.id : '#/watches';
+        } catch (err) {
+          fail.textContent = err.message;
+          fail.hidden = false;
+          review();
+        }
+      } }, 'Confirm and start');
+      plan.className = 'plan';
+      plan.replaceChildren(h('h2', {}, title), h('ul', {}, says.map((s) => h('li', { class: active && /probe|connect|transfer|authorized/i.test(s) ? 'warn' : '' }, s))),
+        h('div', { class: 'go' }, active ? h('label', { class: 'tick' }, sure, h('b', {}, 'I am authorized to test ' + p.scope_value + (p.also ? ' and the others named' : ''))) : null,
+          h('div', { class: 'acts' }, start, h('button', { onclick: () => { location.hash = '#/runs'; } }, 'Cancel')), fail));
+    }
+
+    target.addEventListener('input', review);
+    view.show(h('div', { class: 'top' }, h('h1', {}, 'New enumeration')), h('div', { class: 'plan-page' }, h('div', {},
+      h('div', { class: 'field' }, h('label', { for: 'target' }, 'What to enumerate'), target,
+        h('div', { class: 'm', id: 'targetHint' }, 'A domain, an IP address, a network or an AS number. Put a space between several.')),
+      h('div', { class: 'field' }, h('span', { class: 'label' }, 'How'), h('div', { class: 'segmented', role: 'group', 'aria-label': 'How' }, modes),
+        h('div', { class: 'm' }, 'Passive asks data sources only. Active also connects to the target’s own hosts.')),
+      h('div', { class: 'field' }, h('span', { class: 'label' }, 'Also'), tick('expand', 'Expand the scope', 'Follow the domains and networks that prove to be theirs'), activeOnly,
+        h('label', { class: 'tick' }, repeat, h('span', {}, 'Repeat it every ', hours, ' hours'), h('span', { class: 'm' }, 'As a watch, until you stop it')))), plan));
+    review();
+    target.focus();
+  };
+
+  // ---- watches ----
+
+  pages.watches = async (view) => {
+    const now = await home();
+    const top = h('div', { class: 'top' }, h('h1', {}, 'Watches'), h('span', { class: 'gap' }), now.access.operator ? newButton() : null);
+    if (!now.access.operator) {
+      view.show(top, h('p', { class: 'note' }, now.access.reason));
+      return;
+    }
+    const draw = async () => {
+      const list = (await tool('list_watches')).result.watches || [];
+      const stop = (w) => () => ask('Stop this watch?', w.plan.scope_value + ' is no longer enumerated every ' + hoursOf(w) + ' hours. An enumeration it has started finishes.', 'Stop it',
+        async () => { await tool('stop_watch', { watch_id: w.id }); }).then((done) => done && draw().catch(view.fail));
+      view.show(top, list.length ? h('table', { id: 'watches' }, h('thead', {}, h('tr', {}, h('th', {}, 'Target'), h('th', {}, 'How often'), h('th', {}, 'Next'), h('th', {}, 'Last'), h('th', {}))),
+        h('tbody', {}, list.map((w) => h('tr', {}, h('td', {}, h('b', {}, w.plan.scope_value), h('br'), h('span', { class: 'm' }, w.plan.mode + (w.plan.expand ? ', expanding its scope' : ''))),
+          h('td', {}, 'every ' + hoursOf(w) + ' h'), h('td', {}, when(w.next_run_at)),
+          h('td', {}, w.last_run_id ? h('a', { href: '#/runs/' + w.last_run_id }, ago(w.last_run_at)) : 'not yet', w.last_error ? h('div', { class: 'bad' }, w.last_error) : null,
+            w.changes ? h('details', {}, h('summary', {}, 'What it changed'), h('pre', { class: 'said m' }, w.changes)) : null),
+          h('td', { class: 'n' }, h('button', { class: 'stops', onclick: stop(w) }, 'Stop…')))))) :
+        h('p', { class: 'm' }, 'No target is watched. Tick Repeat it in a new enumeration to watch one.'));
+    };
+    // the interval is in nanoseconds, as Go writes a duration
+    const hoursOf = (w) => num(Math.round(w.interval / 3.6e12));
+    await draw();
+    view.refresh(30000, draw);
+  };
+})();
