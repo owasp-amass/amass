@@ -159,9 +159,9 @@ func TestScraperSkipsNamesOutOfScope(t *testing.T) {
 	srv, hits := site(t, nil)
 
 	sess, disp := session(t)
-	d := NewDuckDuckGo().(*search)
+	d := NewDNSHistory().(*search)
 	d.rlimit = unlimited
-	d.fmtstr = srv.URL + "/%s/%s"
+	d.fmtstr = srv.URL + "/%d/%s"
 
 	name := sess.Asset(t, &oamdns.FQDN{Name: "other.org"})
 	if err := d.check(&et.Event{Name: "other.org", Entity: name, Session: sess, Dispatcher: disp,
@@ -269,11 +269,8 @@ func TestSearchSites(t *testing.T) {
 		fmtstr     string
 		page       string
 	}{
-		{NewBing, "Bing", 33, 9, 60, "%d|%s|%s", "2|example.com|example.com"},
 		{NewDNSHistory, "DNSHistory", 34, 19, 60, "%d|%s", "2|example.com"},
-		{NewDuckDuckGo, "DuckDuckGo", 35, 1, 60, "%s|%s", "example.com|example.com"},
 		{NewRapidDNS, "RapidDNS", 36, 1, 70, "%s", "example.com"},
-		{NewSiteDossier, "SiteDossier", 37, 19, 60, "%s|%d", "example.com|2"},
 	} {
 		s := site.plugin().(*search)
 		if s.Name() != site.name || s.source.Name != site.name || s.source.Confidence != site.confidence ||
