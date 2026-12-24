@@ -65,6 +65,10 @@ flowchart LR
 - **Fits your tools.** It exports to SARIF, STIX, MISP, BloodHound, Burp, ZAP,
   ticket systems, target lists and more.
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/owasp-amass/docs/master/docs/assets/explorer.jpg" alt="The graph explorer in 3D: owasp.org in the middle, its host names around it, and the networks that host them, colored by provider" width="800">
+</p>
+
 ## Commands
 
 | Command | What it does |
