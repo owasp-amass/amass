@@ -7,8 +7,13 @@ package plugins
 import (
 	"net/netip"
 	"testing"
+	"time"
 
+	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
+	"github.com/owasp-amass/amass/v5/engine/plugins/support"
+	et "github.com/owasp-amass/amass/v5/engine/types"
 	dbt "github.com/owasp-amass/asset-db/types"
+	oamcert "github.com/owasp-amass/open-asset-model/certificate"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	oamgen "github.com/owasp-amass/open-asset-model/general"
 	oamnet "github.com/owasp-amass/open-asset-model/network"
@@ -39,5 +44,27 @@ func TestJARMTargetsTheHostNotTheService(t *testing.T) {
 	}
 	if f := jarmTarget(name, &dbt.Edge{Relation: &oamgen.SimpleRelation{Name: "node"}}); f != nil {
 		t.Error("a relation without a port was probed")
+	}
+}
+
+// A passive session does not fingerprint a service, even one that an active
+// session stored with its certificate.
+func TestJARMLeavesServicesToActiveSessions(t *testing.T) {
+	for _, active := range []bool{false, true} {
+		sess := plugintest.NewSession(t)
+		sess.TTL(60)
+		sess.Config().Active = active
+		// no host is linked to the service, so an active session dials nothing
+		svc := sess.Asset(t, &oamplat.Service{ID: "svc", Type: "HTTP"})
+		sess.Edge(t, svc, &oamgen.SimpleRelation{Name: "certificate"},
+			sess.Asset(t, &oamcert.TLSCertificate{Version: "3", SerialNumber: "aa10", SubjectCommonName: "www.example.com"}))
+
+		j := NewJARMFingerprints().(*jarmPlugin)
+		if err := j.check(&et.Event{Entity: svc, Session: sess, Dispatcher: &plugintest.Dispatcher{}}); err != nil {
+			t.Fatal(err)
+		}
+		if got := support.AssetMonitoredWithinTTL(sess, svc, j.source, time.Now().Add(-time.Hour)); got != active {
+			t.Errorf("active %t: the service was taken up: %t", active, got)
+		}
 	}
 }
