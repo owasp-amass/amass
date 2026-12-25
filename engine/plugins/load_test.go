@@ -37,7 +37,7 @@ func TestKeyedSources(t *testing.T) {
 			t.Errorf("%s declares %v, want %s among them", name, keyed[name], want)
 		}
 	}
-	for _, keyless := range []string{"XposedOrNot", "Keybase", "crt.sh", "IRS-EO-BMF"} {
+	for _, keyless := range []string{"XposedOrNot", "Keybase", "crt.sh", "IRS-EO-BMF", "FAA-Aircraft-Registry"} {
 		if _, ok := keyed[keyless]; ok {
 			t.Errorf("the keyless %s declares credentials", keyless)
 		}

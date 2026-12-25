@@ -10,6 +10,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/adstxt"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api"
+	"github.com/owasp-amass/amass/v5/engine/plugins/api/aircraftregistry"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/aviato"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/census"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/censys"
@@ -102,6 +103,7 @@ var pluginNewFuncs = []func() et.Plugin{
 	archive.NewCommonCrawl,
 	documents.NewDocuments,
 	attribution.NewAttribution,
+	aircraftregistry.NewAircraftRegistry,
 	aviato.NewAviato,
 	bgptools.NewBGPTools,
 	bucket.NewBucketProbe,

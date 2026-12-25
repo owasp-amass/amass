@@ -578,6 +578,10 @@ transformations:
     ttl: 43200 # 30 days
     reach: any # identify every network's registrant, so the target's can be attributed
   Organization->ALL:
+  # The business aircraft registered to the target's own organizations in the
+  # United States are off unless named here. They never add to the scope.
+  # Organization->FAA-Aircraft-Registry:
+  #   ttl: 43200 # 30 days
   Organization->GLEIF:
     ttl: 43200 # 30 days
     reach: any # identify every organization; collect more only for the target's
