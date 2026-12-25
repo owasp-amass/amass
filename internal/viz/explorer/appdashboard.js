@@ -115,18 +115,18 @@
   function read(t) {
     return keep(t.target + ' reports ' + t.last.run_id, () => {
       const of = (name) => reportOf(name, t.target, t.last.run_id);
-      const found = of('findings');
+      const coverage = slot('What Amass has covered', async (title) => drawn(await of('coverage'), 'cover', title,
+        (label) => (label === KEYED ? '#/sources' : report('coverage', t.target, label)), await sources()));
+      const hosting = slot('Where its names are hosted', async (title) => drawn(await of('network'), 'bars', title,
+        (label) => report('network', t.target, label)), coverage.done);
+      const sites = slot('Largest websites, by pages found', async (title) => drawn(await of('web'), 'bars', title,
+        (label) => report('web', t.target, label)), hosting.done);
+      const found = sites.done.then(() => of('findings'));
       const problems = slot('Problems, by severity', async (title) => drawn(await found, 'share', title, (label) => report('findings', t.target, label)));
       const stands = h('div', {}, h('p', { class: 'm' }, 'Reading what is stored…'));
       found.then((r) => stands.replaceChildren(standing(t, r.tables[0])), (err) => stands.replaceChildren(h('p', { class: 'error' }, err.message)));
       const expiry = slot('When certificates run out', async (title) => drawn(await of('certificates'), 'dates', title,
         (_, r) => (r.ids && r.ids[0] ? base + '#focus=' + encodeURIComponent(r.ids[0]) : report('certificates', t.target))), problems.done);
-      const coverage = slot('What Amass has covered', async (title) => drawn(await of('coverage'), 'cover', title,
-        (label) => (label === KEYED ? '#/sources' : report('coverage', t.target, label)), await sources()), expiry.done);
-      const hosting = slot('Where its names are hosted', async (title) => drawn(await of('network'), 'bars', title,
-        (label) => report('network', t.target, label)), coverage.done);
-      const sites = slot('Largest websites, by pages found', async (title) => drawn(await of('web'), 'bars', title,
-        (label) => report('web', t.target, label)), hosting.done);
       return { problems, expiry, coverage, hosting, sites, stands };
     });
   }
@@ -137,8 +137,9 @@
     const live = t.last.state === 'running' ? Math.floor(Date.now() / 60000) : '';
     const news = keep(t.target + ' names ' + t.last.run_id + live, () => slot('New host names, by enumeration', (title) => names(t, title)));
     return { stands: known && known.stands, box: h('section', { id: 'glance' }, h('div', { class: 'sec' }, h('h2', {}, t.target + ' at a glance')),
+      known ? h('div', { class: 'rcharts' }, known.coverage, known.hosting, known.sites) : null,
       h('div', { class: 'rcharts' }, known && known.problems, news, known && known.expiry),
-      known ? h('div', { class: 'rcharts' }, known.coverage, known.hosting, known.sites) : h('p', { class: 'm' }, 'The rest is read when no enumeration runs.')) };
+      known ? null : h('p', { class: 'm' }, 'The rest is read when no enumeration runs.')) };
   }
 
   function targetRow(t, chosen, choose) {

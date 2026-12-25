@@ -79,9 +79,9 @@ func TestAppDashboardAtAGlance(t *testing.T) {
 	p := openApp(t, w, "dashboard")
 	p.loc("#page h1").expectText("Dashboard")
 	p.loc("#glance h2").expectText("acme.example at a glance")
-	p.loc("#glance figcaption").expectTexts("Problems, by severity", "New host names, by enumeration",
-		"When certificates run out", "What Amass has covered", "Where its names are hosted",
-		"Largest websites, by pages found")
+	p.loc("#glance figcaption").expectTexts("What Amass has covered", "Where its names are hosted",
+		"Largest websites, by pages found", "Problems, by severity", "New host names, by enumeration",
+		"When certificates run out")
 	p.loc(".c-share .ckey").expectTexts("Critical1", "Low7")
 	p.loc(".c-share .ckey").nth(1).expectAttr("href", "#/reports/findings/acme.example//Low")
 	p.loc(".c-side .ccol .cn").expectTexts("38", "0")
@@ -132,8 +132,8 @@ func TestAppDashboardOfAnotherTarget(t *testing.T) {
 	p.loc("#targets button").nth(0).expectAttr("aria-pressed", "true")
 	p.loc("#targets button").nth(1).click()
 	p.loc("#glance h2").expectText("example.org at a glance")
-	p.loc("#glance figcaption").expectTexts("Problems, by severity", "When certificates run out", "What Amass has covered", "Where its names are hosted",
-		"Largest websites, by pages found")
+	p.loc("#glance figcaption").expectTexts("What Amass has covered", "Where its names are hosted", "Largest websites, by pages found",
+		"Problems, by severity", "When certificates run out")
 	p.loc("#targets button").nth(1).expectAttr("aria-pressed", "true")
 	p.noProblems()
 }
