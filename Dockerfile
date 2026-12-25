@@ -1,10 +1,10 @@
-FROM golang:1.27.5-alpine AS build
+FROM golang:1.27.5-alpine3.25 AS build
 RUN apk --no-cache add git
 WORKDIR /go/src/github.com/owasp-amass/amass
 COPY . .
 RUN CGO_ENABLED=0 go install -v ./...
 
-FROM alpine:latest
+FROM alpine:3.25
 RUN apk --no-cache add bash ca-certificates
 RUN apk --no-cache --update upgrade
 COPY --from=build /go/bin/amass /bin/amass
