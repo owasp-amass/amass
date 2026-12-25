@@ -216,3 +216,106 @@ func TestQueueStoreCountsFailureReadOnce(t *testing.T) {
 		t.Errorf("once the database answers, FQDN queued = %d, %v; want 1", q, err)
 	}
 }
+
+// An item queued after the counts were read is not hidden by their reuse:
+// its kind shows one queued until a claim finds no more.
+func TestQueueStoreCountsShowWhatArrived(t *testing.T) {
+	f := newFlakyQueue(t)
+	qs := newQueueStore(f, "job")
+	qs.fresh = time.Hour // the counts are read once
+	t.Cleanup(func() { _ = qs.Close() })
+	ctx := context.Background()
+	queued := func(kind oam.AssetType) int64 {
+		t.Helper()
+		n, _, _, err := qs.Counts(ctx, kind)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+
+	if n := queued(oam.FQDN); n != 0 {
+		t.Fatalf("%d items queued in an empty queue", n)
+	}
+	for _, id := range []string{"1", "2", "3"} {
+		if err := qs.Enqueue(ctx, oam.FQDN, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := queued(oam.FQDN); n != 1 {
+		t.Errorf("after items arrived, %d are shown queued, want 1", n)
+	}
+	if n := queued(oam.IPAddress); n != 0 {
+		t.Errorf("another kind shows %d queued", n)
+	}
+
+	// a claim that takes all it asked for may have left some
+	if ids, err := qs.ClaimNext(ctx, oam.FQDN, "a", 2, 0); err != nil || len(ids) != 2 {
+		t.Fatalf("claimed %v, %v", ids, err)
+	}
+	if n := queued(oam.FQDN); n != 1 {
+		t.Errorf("after a full claim, %d are shown queued, want 1", n)
+	}
+	if ids, err := qs.ClaimNext(ctx, oam.FQDN, "a", 2, 0); err != nil || len(ids) != 1 {
+		t.Fatalf("claimed %v, %v", ids, err)
+	}
+	if n := queued(oam.FQDN); n != 0 {
+		t.Errorf("after the last item was claimed, %d are shown queued", n)
+	}
+	if n := f.reads.Load(); n != 1 {
+		t.Errorf("the counts were read %d times, want once", n)
+	}
+}
+
+// gatedQueue holds each of the first reads of the counts, once it has them,
+// until it is let go.
+type gatedQueue struct {
+	repository.WorkQueue
+	reads    atomic.Int32
+	has, let [2]chan struct{}
+}
+
+func (g *gatedQueue) CountWorkByKind(ctx context.Context, queue string) (dbt.WorkByKind, error) {
+	i := int(g.reads.Add(1)) - 1
+	counts, err := g.WorkQueue.CountWorkByKind(ctx, queue)
+	if i < len(g.has) {
+		close(g.has[i])
+		<-g.let[i]
+	}
+	return counts, err
+}
+
+// An item queued while the counts are read is not hidden by them when another
+// reader, such as the session's stats, starts a read of its own before the
+// first one ends.
+func TestQueueStoreCountsShowWhatArrivedDuringARead(t *testing.T) {
+	g := &gatedQueue{WorkQueue: newFlakyQueue(t)}
+	for i := range g.has {
+		g.has[i], g.let[i] = make(chan struct{}), make(chan struct{})
+	}
+	qs := newQueueStore(g, "job")
+	t.Cleanup(func() { _ = qs.Close() })
+	ctx := context.Background()
+	read := func(kind oam.AssetType) chan struct{} {
+		done := make(chan struct{})
+		go func() { defer close(done); _, _, _, _ = qs.Counts(ctx, kind) }()
+		return done
+	}
+
+	pump := read(oam.IPAddress)
+	<-g.has[0]
+	if err := qs.Enqueue(ctx, oam.FQDN, "1"); err != nil {
+		t.Fatal(err)
+	}
+	stats := read(oam.FQDN)
+	<-g.has[1]
+	close(g.let[0])
+	<-pump
+
+	queued, _, _, err := qs.Counts(ctx, oam.FQDN)
+	close(g.let[1])
+	<-stats
+	if err != nil || queued != 1 {
+		t.Errorf("%d items are shown queued, %v; want the one that arrived", queued, err)
+	}
+}

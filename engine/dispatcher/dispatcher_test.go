@@ -10,16 +10,19 @@ import (
 	"io"
 	"log/slog"
 	"math/rand"
+	"slices"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/caffix/queue"
 	"github.com/google/uuid"
+	"github.com/owasp-amass/amass/v5/engine/sessions"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
+	oamorg "github.com/owasp-amass/open-asset-model/org"
 )
 
 // fakeBacklog keeps each entity's state in memory, in the order enqueued.
@@ -29,6 +32,7 @@ type fakeBacklog struct {
 	state      map[string]string
 	enqueues   int
 	enqueueErr error
+	claimErr   error
 	acked      []string
 	released   []string
 }
@@ -62,6 +66,9 @@ func (b *fakeBacklog) ClaimNext(atype oam.AssetType, num int) ([]*dbt.Entity, er
 	b.mu.Lock()
 	defer b.mu.Unlock()
 
+	if b.claimErr != nil {
+		return nil, b.claimErr
+	}
 	var out []*dbt.Entity
 	for _, e := range b.order {
 		if len(out) == num {
@@ -73,7 +80,7 @@ func (b *fakeBacklog) ClaimNext(atype oam.AssetType, num int) ([]*dbt.Entity, er
 		}
 	}
 	if len(out) == 0 {
-		return nil, errors.New("no entities claimed")
+		return nil, sessions.ErrNoEntitiesClaimed
 	}
 	return out, nil
 }
@@ -172,7 +179,7 @@ func newTestDispatcher(sessions ...*fakeSession) *dispatcher {
 		log:      slog.New(slog.NewTextHandler(io.Discard, nil)),
 		mgr:      mgr,
 		done:     make(chan struct{}),
-		wake:     make(chan oam.AssetType, 1),
+		wakes:    newWakes(),
 		cchan:    make(chan *et.EventDataElement, 1000),
 		cqueue:   queue.NewQueue(),
 		meta:     newMetaMap(),
@@ -184,13 +191,17 @@ func fqdn(id int) *dbt.Entity {
 	return &dbt.Entity{ID: fmt.Sprint(id), Asset: &oamdns.FQDN{Name: fmt.Sprintf("host%d.example.com", id)}}
 }
 
+// woken returns the type the pump was woken for, when it was for one.
 func woken(d *dispatcher) (oam.AssetType, bool) {
 	select {
-	case atype := <-d.wake:
-		return atype, true
+	case <-d.wakes.signal:
 	default:
 		return "", false
 	}
+	if types := d.wakes.take(); len(types) == 1 {
+		return types[0], true
+	}
+	return "", false
 }
 
 func TestDispatchEventSchedulesEachEntityOnce(t *testing.T) {
@@ -359,6 +370,86 @@ func TestPumpOnceServesEverySession(t *testing.T) {
 	if a.queue(oam.FQDN).Len() != 1 || b.queue(oam.FQDN).Len() != 1 {
 		t.Errorf("queued %d and %d events, want one per session",
 			a.queue(oam.FQDN).Len(), b.queue(oam.FQDN).Len())
+	}
+}
+
+// A wake for one type does not replace another's, and one type is pending
+// once however often it is asked for.
+func TestWakesForSeveralTypesAreAllKept(t *testing.T) {
+	d := newTestDispatcher(newFakeSession())
+	for _, atype := range []oam.AssetType{oam.FQDN, oam.Organization, oam.Netblock, oam.FQDN} {
+		d.wakePump(atype)
+	}
+
+	<-d.wakes.signal
+	got := d.wakes.take()
+	slices.Sort(got)
+	if want := []oam.AssetType{oam.FQDN, oam.Netblock, oam.Organization}; !slices.Equal(got, want) {
+		t.Errorf("the pump was woken for %v, want %v", got, want)
+	}
+	if _, ok := woken(d); ok {
+		t.Error("the types are still pending after the pump took them")
+	}
+}
+
+// One wake fills the pipeline from the backlog, whatever the type's burst.
+func TestPumpFillsThePipeline(t *testing.T) {
+	sess := newFakeSession()
+	d := newTestDispatcher(sess)
+	for i := range 30 {
+		org := &dbt.Entity{ID: fmt.Sprint(i), Asset: &oamorg.Organization{ID: fmt.Sprint(i), Name: "Example"}}
+		if err := d.DispatchEvent(&et.Event{Entity: org, Session: sess}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	d.pump(oam.Organization)
+	if n, limit := sess.queue(oam.Organization).Len(), limitsByAssetType(oam.Organization).MaxQueued; n != limit {
+		t.Errorf("one wake queued %d events, want the limit of %d", n, limit)
+	}
+}
+
+// A pipeline that refuses its events, as an ending session's does, ends the
+// pump's rounds: what it releases would be claimed again without end.
+func TestPumpStopsAtADrainingPipeline(t *testing.T) {
+	sess := newFakeSession()
+	d := newTestDispatcher(sess)
+	_ = d.DispatchEvent(&et.Event{Entity: &dbt.Entity{ID: "1", Asset: &oamorg.Organization{ID: "1", Name: "Example"}},
+		Session: sess})
+	sess.queue(oam.Organization).Drain()
+
+	d.pump(oam.Organization)
+	if n := len(sess.backlog.released); n != 1 {
+		t.Errorf("the refused event was released %d times, want once", n)
+	}
+}
+
+// A type whose backlog could not be read is looked at again in a moment, not
+// at the pump's next look at every backlog; one with nothing queued is not.
+func TestPumpLooksAgainAfterAnError(t *testing.T) {
+	sess := newFakeSession()
+	d := newTestDispatcher(sess)
+	_ = d.DispatchEvent(&et.Event{Entity: fqdn(1), Session: sess})
+	_, _ = woken(d)
+
+	sess.backlog.claimErr = errors.New("the database did not answer in time")
+	d.pump(oam.FQDN)
+	d.pump(oam.FQDN)
+	select {
+	case <-d.wakes.signal:
+	case <-time.After(pumpRetry + 5*time.Second):
+		t.Fatal("the pump was not woken again")
+	}
+	if types := d.wakes.take(); !slices.Equal(types, []oam.AssetType{oam.FQDN}) {
+		t.Errorf("the pump was woken for %v", types)
+	}
+
+	sess.backlog.claimErr = sessions.ErrNoEntitiesClaimed
+	d.pump(oam.FQDN)
+	d.wakes.Lock()
+	defer d.wakes.Unlock()
+	if len(d.wakes.later) != 0 {
+		t.Error("the pump is to look again at a backlog with nothing queued")
 	}
 }
 

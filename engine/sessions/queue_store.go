@@ -7,6 +7,7 @@ package sessions
 import (
 	"context"
 	"errors"
+	"maps"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -62,9 +63,12 @@ type queueStore struct {
 	countsErr error
 	countsAt  time.Time
 	fresh     time.Duration
-	stop      chan struct{}
-	wg        sync.WaitGroup
-	once      sync.Once
+	// arrived is when each kind last had an item queued that the counts,
+	// read before then, may not show (Counts)
+	arrived map[string]time.Time
+	stop    chan struct{}
+	wg      sync.WaitGroup
+	once    sync.Once
 	// keep leaves the queue in the database on Close, for the job's other
 	// workers.
 	keep atomic.Bool
@@ -72,7 +76,7 @@ type queueStore struct {
 
 func newQueueStore(q repository.WorkQueue, queue string) *queueStore {
 	qs := &queueStore{q: q, queue: queue, owners: map[string]bool{}, unacked: map[string]string{},
-		fresh: queueCountsFresh, stop: make(chan struct{})}
+		fresh: queueCountsFresh, arrived: map[string]time.Time{}, stop: make(chan struct{})}
 	qs.wg.Add(1)
 	go qs.renew(queueLeaseTTL / 3)
 	return qs
@@ -138,7 +142,19 @@ func (qs *queueStore) Has(ctx context.Context, entityID string) (bool, error) {
 }
 
 func (qs *queueStore) Enqueue(ctx context.Context, atype oam.AssetType, entityID string) error {
-	return qs.q.EnqueueWork(ctx, qs.queue, string(atype), entityID)
+	err := qs.q.EnqueueWork(ctx, qs.queue, string(atype), entityID)
+	if err == nil {
+		qs.noteArrived(string(atype))
+	}
+	return err
+}
+
+// noteArrived records that the kind may have a queued item the counts, read
+// before it, do not show.
+func (qs *queueStore) noteArrived(kind string) {
+	qs.mu.Lock()
+	defer qs.mu.Unlock()
+	qs.arrived[kind] = time.Now()
 }
 
 func (qs *queueStore) ClaimNext(ctx context.Context, atype oam.AssetType, owner string, n int,
@@ -149,13 +165,22 @@ func (qs *queueStore) ClaimNext(ctx context.Context, atype oam.AssetType, owner 
 	if owner == "" {
 		owner = "default"
 	}
+	kind := string(atype)
+	qs.mu.Lock()
 	if ttl <= 0 {
 		ttl = queueLeaseTTL
-		qs.mu.Lock()
 		qs.owners[owner] = true
-		qs.mu.Unlock()
 	}
-	return qs.q.ClaimWork(ctx, qs.queue, string(atype), owner, n, ttl)
+	// forgotten before the claim, so an item queued during it is noted again
+	_, arrived := qs.arrived[kind]
+	delete(qs.arrived, kind)
+	qs.mu.Unlock()
+
+	ids, err := qs.q.ClaimWork(ctx, qs.queue, kind, owner, n, ttl)
+	if arrived && (err != nil || len(ids) >= n) {
+		qs.noteArrived(kind) // the claim may have left some
+	}
+	return ids, err
 }
 
 func (qs *queueStore) Ack(ctx context.Context, entityID, owner string) error {
@@ -173,21 +198,29 @@ func (qs *queueStore) Release(ctx context.Context, entityID, owner string) error
 }
 
 // Counts reads the counts of every kind at once and reuses them for the
-// store's fresh period.
+// store's fresh period. A kind with an item queued since they were read has
+// at least one queued, so the pump does not pass over it.
 func (qs *queueStore) Counts(ctx context.Context, atype oam.AssetType) (queued, leased, done int64, err error) {
 	qs.mu.Lock()
 	byKind, err := qs.counts, qs.countsErr
 	fresh := !qs.countsAt.IsZero() && time.Since(qs.countsAt) < qs.fresh
+	// read with the counts it adds to: another reader may replace both
+	_, arrived := qs.arrived[string(atype)]
 	qs.mu.Unlock()
 	if !fresh {
 		read := time.Now()
 		byKind, err = qs.q.CountWorkByKind(ctx, qs.queue)
 		qs.mu.Lock()
-		if err != nil {
+		switch {
+		case read.Before(qs.countsAt):
+			// another read started later, and its counts stay
+		case err != nil:
 			// the last good counts stay, for when the database answers again
 			qs.countsErr, qs.countsAt = err, read
-		} else {
+		default:
 			qs.counts, qs.countsErr, qs.countsAt = byKind, nil, read
+			// these counts show what was queued before they were read
+			maps.DeleteFunc(qs.arrived, func(_ string, at time.Time) bool { return at.Before(read) })
 		}
 		qs.mu.Unlock()
 	}
@@ -196,6 +229,9 @@ func (qs *queueStore) Counts(ctx context.Context, atype oam.AssetType) (queued, 
 	}
 
 	c := byKind[string(atype)]
+	if c.Queued == 0 && fresh && arrived {
+		c.Queued = 1
+	}
 	return c.Queued, c.Leased, c.Done, nil
 }
 

@@ -18,7 +18,11 @@ import (
 )
 
 var (
+	// ErrNoEntitiesClaimed: nothing of the type is queued.
 	ErrNoEntitiesClaimed = errors.New("no entities claimed")
+	// ErrEntitiesMissing: what was claimed is not in the asset database, and
+	// others may be queued after it.
+	ErrEntitiesMissing = errors.New("the claimed entities are missing")
 )
 
 // sessionBacklog is the per-session durable backlog used for dedupe + capacity-aware dispatch.
@@ -138,7 +142,13 @@ func (sb *sessionBacklog) Enqueue(e *dbt.Entity) error {
 	ctx, cancel := context.WithTimeout(sb.session.Ctx(), 5*time.Second)
 	defer cancel()
 
-	return sb.db.Enqueue(ctx, atype, e.ID)
+	if err := sb.db.Enqueue(ctx, atype, e.ID); err != nil {
+		return err
+	}
+	if sb.session.mgr != nil {
+		sb.session.mgr.enqueued(sb.session, atype)
+	}
+	return nil
 }
 
 // ClaimNext claims up to num entities of the given asset type from the backlog and returns
@@ -186,7 +196,7 @@ func (sb *sessionBacklog) ClaimNext(atype oam.AssetType, num int) ([]*dbt.Entity
 	}
 
 	if len(results) == 0 {
-		return nil, ErrNoEntitiesClaimed
+		return nil, ErrEntitiesMissing
 	}
 	return results, nil
 }

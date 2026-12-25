@@ -188,7 +188,10 @@ func testSessionBacklogAcksEntitiesMissingFromTheDatabase(t *testing.T, store st
 	if err := sb.Enqueue(&dbt.Entity{ID: "888888", Asset: &oamdns.FQDN{Name: "gone2.example.com"}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := sb.ClaimNext(oam.FQDN, 5); !errors.Is(err, ErrNoEntitiesClaimed) {
+	if _, err := sb.ClaimNext(oam.FQDN, 5); !errors.Is(err, ErrEntitiesMissing) {
 		t.Errorf("a claim of only missing entities gave %v", err)
+	}
+	if _, err := sb.ClaimNext(oam.FQDN, 5); !errors.Is(err, ErrNoEntitiesClaimed) {
+		t.Errorf("a claim from an empty backlog gave %v", err)
 	}
 }
