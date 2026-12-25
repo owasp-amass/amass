@@ -33,6 +33,7 @@ type fakeBacklog struct {
 	enqueues   int
 	enqueueErr error
 	claimErr   error
+	countsErr  error
 	acked      []string
 	released   []string
 }
@@ -120,6 +121,9 @@ func (b *fakeBacklog) Counts(atype oam.AssetType) (queued, leased, done int64, e
 	b.mu.Lock()
 	defer b.mu.Unlock()
 
+	if b.countsErr != nil {
+		return 0, 0, 0, b.countsErr
+	}
 	for _, e := range b.order {
 		if e.Asset.AssetType() != atype {
 			continue
@@ -444,12 +448,19 @@ func TestPumpLooksAgainAfterAnError(t *testing.T) {
 		t.Errorf("the pump was woken for %v", types)
 	}
 
+	again := func() bool {
+		d.pump(oam.FQDN)
+		d.wakes.Lock()
+		defer d.wakes.Unlock()
+		return d.wakes.later[oam.FQDN]
+	}
 	sess.backlog.claimErr = sessions.ErrNoEntitiesClaimed
-	d.pump(oam.FQDN)
-	d.wakes.Lock()
-	defer d.wakes.Unlock()
-	if len(d.wakes.later) != 0 {
+	if again() {
 		t.Error("the pump is to look again at a backlog with nothing queued")
+	}
+	sess.backlog.countsErr = errors.New("the database did not answer in time")
+	if !again() {
+		t.Error("the pump is not to look again after the counts could not be read")
 	}
 }
 

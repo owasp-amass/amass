@@ -319,3 +319,39 @@ func TestQueueStoreCountsShowWhatArrivedDuringARead(t *testing.T) {
 		t.Errorf("%d items are shown queued, %v; want the one that arrived", queued, err)
 	}
 }
+
+// Of two reads of the counts, the one that began later is reused, whichever
+// ends first: the other does not show what was queued between them.
+func TestQueueStoreCountsKeepTheLaterRead(t *testing.T) {
+	g := &gatedQueue{WorkQueue: newFlakyQueue(t)}
+	for i := range g.has {
+		g.has[i], g.let[i] = make(chan struct{}), make(chan struct{})
+	}
+	qs := newQueueStore(g, "job")
+	qs.fresh = time.Hour
+	t.Cleanup(func() { _ = qs.Close() })
+	ctx := context.Background()
+	read := func() chan struct{} {
+		done := make(chan struct{})
+		go func() { defer close(done); _, _, _, _ = qs.Counts(ctx, oam.FQDN) }()
+		return done
+	}
+
+	earlier := read()
+	<-g.has[0]
+	for _, id := range []string{"1", "2", "3"} {
+		if err := qs.Enqueue(ctx, oam.FQDN, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	later := read()
+	<-g.has[1]
+	close(g.let[1])
+	<-later
+	close(g.let[0])
+	<-earlier
+
+	if queued, _, _, err := qs.Counts(ctx, oam.FQDN); err != nil || queued != 3 {
+		t.Errorf("%d items are shown queued, %v; want the later read's 3", queued, err)
+	}
+}

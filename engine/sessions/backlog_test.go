@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	assetdb "github.com/owasp-amass/asset-db"
+	"github.com/owasp-amass/asset-db/repository"
 	"github.com/owasp-amass/asset-db/repository/sqlite3"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
@@ -193,5 +194,58 @@ func testSessionBacklogAcksEntitiesMissingFromTheDatabase(t *testing.T, store st
 	}
 	if _, err := sb.ClaimNext(oam.FQDN, 5); !errors.Is(err, ErrNoEntitiesClaimed) {
 		t.Errorf("a claim from an empty backlog gave %v", err)
+	}
+}
+
+// failingReads is a database whose reads of entities fail while fail is set,
+// as a busy one's do when they time out.
+type failingReads struct {
+	repository.Repository
+	fail bool
+}
+
+func (r *failingReads) FindEntityById(ctx context.Context, id string) (*dbt.Entity, error) {
+	if r.fail {
+		return nil, errors.New("the database did not answer in time")
+	}
+	return r.Repository.FindEntityById(ctx, id)
+}
+
+func (r *failingReads) FindEntitiesByIds(ctx context.Context, ids []string) ([]*dbt.Entity, error) {
+	if r.fail {
+		return nil, errors.New("the database did not answer in time")
+	}
+	return r.Repository.(interface {
+		FindEntitiesByIds(ctx context.Context, ids []string) ([]*dbt.Entity, error)
+	}).FindEntitiesByIds(ctx, ids)
+}
+
+// An entity that could not be read is queued again, not taken for a missing
+// one and dropped unhandled.
+func TestSessionBacklogKeepsEntitiesItCouldNotRead(t *testing.T) {
+	for _, store := range backlogStores {
+		t.Run(store, func(t *testing.T) {
+			s, sb := backlogSession(t, store)
+			db := &failingReads{Repository: s.db}
+			s.db = db
+			www := fqdnEntity(t, s, "www.example.com")
+			if err := sb.Enqueue(www); err != nil {
+				t.Fatal(err)
+			}
+
+			db.fail = true
+			if got, err := sb.ClaimNext(oam.FQDN, 5); err == nil || errors.Is(err, ErrEntitiesMissing) ||
+				errors.Is(err, ErrNoEntitiesClaimed) {
+				t.Errorf("a claim that could not be read gave %v, %v", got, err)
+			}
+			if q, l, d, err := sb.Counts(oam.FQDN); err != nil || q != 1 || l != 0 || d != 0 {
+				t.Errorf("counts = %d queued, %d leased, %d done, %v; the entity should be queued", q, l, d, err)
+			}
+
+			db.fail = false
+			if got, err := sb.ClaimNext(oam.FQDN, 5); err != nil || len(got) != 1 || got[0].ID != www.ID {
+				t.Errorf("claimed %v, %v once the database answered", got, err)
+			}
+		})
 	}
 }
