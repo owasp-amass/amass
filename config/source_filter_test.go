@@ -27,7 +27,8 @@ func TestSourceFilterIsSentToTheEngine(t *testing.T) {
 		!slices.Equal(got.SourceFilter.Exclude, c.SourceFilter.Exclude) {
 		t.Errorf("the engine gets %+v", got.SourceFilter)
 	}
-	for plugin, want := range map[string]bool{"CRT.SH": true, "DNS": true, "Chaos": false, "Anubis": false} {
+	for plugin, want := range map[string]bool{"CRT.SH": true, "DNS": true, "Known-FQDN": true,
+		"Chaos": false, "Anubis": false} {
 		if got.SourceFilter.Allows(plugin) != want {
 			t.Errorf("Allows(%s) = %t", plugin, !want)
 		}

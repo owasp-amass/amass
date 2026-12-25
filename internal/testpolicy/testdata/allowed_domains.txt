@@ -132,6 +132,7 @@ golang.org
 google-analytics.com
 googledomains.com
 googletagmanager.com
+hackertarget.com
 hubspotemail.net
 gopkg.in
 iphmx.com
