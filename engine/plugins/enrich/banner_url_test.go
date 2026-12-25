@@ -94,3 +94,19 @@ func TestBannerURLsWithNothingToRead(t *testing.T) {
 		}
 	}
 }
+
+// A link the page repeats is stored and sent on once. URLs whose paths
+// differ only in case are different ones.
+func TestBannerURLsSendsARepeatedLinkOnce(t *testing.T) {
+	_, d, e := bannerEvent(t, `<a href="https://www.example.com/About">About</a> <a href="https://www.example.com/about">
+about</a> <a href="https://www.example.com/About">About us</a> <a href="https://WWW.example.com/About">Again</a>`)
+	if err := newBannerURLs().check(e); err != nil {
+		t.Fatal(err)
+	}
+
+	names := d.Names()
+	slices.Sort(names)
+	if !slices.Equal(names, []string{"https://www.example.com/About", "https://www.example.com/about"}) {
+		t.Errorf("URLs sent on = %v", names)
+	}
+}

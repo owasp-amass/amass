@@ -101,14 +101,18 @@ func (bu *bannerURLs) query(e *et.Event, asset *dbt.Entity) []*dbt.Entity {
 
 	var results []*oamurl.URL
 	static := semantics.ArchiveURLs()
+	seen := map[string]bool{} // a page often repeats a link
 	// TODO: in the future, further investigation of out of scope URLs may be needed
 	if urls := support.ExtractURLsFromString(serv.Output); len(urls) > 0 {
 		for _, u := range urls {
 			// images, stylesheets, fonts and media say nothing about the
 			// attack surface (the same list the archive collectors skip)
-			if u.Host == "" || static.IsStaticPath(u.Path) {
+			if u.Host == "" || seen[u.Raw] || static.IsStaticPath(u.Path) {
 				continue
-			} else if addr, err := netip.ParseAddr(u.Host); err == nil {
+			}
+			seen[u.Raw] = true
+
+			if addr, err := netip.ParseAddr(u.Host); err == nil {
 				if _, conf := e.Session.Scope().IsAssetInScope(&oamnet.IPAddress{Address: addr}, 0); conf > 0 {
 					results = append(results, u)
 				}
