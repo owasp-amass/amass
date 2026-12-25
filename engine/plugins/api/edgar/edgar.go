@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -37,9 +38,15 @@ type tickerEntry struct {
 	Title  string `json:"title"`
 }
 
+// titleTag is what EDGAR adds to the end of a company's name to tell it from
+// another's: the state it is incorporated in or a word such as NEW ("ACME INC
+// /NY/", "ACME INC /NEW"). One letter is part of the name, as in "Acme A/S".
+var titleTag = regexp.MustCompile(`\s*[/\\]\s*[A-Za-z]{2,3}\s*[/\\]?\s*$`)
+
 // parseTickers maps each company title's name key (semantics.OrgNameKey) to
-// its 10-digit CIK. A key that titles of different companies share is left
-// out, since it cannot say which company an organization is.
+// its 10-digit CIK. A title with a tag (titleTag) is found without it too,
+// unless another title is written so. A key that titles of different companies
+// share is left out, since it cannot say which company an organization is.
 func parseTickers(body []byte) (map[string]string, error) {
 	var raw map[string]tickerEntry
 	if err := json.Unmarshal(body, &raw); err != nil {
@@ -47,18 +54,30 @@ func parseTickers(body []byte) (map[string]string, error) {
 	}
 
 	out := make(map[string]string, len(raw))
-	shared := map[string]bool{}
-	for _, t := range raw {
-		key := semantics.OrgNameKey(t.Title)
+	untagged := map[string]string{}
+	shared, sharedUntagged := map[string]bool{}, map[string]bool{}
+	add := func(to map[string]string, shared map[string]bool, title string, t tickerEntry) {
+		key := semantics.OrgNameKey(title)
 		if key == "" || t.CIK == 0 {
-			continue
+			return
 		}
 
 		cik := fmt.Sprintf("%010d", t.CIK)
-		if prev, ok := out[key]; ok && prev != cik {
+		if prev, ok := to[key]; ok && prev != cik {
 			shared[key] = true
 		}
-		out[key] = cik
+		to[key] = cik
+	}
+	for _, t := range raw {
+		add(out, shared, t.Title, t)
+		if title := titleTag.ReplaceAllString(t.Title, ""); title != t.Title {
+			add(untagged, sharedUntagged, title, t)
+		}
+	}
+	for key, cik := range untagged {
+		if _, ok := out[key]; !ok && !sharedUntagged[key] {
+			out[key] = cik
+		}
 	}
 	for key := range shared {
 		delete(out, key)

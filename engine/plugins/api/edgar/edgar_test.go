@@ -38,6 +38,29 @@ func TestParseTickers(t *testing.T) {
 	}
 }
 
+// EDGAR's tag at the end of a title is not part of the company's name, and
+// says which one it is only when another company has the name without it.
+func TestParseTickersWithoutTheTag(t *testing.T) {
+	m, err := parseTickers([]byte(`{
+	  "0": {"cik_str": 1, "title": "ACME WIDGETS INC /NY"},
+	  "1": {"cik_str": 2, "title": "EXAMPLE HOLDINGS CORP /DE/"},
+	  "2": {"cik_str": 3, "title": "Example Holdings Corp"},
+	  "3": {"cik_str": 4, "title": "GLOBEX CORP /NEW/"},
+	  "4": {"cik_str": 5, "title": "GLOBEX CORP /MD"},
+	  "5": {"cik_str": 6, "title": "Initech A/S"},
+	  "6": {"cik_str": 7, "title": "UMBRELLA CORP \\DE\\"}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{"Acme Widgets Incorporated": "0000000001",
+		"Example Holdings Corporation": "0000000003", "Globex Corporation": "", "Initech A/S": "0000000006",
+		"Initech A": "", "Umbrella Corporation": "0000000007"} {
+		if got := m[semantics.OrgNameKey(name)]; got != want {
+			t.Errorf("%s: %q, want %q", name, got, want)
+		}
+	}
+}
+
 func TestParseSubmissions(t *testing.T) {
 	body := []byte(`{
       "cik": "320193", "name": "Apple Inc.", "phone": "(408) 555-0110",
