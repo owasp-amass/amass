@@ -51,8 +51,9 @@ func PendingProposalsTextLive(j *review.Journal, exists EntityExists, page Propo
 // Decide approves, rejects or retracts a proposal of any kind as amass
 // review does, and returns what it reports. Approving and retracting write
 // to the Asset Database through g; rejecting only appends to the journal.
-// as says what an approved name proposal names (person or organization);
-// it is required for those and refused for every other kind. Approving or
+// as says what an approved name proposal names (person or organization),
+// which those require, or how the two organizations of a merge, unit or
+// subsidiary proposal relate (lens.Fit); every other kind refuses it. Approving or
 // rejecting a name proposal decides every pending one of the same name in
 // the same field, unless only is set.
 func Decide(ctx context.Context, g oamrepo.Adapter, j *review.Journal, decision, id, as, reviewer string,
@@ -66,8 +67,8 @@ func Decide(ctx context.Context, g oamrepo.Adapter, j *review.Journal, decision,
 // space. Only its spaces and punctuation may differ from the name given.
 func DecideNamed(ctx context.Context, g oamrepo.Adapter, j *review.Journal, decision, id, as, writtenAs,
 	reviewer string, only bool) (string, error) {
-	if as != "" && (decision != DecisionApprove || !review.IsNameKindProposal(id)) {
-		return "", errors.New("-as is only for approving a name proposal (nk-...)")
+	if as != "" && decision != DecisionApprove {
+		return "", errors.New("-as is only for approving a proposal")
 	}
 	if writtenAs != "" && as != review.NameKindPerson {
 		return "", errors.New("-name is only for approving a name proposal (nk-...) as a person")
@@ -83,6 +84,13 @@ func DecideNamed(ctx context.Context, g oamrepo.Adapter, j *review.Journal, deci
 
 	var out bytes.Buffer
 	var err error
+	if decision == DecisionApprove && !review.IsNameKindProposal(id) {
+		// a question about two organizations takes other answers than the
+		// one it proposes
+		if done, err := decideOrgFit(ctx, g, j, id, as, reviewer, &out); done || err != nil {
+			return out.String(), err
+		}
+	}
 	switch decision {
 	case DecisionReject:
 		if review.IsNameKindProposal(id) {

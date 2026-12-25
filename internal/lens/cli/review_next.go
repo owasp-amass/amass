@@ -6,6 +6,7 @@ package cli
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
+	"github.com/owasp-amass/amass/v5/internal/lens"
 	"github.com/owasp-amass/amass/v5/internal/review"
 )
 
@@ -37,7 +39,8 @@ func decideWith(g oamrepo.Adapter, j *review.Journal, reviewer string, timeout t
 // again after each decision, since a merge changes what the others are
 // about. It ends when nothing is left, at q, or when in ends. A name
 // proposal's approval asks whether the name is a person's or an
-// organization's; a merge's asks whether the institution's other pending
+// organization's; a question about two organizations asks how they relate
+// and, when they are the same, whether the institution's other pending
 // merges go with it. exists hides proposals whose assets are gone.
 func reviewNext(j *review.Journal, exists EntityExists, reviewer string, decide decideFunc, in io.Reader,
 	out io.Writer) error {
@@ -90,7 +93,7 @@ func reviewNext(j *review.Journal, exists EntityExists, reviewer string, decide 
 		}
 		switch answer {
 		case "a", "approve":
-			as, writtenAs, only, ok := approvalChoices(x, ask)
+			as, writtenAs, only, ok := approvalChoices(j, x, ask)
 			if !ok {
 				continue
 			}
@@ -134,9 +137,9 @@ func showNext(j *review.Journal, x rankedRecord, n int, out io.Writer) error {
 }
 
 // approvalChoices asks what an approval needs beyond the proposal: what a
-// name names, and whether a merge takes its institution's other pending
-// merges with it. ok is false when the answer was not given.
-func approvalChoices(x rankedRecord, ask func(string) (string, bool)) (as, writtenAs string, only, ok bool) {
+// name names, how two organizations relate, and whether a merge takes its
+// institution's other pending merges with it. ok is false when the answer was not given.
+func approvalChoices(j *review.Journal, x rankedRecord, ask func(string) (string, bool)) (as, writtenAs string, only, ok bool) {
 	switch {
 	case review.IsNameKindProposal(x.rec.id):
 		answer, ok := ask("Is the name a person's or an organization's? [p/o] ")
@@ -149,12 +152,19 @@ func approvalChoices(x rankedRecord, ask func(string) (string, bool)) (as, writt
 			return review.NameKindOrganization, "", false, true
 		}
 		return "", "", false, false
-	case isMergeProposal(x.rec.id) && !review.IsPersonMerge(x.rec.id):
-		answer, ok := ask("Approve the institution's other pending merges with it? [Y/n] ")
-		if !ok {
+	case x.rec.orgs != nil:
+		q := x.rec.orgs
+		best := cmp.Or(q.Best, q.Proposed)
+		answer, ok := ask(fmt.Sprintf("%s is to %s: %s? [%s] ", q.Subject, q.Other, fitNames(), best))
+		as := cmp.Or(lens.Fit(strings.ReplaceAll(answer, " ", "_")), best)
+		if !ok || !as.Known() {
 			return "", "", false, false
 		}
-		return "", "", answer == "n" || answer == "no", true
+		if as != lens.FitSame || len(review.InstitutionMerges(j, q.OtherID)) < 2 {
+			return string(as), "", false, true
+		}
+		answer, ok = ask("Approve the institution's other pending merges with it? [Y/n] ")
+		return string(as), "", answer == "n" || answer == "no", ok
 	}
 	return "", "", false, true
 }

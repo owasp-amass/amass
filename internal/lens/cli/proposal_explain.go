@@ -29,6 +29,11 @@ type Explanation struct {
 	// Approve and Reject say what each decision does.
 	Approve string `json:"approve"`
 	Reject  string `json:"reject"`
+	// Asks is the question about how two organizations relate, by the names
+	// the answers call them, and Answers the ways they can, for such a
+	// question.
+	Asks    string   `json:"asks,omitempty"`
+	Answers []Answer `json:"answers,omitempty"`
 	// describe are the stored assets worth describing beside it, and named
 	// one known by its type and name alone.
 	describe []string
@@ -261,7 +266,7 @@ func explainMerge(p review.DuplicateProposal, x explained) Explanation {
 			}
 		}
 		if len(more) > 0 {
-			out.Notes = append(out.Notes, "These waiting merges of the same organization are made with it: "+someOf(more)+".")
+			out.Notes = append(out.Notes, "If they are the same, these are merged with it: "+someOf(more)+".")
 		}
 	}
 	if p.AtRunEnd {

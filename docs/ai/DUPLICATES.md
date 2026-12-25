@@ -274,7 +274,7 @@ Sources record one company several times: a certificate, an RDAP lookup and GLEI
 
 `parent_or_subsidiary`: negative conflict signal, weight 0.50.
 
-**Finds:** Two organizations already linked as parent and subsidiary or as an organizational unit.
+**Finds:** Two organizations already linked as parent and subsidiary, as an organizational unit or as affiliates.
 
 **Why it counts:** The graph records them as distinct organizations in a corporate structure. Merging them would erase that structure, so the pair is never merged automatically; when the link itself came from a bad match, a person can still merge them.
 

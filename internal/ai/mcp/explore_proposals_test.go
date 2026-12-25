@@ -49,7 +49,7 @@ func TestExploreProposalsRequest(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &v); err != nil || rec.Code != http.StatusOK {
 		t.Fatalf("proposals = %d %s %v", rec.Code, rec.Body, err)
 	}
-	if v.Total != 2 || len(v.Proposals) != 2 || v.Kinds["merge"] != 2 || len(v.Proposals[0].Assets) != 2 ||
+	if v.Total != 2 || len(v.Proposals) != 2 || v.Kinds["org_fit"] != 2 || len(v.Proposals[0].Assets) != 2 ||
 		v.Proposals[0].Assets[0].ID != "a" {
 		t.Errorf("proposals = %+v", v)
 	}

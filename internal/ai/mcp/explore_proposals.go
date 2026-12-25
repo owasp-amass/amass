@@ -108,6 +108,11 @@ func (v *VizLinks) proposalsOverlay(ctx context.Context) (proposalsView, error) 
 	advice, _ := ai.NameKindPendingAnswers(v.Journal)
 	out := proposalsView{Proposals: []exploreProposal{}, Kinds: map[string]int{}, Total: len(recs)}
 	for _, r := range recs {
+		if r.OrgFit {
+			// whatever kind of proposal asks how two organizations relate,
+			// the pages ask it in one way
+			r.Kind = lenscli.OrgFitKind
+		}
 		out.Kinds[r.Kind]++
 		if len(out.Proposals) == maxExploreProposals {
 			out.Truncated = true
@@ -306,6 +311,12 @@ func (v *VizLinks) explain(ctx context.Context, out *proposalDetail) {
 	if err != nil {
 		return
 	}
+	v.withAssets(ctx, out, plain)
+}
+
+// withAssets adds an explanation to a proposal's detail, with the stored
+// assets worth describing beside it.
+func (v *VizLinks) withAssets(ctx context.Context, out *proposalDetail, plain lenscli.Explanation) {
 	out.Plain = &plain
 	if v.Runner.Graph == nil {
 		return
@@ -332,7 +343,15 @@ func (v *VizLinks) proposalOverlayDetail(ctx context.Context, id string) (propos
 	if id == "" {
 		return proposalDetail{}, errors.New("a proposal ID is required")
 	}
-	d, err := lenscli.ProposalDetailText(v.Journal, id, assetContext(ctx, v.Runner.Graph))
+	d, plain, own, err := lenscli.OrgPairDetail(ctx, v.Runner.Graph, id, assetContext(ctx, v.Runner.Graph))
+	if own && err == nil {
+		out := proposalDetail{ID: id, Kind: d.Kind, Status: d.Status, Text: d.Text}
+		v.withAssets(ctx, &out, plain)
+		return out, nil
+	}
+	if !own {
+		d, err = lenscli.ProposalDetailText(v.Journal, id, assetContext(ctx, v.Runner.Graph))
+	}
 	if err != nil {
 		return proposalDetail{}, err
 	}

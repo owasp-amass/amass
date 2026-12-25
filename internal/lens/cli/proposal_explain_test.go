@@ -34,7 +34,7 @@ func explainedJournal(t *testing.T) (*review.Journal, map[string]string) {
 	_, err = j.SubmitDuplicates([]review.DuplicateProposal{
 		{ID: "dup-1", Survivor: "Acme", SurvivorID: "1", Duplicate: "ACME", DuplicateID: "3", Score: 0.85,
 			Decision: lens.GapPropose, SignalIDs: []string{"same_brand_name", "shared_location"}},
-		{ID: "dup-2", Survivor: "Acme", SurvivorID: "1", Duplicate: "Acme Labs", DuplicateID: "4", Score: 0.5,
+		{ID: "dup-2", Survivor: "Acme", SurvivorID: "1", Duplicate: "The Acme", DuplicateID: "4", Score: 0.5,
 			Decision: lens.GapReview}})
 	check(err)
 	_, err = j.SubmitIdentityConflicts([]lens.IdentityConflict{{ID: "idc-1", Organization: "Acme", OrgID: "1",
@@ -143,7 +143,7 @@ func TestExplanations(t *testing.T) {
 	// is named
 	e = get("merge")
 	if !strings.Contains(e.Means, "Acme (record 1)") || !strings.Contains(e.Means, "ACME (record 3)") ||
-		e.Strength.Word != "strong" || len(e.Notes) != 1 || !strings.Contains(e.Notes[0], "Acme Labs") {
+		e.Strength.Word != "strong" || len(e.Notes) != 1 || !strings.Contains(e.Notes[0], "The Acme") {
 		t.Errorf("merge = %+v", e)
 	}
 	if e = get("ownership"); e.Strength.Word != "fair" || !strings.Contains(e.Notes[0], "www.acme.example") {

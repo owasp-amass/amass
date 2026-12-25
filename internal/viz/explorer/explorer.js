@@ -2045,7 +2045,6 @@
   // ---- review: deciding proposals ----
 
   const NAME_KIND = /^nk-/;
-  const MERGE = /^dup-/;
 
   // renderProposalList lists the proposals the overlay drew, the most
   // pressing first, each with why it is placed there and a link to its
@@ -2241,9 +2240,13 @@
 
   // decisionControls are a proposal's Approve and Reject, with what a name
   // proposal or a merge also asks.
-  function decisionControls(p) {
+  function decisionControls(p, d) {
     const wrap = el('div', null, 'decide');
     wrap.dataset.proposal = p.id;
+    if (d.plain && d.plain.answers) {
+      wrap.append(...relating(d));
+      return wrap;
+    }
     wrap.append(el('h3', 'Decide'));
     let as = null;
     let name = null;
@@ -2275,12 +2278,11 @@
           '), learned from your decisions.', 'hint'), row);
       }
     }
-    if (NAME_KIND.test(p.id) || MERGE.test(p.id)) {
+    if (NAME_KIND.test(p.id)) {
       const row = el('label', null, 'row');
       only = el('input');
       only.type = 'checkbox';
-      row.append(only, document.createTextNode(NAME_KIND.test(p.id) ? ' Only this proposal, not the others of ' +
-        'the same name' : ' Approve only this merge, not the others of the same organization'));
+      row.append(only, document.createTextNode(' Only this proposal, not the others of the same name'));
       wrap.append(row);
     }
     const actions = el('div', null, 'actions');
@@ -2288,7 +2290,7 @@
       const d = { id: p.id, decision };
       if (as && decision === 'approve') d.as = as.value;
       if (name && decision === 'approve' && as.value === 'person' && name.value.trim()) d.name = name.value.trim();
-      if (only && only.checked && (decision === 'approve' || NAME_KIND.test(p.id))) d.only = true;
+      if (only && only.checked) d.only = true;
       confirmDecisions([d]).catch(showError);
     };
     const approve = el('button', 'Approve…', 'primary');
@@ -2300,6 +2302,57 @@
     actions.append(approve, reject);
     wrap.append(actions);
     return wrap;
+  }
+
+  // relating is the choice of how two organizations relate, and what goes on
+  // with it.
+  function relating(d) {
+    const next = el('button', 'Continue…', 'primary');
+    next.type = 'button';
+    const { fit } = window.AmassApp;
+    const form = fit.answers(d, (a) => { next.disabled = !a; });
+    next.addEventListener('click', () => confirmDecisions([fit.decisionOf(d.id, form.chosen())]).catch(showError));
+    const actions = el('div', null, 'actions');
+    actions.append(next);
+    return [el('h3', 'How do they relate?'), form.node, actions];
+  }
+
+  // askFit shows a question about how two organizations relate, one that
+  // waits or one the user asks.
+  async function askFit(id) {
+    const box = $('details');
+    box.replaceChildren(el('p', 'Reading…', 'hint'));
+    const d = await api('proposal', { id }, true);
+    // the server says which of the two the question is about, as its answers do
+    box.replaceChildren(el('h2', d.plain ? d.plain.asks : id), el('p', d.plain ? d.plain.means : ''));
+    if (state.review && state.review.can_decide) box.append(...relating(d));
+    else box.append(window.AmassApp.why(d));
+  }
+
+  // relatedBlock is an organization's other names and related
+  // organizations, and the way to relate it to another.
+  function relatedBlock(d) {
+    const { fit } = window.AmassApp;
+    const draw = async (ids, limit) => {
+      const { left } = await bringAssets(ids, limit);
+      if (left) $('details').append(el('p', left.toLocaleString() + ' more are not drawn.', 'hint'));
+    };
+    const shown = async (id) => {
+      await draw([id], 1);
+      cy.elements(':selected').unselect();
+      cy.getElementById(drawnID(id)).select();
+      await select(drawnID(id));
+    };
+    const a = d.asset;
+    const relate = () => {
+      const box = $('details');
+      box.replaceChildren(el('h2', 'Relate ' + a.label + ' to another organization'),
+        fit.pick('Which organization?', async (text) => (await api('search', { q: text, types: ['Organization'] }, true)).filter((o) => o.id !== a.id),
+          (o) => askFit('pair-' + a.id + '-' + o.id).catch(showError)));
+      box.querySelector('#otherOrg').focus();
+    };
+    return fit.related(d, { open: (id) => shown(id).catch(showError), bring: (ids) => draw(ids, PAGE).catch(showError),
+      asked: (id) => askFit(id).catch(showError), relate: state.review && state.review.can_decide ? relate : null });
   }
 
   // confirmDecisions asks, in the details, what the approval page asks: each
@@ -2325,7 +2378,9 @@
     for (const x of items) {
       const p = proposalByID(x.d.id);
       const card = el('div', null, 'confirm');
-      card.append(el('h3', (x.d.decision === 'approve' ? 'Approve: ' : 'Reject: ') + (p ? askedOf(p) : x.d.id)));
+      const pair = p ? p.kind === 'org_fit' : !!x.d.as;
+      const says = x.d.decision === 'approve' ? 'Approve: ' : 'Reject: ';
+      if (p || !pair) card.append(el('h3', pair ? askedOf(p) : says + (p ? askedOf(p) : x.d.id)));
       const msg = el('p', 'Reading the question…');
       const full = window.AmassApp.record('');
       full.hidden = true;
@@ -2336,7 +2391,7 @@
           const c = await api('confirm', { id: x.d.id, decision: x.d.decision, as: x.d.as, name: x.d.name,
             only: x.d.only ? 'true' : '' }, true);
           const does = await api('proposal', { id: x.d.id }, true);
-          msg.textContent = window.AmassApp.effect(does, x.d.decision);
+          msg.textContent = window.AmassApp.effect(does, x.d.decision, x.d.as);
           full.querySelector('pre').textContent = c.message;
           full.hidden = false;
           msg.classList.remove('error');
@@ -2362,6 +2417,18 @@
         });
         msg.textContent = 'Choose whether the name is a person or an organization.';
         card.append(as);
+      } else if (x.d.decision === 'approve' && pair && !x.d.as) {
+        // approved with others: each needs its answer
+        msg.textContent = 'Choose how the two relate.';
+        const choices = el('div');
+        card.append(choices);
+        api('proposal', { id: x.d.id }, true).then((d) => {
+          choices.append(window.AmassApp.fit.answers(d, (a) => {
+            if (!a) return;
+            x.d = window.AmassApp.fit.decisionOf(x.d.id, a);
+            ask();
+          }).node);
+        }, (err) => { msg.textContent = err.message; });
       } else {
         ask();
       }
@@ -2417,7 +2484,9 @@
       const li = el('li', null, r.ok ? 'ok' : 'failed');
       const did = r.ok ? (r.decision === 'approve' ? '✓ Approved: ' : '✓ Rejected: ') :
         (r.decision === 'approve' ? '✗ Not approved: ' : '✗ Not rejected: ');
-      li.append(el('strong', did + named(r.id)));
+      const asked = proposalByID(r.id);
+      const pair = /^pair-/.test(r.id) || (asked && asked.kind === 'org_fit');
+      li.append(el('strong', pair ? (r.ok ? '✓ Recorded' : '✗ Not recorded') + (asked ? ': ' + askedOf(asked) : '') : did + named(r.id)));
       if (!r.ok) li.append(el('div', r.error));
       else if (r.text) li.append(window.AmassApp.record(r.text));
       ul.append(li);
@@ -2513,7 +2582,7 @@
     box.lastChild.remove();
     box.append(window.AmassApp.why(d));
     if (d.status === 'proposed' && state.review && state.review.can_decide) {
-      box.append(decisionControls(p));
+      box.append(decisionControls(p, d));
     } else if (d.status === 'proposed') {
       box.append(el('p', (state.review && state.review.reason ? state.review.reason + ' ' : '') +
         'Decide through your assistant, which gives you an approval link to confirm, or with amass review.', 'hint'));
@@ -4422,6 +4491,7 @@
     if (d.screenshot) box.append(screenshotBlock(a, d.screenshot));
     if (d.declared) box.append(declaredBlock(d.declared));
     if (d.whereabouts) box.append(whereaboutsBlock(d.whereabouts));
+    if (d.organizations) box.append(relatedBlock(d));
     if (d.registrant_group) box.append(registrantGroupBlock(d.registrant_group));
     drawnRelations(box, a.id);
     const found = state.findings.get(a.id) || [];

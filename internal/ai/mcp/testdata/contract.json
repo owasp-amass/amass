@@ -1448,14 +1448,21 @@
           "readOnlyHint": false,
           "title": "Review a proposal"
         },
-        "description": "Approve, reject or retract a proposal by ID; approving and retracting change the database, after the user approves. A name proposal (nk-) needs as (person or organization), and name for a person written as one word. Deciding one decides its same-name and same-institution pending ones unless only is true. A contribution (ctb-) can only be retracted.",
+        "description": "Approve, reject or retract a proposal by ID; approving and retracting change the database, after the user approves. as answers a name (nk-) as person or organization, and how two organizations relate: ask the user which. pair-<id>-<id> asks that about any two. Deciding one decides its same-name and same-institution ones unless only is true. A contribution (ctb-) can only be retracted.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
             "as": {
+              "description": "What a name is, or how the first organization relates to the second: the same, a part or a subsidiary of it, the parent of it (has_), or an affiliate it does not control. Reject when they are unrelated",
               "enum": [
                 "person",
-                "organization"
+                "organization",
+                "same",
+                "part",
+                "has_part",
+                "subsidiary",
+                "has_subsidiary",
+                "affiliate"
               ],
               "type": "string"
             },

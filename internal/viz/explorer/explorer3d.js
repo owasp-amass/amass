@@ -446,9 +446,10 @@
       grid.visible = true;
       if (wasLite !== lite) fg.nodeThreeObject((n) => nodeObject(n));
       hoverLink = null;
-      // how many relations bow beside another of their pair is said on the
-      // drawing, as data-look says its look
+      // how many relations are drawn, and how many bow beside another of
+      // their pair, is said on the drawing, as data-look says its look
       box.dataset.bowed = links.filter((l) => l.bend).length;
+      box.dataset.relations = links.length;
       fg.graphData({ nodes, links });
       marks();
     }

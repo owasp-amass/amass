@@ -38,6 +38,8 @@ type PendingRecord struct {
 	// Question is what a person is asked, in one line (the heading for a
 	// kind that has none).
 	Question string `json:"question"`
+	// OrgFit marks a question about how two organizations relate.
+	OrgFit bool `json:"org_fit,omitempty"`
 }
 
 // ProposedAsset is an asset a proposal knows by its type and name.
@@ -62,7 +64,7 @@ func PendingRecords(j *review.Journal, exists EntityExists) ([]PendingRecord, er
 	for _, x := range ranked {
 		p := PendingRecord{ID: x.rec.id, Kind: x.kind.name, Heading: x.kind.heading, Reason: x.plainReason(),
 			Entities: []string{}, About: x.rec.about, Asset: x.rec.asset, Created: x.rec.created, AtRunEnd: x.rec.atRunEnd,
-			Alike: x.rec.alike, AskAll: x.rec.askAll,
+			Alike: x.rec.alike, AskAll: x.rec.askAll, OrgFit: x.rec.orgs != nil,
 			Question: cmp.Or(x.rec.question, x.kind.heading)}
 		for _, e := range x.rec.entities {
 			if e != "" {

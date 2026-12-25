@@ -17,7 +17,8 @@
   // ASKS is each kind of proposal as a short word, and what a list of the
   // kinds calls it
   const ASKS = { ownership: 'Who it belongs to', merge: 'Same organization?', identity: 'Wrong company details', person_named: 'Stored as an organization',
-    org_named: 'Stored as a person', relation: 'Link', name_kind: 'Person or organization?', account: 'Online account', scope_expansion: 'Part of the organization?' };
+    org_named: 'Stored as a person', relation: 'Link', name_kind: 'Person or organization?', account: 'Online account', scope_expansion: 'Part of the organization?',
+    org_fit: 'How two organizations relate' };
   const asks = (kind) => ASKS[kind] || kind.replace(/_/g, ' ');
 
   const section = (title, ...inside) => h('section', {}, h('h4', {}, title), ...inside);
@@ -55,14 +56,19 @@
       p.clues && p.clues.length ? section('Why Amass thinks so', h('ul', {}, p.clues.map(clue)), p.strength ? strength(p.strength) : null) : null,
       a ? section('What the AI model says', h('p', {}, 'It ' + a.says + (a.confidence ? ', and is ' + a.confidence + '% sure' : '') + '.' + (a.reason ? ' ' + a.reason : '')),
         a.model ? h('p', { class: 'doubt' }, 'Asked: ' + a.model) : null) : null,
-      p.notes && p.notes.length ? section('Before you decide', p.notes.map((n) => h('p', {}, n))) : null,
+      !p.answers && p.notes && p.notes.length ? section('Before you decide', p.notes.map((n) => h('p', {}, n))) : null,
       (d.assets || []).map(known),
-      section('What your decision does', facts([['Approve', p.approve], ['Reject', p.reject]])),
+      p.answers ? null : section('What your decision does', facts([['Approve', p.approve], ['Reject', p.reject]])),
       d.text ? record(d.text) : null);
   }
 
-  // effect is what a decision does, in plain words
-  const effect = (d, decision) => (d && d.plain ? d.plain[decision] || '' : '');
+  // effect is what a decision does, in plain words; as is the answer it
+  // gives, when it chooses one
+  function effect(d, decision, as) {
+    if (!d || !d.plain) return '';
+    const given = decision === 'approve' && as && (d.plain.answers || []).find((a) => a.as === as);
+    return given ? given.does : d.plain[decision] || '';
+  }
 
   Object.assign(window.AmassApp, { why, record, effect, asks });
 })();

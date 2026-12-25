@@ -48,10 +48,11 @@ evidence does and nothing is left behind to clean up.
 | `amass db orgs-as-people` | Organizations stored as people, recorded as conversion proposals |
 | `amass review proposals` | Every proposal in the journal and its status |
 | `amass review proposals -pending` | Only what awaits a decision, numbered most pressing first (`rankPending` in `internal/lens/cli/proposal_rank.go`: merges and identity corrections, then proposals that bring in assets by how many, then by score with unscored last, then merges applied at the run's end; ties oldest first). `PendingRecords` (explorer) and the MCP `list_proposals` `pending` listing use the same order |
-| `amass review next -reviewer <name>` | Steps through the `rankPending` list one proposal at a time (`internal/lens/cli/review_next.go`): shows `ProposalDetailText` and `ApprovalEffect`, asks a/r/s/q, asks `-as` for a name proposal and whether a merge takes its institution with it, re-ranks after each decision; each decision gets the run timeout, the session none |
+| `amass review next -reviewer <name>` | Steps through the `rankPending` list one proposal at a time (`internal/lens/cli/review_next.go`): shows `ProposalDetailText` and `ApprovalEffect`, asks a/r/s/q, asks `-as` for a name proposal and for a question about two organizations, and whether a merge takes its institution with it, re-ranks after each decision; each decision gets the run timeout, the session none |
 | `amass review approve <id> -reviewer <name>` | Apply a proposal |
 | `amass review approve nk-<id> -as person\|organization -reviewer <name>` | Decide what a kept name names |
-| `amass review reject <id> -reviewer <name>` | Decline a proposal; it is never applied automatically |
+| `amass review approve <id> -as same\|part\|has_part\|subsidiary\|has_subsidiary\|affiliate -reviewer <name>` | Answer how two organizations relate (`lens.Fit`), for a merge (`dup-`), a department or subsidiary (`own-`), an `org_unit` relation, or any two by ID (`pair-<id>-<id>`). An answer other than the proposed one rejects the proposal and records the answer as an `own-` or `dup-` proposal of its own (`review.RecordOrgFit`), which retract undoes |
+| `amass review reject <id> -reviewer <name>` | Decline a proposal; it is never applied automatically. For two organizations it records that they are unrelated, and no search asks about the pair again |
 | `amass review retract <id> -reviewer <name>` | Undo an applied proposal |
 | `amass review signals` | Why each ownership signal counts ([SIGNALS.md](ai/SIGNALS.md)) |
 | `amass review signals duplicates` | Why each duplicate signal counts ([DUPLICATES.md](ai/DUPLICATES.md)) |

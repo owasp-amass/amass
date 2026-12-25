@@ -213,7 +213,9 @@ func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLin
 			}
 		}
 	case "asset":
-		out, err = e.Detail(ctx, q.Get("id"))
+		var d explore.AssetDetail
+		d, err = e.Detail(ctx, q.Get("id"))
+		out = assetAnswer{d, v.askedAbout(ctx, d)}
 	case "relation":
 		out, err = e.Relation(ctx, q.Get("id"), q.Get("from"), q.Get("label"))
 	case "owners":

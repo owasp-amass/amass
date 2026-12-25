@@ -66,6 +66,26 @@ type record struct {
 	sameName       string
 	alike, alikeOf string
 	askAll         func(n int) string
+	// orgs is what a question about how two organizations relate asks.
+	orgs *review.OrgQuestion
+}
+
+// asOrgQuestion makes the record of an entry that asks about two
+// organizations ask how they relate, with every answer; any other entry's
+// is as it was. Departments found the same way are asked about together.
+func (r record) asOrgQuestion(entry any) record {
+	q, ok := review.OrgQuestionOf(entry)
+	if !ok {
+		return r
+	}
+	r.orgs, r.question = &q, orgFitQuestion(q)
+	was := r.explain
+	r.explain = func(x explained) Explanation { return explainFit(was(x), q, x) }
+	if _, found := entry.(review.OwnershipEntry); found {
+		r.alike, r.alikeOf = alikeKey(OrgFitKind, q.OtherID, string(q.Proposed), q.Signals), "organizations"
+		r.askAll = askAllFit(q)
+	}
+	return r
 }
 
 func (r record) isPending() bool { return r.status == review.ProposalPending }
@@ -169,7 +189,7 @@ var proposalKinds = []proposalKind{
 				if e.Outcome != nil {
 					r.reviewer, r.decided = e.Outcome.Reviewer, e.Outcome.At
 				}
-				return r
+				return r.asOrgQuestion(e)
 			}, review.FormatOwnershipEntries)
 		}},
 	{name: "merge", key: "merges", heading: "Merge proposals",
@@ -190,7 +210,7 @@ var proposalKinds = []proposalKind{
 					// the merge deleted the duplicate
 					r.entities, r.about = r.entities[:1], ""
 				}
-				return r
+				return r.asOrgQuestion(e)
 			}, review.FormatDuplicateEntries)
 		}},
 	{name: "identity", key: "identities", heading: "Identity corrections",
@@ -242,7 +262,8 @@ var proposalKinds = []proposalKind{
 				func(e review.RelationEntry) record {
 					return record{id: e.Proposal.ID, status: e.Status, created: e.Proposal.CreatedAt,
 						entities: []string{e.Proposal.FromID, e.Proposal.ToID}, sure: percent(e.Proposal.Confidence),
-						scored: true, question: fmt.Sprintf("Is %s related to %s?", e.Proposal.From, e.Proposal.To), explain: func(x explained) Explanation { return explainRelation(e.Proposal, x) }}
+						scored: true, question: fmt.Sprintf("Is %s related to %s?", e.Proposal.From, e.Proposal.To),
+						explain: func(x explained) Explanation { return explainRelation(e.Proposal, x) }}.asOrgQuestion(e)
 				}, review.FormatRelationEntries)
 		}},
 	{name: "name_kind", key: "name_kinds", heading: "Names to decide as a person or an organization",

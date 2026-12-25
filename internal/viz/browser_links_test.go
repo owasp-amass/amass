@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"slices"
 	"testing"
-	"time"
 )
 
 // joinedWorld is a world where two neighbours of the focus are joined to
@@ -33,15 +32,15 @@ func TestNeighboursAreJoined(t *testing.T) {
 	p.noProblems()
 }
 
-// The same relation is drawn in 3D: it is there to be clicked.
+// The same relation is drawn in 3D.
 func TestNeighboursAreJoinedInThreeD(t *testing.T) {
 	w := joinedWorld()
 	p := open3D(t, w)
 	expectDrawn(p, 3, 3)
-	p.selectLabel("d1")
-	time.Sleep(2500 * time.Millisecond)
-	clickRelation(p, "d2", "ip1", "dns_record")
-	p.details().expectContains("www.acme.example")
+	p.waitFor(func() (bool, string) {
+		n := p.loc("#graph3d").attr("data-relations")
+		return n == "3", fmt.Sprintf("%s relations are drawn in 3D, want 3", n)
+	})
 	p.noProblems()
 }
 

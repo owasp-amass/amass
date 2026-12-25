@@ -238,6 +238,9 @@ func rejectProposal(j *review.Journal, id, reviewer string, out io.Writer) error
 		return errors.New("-journal required")
 	}
 
+	if done, err := rejectOrgQuestion(j, id, reviewer, out); done || err != nil {
+		return err
+	}
 	if isMergeProposal(id) {
 		return rejectMerge(j, id, reviewer, out)
 	}
@@ -258,6 +261,9 @@ func rejectProposal(j *review.Journal, id, reviewer string, out io.Writer) error
 	}
 	if isAccountProposal(id) {
 		return rejectAccount(j, id, reviewer, out)
+	}
+	if isRelationProposal(id) {
+		return rejectRelation(j, id, reviewer, out)
 	}
 
 	if _, err := pendingProposal(j, id, reviewer); err != nil {

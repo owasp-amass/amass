@@ -17,6 +17,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/collect"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
+	"github.com/owasp-amass/amass/v5/internal/lens"
 	lenscli "github.com/owasp-amass/amass/v5/internal/lens/cli"
 	"github.com/owasp-amass/amass/v5/internal/review"
 )
@@ -183,15 +184,17 @@ func (t *operatorTools) reviewTools() {
 
 	t.add(ToolReviewProposal, "Review a proposal",
 		"Approve, reject or retract a proposal by ID; approving and retracting change the database, after the "+
-			"user approves. A name proposal (nk-) needs as (person or organization), and name for a person written "+
-			"as one word. Deciding one decides its same-name and same-institution pending ones unless only is true. "+
-			"A contribution (ctb-) can only be retracted.",
+			"user approves. as answers a name (nk-) as person or organization, and how two organizations relate: ask "+
+			"the user which. pair-<id>-<id> asks that about any two. Deciding one decides its same-name and "+
+			"same-institution ones unless only is true. A contribution (ctb-) can only be retracted.",
 		obj([]string{"proposal_id", "decision"}, map[string]any{
 			"proposal_id": map[string]any{"type": "string"},
 			"decision": map[string]any{"type": "string",
 				"enum": []string{lenscli.DecisionApprove, lenscli.DecisionReject, lenscli.DecisionRetract}},
-			"as": map[string]any{"type": "string",
-				"enum": []string{review.NameKindPerson, review.NameKindOrganization}},
+			"as": map[string]any{"type": "string", "enum": answerNames(),
+				"description": "What a name is, or how the first organization relates to the second: the same, a part " +
+					"or a subsidiary of it, the parent of it (has_), or an affiliate it does not control. Reject " +
+					"when they are unrelated"},
 			"only": map[string]any{"type": "boolean",
 				"description": "Decide just this name proposal, not the others of the same name; or approve just " +
 					"this merge, not the institution's other pending merges"},
@@ -250,6 +253,16 @@ func (t *operatorTools) reviewTools() {
 			msg += reviewDetail(ctx, op.Journal, runner.Graph, a.ProposalID, a.Decision, a.Only, a.As)
 			return op.gate(req, msg, decide)
 		})
+}
+
+// answerNames are what as can answer: what a name is, or how two
+// organizations relate.
+func answerNames() []string {
+	out := []string{review.NameKindPerson, review.NameKindOrganization}
+	for _, f := range lens.Fits {
+		out = append(out, string(f))
+	}
+	return out
 }
 
 // documentTools are the tools that have the document model read documents.
@@ -346,7 +359,10 @@ func (t *operatorTools) documentTools() {
 // the proposal cannot be read; the question still names it.
 func reviewDetail(ctx context.Context, j *review.Journal, g graph.Graph, id, decision string, only bool,
 	as string) string {
-	d, err := lenscli.ProposalDetailText(j, id, assetContext(ctx, g))
+	d, _, own, err := lenscli.OrgPairDetail(ctx, g, id, assetContext(ctx, g))
+	if !own {
+		d, err = lenscli.ProposalDetailText(j, id, assetContext(ctx, g))
+	}
 	if err != nil {
 		return ""
 	}

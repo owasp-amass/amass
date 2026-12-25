@@ -22,6 +22,7 @@ type familyRules struct {
 	About           string   `json:"_about"`
 	DepartmentWords []string `json:"department_words"`
 	UnitNouns       []string `json:"unit_nouns"`
+	AffiliateWords  []string `json:"affiliate_words"`
 	// GenericWords are semantics.OrgGenericWords (org_names.json).
 	GenericWords   []string `json:"-"`
 	SampleNames    int      `json:"sample_names"`

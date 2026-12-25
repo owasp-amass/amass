@@ -245,9 +245,9 @@
       "weight": 0.5,
       "matcher": "parent_child",
       "params": {
-        "labels": ["subsidiary", "org_unit"]
+        "labels": ["subsidiary", "org_unit", "affiliate"]
       },
-      "finds": "Two organizations already linked as parent and subsidiary or as an organizational unit.",
+      "finds": "Two organizations already linked as parent and subsidiary, as an organizational unit or as affiliates.",
       "rationale": "The graph records them as distinct organizations in a corporate structure. Merging them would erase that structure, so the pair is never merged automatically; when the link itself came from a bad match, a person can still merge them.",
       "guards": [
         "Applies to a direct link in either direction.",

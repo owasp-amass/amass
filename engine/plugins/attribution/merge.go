@@ -218,6 +218,7 @@ func (t *tracker) mergeDuplicates(write bool) {
 
 	t.recordIdentityConflicts(ctx, adapter)
 	t.recordFamilies(ctx, adapter)
+	t.recordWebsiteUnits(ctx, adapter)
 	t.recordPersonDuplicates(ctx, adapter)
 
 	state, err := t.journal.DuplicateState()
@@ -359,6 +360,8 @@ func (t *tracker) incrementalProposals(ctx context.Context, adapter oamrepo.Adap
 			"journal", t.journal.Path, slog.Group("plugin", "name", t.p.name))
 	}
 
+	t.websiteUnits(ctx, adapter, ids)
+
 	if report, err := lens.CheckIdentityConflicts(ctx, adapter, ids); err != nil {
 		t.sess.Log().Error("AI incremental identity check failed", "error", err,
 			slog.Group("plugin", "name", t.p.name))
@@ -465,6 +468,37 @@ func (t *tracker) recordIdentityConflicts(ctx context.Context, adapter oamrepo.A
 		t.sess.Log().Info("AI identity check found organizations whose legal identity contradicts their evidence",
 			"organizations", len(added), "journal", t.journal.Path, slog.Group("plugin", "name", t.p.name))
 	}
+}
+
+// websiteUnits asks how the organizations whose website is part of another
+// organization's site relate to it: its library and its foundation, most
+// often. Nothing is applied automatically.
+func (t *tracker) websiteUnits(ctx context.Context, adapter oamrepo.Adapter, ids []string) {
+	found, err := lens.FindWebsiteUnits(ctx, adapter, ids)
+	if err == nil {
+		var added []review.OwnershipProposal
+		added, err = t.journal.SubmitOwnership(review.WebsiteUnitProposals(found))
+		if len(added) > 0 {
+			t.sess.Log().Info("AI search found organizations whose website is part of another's, for review",
+				"proposals", len(added), "journal", t.journal.Path, slog.Group("plugin", "name", t.p.name))
+		}
+	}
+	if err != nil {
+		t.sess.Log().Error("AI search for organizations on another's website failed", "error", err,
+			slog.Group("plugin", "name", t.p.name))
+	}
+}
+
+// recordWebsiteUnits asks it for every organization the run touched, at its
+// end, when each has its website and its address.
+func (t *tracker) recordWebsiteUnits(ctx context.Context, adapter oamrepo.Adapter) {
+	t.mu.Lock()
+	ids := make([]string, 0, len(t.allOrgs))
+	for id := range t.allOrgs {
+		ids = append(ids, id)
+	}
+	t.mu.Unlock()
+	t.websiteUnits(ctx, adapter, ids)
 }
 
 // recordFamilies records, for each enumerated domain, the departments of

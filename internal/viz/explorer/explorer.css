@@ -185,6 +185,19 @@ ul.plist.picked button.link { text-align: left; }
 #reviewActions { flex-wrap: wrap; }
 #reviewActions button:disabled { opacity: .5; cursor: default; }
 .decide select, .decide input[type=text] { width: 100%; }
+/* how two organizations relate */
+.fits { display: grid; gap: .35rem; margin: .5rem 0; }
+.fits .fit { display: flex; gap: .6rem; align-items: baseline; padding: .45rem .65rem; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; max-width: 44rem; }
+.fits .fit.on { border-color: var(--accent); background: var(--accent-soft); }
+.fits .fit input { margin: 0; flex: none; }
+.fits .fit .m { display: block; color: var(--muted); font-size: 12.5px; margin-top: 1px; }
+.fitsbest { display: inline-block; margin-left: .5rem; padding: 0 .5rem; border: 1px solid var(--accent); border-radius: 9px; color: var(--accent); font-size: 11.5px; font-weight: 500; }
+.turn { font-size: 13px; margin: 0 0 .6rem; }
+.related dl { display: grid; grid-template-columns: max-content 1fr; gap: .35rem .8rem; margin: .3rem 0; }
+.related dt { color: var(--muted); }
+.related dd { margin: 0; min-width: 0; word-break: break-word; }
+ul.orgpick { list-style: none; margin: .5rem 0; padding: 0; display: grid; gap: .3rem; max-height: 20rem; overflow: auto; }
+#otherOrg { width: 100%; }
 .confirms .confirm { border: 1px solid var(--border); border-radius: 10px; padding: .4rem .6rem; margin: .5rem 0; }
 .confirms .confirm h3 { margin-top: 0; }
 .confirms pre.error { color: #dc2626; white-space: pre-wrap; }

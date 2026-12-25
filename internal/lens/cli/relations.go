@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
@@ -133,18 +134,37 @@ func listOrgUnits(ctx context.Context, g graph.Graph, j *review.Journal, format 
 	if err != nil {
 		return err
 	}
+	orgs, err := g.FindAssets(ctx, "Organization", time.Time{}, 0)
+	if err != nil {
+		return err
+	}
+	ids := make([]string, 0, len(orgs))
+	for _, o := range orgs {
+		ids = append(ids, o.ID)
+	}
+	sites, err := lens.FindWebsiteUnits(ctx, g, ids)
+	if err != nil {
+		return err
+	}
 
 	if j != nil {
 		added, err := j.SubmitRelations(review.RelationProposals(r))
 		if err != nil {
 			return fmt.Errorf("record org-unit proposals: %w", err)
 		}
+		bySite, err := j.SubmitOwnership(review.WebsiteUnitProposals(sites))
+		if err != nil {
+			return fmt.Errorf("record org-unit proposals: %w", err)
+		}
 
 		_, _ = fmt.Fprintf(errout, "%d new org-unit proposal(s) recorded in %s; review with "+
 			"`amass review proposals` and accept with `amass review approve <id> -reviewer <you>`\n",
-			len(added), j.Name())
+			len(added)+len(bySite), j.Name())
 	}
 
+	for _, s := range sites {
+		r.Candidates = append(r.Candidates, s.Candidate())
+	}
 	switch {
 	case !explicit || format == "text":
 		_, err := fmt.Fprint(out, lens.FormatRelationReport(r))
@@ -218,6 +238,24 @@ func approveRelation(ctx context.Context, w review.RelationApplier, j *review.Jo
 	_, err = fmt.Fprintf(out, "Linked %s --%s--> %s as edge %s (source %s, confidence %d). Undo with "+
 		"`amass review retract %s -reviewer %s`.\n", p.From, p.Label, p.To, edgeID,
 		review.InferenceSource, p.Confidence, id, reviewer)
+	return err
+}
+
+// rejectRelation records a reviewer's rejection of a relation proposal;
+// nothing is written to the Asset Database.
+func rejectRelation(j *review.Journal, id, reviewer string, out io.Writer) error {
+	if id == "" || reviewer == "" {
+		return errors.New("the proposal's ID and -reviewer are required")
+	}
+	if _, err := j.PendingRelation(id); err != nil {
+		return err
+	}
+	if err := j.RecordRelation(review.RelationOutcome{ProposalID: id, Status: review.ProposalRejected,
+		Reviewer: reviewer}); err != nil {
+		return err
+	}
+
+	_, err := fmt.Fprintf(out, "Rejected %s; nothing was written.\n", id)
 	return err
 }
 

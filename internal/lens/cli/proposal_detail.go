@@ -153,6 +153,9 @@ func countNew(ids []string, seen map[string]bool) int {
 func ApprovalEffect(kind string, only bool, as string) (approve, decline string) {
 	decline = "Declining rejects the proposal: nothing is written to the Asset Database, and the rejection is " +
 		"recorded in the review journal."
+	if approve = fitEffect(as); approve != "" {
+		return approve, decline
+	}
 	switch kind {
 	case "ownership":
 		approve = "Approving records the relationship shown under \"would record\" in the Asset Database; it can " +

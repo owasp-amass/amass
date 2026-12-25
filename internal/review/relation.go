@@ -70,6 +70,7 @@ type RelationOutcome struct {
 	// CreatedID is the asset the apply created (NewTo), removed on undo.
 	CreatedID string    `json:"created_id,omitempty"`
 	At        time.Time `json:"at"`
+	Answered
 }
 
 // RelationProposalID is a stable identifier for a proposed relationship, built
@@ -164,6 +165,7 @@ func (j *Journal) SubmitRelations(proposals []RelationProposal) ([]RelationPropo
 		return nil, err
 	}
 
+	asked := j.pairsAsked()
 	var added []RelationProposal
 	for _, p := range proposals {
 		if p.ID == "" || p.Kind == "" || p.FromID == "" || (p.ToID == "" && p.NewTo == nil) || p.Label == "" {
@@ -177,6 +179,13 @@ func (j *Journal) SubmitRelations(proposals []RelationProposal) ([]RelationPropo
 				return added, err
 			}
 			continue
+		}
+		if lens.FitOfRelation(p.Label) != "" && p.ToID != "" {
+			if known, err := asked(p.FromID, p.ToID, p.ID); err != nil {
+				return added, err
+			} else if known {
+				continue
+			}
 		}
 		if err := j.append("relation_proposal", p); err != nil {
 			return added, err
@@ -338,11 +347,28 @@ func (j *Journal) appliedOutcome(id string) RelationOutcome {
 	return out
 }
 
+// relationAnswers are the answers the latest outcomes keep, by proposal.
+func (j *Journal) relationAnswers() map[string]Answered {
+	out := map[string]Answered{}
+	hist, _ := j.History()
+	for _, raw := range hist {
+		var rec struct {
+			Kind string          `json:"kind"`
+			Data RelationOutcome `json:"data"`
+		}
+		if json.Unmarshal(raw, &rec) == nil && rec.Kind == "relation_outcome" {
+			out[rec.Data.ProposalID] = rec.Data.Answered
+		}
+	}
+	return out
+}
+
 // RelationEntry is a relation proposal paired with its latest status, for
 // listing proposals in the CLI and over MCP.
 type RelationEntry struct {
 	Proposal RelationProposal `json:"proposal"`
 	Status   string           `json:"status"`
+	Answer   Answered         `json:"answer,omitzero"`
 }
 
 // RelationEntries returns the journal's relation proposals and their latest
@@ -355,9 +381,10 @@ func (j *Journal) RelationEntries(kind string) ([]RelationEntry, error) {
 		return nil, err
 	}
 
+	answers := j.relationAnswers()
 	out := make([]RelationEntry, 0, len(proposals))
 	for id, p := range proposals {
-		out = append(out, RelationEntry{Proposal: p, Status: status[id]})
+		out = append(out, RelationEntry{Proposal: p, Status: status[id], Answer: answers[id]})
 	}
 
 	sort.Slice(out, func(a, b int) bool {
@@ -387,6 +414,8 @@ func FormatRelationEntries(entries []RelationEntry) string {
 		p := e.Proposal
 		fmt.Fprintf(&b, "%s [%s, %s] %s --%s--> %s (confidence %d)\n", p.ID, e.Status, p.Kind, p.From, p.Label,
 			p.To, p.Confidence)
+		b.WriteString(e.Answer.text())
+		b.WriteString(fitChoices(e))
 		if len(p.Signals) > 0 {
 			fmt.Fprintf(&b, "  signals: %s\n", strings.Join(p.Signals, "; "))
 		}

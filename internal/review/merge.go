@@ -128,6 +128,7 @@ type DuplicateOutcome struct {
 	RestoredID string       `json:"restored_id,omitempty"`
 	KeptFields []string     `json:"kept_fields,omitempty"`
 	At         time.Time    `json:"at"`
+	Answered
 }
 
 // DuplicateEntry is a merge proposal with its latest outcome.
@@ -198,6 +199,7 @@ func (j *Journal) SubmitDuplicates(proposals []DuplicateProposal) ([]DuplicatePr
 	if err != nil {
 		return nil, err
 	}
+	asked := j.pairsAsked()
 
 	var added []DuplicateProposal
 	for _, p := range proposals {
@@ -216,6 +218,15 @@ func (j *Journal) SubmitDuplicates(proposals []DuplicateProposal) ([]DuplicatePr
 				return added, err
 			}
 			continue
+		}
+		// one question about two organizations offers every answer: they are
+		// asked about once, and not after a person said they are unrelated
+		if !p.AtRunEnd && !IsPersonMerge(p.ID) {
+			if known, err := asked(p.SurvivorID, p.DuplicateID, p.ID); err != nil {
+				return added, err
+			} else if known {
+				continue
+			}
 		}
 		if err := j.append("duplicate_proposal", p); err != nil {
 			return added, err
@@ -386,6 +397,10 @@ func institutionMerges(state map[string]*DuplicateEntry, orgID string) []string 
 		if e.Status != ProposalPending || IsPersonMerge(id) || p.SurvivorID == "" || p.DuplicateID == "" {
 			continue
 		}
+		// a department or an affiliate waits for its own answer
+		if best := lens.BestFit(p.Duplicate, p.Survivor, p.SignalIDs); best != "" && best != lens.FitSame {
+			continue
+		}
 		pending = append(pending, e)
 		if a, b := root(p.DuplicateID), root(p.SurvivorID); a != b {
 			parent[a] = b
@@ -432,6 +447,7 @@ func FormatDuplicateEntries(entries []DuplicateEntry) string {
 			b.WriteString("  applied automatically when the enumeration ends (unless attribution is journal or off); " +
 				"approve or reject it to decide it now\n")
 		}
+		b.WriteString(fitChoices(e))
 		for _, s := range p.Signals {
 			fmt.Fprintf(&b, "  - %s\n", s)
 		}
@@ -460,6 +476,7 @@ func FormatDuplicateEntries(entries []DuplicateEntry) string {
 				}
 			default:
 				fmt.Fprintf(&b, "  %s by %s at %s\n", o.Status, o.Reviewer, o.At.Format(time.RFC3339))
+				b.WriteString(o.text())
 			}
 		}
 	}

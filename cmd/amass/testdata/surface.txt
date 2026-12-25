@@ -777,7 +777,7 @@ amass review
         The signals: ownership (when none is named), duplicates, domains or nets
   flags:
     -as
-        <string> What an approved name proposal (nk-...) names: person or organization
+        <string> person or organization for a name; else same, part, has_part, subsidiary, has_subsidiary, affiliate
             approve, retract
     -config
         <string> Configuration file

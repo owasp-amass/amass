@@ -46,6 +46,9 @@ type AssetDetail struct {
 	// organizations its networks are registered to when their registry
 	// records share contacts; shown only, never recorded.
 	RegistrantGroup *lens.RegistrantGroup `json:"registrant_group,omitempty"`
+	// Organizations are, for an organization, its other names and the
+	// organizations it is recorded as related to.
+	Organizations *lens.RelatedOrganizations `json:"organizations,omitempty"`
 	// Whereabouts is, for an IP address, where the sources place it and
 	// whether the countries they state disagree.
 	Whereabouts *lens.IPWhereabouts `json:"whereabouts,omitempty"`
@@ -122,6 +125,7 @@ func (e Explorer) Detail(ctx context.Context, id string) (AssetDetail, error) {
 		}
 	}
 	d.RegistrantGroup = lens.RegistrantGroupOf(ctx, e.Graph, a)
+	d.Organizations = lens.RelatedOrganizationsOf(ctx, e.Graph, a)
 	d.Whereabouts = lens.IPWhereaboutsOf(ctx, e.Graph, a)
 	if ev == nil {
 		ev = []graph.Evidence{}

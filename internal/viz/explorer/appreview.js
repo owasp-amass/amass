@@ -7,7 +7,7 @@
 (function () {
   'use strict';
 
-  const { h, get, post, reviewer, num, plural, ask, why, asks, record, effect, dashboard, base, pages } = window.AmassApp;
+  const { h, get, post, reviewer, num, plural, ask, why, asks, record, effect, dashboard, base, pages, fit } = window.AmassApp;
 
   // decide asks a decision's question and carries it out when confirmed; it
   // gives whether it was decided. What it does is said in plain words, with
@@ -15,10 +15,10 @@
   // id is a proposal's, or a list of those decided together.
   async function decide(id, decision, extra, asked) {
     const ids = [id].flat();
-    const each = ids.map((one) => ({ id: one, decision, ...extra }));
+    const each = ids.map((one) => ({ id: one, decision, ...extra, fit: undefined }));
     const question = () => Promise.all(each.map((d) => get('confirm', { ...d, only: d.only ? 'true' : '' }))).then((all) => all.map((q) => q.message).join('\n\n'));
     const person = decision === 'approve' && each[0].as === 'person';
-    const does = decision === 'retract' ? '' : await explained(ids).then((d) => effect(d, decision), () => '');
+    const does = decision === 'retract' ? '' : await explained(ids).then((d) => effect(d, decision, each[0].as), () => '');
     let failed = false;
     let says;
     try {
@@ -39,7 +39,7 @@
       person ? h('div', { class: 'field' }, h('label', { for: 'writtenAs' }, 'Their full name'), written,
         h('div', { class: 'm' }, 'Only if the name above is not the whole of it. It must have the same letters.')) : null,
       h('div', { class: 'field' }, h('label', { for: 'reviewer' }, 'Your name'), you, h('div', { class: 'm' }, 'Recorded with this decision, and kept in this browser for the next one.')), full);
-    const title = { approve: 'Approve', reject: 'Reject', retract: 'Take back' }[decision] + (ids.length > 1 ? ' all ' + num(ids.length) + '?' : ' this?');
+    const title = extra && extra.fit ? 'Record this answer?' : { approve: 'Approve', reject: 'Reject', retract: 'Take back' }[decision] + (ids.length > 1 ? ' all ' + num(ids.length) + '?' : ' this?');
     // of several, those that fail are the ones Confirm tries again; what was
     // decided stays so when the rest is left
     let left = each;
@@ -86,18 +86,45 @@
     return [act, fail];
   }
 
-  // proposal is one proposal to decide; done runs once it is
-  function proposal(p, operator, done) {
+  // relating is the choice of how two organizations relate, read when it is
+  // first shown
+  function relating(p, act, open) {
+    const box = h('div', { hidden: true });
+    const more = h('button', { class: 'answers primary', onclick: async () => {
+      more.hidden = true;
+      box.hidden = false;
+      box.replaceChildren(h('p', { class: 'm' }, 'Reading…'));
+      try {
+        const d = await get('proposal', { id: p.id });
+        const next = h('button', { class: 'primary', onclick: () => {
+          const a = form.chosen();
+          act(a.as ? 'approve' : 'reject', { as: a.as, fit: true })();
+        } }, 'Continue…');
+        const form = fit.answers(d, (a) => { next.disabled = !a; });
+        box.replaceChildren(form.node, next);
+      } catch (err) {
+        box.replaceChildren(h('p', { class: 'error' }, err.message));
+      }
+    } }, 'Answer…');
+    if (open) more.click();
+    return [more, box];
+  }
+
+  // proposal is one proposal to decide; done runs once it is. open shows at
+  // once the answers a question about two organizations takes.
+  function proposal(p, operator, done, open) {
     const [act, fail] = acting(p.id, p.question, done);
     const [more, answer] = reasons([p.id]);
     const kinds = p.kind === 'name_kind';
+    const pair = p.kind === 'org_fit';
+    const [choose, choices] = pair && operator ? relating(p, act, open) : [];
     return h('div', { class: 'ask', 'data-id': p.id }, h('div', { class: 'q' }, p.question || p.heading),
-      p.reason ? h('div', { class: 'm' }, p.reason) : null,
-      h('div', { class: 'acts' },
-        operator && !kinds ? h('button', { class: 'primary', onclick: act('approve') }, 'Approve…') : null,
+      p.reason ? h('div', { class: 'm' }, p.reason) : null, choices,
+      h('div', { class: 'acts' }, choose,
+        operator && !kinds && !pair ? h('button', { class: 'primary', onclick: act('approve') }, 'Approve…') : null,
         operator && kinds ? h('button', { onclick: act('approve', { as: 'person' }) }, 'A person…') : null,
         operator && kinds ? h('button', { onclick: act('approve', { as: 'organization' }) }, 'An organization…') : null,
-        operator ? h('button', { onclick: act('reject') }, 'Reject…') : null, more,
+        operator && !pair ? h('button', { onclick: act('reject') }, 'Reject…') : null, more,
         p.about ? h('a', { href: base + '#focus=' + encodeURIComponent(p.about) + '&proposal=' + encodeURIComponent(p.id), title: 'Show in the graph what this asks about' }, 'Graph') : null), answer, fail);
   }
 
@@ -111,11 +138,12 @@
       each.hidden = !each.hidden;
       open.setAttribute('aria-expanded', String(!each.hidden));
     } }, 'One by one');
+    const pair = list[0].kind === 'org_fit';
     const names = list.map((p) => ((p.assets || []).find((a) => a.id === p.about) || { label: p.question }).label);
     return h('div', { class: 'ask group' }, h('div', { class: 'q' }, g.question), g.reason ? h('div', { class: 'm' }, 'For each: ' + g.reason[0].toLowerCase() + g.reason.slice(1)) : null,
       h('div', { class: 'names' }, names.join(', ')),
-      h('div', { class: 'acts' }, operator ? h('button', { class: 'primary', onclick: act('approve') }, 'Approve all…') : null,
-        operator ? h('button', { onclick: act('reject') }, 'Reject all…') : null, more, open), answer, fail, each);
+      h('div', { class: 'acts' }, operator ? h('button', { class: 'primary', onclick: act('approve') }, pair ? 'Yes, all of them…' : 'Approve all…') : null,
+        operator ? h('button', { onclick: act('reject') }, pair ? 'No, none are related…' : 'Reject all…') : null, more, open), answer, fail, each);
   }
 
   // cards are the proposals to decide, each with its kind, with those asked
@@ -126,7 +154,7 @@
     const shown = new Set();
     return all.proposals.flatMap((p) => {
       const g = groupOf.get(p.id);
-      if (!g) return [{ p, card: () => proposal(p, operator, done) }];
+      if (!g) return [{ p, card: (open) => proposal(p, operator, done, open) }];
       if (shown.has(g)) return [];
       shown.add(g);
       return [{ p, card: () => together(g, g.ids.map((id) => byID.get(id)), operator, done) }];
@@ -144,6 +172,8 @@
     const group = card.closest('.group');
     if (group) group.querySelector('.opens').click();
     card.classList.add('asked');
+    const choose = card.querySelector('.answers');
+    if (choose && !choose.hidden) choose.click();
     card.querySelector('.whys').click();
     card.scrollIntoView({ block: 'start' });
   }
@@ -160,7 +190,7 @@
         now.access.operator ? null : h('p', { class: 'note' }, now.access.reason),
         all.truncated ? h('p', { class: 'm' }, 'The most pressing ' + num(all.proposals.length) + ' are listed.') : null,
         [...kinds].map(([kind, list]) => h('section', {}, h('div', { class: 'sec' }, h('h2', {}, asks(kind)), h('span', { class: 'm' }, num(all.kinds[kind]))),
-          list.map((c) => c.card()))),
+          list.map((c, i) => c.card(i === 0)))),
         all.total ? null : h('p', { class: 'm' }, 'Nothing waits for a decision.'));
     };
     await draw();

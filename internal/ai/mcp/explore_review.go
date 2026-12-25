@@ -113,6 +113,8 @@ func (d exploreDecision) check() error {
 	case review.IsNameKindProposal(d.ID) && d.Decision == lenscli.DecisionApprove &&
 		d.As != review.NameKindPerson && d.As != review.NameKindOrganization:
 		return errors.New("approving a name proposal needs whether the name is a person or an organization")
+	case strings.HasPrefix(d.ID, review.OrgPairPrefix) && (d.As == "" || d.Decision != lenscli.DecisionApprove):
+		return errors.New("say how the two organizations relate")
 	}
 	return nil
 }
@@ -229,6 +231,10 @@ func (v *VizLinks) serveDecide(w http.ResponseWriter, r *http.Request, l vizLink
 		} else {
 			res.OK = true
 			res.Text = strings.TrimSpace(res.Text)
+			// a person's own question waits in no listing
+			if q, err := review.OrgPair(d.ID); err == nil && strings.HasPrefix(d.ID, review.OrgPairPrefix) {
+				before[d.ID] = []string{q.SubjectID, q.OtherID}
+			}
 		}
 		results = append(results, res)
 	}

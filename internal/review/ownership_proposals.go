@@ -62,8 +62,9 @@ func ClassifierReviewer(model string) string { return DeciderReviewer("classifie
 type OwnershipProposal struct {
 	ID string `json:"id"`
 	// Kind is empty for an ownership attribution, ProposalKindOrgUnit for
-	// a department recorded by the family lens, or ProposalKindSubsidiary
-	// for the operator of networks another organization registered.
+	// a department recorded by the family lens, ProposalKindSubsidiary for
+	// the operator of networks another organization registered, or
+	// ProposalKindAffiliate for a separate organization tied to the other.
 	Kind      string            `json:"kind,omitempty"`
 	Owner     string            `json:"owner"`
 	OwnerID   string            `json:"owner_id"`
@@ -101,6 +102,7 @@ type OwnershipOutcome struct {
 	Reviewer   string    `json:"reviewer"`
 	EdgeID     string    `json:"edge_id,omitempty"`
 	At         time.Time `json:"at"`
+	Answered
 }
 
 // ProposalID is a stable identifier for proposing edge e.
@@ -154,6 +156,7 @@ func (j *Journal) SubmitOwnership(proposals []OwnershipProposal) ([]OwnershipPro
 		return nil, err
 	}
 
+	asked := j.pairsAsked()
 	var added []OwnershipProposal
 	for _, p := range proposals {
 		if p.ID == "" || p.Edge.FromID == "" || p.Edge.ToID == "" {
@@ -172,6 +175,15 @@ func (j *Journal) SubmitOwnership(proposals []OwnershipProposal) ([]OwnershipPro
 				return added, err
 			}
 			continue
+		}
+		// two organizations are asked about once: the question offers every
+		// answer
+		if p.Kind != "" {
+			if known, err := asked(p.OwnerID, p.AssetID, p.ID); err != nil {
+				return added, err
+			} else if known {
+				continue
+			}
 		}
 		if err := j.append("ownership_proposal", p); err != nil {
 			return added, err
@@ -405,6 +417,9 @@ func FormatOwnershipEntries(entries []OwnershipEntry) string {
 		case ProposalKindSubsidiary:
 			fmt.Fprintf(&b, "%s [%s, %s] %s is a subsidiary of %s\n  would record: %s\n", p.ID, e.Status,
 				p.Decision, p.Asset, p.Owner, p.Edge)
+		case ProposalKindAffiliate:
+			fmt.Fprintf(&b, "%s [%s, %s] %s is affiliated with %s\n  would record: %s\n", p.ID, e.Status,
+				p.Decision, p.Asset, p.Owner, p.Edge)
 		default:
 			fmt.Fprintf(&b, "%s [%s, %s %.2f] %s %s belongs to %s\n  would record: %s\n", p.ID, e.Status, p.Decision,
 				p.Score, p.AssetType, p.Asset, p.Owner, p.Edge)
@@ -413,6 +428,7 @@ func FormatOwnershipEntries(entries []OwnershipEntry) string {
 			fmt.Fprintf(&b, "  brings: %s\n", strings.Join(p.Gains, ", "))
 		}
 
+		b.WriteString(fitChoices(e))
 		fmt.Fprintf(&b, "  signals: %s\n", strings.Join(p.Signals, "; "))
 		for _, id := range p.SignalIDs {
 			if def, ok := lens.LookupOwnershipSignal(id); ok {
@@ -439,7 +455,7 @@ func FormatOwnershipEntries(entries []OwnershipEntry) string {
 				fmt.Fprintf(&b, " (edge %s)", e.Outcome.EdgeID)
 			}
 
-			b.WriteString("\n")
+			b.WriteString("\n" + e.Outcome.text())
 		}
 	}
 

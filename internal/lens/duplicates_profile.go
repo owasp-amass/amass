@@ -208,7 +208,10 @@ func (s *dupSearch) profile(o graph.Asset) (*orgProfile, error) {
 				other := e.ToID
 				if dir == "in" {
 					other = e.FromID
-					p.parents[other] = true
+					// an affiliate is not below the other
+					if FitOfRelation(label) != FitAffiliate {
+						p.parents[other] = true
+					}
 				}
 
 				p.related[other] = true

@@ -59,7 +59,7 @@ var flagHelp = map[string]map[string]map[string]string{
 	},
 	"review": {
 		"format":   {"signals": "Output format: text, json or markdown"},
-		"as":       {"approve retract": "What an approved name proposal (nk-...) names: person or organization", "*": hidden},
+		"as":       {"approve retract": "person or organization for a name; else same, part, has_part, subsidiary, has_subsidiary, affiliate", "*": hidden},
 		"name":     {"approve retract": "With -as person: how the name is written if the rules cannot split it (\"GerryGall\" as \"Gerry Gall\")", "*": hidden},
 		"only":     {"approve reject retract": "Decide just this proposal, not the others pending for the same name or institution", "*": hidden},
 		"reviewer": {"approve reject retract next": "Name recorded with each decision", "*": hidden},

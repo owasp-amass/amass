@@ -314,14 +314,11 @@ func (s *familySearch) endsInUnitNoun(p *familyProfile) bool {
 // hasUnitWord reports whether an organization's name carries one of
 // department_words. Such a name is never merged into the institution.
 func (s *familySearch) hasUnitWord(p *familyProfile) bool {
-	for _, name := range p.names {
-		words := " " + strings.Join(graph.AddressWords(name), " ") + " "
-		for _, d := range s.rules.DepartmentWords {
-			if strings.Contains(words, " "+d+" ") {
-				return true
-			}
-		}
-	}
+	return slices.ContainsFunc(p.names, func(name string) bool { return hasPhrase(name, s.rules.DepartmentWords) })
+}
 
-	return false
+// hasPhrase reports whether a name carries one of the words or phrases.
+func hasPhrase(name string, phrases []string) bool {
+	words := " " + strings.Join(graph.AddressWords(name), " ") + " "
+	return slices.ContainsFunc(phrases, func(p string) bool { return strings.Contains(words, " "+p+" ") })
 }

@@ -41,6 +41,7 @@
     "member": ["member", "members", "membership", "member of"],
     "name_server": ["name server", "name servers", "nameserver", "nameservers", "registered name servers"],
     "node": ["subdomain hierarchy", "hostname hierarchy", "dns name hierarchy", "child hostname", "child domain", "parent hostname", "parent domain", "dns tree", "fqdn tree", "subdomain node"],
+    "affiliate": ["affiliate", "affiliates", "affiliated organization", "affiliated organizations"],
     "org_unit": ["organization unit", "organisational unit", "organizational unit", "business unit", "division", "department"],
     "organization": ["organization", "organisations", "organisation", "corporate entity", "corporate organization", "business entity"],
     "port": ["open port", "open ports", "exposed service", "exposed services", "network service", "listening service"],

@@ -48,10 +48,10 @@ func TestReviewNextStepsThroughTheRanking(t *testing.T) {
 	var d decisions
 	var out bytes.Buffer
 	in := strings.NewReader(strings.Join([]string{
-		"a", "n", // the merge, without its institution's other merges
+		"a", "affiliate", // how the merge's two organizations relate
 		"r",      // the scope expansion
 		"x", "s", // an answer that is not one, then a skip
-		"a",      // the unsure relation
+		"a", "", // the unsure relation, with the answer that fits best
 		"a", "o", // the name, as an organization's
 		"q",
 	}, "\n") + "\n")
@@ -60,9 +60,9 @@ func TestReviewNextStepsThroughTheRanking(t *testing.T) {
 	}
 
 	want := []string{
-		"approve " + ids[0] + " as= name= only=true",
+		"approve " + ids[0] + " as=affiliate name= only=false",
 		"reject " + ids[1] + " as= name= only=false",
-		"approve " + ids[3] + " as= name= only=false",
+		"approve " + ids[3] + " as=part name= only=false",
 		"approve " + ids[4] + " as=organization name= only=false",
 	}
 	if strings.Join(d.calls, "\n") != strings.Join(want, "\n") {

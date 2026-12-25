@@ -253,7 +253,7 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 	if group == "review" {
 		// what each of these means to each command is in flagHelp
 		fs.StringVar(&reviewer, "reviewer", "", "Name recorded with each decision")
-		fs.StringVar(&as, "as", "", "What an approved name proposal names: person or organization")
+		fs.StringVar(&as, "as", "", "person or organization for a name; else same, part, has_part, subsidiary, has_subsidiary, affiliate")
 		fs.StringVar(&writtenAs, "name", "", "How the person's name is written")
 		fs.BoolVar(&only, "only", false, "Decide just this proposal")
 		fs.StringVar(&output, "output", "", "File the review journal is written to")
