@@ -110,3 +110,53 @@ func TestOnlyUnvettedCandidates(t *testing.T) {
 		t.Errorf("vetted apexes %v", got)
 	}
 }
+
+// The company that serves a site the expansion admitted by itself is no
+// candidate, nor are its other customers; the same servers of a domain a
+// person vouched for still are, and so is one found by anything else.
+func TestHostOfAnUnvettedSite(t *testing.T) {
+	g := soaGraph("root@acme.net", "ns0.acme-legacy.org")
+	found := func(ctx context.Context) bool {
+		t.Helper()
+		r, err := FindRelatedDomains(ctx, g, nil, "acme")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return slices.ContainsFunc(r.Domains, func(d HorizontalDomain) bool { return d.Domain == "acme-legacy.org" })
+	}
+	if !found(context.Background()) {
+		t.Error("the server of a vetted domain's zone names no candidate")
+	}
+	if found(WithUnvetted(context.Background(), func([]string) []string { return []string{"acme.net"} })) {
+		t.Error("the server of an unvetted domain's zone names a candidate")
+	}
+
+	if !servedOnly([]string{SigSharedNameServer, SigSharedMX, SigSOAPrimaryServer, SigSharedSOAMailbox}) ||
+		servedOnly([]string{SigSharedNameServer, SigHomepageLink}) {
+		t.Error("only the servers a site uses are its host's")
+	}
+}
+
+// The DNS companies in dns.json are known by the name servers they assign,
+// and a name that only looks like one is not.
+func TestNameServerProviders(t *testing.T) {
+	for host, want := range map[string]string{
+		"ns81.domaincontrol.com":      "GoDaddy",
+		"ns1-04.azure-dns.com":        "Azure DNS",
+		"ns4-04.azure-dns.info":       "Azure DNS",
+		"ns2.digitalocean.com":        "DigitalOcean",
+		"helium.ns.hetzner.de":        "Hetzner",
+		"dns3.p06.nsone.net":          "IBM NS1 Connect",
+		"ns1045.ui-dns.biz":           "IONOS",
+		"dns1.registrar-servers.com":  "Namecheap",
+		"dns19.ovh.net":               "OVHcloud",
+		"ns.ovh.net":                  "OVHcloud",
+		"ns14.wixdns.net":             "Wix",
+		"ns81.domaincontrol.com.test": "",
+		"mail.ovh.net":                "",
+	} {
+		if p, _ := nameServerProvider(host); p.Provider != want {
+			t.Errorf("%s is %q's, want %q", host, p.Provider, want)
+		}
+	}
+}

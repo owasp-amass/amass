@@ -391,7 +391,9 @@ func HorizontalSignalsMarkdown() string {
 		"rule or a model with no person's approval, counts as supporting too: an admission that went wrong, such " +
 		"as a site a vendor hosts and tags with its own analytics containers, does not admit more on its own. " +
 		"The same signal through a domain the run started from, or one a person approved, stays strong. A " +
-		"candidate found only through such domains waits for a person, whatever a model makes of it, and a site " +
+		"candidate found only through such domains waits for a person, whatever a model makes of it, and is left " +
+		"out when all that found it is the servers such a domain uses (its name servers, mail exchangers and SOA " +
+		"record): those are its hosting company's. A site " +
 		"named after the organization is one named after a domain the run started from or a person approved.\n\n")
 	b.WriteString("| Signal | Strength | Kind | Weight | Asserted by |\n| --- | --- | --- | --- | --- |\n")
 	for _, s := range c.Signals {

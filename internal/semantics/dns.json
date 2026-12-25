@@ -32,6 +32,60 @@
       "pattern": "^(ns2?\\.rackspace\\.com|dns[12]\\.stabletransit\\.com)$",
       "source": "https://docs.rackspace.com/docs/migrate-your-dns-records",
       "assignment": "shared"
+    },
+    {
+      "provider": "Azure DNS",
+      "pattern": "^ns[1-4]-[0-9]+\\.azure-dns\\.(com|net|org|info)$",
+      "source": "https://learn.microsoft.com/en-us/training/modules/name-resolution-issues/3-public-domain-name-system",
+      "assignment": "shared"
+    },
+    {
+      "provider": "DigitalOcean",
+      "pattern": "^ns[1-3]\\.digitalocean\\.com$",
+      "source": "https://docs.digitalocean.com/products/networking/dns/details/features/",
+      "assignment": "shared"
+    },
+    {
+      "provider": "GoDaddy",
+      "pattern": "^ns[0-9]+\\.domaincontrol\\.com$",
+      "source": "https://www.godaddy.com/resources/skills/how-to-check-dns-and-diagnose-common-issues",
+      "assignment": "shared"
+    },
+    {
+      "provider": "Hetzner",
+      "pattern": "^((hydrogen|oxygen)\\.ns\\.hetzner\\.com|helium\\.ns\\.hetzner\\.de|ns1\\.first-ns\\.de|robotns2\\.second-ns\\.de|robotns3\\.second-ns\\.com|ns1\\.your-server\\.de|ns\\.second-ns\\.com|ns3\\.second-ns\\.de)$",
+      "source": "https://docs.hetzner.com/networking/dns/migration-to-hetzner-console/process",
+      "assignment": "shared"
+    },
+    {
+      "provider": "IBM NS1 Connect",
+      "pattern": "^dns[1-4]\\.p[0-9]+\\.nsone\\.net$",
+      "source": "https://www.ibm.com/docs/en/SSSYGZ/resource_management/nameserver_assignments.html",
+      "assignment": "shared"
+    },
+    {
+      "provider": "IONOS",
+      "pattern": "^ns1[0-9]{3}\\.ui-dns\\.(com|org|de|biz)$",
+      "source": "https://www.ionos.com/help/domains/glossary-important-terms-and-topics-explained/name-server/",
+      "assignment": "shared"
+    },
+    {
+      "provider": "Namecheap",
+      "pattern": "^((dns|pdns|freedns)[0-9]\\.registrar-servers|dns[12]\\.namecheaphosting)\\.com$",
+      "source": "https://www.namecheap.com/support/knowledgebase/article.aspx/10837/93/how-to-find-your-domains-dns-provider/",
+      "assignment": "shared"
+    },
+    {
+      "provider": "OVHcloud",
+      "pattern": "^(dns|ns)[0-9]{0,3}\\.ovh\\.(net|ca)$",
+      "source": "https://docs.ovhcloud.com/en/guides/web-cloud/domains/dns-server-edit",
+      "assignment": "shared"
+    },
+    {
+      "provider": "Wix",
+      "pattern": "^ns[0-9]+\\.wixdns\\.net$",
+      "source": "https://support.wix.com/en/article/checking-your-domains-dns-records-using-whatsmydnsnet",
+      "assignment": "shared"
     }
   ],
   "record_type_names": {

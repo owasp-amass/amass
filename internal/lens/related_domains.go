@@ -570,6 +570,9 @@ func findRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 		d.StaleSignals = chains.stale(ages, d.Domain, d.SignalIDs, LookupHorizontalSignal)
 		d.UnvettedSignals = chains.unvetted(vetting, d.Domain, d.SignalIDs, LookupHorizontalSignal)
 		d.UnvettedOnly = chains.onlyUnvetted(vetting, d.Domain, d.SignalIDs)
+		if d.UnvettedOnly && servedOnly(d.SignalIDs) {
+			continue
+		}
 		// One confidence definition: the noisy-OR of the matched signals'
 		// catalog weights, so corroborating signals rank a domain higher.
 		d.Confidence, _ = HorizontalScore(d.SignalIDs, d.Lowered())
@@ -585,6 +588,24 @@ func findRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 	sort.Slice(report.Domains, func(i, j int) bool { return report.Domains[i].Domain < report.Domains[j].Domain })
 	report.HubSkips = skips.sorted()
 	return report, nil
+}
+
+// servedOnly reports whether a candidate was found by nothing but the
+// servers that a domain of the organization's side uses: its name servers,
+// its mail exchangers, and what its SOA record names. For a domain the
+// expansion admitted by itself, such as a chapter's or a project's site,
+// those are its hosting company's, and lead to the company and its other
+// customers. On a domain the run started from or a person approved they
+// still count, since an organization that runs its own servers is found by
+// them.
+func servedOnly(signals []string) bool {
+	return !slices.ContainsFunc(signals, func(id string) bool {
+		switch id {
+		case SigSharedNameServer, SigSharedMX, SigSOAPrimaryServer, SigSharedSOAMailbox:
+			return false
+		}
+		return true
+	})
 }
 
 // Lowered are the domain's strong signals that count as supporting: those

@@ -117,6 +117,8 @@ awsdns-23.net
 awsdns-58.org
 awsdns-64.com
 awsdns-67.co.uk
+azure-dns.com
+azure-dns.info
 census.gov
 clarity.ms
 cloudflare.net
@@ -125,6 +127,7 @@ crt.sh
 cve.org
 cymru.com
 db-ip.com
+domaincontrol.com
 dnsmadeeasy.com
 educause.edu
 europa.eu
@@ -133,6 +136,7 @@ google-analytics.com
 googledomains.com
 googletagmanager.com
 hubspotemail.net
+hetzner.de
 gopkg.in
 iphmx.com
 ipinfo.io
@@ -144,11 +148,13 @@ mimecast.com
 mnemonic.no
 myshopify.com
 nih.gov
+nsone.net
 nsf.gov
 opencagedata.com
 openpgp.org
 openstreetmap.org
 openxmlformats.org
+ovh.net
 overpass-api.de
 overturemaps.org
 pantheonsite.io
@@ -158,6 +164,7 @@ ppe-hosted.com
 propublica.org
 purl.org
 pusher.com
+registrar-servers.com
 report-uri.com
 ripe.net
 ror.org
@@ -171,9 +178,11 @@ sendgrid.net
 sentry.io
 stabletransit.com
 stspg-customer.com
+ui-dns.biz
 ultradns.net
 usaspending.gov
 wikidata.org
+wixdns.net
 # The NodeInfo protocol's schema namespace (nodeinfo.diaspora.software).
 diaspora.software
 
