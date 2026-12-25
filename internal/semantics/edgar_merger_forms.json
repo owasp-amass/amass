@@ -1,0 +1,72 @@
+{
+  "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
+  "_about": "Which SEC filings Amass stores as leads that a merger may be under way or done. They are read from the list of recent filings the SEC-EDGAR plugin already downloads for a filer (at least one year or 1,000 filings, whichever is more, described at list_source). forms is keyed by the form type as EDGAR spells it (the types are listed at form_source): about says in plain words what a filing of it means, and source is the rule or the form that defines it. The list of a CIK holds the filings a company made and those that others made about it, and does not say which is which, so an about never says that the company is the buyer, the target or a party to a deal: a person has to open the filing. A filing is kept when it was filed in the last years_back years, the newest first, at most max_per_form of one form and max_filings in all. max_per_form is there because one deal can bring a hundred 425 filings, which would push out the few forms that say more. A form type is matched whole, so an amendment (a type ending in /A) is not kept: it updates a filing listed under the form's own type, and one deal or holding can bring dozens. An amendment can hold news, such as a shareholder who now wants to buy the company, but an offer or a vote that follows is filed on a form of its own. SCHEDULE 13D has replaced the spelling SC 13D, last filed on December 17, 2024. An 8-K is filed for many reasons, so a filing of a form with items is kept only when the list gives it one of them: 2.01 is the completed purchase or sale of a significant amount of assets. 1.01, a material agreement, is left out: in a random sample of 120 listed companies over three years it was on 15% of the 8-Ks, a third of which also reported a new debt, against under 2% for 2.01. A signed merger is then seen in the other forms, or once it completes; a small purchase may not be seen at all. Also left out: SC TO-I (a company's offer for its own shares), Schedule 13G (large holdings of passive investors) and S-4EF (the formation of a bank's holding company). Add values here, not in Go code.",
+  "list_source": "https://www.sec.gov/search-filings/edgar-application-programming-interfaces",
+  "form_source": "https://www.sec.gov/files/edgar/filermanual/efmvol2-c3.pdf",
+  "years_back": 3,
+  "max_filings": 25,
+  "max_per_form": 5,
+  "forms": {
+    "S-4": {
+      "about": "Registers securities to be issued in a merger, an acquisition or an exchange offer. Some only swap a company's own notes for new ones.",
+      "source": "https://www.law.cornell.edu/cfr/text/17/239.25"
+    },
+    "F-4": {
+      "about": "Registers securities that a company based outside the United States is to issue in a merger, an acquisition or an exchange offer. Some only swap a company's own notes for new ones.",
+      "source": "https://www.law.cornell.edu/cfr/text/17/239.34"
+    },
+    "425": {
+      "about": "A public statement about a proposed merger or similar deal, such as a press release or a letter. One deal often brings many of them.",
+      "source": "https://www.law.cornell.edu/cfr/text/17/230.425"
+    },
+    "PREM14A": {
+      "about": "The draft of a document that asks a company's shareholders to vote on a merger, an acquisition or a sale. The vote may still change or not take place.",
+      "source": "https://www.law.cornell.edu/cfr/text/17/240.14a-101"
+    },
+    "DEFM14A": {
+      "about": "The final document that asks a company's shareholders to vote on a merger, an acquisition or a sale. It does not say how they voted.",
+      "source": "https://www.law.cornell.edu/cfr/text/17/240.14a-101"
+    },
+    "PREM14C": {
+      "about": "The draft of a document that tells a company's shareholders about a merger or an acquisition without asking for their vote.",
+      "source": "https://www.law.cornell.edu/cfr/text/17/240.14c-101"
+    },
+    "DEFM14C": {
+      "about": "The final document that tells a company's shareholders about a merger or an acquisition without asking for their vote.",
+      "source": "https://www.law.cornell.edu/cfr/text/17/240.14c-101"
+    },
+    "SC TO-C": {
+      "about": "A statement about an offer to buy shares from a company's shareholders, made before the offer opens. The offer can be another party's or the company's own buyback.",
+      "source": "https://www.law.cornell.edu/cfr/text/17/240.14d-2"
+    },
+    "SC TO-T": {
+      "about": "An offer by someone other than the company to buy shares from the company's shareholders. It can be for all of the shares or only some.",
+      "source": "https://www.law.cornell.edu/cfr/text/17/240.14d-100"
+    },
+    "SC14D9C": {
+      "about": "A statement by a company about another party's offer to buy its shares, made before the offer opens.",
+      "source": "https://www.law.cornell.edu/cfr/text/17/240.14d-9"
+    },
+    "SC 14D9": {
+      "about": "A response to another party's offer to buy a company's shares, usually that company telling its shareholders what it thinks of the offer.",
+      "source": "https://www.law.cornell.edu/cfr/text/17/240.14d-101"
+    },
+    "SC 13E3": {
+      "about": "Reports a deal by a company, or by someone tied to it, that may take the company's shares off the public market.",
+      "source": "https://www.law.cornell.edu/cfr/text/17/240.13e-100"
+    },
+    "SC 13D": {
+      "about": "Someone reported holding more than 5% of a class of a company's shares, and what they mean to do with them. Many are investments with no plan to buy the company.",
+      "source": "https://www.law.cornell.edu/cfr/text/17/240.13d-101"
+    },
+    "SCHEDULE 13D": {
+      "about": "Someone reported holding more than 5% of a class of a company's shares, and what they mean to do with them. Many are investments with no plan to buy the company.",
+      "source": "https://www.law.cornell.edu/cfr/text/17/240.13d-101"
+    },
+    "8-K": {
+      "about": "Reports that a company completed the purchase or sale of a significant amount of assets. It can be a whole company, a line of business or a property.",
+      "source": "https://www.sec.gov/files/form8-k.pdf",
+      "items": ["2.01"]
+    }
+  }
+}

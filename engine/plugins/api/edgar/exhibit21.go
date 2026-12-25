@@ -5,7 +5,6 @@
 package edgar
 
 import (
-	"fmt"
 	"regexp"
 	"strings"
 	"unicode"
@@ -53,10 +52,7 @@ func (h *filings) storeSubsidiaries(e *et.Event, orgent *dbt.Entity, cik string,
 		return nil
 	}
 
-	cikDir := strings.TrimLeft(cik, "0")
-	nodash := strings.ReplaceAll(accession, "-", "")
-	index, err := h.get(e, fmt.Sprintf("%s/Archives/edgar/data/%s/%s/%s-index.htm", h.plugin.www, cikDir,
-		nodash, accession))
+	index, err := h.get(e, h.indexURL(cik, accession))
 	if err != nil {
 		return nil
 	}
