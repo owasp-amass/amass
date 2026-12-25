@@ -49,7 +49,8 @@ func (h *horizPlugin) expandRelatedDomains(e *et.Event, orgEnt *dbt.Entity) {
 // other (evaluate), so several collectors answering close together make one
 // run, not one each.
 func (h *horizPlugin) evidenceStored(sess et.Session, orgEnt *dbt.Entity) {
-	if sess == nil || orgEnt == nil || sess.Done() || !sess.Config().Widens() {
+	if sess == nil || orgEnt == nil || sess.Done() || !sess.Config().Widens() ||
+		!sess.Config().SourceFilter.Allows(h.name) {
 		return
 	}
 	if _, ok := orgEnt.Asset.(*oamorg.Organization); !ok {

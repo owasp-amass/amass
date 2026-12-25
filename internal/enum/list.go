@@ -9,6 +9,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -41,6 +42,36 @@ func NeedsEngine(clArgs []string) bool {
 	}
 
 	return !args.Help && !args.Options.ListSources && !args.Options.ListSessions
+}
+
+// pluginNames returns the names given to a flag as the engine's plugins spell
+// theirs, sorted. A name no plugin has is an error: left out, a misspelled one
+// would let the source run that it was to keep from running.
+func pluginNames(flagName string, given []string) ([]string, error) {
+	if len(given) == 0 {
+		return nil, nil
+	}
+
+	known := plugins.PluginNames()
+	var names, unknown []string
+	for _, g := range given {
+		g = strings.TrimSpace(g)
+		if g == "" {
+			continue
+		}
+		if i := slices.IndexFunc(known, func(k string) bool { return strings.EqualFold(k, g) }); i >= 0 {
+			names = append(names, known[i])
+		} else {
+			unknown = append(unknown, g)
+		}
+	}
+	if len(unknown) > 0 {
+		slices.Sort(unknown)
+		return nil, fmt.Errorf("%s: no data source is named %s; amass enum -list-sources prints the names",
+			flagName, strings.Join(unknown, " or "))
+	}
+	slices.Sort(names)
+	return names, nil
 }
 
 // printDataSources writes the engine's data sources and other plugins, one
