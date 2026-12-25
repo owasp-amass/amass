@@ -23,6 +23,9 @@ import (
 	"golang.org/x/time/rate"
 )
 
+// maxPassiveTotalPages bounds the pages read for one name.
+const maxPassiveTotalPages = 500
+
 type passiveTotal struct {
 	name   string
 	log    *slog.Logger
@@ -97,25 +100,25 @@ func (pt *passiveTotal) query(e *et.Event, name string, ds *config.DataSource) [
 	names := support.NewFQDNFilter()
 	defer names.Close()
 
+	var pages int
 	var lastid string
 loop:
 	for _, cr := range ds.Creds {
-		for lastid != "" {
-			if cr == nil || cr.Username == "" || cr.Apikey == "" {
-				continue
-			}
+		if cr == nil || cr.Username == "" || cr.Apikey == "" {
+			continue
+		}
 
+		// a failed request leaves the page to the next credentials
+		for ; pages < maxPassiveTotalPages; pages++ {
 			url := "https://api.riskiq.net/pt/v2/enrichment/subdomains?query=" + neturl.QueryEscape(name)
 			if lastid != "" {
-				url += "&lastId=" + lastid
+				url += "&lastId=" + neturl.QueryEscape(lastid)
 			}
 
 			_ = support.WaitLimit(e.Session.Ctx(), pt.rlimit)
 			e.Session.NetSem().Acquire()
 
 			ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
-			defer cancel()
-
 			resp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().General, &amasshttp.Request{
 				URL: url,
 				Auth: &amasshttp.BasicAuth{
@@ -123,9 +126,10 @@ loop:
 					Password: cr.Apikey,
 				},
 			})
+			cancel()
 			e.Session.NetSem().Release()
 			if err != nil || resp.Body == "" {
-				continue
+				break
 			}
 
 			var result struct {
@@ -145,10 +149,11 @@ loop:
 				}
 			}
 
-			lastid = result.LastID
-			if lastid == "" {
+			// the last page names no other, or itself again
+			if result.LastID == "" || result.LastID == lastid {
 				break loop
 			}
+			lastid = result.LastID
 		}
 	}
 
