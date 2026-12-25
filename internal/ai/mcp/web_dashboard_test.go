@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -55,6 +56,10 @@ func (f *webFixture) enumerate(link, target string) {
 // its start and the next one's, the first apart from the rest.
 func TestWebNamesByRun(t *testing.T) {
 	f := newWebFixture(t)
+	// a coarse clock would start two enumerations at the same time
+	var minutes atomic.Int64
+	began := time.Now()
+	f.op.Collect.Now = func() time.Time { return began.Add(time.Duration(minutes.Add(1)) * time.Minute) }
 	link := f.link(true)
 	get := func() (out webNamesByRun) {
 		if code := f.get(link+"/api/names_by_run?target=acme.example", &out); code != http.StatusOK {
