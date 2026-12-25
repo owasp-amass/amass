@@ -585,7 +585,8 @@ transformations:
     reach: any # identify every network's registrant, so the target's can be attributed
   Organization->ALL:
   # The business aircraft registered to the target's own organizations in the
-  # United States are off unless named here. They never add to the scope.
+  # United States are off unless named here. They are leads to a merger that a
+  # person reviews (amass lens visits), and never add to the scope.
   # Organization->FAA-Aircraft-Registry:
   #   ttl: 43200 # 30 days
   Organization->GLEIF:
