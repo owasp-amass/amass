@@ -52,16 +52,44 @@ func (v *V1Handlers) WSLogsHandler(w http.ResponseWriter, r *http.Request) {
 		return nil
 	})
 
-	go writeLoop(conn, sess.PubSub().Subscribe())
+	ps := sess.PubSub()
+	ch := ps.Subscribe()
+	go func() {
+		defer func() { _ = conn.Close() }()
+		defer ps.Unsubscribe(ch)
+
+		writeLoop(conn, ch, readLoop(conn))
+	}()
 	v.log.Info("connected to session log stream")
 }
 
-func writeLoop(conn *websocket.Conn, ch <-chan *string) {
+// readLoop reads from the client, which handles its pong and close frames,
+// and returns a channel closed once the client is gone or stops answering.
+func readLoop(conn *websocket.Conn) <-chan struct{} {
+	gone := make(chan struct{})
+
+	go func() {
+		defer close(gone)
+
+		for {
+			if _, _, err := conn.NextReader(); err != nil {
+				return
+			}
+		}
+	}()
+	return gone
+}
+
+// writeLoop sends the client the log lines until the session ends or the
+// client is gone.
+func writeLoop(conn *websocket.Conn, ch <-chan *string, gone <-chan struct{}) {
 	ping := time.NewTicker(30 * time.Second)
 	defer ping.Stop()
 
 	for {
 		select {
+		case <-gone:
+			return
 		case msg, ok := <-ch:
 			_ = conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
 			if !ok {

@@ -6,6 +6,7 @@ package pubsub
 
 import (
 	"fmt"
+	"runtime"
 	"testing"
 	"time"
 )
@@ -118,5 +119,39 @@ func TestCloseWhileMessagesWait(t *testing.T) {
 			l.Publish("tick")
 		}
 		l.Close()
+	}
+}
+
+// A subscriber that leaves ends the sends waiting for it, and the others
+// still receive every message.
+func TestUnsubscribe(t *testing.T) {
+	l := NewLogger()
+	defer l.Close()
+
+	const n = 250
+	gone, stays := l.Subscribe(), l.Subscribe()
+	before := runtime.NumGoroutine()
+	for i := 0; i < n; i++ {
+		l.Publish(fmt.Sprintf("msg %d", i))
+	}
+	if got := receive(t, stays, n); len(got) != n {
+		t.Fatalf("received %d distinct messages, want %d", len(got), n)
+	}
+
+	l.Unsubscribe(gone)
+	l.Unsubscribe(gone) // no longer subscribed
+	for deadline := time.Now().Add(5 * time.Second); runtime.NumGoroutine() > before; {
+		if time.Now().After(deadline) {
+			t.Fatalf("%d sends still wait for a subscriber that left", runtime.NumGoroutine()-before)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	l.Publish("later")
+	if got := receive(t, stays, 1); got["later"] != 1 {
+		t.Errorf("received %v after the other subscriber left", got)
+	}
+	if len(gone) != cap(gone) {
+		t.Errorf("a subscriber that left holds %d messages, want the %d it had", len(gone), cap(gone))
 	}
 }
