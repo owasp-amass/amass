@@ -323,7 +323,7 @@ func TestPickServiceComesWithItsHost(t *testing.T) {
 	clickPoint(p, 0.5, "22")
 	p.details().loc("h2").expectText("198.51.100.7:22")
 	asked := askedIDs(w, "neighbors")
-	if !slices.Contains(asked, "svc2") || !slices.Contains(asked, "ip1") {
+	if !slices.Contains(asked, "svc2") || slices.Contains(asked, "ip1") {
 		t.Errorf("the neighbours asked for were of %v", asked)
 	}
 	// the service, its address, the service's port and the address's name

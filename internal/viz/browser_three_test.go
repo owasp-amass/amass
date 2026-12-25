@@ -62,22 +62,29 @@ func (l *locator) forceClick() {
 	l.p.clickAt(b.X+b.Width/2, b.Y+b.Height/2, 1)
 }
 
-// selectLabel clicks a 3D label until the details pane offers what can be
-// done with the selection. The scene may still be settling when the label's
-// place is read, so one click can land beside the label and select nothing.
+// selectLabel clicks the asset a 3D label is of, which the label is anchored
+// at, until the details pane shows it. The scene may still be settling when
+// the label's place is read, so one click can land beside the asset.
 func (p *page) selectLabel(id string) {
 	p.t.Helper()
-	shown := p.details().role("button", "Bring in neighbours").first()
-	for attempt := 0; attempt < 4; attempt++ {
-		p.loc(`.label3d[data-id="` + id + `"] span`).forceClick()
+	label := p.loc(`.label3d[data-id="` + id + `"]`)
+	name, title := label.text(), p.details().loc("h2")
+	for attempt := 0; attempt < 8; attempt++ {
+		// the library takes a click as what its last frame found there
+		if label.count() == 1 {
+			at := label.box()
+			p.mouseMove(at.X, at.Y, 1)
+			p.eval(afterFrames, nil)
+		}
+		label.forceClick()
 		for deadline := time.Now().Add(1500 * time.Millisecond); time.Now().Before(deadline); {
-			if shown.visible() {
+			if title.count() == 1 && title.text() == name {
 				return
 			}
 			time.Sleep(50 * time.Millisecond)
 		}
 	}
-	p.t.Fatalf("clicking the label of %s did not select it", id)
+	p.t.Fatalf("clicking %s, %q, did not select it: the details are of %q", id, name, title.first().text())
 }
 
 func TestThreeDClickNearARelation(t *testing.T) {
@@ -87,6 +94,20 @@ func TestThreeDClickNearARelation(t *testing.T) {
 	p.selectLabel("d1")
 	time.Sleep(2500 * time.Millisecond)
 	p.loc(`.label3d[data-id="d2"]`).expectCount(1)
+	clickRelation(p, "d1", "d2", "node")
+	// the relation is read: its type is the server's answer
+	p.details().expectContains("Relation · SimpleRelation")
+	if len(w.called("relation")) == 0 {
+		t.Error("the relation was shown without being read")
+	}
+	p.details().expectContains("www.acme.example")
+	p.noProblems()
+}
+
+// clickRelation clicks beside the relations of two assets, each the focus or
+// a neighbour of it, until the relation of the wanted label is taken.
+func clickRelation(p *page, from, to, want string) {
+	p.t.Helper()
 	// a point beside the line, off it by 12 pixels, clicked. The layout
 	// places the two names anywhere, so the middle of the line may lie under
 	// the details or a label: the points are those along the line, either
@@ -105,7 +126,14 @@ func TestThreeDClickNearARelation(t *testing.T) {
 			Length float64
 			Over   string
 		}
-		p.eval(besideRelation, &at)
+		// a click that takes a relation puts the neighbours' names away
+		for _, id := range []string{from, to} {
+			if p.loc(`.label3d[data-id="`+id+`"]`).count() == 0 {
+				p.selectLabel("d1")
+				p.eval(afterFrames, nil)
+			}
+		}
+		p.eval(fmt.Sprintf(besideRelation, from, to), &at)
 		if at.Length < 100 {
 			turnView(p)
 			return false, fmt.Sprintf("the relation was %.0f pixels long on the screen", at.Length)
@@ -120,29 +148,22 @@ func TestThreeDClickNearARelation(t *testing.T) {
 		p.clickAt(pt[0], pt[1], 1)
 		p.eval(afterFrames, nil)
 		took := p.loc("#details h2").first().text()
-		return took == "node", fmt.Sprintf("%d clicks beside the relation never took it; the last took %q",
-			attempt, took)
+		return took == want, fmt.Sprintf("%d clicks beside the relation never took %q; the last took %q",
+			attempt, want, took)
 	})
-	// the relation is read: its type is the server's answer
-	p.details().expectContains("Relation · SimpleRelation")
-	if len(w.called("relation")) == 0 {
-		t.Error("the relation was shown without being read")
-	}
-	p.details().expectContains("www.acme.example")
-	p.noProblems()
 }
 
-// besideRelation finds the points 12 pixels beside the line from the focus
-// to www.acme.example, middle first, where the 3D drawing is what a click
-// reaches, and how long the line is on the screen; Over says what covers the
-// points that are not on the drawing.
+// besideRelation finds the points beside the line between two assets, middle
+// first, where the 3D drawing is what a click reaches: 12 pixels off it. It
+// says how long the line is on the screen, and Over what covers the points
+// that are not on the drawing.
 const besideRelation = `(() => {
   const mid = (id) => {
     const r = document.querySelector('.label3d[data-id="' + id + '"]').getBoundingClientRect();
     return [r.x + r.width / 2, r.y + r.height / 2];
   };
-  const [ax, ay] = mid('d1');
-  const [bx, by] = mid('d2');
+  const [ax, ay] = mid(%q);
+  const [bx, by] = mid(%q);
   const length = Math.hypot(bx - ax, by - ay);
   const len = length || 1;
   const nx = -(by - ay) / len, ny = (bx - ax) / len;
@@ -150,9 +171,9 @@ const besideRelation = `(() => {
   const points = [];
   const over = [];
   for (const t of [0.5, 0.4, 0.6, 0.3, 0.7]) {
-    for (const side of [1, -1]) {
-      const x = ax + (bx - ax) * t + nx * 12 * side;
-      const y = ay + (by - ay) * t + ny * 12 * side;
+    for (const off of [12, -12]) {
+      const x = ax + (bx - ax) * t + nx * off;
+      const y = ay + (by - ay) * t + ny * off;
       const hit = document.elementFromPoint(x, y);
       if (hit === canvas) points.push([x, y]);
       else over.push(hit ? (hit.getAttribute('id') || hit.getAttribute('class') || hit.tagName) : 'nothing');

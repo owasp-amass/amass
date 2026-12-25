@@ -280,6 +280,21 @@ func (w *world) evidence(root, paths string) obj {
 	return obj{"nodes": nodes, "edges": edges, "lit": lit}
 }
 
+// links are the relations that join two drawn assets, one of them new.
+func (w *world) links(c *call) obj {
+	body, _ := c.Body.(obj)
+	drawn, _ := body["ids"].([]any)
+	fresh, _ := body["new"].([]any)
+	edges := []any{}
+	for _, e := range w.edges {
+		if slices.Contains(drawn, any(e.From)) && slices.Contains(drawn, any(e.To)) &&
+			(len(fresh) == 0 || slices.Contains(fresh, any(e.From)) || slices.Contains(fresh, any(e.To))) {
+			edges = append(edges, w.edgeObj(e))
+		}
+	}
+	return obj{"edges": edges}
+}
+
 // answer is the status and JSON of one API request.
 func (w *world) answer(c *call) (int, any) {
 	if set, ok := w.answers[c.Request]; ok {
@@ -309,6 +324,8 @@ func (w *world) answer(c *call) (int, any) {
 			"running": []any{}, "targets": []any{}, "watches": 0, "newest": []any{}}
 	case "neighbors":
 		return 200, w.neighbors(q)
+	case "links":
+		return 200, w.links(c)
 	case "asset":
 		if d := w.detail(q.Get("id")); d != nil {
 			return 200, d

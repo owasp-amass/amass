@@ -511,9 +511,55 @@
 
   function addEdge(e) {
     if (cy.getElementById(edgeID(e.id)).nonempty()) return;
-    if (cy.getElementById(e.from).empty() || cy.getElementById(e.to).empty()) return;
-    const edge = cy.add({ group: 'edges', data: { id: edgeID(e.id), source: e.from, target: e.to, label: e.label } });
+    const source = drawnID(e.from);
+    const target = drawnID(e.to);
+    if (source === target || cy.getElementById(source).empty() || cy.getElementById(target).empty()) return;
+    // the view of hosting draws the stored relations it shows itself
+    if (cy.getElementById(hostingID(source, target, e.label)).nonempty()) return;
+    const edge = cy.add({ group: 'edges', data: { id: edgeID(e.id), source, target, label: e.label } });
     applyFilter(edge);
+  }
+
+  function hostingID(from, to, label) { return 'inf:' + from + ':' + to + ':' + label; }
+
+  // ---- the relations between what is drawn ----
+
+  // unlinked are the stored assets just drawn, whatever drew them, whose
+  // relations to the rest of the drawing are not read yet. What brings an
+  // asset in knows the relation it was brought in by, and no others.
+  const unlinked = new Set();
+  let linkTimer = 0;
+  cy.on('add', 'node', (ev) => {
+    const n = ev.target;
+    if (n.id().startsWith(GROUP) || isStandIn(n.id())) return;
+    unlinked.add(n.id());
+    clearTimeout(linkTimer);
+    linkTimer = setTimeout(linkDrawn, 150);
+  });
+
+  // linkDrawn draws every stored relation between two drawn assets, one of
+  // them just drawn or named by ids.
+  async function linkDrawn(ids) {
+    clearTimeout(linkTimer);
+    (ids || []).forEach((id) => unlinked.add(id));
+    const stored = cy.nodes().not('.group').map((n) => n.id()).filter((id) => !isStandIn(id));
+    const fresh = stored.filter((id) => unlinked.has(id));
+    unlinked.clear();
+    if (!fresh.length || stored.length < 2) return;
+    let found;
+    try {
+      found = await apiPost('links', { ids: stored, new: fresh.length < stored.length ? fresh : [] });
+    } catch (err) {
+      // read with the next assets drawn
+      fresh.forEach((id) => unlinked.add(id));
+      return;
+    }
+    const before = cy.edges().length;
+    cy.batch(() => found.edges.forEach(addEdge));
+    if (cy.edges().length === before) return;
+    afterAdding([]);
+    if (state.spot) applySpot();
+    schedule3D();
   }
 
   function applyFilter(ele) {
@@ -629,7 +675,18 @@
   function makeRoom() {
     const nodes = cy.nodes();
     const over = nodes.length - state.limit;
-    if (over <= 0) return;
+    if (over > 0) dropOldest(nodes, over);
+    // the relations are held within several times the limit too
+    const edges = cy.edges();
+    const extra = edges.length - state.limit * 10;
+    state.cut = extra > 0;
+    if (extra > 0) {
+      const age = (e) => Math.max(state.touched.get(e.data('source')) || 0, state.touched.get(e.data('target')) || 0);
+      cy.remove(edges.sort((a, b) => age(a) - age(b)).slice(0, extra));
+    }
+  }
+
+  function dropOldest(nodes, over) {
     const keep = (id) => id === state.focus || id === state.selected || state.pinned.has(id);
     const old = nodes.filter((n) => !keep(n.id()))
       .sort((a, b) => (state.touched.get(a.id()) || 0) - (state.touched.get(b.id()) || 0))
@@ -637,13 +694,6 @@
     old.forEach((n) => { state.touched.delete(n.id()); state.expansions.delete(n.id()); });
     cy.remove(old);
     pruneGroups();
-    // the relations are held within a few times the limit too
-    const edges = cy.edges();
-    const extra = edges.length - state.limit * 4;
-    if (extra > 0) {
-      const age = (e) => Math.max(state.touched.get(e.data('source')) || 0, state.touched.get(e.data('target')) || 0);
-      cy.remove(edges.sort((a, b) => age(a) - age(b)).slice(0, extra));
-    }
   }
 
   function updateShown() {
@@ -654,6 +704,7 @@
     }
     const s = state.summary;
     let text = 'Showing ' + cy.nodes().not('.group').length.toLocaleString() + ' assets, ' + cy.edges().length.toLocaleString() + ' relations';
+    if (state.cut) text += ' (too many: some are left out)';
     if (s) text += ' of ' + (s.exact ? '' : 'at least ') + s.total_assets.toLocaleString() + ' assets' +
       (s.exact ? ', ' + s.total_relations.toLocaleString() + ' relations' : '');
     $('shown').textContent = text;
@@ -711,6 +762,8 @@
       offset += page.nodes.length;
       if (fresh > 0 || !page.next) break;
     }
+    // before the drawing is arranged, so its relations take part
+    await linkDrawn();
     const shown = offset;
     const result = { next: page.next || 0, total: page.total, shown };
     done.set(key, result);
@@ -1104,38 +1157,28 @@
         // an asset that cannot be read is not drawn
       }
     }
+    await linkDrawn();
     const hosts = [];
     for (const id of added) {
+      // a service linked to nothing drawn comes with the host it runs on,
+      // so it is not drawn on its own
+      const n = cy.getElementById(id);
+      if (n.data('type') !== 'Service' || n.connectedEdges().nonempty()) continue;
       try {
-        const page = await api('neighbors', { id, limit: 500 }, true);
-        page.edges.forEach(addEdge);
-        // a service linked to nothing drawn comes with the host it runs on,
-        // so it is not drawn on its own
-        const n = cy.getElementById(id);
-        if (n.data('type') === 'Service' && n.connectedEdges().empty()) {
-          const on = page.nodes.filter((h) => SERVICE_HOSTS.has(h.type)).slice(0, 3);
-          on.forEach((h, i) => {
-            const fresh = cy.getElementById(drawnID(h.id)).empty();
-            const hn = addNode(h, n, i, on.length);
-            if (fresh && hn && hn.nonempty()) {
-              hn.data('via', 'chart');
-              hosts.push(hn.id());
-            }
-          });
-          page.edges.forEach(addEdge);
-        }
+        const page = await api('neighbors', { id, types: [...SERVICE_HOSTS], limit: 3 }, true);
+        page.nodes.forEach((h, i) => {
+          const fresh = cy.getElementById(drawnID(h.id)).empty();
+          const hn = addNode(h, n, i, page.nodes.length);
+          if (fresh && hn && hn.nonempty()) {
+            hn.data('via', 'chart');
+            hosts.push(hn.id());
+          }
+        });
       } catch (err) {
-        // its relations are drawn when it is opened
+        // its host is drawn when it is opened
       }
     }
-    // a host brought in is linked to what is drawn too
-    for (const id of hosts) {
-      try {
-        (await api('neighbors', { id, limit: 500 }, true)).edges.forEach(addEdge);
-      } catch (err) {
-        // its relations are drawn when it is opened
-      }
-    }
+    await linkDrawn();
     if (added.length) afterAdding(added.concat(hosts));
     return { added: added.length, left: missing.length - take.length };
   }
@@ -1254,6 +1297,7 @@
   // sync3D gives the 3D view what the 2D drawing shows, keeping the
   // positions of the assets it already placed.
   function sync3D() {
+    clearTimeout(fgTimer);
     if (!fg || state.dims !== 3) return;
     const nodes = [];
     const keep = new Set();
@@ -1275,11 +1319,26 @@
       nodes.push(o);
     });
     for (const id of [...fgNodes.keys()]) if (!keep.has(id)) fgNodes.delete(id);
-    const links = cy.edges().not('.hidden')
-      .filter((e) => keep.has(e.data('source')) && keep.has(e.data('target')))
+    // the relations of one pair bow apart, or each would hide the one before
+    const pairs = new Map();
+    const shown = cy.edges().not('.hidden').filter((e) => keep.has(e.data('source')) && keep.has(e.data('target')));
+    const pairOf = (e) => [e.data('source'), e.data('target')].sort().join('\u0000');
+    shown.forEach((e) => { pairs.set(pairOf(e), (pairs.get(pairOf(e)) || 0) + 1); });
+    const nth = new Map();
+    const links = shown
       .map((e) => ({ id: e.id(), source: e.data('source'), target: e.data('target'), label: e.data('label'),
         signal: e.hasClass('signal'), dim: e.hasClass('spotdim'), lit: e.hasClass('spot'),
-        attack: e.hasClass('attack'), proposal: e.hasClass('proposal') }));
+        attack: e.hasClass('attack'), proposal: e.hasClass('proposal'), ...bow(e) }));
+    function bow(e) {
+      const pair = pairOf(e);
+      const of = pairs.get(pair);
+      const i = nth.get(pair) || 0;
+      nth.set(pair, i + 1);
+      // turned about the line between the two, evenly; one drawn the other
+      // way is turned from the other side
+      const back = e.data('source') > e.data('target') ? Math.PI : 0;
+      return of > 1 ? { bend: 0.18, turn: back + (2 * Math.PI * i) / of } : { bend: 0, turn: 0 };
+    }
     view3d.setData(nodes, links);
     // the camera goes to a new focus
     if (state.focus !== focused3D) {
@@ -1391,6 +1450,7 @@
     r.data('display', display(r.data()));
     v.nodes.forEach((n, i) => addNode(n, r, i, v.nodes.length));
     v.edges.forEach(addEdge);
+    await linkDrawn();
     state.fill = 'footprint';
     $('partyBox').hidden = true;
       $('addressBox').hidden = true;
@@ -1436,7 +1496,7 @@
     v.edges.forEach((e) => {
       const from = drawnID(e.from);
       const to = drawnID(e.to);
-      const eid = 'inf:' + from + ':' + to + ':' + e.label;
+      const eid = hostingID(from, to, e.label);
       if (from !== to && cy.getElementById(eid).empty() && cy.getElementById(from).nonempty() &&
           cy.getElementById(to).nonempty()) {
         // a stored relation is drawn as stored, by its own label and direction; only a line of the view's
@@ -1445,6 +1505,7 @@
           label: e.label, title: e.title || '' } });
       }
     });
+    await linkDrawn();
     state.fill = 'infrastructure';
     $('addressBox').hidden = true;
     let text = 'Where ' + v.root.label + '\'s names are hosted: ' + v.nodes.length.toLocaleString() + ' assets';
@@ -1495,6 +1556,7 @@
           label: l.principal ? 'its address' : 'listed at', sources: (l.sources || []).join(', '), via: l.via } });
       }
     });
+    await linkDrawn();
     state.fill = 'address';
     $('partyBox').hidden = true;
     const v = f.view;
@@ -1888,6 +1950,7 @@
     const v = await api('evidence', { root, paths });
     v.nodes.forEach((n, i) => addNode(n, cy.getElementById(root), i, v.nodes.length));
     v.edges.forEach(addEdge);
+    await linkDrawn();
     fetchOwners(v.nodes.map((n) => n.id));
     state.evidence = { root, paths, title, of };
     arrange();
@@ -2403,10 +2466,9 @@
     if (state.overlays.has('proposals')) await overlayProposals();
     const changed = ans.changed.filter((id) => cy.getElementById(id).nonempty()).slice(0, 50);
     const before = new Set(cy.edges().map((e) => e.id()));
+    await linkDrawn(changed);
     for (const id of changed) {
       try {
-        const page = await api('neighbors', { id, limit: 500 }, true);
-        page.edges.forEach(addEdge);
         const d = await api('asset', { id }, true);
         const n = cy.getElementById(id);
         if (n.nonempty() && d.asset) {

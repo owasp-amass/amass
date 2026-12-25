@@ -133,7 +133,7 @@ func TestOwnerOperatorShowsItsRegistrantGroup(t *testing.T) {
 	group.role("button", "Acme Data Services").first().click()
 	p.details().expectNotContains("Its networks are registered to a group")
 	for _, c := range w.allCalls() {
-		if c.Method == "POST" {
+		if c.Method == "POST" && c.Request != "links" {
 			t.Errorf("%s was posted", c.Request)
 		}
 	}

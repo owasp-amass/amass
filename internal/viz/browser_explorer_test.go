@@ -45,9 +45,10 @@ func TestExplorerOpensOnItsSubject(t *testing.T) {
 		t.Error("the focus's neighbours were not asked for")
 	}
 	p.waitFor(func() (bool, string) { return len(w.called("owners")) > 0, "no owners were asked for" })
-	// every request but a decision, an export and a lookup is a GET
+	// every request but a decision, an export, a lookup and the relations of
+	// a whole drawing is a GET
 	for _, c := range w.allCalls() {
-		if c.Method != "GET" {
+		if c.Method != "GET" && c.Request != "links" {
 			t.Errorf("%s was a %s", c.Request, c.Method)
 		}
 	}

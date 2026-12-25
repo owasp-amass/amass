@@ -281,8 +281,13 @@
       if (l.proposal) return look.proposal;
       if (l.signal) return look.signal;
       if (l.lit) return look.accent;
+      if (l.dim) return faint(look.link);
       return look.link;
     }
+
+    // faint is a colour as the relations beside what is lit are drawn: seen,
+    // and out of the way
+    const faint = (hex) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},0.22)`;
 
     function linkWidth(l) {
       if (l.lit || l.attack || l.id === state().selectedEdge) return WIDTH.lit;
@@ -297,7 +302,8 @@
     fg.nodeThreeObject(nodeObject)
       .nodeLabel((n) => opts.tooltip(n))
       .linkLabel((l) => opts.linkTooltip(l))
-      .linkVisibility((l) => !l.dim)
+      .linkCurvature((l) => l.bend || 0)
+      .linkCurveRotation((l) => l.turn || 0)
       .linkColor(linkColor)
       .linkWidth(linkWidth)
       .linkResolution(8)
@@ -348,15 +354,20 @@
       let bestD = r;
       for (const l of fg.graphData().links) {
         if (l.dim || typeof l.source !== 'object' || typeof l.target !== 'object') continue;
-        const s = fg.graph2ScreenCoords(l.source.x, l.source.y, l.source.z);
-        const t = fg.graph2ScreenCoords(l.target.x, l.target.y, l.target.z);
-        if (!isFinite(s.x) || !isFinite(t.x)) continue;
-        if (Math.min(s.x, t.x) - r > px || Math.max(s.x, t.x) + r < px ||
-            Math.min(s.y, t.y) - r > py || Math.max(s.y, t.y) + r < py) continue;
-        const d = opts.segDist(px, py, s.x, s.y, t.x, t.y);
-        if (d < bestD) {
-          bestD = d;
-          best = l;
+        // a bowed relation is taken along its bow
+        const along = l.__curve ? l.__curve.getPoints(6) : [l.source, l.target];
+        const at = along.map((p) => fg.graph2ScreenCoords(p.x, p.y, p.z));
+        for (let i = 1; i < at.length; i++) {
+          const s = at[i - 1];
+          const t = at[i];
+          if (!isFinite(s.x) || !isFinite(t.x)) continue;
+          if (Math.min(s.x, t.x) - r > px || Math.max(s.x, t.x) + r < px ||
+              Math.min(s.y, t.y) - r > py || Math.max(s.y, t.y) + r < py) continue;
+          const d = opts.segDist(px, py, s.x, s.y, t.x, t.y);
+          if (d < bestD) {
+            bestD = d;
+            best = l;
+          }
         }
       }
       return best;
@@ -373,7 +384,8 @@
         const line = x && x.__lineObj;
         if (!line) return;
         const on = x.id === hoverLink;
-        const k = on ? WIDTH.hover / linkWidth(x) : 1;
+        // a bow's tube holds its place in its shape: it is only recoloured
+        const k = on && !x.__curve ? WIDTH.hover / linkWidth(x) : 1;
         line.scale.x = k;
         line.scale.y = k;
         // the library shares a material among relations of one colour, so
@@ -434,6 +446,9 @@
       grid.visible = true;
       if (wasLite !== lite) fg.nodeThreeObject((n) => nodeObject(n));
       hoverLink = null;
+      // how many relations bow beside another of their pair is said on the
+      // drawing, as data-look says its look
+      box.dataset.bowed = links.filter((l) => l.bend).length;
       fg.graphData({ nodes, links });
       marks();
     }

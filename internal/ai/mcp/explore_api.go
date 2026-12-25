@@ -78,6 +78,7 @@ func searchFieldsOf(catalog graph.SchemaCatalog) []graph.AssetSearchSchema {
 //	           what leads to them from the root (evidence)
 //	asset_findings ?id=&read=   the problems found on an asset; read looks for them
 //	proposals_alike   ?ids=   why the proposals listed together were made, as one
+//	links      POST   the relations that join the drawn assets (serveLinks)
 //	export     POST   what the explorer shows, written as a file (serveExport)
 //	review     whether the link may decide proposals, and why not
 //	confirm    ?id=&decision=&as=&name=&only=   the question a decision asks
@@ -107,6 +108,9 @@ func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLin
 	switch request {
 	case "export":
 		v.serveExport(w, r)
+		return
+	case "links":
+		v.serveLinks(w, r)
 		return
 	case "decide":
 		v.serveDecide(w, r, l)
