@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
+	"github.com/owasp-amass/amass/v5/internal/graph"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamcon "github.com/owasp-amass/open-asset-model/contact"
@@ -205,6 +206,15 @@ func TestOrgsSharing(t *testing.T) {
 	}
 	if got := ids(OrgsSharingIdentifier(sess, a)); len(got) != 1 || !got[b.ID] {
 		t.Errorf("OrgsSharingIdentifier = %v; want the other Acme record", got)
+	}
+	// an aircraft that a and c hold says nothing of who they are
+	for _, o := range []*dbt.Entity{a, c} {
+		if _, err := CreateOrgIdentifier(sess, o, graph.AircraftIdentifier, "N0AC1", srcA); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := ids(OrgsSharingIdentifier(sess, c)); len(got) != 0 {
+		t.Errorf("OrgsSharingIdentifier = %v for a shared aircraft; want none", got)
 	}
 
 	// two contact records with one phone number name a and c

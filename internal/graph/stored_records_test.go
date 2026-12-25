@@ -27,7 +27,7 @@ func (g propertyGraph) Evidence(context.Context, string, int) ([]Evidence, error
 	return out, nil
 }
 
-func property[T MergerFiling](t *testing.T, name string, v T) *oamgen.SimpleProperty {
+func property[T AircraftInfo | VisitMonth | MergerFiling](t *testing.T, name string, v T) *oamgen.SimpleProperty {
 	t.Helper()
 	value, err := EncodeProperty(v)
 	if err != nil {

@@ -283,7 +283,8 @@ func (p *orgProfile) addName(name string) {
 }
 
 // addIdentifier records an identifier and returns its normalized type and
-// value; ok is false for none, or for a name, which is recorded as one.
+// value; ok is false for none, for an aircraft's registration, or for a name,
+// which is recorded as one.
 func (p *orgProfile) addIdentifier(idtype, value string) (string, string, bool) {
 	idtype = strings.ToLower(strings.TrimSpace(idtype))
 	value = strings.TrimSpace(value)
@@ -295,6 +296,8 @@ func (p *orgProfile) addIdentifier(idtype, value string) (string, string, bool) 
 	case "org_name", "legal_name":
 		p.addName(value)
 		return "", "", false
+	case graph.AircraftIdentifier:
+		return "", "", false // it says nothing of who holds it (graph.IsAircraft)
 	case "registration_id":
 		value = normRegistration(value)
 	default:

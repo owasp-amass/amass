@@ -11,7 +11,7 @@ import (
 )
 
 // EncodeProperty renders a record as the value of the property that stores it.
-func EncodeProperty[T MergerFiling](v T) (string, error) {
+func EncodeProperty[T AircraftInfo | VisitMonth | MergerFiling](v T) (string, error) {
 	data, err := json.Marshal(v)
 	return string(data), err
 }

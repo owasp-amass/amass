@@ -7,6 +7,7 @@ package lens
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
@@ -114,6 +115,9 @@ func coKeyedCohortIDs(ctx context.Context, cg CoKeyedGrouper, assetType string, 
 		if err != nil {
 			return nil, err
 		}
+		if kind == CoKeyIdentifier {
+			groups = withoutAircraft(ctx, cg, groups)
+		}
 		for _, g := range groups {
 			for _, id := range g.IDs {
 				if seen[id] {
@@ -127,6 +131,26 @@ func coKeyedCohortIDs(ctx context.Context, cg CoKeyedGrouper, assetType string, 
 	}
 
 	return ids, nil
+}
+
+// withoutAircraft leaves out the groups that share an aircraft's registration
+// (graph.IsAircraft). The key of a group that shares an Identifier is the
+// Identifier's asset ID; a group whose Identifier cannot be read is kept.
+func withoutAircraft(ctx context.Context, cg CoKeyedGrouper, groups []CoKeyGroup) []CoKeyGroup {
+	g, ok := cg.(graph.Graph)
+	if !ok || len(groups) == 0 {
+		return groups
+	}
+
+	keys := make([]string, 0, len(groups))
+	for _, grp := range groups {
+		keys = append(keys, grp.Key)
+	}
+	read, _ := graph.AssetsByID(ctx, g, keys)
+	return slices.DeleteFunc(groups, func(grp CoKeyGroup) bool {
+		a, err := graph.AssetFrom(ctx, g, read, grp.Key)
+		return err == nil && graph.IsAircraft(a)
+	})
 }
 
 // forEachTypeAsset calls fn for every asset of assetType, read through tp one
