@@ -235,7 +235,13 @@
         if (!live()) return;
         const kept = document.activeElement && box.contains(document.activeElement) ? document.activeElement.id : '';
         const top = box.scrollTop;
-        box.replaceChildren(...children.flat().filter(Boolean));
+        // what is drawn again unchanged stays in place: a button that was
+        // taken out and put back while it is pressed would lose the click
+        const next = children.flat().filter(Boolean);
+        let same = 0;
+        while (same < next.length && box.childNodes[same] === next[same]) same++;
+        while (box.childNodes.length > same) box.lastChild.remove();
+        box.append(...next.slice(same));
         box.scrollTop = top;
         if (kept && $(kept)) $(kept).focus();
       },
