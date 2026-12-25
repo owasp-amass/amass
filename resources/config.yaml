@@ -565,6 +565,12 @@ transformations:
     ttl: 10800 # 7 days
   GeoLocation->ALL:
   Identifier->ALL:
+  # Where a company's aircraft landed is off unless named here, and needs a
+  # FlightAware key (AMASS_SECRET_FLIGHTAWARE_APIKEY) with historical flights.
+  # FlightAware bills each request, about 60 cents for an aircraft's first six
+  # months. It works on what Organization->FAA-Aircraft-Registry below finds.
+  # Identifier->FlightAware:
+  #   ttl: 43200 # 30 days: only closed months are asked for
   Identifier->GLEIF:
     ttl: 43200 # 30 days
   Identifier->RDAP:

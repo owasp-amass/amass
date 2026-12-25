@@ -1,0 +1,16 @@
+{
+  "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
+  "_about": "How Amass reads how often an aircraft landed at each airport in each closed month from FlightAware's AeroAPI (api_url, described at specification), with the user's own key. Historical flights need the Standard or Premium tier. FlightAware bills each result set, a page of up to 15 flights (prices at price_page), and an answer with a 400-series status too, so one page is asked for at a time and max_requests is the most requests a session makes, for every aircraft together. The limit is a session's own in one engine: engines that share one job each make up to max_requests requests, so with more than one engine the most a job can cost is that many times higher. The months_back closed calendar months (UTC) before the current one are asked for, the latest first, and a month already stored is not asked for again. Nor is a page that was answered before a lookup was put off, in the same session, or an aircraft that FlightAware hides at its owner's request or does not know, until the transformation's TTL has passed. The next page can be asked for within cursor_minutes of the one before, a little less than the five minutes FlightAware keeps it. One request spans at most window_days days, the API's limit, and selects flights by their scheduled departure, not by their landing: so margin_days days before and after a month are asked for too, for the flights that left before it or that were scheduled after it and left early, but never a day of the current month. Two days on each side cost nothing more: a month takes five windows of seven days with them, and five without them unless it has 28 days. The names and positions of the airports come from OurAirports (airports_url, described at airports_page, public domain), kept for airports_refresh_days and at most airports_max_bytes. Add values here, not in Go code.",
+  "specification": "https://static.flightaware.com/rsrc/aeroapi/aeroapi-openapi.yml",
+  "price_page": "https://www.flightaware.com/commercial/aeroapi/",
+  "api_url": "https://aeroapi.flightaware.com/aeroapi",
+  "months_back": 6,
+  "window_days": 7,
+  "margin_days": 2,
+  "cursor_minutes": 4,
+  "max_requests": 200,
+  "airports_page": "https://ourairports.com/data/",
+  "airports_url": "https://davidmegginson.github.io/ourairports-data/airports.csv",
+  "airports_refresh_days": 30,
+  "airports_max_bytes": 52428800
+}

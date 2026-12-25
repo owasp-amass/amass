@@ -28,7 +28,8 @@ func TestLoadAndStartPlugins(t *testing.T) {
 func TestKeyedSources(t *testing.T) {
 	keyed := KeyedSources()
 	for name, want := range map[string]string{"Shodan": "apikey", "Censys": "secret", "SecurityTrails": "apikey",
-		"HaveIBeenPwned": "apikey", "PassiveTotal": "username", "Companies-House": "apikey"} {
+		"HaveIBeenPwned": "apikey", "PassiveTotal": "username", "Companies-House": "apikey",
+		"FlightAware": "apikey"} {
 		found := false
 		for _, f := range keyed[name] {
 			found = found || f == want
