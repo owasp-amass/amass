@@ -11,7 +11,10 @@ import (
 	"fmt"
 	amassdb "github.com/owasp-amass/amass/v5/internal/db"
 	"log/slog"
+	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	et "github.com/owasp-amass/amass/v5/engine/types"
@@ -24,55 +27,99 @@ import (
 	oamplat "github.com/owasp-amass/open-asset-model/platform"
 )
 
-func StoreFQDNsWithSource(session et.Session, names []string, src *et.Source, plugin, handler string) []*dbt.Entity {
-	var results []*dbt.Entity
+// storeWidth is how many assets of a list are stored at a time. The database
+// commits the writes that wait for it together, so stored one by one each
+// asset waits out a commit of its own. More than this gains little on SQLite
+// and takes the writer from the other handlers.
+const storeWidth = 8
 
-	if len(names) == 0 || src == nil {
-		return results
-	}
-
-	ctx, cancel := context.WithTimeout(session.Ctx(), 30*time.Second)
-	defer cancel()
-
-	for _, name := range names {
-		if a, err := CreateAsset(ctx, session, &oamdns.FQDN{Name: name}, src); err == nil && a != nil {
-			results = append(results, a)
-		} else {
-			session.Log().Error("failed to store the name", "name", name, "error", err,
-				slog.Group("plugin", "name", plugin, "handler", handler))
-		}
-	}
-
-	return results
+// storeTimeout bounds the storing of a list of n assets. It grows with the
+// list, by many times what a write takes on a busy database, so a long list is
+// stored whole, and a database that stopped answering is still given up on.
+func storeTimeout(n int) time.Duration {
+	return 30*time.Second + time.Duration(n)*50*time.Millisecond
 }
 
-func StoreEmailsWithSource(session et.Session, emails []string, src *et.Source, plugin, handler string) []*dbt.Entity {
-	var results []*dbt.Entity
-
-	if len(emails) == 0 || src == nil {
-		return results
-	}
-
-	ctx, cancel := context.WithTimeout(session.Ctx(), 30*time.Second)
+// storeEach calls store for each item, storeWidth of them at a time, and
+// returns the entities it gave, in the items' order.
+func storeEach(session et.Session, items []string, store func(ctx context.Context, item string) *dbt.Entity) []*dbt.Entity {
+	ctx, cancel := context.WithTimeout(session.Ctx(), storeTimeout(len(items)))
 	defer cancel()
 
-	for _, e := range emails {
-		email := strings.ToLower(e)
+	var next atomic.Int64
+	var wg sync.WaitGroup
+	stored := make([]*dbt.Entity, len(items))
+	for range min(storeWidth, len(items)) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := int(next.Add(1)) - 1; i < len(items); i = int(next.Add(1)) - 1 {
+				stored[i] = store(ctx, items[i])
+			}
+		}()
+	}
+	wg.Wait()
 
-		if a, err := CreateAsset(ctx, session, &oamgen.Identifier{
+	return slices.DeleteFunc(stored, func(e *dbt.Entity) bool { return e == nil })
+}
+
+// distinct returns the items without the repeats, in their order. Sources
+// often list a name many times.
+func distinct(items []string) []string {
+	seen := make(map[string]bool, len(items))
+	out := make([]string, 0, len(items))
+	for _, item := range items {
+		if !seen[item] {
+			seen[item] = true
+			out = append(out, item)
+		}
+	}
+	return out
+}
+
+// StoreFQDNsWithSource stores the names, each once, with their source, and
+// returns those stored.
+func StoreFQDNsWithSource(session et.Session, names []string, src *et.Source, plugin, handler string) []*dbt.Entity {
+	if len(names) == 0 || src == nil {
+		return nil
+	}
+
+	return storeEach(session, distinct(names), func(ctx context.Context, name string) *dbt.Entity {
+		a, err := CreateAsset(ctx, session, &oamdns.FQDN{Name: name}, src)
+		if err != nil || a == nil {
+			session.Log().Error("failed to store the name", "name", name, "error", err,
+				slog.Group("plugin", "name", plugin, "handler", handler))
+			return nil
+		}
+		return a
+	})
+}
+
+// StoreEmailsWithSource stores the email addresses in lower case, each once,
+// with their source, and returns those stored.
+func StoreEmailsWithSource(session et.Session, emails []string, src *et.Source, plugin, handler string) []*dbt.Entity {
+	if len(emails) == 0 || src == nil {
+		return nil
+	}
+
+	addrs := make([]string, len(emails))
+	for i, e := range emails {
+		addrs[i] = strings.ToLower(e)
+	}
+	return storeEach(session, distinct(addrs), func(ctx context.Context, email string) *dbt.Entity {
+		a, err := CreateAsset(ctx, session, &oamgen.Identifier{
 			UniqueID: fmt.Sprintf("%s:%s", oamgen.EmailAddress, email),
 			ID:       email,
 			Type:     oamgen.EmailAddress,
-		}, src); err == nil && a != nil {
-			results = append(results, a)
-			TagEmailDomain(ctx, session, a, src)
-		} else {
+		}, src)
+		if err != nil || a == nil {
 			session.Log().Error("failed to store the email address", "email", email, "error", err,
 				slog.Group("plugin", "name", plugin, "handler", handler))
+			return nil
 		}
-	}
-
-	return results
+		TagEmailDomain(ctx, session, a, src)
+		return a
+	})
 }
 
 // CreateServiceAsset returns the service src offers on the port of rel: one

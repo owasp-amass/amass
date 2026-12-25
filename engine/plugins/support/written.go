@@ -24,8 +24,8 @@ import (
 // window.
 const writtenFor = 4*time.Minute + 30*time.Second
 
-// maxWrittenEntries bounds the cache; expired entries are dropped when it is
-// full, and it is emptied when they are not enough.
+// maxWrittenEntries bounds the cache; when it is full, the oldest write makes
+// room for the new one.
 const maxWrittenEntries = 1 << 17
 
 type writtenKey struct {
@@ -42,6 +42,15 @@ type writtenEntry struct {
 	// write returned, and the digest of the content written
 	entity *dbt.Entity
 	sum    [sha256.Size]byte
+	// ids are the entities the write involves, the keys of written.involving
+	ids []string
+}
+
+// writtenRef is a write's place in the order they were made. It is out of
+// date once its entry is gone or written again.
+type writtenRef struct {
+	key writtenKey
+	at  time.Time
 }
 
 // written holds the session's recent writes, per session: sessions can use
@@ -52,6 +61,9 @@ var written = struct {
 	sync.Mutex
 	entries   map[writtenKey]writtenEntry
 	involving map[writtenKey][]string
+	// order lists the writes, oldest first, so the ones to drop are found
+	// without a look at the others
+	order []writtenRef
 	// removed holds, for a session, the IDs of the entities it deleted, so
 	// a write that reaches one afterwards is known for what it is
 	// (entityRemoved). It is emptied when it reaches maxWrittenEntries.
@@ -125,37 +137,60 @@ func noteWrite(sess et.Session, key string, edge *dbt.Edge, seen time.Time, ids 
 	session := sess.ID()
 
 	now := writtenNow()
-	if len(written.entries) >= maxWrittenEntries {
-		for k, e := range written.entries {
-			if now.Sub(e.at) > writtenFor {
-				delete(written.entries, k)
-			}
-		}
-		if len(written.entries) >= maxWrittenEntries {
-			written.entries = map[writtenKey]writtenEntry{}
-		}
-		// keep only the keys still cached
-		for k, keys := range written.involving {
-			keys = slices.DeleteFunc(keys, func(key string) bool {
-				_, ok := written.entries[writtenKey{session: k.session, key: key}]
-				return !ok
-			})
-			if len(keys) == 0 {
-				delete(written.involving, k)
-			} else {
-				written.involving[k] = keys
-			}
-		}
-	}
+	dropOldWrites(now)
 
 	wk := writtenKey{session: session, key: key}
-	if _, ok := written.entries[wk]; !ok {
+	if prev, ok := written.entries[wk]; ok {
+		ids = prev.ids
+	} else {
 		for _, id := range ids {
 			ik := writtenKey{session: session, key: id}
 			written.involving[ik] = append(written.involving[ik], key)
 		}
 	}
-	written.entries[wk] = writtenEntry{at: now, edge: edge, seen: seen}
+	written.entries[wk] = writtenEntry{at: now, edge: edge, seen: seen, ids: ids}
+	written.order = append(written.order, writtenRef{key: wk, at: now})
+}
+
+// dropOldWrites drops the writes no longer used, and the oldest others while
+// the cache is full. Each write is dropped once, so what a new write costs
+// does not grow with the cache. It is called with the cache locked.
+func dropOldWrites(now time.Time) {
+	n := 0
+	for _, ref := range written.order {
+		e, ok := written.entries[ref.key]
+		current := ok && e.at.Equal(ref.at)
+		if current && now.Sub(ref.at) <= writtenFor && len(written.entries) < maxWrittenEntries {
+			break
+		}
+		if current {
+			dropWrite(ref.key, e)
+		}
+		n++
+	}
+	// the slice is appended to, and so moved to a new array without the
+	// dropped part, before it grows past twice what it holds
+	clear(written.order[:n])
+	written.order = written.order[n:]
+}
+
+// dropWrite drops a write and its mention under the entities it involves. It
+// is called with the cache locked.
+func dropWrite(wk writtenKey, e writtenEntry) {
+	delete(written.entries, wk)
+	for _, id := range e.ids {
+		ik := writtenKey{session: wk.session, key: id}
+		keys := written.involving[ik]
+		switch i := slices.Index(keys, wk.key); {
+		case i < 0:
+		case len(keys) == 1:
+			delete(written.involving, ik)
+		case i == 0: // the oldest, as nearly always
+			written.involving[ik] = keys[1:]
+		default:
+			written.involving[ik] = slices.Delete(keys, i, i+1)
+		}
+	}
 }
 
 // noteAsset records that the session stored an asset under key: the entity
@@ -178,13 +213,13 @@ func noteAsset(sess et.Session, key string, ent *dbt.Entity, sum [sha256.Size]by
 		return
 	}
 	e.entity, e.sum = ent, sum
-	written.entries[wk] = e
-
 	// a row stored again after it was deleted can have another ID
-	ik := writtenKey{session: session, key: ent.ID}
-	if !slices.Contains(written.involving[ik], key) {
+	if !slices.Contains(e.ids, ent.ID) {
+		ik := writtenKey{session: session, key: ent.ID}
 		written.involving[ik] = append(written.involving[ik], key)
+		e.ids = append(slices.Clone(e.ids), ent.ID)
 	}
+	written.entries[wk] = e
 }
 
 // forgetEntity drops the session's cached writes that involve the entity, so
@@ -196,8 +231,11 @@ func forgetEntity(session uuid.UUID, id string) {
 	defer written.Unlock()
 
 	ik := writtenKey{session: session, key: id}
-	for _, key := range written.involving[ik] {
-		delete(written.entries, writtenKey{session: session, key: key})
+	for _, key := range slices.Clone(written.involving[ik]) {
+		wk := writtenKey{session: session, key: key}
+		if e, ok := written.entries[wk]; ok {
+			dropWrite(wk, e)
+		}
 	}
 	delete(written.involving, ik)
 
