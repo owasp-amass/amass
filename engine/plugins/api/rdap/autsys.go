@@ -59,20 +59,15 @@ func (r *autsys) query(e *et.Event, asset *dbt.Entity) (*dbt.Entity, any, error)
 	}
 	stored := r.store(e, record, asset)
 	if stored == nil {
-		return nil, nil, errors.New("the registry's answer could not be stored (no registration or last-changed date, " +
-			"or the database refused it)")
+		return nil, nil, errors.New("the registry's answer could not be stored (the database refused it)")
 	}
 	return stored, record, nil
 }
 
-// store records the AutnumRecord of a response that carries its registration
-// and last-changed dates.
+// store records the AutnumRecord of a response. Some registries answer with
+// no dates: the record is kept without them, as a netblock's is.
 func (r *autsys) store(e *et.Event, resp *rdap.Autnum, asset *dbt.Entity) *dbt.Entity {
 	dates := eventDates(resp.Events)
-	if dates.created == "" || dates.changed == "" {
-		return nil
-	}
-
 	as := asset.Asset.(*network.AutonomousSystem)
 	return r.plugin.storeRecord(e, asset, &oamreg.AutnumRecord{
 		Number:      as.Number,
