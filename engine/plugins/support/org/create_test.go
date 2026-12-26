@@ -275,3 +275,25 @@ func TestOrgForControlledDomain(t *testing.T) {
 		t.Errorf("OrgForControlledDomain = %v; want the organization whose website is on the domain", got)
 	}
 }
+
+// The organization a caller gives is left as it is: the TXT record handler
+// gives the same ones, a vendor's each, for every session.
+func TestCreateOrgAssetLeavesTheCallersOrganization(t *testing.T) {
+	given := oamorg.Organization{Name: "Acme, Inc.", LegalName: "REDACTED FOR PRIVACY", Jurisdiction: "United States"}
+	shared := given
+
+	for range 2 { // in two sessions
+		sess := plugintest.NewSession(t)
+		orgent, err := CreateOrgAsset(sess, nil, nil, &shared, srcA)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if shared.Name != given.Name || shared.LegalName != given.LegalName ||
+			shared.Jurisdiction != given.Jurisdiction || shared.ID != "" {
+			t.Fatalf("the caller's organization became %+v", shared)
+		}
+		if got, err := FindOrgByNameClaim(sess, "Acme, Inc.", srcA); err != nil || got.ID != orgent.ID {
+			t.Errorf("the claim of the name as written = %v, %v", got, err)
+		}
+	}
+}

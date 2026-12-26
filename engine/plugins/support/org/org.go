@@ -20,6 +20,9 @@ import (
 	oamorg "github.com/owasp-amass/open-asset-model/org"
 )
 
+// CreateOrgAsset returns the stored organization o describes, created when
+// none is found, linked from obj by rel when both are given. It does not
+// change o, which callers may share.
 func CreateOrgAsset(sess et.Session, obj *dbt.Entity, rel oam.Relation, o *oamorg.Organization, src *et.Source) (*dbt.Entity, error) {
 	if o == nil || o.Name == "" {
 		return nil, errors.New("missing the organization name")
@@ -30,6 +33,10 @@ func CreateOrgAsset(sess et.Session, obj *dbt.Entity, rel oam.Relation, o *oamor
 	if semantics.IsPlaceholderOrganization(o.Name) {
 		return nil, fmt.Errorf("%q is a placeholder, not an organization name", o.Name)
 	}
+
+	// the fields are normalized below, on a copy
+	oc := *o
+	o = &oc
 	if semantics.IsPlaceholderOrganization(o.LegalName) {
 		o.LegalName = ""
 	}
