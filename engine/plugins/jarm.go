@@ -72,6 +72,12 @@ func (j *jarmPlugin) check(e *et.Event) error {
 		return errors.New("failed to extract the Service asset")
 	}
 
+	// each fingerprint opens ten connections to the host, and a passive
+	// session can meet a service an earlier active one stored
+	if !e.Session.Config().Active {
+		return nil
+	}
+
 	since, err := support.TTLStartTime(e.Session.Config(), string(oam.Service), string(oam.Service), j.name)
 	if err != nil {
 		return err
