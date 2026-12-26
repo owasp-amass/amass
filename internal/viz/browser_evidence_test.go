@@ -50,8 +50,7 @@ func TestFindingLeadsToItsEvidence(t *testing.T) {
 		return slices.Contains(on, "spot") && slices.Contains(root, "spotdim"), "the evidence is not lit apart from the rest"
 	}
 	p.waitFor(lit)
-	p.eval("location.reload()", nil)
-	p.ready()
+	p.reload()
 	p.details().loc("h2").expectText("No HSTS")
 	p.waitFor(lit)
 
