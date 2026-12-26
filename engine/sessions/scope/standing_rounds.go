@@ -294,13 +294,14 @@ func (s *Scope) readParents(ctx context.Context, reads []parentRead) ([][]*dbt.E
 
 // readEnds returns, for each read, the IDs at the other end of the relations
 // it follows: from one step read per batch of assets when the repository
-// has step reads and the level has stepReadMin reads, otherwise asset by
+// has batch reads and the level has stepReadMin reads, otherwise asset by
 // asset.
 func (s *Scope) readEnds(ctx context.Context, reads []parentRead) ([][]string, error) {
 	db := s.Session.DB()
 	steps := readSteps(reads)
 	sr, ok := db.(repository.StepReader)
-	if !ok || len(reads) < stepReadMin || len(steps) == 0 || len(steps) > dbt.MaxSteps {
+	br, bok := db.(edgeBatchReader)
+	if !ok || !bok || len(reads) < stepReadMin || len(steps) == 0 || len(steps) > dbt.MaxSteps {
 		return s.readEndsEach(ctx, reads)
 	}
 
@@ -328,6 +329,10 @@ func (s *Scope) readEnds(ctx context.Context, reads []parentRead) ([][]string, e
 		}
 	}
 
+	if err := readPortEdges(ctx, br, reads, in); err != nil {
+		return nil, err
+	}
+
 	ends := make([][]string, len(reads))
 	for i, rd := range reads {
 		edges := in[rd.node.ent.ID]
@@ -348,6 +353,32 @@ func (s *Scope) readEnds(ctx context.Context, reads []parentRead) ([][]string, e
 	return ends, nil
 }
 
+// readPortEdges adds to in the incoming edges of the assets read for port
+// relations. A step read misses those: it compares the name one is stored
+// under, not portLabel. All of an asset's edges are read, of any name, up to
+// connectedMaxEdges; what offers a service is among few.
+func readPortEdges(ctx context.Context, br edgeBatchReader, reads []parentRead, in map[string][]*dbt.Edge) error {
+	var ids []string
+	seen := map[string]bool{}
+	for _, rd := range reads {
+		if id := rd.node.ent.ID; !rd.outgoing && slices.Contains(rd.labels, portLabel) && !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
+
+	for chunk := range slices.Chunk(ids, roundBatch) {
+		edges, _, err := br.ReadEdgesForEntities(ctx, chunk, "in", time.Time{}, connectedMaxEdges)
+		if err != nil {
+			return err
+		}
+		for id, found := range edges {
+			in[id] = append(in[id], found...)
+		}
+	}
+	return nil
+}
+
 // readEndsEach is readEnds for a repository without step reads, or a level
 // too small for one.
 func (s *Scope) readEndsEach(ctx context.Context, reads []parentRead) ([][]string, error) {
@@ -357,14 +388,17 @@ func (s *Scope) readEndsEach(ctx context.Context, reads []parentRead) ([][]strin
 		// these reads answer an asset with no relations with an error
 		var edges []*dbt.Edge
 		if rd.outgoing {
-			edges, _ = db.OutgoingEdges(ctx, rd.node.ent, time.Time{}, rd.labels...)
+			edges, _ = db.OutgoingEdges(ctx, rd.node.ent, time.Time{}, storedLabels(rd.labels)...)
 		} else {
-			edges, _ = db.IncomingEdges(ctx, rd.node.ent, time.Time{}, rd.labels...)
+			edges, _ = db.IncomingEdges(ctx, rd.node.ent, time.Time{}, storedLabels(rd.labels)...)
 		}
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
 		for _, e := range edges {
+			if !labeled(e, rd.labels) {
+				continue
+			}
 			if rd.outgoing {
 				ends[i] = append(ends[i], e.ToEntity.ID)
 			} else {
@@ -405,17 +439,31 @@ func readSteps(reads []parentRead) []dbt.Step {
 	return out
 }
 
+// portLabel is the label of every port relation in the OAM relationship
+// catalog, which the rules use. One is stored under a name of its own, such as
+// tcp_port_443.
+const portLabel = "port"
+
 // labeled reports whether the edge has one of the labels.
 func labeled(e *dbt.Edge, labels []string) bool {
 	if e.Relation == nil {
 		return false
 	}
-	for _, l := range labels {
-		if strings.EqualFold(e.Relation.Label(), l) {
-			return true
-		}
+
+	label := e.Relation.Label()
+	if e.Relation.RelationType() == oam.PortRelation {
+		label = portLabel
 	}
-	return false
+	return slices.ContainsFunc(labels, func(l string) bool { return strings.EqualFold(label, l) })
+}
+
+// storedLabels are the labels to read edges by: the ones given, or none, which
+// reads every edge, when port relations are among them.
+func storedLabels(labels []string) []string {
+	if slices.Contains(labels, portLabel) {
+		return nil
+	}
+	return labels
 }
 
 // entities reads the assets with the IDs, by ID: in batches when the
