@@ -58,6 +58,31 @@ jobs:
       -
         name: test with the race detector
         run: go test -race ./...
+  release:
+    # Every program of a release, built the way goreleaser.yml builds them, so
+    # a system Amass no longer builds for shows before the tag and not after.
+    name: Release build
+    runs-on: ubuntu-latest
+    env:
+      CGO_ENABLED: 0
+    steps:
+      -
+        name: checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      -
+        name: setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: 1.27.5
+      -
+        name: build for every system
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          distribution: goreleaser
+          version: latest
+          args: build --snapshot --clean
   coverage:
     name: Coverage
     runs-on: ubuntu-latest

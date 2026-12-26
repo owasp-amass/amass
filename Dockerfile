@@ -2,7 +2,10 @@ FROM golang:1.27.5-alpine3.25 AS build
 RUN apk --no-cache add git
 WORKDIR /go/src/github.com/owasp-amass/amass
 COPY . .
-RUN CGO_ENABLED=0 go install -v ./...
+# The version amass reports: the tag being released, or the commit when empty.
+ARG VERSION
+RUN CGO_ENABLED=0 go install -v \
+    -ldflags "-X github.com/owasp-amass/amass/v5/internal/afmt.version=$VERSION" ./...
 
 FROM alpine:3.25
 RUN apk --no-cache add bash ca-certificates

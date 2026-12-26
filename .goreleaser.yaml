@@ -11,6 +11,9 @@ builds:
     binary: amass
     env:
       - CGO_ENABLED=0
+    # the version amass reports is the tag being released
+    ldflags:
+      - -s -w -X github.com/owasp-amass/amass/v5/internal/afmt.version={{ .Tag }}
     goos:
       - windows
       - linux
@@ -20,6 +23,7 @@ builds:
       - 386
       - arm
       - arm64
+      - riscv64
     goarm:
       - 6
       - 7
@@ -32,8 +36,10 @@ builds:
         goarch: 386
       - goos: windows
         goarch: arm
+      - goos: darwin
+        goarch: riscv64
       - goos: windows
-        goarch: arm64
+        goarch: riscv64
 
 archives:
   -
