@@ -8,9 +8,10 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/netip"
-	"sort"
+	"slices"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/config"
@@ -40,9 +41,13 @@ type OriginSource struct {
 	// Credentials are the credential fields the source needs (apikey,
 	// secret, username, password).
 	Credentials []string
+	// Names, when given, has the plugin also ask the source for the host
+	// names below each domain in scope.
+	Names *NameSource
 }
 
 type originSearch struct {
+	names  *nameSearch
 	src    OriginSource
 	log    *slog.Logger
 	rlimit *rate.Limiter
@@ -56,11 +61,15 @@ type originSearch struct {
 // (StoreOriginIP). It runs only when the source's credentials are configured,
 // at most once per fingerprint within the Identifier to IPAddress TTL.
 func NewOriginSearch(src OriginSource) et.Plugin {
-	return &originSearch{
+	o := &originSearch{
 		src:    src,
 		rlimit: rate.NewLimiter(rate.Every(time.Second), 2),
 		source: &et.Source{Name: src.Name, Confidence: 70},
 	}
+	if src.Names != nil {
+		o.names = newNameSearch(*src.Names)
+	}
+	return o
 }
 
 func (o *originSearch) Name() string { return o.src.Name }
@@ -81,6 +90,11 @@ func (o *originSearch) Start(r et.Registry) error {
 		Callback:     o.check,
 	}); err != nil {
 		return err
+	}
+	if o.names != nil {
+		if err := o.names.register(r, o); err != nil {
+			return err
+		}
 	}
 
 	o.log.Info("Plugin started")
@@ -122,23 +136,29 @@ func (o *originSearch) check(e *et.Event) error {
 // request returns the search request built with the first configured
 // credentials, in account-name order, that the source can use.
 func (o *originSearch) request(cfg *config.Config, query string) *amasshttp.Request {
-	ds := cfg.GetDataSourceConfig(o.src.Name)
-	if ds == nil {
-		return nil
-	}
-	names := make([]string, 0, len(ds.Creds))
-	for name := range ds.Creds {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	for _, name := range names {
-		if cr := ds.Creds[name]; cr != nil {
-			if req := o.src.Request(query, cr); req != nil {
-				return req
-			}
+	for _, cr := range configuredCredentials(cfg, o.src.Name) {
+		if req := o.src.Request(query, cr); req != nil {
+			return req
 		}
 	}
 	return nil
+}
+
+// configuredCredentials returns the credentials configured for a data
+// source, in account-name order.
+func configuredCredentials(cfg *config.Config, source string) []*config.Credentials {
+	ds := cfg.GetDataSourceConfig(source)
+	if ds == nil {
+		return nil
+	}
+
+	var creds []*config.Credentials
+	for _, name := range slices.Sorted(maps.Keys(ds.Creds)) {
+		if cr := ds.Creds[name]; cr != nil {
+			creds = append(creds, cr)
+		}
+	}
+	return creds
 }
 
 func (o *originSearch) search(e *et.Event, req *amasshttp.Request) []reversesearch.Hit {

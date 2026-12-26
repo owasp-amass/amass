@@ -8,11 +8,15 @@
 // serve the same value — candidate origins behind a CDN/WAF — and records each
 // as an IPAddress with Shodan provenance, then enqueues it for Amass's own
 // service discovery to probe (ai-design-principles.md, principle 10;
-// reverse-search-collectors-spec.md).
+// reverse-search-collectors-spec.md). It also asks Shodan for the host names
+// below each domain in scope.
 package shodan
 
 import (
+	"encoding/json"
 	"net/url"
+	"strconv"
+	"time"
 
 	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
@@ -31,9 +35,23 @@ var Source = support.OriginSource{
 	Request:     request,
 	Credentials: []string{"apikey"},
 	Parse:       reversesearch.ParseShodan,
+	Names: &support.NameSource{
+		Name:    "Shodan",
+		Every:   time.Second,
+		Pages:   maxNamePages,
+		Request: nameRequest,
+		Parse:   parseNames,
+	},
 }
 
-// NewShodan returns the Shodan reverse-search plugin.
+// domainURL is the Shodan endpoint for the DNS records of a domain.
+const domainURL = "https://api.shodan.io/dns/domain/"
+
+// maxNamePages bounds the pages asked for of one domain: each takes a query
+// credit of the account.
+const maxNamePages = 5
+
+// NewShodan returns the Shodan plugin.
 func NewShodan() et.Plugin { return support.NewOriginSearch(Source) }
 
 func request(query string, cred *config.Credentials) *amasshttp.Request {
@@ -42,4 +60,29 @@ func request(query string, cred *config.Credentials) *amasshttp.Request {
 	}
 	return &amasshttp.Request{URL: searchURL + "?key=" + url.QueryEscape(cred.Apikey) +
 		"&query=" + url.QueryEscape(query)}
+}
+
+func nameRequest(domain string, cred *config.Credentials, page int) *amasshttp.Request {
+	if cred.Apikey == "" {
+		return nil
+	}
+	return &amasshttp.Request{URL: domainURL + url.PathEscape(domain) + "?key=" + url.QueryEscape(cred.Apikey) +
+		"&page=" + strconv.Itoa(page)}
+}
+
+// parseNames reads the labels Shodan lists below the domain.
+func parseNames(domain, body string) ([]string, bool, error) {
+	var answer struct {
+		Subdomains []string `json:"subdomains"`
+		More       bool     `json:"more"`
+	}
+	if err := json.Unmarshal([]byte(body), &answer); err != nil {
+		return nil, false, err
+	}
+
+	names := make([]string, 0, len(answer.Subdomains))
+	for _, label := range answer.Subdomains {
+		names = append(names, label+"."+domain)
+	}
+	return names, answer.More, nil
 }

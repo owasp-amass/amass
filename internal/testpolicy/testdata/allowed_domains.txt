@@ -105,6 +105,7 @@ n.it
 # Providers, registries, data sources and standards the code works with.
 bgp.tools
 anthropic.com
+alienvault.com
 appnexus.com
 archive.org
 arin.net
@@ -182,6 +183,7 @@ stspg-customer.com
 ui-dns.biz
 ultradns.net
 usaspending.gov
+whoisxmlapi.com
 wikidata.org
 wixdns.net
 # The NodeInfo protocol's schema namespace (nodeinfo.diaspora.software).

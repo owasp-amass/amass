@@ -5,6 +5,7 @@
 package shodan
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/owasp-amass/amass/v5/config"
@@ -23,5 +24,20 @@ func TestRequest(t *testing.T) {
 	}
 	if Source.Name != "Shodan" || NewShodan().Name() != "Shodan" {
 		t.Error("the plugin is not named Shodan")
+	}
+}
+
+func TestNames(t *testing.T) {
+	if r := nameRequest("example.com", &config.Credentials{Username: "u"}, 1); r != nil {
+		t.Error("a request was built without an API key")
+	}
+	r := nameRequest("example.com", &config.Credentials{Apikey: "k&y"}, 2)
+	if want := domainURL + "example.com?key=k%26y&page=2"; r == nil || r.URL != want {
+		t.Errorf("request = %+v, want %q", r, want)
+	}
+
+	names, more, err := parseNames("example.com", `{"domain":"example.com","subdomains":["www","a.b"],"more":true}`)
+	if want := []string{"www.example.com", "a.b.example.com"}; err != nil || !more || !slices.Equal(names, want) {
+		t.Errorf("parseNames = %q, %t, %v, want %q", names, more, err, want)
 	}
 }
