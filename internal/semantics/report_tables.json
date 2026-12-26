@@ -2793,6 +2793,239 @@
       ]
     },
     {
+      "lens": "visits",
+      "title": "Aircraft visits and merger filings",
+      "part": "Who is behind it",
+      "about": "Leads to a possible merger, which would change its attack surface: its aircraft, the airports they newly landed at and its merger filings. Each is a record to look into, not a sign that a deal is likely.",
+      "numbers": [
+        {
+          "path": "aircraft_compared",
+          "title": "Aircraft with enough history to compare"
+        },
+        {
+          "path": "aircraft_left_out",
+          "title": "Aircraft left out: not registered to it by the last record"
+        },
+        {
+          "path": "near_own_places",
+          "title": "Airports near its own places, set aside"
+        },
+        {
+          "path": "airports_not_judged",
+          "title": "Airports not judged, for lack of history"
+        }
+      ],
+      "charts": [
+        {"title": "Regular airports, by landings", "kind": "bars", "table": "regular", "label": ["code"], "value": "landings"}
+      ],
+      "tables": [
+        {
+          "path": "visits",
+          "title": "Visits worth a look",
+          "columns": [
+            {
+              "path": "code",
+              "title": "Airport"
+            },
+            {
+              "path": "name",
+              "title": "Name"
+            },
+            {
+              "path": "city",
+              "title": "City"
+            },
+            {
+              "path": "landings",
+              "title": "Landings"
+            },
+            {
+              "path": "aircraft",
+              "title": "Aircraft"
+            },
+            {
+              "path": "months",
+              "title": "Months"
+            },
+            {
+              "path": "points_to",
+              "title": "Large company near the airport (an outside party)"
+            },
+            {
+              "path": "reasons",
+              "title": "Why"
+            }
+          ]
+        },
+        {
+          "path": "notes",
+          "title": "Before reading anything into a visit",
+          "columns": [
+            {
+              "path": "value",
+              "title": "Note"
+            }
+          ]
+        },
+        {
+          "path": "filings",
+          "title": "Merger filings by it or about it",
+          "columns": [
+            {
+              "path": "date",
+              "title": "Date",
+              "kind": "date"
+            },
+            {
+              "path": "form",
+              "title": "Form"
+            },
+            {
+              "path": "about",
+              "title": "What it is about"
+            },
+            {
+              "path": "company",
+              "title": "Company"
+            },
+            {
+              "path": "url",
+              "title": "Address"
+            }
+          ]
+        },
+        {
+          "path": "aircraft",
+          "title": "Aircraft",
+          "columns": [
+            {
+              "path": "registration",
+              "title": "Registration",
+              "id": "id"
+            },
+            {
+              "path": "model",
+              "title": "Model"
+            },
+            {
+              "path": "registrant",
+              "title": "Registered to"
+            },
+            {
+              "path": "since",
+              "title": "Since",
+              "kind": "date"
+            },
+            {
+              "path": "months",
+              "title": "Months of landings counted"
+            },
+            {
+              "path": "earlier_months",
+              "title": "Of them before the recent ones"
+            },
+            {
+              "path": "months_not_counted",
+              "title": "Months not counted: may be a former owner's"
+            },
+            {
+              "path": "first",
+              "title": "First month"
+            },
+            {
+              "path": "last",
+              "title": "Last month"
+            }
+          ]
+        },
+        {
+          "path": "regular",
+          "title": "Regular airports, the most visited first",
+          "columns": [
+            {
+              "path": "code",
+              "title": "Airport"
+            },
+            {
+              "path": "name",
+              "title": "Name"
+            },
+            {
+              "path": "city",
+              "title": "City"
+            },
+            {
+              "path": "landings",
+              "title": "Landings"
+            },
+            {
+              "path": "aircraft",
+              "title": "Aircraft"
+            },
+            {
+              "path": "months",
+              "title": "Months"
+            }
+          ]
+        },
+        {
+          "path": "landings",
+          "title": "All landings counted: too little history to call an airport new",
+          "columns": [
+            {
+              "path": "code",
+              "title": "Airport"
+            },
+            {
+              "path": "name",
+              "title": "Name"
+            },
+            {
+              "path": "city",
+              "title": "City"
+            },
+            {
+              "path": "landings",
+              "title": "Landings"
+            },
+            {
+              "path": "aircraft",
+              "title": "Aircraft"
+            },
+            {
+              "path": "months",
+              "title": "Months"
+            }
+          ]
+        },
+        {
+          "path": "recent_without_record",
+          "title": "Recent months no landing record counts for",
+          "columns": [
+            {
+              "path": "value",
+              "title": "Month"
+            }
+          ]
+        },
+        {
+          "path": "turn_on",
+          "title": "Sources to turn on for what is missing",
+          "columns": [
+            {
+              "path": "value",
+              "title": "Transformation"
+            }
+          ]
+        }
+      ],
+      "left_out": [
+        "recent_months",
+        "history_too_short",
+        "filings.accession"
+      ]
+    },
+    {
       "lens": "changes",
       "title": "Recent changes",
       "part": "What changed",

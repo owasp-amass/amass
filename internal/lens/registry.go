@@ -82,6 +82,7 @@ func SubjectLenses() []SubjectLens {
 		accountsLens,
 		fundingLens,
 		groupFundingLens,
+		visitsLens,
 		contactsLens,
 		affiliationLens,
 		compareLens,
@@ -142,9 +143,10 @@ var summarizeBareAddrLenses = map[string]bool{
 	LensDisclosure: true,
 }
 
-// newScope walks the controlled footprint of root and the organizations
-// that own it, as the vendors lens does.
-func newScope(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset, limits LensLimits,
+// newOwnerScope is the scope of root and the organizations that own it,
+// without their footprint: enough for a lens that reads only what is stored
+// on the organizations themselves, however much they control.
+func newOwnerScope(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset, limits LensLimits,
 	name string) (*scope, error) {
 	meaning := graph.MeaningsOf(schema)
 	if schema == nil || meaning == nil {
@@ -174,17 +176,27 @@ func newScope(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, ro
 	}
 	s.w.skipHostedURLs = skipsHostedURLs(name)
 
-	roots := []graph.Asset{root}
 	owners, err := s.w.owningOrganizations(root)
 	if err != nil {
 		return nil, err
 	}
-
 	s.owners = owners
+	return s, nil
+}
+
+// newScope walks the controlled footprint of root and the organizations
+// that own it, as the vendors lens does.
+func newScope(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset, limits LensLimits,
+	name string) (*scope, error) {
+	s, err := newOwnerScope(ctx, g, schema, root, limits, name)
+	if err != nil {
+		return nil, err
+	}
+
 	// what the institution holds under its other names is its own too, so
 	// every lens reads the same footprint (footprintOwners)
-	s.institution = institutionOrganizations(s.w.ctx, s.w.graph, root, owners)
-	roots = append(append(roots, owners...), s.institution...)
+	s.institution = institutionOrganizations(s.w.ctx, s.w.graph, root, s.owners)
+	roots := append(append([]graph.Asset{root}, s.owners...), s.institution...)
 
 	s.owned, s.order, err = s.w.controlledFootprint(roots)
 	if err != nil {

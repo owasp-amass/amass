@@ -27,6 +27,9 @@
     "FOFA": {
       "finds": "Hosts that serve the same page or TLS fingerprint, such as the servers behind a CDN"
     },
+    "FlightAware": {
+      "finds": "How often a company's aircraft landed at each airport in past months. Off unless the configuration also names Identifier->FlightAware"
+    },
     "HaveIBeenPwned": {
       "finds": "Data breaches that hold an email address"
     },

@@ -30,7 +30,7 @@ import (
 // LensDescription, DBDescription and ReviewDescription describe the amass
 // lens, amass db and amass review commands.
 const (
-	LensDescription   = "Views of the Asset Database, from a domain (-d) or an organization (-org): who it is (family, group, affiliation, ids, contacts, accounts, funding, group-funding), what it holds (subdomains, services, web, apps, network, cloud, certs, domains, email, documents, geography), what signals tie to it (related, related-nets), who it relies on (vendors, group-vendors, concentration), what needs fixing (exposure, headers, vulns, dangling, lookalikes, disclosure), what changed (changes), and what an attacker could do with it (attack); report, compare and coverage sum it up; address starts from a street address"
+	LensDescription   = "Views of the Asset Database, from a domain (-d) or an organization (-org): who it is (family, group, affiliation, ids, contacts, accounts, funding, group-funding, visits), what it holds (subdomains, services, web, apps, network, cloud, certs, domains, email, documents, geography), what signals tie to it (related, related-nets), who it relies on (vendors, group-vendors, concentration), what needs fixing (exposure, headers, vulns, dangling, lookalikes, disclosure), what changed (changes), and what an attacker could do with it (attack); report, compare and coverage sum it up; address starts from a street address"
 	DBDescription     = "Find stored records to correct, such as duplicates, and propose each fix"
 	ExportDescription = "Write findings, inventories, target lists and more for other systems and tools"
 	ReviewDescription = "Review and apply inferred changes: ownership, merges, identities, relationships"

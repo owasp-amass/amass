@@ -27,6 +27,7 @@ evidence does and nothing is left behind to clean up.
 | `amass lens accounts -d <domain>` or `-org <name>` | The platform accounts (code hosts, social media) it has, computed from its stored profile URLs, with the handle on each |
 | `amass lens funding -d <domain>` or `-org <name>` | The funding rounds its company has received — amount, date and stage — and the investors behind them |
 | `amass lens group-funding -org <name>` or `-d <domain>` | Funding across a whole corporate group — each parent, subsidiary and unit — merged, with which one received each round |
+| `amass lens visits -org <name>` or `-d <domain>` | Leads to a possible merger: its aircraft, the airports they landed at lately and not before, and its merger filings |
 | `amass lens contacts -d <domain>` or `-org <name>` | Its contact details: phone numbers, email addresses, contact people and postal addresses |
 | `amass lens affiliation -d <domain>` or `-org <name>` | Other organizations tied to it by a shared phone, person, funder or address, scored by confidence |
 | `amass lens dangling -d <domain>` or `-org <name>` | DNS records that may point at something it no longer holds: confirmed and possible subdomain takeovers, lapsed domains, stale addresses |
@@ -433,6 +434,66 @@ Investors, co-investors and the parties on a transfer are a strong signal of
 an organization's backers, partners and suppliers during enumeration — the
 relationships worth following into their own attack surface. These are stored
 records, not a live feed.
+
+## Aircraft visits and merger filings
+
+```bash
+amass lens visits -org "Acme Holdings Inc"
+amass lens visits -d owasp.org
+```
+
+An acquisition changes an organization's attack surface, so this lens lists
+what may point to one, for a person to look into. For the organization, or
+the organizations that own the domain, it reports:
+
+- **Aircraft** registered to it, with the model, the registrant, since when
+  and the months of landings that count for each (Identifiers of the type
+  `aircraft_registration`). An aircraft is its own when the last registry
+  record names it, by its name, legal name or a stored `org_name` or
+  `legal_name` identifier. The others stored for it, such as one it sold, are
+  left out and counted, without naming who has them now.
+- **Merger filings** stored on its SEC CIK Identifiers, the latest first,
+  with the form, the date, what the form is for and its address. The SEC
+  lists what a company filed and what others filed about it together, so
+  open a filing to see which it is.
+- **Visits worth a look**: airports with a landing in the last two closed
+  months and none by any of its aircraft in the months that count before them,
+  where at least one of the aircraft that landed has three such months of its
+  own. Each has its landings, aircraft and months, the reasons it is listed
+  and, when the airport points to one large company
+  (`airport_companies.json`), that company's name, unless it is a name of the
+  subject. The file lists each company's legal, former and common names.
+- **Regular airports**, the most visited, for context.
+
+A new airport within 40 km of a position stored for the organization (its
+headquarters, or its own hq, legal or street address) is explained by that
+place: it is set aside and counted. An aircraft with fewer than three months
+that count before the recent ones cannot show that an airport is new: one
+where only such aircraft landed is not judged and is counted, and a reason
+names them where others landed too. When every aircraft is one, the landings
+are listed as plain counts instead. History is never added up over aircraft,
+each reason states the months of each, with the gaps in them, and the report
+says how many of the aircraft it compared.
+
+Of an aircraft it bought, only the months after the one it was registered to
+it in count, since the earlier ones may hold a former owner's flights. When
+the registry record has no date, all its months count.
+
+Visits to an airport that points to one company come first, then the rest,
+each with the most landings first (`visitOrder` in `internal/lens/visits.go`).
+That is an order to read them in: the report has no score and says nothing of
+how likely a deal is. Most such visits have an ordinary reason, and many
+aircraft are hidden from flight trackers, which the report says each time.
+
+A company an airport points to is a guess about the airport, not a finding
+about the subject. It is not an asset, it is in none of the lens's facts,
+nothing proposes a relation to it, and it must not be scanned without its
+permission. The lens writes nothing and never widens a scope.
+
+Aircraft and landings come from two sources that are off by default. Turn
+them on with the transformations `Organization->FAA-Aircraft-Registry` and
+`Identifier->FlightAware`; the report names the one that is missing. The
+windows, the distance and the notes are in `internal/semantics/visits.json`.
 
 ## Contacts
 

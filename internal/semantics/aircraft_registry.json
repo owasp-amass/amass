@@ -1,0 +1,67 @@
+{
+  "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
+  "_about": "How Amass reads the business aircraft registered to an organization from the FAA's Releasable Aircraft Database (data_url, a ZIP of comma-delimited tables the FAA refreshes daily, described at page and laid out in manual). The registry also names private owners, so what is kept is decided while it is read, before anything is stored, and only the kept rows are written to disk, for refresh_days: the download itself, at most max_bytes and each table at most max_table_bytes unpacked, is never kept, and addresses and co-owners' names are never read. No name is kept either, not even a company's: many a small company is named after its owner (a Jane Doe LLC), which no rule tells from other companies, so a kept row holds the SHA-256 hash of the registrant's normalized name (semantics.OrgNameKey) in its place. An organization is looked up by the hash of its own names, and what is stored names the registrant as the organization is named. The file can answer for a name someone already has, and lists none. A row of master_table is kept when all of these hold. Its registrant is a corporation or a limited liability company (registrant_types, by the FAA's code): never an individual (1), a partnership (2), a co-owner (4, 9), a government (5) or a row without a type. Its registration is in force: its status is one of valid_statuses, which are the two the FAA calls valid and the three notices it mails before a registration expires, and its expiration date, when it has one, has not passed. The aircraft is a fixed-wing one (aircraft_types) with jet or turboprop engines (engine_types), so no helicopter, piston aircraft or drone with electric motors. The aircraft reference table (reference_table) gives it from min_seats to max_seats seats: fewer is a crop duster, a former military jet, a jet drone or a freighter, and more is an airliner; the largest cabins sold as business jets have 23, and an airliner converted to a business jet is lost with the airliners. It is not marked as fractionally owned (fractional_value). Its registrant's name says an organization and nothing that reads as a person (semantics name_kinds.json), so a company named with a person's middle initial, or with digits, is lost too. The aircraft's manufacturer and model are kept only when it is type certificated (builder_field is type_certificated): the manufacturer of a home-built one is the person who built it. The date the registration certificate was issued (issued_field) says since when the aircraft is the registrant's. And the name matches none of owner_patterns (regular expressions, any case): owner trustees, who hold the title for someone the registry does not name, and leasing and fractional ownership companies, whose aircraft others fly (written in one word too, AVLEASE, and cut off at the 50 letters the FAA keeps, LEASIN). An aircraft is the organization's when the registrant's name is the organization's (the same semantics.OrgNameKey). An aircraft an organization held and the registry no longer lists for it is stored as formerly its own. When more than max_aircraft jets and turboprops of any size are registered under the name, it is a charter, leasing or airline fleet and none is stored: where such an aircraft goes says nothing about the company. Add values here, not in Go code.",
+  "page": "https://www.faa.gov/licenses_certificates/aircraft_certification/aircraft_registry/releasable_aircraft_download",
+  "manual": "https://registry.faa.gov/database/ardata.pdf",
+  "data_url": "https://registry.faa.gov/database/ReleasableAircraft.zip",
+  "refresh_days": 14,
+  "max_bytes": 268435456,
+  "max_table_bytes": 1073741824,
+  "master_table": "MASTER.txt",
+  "registration_field": "N-NUMBER",
+  "name_field": "NAME",
+  "year_field": "YEAR MFR",
+  "model_code_field": "MFR MDL CODE",
+  "registrant_type_field": "TYPE REGISTRANT",
+  "registrant_types": {
+    "3": "corporation",
+    "7": "limited liability company",
+    "8": "non-citizen corporation"
+  },
+  "status_field": "STATUS CODE",
+  "valid_statuses": {
+    "V": "valid registration",
+    "T": "valid registration from a trainee",
+    "25": "first notice for registration renewal",
+    "26": "second notice for registration renewal",
+    "28": "third notice for registration renewal"
+  },
+  "expiration_field": "EXPIRATION DATE",
+  "issued_field": "CERT ISSUE DATE",
+  "aircraft_type_field": "TYPE AIRCRAFT",
+  "aircraft_types": {
+    "4": "fixed wing, single engine",
+    "5": "fixed wing, multi engine"
+  },
+  "engine_type_field": "TYPE ENGINE",
+  "engine_types": {
+    "2": "turbo-prop",
+    "4": "turbo-jet",
+    "5": "turbo-fan"
+  },
+  "fractional_field": "FRACT OWNER",
+  "fractional_value": "Y",
+  "reference_table": "ACFTREF.txt",
+  "reference_code_field": "CODE",
+  "manufacturer_field": "MFR",
+  "model_field": "MODEL",
+  "seats_field": "NO-SEATS",
+  "builder_field": "BUILD-CERT-IND",
+  "type_certificated": "0",
+  "min_seats": 5,
+  "max_seats": 24,
+  "max_aircraft": 25,
+  "owner_patterns": [
+    "\\btrustees?\\b",
+    "\\b(aircraft|aviation|owner|statutory) trust\\b",
+    "leasing?\\b",
+    "\\b(aero|agri|air|av|jet)?leases?\\b",
+    "\\blessors?\\b",
+    "\\bfractional\\b",
+    "\\bshares\\b",
+    "\\bnetjets\\b",
+    "\\bflexjet\\b",
+    "\\bplanesense\\b",
+    "\\bwheels up\\b"
+  ]
+}

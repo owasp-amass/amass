@@ -10,6 +10,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/adstxt"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api"
+	"github.com/owasp-amass/amass/v5/engine/plugins/api/aircraftregistry"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/aviato"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/census"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/censys"
@@ -17,6 +18,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/dbip"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/edgar"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/fcc"
+	"github.com/owasp-amass/amass/v5/engine/plugins/api/flighthistory"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/fofa"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/geofeed"
 	"github.com/owasp-amass/amass/v5/engine/plugins/api/gleif"
@@ -102,6 +104,7 @@ var pluginNewFuncs = []func() et.Plugin{
 	archive.NewCommonCrawl,
 	documents.NewDocuments,
 	attribution.NewAttribution,
+	aircraftregistry.NewAircraftRegistry,
 	aviato.NewAviato,
 	bgptools.NewBGPTools,
 	bucket.NewBucketProbe,
@@ -186,6 +189,7 @@ var pluginNewFuncs = []func() et.Plugin{
 	ted.NewTED,
 	usaspending.NewUSASpending,
 	fcc.NewFCC,
+	flighthistory.NewFlightAware,
 	ised.NewISED,
 	mnemonic.NewMnemonic,
 	ipeds.NewIPEDS,

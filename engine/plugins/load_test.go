@@ -28,7 +28,8 @@ func TestLoadAndStartPlugins(t *testing.T) {
 func TestKeyedSources(t *testing.T) {
 	keyed := KeyedSources()
 	for name, want := range map[string]string{"Shodan": "apikey", "Censys": "secret", "SecurityTrails": "apikey",
-		"HaveIBeenPwned": "apikey", "PassiveTotal": "username", "Companies-House": "apikey"} {
+		"HaveIBeenPwned": "apikey", "PassiveTotal": "username", "Companies-House": "apikey",
+		"FlightAware": "apikey"} {
 		found := false
 		for _, f := range keyed[name] {
 			found = found || f == want
@@ -37,7 +38,7 @@ func TestKeyedSources(t *testing.T) {
 			t.Errorf("%s declares %v, want %s among them", name, keyed[name], want)
 		}
 	}
-	for _, keyless := range []string{"XposedOrNot", "Keybase", "crt.sh", "IRS-EO-BMF"} {
+	for _, keyless := range []string{"XposedOrNot", "Keybase", "crt.sh", "IRS-EO-BMF", "FAA-Aircraft-Registry"} {
 		if _, ok := keyed[keyless]; ok {
 			t.Errorf("the keyless %s declares credentials", keyless)
 		}

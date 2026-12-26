@@ -12,9 +12,11 @@ import (
 	"github.com/caffix/stringset"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	amassdb "github.com/owasp-amass/amass/v5/internal/db"
+	"github.com/owasp-amass/amass/v5/internal/graph"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamcon "github.com/owasp-amass/open-asset-model/contact"
+	oamgen "github.com/owasp-amass/open-asset-model/general"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
 	oamurl "github.com/owasp-amass/open-asset-model/url"
 )
@@ -41,7 +43,8 @@ func OrgsSharingName(sess et.Session, names []string) []*dbt.Entity {
 // incoming "id" edges to the other organizations. A shared identifier is the
 // strongest duplicate signal, so these candidates are worth scoring. The walk
 // is read-only and bounded by how many identifiers orgent holds; orgent itself
-// is never returned.
+// is never returned. An aircraft's registration is passed over: two companies
+// can share an aircraft, or one can have sold it to the other.
 func OrgsSharingIdentifier(sess et.Session, orgent *dbt.Entity) []*dbt.Entity {
 	return orgsSharing(sess, orgent, "id")
 }
@@ -150,6 +153,9 @@ func orgsSharing(sess et.Session, orgent *dbt.Entity, label string) []*dbt.Entit
 	}
 
 	for _, ident := range amassdb.EachEdgeEnd(ctx, sess.DB(), ids, false) {
+		if id, ok := ident.Asset.(*oamgen.Identifier); ok && id.Type == graph.AircraftIdentifier {
+			continue
+		}
 		// other assets reach the entity by the same label; keep only
 		// organizations
 		holders, err := sess.DB().IncomingEdges(ctx, ident, time.Time{}, label)
