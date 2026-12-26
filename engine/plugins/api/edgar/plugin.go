@@ -9,6 +9,12 @@
 // each Form D exempt-offering (private capital raise) as a FundsTransfer the
 // funding lens surfaces.
 //
+// The recent filings of the forms used for mergers, tender offers and large
+// holdings (edgar_merger_forms.json) are stored as properties of the CIK, from
+// the same list and with no further request. They are leads for a person to
+// read: the list mixes what the company filed with what others filed about it,
+// so a filing never adds an organization, a relation or anything to the scope.
+//
 // One keyless collector thus feeds two OAM types: FundsTransfer (Form D) and
 // Phone (filer business address). It is keyless and runs by default, no setup
 // required; it applies only to US filers (a non-US organization resolves to no

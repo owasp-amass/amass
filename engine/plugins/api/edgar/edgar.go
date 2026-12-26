@@ -99,6 +99,7 @@ type submissions struct {
 			Form            []string `json:"form"`
 			FilingDate      []string `json:"filingDate"`
 			PrimaryDocument []string `json:"primaryDocument"`
+			Items           []string `json:"items"` // an 8-K's item numbers, "2.01,9.01"
 		} `json:"recent"`
 	} `json:"filings"`
 }
@@ -211,7 +212,8 @@ func (h *filings) collect(e *et.Event, orgent *dbt.Entity, cik string) {
 		return
 	}
 
-	h.storeCIK(e, orgent, cik)
+	ident := h.storeCIK(e, orgent, cik)
+	h.storeMergerFilings(e, ident, cik, sub)
 	h.storeContact(e, orgent, cik, sub)
 	h.storeFormD(e, orgent, cik, sub)
 
@@ -246,7 +248,15 @@ func (h *filings) get(e *et.Event, u string) (string, error) {
 	return resp.Body, nil
 }
 
-func (h *filings) storeCIK(e *et.Event, orgent *dbt.Entity, cik string) {
+// indexURL is the page that lists the documents of one of a filer's filings.
+func (h *filings) indexURL(cik, accession string) string {
+	return fmt.Sprintf("%s/Archives/edgar/data/%s/%s/%s-index.htm", h.plugin.www,
+		strings.TrimLeft(cik, "0"), strings.ReplaceAll(accession, "-", ""), accession)
+}
+
+// storeCIK stores the organization's CIK and returns its entity, or nil when
+// it could not be stored.
+func (h *filings) storeCIK(e *et.Event, orgent *dbt.Entity, cik string) *dbt.Entity {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
 	defer cancel()
 
@@ -256,10 +266,11 @@ func (h *filings) storeCIK(e *et.Event, orgent *dbt.Entity, cik string) {
 		Type:     CIKIdentifier,
 	}, h.plugin.source)
 	if err != nil || ident == nil {
-		return
+		return nil
 	}
 	_, _ = support.Relate(ctx, e.Session, orgent,
 		&general.SimpleRelation{Name: "id"}, ident, h.plugin.source)
+	return ident
 }
 
 func (h *filings) storeContact(e *et.Event, orgent *dbt.Entity, cik string, sub *submissions) {
