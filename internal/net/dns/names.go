@@ -75,3 +75,13 @@ func RegistrableDomain(name string) string {
 	}
 	return strings.Join(labels[len(labels)-n:], ".")
 }
+
+// Underscored reports whether name is an RFC 8552 "underscored" name, one
+// with a label that begins with "_": a DKIM selector
+// (selector1._domainkey.example.com), _dmarc, _acme-challenge or an SRV name
+// (_sip._tcp.example.com). Such a name carries TXT, SRV and other records
+// rather than addresses, so it is no host, and an alias of one that leads to
+// no address is expected.
+func Underscored(name string) bool {
+	return strings.HasPrefix(name, "_") || strings.Contains(name, "._")
+}

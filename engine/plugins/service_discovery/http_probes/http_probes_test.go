@@ -22,7 +22,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/miekg/dns"
 	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
+	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	"github.com/owasp-amass/amass/v5/internal/fingerprint"
 	dbt "github.com/owasp-amass/asset-db/types"
@@ -207,6 +209,21 @@ func TestProbingNeedsActive(t *testing.T) {
 	}
 	if len(disp.Events()) != 0 {
 		t.Errorf("dispatched %v", disp.Names())
+	}
+}
+
+// The alias that holds a mail key leads to no web server, so it is not probed.
+func TestUnderscoredNamesAreNotProbed(t *testing.T) {
+	hp, sess := newProbing(t)
+	sess.Config().Active = true
+	fqdn := sess.Asset(t, &oamdns.FQDN{Name: "s1._domainkey.example.com"})
+	e := &et.Event{Entity: fqdn, Session: sess, Dispatcher: &plugintest.Dispatcher{},
+		Meta: &support.FQDNMeta{RecordTypes: map[int]bool{int(dns.TypeCNAME): true}}}
+	if err := hp.fqdnend.check(e); err != nil {
+		t.Fatal(err)
+	}
+	if support.AssetMonitoredWithinTTL(sess, fqdn, hp.source, time.Now().Add(-time.Hour)) {
+		t.Error("the name was probed")
 	}
 }
 

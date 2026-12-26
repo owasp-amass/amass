@@ -15,6 +15,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	amassdb "github.com/owasp-amass/amass/v5/internal/db"
+	amassdns "github.com/owasp-amass/amass/v5/internal/net/dns"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
@@ -31,11 +32,13 @@ func (fe *fqdnEndpoint) Name() string {
 }
 
 func (fe *fqdnEndpoint) check(e *et.Event) error {
-	if _, ok := e.Entity.Asset.(*oamdns.FQDN); !ok {
+	fqdn, ok := e.Entity.Asset.(*oamdns.FQDN)
+	if !ok {
 		return errors.New("failed to extract the FQDN asset")
 	}
 
-	if !e.Session.Config().Active {
+	// the alias of a mail key or a verification leads to no web server
+	if !e.Session.Config().Active || amassdns.Underscored(fqdn.Name) {
 		return nil
 	}
 	if !support.HasDNSRecordType(e, int(dns.TypeCNAME)) &&

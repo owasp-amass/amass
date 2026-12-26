@@ -50,3 +50,17 @@ func TestRegistrableDomain(t *testing.T) {
 		}
 	}
 }
+
+func TestUnderscored(t *testing.T) {
+	for name, want := range map[string]bool{
+		"s1._domainkey.example.com": true,
+		"_dmarc.example.com":        true,
+		"www.example.com":           false,
+		"my_site.example.com":       false,
+		"":                          false,
+	} {
+		if got := Underscored(name); got != want {
+			t.Errorf("Underscored(%q) = %t, want %t", name, got, want)
+		}
+	}
+}
