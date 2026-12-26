@@ -6,7 +6,6 @@ package afmt
 
 import (
 	"fmt"
-	"math"
 	"net"
 	"strconv"
 	"strings"
@@ -17,8 +16,8 @@ import (
 // ParseStrings implements the flag.Value interface.
 type ParseStrings []string
 
-// ParseInts implements the flag.Value interface.
-type ParseInts []int
+// ParsePorts implements the flag.Value interface.
+type ParsePorts []int
 
 // ParseIPs implements the flag.Value interface.
 type ParseIPs []net.IP
@@ -49,7 +48,7 @@ func (p *ParseStrings) Set(s string) error {
 	return nil
 }
 
-func (p *ParseInts) String() string {
+func (p *ParsePorts) String() string {
 	if p == nil {
 		return ""
 	}
@@ -64,18 +63,13 @@ func (p *ParseInts) String() string {
 }
 
 // Set implements the flag.Value interface.
-func (p *ParseInts) Set(s string) error {
-	if s == "" {
-		return fmt.Errorf("integer parsing failed")
-	}
-
-	nums := strings.Split(s, ",")
-	for _, n := range nums {
-		i, err := strconv.Atoi(strings.TrimSpace(n))
+func (p *ParsePorts) Set(s string) error {
+	for _, v := range strings.Split(s, ",") {
+		ports, err := amassnet.ParsePorts(v)
 		if err != nil {
 			return err
 		}
-		*p = append(*p, i)
+		*p = append(*p, ports...)
 	}
 	return nil
 }
@@ -101,46 +95,13 @@ func (p *ParseIPs) Set(s string) error {
 	}
 
 	for _, v := range strings.Split(s, ",") {
-		if start, end, ok := parseRange(v); ok {
-			ips := amassnet.RangeHosts(start, end)
-			if len(ips) == 0 {
-				return fmt.Errorf("%s is not a valid IP address or range", v)
-			}
-			for _, ip := range ips {
-				*p = append(*p, ip)
-			}
-			continue
-		} else if ip := net.ParseIP(v); ip != nil {
-			*p = append(*p, ip)
-			continue
-		} else {
-			return fmt.Errorf("%s is not a valid IP address or range", v)
+		ips, err := amassnet.ParseIPs(v)
+		if err != nil {
+			return err
 		}
+		*p = append(*p, ips...)
 	}
 	return nil
-}
-
-func parseRange(s string) (start net.IP, end net.IP, ok bool) {
-	twoIPs := strings.Split(s, "-")
-	if len(twoIPs) != 2 {
-		return
-	}
-	start = net.ParseIP(twoIPs[0])
-	if start == nil {
-		return
-	}
-	end = net.ParseIP(twoIPs[1])
-	if end == nil {
-		num, err := strconv.Atoi(twoIPs[1])
-		if err != nil || math.MaxUint8 < num {
-			return
-		}
-		end = make(net.IP, len(start))
-		copy(end, start)
-		end[len(end)-1] = byte(num)
-	}
-	ok = true
-	return
 }
 
 func (p *ParseCIDRs) String() string {
@@ -198,11 +159,11 @@ func (p *ParseASNs) Set(s string) error {
 
 	asns := strings.Split(s, ",")
 	for _, asn := range asns {
-		i, err := strconv.Atoi(strings.TrimPrefix(strings.TrimSpace(asn), "AS"))
+		n, err := amassnet.ParseASN(asn)
 		if err != nil {
 			return err
 		}
-		*p = append(*p, i)
+		*p = append(*p, n)
 	}
 	return nil
 }

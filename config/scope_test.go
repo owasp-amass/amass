@@ -5,11 +5,8 @@
 package config
 
 import (
-	"net"
 	"os"
 	"path/filepath"
-	"reflect"
-	"sort"
 	"testing"
 )
 
@@ -62,142 +59,27 @@ func TestConfigAddDomains(t *testing.T) {
 	}
 }
 
-func TestConfigParseIPsParseRange(t *testing.T) {
-	type args struct {
-		s string
-	}
-	tests := []struct {
-		name    string
-		p       *ParseIPs
-		args    args
-		wantErr bool
+// Settings that no port, address or autonomous system can have are refused.
+func TestScopeValuesAreChecked(t *testing.T) {
+	for _, tt := range []struct {
+		scope Scope
+		ok    bool
 	}{
-		{
-			name:    "basic success - full range",
-			p:       new(ParseIPs),
-			args:    args{s: "192.168.0.1-192.168.0.3"},
-			wantErr: false,
-		},
-		{
-			name:    "basic success - short-hand range",
-			p:       new(ParseIPs),
-			args:    args{s: "192.168.0.1-4"},
-			wantErr: false,
-		},
-		{
-			name:    "illicit split",
-			p:       new(ParseIPs),
-			args:    args{s: "192.168.0.1"},
-			wantErr: false,
-		},
-		{
-			name:    "illicit range",
-			p:       new(ParseIPs),
-			args:    args{s: "192.168.0.255-192.168.0.260"},
-			wantErr: true,
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if err := tt.p.parseRange(tt.args.s); (err != nil) != tt.wantErr {
-				t.Errorf("ParseIPs.parseRange() error = %v, wantErr %v", err, tt.wantErr)
-			}
-		})
-	}
-}
-
-func TestConfigParseIPsString(t *testing.T) {
-	tests := []struct {
-		name string
-		p    *ParseIPs
-		want string
-	}{
-		{
-			name: "success",
-			p:    &ParseIPs{net.ParseIP("192.168.0.1"), net.ParseIP("192.168.0.2"), net.ParseIP("192.168.0.3")},
-			want: "192.168.0.1,192.168.0.2,192.168.0.3",
-		},
-		{
-			name: "empty ParseIPs",
-			p:    new(ParseIPs),
-			want: "",
-		},
-		{
-			name: "nil ParseIPs",
-			p:    nil,
-			want: "",
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.p.String(); got != tt.want {
-				t.Errorf("ParseIPs.String() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestConfigParseIPsSet(t *testing.T) {
-	type args struct {
-		s string
-	}
-	tests := []struct {
-		name    string
-		p       *ParseIPs
-		args    args
-		wantErr bool
-	}{
-		{
-			name: "success",
-			p:    new(ParseIPs),
-			args: args{
-				s: "192.168.0.1,192.168.0.2,192.168.0.3",
-			},
-			wantErr: false,
-		},
-		{
-			name: "illicit range",
-			p:    new(ParseIPs),
-			args: args{
-				s: "192.168.0.4-",
-			},
-			wantErr: true,
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if err := tt.p.Set(tt.args.s); (err != nil) != tt.wantErr {
-				t.Errorf("ParseIPs.Set() error = %v, wantErr %v", err, tt.wantErr)
-			}
-		})
-	}
-}
-
-func TestConfigBlacklistSubdomain(t *testing.T) {
-	tests := []struct {
-		name    string
-		config  *Config
-		domains []string
-	}{
-		{
-			name:    "blacklist success",
-			config:  NewConfig(), // Use NewConfig() instead of new(Config)
-			domains: []string{"user", "tmp", "admin"},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			for _, d := range tt.domains {
-				tt.config.BlacklistSubdomain(d)
-			}
-
-			sort.Strings(tt.domains)
-			sort.Strings(tt.config.Scope.Blacklist)
-
-			if !reflect.DeepEqual(tt.domains, tt.config.Scope.Blacklist) {
-				t.Errorf("BlacklistSubdomain() wanted %v, got %v", tt.domains, tt.config.Scope.Blacklist)
-			}
-		})
+		{Scope{PortsRaw: []any{443, "8443", "8000-8100"}, IP: []string{"192.0.2.1-9"}, ASNs: []int{64496}}, true},
+		{Scope{PortsRaw: []any{0}}, false},
+		{Scope{PortsRaw: []any{70000}}, false},
+		{Scope{PortsRaw: []any{80.5}}, false},
+		{Scope{PortsRaw: []any{"80-90000000"}}, false},
+		{Scope{PortsRaw: []any{"90-80"}}, false},
+		{Scope{IP: []string{"not-an-address"}}, false},
+		{Scope{IP: []string{"host-5"}}, false},
+		{Scope{IP: []string{"192.0.2.1-300"}}, false},
+		{Scope{ASNs: []int{-64496}}, false},
+		{Scope{ASNs: []int{4294967296}}, false},
+	} {
+		if err := tt.scope.populate(); (err == nil) != tt.ok {
+			t.Errorf("populate of %+v: %v", tt.scope, err)
+		}
 	}
 }
 

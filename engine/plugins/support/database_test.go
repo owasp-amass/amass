@@ -87,6 +87,21 @@ func TestStoreFQDNsTogether(t *testing.T) {
 	}
 }
 
+// What a source says of a blacklisted name is not stored.
+func TestBlacklistedNamesAreNotStored(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	sess.Scope().AddBlacklist("payroll.example.com")
+	src := &et.Source{Name: "Test", Confidence: 80}
+
+	got := keys(StoreFQDNsWithSource(sess, []string{"payroll.example.com", "www.example.com", "vpn.Payroll.example.com"}, src,
+		"Test", "Test-Handler"))
+	got = append(got, keys(StoreEmailsWithSource(sess, []string{"ops@payroll.example.com", "ops@example.com"}, src,
+		"Test", "Test-Handler"))...)
+	if want := []string{"www.example.com", "email:ops@example.com"}; !slices.Equal(got, want) {
+		t.Errorf("stored %v, want %v", got, want)
+	}
+}
+
 func TestStoreEmailsTogether(t *testing.T) {
 	sess, _ := slowSession(t, "")
 	got := StoreEmailsWithSource(sess, []string{"Ops@example.com", "admin@example.com", "ops@EXAMPLE.com"},

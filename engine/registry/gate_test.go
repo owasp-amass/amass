@@ -126,6 +126,28 @@ func TestProbesStayOnTheirOwnFootprint(t *testing.T) {
 	}
 }
 
+// No handler runs on a blacklisted name or one below it, whatever the reach
+// and however it was found.
+func TestBlacklistedNamesAreNotWorkedOn(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	sess.TTL(60)
+	sess.Scope().AddBlacklist("Payroll.example.com")
+	sess.Scope().AddDomain("example.com")
+
+	var ents []*dbt.Entity
+	for _, name := range []string{"payroll.example.com", "vpn.payroll.example.com", "notpayroll.example.com"} {
+		ents = append(ents, sess.Asset(t, &oamdns.FQDN{Name: name}))
+	}
+	for _, reach := range []string{config.ReachAny, config.ReachFootprint} {
+		sess.Config().Transformations["fqdn->all"] = &config.Transformation{From: "fqdn", To: "all", Reach: reach}
+		h := &et.Handler{Plugin: &fakePlugin{"Resolver"}, Name: "Resolver-FQDN", Transforms: []string{string(oam.IPAddress)},
+			EventType: oam.FQDN}
+		if got := gated(t, sess, h, ents...); !slices.Equal(got, []string{"notpayroll.example.com"}) {
+			t.Errorf("reach %s: handled %v", reach, got)
+		}
+	}
+}
+
 // Identifying every organization (Organization->GLEIF: any) does not carry
 // the collection that starts from an organization's identifiers to vendors:
 // a vendor's LEI takes the vendor's standing.

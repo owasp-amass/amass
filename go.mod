@@ -28,9 +28,9 @@ require (
 	github.com/neo4j/neo4j-go-driver/v5 v5.28.7
 	github.com/nyaruka/phonenumbers v1.8.1
 	github.com/openrdap/rdap v0.10.2
-	github.com/owasp-amass/asset-db v0.24.6-0.20261224045630-b5776c0a66b7
+	github.com/owasp-amass/asset-db v0.24.6-0.20261226045758-7366b0831c84
 	github.com/owasp-amass/open-asset-model v0.15.2-0.20261225053955-bca9c78df007
-	github.com/owasp-amass/resolve v0.10.2-0.20261123040118-169cbd251db8
+	github.com/owasp-amass/resolve v0.10.2-0.20261226045323-7e1ba38ffc15
 	github.com/pioz/countries v0.2.2
 	github.com/samber/slog-common v0.22.0
 	github.com/samber/slog-syslog/v2 v2.5.4

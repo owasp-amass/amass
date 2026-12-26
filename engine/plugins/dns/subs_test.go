@@ -199,6 +199,39 @@ func TestSubsStoresTheApexRecords(t *testing.T) {
 	}
 }
 
+// A zone with no address of its own is linked to the zone that delegates it,
+// so the names below it are found from the domain.
+func TestADelegatedZoneIsLinkedToItsParent(t *testing.T) {
+	sess, fake, d := dnsSession(t)
+	sess.Scope().AddDomain("example.com")
+	d.txt = newTXT(d)
+	fake.Add(t,
+		"example.com. 300 IN NS ns1.example.com.",
+		"zone.example.com. 300 IN NS ns1.example.com.",
+		"www.zone.example.com. 300 IN A 192.0.2.10",
+	)
+	www := sess.Asset(t, &oamdns.FQDN{Name: "www.zone.example.com"})
+	disp := &plugintest.Dispatcher{}
+	e := &et.Event{Name: "www.zone.example.com", Entity: www, Session: sess, Dispatcher: disp}
+	support.AddDNSRecordType(e, int(dns.TypeA))
+	if err := NewSubs(d).check(e); err != nil {
+		t.Fatal(err)
+	}
+
+	link := &dnsApex{name: d.name + "-Apex", plugin: d}
+	for _, found := range append(disp.Events(), e) {
+		if err := link.check(found); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := below(t, sess, d.getApex("example.com")); got != "zone.example.com" {
+		t.Errorf("names below example.com = %q, want the delegated zone", got)
+	}
+	if got := below(t, sess, d.getApex("zone.example.com")); got != "www.zone.example.com" {
+		t.Errorf("names below zone.example.com = %q", got)
+	}
+}
+
 // A name server or mail server of a zone in scope is investigated like a
 // name in scope: its own registered domain is the one asked about.
 func TestSubsInvestigatesAServerOfAZoneInScope(t *testing.T) {

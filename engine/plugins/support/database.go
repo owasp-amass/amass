@@ -78,14 +78,18 @@ func distinct(items []string) []string {
 }
 
 // StoreFQDNsWithSource stores the names, each once, with their source, and
-// returns those stored.
+// returns those stored. Blacklisted names are left out.
 func StoreFQDNsWithSource(session et.Session, names []string, src *et.Source, plugin, handler string) []*dbt.Entity {
 	if len(names) == 0 || src == nil {
 		return nil
 	}
 
 	return storeEach(session, distinct(names), func(ctx context.Context, name string) *dbt.Entity {
-		a, err := CreateAsset(ctx, session, &oamdns.FQDN{Name: name}, src)
+		fqdn := &oamdns.FQDN{Name: name}
+		if session.Scope().IsBlacklisted(fqdn) {
+			return nil
+		}
+		a, err := CreateAsset(ctx, session, fqdn, src)
 		if err != nil || a == nil {
 			session.Log().Error("failed to store the name", "name", name, "error", err,
 				slog.Group("plugin", "name", plugin, "handler", handler))
@@ -96,7 +100,8 @@ func StoreFQDNsWithSource(session et.Session, names []string, src *et.Source, pl
 }
 
 // StoreEmailsWithSource stores the email addresses in lower case, each once,
-// with their source, and returns those stored.
+// with their source, and returns those stored. Those at blacklisted names are
+// left out.
 func StoreEmailsWithSource(session et.Session, emails []string, src *et.Source, plugin, handler string) []*dbt.Entity {
 	if len(emails) == 0 || src == nil {
 		return nil
@@ -107,11 +112,15 @@ func StoreEmailsWithSource(session et.Session, emails []string, src *et.Source, 
 		addrs[i] = strings.ToLower(e)
 	}
 	return storeEach(session, distinct(addrs), func(ctx context.Context, email string) *dbt.Entity {
-		a, err := CreateAsset(ctx, session, &oamgen.Identifier{
+		id := &oamgen.Identifier{
 			UniqueID: fmt.Sprintf("%s:%s", oamgen.EmailAddress, email),
 			ID:       email,
 			Type:     oamgen.EmailAddress,
-		}, src)
+		}
+		if session.Scope().IsBlacklisted(id) {
+			return nil
+		}
+		a, err := CreateAsset(ctx, session, id, src)
 		if err != nil || a == nil {
 			session.Log().Error("failed to store the email address", "email", email, "error", err,
 				slog.Group("plugin", "name", plugin, "handler", handler))

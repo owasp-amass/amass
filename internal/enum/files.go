@@ -9,7 +9,9 @@ import (
 	"log/slog"
 
 	"github.com/caffix/stringset"
+	"github.com/fatih/color"
 	"github.com/owasp-amass/amass/v5/config"
+	"github.com/owasp-amass/amass/v5/internal/afmt"
 	"github.com/owasp-amass/amass/v5/internal/tools"
 	"github.com/owasp-amass/amass/v5/resources"
 )
@@ -21,7 +23,7 @@ func processInputFiles(args *Args) error {
 			if p != "" {
 				list, err := config.GetListFromFile(p)
 				if err != nil {
-					return fmt.Errorf("failed to parse the %s file: %v", name, err)
+					return fmt.Errorf("failed to parse the %s file %s: %v", name, p, err)
 				}
 				s.InsertMany(list...)
 			}
@@ -57,8 +59,12 @@ func processInputFiles(args *Args) error {
 	if err := getList([]string{args.Filepaths.Blacklist}, "blacklist", args.Blacklist); err != nil {
 		return err
 	}
-	if err := getList(args.Filepaths.Names, "subdomain names", args.Names); err != nil {
-		return err
+	// The names are extras to start from, so a run goes on without a file of
+	// them, as when the tool that writes it found none.
+	for _, p := range args.Filepaths.Names {
+		if err := getList([]string{p}, "subdomain names", args.Names); err != nil {
+			_, _ = afmt.R.Fprintf(color.Error, "Warning: %v; continuing without its names\n", err)
+		}
 	}
 	if err := getList(args.Filepaths.Domains, "domain names", args.Domains); err != nil {
 		return err

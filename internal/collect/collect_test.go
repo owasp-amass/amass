@@ -125,7 +125,7 @@ func TestConfigureNarrowsScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	// the names never to be investigated are, whatever is enumerated
-	if !cfg.Blacklisted("vpn.payroll.example.org") || cfg.Blacklisted("www.example.org") {
+	if !slices.Equal(cfg.Scope.Blacklist, []string{"payroll.example.org"}) {
 		t.Errorf("the blacklist is %v", cfg.Scope.Blacklist)
 	}
 	// Active mode alone must NOT turn on brute forcing or alterations.

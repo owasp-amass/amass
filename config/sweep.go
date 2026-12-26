@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	amassnet "github.com/owasp-amass/amass/v5/internal/net"
 )
 
 // The options that say how an active run probes the addresses its
@@ -121,7 +123,7 @@ func (c *Config) loadSweepSettings(cfg *Config) error {
 // from 1 to 65535, as YAML or JSON gives it, or its digits.
 func portNumber(v interface{}) (int, bool) {
 	p, ok := wholeNumber(v)
-	return p, ok && p >= 1 && p <= 65535
+	return p, ok && amassnet.CheckPort(p) == nil
 }
 
 // wholeNumber reads a whole number of the configuration, as YAML or JSON

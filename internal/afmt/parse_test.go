@@ -5,7 +5,6 @@
 package afmt
 
 import (
-	"fmt"
 	"testing"
 )
 
@@ -64,15 +63,15 @@ func TestParseStrings(t *testing.T) {
 	}
 }
 
-func TestNilParseInts(t *testing.T) {
+func TestNilParsePorts(t *testing.T) {
 	const expected = ""
 
-	if got := (*ParseInts)(nil).String(); got != expected {
+	if got := (*ParsePorts)(nil).String(); got != expected {
 		t.Errorf("Got: %q; Expected: %q", got, expected)
 	}
 }
 
-func TestParseInts(t *testing.T) {
+func TestParsePorts(t *testing.T) {
 	cases := []struct {
 		label    string
 		input    string
@@ -87,23 +86,31 @@ func TestParseInts(t *testing.T) {
 			input: "1,sdfg,2,3",
 		}, {
 			label: "Extraneous_Comma",
-			input: "-1,2,,",
+			input: "1,2,,",
 		}, {
 			label:    "Without_Whitespace",
-			input:    "-1,10,42",
+			input:    "1,10,42",
 			ok:       true,
-			expected: "-1,10,42",
+			expected: "1,10,42",
 		}, {
 			label:    "With_Whitespace",
-			input:    "-1, 10 ,\t42",
+			input:    "1, 10 ,\t42",
 			ok:       true,
-			expected: "-1,10,42",
+			expected: "1,10,42",
+		}, {
+			label:    "Range",
+			input:    "80,8000-8002",
+			ok:       true,
+			expected: "80,8000,8001,8002",
+		}, {
+			label: "Not_A_Port",
+			input: "80,70000",
 		},
 	}
 
 	for _, c := range cases {
 		f := func(t *testing.T) {
-			var ints ParseInts
+			var ints ParsePorts
 
 			if err := ints.Set(c.input); err != nil && c.ok {
 				t.Errorf("Got: %v; Expected: <nil>", err)
@@ -313,54 +320,5 @@ func TestParseASNs(t *testing.T) {
 		}
 
 		t.Run(c.label, f)
-	}
-}
-
-func TestParseRange(t *testing.T) {
-	tests := []struct {
-		name  string
-		args  string
-		start string
-		end   string
-		ok    bool
-	}{
-		{
-			name:  "basic success - full range",
-			args:  "192.168.0.1-192.168.0.3",
-			start: "192.168.0.1",
-			end:   "192.168.0.3",
-			ok:    true,
-		},
-		{
-			name:  "basic success - short-hand range",
-			args:  "192.168.0.1-4",
-			start: "192.168.0.1",
-			end:   "192.168.0.4",
-			ok:    true,
-		},
-		{
-			name:  "illicit split",
-			args:  "192.168.0.1",
-			start: "<nil>",
-			end:   "<nil>",
-			ok:    false,
-		},
-		{
-			name:  "illicit range",
-			args:  "192.168.0.255-192.168.0.260",
-			start: "192.168.0.255",
-			end:   "<nil>",
-			ok:    true,
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if start, end, ok := parseRange(tt.args); fmt.Sprintf("%v",
-				start) != tt.start && fmt.Sprintf("%v", end) != tt.end && ok != tt.ok {
-				t.Errorf("parseIPs.parseRange() error = %v, wantErr %v", start, tt.start)
-				t.Errorf("parseIPs.parseRange() error = %v, wantErr %v", end, tt.end)
-				t.Errorf("parseIPs.parseRange() error = %v, wantErr %v", ok, tt.ok)
-			}
-		})
 	}
 }

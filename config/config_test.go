@@ -22,15 +22,6 @@ func TestCheckSettings(t *testing.T) {
 	}
 
 }
-func TestDomainRegex(t *testing.T) {
-	c := NewConfig()
-	got := c.DomainRegex("owasp.org")
-
-	if got != nil {
-		t.Errorf("Error with DomainRegex.\n%v", got)
-	}
-}
-
 func TestAddDomains(t *testing.T) {
 	c := NewConfig()
 	example := "owasp.org/test"
@@ -67,48 +58,7 @@ func TestAddDomains(t *testing.T) {
 			}
 
 		})
-
-		t.Run("Testing IsDomainInScope...", func(t *testing.T) {
-
-			if !c.IsDomainInScope(example) {
-				t.Errorf("Domain is considered out of scope.\nExample:%v\nGot:%v,\nWant:%v", example, got, want)
-			}
-		})
-
-		t.Run("Testing WhichDomain...", func(t *testing.T) {
-
-			if example != c.WhichDomain(example) {
-				t.Errorf("Failed to find example.\nExample:%v\nGot:%v", example, got)
-			}
-		})
 	})
-}
-
-func TestIsAddressInScope(t *testing.T) {
-	c := NewConfig()
-	var ipNet ParseIPs
-
-	// Example string to use to convert the appropriate data type and populate c.Scope.IP
-	example := "192.0.2.1"
-	_ = ipNet.parseRange(example)
-	c.Scope.Addresses = ipNet
-
-	c.Scope.IP = append(c.Scope.IP, string(c.Scope.Addresses[0]))
-	if !c.IsAddressInScope(example) {
-		t.Errorf("Failed to find address %v in scope.\nAddress List:%v", example, c.Scope.Addresses)
-	}
-}
-
-func TestBlacklist(t *testing.T) {
-	c := NewConfig()
-	example := "owasp.org"
-	c.Scope.Blacklist = append(c.Scope.Blacklist, example)
-	got := c.Blacklisted(example)
-	want := true
-
-	if got != want {
-		t.Errorf("Failed to find %v in blacklist.", example)
-	}
 }
 
 func TestConfigCheckSettings(t *testing.T) {

@@ -15,7 +15,6 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"slices"
 	"sync"
@@ -143,8 +142,6 @@ type Config struct {
 	// set. A section that cannot be used carries its Problem.
 	CROWler *CROWlerSettings `yaml:"-" json:"crowler,omitempty"`
 
-	blacklistLock sync.Mutex `yaml:"-" json:"-"`
-
 	// SourceFilter limits which of the engine's plugins run
 	SourceFilter SourceFilter `yaml:"-" json:"source_filter,omitzero"`
 
@@ -177,9 +174,6 @@ type Config struct {
 
 	// Names provided to seed the enumeration
 	ProvidedNames []string `yaml:"-" json:"provided_names,omitempty"`
-
-	// The regular expressions for the root domains added to the enumeration
-	regexps map[string]*regexp.Regexp `yaml:"-" json:"-"`
 
 	// Mode should be determined based on scripts utilized
 	Mode string `yaml:"-" json:"mode,omitempty"`

@@ -149,7 +149,7 @@ func TestSeedNamesAreLeads(t *testing.T) {
 	}
 	// The registered domains of the leads are in the scope boundary.
 	for _, want := range []string{"example.com", "example.net"} {
-		if !c.IsDomainInScope("x." + want) {
+		if !slices.Contains(c.Scope.Domains, want) {
 			t.Errorf("registered domain %q is not in scope; scope domains = %v", want, c.Scope.Domains)
 		}
 	}
@@ -168,7 +168,7 @@ func TestAddSeedNamesFromFlag(t *testing.T) {
 	if !slices.Contains(c.ProvidedNames, "lead.sub.example.com") {
 		t.Errorf("provided names = %v", c.ProvidedNames)
 	}
-	if !c.IsDomainInScope("another.example.com") {
+	if !slices.Contains(c.Scope.Domains, "example.com") {
 		t.Errorf("the lead's registered domain is not in scope: %v", c.Scope.Domains)
 	}
 }
@@ -196,7 +196,7 @@ scope:
 	if !slices.Contains(start.Domains, "start.example.com") || slices.Contains(start.Domains, "wider.example.net") {
 		t.Errorf("the start should be the seed only: %v", start.Domains)
 	}
-	if !c2.IsDomainInScope("x.wider.example.net") {
+	if !slices.Contains(c2.Scope.Domains, "wider.example.net") {
 		t.Error("the wider scope domain should still bound the run")
 	}
 }

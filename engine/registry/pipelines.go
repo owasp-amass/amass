@@ -310,8 +310,12 @@ func pluginName(h *et.Handler) string {
 // reachAllows applies the expansion policy: whether the asset stands where
 // the transformation's reach lets the handler run on it (config reach.go). An
 // asset kept back is held, so it is queued again when the scope grows to take
-// it in.
+// it in. A blacklisted one is never let in, so it is not held.
 func reachAllows(h *et.Handler, e *et.Event, from string) bool {
+	if e.Session.Scope().IsBlacklisted(e.Entity.Asset) {
+		return false
+	}
+
 	reach, hops := e.Session.Config().TransformationReach(from, h.Plugin.Name(), h.Transforms...)
 	if reach == config.ReachAny && !h.Probes {
 		return true

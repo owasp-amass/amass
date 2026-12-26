@@ -66,6 +66,10 @@ func CreateFromConfigScope(sess et.Session) et.Scope {
 	scope := New(sess)
 	config := sess.Config()
 
+	// first, as the names on it are not taken into the scope
+	for _, bl := range config.Scope.Blacklist {
+		scope.AddBlacklist(bl)
+	}
 	for _, d := range config.Domains() {
 		scope.AddDomain(d)
 	}
@@ -80,9 +84,6 @@ func CreateFromConfigScope(sess et.Session) et.Scope {
 	}
 	for _, name := range config.Scope.Organizations {
 		scope.AddOrgByName(name)
-	}
-	for _, bl := range config.Scope.Blacklist {
-		scope.AddBlacklist(bl)
 	}
 	return scope
 }

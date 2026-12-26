@@ -344,7 +344,7 @@ amass enum
     -oA
         <string> Path prefix used for naming all output files
     -p
-        <value> Ports separated by commas (default: the FTP, SSH and mail ports and common web and management API ports)
+        <value> Ports and ranges (8000-8100) separated by commas (default: the FTP, SSH and mail ports and common web and management API ports)
     -phone
         <string> Pivot from a phone number: enumerate the registered domains of the organizations tied to it
     -r

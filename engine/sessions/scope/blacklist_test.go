@@ -7,7 +7,12 @@ package scope
 import (
 	"testing"
 
+	oam "github.com/owasp-amass/open-asset-model"
+	oamcert "github.com/owasp-amass/open-asset-model/certificate"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
+	oamgen "github.com/owasp-amass/open-asset-model/general"
+	oamreg "github.com/owasp-amass/open-asset-model/registration"
+	oamurl "github.com/owasp-amass/open-asset-model/url"
 )
 
 func TestAddBlacklist(t *testing.T) {
@@ -65,35 +70,41 @@ func TestIsBlacklisted(t *testing.T) {
 	}
 }
 
-/*
-func TestIsAssetInScopeWithBlacklist(t *testing.T) {
-	s := Scope{}
+// What is about a blacklisted name is as blacklisted as the name, and none
+// of it is in the scope or enters it.
+func TestBlacklistKeepsAssetsOutOfTheScope(t *testing.T) {
+	sc := New(nil).(*Scope)
+	sc.AddBlacklist("blocked.example.com")
+	sc.AddBlacklist("example.net")
+	sc.AddDomain("example.com")
 
-	// Add a domain to scope
-	s.AddDomain("example.com")
-
-	// Add a subdomain to blacklist
-	s.AddBlacklist("blocked.example.com")
-
-	// Test that normal subdomain is in scope
-	normalFqdn := &oamdns.FQDN{Name: "allowed.example.com"}
-	match, conf := s.IsAssetInScope(normalFqdn, 0)
-	if match == nil || conf == 0 {
-		t.Error("Expected 'allowed.example.com' to be in scope")
+	about := func(name string) []oam.Asset {
+		return []oam.Asset{
+			&oamdns.FQDN{Name: name},
+			&oamurl.URL{Raw: "https://" + name + "/", Scheme: "https", Host: name, Path: "/"},
+			&oamgen.Identifier{UniqueID: "email:info@" + name, ID: "info@" + name, Type: oamgen.EmailAddress},
+			&oamreg.DomainRecord{Domain: name},
+			&oamcert.TLSCertificate{SerialNumber: "1", SubjectCommonName: name},
+		}
+	}
+	for name, blocked := range map[string]bool{"blocked.example.com": true, "sub.BLOCKED.example.com": true,
+		"example.net": true, "allowed.example.com": false, "notblocked.example.com": false} {
+		for _, a := range about(name) {
+			if got := sc.IsBlacklisted(a); got != blocked {
+				t.Errorf("%s %s: blacklisted = %v, want %v", a.AssetType(), name, got, blocked)
+			}
+			if _, conf := sc.IsAssetInScope(a, 0); (conf > 0) == blocked {
+				t.Errorf("%s %s: in scope with confidence %d, want blacklisted = %v", a.AssetType(), name, conf, blocked)
+			}
+		}
 	}
 
-	// Test that blacklisted subdomain is NOT in scope
-	blockedFqdn := &oamdns.FQDN{Name: "blocked.example.com"}
-	match, conf = s.IsAssetInScope(blockedFqdn, 0)
-	if match != nil || conf != 0 {
-		t.Error("Expected 'blocked.example.com' to NOT be in scope (blacklisted)")
+	for _, a := range about("example.net") {
+		if sc.Add(a) {
+			t.Errorf("a blacklisted domain entered the scope through its %s", a.AssetType())
+		}
 	}
-
-	// Test that subdomain of blacklisted is also NOT in scope
-	subBlockedFqdn := &oamdns.FQDN{Name: "sub.blocked.example.com"}
-	match, conf = s.IsAssetInScope(subBlockedFqdn, 0)
-	if match != nil || conf != 0 {
-		t.Error("Expected 'sub.blocked.example.com' to NOT be in scope (parent blacklisted)")
+	if got := sc.Domains(); len(got) != 1 || got[0] != "example.com" {
+		t.Errorf("the scope's domains = %v", got)
 	}
 }
-*/

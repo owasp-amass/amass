@@ -138,24 +138,22 @@ func (s *Scope) AddBlacklist(name string) {
 	}
 }
 
+// IsBlacklisted reports whether the asset is, or is about, a name on the
+// blacklist or below one: the name itself, or the URL, email address,
+// registration or certificate of one.
 func (s *Scope) IsBlacklisted(a oam.Asset) bool {
 	s.blLock.Lock()
 	defer s.blLock.Unlock()
 
-	var name string
-	switch v := a.(type) {
-	case *oamdns.FQDN:
-		name = strings.ToLower(v.Name)
-	case *oamurl.URL:
-		name = strings.ToLower(v.Host)
-	default:
+	if len(s.blacklist) == 0 {
+		return false
+	}
+	fqdn, ok := entryOf(a).(*oamdns.FQDN)
+	if !ok || fqdn.Name == "" {
 		return false
 	}
 
-	if name == "" {
-		return false
-	}
-
+	name := strings.ToLower(fqdn.Name)
 	for bl := range s.blacklist {
 		if strings.HasSuffix(name, bl) {
 			nlen := len(name)

@@ -341,11 +341,17 @@ func (d *dnsSubs) process(e *et.Event, results []*relSubs) {
 			continue
 		}
 
-		_ = e.Dispatcher.DispatchEvent(&et.Event{
+		ev := &et.Event{
 			Name:    fname.Name,
 			Entity:  finding.alias,
 			Session: e.Session,
-		})
+		}
+		// A zone may have no address of its own: its delegation is what
+		// lets the apex handler link it to the zone above.
+		if d.plugin.getApex(fname.Name) != nil {
+			support.AddDNSRecordType(ev, int(dns.TypeNS))
+		}
+		_ = e.Dispatcher.DispatchEvent(ev)
 
 		tname, ok := finding.target.Asset.(*oamdns.FQDN)
 		if !ok || tname == nil {

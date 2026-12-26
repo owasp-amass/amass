@@ -37,7 +37,7 @@ const (
 type Args struct {
 	Help              bool
 	Addresses         afmt.ParseIPs
-	ASNs              afmt.ParseInts
+	ASNs              afmt.ParseASNs
 	CIDRs             afmt.ParseCIDRs
 	AltWordList       *stringset.Set
 	AltWordListMask   *stringset.Set
@@ -56,7 +56,7 @@ type Args struct {
 	MaxDepth          int
 	MinForRecursive   int
 	Names             *stringset.Set
-	Ports             afmt.ParseInts
+	Ports             afmt.ParsePorts
 	Resolvers         *stringset.Set
 	TrustedResolvers  *stringset.Set
 	Timeout           int
@@ -118,7 +118,7 @@ func defineArgumentFlags(fs *flag.FlagSet, args *Args) {
 		"the organizations at it (a shared or registered-agent address is reported, not enumerated)")
 	fs.IntVar(&args.MaxDepth, "max-depth", 0, "Maximum number of subdomain labels for brute forcing")
 	fs.IntVar(&args.MinForRecursive, "min-for-recursive", 1, "Subdomain labels seen before recursive brute forcing (Default: 1)")
-	fs.Var(&args.Ports, "p", "Ports separated by commas (default: the FTP, SSH and mail ports and common web and management API ports)")
+	fs.Var(&args.Ports, "p", "Ports and ranges (8000-8100) separated by commas (default: the FTP, SSH and mail ports and common web and management API ports)")
 	fs.Var(args.Resolvers, "r", "IP addresses of untrusted DNS resolvers (can be used multiple times)")
 	fs.Var(args.TrustedResolvers, "tr", "IP addresses of trusted DNS resolvers (can be used multiple times)")
 	fs.IntVar(&args.Timeout, "timeout", 30, "Minutes to run without progress before terminating (Default: 30)")

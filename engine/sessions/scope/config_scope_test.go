@@ -28,3 +28,13 @@ func TestConfiguredOrganizationsAreInScope(t *testing.T) {
 		}
 	}
 }
+
+// A name the configuration both starts from and keeps out is kept out.
+func TestConfiguredBlacklistComesFirst(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	sess.Config().Scope.Domains = []string{"example.com", "Example.NET"}
+	sess.Config().Scope.Blacklist = []string{"example.net"}
+	if got := scope.CreateFromConfigScope(sess).Domains(); len(got) != 1 || got[0] != "example.com" {
+		t.Errorf("the scope's domains = %v", got)
+	}
+}
