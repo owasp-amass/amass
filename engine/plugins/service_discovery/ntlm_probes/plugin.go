@@ -177,7 +177,8 @@ func (np *ntlmProbing) target(e *et.Event, since time.Time) (string, int, bool) 
 func (np *ntlmProbing) ask(e *et.Event, proto string, serv *platform.Service, addr string,
 	withTLS bool) ([]byte, error) {
 	base := e.Session.Config().ProbeTimeout()
-	ctx, cancel := context.WithTimeout(e.Session.Ctx(), amassnet.ActiveTimeout(e.Session.Ctx(), 20*time.Second))
+	limit := amassnet.ActiveTimeout(e.Session.Ctx(), 20*time.Second)
+	ctx, cancel := context.WithTimeout(e.Session.Ctx(), limit)
 	defer cancel()
 
 	e.Session.NetSem().Acquire()
@@ -198,9 +199,10 @@ func (np *ntlmProbing) ask(e *et.Event, proto string, serv *platform.Service, ad
 		return nil, err
 	}
 	defer func() { _ = conn.Close() }()
-	if deadline, ok := ctx.Deadline(); ok {
-		_ = conn.SetDeadline(deadline)
-	}
+	// the exchange's time starts here: the dial may have waited its turn
+	_ = conn.SetDeadline(time.Now().Add(limit))
+	ctx, cancel = context.WithTimeout(e.Session.Ctx(), limit)
+	defer cancel()
 
 	// a mail service on its implicit TLS port speaks TLS from the start
 	if withTLS && proto != "rdp" && proto != "smb" && proto != "mssql" {

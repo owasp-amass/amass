@@ -366,11 +366,6 @@ func TestDeniedCredentialsAreWarnedOnce(t *testing.T) {
 	if warned() != 2 || told.Load() != 3 {
 		t.Fatalf("a denial after an accepted key gave %d warnings and %d told, want 2 and 3", warned(), told.Load())
 	}
-	// a client that fetches pages reports none
-	_, _ = get(t, &http.Client{Transport: p.PageTransport(nil)}, srv.URL+"/reset?token=abc")
-	if warned() != 2 || told.Load() != 3 {
-		t.Errorf("a page's 403 was reported as a denied credential")
-	}
 
 	mu.Lock()
 	out := buf.String()

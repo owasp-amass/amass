@@ -74,7 +74,7 @@ func jarmFingerprint(ctx context.Context, dial dialFunc, target oam.Asset, portr
 	probes := jarm.GetProbes(host, portrel.PortNumber)
 	results := make([]string, 0, len(probes))
 	for _, probe := range probes {
-		if err := ctx.Err(); err != nil {
+		if err := amassnet.WaitProbeTurn(ctx); err != nil {
 			return "", err
 		}
 

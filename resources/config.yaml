@@ -377,6 +377,14 @@ options:
   # lists them. A printer there may print whatever arrives, so by default
   # they are sent nothing; probes that only listen still reach them.
   # probe_printer_ports: true
+  # probe_rate: the most active requests and connections a second, all hosts
+  # together (no limit by default). probe_headers: HTTP headers that every
+  # active request to a host in scope carries, such as the one a bug bounty
+  # program asks its testers to send. While either is set, sites are not
+  # handed to the CROWler, whose browser would keep to neither.
+  # probe_rate: 5
+  # probe_headers:
+  #   X-Bug-Bounty: your-name
   # crowler: a CROWler (github.com/pzaino/thecrowler), the heavier web
   # crawler. It reads a site in a browser, so it finds the pages and links
   # that only JavaScript makes. The built-in crawler stays the default: it

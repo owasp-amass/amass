@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -32,6 +33,8 @@ import (
 	"github.com/owasp-amass/asset-db/repository/postgres"
 	"github.com/owasp-amass/asset-db/repository/sqlite3"
 	oam "github.com/owasp-amass/open-asset-model"
+	oamdns "github.com/owasp-amass/open-asset-model/dns"
+	oamnet "github.com/owasp-amass/open-asset-model/network"
 	"github.com/yl2chen/cidranger"
 )
 
@@ -177,7 +180,20 @@ func createSession(mgr *manager, reg et.Registry, cfg *config.Config, job string
 		return nil, err
 	}
 
-	clients, err := NewClients(cfg.ProbeTimeout(), local, active)
+	// what the target asks of its testers: a run that cannot keep to it
+	// does not start
+	headers, err := cfg.ProbeHeaders()
+	if err != nil {
+		return nil, err
+	}
+	probeRate, err := cfg.ProbeRate()
+	if err != nil {
+		return nil, err
+	}
+
+	// a new session's object, whose scope says which hosts are the target's
+	s := new(Session)
+	clients, err := NewClients(cfg.ProbeTimeout(), local, active, headers, s.targets)
 	if err != nil {
 		return nil, err
 	}
@@ -205,9 +221,9 @@ func createSession(mgr *manager, reg et.Registry, cfg *config.Config, job string
 		gateLog = reg.Log()
 	}
 	engineGate := engineProbeGate(gateLog)
+	ctx = amassnet.WithProbeRate(ctx, probeRate)
 	ctx = amassnet.WithProbeGate(ctx, engineGate, sessionProbeGate(cfg, engineGate.Limits()))
-	// Create a new session object
-	s := &Session{
+	*s = Session{
 		netUsage:     usage,
 		events:       events,
 		resolvers:    resolvers,
@@ -288,6 +304,20 @@ func createSession(mgr *manager, reg et.Registry, cfg *config.Config, job string
 	return s, nil
 }
 
+// targets reports whether host, a name or an address, is one of the
+// target's: in scope, or admitted to it.
+func (s *Session) targets(host string) bool {
+	if s.scope == nil {
+		return false
+	}
+	var a oam.Asset = &oamdns.FQDN{Name: strings.ToLower(host)}
+	if ip, err := netip.ParseAddr(host); err == nil {
+		a = &oamnet.IPAddress{Address: ip}
+	}
+	st := s.scope.Standing(a)
+	return st == et.InScope || st == et.StandingAdmitted
+}
+
 // LocalData returns the directory with the session's database, a local one,
 // or "" when the configuration names a database server.
 func (s *Session) LocalData() string {
@@ -345,7 +375,6 @@ func (s *Session) Clients() *et.SessionHTTPClients {
 	return &et.SessionHTTPClients{
 		General: s.clients.General,
 		Probe:   s.clients.Probe,
-		Crawl:   s.clients.Crawl,
 		Bulk:    s.clients.Bulk,
 	}
 }

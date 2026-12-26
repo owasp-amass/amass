@@ -97,7 +97,7 @@ func NewSession(t testing.TB) *Session {
 	client := &http.Client{Timeout: 10 * time.Second}
 	s = &Session{id: uuid.New(), start: time.Now(), ctx: ctx, cancel: cancel, cfg: cfg, db: db,
 		log: slog.New(slog.NewTextHandler(io.Discard, nil)), stats: &et.SessionStats{},
-		http:   &et.SessionHTTPClients{General: client, Probe: client, Crawl: client, Bulk: client},
+		http:   &et.SessionHTTPClients{General: client, Probe: client, Bulk: client},
 		ranger: cidranger.NewPCTrieRanger(), backlog: &Backlog{}, ps: pubsub.NewLogger(), tmp: t.TempDir()}
 	s.scope = scope.New(s)
 
@@ -166,7 +166,7 @@ func (s *Session) Web() *Web {
 	s.webOnce.Do(func() {
 		s.web = &Web{mux: http.NewServeMux()}
 		client := &http.Client{Timeout: 10 * time.Second, Transport: s.web}
-		s.http.General, s.http.Probe, s.http.Crawl, s.http.Bulk = client, client, client, client
+		s.http.General, s.http.Probe, s.http.Bulk = client, client, client
 	})
 	return s.web
 }

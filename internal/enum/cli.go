@@ -39,6 +39,8 @@ type Args struct {
 	Addresses         afmt.ParseIPs
 	ASNs              afmt.ParseASNs
 	CIDRs             afmt.ParseCIDRs
+	Headers           probeHeaders
+	Rate              float64
 	AltWordList       *stringset.Set
 	AltWordListMask   *stringset.Set
 	BruteWordList     *stringset.Set
@@ -79,6 +81,8 @@ type Args struct {
 		Blacklist     string
 		BruteWordlist afmt.ParseStrings
 		ConfigFile    string
+		Addresses     string
+		CIDRs         string
 		Directory     string
 		Domains       afmt.ParseStrings
 		JSONOutput    string
@@ -101,6 +105,8 @@ func defineArgumentFlags(fs *flag.FlagSet, args *Args) {
 	fs.Var(&args.Addresses, "addr", "IPs and ranges (192.168.1.1-254) separated by commas")
 	fs.Var(args.AltWordListMask, "awm", "\"hashcat-style\" wordlist masks for name alterations")
 	fs.Var(&args.ASNs, "asn", "ASNs separated by commas (can be used multiple times)")
+	fs.Var(&args.Headers, "header", "HTTP header (\"Name: value\") that active requests to the target carry (can be used multiple times)")
+	fs.Float64Var(&args.Rate, "rate", 0, "Most active requests and connections a second to the target (Default: no limit)")
 	fs.Var(&args.CIDRs, "cidr", "CIDRs separated by commas (can be used multiple times)")
 	fs.Var(args.Blacklist, "bl", "Blacklist of subdomain names that will not be investigated")
 	fs.Var(args.BruteWordListMask, "wm", "\"hashcat-style\" wordlist masks for DNS brute forcing")
@@ -151,6 +157,8 @@ func defineFilepathFlags(fs *flag.FlagSet, args *Args) {
 	fs.Var(&args.Filepaths.BruteWordlist, "w", "Path to a wordlist file for brute forcing, instead of the one that comes with Amass")
 	fs.StringVar(&args.Filepaths.ConfigFile, "config", "", "Path to the YAML configuration file. Additional details below")
 	fs.StringVar(&args.Filepaths.Directory, "dir", "", "Directory of the local database and the output files")
+	fs.StringVar(&args.Filepaths.Addresses, "addrf", "", "Path to a file providing IPs and ranges")
+	fs.StringVar(&args.Filepaths.CIDRs, "cidrf", "", "Path to a file providing CIDRs")
 	fs.Var(&args.Filepaths.Domains, "df", "Path to a file providing root domain names")
 	fs.StringVar(&args.Filepaths.LogFile, "log", "", "Path to the log file where errors will be written")
 	fs.Var(&args.Filepaths.Names, "nf", "Path to a file providing already known subdomain names (from other tools/sources)")

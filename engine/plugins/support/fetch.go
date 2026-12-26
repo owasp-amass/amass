@@ -30,10 +30,14 @@ func FetchBody(e *et.Event, u string, lim *rate.Limiter, maxBytes int) ([]byte, 
 // FetchDomainFile is FetchBody for a file a domain in scope publishes about
 // itself at a well-known place (ads.txt, security.txt). A redirect is
 // followed to a host in scope or admitted and, once, to another site that
-// serves the file for the domain (DelegatedRedirects); the file is the
+// serves the file for the domain (DelegatedRedirects), as an active probe
+// and so in active runs only; the file is the
 // domain's either way, and a site the domain did not name is never asked.
 func FetchDomainFile(e *et.Event, u string, lim *rate.Limiter, maxBytes int) ([]byte, error) {
-	client := DelegatedRedirects(e.Session.Clients().General, func(host string) bool { return HostInScope(e, host) })
+	if err := PaceProbe(e, URLHost(u, "https")); err != nil {
+		return nil, err
+	}
+	client := DelegatedRedirects(e.Session.Clients().Probe, func(host string) bool { return HostInScope(e, host) })
 	return fetchBody(e, client, u, lim, maxBytes)
 }
 

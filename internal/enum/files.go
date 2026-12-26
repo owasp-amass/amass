@@ -5,8 +5,12 @@
 package enum
 
 import (
+	"flag"
 	"fmt"
 	"log/slog"
+	"net/http"
+	"os"
+	"strings"
 
 	"github.com/caffix/stringset"
 	"github.com/fatih/color"
@@ -49,9 +53,58 @@ func processInputFiles(args *Args) error {
 	if err := getList(args.Filepaths.Domains, "domain names", args.Domains); err != nil {
 		return err
 	}
+	if err := addFromFile(args.Filepaths.Addresses, &args.Addresses); err != nil {
+		return err
+	}
+	if err := addFromFile(args.Filepaths.CIDRs, &args.CIDRs); err != nil {
+		return err
+	}
 	if err := getList(args.Filepaths.Resolvers, "resolver", args.Resolvers); err != nil {
 		return err
 	}
+	return nil
+}
+
+// addFromFile adds each entry of the file, one or more to a line, to the
+// flag's value, as if it were given on the command line. What follows a # is
+// a comment.
+func addFromFile(path string, value flag.Value) error {
+	if path == "" {
+		return nil
+	}
+	text, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	for i, line := range strings.Split(string(text), "\n") {
+		line, _, _ = strings.Cut(line, "#")
+		for entry := range strings.SplitSeq(line, ",") {
+			if entry = strings.TrimSpace(entry); entry == "" {
+				continue
+			}
+			if err := value.Set(entry); err != nil {
+				return fmt.Errorf("%s, line %d: %w", path, i+1, err)
+			}
+		}
+	}
+	return nil
+}
+
+// probeHeaders is the -header flag: each use is one header, "Name: value".
+type probeHeaders map[string]string
+
+func (h *probeHeaders) String() string { return "" }
+
+func (h *probeHeaders) Set(s string) error {
+	name, value, _ := strings.Cut(s, ":")
+	name, value = strings.TrimSpace(name), strings.TrimSpace(value)
+	if err := config.CheckProbeHeader(name, value); err != nil {
+		return err
+	}
+	if *h == nil {
+		*h = probeHeaders{}
+	}
+	(*h)[http.CanonicalHeaderKey(name)] = value
 	return nil
 }
 

@@ -7,6 +7,7 @@ package enum
 import (
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/url"
 	"slices"
@@ -85,8 +86,17 @@ func printPlan(w io.Writer, cfg *config.Config) {
 		line("Hosts", "none")
 	} else {
 		line("Hosts", "every one in scope, on "+portsOf(cfg))
+		if cfg.ProbesDefaultPorts() {
+			line("", "and on the ports Shodan reports, when it has a key")
+		}
 		if cfg.CROWler != nil && cfg.CROWler.Problem == "" {
 			line("Web pages", "also read by the CROWler")
+		}
+		if n, err := cfg.ProbeRate(); err == nil && n > 0 {
+			line("At most", strconv.FormatFloat(n, 'f', -1, 64)+" requests a second")
+		}
+		if h, err := cfg.ProbeHeaders(); err == nil && len(h) > 0 {
+			line("With", "the HTTP header "+strings.Join(slices.Sorted(maps.Keys(h)), ", "))
 		}
 		line("Through", hidden(cfg.ActiveRoute))
 		line("UDP through", cfg.ActiveUDPRoute)

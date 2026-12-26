@@ -11,6 +11,8 @@ package mtasts
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -103,6 +105,9 @@ type STSPolicy struct {
 }
 
 func (m *mtaSTS) fetch(e *et.Event, apex string) *STSPolicy {
+	if support.PaceProbe(e, "mta-sts."+apex) != nil {
+		return nil
+	}
 	_ = support.WaitLimit(e.Session.Ctx(), m.rlimit)
 
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 15*time.Second)
@@ -111,13 +116,35 @@ func (m *mtaSTS) fetch(e *et.Event, apex string) *STSPolicy {
 	// a mail server never follows a redirect to a policy (RFC 8461, section
 	// 3.3), so a policy served by one is not the domain's
 	url := "https://mta-sts." + apex + "/.well-known/mta-sts.txt"
-	resp, err := amasshttp.RequestWebPage(ctx, support.NoRedirects(e.Session.Clients().General),
+	resp, err := amasshttp.RequestWebPage(ctx, support.NoRedirects(e.Session.Clients().Probe),
 		&amasshttp.Request{URL: url})
-	if err != nil || resp == nil || resp.StatusCode != http.StatusOK {
+	if err != nil || resp == nil || resp.StatusCode != http.StatusOK || !validFor(resp.TLS, "mta-sts."+apex) {
 		return nil
 	}
 	return ParseSTSPolicy(resp.Body)
 }
+
+// validFor reports whether the policy host presented a valid certificate, as
+// a mail server requires (RFC 8461, section 3.3). The probe client reads any
+// host whatever its certificate, so it is checked here. An answer without a
+// connection's state did not come over a connection.
+func validFor(state *tls.ConnectionState, host string) bool {
+	if state == nil {
+		return true
+	}
+	if len(state.PeerCertificates) == 0 {
+		return false
+	}
+	pool := x509.NewCertPool()
+	for _, c := range state.PeerCertificates[1:] {
+		pool.AddCert(c)
+	}
+	_, err := state.PeerCertificates[0].Verify(x509.VerifyOptions{DNSName: host, Intermediates: pool, Roots: roots})
+	return err == nil
+}
+
+// roots are the certificate authorities trusted, the system's when nil.
+var roots *x509.CertPool
 
 // ParseSTSPolicy reads an MTA-STS policy file (RFC 8461): CRLF-separated
 // "key: value" lines carrying the version (STSv1), the enforcement mode, a

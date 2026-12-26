@@ -234,11 +234,28 @@ func ActiveTimeout(ctx context.Context, d time.Duration) time.Duration {
 // itself wraps ErrRouteRefused.
 func NewActiveDialContext(timeout time.Duration) DialContext {
 	return func(ctx context.Context, network, address string) (net.Conn, error) {
-		// every active probe that dials passes the engine's probe gate first;
-		// the wait is not part of the dial timeout
+		// every active probe that dials passes the engine's probe gate first.
+		// The wait ends with the session, and neither the dial timeout nor
+		// the time the caller gives the dial counts it.
+		arrived := time.Now()
+		deadline, timed := ctx.Deadline()
+		if timed && !deadline.After(arrived) {
+			return nil, context.DeadlineExceeded
+		}
+		if timed && probeGateFrom(ctx).engine != nil {
+			ctx = context.WithoutCancel(ctx)
+		}
 		release, err := AcquireProbe(ctx, address)
 		if err != nil {
 			return nil, err
+		}
+		if timed {
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithTimeout(ctx, deadline.Sub(arrived))
+			defer cancel()
+			if s := probeGateFrom(ctx).session; s != nil {
+				defer context.AfterFunc(s, cancel)()
+			}
 		}
 		conn, err := ActiveRouteFrom(ctx).dial(ctx, timeout, network, address, true)
 		if err != nil {

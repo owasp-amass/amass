@@ -106,6 +106,10 @@ func argsAndConfig(cmdName string, clArgs []string) (*config.Config, *Args) {
 		_, _ = afmt.R.Fprintln(color.Error, "Ports can only be scanned in the active mode")
 		os.Exit(1)
 	}
+	if !cfg.Active && (len(args.Headers) > 0 || args.Rate != 0) {
+		_, _ = afmt.R.Fprintln(color.Error, "-header and -rate are for the active mode (-active)")
+		os.Exit(1)
+	}
 	if args.Options.ListSources {
 		printDataSources(color.Output, os.Environ())
 		return nil, &args
@@ -188,6 +192,18 @@ func (e Args) OverrideConfig(conf *config.Config) error {
 	}
 	if e.Options.Verbose {
 		conf.Verbose = true
+	}
+	if len(e.Headers) > 0 {
+		conf.SetOption(config.ProbeHeadersOption, map[string]string(e.Headers))
+	}
+	if e.Rate != 0 {
+		conf.SetOption(config.ProbeRateOption, e.Rate)
+	}
+	if _, err := conf.ProbeHeaders(); err != nil {
+		return err
+	}
+	if _, err := conf.ProbeRate(); err != nil {
+		return err
 	}
 	if e.Interface != "" {
 		conf.Interface = strings.TrimSpace(e.Interface)

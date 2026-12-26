@@ -6,7 +6,10 @@ package mtasts
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"testing"
 	"time"
@@ -115,5 +118,26 @@ func TestOnlyAnActiveRunReadsThePolicy(t *testing.T) {
 		if asked := len(sess.Web().Requests()) > 0; asked != active {
 			t.Errorf("active %t: requests = %v", active, sess.Web().Requests())
 		}
+	}
+}
+
+// A policy counts only from a host whose certificate a mail server would
+// accept.
+func TestValidFor(t *testing.T) {
+	srv := httptest.NewTLSServer(http.NotFoundHandler())
+	defer srv.Close()
+	state := &tls.ConnectionState{PeerCertificates: []*x509.Certificate{srv.Certificate()}}
+
+	if validFor(state, "example.com") {
+		t.Error("a certificate no authority signed was accepted")
+	}
+	roots = x509.NewCertPool()
+	roots.AddCert(srv.Certificate())
+	t.Cleanup(func() { roots = nil })
+	if !validFor(state, "example.com") {
+		t.Error("the host's own certificate was refused")
+	}
+	if validFor(state, "mta-sts.example.org") || validFor(&tls.ConnectionState{}, "example.com") {
+		t.Error("another host's certificate, or none, was accepted")
 	}
 }

@@ -245,6 +245,12 @@ func (p *plugin) ready(e *et.Event) (*Client, bool) {
 			"problem", set.Problem)
 		return nil, false
 	}
+	// a browser loads all that a page names, each part a request of its own
+	if o := sess.Config().Options; o[config.ProbeRateOption] != nil || o[config.ProbeHeadersOption] != nil {
+		p.say(sess, m, "the CROWler is not used: its browser would not keep to options.probe_rate or send "+
+			"options.probe_headers, so the built-in crawler crawls")
+		return nil, false
+	}
 	user, pass := account(sess.Config())
 	if user == "" {
 		p.say(sess, m, "the CROWler is not used: its account is not stored (amass secrets set CROWler username, "+

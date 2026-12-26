@@ -25,11 +25,12 @@ var ldJSONBlock = regexp.MustCompile(`(?is)<script[^>]*type\s*=\s*["']applicatio
 
 // fetchHomepage retrieves the apex homepage HTML, trying HTTPS then HTTP. This
 // contacts the target, so the caller runs it only in active mode.
-func fetchHomepage(ctx context.Context, client *http.Client, rl interface {
-	Wait(context.Context) error
-}, domain string) string {
+// Each request waits for its turn first.
+func fetchHomepage(ctx context.Context, client *http.Client, turn func() error, domain string) string {
 	for _, u := range []string{"https://" + domain + "/", "http://" + domain + "/"} {
-		_ = rl.Wait(ctx)
+		if turn() != nil {
+			return ""
+		}
 		wctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 		resp, err := amasshttp.RequestWebPage(wctx, client, &amasshttp.Request{URL: u})
 		cancel()

@@ -18,7 +18,7 @@ import (
 // The Bulk client waits minutes for a slow index to start answering, where the
 // General client gives up after seconds; both are paced.
 func TestBulkClientWaitsForSlowIndexes(t *testing.T) {
-	c, err := NewClients(2*time.Second, amassnet.LocalAddrs{}, amassnet.Route{})
+	c, err := NewClients(2*time.Second, amassnet.LocalAddrs{}, amassnet.Route{}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +29,7 @@ func TestBulkClientWaitsForSlowIndexes(t *testing.T) {
 	}
 	// the paced clients' time starts after their wait for a source's turn,
 	// in the pacer, not in a client Timeout that would count the wait
-	for name, client := range map[string]*http.Client{"General": c.General, "Crawl": c.Crawl, "Bulk": c.Bulk} {
+	for name, client := range map[string]*http.Client{"General": c.General, "Bulk": c.Bulk} {
 		if client.Timeout != 0 {
 			t.Errorf("the %s client's Timeout %v counts the wait for a source's turn", name, client.Timeout)
 		}
@@ -86,7 +86,7 @@ func TestProbeClientTakesTheActiveRoute(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	c, err := NewClients(2*time.Second, amassnet.LocalAddrs{}, route)
+	c, err := NewClients(2*time.Second, amassnet.LocalAddrs{}, route, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +108,7 @@ func TestProbeClientTakesTheActiveRoute(t *testing.T) {
 // The probe client keeps no connection for reuse, so a long sweep leaves no
 // record of each host:port it waited on behind in the transport.
 func TestProbeClientKeepsNoConnections(t *testing.T) {
-	c, err := NewClients(2*time.Second, amassnet.LocalAddrs{}, amassnet.Route{})
+	c, err := NewClients(2*time.Second, amassnet.LocalAddrs{}, amassnet.Route{}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

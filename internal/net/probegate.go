@@ -207,6 +207,7 @@ func (g *ProbeGate) Limits() ProbeLimits {
 type probeGateRef struct {
 	engine  *ProbeGate
 	own     *ProbeGate
+	rate    *ProbeRate
 	session context.Context
 }
 
@@ -214,10 +215,11 @@ type probeGateKey struct{}
 
 // WithProbeGate returns the session's context, ctx, carrying the engine's
 // gate and the session's own (nil when its configuration sets no lower
-// limits): the probes made with ctx and its children pass both, and their
-// waits end when ctx does.
+// limits): the probes made with ctx and its children pass both, keep to the
+// rate ctx carries (WithProbeRate), and their waits end when ctx does.
 func WithProbeGate(ctx context.Context, engine, own *ProbeGate) context.Context {
-	return context.WithValue(ctx, probeGateKey{}, probeGateRef{engine: engine, own: own, session: ctx})
+	return context.WithValue(ctx, probeGateKey{}, probeGateRef{engine: engine, own: own, rate: probeRateFrom(ctx),
+		session: ctx})
 }
 
 func probeGateFrom(ctx context.Context) probeGateRef {
@@ -270,6 +272,10 @@ func (r probeGateRef) acquire(ctx context.Context, host string) (func(), string,
 			return func() {}, "", err
 		}
 		held = append(held, rel)
+	}
+	if err := r.rate.send(ctx, done); err != nil {
+		release()
+		return func() {}, "", err
 	}
 
 	var once sync.Once

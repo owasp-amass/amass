@@ -200,11 +200,21 @@ func (p *identity) get(e *et.Event, u string) string {
 // answer: Microsoft answers 400 for a domain with no tenant, which has no
 // body to read and is not an error.
 func (p *identity) ask(e *et.Event, u string) (string, error) {
+	client := e.Session.Clients().General
+	if p.kind == kindDiscovery {
+		// the organization's own hosts are asked, as an active probe
+		client = support.ScopedRedirects(e.Session.Clients().Probe,
+			func(host string) bool { return support.HostInScope(e, host) },
+			func(host string) error { return support.PaceProbe(e, host) })
+		if err := support.PaceProbe(e, support.URLHost(u, "https")); err != nil {
+			return "", err
+		}
+	}
 	_ = support.WaitLimit(e.Session.Ctx(), p.rlimit)
 
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 15*time.Second)
 	defer cancel()
-	resp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().General, &amasshttp.Request{URL: u})
+	resp, err := amasshttp.RequestWebPage(ctx, client, &amasshttp.Request{URL: u})
 	switch {
 	case err != nil:
 		return "", err

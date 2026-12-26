@@ -116,7 +116,15 @@ func (h *handler) check(e *et.Event) error {
 }
 
 func (s *schemaorg) query(e *et.Event, domain string) {
-	html := fetchHomepage(e.Session.Ctx(), e.Session.Clients().Crawl, s.rlimit, domain)
+	client := support.ScopedRedirects(e.Session.Clients().Probe,
+		func(host string) bool { return support.HostInScope(e, host) },
+		func(host string) error { return support.PaceProbe(e, host) })
+	html := fetchHomepage(e.Session.Ctx(), client, func() error {
+		if err := support.PaceProbe(e, domain); err != nil {
+			return err
+		}
+		return support.WaitLimit(e.Session.Ctx(), s.rlimit)
+	}, domain)
 	if html == "" {
 		return
 	}

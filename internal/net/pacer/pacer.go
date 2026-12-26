@@ -213,30 +213,9 @@ func (p *Pacer) TransportWithin(base http.RoundTripper, limit time.Duration) htt
 	return &transport{p: p, base: base, limit: limit}
 }
 
-// PageTransport is Transport for a client that fetches a target's pages.
-// The URLs of pages carry whatever the site wrote in them, a token
-// included, so a 401 or 403 there says nothing about a key of ours and is
-// not reported as a denied credential.
-func (p *Pacer) PageTransport(base http.RoundTripper) http.RoundTripper {
-	if base == nil {
-		base = http.DefaultTransport
-	}
-	return &transport{p: p, base: base, pages: true}
-}
-
-// PageTransportWithin is PageTransport with TransportWithin's time limit.
-func (p *Pacer) PageTransportWithin(base http.RoundTripper, limit time.Duration) http.RoundTripper {
-	if base == nil {
-		base = http.DefaultTransport
-	}
-	return &transport{p: p, base: base, pages: true, limit: limit}
-}
-
 type transport struct {
 	p    *Pacer
 	base http.RoundTripper
-	// pages marks a client that fetches pages and not data sources
-	pages bool
 	// limit, when set, is each request's time once its wait is over
 	limit time.Duration
 }
@@ -302,10 +281,8 @@ func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
 		}
 	}
 	t.p.logFailure(req, caller, resp, err, t.p.now().Sub(start))
-	if !t.pages {
-		t.p.denial(req, resp, host, s)
-		fail(caller, host, resp, err)
-	}
+	t.p.denial(req, resp, host, s)
+	fail(caller, host, resp, err)
 	switch {
 	case err != nil && caller.Err() != nil:
 		// the caller gave up; that says nothing about the host

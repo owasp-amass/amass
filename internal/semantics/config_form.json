@@ -42,6 +42,8 @@
       {"path": "options.probe_pace_ms", "title": "Time between two probes of a host", "about": "A longer time is gentler and slower.", "control": "number", "min": 0, "unit": "ms"},
       {"path": "options.probe_jitter_ms", "title": "Random time added", "about": "Makes the probes less regular.", "control": "number", "min": 0, "unit": "ms"},
       {"path": "options.probe_timeout_ms", "title": "Wait for a port to answer", "about": "A longer time finds slow hosts and takes longer on dead ones.", "control": "number", "min": 0, "unit": "ms"},
+      {"path": "options.probe_rate", "title": "Most requests a second", "about": "All hosts together. Empty is no limit.", "control": "decimal", "min": 0.1, "max": 1000},
+      {"path": "options.probe_headers", "title": "HTTP headers to send", "about": "Sent to the target with every request, such as one a bug bounty program asks for.", "control": "pairs", "value": "text"},
       {"path": "options.probe_intensity", "title": "How many greetings to try", "about": "What is sent to a port that says nothing by itself. 0 sends none, 9 sends them all.", "control": "number", "min": 0, "max": 9},
       {"path": "options.probe_printer_ports", "title": "Probe printer ports too", "about": "Some printers print whatever they are sent.", "control": "switch"},
       {"path": "options.sweep_probes", "title": "Neighboring addresses", "about": "How the addresses next to a find are probed.", "control": "choice", "choices": {"all": "Every port on every address", "likely": "A few likely ports first", "named": "Only addresses with a name"}},

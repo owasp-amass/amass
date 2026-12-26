@@ -20,11 +20,9 @@ import (
 type Clients struct {
 	General *http.Client
 	Probe   *http.Client
-	Crawl   *http.Client
 	Bulk    *http.Client
 	genTr   *http.Transport
 	probTr  *http.Transport
-	crwlTr  *http.Transport
 	bulkTr  *http.Transport
 }
 
@@ -36,9 +34,6 @@ func (c *Clients) CloseIdleConnections() {
 	}
 	if c.probTr != nil {
 		c.probTr.CloseIdleConnections()
-	}
-	if c.crwlTr != nil {
-		c.crwlTr.CloseIdleConnections()
 	}
 	if c.bulkTr != nil {
 		c.bulkTr.CloseIdleConnections()
@@ -53,32 +48,23 @@ const (
 	bulkTimeout       = 4 * time.Minute
 )
 
-// generalTimeout and crawlTimeout are the time a General or Crawl request is
-// given once it may go.
-const (
-	generalTimeout = time.Minute
-	crawlTimeout   = 2 * time.Minute
-)
+// generalTimeout is the time a General request is given once it may go.
+const generalTimeout = time.Minute
 
-// NewClients returns four tuned clients: API, Probe, Crawl and Bulk. They
+// NewClients returns three tuned clients: General, Probe and Bulk. They
 // send from the local addresses whatever context a request carries; with the
 // zero LocalAddrs, from the engine's (see amassnet.LocalAddrsFrom). The Probe
 // client reaches the target's hosts, so it takes the active route, with its
 // timeouts lengthened through a proxy; the zero Route sends it like the rest.
-func NewClients(probeConnect time.Duration, local amassnet.LocalAddrs,
-	active amassnet.Route) (*Clients, error) {
+// Its requests to the hosts that targets accepts carry the headers.
+func NewClients(probeConnect time.Duration, local amassnet.LocalAddrs, active amassnet.Route,
+	headers map[string]string, targets func(host string) bool) (*Clients, error) {
 	genTr := newGeneralTransport(local)
 	probTr := newProbeTransport(probeConnect, local, active)
-	crwlTr := newCrawlTransport(local)
 	bulkTr := newGeneralTransport(local)
 	bulkTr.ResponseHeaderTimeout = bulkHeaderTimeout
 
 	gjar, err := cookiejar.New(nil)
-	if err != nil {
-		return nil, err
-	}
-
-	cjar, err := cookiejar.New(nil)
 	if err != nil {
 		return nil, err
 	}
@@ -98,12 +84,8 @@ func NewClients(probeConnect time.Duration, local amassnet.LocalAddrs,
 		// request its time once it may go; a client Timeout would count the
 		// wait for the gate
 		Probe: &http.Client{
-			Transport: amassnet.GateTransport(probTr, activeTimeout(active, 30*time.Second)),
-		},
-		// pages, not data sources: a page's 403 is not a denied key
-		Crawl: &http.Client{
-			Transport: pacer.Default.PageTransportWithin(crwlTr, crawlTimeout),
-			Jar:       cjar,
+			Transport: amassnet.GateTransport(amassnet.HeaderTransport(probTr, headers, targets),
+				activeTimeout(active, 30*time.Second)),
 		},
 		// paced on the same per-host pacer as General
 		Bulk: &http.Client{
@@ -111,7 +93,6 @@ func NewClients(probeConnect time.Duration, local amassnet.LocalAddrs,
 		},
 		genTr:  genTr,
 		probTr: probTr,
-		crwlTr: crwlTr,
 		bulkTr: bulkTr,
 	}, nil
 }
@@ -189,24 +170,5 @@ func newProbeTransport(connect time.Duration, local amassnet.LocalAddrs,
 		ResponseHeaderTimeout: activeTimeout(active, 8*time.Second),
 		TLSClientConfig:       &tls.Config{InsecureSkipVerify: true},
 		DisableCompression:    true,
-	}
-}
-
-func newCrawlTransport(local amassnet.LocalAddrs) *http.Transport {
-	return &http.Transport{
-		Proxy:             http.ProxyFromEnvironment,
-		DialContext:       boundDial(8*time.Second, local),
-		ForceAttemptHTTP2: true,
-		// crawling usually hits same hosts repeatedly; keep-alives pay off
-		MaxIdleConns:          256,
-		MaxIdleConnsPerHost:   32,
-		IdleConnTimeout:       120 * time.Second,
-		TLSHandshakeTimeout:   8 * time.Second,
-		ExpectContinueTimeout: 1 * time.Second,
-		ResponseHeaderTimeout: 20 * time.Second,
-		TLSClientConfig: &tls.Config{
-			MinVersion: tls.VersionTLS12,
-		},
-		DisableCompression: false, // allow gzip to reduce bandwidth for HTML/JS/CSS
 	}
 }
