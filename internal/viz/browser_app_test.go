@@ -111,7 +111,7 @@ func withRuns(w *world) {
 			out := obj{"run": obj{"id": r["run_id"], "state": r["state"], "started_at": r["started_at"],
 				"ended_at": r["ended_at"], "work_items_completed": r["work_items_completed"],
 				"work_items_total": r["work_items_total"], "activity": obj{"documents_read": 91},
-				"unanswered_sources": []any{"DNSRepo"}, "approved_by": "mcp:web (confirmed in the web interface)",
+				"unanswered_sources": []any{"Anubis"}, "approved_by": "mcp:web (confirmed in the web interface)",
 				"plan": plan(map[string]any{"mode": r["mode"], "target": r["target"], "expand": true})},
 				"pending_proposals": obj{"total": 2}}
 			if r["state"] != "running" {
@@ -233,7 +233,7 @@ func TestAppWatchesARun(t *testing.T) {
 	p := openApp(t, w, "runs")
 	run := p.loc("#run")
 	run.expectContains("2,502")
-	run.expectContains("Gave no answer: DNSRepo")
+	run.expectContains("Gave no answer: Anubis")
 	run.expectContains("Started in the web interface.")
 	run.expectContains("312new host names")
 	run.expectContains("88new addresses")

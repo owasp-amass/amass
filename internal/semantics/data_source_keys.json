@@ -2,6 +2,10 @@
   "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
   "_about": "What each data source that needs credentials finds, as the web interface's Data sources page says it, by plugin name. free marks one whose key costs nothing. A test checks that every such source is here.",
   "sources": {
+    "AlienVault": {
+      "finds": "Host names under a domain",
+      "free": true
+    },
     "Aviato": {
       "finds": "A company's profile, funding rounds and employees"
     },
@@ -17,9 +21,6 @@
     "Companies-House": {
       "finds": "UK companies registered at a street address",
       "free": true
-    },
-    "DNSRepo": {
-      "finds": "Host names under a domain"
     },
     "FOFA": {
       "finds": "Host names under a domain, and hosts that serve the same page or TLS fingerprint, such as the servers behind a CDN"

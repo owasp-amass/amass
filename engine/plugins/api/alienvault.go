@@ -16,19 +16,22 @@ import (
 )
 
 // NewAlienVault returns the plugin that asks AlienVault's Open Threat
-// Exchange for the names its passive DNS has seen below a domain. The
-// exchange answers without a key, and one in the configuration is sent.
+// Exchange for the names its passive DNS has seen below a domain. A request
+// without a key is refused (403); a free account gives one.
 func NewAlienVault() et.Plugin {
 	return support.NewNameSearch(support.NameSource{
-		Name:  "AlienVault",
-		Every: 2 * time.Second,
+		Name:        "AlienVault",
+		Every:       2 * time.Second,
+		Credentials: []string{"apikey"},
 		Request: func(domain string, cred *config.Credentials, _ int) *amasshttp.Request {
-			req := &amasshttp.Request{URL: "https://otx.alienvault.com/api/v1/indicators/domain/" +
-				url.PathEscape(domain) + "/passive_dns"}
-			if cred.Apikey != "" {
-				req.Header = amasshttp.Header{"X-OTX-API-KEY": []string{cred.Apikey}}
+			if cred.Apikey == "" {
+				return nil
 			}
-			return req
+			return &amasshttp.Request{
+				URL: "https://otx.alienvault.com/api/v1/indicators/domain/" + url.PathEscape(domain) +
+					"/passive_dns",
+				Header: amasshttp.Header{"X-OTX-API-KEY": []string{cred.Apikey}},
+			}
 		},
 		Parse: parseAlienVault,
 	})

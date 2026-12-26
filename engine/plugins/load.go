@@ -88,7 +88,6 @@ var pluginNewFuncs = []func() et.Plugin{
 	api.NewChaos,
 	api.NewCrtsh,
 	api.NewCrtshOrg,
-	api.NewDNSRepo,
 	api.NewHackerTarget,
 	api.NewAlienVault,
 	api.NewWhoisXMLAPI,

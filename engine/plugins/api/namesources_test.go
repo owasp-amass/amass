@@ -36,7 +36,7 @@ func TestNameSourcesReadTheirAnswers(t *testing.T) {
 		cred          *config.Credentials
 		request, body string
 	}{
-		{NewAlienVault(), nil, "GET otx.alienvault.com/api/v1/indicators/domain/example.com/passive_dns",
+		{NewAlienVault(), &config.Credentials{Apikey: "k"}, "GET otx.alienvault.com/api/v1/indicators/domain/example.com/passive_dns",
 			`{"count":2,"passive_dns":[{"address":"198.51.100.4","hostname":"vpn.example.com","record_type":"A"},
 			  {"address":"198.51.100.5","hostname":"www.example.org","record_type":"A"}]}`},
 		{NewWhoisXMLAPI(), &config.Credentials{Apikey: "k"}, "GET subdomains.whoisxmlapi.com/api/v1",
