@@ -110,6 +110,6 @@ func (h *horaddr) process(e *et.Event, ip *oamnet.IPAddress, fqdn *dbt.Entity) {
 		if e.Session.Config().Active {
 			size = 64
 		}
-		support.BudgetedSweep(e, ip, h.plugin.source, size, h.plugin.submitIPAddress)
+		support.BudgetedSweep(e, ip, h.plugin.source, size, support.SubmitSwept)
 	}
 }

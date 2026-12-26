@@ -24,7 +24,6 @@ import (
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamcon "github.com/owasp-amass/open-asset-model/contact"
-	oamnet "github.com/owasp-amass/open-asset-model/network"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
 	oamreg "github.com/owasp-amass/open-asset-model/registration"
 )
@@ -251,20 +250,6 @@ func (h *horizPlugin) Stop() {
 		}
 	}
 	h.log.Info("Plugin stopped")
-}
-
-func (h *horizPlugin) submitIPAddress(e *et.Event, asset *oamnet.IPAddress, src *et.Source) {
-	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
-	defer cancel()
-
-	// an address this session already has is not worked on again
-	if addr := support.SweepNew(ctx, e.Session, asset, src); addr != nil {
-		_ = e.Dispatcher.DispatchEvent(&et.Event{
-			Name:    addr.Asset.Key(),
-			Entity:  addr,
-			Session: e.Session,
-		})
-	}
 }
 
 func (h *horizPlugin) getContactRecord(sess et.Session, ent *dbt.Entity, label string) (*dbt.Entity, error) {

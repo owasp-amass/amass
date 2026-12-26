@@ -131,6 +131,9 @@ type SweepBudget struct {
 	// swept are the addresses the session's sweeps have already stored or
 	// found stored (SweepNew)
 	swept map[string]bool
+	// named are the addresses out of scope already asked for their names
+	// (SubmitSwept)
+	named map[string]bool
 }
 
 // sessionID is the budget's session's ID, or the nil UUID without one.

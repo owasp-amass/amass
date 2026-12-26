@@ -97,7 +97,7 @@ func (d *dnsReverse) check(e *et.Event) error {
 			}
 		}
 		if size > 0 {
-			support.BudgetedSweep(e, ip, src, size, sweepCallback)
+			support.BudgetedSweep(e, ip, src, size, support.SubmitSwept)
 		}
 	}
 	return nil

@@ -16,7 +16,6 @@ import (
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
-	oamnet "github.com/owasp-amass/open-asset-model/network"
 )
 
 type dnsPlugin struct {
@@ -239,20 +238,6 @@ func (d *dnsPlugin) lookupWithinTTL(session et.Session, fent *dbt.Entity, atype 
 	}
 
 	return results
-}
-
-func sweepCallback(e *et.Event, ip *oamnet.IPAddress, src *et.Source) {
-	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 10*time.Second)
-	defer cancel()
-
-	// an address this session already has is not worked on again
-	if entity := support.SweepNew(ctx, e.Session, ip, src); entity != nil {
-		_ = e.Dispatcher.DispatchEvent(&et.Event{
-			Name:    ip.Address.String(),
-			Entity:  entity,
-			Session: e.Session,
-		})
-	}
 }
 
 func (d *dnsPlugin) addApex(name string, entity *dbt.Entity) {
