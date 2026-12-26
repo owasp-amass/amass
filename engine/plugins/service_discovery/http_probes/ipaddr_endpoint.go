@@ -101,7 +101,7 @@ func (r *ipaddrEndpoint) query(e *et.Event, ipaddr *dbt.Entity) []*support.Findi
 	var findings []*support.Finding
 
 	var count int
-	ports := support.ShufflePorts(support.HTTPPorts(e.Session.Config()))
+	ports := support.ShufflePorts(support.HTTPPorts(e.Session.Config(), support.ReportedPorts(e)...))
 	fch := make(chan []*support.Finding, len(ports))
 	for _, port := range ports {
 		count++

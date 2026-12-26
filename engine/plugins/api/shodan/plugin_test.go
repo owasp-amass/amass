@@ -41,3 +41,16 @@ func TestNames(t *testing.T) {
 		t.Errorf("parseNames = %q, %t, %v, want %q", names, more, err, want)
 	}
 }
+
+func TestPorts(t *testing.T) {
+	if r := portRequest("198.51.100.4", &config.Credentials{Username: "u"}); r != nil {
+		t.Error("a request was built without an API key")
+	}
+	r := portRequest("198.51.100.4", &config.Credentials{Apikey: "k&y"})
+	if want := hostURL + "198.51.100.4?key=k%26y&minify=true"; r == nil || r.URL != want {
+		t.Errorf("request = %+v, want %q", r, want)
+	}
+	if got, err := parsePorts(`{"ip_str":"198.51.100.4","ports":[22,7001]}`); err != nil || !slices.Equal(got, []int{22, 7001}) {
+		t.Errorf("parsePorts = %v, %v", got, err)
+	}
+}

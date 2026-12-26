@@ -220,6 +220,12 @@ func (s *Scope) parsePorts() error {
 	return nil
 }
 
+// ProbesDefaultPorts reports whether nothing narrows the ports that active
+// enumeration probes: they are the default ports, or more.
+func (c *Config) ProbesDefaultPorts() bool {
+	return c != nil && c.Scope != nil && portCheck(c.Scope.Ports)
+}
+
 // portCheck reports whether ports are the default ports, DefaultPorts.
 func portCheck(ports []int) bool {
 	defaultPorts := DefaultPorts

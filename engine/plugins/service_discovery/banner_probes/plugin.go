@@ -111,7 +111,8 @@ func (bp *bannerProbing) check(e *et.Event) error {
 	var findings []*support.Finding
 	greeted := bp.cat.probedPorts()
 	ports := append(slices.Clone(greeted), bp.hellos.ports()...)
-	for _, port := range support.ShufflePorts(support.ScopePorts(e.Session.Config(), ports)) {
+	for _, port := range support.ShufflePorts(support.ScopePorts(e.Session.Config(), ports,
+		support.ReportedPorts(e)...)) {
 		// a port only a hello lists is identified: listened to, then sent
 		// its hellos, each connection paced as the greetings are
 		if !slices.Contains(greeted, port) {

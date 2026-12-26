@@ -26,6 +26,13 @@ func TestScopePortsAndClaims(t *testing.T) {
 	if got := HTTPPorts(cfg); !slices.Equal(got, []int{80, 443, 8443}) {
 		t.Fatalf("HTTPPorts = %v, want [80 443 8443]", got)
 	}
+	// the ports a data source reported are tried too, each once
+	if got := ScopePorts(cfg, []int{21, 110}, 110, 9000); !slices.Equal(got, []int{110}) {
+		t.Fatalf("ScopePorts = %v with reported ports, want [110]", got)
+	}
+	if got := HTTPPorts(cfg, 443, 9000, 25); !slices.Equal(got, []int{80, 443, 8443, 9000}) {
+		t.Fatalf("HTTPPorts = %v with reported ports, want 9000 added", got)
+	}
 	if ScopePorts(nil, []int{22}) != nil || HTTPPorts(nil) != nil {
 		t.Fatal("a nil config has no ports")
 	}

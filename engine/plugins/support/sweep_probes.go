@@ -191,15 +191,11 @@ func HoldSweptProbes(e *et.Event) bool {
 // holdSwept reaches the verdict for HoldSweptProbes. source names the
 // handler the first ports' probes are counted under.
 func holdSwept(e *et.Event, ip *oamnet.IPAddress, source string) bool {
-	sess := e.Session
-	ctx, cancel := context.WithTimeout(sess.Ctx(), 30*time.Second)
-	defer cancel()
-
-	if !sweptThisRun(ctx, sess, e.Entity) || addressNamed(ctx, sess.DB(), e.Entity) {
+	if !sweptUnnamed(e) {
 		return false
 	}
 
-	cfg := sess.Config()
+	cfg := e.Session.Config()
 	if cfg.SweepProbes() == config.SweepProbesNamed {
 		return true
 	}
@@ -216,6 +212,14 @@ func holdSwept(e *et.Event, ip *oamnet.IPAddress, source string) bool {
 	// looked at again
 	queueFirstPorts(e, ip, ports, source, pace)
 	return true
+}
+
+// sweptUnnamed reports whether the event's address is one that a sweep of
+// this session reached and that has no DNS name.
+func sweptUnnamed(e *et.Event) bool {
+	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
+	defer cancel()
+	return sweptThisRun(ctx, e.Session, e.Entity) && !addressNamed(ctx, e.Session.DB(), e.Entity)
 }
 
 // sweptThisRun reports whether a neighborhood sweep of this session stored

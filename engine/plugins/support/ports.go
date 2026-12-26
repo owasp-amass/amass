@@ -37,16 +37,16 @@ func ClaimedPort(port int) bool {
 	return ok
 }
 
-// ScopePorts returns the ports a probe knows that scope.ports lists, in the
-// probe's order.
-func ScopePorts(cfg *config.Config, known []int) []int {
+// ScopePorts returns the ports a probe knows that scope.ports lists or that a
+// data source reported (ReportedPorts), in the probe's order.
+func ScopePorts(cfg *config.Config, known []int, reported ...int) []int {
 	if cfg == nil || cfg.Scope == nil {
 		return nil
 	}
 
 	var out []int
 	for _, p := range known {
-		if slices.Contains(cfg.Scope.Ports, p) {
+		if slices.Contains(cfg.Scope.Ports, p) || slices.Contains(reported, p) {
 			out = append(out, p)
 		}
 	}
@@ -54,16 +54,17 @@ func ScopePorts(cfg *config.Config, known []int) []int {
 	return out
 }
 
-// HTTPPorts returns the scope.ports no other probe claims, for the HTTP
-// probes, leaving out the printer ports (SendablePort).
-func HTTPPorts(cfg *config.Config) []int {
+// HTTPPorts returns the scope.ports, and the ports a data source reported,
+// that no other probe claims, for the HTTP probes, leaving out the printer
+// ports (SendablePort).
+func HTTPPorts(cfg *config.Config, reported ...int) []int {
 	if cfg == nil || cfg.Scope == nil {
 		return nil
 	}
 
 	var out []int
-	for _, p := range cfg.Scope.Ports {
-		if !ClaimedPort(p) && SendablePort(cfg, p) {
+	for _, p := range append(slices.Clone(cfg.Scope.Ports), reported...) {
+		if !ClaimedPort(p) && SendablePort(cfg, p) && !slices.Contains(out, p) {
 			out = append(out, p)
 		}
 	}

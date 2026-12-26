@@ -9,7 +9,8 @@
 // as an IPAddress with Shodan provenance, then enqueues it for Amass's own
 // service discovery to probe (ai-design-principles.md, principle 10;
 // reverse-search-collectors-spec.md). It also asks Shodan for the host names
-// below each domain in scope.
+// below each domain in scope, and in active runs for the open ports of the
+// addresses the probes are about to reach.
 package shodan
 
 import (
@@ -42,7 +43,15 @@ var Source = support.OriginSource{
 		Request: nameRequest,
 		Parse:   parseNames,
 	},
+	Ports: &support.PortSource{
+		Every:   time.Second,
+		Request: portRequest,
+		Parse:   parsePorts,
+	},
 }
+
+// hostURL is the Shodan endpoint for what it knows of an address.
+const hostURL = "https://api.shodan.io/shodan/host/"
 
 // domainURL is the Shodan endpoint for the DNS records of a domain.
 const domainURL = "https://api.shodan.io/dns/domain/"
@@ -85,4 +94,20 @@ func parseNames(domain, body string) ([]string, bool, error) {
 		names = append(names, label+"."+domain)
 	}
 	return names, answer.More, nil
+}
+
+func portRequest(addr string, cred *config.Credentials) *amasshttp.Request {
+	if cred.Apikey == "" {
+		return nil
+	}
+	// minify leaves out the banners
+	return &amasshttp.Request{URL: hostURL + url.PathEscape(addr) + "?key=" + url.QueryEscape(cred.Apikey) + "&minify=true"}
+}
+
+func parsePorts(body string) ([]int, error) {
+	var answer struct {
+		Ports []int `json:"ports"`
+	}
+	err := json.Unmarshal([]byte(body), &answer)
+	return answer.Ports, err
 }

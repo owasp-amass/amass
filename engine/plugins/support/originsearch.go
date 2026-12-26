@@ -44,10 +44,14 @@ type OriginSource struct {
 	// Names, when given, has the plugin also ask the source for the host
 	// names below each domain in scope.
 	Names *NameSource
+	// Ports, when given, has the plugin also ask the source for the open
+	// ports of each address the active probes are about to reach.
+	Ports *PortSource
 }
 
 type originSearch struct {
 	names  *nameSearch
+	ports  *portSearch
 	src    OriginSource
 	log    *slog.Logger
 	rlimit *rate.Limiter
@@ -68,6 +72,9 @@ func NewOriginSearch(src OriginSource) et.Plugin {
 	}
 	if src.Names != nil {
 		o.names = newNameSearch(*src.Names)
+	}
+	if src.Ports != nil {
+		o.ports = newPortSearch(src.Name, *src.Ports)
 	}
 	return o
 }
@@ -93,6 +100,11 @@ func (o *originSearch) Start(r et.Registry) error {
 	}
 	if o.names != nil {
 		if err := o.names.register(r, o); err != nil {
+			return err
+		}
+	}
+	if o.ports != nil {
+		if err := o.ports.register(r, o); err != nil {
 			return err
 		}
 	}
