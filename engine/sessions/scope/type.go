@@ -78,6 +78,9 @@ func CreateFromConfigScope(sess et.Session) et.Scope {
 	for _, asn := range config.Scope.ASNs {
 		scope.AddASN(asn)
 	}
+	for _, name := range config.Scope.Organizations {
+		scope.AddOrgByName(name)
+	}
 	for _, bl := range config.Scope.Blacklist {
 		scope.AddBlacklist(bl)
 	}
