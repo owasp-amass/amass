@@ -5,6 +5,7 @@
 package pubsub
 
 import (
+	"slices"
 	"sync"
 
 	"github.com/caffix/queue"
@@ -13,17 +14,22 @@ import (
 // Logger provides functionality for logging and subscribing to logs.
 type Logger struct {
 	sync.Mutex
-	done       chan struct{}  // Channel to signal closure of the logger.
-	q          queue.Queue    // Embeds a queue for managing log messages.
-	subscribed []chan *string // Channels used to communicate log messages.
+	done       chan struct{} // Channel to signal closure of the logger.
+	q          queue.Queue   // Embeds a queue for managing log messages.
+	subscribed []*subscriber // Those the log messages are sent to.
+}
+
+// subscriber is one receiver of the log messages.
+type subscriber struct {
+	ch   chan *string
+	left chan struct{} // closed when the subscriber leaves (Unsubscribe)
 }
 
 // NewLogger initializes and returns a new instance of Logger.
 func NewLogger() *Logger {
 	l := &Logger{
-		done:       make(chan struct{}),
-		q:          queue.NewQueue(),
-		subscribed: make([]chan *string, 0), // Initialize the slice for subscribed channels.
+		done: make(chan struct{}),
+		q:    queue.NewQueue(),
 	}
 	go l.broadcastMessages()
 	return l
@@ -47,14 +53,30 @@ func (l *Logger) Write(p []byte) (n int, err error) {
 }
 
 // Subscribe provides a read-only channel to receive log messages.
-// This allows external components to "listen" for new logs.
+// This allows external components to "listen" for new logs. A receiver that
+// stops reading before the logger closes must leave with Unsubscribe.
 func (l *Logger) Subscribe() <-chan *string {
 	l.Lock()
 	defer l.Unlock()
 
-	ch := make(chan *string, 100)
-	l.subscribed = append(l.subscribed, ch)
-	return ch
+	s := &subscriber{ch: make(chan *string, 100), left: make(chan struct{})}
+	l.subscribed = append(l.subscribed, s)
+	return s.ch
+}
+
+// Unsubscribe ends the delivery of messages to a channel Subscribe returned,
+// and the sends waiting for room in it. The channel is not closed. A channel
+// that is not subscribed, or no longer, is ignored.
+func (l *Logger) Unsubscribe(ch <-chan *string) {
+	l.Lock()
+	defer l.Unlock()
+
+	i := slices.IndexFunc(l.subscribed, func(s *subscriber) bool { return s.ch == ch })
+	if i < 0 {
+		return
+	}
+	close(l.subscribed[i].left)
+	l.subscribed = slices.Delete(l.subscribed, i, i+1)
 }
 
 func (l *Logger) Close() {
@@ -66,8 +88,8 @@ func (l *Logger) Close() {
 	defer l.Unlock()
 
 	// Close all subscribed channels to signal that no more messages will be sent.
-	for _, ch := range l.subscribed {
-		close(ch)
+	for _, s := range l.subscribed {
+		close(s.ch)
 	}
 	// a message the broadcaster had already taken from the queue finds no
 	// subscriber left, and is not sent on a closed channel
@@ -95,25 +117,26 @@ func (l *Logger) msgToSubscribers(e any) {
 	l.Lock()
 	defer l.Unlock()
 
-	for _, ch := range l.subscribed {
+	for _, s := range l.subscribed {
 		select {
 		case <-l.done:
 			return
-		case ch <- &msg:
+		case s.ch <- &msg:
 		default:
-			go l.send(ch, msg)
+			go l.send(s, msg)
 		}
 	}
 }
 
 // send delivers a message to a subscriber whose buffer was full. Close can
 // close the channel while the send waits, so that panic is recovered: the
-// message is dropped with the logger.
-func (l *Logger) send(ch chan *string, msg string) {
+// message is dropped with the logger. A subscriber that leaves ends the wait.
+func (l *Logger) send(s *subscriber, msg string) {
 	defer func() { _ = recover() }()
 
 	select {
 	case <-l.done:
-	case ch <- &msg:
+	case <-s.left:
+	case s.ch <- &msg:
 	}
 }

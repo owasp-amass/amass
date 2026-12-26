@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -297,6 +298,58 @@ func TestLogStream(t *testing.T) {
 	_, msg, err := conn.ReadMessage()
 	if err != nil || string(msg) != "engine log line" {
 		t.Errorf("received %q, %v", msg, err)
+	}
+}
+
+// A client that leaves gets its close frame answered, and the lines logged
+// after that are not kept for it.
+func TestLogStreamEndsWithItsClient(t *testing.T) {
+	h, mgr, _ := newServer(t)
+	srv := httptest.NewServer(h)
+	defer srv.Close()
+
+	_, out := do(t, h, http.MethodPost, "/api/v1/sessions", `{"scope":{"domains":["example.com"]}}`)
+	token := out["sessionToken"].(string)
+	id, _ := uuid.Parse(token)
+	conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(srv.URL, "http")+"/api/v1/sessions/"+
+		token+"/ws/logs", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+
+	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	if err := conn.WriteMessage(websocket.CloseMessage,
+		websocket.FormatCloseMessage(websocket.CloseNormalClosure, "bye")); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := conn.ReadMessage(); !websocket.IsCloseError(err, websocket.CloseNormalClosure) {
+		t.Fatalf("the close frame was answered with %v", err)
+	}
+
+	// more lines than a subscriber's buffer holds; reading them all here
+	// means that each was offered to every subscriber
+	const lines = 400
+	before := runtime.NumGoroutine()
+	ps := mgr.GetSession(id).PubSub()
+	ch := ps.Subscribe()
+	defer ps.Unsubscribe(ch)
+	for range lines {
+		ps.Publish("engine log line")
+	}
+	timeout := time.After(10 * time.Second)
+	for i := range lines {
+		select {
+		case <-ch:
+		case <-timeout:
+			t.Fatalf("received %d of %d lines", i, lines)
+		}
+	}
+	for deadline := time.Now().Add(5 * time.Second); runtime.NumGoroutine() > before+lines/4; {
+		if time.Now().After(deadline) {
+			t.Fatalf("%d goroutines hold lines for a client that left", runtime.NumGoroutine()-before)
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }
 
