@@ -14,6 +14,10 @@ func TestIsVerificationRecord(t *testing.T) {
 		"perplexity-ai-domain-verification-j105av=xyz",
 		"sitecore-domain-verification=s1",
 		"google-site-verification=abc123",
+		"hcp-domain-verification=0123456789abcdef",
+		"loom-site-verification=0123456789abcdef",
+		"brevo-code:0123456789abcdef",
+		"vmware-cloud-verification-0123-4567",
 	} {
 		if !IsVerificationRecord(rec) {
 			t.Errorf("%q not recognized", rec)
