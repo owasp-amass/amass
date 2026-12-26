@@ -154,7 +154,7 @@ func proposedAsset(ctx context.Context, g graph.Graph, p lenscli.ProposedAsset) 
 	if !ok || p.Name == "" {
 		return graph.Asset{}, false
 	}
-	s := selectorFor(p.Name)
+	s := graph.TargetSelector(p.Name)
 	if s.Type != p.Type {
 		return graph.Asset{}, false
 	}

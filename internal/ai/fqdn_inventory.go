@@ -74,8 +74,8 @@ func deterministicFQDNInventoryGoal(question string, catalog graph.SchemaCatalog
 // spending match limits on unrelated DNS, URLs, IPs and organizations.
 // A suffix check ensures a malformed stored relation cannot pull an
 // unrelated FQDN into the requested scope.
-func searchFQDNInventory(ctx context.Context, g graph.Graph, limits graph.Limits, root graph.Asset, opts AdaptiveOptions) (GraphSearchResult, error) {
-	out := GraphSearchResult{Root: root, Matches: []graph.PlanMatch{}, Mode: "fqdn_inventory"}
+func searchFQDNInventory(ctx context.Context, g graph.Graph, limits graph.Limits, root graph.Asset, opts AdaptiveOptions) (graph.PathSearchResult, error) {
+	out := graph.PathSearchResult{Root: root, Matches: []graph.PlanMatch{}, Mode: "fqdn_inventory"}
 	if err := limits.Validate(); err != nil {
 		return out, err
 	}

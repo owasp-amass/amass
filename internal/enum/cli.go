@@ -66,6 +66,7 @@ type Args struct {
 		BruteForcing bool
 		ListSources  bool
 		ListSessions bool
+		Plan         bool
 		NoColor      bool
 		NoJoin       bool
 		NoRecursive  bool
@@ -116,8 +117,8 @@ func defineArgumentFlags(fs *flag.FlagSet, args *Args) {
 		"organizations tied to it")
 	fs.StringVar(&args.Address, "address", "", "Pivot from a street address: enumerate the registered domains of "+
 		"the organizations at it (a shared or registered-agent address is reported, not enumerated)")
-	fs.IntVar(&args.MaxDepth, "max-depth", 0, "Maximum number of subdomain labels for brute forcing")
-	fs.IntVar(&args.MinForRecursive, "min-for-recursive", 1, "Subdomain labels seen before recursive brute forcing (Default: 1)")
+	fs.IntVar(&args.MaxDepth, "max-depth", 0, "Most labels a brute forced name has in front of the domain (Default: no limit)")
+	fs.IntVar(&args.MinForRecursive, "min-for-recursive", 1, "Names found right below a subdomain before the words are tried there (Default: 1)")
 	fs.Var(&args.Ports, "p", "Ports and ranges (8000-8100) separated by commas (default: the FTP, SSH and mail ports and common web and management API ports)")
 	fs.Var(args.Resolvers, "r", "IP addresses of untrusted DNS resolvers (can be used multiple times)")
 	fs.Var(args.TrustedResolvers, "tr", "IP addresses of trusted DNS resolvers (can be used multiple times)")
@@ -128,25 +129,26 @@ func defineOptionFlags(fs *flag.FlagSet, args *Args) {
 	fs.BoolVar(&args.Help, "h", false, "Show the program usage message")
 	fs.BoolVar(&args.Help, "help", false, "Show the program usage message")
 	fs.BoolVar(&args.Options.Active, "active", false, "Attempt zone transfers and certificate name grabs")
-	fs.BoolVar(&args.Options.BruteForcing, "brute", false, "Execute brute forcing after searches")
+	fs.BoolVar(&args.Options.BruteForcing, "brute", false, "Try each word of a list in front of the domains and the subdomains found, in DNS")
 	fs.BoolVar(&args.Options.ListSessions, "list", false, "List the enumerations running on the engine (-engine, or "+
 		"the configuration's engine_api)")
 	fs.BoolVar(&args.Options.ListSources, "list-sources", false, "Print the names of all available data sources, "+
 		"and the credentials those that need them read")
-	fs.BoolVar(&args.Options.Alterations, "alts", false, "Enable generation of altered names")
+	fs.BoolVar(&args.Options.Plan, "plan", false, "Show what the enumeration would do, and start nothing")
+	fs.BoolVar(&args.Options.Alterations, "alts", false, "Try altered forms of the names found, in DNS")
 	fs.BoolVar(&args.Options.NoColor, "nocolor", false, "Disable colorized output")
 	fs.BoolVar(&args.Options.NoJoin, "no-join", false, "Start a new enumeration even when other engines on the "+
 		"database are already enumerating this scope, instead of joining theirs")
-	fs.BoolVar(&args.Options.NoRecursive, "norecursive", false, "Turn off recursive brute forcing")
+	fs.BoolVar(&args.Options.NoRecursive, "norecursive", false, "Brute force below the domains only, not below the subdomains found")
 	fs.BoolVar(&args.Options.Silent, "silent", false, "Disable all output during execution")
 	fs.BoolVar(&args.Options.Verbose, "v", false, "Output status / debug / troubleshooting info")
 }
 
 func defineFilepathFlags(fs *flag.FlagSet, args *Args) {
 	fs.StringVar(&args.Filepaths.AllFilePrefix, "oA", "", "Path prefix used for naming all output files")
-	fs.Var(&args.Filepaths.AltWordlist, "aw", "Path to a different wordlist file for alterations")
+	fs.Var(&args.Filepaths.AltWordlist, "aw", "Path to a wordlist file for alterations, instead of the one that comes with Amass")
 	fs.StringVar(&args.Filepaths.Blacklist, "blf", "", "Path to a file providing blacklisted subdomains")
-	fs.Var(&args.Filepaths.BruteWordlist, "w", "Path to a different wordlist file for brute forcing")
+	fs.Var(&args.Filepaths.BruteWordlist, "w", "Path to a wordlist file for brute forcing, instead of the one that comes with Amass")
 	fs.StringVar(&args.Filepaths.ConfigFile, "config", "", "Path to the YAML configuration file. Additional details below")
 	fs.StringVar(&args.Filepaths.Directory, "dir", "", "Path to the directory containing the output files")
 	fs.Var(&args.Filepaths.Domains, "df", "Path to a file providing root domain names")
@@ -159,6 +161,12 @@ func CLIWorkflow(cmdName string, clArgs []string) {
 	// Extract the correct config from the user provided arguments and/or configuration file
 	cfg, args := argsAndConfig(cmdName, clArgs)
 	if cfg == nil {
+		return
+	}
+	if args.Options.Plan {
+		if pivotSeedDomains(cfg, args, color.Error) {
+			printPlan(color.Output, cfg)
+		}
 		return
 	}
 

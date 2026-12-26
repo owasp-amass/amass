@@ -13,7 +13,7 @@ import (
 )
 
 func TestGoalRelationshipsAnyAllOrderedAndDirections(t *testing.T) {
-	g := examplePlannedGraph()
+	g := graphtest.ExampleGraph()
 	root := g.Assets["fqdn-tech"]
 	url := g.Assets["website-tech"]
 	tech := g.Assets["tech"]
@@ -70,8 +70,8 @@ func TestGoalRelationshipsAnyAllOrderedAndDirections(t *testing.T) {
 }
 
 func TestGuidedGraphRespectsExactRelationshipGoal(t *testing.T) {
-	g := examplePlannedGraph()
-	req := GuidedSearchRequest{GraphSearchRequest: GraphSearchRequest{
+	g := graphtest.ExampleGraph()
+	req := GuidedSearchRequest{PathSearchRequest: graph.PathSearchRequest{
 		StartID:     "fqdn-tech",
 		TargetTypes: []string{"Organization"},
 		MaxDepth:    8,

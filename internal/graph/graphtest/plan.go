@@ -77,3 +77,55 @@ func (g PlannedGraph) ResolveOrganizations(_ context.Context, q graph.Organizati
 
 	return result, nil
 }
+
+// ExampleGraph is a made-up holding company with two subsidiaries, their
+// websites and what those lead to.
+func ExampleGraph() PlannedGraph {
+	return PlannedGraph{FakeGraph: FakeGraph{
+		Assets: map[string]graph.Asset{
+			"parent": {
+				ID:      "parent",
+				Type:    "Organization",
+				Key:     "synthetic-acme-holdings",
+				Content: map[string]any{"name": "Acme Holdings Inc."},
+			},
+			"tech": {
+				ID:      "tech",
+				Type:    "Organization",
+				Key:     "synthetic-acme-tech",
+				Content: map[string]any{"name": "Acme Technologies Ltd."},
+			},
+			"europe": {
+				ID:      "europe",
+				Type:    "Organization",
+				Key:     "synthetic-acme-europe",
+				Content: map[string]any{"name": "Acme Europe GmbH"},
+			},
+			"website-tech": {
+				ID:      "website-tech",
+				Type:    "URL",
+				Key:     "https://tech.acme.example/",
+				Content: map[string]any{"url": "https://tech.acme.example/"},
+			},
+			"website-europe": {
+				ID:      "website-europe",
+				Type:    "URL",
+				Key:     "https://eu.acme.example/",
+				Content: map[string]any{"url": "https://eu.acme.example/"},
+			},
+			"fqdn-tech": {
+				ID:      "fqdn-tech",
+				Type:    "FQDN",
+				Key:     "tech.acme.example",
+				Content: map[string]any{"name": "tech.acme.example"},
+			},
+		},
+		Links: []graph.Relation{
+			{ID: "e1", FromID: "parent", ToID: "tech", Label: "subsidiary", Type: "SimpleRelation"},
+			{ID: "e2", FromID: "parent", ToID: "europe", Label: "subsidiary", Type: "SimpleRelation"},
+			{ID: "e3", FromID: "tech", ToID: "website-tech", Label: "website", Type: "SimpleRelation"},
+			{ID: "e4", FromID: "europe", ToID: "website-europe", Label: "website", Type: "SimpleRelation"},
+			{ID: "e5", FromID: "website-tech", ToID: "fqdn-tech", Label: "domain", Type: "SimpleRelation"},
+		},
+	}}
+}

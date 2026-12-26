@@ -228,10 +228,6 @@ func TestExportCommand(t *testing.T) {
 		!strings.Contains(err.Error(), "not defined") {
 		t.Errorf("amass export took a review flag: %v", err)
 	}
-	if err := RunLens(nil, &out, &errout, []string{"family", "-to", "splunk"}); err == nil ||
-		!strings.Contains(err.Error(), "not defined") {
-		t.Errorf("amass lens took an export flag: %v", err)
-	}
 	if err := RunLens(nil, &out, &errout, []string{"family", "-o", "x"}); err == nil ||
 		!strings.Contains(err.Error(), "not defined") {
 		t.Errorf("amass lens took an export flag: %v", err)

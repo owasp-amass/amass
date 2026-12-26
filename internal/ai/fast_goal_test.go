@@ -18,7 +18,7 @@ import (
 func TestExplicitOrganizationQuestionUsesZeroModelCalls(t *testing.T) {
 	model := &plannerModel{replies: []string{}}
 	agent := Agent{Model: model, Runner: ToolRunner{
-		Graph: examplePlannedGraph(), Catalog: graphtest.TestOAMCatalog, Limits: graph.DefaultLimits(),
+		Graph: graphtest.ExampleGraph(), Catalog: graphtest.TestOAMCatalog, Limits: graph.DefaultLimits(),
 	}}
 	question := "Which organization is connected to tech.acme.example through website and domain relationships, and which witnessed route has better named source-tag coverage?"
 	result, err := agent.AskAdaptive(context.Background(), question, AdaptiveOptions{MaxDepth: 8, GuidanceRounds: 0})

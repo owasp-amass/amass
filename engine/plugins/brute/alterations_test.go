@@ -140,7 +140,7 @@ func TestAlterationsStoreOnlyGuessesThatExist(t *testing.T) {
 	sess.TTL(60)
 	sess.Scope().AddDomain("example.com")
 	cfg := sess.Config()
-	cfg.BruteForcing, cfg.Alterations, cfg.AddNumbers = true, true, true
+	cfg.Alterations, cfg.AddNumbers = true, true
 	cfg.FlipWords, cfg.FlipNumbers, cfg.AddWords, cfg.EditDistance = false, false, false, 0
 	fake := sess.DNS(t)
 	fake.Add(t, "www1.example.com. 300 IN A 192.0.2.10", "www-7.example.com. 300 IN CNAME www.example.com.")
@@ -198,7 +198,7 @@ func TestAlterationsLeaveOutWildcardAnswers(t *testing.T) {
 	sess.TTL(60)
 	sess.Scope().AddDomain("example.com")
 	cfg := sess.Config()
-	cfg.BruteForcing, cfg.Alterations, cfg.AddNumbers = true, true, true
+	cfg.Alterations, cfg.AddNumbers = true, true
 	cfg.FlipWords, cfg.FlipNumbers, cfg.AddWords, cfg.EditDistance = false, false, false, 0
 	sess.DNS(t).Add(t, "*.example.com. 300 IN A 192.0.2.99", "www.example.com. 300 IN A 192.0.2.10")
 

@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/netip"
 	"slices"
 	"strings"
 	"time"
@@ -51,10 +50,10 @@ func planMode(mode string) collect.Mode {
 // planFor reads a target as a user writes it.
 func planFor(target, mode string, also []string, opts collect.Options) collect.Plan {
 	for _, a := range also {
-		opts.Also = append(opts.Also, selectorFor(a))
+		opts.Also = append(opts.Also, graph.TargetSelector(a))
 	}
 
-	return collect.NewPlanWith(selectorFor(target), planMode(mode), opts)
+	return collect.NewPlanWith(graph.TargetSelector(target), planMode(mode), opts)
 }
 
 // planArticle is a plan's summary as a question names it: a PASSIVE
@@ -92,7 +91,7 @@ func enumerationPlan(ctx context.Context, runner ai.ToolRunner, target, phone, a
 	also []string, opts collect.Options) (collect.Plan, error) {
 	if sel, ok := pivotSelector(phone, address); ok {
 		for _, a := range also {
-			opts.Also = append(opts.Also, selectorFor(a))
+			opts.Also = append(opts.Also, graph.TargetSelector(a))
 		}
 		return pivotPlan(ctx, runner, sel, planMode(mode), opts)
 	}
@@ -182,9 +181,9 @@ func pivotPlan(ctx context.Context, runner ai.ToolRunner, seed graph.AssetSelect
 	// alongside any targets the caller added.
 	o := opts
 	for _, d := range resolution.Domains[1:] {
-		o.Also = append(o.Also, selectorFor(d))
+		o.Also = append(o.Also, graph.TargetSelector(d))
 	}
-	plan := collect.NewPlanWith(selectorFor(resolution.Domains[0]), mode, o)
+	plan := collect.NewPlanWith(graph.TargetSelector(resolution.Domains[0]), mode, o)
 	plan.Pivot = pivot
 	return plan, nil
 }
@@ -206,24 +205,6 @@ func pivotApprovalText(p *collect.PivotSeed) string {
 		}
 	}
 	return strings.TrimRight(b.String(), "\n")
-}
-
-// selectorFor reads a target as a domain, an IP address, a CIDR range or an
-// AS number (AS15169 or 15169).
-func selectorFor(target string) graph.AssetSelector {
-	target = strings.TrimSpace(target)
-	switch {
-	case strings.Contains(target, "/"):
-		return graph.AssetSelector{Type: "Netblock", Field: "cidr", Value: target}
-	case asNumber.MatchString(target):
-		return graph.AssetSelector{Type: "AutonomousSystem", Field: "number",
-			Value: asNumber.FindStringSubmatch(target)[1]}
-	}
-	if _, err := netip.ParseAddr(target); err == nil {
-		return graph.AssetSelector{Type: "IPAddress", Field: "address", Value: target}
-	}
-
-	return graph.AssetSelector{Type: "FQDN", Field: "name", Value: target}
 }
 
 // changesSinceStart reports what was first stored under a finished run's

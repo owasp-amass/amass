@@ -17,7 +17,7 @@ import (
 // GuidedSearchRequest extends bounded graph search with ranked relation hints
 // and multiple independent simple paths to the same destination asset.
 type GuidedSearchRequest struct {
-	GraphSearchRequest
+	graph.PathSearchRequest
 	PreferredLabels  []string
 	MaxPathsPerAsset int
 	MaxExpansions    int
@@ -52,7 +52,7 @@ type GuidedExplorer struct {
 	limits        graph.Limits
 	req           GuidedSearchRequest
 	catalog       map[string]bool
-	out           GraphSearchResult
+	out           graph.PathSearchResult
 	frontier      []guidedPath
 	assets        map[string]graph.Asset
 	edgeCache     map[string]guidedEdgeBatch
@@ -136,7 +136,7 @@ func NewGuidedExplorer(ctx context.Context, g graph.Graph, catalog graph.SchemaC
 		assets: map[string]graph.Asset{root.ID: root}, edgeCache: map[string]guidedEdgeBatch{},
 		seenEdge: map[string]bool{}, seenPath: map[string]bool{},
 		perAsset: map[string]int{root.ID: 1}, preferAssets: map[string]bool{}, preferPaths: map[string]bool{},
-		out: GraphSearchResult{Root: root, Matches: []graph.PlanMatch{}, Mode: "guided"},
+		out: graph.PathSearchResult{Root: root, Matches: []graph.PlanMatch{}, Mode: "guided"},
 	}
 	for _, t := range catalog.Relations() {
 		s.catalog[t.SourceType+"\x00"+t.Label+"\x00"+t.RelationType+"\x00"+t.DestinationType] = true
@@ -493,7 +493,7 @@ func (s *GuidedExplorer) Advance(ctx context.Context, batch int) (bool, error) {
 	return s.finished, nil
 }
 
-func (s *GuidedExplorer) Result() GraphSearchResult {
+func (s *GuidedExplorer) Result() graph.PathSearchResult {
 	out := s.out
 	out.VisitedNodes = len(s.assets)
 	out.VisitedEdges = len(s.seenEdge)

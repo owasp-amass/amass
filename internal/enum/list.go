@@ -26,8 +26,8 @@ import (
 )
 
 // NeedsEngine reports whether the enum arguments start an enumeration, which
-// needs the engine running. Printing the usage or the data sources does not,
-// listing the engine's enumerations asks the engine that is running, and
+// needs the engine running. Printing the usage, the data sources or a plan does
+// not, listing the engine's enumerations asks the engine that is running, and
 // arguments that fail to parse need none, since the command only reports the
 // error.
 func NeedsEngine(clArgs []string) bool {
@@ -42,7 +42,7 @@ func NeedsEngine(clArgs []string) bool {
 		return false
 	}
 
-	return !args.Help && !args.Options.ListSources && !args.Options.ListSessions
+	return !args.Help && !args.Options.ListSources && !args.Options.ListSessions && !args.Options.Plan
 }
 
 // pluginNames returns the names given to a flag as the engine's plugins spell

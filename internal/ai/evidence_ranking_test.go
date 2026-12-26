@@ -53,8 +53,8 @@ func TestEvidenceAwareSelectionPrefersBetterDocumentedAlternateForSameDestinatio
 	}
 	explorer, err := NewGuidedExplorer(context.Background(), g, graphtest.TestOAMCatalog, graph.DefaultLimits(),
 		GuidedSearchRequest{
-			GraphSearchRequest: GraphSearchRequest{StartID: "f", TargetTypes: []string{"Organization"}, MaxDepth: 4},
-			MaxPathsPerAsset:   3,
+			PathSearchRequest: graph.PathSearchRequest{StartID: "f", TargetTypes: []string{"Organization"}, MaxDepth: 4},
+			MaxPathsPerAsset:  3,
 		})
 	if err != nil {
 		t.Fatal(err)

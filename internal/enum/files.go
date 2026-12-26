@@ -13,7 +13,6 @@ import (
 	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/internal/afmt"
 	"github.com/owasp-amass/amass/v5/internal/tools"
-	"github.com/owasp-amass/amass/v5/resources"
 )
 
 // Obtain parameters from provided input files
@@ -31,30 +30,11 @@ func processInputFiles(args *Args) error {
 		return nil
 	}
 
-	if args.Options.BruteForcing {
-		if len(args.Filepaths.BruteWordlist) > 0 {
-			if err := getList(args.Filepaths.BruteWordlist, "brute force wordlist", args.BruteWordList); err != nil {
-				return err
-			}
-		} else {
-			if f, err := resources.GetResourceFile("namelist.txt"); err == nil {
-				if list, err := config.GetWordList(f); err == nil {
-					args.BruteWordList.InsertMany(list...)
-				}
-			}
-		}
+	if err := getList(args.Filepaths.BruteWordlist, "brute force wordlist", args.BruteWordList); err != nil {
+		return err
 	}
-	// The alterations wordlist is loaded whether or not -alts is given.
-	if len(args.Filepaths.AltWordlist) > 0 {
-		if err := getList(args.Filepaths.AltWordlist, "alterations wordlist", args.AltWordList); err != nil {
-			return err
-		}
-	} else {
-		if f, err := resources.GetResourceFile("alterations.txt"); err == nil {
-			if list, err := config.GetWordList(f); err == nil {
-				args.AltWordList.InsertMany(list...)
-			}
-		}
+	if err := getList(args.Filepaths.AltWordlist, "alterations wordlist", args.AltWordList); err != nil {
+		return err
 	}
 	if err := getList([]string{args.Filepaths.Blacklist}, "blacklist", args.Blacklist); err != nil {
 		return err

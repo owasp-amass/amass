@@ -50,7 +50,7 @@ func TestExpandMaskWordlist(t *testing.T) {
 		{"Test 1: Wordlist", []string{"?a", "?d", "?u", "?l", "?s", "none", "none2", "?#", "?a?%"}, 102},
 	}
 	for _, tt := range tests {
-		s, _ := ExpandMaskWordlist(tt.event)
+		s := ExpandMaskWordlist(tt.event)
 
 		if len(s) != tt.expected {
 			t.Errorf("Error Event %s: was expecting %d, got %d", tt.name, tt.expected, len(s))

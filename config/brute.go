@@ -5,10 +5,70 @@
 package config
 
 import (
+	"bytes"
 	"fmt"
+	"regexp"
+	"strings"
+	"sync"
 
 	"github.com/caffix/stringset"
+	amassdns "github.com/owasp-amass/amass/v5/internal/net/dns"
+	"github.com/owasp-amass/amass/v5/resources"
 )
+
+// shippedWords returns a function that gives the words of a list that comes
+// with Amass.
+func shippedWords(name string) func() []string {
+	return sync.OnceValue(func() []string {
+		data, err := resources.GetResourceFileData(name)
+		if err != nil {
+			panic(name + ": " + err.Error())
+		}
+		list, err := GetWordList(bytes.NewReader(data))
+		if err != nil {
+			panic(name + ": " + err.Error())
+		}
+		return labels(list)
+	})
+}
+
+var (
+	shippedNames       = shippedWords("namelist.txt")
+	shippedAlterations = shippedWords("alterations.txt")
+)
+
+// BruteWords returns the words brute forcing tries in front of a domain:
+// those given, with their masks filled in, or without any the list that comes
+// with Amass.
+func (c *Config) BruteWords() []string { return wordsOr(c.Wordlist, shippedNames) }
+
+// AlterationWords returns the words name alterations use, as BruteWords does.
+func (c *Config) AlterationWords() []string { return wordsOr(c.AltWordlist, shippedAlterations) }
+
+func wordsOr(given []string, shipped func() []string) []string {
+	if len(given) == 0 {
+		return shipped()
+	}
+	return labels(ExpandMaskWordlist(given))
+}
+
+// labelsRE matches the labels of a name, each with its dot.
+var labelsRE = regexp.MustCompile("^" + amassdns.SUBRE + "$")
+
+// labels returns the words that can stand in a DNS name, in lower case and
+// each once.
+func labels(words []string) []string {
+	out := make([]string, 0, len(words))
+	seen := make(map[string]bool, len(words))
+	for _, word := range words {
+		w := strings.Trim(strings.ToLower(strings.TrimSpace(word)), ".")
+		if !seen[w] && labelsRE.MatchString(w+".") {
+			seen[w] = true
+			out = append(out, w)
+		}
+	}
+	return out
+}
 
 func (c *Config) loadBruteForceSettings(cfg *Config) error {
 	bruteforceRaw, ok := c.Options["bruteforce"]

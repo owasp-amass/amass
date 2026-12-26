@@ -345,16 +345,13 @@ options:
   # database: "bolt://neo4j:amass4OWASP@neo4j:7687/neo4j"
   # database: "postgres://amass:amass4OWASP@assetdb:5432/assetdb"
   bruteforce:
-    enabled: false
-    wordlists: # wordlist(s) to use that are specific to brute forcing
-      - "./wordlists/short-wordlist.txt"
-      #- "./wordlists/subdomains-top1mil-5000.txt"
-      #- "./wordlists/subdomains-top1mil-20000.txt"
-      #- "./wordlists/subdomains-top1mil-110000.txt"
+    enabled: false # true tries each word of a list in front of the domains and the subdomains found
+    # wordlists: # files to use instead of the list of common names that comes with Amass
+    #   - "./wordlists/subdomains-top1mil-5000.txt"
   alterations:
-    enabled: false
-    wordlists: # wordlist(s) to use that are specific to name alterations
-      - "./wordlists/alterations.txt"
+    enabled: false # true tries altered forms of the names found
+    # wordlists: # files to use instead of the list that comes with Amass
+    #   - "./wordlists/alterations.txt"
   # background_hold: how long a run keeps working on background collection,
   # such as a web archive's list of a domain's URLs when the policy below
   # switches one on (FQDN->Wayback), once its other work is done.

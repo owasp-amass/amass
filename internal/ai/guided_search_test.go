@@ -32,8 +32,8 @@ func diamondGuidedGraph() graphtest.FakeGraph {
 func TestGuidedSearchRetainsAlternativePathsToSameAsset(t *testing.T) {
 	limits := graph.DefaultLimits()
 	e, err := NewGuidedExplorer(context.Background(), diamondGuidedGraph(), graphtest.TestOAMCatalog, limits, GuidedSearchRequest{
-		GraphSearchRequest: GraphSearchRequest{StartID: "f", TargetTypes: []string{"Organization"}, MaxDepth: 5},
-		MaxPathsPerAsset:   3,
+		PathSearchRequest: graph.PathSearchRequest{StartID: "f", TargetTypes: []string{"Organization"}, MaxDepth: 5},
+		MaxPathsPerAsset:  3,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -73,7 +73,7 @@ func TestGuidedSearchRetainsAlternativePathsToSameAsset(t *testing.T) {
 func TestGuidedSearchCannotUseInventedRelationPriorities(t *testing.T) {
 	e, err := NewGuidedExplorer(context.Background(), diamondGuidedGraph(), graphtest.TestOAMCatalog, graph.DefaultLimits(),
 		GuidedSearchRequest{
-			GraphSearchRequest: GraphSearchRequest{StartID: "f", TargetTypes: []string{"Organization"}},
+			PathSearchRequest: graph.PathSearchRequest{StartID: "f", TargetTypes: []string{"Organization"}},
 		})
 	if err != nil {
 		t.Fatal(err)
@@ -109,8 +109,8 @@ func TestGuidedSearchCannotUseInventedRelationPriorities(t *testing.T) {
 func TestGuidedSearchMarksAlternativeRouteLimitAsPartial(t *testing.T) {
 	e, err := NewGuidedExplorer(context.Background(), diamondGuidedGraph(), graphtest.TestOAMCatalog, graph.DefaultLimits(),
 		GuidedSearchRequest{
-			GraphSearchRequest: GraphSearchRequest{StartID: "f", TargetTypes: []string{"Organization"}, MaxDepth: 5},
-			MaxPathsPerAsset:   1,
+			PathSearchRequest: graph.PathSearchRequest{StartID: "f", TargetTypes: []string{"Organization"}, MaxDepth: 5},
+			MaxPathsPerAsset:  1,
 		})
 	if err != nil {
 		t.Fatal(err)
@@ -130,8 +130,8 @@ func TestGuidedSearchMarksAlternativeRouteLimitAsPartial(t *testing.T) {
 func TestGuidedSearchHonorsStageAndExpansionLimits(t *testing.T) {
 	e, err := NewGuidedExplorer(context.Background(), diamondGuidedGraph(), graphtest.TestOAMCatalog, graph.DefaultLimits(),
 		GuidedSearchRequest{
-			GraphSearchRequest: GraphSearchRequest{StartID: "f", TargetTypes: []string{"Organization"}, MaxDepth: 5},
-			MaxExpansions:      1,
+			PathSearchRequest: graph.PathSearchRequest{StartID: "f", TargetTypes: []string{"Organization"}, MaxDepth: 5},
+			MaxExpansions:     1,
 		})
 	if err != nil {
 		t.Fatal(err)
@@ -180,7 +180,7 @@ func TestGuidedSearchSupportsMoreThanTenHops(t *testing.T) {
 	}
 
 	e, err := NewGuidedExplorer(context.Background(), g, catalog, graph.DefaultLimits(), GuidedSearchRequest{
-		GraphSearchRequest: GraphSearchRequest{
+		PathSearchRequest: graph.PathSearchRequest{
 			StartID:     "a00",
 			TargetTypes: []string{"Service"},
 			MaxDepth:    15,
@@ -214,7 +214,7 @@ func TestGuidedSearchSupportsMoreThanTenHops(t *testing.T) {
 func TestGuidedSelectionRequiresPathIDForAmbiguousAsset(t *testing.T) {
 	e, err := NewGuidedExplorer(context.Background(), diamondGuidedGraph(), graphtest.TestOAMCatalog, graph.DefaultLimits(),
 		GuidedSearchRequest{
-			GraphSearchRequest: GraphSearchRequest{StartID: "f", TargetTypes: []string{"Organization"}, MaxDepth: 5},
+			PathSearchRequest: graph.PathSearchRequest{StartID: "f", TargetTypes: []string{"Organization"}, MaxDepth: 5},
 		})
 	if err != nil {
 		t.Fatal(err)
@@ -240,7 +240,7 @@ func TestGuidedSelectionRequiresPathIDForAmbiguousAsset(t *testing.T) {
 func TestGuidedExplorationStopsOnContextCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	e, err := NewGuidedExplorer(ctx, diamondGuidedGraph(), graphtest.TestOAMCatalog, graph.DefaultLimits(), GuidedSearchRequest{
-		GraphSearchRequest: GraphSearchRequest{StartID: "f", TargetTypes: []string{"Organization"}},
+		PathSearchRequest: graph.PathSearchRequest{StartID: "f", TargetTypes: []string{"Organization"}},
 	})
 	if err != nil {
 		t.Fatal(err)

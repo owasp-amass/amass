@@ -15,56 +15,6 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
 )
 
-func examplePlannedGraph() graphtest.PlannedGraph {
-	return graphtest.PlannedGraph{FakeGraph: graphtest.FakeGraph{
-		Assets: map[string]graph.Asset{
-			"parent": {
-				ID:      "parent",
-				Type:    "Organization",
-				Key:     "synthetic-acme-holdings",
-				Content: map[string]any{"name": "Acme Holdings Inc."},
-			},
-			"tech": {
-				ID:      "tech",
-				Type:    "Organization",
-				Key:     "synthetic-acme-tech",
-				Content: map[string]any{"name": "Acme Technologies Ltd."},
-			},
-			"europe": {
-				ID:      "europe",
-				Type:    "Organization",
-				Key:     "synthetic-acme-europe",
-				Content: map[string]any{"name": "Acme Europe GmbH"},
-			},
-			"website-tech": {
-				ID:      "website-tech",
-				Type:    "URL",
-				Key:     "https://tech.acme.example/",
-				Content: map[string]any{"url": "https://tech.acme.example/"},
-			},
-			"website-europe": {
-				ID:      "website-europe",
-				Type:    "URL",
-				Key:     "https://eu.acme.example/",
-				Content: map[string]any{"url": "https://eu.acme.example/"},
-			},
-			"fqdn-tech": {
-				ID:      "fqdn-tech",
-				Type:    "FQDN",
-				Key:     "tech.acme.example",
-				Content: map[string]any{"name": "tech.acme.example"},
-			},
-		},
-		Links: []graph.Relation{
-			{ID: "e1", FromID: "parent", ToID: "tech", Label: "subsidiary", Type: "SimpleRelation"},
-			{ID: "e2", FromID: "parent", ToID: "europe", Label: "subsidiary", Type: "SimpleRelation"},
-			{ID: "e3", FromID: "tech", ToID: "website-tech", Label: "website", Type: "SimpleRelation"},
-			{ID: "e4", FromID: "europe", ToID: "website-europe", Label: "website", Type: "SimpleRelation"},
-			{ID: "e5", FromID: "website-tech", ToID: "fqdn-tech", Label: "domain", Type: "SimpleRelation"},
-		},
-	}}
-}
-
 type plannerModel struct {
 	calls   int
 	replies []string
@@ -123,7 +73,7 @@ func hop(direction, label, destination string) PlanHop {
 func askRoute(t *testing.T, q Query) Investigation {
 	t.Helper()
 
-	runner := ToolRunner{Graph: examplePlannedGraph(), Limits: graph.DefaultLimits(), Catalog: graphtest.TestOAMCatalog}
+	runner := ToolRunner{Graph: graphtest.ExampleGraph(), Limits: graph.DefaultLimits(), Catalog: graphtest.TestOAMCatalog}
 	out, err := (Agent{Runner: runner}).AskQuery(context.Background(), q, AdaptiveOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -294,7 +244,7 @@ func TestPlannerRejectsInventedLabelBeforeDatabaseAccess(t *testing.T) {
 }
 
 func TestSchemaCatalogTool(t *testing.T) {
-	runner := ToolRunner{Graph: examplePlannedGraph(), Limits: graph.DefaultLimits(), Catalog: graphtest.TestOAMCatalog}
+	runner := ToolRunner{Graph: graphtest.ExampleGraph(), Limits: graph.DefaultLimits(), Catalog: graphtest.TestOAMCatalog}
 	raw, err := runner.Run(context.Background(), "describe_oam_schema",
 		json.RawMessage(`{"source_type":"Organization"}`))
 	if err != nil {
@@ -376,7 +326,7 @@ func TestCompactCatalogPreservesAllTransitions(t *testing.T) {
 }
 
 func TestFormattedMatchPreservesIncomingEdgeDirection(t *testing.T) {
-	g := examplePlannedGraph()
+	g := graphtest.ExampleGraph()
 	incoming := graph.PlanMatch{
 		Nodes: []graph.Asset{g.Assets["fqdn-tech"], g.Assets["website-tech"]},
 		Edges: []graph.Relation{

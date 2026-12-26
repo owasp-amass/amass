@@ -21,7 +21,7 @@ func TestExplicitRelationGroundingRecoversHallucinatedRegistration(t *testing.T)
 	}}
 	agent := Agent{
 		Model:  model,
-		Runner: ToolRunner{Graph: examplePlannedGraph(), Catalog: graphtest.TestOAMCatalog, Limits: graph.DefaultLimits()},
+		Runner: ToolRunner{Graph: graphtest.ExampleGraph(), Catalog: graphtest.TestOAMCatalog, Limits: graph.DefaultLimits()},
 	}
 	goal, err := agent.planGoal(context.Background(), alternateFixtureQuestion)
 	if err != nil {
@@ -86,7 +86,7 @@ func TestExplicitRelationGroundingFailsClosedWhenTargetTypeHallucinated(t *testi
 	}}
 	agent := Agent{
 		Model:  model,
-		Runner: ToolRunner{Graph: examplePlannedGraph(), Catalog: graphtest.TestOAMCatalog, Limits: graph.DefaultLimits()},
+		Runner: ToolRunner{Graph: graphtest.ExampleGraph(), Catalog: graphtest.TestOAMCatalog, Limits: graph.DefaultLimits()},
 	}
 	_, err := agent.planGoal(context.Background(), alternateFixtureQuestion)
 	if err == nil || !strings.Contains(err.Error(), "unknown OAM target type") {

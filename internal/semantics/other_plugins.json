@@ -18,6 +18,7 @@
     "Exposed-Secrets": "reads what is stored for keys and passwords",
     "Exposure-Checks": "asks the target's sites for files that should not be public",
     "FQDN-Alterations": "guesses names like the ones found",
+    "FQDN-Brute-Forcing": "guesses names from a word list",
     "Horizontals": "looks for the target's other domains and networks in what is stored",
     "HTTP-Header-References": "reads stored response headers",
     "HTTP-Probes": "asks the target's web ports",

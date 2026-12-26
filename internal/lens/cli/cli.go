@@ -30,7 +30,7 @@ import (
 // LensDescription, DBDescription and ReviewDescription describe the amass
 // lens, amass db and amass review commands.
 const (
-	LensDescription   = "Views of the Asset Database, from a domain (-d) or an organization (-org): who it is (family, group, affiliation, ids, contacts, accounts, funding, group-funding, mergers), what it holds (subdomains, services, web, apps, network, cloud, certs, domains, email, documents, geography), what signals tie to it (related, related-nets), who it relies on (vendors, group-vendors, concentration), what needs fixing (exposure, headers, vulns, dangling, lookalikes, disclosure), what changed (changes), and what an attacker could do with it (attack); report, compare and coverage sum it up; address starts from a street address"
+	LensDescription   = "Views of the Asset Database, from a domain (-d) or an organization (-org): who it is (family, group, affiliation, ids, contacts, accounts, funding, group-funding, mergers), what it holds (subdomains, services, web, apps, network, cloud, certs, domains, email, documents, geography), what signals tie to it (related, related-nets), who it relies on (vendors, group-vendors, concentration), what needs fixing (exposure, headers, vulns, dangling, lookalikes, disclosure), what changed (changes), and what an attacker could do with it (attack); report, compare and coverage sum it up; address starts from a street address, and paths shows how one asset leads to another"
 	DBDescription     = "Find stored records to correct, such as duplicates, and propose each fix"
 	ExportDescription = "Write findings, inventories, target lists and more for other systems and tools"
 	ReviewDescription = "Review and apply inferred changes: ownership, merges, identities, relationships"
@@ -48,6 +48,7 @@ var lensOps = map[string]string{
 	"related-nets":  "related-infrastructure",
 	"attack":        "attack-paths",
 	"address":       "at-address",
+	"paths":         "paths",
 }
 
 // dbOps are the amass db commands, by name, and the operation that runs each.
@@ -185,6 +186,7 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 	var tlp, include, minSeverity, scopePath, onlyKinds string
 	var definition bool
 	var pathNumber int
+	var paths pathRequest
 	var chartOpts chartOptions
 	var timeout time.Duration
 	fs.StringVar(&dir, "dir", "", "Data directory")
@@ -212,6 +214,10 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 		fs.StringVar(&withOrg, "with-org", "", "Second organization to compare with")
 		fs.IntVar(&pathNumber, "path", 0, "Show this path in full")
 		fs.StringVar(&address, "address", "", "The street address")
+		fs.StringVar(&paths.from, "from", "", "Asset to start from")
+		fs.StringVar(&paths.to, "to", "", "Asset to reach")
+		fs.StringVar(&paths.direction, "direction", "", "Way the relations are followed")
+		fs.IntVar(&paths.depth, "depth", 0, "Most relations a path has")
 	}
 	if group == "lens" || exporting {
 		fs.IntVar(&lensAssets, "max-assets", 0, "Most of its assets one run follows (default: no limit but -timeout)")
@@ -416,6 +422,14 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 		return printQueryStats(ctx, g, format, out)
 	case "at-address":
 		return listAtAddress(ctx, g, address, format, out)
+	case "paths":
+		paths.domain, paths.org = domainName, orgName
+		t, err := parseSince(since, time.Now())
+		if err != nil {
+			return err
+		}
+		paths.since = t
+		return listPaths(ctx, g, paths, format, out)
 	case "vendors":
 		return listVendors(ctx, g, domainName, orgName, limits, format, true, out)
 	case "family":

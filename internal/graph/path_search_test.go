@@ -2,7 +2,7 @@
 // Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file.
 // SPDX-License-Identifier: Apache-2.0
 
-package ai
+package graph_test
 
 import (
 	"context"
@@ -13,7 +13,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
 )
 
-func TestGraphSearchVariableLengthBeyondTen(t *testing.T) {
+func TestPathSearchVariableLengthBeyondTen(t *testing.T) {
 	g := graphtest.FakeGraph{Assets: map[string]graph.Asset{}, Links: []graph.Relation{}}
 	catalog := graphtest.PlanCatalog{
 		{SourceType: "FQDN", Label: "next", RelationType: "SimpleRelation", DestinationType: "Service"},
@@ -40,7 +40,7 @@ func TestGraphSearchVariableLengthBeyondTen(t *testing.T) {
 		}
 	}
 
-	result, err := SearchGraph(context.Background(), g, catalog, graph.DefaultLimits(), GraphSearchRequest{
+	result, err := graph.SearchPaths(context.Background(), g, catalog, graph.DefaultLimits(), graph.PathSearchRequest{
 		StartID: "n00", TargetTypes: []string{"Service"}, MaxDepth: 15, MaxMatches: 20,
 	})
 	if err != nil {
@@ -61,9 +61,9 @@ func TestGraphSearchVariableLengthBeyondTen(t *testing.T) {
 	}
 }
 
-func TestGraphSearchDiscoversIncomingPaths(t *testing.T) {
-	result, err := SearchGraph(context.Background(), examplePlannedGraph(), graphtest.TestOAMCatalog, graph.DefaultLimits(),
-		GraphSearchRequest{
+func TestPathSearchDiscoversIncomingPaths(t *testing.T) {
+	result, err := graph.SearchPaths(context.Background(), graphtest.ExampleGraph(), graphtest.TestOAMCatalog, graph.DefaultLimits(),
+		graph.PathSearchRequest{
 			StartID: "fqdn-tech", TargetTypes: []string{"Organization"}, MaxDepth: 3,
 		})
 	if err != nil {
@@ -79,10 +79,10 @@ func TestGraphSearchDiscoversIncomingPaths(t *testing.T) {
 	}
 }
 
-func TestGraphSearchDistinguishesTruncation(t *testing.T) {
+func TestPathSearchDistinguishesTruncation(t *testing.T) {
 	limits := graph.DefaultLimits()
 	limits.MaxPerNode = 1
-	result, err := SearchGraph(context.Background(), examplePlannedGraph(), graphtest.TestOAMCatalog, limits, GraphSearchRequest{
+	result, err := graph.SearchPaths(context.Background(), graphtest.ExampleGraph(), graphtest.TestOAMCatalog, limits, graph.PathSearchRequest{
 		StartID: "parent", TargetTypes: []string{"FQDN"}, MaxDepth: 3,
 	})
 	if err != nil || !result.Truncated || result.Exhausted {
@@ -90,9 +90,9 @@ func TestGraphSearchDistinguishesTruncation(t *testing.T) {
 	}
 }
 
-func TestGraphSearchRejectsUnknownTypes(t *testing.T) {
-	_, err := SearchGraph(context.Background(), examplePlannedGraph(), graphtest.TestOAMCatalog, graph.DefaultLimits(),
-		GraphSearchRequest{
+func TestPathSearchRejectsUnknownTypes(t *testing.T) {
+	_, err := graph.SearchPaths(context.Background(), graphtest.ExampleGraph(), graphtest.TestOAMCatalog, graph.DefaultLimits(),
+		graph.PathSearchRequest{
 			StartID: "fqdn-tech", TargetTypes: []string{"Imaginary"},
 		})
 	if err == nil {

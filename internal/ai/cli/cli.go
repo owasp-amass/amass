@@ -30,8 +30,7 @@ const Description = "Ask questions with a language model, MCP tools, and model-a
 // operations are the amass ai subcommands. The lenses, the database-hygiene
 // scans and the review of their proposals are amass lens, amass db and amass
 // review (package internal/lens/cli).
-var operations = []string{"ask", "plan", "eval", "mcp", "infer", "scan", "search", "enum-plan", "enum-run",
-	"train", "status", "review", "decide-names", "config", "read-docs"}
+var operations = []string{"ask", "plan", "eval", "mcp", "infer", "scan", "train", "status", "review", "decide-names", "config", "read-docs"}
 
 // commandHelp says in a line what each amass ai subcommand does, for the
 // shell's completion.
@@ -42,9 +41,6 @@ var commandHelp = map[string]string{
 	"mcp":          "Serve the read-only MCP tools on standard input and output",
 	"infer":        "Classify an evidence-backed candidate file with the model",
 	"scan":         "Pick candidates from the database and have the model triage them into proposals",
-	"search":       "Show the stored paths between assets, without a model",
-	"enum-plan":    "Plan an enumeration of an exact subject, for review",
-	"enum-run":     "Run a reviewed enumeration plan (needs its confirmation ID)",
 	"train":        "Train the local classifiers on your review decisions",
 	"status":       "Show which models are trained and how many decisions are on hand",
 	"review":       "Ask the model for advice on the pending proposals",
@@ -107,9 +103,9 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string) error
 	}
 
 	// Only plan, ask, eval, infer, scan and review can use a model, and plan
-	// and ask can run deterministic queries without one. MCP, search,
-	// collection and the other proposal operations never build a model
-	// client, so a model setting cannot break them.
+	// and ask can run deterministic queries without one. MCP and the other
+	// proposal operations never build a model client, so a model setting
+	// cannot break them.
 	usesModel := operation == "plan" || operation == "ask" || operation == "eval" || operation == "infer" ||
 		operation == "scan" || operation == "review" || operation == "config"
 	if usesModel || operation == "read-docs" {
@@ -207,23 +203,8 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string) error
 
 	ctx, cancel := context.WithTimeout(context.Background(), o.investigationTimeout)
 	defer cancel()
-	switch operation {
-	case "eval":
+	if operation == "eval" {
 		return e.eval(runner)
-	case "search":
-		return graphSearch(ctx, runner, graphSearchOptions{
-			SubjectType: o.subjectType, SubjectField: o.subjectField, SubjectValue: o.subjectValue,
-			SubjectID: o.subjectID, TargetTypes: o.targetTypes, Direction: o.graphDirection,
-			MaxDepth: o.graphDepth, MaxMatches: o.graphMatches, Since: o.graphSince, Format: o.outputFormat,
-		}, out)
-	case "enum-plan", "enum-run":
-		if o.subjectID != "" || o.subjectType == "" || o.subjectField == "" || o.subjectValue == "" {
-			return errors.New("collection requires exact -subject-type, -subject-field and -subject-value (not -subject-id)")
-		}
-
-		plan := ai.PlanCollection(graph.AssetSelector{Type: o.subjectType, Field: o.subjectField,
-			Value: o.subjectValue})
-		return collectTarget(ctx, cfg, plan, o.collectionApproval, operation == "enum-run", out)
 	}
 
 	localClassifier, err := o.classifier()

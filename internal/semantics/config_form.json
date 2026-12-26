@@ -30,8 +30,8 @@
      "about": "What an enumeration may do to find more, and how long it keeps working.",
      "fields": [
       {"path": "active", "title": "Contact the target directly", "about": "Zone transfers, certificates and service banners. When it is off, Amass asks only data sources.", "control": "switch"},
-      {"path": "options.bruteforce", "title": "Guess names from word lists", "about": "Many more DNS queries. Needs active collection.", "control": "words"},
-      {"path": "options.alterations", "title": "Try variations of found names", "about": "dev-, -2, staging and the like, from a word list. Needs active collection.", "control": "words"},
+      {"path": "options.bruteforce", "title": "Guess names from word lists", "about": "Many more DNS queries. Without a list of yours, the one that comes with Amass is used.", "control": "words"},
+      {"path": "options.alterations", "title": "Try variations of found names", "about": "dev-, -2, staging and the like, from a word list. Many more DNS queries.", "control": "words"},
       {"path": "options.background_hold", "title": "Keep waiting for slow work", "about": "How long a run waits for background collection, such as web crawls, once the rest is done.", "control": "duration", "covers": ["background_hold"]},
       {"path": "options.document_reads", "title": "Documents read at once", "about": "PDF and Office files.", "control": "number", "min": 1, "max": 16},
       {"path": "options.exposure_checks", "title": "Exposure checks", "about": "Looks for files a site should not publish, one request for each. Needs active collection.", "control": "switch"}

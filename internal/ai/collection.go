@@ -11,8 +11,7 @@ import (
 
 // CollectionPlan is a proposal, never permission; see collect.Plan. A model
 // must not be able to launch discovery by calling a read-only graph tool:
-// only the collect command and the MCP operator tools, behind their own
-// approvals, start collection.
+// only the MCP operator tools, behind their own approval, start collection.
 type CollectionPlan = collect.Plan
 
 // PlanCollection computes the passive collection plan for target. It does

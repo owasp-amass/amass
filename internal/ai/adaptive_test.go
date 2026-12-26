@@ -18,7 +18,7 @@ func TestAdaptiveAskFindsParentWithoutSibling(t *testing.T) {
 	model := &plannerModel{replies: []string{
 		`{"subject":{"type":"FQDN","field":"name","value":"tech.acme.example"},"target_types":["Organization"],"direction":"both","purpose":"ultimate_parent"}`,
 	}}
-	runner := ToolRunner{Graph: examplePlannedGraph(), Catalog: graphtest.TestOAMCatalog, Limits: graph.DefaultLimits()}
+	runner := ToolRunner{Graph: graphtest.ExampleGraph(), Catalog: graphtest.TestOAMCatalog, Limits: graph.DefaultLimits()}
 	out, err := (Agent{Model: model, Runner: runner}).Ask(context.Background(),
 		"What is the highest parent organization associated with tech.acme.example?")
 	if err != nil {
@@ -45,7 +45,7 @@ func TestAdaptiveAskSelectsOnlyWitnessedPaths(t *testing.T) {
 		`{"subject":{"type":"FQDN","field":"name","value":"tech.acme.example"},"target_types":["Organization"],"direction":"both","purpose":"connected"}`,
 		`{"selected_asset_ids":["parent","tech"]}`,
 	}}
-	runner := ToolRunner{Graph: examplePlannedGraph(), Catalog: graphtest.TestOAMCatalog, Limits: graph.DefaultLimits()}
+	runner := ToolRunner{Graph: graphtest.ExampleGraph(), Catalog: graphtest.TestOAMCatalog, Limits: graph.DefaultLimits()}
 	out, err := (Agent{Model: model, Runner: runner}).Ask(context.Background(),
 		"Which organizations are connected to tech.acme.example?")
 	if err != nil {
@@ -94,7 +94,7 @@ func TestAdaptiveSearchReturnedJSONRemainsMachineReadable(t *testing.T) {
 	model := &plannerModel{replies: []string{
 		`{"subject":{"type":"FQDN","field":"name","value":"tech.acme.example"},"target_types":["Organization"],"direction":"both","purpose":"ultimate_parent"}`,
 	}}
-	runner := ToolRunner{Graph: examplePlannedGraph(), Catalog: graphtest.TestOAMCatalog, Limits: graph.DefaultLimits()}
+	runner := ToolRunner{Graph: graphtest.ExampleGraph(), Catalog: graphtest.TestOAMCatalog, Limits: graph.DefaultLimits()}
 	out, err := (Agent{Model: model, Runner: runner}).Ask(context.Background(),
 		"Highest parent organization of tech.acme.example?")
 	if err != nil {

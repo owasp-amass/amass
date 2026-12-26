@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -355,8 +354,6 @@ func clientName(req *mcp.CallToolRequest) string {
 	}
 	return "mcp client"
 }
-
-var asNumber = regexp.MustCompile(`^(?i:as)?(\d{1,10})$`)
 
 func jsonResult(v any) *mcp.CallToolResult {
 	data, err := json.MarshalIndent(v, "", "  ")

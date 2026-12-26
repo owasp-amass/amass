@@ -10,10 +10,6 @@ amass ai
         Have the model suggest a configuration, shown as a diff before it is written
     decide-names
         Have the trained name classifier decide the pending person-or-organization name proposals
-    enum-plan
-        Plan an enumeration of an exact subject, for review
-    enum-run
-        Run a reviewed enumeration plan (needs its confirmation ID)
     eval
         Measure the configured model against the Asset Database
     infer
@@ -28,8 +24,6 @@ amass ai
         Ask the model for advice on the pending proposals
     scan
         Pick candidates from the database and have the model triage them into proposals
-    search
-        Show the stored paths between assets, without a model
     status
         Show which models are trained and how many decisions are on hand
     train
@@ -41,8 +35,6 @@ amass ai
         <string> Name of environment variable containing provider key
     -approve-config
         config: write the suggested configuration to -config without prompting (otherwise it is only shown, or you are asked at an interactive terminal)
-    -approve-enum
-        <string> Confirmation: the exact plan ID returned by enum-plan for the reviewed scope (not a secret)
     -candidate
         <string> JSON file with Candidate input for inference
     -classifier-endpoint
@@ -58,11 +50,9 @@ amass ai
     -d
         <string> read-docs: the domain whose stored documents are read (same as -domain)
     -depth
-        <int> Maximum path length for graph search (default 16 with target types, otherwise 1)
+        <int> Most relations a path in an answer has
     -dir
         <string> Amass data directory
-    -direction
-        <string> Stored graph edge direction: in, out, or both
     -domain
         <string> read-docs: the domain whose stored documents are read
     -dry-run
@@ -72,7 +62,7 @@ amass ai
     -eval-cases
         <string> Question evaluation set JSON for eval (default: the embedded set of reported questions)
     -format
-        <string> Output format: json, text or mermaid (search); text, json or markdown (signals)
+        <string> Output format: json, text or mermaid
     -guidance-rounds
         <int> Maximum intermediate model navigation rounds (0 disables; default 2; max 3)
     -journal
@@ -117,18 +107,12 @@ amass ai
         read-docs: read documents again even when their version was read, undoing the earlier readings
     -scan-limit
         <int> Maximum candidate pairs to infer, or proposals to review
-    -since
-        <string> Only graph edges last seen since this RFC3339 timestamp
     -subject-field
         <string> Indexed OAM field used to resolve the subject
-    -subject-id
-        <string> Database entity ID, alternative to indexed subject lookup
     -subject-type
         <string> Starting OAM asset type (FQDN, IPAddress, Organization, etc.)
     -subject-value
         <string> Exact subject identifier
-    -target-types
-        <string> Comma-separated destination OAM asset types; empty discovers any type
     -temperature
         <string> Model temperature 0..2 (empty = provider default; 0 is most reproducible)
     -think
@@ -288,11 +272,11 @@ amass enum
     -address
         <string> Pivot from a street address: enumerate the registered domains of the organizations at it (a shared or registered-agent address is reported, not enumerated)
     -alts
-        Enable generation of altered names
+        Try altered forms of the names found, in DNS
     -asn
         <value> ASNs separated by commas (can be used multiple times)
     -aw
-        <value> Path to a different wordlist file for alterations
+        <value> Path to a wordlist file for alterations, instead of the one that comes with Amass
     -awm
         <value> "hashcat-style" wordlist masks for name alterations
     -bl
@@ -300,7 +284,7 @@ amass enum
     -blf
         <string> Path to a file providing blacklisted subdomains
     -brute
-        Execute brute forcing after searches
+        Try each word of a list in front of the domains and the subdomains found, in DNS
     -cidr
         <value> CIDRs separated by commas (can be used multiple times)
     -config
@@ -330,9 +314,9 @@ amass enum
     -log
         <string> Path to the log file where errors will be written
     -max-depth
-        <int> Maximum number of subdomain labels for brute forcing
+        <int> Most labels a brute forced name has in front of the domain (Default: no limit)
     -min-for-recursive
-        <int> Subdomain labels seen before recursive brute forcing (Default: 1)
+        <int> Names found right below a subdomain before the words are tried there (Default: 1)
     -nf
         <value> Path to a file providing already known subdomain names (from other tools/sources)
     -no-join
@@ -340,13 +324,15 @@ amass enum
     -nocolor
         Disable colorized output
     -norecursive
-        Turn off recursive brute forcing
+        Brute force below the domains only, not below the subdomains found
     -oA
         <string> Path prefix used for naming all output files
     -p
         <value> Ports and ranges (8000-8100) separated by commas (default: the FTP, SSH and mail ports and common web and management API ports)
     -phone
         <string> Pivot from a phone number: enumerate the registered domains of the organizations tied to it
+    -plan
+        Show what the enumeration would do, and start nothing
     -r
         <value> IP addresses of untrusted DNS resolvers (can be used multiple times)
     -rf
@@ -360,7 +346,7 @@ amass enum
     -v
         Output status / debug / troubleshooting info
     -w
-        <value> Path to a different wordlist file for brute forcing
+        <value> Path to a wordlist file for brute forcing, instead of the one that comes with Amass
     -wm
         <value> "hashcat-style" wordlist masks for DNS brute forcing
 
@@ -567,7 +553,7 @@ amass export
             run
 
 amass lens
-    Views of the Asset Database, from a domain (-d) or an organization (-org): who it is (family, group, affiliation, ids, contacts, accounts, funding, group-funding, mergers), what it holds (subdomains, services, web, apps, network, cloud, certs, domains, email, documents, geography), what signals tie to it (related, related-nets), who it relies on (vendors, group-vendors, concentration), what needs fixing (exposure, headers, vulns, dangling, lookalikes, disclosure), what changed (changes), and what an attacker could do with it (attack); report, compare and coverage sum it up; address starts from a street address
+    Views of the Asset Database, from a domain (-d) or an organization (-org): who it is (family, group, affiliation, ids, contacts, accounts, funding, group-funding, mergers), what it holds (subdomains, services, web, apps, network, cloud, certs, domains, email, documents, geography), what signals tie to it (related, related-nets), who it relies on (vendors, group-vendors, concentration), what needs fixing (exposure, headers, vulns, dangling, lookalikes, disclosure), what changed (changes), and what an attacker could do with it (attack); report, compare and coverage sum it up; address starts from a street address, and paths shows how one asset leads to another
   commands:
     accounts
         Platform accounts (code hosts, social media) from its stored profile URLs and the profiles collectors found
@@ -627,6 +613,8 @@ amass lens
         Leads to a possible merger: its aircraft, the airports they newly landed at, and its merger filings
     network
         Network infrastructure: netblocks, autonomous systems, where its names are hosted, unused space
+    paths
+        How one asset leads to another through the relations stored (-to)
     related
         Domains that signals tie to an organization (horizontal correlation)
     related-nets
@@ -651,20 +639,29 @@ amass lens
         <string> Configuration file
     -d
         <string> Domain to start from (same as -domain)
-            accounts, affiliation, apps, attack, certs, changes, cloud, compare, concentration, contacts, coverage, dangling, disclosure, documents, domains, email, exposure, family, funding, geography, group, group-funding, group-vendors, headers, ids, lookalikes, mergers, network, related-nets, report, services, subdomains, vendors, vulns, web
+            accounts, affiliation, apps, attack, certs, changes, cloud, compare, concentration, contacts, coverage, dangling, disclosure, documents, domains, email, exposure, family, funding, geography, group, group-funding, group-vendors, headers, ids, lookalikes, mergers, network, paths, related-nets, report, services, subdomains, vendors, vulns, web
         <string> Domains already in scope, to leave out (same as -domain)
             related
+    -depth
+        <int> Most relations a path has
+            paths
     -dir
         <string> Data directory
+    -direction
+        <string> Follow relations only the way they are stored (out) or against it (in); default both
+            paths
     -domain
         <string> Domain to start from
-            accounts, affiliation, apps, attack, certs, changes, cloud, compare, concentration, contacts, coverage, dangling, disclosure, documents, domains, email, exposure, family, funding, geography, group, group-funding, group-vendors, headers, ids, lookalikes, mergers, network, related-nets, report, services, subdomains, vendors, vulns, web
+            accounts, affiliation, apps, attack, certs, changes, cloud, compare, concentration, contacts, coverage, dangling, disclosure, documents, domains, email, exposure, family, funding, geography, group, group-funding, group-vendors, headers, ids, lookalikes, mergers, network, paths, related-nets, report, services, subdomains, vendors, vulns, web
         <string> Domains already in scope, to leave out
             related
     -fixed-hubs
         Use the fixed hub limits in signals.json, not those the data derives
     -format
         <string> Output format: text or json
+    -from
+        <string> Any asset to start from instead, such as 192.0.2.10 or AS64496
+            paths
     -holder-depth
         <int> Levels the search for who holds it climbs (default: 8)
             affiliation, apps, attack, certs, changes, cloud, compare, concentration, contacts, coverage, dangling, disclosure, documents, domains, email, exposure, funding, geography, group-funding, group-vendors, headers, ids, lookalikes, mergers, network, report, services, subdomains, vendors, vulns, web
@@ -681,7 +678,7 @@ amass lens
             affiliation, apps, attack, certs, changes, cloud, compare, concentration, contacts, coverage, dangling, disclosure, documents, domains, email, exposure, funding, geography, group-funding, group-vendors, headers, ids, lookalikes, mergers, network, report, services, subdomains, vendors, vulns, web
     -org
         <string> Organization to start from (or -d for a domain)
-            accounts, affiliation, apps, attack, certs, changes, cloud, compare, concentration, contacts, coverage, dangling, disclosure, documents, domains, email, exposure, family, funding, geography, group, group-funding, group-vendors, headers, ids, lookalikes, mergers, network, related, related-nets, report, services, subdomains, vendors, vulns, web
+            accounts, affiliation, apps, attack, certs, changes, cloud, compare, concentration, contacts, coverage, dangling, disclosure, documents, domains, email, exposure, family, funding, geography, group, group-funding, group-vendors, headers, ids, lookalikes, mergers, network, paths, related, related-nets, report, services, subdomains, vendors, vulns, web
     -path
         <int> Show this path in full, by its number in the listing
             attack
@@ -690,8 +687,13 @@ amass lens
     -since
         <string> Start of the window: a date (2026-11-01), an RFC 3339 time or an age such as 7d
             changes, report
+        <string> Leave out relations not seen since: a date, an RFC 3339 time or an age such as 30d
+            paths
     -timeout
         <duration> Longest one run may take (AMASS_LLM_INVESTIGATION_TIMEOUT sets its default, as for amass ai)
+    -to
+        <string> Asset to reach (192.0.2.10, "Example Corp"), or types of assets (IPAddress,Organization)
+            paths
     -vuln-data
         <string> Vulnerability data file (default: AMASS_VULN_DATA, or vulnerabilities.json in the output directory)
             attack, report, vulns

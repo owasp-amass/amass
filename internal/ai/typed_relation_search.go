@@ -16,8 +16,8 @@ import (
 // searchTypedRelationIntent executes the compiled route with server-side
 // direction+label bounds. This avoids wasting the global match budget on
 // unrelated URLs, DNS, TLS and other OAM graph neighbors.
-func searchTypedRelationIntent(ctx context.Context, g graph.Graph, limits graph.Limits, root graph.Asset, intent TypedRelationIntent, opts AdaptiveOptions) (GraphSearchResult, error) {
-	out := GraphSearchResult{Root: root, Matches: []graph.PlanMatch{}, Mode: "typed_relation_inventory"}
+func searchTypedRelationIntent(ctx context.Context, g graph.Graph, limits graph.Limits, root graph.Asset, intent TypedRelationIntent, opts AdaptiveOptions) (graph.PathSearchResult, error) {
+	out := graph.PathSearchResult{Root: root, Matches: []graph.PlanMatch{}, Mode: "typed_relation_inventory"}
 	if err := limits.Validate(); err != nil {
 		return out, err
 	}
@@ -73,7 +73,7 @@ func searchTypedRelationIntent(ctx context.Context, g graph.Graph, limits graph.
 			previousType = intent.Hops[index-1].DestinationType
 		}
 
-		diagnostic := GraphHopDiagnostic{
+		diagnostic := graph.HopDiagnostic{
 			Hop: index + 1, SourceType: previousType, TargetType: hop.DestinationType,
 			Direction: hop.Direction, Label: hop.Label, RelationType: hop.RelationType,
 			InputPaths: len(paths),

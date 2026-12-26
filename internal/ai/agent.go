@@ -45,7 +45,7 @@ type Investigation struct {
 	LensReport         lens.Report                   `json:"lens_report,omitempty"`
 	Narrative          *Narrative                    `json:"narrative,omitempty"`
 	Goal               *InvestigationGoal            `json:"goal,omitempty"`
-	Search             *GraphSearchResult            `json:"search,omitempty"`
+	Search             *graph.PathSearchResult       `json:"search,omitempty"`
 	EvidenceDossier    *EvidenceDossier              `json:"evidence_dossier,omitempty"`
 	EvidenceIncomplete bool                          `json:"evidence_incomplete,omitempty"`
 	Collection         *CollectionPlan               `json:"collection,omitempty"`

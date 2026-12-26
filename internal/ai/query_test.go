@@ -134,7 +134,7 @@ func TestCompileQuestionTypedRoute(t *testing.T) {
 }
 
 func TestAskQueryRouteNeedsNoModel(t *testing.T) {
-	runner := ToolRunner{Graph: examplePlannedGraph(), Limits: graph.DefaultLimits(), Catalog: graphtest.TestOAMCatalog}
+	runner := ToolRunner{Graph: graphtest.ExampleGraph(), Limits: graph.DefaultLimits(), Catalog: graphtest.TestOAMCatalog}
 	out, err := (Agent{Runner: runner}).AskQuery(context.Background(), websiteRouteQuery(), AdaptiveOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -150,7 +150,7 @@ func TestAskQueryRouteNeedsNoModel(t *testing.T) {
 }
 
 func TestAskQueryExploreRequiresModelAndValidQuery(t *testing.T) {
-	runner := ToolRunner{Graph: examplePlannedGraph(), Limits: graph.DefaultLimits(), Catalog: graphtest.TestOAMCatalog}
+	runner := ToolRunner{Graph: graphtest.ExampleGraph(), Limits: graph.DefaultLimits(), Catalog: graphtest.TestOAMCatalog}
 	explore := QueryFromGoal(InvestigationGoal{Subject: PlanSubject{Type: "Organization", Name: "Acme Holdings Inc."},
 		TargetTypes: []string{"URL"}, Direction: "both", Purpose: "connected"}, "", SourceCaller)
 	if _, err := (Agent{Runner: runner}).AskQuery(context.Background(), explore, AdaptiveOptions{}); err == nil {

@@ -24,6 +24,7 @@ var commandHelp = map[string]string{
 	"attack":        "What an attacker could do with what was found, step by step (a plan only)",
 	"compare":       "What two subjects share and what sets them apart (-with or -with-org)",
 	"address":       "Organizations at a street address, who listed each, and their websites (-address)",
+	"paths":         "How one asset leads to another through the relations stored (-to)",
 	// db
 	"dup-orgs":       "Organizations stored more than once, with proposed merges",
 	"dup-people":     "People stored more than once, with proposed merges",

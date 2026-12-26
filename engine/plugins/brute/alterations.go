@@ -93,7 +93,7 @@ func (d *alts) check(e *et.Event) error {
 	}
 
 	cfg := e.Session.Config()
-	if cfg != nil && (!cfg.BruteForcing || !cfg.Alterations) {
+	if cfg == nil || !cfg.Alterations {
 		return nil
 	}
 
@@ -123,8 +123,9 @@ func (d *alts) check(e *et.Event) error {
 	guesses := stringset.New()
 	defer guesses.Close()
 
-	if cfg.FlipWords && len(cfg.AltWordlist) > 0 {
-		guesses.InsertMany(flipWords(name, cfg.AltWordlist)...)
+	altWords := cfg.AlterationWords()
+	if cfg.FlipWords {
+		guesses.InsertMany(flipWords(name, altWords)...)
 	}
 	if cfg.FlipNumbers {
 		guesses.InsertMany(flipNumbers(name)...)
@@ -132,9 +133,9 @@ func (d *alts) check(e *et.Event) error {
 	if cfg.AddNumbers {
 		guesses.InsertMany(appendNumbers(name)...)
 	}
-	if cfg.AddWords && len(cfg.AltWordlist) > 0 {
-		guesses.InsertMany(addPrefixWords(name, cfg.AltWordlist)...)
-		guesses.InsertMany(addSuffixWords(name, cfg.AltWordlist)...)
+	if cfg.AddWords {
+		guesses.InsertMany(addPrefixWords(name, altWords)...)
+		guesses.InsertMany(addSuffixWords(name, altWords)...)
 	}
 	if distance := cfg.EditDistance; distance > 0 {
 		guesses.InsertMany(fuzzyLabelSearches(name, distance, d.chars)...)
@@ -151,7 +152,7 @@ func (d *alts) check(e *et.Event) error {
 	d.summary.Add(e.Session, altGuesses, len(names))
 
 	// only a guess that exists is stored: the others are names nobody has
-	found := d.resolved(e, names)
+	found := existing(e.Session, names, guessQueries)
 	if e.Session.Done() {
 		return nil
 	}
@@ -164,34 +165,30 @@ func (d *alts) check(e *et.Event) error {
 	return nil
 }
 
-// resolved returns, in order, the guesses that DNS has an address or an
-// alias for. It asks the session's resolvers (support.NameExists), which
-// leave out the names that only a wildcard answers for, guessQueries names
-// at a time.
-func (d *alts) resolved(e *et.Event, guesses []string) []string {
+// existing returns, in order, the names that DNS has an address or an alias
+// for. It asks the session's resolvers (support.NameExists), which leave out
+// the names that only a wildcard answers for, about width names at a time.
+func existing(sess et.Session, names []string, width int) []string {
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	var found []string
 
-	ctx := e.Session.Ctx()
-	slots := make(chan struct{}, guessQueries)
-	for _, guess := range guesses {
-		if e.Session.Done() {
+	slots := make(chan struct{}, width)
+	for _, name := range names {
+		if sess.Done() {
 			break
 		}
 
 		slots <- struct{}{}
-		wg.Add(1)
-		go func(name string) {
-			defer wg.Done()
+		wg.Go(func() {
 			defer func() { <-slots }()
 
-			if support.NameExists(ctx, name) {
+			if support.NameExists(sess.Ctx(), name) {
 				mu.Lock()
 				found = append(found, name)
 				mu.Unlock()
 			}
-		}(guess)
+		})
 	}
 	wg.Wait()
 

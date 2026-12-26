@@ -65,8 +65,9 @@ func ExpandMask(word string) ([]string, error) {
 	return expanded, nil
 }
 
-// ExpandMaskWordlist performs ExpandMask on a slice of words.
-func ExpandMaskWordlist(wordlist []string) ([]string, error) {
+// ExpandMaskWordlist performs ExpandMask on a slice of words, leaving out
+// those whose mask cannot be used.
+func ExpandMaskWordlist(wordlist []string) []string {
 	var newWordlist []string
 
 	for _, word := range wordlist {
@@ -75,7 +76,7 @@ func ExpandMaskWordlist(wordlist []string) ([]string, error) {
 		}
 	}
 
-	return newWordlist, nil
+	return newWordlist
 }
 
 // GetListFromFile reads a wordlist text or gzip file and returns the slice of words.

@@ -107,6 +107,7 @@ var pluginNewFuncs = []func() et.Plugin{
 	bgptools.NewBGPTools,
 	bucket.NewBucketProbe,
 	brute.NewFQDNAlterations,
+	brute.NewFQDNBruteForcing,
 	cloud.NewCloudRanges,
 	codehost.NewGitHubOrganizations,
 	codehost.NewGitLabGroups,

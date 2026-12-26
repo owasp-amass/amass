@@ -93,8 +93,8 @@ Use only relationship labels in allowed_labels, asset IDs and path IDs in pendin
 // investigations the model can reprioritize in between stages; small graphs
 // use the same engine without extra model latency. Failed advice never
 // changes permissions or suppresses graph branches.
-func (a Agent) guidedInvestigation(ctx context.Context, question string, goal InvestigationGoal, root graph.Asset, opts AdaptiveOptions, out *Investigation) (GraphSearchResult, error) {
-	req := GuidedSearchRequest{GraphSearchRequest: GraphSearchRequest{
+func (a Agent) guidedInvestigation(ctx context.Context, question string, goal InvestigationGoal, root graph.Asset, opts AdaptiveOptions, out *Investigation) (graph.PathSearchResult, error) {
+	req := GuidedSearchRequest{PathSearchRequest: graph.PathSearchRequest{
 		StartID: root.ID, TargetTypes: goal.TargetTypes, Direction: goal.Direction,
 		MaxDepth: opts.MaxDepth, MaxMatches: opts.MaxMatches,
 	}, MaxPathsPerAsset: opts.MaxPathsPerAsset, MaxExpansions: opts.MaxExpansions,
@@ -124,12 +124,12 @@ func (a Agent) guidedInvestigation(ctx context.Context, question string, goal In
 
 	e, err := NewGuidedExplorer(ctx, a.Runner.Graph, a.Runner.Catalog, a.Runner.Limits, req)
 	if err != nil {
-		return GraphSearchResult{}, err
+		return graph.PathSearchResult{}, err
 	}
 
 	rounds := opts.GuidanceRounds
 	if rounds < 0 || rounds > 3 {
-		return GraphSearchResult{}, fmt.Errorf("guidance rounds must be 0..3")
+		return graph.PathSearchResult{}, fmt.Errorf("guidance rounds must be 0..3")
 	}
 
 	// Expand the initial root and a few nearby paths before soliciting advice.

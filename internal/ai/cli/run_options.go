@@ -41,12 +41,7 @@ type runOptions struct {
 	subjectType          string
 	subjectField         string
 	subjectValue         string
-	subjectID            string
-	targetTypes          string
-	graphDirection       string
 	outputFormat         string
-	collectionApproval   string
-	graphSince           string
 	graphDepth           int
 	graphMatches         int
 	graphAlternates      int
@@ -100,12 +95,8 @@ func newRunFlags(group string, errout io.Writer) (*flag.FlagSet, *runOptions) {
 	fs.StringVar(&o.subjectType, "subject-type", "", "Starting OAM asset type (FQDN, IPAddress, Organization, etc.)")
 	fs.StringVar(&o.subjectField, "subject-field", "", "Indexed OAM field used to resolve the subject")
 	fs.StringVar(&o.subjectValue, "subject-value", "", "Exact subject identifier")
-	fs.StringVar(&o.subjectID, "subject-id", "", "Database entity ID, alternative to indexed subject lookup")
-	fs.StringVar(&o.targetTypes, "target-types", "",
-		"Comma-separated destination OAM asset types; empty discovers any type")
-	fs.StringVar(&o.graphDirection, "direction", "both", "Stored graph edge direction: in, out, or both")
 	fs.IntVar(&o.graphDepth, "depth", 0,
-		"Maximum path length for graph search (default 16 with target types, otherwise 1)")
+		"Most relations a path in an answer has (default 16)")
 	fs.IntVar(&o.graphMatches, "max-matches", 20, "Maximum graph path matches to return")
 	fs.IntVar(&o.inventoryNames, "max-names", lens.DefaultInventoryNames,
 		"Maximum names listed by an FQDN or subdomain inventory (not sent to the model)")
@@ -113,11 +104,8 @@ func newRunFlags(group string, errout io.Writer) (*flag.FlagSet, *runOptions) {
 	fs.IntVar(&o.graphExpansions, "max-expansions", 0, "Maximum guided path expansions (bounded by global policy)")
 	fs.IntVar(&o.guidanceRounds, "guidance-rounds", 2,
 		"Maximum intermediate model navigation rounds (0 disables; default 2; max 3)")
-	fs.StringVar(&o.graphSince, "since", "", "Only graph edges last seen since this RFC3339 timestamp")
 	fs.StringVar(&o.outputFormat, "format", "json",
-		"Output format: json, text or mermaid (search); text, json or markdown (signals)")
-	fs.StringVar(&o.collectionApproval, "approve-enum", "",
-		"Confirmation: the exact plan ID returned by enum-plan for the reviewed scope (not a secret)")
+		"Output format: json, text or mermaid")
 	fs.StringVar(&o.journalPath, "journal", "",
 		"Review journal path (default: the attribution journal, review.jsonl in the output directory)")
 	fs.StringVar(&o.proposalID, "proposal", "", "Ownership proposal ID to ask model advice on (review)")

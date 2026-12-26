@@ -138,10 +138,9 @@ Expected if the model identifies the FQDN correctly: an unresolved answer,
 ## Regression on the deterministic graph oracle
 
 ```bash
-"$AMASS" ai -config "$CFG" \
-  -subject-type FQDN -subject-field name -subject-value tech.acme.example \
-  -target-types Organization -depth 8 -format json search |
-  jq '{depths:[.search.matches[]|(.edges|length)], truncated:.search.truncated}'
+"$AMASS" lens paths -config "$CFG" -d tech.acme.example -to Organization \
+  -depth 8 -format json |
+  jq '{depths:[.paths[]|(.edges|length)], complete}'
 ```
 
 This is the unchanged deterministic baseline for comparing what the adaptive

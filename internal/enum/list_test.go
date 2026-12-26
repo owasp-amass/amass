@@ -30,6 +30,7 @@ func TestNeedsEngine(t *testing.T) {
 		"bad flag":      {[]string{"-nosuchflag"}, false},
 		"domain":        {[]string{"-d", "example.com"}, true},
 		"active domain": {[]string{"-active", "-d", "example.com"}, true},
+		"plan":          {[]string{"-d", "example.com", "-plan"}, false},
 	}
 	for name, c := range cases {
 		if got := NeedsEngine(c.args); got != c.want {

@@ -174,7 +174,7 @@ func (a Agent) executeQuery(ctx context.Context, q Query, opts AdaptiveOptions, 
 	}
 
 	searchStarted := time.Now()
-	var search GraphSearchResult
+	var search graph.PathSearchResult
 	var err error
 	if fqdnInventory {
 		search, err = searchFQDNInventory(ctx, a.Runner.Graph, a.Runner.Limits, root, opts)

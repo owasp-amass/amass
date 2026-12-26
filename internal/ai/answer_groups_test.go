@@ -22,7 +22,7 @@ func TestAnswerGroupingCollapsesEquivalentRoutesWithoutModelCall(t *testing.T) {
 			{ID: "w2-s2", SubjectID: "w2", Kind: "SourceProperty", SourceID: "source-b"}},
 	}
 	exp, err := NewGuidedExplorer(context.Background(), g, graphtest.TestOAMCatalog, graph.DefaultLimits(), GuidedSearchRequest{
-		GraphSearchRequest: GraphSearchRequest{StartID: "f", TargetTypes: []string{"Organization"}, MaxDepth: 4},
+		PathSearchRequest: graph.PathSearchRequest{StartID: "f", TargetTypes: []string{"Organization"}, MaxDepth: 4},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -67,15 +67,15 @@ func TestAnswerGroupingCollapsesEquivalentRoutesWithoutModelCall(t *testing.T) {
 }
 
 func TestAnswerGroupingKeepsIndirectOrganizationsAsContext(t *testing.T) {
-	gr := examplePlannedGraph()
+	gr := graphtest.ExampleGraph()
 	goal := InvestigationGoal{Purpose: "connected", TargetTypes: []string{"Organization"}, Direction: "both",
 		Relationships: []GoalRelation{
 			{SourceType: "URL", Label: "domain", RelationType: "SimpleRelation", DestinationType: "FQDN"},
 			{SourceType: "Organization", Label: "website", RelationType: "SimpleRelation", DestinationType: "URL"},
 		}, PathRule: "all"}
 	exp, err := NewGuidedExplorer(context.Background(), gr, graphtest.TestOAMCatalog, graph.DefaultLimits(), GuidedSearchRequest{
-		GraphSearchRequest: GraphSearchRequest{StartID: "fqdn-tech", TargetTypes: goal.TargetTypes, MaxDepth: 8},
-		Relationships:      goal.Relationships, PathRule: goal.PathRule,
+		PathSearchRequest: graph.PathSearchRequest{StartID: "fqdn-tech", TargetTypes: goal.TargetTypes, MaxDepth: 8},
+		Relationships:     goal.Relationships, PathRule: goal.PathRule,
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -328,8 +328,6 @@ func (c *Config) UpdateConfig(update Updater) error {
 
 // CheckSettings runs some sanity checks on the configuration options selected.
 func (c *Config) CheckSettings() error {
-	var err error
-
 	if c.BruteForcing {
 		if c.Passive {
 			return errors.New("brute forcing cannot be performed without DNS resolution")
@@ -344,16 +342,7 @@ func (c *Config) CheckSettings() error {
 		}
 	}
 
-	c.Wordlist, err = ExpandMaskWordlist(c.Wordlist)
-	if err != nil {
-		return err
-	}
-
-	c.AltWordlist, err = ExpandMaskWordlist(c.AltWordlist)
-	if err != nil {
-		return err
-	}
-	return err
+	return nil
 }
 
 // LoadSettings parses settings from an .yaml file and assigns them to the Config.

@@ -337,7 +337,7 @@ func typedRelationAnswer(root graph.Asset, intent TypedRelationIntent, paths []g
 // than treating an unexecuted downstream relationship as disproved. This
 // only describes edges returned by the bounded OAM reader, never global
 // absence or independent ownership evidence.
-func typedRelationEmptyExplanation(search GraphSearchResult, intent TypedRelationIntent) string {
+func typedRelationEmptyExplanation(search graph.PathSearchResult, intent TypedRelationIntent) string {
 	if len(search.Matches) != 0 || len(search.HopDiagnostics) == 0 {
 		return ""
 	}
