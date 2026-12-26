@@ -138,11 +138,10 @@ loop:
 			e.Session.NetSem().Acquire()
 
 			ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
-			defer cancel()
-
 			u := fmt.Sprintf("%s/company/%s/employees?perPage=%d&page=%d", ae.plugin.api,
 				url.QueryEscape(oamid.ID), perPage, page)
 			resp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().General, &amasshttp.Request{URL: u, Header: headers})
+			cancel()
 			e.Session.NetSem().Release()
 			if err != nil {
 				e.Session.Log().Error("failed to obtain the employees", "id", oamid.ID, "error", err,

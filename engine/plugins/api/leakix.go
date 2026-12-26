@@ -108,12 +108,11 @@ func (ix *leakix) query(e *et.Event, name string, keys []string) []*dbt.Entity {
 		e.Session.NetSem().Acquire()
 
 		ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
-		defer cancel()
-
 		resp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().General, &amasshttp.Request{
 			URL:    "https://leakix.net/api/subdomains/" + neturl.PathEscape(name),
 			Header: amasshttp.Header{"Accept": []string{"application/json"}, "api-key": []string{key}},
 		})
+		cancel()
 		e.Session.NetSem().Release()
 		if err != nil || resp.Body == "" {
 			continue
