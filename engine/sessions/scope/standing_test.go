@@ -8,11 +8,14 @@ import (
 	"context"
 	"fmt"
 	"net/netip"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
 	"github.com/owasp-amass/amass/v5/engine/sessions/scope"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/asset-db/repository"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oamacct "github.com/owasp-amass/open-asset-model/account"
 	oamcon "github.com/owasp-amass/open-asset-model/contact"
@@ -317,4 +320,80 @@ func TestManyHeldAssetsAreReleasedTogether(t *testing.T) {
 	for _, svc := range held {
 		waitFor(t, func() bool { return sess.Backlog().Has(svc) })
 	}
+}
+
+// slowEdges counts the reads of an asset's incoming relations, and holds the
+// first until it is let go. It reads one asset at a time, as a repository
+// without the batch readers does.
+type slowEdges struct {
+	repository.Repository
+	id    string
+	reads atomic.Int32
+	let   chan struct{}
+}
+
+func (r *slowEdges) IncomingEdges(ctx context.Context, e *dbt.Entity, since time.Time,
+	labels ...string) ([]*dbt.Edge, error) {
+	if e.ID == r.id && r.reads.Add(1) == 1 {
+		<-r.let
+	}
+	return r.Repository.IncomingEdges(ctx, e, since, labels...)
+}
+
+// The held assets are judged once more for all the admissions made while they
+// were judged, not once for each, and what the last one takes in is released.
+func TestHeldAssetsAreJudgedOnceForABurst(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	sc := sess.Scope().(*scope.Scope)
+	sc.SetAdmissionDeciders(&decider{outcome: et.Admitted})
+	www := sess.Asset(t, &oamdns.FQDN{Name: "www.related.org"})
+	svc := sess.Asset(t, &oamplat.Service{ID: "svc-burst", Type: "HTTP"})
+	sess.Edge(t, www, port(), svc)
+	slow := &slowEdges{id: svc.ID, let: make(chan struct{})}
+	sess.WrapDB(func(r repository.Repository) repository.Repository { slow.Repository = r; return slow })
+	sc.Hold(svc)
+
+	for i := range 20 {
+		if d, _ := sc.Admit(request(t, sess, fmt.Sprintf("other%d.org", i), "shared-registrant-org")); d.Outcome != et.Admitted {
+			t.Fatalf("admission = %+v", d)
+		}
+		waitFor(t, func() bool { return slow.reads.Load() > 0 })
+	}
+	if d, _ := sc.Admit(request(t, sess, "related.org", "shared-registrant-org")); d.Outcome != et.Admitted {
+		t.Fatalf("admission = %+v", d)
+	}
+	close(slow.let)
+
+	waitFor(t, func() bool { return sess.Backlog().Has(svc) })
+	if n := slow.reads.Load(); n > 4 {
+		t.Errorf("the held asset's relations were read %d times for 21 admissions", n)
+	}
+}
+
+// An asset held, and an admission made, while the held assets are judged are
+// judged after that: the judging under way does not know of them.
+func TestAssetsHeldDuringAJudgingAreJudgedNext(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	sc := sess.Scope().(*scope.Scope)
+	sc.SetAdmissionDeciders(&decider{outcome: et.Admitted})
+	first := sess.Asset(t, &oamplat.Service{ID: "svc-first", Type: "HTTP"})
+	www := sess.Asset(t, &oamdns.FQDN{Name: "www.related.org"})
+	second := sess.Asset(t, &oamplat.Service{ID: "svc-second", Type: "HTTP"})
+	sess.Edge(t, www, port(), second)
+	slow := &slowEdges{id: first.ID, let: make(chan struct{})}
+	sess.WrapDB(func(r repository.Repository) repository.Repository { slow.Repository = r; return slow })
+
+	sc.Hold(first)
+	if d, _ := sc.Admit(request(t, sess, "other.org", "shared-registrant-org")); d.Outcome != et.Admitted {
+		t.Fatalf("admission = %+v", d)
+	}
+	waitFor(t, func() bool { return slow.reads.Load() > 0 })
+	sc.Hold(second)
+	if d, _ := sc.Admit(request(t, sess, "related.org", "shared-registrant-org")); d.Outcome != et.Admitted {
+		t.Fatalf("admission = %+v", d)
+	}
+	time.Sleep(50 * time.Millisecond) // for the second growth to be noted
+	close(slow.let)
+
+	waitFor(t, func() bool { return sess.Backlog().Has(second) })
 }

@@ -35,6 +35,9 @@ type standings struct {
 	of        map[string]standingEntry
 	connected map[string]standingEntry
 	held      map[string]*dbt.Entity
+	// judging is set while the held assets are judged, and again when the
+	// scope grew since that began (grown)
+	judging, again bool
 }
 
 type standingEntry struct {
@@ -196,10 +199,34 @@ func (s *Scope) Hold(e *dbt.Entity) {
 }
 
 // grown marks the scope as grown, so cached standings are judged again, and
-// queues each held asset that the scope now takes in.
+// has the held assets judged. An expansion admits many assets at once: rather
+// than judge everything held for each, one judging runs at a time, and one
+// more follows it when the scope grew meanwhile. The assets it releases are
+// so queued again once or twice, not once for each admission.
 func (s *Scope) grown() {
 	s.st.Lock()
+	defer s.st.Unlock()
+
 	s.st.version++
+	s.st.again = true
+	if s.st.judging {
+		return
+	}
+	s.st.judging = true
+	for s.st.again {
+		s.st.again = false
+		s.st.Unlock()
+		s.judgeHeld()
+		s.st.Lock()
+	}
+	s.st.judging = false
+}
+
+// judgeHeld queues each held asset that the scope now takes in. The handlers
+// that ran on it before run on it again, and some count on that: they passed
+// over a neighbor of the asset that was outside the scope then.
+func (s *Scope) judgeHeld() {
+	s.st.Lock()
 	held := make([]*dbt.Entity, 0, len(s.st.held))
 	for _, e := range s.st.held {
 		held = append(held, e)
