@@ -145,11 +145,8 @@ type Config struct {
 
 	blacklistLock sync.Mutex `yaml:"-" json:"-"`
 
-	// A list of data sources that should not be utilized
-	SourceFilter struct {
-		Include bool     `yaml:"-" json:"-"` // true = include, false = exclude
-		Sources []string `yaml:"-" json:"-"`
-	} `yaml:"-" json:"-"`
+	// SourceFilter limits which of the engine's plugins run
+	SourceFilter SourceFilter `yaml:"-" json:"source_filter,omitzero"`
 
 	// Type of DNS records to query for
 	RecordTypes []string `yaml:"-" json:"record_types,omitempty"`

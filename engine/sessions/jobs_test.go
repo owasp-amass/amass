@@ -102,6 +102,12 @@ func TestJobConfigLeavesOutWhatEachWorkerBrings(t *testing.T) {
 	if ds := cfg.GetDataSourceConfig("Shodan"); ds == nil || ds.Creds["a"].Apikey != "local-key" {
 		t.Errorf("the merged data source: %+v", ds)
 	}
+	// one limited to some plugins is not worked on with one that is not
+	limited := jobConfigFor("example.com", "")
+	limited.SourceFilter.Include = []string{"DNS"}
+	if fp := scopeFingerprint(limited); fp == "" || fp == scopeFingerprint(cfg) {
+		t.Errorf("the job of a filtered enumeration is %q, as an unfiltered one's", fp)
+	}
 	if scopeFingerprint(cfg) != scopeFingerprint(jobConfigFor("EXAMPLE.com", "")) ||
 		scopeFingerprint(cfg) == scopeFingerprint(local) {
 		t.Error("fingerprints do not tell scopes apart")

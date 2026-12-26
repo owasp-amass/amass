@@ -160,6 +160,13 @@ func (e Args) OverrideConfig(conf *config.Config) error {
 	if e.Options.Alterations {
 		conf.Alterations = true
 	}
+	var err error
+	if conf.SourceFilter.Include, err = pluginNames("-include", e.Included.Slice()); err != nil {
+		return err
+	}
+	if conf.SourceFilter.Exclude, err = pluginNames("-exclude", e.Excluded.Slice()); err != nil {
+		return err
+	}
 	if e.Options.NoJoin {
 		conf.SetJoinRunningJobs(false)
 	}

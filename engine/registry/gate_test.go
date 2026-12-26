@@ -210,3 +210,28 @@ func TestExaminedCandidatesReachOnlyTheHandlersThatExamine(t *testing.T) {
 		t.Errorf("the registration handler ran on %v, want only the candidate's record", got)
 	}
 }
+
+// A plugin the enumeration's source filter leaves out is not called, whatever
+// the transformations say.
+func TestSourceFilterKeepsPluginsFromRunning(t *testing.T) {
+	for _, tc := range []struct {
+		filter config.SourceFilter
+		runs   bool
+	}{
+		{config.SourceFilter{}, true},
+		{config.SourceFilter{Include: []string{"prober"}}, true},
+		{config.SourceFilter{Include: []string{"Other"}}, false},
+		{config.SourceFilter{Exclude: []string{"PROBER"}}, false},
+		{config.SourceFilter{Exclude: []string{"Other"}}, true},
+		{config.SourceFilter{Include: []string{"Prober"}, Exclude: []string{"Prober"}}, false},
+	} {
+		sess := plugintest.NewSession(t)
+		sess.TTL(60)
+		sess.Scope().AddCIDR("192.0.2.0/24")
+		sess.Config().Transformations["ipaddress->prober"] = &config.Transformation{From: "ipaddress", To: "prober"}
+		sess.Config().SourceFilter = tc.filter
+		if got := gated(t, sess, prober(false), address(t, sess, "192.0.2.1")); (len(got) == 1) != tc.runs {
+			t.Errorf("filter %+v: handled %v, want run = %t", tc.filter, got, tc.runs)
+		}
+	}
+}

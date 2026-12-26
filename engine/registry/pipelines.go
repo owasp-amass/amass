@@ -245,7 +245,7 @@ func handleElement(ctx context.Context, h *et.Handler, ede *et.EventDataElement)
 
 	from := string(ede.Event.Entity.Asset.AssetType())
 	transformations := transformationsByType(ede.Event.Session.Config(), from)
-	if len(transformations) == 0 || allExcludesPlugin(transformations, pname) ||
+	if len(transformations) == 0 || !ede.Event.Session.Config().SourceFilter.Allows(pname) || allExcludesPlugin(transformations, pname) ||
 		pluginInactive(transformations, pname) {
 		tally.Note(pname, et.EventSkipped)
 		return true, nil

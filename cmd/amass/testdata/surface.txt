@@ -314,7 +314,7 @@ amass enum
     -engine
         <string> URL for the collection engine (Default: http://127.0.0.1:4000)
     -exclude
-        <value> Data source names separated by commas to be excluded
+        <value> Names of data sources and other plugins that do not run, separated by commas (see -list-sources)
     -h
         Show the program usage message
     -help
@@ -322,7 +322,7 @@ amass enum
     -iface
         <string> Network interface (name or IP address) on the engine host to send traffic through
     -include
-        <value> Data source names separated by commas to be included
+        <value> Names of the only data sources and other plugins that run, separated by commas (see -list-sources). Name DNS too to have the names found resolved
     -list
         List the enumerations running on the engine (-engine, or the configuration's engine_api)
     -list-sources
