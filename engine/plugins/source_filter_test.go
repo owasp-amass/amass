@@ -45,7 +45,7 @@ func TestIncludedSourceIsAsked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { dis.Shutdown(); sess.Kill() })
+	t.Cleanup(func() { plugintest.End(t, dis, sess) })
 	web := plugintest.NewSession(t).Web()
 	for _, c := range []*http.Client{sess.Clients().General, sess.Clients().Bulk} {
 		c.Transport = web

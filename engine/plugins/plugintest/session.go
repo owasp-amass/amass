@@ -9,6 +9,7 @@ package plugintest
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -373,6 +374,17 @@ func (d *Dispatcher) Names() []string {
 	}
 
 	return out
+}
+
+// End ends a session the engine made, as its manager does, and closes the
+// files it holds: Windows removes no directory with an open file in it.
+func End(t testing.TB, dis et.Dispatcher, sess et.Session) {
+	t.Helper()
+	dis.Shutdown()
+	sess.Kill()
+	if err := errors.Join(sess.Backlog().Close(), sess.DB().Close()); err != nil {
+		t.Error(err)
+	}
 }
 
 // Asset stores a in the session's database and returns its entity.

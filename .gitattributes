@@ -3,3 +3,4 @@
 # same line endings on every system.
 *.md text eol=lf
 *.golden text eol=lf
+*.yaml text eol=lf

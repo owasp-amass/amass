@@ -157,7 +157,7 @@ func aircraftRun(t *testing.T, cfg *config.Config, web *plugintest.Web, log *slo
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { dis.Shutdown(); sess.Kill() })
+	t.Cleanup(func() { plugintest.End(t, dis, sess) })
 	for _, c := range []*http.Client{sess.Clients().General, sess.Clients().Bulk} {
 		c.Transport = web
 	}
@@ -206,6 +206,7 @@ func aircraftRun(t *testing.T, cfg *config.Config, web *plugintest.Web, log *slo
 func TestAircraftLeadsEndToEnd(t *testing.T) {
 	downloads := t.TempDir()
 	t.Setenv("TMPDIR", downloads) // where the sources keep their files
+	t.Setenv("TMP", downloads)    // the same on Windows
 	logPath := filepath.Join(t.TempDir(), "engine.log")
 	logFile, err := os.Create(logPath)
 	if err != nil {

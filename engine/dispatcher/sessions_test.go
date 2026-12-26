@@ -16,6 +16,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/engine/dispatcher"
+	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
 	"github.com/owasp-amass/amass/v5/engine/registry"
 	"github.com/owasp-amass/amass/v5/engine/sessions"
 	et "github.com/owasp-amass/amass/v5/engine/types"
@@ -57,7 +58,7 @@ func engine(t *testing.T, handle func(sess et.Session, dis et.Dispatcher, e *et.
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { dis.Shutdown(); sess.Kill() })
+	t.Cleanup(func() { plugintest.End(t, dis, sess) })
 	return sess, dis
 }
 
