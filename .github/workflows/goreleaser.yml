@@ -7,6 +7,9 @@ on:
 
 permissions:
   contents: write
+  # to sign where and from what each file was built
+  id-token: write
+  attestations: write
 
 jobs:
   goreleaser:
@@ -34,3 +37,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+      -
+        name: attest every file of the release
+        uses: actions/attest@v4
+        with:
+          subject-checksums: dist/amass_checksums.txt
