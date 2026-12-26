@@ -7,22 +7,19 @@ package config
 import (
 	"slices"
 	"strings"
+
+	"github.com/owasp-amass/amass/v5/internal/semantics"
 )
 
-// knownFQDN is the plugin that marks the domains of the scope as ones to ask
-// the sources of names about, and finds the names already stored. Those sources
-// do nothing without it, and it asks nobody itself, so it runs unless it is
-// excluded by name.
-const knownFQDN = "Known-FQDN"
-
-// SourceFilter limits an enumeration to some of the engine's plugins, by
-// name: its data sources, and those that work on what the sources find, such as
-// DNS. It is what amass enum's -include and -exclude set.
+// SourceFilter limits which of the engine's plugins an enumeration runs, by
+// name. It is what amass enum's -include and -exclude set.
 type SourceFilter struct {
-	// Include are the only plugins that run, when there are any, besides
-	// Known-FQDN.
+	// Include are the only data sources asked, when there are any. The
+	// plugins that work on what the sources find, such as DNS, run besides
+	// (semantics.IsDataSource).
 	Include []string `json:"include,omitempty"`
-	// Exclude are plugins that do not run, even when Include has them.
+	// Exclude are data sources and other plugins that do not run, even when
+	// Include has them.
 	Exclude []string `json:"exclude,omitempty"`
 }
 
@@ -31,7 +28,7 @@ type SourceFilter struct {
 func (f SourceFilter) Allows(plugin string) bool {
 	is := func(name string) bool { return strings.EqualFold(name, plugin) }
 	return !slices.ContainsFunc(f.Exclude, is) &&
-		(len(f.Include) == 0 || slices.ContainsFunc(f.Include, is) || strings.EqualFold(knownFQDN, plugin))
+		(len(f.Include) == 0 || slices.ContainsFunc(f.Include, is) || !semantics.IsDataSource(plugin))
 }
 
 // Keys name what the filter holds, for telling enumerations apart; one that

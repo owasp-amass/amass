@@ -34,7 +34,7 @@ var reportTypes = map[string]any{
 	LensConcentration: ConcentrationReport{}, LensCoverage: CoverageReport{}, LensGeography: GeographyReport{},
 	LensIdentifiers: IdentifiersReport{}, LensApps: AppsReport{}, LensAccounts: AccountsReport{},
 	LensFunding: FundingReport{}, LensGroupFunding: GroupFundingReport{}, LensContacts: ContactsReport{},
-	LensAffiliation: AffiliationReport{}, LensVisits: VisitsReport{}, LensCompare: CompareReport{},
+	LensAffiliation: AffiliationReport{}, LensMergers: MergersReport{}, LensCompare: CompareReport{},
 }
 
 // everyReport's fields are of the walk, not of the report.

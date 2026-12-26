@@ -106,8 +106,7 @@ func defineArgumentFlags(fs *flag.FlagSet, args *Args) {
 	fs.Var(args.Domains, "d", "Domain names separated by commas (can be used multiple times)")
 	fs.StringVar(&args.Engine, "engine", "", "URL for the collection engine (Default: http://127.0.0.1:4000)")
 	fs.Var(args.Excluded, "exclude", "Names of data sources and other plugins that do not run, separated by commas (see -list-sources)")
-	fs.Var(args.Included, "include", "Names of the only data sources and other plugins that run, separated by "+
-		"commas (see -list-sources). Name DNS too to have the names found resolved")
+	fs.Var(args.Included, "include", "Names of the only data sources to ask, separated by commas (see -list-sources)")
 	fs.StringVar(&args.Interface, "iface", "", "Network interface (name or IP address) on the engine host to send traffic through")
 	fs.StringVar(&args.ActiveRoute, "active-route", "", "Route for active traffic: an interface on the engine host, "+
 		"or a proxy URL (socks5h://, socks5://, http://)")

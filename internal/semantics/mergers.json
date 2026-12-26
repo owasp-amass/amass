@@ -1,0 +1,17 @@
+{
+  "_license": "Copyright © by Jeff Foley 2017-2026. All rights reserved. Use of this source code is governed by Apache 2 LICENSE that can be found in the LICENSE file. SPDX-License-Identifier: Apache-2.0",
+  "_about": "How the mergers lens reads an organization's aircraft, their landings and its merger filings for leads to a possible merger. The recent window is the last recent_months closed months. Only aircraft count that the last registry record gives to the organization, under its name, its legal name or one of its stored name identifiers; the others stored for it are left out and counted. Of an aircraft whose record says since when it is registered to the organization, only the months after that one count, because the earlier ones may hold a former owner's flights. An airport is worth a look when an aircraft landed at it in the recent window, none of the organization's aircraft did in any earlier month that counts, and at least one of the aircraft that landed there has min_history_months of its own that count before the window: with fewer, an airport not seen before is not one that is new. The months need not be in a row, and each aircraft's own number is stated, with the gaps in it. An airport where only aircraft with less history landed is not judged and is counted, and when no aircraft has enough, every airport is listed with plain counts. An airport within near_km, in a straight line, of a position stored for the organization (its headquarters and its own addresses) is explained by that place and set aside. regular_airports is how many of the most visited airports are listed for context, and text_rows how many aircraft, filings and plain counts the text lists before it counts the rest. cik_id_type is the type of the Identifier that holds an organization's SEC filings. aircraft_source and visits_source are the transformations that turn on the sources of aircraft and of landings, both off by default. notes go with every report that has landings. A visit is a lead for a person to check: no rule here scores one or says how likely a deal is, and the company an airport points to is never part of the subject or its scope. Add values here, not in Go code.",
+  "recent_months": 2,
+  "min_history_months": 3,
+  "near_km": 40,
+  "regular_airports": 5,
+  "text_rows": 20,
+  "cik_id_type": "SEC CIK",
+  "aircraft_source": "Organization->FAA-Aircraft-Registry",
+  "visits_source": "Identifier->FlightAware",
+  "notes": [
+    "Most visits like these have an ordinary reason: its plants, customers, suppliers, events, maintenance, fuel, or travel by others on a shared or chartered aircraft.",
+    "Many aircraft are hidden from flight trackers on request, so no visit shown does not mean that none was made.",
+    "A company named here is not part of the subject and must not be scanned without its permission."
+  ]
+}

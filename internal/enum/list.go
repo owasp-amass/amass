@@ -20,6 +20,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins"
 	"github.com/owasp-amass/amass/v5/internal/afmt"
 	"github.com/owasp-amass/amass/v5/internal/secrets"
+	"github.com/owasp-amass/amass/v5/internal/semantics"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 )
@@ -74,31 +75,46 @@ func pluginNames(flagName string, given []string) ([]string, error) {
 	return names, nil
 }
 
-// printDataSources writes the engine's data sources and other plugins, one
-// per line. A data source that needs credentials shows the fields it reads,
-// and whether the environment gives them; credentials in the database's
-// encrypted store are listed by 'amass secrets list'.
+// printDataSources writes the engine's data sources, one per line, and then
+// its other plugins, which work on what the sources find. A data source that
+// needs credentials shows the fields it reads, and whether the environment
+// gives them; credentials in the database's encrypted store are listed by
+// 'amass secrets list'.
 func printDataSources(w io.Writer, environ []string) {
-	names := plugins.PluginNames()
 	keyed := plugins.KeyedSources()
 	fromEnv, _ := secrets.Sources(nil, environ)
 
 	var needs int
-	for _, name := range names {
-		fields, ok := keyed[name]
-		switch {
-		case !ok:
-			_, _ = fmt.Fprintln(w, name)
-		case len(fromEnv[secrets.SourceKey(name)]) > 0:
-			_, _ = fmt.Fprintf(w, "%-30s %s\n", name, afmt.G.Sprint("credentials in the environment"))
-		default:
-			needs++
-			_, _ = fmt.Fprintf(w, "%-30s %s\n", name, afmt.Y.Sprint("needs "+strings.Join(fields, ", ")))
+	list := func(names []string) {
+		for _, name := range names {
+			fields, ok := keyed[name]
+			switch {
+			case !ok:
+				_, _ = fmt.Fprintln(w, name)
+			case len(fromEnv[secrets.SourceKey(name)]) > 0:
+				_, _ = fmt.Fprintf(w, "%-30s %s\n", name, afmt.G.Sprint("credentials in the environment"))
+			default:
+				needs++
+				_, _ = fmt.Fprintf(w, "%-30s %s\n", name, afmt.Y.Sprint("needs "+strings.Join(fields, ", ")))
+			}
 		}
 	}
 
-	_, _ = afmt.Y.Fprintf(color.Error, "\n%d plugins and data sources, %d needing credentials the environment does "+
-		"not give ('amass secrets list' shows those in the database)\n", len(names), needs)
+	var sources, others []string
+	for _, name := range plugins.PluginNames() {
+		if semantics.IsDataSource(name) {
+			sources = append(sources, name)
+		} else {
+			others = append(others, name)
+		}
+	}
+	_, _ = fmt.Fprintln(w, "Data sources:")
+	list(sources)
+	_, _ = fmt.Fprintln(w, "\nOther plugins, which work on what the sources find:")
+	list(others)
+
+	_, _ = afmt.Y.Fprintf(color.Error, "\n%d data sources and %d other plugins, %d needing credentials the environment "+
+		"does not give ('amass secrets list' shows those in the database)\n", len(sources), len(others), needs)
 }
 
 // engineURL is the engine the client talks to: the -engine flag or the

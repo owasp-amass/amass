@@ -47,9 +47,9 @@ var flagHelp = map[string]map[string]map[string]string{
 		"address":   {"address": "The street address as stored (100 MAIN ST, ANYTOWN, NY 13500, US) or its ID", "*": hidden},
 		"vuln-data": {"vulns report attack": "Vulnerability data file (default: AMASS_VULN_DATA, or vulnerabilities.json in the output directory)", "*": hidden},
 		// these lenses walk no footprint, so the limits on one mean nothing
-		"max-assets":   {"address family group related related-nets accounts visits": hidden},
+		"max-assets":   {"address family group related related-nets accounts mergers": hidden},
 		"max-reads":    {"address family group related related-nets accounts": hidden},
-		"holder-steps": {"address family group related related-nets accounts visits": hidden},
+		"holder-steps": {"address family group related related-nets accounts mergers": hidden},
 		"holder-depth": {"address family group related related-nets accounts": hidden},
 	},
 	"db": {

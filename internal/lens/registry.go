@@ -82,7 +82,7 @@ func SubjectLenses() []SubjectLens {
 		accountsLens,
 		fundingLens,
 		groupFundingLens,
-		visitsLens,
+		mergersLens,
 		contactsLens,
 		affiliationLens,
 		compareLens,

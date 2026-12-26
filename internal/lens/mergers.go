@@ -13,30 +13,29 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 )
 
-// LensVisits asks for leads to a possible merger, which would change an
+// LensMergers asks for leads to a possible merger, which would change an
 // organization's attack surface: its aircraft, the airports they newly landed
 // at and its merger filings. Each is a stored record for a person to look
 // into. The company an airport points to is a guess about the airport: it is
 // never an asset, an owned organization or a thing to scan, so it is in no
 // fact, and nothing is written.
-const LensVisits = "visits"
+const LensMergers = "mergers"
 
-var visitsLens = SubjectLens{
-	Name:        LensVisits,
-	Command:     "visits",
+var mergersLens = SubjectLens{
+	Name:        LensMergers,
+	Command:     "mergers",
 	Description: "Leads to a possible merger: its aircraft, the airports they newly landed at, and its merger filings",
 	Examples: []string{"Are there signs that <organization> may buy a company?",
 		"Where have <organization>'s aircraft landed lately?",
 		"What merger filings does <organization> have?"},
 	Find: func(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
 		opts Options) (Report, error) {
-		return FindVisits(ctx, g, schema, root, opts.Limits)
+		return FindMergers(ctx, g, schema, root, opts.Limits)
 	},
 }
 
@@ -91,8 +90,8 @@ type AirportVisit struct {
 	Reasons []string `json:"reasons"`
 }
 
-// VisitsReport is the result of the visits lens.
-type VisitsReport struct {
+// MergersReport is the result of the mergers lens.
+type MergersReport struct {
 	lensBase
 	Aircraft []StoredAircraft `json:"aircraft"`
 	// LeftOut is how many other aircraft are stored for the subject that the
@@ -122,9 +121,9 @@ type VisitsReport struct {
 	TurnOn []string `json:"turn_on,omitempty"`
 }
 
-var visitsJSON = semantics.File("visits.json")
+var mergersJSON = semantics.File("mergers.json")
 
-type visitsRules struct {
+type mergersRules struct {
 	License          string   `json:"_license"`
 	About            string   `json:"_about"`
 	RecentMonths     int      `json:"recent_months"`
@@ -138,24 +137,24 @@ type visitsRules struct {
 	Notes            []string `json:"notes"`
 }
 
-var loadVisitsRules = sync.OnceValue(func() visitsRules {
-	var r visitsRules
-	if err := graph.DecodeStrict(visitsJSON, &r); err != nil {
-		panic("visits.json: " + err.Error())
+var loadMergersRules = sync.OnceValue(func() mergersRules {
+	var r mergersRules
+	if err := graph.DecodeStrict(mergersJSON, &r); err != nil {
+		panic("mergers.json: " + err.Error())
 	}
 	if r.RecentMonths < 1 || r.MinHistoryMonths < 1 || r.NearKm <= 0 || r.RegularAirports < 1 || r.TextRows < 1 {
-		panic("visits.json: recent_months, min_history_months, near_km, regular_airports and text_rows must be positive")
+		panic("mergers.json: recent_months, min_history_months, near_km, regular_airports and text_rows must be positive")
 	}
 	if r.CIKType == "" || r.AircraftSource == "" || r.VisitsSource == "" || len(r.Notes) == 0 {
-		panic("visits.json: cik_id_type, aircraft_source, visits_source and notes are required")
+		panic("mergers.json: cik_id_type, aircraft_source, visits_source and notes are required")
 	}
 
 	return r
 })
 
-// visitsNow is the clock that says which months are closed; tests replace
+// mergersNow is the clock that says which months are closed; tests replace
 // it.
-var visitsNow = time.Now
+var mergersNow = time.Now
 
 // monthLayout is how a stored month is written.
 const monthLayout = "2006-01"
@@ -251,15 +250,15 @@ func (l *landingRecord) add(a *StoredAircraft, m graph.VisitMonth) {
 	}
 }
 
-// FindVisits lists the aircraft registered to a domain's organizations or to
+// FindMergers lists the aircraft registered to a domain's organizations or to
 // an organization, the airports they landed at lately and not before, and
 // the merger filings of its SEC identifiers. It reads only.
-func FindVisits(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
-	limits LensLimits) (VisitsReport, error) {
+func FindMergers(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
+	limits LensLimits) (MergersReport, error) {
 	g = graph.Cached(g)
-	rules := loadVisitsRules()
-	out := VisitsReport{Recent: closedMonths(visitsNow(), rules.RecentMonths)}
-	s, err := newOwnerScope(ctx, g, schema, root, limits, LensVisits)
+	rules := loadMergersRules()
+	out := MergersReport{Recent: closedMonths(mergersNow(), rules.RecentMonths)}
+	s, err := newOwnerScope(ctx, g, schema, root, limits, LensMergers)
 	if err != nil {
 		return out, err
 	}
@@ -338,7 +337,7 @@ func subjectNames(org graph.Asset, ids []graph.Asset) []string {
 // readAircraft adds an aircraft and its landings, and reports true, when it is
 // registered to the organization with the names. One it sold stays stored for
 // it, and where that lands says nothing of it.
-func (s *scope) readAircraft(id graph.Asset, names []string, out *VisitsReport, l *landingRecord) (bool, error) {
+func (s *scope) readAircraft(id graph.Asset, names []string, out *MergersReport, l *landingRecord) (bool, error) {
 	s.report.Reads++
 	info, held, err := graph.AircraftOf(s.w.ctx, s.w.graph, id.ID, func(registrant string) bool {
 		key := semantics.OrgNameKey(registrant)
@@ -366,7 +365,7 @@ func (s *scope) readAircraft(id graph.Asset, names []string, out *VisitsReport, 
 
 // readFilings adds the merger filings stored on an SEC identifier. A filing
 // two companies are part of is stored on both, and listed once.
-func (s *scope) readFilings(id, org graph.Asset, out *VisitsReport) error {
+func (s *scope) readFilings(id, org graph.Asset, out *MergersReport) error {
 	s.report.Reads++
 	filings, err := graph.MergerFilings(s.w.ctx, s.w.graph, id.ID)
 	if err != nil {
@@ -442,7 +441,7 @@ func (p position) km(q position) float64 {
 
 // judge says which of the landings are worth a look, or lists them all when
 // no aircraft has enough history to tell.
-func (r *VisitsReport) judge(l landingRecord, names []string, places []position, rules visitsRules) {
+func (r *MergersReport) judge(l landingRecord, names []string, places []position, rules mergersRules) {
 	if len(l.months) == 0 {
 		switch {
 		case len(r.Aircraft)+r.LeftOut == 0:
@@ -495,14 +494,14 @@ func (r *VisitsReport) judge(l landingRecord, names []string, places []position,
 
 // formerOwners reports whether any stored month was not counted as one that
 // may be a former owner's.
-func (r *VisitsReport) formerOwners() bool {
+func (r *MergersReport) formerOwners() bool {
 	return slices.ContainsFunc(r.Aircraft, func(a StoredAircraft) bool { return a.NotCounted > 0 })
 }
 
 // visit says why landings at a new airport are worth a look. The months it
 // states are each aircraft's own: one that was looked up later than another,
 // or whose months have a gap, was seen for less time.
-func (r *VisitsReport) visit(a AirportLandings, fleet map[string]StoredAircraft, compared func(string) bool,
+func (r *MergersReport) visit(a AirportLandings, fleet map[string]StoredAircraft, compared func(string) bool,
 	names []string) AirportVisit {
 	var seen, short []string
 	for _, reg := range a.Aircraft {
@@ -558,248 +557,4 @@ func counted(n int, one, many string) string {
 		return "1 " + one
 	}
 	return fmt.Sprintf("%d %s", n, many)
-}
-
-// visitsWidth is the widest line of the report's text.
-const visitsWidth = 100
-
-// wrapped writes text in lines of up to visitsWidth, the first starting
-// with first and the others with rest.
-func wrapped(b *strings.Builder, first, rest, text string) {
-	line, begun := first, false
-	for _, word := range strings.Fields(text) {
-		if begun && utf8.RuneCountInString(line)+1+utf8.RuneCountInString(word) > visitsWidth {
-			b.WriteString(line + "\n")
-			line, begun = rest, false
-		}
-		if begun {
-			line += " "
-		}
-		line += word
-		begun = true
-	}
-	b.WriteString(line + "\n")
-}
-
-// label names an airport: its code, name and city.
-func (a AirportLandings) label() string {
-	parts := []string{a.Code}
-	for _, p := range []string{a.Name, a.City} {
-		if p != "" {
-			parts = append(parts, p)
-		}
-	}
-	return strings.Join(parts, ", ")
-}
-
-// counts is an airport with its landings as plain counts.
-func (a AirportLandings) counts() string {
-	return a.label() + ": " + counted(a.Landings, "landing", "landings") + " by " +
-		counted(len(a.Aircraft), "aircraft", "aircraft") + " in " + counted(len(a.Months), "month", "months")
-}
-
-// Text implements Report.
-func (r VisitsReport) Text() string {
-	rules := loadVisitsRules()
-	var b strings.Builder
-	subject := graph.AssetLabel(r.Root)
-	if len(r.Owners) > 0 {
-		subject += " and " + strings.Join(r.Owners, ", ")
-	}
-	wrapped(&b, "", "", fmt.Sprintf("Aircraft, visits and merger filings of %s: %s, %s, %s worth a look (%s).", subject,
-		counted(len(r.Aircraft), "aircraft", "aircraft"), counted(len(r.Filings), "filing", "filings"),
-		counted(len(r.Visits), "visit", "visits"), counted(r.Reads, "read", "reads")))
-
-	r.aircraftText(&b, rules)
-	r.filingsText(&b, rules)
-	// the notes are there when any landing record is
-	if len(r.Notes) > 0 {
-		r.visitsText(&b, rules)
-		b.WriteString("\nBefore reading anything into a visit:\n")
-		for _, n := range r.Notes {
-			wrapped(&b, "  - ", "    ", n)
-		}
-	}
-	b.WriteString("\n")
-	wrapped(&b, "", "", "These are stored records, not a live feed."+r.partialNote())
-	return b.String()
-}
-
-// aircraftText lists the aircraft, or says what would find them.
-func (r VisitsReport) aircraftText(b *strings.Builder, rules visitsRules) {
-	b.WriteString("\n")
-	switch {
-	case len(r.Aircraft)+r.LeftOut == 0:
-		wrapped(b, "", "", "No aircraft is stored. Two sources, both off by default, store them: turn on "+
-			rules.AircraftSource+" for the aircraft registered to it, and "+rules.VisitsSource+
-			" for the airports they land at.")
-		return
-	case len(r.Aircraft) == 0:
-		b.WriteString("No aircraft is registered to it by the last registry record.\n")
-	default:
-		b.WriteString("Aircraft:\n")
-	}
-	for i, a := range r.Aircraft {
-		if i == rules.TextRows {
-			fmt.Fprintf(b, "  and %d more\n", len(r.Aircraft)-i)
-			break
-		}
-		text := cmp.Or(a.Model, "model not stored") + ", registered to " + a.Registrant
-		if a.Since != "" {
-			text += " since " + a.Since
-		}
-		wrapped(b, "  "+a.Registration+": ", "    ", text+"; "+a.monthsText(r.Recent[len(r.Recent)-1]))
-	}
-	if r.LeftOut > 0 {
-		wrapped(b, "", "", "Left out: "+counted(r.LeftOut, "other aircraft", "other aircraft")+", stored for it but not "+
-			"registered to it by the last registry record, or without such a record.")
-	}
-	if r.formerOwners() {
-		wrapped(b, "", "", "The months up to the one an aircraft was registered to it in are not counted: they may hold "+
-			"a former owner's landings.")
-	}
-
-	switch {
-	case len(r.Aircraft) == 0 || len(r.Notes) > 0:
-	case r.formerOwners():
-		b.WriteString("\nNo month of landings counts yet, so there is nothing to compare.\n")
-	default:
-		b.WriteString("\n")
-		wrapped(b, "", "", "No landing is stored for them. The source of landings is off by default: turn on "+
-			rules.VisitsSource+". It has none of an aircraft hidden at its owner's request.")
-	}
-}
-
-// monthsText says how many months of an aircraft's landings count, and of how
-// many when some up to the last closed one are missing.
-func (a StoredAircraft) monthsText(last string) string {
-	one, many := "month", "months"
-	if a.NotCounted > 0 {
-		one, many = "later month", "later months"
-	}
-	if a.Months == 0 {
-		return "no " + one + " of landings stored"
-	}
-	span := a.First
-	if a.First != last {
-		span += " to " + last
-	}
-	if all := monthsFrom(a.First, last) + 1; a.Months < all {
-		return fmt.Sprintf("%d of the %s stored, %s", a.Months, counted(all, one, many), span)
-	}
-	return counted(a.Months, one, many) + " stored, " + span
-}
-
-// filingsText lists the merger filings, the latest first. The SEC lists what a
-// company filed and what others filed about it together.
-func (r VisitsReport) filingsText(b *strings.Builder, rules visitsRules) {
-	b.WriteString("\n")
-	if len(r.Filings) == 0 {
-		b.WriteString("No merger filing is stored. They are looked for by the company's name in the SEC's list of filers.\n")
-		return
-	}
-
-	b.WriteString("Merger filings by it or about it, the latest first:\n")
-	said := map[string]bool{}
-	for i, f := range r.Filings {
-		if i == rules.TextRows {
-			fmt.Fprintf(b, "  and %d more\n", len(r.Filings)-i)
-			break
-		}
-		text := f.Form
-		if f.Company != graph.AssetLabel(r.Root) {
-			text += " (" + f.Company + ")"
-		}
-		// one deal can bring many filings of a form: what it is for is said once
-		if f.About != "" && !said[f.Form] {
-			text += ": " + f.About
-			said[f.Form] = true
-		}
-		wrapped(b, "  "+f.Date+" ", "    ", text)
-		if f.URL != "" {
-			b.WriteString("    " + f.URL + "\n")
-		}
-	}
-}
-
-// visitsText says where the aircraft landed: what is worth a look and the
-// regular airports, or the plain counts when no aircraft has enough history.
-func (r VisitsReport) visitsText(b *strings.Builder, rules visitsRules) {
-	b.WriteString("\n")
-	if len(r.NoRecord) > 0 {
-		wrapped(b, "", "", "No landing record of "+strings.Join(r.NoRecord, " or ")+
-			" counts, so a visit then would not show here.")
-		b.WriteString("\n")
-	}
-	few := fmt.Sprintf("fewer than %d months that count before %s", rules.MinHistoryMonths, r.Recent[0])
-	if r.TooShort {
-		wrapped(b, "", "", "Too little history to call an airport new: every aircraft has "+few+
-			". No visit is called worth a look. Every landing counted:")
-		if len(r.Landings) == 0 {
-			b.WriteString("  none\n")
-		}
-		airportsText(b, r.Landings, rules.TextRows)
-		return
-	}
-
-	who := "none of its aircraft"
-	if r.Compared < len(r.Aircraft) {
-		who = "none of the aircraft compared"
-		wrapped(b, "", "", fmt.Sprintf("Compared with earlier months: %d of %d aircraft. The rest have %s, so an airport "+
-			"that is new here may be one they often land at.", r.Compared, len(r.Aircraft), few))
-		b.WriteString("\n")
-	}
-	recent := strings.Join(r.Recent, " or ")
-	if len(r.Visits) == 0 {
-		wrapped(b, "", "", "No visit is worth a look: "+who+" has a landing counted in "+recent+
-			" at an airport with none before that is away from its own places.")
-	} else {
-		wrapped(b, "", "", "Visits worth a look, at airports with a landing counted in "+recent+" and none before:")
-	}
-	for _, v := range r.Visits {
-		wrapped(b, "  ", "    ", v.label()+" ("+strings.Join(v.Aircraft, ", ")+"; "+strings.Join(v.Months, ", ")+")")
-		for _, reason := range v.Reasons {
-			wrapped(b, "    - ", "      ", reason)
-		}
-	}
-	if r.NearOwn > 0 {
-		wrapped(b, "", "", fmt.Sprintf("Set aside: %s with no earlier landing counted, within %g km of a place of its own.",
-			counted(r.NearOwn, "airport", "airports"), rules.NearKm))
-	}
-	if r.NotJudged > 0 {
-		wrapped(b, "", "", "Not judged: "+counted(r.NotJudged, "airport", "airports")+
-			" with no earlier landing counted, where only aircraft with too little history landed.")
-	}
-
-	if len(r.Regular) > 0 {
-		b.WriteString("\nRegular airports, the most visited first:\n")
-		airportsText(b, r.Regular, rules.TextRows)
-	}
-}
-
-// airportsText lists airports with their landings as plain counts.
-func airportsText(b *strings.Builder, airports []AirportLandings, most int) {
-	for i, a := range airports {
-		if i == most {
-			fmt.Fprintf(b, "  and %d more\n", len(airports)-i)
-			break
-		}
-		wrapped(b, "  ", "    ", a.counts())
-	}
-}
-
-// Facts implements Report. A company an airport points to is in none of
-// them: it is no finding about the subject.
-func (r VisitsReport) Facts() []string {
-	var out []string
-	for _, a := range r.Aircraft {
-		out = append(out, "aircraft "+a.Registration)
-	}
-	for _, f := range r.Filings {
-		out = append(out, "merger filing "+f.Form+" "+f.Date)
-	}
-	for _, v := range r.Visits {
-		out = append(out, "new airport "+v.Code)
-	}
-	return out
 }

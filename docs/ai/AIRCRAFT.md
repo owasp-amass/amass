@@ -2,7 +2,7 @@
 
 A merger or an acquisition changes an organization's attack surface, often
 before its own records say so. Amass can collect two kinds of leads to one and
-show them with `amass lens visits` ([LENSES.md](../LENSES.md)):
+show them with `amass lens mergers` ([LENSES.md](../LENSES.md)):
 
 - the merger-related filings of a US filer, which `SEC-EDGAR` reads by default
 - the airports its aircraft landed at, from two sources that are **off by
@@ -28,6 +28,9 @@ with a minimum of $100 a month. A set of up to 15 flights costs $0.02, so six
 months of an aircraft that flies little cost about $0.62 the first time and
 $0.12 a month after that.
 
+**The FlightAware source has not been tried against the real service yet**, only
+against stand-ins of it. Tell us how it works for you.
+
 ## What each source stores
 
 | Source | Asks about | Stores |
@@ -44,7 +47,7 @@ aircraft type, so a registration is an Identifier its organization holds.
 An airport is worth a look when one of the subject's aircraft landed there in the
 last two closed months, none did in an earlier month that counts, and at least
 one of those that landed there has three earlier months of its own
-(`visits.json`). One near an address of the subject's own is set aside. The lens
+(`mergers.json`). One near an address of the subject's own is set aside. The lens
 gives reasons and no score.
 
 Only aircraft that the last registry record gives to the subject count. One that

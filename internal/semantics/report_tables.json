@@ -2793,8 +2793,8 @@
       ]
     },
     {
-      "lens": "visits",
-      "title": "Aircraft visits and merger filings",
+      "lens": "mergers",
+      "title": "Signs of a merger",
       "part": "Who is behind it",
       "about": "Leads to a possible merger, which would change its attack surface: its aircraft, the airports they newly landed at and its merger filings. Each is a record to look into, not a sign that a deal is likely.",
       "numbers": [
@@ -2808,7 +2808,7 @@
         },
         {
           "path": "near_own_places",
-          "title": "Airports near its own places, set aside"
+          "title": "Airports near its addresses, set aside"
         },
         {
           "path": "airports_not_judged",
@@ -2926,7 +2926,7 @@
             },
             {
               "path": "months_not_counted",
-              "title": "Months not counted: may be a former owner's"
+              "title": "Months not counted: it may have flown for another company"
             },
             {
               "path": "first",

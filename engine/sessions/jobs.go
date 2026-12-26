@@ -149,8 +149,8 @@ func foldJobs(jobs map[string]*job, recs []*dbt.JournalRecord) {
 
 // scopeFingerprint names a configuration's scope, so sessions given the
 // same scope find the same job, or "" for an empty scope. One limited to some
-// plugins shares no job with one that is not, whose workers would run the
-// others.
+// data sources shares no job with one that is not, whose workers would ask
+// the others.
 func scopeFingerprint(cfg *config.Config) string {
 	if cfg == nil || cfg.Scope == nil {
 		return ""

@@ -497,7 +497,7 @@ func TestMatches(t *testing.T) {
 	_ = conf.loadTransformSettings(conf)
 
 	t.Run("Matching transformation", func(t *testing.T) {
-		m, err := conf.CheckTransformations("FQDN", "IPAddress", "Netblock", "AlienVault", "BinaryEdge")
+		m, err := conf.CheckTransformations("FQDN", "IPAddress", "Netblock", "AlienVault", "SecurityTrails")
 		if err != nil {
 			t.Fatalf("Unexpected error: %v", err)
 		}
@@ -508,10 +508,10 @@ func TestMatches(t *testing.T) {
 			t.Errorf("Expected TTL of 770, got %d", m.TTL("IPAddress"))
 		}
 		if m.TTL("AlienVault") != 4320 {
-			t.Errorf("Expected TTL of 4320, got %d", m.TTL("BinaryEdge"))
+			t.Errorf("Expected TTL of 4320, got %d", m.TTL("SecurityTrails"))
 		}
-		if m.TTL("BinaryEdge") != 69 {
-			t.Errorf("Expected TTL of 69, got %d", m.TTL("BinaryEdge"))
+		if m.TTL("SecurityTrails") != 69 {
+			t.Errorf("Expected TTL of 69, got %d", m.TTL("SecurityTrails"))
 		}
 		if m.TTL("Netblock") != 69 {
 			t.Errorf("Expected TTL of 69, got %d", m.TTL("Netblock"))
@@ -544,7 +544,7 @@ func TestMatches(t *testing.T) {
 		}
 		_ = conf.loadTransformSettings(conf)
 
-		m, err := conf.CheckTransformations("FQDN", "IPAddress", "Netblock", "AlienVault", "BinaryEdge")
+		m, err := conf.CheckTransformations("FQDN", "IPAddress", "Netblock", "AlienVault", "SecurityTrails")
 		if err != nil {
 			t.Fatalf("Unexpected error: %v", err)
 		}

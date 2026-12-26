@@ -322,7 +322,7 @@ amass enum
     -iface
         <string> Network interface (name or IP address) on the engine host to send traffic through
     -include
-        <value> Names of the only data sources and other plugins that run, separated by commas (see -list-sources). Name DNS too to have the names found resolved
+        <value> Names of the only data sources to ask, separated by commas (see -list-sources)
     -list
         List the enumerations running on the engine (-engine, or the configuration's engine_api)
     -list-sources
@@ -567,7 +567,7 @@ amass export
             run
 
 amass lens
-    Views of the Asset Database, from a domain (-d) or an organization (-org): who it is (family, group, affiliation, ids, contacts, accounts, funding, group-funding, visits), what it holds (subdomains, services, web, apps, network, cloud, certs, domains, email, documents, geography), what signals tie to it (related, related-nets), who it relies on (vendors, group-vendors, concentration), what needs fixing (exposure, headers, vulns, dangling, lookalikes, disclosure), what changed (changes), and what an attacker could do with it (attack); report, compare and coverage sum it up; address starts from a street address
+    Views of the Asset Database, from a domain (-d) or an organization (-org): who it is (family, group, affiliation, ids, contacts, accounts, funding, group-funding, mergers), what it holds (subdomains, services, web, apps, network, cloud, certs, domains, email, documents, geography), what signals tie to it (related, related-nets), who it relies on (vendors, group-vendors, concentration), what needs fixing (exposure, headers, vulns, dangling, lookalikes, disclosure), what changed (changes), and what an attacker could do with it (attack); report, compare and coverage sum it up; address starts from a street address
   commands:
     accounts
         Platform accounts (code hosts, social media) from its stored profile URLs and the profiles collectors found
@@ -623,6 +623,8 @@ amass lens
         Registered identifiers (LEI, tax, company and registry numbers, handles), grouped by type
     lookalikes
         Look-alike domains (a typo or another suffix away) and who holds each, and its handles others hold
+    mergers
+        Leads to a possible merger: its aircraft, the airports they newly landed at, and its merger filings
     network
         Network infrastructure: netblocks, autonomous systems, where its names are hosted, unused space
     related
@@ -637,8 +639,6 @@ amass lens
         Subdomains with their IP addresses, and how many fall in each autonomous system and netblock
     vendors
         Vendors its records reveal, and those its pages declare
-    visits
-        Leads to a possible merger: its aircraft, the airports they newly landed at, and its merger filings
     vulns
         Software versions with known vulnerabilities (NVD), known exploited (CISA KEV) first; matched by version
     web
@@ -651,14 +651,14 @@ amass lens
         <string> Configuration file
     -d
         <string> Domain to start from (same as -domain)
-            accounts, affiliation, apps, attack, certs, changes, cloud, compare, concentration, contacts, coverage, dangling, disclosure, documents, domains, email, exposure, family, funding, geography, group, group-funding, group-vendors, headers, ids, lookalikes, network, related-nets, report, services, subdomains, vendors, visits, vulns, web
+            accounts, affiliation, apps, attack, certs, changes, cloud, compare, concentration, contacts, coverage, dangling, disclosure, documents, domains, email, exposure, family, funding, geography, group, group-funding, group-vendors, headers, ids, lookalikes, mergers, network, related-nets, report, services, subdomains, vendors, vulns, web
         <string> Domains already in scope, to leave out (same as -domain)
             related
     -dir
         <string> Data directory
     -domain
         <string> Domain to start from
-            accounts, affiliation, apps, attack, certs, changes, cloud, compare, concentration, contacts, coverage, dangling, disclosure, documents, domains, email, exposure, family, funding, geography, group, group-funding, group-vendors, headers, ids, lookalikes, network, related-nets, report, services, subdomains, vendors, visits, vulns, web
+            accounts, affiliation, apps, attack, certs, changes, cloud, compare, concentration, contacts, coverage, dangling, disclosure, documents, domains, email, exposure, family, funding, geography, group, group-funding, group-vendors, headers, ids, lookalikes, mergers, network, related-nets, report, services, subdomains, vendors, vulns, web
         <string> Domains already in scope, to leave out
             related
     -fixed-hubs
@@ -667,7 +667,7 @@ amass lens
         <string> Output format: text or json
     -holder-depth
         <int> Levels the search for who holds it climbs (default: 8)
-            affiliation, apps, attack, certs, changes, cloud, compare, concentration, contacts, coverage, dangling, disclosure, documents, domains, email, exposure, funding, geography, group-funding, group-vendors, headers, ids, lookalikes, network, report, services, subdomains, vendors, visits, vulns, web
+            affiliation, apps, attack, certs, changes, cloud, compare, concentration, contacts, coverage, dangling, disclosure, documents, domains, email, exposure, funding, geography, group-funding, group-vendors, headers, ids, lookalikes, mergers, network, report, services, subdomains, vendors, vulns, web
     -holder-steps
         <int> Assets the search for who holds an asset visits (default: 100)
             affiliation, apps, attack, certs, changes, cloud, compare, concentration, contacts, coverage, dangling, disclosure, documents, domains, email, exposure, funding, geography, group-funding, group-vendors, headers, ids, lookalikes, network, report, services, subdomains, vendors, vulns, web
@@ -678,10 +678,10 @@ amass lens
             affiliation, apps, attack, certs, changes, cloud, compare, concentration, contacts, coverage, dangling, disclosure, documents, domains, email, exposure, funding, geography, group-funding, group-vendors, headers, ids, lookalikes, network, report, services, subdomains, vendors, vulns, web
     -max-reads
         <int> Most database reads one run makes (default: no limit)
-            affiliation, apps, attack, certs, changes, cloud, compare, concentration, contacts, coverage, dangling, disclosure, documents, domains, email, exposure, funding, geography, group-funding, group-vendors, headers, ids, lookalikes, network, report, services, subdomains, vendors, visits, vulns, web
+            affiliation, apps, attack, certs, changes, cloud, compare, concentration, contacts, coverage, dangling, disclosure, documents, domains, email, exposure, funding, geography, group-funding, group-vendors, headers, ids, lookalikes, mergers, network, report, services, subdomains, vendors, vulns, web
     -org
         <string> Organization to start from (or -d for a domain)
-            accounts, affiliation, apps, attack, certs, changes, cloud, compare, concentration, contacts, coverage, dangling, disclosure, documents, domains, email, exposure, family, funding, geography, group, group-funding, group-vendors, headers, ids, lookalikes, network, related, related-nets, report, services, subdomains, vendors, visits, vulns, web
+            accounts, affiliation, apps, attack, certs, changes, cloud, compare, concentration, contacts, coverage, dangling, disclosure, documents, domains, email, exposure, family, funding, geography, group, group-funding, group-vendors, headers, ids, lookalikes, mergers, network, related, related-nets, report, services, subdomains, vendors, vulns, web
     -path
         <int> Show this path in full, by its number in the listing
             attack

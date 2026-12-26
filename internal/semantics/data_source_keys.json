@@ -5,9 +5,6 @@
     "Aviato": {
       "finds": "A company's profile, funding rounds and employees"
     },
-    "BinaryEdge": {
-      "finds": "Host names under a domain"
-    },
     "CROWler": {
       "finds": "Web pages as a browser builds them. It runs on a server of yours"
     },
@@ -42,9 +39,6 @@
     },
     "OpenCage": {
       "finds": "The position of a street address"
-    },
-    "PassiveTotal": {
-      "finds": "Host names under a domain"
     },
     "Prospeo": {
       "finds": "Email addresses at a domain"

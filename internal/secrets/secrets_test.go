@@ -201,8 +201,8 @@ func TestFillCredentialSets(t *testing.T) {
 	_ = s.Put("", "Censys", "apikey", "shared-censys", "tester")
 	_ = s.Put("trial", "Censys", "apikey", "trial-censys", "tester")
 	_ = s.Put("", "VirusTotal", "apikey", "shared-vt", "tester")
-	_ = s.Put("", "BinaryEdge", "apikey", "shared-be", "tester")
-	environ := []string{"AMASS_SECRET_BINARYEDGE_APIKEY=env-be"}
+	_ = s.Put("", "SecurityTrails", "apikey", "shared-st", "tester")
+	environ := []string{"AMASS_SECRET_SECURITYTRAILS_APIKEY=env-st"}
 
 	if name := Name("acme", "Shodan", "APIKey"); name != "acme/Shodan/apikey" {
 		t.Fatalf("Name = %q", name)
@@ -230,7 +230,7 @@ func TestFillCredentialSets(t *testing.T) {
 
 	got := fill(map[string]interface{}{"set": "acme", "sources": map[string]interface{}{"censys": "trial"}})
 	want := map[string]string{"Shodan": "acme:acme-shodan", "Censys": "trial:trial-censys",
-		"VirusTotal": "shared:shared-vt", "BinaryEdge": "environment:env-be"}
+		"VirusTotal": "shared:shared-vt", "SecurityTrails": "environment:env-st"}
 	for k, v := range want {
 		if got[k] != v {
 			t.Errorf("%s from %q, want %q", k, got[k], v)

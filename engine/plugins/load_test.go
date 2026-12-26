@@ -5,11 +5,14 @@
 package plugins
 
 import (
+	"encoding/json"
 	"io"
 	"log/slog"
+	"slices"
 	"testing"
 
 	"github.com/owasp-amass/amass/v5/engine/registry"
+	"github.com/owasp-amass/amass/v5/internal/semantics"
 )
 
 // TestLoadAndStartPlugins ensures every registered plugin starts and registers
@@ -28,7 +31,7 @@ func TestLoadAndStartPlugins(t *testing.T) {
 func TestKeyedSources(t *testing.T) {
 	keyed := KeyedSources()
 	for name, want := range map[string]string{"Shodan": "apikey", "Censys": "secret", "SecurityTrails": "apikey",
-		"HaveIBeenPwned": "apikey", "PassiveTotal": "username", "Companies-House": "apikey",
+		"HaveIBeenPwned": "apikey", "Companies-House": "apikey",
 		"FlightAware": "apikey"} {
 		found := false
 		for _, f := range keyed[name] {
@@ -41,6 +44,32 @@ func TestKeyedSources(t *testing.T) {
 	for _, keyless := range []string{"XposedOrNot", "Keybase", "crt.sh", "IRS-EO-BMF", "FAA-Aircraft-Registry"} {
 		if _, ok := keyed[keyless]; ok {
 			t.Errorf("the keyless %s declares credentials", keyless)
+		}
+	}
+}
+
+// other_plugins.json names plugins, and none that needs credentials for an
+// outside service, which are data sources; the CROWler's are those of a server
+// of the user's.
+func TestOtherPluginsAreNotDataSources(t *testing.T) {
+	var f struct {
+		Plugins map[string]string `json:"plugins"`
+	}
+	if err := json.Unmarshal(semantics.File("other_plugins.json"), &f); err != nil {
+		t.Fatal(err)
+	}
+	names, keyed := PluginNames(), KeyedSources()
+	for name, does := range f.Plugins {
+		if !slices.Contains(names, name) || does == "" || semantics.IsDataSource(name) {
+			t.Errorf("%s: %q is no plugin, or says nothing of what it does", name, does)
+		}
+		if _, ok := keyed[name]; ok && name != "CROWler" {
+			t.Errorf("%s needs credentials, so it is a data source", name)
+		}
+	}
+	for _, name := range []string{"crt.sh", "Documents", "RDAP", "Wayback", "Shodan"} {
+		if !semantics.IsDataSource(name) {
+			t.Errorf("%s asks an outside service, and is not taken for a data source", name)
 		}
 	}
 }

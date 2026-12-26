@@ -47,16 +47,21 @@ func TestPrintDataSources(t *testing.T) {
 		t.Fatalf("only %d plugins were listed", len(lines))
 	}
 
-	var shodan, censys, bimi bool
+	// the data sources come first, and the other plugins after a blank line
+	var shodan, censys, bimi, others bool
 	for _, l := range lines {
 		f := strings.Fields(l)
+		if len(f) == 0 {
+			others = true
+			continue
+		}
 		switch f[0] {
 		case "Shodan":
-			shodan = strings.Contains(l, "credentials in the environment")
+			shodan = !others && strings.Contains(l, "credentials in the environment")
 		case "Censys":
 			censys = strings.Contains(l, "needs username, secret")
 		case "BIMI":
-			bimi = len(f) == 1
+			bimi = others && len(f) == 1
 		}
 	}
 	if !shodan || !censys || !bimi {

@@ -250,7 +250,7 @@ func TestAircraftLeadsEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := lens.FindVisits(ctx, g, oamrepo.Catalog{}, root, lens.LensLimits{})
+	r, err := lens.FindMergers(ctx, g, oamrepo.Catalog{}, root, lens.LensLimits{})
 	if err != nil {
 		t.Fatal(err)
 	}

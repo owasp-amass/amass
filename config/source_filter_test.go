@@ -14,7 +14,7 @@ import (
 // The filter reaches the engine, which gets the configuration as JSON.
 func TestSourceFilterIsSentToTheEngine(t *testing.T) {
 	c := NewConfig()
-	c.SourceFilter = SourceFilter{Include: []string{"crt.sh", "DNS"}, Exclude: []string{"Chaos"}}
+	c.SourceFilter = SourceFilter{Include: []string{"crt.sh"}, Exclude: []string{"Chaos"}}
 	data, err := json.Marshal(c)
 	if err != nil {
 		t.Fatal(err)
@@ -27,11 +27,16 @@ func TestSourceFilterIsSentToTheEngine(t *testing.T) {
 		!slices.Equal(got.SourceFilter.Exclude, c.SourceFilter.Exclude) {
 		t.Errorf("the engine gets %+v", got.SourceFilter)
 	}
-	for plugin, want := range map[string]bool{"CRT.SH": true, "DNS": true, "Known-FQDN": true,
-		"Chaos": false, "Anubis": false} {
+	for plugin, want := range map[string]bool{"CRT.SH": true, "Chaos": false, "Anubis": false,
+		// these work on what the sources find
+		"DNS": true, "Known-FQDN": true, "http-probes": true} {
 		if got.SourceFilter.Allows(plugin) != want {
 			t.Errorf("Allows(%s) = %t", plugin, !want)
 		}
+	}
+
+	if (SourceFilter{Include: []string{"crt.sh"}, Exclude: []string{"dns"}}).Allows("DNS") {
+		t.Error("a plugin named by Exclude runs")
 	}
 
 	if data, err = json.Marshal(NewConfig()); err != nil || strings.Contains(string(data), "source_filter") {

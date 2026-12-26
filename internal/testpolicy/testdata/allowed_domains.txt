@@ -104,7 +104,6 @@ n.it
 
 # Providers, registries, data sources and standards the code works with.
 bgp.tools
-binaryedge.io
 anthropic.com
 appnexus.com
 archive.org

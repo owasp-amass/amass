@@ -18,36 +18,36 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/semantics"
 )
 
-// visitsFixture is one organization with what a test stores on it, on a day
+// mergersFixture is one organization with what a test stores on it, on a day
 // whose last two closed months are 2026-10 and 2026-11.
-type visitsFixture struct {
+type mergersFixture struct {
 	t *testing.T
 	g graphtest.VendorGraph
 }
 
-func newVisitsFixture(t *testing.T, name string) visitsFixture {
+func newMergersFixture(t *testing.T, name string) mergersFixture {
 	t.Helper()
-	now := visitsNow
-	t.Cleanup(func() { visitsNow = now })
-	visitsNow = func() time.Time { return time.Date(2026, 12, 24, 9, 0, 0, 0, time.UTC) }
+	now := mergersNow
+	t.Cleanup(func() { mergersNow = now })
+	mergersNow = func() time.Time { return time.Date(2026, 12, 24, 9, 0, 0, 0, time.UTC) }
 
-	f := visitsFixture{t: t, g: graphtest.VendorGraph{PlannedGraph: graphtest.PlannedGraph{FakeGraph: graphtest.FakeGraph{
+	f := mergersFixture{t: t, g: graphtest.VendorGraph{PlannedGraph: graphtest.PlannedGraph{FakeGraph: graphtest.FakeGraph{
 		Assets: map[string]graph.Asset{}, EvidenceByID: map[string][]graph.Evidence{}}}}}
 	f.add("acme", "Organization", map[string]any{"name": name})
 	return f
 }
 
-func (f visitsFixture) add(id, typ string, content map[string]any) {
+func (f mergersFixture) add(id, typ string, content map[string]any) {
 	f.g.Assets[id] = graph.Asset{ID: id, Type: typ, Key: id, Content: content}
 }
 
-func (f *visitsFixture) link(from, label, to string) {
+func (f *mergersFixture) link(from, label, to string) {
 	f.g.Links = append(f.g.Links, graph.Relation{ID: from + "-" + label + "-" + to, FromID: from, ToID: to,
 		Label: label, Type: "SimpleRelation"})
 }
 
 // store adds a record to an asset, last seen after those it has.
-func store[T graph.AircraftInfo | graph.VisitMonth | graph.MergerFiling](f *visitsFixture, id, property string, v T) {
+func store[T graph.AircraftInfo | graph.VisitMonth | graph.MergerFiling](f *mergersFixture, id, property string, v T) {
 	f.t.Helper()
 	value, err := graph.EncodeProperty(v)
 	if err != nil {
@@ -59,20 +59,20 @@ func store[T graph.AircraftInfo | graph.VisitMonth | graph.MergerFiling](f *visi
 }
 
 // recorded stores what a registry says of an aircraft, after what it said.
-func (f *visitsFixture) recorded(info graph.AircraftInfo) {
+func (f *mergersFixture) recorded(info graph.AircraftInfo) {
 	f.t.Helper()
 	store(f, info.Registration, graph.AircraftProperty, info)
 }
 
 // named stores a name of the organization as an identifier.
-func (f *visitsFixture) named(typ, name string) {
+func (f *mergersFixture) named(typ, name string) {
 	f.add(typ+":"+name, "Identifier", map[string]any{"unique_id": typ + ":" + name, "id": name, "id_type": typ})
 	f.link("acme", "id", typ+":"+name)
 }
 
 // aircraft stores a registration of the fixture's organization with its
 // landings, by month.
-func (f *visitsFixture) aircraft(registration string, months map[string][]graph.AirportVisits) {
+func (f *mergersFixture) aircraft(registration string, months map[string][]graph.AirportVisits) {
 	f.t.Helper()
 	f.add(registration, "Identifier", map[string]any{"unique_id": graph.AircraftIdentifier + ":" + registration,
 		"id": registration, "id_type": graph.AircraftIdentifier})
@@ -85,7 +85,7 @@ func (f *visitsFixture) aircraft(registration string, months map[string][]graph.
 }
 
 // filings stores merger filings on an SEC identifier of an organization.
-func (f *visitsFixture) filings(org, cik string, filings ...graph.MergerFiling) {
+func (f *mergersFixture) filings(org, cik string, filings ...graph.MergerFiling) {
 	f.t.Helper()
 	f.add("cik-"+cik, "Identifier", map[string]any{"unique_id": "SEC CIK:" + cik, "id": cik, "id_type": "SEC CIK"})
 	f.link(org, "id", "cik-"+cik)
@@ -96,15 +96,15 @@ func (f *visitsFixture) filings(org, cik string, filings ...graph.MergerFiling) 
 
 // find runs the lens and checks what holds for every report: its lines fit
 // a terminal and no fact names a company an airport points to.
-func (f visitsFixture) find(root string) VisitsReport {
+func (f mergersFixture) find(root string) MergersReport {
 	f.t.Helper()
-	r, err := FindVisits(context.Background(), f.g, postureCatalog(), f.g.Assets[root], LensLimits{})
+	r, err := FindMergers(context.Background(), f.g, postureCatalog(), f.g.Assets[root], LensLimits{})
 	if err != nil {
 		f.t.Fatal(err)
 	}
 	for _, line := range strings.Split(r.Text(), "\n") {
-		if utf8.RuneCountInString(line) > visitsWidth && !strings.Contains(line, "https://") {
-			f.t.Errorf("a line is wider than %d columns: %q", visitsWidth, line)
+		if utf8.RuneCountInString(line) > mergersWidth && !strings.Contains(line, "https://") {
+			f.t.Errorf("a line is wider than %d columns: %q", mergersWidth, line)
 		}
 		if strings.HasSuffix(line, " ") {
 			f.t.Errorf("a line ends with a space: %q", line)
@@ -148,7 +148,7 @@ func codes(visits []AirportVisit) []string {
 	return out
 }
 
-func wantText(t *testing.T, r VisitsReport, want string) {
+func wantText(t *testing.T, r MergersReport, want string) {
 	t.Helper()
 	if got := r.Text(); got != strings.TrimPrefix(want, "\n") {
 		t.Errorf("text:\n%s\nwant:\n%s", got, want)
@@ -158,7 +158,7 @@ func wantText(t *testing.T, r VisitsReport, want string) {
 // Everything stored: the airport that points to one company comes before
 // another with as many landings, the reasons are plain and the notes follow.
 func TestVisitsWithEverything(t *testing.T) {
-	f := newVisitsFixture(t, "Acme Holdings Inc")
+	f := newMergersFixture(t, "Acme Holdings Inc")
 	bentonville := graph.AirportVisits{Code: "KVBT", Name: "Example Municipal", City: "Bentonville AR", Lat: 36.35,
 		Lon: -94.22}
 	f.aircraft("N0AC1", history([]graph.AirportVisits{homeAirport, at(bentonville, 1), at(farAirport, 3)},
@@ -216,10 +216,10 @@ Regular airports, the most visited first:
 const (
 	visitsEnd = `
 Before reading anything into a visit:
-  - Most visits like these have an ordinary reason: the subject's own plants, customers, suppliers,
-    events, maintenance, fuel, or travel by others on a shared or chartered aircraft.
-  - Many aircraft are hidden from flight trackers at their owners' request, so no visit shown does
-    not mean that none was made.
+  - Most visits like these have an ordinary reason: its plants, customers, suppliers, events,
+    maintenance, fuel, or travel by others on a shared or chartered aircraft.
+  - Many aircraft are hidden from flight trackers on request, so no visit shown does not mean that
+    none was made.
   - A company named here is not part of the subject and must not be scanned without its permission.
 ` + textEnd
 	textEnd = `
@@ -229,7 +229,7 @@ These are stored records, not a live feed.
 
 // An organization with nothing stored is told what would store something.
 func TestVisitsWithNothing(t *testing.T) {
-	r := newVisitsFixture(t, "Acme Holdings Inc").find("acme")
+	r := newMergersFixture(t, "Acme Holdings Inc").find("acme")
 	if len(r.Facts()) != 0 || len(r.Notes) != 0 || len(r.TurnOn) != 2 {
 		t.Errorf("report = %+v", r)
 	}
@@ -245,7 +245,7 @@ No merger filing is stored. They are looked for by the company's name in the SEC
 `+textEnd)
 
 	// a graph with no organization of the domain, or an empty one, is no error
-	f := newVisitsFixture(t, "Acme Holdings Inc")
+	f := newMergersFixture(t, "Acme Holdings Inc")
 	f.add("owasp.org", "FQDN", map[string]any{"name": "owasp.org"})
 	if r := f.find("owasp.org"); len(r.Aircraft)+len(r.Filings)+len(r.Owners) != 0 {
 		t.Errorf("a domain alone = %+v", r)
@@ -253,7 +253,7 @@ No merger filing is stored. They are looked for by the company's name in the SEC
 }
 
 func TestVisitsWithFilingsOnly(t *testing.T) {
-	f := newVisitsFixture(t, "Acme Holdings Inc")
+	f := newMergersFixture(t, "Acme Holdings Inc")
 	f.filings("acme", "0000000001", graph.MergerFiling{Form: "S-4", Date: "2026-05-04", Accession: "a"})
 	r := f.find("acme")
 	if len(r.Notes) != 0 || len(r.TurnOn) != 2 {
@@ -273,7 +273,7 @@ Merger filings by it or about it, the latest first:
 }
 
 func TestVisitsWithAircraftOnly(t *testing.T) {
-	f := newVisitsFixture(t, "Acme Holdings Inc")
+	f := newMergersFixture(t, "Acme Holdings Inc")
 	f.aircraft("N0AC1", nil)
 	r := f.find("acme")
 	if len(r.Notes) != 0 || !slices.Equal(r.TurnOn, []string{"Identifier->FlightAware"}) || r.TooShort {
@@ -287,7 +287,7 @@ Aircraft:
   N0AC1: Example Jet 500, registered to ACME HOLDINGS INC; no month of landings stored
 
 No landing is stored for them. The source of landings is off by default: turn on
-Identifier->FlightAware. It has none of an aircraft hidden at its owner's request.
+Identifier->FlightAware. It has none of an aircraft that is hidden on request.
 
 No merger filing is stored. They are looked for by the company's name in the SEC's list of filers.
 `+textEnd)
@@ -296,7 +296,7 @@ No merger filing is stored. They are looked for by the company's name in the SEC
 // With two months before the recent ones, no airport is called new: the
 // landings are plain counts.
 func TestVisitsWithShortHistory(t *testing.T) {
-	f := newVisitsFixture(t, "Acme Holdings Inc")
+	f := newMergersFixture(t, "Acme Holdings Inc")
 	f.aircraft("N0AC1", map[string][]graph.AirportVisits{"2026-08": {homeAirport}, "2026-09": {homeAirport},
 		"2026-10": {at(farAirport, 2)}})
 	r := f.find("acme")
@@ -329,7 +329,7 @@ Too little history to call an airport new: every aircraft has fewer than 3 month
 // History is each aircraft's own: three aircraft with one earlier month each
 // have no more of it than one of them.
 func TestVisitsHistoryIsNotAddedUp(t *testing.T) {
-	f := newVisitsFixture(t, "Acme Holdings Inc")
+	f := newMergersFixture(t, "Acme Holdings Inc")
 	for reg, m := range map[string]string{"N0AC1": "2026-07", "N0AC2": "2026-08", "N0AC3": "2026-09"} {
 		f.aircraft(reg, map[string][]graph.AirportVisits{m: {homeAirport}, "2026-10": {farAirport}, "2026-11": nil})
 	}
@@ -355,7 +355,7 @@ func TestVisitsHistoryIsNotAddedUp(t *testing.T) {
 // The landings of all the aircraft are read together, and a month that is
 // not over is not read.
 func TestVisitsAreOfAllAircraftAndClosedMonths(t *testing.T) {
-	f := newVisitsFixture(t, "Acme Holdings Inc")
+	f := newMergersFixture(t, "Acme Holdings Inc")
 	first := history([]graph.AirportVisits{farAirport}, nil)
 	first["2026-12"] = []graph.AirportVisits{{Code: "ZZA9", Arrivals: 5}}
 	f.aircraft("N0AC1", first)
@@ -373,7 +373,7 @@ func TestVisitsAreOfAllAircraftAndClosedMonths(t *testing.T) {
 // Where only an aircraft with no history of its own landed, nothing is called
 // new: it may go there often. The other aircraft are judged all the same.
 func TestVisitsOfANewAircraftAreNotJudged(t *testing.T) {
-	f := newVisitsFixture(t, "Acme Holdings Inc")
+	f := newMergersFixture(t, "Acme Holdings Inc")
 	f.aircraft("N0AC1", history([]graph.AirportVisits{farAirport}, nil))
 	f.aircraft("N0AC3", map[string][]graph.AirportVisits{"2026-11": {farAirport, {Code: " zza3 ", Arrivals: 1},
 		{Arrivals: 4}, {Code: "ZZA4"}}})
@@ -392,7 +392,7 @@ func TestVisitsOfANewAircraftAreNotJudged(t *testing.T) {
 // The landings of a large fleet are asked for a few aircraft at a time: the
 // report says of how many it speaks.
 func TestVisitsOfAFleetKnownInPart(t *testing.T) {
-	f := newVisitsFixture(t, "Acme Holdings Inc")
+	f := newMergersFixture(t, "Acme Holdings Inc")
 	f.aircraft("N0AC1", history([]graph.AirportVisits{farAirport}, nil))
 	for _, reg := range []string{"N0AC2", "N0AC3", "N0AC4", "N0AC5"} {
 		f.aircraft(reg, nil)
@@ -413,7 +413,7 @@ func TestVisitsOfAFleetKnownInPart(t *testing.T) {
 // An aircraft with a gap in its months was seen for less time than the months
 // go back, and the report says so.
 func TestVisitsWithAGapInTheMonths(t *testing.T) {
-	f := newVisitsFixture(t, "Acme Holdings Inc")
+	f := newMergersFixture(t, "Acme Holdings Inc")
 	f.aircraft("N0AC1", map[string][]graph.AirportVisits{"2026-04": {homeAirport}, "2026-05": {homeAirport},
 		"2026-06": {homeAirport}, "2026-10": {farAirport}, "2026-11": nil})
 	r := f.find("acme")
@@ -434,7 +434,7 @@ func TestVisitsLeaveOutSoldAircraft(t *testing.T) {
 		"to a known company": {Registration: "N0AC1", Registrant: buyer},
 		"to anyone else":     {Registration: "N0AC1", Registrant: "ACME HOLDINGS INC", Former: true},
 	} {
-		f := newVisitsFixture(t, "Acme Holdings Inc")
+		f := newMergersFixture(t, "Acme Holdings Inc")
 		f.aircraft("N0AC1", history([]graph.AirportVisits{farAirport}, nil))
 		if r := f.find("acme"); len(r.Visits) != 1 || r.LeftOut != 0 {
 			t.Fatalf("before it was sold %s: %+v", name, r)
@@ -462,7 +462,7 @@ No merger filing is stored. They are looked for by the company's name in the SEC
 	}
 
 	// nothing says whose an aircraft without a record is
-	f := newVisitsFixture(t, "Acme Holdings Inc")
+	f := newMergersFixture(t, "Acme Holdings Inc")
 	f.named(graph.AircraftIdentifier, "N0AC7")
 	if r := f.find("acme"); len(r.Aircraft) != 0 || r.LeftOut != 1 {
 		t.Errorf("without a record: %+v", r)
@@ -474,7 +474,7 @@ No merger filing is stored. They are looked for by the company's name in the SEC
 func TestVisitsAircraftUnderItsNames(t *testing.T) {
 	for registrant, own := range map[string]bool{"ACME HOLDINGS LLC": true, "Acme Group International Inc": true,
 		"ACME FLIGHT CORP": true, "Acme Old Works Co": true, "ACME HOLDINGS AVIATION INC": false, "ACME": false, "": false} {
-		f := newVisitsFixture(t, "Acme Holdings Inc")
+		f := newMergersFixture(t, "Acme Holdings Inc")
 		f.g.Assets["acme"].Content.(map[string]any)["legal_name"] = "Acme Group International Inc."
 		f.named("org_name", "Acme Flight Corporation")
 		f.named("legal_name", "Acme Old Works Company")
@@ -490,7 +490,7 @@ func TestVisitsAircraftUnderItsNames(t *testing.T) {
 // One owner of a domain sold an aircraft to another: it is stored for both,
 // and is the buyer's.
 func TestVisitsOfAircraftSoldBetweenOwners(t *testing.T) {
-	f := newVisitsFixture(t, "Acme Holdings Inc")
+	f := newMergersFixture(t, "Acme Holdings Inc")
 	f.add("owasp.org", "FQDN", map[string]any{"name": "owasp.org"})
 	f.add("dr", "DomainRecord", map[string]any{"domain": "owasp.org"})
 	f.link("owasp.org", "registration", "dr")
@@ -516,7 +516,7 @@ func TestVisitsOfABoughtAircraft(t *testing.T) {
 	months["2026-06"] = []graph.AirportVisits{farAirport} // either's
 	for since, counted := range map[string]int{"2026-06-20": 5, "2026-06-01": 5, "2026-07-01": 4, "2026-11-02": 0, "": 8,
 		"June": 8} {
-		f := newVisitsFixture(t, "Acme Holdings Inc")
+		f := newMergersFixture(t, "Acme Holdings Inc")
 		f.aircraft("N0AC1", months)
 		record.Since = since
 		f.recorded(record)
@@ -529,12 +529,12 @@ func TestVisitsOfABoughtAircraft(t *testing.T) {
 			"no landing there in the earlier months counted: 3 for N0AC1" {
 			t.Errorf("since %q: visits %+v", since, r.Visits)
 		}
-		if text := strings.Join(strings.Fields(r.Text()), " "); strings.Contains(text, "a former owner's") != (counted < 8) {
+		if text := strings.Join(strings.Fields(r.Text()), " "); strings.Contains(text, "another company's") != (counted < 8) {
 			t.Errorf("since %q:\n%s", since, text)
 		}
 	}
 
-	f := newVisitsFixture(t, "Acme Holdings Inc")
+	f := newMergersFixture(t, "Acme Holdings Inc")
 	f.aircraft("N0AC1", months)
 	record.Since = "2026-11-02"
 	f.recorded(record)
@@ -549,8 +549,8 @@ look (3 reads).
 Aircraft:
   N0AC1: Example Jet 500, registered to ACME HOLDINGS INC since 2026-11-02; no later month of
     landings stored
-The months up to the one an aircraft was registered to it in are not counted: they may hold a former
-owner's landings.
+The months up to the one an aircraft was registered to it in are not counted: they may hold another
+company's landings.
 
 No month of landings counts yet, so there is nothing to compare.
 
@@ -560,7 +560,7 @@ No merger filing is stored. They are looked for by the company's name in the SEC
 
 // A fleet with an aircraft it has long had, one it sold and one it bought.
 func TestVisitsOfAChangingFleet(t *testing.T) {
-	f := newVisitsFixture(t, "Acme Holdings Inc")
+	f := newMergersFixture(t, "Acme Holdings Inc")
 	f.aircraft("N0AC1", history([]graph.AirportVisits{farAirport}, nil))
 	f.aircraft("N0AC2", history([]graph.AirportVisits{{Code: "ZZA6", Arrivals: 7}}, nil))
 	f.recorded(graph.AircraftInfo{Registration: "N0AC2", Registrant: "Example Buyer LLC"})
@@ -577,8 +577,8 @@ Aircraft:
     stored, 2026-09 to 2026-11
 Left out: 1 other aircraft, stored for it but not registered to it by the last registry record, or
 without such a record.
-The months up to the one an aircraft was registered to it in are not counted: they may hold a former
-owner's landings.
+The months up to the one an aircraft was registered to it in are not counted: they may hold another
+company's landings.
 
 No merger filing is stored. They are looked for by the company's name in the SEC's list of filers.
 
@@ -603,7 +603,7 @@ Regular airports, the most visited first:
 func TestVisitsNearItsOwnPlacesAreSetAside(t *testing.T) {
 	near := map[string]any{"latitude": 39.7, "longitude": -119.8} // about 22 km from farAirport
 	for _, label := range []string{"hq_location", "hq_address", "legal_address", "street_address"} {
-		f := newVisitsFixture(t, "Acme Holdings Inc")
+		f := newMergersFixture(t, "Acme Holdings Inc")
 		f.aircraft("N0AC1", history([]graph.AirportVisits{farAirport, {Code: "ZZA5", Arrivals: 1}}, nil))
 		f.add("geo", "GeoLocation", near)
 		if label == "hq_location" {
@@ -618,7 +618,7 @@ func TestVisitsNearItsOwnPlacesAreSetAside(t *testing.T) {
 		if r.NearOwn != 1 || !slices.Equal(codes(r.Visits), []string{"ZZA5"}) {
 			t.Errorf("%s: %d set aside, visits %+v", label, r.NearOwn, r.Visits)
 		}
-		if !strings.Contains(r.Text(), "Set aside: 1 airport with no earlier landing counted, within 40 km of a place of") {
+		if !strings.Contains(r.Text(), "Set aside: 1 airport with no earlier landing counted, within 40 km of one of its addresses") {
 			t.Errorf("%s: the text does not count it:\n%s", label, r.Text())
 		}
 
@@ -632,7 +632,7 @@ func TestVisitsNearItsOwnPlacesAreSetAside(t *testing.T) {
 // The subject is never the outside company an airport points to, under any
 // name it is stored with, and a company whose name only has the same word is.
 func TestVisitsDoNotNameTheSubject(t *testing.T) {
-	visit := func(code string, f visitsFixture) VisitsReport {
+	visit := func(code string, f mergersFixture) MergersReport {
 		f.aircraft("N0AC1", history([]graph.AirportVisits{{Code: code, Arrivals: 1}}, nil))
 		r := f.find("acme")
 		if len(r.Visits) != 1 {
@@ -646,23 +646,23 @@ func TestVisitsDoNotNameTheSubject(t *testing.T) {
 			t.Fatalf("%s points to %+v", code, company)
 		}
 		for _, name := range append([]string{company.Company + ", Inc.", strings.ToUpper(company.Company)}, company.Also...) {
-			byName := newVisitsFixture(t, name)
-			byLegal := newVisitsFixture(t, "Acme Holdings Inc")
+			byName := newMergersFixture(t, name)
+			byLegal := newMergersFixture(t, "Acme Holdings Inc")
 			byLegal.g.Assets["acme"].Content.(map[string]any)["legal_name"] = name
-			byID := newVisitsFixture(t, "Acme Holdings Inc")
+			byID := newMergersFixture(t, "Acme Holdings Inc")
 			byID.named("org_name", name)
-			for _, f := range []visitsFixture{byName, byLegal, byID} {
+			for _, f := range []mergersFixture{byName, byLegal, byID} {
 				if r := visit(code, f); r.Visits[0].PointsTo != "" || strings.Contains(r.Text(), "points to one large company") {
 					t.Errorf("%s is told of itself: %+v", name, r.Visits)
 				}
 			}
 		}
-		if r := visit(code, newVisitsFixture(t, "Acme Holdings Inc")); r.Visits[0].PointsTo != company.Company {
+		if r := visit(code, newMergersFixture(t, "Acme Holdings Inc")); r.Visits[0].PointsTo != company.Company {
 			t.Errorf("%s: %+v", code, r.Visits)
 		}
 	}
 	for name, code := range map[string]string{"Owens Corning": "KELM", "Dow Jones & Company, Inc.": "KMBS"} {
-		if r := visit(code, newVisitsFixture(t, name)); r.Visits[0].PointsTo == "" {
+		if r := visit(code, newMergersFixture(t, name)); r.Visits[0].PointsTo == "" {
 			t.Errorf("%s is taken for the company at %s", name, code)
 		}
 	}
@@ -684,7 +684,7 @@ func TestVisitOrder(t *testing.T) {
 // A domain is asked about through the organization that registered it, and
 // a filing stored on two identifiers is one filing.
 func TestVisitsOfADomainsOrganization(t *testing.T) {
-	f := newVisitsFixture(t, "Acme Holdings Inc")
+	f := newMergersFixture(t, "Acme Holdings Inc")
 	f.add("owasp.org", "FQDN", map[string]any{"name": "owasp.org"})
 	f.add("dr", "DomainRecord", map[string]any{"domain": "owasp.org"})
 	f.add("cr", "ContactRecord", map[string]any{"discovered_at": "https://rdap.example/owasp"})
@@ -712,9 +712,9 @@ func TestVisitsOfADomainsOrganization(t *testing.T) {
 
 // A run its read limit stops says so.
 func TestVisitsPartial(t *testing.T) {
-	f := newVisitsFixture(t, "Acme Holdings Inc")
+	f := newMergersFixture(t, "Acme Holdings Inc")
 	f.aircraft("N0AC1", history(nil, nil))
-	r, err := FindVisits(context.Background(), f.g, postureCatalog(), f.g.Assets["acme"], LensLimits{MaxReads: 2})
+	r, err := FindMergers(context.Background(), f.g, postureCatalog(), f.g.Assets["acme"], LensLimits{MaxReads: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -738,7 +738,7 @@ func TestClosedMonths(t *testing.T) {
 // The page neither looks up nor links the company an airport points to: it
 // is not an asset of the subject.
 func TestVisitsPageDoesNotLinkTheCompany(t *testing.T) {
-	at := slices.IndexFunc(ReportRules(), func(r ReportRule) bool { return r.Lens == LensVisits })
+	at := slices.IndexFunc(ReportRules(), func(r ReportRule) bool { return r.Lens == LensMergers })
 	if at < 0 {
 		t.Fatal("report_tables.json lacks the lens")
 	}

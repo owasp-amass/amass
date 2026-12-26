@@ -84,7 +84,6 @@ import (
 
 var pluginNewFuncs = []func() et.Plugin{
 	api.NewAnubis,
-	api.NewBinaryEdge,
 	api.NewCertSpotter,
 	api.NewChaos,
 	api.NewCrtsh,
@@ -92,7 +91,6 @@ var pluginNewFuncs = []func() et.Plugin{
 	api.NewDNSRepo,
 	api.NewHackerTarget,
 	api.NewLeakIX,
-	api.NewPassiveTotal,
 	api.NewProspeo,
 	api.NewSecurityTrails,
 	api.NewTeamCymru,
