@@ -1,0 +1,21 @@
+name: Feature request
+description: Something Amass should do, or do better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to find out or get done?
+      description: The task you had, and where Amass stopped helping
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How should it work?
+      description: A command, an option or an output you have in mind
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you do it today?
+      description: Other tools or steps you use for it

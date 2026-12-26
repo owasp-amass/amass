@@ -1,0 +1,45 @@
+name: Data source request
+description: A service Amass should ask
+labels: [enhancement]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Name of the service
+    validations:
+      required: true
+  - type: input
+    id: documentation
+    attributes:
+      label: Documentation of its API
+      placeholder: https://
+    validations:
+      required: true
+  - type: dropdown
+    id: access
+    attributes:
+      label: Who may use it?
+      options:
+        - Anyone, without a key
+        - Anyone with a free key
+        - Paying customers only
+    validations:
+      required: true
+  - type: textarea
+    id: knows
+    attributes:
+      label: What does it know?
+      description: Names, addresses, networks, certificates, registrations, organizations, people, and so on, and what the sources Amass already asks do not
+    validations:
+      required: true
+  - type: textarea
+    id: terms
+    attributes:
+      label: Limits and terms
+      description: Requests allowed, and anything its terms say about tools like Amass
+  - type: textarea
+    id: example
+    attributes:
+      label: Example of a request and its answer
+      description: For example.com or a domain of your own, without your key
+      render: text

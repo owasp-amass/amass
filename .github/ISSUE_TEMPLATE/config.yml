@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and help
+    url: https://discord.gg/ANTyEDUXt5
+    about: Ask on the project's Discord server, where most questions are answered.
+  - name: Documentation
+    url: https://owasp-amass.github.io/docs/
+    about: How to install Amass, its commands and its configuration.

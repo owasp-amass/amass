@@ -1,0 +1,58 @@
+name: Bug report
+description: Something in Amass fails or gives a wrong answer
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please try the latest release first, and look for an open issue about the same problem.
+
+        **This page is public.** Replace the domains and addresses of your target, and leave out API keys and passwords.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: What `amass -version` prints
+      placeholder: v6.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install it?
+      options:
+        - A release from GitHub
+        - The Docker image
+        - The Docker Compose environment
+        - go install, or built from source
+        - A package manager (name it below)
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system and processor
+      placeholder: Ubuntu 26.04 on amd64
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command
+      description: The whole command, and the settings you changed in config.yaml
+      placeholder: amass enum -d example.com
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Output or logs
+      description: The lines around the problem. Each session writes its own log to the output directory.
+      render: text
