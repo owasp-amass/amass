@@ -105,7 +105,7 @@ func (p *identity) signsInAt(e *et.Event, from *dbt.Entity, idp string) {
 // federation servers, and the Okta plugin an Okta tenant's organization
 // identifier.
 func (p *identity) providers(e *et.Event) error {
-	if _, _, ok := identityHost(e); !ok {
+	if _, _, ok := identityHost(e); !ok || (p.kind == kindDiscovery && !e.Session.Config().Active) {
 		return nil
 	}
 

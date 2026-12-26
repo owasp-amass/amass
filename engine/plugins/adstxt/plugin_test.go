@@ -67,6 +67,14 @@ func TestCheckStoresTheDirectSellerAccounts(t *testing.T) {
 	if err := a.check(e); err != nil {
 		t.Fatal(err)
 	}
+	if got := web.Requests(); len(got) != 0 {
+		t.Fatalf("a passive run asked the domain's own site: %v", got)
+	}
+
+	sess.Config().Active = true
+	if err := a.check(e); err != nil {
+		t.Fatal(err)
+	}
 
 	ctx := context.Background()
 	urls, err := sess.DB().IncomingEdges(ctx, apex, time.Time{}, "domain")

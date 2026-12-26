@@ -100,6 +100,10 @@ func (a *adsTxt) Start(r et.Registry) error {
 func (a *adsTxt) Stop() { a.log.Info("Plugin stopped") }
 
 func (a *adsTxt) check(e *et.Event) error {
+	// the files are read from the domain's own site, an active run's work
+	if !e.Session.Config().Active {
+		return nil
+	}
 	apex, err := support.InScopeApexToCheck(e, oam.Identifier, a.source, a.name)
 	if err != nil || apex == "" {
 		return err

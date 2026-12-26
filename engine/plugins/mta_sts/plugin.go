@@ -70,7 +70,8 @@ func (m *mtaSTS) Stop() { m.log.Info("Plugin stopped") }
 
 func (m *mtaSTS) check(e *et.Event) error {
 	fqdn, ok := e.Entity.Asset.(*oamdns.FQDN)
-	if !ok {
+	if !ok || !e.Session.Config().Active {
+		// the policy is read from a host of the domain, an active run's work
 		return nil
 	}
 

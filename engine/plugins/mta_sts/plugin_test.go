@@ -13,6 +13,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	oamgen "github.com/owasp-amass/open-asset-model/general"
 	oamplat "github.com/owasp-amass/open-asset-model/platform"
 	"golang.org/x/time/rate"
@@ -94,5 +95,25 @@ func TestFetchDoesNotFollowRedirects(t *testing.T) {
 		"GET mta-sts.example.org/.well-known/mta-sts.txt"}
 	if got := web.Requests(); !slices.Equal(got, want) {
 		t.Errorf("requests = %v, want %v", got, want)
+	}
+}
+
+// The policy is on a host of the domain, so only an active run asks for it.
+func TestOnlyAnActiveRunReadsThePolicy(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	sess.TTL(60)
+	m := NewMTASTS().(*mtaSTS)
+	m.rlimit = rate.NewLimiter(rate.Inf, 1)
+	e := &et.Event{Session: sess, Dispatcher: &plugintest.Dispatcher{},
+		Entity: sess.Asset(t, &oamdns.FQDN{Name: "_mta-sts.example.com"})}
+
+	for _, active := range []bool{false, true} {
+		sess.Config().Active = active
+		if err := m.check(e); err != nil {
+			t.Fatal(err)
+		}
+		if asked := len(sess.Web().Requests()) > 0; asked != active {
+			t.Errorf("active %t: requests = %v", active, sess.Web().Requests())
+		}
 	}
 }

@@ -80,7 +80,8 @@ func (p *securityTxt) Stop() { p.log.Info("Plugin stopped") }
 
 func (p *securityTxt) check(e *et.Event) error {
 	fqdn, ok := e.Entity.Asset.(*oamdns.FQDN)
-	if !ok {
+	if !ok || !e.Session.Config().Active {
+		// the file is read from the domain's own site, an active run's work
 		return nil
 	}
 

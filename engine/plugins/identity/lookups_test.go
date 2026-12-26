@@ -6,6 +6,7 @@ package identity
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -16,6 +17,7 @@ import (
 	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
+	oamgen "github.com/owasp-amass/open-asset-model/general"
 	"golang.org/x/time/rate"
 )
 
@@ -72,5 +74,29 @@ func TestMicrosoftLookupsAreAskedAgainAfterAFailure(t *testing.T) {
 	asked(6)
 	if n := strings.Count(logs.String(), "lookup failed"); n != 4 {
 		t.Errorf("%d failed lookups were logged, want the 4 that failed:\n%s", n, logs.String())
+	}
+}
+
+// The discovery document and the federation metadata are on the
+// organization's own hosts, so only an active run asks for them.
+func TestOnlyAnActiveRunAsksTheOrganizationsHosts(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	sess.TTL(60)
+	p := newIdentity("Identity", kindDiscovery)
+	p.rlimit = rate.NewLimiter(rate.Inf, 1)
+	login := sess.Asset(t, &oamdns.FQDN{Name: "login.example.com"})
+	sess.Edge(t, login, &oamgen.SimpleRelation{Name: "identity_provider"},
+		sess.Asset(t, &oamdns.FQDN{Name: "adfs.example.com"}))
+	e := &et.Event{Session: sess, Entity: login, Dispatcher: &plugintest.Dispatcher{}}
+
+	for active, want := range map[bool]int{false: 0, true: 2} {
+		sess.Config().Active = active
+		before := len(sess.Web().Requests())
+		if err := errors.Join(p.check(e), p.providers(e)); err != nil {
+			t.Fatal(err)
+		}
+		if got := sess.Web().Requests()[before:]; len(got) != want {
+			t.Errorf("active %t: requests = %v, want %d", active, got, want)
+		}
 	}
 }

@@ -71,7 +71,8 @@ func NewMicrosoftIdentity() et.Plugin { return newIdentity("Microsoft-Identity",
 
 // NewIdentity asks the organization's own hosts: each in-scope registered
 // domain's and sign-in name's OpenID Connect discovery document, and the
-// federation metadata of the organization's own sign-in hosts.
+// federation metadata of the organization's own sign-in hosts. It works in
+// active runs only.
 func NewIdentity() et.Plugin { return newIdentity("Identity", kindDiscovery) }
 
 // NewOkta asks Okta for the organization identifier of an Okta tenant the
@@ -147,6 +148,9 @@ func identityHost(e *et.Event) (host, apex string, ok bool) {
 }
 
 func (p *identity) check(e *et.Event) error {
+	if p.kind == kindDiscovery && !e.Session.Config().Active {
+		return nil
+	}
 	// The identity tenant and federation trust belong to the registered
 	// domain, not to each subdomain, so Microsoft is asked once per apex; the
 	// apex and its sign-in names are asked for their discovery document.

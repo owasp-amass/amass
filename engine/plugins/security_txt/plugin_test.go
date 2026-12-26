@@ -14,6 +14,7 @@ import (
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	oamgen "github.com/owasp-amass/open-asset-model/general"
 	oamurl "github.com/owasp-amass/open-asset-model/url"
+	"golang.org/x/time/rate"
 )
 
 func TestParseSecurityTxt(t *testing.T) {
@@ -114,5 +115,25 @@ func TestStore(t *testing.T) {
 	}
 	if got[PropExpires] == "" || got[PropLanguages] != "en" {
 		t.Errorf("record properties = %v", got)
+	}
+}
+
+// The file is on the domain's own site, so only an active run asks for it.
+func TestOnlyAnActiveRunReadsTheFile(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	sess.TTL(60)
+	p := NewSecurityTxt().(*securityTxt)
+	p.rlimit = rate.NewLimiter(rate.Inf, 1)
+	e := &et.Event{Session: sess, Dispatcher: &plugintest.Dispatcher{},
+		Entity: sess.Asset(t, &oamdns.FQDN{Name: "example.com"})}
+
+	for _, active := range []bool{false, true} {
+		sess.Config().Active = active
+		if err := p.check(e); err != nil {
+			t.Fatal(err)
+		}
+		if asked := len(sess.Web().Requests()) > 0; asked != active {
+			t.Errorf("active %t: requests = %v", active, sess.Web().Requests())
+		}
 	}
 }
