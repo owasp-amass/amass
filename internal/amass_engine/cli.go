@@ -117,7 +117,7 @@ func NewFlagset(args *Args, errorHandling flag.ErrorHandling) *flag.FlagSet {
 		amassnet.DefaultProbeLimits.PerAddress, sessions.ProbePerAddressEnv))
 	fs.StringVar(&args.Filepaths.ConfigFile, "config", "", "Path to the YAML configuration file a pool worker "+
 		"takes its database and data source credentials from")
-	fs.StringVar(&args.Filepaths.Dir, "dir", "", "Path to the directory containing the output files")
+	fs.StringVar(&args.Filepaths.Dir, "dir", "", "Directory of the local database and the other files the engine keeps")
 	return fs
 }
 
@@ -170,6 +170,7 @@ func CLIWorkflow(cmdName string, clArgs []string) {
 		os.Exit(1)
 	}
 	sessions.SetProbeLimits(limits)
+	sessions.SetDataDir(args.Filepaths.Dir)
 
 	local, err := engineInterface(args.Options.Interface, os.LookupEnv)
 	if err != nil {

@@ -155,6 +155,11 @@ func createSession(mgr *manager, reg et.Registry, cfg *config.Config, job string
 	if cfg.Scope == nil {
 		return nil, errors.New("the configuration has no scope")
 	}
+	// a client's configuration does not name the directory: its path would
+	// be one of the client's host
+	if cfg.Dir == "" {
+		cfg.Dir = DataDir()
+	}
 
 	// the enumeration's own network interface, if it names one; otherwise
 	// its traffic leaves from the engine's
@@ -281,6 +286,15 @@ func createSession(mgr *manager, reg et.Registry, cfg *config.Config, job string
 	go s.updateSessionSemaphore()
 	go s.logNetUsage()
 	return s, nil
+}
+
+// LocalData returns the directory with the session's database, a local one,
+// or "" when the configuration names a database server.
+func (s *Session) LocalData() string {
+	if s.dbtype != sqlite3.SQLite {
+		return ""
+	}
+	return filepath.Dir(s.dsn)
 }
 
 func (s *Session) ID() uuid.UUID {

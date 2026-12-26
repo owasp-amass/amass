@@ -11,8 +11,9 @@ import (
 	"syscall"
 )
 
-func initCmd(p string) *exec.Cmd {
-	cmd := exec.Command("cmd", "/C", "start", p, "engine")
+func initCmd(p string, args []string) *exec.Cmd {
+	// start takes a first argument in quotes for the title of its window
+	cmd := exec.Command("cmd", append([]string{"/C", "start", "", p, "engine"}, args...)...)
 
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		CreationFlags: syscall.CREATE_NEW_PROCESS_GROUP,

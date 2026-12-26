@@ -150,7 +150,7 @@ func defineFilepathFlags(fs *flag.FlagSet, args *Args) {
 	fs.StringVar(&args.Filepaths.Blacklist, "blf", "", "Path to a file providing blacklisted subdomains")
 	fs.Var(&args.Filepaths.BruteWordlist, "w", "Path to a wordlist file for brute forcing, instead of the one that comes with Amass")
 	fs.StringVar(&args.Filepaths.ConfigFile, "config", "", "Path to the YAML configuration file. Additional details below")
-	fs.StringVar(&args.Filepaths.Directory, "dir", "", "Path to the directory containing the output files")
+	fs.StringVar(&args.Filepaths.Directory, "dir", "", "Directory of the local database and the output files")
 	fs.Var(&args.Filepaths.Domains, "df", "Path to a file providing root domain names")
 	fs.StringVar(&args.Filepaths.LogFile, "log", "", "Path to the log file where errors will be written")
 	fs.Var(&args.Filepaths.Names, "nf", "Path to a file providing already known subdomain names (from other tools/sources)")
@@ -229,6 +229,9 @@ func CLIWorkflow(cmdName string, clArgs []string) {
 			created.JobID)
 	}
 	defer func() { _ = c.TerminateSession(context.Background(), token) }()
+	if notice := dataDirNotice(created.DataDir, dir); notice != "" {
+		_, _ = afmt.Y.Fprintln(color.Error, notice)
+	}
 
 	logfile := args.Filepaths.LogFile
 	if logfile == "" {

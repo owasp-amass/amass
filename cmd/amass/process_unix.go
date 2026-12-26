@@ -11,8 +11,8 @@ import (
 	"syscall"
 )
 
-func initCmd(p string) *exec.Cmd {
-	cmd := exec.Command("nohup", p, "engine")
+func initCmd(p string, args []string) *exec.Cmd {
+	cmd := exec.Command("nohup", append([]string{p, "engine"}, args...)...)
 
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		Setpgid: true,

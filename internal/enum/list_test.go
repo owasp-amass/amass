@@ -8,6 +8,9 @@ import (
 	"bytes"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -112,5 +115,35 @@ func TestWaitForEngine(t *testing.T) {
 	defer none.Close()
 	if waitForEngine(none, "http://127.0.0.1:1", 30*time.Millisecond, &out) {
 		t.Error("an engine that never answers was reported ready")
+	}
+}
+
+func TestEngineArgsPassTheDirectory(t *testing.T) {
+	t.Chdir(t.TempDir())
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := EngineArgs([]string{"-d", "example.com", "-dir", "out"})
+	if want := []string{"-dir", filepath.Join(wd, "out")}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("EngineArgs = %q, %v; want %q", got, err, want)
+	}
+	if got, err := EngineArgs([]string{"-d", "example.com"}); err != nil || len(got) != 0 {
+		t.Errorf("no directory gave the engine %q, %v", got, err)
+	}
+}
+
+func TestDataDirNotice(t *testing.T) {
+	ours, theirs := t.TempDir(), t.TempDir()
+	for _, same := range []string{"", ours, ours + string(filepath.Separator)} {
+		if got := dataDirNotice(same, ours); got != "" {
+			t.Errorf("the engine's %q gave a notice: %s", same, got)
+		}
+	}
+
+	got := dataDirNotice(theirs, ours)
+	if !strings.Contains(got, theirs) || !strings.Contains(got, ours) {
+		t.Errorf("the notice names not both directories: %q", got)
 	}
 }

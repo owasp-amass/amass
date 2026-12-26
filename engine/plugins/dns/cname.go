@@ -141,7 +141,7 @@ func (d *dnsCNAME) process(e *et.Event, alias []*relAlias) {
 			Session: e.Session,
 		})
 
-		e.Session.Log().Info("relationship discovered", "from", d.plugin.source.Name, "relation",
+		e.Session.Log().Info("relationship discovered", "from", a.alias.Asset.Key(), "relation",
 			"cname_record", "to", target.Name, slog.Group("plugin", "name", d.plugin.name, "handler", d.name))
 	}
 }

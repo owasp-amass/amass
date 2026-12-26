@@ -5,8 +5,11 @@
 package dns
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
 	"net/netip"
+	"strings"
 	"testing"
 	"time"
 
@@ -123,6 +126,8 @@ func TestCNAMEHandlerFollowsTheAliasIntoAWildcardZone(t *testing.T) {
 	cname, ip := newCNAME(d), newIP(d)
 
 	www := sess.Asset(t, &oamdns.FQDN{Name: "www.example.com"})
+	var log bytes.Buffer
+	sess.SetLog(slog.New(slog.NewJSONHandler(&log, nil)))
 	disp := &plugintest.Dispatcher{}
 	e := &et.Event{Entity: www, Session: sess, Dispatcher: disp}
 	if err := cname.check(e); err != nil {
@@ -130,6 +135,10 @@ func TestCNAMEHandlerFollowsTheAliasIntoAWildcardZone(t *testing.T) {
 	}
 	if got := dnsTargets(t, sess, www, "dns_record", cname.source); got != "edge.cdn.example.net" {
 		t.Fatalf("alias target = %q", got)
+	}
+	if want := `"from":"www.example.com","relation":"cname_record","to":"edge.cdn.example.net"`; !strings.Contains(
+		log.String(), want) {
+		t.Errorf("the log does not name the alias: %s", log.String())
 	}
 	if !support.HasDNSRecordType(e, int(dns.TypeCNAME)) {
 		t.Error("the event does not record the CNAME")

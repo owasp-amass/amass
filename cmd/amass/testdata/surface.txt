@@ -230,7 +230,7 @@ amass engine
     -config
         <string> Path to the YAML configuration file a pool worker takes its database and data source credentials from
     -dir
-        <string> Path to the directory containing the output files
+        <string> Directory of the local database and the other files the engine keeps
     -egress
         <string> The engine's public IP address, which keeps a second engine on the same address from working with the same database (default: asked of OpenDNS's name servers at startup, or $AMASS_EGRESS)
     -h
@@ -294,7 +294,7 @@ amass enum
     -df
         <value> Path to a file providing root domain names
     -dir
-        <string> Path to the directory containing the output files
+        <string> Directory of the local database and the output files
     -engine
         <string> URL for the collection engine (Default: http://127.0.0.1:4000)
     -exclude

@@ -9,6 +9,8 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -43,6 +45,47 @@ func NeedsEngine(clArgs []string) bool {
 	}
 
 	return !args.Help && !args.Options.ListSources && !args.Options.ListSessions && !args.Options.Plan
+}
+
+// EngineArgs returns the arguments an engine started for the enum arguments
+// takes from them: the directory, so that the engine keeps the enumeration's
+// database where the enumeration was told to.
+func EngineArgs(clArgs []string) ([]string, error) {
+	args := NewArgs()
+	fs := NewFlagset(&args, flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	if err := fs.Parse(clArgs); err != nil {
+		return nil, err
+	}
+	if args.Filepaths.Directory == "" {
+		return nil, nil
+	}
+
+	dir, err := filepath.Abs(args.Filepaths.Directory)
+	if err != nil {
+		return nil, err
+	}
+	return []string{"-dir", dir}, nil
+}
+
+// dataDirNotice tells where the engine keeps the enumeration's local database
+// when that is not dir, as with an engine started earlier for another one.
+func dataDirNotice(engineDir, dir string) string {
+	if engineDir == "" {
+		return ""
+	}
+	if abs, err := filepath.Abs(dir); err == nil {
+		dir = abs
+	}
+	if dir == filepath.Clean(engineDir) {
+		return ""
+	}
+	theirs, err := os.Stat(engineDir)
+	if ours, oerr := os.Stat(dir); err == nil && oerr == nil && os.SameFile(theirs, ours) {
+		return ""
+	}
+	return fmt.Sprintf("The running engine keeps this enumeration's database in %s on its host, not in %s. "+
+		"To read it, use that directory as -dir.", engineDir, dir)
 }
 
 // pluginNames returns the names given to a flag as the engine's plugins spell

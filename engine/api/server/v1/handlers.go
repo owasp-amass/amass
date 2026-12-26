@@ -32,6 +32,9 @@ type CreateSessionResponse struct {
 	// job of the same scope that it joined, taking that job's configuration.
 	JobID  string `json:"jobId,omitempty"`
 	Joined bool   `json:"joined,omitempty"`
+	// DataDir is the directory on the engine's host with the session's local
+	// database; a database server has none.
+	DataDir string `json:"dataDir,omitempty"`
 }
 
 type ListSessionsResponse struct {
@@ -164,6 +167,9 @@ func (v *V1Handlers) CreateSessionHandler(w http.ResponseWriter, r *http.Request
 	resp := CreateSessionResponse{SessionToken: sess.ID().String()}
 	if j, ok := sess.(interface{ Job() (string, bool) }); ok {
 		resp.JobID, resp.Joined = j.Job()
+	}
+	if d, ok := sess.(interface{ LocalData() string }); ok {
+		resp.DataDir = d.LocalData()
 	}
 	writeJSON(w, http.StatusCreated, resp)
 }

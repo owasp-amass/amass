@@ -134,3 +134,27 @@ func TestPrimaryDSN(t *testing.T) {
 		}
 	}
 }
+
+// A client's configuration names no directory, so the session's local database
+// goes where the engine was told to keep its files.
+func TestSessionsUseTheEnginesDirectory(t *testing.T) {
+	dir := t.TempDir()
+	SetDataDir(dir)
+	t.Cleanup(func() { dataDir.Store(nil) })
+
+	cfg := sqliteConfig(t)
+	cfg.Dir = ""
+	mgr := NewManager(quietLog(), registry.NewRegistry(quietLog())).(*manager)
+	s, err := mgr.NewSession(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { mgr.CancelSession(s.ID()) })
+
+	if got := s.(*Session).LocalData(); got != dir {
+		t.Errorf("the database is in %q, want %q", got, dir)
+	}
+	if got := filepath.Dir(s.TmpDir()); got != dir {
+		t.Errorf("the temporary directory is in %q, want %q", got, dir)
+	}
+}

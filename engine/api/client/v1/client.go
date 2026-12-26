@@ -43,6 +43,9 @@ type CreateSessionResponse struct {
 	// job of the same scope that it joined, taking that job's configuration.
 	JobID  string `json:"jobId,omitempty"`
 	Joined bool   `json:"joined,omitempty"`
+	// DataDir is the directory on the engine's host with the session's local
+	// database; a database server has none.
+	DataDir string `json:"dataDir,omitempty"`
 }
 
 type ListSessionsResponse struct {

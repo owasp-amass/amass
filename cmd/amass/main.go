@@ -171,7 +171,11 @@ func main() {
 		// The engine must be started before running the enum command, unless
 		// the command only prints its usage or the data sources
 		if enum.NeedsEngine(os.Args[2:]) && !engineIsRunning() {
-			if err := startEngine(); err != nil {
+			engineArgs, err := enum.EngineArgs(os.Args[2:])
+			if err == nil {
+				err = startEngine(engineArgs)
+			}
+			if err != nil {
 				_, _ = afmt.R.Fprintf(color.Error, "Failed to start the Amass engine: %v\n", err)
 				os.Exit(1)
 			}

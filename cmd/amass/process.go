@@ -27,7 +27,8 @@ func engineIsRunning() bool {
 	return c.HealthCheck(ctx)
 }
 
-func startEngine() error {
+// startEngine starts this program again as the engine, with the arguments.
+func startEngine(args []string) error {
 	p, err := os.Executable()
 	if err != nil {
 		return fmt.Errorf("failed to get executable path: %w", err)
@@ -36,7 +37,7 @@ func startEngine() error {
 		return fmt.Errorf("executable path is empty")
 	}
 
-	cmd := initCmd(p)
+	cmd := initCmd(p, args)
 	if cmd == nil {
 		return fmt.Errorf("failed to initialize command for %s", p)
 	}
