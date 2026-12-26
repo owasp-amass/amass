@@ -2,7 +2,7 @@ name: tests
 
 on:
   push:
-    branches: [ "main", "develop", "feature/ai-investigation-inference" ]
+    branches: [ "main", "develop" ]
   pull_request:
     branches: develop
 

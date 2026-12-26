@@ -63,14 +63,14 @@ fast-forward merge rather than a pull that triggers rebase:
 
 ```bash
 cd /path/to/asset-db
-git switch feature/ai-investigation-inference
-git fetch origin feature/ai-investigation-inference
-git merge --ff-only origin/feature/ai-investigation-inference
+git switch develop
+git fetch origin develop
+git merge --ff-only origin/develop
 
 cd ../amass
-git switch feature/ai-investigation-inference
-git fetch origin feature/ai-investigation-inference
-git merge --ff-only origin/feature/ai-investigation-inference
+git switch develop
+git fetch origin develop
+git merge --ff-only origin/develop
 
 go mod edit -replace=github.com/owasp-amass/asset-db=../asset-db
 

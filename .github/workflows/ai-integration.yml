@@ -3,7 +3,7 @@ name: ai-integration-checks
 on:
   push:
     branches:
-      - feature/ai-investigation-inference
+      - develop
   pull_request:
     paths:
       - 'internal/ai/**'
@@ -87,7 +87,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: owasp-amass/asset-db
-          ref: feature/ai-investigation-inference
+          ref: develop
           path: asset-db
       - uses: actions/setup-go@v7
         with:

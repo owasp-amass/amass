@@ -59,8 +59,8 @@ budgets.
 
 ```bash
 cd /path/to/amass
-git fetch origin feature/ai-investigation-inference
-git merge --ff-only origin/feature/ai-investigation-inference
+git fetch origin develop
+git merge --ff-only origin/develop
 go mod edit -replace=github.com/owasp-amass/asset-db=../asset-db
 
 go test ./internal/ai \

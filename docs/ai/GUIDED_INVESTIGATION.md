@@ -61,15 +61,15 @@ instead fetch and fast-forward.
 
 ```bash
 cd /path/to/asset-db
-git switch feature/ai-investigation-inference
-git fetch origin feature/ai-investigation-inference
-git merge --ff-only origin/feature/ai-investigation-inference
+git switch develop
+git fetch origin develop
+git merge --ff-only origin/develop
 
 cd ../amass
-git switch feature/ai-investigation-inference
+git switch develop
 git status --short
-git fetch origin feature/ai-investigation-inference
-git merge --ff-only origin/feature/ai-investigation-inference
+git fetch origin develop
+git merge --ff-only origin/develop
 
 # Pair feature branches locally; do not commit the go.mod replacement.
 go mod edit -replace=github.com/owasp-amass/asset-db=../asset-db

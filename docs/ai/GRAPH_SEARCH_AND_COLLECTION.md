@@ -30,12 +30,12 @@ bounded database queries. In sibling checkouts:
 
 ```bash
 cd /path/to/asset-db
-git switch feature/ai-investigation-inference
-git pull --ff-only origin feature/ai-investigation-inference
+git switch develop
+git pull --ff-only origin develop
 
 cd ../amass
-git switch feature/ai-investigation-inference
-git pull --ff-only origin feature/ai-investigation-inference
+git switch develop
+git pull --ff-only origin develop
 
 # Local-only pairing: do not commit this replacement.
 go mod edit -replace=github.com/owasp-amass/asset-db=../asset-db

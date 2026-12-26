@@ -41,12 +41,12 @@ Assumes the existing Amass + Asset Database feature branch checkout.
 
 ```bash
 cd /path/to/asset-db
-git switch feature/ai-investigation-inference
-git pull --ff-only origin feature/ai-investigation-inference
+git switch develop
+git pull --ff-only origin develop
 
 cd ../amass
-git switch feature/ai-investigation-inference
-git pull --ff-only origin feature/ai-investigation-inference
+git switch develop
+git pull --ff-only origin develop
 
 # Local-only pairing, because the bounded edge API is on asset-db's branch.
 go mod edit -replace=github.com/owasp-amass/asset-db=../asset-db

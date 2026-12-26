@@ -6,7 +6,7 @@ name: explorer
 # has Chrome installed.
 on:
   push:
-    branches: [ "main", "develop", "feature/ai-investigation-inference" ]
+    branches: [ "main", "develop" ]
   pull_request:
 
 jobs:
