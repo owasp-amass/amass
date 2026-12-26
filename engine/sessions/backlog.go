@@ -7,6 +7,7 @@ package sessions
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"time"
@@ -18,7 +19,11 @@ import (
 )
 
 var (
+	// ErrNoEntitiesClaimed: nothing of the type is queued.
 	ErrNoEntitiesClaimed = errors.New("no entities claimed")
+	// ErrEntitiesMissing: what was claimed is not in the asset database, and
+	// others may be queued after it.
+	ErrEntitiesMissing = errors.New("the claimed entities are missing")
 )
 
 // sessionBacklog is the per-session durable backlog used for dedupe + capacity-aware dispatch.
@@ -138,7 +143,13 @@ func (sb *sessionBacklog) Enqueue(e *dbt.Entity) error {
 	ctx, cancel := context.WithTimeout(sb.session.Ctx(), 5*time.Second)
 	defer cancel()
 
-	return sb.db.Enqueue(ctx, atype, e.ID)
+	if err := sb.db.Enqueue(ctx, atype, e.ID); err != nil {
+		return err
+	}
+	if sb.session.mgr != nil {
+		sb.session.mgr.enqueued(sb.session, atype)
+	}
+	return nil
 }
 
 // ClaimNext claims up to num entities of the given asset type from the backlog and returns
@@ -146,7 +157,8 @@ func (sb *sessionBacklog) Enqueue(e *dbt.Entity) error {
 // until Ack() or Release().
 //
 // An entity ID present in the backlog but missing from the asset DB is acked, so it
-// is not claimed again, and left out of the results.
+// is not claimed again, and left out of the results. One that could not be read is
+// released, to be claimed again once the asset DB answers.
 func (sb *sessionBacklog) ClaimNext(atype oam.AssetType, num int) ([]*dbt.Entity, error) {
 	if sb == nil || sb.db == nil {
 		return nil, errors.New("backlog is nil")
@@ -168,6 +180,7 @@ func (sb *sessionBacklog) ClaimNext(atype oam.AssetType, num int) ([]*dbt.Entity
 		return nil, ErrNoEntitiesClaimed
 	}
 
+	var unread error
 	results := make([]*dbt.Entity, 0, len(claims))
 	for _, id := range claims {
 		cctx, ccancel := context.WithTimeout(sb.session.Ctx(), 5*time.Second)
@@ -179,16 +192,41 @@ func (sb *sessionBacklog) ClaimNext(atype oam.AssetType, num int) ([]*dbt.Entity
 			continue
 		}
 
-		// Entity missing from asset DB: ack the entity so it doesn't get claimed again.
 		actx, acancel := context.WithTimeout(sb.session.Ctx(), 5*time.Second)
-		_ = sb.db.Ack(actx, id, owner)
+		if sb.missing(actx, id) {
+			// ack the entity so it doesn't get claimed again
+			_ = sb.db.Ack(actx, id, owner)
+		} else {
+			unread = fmt.Errorf("a claimed entity could not be read: %w", ferr)
+			_ = sb.db.Release(actx, id, owner)
+			if qs, ok := sb.db.(*queueStore); ok {
+				qs.noteArrived(string(atype))
+			}
+		}
 		acancel()
 	}
 
-	if len(results) == 0 {
-		return nil, ErrNoEntitiesClaimed
+	switch {
+	case len(results) > 0:
+		return results, nil
+	case unread != nil:
+		return nil, unread
 	}
-	return results, nil
+	return nil, ErrEntitiesMissing
+}
+
+// missing reports whether the asset DB answers that it holds no entity with the
+// ID. Reading one entity gives an error for that and for a read that failed
+// alike; reading a list leaves out what is missing.
+func (sb *sessionBacklog) missing(ctx context.Context, id string) bool {
+	r, ok := sb.session.DB().(interface {
+		FindEntitiesByIds(ctx context.Context, ids []string) ([]*dbt.Entity, error)
+	})
+	if !ok {
+		return true
+	}
+	found, err := r.FindEntitiesByIds(ctx, []string{id})
+	return err == nil && len(found) == 0
 }
 
 // Ack marks a claimed (leased) entity as completed (done).

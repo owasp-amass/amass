@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/caffix/queue"
+	"github.com/owasp-amass/amass/v5/engine/sessions"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	oam "github.com/owasp-amass/open-asset-model"
 )
@@ -28,11 +29,43 @@ type dispatcher struct {
 	reg      et.Registry
 	mgr      et.SessionManager
 	done     chan struct{}
-	wake     chan oam.AssetType
+	wakes    wakes
 	cqueue   queue.Queue
 	cchan    chan *et.EventDataElement
 	meta     *metaMap
 	shuffler *rand.Rand
+}
+
+// wakes are the asset types the pump was asked to look at. Each is kept until
+// the pump takes it, so a wake for one type never replaces another's.
+type wakes struct {
+	sync.Mutex
+	pending map[oam.AssetType]bool
+	later   map[oam.AssetType]bool // those to be pending in a moment (wakeLater)
+	signal  chan struct{}          // holds one signal while any type is pending
+}
+
+func newWakes() wakes {
+	return wakes{pending: map[oam.AssetType]bool{}, later: map[oam.AssetType]bool{}, signal: make(chan struct{}, 1)}
+}
+
+// take returns the pending types and forgets them.
+func (w *wakes) take() []oam.AssetType {
+	w.Lock()
+	defer w.Unlock()
+
+	types := make([]oam.AssetType, 0, len(w.pending))
+	for atype := range w.pending {
+		types = append(types, atype)
+	}
+	clear(w.pending)
+	return types
+}
+
+// enqueueTeller is a session manager that tells of the assets its sessions
+// put in their backlogs, including those queued without the dispatcher.
+type enqueueTeller interface {
+	OnEnqueue(fn func(sess et.Session, atype oam.AssetType))
 }
 
 func NewDispatcher(l *slog.Logger, r et.Registry, mgr et.SessionManager) et.Dispatcher {
@@ -44,11 +77,15 @@ func NewDispatcher(l *slog.Logger, r et.Registry, mgr et.SessionManager) et.Disp
 		reg:      r,
 		mgr:      mgr,
 		done:     make(chan struct{}),
-		wake:     make(chan oam.AssetType, 1),
+		wakes:    newWakes(),
 		cchan:    make(chan *et.EventDataElement, 1000),
 		cqueue:   queue.NewQueue(),
 		meta:     newMetaMap(),
 		shuffler: shuffler,
+	}
+
+	if m, ok := mgr.(enqueueTeller); ok {
+		m.OnEnqueue(d.signalScheduling)
 	}
 
 	go d.runPump()
@@ -88,18 +125,17 @@ func (d *dispatcher) DispatchEvent(e *et.Event) error {
 		return err
 	}
 
-	return d.signalScheduling(e)
+	d.signalScheduling(e.Session, e.Entity.Asset.AssetType())
+	return nil
 }
 
-func (d *dispatcher) signalScheduling(e *et.Event) error {
-	atype := e.Entity.Asset.AssetType()
-	pipe := e.Session.Pipelines()[atype]
-
-	if pipe.Queue.Len() <= int(limitsByAssetType(atype).LowWater) {
+// signalScheduling wakes the pump for an asset queued in the session's
+// backlog, when the session's pipeline for its type runs low.
+func (d *dispatcher) signalScheduling(sess et.Session, atype oam.AssetType) {
+	pipe := sess.Pipelines()[atype]
+	if pipe != nil && pipe.Queue.Len() <= int(limitsByAssetType(atype).LowWater) {
 		d.wakePump(atype)
 	}
-
-	return nil
 }
 
 // collectCompletedEvents moves finished events from the channel to the
@@ -156,10 +192,36 @@ func (d *dispatcher) completedCallback(ede *et.EventDataElement) {
 }
 
 func (d *dispatcher) wakePump(atype oam.AssetType) {
+	d.wakes.Lock()
+	d.wakes.pending[atype] = true
+	d.wakes.Unlock()
+
 	select {
-	case d.wake <- atype:
+	case d.wakes.signal <- struct{}{}:
 	default:
 	}
+}
+
+// pumpRetry is how long the pump waits before it looks again at a type whose
+// backlog could not be read.
+const pumpRetry = time.Second
+
+// wakeLater wakes the pump for the type after pumpRetry, once however often it
+// is asked meanwhile.
+func (d *dispatcher) wakeLater(atype oam.AssetType) {
+	d.wakes.Lock()
+	defer d.wakes.Unlock()
+
+	if d.wakes.later[atype] {
+		return
+	}
+	d.wakes.later[atype] = true
+	time.AfterFunc(pumpRetry, func() {
+		d.wakes.Lock()
+		delete(d.wakes.later, atype)
+		d.wakes.Unlock()
+		d.wakePump(atype)
+	})
 }
 
 func (d *dispatcher) runPump() {
@@ -170,39 +232,56 @@ func (d *dispatcher) runPump() {
 		select {
 		case <-d.done:
 			return
-		case atype := <-d.wake:
-			d.pumpOnce(atype)
+		case <-d.wakes.signal:
+			for _, atype := range d.wakes.take() {
+				d.pump(atype)
+			}
 		case <-tick.C:
 			for _, atype := range oam.AssetList {
-				d.pumpOnce(atype)
+				d.pump(atype)
 			}
 		}
 	}
 }
 
-func (d *dispatcher) pumpOnce(atype oam.AssetType) {
+// pump fills the type's pipelines, a burst per session in turn. After as many
+// rounds as fill an empty pipeline, the type waits for the others' turns.
+func (d *dispatcher) pump(atype oam.AssetType) {
+	limits := limitsByAssetType(atype)
+	for range max(1, limits.MaxQueued/limits.PerSessBurst) {
+		if !d.pumpOnce(atype) {
+			return
+		}
+	}
+	d.wakePump(atype)
+}
+
+// pumpOnce claims up to a burst of each session's queued assets of the type
+// into its pipeline, and reports whether another round may claim more.
+func (d *dispatcher) pumpOnce(atype oam.AssetType) bool {
 	limits := limitsByAssetType(atype)
 	if limits == nil {
-		return
+		return false
 	}
 
 	stats, err := d.snapshotSessBacklogStats(atype)
 	if err != nil {
-		return
+		return false
 	}
 
 	// build a list of the session IDs
-	sessions := make([]string, 0, len(stats))
+	sids := make([]string, 0, len(stats))
 	for sid := range stats {
-		sessions = append(sessions, sid)
+		sids = append(sids, sid)
 	}
 
 	// shuffle the sessions for random selection
-	d.shuffler.Shuffle(len(sessions), func(i, j int) {
-		sessions[i], sessions[j] = sessions[j], sessions[i]
+	d.shuffler.Shuffle(len(sids), func(i, j int) {
+		sids[i], sids[j] = sids[j], sids[i]
 	})
 
-	for _, sess := range sessions {
+	var more bool
+	for _, sess := range sids {
 		s := stats[sess]
 		if s.Queued == 0 {
 			// there are zero entities to claim from the backlog
@@ -218,9 +297,13 @@ func (d *dispatcher) pumpOnce(atype oam.AssetType) {
 
 		entities, err := s.Session.Backlog().ClaimNext(atype, numOfClaims)
 		if err != nil {
+			if !errors.Is(err, sessions.ErrNoEntitiesClaimed) && !s.Session.Done() {
+				d.wakeLater(atype)
+			}
 			continue
 		}
 
+		refused := false
 		for _, ent := range entities {
 			a := ent.Asset
 			name := string(atype) + ": " + a.Key()
@@ -240,9 +323,14 @@ func (d *dispatcher) pumpOnce(atype oam.AssetType) {
 			if err := pipe.Queue.Append(data); err != nil {
 				// entity is returned to the backlog in a queued state
 				_ = s.Session.Backlog().Release(ent, atype, false)
+				refused = true
 			}
 		}
+		if !refused && len(entities) == numOfClaims && pipe.Queue.Len() < limits.MaxQueued {
+			more = true
+		}
 	}
+	return more
 }
 
 type sessStatsMap map[string]sessBacklogStats
@@ -268,6 +356,8 @@ func (d *dispatcher) snapshotSessBacklogStats(atype oam.AssetType) (sessStatsMap
 				Leased:    leased,
 				Processed: done,
 			}
+		} else if !sess.Done() {
+			d.wakeLater(atype)
 		}
 	}
 

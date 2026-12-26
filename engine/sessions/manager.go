@@ -16,11 +16,13 @@ import (
 	"log/slog"
 	"os"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/owasp-amass/amass/v5/config"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	oam "github.com/owasp-amass/open-asset-model"
 )
 
 type manager struct {
@@ -32,6 +34,22 @@ type manager struct {
 	// job is given to each client that asks for the job's scope, and ends
 	// when the last one cancels it.
 	clients map[uuid.UUID]int
+	// onEnqueue is told of each asset a session puts in its backlog
+	// (OnEnqueue)
+	onEnqueue atomic.Pointer[func(et.Session, oam.AssetType)]
+}
+
+// OnEnqueue has fn called after each asset a session of the manager puts in
+// its backlog, with the asset's type. The scope and the probes queue assets
+// without the dispatcher, which would otherwise find them only at its next
+// look at every backlog. The caller may hold locks, so fn must not block or
+// call the session's scope.
+func (r *manager) OnEnqueue(fn func(sess et.Session, atype oam.AssetType)) { r.onEnqueue.Store(&fn) }
+
+func (r *manager) enqueued(sess et.Session, atype oam.AssetType) {
+	if fn := r.onEnqueue.Load(); fn != nil {
+		(*fn)(sess, atype)
+	}
 }
 
 // NewManager: creates a new session storage.
