@@ -487,7 +487,7 @@ func primaryDSN(cfg *config.Config) (dsn, dbtype string, err error) {
 			switch db.System {
 			case "postgres":
 				// Construct the connection string for a Postgres database.
-				dsn = fmt.Sprintf("postgres://%s:%s@%s:%s/%s", db.Username, db.Password, db.Host, db.Port, db.DBName)
+				dsn = db.PostgresDSN()
 				dbtype = postgres.Postgres
 			case "sqlite":
 				fallthrough

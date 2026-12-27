@@ -157,6 +157,31 @@ func (c *Config) loadDatabase(dbURI string) error {
 	return nil
 }
 
+// PostgresDSN returns the connection string of a PostgreSQL database: the
+// name and password escaped, so they may hold any character, and the
+// connection string's own parameters (Options) kept. Without an sslmode
+// among them the connection asks for TLS and goes on without it when the
+// server has none (prefer); sslmode=verify-full with sslrootcert refuses a
+// server it cannot verify.
+func (db *Database) PostgresDSN() string {
+	u := url.URL{Scheme: "postgres", User: url.User(db.Username), Host: db.Host, Path: "/" + db.DBName}
+	if db.Password != "" {
+		u.User = url.UserPassword(db.Username, db.Password)
+	}
+	if db.Port != "" {
+		u.Host = net.JoinHostPort(db.Host, db.Port)
+	}
+	q, _ := url.ParseQuery(db.Options)
+	if q == nil {
+		q = url.Values{}
+	}
+	if q.Get("sslmode") == "" {
+		q.Set("sslmode", "prefer")
+	}
+	u.RawQuery = q.Encode()
+	return u.String()
+}
+
 // LocalDatabaseSettings returns the Database for the local bolt store.
 func (c *Config) LocalDatabaseSettings(dbs []*Database) *Database {
 	bolt := &Database{

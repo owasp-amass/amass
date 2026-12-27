@@ -119,7 +119,7 @@ func TestPrimaryDSN(t *testing.T) {
 			filepath.Join(config.OutputDirectory(dir), "asset.db"), false},
 		{"postgres", []*config.Database{{Primary: true, System: "postgres", Username: "amass", Password: "pw",
 			Host: "db.example.com", Port: "5432", DBName: "assets"}},
-			"postgres://amass:pw@db.example.com:5432/assets", false},
+			"postgres://amass:pw@db.example.com:5432/assets?sslmode=prefer", false},
 		{"bolt", []*config.Database{{Primary: true, System: "bolt", URL: "bolt://graph.example.com:7687"}},
 			"bolt://graph.example.com:7687", false},
 		{"no primary", []*config.Database{{System: "postgres"}}, "", true},

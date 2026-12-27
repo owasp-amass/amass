@@ -5,7 +5,6 @@
 package tools
 
 import (
-	"fmt"
 	"path/filepath"
 
 	"github.com/owasp-amass/amass/v5/config"
@@ -29,8 +28,7 @@ func OpenGraphDatabase(cfg *config.Config) repository.Repository {
 				path := filepath.Join(config.OutputDirectory(cfg.Dir), "asset.db")
 				dbase = NewGraph(db.System, path, db.Options)
 			case "postgres":
-				connStr := fmt.Sprintf("postgres://%s:%s@%s:%s/%s", db.Username, db.Password, db.Host, db.Port, db.DBName)
-				dbase = NewGraph(db.System, connStr, db.Options)
+				dbase = NewGraph(db.System, db.PostgresDSN(), db.Options)
 			default:
 				dbase = NewGraph(db.System, db.URL, db.Options)
 			}

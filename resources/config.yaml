@@ -344,6 +344,11 @@ options:
   # engine: "http://127.0.0.1:4000"
   # database: "bolt://neo4j:amass4OWASP@neo4j:7687/neo4j"
   # database: "postgres://amass:amass4OWASP@assetdb:5432/assetdb"
+  # A PostgreSQL connection asks for TLS and goes on without it when the
+  # server has none. To refuse a server that cannot be verified, as for a
+  # database on another host:
+  # database: "postgres://amass:amass4OWASP@db.example.com:5432/assetdb?sslmode=verify-full&sslrootcert=/path/ca.pem"
+  # Characters such as @ / ? # in a password are written percent-encoded (%40 %2F %3F %23).
   bruteforce:
     enabled: false # true tries each word of a list in front of the domains and the subdomains found
     # wordlists: # files to use instead of the list of common names that comes with Amass
