@@ -12,6 +12,11 @@ import (
 	"strings"
 )
 
+// MaxResponseHeaders is the most bytes of response headers a client that
+// fetches collected addresses takes: whoever answers decides what it sends,
+// and Go's own limit is ten megabytes for each response.
+const MaxResponseHeaders = 1 << 20
+
 // IsTimeout reports whether err is a timeout of any kind: a deadline, a
 // network timeout, or one net/http reports without a typed error (the TLS
 // handshake or the wait for the response headers).

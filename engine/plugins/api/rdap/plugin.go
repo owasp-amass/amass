@@ -84,10 +84,11 @@ const maxAnswer = 16 << 20
 // connections refuse internal addresses (amassnet.NewPublicProxyDialContext).
 func newTransport() *http.Transport {
 	return &http.Transport{
-		Proxy:               http.ProxyFromEnvironment,
-		DialContext:         amassnet.NewPublicProxyDialContext(15 * time.Second),
-		TLSHandshakeTimeout: 15 * time.Second,
-		TLSClientConfig:     &tls.Config{MinVersion: tls.VersionTLS12},
+		Proxy:                  http.ProxyFromEnvironment,
+		MaxResponseHeaderBytes: amassnet.MaxResponseHeaders,
+		DialContext:            amassnet.NewPublicProxyDialContext(15 * time.Second),
+		TLSHandshakeTimeout:    15 * time.Second,
+		TLSClientConfig:        &tls.Config{MinVersion: tls.VersionTLS12},
 	}
 }
 

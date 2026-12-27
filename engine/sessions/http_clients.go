@@ -115,15 +115,16 @@ func boundDial(timeout time.Duration, local amassnet.LocalAddrs) amassnet.DialCo
 
 func newGeneralTransport(local amassnet.LocalAddrs) *http.Transport {
 	return &http.Transport{
-		Proxy:                 http.ProxyFromEnvironment,
-		DialContext:           boundDial(8*time.Second, local),
-		ForceAttemptHTTP2:     false,
-		MaxIdleConns:          200,
-		MaxIdleConnsPerHost:   20,
-		IdleConnTimeout:       90 * time.Second,
-		TLSHandshakeTimeout:   8 * time.Second,
-		ExpectContinueTimeout: 1 * time.Second,
-		ResponseHeaderTimeout: 15 * time.Second,
+		Proxy:                  http.ProxyFromEnvironment,
+		MaxResponseHeaderBytes: amassnet.MaxResponseHeaders,
+		DialContext:            boundDial(8*time.Second, local),
+		ForceAttemptHTTP2:      false,
+		MaxIdleConns:           200,
+		MaxIdleConnsPerHost:    20,
+		IdleConnTimeout:        90 * time.Second,
+		TLSHandshakeTimeout:    8 * time.Second,
+		ExpectContinueTimeout:  1 * time.Second,
+		ResponseHeaderTimeout:  15 * time.Second,
 		// prefer correct TLS verification for APIs
 		TLSClientConfig: &tls.Config{
 			MinVersion: tls.VersionTLS12,
@@ -161,14 +162,15 @@ func newProbeTransport(connect time.Duration, local amassnet.LocalAddrs,
 	// also keeps, for each pair that never gave one back, its record of the
 	// request that waited for one, for as long as the session lasts.
 	return &http.Transport{
-		Proxy:                 proxy,
-		DialContext:           dial,
-		ForceAttemptHTTP2:     false,
-		DisableKeepAlives:     true,
-		TLSHandshakeTimeout:   activeTimeout(active, 6*time.Second),
-		ExpectContinueTimeout: 0,
-		ResponseHeaderTimeout: activeTimeout(active, 8*time.Second),
-		TLSClientConfig:       &tls.Config{InsecureSkipVerify: true},
-		DisableCompression:    true,
+		Proxy:                  proxy,
+		MaxResponseHeaderBytes: amassnet.MaxResponseHeaders,
+		DialContext:            dial,
+		ForceAttemptHTTP2:      false,
+		DisableKeepAlives:      true,
+		TLSHandshakeTimeout:    activeTimeout(active, 6*time.Second),
+		ExpectContinueTimeout:  0,
+		ResponseHeaderTimeout:  activeTimeout(active, 8*time.Second),
+		TLSClientConfig:        &tls.Config{InsecureSkipVerify: true},
+		DisableCompression:     true,
 	}
 }

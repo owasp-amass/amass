@@ -56,13 +56,14 @@ const defaultFetchTimeout = 4 * time.Minute
 var fetchClient = &http.Client{
 	Timeout: defaultFetchTimeout,
 	Transport: &http.Transport{
-		Proxy:                 http.ProxyFromEnvironment,
-		DialContext:           amassnet.NewPublicProxyDialContext(15 * time.Second),
-		ForceAttemptHTTP2:     true,
-		MaxIdleConns:          16,
-		IdleConnTimeout:       90 * time.Second,
-		TLSHandshakeTimeout:   10 * time.Second,
-		ExpectContinueTimeout: time.Second,
+		Proxy:                  http.ProxyFromEnvironment,
+		MaxResponseHeaderBytes: amassnet.MaxResponseHeaders,
+		DialContext:            amassnet.NewPublicProxyDialContext(15 * time.Second),
+		ForceAttemptHTTP2:      true,
+		MaxIdleConns:           16,
+		IdleConnTimeout:        90 * time.Second,
+		TLSHandshakeTimeout:    10 * time.Second,
+		ExpectContinueTimeout:  time.Second,
 	},
 }
 

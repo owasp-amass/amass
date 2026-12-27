@@ -91,13 +91,14 @@ type memory struct {
 func newAPIClient() *http.Client {
 	return &http.Client{
 		Transport: &http.Transport{
-			Proxy:                 http.ProxyFromEnvironment,
-			DialContext:           amassnet.NewDialContext(15 * time.Second),
-			MaxIdleConnsPerHost:   maxLanes,
-			IdleConnTimeout:       90 * time.Second,
-			TLSHandshakeTimeout:   10 * time.Second,
-			ResponseHeaderTimeout: 2 * time.Minute,
-			TLSClientConfig:       &tls.Config{MinVersion: tls.VersionTLS12},
+			Proxy:                  http.ProxyFromEnvironment,
+			MaxResponseHeaderBytes: amassnet.MaxResponseHeaders,
+			DialContext:            amassnet.NewDialContext(15 * time.Second),
+			MaxIdleConnsPerHost:    maxLanes,
+			IdleConnTimeout:        90 * time.Second,
+			TLSHandshakeTimeout:    10 * time.Second,
+			ResponseHeaderTimeout:  2 * time.Minute,
+			TLSClientConfig:        &tls.Config{MinVersion: tls.VersionTLS12},
 		},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
