@@ -5,6 +5,7 @@
 package dns
 
 import (
+	"golang.org/x/net/idna"
 	"net/netip"
 	"strings"
 
@@ -85,3 +86,24 @@ func RegistrableDomain(name string) string {
 func Underscored(name string) bool {
 	return strings.HasPrefix(name, "_") || strings.Contains(name, "._")
 }
+
+// StoredName returns a host name in the form it is stored in: lower case,
+// without the dot at its end, and a name in another script in the ASCII
+// form DNS uses (xn--). A name that has no such form is returned as it is,
+// for the database to refuse.
+func StoredName(name string) string {
+	name = strings.ToLower(strings.TrimSuffix(name, "."))
+	for i := 0; i < len(name); i++ {
+		if name[i] >= 0x80 {
+			if ascii, err := storedProfile.ToASCII(name); err == nil {
+				return ascii
+			}
+			break
+		}
+	}
+	return name
+}
+
+// storedProfile maps a name as a browser does before it looks the name up,
+// and leaves the underscore of a service name alone.
+var storedProfile = idna.New(idna.MapForLookup(), idna.Transitional(false), idna.StrictDomainName(false))

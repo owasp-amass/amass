@@ -14,9 +14,12 @@ import (
 	"github.com/owasp-amass/amass/v5/config"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	amassdb "github.com/owasp-amass/amass/v5/internal/db"
+	amassdns "github.com/owasp-amass/amass/v5/internal/net/dns"
 	"github.com/owasp-amass/asset-db/repository"
+	"github.com/owasp-amass/asset-db/repository/clean"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
+	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	"github.com/owasp-amass/open-asset-model/general"
 )
 
@@ -56,8 +59,24 @@ func AddSource(ctx context.Context, sess et.Session, ent *dbt.Entity, src *et.So
 // written and writes nothing. An asset stored whose source was not is
 // returned, and the failed write is counted.
 func CreateAsset(ctx context.Context, sess et.Session, asset oam.Asset, src *et.Source) (*dbt.Entity, error) {
+	ent, err := createAsset(ctx, sess, asset, src)
+	// a value the database refused (clean.Refused) says something about
+	// where it came from, and most callers go on without the asset: it is
+	// counted by the plugin function that tried to store it
+	var refused *clean.Refused
+	if errors.As(err, &refused) {
+		WriteFailed(sess, "asset from "+pluginCaller(), err)
+	}
+	return ent, err
+}
+
+func createAsset(ctx context.Context, sess et.Session, asset oam.Asset, src *et.Source) (*dbt.Entity, error) {
 	if asset == nil {
 		return nil, errors.New("the asset is missing")
+	}
+	// a host name is stored as DNS has it; the database refuses any other
+	if fqdn, ok := asset.(*oamdns.FQDN); ok && fqdn != nil {
+		fqdn.Name = amassdns.StoredName(fqdn.Name)
 	}
 
 	var key string

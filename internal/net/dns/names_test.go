@@ -64,3 +64,18 @@ func TestUnderscored(t *testing.T) {
 		}
 	}
 }
+
+func TestStoredName(t *testing.T) {
+	for in, want := range map[string]string{
+		"WWW.Example.COM.":      "www.example.com",
+		"bücher.example":        "xn--bcher-kva.example",
+		"BÜCHER.example":        "xn--bcher-kva.example",
+		"_dmarc.example.com":    "_dmarc.example.com",
+		"xn--bcher-kva.example": "xn--bcher-kva.example",
+		"a b.example.com":       "a b.example.com",
+	} {
+		if got := StoredName(in); got != want {
+			t.Errorf("StoredName(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

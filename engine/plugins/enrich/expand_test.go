@@ -9,6 +9,7 @@ import (
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	"github.com/owasp-amass/open-asset-model/contact"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
@@ -42,8 +43,11 @@ func TestEmailExpansion(t *testing.T) {
 	}
 
 	for _, bad := range []string{"no-at-sign", "two@at@signs", "nobody@", "@example.com"} {
-		e := email(t, sess, bad)
-		if f := ee.store(e, e.Entity); len(f) != 0 {
+		// the database refuses such an address, so one can only come from
+		// a database written before it did
+		ent := &dbt.Entity{ID: "old", Asset: &general.Identifier{UniqueID: "email:" + bad, ID: bad,
+			Type: general.EmailAddress}}
+		if f := ee.store(&et.Event{Session: sess, Entity: ent}, ent); len(f) != 0 {
 			t.Errorf("%q gave findings %+v", bad, f)
 		}
 	}
