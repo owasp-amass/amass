@@ -93,7 +93,10 @@ func (r *domrec) store(e *et.Event, resp *whoisparser.WhoisInfo, asset *dbt.Enti
 			}
 		}
 	}
-	if name := dr.WhoisServer; name != "" && len(support.ScrapeSubdomainNames(name)) > 0 {
+	// a registry gives its WHOIS server as a name, a name with a port or a
+	// URL: the server is the host name in it
+	if names := support.ScrapeSubdomainNames(strings.ToLower(dr.WhoisServer)); len(names) > 0 {
+		name := names[0]
 		if a, err := support.CreateAsset(ctx, e.Session, &oamdns.FQDN{Name: name},
 			r.plugin.source); err == nil && a != nil {
 			findings = append(findings, &support.Finding{

@@ -12,6 +12,7 @@ import (
 	"github.com/owasp-amass/amass/v5/config"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/asset-db/repository/clean"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	"github.com/owasp-amass/open-asset-model/contact"
@@ -48,10 +49,13 @@ func LinkContactRecord(ctx context.Context, sess et.Session, owner *dbt.Entity, 
 	return LinkAsset(ctx, sess, owner, label, &contact.ContactRecord{DiscoveredAt: key}, src)
 }
 
-// EmailIdentifier returns the email Identifier for an address.
+// EmailIdentifier returns the email Identifier for an address, or nil for
+// text that is not one mailbox at one host.
 func EmailIdentifier(email string) *general.Identifier {
+	// a registration may give a sentence or a link where the address would
+	// be, when the address is withheld: that is no address
 	email = strings.ToLower(strings.TrimSpace(email))
-	if email == "" {
+	if clean.Email(email) != "" {
 		return nil
 	}
 	return &general.Identifier{UniqueID: general.EmailAddress + ":" + email, ID: email,

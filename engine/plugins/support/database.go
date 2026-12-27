@@ -18,6 +18,7 @@ import (
 	"time"
 
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/asset-db/repository/clean"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamcert "github.com/owasp-amass/open-asset-model/certificate"
@@ -107,9 +108,12 @@ func StoreEmailsWithSource(session et.Session, emails []string, src *et.Source, 
 		return nil
 	}
 
-	addrs := make([]string, len(emails))
-	for i, e := range emails {
-		addrs[i] = strings.ToLower(e)
+	addrs := make([]string, 0, len(emails))
+	for _, e := range emails {
+		// text that is no address is not stored as one
+		if e = strings.ToLower(strings.TrimSpace(e)); clean.Email(e) == "" {
+			addrs = append(addrs, e)
+		}
 	}
 	return storeEach(session, distinct(addrs), func(ctx context.Context, email string) *dbt.Entity {
 		id := &oamgen.Identifier{

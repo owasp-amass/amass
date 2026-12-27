@@ -65,7 +65,7 @@ func CreateAsset(ctx context.Context, sess et.Session, asset oam.Asset, src *et.
 	// counted by the plugin function that tried to store it
 	var refused *clean.Refused
 	if errors.As(err, &refused) {
-		WriteFailed(sess, "asset from "+pluginCaller(), err)
+		WriteFailed(sess, refusedFrom+pluginCaller(), err)
 	}
 	return ent, err
 }

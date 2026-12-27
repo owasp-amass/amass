@@ -10,7 +10,12 @@ import (
 	"strings"
 
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/asset-db/repository/clean"
 )
+
+// refusedFrom begins the name of the write CreateAsset counts a refused
+// value under, which ends with the plugin function.
+const refusedFrom = "asset from "
 
 // WriteFailed records that a database write of the session failed, so a
 // failure leaves a trace even where the caller goes on without what it
@@ -24,6 +29,12 @@ func WriteFailed(sess et.Session, write string, err error) {
 		return
 	}
 	if errors.Is(err, context.Canceled) && sess.Done() {
+		return
+	}
+	// a value the database refused was counted where it was refused
+	// (CreateAsset), by the plugin function that tried to store it
+	var refused *clean.Refused
+	if errors.As(err, &refused) && !strings.HasPrefix(write, refusedFrom) {
 		return
 	}
 

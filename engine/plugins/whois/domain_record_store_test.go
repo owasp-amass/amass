@@ -62,7 +62,7 @@ func domainRecordEvent(t *testing.T, info *whoisparser.WhoisInfo) (*plugintest.S
 	sess := plugintest.NewSession(t)
 	sess.TTL(1440)
 	dr := sess.Asset(t, &oamreg.DomainRecord{Domain: "acme.com", Name: "acme.com", ID: "D-acme.com",
-		WhoisServer: "whois.example.net"})
+		WhoisServer: "http://WHOIS.example.net"})
 	return sess, &et.Event{Name: "acme.com WHOIS domain record", Meta: info, Entity: dr, Session: sess,
 		Dispatcher: &plugintest.Dispatcher{}}
 }
@@ -95,7 +95,7 @@ func TestDomainRecordStoresTheParsedRecord(t *testing.T) {
 		t.Fatalf("%d registrant contact records stored", len(regs))
 	}
 	if cr, ok := regs[0].Asset.(*oamcon.ContactRecord); !ok ||
-		cr.DiscoveredAt != "whois.example.net, acme.com, Registrant Contact Info" {
+		cr.DiscoveredAt != "http://WHOIS.example.net, acme.com, Registrant Contact Info" {
 		t.Errorf("the registrant contact record = %+v", regs[0].Asset)
 	}
 	// an organization is stored under its normalized name
