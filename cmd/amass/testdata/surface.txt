@@ -243,6 +243,8 @@ amass engine
         <string> path to the log directory
     -nocolor
         Disable colorized output
+    -pprof
+        Serve Go's profiler on 127.0.0.1:6060, to this host only
     -probe-per-address
         <int> Active probes in flight at once to one IP address, such as a CDN's edge; 0 for no limit (default 8, or $AMASS_PROBE_PER_ADDRESS)
     -probe-per-domain

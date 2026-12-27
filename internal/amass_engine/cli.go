@@ -64,6 +64,7 @@ type Args struct {
 		ActiveRoute    string
 		ActiveUDPRoute string
 		Worker         bool
+		Profiler       bool
 		WorkerSessions int
 		Egress         string
 		// ProbePerDomain, ProbePerName and ProbePerAddress are the engine's
@@ -98,6 +99,7 @@ func NewFlagset(args *Args, errorHandling flag.ErrorHandling) *flag.FlagSet {
 		"(default $%s)", ActiveRouteEnv))
 	fs.StringVar(&args.Options.ActiveUDPRoute, "active-udp-route", "", fmt.Sprintf("Interface for active UDP "+
 		"when the active route is a proxy (default $%s)", ActiveUDPRouteEnv))
+	fs.BoolVar(&args.Options.Profiler, "pprof", false, "Serve Go's profiler on "+profilerAddr+", to this host only")
 	fs.BoolVar(&args.Options.Worker, "worker", false, "Join running enumerations on the configuration's "+
 		"database as a pool worker, taking work from them when idle")
 	fs.IntVar(&args.Options.WorkerSessions, "worker-sessions", 0, fmt.Sprintf("Running enumerations a pool "+
@@ -205,6 +207,9 @@ func CLIWorkflow(cmdName string, clArgs []string) {
 		os.Exit(1)
 	}
 	defer e.Shutdown()
+	if args.Options.Profiler {
+		serveProfiler()
+	}
 
 	if args.Options.Worker {
 		cfg := config.NewConfig()
