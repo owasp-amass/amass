@@ -199,7 +199,8 @@ func TestOwnerSearchReachesRegistrationPastHostedURLs(t *testing.T) {
 	for _, host := range []string{"example.edu", "www.example.edu"} {
 		for i := 0; i < 120; i++ {
 			id := fmt.Sprintf("url-%s-%d", host, i)
-			add(id, "URL", map[string]any{"url": fmt.Sprintf("https://%s/page%d", host, i), "host": host})
+			add(id, "URL", map[string]any{"url": fmt.Sprintf("https://%s/page%d", host, i), "host": host,
+				"path": fmt.Sprintf("/page%d", i)})
 			link(id, "domain", host)
 		}
 	}
@@ -217,6 +218,42 @@ func TestOwnerSearchReachesRegistrationPastHostedURLs(t *testing.T) {
 	for _, v := range c.visited {
 		if v.Type == "URL" {
 			t.Errorf("a hosted URL (%s) was expanded before the registrant was found", v.ID)
+		}
+	}
+}
+
+// A big site's thousands of pages do not hide who it belongs to when only its
+// home page says so, and an organization the last round allowed reached is
+// still taken.
+func TestOwnerSearchFindsTheHomePageAmongManyPages(t *testing.T) {
+	for _, home := range []bool{true, false} {
+		g := graphtest.FakeGraph{Assets: map[string]graph.Asset{
+			"host": {ID: "host", Type: "FQDN", Key: "example.com", Content: map[string]any{"name": "example.com"}},
+			"acme": {ID: "acme", Type: "Organization", Key: "acme", Content: map[string]any{"name": "Acme"}},
+		}}
+		// the page the organization names is the last of the pages
+		for i := range 300 {
+			id, path := fmt.Sprintf("url-%03d", i), fmt.Sprintf("/page%d", i)
+			if home && i == 299 {
+				path = "/"
+			}
+			g.Assets[id] = graph.Asset{ID: id, Type: "URL", Key: id, Content: map[string]any{
+				"url": "https://example.com" + path, "host": "example.com", "path": path}}
+			g.Links = append(g.Links, graph.Relation{ID: id + "-domain", FromID: id, ToID: "host", Label: "domain",
+				Type: "SimpleRelation"})
+		}
+		g.Links = append(g.Links, graph.Relation{ID: "acme-website", FromID: "acme", ToID: "url-299",
+			Label: "website", Type: "SimpleRelation"})
+
+		c, err := newOwnerTestWalker(g).controllerOf(g.Assets["host"], nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(c.orgs) != 1 || c.orgs[0].ID != "acme" || c.undetermined {
+			t.Errorf("home page %t: organizations %v, undetermined %t; want acme", home, c.orgs, c.undetermined)
+		}
+		if home && len(c.visited) > 10 {
+			t.Errorf("%d assets were visited, want the home page first", len(c.visited))
 		}
 	}
 }

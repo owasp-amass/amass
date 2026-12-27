@@ -165,17 +165,42 @@ type ownerSearch struct {
 	cut bool
 }
 
+// reached reports whether an Organization is among the frontier's least
+// ranked items, so the next round finds it with nothing more to read first.
+func (s *ownerSearch) reached() bool {
+	least, org := -1, false
+	for _, it := range s.frontier {
+		v, is := it.depth+it.dist, it.asset.Type == "Organization"
+		if least < 0 || v < least {
+			least, org = v, is
+		} else if v == least {
+			org = org || is
+		}
+	}
+	return org
+}
+
+// hostsHomePage reports whether page is the home page of the host cur, the
+// one of its pages that an organization's website is.
+func hostsHomePage(cur, page graph.Asset) bool {
+	return cur.Type == "FQDN" && page.Type == "URL" && homePage(page) &&
+		strings.EqualFold(graph.ContentString(page, "host"), graph.ContentString(cur, "name"))
+}
+
 // resolveControllers searches from each asset toward the Organization that
 // controls it along ownerPass and caches the results (w.controllers). Each
 // search goes best first by depth plus the type distance to an
 // Organization, a step's depth growing with how many steps of its kind leave
 // the same asset (fanoutCost), so a host's registration record is read
-// before its hundreds of pages and a netblock's before its addresses. A search expands all its equally ranked assets
-// as one round, and every search's round is read together in one step read
-// (graph.StepsFrom) of only the edges an owner is reached along. A search
-// stops at its closest Organizations, when it reaches an asset in owned
-// (then own is set), or once it has expanded the walker's owner steps; a
-// round under way when the budget runs out is finished. A search the steps
+// before its hundreds of pages and a netblock's before its addresses; only
+// a host's home page, which an organization may name as its website, costs
+// no more for the pages beside it. A search expands all its equally ranked
+// assets as one round, and every search's round is read together in one
+// step read (graph.StepsFrom) of only the edges an owner is reached along.
+// A search stops at its closest Organizations, when it reaches an asset in
+// owned (then own is set), or once it has expanded the walker's owner
+// steps; a round under way when the budget runs out is finished, and so is
+// one that an Organization it reached is next in. A search the steps
 // or the read limit stop with paths left and no owner found is marked
 // undetermined.
 func (w *lensWalker) resolveControllers(assets []graph.Asset, owned map[string]graph.Asset) error {
@@ -229,13 +254,16 @@ func (w *lensWalker) resolveControllers(assets []graph.Asset, owned map[string]g
 						continue
 					}
 
-					d := depth + 1 + fanoutCost(kinds[st.edge.Label+"|"+st.other.Type])
+					d := depth + 1
+					if !hostsHomePage(cur, st.other) {
+						d += fanoutCost(kinds[st.edge.Label+"|"+st.other.Type])
+					}
 					s.seen[st.other.ID] = true
 					s.c.links[st.other.ID] = link{parent: cur, edge: st.edge, depth: d}
 					s.frontier = append(s.frontier, w.rankOwner(st.other, d))
 				}
 			}
-			if s.done || len(s.frontier) == 0 || s.pops >= w.ownerSteps {
+			if s.done || len(s.frontier) == 0 || (s.pops >= w.ownerSteps && !s.reached()) {
 				// stopped by a limit with paths left and no owner found
 				limited := s.cut || (!s.done && len(s.frontier) > 0)
 				s.c.undetermined = limited && !s.c.own && len(s.c.orgs) == 0
