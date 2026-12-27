@@ -177,6 +177,11 @@ type SessionStats struct {
 	// items, so long background work shows progress.
 	background     int
 	backgroundDone int
+	// optional is how many units of the background work the run may end
+	// without, such as a lane's job or a request a data source put off, and
+	// settled when nothing else was left of the run's work (Held).
+	optional int
+	settled  time.Time
 	// writeFailures counts the session's database writes that failed, by
 	// kind (NoteWriteFailure).
 	writeFailures map[string]int
@@ -301,6 +306,36 @@ func (ss *SessionStats) Background() int {
 	defer ss.RUnlock()
 
 	return ss.background
+}
+
+// AddOptional adds n (which may be negative) to the units of the background
+// work, counted with AddBackground too, that the run waits for no longer
+// than options.background_hold once its other work is done.
+func (ss *SessionStats) AddOptional(n int) {
+	ss.Lock()
+	defer ss.Unlock()
+
+	if ss.optional = max(0, ss.optional+n); ss.optional == 0 {
+		ss.settled = time.Time{}
+	}
+}
+
+// Held reports whether the run has had nothing left but optional background
+// work for as long as hold (options.background_hold): what has not begun by
+// then is left for the next run. The time counts from the first call that
+// found nothing else left.
+func (ss *SessionStats) Held(hold time.Duration) bool {
+	ss.Lock()
+	defer ss.Unlock()
+
+	if ss.WorkItemsTotal-ss.WorkItemsCompleted > ss.optional {
+		ss.settled = time.Time{}
+		return false
+	}
+	if ss.settled.IsZero() {
+		ss.settled = time.Now()
+	}
+	return time.Since(ss.settled) >= hold
 }
 
 type SessionManager interface {

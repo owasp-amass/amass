@@ -101,6 +101,40 @@ func TestPutOffCallGivesUpAfterItsRetries(t *testing.T) {
 	}
 }
 
+// A run does not stay open for a data source that refuses requests: once its
+// other work was done for its background hold, the call is given up, and the
+// run can end as finished.
+func TestPutOffCallIsGivenUpAfterTheHold(t *testing.T) {
+	check := putOffCheck
+	putOffCheck = 5 * time.Millisecond
+	t.Cleanup(func() { putOffCheck = check })
+
+	sess := plugintest.NewSession(t)
+	sess.TTL(60)
+	hold := 20 * time.Millisecond
+	sess.Config().BackgroundHold = &hold
+	// one item of the run's own work, and the call that waits
+	stats := sess.Stats()
+	stats.Lock()
+	stats.WorkItemsTotal = 2
+	stats.Unlock()
+
+	var calls atomic.Int64
+	runEvents(t, putOffRegistry(t, 1, &calls), sess, 1)
+	time.Sleep(100 * time.Millisecond)
+	if stats.Background() != 1 {
+		t.Fatal("the call was given up while the run had other work")
+	}
+
+	stats.Lock()
+	stats.WorkItemsCompleted = 1
+	stats.Unlock()
+	waitFor(t, "giving up", func() bool { return stats.Background() == 0 })
+	if c := et.EventTallyFrom(sess.Ctx()).Counts()["Source"]; calls.Load() != 1 || c.GaveUp != 1 || c.Retried != 0 {
+		t.Errorf("calls %d, tally %+v", calls.Load(), c)
+	}
+}
+
 // The session's end releases a call waiting to be made again.
 func TestSessionEndReleasesAPutOffCall(t *testing.T) {
 	sess := plugintest.NewSession(t)

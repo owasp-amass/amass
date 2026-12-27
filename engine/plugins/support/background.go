@@ -64,7 +64,7 @@ func (l *BackgroundLane) Enqueue(sess et.Session, key, plugin, what string, work
 	l.queued[qk] = true
 	// counted before the worker can take it, so finishing it never comes first
 	sess.Stats().AddBackground(1)
-	background.add(sess.ID().String(), 1)
+	sess.Stats().AddOptional(1)
 	l.queue = append(l.queue, backgroundJob{sess: sess, key: qk, plugin: plugin, what: what, work: work})
 	l.mu.Unlock()
 
@@ -80,14 +80,13 @@ func (l *BackgroundLane) Enqueue(sess et.Session, key, plugin, what string, work
 // due after the hold has run out is skipped as a queued one is.
 func (l *BackgroundLane) EnqueueAfter(sess et.Session, key, plugin, what string, after time.Duration,
 	work func(context.Context)) {
-	id := sess.ID().String()
 	sess.Stats().AddBackground(1)
-	background.add(id, 1)
+	sess.Stats().AddOptional(1)
 	go func() {
 		defer func() {
 			// released after the job is queued, so the run never looks done
 			// in between
-			background.add(id, -1)
+			sess.Stats().AddOptional(-1)
 			sess.Stats().AddBackground(-1)
 		}()
 
@@ -154,14 +153,14 @@ func (l *BackgroundLane) do(j backgroundJob) {
 		l.mu.Lock()
 		delete(l.queued, j.key)
 		l.mu.Unlock()
-		background.add(sess.ID().String(), -1)
+		sess.Stats().AddOptional(-1)
 		sess.Stats().DoneBackground(1)
 	}()
 
 	if sess.Done() {
 		return
 	}
-	if background.held(sess) {
+	if BackgroundHeld(sess) {
 		sess.Log().Info(l.name+" skipped: the run's other work is done", "item", j.what,
 			slog.Group("plugin", "name", j.plugin, "handler", j.plugin+"-Handler"))
 		return
@@ -187,11 +186,11 @@ func BackgroundGo(sess et.Session, key string, budget time.Duration, work func(c
 	}
 	// counted before the worker starts, so finishing it never comes first
 	sess.Stats().AddBackground(1)
-	background.add(id, 1)
+	sess.Stats().AddOptional(1)
 	go func() {
 		defer func() {
 			backgroundGoing.Delete(qk)
-			background.add(id, -1)
+			sess.Stats().AddOptional(-1)
 			sess.Stats().DoneBackground(1)
 		}()
 		if sess.Done() {
@@ -211,49 +210,6 @@ var backgroundGoing sync.Map
 // work for as long as its configuration lets that go on
 // (options.background_hold): work that has not begun by then is given up,
 // as a lane skips a job still queued.
-func BackgroundHeld(sess et.Session) bool { return background.held(sess) }
-
-// background tracks every lane's jobs, and BackgroundGo's, by session, for
-// the background hold.
-var background = &backgroundHold{pending: map[string]int{}, settled: map[string]time.Time{}}
-
-type backgroundHold struct {
-	mu      sync.Mutex
-	pending map[string]int       // session -> its lane and BackgroundGo jobs not yet done
-	settled map[string]time.Time // session -> when it had only lane work left
-}
-
-func (b *backgroundHold) add(id string, n int) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-
-	if b.pending[id] += n; b.pending[id] <= 0 {
-		delete(b.pending, id)
-		delete(b.settled, id)
-	}
-}
-
-// held reports whether the run has had nothing left but lane work for as
-// long as its configuration lets background work go on
-// (options.background_hold). A job still queued then is left for the next
-// run, and the log says so.
-func (b *backgroundHold) held(sess et.Session) bool {
-	st := sess.Stats()
-	st.RLock()
-	remaining := st.WorkItemsTotal - st.WorkItemsCompleted
-	st.RUnlock()
-
-	id := sess.ID().String()
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if remaining > b.pending[id] {
-		delete(b.settled, id)
-		return false
-	}
-	since, ok := b.settled[id]
-	if !ok {
-		since = time.Now()
-		b.settled[id] = since
-	}
-	return time.Since(since) >= sess.Config().BackgroundHoldDuration()
+func BackgroundHeld(sess et.Session) bool {
+	return sess.Stats().Held(sess.Config().BackgroundHoldDuration())
 }

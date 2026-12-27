@@ -26,6 +26,11 @@ import (
 // again for its event.
 const putOffRetries = 3
 
+// putOffCheck is how often a waiting call looks whether the run's other work
+// is done, since the run waits for a data source that refuses requests no
+// longer than for its other background work (options.background_hold).
+var putOffCheck = 30 * time.Second
+
 // minPutOffWait and maxPutOffWait bound the wait before a call put off is
 // made again.
 var (
@@ -111,8 +116,9 @@ func callHandler(h *et.Handler, e *et.Event) (time.Time, bool, error) {
 }
 
 // retryPutOff calls the handler with the event again once until has come,
-// counted as the session's background work, unless the session ends first;
-// tries is how many retries were made already.
+// counted as the session's background work, unless the session ends first or
+// has had nothing else to do for its background hold; tries is how many
+// retries were made already.
 func retryPutOff(h *et.Handler, e *et.Event, until time.Time, tries int) {
 	sess := e.Session
 	tally := et.EventTallyFrom(sess.Ctx())
@@ -127,22 +133,16 @@ func retryPutOff(h *et.Handler, e *et.Event, until time.Time, tries int) {
 	}
 
 	wait := min(max(time.Until(until), minPutOffWait), maxPutOffWait)
-	sess.Stats().AddBackground(1)
-	var once sync.Once
-	release := func() { once.Do(func() { sess.Stats().AddBackground(-1) }) }
-
-	var mu sync.Mutex
-	var stop func() bool
-	timer := time.AfterFunc(wait, func() {
-		mu.Lock()
-		s := stop
-		mu.Unlock()
-		if s != nil {
-			s()
-		}
-		defer release()
-		if sess.Done() {
-			tally.Note(name, et.EventEnded)
+	stats := sess.Stats()
+	stats.AddBackground(1)
+	stats.AddOptional(1)
+	go func() {
+		defer stats.AddBackground(-1)
+		come := waitPutOff(sess, wait)
+		// the call itself is work the run waits for
+		stats.AddOptional(-1)
+		if come != et.EventRetried {
+			tally.Note(name, come)
 			return
 		}
 
@@ -158,15 +158,30 @@ func retryPutOff(h *et.Handler, e *et.Event, until time.Time, tries int) {
 			sess.Log().Error("handler failed when called again after a data source put it off", "handler", h.Name,
 				"error", err)
 		}
-	})
+	}()
+}
 
-	mu.Lock()
-	// the session's end releases the wait at once
-	stop = context.AfterFunc(sess.Ctx(), func() {
-		if timer.Stop() {
-			tally.Note(name, et.EventEnded)
-			release()
+// waitPutOff waits before a call put off is made again. It returns
+// EventRetried when the call is due, EventEnded when the session ended, and
+// EventGaveUp when the run's other work was done for its background hold.
+func waitPutOff(sess et.Session, wait time.Duration) int {
+	due := time.NewTimer(wait)
+	defer due.Stop()
+	check := time.NewTicker(putOffCheck)
+	defer check.Stop()
+	for {
+		select {
+		case <-sess.Ctx().Done():
+			return et.EventEnded
+		case <-due.C:
+			if sess.Done() {
+				return et.EventEnded
+			}
+			return et.EventRetried
+		case <-check.C:
+			if sess.Stats().Held(sess.Config().BackgroundHoldDuration()) {
+				return et.EventGaveUp
+			}
 		}
-	})
-	mu.Unlock()
+	}
 }
