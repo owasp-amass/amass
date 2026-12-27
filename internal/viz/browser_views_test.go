@@ -6,7 +6,10 @@
 
 package viz
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+)
 
 // merged is n with the fields of more added.
 func merged(n obj, more obj) obj {
@@ -59,6 +62,43 @@ func TestViewsHostingDrawsWithItsKey(t *testing.T) {
 		t.Errorf("the view is of %q", got)
 	}
 	p.expectHash("fill", "infrastructure")
+	p.noProblems()
+}
+
+// A domain with many names is drawn as a block of rows, not as one line too
+// long to read, and each layer stays below the one before it.
+func TestViewsHostingWrapsAWideLayer(t *testing.T) {
+	w := newWorld()
+	w.answers["infrastructure"] = answerFunc(func(_ *call, w *world) any {
+		v := hostingView(w)
+		nodes := v["nodes"].([]any)
+		for i := range 60 {
+			id, name := fmt.Sprintf("n%d", i), fmt.Sprintf("host%d.acme.example", i)
+			w.setNode(id, "FQDN", name)
+			nodes = append(nodes, merged(w.node(id), obj{"layer": "name", "party": "Example Vendor", "stored": true}))
+		}
+		v["nodes"] = nodes
+		return v
+	})
+	p := open(t, w, "")
+	p.details().role("button", "Hosting").first().click()
+	p.loc("#fillNote").expectContains("62 assets")
+
+	var got struct {
+		Rows, Wide int
+		Below      bool
+	}
+	p.waitFor(func() (bool, string) {
+		p.eval(`(() => {
+			const cy = document.getElementById('graph')._cyreg.cy;
+			const ys = cy.nodes('[layer = "name"]').toArray().map((n) => Math.round(n.position('y')));
+			const rows = new Map();
+			ys.forEach((y) => rows.set(y, (rows.get(y) || 0) + 1));
+			return { Rows: rows.size, Wide: Math.max(...rows.values()),
+				Below: cy.getElementById('ip1').position('y') > Math.max(...ys) };
+		})()`, &got)
+		return got.Rows == 4 && got.Wide == 16 && got.Below, fmt.Sprintf("61 names are drawn as %+v", got)
+	})
 	p.noProblems()
 }
 

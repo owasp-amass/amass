@@ -1740,7 +1740,9 @@
       () => ({ main: cy.edges('.attack').filter((e) => e.data('path') === index) }), keep);
   }
 
-  // layersLayout places each asset in its layer's row, the subject on top.
+  // layersLayout places each asset in its layer's row, the subject on top. A
+  // layer of many goes on in rows closer together, so a domain of hundreds
+  // of names is a block to look at and not a line too long to read.
   function layersLayout() {
     const order = state.layers.length ? state.layers : Object.keys(LAYER_NAMES);
     const rows = new Map();
@@ -1751,11 +1753,18 @@
       rows.get(i).push(n);
     });
     const positions = {};
-    [...rows.entries()].forEach(([i, nodes]) => {
+    const across = Math.max(12, Math.ceil(2 * Math.sqrt(cy.nodes().length)));
+    let y = 0;
+    [...rows.entries()].sort(([a], [b]) => a - b).forEach(([, nodes]) => {
       nodes.sort((a, b) => String(a.data('party') || '').localeCompare(String(b.data('party') || '')) ||
         String(a.data('label')).localeCompare(String(b.data('label'))));
-      const gap = 120;
-      nodes.forEach((n, j) => { positions[n.id()] = { x: (j - (nodes.length - 1) / 2) * gap, y: i * 140 }; });
+      const lines = Math.ceil(nodes.length / across);
+      nodes.forEach((n, j) => {
+        const line = Math.floor(j / across);
+        const on = line < lines - 1 ? across : nodes.length - line * across;
+        positions[n.id()] = { x: ((j % across) - (on - 1) / 2) * 120, y: y + line * 70 };
+      });
+      y += (lines - 1) * 70 + 140;
     });
     return { name: 'preset', positions: (n) => positions[n.id()] };
   }
