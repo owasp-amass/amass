@@ -78,24 +78,35 @@ neither: `budget` when no GitHub requests were left, `error` when there was no
 answer, or the HTTP status. A check that stops working shows up as unknowns, or
 as nothing ever found.
 
-**Verified or a lead (`support.ProfileTie`, shared with the code-host
-plugins).** A profile is verified when it ties to the
-session's scope. The ties are tried in this order, each with its confidence:
+**Verified or a lead (`support.ProvedTie`, shared with the code-host
+plugins).** A profile is verified when somebody other than its writer
+vouches for it. Whoever holds a handle writes the profile, so what it says
+of itself is one party's word: it makes a lead worth a look and verifies
+nothing. The proved ties, each with its confidence:
 
-| Tie | Confidence |
+| Proved tie | Confidence |
 | --- | --- |
 | The platform proved the registered domain as the handle (Bluesky) | 95 |
-| A URL on a footprint domain (it becomes the account's `website`) | 90 |
+| The platform verified the footprint domain the profile names (GitHub's verified badge) | 95 |
+| A stored page of a host in scope links to the profile (`support.ProfileLinkedFromScope`) | 92 |
+
+What the profile says of itself (`support.ProfileTie`) is kept on a lead as
+`tied_by` and `tied_confidence`, tried in this order:
+
+| What the profile names | Confidence |
+| --- | --- |
+| A URL on a footprint domain | 90 |
 | An email address at a footprint domain | 90 |
 | A bare footprint host name | 85 |
 | An in-scope phone number in what the profile says of itself | 85 |
 | An in-scope organization's exact name (its `company` or display name) | 80 |
 
-The phone and the name are judged by the session's scope (`IsAssetInScope`), so
-an enumeration seeded by a phone number or an organization can verify profiles
-too. A near-match name doesn't tie, because unrelated organizations share names;
-it stays a lead for the model or a person. Two people can hold one handle, so
-any other profile is a lead.
+The phone and the name are judged by the session's scope (`IsAssetInScope`).
+A near-match name doesn't tie, because unrelated organizations share names.
+A person links a lead in review (`amass review approve`). A code-host
+organization that is a lead is stored with its profile page only: its
+repositories, members and websites aren't read, and it gets no
+`namespace_domain`, so the related lens takes nothing from it.
 
 **Attribution follows policy (`support.AttributionBar`, shared with the
 code-host and package plugins).** A verified profile is linked to its owner
@@ -124,8 +135,9 @@ as `verified_confidence`.
   share IDs with the code-host plugins.
 - `profile_page` points to the profile URL, and `shares_username` to the seed
   asset.
-- The property `verified` is `true` or `false`, `verified_by` says what tied
-  it, `seed_kind` is `organization` or `person`, and `profile_summary` (`summary.go`)
+- The property `verified` is `true` or `false`, `verified_by` says who
+  vouched for a verified profile, `tied_by` what a lead says of itself,
+  `seed_kind` is `organization` or `person`, and `profile_summary` (`summary.go`)
   is what the profile says (name, organization, location, website, bio and links
   off the platform, from `profile_fields` or a page's `og:` tags, at most
   `max_profile_summary` characters), so a lead can be judged later without
@@ -172,19 +184,16 @@ configured and attribution isn't `off`, set in `setupMainModel`):
 - **The question:** how the handle was taken, what the profile says of itself,
   its off-platform links and the anchors, numbered. An answer of `relevant` or
   `unrelated` must cite at least one fact, or it is refused.
-- **Deciding (`decisions.go`):** an answer for an organization's handle, under
-  attribution `auto`, at or above the attribution bar (`support.AttributionBar`
-  for the plugin), is an automatic decision. `relevant` sets `verified: true`,
-  `verified_by` (the judge) and `verified_confidence`, and links the
-  organization to the account; its links to other platforms aren't followed.
-  `unrelated` rejects the lead. Either is journaled as the lead's account
-  proposal (`review.LeadProposal`) with an outcome by
-  `review.DeciderReviewer(by)`: applied, with the edge and the three
-  properties so a retraction removes them, or rejected, which a person can
-  approve or retract (`amass review retract` puts it back to pending under
-  their name). A lead a person decided or holds for review, or one the judge
-  already linked, isn't decided again; a judge's rejection can become a link.
-  Every other answer, and every answer on a person's handle, is advice.
+- **Deciding (`decisions.go`):** the judge reads what the profile says of
+  itself, so `relevant` is advice at any confidence and links nothing. An
+  `unrelated` for an organization's handle, under attribution `auto`, at or
+  above the attribution bar (`support.AttributionBar` for the plugin),
+  rejects the lead: it is journaled as the lead's account proposal
+  (`review.LeadProposal`) with a rejection by `review.DeciderReviewer(by)`,
+  which a person can approve or retract (`amass review retract` puts it back
+  to pending under their name). A lead a person decided or holds for review
+  isn't decided again. Every other answer, and every answer on a person's
+  handle, is advice.
 - **Recorded:** `relevance`, `relevance_by`, `relevance_confidence`,
   `relevance_reason` and `relevance_cites` (the cited facts) on the account.
   The accounts lens shows the judgment on each lead it leaves a lead.

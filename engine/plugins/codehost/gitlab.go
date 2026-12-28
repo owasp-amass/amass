@@ -51,7 +51,9 @@ func parseGitLabProjects(data []byte, limit int) []repository {
 }
 
 // gitlab reads a GitLab group the organization's stored URLs name. GitLab
-// groups name no website, so only a named group is read.
+// groups name no website, so only a named group is read, and it is the
+// organization's only when a page in scope links to it; otherwise it is
+// left a lead.
 func (c *codeHosts) gitlab(e *et.Event, owner *dbt.Entity, apex string, cand candidate) {
 	data, err := support.FetchBody(e, c.catalog.GitLab.API+"/groups/"+url.PathEscape(cand.handle), c.rlimit, maxBody)
 	if err != nil {
@@ -59,6 +61,11 @@ func (c *codeHosts) gitlab(e *et.Event, owner *dbt.Entity, apex string, cand can
 	}
 	p, id, ok := parseGitLabGroup(data)
 	if !ok {
+		return
+	}
+	t := profileTie(e, nil, cand, p, "")
+	if !support.ProvedTie(t.confidence) {
+		c.lead(e, e.Entity, p, t)
 		return
 	}
 
@@ -69,5 +76,5 @@ func (c *codeHosts) gitlab(e *et.Event, owner *dbt.Entity, apex string, cand can
 	if data, err := support.FetchBody(e, u, c.rlimit, maxBody); err == nil {
 		repos = parseGitLabProjects(data, limit)
 	}
-	c.store(e, owner, apex, p, profileTie(e, nil, cand, ""), repos, nil)
+	c.store(e, owner, apex, p, t, repos, nil)
 }

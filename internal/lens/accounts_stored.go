@@ -143,6 +143,9 @@ func (s *scope) storedEntry(a graph.Asset) (AccountEntry, bool) {
 		if v := propertyValues(ev, "verified_by"); len(v) > 0 {
 			e.VerifiedBy = v[0]
 		}
+		if v := propertyValues(ev, "tied_by"); e.Status == AccountLead && len(v) > 0 {
+			e.TiedBy = v[0]
+		}
 		if v := propertyValues(ev, "seed_kind"); len(v) > 0 {
 			e.Seed = v[0]
 		}

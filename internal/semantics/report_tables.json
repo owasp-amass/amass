@@ -1087,6 +1087,7 @@
         "sources",
         "handles.type",
         "handles.verified_by",
+        "handles.tied_by",
         "handles.seed",
         "handles.relevance",
         "handles.relevance_answer",
@@ -2067,6 +2068,10 @@
             {
               "path": "verified_by",
               "title": "Shown by"
+            },
+            {
+              "path": "tied_by",
+              "title": "Says of itself"
             },
             {
               "path": "relevance",

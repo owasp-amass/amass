@@ -127,7 +127,7 @@ func TestFindAccountsStored(t *testing.T) {
 	link("a-kb", "profile_page", "u-kb")
 	link("a-kb", "shares_username", "owasp.org")
 	account("a-md", "mastodon.social:owasp", "platform_profile", "owasp",
-		map[string]string{"verified": "false", "seed_kind": "organization"})
+		map[string]string{"verified": "false", "seed_kind": "organization", "tied_by": "owasp.org"})
 	link("a-md", "shares_username", "owasp.org")
 	account("a-x", "x:owaspfdn", "platform_profile", "owaspfdn",
 		map[string]string{"verified": "true", "verified_by": "Keybase profile owasp"})
@@ -153,7 +153,9 @@ func TestFindAccountsStored(t *testing.T) {
 		kb.AccountID != "a-kb" {
 		t.Errorf("keybase = %+v", kb)
 	}
-	if md := got["Mastodon:owasp"]; md.Status != AccountLead {
+	// what a lead says of itself is shown, and verifies nothing
+	if md := got["Mastodon:owasp"]; md.Status != AccountLead || md.TiedBy != "owasp.org" || md.VerifiedBy != "" ||
+		!strings.Contains(accountNote(md), "names owasp.org in its own profile") {
 		t.Errorf("mastodon = %+v", md)
 	}
 	if x := got["X:owaspfdn"]; x.Status != AccountVerified {

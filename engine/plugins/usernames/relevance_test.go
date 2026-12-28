@@ -70,10 +70,10 @@ func mastodon(t *testing.T, ps platforms) *usernames {
 	return nil
 }
 
-// A lead that has a word in common with the scope is judged; a relevant
-// answer at the bar, for an organization's handle, verifies it and links it
-// to the organization.
-func TestRelevantLeadIsLinked(t *testing.T) {
+// A lead that has a word in common with the scope is judged. A relevant
+// answer, at any confidence, is advice kept on the account: the judge reads
+// what the profile says of itself, so it links nothing and decides nothing.
+func TestRelevantAnswerIsAdvice(t *testing.T) {
 	ps, sess := newTestPlugin(t)
 	judge := &fakeJudge{answer: et.AccountRelevanceAnswer{Relevance: et.AccountRelevant, Confidence: 90,
 		Reason: "the profile names the organization's city", Cites: []int{2}}}
@@ -97,8 +97,12 @@ func TestRelevantLeadIsLinked(t *testing.T) {
 	if judge.questions() != 1 || !strings.Contains(strings.Join(judge.asked[0].Evidence, "\n"), "Utica Products") {
 		t.Fatalf("questions = %+v", judge.asked)
 	}
-	if accts := targets(sess, owner, "account"); len(accts) != 1 || accts[0].ID != acct.ID {
-		t.Errorf("the organization's accounts = %v", accts)
+	if accts := targets(sess, owner, "account"); len(accts) != 0 {
+		t.Errorf("the judge's answer linked the lead: %v", accts)
+	}
+	if property(sess, acct, "verified") != "false" || property(sess, acct, "verified_by") != "" {
+		t.Errorf("the judge's answer verified the lead: %q by %q", property(sess, acct, "verified"),
+			property(sess, acct, "verified_by"))
 	}
 	if property(sess, acct, "relevance_cites") == "" {
 		t.Error("the cited evidence was not kept")
@@ -109,11 +113,9 @@ func TestRelevantLeadIsLinked(t *testing.T) {
 	if property(sess, acct, "relevance_features") == "" {
 		t.Error("the lead's features were not kept for review")
 	}
-	// an automatic decision a person can retract
+	// nothing was decided: the lead waits for a person
 	entries, err := support.ReviewJournal(sess, os.LookupEnv).AccountEntries()
-	if err != nil || len(entries) != 1 || entries[0].Status != review.ProposalApplied ||
-		entries[0].Outcome.Reviewer != "amass-ai (model test)" || entries[0].Outcome.EdgeID == "" ||
-		len(entries[0].Outcome.TagIDs) != 3 || len(entries[0].Proposal.Features) == 0 {
+	if err != nil || len(entries) != 0 {
 		t.Errorf("journal = %+v, %v", entries, err)
 	}
 }

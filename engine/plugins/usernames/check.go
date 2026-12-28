@@ -26,12 +26,19 @@ type hit struct {
 	platform semantics.AccountPlatform
 	handle   string // the platform handle asked about
 	kind     string // the account type
-	// verifiedBy is what ties the profile to the scope (support.ProfileTie), and
-	// confidence how strongly; "" and 0 for a lead.
+	// verifiedBy is what proves the profile is the subject's, and
+	// confidence how strongly: the platform resolved the domain as the
+	// handle, or a page in scope links to the profile; "" and 0 for a lead.
 	verifiedBy string
 	confidence int
-	website    string // a footprint URL the profile names
-	body       string
+	// tiedBy is what the profile says of itself that ties it to the scope
+	// (support.ProfileTie), and tied how strongly; "" and 0 when it says
+	// nothing. It is the profile's own word, which whoever holds the handle
+	// can write: it makes a lead worth a look, and never verifies one.
+	tiedBy  string
+	tied    int
+	website string // a footprint URL the profile names
+	body    string
 }
 
 // run asks the platform about each seed, and stores each profile found.
@@ -112,7 +119,11 @@ func (u *usernames) ask(e *et.Event, handle string, f support.Footprint, s seed)
 		// domain's holder can set up.
 		h.verifiedBy, h.confidence = handle, support.TieDomainHandle
 	} else {
-		h.verifiedBy, h.website, h.confidence = support.ProfileTie(e.Session.Scope(), f, body)
+		h.tiedBy, h.website, h.tied = support.ProfileTie(e.Session.Scope(), f, body)
+		// The subject's own pages vouch for a profile they link to.
+		if support.ProfileLinkedFromScope(e, p.Check.ProfileFor(handle)) {
+			h.verifiedBy, h.confidence = support.LinkedByScope, support.TieLinkedByScope
+		}
 	}
 	return h, answer, ""
 }

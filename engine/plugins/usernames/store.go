@@ -25,7 +25,10 @@ const maxLinked = 20
 // store records a profile as an Account: its profile page, the asset its
 // handle came from, whether it is verified and, when it is, the owner, the
 // footprint website it names and the other platforms' profiles it links. A
-// lead is handed to the session's judge (judge).
+// profile is verified when somebody other than its writer vouches for it
+// (hit.verifiedBy). Any other is a lead, stored with what it says of
+// itself that ties it to the scope (tied_by) and handed to the session's
+// judge (judge), whose answer is advice: a person links a lead.
 func (u *usernames) store(e *et.Event, f support.Footprint, s seed, h hit) {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), time.Minute)
 	defer cancel()
@@ -45,9 +48,13 @@ func (u *usernames) store(e *et.Event, f support.Footprint, s seed, h hit) {
 	support.AddProperty(ctx, e.Session, acct, "seed_kind", s.kind, src)
 	support.AddProperty(ctx, e.Session, acct, "profile_summary", summary(h.platform, h.body), src)
 	e.Session.Log().Info("platform account found", "platform", h.platform.Platform, "handle", h.handle,
-		"seed", s.kind, "verified_by", h.verifiedBy, slog.Group("plugin", "name", u.name, "handler",
-			u.name+"-Handler"))
+		"seed", s.kind, "verified_by", h.verifiedBy, "tied_by", h.tiedBy, slog.Group("plugin", "name", u.name,
+			"handler", u.name+"-Handler"))
 	if !verified {
+		if h.tiedBy != "" {
+			support.AddProperty(ctx, e.Session, acct, "tied_by", h.tiedBy, src)
+			support.AddProperty(ctx, e.Session, acct, "tied_confidence", strconv.Itoa(h.tied), src)
+		}
 		u.judge(e, f, s, h, acct)
 		return
 	}

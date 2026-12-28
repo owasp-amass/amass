@@ -13,9 +13,12 @@
 // in-scope email addresses that are a person's, and the usernames of
 // in-scope directory accounts. Every profile found is stored as an Account
 // with its profile page and the asset its handle came from (shares_username).
-// A profile that ties to the scope is verified; an unverified one is a lead
-// (two people can hold one handle) and is stored with low confidence. A
-// verified profile's links to other platforms' profiles are stored too.
+// A profile is verified when somebody other than its writer vouches for it:
+// the platform resolved the domain as the handle, or a page in scope links
+// to it. Any other is a lead (two people can hold one handle, and whoever
+// holds it writes the profile), stored with low confidence and with what it
+// says of itself that ties it to the scope. A verified profile's links to
+// other platforms' profiles are stored too.
 package usernames
 
 import (

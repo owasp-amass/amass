@@ -9,6 +9,9 @@ import (
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
+	et "github.com/owasp-amass/amass/v5/engine/types"
+	oamfile "github.com/owasp-amass/open-asset-model/file"
+	"github.com/owasp-amass/open-asset-model/general"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
 )
 
@@ -46,6 +49,47 @@ func TestTieScope(t *testing.T) {
 	} {
 		if by, _, conf := support.ProfileTie(sess.Scope(), f, body); by != want.by || conf != want.conf {
 			t.Errorf("ProfileTie(%s) = %q, %d, want %q, %d", body, by, conf, want.by, want.conf)
+		}
+	}
+}
+
+// A page of a host in scope that links to a profile vouches for it, however
+// the link is written; a page of any other host does not, and neither does
+// a profile nobody links to. What a profile says of itself is never proof.
+func TestProfileLinkedFromScope(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	sess.Scope().AddDomain("example.com")
+	e := &et.Event{Session: sess}
+	link := func(name string) *general.SimpleRelation { return &general.SimpleRelation{Name: name} }
+	page := func(home, linked string) {
+		p := sess.Asset(t, support.RawURLToOAM(home))
+		f := sess.Asset(t, &oamfile.File{URL: home, Name: "index.html", Type: "text/html"})
+		sess.Edge(t, p, link("file"), f)
+		sess.Edge(t, f, link("contains"), sess.Asset(t, support.RawURLToOAM(linked)))
+	}
+	page("https://www.example.com/", "http://www.github.com/acme/")
+	page("https://www.example.net/", "https://github.com/acme-labs")
+
+	for profile, want := range map[string]bool{
+		"https://github.com/acme":      true,  // written another way on the page
+		"https://github.com/acme-labs": false, // linked only from a host outside the scope
+		"https://github.com/acme-dev":  false, // linked from nowhere
+		"not a url":                    false,
+	} {
+		if got := support.ProfileLinkedFromScope(e, profile); got != want {
+			t.Errorf("ProfileLinkedFromScope(%q) = %v, want %v", profile, got, want)
+		}
+	}
+
+	for _, conf := range []int{support.TieDomainHandle, support.TieVerifiedDomain, support.TieLinkedByScope} {
+		if !support.ProvedTie(conf) {
+			t.Errorf("ProvedTie(%d) = false for a tie somebody else vouches for", conf)
+		}
+	}
+	for _, conf := range []int{support.TieURL, support.TieEmail, support.TieHost, support.TiePhone,
+		support.TieOrgName, 0} {
+		if support.ProvedTie(conf) {
+			t.Errorf("ProvedTie(%d) = true for what a profile says of itself", conf)
 		}
 	}
 }

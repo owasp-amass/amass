@@ -22,6 +22,7 @@ import (
 	oam "github.com/owasp-amass/open-asset-model"
 	"github.com/owasp-amass/open-asset-model/account"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
+	oamfile "github.com/owasp-amass/open-asset-model/file"
 	"github.com/owasp-amass/open-asset-model/general"
 	"github.com/owasp-amass/open-asset-model/people"
 	"golang.org/x/time/rate"
@@ -102,6 +103,18 @@ func targets(sess *plugintest.Session, from *dbt.Entity, label string) []*dbt.En
 	return out
 }
 
+// siteLinks stores a page of the organization's own site that links to the
+// profile, as the crawlers store a page's links.
+func siteLinks(t *testing.T, sess *plugintest.Session, profile string) {
+	t.Helper()
+
+	link := func(name string) *general.SimpleRelation { return &general.SimpleRelation{Name: name} }
+	page := sess.Asset(t, support.RawURLToOAM("https://www.example.com/"))
+	file := sess.Asset(t, &oamfile.File{URL: "https://www.example.com/", Name: "index.html", Type: "text/html"})
+	sess.Edge(t, page, link("file"), file)
+	sess.Edge(t, file, link("contains"), sess.Asset(t, support.RawURLToOAM(profile)))
+}
+
 func property(sess *plugintest.Session, ent *dbt.Entity, name string) string {
 	tags, err := sess.DB().FindEntityTags(context.Background(), ent, time.Time{}, name)
 	if err != nil || len(tags) == 0 {
@@ -111,13 +124,17 @@ func property(sess *plugintest.Session, ent *dbt.Entity, name string) string {
 }
 
 // The domain's first label is asked on the platforms that take
-// organizations' handles: a profile naming the footprint is verified, one
-// naming nothing is a lead, and the domain itself is asked where the
-// platform proves domain handles. GitHub, read by the code-host collector,
-// is not asked.
+// organizations' handles: a profile the organization's own site links to
+// is verified, one that only names the footprint in its own text is a
+// lead that keeps what it names, one naming nothing is a lead, and the
+// domain itself is asked where the platform proves domain handles. GitHub,
+// read by the code-host collector, is not asked.
 func TestDomainHandles(t *testing.T) {
 	u, sess := newTestPlugin(t)
 	web := sess.Web()
+	siteLinks(t, sess, "https://keybase.io/example")
+	web.Reply("GET codeberg.org/api/v1/users/example", http.StatusOK,
+		`{"login":"example","website":"https://www.example.com"}`)
 	web.Reply("GET keybase.io/_/api/1.0/user/lookup.json", http.StatusOK,
 		`{"them":[{"basics":{"username":"example"},"profile":{"bio":"See https:\/\/www.example.com\/about"}}]}`)
 	web.Reply("GET mastodon.social/api/v1/accounts/lookup", http.StatusOK, `{"id":"109","note":"Hobby account"}`)
@@ -135,8 +152,16 @@ func TestDomainHandles(t *testing.T) {
 	}
 
 	kb := findAccount(t, sess, "keybase:example")
-	if kb == nil || property(sess, kb, "verified") != "true" || property(sess, kb, "verified_by") != "example.com" {
+	if kb == nil || property(sess, kb, "verified") != "true" ||
+		property(sess, kb, "verified_by") != support.LinkedByScope {
 		t.Fatalf("keybase account = %v; requests %v", kb, web.Requests())
+	}
+	// what a profile says of itself is whoever holds the handle's word
+	cb := findAccount(t, sess, "codeberg:example")
+	if cb == nil || property(sess, cb, "verified") != "false" || property(sess, cb, "tied_by") != "example.com" ||
+		property(sess, cb, "verified_by") != "" || len(targets(sess, cb, "website")) != 0 {
+		t.Errorf("codeberg lead = %v, verified %q, tied by %q", cb, property(sess, cb, "verified"),
+			property(sess, cb, "tied_by"))
 	}
 	if pages := targets(sess, kb, "profile_page"); len(pages) != 1 {
 		t.Errorf("keybase profile page = %v", pages)
@@ -173,6 +198,7 @@ func TestDomainHandles(t *testing.T) {
 func TestEmailHandle(t *testing.T) {
 	u, sess := newTestPlugin(t)
 	web := sess.Web()
+	siteLinks(t, sess, "https://github.com/jsmith")
 	web.Reply("GET api.github.com/users/jsmith", http.StatusOK,
 		`{"login":"jsmith","type":"User","blog":"https://jsmith.example.com","twitter_username":"jsmith"}`)
 	web.Reply("GET dev.to/api/users/by_username", http.StatusOK,
@@ -212,6 +238,7 @@ func TestEmailHandle(t *testing.T) {
 func TestLinkedProfiles(t *testing.T) {
 	u, sess := newTestPlugin(t)
 	web := sess.Web()
+	siteLinks(t, sess, "https://codeberg.org/jsmith")
 	web.Reply("GET codeberg.org/api/v1/users/jsmith", http.StatusOK,
 		`{"login":"jsmith","website":"https://example.com","description":"Also https://x.com/jsmithwrites `+
 			`and https://blog.example.net/jsmith","featured":"https://codeberg.org/someoneelse"}`)
@@ -365,6 +392,7 @@ func TestAttributionBar(t *testing.T) {
 	u, sess := newTestPlugin(t)
 	sess.Config().Transformations["identifier->all"].Confidence = 101
 	web := sess.Web()
+	siteLinks(t, sess, "https://codeberg.org/jsmith")
 	web.Reply("GET codeberg.org/api/v1/users/jsmith", http.StatusOK,
 		`{"login":"jsmith","website":"https://example.com"}`)
 

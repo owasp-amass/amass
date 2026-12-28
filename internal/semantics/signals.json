@@ -2484,7 +2484,7 @@
           "finds": "Another registered domain that a platform profile linked to the organization (a social media profile, a link page) names among its links (Account --website--> URL).",
           "rationale": "A profile is linked to an organization only once something ties it there, such as a handle that proves one of its domains, and the sites it links are usually the organization's own. It is supporting because a profile also links partners, events, campaigns and the services it uses.",
           "asserted_by": "public",
-          "asserted_reason": "A profile is written by whoever holds the handle, and what ties it to the organization is mostly what it says of itself.",
+          "asserted_reason": "A profile is written on a platform anyone can write to. The platform or the organization's own site vouches that the profile is the organization's, not for each site it links.",
           "stale_after_days": 180,
           "guards": [
             "Only profiles linked to the organization count, so a lead someone else may hold never does.",
@@ -2628,7 +2628,7 @@
           "asserted_reason": "The code-host account tied to the organization names the site.",
           "stale_after_days": 180,
           "guards": [
-            "Only code-host organizations tied to one of the organization's domains count: named by its stored profile URLs, or guessed from the domain and naming a website or email in the footprint.",
+            "Only code-host organizations somebody other than the account's writer vouches for count: the platform verified one of the organization's domains for the account (GitHub's verified badge), or one of the organization's own pages links to it. An account that only names the footprint in its own profile is a lead, and nothing is read from it.",
             "URLs on registries, documentation and code hosts, and cloud providers' hosting domains are never counted.",
             "Never expands scope on its own."
           ],

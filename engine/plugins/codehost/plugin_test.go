@@ -20,6 +20,8 @@ import (
 	oam "github.com/owasp-amass/open-asset-model"
 	"github.com/owasp-amass/open-asset-model/account"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
+	oamfile "github.com/owasp-amass/open-asset-model/file"
+	"github.com/owasp-amass/open-asset-model/general"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
 	"golang.org/x/time/rate"
 )
@@ -52,8 +54,9 @@ func newTestPlugin(t *testing.T) (*codeHosts, *plugintest.Session) {
 	return c, sess
 }
 
-// A GitHub organization guessed from the domain is kept when its profile's
-// website is in the footprint, with its repositories and public members.
+// A GitHub organization guessed from the domain is the organization's when
+// GitHub verified the footprint domain its profile names, and is stored
+// with its repositories and public members.
 func TestGuessedOrganizationInTheFootprint(t *testing.T) {
 	c, sess := newTestPlugin(t)
 	sess.Scope().AddDomain("example.com")
@@ -95,6 +98,77 @@ func TestGuessedOrganizationInTheFootprint(t *testing.T) {
 	if crs := targets(t, sess, acct, "contact"); len(crs) != 1 || len(targets(t, sess, crs[0], "organization")) != 1 {
 		t.Errorf("the profile's contact record = %v", crs)
 	}
+	if got := tag(sess, acct, "verified_by"); got != verifiedDomainTie+"example.com" || tag(sess, acct, "verified") != "true" {
+		t.Errorf("verified by %q", got)
+	}
+}
+
+func tag(sess *plugintest.Session, ent *dbt.Entity, name string) string {
+	tags, err := sess.DB().FindEntityTags(context.Background(), ent, time.Time{}, name)
+	if err != nil || len(tags) == 0 {
+		return ""
+	}
+	return tags[0].Property.Value()
+}
+
+// An organization account that only names the footprint in its own profile
+// is whoever holds the handle's word: it is left a lead, with what tied it,
+// and its repositories, members and websites are not read. A page in scope
+// that links to the profile makes it the organization's.
+func TestAProfilesOwnWordLeavesALead(t *testing.T) {
+	const org = `{"login":"example","type":"Organization","name":"Example Project","blog":"www.example.com",` +
+		`"email":"info@example.com"}`
+	for _, linked := range []bool{false, true} {
+		c, sess := newTestPlugin(t)
+		sess.Scope().AddDomain("example.com")
+		web := sess.Web()
+		web.Reply("GET api.github.com/orgs/example", http.StatusOK, org)
+		web.Reply("GET api.github.com/orgs/example/repos", http.StatusOK,
+			`[{"html_url":"https://github.com/example/site","homepage":"https://docs.example.net","fork":false}]`)
+		web.Reply("GET api.github.com/orgs/example/public_members", http.StatusOK, `[{"login":"dev1"}]`)
+		if linked {
+			link := func(name string) *general.SimpleRelation { return &general.SimpleRelation{Name: name} }
+			page := sess.Asset(t, support.RawURLToOAM("https://www.example.com/"))
+			file := sess.Asset(t, &oamfile.File{URL: "https://www.example.com/", Name: "index.html", Type: "text/html"})
+			sess.Edge(t, page, link("file"), file)
+			sess.Edge(t, file, link("contains"), sess.Asset(t, support.RawURLToOAM("https://github.com/example")))
+		}
+
+		apex := sess.Asset(t, &oamdns.FQDN{Name: "example.com"})
+		if err := c.check(&et.Event{Entity: apex, Session: sess, Dispatcher: &plugintest.Dispatcher{}}); err != nil {
+			t.Fatal(err)
+		}
+		accts, err := sess.DB().FindEntitiesByContent(context.Background(), oam.Account, time.Time{}, 1,
+			dbt.ContentFilters{"unique_id": "github:example"})
+		if err != nil || len(accts) != 1 {
+			t.Fatalf("linked %t: the organization account = %v, %v", linked, accts, err)
+		}
+		acct := accts[0]
+		repos, sites, doms := targets(t, sess, acct, "repository"), targets(t, sess, acct, "website"),
+			targets(t, sess, acct, "namespace_domain")
+		if linked {
+			if tag(sess, acct, "verified") != "true" || tag(sess, acct, "verified_by") != support.LinkedByScope ||
+				len(repos) != 1 || len(doms) != 1 {
+				t.Errorf("a profile the site links to: verified %q by %q, repositories %v, domain %v",
+					tag(sess, acct, "verified"), tag(sess, acct, "verified_by"), repos, doms)
+			}
+			continue
+		}
+		if tag(sess, acct, "verified") != "false" || tag(sess, acct, "tied_by") != "info@example.com" ||
+			tag(sess, acct, "verified_by") != "" {
+			t.Errorf("the lead: verified %q, tied by %q, verified by %q", tag(sess, acct, "verified"),
+				tag(sess, acct, "tied_by"), tag(sess, acct, "verified_by"))
+		}
+		if len(repos)+len(sites)+len(doms)+len(targets(t, sess, acct, "member"))+len(targets(t, sess, acct, "contact")) != 0 {
+			t.Errorf("a lead's repositories %v, websites %v or domain %v were stored", repos, sites, doms)
+		}
+		if seeds := targets(t, sess, acct, "shares_username"); len(seeds) != 1 || seeds[0].ID != apex.ID {
+			t.Errorf("the lead's seed = %v", seeds)
+		}
+		if reqs := web.Requests(); len(reqs) != 1 {
+			t.Errorf("a lead was read past its profile: %v", reqs)
+		}
+	}
 }
 
 // A guessed organization whose profile names nothing in the footprint is
@@ -120,8 +194,8 @@ func TestGuessedOrganizationElsewhere(t *testing.T) {
 }
 
 // A guessed organization whose profile gives an in-scope organization's
-// exact name ties to the scope as the username plugins' profiles do, and
-// records what tied it.
+// exact name ties to the scope as the username plugins' profiles do, as a
+// lead that records what tied it.
 func TestGuessedOrganizationByName(t *testing.T) {
 	c, sess := newTestPlugin(t)
 	sess.Scope().AddDomain("example.com")
@@ -139,9 +213,9 @@ func TestGuessedOrganizationByName(t *testing.T) {
 	if err != nil || len(accts) != 1 {
 		t.Fatalf("the organization account = %v, %v", accts, err)
 	}
-	tags, _ := sess.DB().FindEntityTags(context.Background(), accts[0], time.Time{}, "verified_confidence")
-	if len(tags) != 1 || tags[0].Property.Value() != strconv.Itoa(support.TieOrgName) {
-		t.Errorf("verified_confidence = %v", tags)
+	if got := tag(sess, accts[0], "tied_confidence"); got != strconv.Itoa(support.TieOrgName) ||
+		tag(sess, accts[0], "verified") != "false" {
+		t.Errorf("tied_confidence = %q, verified %q", got, tag(sess, accts[0], "verified"))
 	}
 }
 

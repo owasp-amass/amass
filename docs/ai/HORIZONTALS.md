@@ -1280,7 +1280,7 @@ The same evidence is also ownership evidence: see [Web page names the organizati
 
 **Why it counts:** A profile is linked to an organization only once something ties it there, such as a handle that proves one of its domains, and the sites it links are usually the organization's own. It is supporting because a profile also links partners, events, campaigns and the services it uses.
 
-**Asserted by:** `public`. A profile is written by whoever holds the handle, and what ties it to the organization is mostly what it says of itself.
+**Asserted by:** `public`. A profile is written on a platform anyone can write to. The platform or the organization's own site vouches that the profile is the organization's, not for each site it links.
 
 **Goes stale:** when a record it rests on was not seen again within 180 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 
@@ -1420,7 +1420,7 @@ The same evidence is also ownership evidence: see [Web page names the organizati
 
 **Guards:**
 
-- Only code-host organizations tied to one of the organization's domains count: named by its stored profile URLs, or guessed from the domain and naming a website or email in the footprint.
+- Only code-host organizations somebody other than the account's writer vouches for count: the platform verified one of the organization's domains for the account (GitHub's verified badge), or one of the organization's own pages links to it. An account that only names the footprint in its own profile is a lead, and nothing is read from it.
 - URLs on registries, documentation and code hosts, and cloud providers' hosting domains are never counted.
 - Never expands scope on its own.
 

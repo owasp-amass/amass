@@ -30,15 +30,15 @@ import (
 )
 
 // Judging leads: a profile that shares a handle taken from the footprint,
-// with nothing in it that ties it to the scope by rule, is asked of the
-// session's judge (et.AccountRelevanceDecider) when it has a word in common
-// with the scope's anchors; one with nothing in common is left a lead by
-// rule. Under attribution auto, an answer at the attribution bar about an
-// organization's handle is an automatic decision, journaled as an account
-// proposal a person can undo (decisions.go): relevant verifies the profile
-// and links it to the organization, unrelated rejects it. Every other
-// answer, every answer about a person's handle, and any answer on a lead a
-// person decided, is kept on the account as advice.
+// and that nobody but its writer vouches for, is asked of the session's
+// judge (et.AccountRelevanceDecider) when it has a word in common with the
+// scope's anchors; one with nothing in common is left a lead by rule. The
+// judge reads what the profile says of itself, so its "relevant" is advice
+// kept on the account at any confidence: a person links a lead. Under
+// attribution auto, an "unrelated" at the attribution bar about an
+// organization's handle rejects the lead, journaled as an account proposal
+// a person can undo (decisions.go). Every other answer, every answer about
+// a person's handle, and any answer on a lead a person decided, is advice.
 
 // relevanceBudget bounds the judging of one lead.
 const relevanceBudget = 3 * time.Minute
@@ -127,9 +127,11 @@ func takeRelevanceQuestion(session string) bool {
 	return true
 }
 
-// answer records the judge's answer on the account, and acts on a
-// confident one about an organization's handle under attribution auto
-// (decide); any other is kept as advice.
+// answer records the judge's answer on the account. Under attribution auto
+// a confident "unrelated" about an organization's handle rejects the lead
+// (decide). "Relevant" is advice at any confidence: the judge reads what
+// the profile says of itself, which is the profile's word alone, so a
+// person links the lead, or a second party's evidence verifies it.
 func (u *usernames) answer(ctx context.Context, e *et.Event, s seed, h hit, acct *dbt.Entity,
 	q *et.AccountRelevanceQuestion, a et.AccountRelevanceAnswer, by string) {
 	sess := e.Session
@@ -150,8 +152,9 @@ func (u *usernames) answer(ctx context.Context, e *et.Event, s seed, h hit, acct
 	}
 
 	mode, _, _ := sess.Config().AIAttribution(os.LookupEnv)
-	if mode == config.AttributionAuto && !a.AdviceOnly && s.kind == semantics.SeedOrganization &&
-		s.owner != nil && a.Confidence >= u.bar(e, s) && u.decide(ctx, e, s, h, acct, q, a, by) {
+	if mode == config.AttributionAuto && !a.AdviceOnly && a.Relevance == et.AccountUnrelated &&
+		s.kind == semantics.SeedOrganization && s.owner != nil && a.Confidence >= u.bar(e, s) &&
+		u.reject(e, s, h, acct, q, a, by) {
 		return
 	}
 	sess.Log().Info("username lead judged and kept as advice", "platform", h.platform.Platform,

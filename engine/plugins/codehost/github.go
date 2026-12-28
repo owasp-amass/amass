@@ -91,7 +91,8 @@ func (c *codeHosts) githubGet(e *et.Event, path string) []byte {
 }
 
 // github reads a GitHub organization. A guessed one is kept only when its
-// profile's website or email is in the footprint.
+// profile's website or email is in the footprint. One whose tie is not
+// proved is left a lead, and nothing more is read from it.
 func (c *codeHosts) github(e *et.Event, owner *dbt.Entity, apex string, f support.Footprint, cand candidate) {
 	handle := url.PathEscape(cand.handle)
 	body := c.githubGet(e, "/orgs/"+handle)
@@ -99,9 +100,13 @@ func (c *codeHosts) github(e *et.Event, owner *dbt.Entity, apex string, f suppor
 	if !ok {
 		return
 	}
-	t := profileTie(e, f, cand, string(body))
+	t := profileTie(e, f, cand, p, string(body))
 	if t.confidence == 0 {
 		return // a guessed organization nothing ties to the scope
+	}
+	if !support.ProvedTie(t.confidence) {
+		c.lead(e, e.Entity, p, t)
+		return
 	}
 	domain := tiedDomain(f, p)
 	if domain == "" {

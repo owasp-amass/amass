@@ -45,11 +45,14 @@ type AccountEntry struct {
 	URLID string `json:"url_id,omitempty"`
 	// AccountID is the stored Account, when a collector stored the account
 	// (then URL is its profile page). Status is AccountVerified or
-	// AccountLead, VerifiedBy what tied it to the footprint, and Seed whether
-	// its handle was the organization's or a person's.
+	// AccountLead, VerifiedBy who vouches for a verified one (the platform,
+	// a page in scope, a person), TiedBy what a lead says of itself that
+	// names the footprint (its own word, so it verifies nothing), and Seed
+	// whether its handle was the organization's or a person's.
 	AccountID  string `json:"account_id,omitempty"`
 	Status     string `json:"status,omitempty"`
 	VerifiedBy string `json:"verified_by,omitempty"`
+	TiedBy     string `json:"tied_by,omitempty"`
 	Seed       string `json:"seed,omitempty"`
 	// Relevance is what the main model judged of a lead (relevant,
 	// unrelated or unclear), with its confidence and reason, when it was
@@ -233,6 +236,9 @@ func accountNote(a AccountEntry) string {
 	}
 	if a.VerifiedBy != "" {
 		parts = append(parts, "verified by "+a.VerifiedBy)
+	}
+	if a.TiedBy != "" {
+		parts = append(parts, "names "+a.TiedBy+" in its own profile")
 	}
 	if a.Relevance != "" {
 		parts = append(parts, "judged "+a.Relevance)

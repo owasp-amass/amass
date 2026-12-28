@@ -178,21 +178,40 @@ type profile struct {
 }
 
 // scopeTie is what ties a code-host organization to the scope, and how
-// strongly (support.ProfileTie's confidences).
+// strongly (support.ProfileTie's confidences). A tie somebody other than
+// the organization account's writer vouches for is proved
+// (support.ProvedTie); any other makes the account a lead.
 type scopeTie struct {
 	by         string
 	confidence int
 }
 
-// namedTie is what ties an organization the owner's own stored website or
-// social-media profile URLs name: as strong as a footprint URL.
+// namedTie is what ties an organization the owner's stored website or
+// social-media profile URLs name: as strong as a footprint URL, and like it
+// no proof, since a public source may have stored the URL.
 const namedTie = "named by the organization's stored profile links"
 
-// profileTie ties a code-host organization's profile to the scope: what its
-// answer says (a footprint website, email or host name, an in-scope phone
-// number or organization's exact name), or, for one the owner's stored URLs
-// name, at least that.
-func profileTie(e *et.Event, f support.Footprint, cand candidate, body string) scopeTie {
+// verifiedDomainTie is what ties an organization whose profile carries the
+// platform's verified-domain badge and names a footprint domain. GitHub
+// shows the badge only when the website and email on the profile match
+// domains the organization proved it controls through a DNS record
+// (https://docs.github.com/en/organizations/managing-organization-settings/verifying-or-approving-a-domain-for-your-organization).
+const verifiedDomainTie = "the platform verified the domain "
+
+// profileTie ties a code-host organization's profile to the scope. Proved,
+// strongest first: the platform verified the footprint domain the profile
+// names, or a page in scope links to the profile. Otherwise what its answer
+// says of itself (a footprint website, email or host name, an in-scope
+// phone number or organization's exact name), or, for one the owner's
+// stored URLs name, at least that.
+func profileTie(e *et.Event, f support.Footprint, cand candidate, p profile, body string) scopeTie {
+	if d := tiedDomain(f, p); p.verified && d != "" {
+		return scopeTie{by: verifiedDomainTie + d, confidence: support.TieVerifiedDomain}
+	}
+	if support.ProfileLinkedFromScope(e, p.page) {
+		return scopeTie{by: support.LinkedByScope, confidence: support.TieLinkedByScope}
+	}
+
 	var t scopeTie
 	if body != "" {
 		t.by, _, t.confidence = support.ProfileTie(e.Session.Scope(), f, body)
@@ -203,7 +222,37 @@ func profileTie(e *et.Event, f support.Footprint, cand candidate, body string) s
 	return t
 }
 
-// store records a code-host organization as an Account: its profile as a
+// lead records a code-host organization that only its own profile, or a
+// stored link of unknown origin, ties to the scope: the Account with its
+// profile page, the domain its handle came from and what tied it. Whoever
+// holds the handle writes the profile, so the account is not the
+// organization's until a person links it or a second party vouches for it:
+// its repositories, members and websites are not read.
+func (c *codeHosts) lead(e *et.Event, apex *dbt.Entity, p profile, t scopeTie) {
+	ctx, cancel := context.WithTimeout(e.Session.Ctx(), time.Minute)
+	defer cancel()
+	sess := e.Session
+
+	acct, err := support.CreateAsset(ctx, sess, &account.Account{ID: p.host + ":" + p.handle,
+		Type: account.CodeHostOrganization, Username: p.handle}, c.source)
+	if err != nil || acct == nil {
+		return
+	}
+	support.AddProperty(ctx, sess, acct, "verified", "false", c.source)
+	support.AddProperty(ctx, sess, acct, "tied_by", t.by, c.source)
+	support.AddProperty(ctx, sess, acct, "tied_confidence", strconv.Itoa(t.confidence), c.source)
+	support.Link(ctx, sess, acct, "shares_username", apex, c.source)
+	if pu := support.RawURLToOAM(p.page); pu != nil {
+		if pent, err := support.CreateAsset(ctx, sess, pu, c.source); err == nil && pent != nil {
+			support.Link(ctx, sess, acct, "profile_page", pent, c.source)
+		}
+	}
+	sess.Log().Info("code-host organization left a lead", "account", p.host+":"+p.handle, "tied_by", t.by,
+		slog.Group("plugin", "name", c.name, "handler", c.name+"-Handler"))
+}
+
+// store records a code-host organization with a proved tie as an Account:
+// its profile as a
 // ContactRecord, the domain it is tied to, what tied it, the organization
 // that has it when the tie meets the attribution bar
 // (support.AttributionBar, from FQDN-><plugin>), its repositories and the
@@ -222,6 +271,7 @@ func (c *codeHosts) store(e *et.Event, owner *dbt.Entity, domain string, p profi
 	if p.verified {
 		support.AddProperty(ctx, sess, acct, "verified_domain", "true", c.source)
 	}
+	support.AddProperty(ctx, sess, acct, "verified", "true", c.source)
 	support.AddProperty(ctx, sess, acct, "verified_by", t.by, c.source)
 	support.AddProperty(ctx, sess, acct, "verified_confidence", strconv.Itoa(t.confidence), c.source)
 	attributed := owner != nil && t.confidence >= support.AttributionBar(sess.Config(), string(oam.FQDN), c.name)
