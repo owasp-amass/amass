@@ -12,6 +12,7 @@ API answers; it is a mux middleware, added after the body limit.
 | anything | `GET /api/v1/health` | answered |
 | no credentials | remote address is not loopback | 403 |
 | no credentials | loopback, but `Host` is not a local name | 403 |
+| credentials, no certificate, plain HTTP not allowed | remote address is not loopback | 403 |
 | credentials | no or wrong HTTP Basic credentials | 401 |
 | anything | `Origin` present and not the request's `Host` | 403 |
 | anything | a body whose `Content-Type` is not `application/json` | 415 |
@@ -31,8 +32,39 @@ API answers; it is a mux middleware, added after the body limit.
 - The start-up log line `Server listening on` carries `answers`, which says
   which mode the engine is in.
 
-The API speaks plain HTTP, so the credentials are only as private as the
-network between the client and the engine.
+## Encryption
+
+The credentials are a password in every request, so between hosts they
+cross an encrypted connection or none (`config/engineapi.go`):
+
+- **HTTPS.** With `AMASS_ENGINE_TLS_CERT` and `AMASS_ENGINE_TLS_KEY`
+  (`config.EngineTLSFiles`; one without the other keeps the engine from
+  starting) `Server.serve` answers over TLS 1.3 only. Every client is one
+  of the engine's own, so nothing older is needed, and the key exchange Go
+  negotiates at 1.3 resists a recording decrypted later.
+- **No certificate.** The engine answers its own host only, as it does
+  without credentials: a request from another address is refused before its
+  credentials are looked at. By then the password has crossed the network,
+  so the client refuses first: `client.NewClient` returns an error for a
+  plain `http` URL of a host that is not loopback (`config.LoopbackHost`)
+  when it has credentials to send.
+- **A private network.** `AMASS_ENGINE_ALLOW_HTTP=true`
+  (`config.EnginePlainHTTPAllowed`) lifts both refusals. The compose stack
+  sets it for its own network.
+- **Verification.** A client verifies the engine's certificate against the
+  system's authorities and those in the PEM file `AMASS_ENGINE_TLS_CA`
+  (`Client.trust`), for its requests and for the log stream's WebSocket.
+- **Readiness.** `client.Ready` (the `ae_isready` command, and `amass` deciding
+  whether an engine is running on this host) asks only the health route,
+  over the scheme `config.EngineScheme` gives. It sends no credentials and
+  reads only the status, so it does not verify the certificate, which
+  seldom names the address a probe on the engine's host uses.
+  `Client.HealthCheck` sends no credentials either.
+- **Defaults.** Where the environment gives the engine a certificate, or
+  `AMASS_ENGINE_SCHEME` is `https`, the default engine URL is
+  `https://127.0.0.1:4000` (`config.DefaultEngineURL`) and
+  `LoadEngineEnvSettings` builds an `https` URL. Set `AMASS_ENGINE_HOST` to
+  the name the certificate was issued for.
 
 ## Clients
 
@@ -49,12 +81,18 @@ with the credentials escaped.
 ## Compose
 
 The compose repository gives the engine and each service that calls it the
-same pair through one YAML anchor; the password defaults to the stack's
-`AMASS_PASSWORD`. The engine's port is exposed to the stack's network only.
+same pair through one YAML anchor, with `AMASS_ENGINE_ALLOW_HTTP`, since
+the API crosses only the stack's private network. The engine's port is
+exposed to that network only.
 
 ## Tests
 
 `engine/api/server/server_test.go` (`TestAccessWithoutCredentials`,
-`TestAccessWithCredentials`), `engine/api/client/v1/client_test.go`
-(`TestClientCredentials`) and `config/engineapi_test.go`
-(`TestLoadEngineEnvSettings_Credentials`).
+`TestAccessWithCredentials`, `TestPlainHTTPFromAnotherHost`),
+`engine/api/server/tls_test.go` (`TestEngineServesHTTPS`),
+`engine/api/client/v1/client_test.go` (`TestClientCredentials`,
+`TestClientRefusesPlainHTTPToAnotherHost`,
+`TestClientVerifiesTheEnginesCertificate`,
+`TestReadinessSendsNoCredentials`) and `config/engineapi_test.go`
+(`TestLoadEngineEnvSettings_Credentials`, `TestEngineTLSFiles`,
+`TestEnginePlainHTTP`).

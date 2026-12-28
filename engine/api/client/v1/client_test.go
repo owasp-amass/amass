@@ -7,9 +7,12 @@ package v1
 import (
 	"context"
 	"encoding/json"
+	"encoding/pem"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -240,5 +243,146 @@ func TestClientCredentials(t *testing.T) {
 		if c.Address() != srv.URL || strings.Contains(gotURL, "@") {
 			t.Errorf("%s: credentials in the URL: address %q, requested %q", tc.name, c.Address(), gotURL)
 		}
+	}
+}
+
+// A client that has the engine's password does not send it to another host
+// over plain HTTP: the engine would refuse it, and by then it has crossed
+// the network. This host, an https URL, a client with no password, and a
+// network the user called private are let through.
+func TestClientRefusesPlainHTTPToAnotherHost(t *testing.T) {
+	for _, tc := range []struct {
+		name, server, user, allow string
+		refused                   bool
+	}{
+		{"another host", "http://engine.example.com:4000", "amass", "", true},
+		{"another host by address", "http://192.0.2.10:4000", "amass", "", true},
+		{"credentials in the URL", "http://amass:example-password@engine.example.com:4000", "", "", true},
+		{"this host", "http://localhost:4000", "amass", "", false},
+		{"this host by address", "http://127.0.0.1:4000", "amass", "", false},
+		{"this host over IPv6", "http://[::1]:4000", "amass", "", false},
+		{"https", "https://engine.example.com:4000", "amass", "", false},
+		{"no password to send", "http://engine.example.com:4000", "", "", false},
+		{"a private network", "http://engine.example.com:4000", "amass", "true", false},
+	} {
+		t.Setenv("AMASS_ENGINE_USER", tc.user)
+		t.Setenv("AMASS_ENGINE_PASSWORD", "example-password")
+		t.Setenv("AMASS_ENGINE_ALLOW_HTTP", tc.allow)
+		c, err := NewClient(tc.server)
+		if (err != nil) != tc.refused {
+			t.Errorf("%s: NewClient(%s) error = %v, want refused %t", tc.name, tc.server, err, tc.refused)
+		}
+		if err != nil && strings.Contains(err.Error(), "example-password") {
+			t.Errorf("%s: the refusal shows the password: %v", tc.name, err)
+		}
+		if c != nil {
+			c.Close()
+		}
+	}
+}
+
+// Over HTTPS the client verifies the engine's certificate: one issued by
+// an authority the system does not know is refused, and trusted once
+// AMASS_ENGINE_TLS_CA names it. The credentials go to no engine whose
+// certificate does not verify.
+func TestClientVerifiesTheEnginesCertificate(t *testing.T) {
+	var asked int
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked++
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"sessionTokens":[]}`))
+	}))
+	t.Cleanup(srv.Close)
+	t.Setenv("AMASS_ENGINE_USER", "amass")
+	t.Setenv("AMASS_ENGINE_PASSWORD", "example-password")
+
+	c, err := NewClient(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.ListSessions(context.Background()); err == nil || asked != 0 {
+		t.Fatalf("an engine with an unknown certificate was asked %d times, error %v", asked, err)
+	}
+	c.Close()
+
+	ca := filepath.Join(t.TempDir(), "engine-ca.pem")
+	block := &pem.Block{Type: "CERTIFICATE", Bytes: srv.Certificate().Raw}
+	if err := os.WriteFile(ca, pem.EncodeToMemory(block), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("AMASS_ENGINE_TLS_CA", ca)
+	if c, err = NewClient(srv.URL); err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	if _, err := c.ListSessions(context.Background()); err != nil || asked != 1 {
+		t.Errorf("the engine whose certificate is trusted: asked %d times, error %v", asked, err)
+	}
+
+	for name, file := range map[string]string{"a missing file": filepath.Join(t.TempDir(), "none.pem"),
+		"a file with no certificate": writeFile(t, "empty.pem", "not a certificate")} {
+		t.Setenv("AMASS_ENGINE_TLS_CA", file)
+		if _, err := NewClient(srv.URL); err == nil {
+			t.Errorf("%s was accepted as the engine's certificate authority", name)
+		}
+	}
+}
+
+func writeFile(t *testing.T, name, content string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), name)
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// The readiness probe and the health check send no credentials, and the
+// probe takes an engine with any certificate: it reads a status only.
+func TestReadinessSendsNoCredentials(t *testing.T) {
+	t.Setenv("AMASS_ENGINE_USER", "amass")
+	t.Setenv("AMASS_ENGINE_PASSWORD", "example-password")
+	var sent int
+	health := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, _, ok := r.BasicAuth(); ok {
+			sent++
+		}
+		if r.URL.Path != "/api/v1/health" {
+			w.WriteHeader(http.StatusNotFound)
+		}
+	})
+	plain, encrypted := httptest.NewServer(health), httptest.NewTLSServer(health)
+	t.Cleanup(plain.Close)
+	t.Cleanup(encrypted.Close)
+
+	for name, base := range map[string]string{"plain HTTP": plain.URL, "an unknown certificate": encrypted.URL} {
+		if !ready(context.Background(), base) {
+			t.Errorf("%s: an engine that answers was not ready", name)
+		}
+	}
+	if ready(context.Background(), "http://127.0.0.1:1") {
+		t.Error("an address nothing answers at was ready")
+	}
+
+	c, err := NewClient(plain.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	if !c.HealthCheck(context.Background()) || sent != 0 {
+		t.Errorf("the health check sent the credentials %d times", sent)
+	}
+}
+
+// With a certificate in the environment the engine on this host is reached
+// over HTTPS by default.
+func TestDefaultEngineURLFollowsTheCertificate(t *testing.T) {
+	if got := config.DefaultEngineURL(); got != "http://127.0.0.1:4000" {
+		t.Errorf("default engine URL = %s", got)
+	}
+	t.Setenv("AMASS_ENGINE_TLS_CERT", "engine.pem")
+	t.Setenv("AMASS_ENGINE_TLS_KEY", "engine.key")
+	if got := config.DefaultEngineURL(); got != "https://127.0.0.1:4000" {
+		t.Errorf("default engine URL with a certificate = %s", got)
 	}
 }

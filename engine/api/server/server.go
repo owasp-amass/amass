@@ -6,12 +6,15 @@ package server
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"log/slog"
+	"net"
 	"net/http"
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/owasp-amass/amass/v5/config"
 	v1 "github.com/owasp-amass/amass/v5/engine/api/server/v1"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 )
@@ -66,9 +69,35 @@ func NewServer(logger *slog.Logger, d et.Dispatcher, mgr et.SessionManager) (*Se
 	return srv, nil
 }
 
+// Start serves the API on its port until it is shut down.
 func (s *Server) Start() error {
-	s.log.Info("Server listening on", "addr", s.srv.Addr, "answers", s.access.mode())
-	err := s.srv.ListenAndServe()
+	ln, err := net.Listen("tcp", s.srv.Addr)
+	if err != nil {
+		s.cancel()
+		close(s.ch)
+		return err
+	}
+	return s.serve(ln)
+}
+
+// serve answers the connections ln accepts until the server is shut down:
+// over HTTPS when the engine was given a certificate
+// (config.EngineTLSFiles), at TLS 1.3 or later, since every client is one
+// of the engine's own and the key exchange it then negotiates resists a
+// recording decrypted later.
+func (s *Server) serve(ln net.Listener) error {
+	cert, key, encrypted, err := config.EngineTLSFiles()
+	switch {
+	case err != nil:
+		_ = ln.Close()
+	case encrypted:
+		s.log.Info("Server listening on", "addr", ln.Addr().String(), "answers", s.access.mode())
+		s.srv.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS13}
+		err = s.srv.ServeTLS(ln, cert, key)
+	default:
+		s.log.Info("Server listening on", "addr", ln.Addr().String(), "answers", s.access.mode())
+		err = s.srv.Serve(ln)
+	}
 
 	s.cancel()
 	close(s.ch)

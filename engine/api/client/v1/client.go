@@ -6,14 +6,18 @@ package v1
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"os/signal"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
@@ -33,8 +37,11 @@ type Client struct {
 	// they never appear in an error or a log line that names the URL.
 	auth       *amasshttp.BasicAuth
 	httpClient *http.Client
-	wsClient   *websocket.Conn
-	done       chan struct{}
+	// tls, when set, is how the engine's certificate is verified: with the
+	// authority AMASS_ENGINE_TLS_CA names besides the system's.
+	tls      *tls.Config
+	wsClient *websocket.Conn
+	done     chan struct{}
 }
 
 type CreateSessionResponse struct {
@@ -71,11 +78,16 @@ type BulkAddAssetsResponse struct {
 // NewClient returns a pointer to a Client struct for the specified server
 // URL. The client sends the credentials the URL carries (user:password@host)
 // or, when it carries none, those in AMASS_ENGINE_USER and
-// AMASS_ENGINE_PASSWORD (config.EngineCredentials).
+// AMASS_ENGINE_PASSWORD (config.EngineCredentials). The credentials are a
+// password in every request, so a client with them refuses a plain HTTP URL
+// of another host, unless AMASS_ENGINE_ALLOW_HTTP says the network between
+// the two is private. Over HTTPS the engine's certificate is verified
+// against the system's authorities and the one AMASS_ENGINE_TLS_CA names.
 func NewClient(server string) (*Client, error) {
 	c := &Client{httpClient: amasshttp.DefaultClient, done: make(chan struct{})}
 
-	if u, err := url.Parse(server); err == nil && u.User != nil {
+	u, perr := url.Parse(server)
+	if perr == nil && u.User != nil {
 		if pass, _ := u.User.Password(); u.User.Username() != "" && pass != "" {
 			c.auth = &amasshttp.BasicAuth{Username: u.User.Username(), Password: pass}
 		}
@@ -85,9 +97,50 @@ func NewClient(server string) (*Client, error) {
 	if user, pass, ok := config.EngineCredentials(); ok && c.auth == nil {
 		c.auth = &amasshttp.BasicAuth{Username: user, Password: pass}
 	}
+	if perr == nil && c.auth != nil && strings.EqualFold(u.Scheme, "http") && !config.LoopbackHost(u.Hostname()) &&
+		!config.EnginePlainHTTPAllowed() {
+		return nil, fmt.Errorf("the engine at %s is on another host and its URL is plain HTTP, so the engine's "+
+			"password would cross the network unencrypted: use an https URL (give the engine "+
+			"AMASS_ENGINE_TLS_CERT and AMASS_ENGINE_TLS_KEY), or set AMASS_ENGINE_ALLOW_HTTP=true where the "+
+			"network between the hosts is private", server)
+	}
+	if err := c.trust(config.EngineTrustedCA()); err != nil {
+		return nil, err
+	}
 
 	c.base = strings.TrimSuffix(server, "/") + "/api/v1"
 	return c, nil
+}
+
+// trust makes the client verify the engine's certificate against the
+// system's authorities and those in the PEM file ca (an authority's
+// certificate, or the engine's own when it is self-signed). With no file
+// the system's authorities alone are trusted.
+func (c *Client) trust(ca string) error {
+	if ca == "" {
+		return nil
+	}
+	pem, err := os.ReadFile(ca)
+	if err != nil {
+		return fmt.Errorf("the engine's certificate authority (AMASS_ENGINE_TLS_CA): %w", err)
+	}
+	pool, err := x509.SystemCertPool()
+	if err != nil || pool == nil {
+		pool = x509.NewCertPool()
+	}
+	if !pool.AppendCertsFromPEM(pem) {
+		return fmt.Errorf("the engine's certificate authority (AMASS_ENGINE_TLS_CA): %s holds no PEM certificate", ca)
+	}
+
+	c.tls = &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: pool}
+	client := *amasshttp.DefaultClient
+	if tr, ok := amasshttp.DefaultClient.Transport.(*http.Transport); ok {
+		tr = tr.Clone()
+		tr.TLSClientConfig = c.tls
+		client.Transport = tr
+	}
+	c.httpClient = &client
+	return nil
 }
 
 // Address returns the engine's URL without the credentials, for messages.
@@ -107,11 +160,42 @@ func (c *Client) Close() {
 }
 
 // HealthCheck returns true when the client was able to reach the server.
+// The route is open to every client, so the credentials are not sent.
 func (c *Client) HealthCheck(ctx context.Context) bool {
-	resp, err := c.request(ctx, &amasshttp.Request{URL: c.base + "/health"})
+	resp, err := amasshttp.RequestWebPage(ctx, c.httpClient, &amasshttp.Request{URL: c.base + "/health"})
 	if err != nil {
 		return false
 	}
+	return resp.StatusCode == http.StatusOK
+}
+
+// Ready reports whether an engine answers its health route at host (a
+// name or an address; port 4000), over HTTPS where this environment says
+// the engine speaks it (config.EngineScheme). It is a readiness probe for
+// starting and waiting on an engine: it sends no credentials and reads
+// nothing but the status, so it does not verify the engine's certificate,
+// which seldom names the address a probe on the engine's own host uses.
+// Everything else goes through a Client, which does verify it.
+func Ready(ctx context.Context, host string) bool {
+	return ready(ctx, config.EngineScheme()+"://"+net.JoinHostPort(strings.Trim(host, "[]"), "4000"))
+}
+
+// ready is Ready for the engine at a base URL.
+func ready(ctx context.Context, base string) bool {
+	probe := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{
+		TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: true},
+	}}
+	defer probe.CloseIdleConnections()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/api/v1/health", nil)
+	if err != nil {
+		return false
+	}
+	resp, err := probe.Do(req)
+	if err != nil {
+		return false
+	}
+	_ = resp.Body.Close()
 	return resp.StatusCode == http.StatusOK
 }
 
@@ -385,7 +469,9 @@ func (c *Client) Subscribe(ctx context.Context, token uuid.UUID) (<-chan string,
 		req.SetBasicAuth(c.auth.Username, c.auth.Password)
 	}
 
-	conn, _, err := websocket.DefaultDialer.DialContext(ctx, u.String(), header)
+	dialer := *websocket.DefaultDialer
+	dialer.TLSClientConfig = c.tls
+	conn, _, err := dialer.DialContext(ctx, u.String(), header)
 	if err != nil {
 		return nil, err
 	}

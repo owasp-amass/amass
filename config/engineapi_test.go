@@ -158,3 +158,43 @@ func TestLoadEngineEnvSettings_Credentials(t *testing.T) {
 		assert.Equal(t, tc.user != "" && tc.pass != "", ok, "credentials need both a user name and a password")
 	}
 }
+
+// The engine serves HTTPS when it is given both a certificate and a key;
+// one without the other is a mistake the engine reports.
+func TestEngineTLSFiles(t *testing.T) {
+	for _, tc := range []struct {
+		name, cert, key string
+		ok, bad         bool
+	}{
+		{"neither", "", "", false, false},
+		{"both", "/etc/amass/engine.pem", "/etc/amass/engine.key", true, false},
+		{"a certificate with no key", "/etc/amass/engine.pem", "", false, true},
+		{"a key with no certificate", " ", "/etc/amass/engine.key", false, true},
+	} {
+		t.Setenv("AMASS_ENGINE_TLS_CERT", tc.cert)
+		t.Setenv("AMASS_ENGINE_TLS_KEY", tc.key)
+		cert, key, ok, err := EngineTLSFiles()
+		if ok != tc.ok || (err != nil) != tc.bad || (ok && (cert != tc.cert || key != tc.key)) {
+			t.Errorf("%s: %q %q %t %v", tc.name, cert, key, ok, err)
+		}
+	}
+}
+
+// Plain HTTP between hosts is allowed only by a value that says so, and a
+// host is this host only by a loopback name or address.
+func TestEnginePlainHTTP(t *testing.T) {
+	for value, want := range map[string]bool{"": false, "true": true, "1": true, "false": false, "0": false,
+		"yes please": false} {
+		t.Setenv("AMASS_ENGINE_ALLOW_HTTP", value)
+		if got := EnginePlainHTTPAllowed(); got != want {
+			t.Errorf("AMASS_ENGINE_ALLOW_HTTP=%q allows plain HTTP = %t, want %t", value, got, want)
+		}
+	}
+	for host, want := range map[string]bool{"localhost": true, "LOCALHOST": true, "127.0.0.1": true, "::1": true,
+		"[::1]": true, "::ffff:127.0.0.1": true, "engine": false, "engine.example.com": false,
+		"192.0.2.10": false, "": false} {
+		if got := LoopbackHost(host); got != want {
+			t.Errorf("LoopbackHost(%q) = %t, want %t", host, got, want)
+		}
+	}
+}

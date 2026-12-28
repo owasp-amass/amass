@@ -166,7 +166,7 @@ func engineURL(cfg *config.Config) string {
 	if cfg != nil && cfg.EngineAPI != nil && cfg.EngineAPI.URL != "" {
 		return cfg.EngineAPI.URL
 	}
-	return "http://127.0.0.1:4000"
+	return config.DefaultEngineURL()
 }
 
 // engineWait is how long a client waits for the engine to answer before it

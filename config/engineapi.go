@@ -6,8 +6,10 @@ package config
 
 import (
 	"fmt"
+	"net/netip"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 )
 
@@ -32,6 +34,11 @@ const (
 	enginePort   = "AMASS_ENGINE_PORT"
 	enginePath   = "AMASS_ENGINE_PATH"
 	engineScheme = "AMASS_ENGINE_SCHEME"
+
+	engineTLSCert   = "AMASS_ENGINE_TLS_CERT"
+	engineTLSKey    = "AMASS_ENGINE_TLS_KEY"
+	engineTLSCA     = "AMASS_ENGINE_TLS_CA"
+	engineAllowHTTP = "AMASS_ENGINE_ALLOW_HTTP"
 )
 
 // loadEngineSettings is responsible for extracting the "engine" URL from the application's configuration
@@ -69,13 +76,78 @@ func EngineCredentials() (user, password string, ok bool) {
 	return user, password, user != "" && password != ""
 }
 
+// The Engine API's password is sent with every request (HTTP Basic), so
+// between hosts it needs an encrypted connection. The engine speaks HTTPS
+// when it is given a certificate, and without one neither side sends or
+// accepts the credentials over plain HTTP beyond the engine's own host,
+// unless AMASS_ENGINE_ALLOW_HTTP says the network between them is private
+// (a container network, a tunnel).
+
+// EngineTLSFiles returns the PEM files of the certificate and private key
+// the Engine API serves HTTPS with, from AMASS_ENGINE_TLS_CERT and
+// AMASS_ENGINE_TLS_KEY, and whether HTTPS is asked for. One without the
+// other is an error.
+func EngineTLSFiles() (cert, key string, ok bool, err error) {
+	cert, key = strings.TrimSpace(os.Getenv(engineTLSCert)), strings.TrimSpace(os.Getenv(engineTLSKey))
+	switch {
+	case cert == "" && key == "":
+		return "", "", false, nil
+	case cert == "" || key == "":
+		return "", "", false, fmt.Errorf("%s and %s must be set together", engineTLSCert, engineTLSKey)
+	}
+	return cert, key, true, nil
+}
+
+// EngineTrustedCA returns the PEM file of the certificate authority, or of
+// the engine's own certificate, that a client trusts for the Engine API
+// besides the system's authorities, from AMASS_ENGINE_TLS_CA, or "".
+func EngineTrustedCA() string {
+	return strings.TrimSpace(os.Getenv(engineTLSCA))
+}
+
+// EnginePlainHTTPAllowed reports whether AMASS_ENGINE_ALLOW_HTTP lets the
+// Engine API's credentials cross between hosts over plain HTTP.
+func EnginePlainHTTPAllowed() bool {
+	allowed, err := strconv.ParseBool(strings.TrimSpace(os.Getenv(engineAllowHTTP)))
+	return err == nil && allowed
+}
+
+// EngineScheme is the scheme the Engine API is reached by when no URL
+// says: https where this environment gives the engine a certificate
+// (EngineTLSFiles) or AMASS_ENGINE_SCHEME asks for it, and otherwise http.
+func EngineScheme() string {
+	if _, _, encrypted, _ := EngineTLSFiles(); encrypted ||
+		strings.EqualFold(strings.TrimSpace(os.Getenv(engineScheme)), "https") {
+		return "https"
+	}
+	return "http"
+}
+
+// DefaultEngineURL is the Engine API of an engine on this host.
+func DefaultEngineURL() string {
+	return EngineScheme() + "://127.0.0.1:4000"
+}
+
+// LoopbackHost reports whether a URL's host is this host: localhost or a
+// loopback address. Any other name may be another host, whatever it
+// resolves to.
+func LoopbackHost(host string) bool {
+	host = strings.ToLower(strings.Trim(host, "[]"))
+	if host == "localhost" {
+		return true
+	}
+	addr, err := netip.ParseAddr(host)
+	return err == nil && addr.Unmap().IsLoopback()
+}
+
 // LoadEngineEnvSettings initializes the EngAPI structure with the Environment variables.
 func (c *Config) LoadEngineEnvSettings() error {
-	eng := &EngAPI{Host: "localhost", Scheme: "http", Port: "4000"}
+	// an engine given a certificate in this environment speaks HTTPS
+	eng := &EngAPI{Host: "localhost", Scheme: EngineScheme(), Port: "4000"}
 	if h, set := os.LookupEnv(engineHost); set {
 		eng.Host = h
 	}
-	if s, set := os.LookupEnv(engineScheme); set {
+	if s, set := os.LookupEnv(engineScheme); set && strings.TrimSpace(s) != "" {
 		eng.Scheme = s
 	}
 	if p, set := os.LookupEnv(enginePort); set {

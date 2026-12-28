@@ -26,10 +26,16 @@ const healthPath = "/api/v1/health"
 // access decides which clients the API answers. The API starts and stops
 // collection from the engine's address, so it answers only this host unless
 // the engine was given credentials (config.EngineCredentials), and then
-// answers only requests that carry them (HTTP Basic), from any host.
+// answers only requests that carry them (HTTP Basic), from any host. The
+// credentials are a password in every request, so a client on another host
+// is answered over HTTPS only (config.EngineTLSFiles), unless the engine
+// was told the network is private (config.EnginePlainHTTPAllowed).
 type access struct {
 	required   bool
 	user, pass [sha256.Size]byte
+	// encrypted says the API serves HTTPS, and plain that it may take
+	// credentials over plain HTTP from another host.
+	encrypted, plain bool
 	// names are the host names a client on this host may address the engine
 	// by, besides localhost and the loopback addresses.
 	names map[string]bool
@@ -40,6 +46,8 @@ func newAccess() access {
 	if user, pass, ok := config.EngineCredentials(); ok {
 		a.required, a.user, a.pass = true, sha256.Sum256([]byte(user)), sha256.Sum256([]byte(pass))
 	}
+	_, _, a.encrypted, _ = config.EngineTLSFiles()
+	a.plain = config.EnginePlainHTTPAllowed()
 	if h, err := os.Hostname(); err == nil && h != "" {
 		a.names[strings.ToLower(h)] = true
 	}
@@ -51,10 +59,16 @@ func newAccess() access {
 
 // mode describes whom the API answers, for the log.
 func (a access) mode() string {
-	if a.required {
-		return "clients with the engine's credentials, from any host"
+	switch {
+	case !a.required:
+		return "clients on this host only (set AMASS_ENGINE_USER and AMASS_ENGINE_PASSWORD to answer others)"
+	case a.encrypted:
+		return "clients with the engine's credentials, from any host, over HTTPS"
+	case a.plain:
+		return "clients with the engine's credentials, from any host, over plain HTTP (AMASS_ENGINE_ALLOW_HTTP)"
 	}
-	return "clients on this host only (set AMASS_ENGINE_USER and AMASS_ENGINE_PASSWORD to answer others)"
+	return "clients with the engine's credentials, on this host only: set AMASS_ENGINE_TLS_CERT and " +
+		"AMASS_ENGINE_TLS_KEY to answer other hosts over HTTPS"
 }
 
 // middleware refuses the requests the API does not answer:
@@ -62,7 +76,9 @@ func (a access) mode() string {
 //     or that addresses the engine by a name that is not this host's (a
 //     page in a local browser reaching the engine through a name an
 //     attacker points at loopback);
-//   - with credentials, a request that does not carry them;
+//   - with credentials, a request that does not carry them, and one from
+//     another host over plain HTTP, whose password crossed the network in
+//     the clear (the client refuses to send it, too);
 //   - a request a web page sent from another origin, which carries Origin;
 //   - a body that is not declared as JSON, which a web page can send to
 //     another origin without asking.
@@ -74,6 +90,11 @@ func (a access) middleware(next http.Handler) http.Handler {
 		}
 
 		switch {
+		case a.required && !a.encrypted && !a.plain && !loopbackAddr(r.RemoteAddr):
+			writeError(w, http.StatusForbidden, "plain HTTP from another host is refused",
+				errors.New("give the engine a certificate (AMASS_ENGINE_TLS_CERT and AMASS_ENGINE_TLS_KEY), "+
+					"or set AMASS_ENGINE_ALLOW_HTTP=true where the network between the hosts is private"))
+			return
 		case a.required:
 			if user, pass, ok := r.BasicAuth(); !ok || !a.matches(user, pass) {
 				w.Header().Set("WWW-Authenticate", `Basic realm="Amass Engine", charset="UTF-8"`)

@@ -35,16 +35,10 @@ func main() {
 		return
 	}
 
-	c, err := client.NewClient("http://" + hostname + ":4000")
-	if err != nil {
-		os.Exit(1)
-	}
-	defer c.Close()
-
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 
-	if !c.HealthCheck(ctx) {
+	if !client.Ready(ctx, hostname) {
 		// a failure to respond indicates that the server is not yet available
 		os.Exit(1)
 	}

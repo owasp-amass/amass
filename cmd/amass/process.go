@@ -15,16 +15,10 @@ import (
 )
 
 func engineIsRunning() bool {
-	c, err := client.NewClient("http://127.0.0.1:4000")
-	if err != nil {
-		return false
-	}
-	defer c.Close()
-
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 
-	return c.HealthCheck(ctx)
+	return client.Ready(ctx, "127.0.0.1")
 }
 
 // startEngine starts this program again as the engine, with the arguments.

@@ -395,10 +395,11 @@ func TestAccessWithoutCredentials(t *testing.T) {
 }
 
 // With credentials the engine answers any host, and only requests that carry
-// them.
+// them. This engine was told the network between the hosts is private.
 func TestAccessWithCredentials(t *testing.T) {
 	t.Setenv("AMASS_ENGINE_USER", "amass")
 	t.Setenv("AMASS_ENGINE_PASSWORD", "example-password")
+	t.Setenv("AMASS_ENGINE_ALLOW_HTTP", "true")
 	h, _, _ := newServer(t)
 	const list = "/api/v1/sessions/list"
 
@@ -426,5 +427,45 @@ func TestAccessWithCredentials(t *testing.T) {
 	health.RemoteAddr = "192.0.2.10:50000"
 	if code, _ := send(t, h, health); code != http.StatusOK {
 		t.Errorf("the health check without credentials was answered %d", code)
+	}
+}
+
+// The engine's password is in every request, so with credentials and no
+// certificate the engine answers its own host only: a client on another
+// host is refused before its credentials are looked at, unless the engine
+// was told the network is private or serves HTTPS.
+func TestPlainHTTPFromAnotherHost(t *testing.T) {
+	const list = "/api/v1/sessions/list"
+	for _, tc := range []struct {
+		name        string
+		env         map[string]string
+		mode        string
+		local, away int
+	}{
+		{"no certificate", nil, "on this host only", http.StatusOK, http.StatusForbidden},
+		{"a private network", map[string]string{"AMASS_ENGINE_ALLOW_HTTP": "true"}, "over plain HTTP",
+			http.StatusOK, http.StatusOK},
+		{"a certificate", map[string]string{"AMASS_ENGINE_TLS_CERT": "engine.pem", "AMASS_ENGINE_TLS_KEY": "engine.key"},
+			"over HTTPS", http.StatusOK, http.StatusOK},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("AMASS_ENGINE_USER", "amass")
+			t.Setenv("AMASS_ENGINE_PASSWORD", "example-password")
+			for k, v := range tc.env {
+				t.Setenv(k, v)
+			}
+			h, _, _ := newServer(t)
+			if got := newAccess().mode(); !strings.Contains(got, tc.mode) {
+				t.Errorf("the engine says it answers %q, want it to say %q", got, tc.mode)
+			}
+			for remote, want := range map[string]int{"127.0.0.1:50000": tc.local, "192.0.2.10:50000": tc.away} {
+				req := localRequest(http.MethodGet, list, "")
+				req.RemoteAddr, req.Host = remote, "engine.example.com:4000"
+				req.SetBasicAuth("amass", "example-password")
+				if code, _ := send(t, h, req); code != want {
+					t.Errorf("a client at %s was answered %d, want %d", remote, code, want)
+				}
+			}
+		})
 	}
 }

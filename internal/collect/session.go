@@ -179,5 +179,5 @@ func EngineURL(cfg *config.Config) string {
 		return cfg.EngineAPI.URL
 	}
 
-	return "http://127.0.0.1:4000"
+	return config.DefaultEngineURL()
 }
