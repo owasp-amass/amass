@@ -280,7 +280,7 @@ func (g *gapSearch) markCertificateNames(def OwnershipSignal, rules certificateR
 	}
 	for _, c := range certs {
 		if c.forward || c.edge.Label != rules.MarkCertificates.SubjectLabel || c.other.Type != "TLSCertificate" ||
-			!isMarkCertificate(c.other, rules) {
+			!isMarkCertificate(c.other, rules) || issuerUnverified(g.w.ctx, g.w.graph, c.other.ID) {
 			continue
 		}
 

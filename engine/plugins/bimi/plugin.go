@@ -111,11 +111,11 @@ func (b *bimiPlugin) check(e *et.Event) error {
 	if !ok || rec.evidence == "" {
 		return nil
 	}
-	cert := b.fetch(e, rec.evidence, apex)
-	if cert == nil {
+	chain := b.fetch(e, rec.evidence, apex)
+	if len(chain) == 0 {
 		return nil
 	}
-	b.store(e, cert, rec)
+	b.store(e, chain, rec)
 	return nil
 }
 
@@ -166,8 +166,9 @@ func (b *bimiPlugin) record(e *et.Event, apex string) (bimiRecord, bool) {
 }
 
 // fetch downloads the evidence document and returns the mark certificate in
-// it that lists the domain, or nil.
-func (b *bimiPlugin) fetch(e *et.Event, u, apex string) *x509.Certificate {
+// it that lists the domain, followed by the document's other certificates
+// (the chain the domain offers for it), or nil.
+func (b *bimiPlugin) fetch(e *et.Event, u, apex string) []*x509.Certificate {
 	if !strings.HasPrefix(strings.ToLower(u), "https://") {
 		return nil
 	}
@@ -175,7 +176,29 @@ func (b *bimiPlugin) fetch(e *et.Event, u, apex string) *x509.Certificate {
 	if err != nil {
 		return nil
 	}
-	return markCertificate(body, apex, time.Now())
+	cert := markCertificate(body, apex, time.Now())
+	if cert == nil {
+		return nil
+	}
+	return append([]*x509.Certificate{cert}, otherCertificates(body, cert)...)
+}
+
+// otherCertificates returns the certificates of a PEM document other than
+// cert.
+func otherCertificates(data []byte, cert *x509.Certificate) []*x509.Certificate {
+	var others []*x509.Certificate
+	for {
+		var block *pem.Block
+		if block, data = pem.Decode(data); block == nil {
+			return others
+		}
+		if block.Type != "CERTIFICATE" {
+			continue
+		}
+		if c, err := x509.ParseCertificate(block.Bytes); err == nil && !c.Equal(cert) {
+			others = append(others, c)
+		}
+	}
 }
 
 // markCertificate returns the first certificate in a PEM evidence document
@@ -238,9 +261,10 @@ func subjectDetails(cert *x509.Certificate) markDetails {
 // store records the mark certificate and hands it to the certificate handler,
 // which stores its names and subject, then adds the mark details to the
 // subject ContactRecord.
-func (b *bimiPlugin) store(e *et.Event, cert *x509.Certificate, rec bimiRecord) {
+func (b *bimiPlugin) store(e *et.Event, chain []*x509.Certificate, rec bimiRecord) {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
 	defer cancel()
+	cert := chain[0]
 
 	c := support.X509ToOAMTLSCertificate(cert)
 	if c == nil {
@@ -250,6 +274,11 @@ func (b *bimiPlugin) store(e *et.Event, cert *x509.Certificate, rec bimiRecord) 
 	if err != nil || certEnt == nil {
 		return
 	}
+	// The domain itself points to this document, so the certificate is the
+	// domain's own word until its chain is verified. The authorities that
+	// issue mark certificates are not among the system's, so a real one is
+	// unverified too for now, and its organization waits for review.
+	support.NoteIssuerCheck(ctx, e.Session, certEnt, chain, b.source)
 
 	cr := support.LinkContactRecord(ctx, e.Session, certEnt, "subject_contact",
 		support.X509ContactKey(cert, "Subject"), b.source)

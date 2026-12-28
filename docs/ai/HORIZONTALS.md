@@ -377,6 +377,7 @@ The same evidence is also ownership evidence: see [Web page names the organizati
 
 - A certificate covering more distinct apex domains than the hub limit for certificate names is treated as shared or CDN infrastructure (many tenants on one certificate), not shared ownership, and is skipped.
 - A privacy-proxy or placeholder subject organization is excluded.
+- A certificate a server presented, or one a domain's own record points to, counts only when its chain was verified against the public certificate authorities: anyone can make a certificate that names any organization and any domains. A certificate from a transparency log was issued by an authority.
 
 **Can still mislead when:**
 

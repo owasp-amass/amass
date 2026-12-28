@@ -280,6 +280,9 @@ func CreateCertificateChain(sess et.Session, certs []*x509.Certificate,
 		if prev == nil {
 			firstAsset = a
 			firstCert = cert
+			// the server chose what to present: whether an authority
+			// stands behind it is kept with the certificate
+			NoteIssuerCheck(ctx, sess, a, certs, src)
 		} else if tls, valid := prev.Asset.(*oamcert.TLSCertificate); valid && a.ID != prev.ID {
 			// a chain that carries a certificate twice names one asset
 			// twice, and an asset is not its own issuer

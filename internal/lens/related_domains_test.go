@@ -193,6 +193,29 @@ func TestFindRelatedDomainsSignals(t *testing.T) {
 // A related domain is a name a registry holds. Names of an internal network
 // reach the graph from certificates, reverse zones and mail policies like
 // any other name, and are never candidates, whatever the signal.
+// A certificate a server presented under a made-up authority names whatever
+// organization and domains its maker chose: it ties no domain to the
+// organization. The same certificate, verified, does.
+func TestUnverifiedCertificatesTieNoDomain(t *testing.T) {
+	for value, want := range map[string]bool{graph.IssuerUnverified: false, graph.IssuerVerified: true} {
+		g := relatedDomainsGraph()
+		g.EvidenceByID = map[string][]graph.Evidence{"cert1": {{ID: "t1", SubjectID: "cert1", Kind: "property",
+			Property: map[string]any{"property_name": graph.IssuerCheckProp, "property_value": value}}}}
+
+		r, err := FindRelatedDomains(context.Background(), g, nil, "acme")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var found bool
+		for _, d := range r.Domains {
+			found = found || d.Domain == "acme.io"
+		}
+		if found != want {
+			t.Errorf("a certificate whose issuer is %s tied acme.io: %t, want %t", value, found, want)
+		}
+	}
+}
+
 func TestRelatedDomainsAreNamesARegistryHolds(t *testing.T) {
 	g := relatedDomainsGraph()
 	internal := map[string]string{"fq_dmarc_local": "acme.local", "fq_dmarc_label": "mail.acme-internal"}

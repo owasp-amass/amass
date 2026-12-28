@@ -300,6 +300,11 @@ func findRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 			return report, err
 		}
 		for _, cte := range certs {
+			// only a certificate an authority issued carries an
+			// authority's word about the organization
+			if issuerUnverified(ctx, g, cte.FromID) {
+				continue
+			}
 			apexes := certApexes(ctx, g, cte.FromID)
 			if len(apexes) == 0 {
 				continue
@@ -675,6 +680,15 @@ func certApexes(ctx context.Context, g graph.Graph, certID string) map[string]gr
 	}
 
 	return out
+}
+
+// issuerUnverified reports whether the certificate is one Amass has only
+// on a server's own word and whose chain was not verified against the
+// public certificate authorities (graph.IssuerCheckProp), by the newest
+// check of it. Such a certificate says what its maker chose.
+func issuerUnverified(ctx context.Context, g graph.Graph, certID string) bool {
+	evidence, err := g.Evidence(ctx, certID, 100)
+	return err == nil && latestPropertyValue(evidence, graph.IssuerCheckProp) == graph.IssuerUnverified
 }
 
 // FormatRelatedDomainsReport renders a related-domain search for a terminal.

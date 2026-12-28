@@ -1290,7 +1290,8 @@
           "asserted_reason": "A certificate authority verified the organization before it issued the mark certificate.",
           "guards": [
             "The LEI must match exactly.",
-            "Only mark certificates (extended key usage for BIMI) count; an ordinary certificate's subject is not verified the same way."
+            "Only mark certificates (extended key usage for BIMI) count; an ordinary certificate's subject is not verified the same way.",
+            "A mark certificate whose chain was not verified does not count. The authorities that issue mark certificates are not among the system's, so today a mark certificate read from a domain's own record waits for a person."
           ],
           "counter_indications": [
             "A brand licensed to another company can be certified for the licensee, whose LEI is its own."
@@ -1453,7 +1454,8 @@
           "asserted_reason": "A certificate authority checked the organization before it put its name in the certificate.",
           "guards": [
             "A certificate covering more distinct apex domains than the hub limit for certificate names is treated as shared or CDN infrastructure (many tenants on one certificate), not shared ownership, and is skipped.",
-            "A privacy-proxy or placeholder subject organization is excluded."
+            "A privacy-proxy or placeholder subject organization is excluded.",
+            "A certificate a server presented, or one a domain's own record points to, counts only when its chain was verified against the public certificate authorities: anyone can make a certificate that names any organization and any domains. A certificate from a transparency log was issued by an authority."
           ],
           "counter_indications": [
             "A hosting or SaaS provider can name itself as the subject organization on certificates it issues for customer domains.",

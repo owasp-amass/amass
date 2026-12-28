@@ -5,12 +5,15 @@
 package horizontals
 
 import (
+	"context"
 	"net/netip"
 	"testing"
 
 	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
+	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v5/internal/graph"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oamcert "github.com/owasp-amass/open-asset-model/certificate"
 	oamcon "github.com/owasp-amass/open-asset-model/contact"
@@ -141,18 +144,21 @@ func TestRegistrationOutOfScope(t *testing.T) {
 }
 
 // A certificate whose subject organization is in scope scores the
-// organization's domains; one whose organization is not, or that names no
-// subject, does nothing.
+// organization's domains; one whose organization is not, that names no
+// subject, or that no public authority issued does nothing.
 func TestCertificateOfAnOrganizationInScope(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		inScope bool
 		cn      string
+		issuer  string
 		want    bool
 	}{
-		{"organization in scope", true, "www.acme.net", true},
-		{"organization outside the scope", false, "www.acme.net", false},
-		{"no subject common name", true, "", false},
+		{"organization in scope", true, "www.acme.net", "", true},
+		{"a verified certificate", true, "www.acme.net", graph.IssuerVerified, true},
+		{"a certificate no authority issued", true, "www.acme.net", graph.IssuerUnverified, false},
+		{"organization outside the scope", false, "www.acme.net", "", false},
+		{"no subject common name", true, "", "", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			sess, h := handlerSession(t)
@@ -167,6 +173,8 @@ func TestCertificateOfAnOrganizationInScope(t *testing.T) {
 			cert := sess.Asset(t, &oamcert.TLSCertificate{Version: "3", SerialNumber: "bb20",
 				SubjectCommonName: tc.cn})
 			sess.Edge(t, cert, link("subject_contact"), subj)
+			support.AddProperty(context.Background(), sess, cert, graph.IssuerCheckProp, tc.issuer,
+				&et.Source{Name: "Example", Confidence: 100})
 			if tc.cn != "" {
 				sess.Edge(t, cert, link("common_name"), sess.Asset(t, &oamdns.FQDN{Name: tc.cn}))
 			}

@@ -837,6 +837,7 @@ The same evidence also ties other domains to the organization: see [Shared page 
 
 - The LEI must match exactly.
 - Only mark certificates (extended key usage for BIMI) count; an ordinary certificate's subject is not verified the same way.
+- A mark certificate whose chain was not verified does not count. The authorities that issue mark certificates are not among the system's, so today a mark certificate read from a domain's own record waits for a person.
 
 **Can still mislead when:**
 

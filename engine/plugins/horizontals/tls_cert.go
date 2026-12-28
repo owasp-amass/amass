@@ -7,6 +7,7 @@ package horizontals
 import (
 	"errors"
 
+	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oamcert "github.com/owasp-amass/open-asset-model/certificate"
@@ -56,6 +57,11 @@ func (h *horTlsCert) lookup(sess et.Session, tlsent *dbt.Entity) ([]*dbt.Entity,
 func (h *horTlsCert) process(e *et.Event, c *oamcert.TLSCertificate, orgs []*dbt.Entity) {
 	// a certificate may name its subject only in its alternative names
 	if c.SubjectCommonName == "" {
+		return
+	}
+	// A certificate that no public authority issued names whatever
+	// organization and domains its maker chose: it widens nothing.
+	if support.IssuerUnverified(e.Session.Ctx(), e.Session, e.Entity) {
 		return
 	}
 	// check if the TLS certificate subject common name is in scope

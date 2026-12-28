@@ -18,6 +18,21 @@ import (
 // the person's own record instead of linking records.
 const PersonAlias = "also_known_as"
 
+// IssuerCheckProp is the property kept on a certificate that Amass has only
+// on a server's own word: one a host presented in a TLS handshake, or one a
+// domain's own record points to. Its value says whether the certificate's
+// chain was verified against the public certificate authorities. Anyone can
+// make a certificate that names any organization and any domains, so only a
+// verified one (IssuerVerified) carries an authority's word; one that is
+// IssuerUnverified is evidence of what the server presents and nothing
+// more. A certificate from a certificate transparency log has no such
+// property: a log only takes certificates an authority issued.
+const (
+	IssuerCheckProp  = "issuer_check"
+	IssuerVerified   = "verified"
+	IssuerUnverified = "unverified"
+)
+
 // SOAMNameProp is the property a zone's apex keeps its SOA record's primary
 // name server in when that server is the apex itself: an asset cannot be
 // related to itself, so the DNS plugin stores the name instead of the
