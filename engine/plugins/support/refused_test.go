@@ -81,3 +81,27 @@ func TestTextThatIsNoAddressIsNoEmail(t *testing.T) {
 		t.Errorf("stored %d addresses, failures %v", len(stored), sess.Stats().WriteFailures())
 	}
 }
+
+// A URL whose path holds escaped bytes that are no text is a sound URL: it
+// is stored, its path as the URL has it.
+func TestURLsWithEscapedBytesAreStored(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	for raw, path := range map[string]string{
+		"https://www.example.com/caf%E9/menu.pdf": "/caf%E9/menu.pdf",
+		"https://www.example.com/a%00b":           "/a%00b",
+		"https://www.example.com/x%1By#z%1B":      "/x%1By",
+		"https://www.example.com/caf%C3%A9":       "/café",
+	} {
+		u := RawURLToOAM(raw)
+		if u == nil || u.Path != path {
+			t.Errorf("%s: path %+v, want %s", raw, u, path)
+			continue
+		}
+		if ent, err := CreateAsset(context.Background(), sess, u, &et.Source{Name: "Example", Confidence: 80}); err != nil || ent == nil {
+			t.Errorf("%s was not stored: %v", raw, err)
+		}
+	}
+	if n := len(sess.Stats().WriteFailures()); n != 0 {
+		t.Errorf("%d kinds of refusal: %v", n, sess.Stats().WriteFailures())
+	}
+}

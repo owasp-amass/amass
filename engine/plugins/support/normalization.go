@@ -22,6 +22,7 @@ import (
 	"github.com/PuerkitoBio/purell"
 	"github.com/nyaruka/phonenumbers"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/asset-db/repository/clean"
 	oamcert "github.com/owasp-amass/open-asset-model/certificate"
 	oamcon "github.com/owasp-amass/open-asset-model/contact"
 	oampeop "github.com/owasp-amass/open-asset-model/people"
@@ -141,6 +142,16 @@ func RawURLToOAM(raw string) *oamurl.URL {
 			Host:     u.Hostname(),
 			Path:     u.Path,
 			Fragment: u.Fragment,
+		}
+		// A path may hold escaped bytes that are no text when they are
+		// decoded (%E9 from a page in an older encoding, %00, %0D%0A), and
+		// the database refuses such a field. The URL itself is sound, so
+		// the part is kept as the URL has it, escaped.
+		if clean.Strict(ou.Path) != "" {
+			ou.Path = u.EscapedPath()
+		}
+		if clean.Strict(ou.Fragment) != "" {
+			ou.Fragment = u.EscapedFragment()
 		}
 		if port := u.Port(); port != "" {
 			if i, err := strconv.Atoi(port); err == nil {
