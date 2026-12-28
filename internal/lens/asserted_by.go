@@ -44,7 +44,8 @@ var assertedByValues = [][2]string{
 	{AssertedBySubject, "The organization, in its own records and assets."},
 	{AssertedByAuthority, "A third party that checks before it records, such as a certificate authority or an " +
 		"address registry."},
-	{AssertedByPublic, "A third party that anyone can write to, such as a public knowledge base."},
+	{AssertedByPublic, "A third party that anyone can write to, such as a public knowledge base or a profile on " +
+		"a platform. It seconds the organization's word, never the candidate's."},
 	{AssertedByMutual, "Both sides, each confirming the other."},
 }
 
@@ -69,11 +70,16 @@ func validAssertedBy(s OwnershipSignal) error {
 // signal among ids, which is not a voice. Signals the catalog does not know
 // are passed over.
 func HorizontalVoices(ids, contributed []string) ([]voices.Voice, bool) {
+	return signalVoices(ids, contributed, LookupHorizontalSignal)
+}
+
+// signalVoices is HorizontalVoices for the signals lookup defines.
+func signalVoices(ids, contributed []string, lookup func(string) (OwnershipSignal, bool)) ([]voices.Voice, bool) {
 	var vs []voices.Voice
 	var negative bool
 	seen := map[string]bool{}
 	for _, id := range ids {
-		s, ok := LookupHorizontalSignal(id)
+		s, ok := lookup(id)
 		if !ok || seen[id] {
 			continue
 		}
@@ -92,7 +98,8 @@ func HorizontalVoices(ids, contributed []string) ([]voices.Voice, bool) {
 // related-domain signals: whether they are enough to add the domain without
 // a person, how (voices.Alone, voices.Together or voices.Review), and why.
 // A strong signal asserted by an authority or by both sides is enough
-// alone; any other strong signal needs a signal from a different party;
+// alone; any other strong signal needs a signal from a second party, which
+// a public source is not to the candidate;
 // one party's word, and a candidate with a negative signal, wait for
 // review.
 func HorizontalAdmission(ids, contributed []string) voices.Verdict {
@@ -101,7 +108,8 @@ func HorizontalAdmission(ids, contributed []string) voices.Verdict {
 
 // OneSidedEvidence reports whether the related-domain signals ids rest on
 // one party's word alone: each is asserted by the candidate, or each by the
-// subject, or each by a public source. Any of them can say anything, so
+// subject, or each by a public source, or by the candidate and a public
+// source between them. Any of them can say anything, so
 // such evidence waits for a second party before a model's admission
 // counts. Signals the catalog does not know are passed over; with no known
 // signal nobody vouches, which is one-sided too.
@@ -110,12 +118,23 @@ func OneSidedEvidence(ids []string) bool {
 	return voices.OneParty(vs)
 }
 
+// OneSidedOwnership is OneSidedEvidence for the owned-asset signals ids:
+// whether the evidence that an organization holds a single asset is one
+// party's word alone. A count of such signals writes no relationship
+// without a person (review.AttributeOwnership): the values the candidate
+// publishes to match the organization's, such as a verification token or a
+// mail signing key, are public, and anyone can copy them.
+func OneSidedOwnership(ids []string) bool {
+	vs, _ := signalVoices(ids, nil, LookupOwnershipSignal)
+	return voices.OneParty(vs)
+}
+
 // assertedOnlyBy reports whether every related-domain signal among ids that
-// the catalog knows is asserted by by. With no known signal nobody else
-// vouches, so it is.
-func assertedOnlyBy(ids []string, by string) bool {
+// the catalog knows is asserted by one of by. With no known signal nobody
+// else vouches, so it is.
+func assertedOnlyBy(ids []string, by ...string) bool {
 	for _, id := range ids {
-		if s, ok := LookupHorizontalSignal(id); ok && s.AssertedBy != by {
+		if s, ok := LookupHorizontalSignal(id); ok && !slices.Contains(by, s.AssertedBy) {
 			return false
 		}
 	}

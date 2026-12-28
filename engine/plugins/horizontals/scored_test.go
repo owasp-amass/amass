@@ -373,7 +373,9 @@ func TestCandidatesLeftForReviewAreExamined(t *testing.T) {
 	}
 
 	// the registration the examination stored names the organization: the
-	// candidate's own word, which the public source's seconds
+	// candidate's own word, which a public source's does not second. A
+	// certificate authority's word for the organization does.
+	certificateOf(t, sess, org, "ee50", "www.acme.net")
 	cr := sess.Asset(t, &oamcon.ContactRecord{DiscoveredAt: "https://rdap.example/domain/acme.net"})
 	sess.Edge(t, cr, link("organization"), org)
 	dr := sess.Asset(t, &oamreg.DomainRecord{Domain: "acme.net", Name: "acme.net", ID: "D-acme.net"})
@@ -382,7 +384,7 @@ func TestCandidatesLeftForReviewAreExamined(t *testing.T) {
 	// is scored at once
 	h.scoreExamined(&et.Event{Session: sess, Entity: dr})
 	if !inScope(sess, "acme.net") {
-		t.Error("a registration that names the organization, with a second party's word, admits the candidate")
+		t.Error("a registration that names the organization, with an authority's word, admits the candidate")
 	}
 
 	// a record of a domain that is not being examined scores nothing

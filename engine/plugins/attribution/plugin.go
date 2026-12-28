@@ -450,6 +450,10 @@ func (t *tracker) pass(orgs []*dbt.Entity) {
 				// the footprint was cut short, so nothing was applied
 				attrs = append(attrs, "footprint_cut_short", res.Report.Reason)
 			}
+			if res.OneSided > 0 {
+				// enough signals, all of them one party's word
+				attrs = append(attrs, "one_partys_word", res.OneSided)
+			}
 			t.sess.Log().Info("AI attribution left ownership proposals for review",
 				append(attrs, slog.Group("plugin", "name", t.p.name))...)
 		}

@@ -223,12 +223,17 @@ its voices (`lens.HorizontalVoices`):
 - **Together.** Any other strong signal needs a second party: one more
   signal, strong or supporting, asserted by someone else. The candidate's
   delegation to the organization's name server with the organization's
-  reverse DNS; a registrant's text with the official website a public
-  source names; the official website with the candidate's own favicon.
+  reverse DNS; the official website a public source names with a link
+  from the organization's own homepage.
 - **Review.** Everything else: no strong signal, or one party's word,
   however many signals carry it. A registrant types the registration, a
   zone's owner writes its records, and anyone can edit a public knowledge
-  base. A candidate with a negative signal always waits.
+  base or open a profile on a platform. A `public` source is no second
+  party to the `candidate` (`voices.seconds`): whoever writes the
+  candidate's records can write to it too, so a registrant's text with
+  the official website a public source names waits, and so does that
+  website with the candidate's own favicon. A candidate with a negative
+  signal always waits.
 
 A strong signal that rests on what an assistant contributed is a voice,
 and never the strong one. A person's approval admits whatever the voices
@@ -383,9 +388,10 @@ classifier and then to the main model (`decideOpenCandidate`). Each
 signal's `asserted_by` says who is speaking, and neither model admits a
 candidate that one party alone vouches for (`lens.OneSidedEvidence`,
 `voices.OneParty`): every signal asserted by the candidate, or every one
-by the subject, or every one by a public source. An asset can say
-anything about itself, so can the organization about a domain it does
-not run, and anyone can edit a public knowledge base.
+by the subject, or every one by a public source, or the candidate and a
+public source between them. An asset can say anything about itself, so
+can the organization about a domain it does not run, and anyone can edit
+a public knowledge base.
 
 - The classifier's admission is skipped for such a candidate; its
   rejection still stands.

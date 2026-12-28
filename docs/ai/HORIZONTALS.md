@@ -9,7 +9,7 @@ Horizontal correlation associates more registered (apex) domains with a target o
 - The `related` lens surfaces a candidate apex domain for every signal that supports it, recording the strongest signal's confidence (its weight times 100) and the evidence; it never changes scope itself.
 - During enumeration the scope-expansion decision scores a candidate over its signals, with provider- and proxy-owned shared values excluded and a name match never sufficient on its own, and is reevaluated as new evidence arrives. The classifier reads the same catalog.
 - A **strong** signal is direct ownership evidence (a shared registrant or certificate-subject organization, an official website); a **supporting** signal (a shared name server) corroborates but can be shared infrastructure.
-- A candidate is added without a person only when who is speaking allows it ([Who asserts the evidence](#who-asserts-the-evidence)). A strong signal asserted by an `authority`, or `mutual`, is enough alone. Any other strong signal needs a second party: one more signal, strong or supporting, asserted by someone else. One party's word, however many signals carry it, waits for review, and a model's opinion of it is kept as advice. A strong signal that rests on what an assistant contributed counts as supporting. When a model decides admissions, it is asked about a candidate the rule would add, too: its admission adds the candidate, and any other answer leaves it for a person, with the answer as advice.
+- A candidate is added without a person only when who is speaking allows it ([Who asserts the evidence](#who-asserts-the-evidence)). A strong signal asserted by an `authority`, or `mutual`, is enough alone. Any other strong signal needs a second party: one more signal, strong or supporting, asserted by someone else. A `public` source is no second party to the `candidate`, since whoever writes the candidate's records can write to it too. One party's word, however many signals carry it, waits for review, and a model's opinion of it is kept as advice. A strong signal that rests on what an assistant contributed counts as supporting. When a model decides admissions, it is asked about a candidate the rule would add, too: its admission adds the candidate, and any other answer leaves it for a person, with the answer as advice.
 - A **negative** signal counts against a candidate: it lowers the confidence by its weight, and a candidate that has one is never added by a rule or a model. It waits for a person.
 - Signals that read the same record share an **observation**, named with each of them below, and are one voice in the confidence, at the largest of their weights: a mail exchanger inside the organization's domain and a second, shared one are one set of MX records, not two findings.
 - Evidence **goes stale** when a record it rests on was not seen again although the asset it belongs to was, for longer than the signal allows (shown with each signal that ages). A strong signal whose evidence is stale counts as supporting, as one that rests on a contribution does: it is still a voice, and never the strong one.
@@ -62,7 +62,7 @@ Horizontal correlation associates more registered (apex) domains with a target o
 | [Name that imitates the organization's domain](#lookalike-name) | negative | name | 0.50 | candidate |
 | [Redirect target named for someone else](#partner-redirect-name) | negative | name | 0.50 | candidate |
 | [Primary server of the organization's zone](#soa-primary-server) | supporting | dns | 0.45 | subject |
-| [Linked from the organization's verified platform profile](#profile-website) | supporting | declaration | 0.40 | subject |
+| [Linked from the organization's verified platform profile](#profile-website) | supporting | declaration | 0.40 | public |
 | [Linked from the organization's homepage and named after it](#homepage-link-named) | supporting | declaration | 0.50 | subject |
 | [Linked from the organization's homepage, and its homepage answers](#homepage-link) | supporting | declaration | 0.40 | subject |
 | [Linked from many of the organization's pages and named after it](#site-link-named) | supporting | declaration | 0.50 | subject |
@@ -78,7 +78,7 @@ Each signal records who is speaking when its evidence is found. An asset can say
 | `candidate` | The asset being judged, in its own records: its DNS, its pages, its registration. |
 | `subject` | The organization, in its own records and assets. |
 | `authority` | A third party that checks before it records, such as a certificate authority or an address registry. |
-| `public` | A third party that anyone can write to, such as a public knowledge base. |
+| `public` | A third party that anyone can write to, such as a public knowledge base or a profile on a platform. It seconds the organization's word, never the candidate's. |
 | `mutual` | Both sides, each confirming the other. |
 
 <a id="bug-bounty-scope"></a>
@@ -1214,7 +1214,7 @@ The same evidence is also ownership evidence: see [Web page names the organizati
 **Guards:**
 
 - Only imitations under the same suffix count; the same label under another suffix is common among an organization's real domains and is not one.
-- A signal asserted by the organization, an authority, a public source or both sides clears it: a defensive registration is usually tied to its owner by more than its own records.
+- A signal asserted by the organization, an authority or both sides clears it: a defensive registration is usually tied to its owner by more than its own records. A public source's word does not, since whoever registered the name can write to one.
 - A domain taken as the organization's own, one in the run's scope or named with -d, is not a candidate. A registration that names the organization is the candidate's own word and clears nothing.
 - The candidate is still examined: its registration and addresses are looked up, and nothing is sent to its hosts.
 
@@ -1280,7 +1280,7 @@ The same evidence is also ownership evidence: see [Web page names the organizati
 
 **Why it counts:** A profile is linked to an organization only once something ties it there, such as a handle that proves one of its domains, and the sites it links are usually the organization's own. It is supporting because a profile also links partners, events, campaigns and the services it uses.
 
-**Asserted by:** `subject`. The verified profile linked to the organization links to the site.
+**Asserted by:** `public`. A profile is written by whoever holds the handle, and what ties it to the organization is mostly what it says of itself.
 
 **Goes stale:** when a record it rests on was not seen again within 180 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 

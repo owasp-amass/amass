@@ -32,10 +32,12 @@ func attribute(t *testing.T, w review.OwnershipWriter, j *review.Journal, mode s
 	return attributeWith(t, w, j, review.AttributionPolicy{Mode: mode})
 }
 
+// attributeWith attributes for OWASP in the campus where a certificate
+// authority seconds the registrant contact's word (CampusSecondedFixture).
 func attributeWith(t *testing.T, w review.OwnershipWriter, j *review.Journal, policy review.AttributionPolicy) review.AttributionResult {
 	t.Helper()
 
-	g := graphtest.CampusGapsFixture()
+	g := graphtest.CampusSecondedFixture()
 	res, err := review.AttributeOwnership(context.Background(), g, graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}, g.Assets["owasp"], w, j,
 		policy)
 	if err != nil {
@@ -73,6 +75,34 @@ func TestAttributeOwnershipWritesStrongProposalsOnce(t *testing.T) {
 	}
 	if again := attribute(t, w, j, "auto"); len(again.Applied) != 0 || len(w.writes) != 1 {
 		t.Errorf("second pass wrote again: %+v", again.Applied)
+	}
+}
+
+// A registrant contact that repeats the organization's phone and address
+// is the registrant's word, however many details it repeats: whoever
+// registers a domain types them. Alone it writes nothing, by the rule or by
+// a trained model, and waits for review.
+func TestAttributeOwnershipLeavesOnePartysWordForReview(t *testing.T) {
+	g := graphtest.CampusGapsFixture()
+	for name, policy := range map[string]review.AttributionPolicy{
+		"rule":  {Mode: "auto"},
+		"model": {Mode: "auto", Model: OwnershipModel{trainedOwnershipModel(t)}},
+	} {
+		j := &review.Journal{Path: filepath.Join(t.TempDir(), "review.jsonl")}
+		w := &recordingWriter{}
+		res, err := review.AttributeOwnership(context.Background(), g,
+			graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}, g.Assets["owasp"], w, j, policy)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.Applied) != 0 || len(w.writes) != 0 || len(res.Queued) != 1 || res.OneSided != 1 {
+			t.Errorf("%s: applied %+v, writes %+v, queued %d, one-sided %d; want the proposal left for review", name,
+				res.Applied, w.writes, len(res.Queued), res.OneSided)
+		}
+		entries, err := j.OwnershipEntries()
+		if err != nil || len(entries) != 1 || entries[0].Status != review.ProposalPending {
+			t.Errorf("%s: journal = %+v, %v", name, entries, err)
+		}
 	}
 }
 

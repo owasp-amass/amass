@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"slices"
 
+	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	"github.com/owasp-amass/amass/v5/internal/lens"
 	"github.com/owasp-amass/amass/v5/internal/voices"
@@ -43,10 +44,13 @@ func domainEvidence(d lens.HorizontalDomain) []et.AdmissionEvidence {
 // (through a registrant, a certificate subject or a location) to the scope
 // as evidence, and logs an admission. A name is held to the admission rule
 // for domains, so each of its associations says who is speaking: a
-// certificate is an authority's word and admits, a registration is the
-// name's own and does not by itself. The scored expansion weighs that with
-// everything else known about the domain. Any other asset is admitted on
-// its strongest association, as a rule.
+// certificate a public authority issued is an authority's word and admits,
+// a registration is the name's own and does not by itself. The scored
+// expansion weighs that with everything else known about the domain. Any
+// other asset (an organization, an address) is admitted on its strongest
+// association through a record that speaks for the scope, as a rule, and
+// on no other: a record outside the scope that names something in it is
+// its writer's word (speaks.go).
 func (h *horizPlugin) admitAssociated(e *et.Event) {
 	assocs, err := e.Session.Scope().IsAssociated(&et.Association{Submission: e.Entity})
 	if err != nil || len(assocs) == 0 {
@@ -58,15 +62,20 @@ func (h *horizPlugin) admitAssociated(e *et.Event) {
 			Cites: append([]*dbt.Entity{a.BestMatch}, a.Evidence...), Detail: a.Rationale, AssertedBy: by}
 	}
 	_, name := e.Entity.Asset.(*oamdns.FQDN)
-	best := assocs[0]
+	var best *et.Association
 	var ev []et.AdmissionEvidence
 	for _, a := range assocs {
-		if a.Confidence > best.Confidence {
+		if name {
+			ev = append(ev, evidence(a, h.associationVoice(e.Session, a)))
+		} else if !h.recordSpeaks(e.Session, a.Through) {
+			continue
+		}
+		if best == nil || a.Confidence > best.Confidence {
 			best = a
 		}
-		if name {
-			ev = append(ev, evidence(a, associationVoice(a)))
-		}
+	}
+	if best == nil {
+		return
 	}
 	if !name {
 		ev = []et.AdmissionEvidence{evidence(best, "")}
@@ -79,11 +88,13 @@ func (h *horizPlugin) admitAssociated(e *et.Event) {
 }
 
 // associationVoice is who is speaking in an association: an authority when
-// a certificate ties the submission to the scope, since its issuer checked
-// the subject, and otherwise the submission itself, in its registration.
-func associationVoice(a *et.Association) string {
+// a certificate a public authority issued ties the submission to the
+// scope, since its issuer checked the subject, and otherwise the
+// submission itself, in its registration or in a certificate it made.
+func (h *horizPlugin) associationVoice(sess et.Session, a *et.Association) string {
 	if a.Through != nil {
-		if _, ok := a.Through.Asset.(*oamcert.TLSCertificate); ok {
+		if _, ok := a.Through.Asset.(*oamcert.TLSCertificate); ok &&
+			!support.IssuerUnverified(sess.Ctx(), sess, a.Through) {
 			return voices.Authority
 		}
 	}

@@ -83,6 +83,11 @@ func (h *horOrg) processInScope(e *et.Event) {
 		if from.Asset.AssetType() != oam.ContactRecord {
 			continue
 		}
+		// a record outside the scope that names the organization is its
+		// writer's word, and admits nothing (speaks.go)
+		if !h.plugin.contactSpeaks(e.Session, from) {
+			continue
+		}
 		// Bring the contact record's other organizations and locations into
 		// scope; their own events drive the scored expansion for each. The
 		// netblocks and ASes are handled by expandRelatedInfrastructure above.

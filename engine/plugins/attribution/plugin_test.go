@@ -25,6 +25,7 @@ import (
 	"github.com/owasp-amass/asset-db/repository/sqlite3"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
+	oamcert "github.com/owasp-amass/open-asset-model/certificate"
 	oamcon "github.com/owasp-amass/open-asset-model/contact"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	"github.com/owasp-amass/open-asset-model/general"
@@ -183,6 +184,13 @@ func seed(t *testing.T, db repository.Repository) map[string]*dbt.Entity {
 	link("cr-alt", "street_address", "loc")
 	link("dr-alt", "registrant_contact", "cr-alt")
 	link("owaspalumni.org", "registration", "dr-alt")
+	// a certificate authority lists the other domain on OWASP's
+	// certificate: a second party beside the registrant's own word
+	create("www.owasp.org", &oamdns.FQDN{Name: "www.owasp.org"})
+	create("cert", &oamcert.TLSCertificate{Version: "3", SerialNumber: "1234", SubjectCommonName: "www.owasp.org"})
+	link("owasp.org", "node", "www.owasp.org")
+	link("cert", "san_dns_name", "www.owasp.org")
+	link("cert", "san_dns_name", "owaspalumni.org")
 	return ents
 }
 

@@ -285,7 +285,8 @@ func SignalsMarkdown() string {
 	b.WriteString("- A candidate with two strong signals, or one strong signal and a different second signal, is " +
 		"**proposed** when exactly one OAM relationship can record the owner. During enumeration a proposed " +
 		"candidate is written automatically (with the `amass-ai` source) unless attribution is set to `journal` " +
-		"or `off`.\n")
+		"or `off`, and only when its evidence is more than one party's word: an authority's or both sides', " +
+		"or two parties' between them. Signals the candidate alone asserts, however many, wait for review.\n")
 	b.WriteString("- One strong signal, or two signals of any strength, **needs review**: it waits in the review " +
 		"journal for a person.\n")
 	b.WriteString("- Anything less is **weak** and only reported.\n")

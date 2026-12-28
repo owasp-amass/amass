@@ -6,7 +6,7 @@ Amass proposes that an organization owns an asset it has not been attributed to 
 
 ## How signals decide
 
-- A candidate with two strong signals, or one strong signal and a different second signal, is **proposed** when exactly one OAM relationship can record the owner. During enumeration a proposed candidate is written automatically (with the `amass-ai` source) unless attribution is set to `journal` or `off`.
+- A candidate with two strong signals, or one strong signal and a different second signal, is **proposed** when exactly one OAM relationship can record the owner. During enumeration a proposed candidate is written automatically (with the `amass-ai` source) unless attribution is set to `journal` or `off`, and only when its evidence is more than one party's word: an authority's or both sides', or two parties' between them. Signals the candidate alone asserts, however many, wait for review.
 - One strong signal, or two signals of any strength, **needs review**: it waits in the review journal for a person.
 - Anything less is **weak** and only reported.
 - A **tiebreaker** (marked below) ranks candidates and can send one to review, but never counts as the second signal that lets a strong signal propose.
@@ -61,7 +61,7 @@ Each signal records who is speaking when its evidence is found. An asset can say
 | `candidate` | The asset being judged, in its own records: its DNS, its pages, its registration. |
 | `subject` | The organization, in its own records and assets. |
 | `authority` | A third party that checks before it records, such as a certificate authority or an address registry. |
-| `public` | A third party that anyone can write to, such as a public knowledge base. |
+| `public` | A third party that anyone can write to, such as a public knowledge base or a profile on a platform. It seconds the organization's word, never the candidate's. |
 | `mutual` | Both sides, each confirming the other. |
 
 <a id="shared-registrant-details"></a>

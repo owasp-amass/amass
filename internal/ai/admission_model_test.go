@@ -127,3 +127,33 @@ func TestAdmissionModelNeedsTwoSignals(t *testing.T) {
 		t.Errorf("a checked request on one strong signal: %+v, %v", got, err)
 	}
 }
+
+// Each model that decides from collected text is told that the text is
+// data, since the party being judged may have written it.
+func TestDecidingModelsAreToldTheEvidenceIsData(t *testing.T) {
+	said := func(m *replyModel) bool {
+		return len(m.asked) > 0 && m.asked[0].Role == "system" && strings.HasSuffix(m.asked[0].Text, evidenceIsData)
+	}
+
+	adm := &replyModel{reply: `{"decision":"reject","confidence":0.9,"reason":"a vendor"}`}
+	v, _, err := (&AdmissionModel{Model: adm, ModelID: "test"}).Decide(context.Background(), nil,
+		admissionRequest(et.StrengthSupporting))
+	if err != nil || v.Later == nil {
+		t.Fatalf("admission: %+v, %v", v, err)
+	}
+	if _, err := v.Later(context.Background()); err != nil || !said(adm) {
+		t.Errorf("the admission model was not told: %v", err)
+	}
+
+	kind := &replyModel{reply: `{"kind":"unclear","confidence":0.5,"reason":"nothing settles it","cites":[]}`}
+	if _, err := (&NameKindModel{Model: kind, ModelID: "test"}).Decide(context.Background(),
+		&et.NameKindQuestion{Name: "Acme Hosting"}); err != nil || !said(kind) {
+		t.Errorf("the name-kind model was not told: %v", err)
+	}
+
+	acct := &replyModel{reply: `{"relevance":"unclear","confidence":0.5,"reason":"nothing settles it","cites":[]}`}
+	if _, err := (&AccountRelevanceModel{Model: acct, ModelID: "test"}).Decide(context.Background(),
+		&et.AccountRelevanceQuestion{Platform: "Example", Handle: "acme"}); err != nil || !said(acct) {
+		t.Errorf("the account-relevance model was not told: %v", err)
+	}
+}

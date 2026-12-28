@@ -83,6 +83,9 @@ type AttributionResult struct {
 	// duplicate side of a pending merge whose survivor already proposes the
 	// same asset.
 	Superseded []OwnershipProposal
+	// OneSided counts the proposals in Queued that qualified by the rule
+	// or the model and wait because their evidence is one party's word.
+	OneSided int
 	// Partial reports a search cut short (Report.Reason says why): nothing
 	// is applied automatically from an incomplete footprint, so proposals
 	// that would have been are left for review.
@@ -106,7 +109,8 @@ type AppliedOwnership struct {
 // a person's review: in auto mode, proposals that qualify under policy are
 // written with w, and those a trained model that learned to reject rejects
 // are recorded as its rejection; everything else attachable, and
-// everything in journal mode, is left in the journal for review. A proposal
+// everything in journal mode, is left in the journal for review. A
+// proposal whose evidence is one party's word alone never qualifies. A proposal
 // with a person's decision is never acted on again, so a rejected or
 // retracted proposal is not rewritten; one still pending, or rejected by the
 // model, is written once it qualifies.
@@ -169,10 +173,27 @@ func AttributeOwnership(ctx context.Context, g graph.Graph, schema graph.SchemaC
 			}
 		}
 	}
-	for _, p := range OwnershipProposals(report) {
+	// who speaks for a relationship is everyone whose evidence it would
+	// record: a registration that repeats the organization's details is the
+	// candidate's word, and a certificate that lists the registered name
+	// beside the organization's is an authority's, on another candidate
+	// with the same attachment
+	proposals := OwnershipProposals(report)
+	spoken := map[string][]string{}
+	for _, p := range proposals {
+		spoken[p.ID] = append(spoken[p.ID], p.SignalIDs...)
+	}
+	decided := map[string]bool{}
+	for _, p := range proposals {
 		if err := ctx.Err(); err != nil {
 			return res, err
 		}
+		// candidates with the same attachment are one relationship: the
+		// first, the best ranked, is decided for all of them
+		if decided[p.ID] {
+			continue
+		}
+		decided[p.ID] = true
 		e, known := state[p.ID]
 		if known && !Redecidable(e) {
 			// Applied, rejected or retracted by a person: a decision was
@@ -207,6 +228,14 @@ func AttributeOwnership(ctx context.Context, g graph.Graph, schema graph.SchemaC
 			qualifies = prob >= policy.Model.Threshold()
 			_, rejects = policy.Model.RejectsAt(prob)
 		}
+		// One party's word writes nothing by itself, whether the rule
+		// counted it or a trained model scored it: it waits for a second
+		// party's evidence, or for a person (lens.OneSidedOwnership). A
+		// model's rejection of it still stands.
+		oneSided := qualifies && lens.OneSidedOwnership(spoken[p.ID])
+		if oneSided {
+			qualifies = false
+		}
 		if !known || e.Status == ProposalPending {
 			// a pending proposal takes evidence found since it was recorded
 			if _, err := j.SubmitOwnership([]OwnershipProposal{p}); err != nil {
@@ -229,6 +258,9 @@ func AttributeOwnership(ctx context.Context, g graph.Graph, schema graph.SchemaC
 		if mode != "auto" || !qualifies || res.Partial {
 			if !known {
 				res.Queued = append(res.Queued, p)
+				if oneSided {
+					res.OneSided++
+				}
 			}
 
 			continue

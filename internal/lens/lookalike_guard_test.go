@@ -48,7 +48,7 @@ func guardGraph() graphtest.FakeGraph {
 // A candidate one typing mistake from the organization's domain that only
 // its own records tie to the organization is held back as a possible
 // impersonation, whatever the strength of those records. Another suffix is
-// not a typo, and a public source's word clears a typo.
+// not a typo, and a public source's word does not clear a typo.
 func TestTheImpersonationGuard(t *testing.T) {
 	r, err := FindRelatedDomains(context.Background(), guardGraph(), nil, "acme")
 	if err != nil {
@@ -79,16 +79,19 @@ func TestTheImpersonationGuard(t *testing.T) {
 		t.Error("a held-back candidate's evidence must be one-sided, so that no model admits it")
 	}
 
-	// Neither of the other two has the negative signal, and a public source
-	// names each as the organization's website, which seconds its own name
-	// server record: both expand.
-	for domain, why := range map[string]string{
-		"acme.org":  "the same label under another suffix",
-		"acmer.com": "a typo a public source names as the organization's website",
-	} {
-		d := find(expand, domain)
-		if d == nil || slices.Contains(d.SignalIDs, SigLookalikeName) {
-			t.Errorf("%s (%s): expand %v, review %v; want it to expand, with no negative signal", domain, why, expand, review)
+	// A public source names each of the other two as the organization's
+	// website. That is no second party to their own name server records, so
+	// both wait. The same label under another suffix is no typo and has no
+	// negative signal; the typo has it, since whoever registered it can
+	// write to a public source too.
+	for domain, negative := range map[string]bool{"acme.org": false, "acmer.com": true} {
+		d := find(review, domain)
+		if d == nil || find(expand, domain) != nil {
+			t.Errorf("%s: expand %v, review %v; want it left for review", domain, expand, review)
+			continue
+		}
+		if got := slices.Contains(d.SignalIDs, SigLookalikeName); got != negative {
+			t.Errorf("%s: negative signal = %v, want %v", domain, got, negative)
 		}
 	}
 	for _, own := range []string{"acme.com", "acme.net"} {

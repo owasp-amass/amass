@@ -47,3 +47,14 @@ func CampusGapsFixture() VendorGraph {
 	link("www.utica.edu", "dns_record", "ip-own", "BasicDNSRelation")
 	return g
 }
+
+// CampusSecondedFixture is CampusGapsFixture where OWASP's certificate
+// also lists the domain of the registrant contact that shares its phone
+// and address: a certificate authority's word beside the registrant's own,
+// so the contact's attribution is not one party's word alone.
+func CampusSecondedFixture() VendorGraph {
+	g := CampusGapsFixture()
+	g.Links = append(g.Links, graph.Relation{ID: "cert-san_dns_name-owaspalumni.org", FromID: "cert",
+		ToID: "owaspalumni.org", Label: "san_dns_name", Type: "SimpleRelation"})
+	return g
+}

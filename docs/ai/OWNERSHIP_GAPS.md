@@ -67,6 +67,17 @@ strong or supporting, with a weight, in the catalog:
   than one possible relationship;
 - **weak:** a single supporting signal.
 
+A proposal is written without a person (attribution `auto`) only when
+its evidence is more than one party's word (`lens.OneSidedOwnership`,
+`voices.OneParty`): an authority's or both sides', or two parties'
+between them. The voices are those of every candidate the relationship
+would attribute, so a registrant contact that repeats the organization's
+details (the candidate's word) is written when a certificate authority
+lists its domain on the organization's certificate. Signals asserted by
+the candidate alone, however many, wait for review, by the rule and by a
+trained model alike: the values a candidate publishes to match the
+organization's are public, and a registrant types what it likes.
+
 A tiebreaker never counts as the second signal, and a negative signal
 keeps a candidate at review at most.
 

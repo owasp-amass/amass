@@ -63,7 +63,7 @@ func TestAnAssociatedNameIsHeldToTheRule(t *testing.T) {
 	sess.Edge(t, cr, link("organization"), sess.Asset(t, acme))
 
 	if assocs, err := sess.Scope().IsAssociated(&et.Association{Submission: fqdn}); err != nil || len(assocs) != 1 ||
-		associationVoice(assocs[0]) != voices.Candidate {
+		h.associationVoice(sess, assocs[0]) != voices.Candidate {
 		t.Fatalf("the name's association: %+v, %v", assocs, err)
 	}
 	h.admitAssociated(&et.Event{Session: sess, Entity: fqdn})

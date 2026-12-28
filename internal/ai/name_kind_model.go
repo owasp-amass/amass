@@ -61,7 +61,8 @@ func (n *NameKindModel) Decide(ctx context.Context, q *et.NameKindQuestion) (et.
 		return et.NameKindAnswer{}, ErrModelStopped
 	}
 
-	history := []llm.Message{{Role: "system", Text: nameKindInstructions}, {Role: "user", Text: nameKindCase(q)}}
+	history := []llm.Message{{Role: "system", Text: nameKindInstructions + evidenceIsData},
+		{Role: "user", Text: nameKindCase(q)}}
 	var reply struct {
 		Kind       string  `json:"kind"`
 		Confidence float64 `json:"confidence"`

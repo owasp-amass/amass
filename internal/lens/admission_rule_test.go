@@ -17,9 +17,11 @@ import (
 
 // The admission rule over the catalog's signals: an authority's strong
 // signal, or one both sides confirm, is enough alone; any other strong
-// signal needs a second party; one party's word waits, and so does a
-// candidate with a signal against it.
+// signal needs a second party, which a public source is not to the
+// candidate; one party's word waits, and so does a candidate with a signal
+// against it.
 func TestHorizontalAdmission(t *testing.T) {
+	const oneHand = "only the candidate and a public source, which anyone can write to, say so"
 	for _, tc := range []struct {
 		name        string
 		ids         []string
@@ -39,16 +41,22 @@ func TestHorizontalAdmission(t *testing.T) {
 		{"the organization's reverse DNS seconds the delegation", []string{SigNameServerOwn, SigReverseDNSOwnNetwork},
 			nil, voices.Together, SigNameServerOwn + " (the candidate) with " + SigReverseDNSOwnNetwork +
 				" (the organization)"},
-		{"a public source seconds the registration", []string{SigRegistrantOrg, SigOfficialWebsite}, nil,
-			voices.Together, SigRegistrantOrg + " (the candidate) with " + SigOfficialWebsite + " (a public source)"},
+		{"a public source does not second the registration", []string{SigRegistrantOrg, SigOfficialWebsite}, nil,
+			voices.Review, oneHand},
 		{"a public source alone", []string{SigOfficialWebsite}, nil, voices.Review, "only a public source says so"},
-		{"the candidate's page seconds a public source", []string{SigSharedFavicon, SigOfficialWebsite}, nil,
-			voices.Together, SigOfficialWebsite + " (a public source) with " + SigSharedFavicon + " (the candidate)"},
+		{"nor the candidate's page a public source", []string{SigSharedFavicon, SigOfficialWebsite}, nil,
+			voices.Review, oneHand},
+		{"a profile's link is a public source's word", []string{SigOfficialWebsite, SigProfileWebsite}, nil,
+			voices.Review, "only a public source says so"},
+		{"the organization's homepage seconds a public source", []string{SigOfficialWebsite, SigHomepageLink}, nil,
+			voices.Together, SigOfficialWebsite + " (a public source) with " + SigHomepageLink + " (the organization)"},
 		{"supporting signals from both sides", []string{SigReverseDNSOwnNetwork, SigResolvesIntoOwnNetwork}, nil,
 			voices.Review, "no strong signal"},
-		{"a contributed signal is a voice", []string{SigNameServerOwn, SigOfficialWebsite},
+		{"a contributed signal is a voice", []string{SigNameServerOwn, SigReverseDNSOwnNetwork, SigOfficialWebsite},
 			[]string{SigOfficialWebsite}, voices.Together,
-			SigNameServerOwn + " (the candidate) with " + SigOfficialWebsite + " (a public source)"},
+			SigNameServerOwn + " (the candidate) with " + SigReverseDNSOwnNetwork + " (the organization)"},
+		{"a contributed public voice does not second the candidate", []string{SigNameServerOwn, SigOfficialWebsite},
+			[]string{SigOfficialWebsite}, voices.Review, oneHand},
 		{"and never the strong one", []string{SigSharedFavicon, SigOfficialWebsite}, []string{SigOfficialWebsite},
 			voices.Review, "no strong signal"},
 		{"a signal against the candidate", []string{SigCertSubjectOrg, SigLookalikeName}, nil, voices.Review,

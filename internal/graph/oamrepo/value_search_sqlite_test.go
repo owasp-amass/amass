@@ -17,6 +17,7 @@ import (
 	"github.com/owasp-amass/asset-db/repository/sqlite3"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
+	oamcert "github.com/owasp-amass/open-asset-model/certificate"
 	"github.com/owasp-amass/open-asset-model/contact"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	"github.com/owasp-amass/open-asset-model/general"
@@ -118,8 +119,43 @@ func TestTokenAndSPFAttributeOwnershipOnSQLite(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// The token and the SPF record are both the other domain's own
+	// records, and both copy what anyone can read in OWASP's zone: one
+	// party's word, which writes nothing.
 	j := &review.Journal{Path: filepath.Join(t.TempDir(), "review.jsonl")}
 	res, err := review.AttributeOwnership(ctx, adapter, Catalog{}, owner, adapter, j, review.AttributionPolicy{Mode: "auto"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Applied) != 0 || len(res.Queued) != 1 || res.OneSided != 1 {
+		t.Fatalf("applied = %+v, queued %d, one-sided %d; want the proposal left for review", res.Applied,
+			len(res.Queued), res.OneSided)
+	}
+	if edges, _ := db.OutgoingEdges(ctx, ents["cr-arts"], time.Time{}, "organization"); len(edges) != 0 {
+		t.Fatalf("one party's word wrote the relationship: %v", edges)
+	}
+
+	// A certificate authority lists the domain on OWASP's certificate: a
+	// second party, so the pending proposal is written.
+	www, err := db.CreateAsset(ctx, &oamdns.FQDN{Name: "www.owasp.org"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cert, err := db.CreateAsset(ctx, &oamcert.TLSCertificate{Version: "3", SerialNumber: "1234",
+		SubjectCommonName: "www.owasp.org"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range []*dbt.Edge{
+		{Relation: &general.SimpleRelation{Name: "node"}, FromEntity: ents["owasp.org"], ToEntity: www},
+		{Relation: &general.SimpleRelation{Name: "san_dns_name"}, FromEntity: cert, ToEntity: www},
+		{Relation: &general.SimpleRelation{Name: "san_dns_name"}, FromEntity: cert, ToEntity: ents["owasp-arts.org"]},
+	} {
+		if _, err := db.CreateEdge(ctx, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	res, err = review.AttributeOwnership(ctx, adapter, Catalog{}, owner, adapter, j, review.AttributionPolicy{Mode: "auto"})
 	if err != nil {
 		t.Fatal(err)
 	}

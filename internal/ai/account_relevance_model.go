@@ -62,7 +62,7 @@ func (a *AccountRelevanceModel) Decide(ctx context.Context, q *et.AccountRelevan
 		return et.AccountRelevanceAnswer{}, ErrModelStopped
 	}
 
-	history := []llm.Message{{Role: "system", Text: accountRelevanceInstructions},
+	history := []llm.Message{{Role: "system", Text: accountRelevanceInstructions + evidenceIsData},
 		{Role: "user", Text: accountRelevanceCase(q)}}
 	var reply struct {
 		Relevance  string  `json:"relevance"`

@@ -2405,7 +2405,7 @@
           "asserted_reason": "Whoever registered the candidate chose its name.",
           "guards": [
             "Only imitations under the same suffix count; the same label under another suffix is common among an organization's real domains and is not one.",
-            "A signal asserted by the organization, an authority, a public source or both sides clears it: a defensive registration is usually tied to its owner by more than its own records.",
+            "A signal asserted by the organization, an authority or both sides clears it: a defensive registration is usually tied to its owner by more than its own records. A public source's word does not, since whoever registered the name can write to one.",
             "A domain taken as the organization's own, one in the run's scope or named with -d, is not a candidate. A registration that names the organization is the candidate's own word and clears nothing.",
             "The candidate is still examined: its registration and addresses are looked up, and nothing is sent to its hosts."
           ],
@@ -2483,8 +2483,8 @@
           "matcher": "profile_website",
           "finds": "Another registered domain that a platform profile linked to the organization (a social media profile, a link page) names among its links (Account --website--> URL).",
           "rationale": "A profile is linked to an organization only once something ties it there, such as a handle that proves one of its domains, and the sites it links are usually the organization's own. It is supporting because a profile also links partners, events, campaigns and the services it uses.",
-          "asserted_by": "subject",
-          "asserted_reason": "The verified profile linked to the organization links to the site.",
+          "asserted_by": "public",
+          "asserted_reason": "A profile is written by whoever holds the handle, and what ties it to the organization is mostly what it says of itself.",
           "stale_after_days": 180,
           "guards": [
             "Only profiles linked to the organization count, so a lead someone else may hold never does.",

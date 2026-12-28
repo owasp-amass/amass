@@ -373,7 +373,9 @@ func HorizontalSignalsMarkdown() string {
 	b.WriteString("- A candidate is added without a person only when who is speaking allows it " +
 		"([Who asserts the evidence](#who-asserts-the-evidence)). A strong signal asserted by an `authority`, or " +
 		"`mutual`, is enough alone. Any other strong signal needs a second party: one more signal, strong or " +
-		"supporting, asserted by someone else. One party's word, however many signals carry it, waits for " +
+		"supporting, asserted by someone else. A `public` source is no second party to the `candidate`, since " +
+		"whoever writes the candidate's records can write to it too. One party's word, however many signals " +
+		"carry it, waits for " +
 		"review, and a model's opinion of it is kept as advice. A strong signal that rests on what an assistant " +
 		"contributed counts as supporting. When a model decides admissions, it is asked about a candidate the " +
 		"rule would add, too: its admission adds the candidate, and any other answer leaves it for a person, " +

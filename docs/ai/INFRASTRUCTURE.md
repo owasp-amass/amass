@@ -30,7 +30,7 @@ Each signal records who is speaking when its evidence is found. An asset can say
 | `candidate` | The asset being judged, in its own records: its DNS, its pages, its registration. |
 | `subject` | The organization, in its own records and assets. |
 | `authority` | A third party that checks before it records, such as a certificate authority or an address registry. |
-| `public` | A third party that anyone can write to, such as a public knowledge base. |
+| `public` | A third party that anyone can write to, such as a public knowledge base or a profile on a platform. It seconds the organization's word, never the candidate's. |
 | `mutual` | Both sides, each confirming the other. |
 
 <a id="ipnet-registrant-org"></a>

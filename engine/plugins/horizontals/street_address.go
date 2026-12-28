@@ -60,9 +60,17 @@ func (h *horStreetAddress) processInScope(e *et.Event) {
 		return
 	}
 
+	// an address the run was given is the person's word that what is
+	// registered there is the target's, so every record at it counts
+	given := e.Session.Scope().Standing(e.Entity.Asset) == et.InScope
 	for _, from := range amassdb.EachEdgeEnd(ctx, e.Session.DB(), edges, true) {
 		// check this is a contact record
 		if from.Asset.AssetType() != oam.ContactRecord {
+			continue
+		}
+		// at an address the run admitted, a record outside the scope that
+		// gives it is its writer's word, and admits nothing (speaks.go)
+		if !given && !h.plugin.contactSpeaks(e.Session, from) {
 			continue
 		}
 		// Run the scored horizontal domain and infrastructure expansion for each

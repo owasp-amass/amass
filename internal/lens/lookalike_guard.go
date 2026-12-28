@@ -16,14 +16,15 @@ import (
 // imitates one of the organization's registered domains (ownDomains): one
 // typing mistake from it, the same name with a look-alike spelling swapped
 // (rn for m), or the name with a lure word added (acme-login), as
-// lookalike.Rules.Imitations has them; and that only its own records tie to
-// the organization: every
-// signal it has is asserted by the candidate. Whoever registered such a
-// domain chose the name, and can copy the organization's pages and point
-// records at it, so it is more likely an impersonation than a sibling. A
-// signal from the organization, an authority, a public source or both sides
-// clears the candidate, and the same label under another suffix is not a
-// typo. It runs after every other signal has named its candidates.
+// lookalike.Rules.Imitations has them; and that only its own records, or a
+// public source, tie to the organization: every signal it has is asserted
+// by the candidate or by a public source. Whoever registered such a domain
+// chose the name, can copy the organization's pages and point records at
+// it, and can write to a public source as well, so it is more likely an
+// impersonation than a sibling. A signal from the organization, an
+// authority or both sides clears the candidate, and the same label under
+// another suffix is not a typo. It runs after every other signal has named
+// its candidates.
 func impersonationGuard(candidates map[string]*HorizontalDomain, ownDomains []string,
 	add func(string, string, string, ...graph.WitnessEdge)) {
 	if len(candidates) == 0 || len(ownDomains) == 0 {
@@ -62,7 +63,8 @@ func impersonationGuard(candidates map[string]*HorizontalDomain, ownDomains []st
 	sort.Strings(apexes)
 	for _, apex := range apexes {
 		im, ok := imitations[apex]
-		if !ok || own[apex] || !assertedOnlyBy(candidates[apex].SignalIDs, AssertedByCandidate) {
+		if !ok || own[apex] || !assertedOnlyBy(candidates[apex].SignalIDs, AssertedByCandidate,
+			AssertedByPublic) {
 			continue
 		}
 		var how string

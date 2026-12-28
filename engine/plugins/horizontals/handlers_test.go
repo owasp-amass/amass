@@ -18,6 +18,7 @@ import (
 	oamcert "github.com/owasp-amass/open-asset-model/certificate"
 	oamcon "github.com/owasp-amass/open-asset-model/contact"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
+	oamnet "github.com/owasp-amass/open-asset-model/network"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
 	oamreg "github.com/owasp-amass/open-asset-model/registration"
 	oamurl "github.com/owasp-amass/open-asset-model/url"
@@ -237,8 +238,8 @@ func TestOrganizationHandler(t *testing.T) {
 	}
 }
 
-// An address in scope brings the organizations on the contact records that
-// use it into scope.
+// An address the run was given brings the organizations on the contact
+// records that use it into scope.
 func TestStreetAddressHandler(t *testing.T) {
 	sess, h := handlerSession(t)
 	_, org, hq := acmeContact(t, sess, "https://rdap.example/entity/ACME-1")
@@ -260,6 +261,92 @@ func TestStreetAddressHandler(t *testing.T) {
 	}
 	if !h.isEntityInScope(sess, org) {
 		t.Error("the organization at the address was not admitted")
+	}
+}
+
+// A registration outside the scope that names an organization in scope is
+// its writer's word: the address it gives is not admitted, by the
+// registration handler, the organization's, the address's own or the
+// association rule, so the party registered at that address and its
+// network stay out. Once the domain it registers is in scope, the address
+// is admitted, and still only records in scope speak at it.
+func TestRegistrationOutsideTheScopeAdmitsNothingElse(t *testing.T) {
+	sess, h := handlerSession(t)
+	for _, tr := range sess.Config().Transformations {
+		tr.Confidence = 50 // the default policy
+	}
+	sess.Config().Transformations["fqdn->all"].Confidence = 0
+	sess.Scope().AddDomain("acme.com")
+	cr, org, _ := acmeContact(t, sess, "https://rdap.example/domain/acme.com")
+	rr := &horRegRec{name: h.name + "-Registration-Handler", plugin: h}
+	if err := rr.check(&et.Event{Name: "acme.com", Entity: registeredTo(t, sess, "acme.com", cr), Session: sess}); err != nil {
+		t.Fatal(err)
+	}
+	if !h.isEntityInScope(sess, org) {
+		t.Fatal("the registrant of the domain in scope was not admitted")
+	}
+
+	// a domain registered in the organization's name, at another party's address
+	scr := sess.Asset(t, &oamcon.ContactRecord{DiscoveredAt: "https://rdap.example/domain/stranger.example"})
+	sess.Edge(t, scr, link("organization"), org)
+	elm := sess.Asset(t, &oamcon.StreetAddress{Address: "9 Elm St Utica NY 13502 US", StreetName: "Elm St",
+		BuildingNumber: "9", City: "Utica", Province: "NY", PostalCode: "13502", Country: "US"})
+	sess.Edge(t, scr, link("street_address"), elm)
+	sdr := registeredTo(t, sess, "stranger.example", scr)
+
+	// the other party: a network registered to it at that address
+	ncr := sess.Asset(t, &oamcon.ContactRecord{DiscoveredAt: "https://rdap.example/ip/198.51.100.0"})
+	hosting := sess.Asset(t, &oamorg.Organization{ID: "org-utica", Name: "Utica Hosting"})
+	sess.Edge(t, ncr, link("organization"), hosting)
+	sess.Edge(t, ncr, link("street_address"), elm)
+	cidr := netip.MustParsePrefix("198.51.100.0/24")
+	nr := sess.Asset(t, &oamreg.IPNetRecord{CIDR: cidr, Handle: "NET-198-51-100-0-1", Type: "IPv4",
+		StartAddress: netip.MustParseAddr("198.51.100.0"), EndAddress: netip.MustParseAddr("198.51.100.255"),
+		Name: "UTICA-NET"})
+	sess.Edge(t, nr, link("registrant_contact"), ncr)
+	sess.Asset(t, &oamnet.Netblock{CIDR: cidr, Type: "IPv4"})
+
+	hs := &horStreetAddress{name: h.name + "-StreetAddress-Handler", plugin: h}
+	ho := &horOrg{name: h.name + "-Organization-Handler", plugin: h}
+	events := func() {
+		t.Helper()
+		for _, err := range []error{
+			rr.check(&et.Event{Name: "stranger.example", Entity: sdr, Session: sess}),
+			hs.check(&et.Event{Entity: elm, Session: sess}),
+			ho.check(&et.Event{Entity: org, Session: sess}),
+			ho.check(&et.Event{Entity: hosting, Session: sess}),
+			rr.check(&et.Event{Name: "198.51.100.0/24", Entity: nr, Session: sess}),
+		} {
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	network := func() bool {
+		_, conf := sess.Scope().IsAssetInScope(&oamnet.Netblock{CIDR: cidr, Type: "IPv4"}, 0)
+		return conf > 0
+	}
+
+	events()
+	if inScope(sess, "stranger.example") {
+		t.Error("the registration's own word admitted its domain")
+	}
+	if h.isEntityInScope(sess, elm) {
+		t.Error("a registration outside the scope admitted the address it gives")
+	}
+	if h.isEntityInScope(sess, hosting) || network() {
+		t.Error("a registration outside the scope brought another party into scope")
+	}
+
+	// the domain is admitted, as a person's approval would: its
+	// registration speaks now
+	sess.Scope().AddDomain("stranger.example")
+	events()
+	if !h.isEntityInScope(sess, elm) {
+		t.Error("the address of a registration in scope was not admitted")
+	}
+	if h.isEntityInScope(sess, hosting) || network() {
+		t.Error("a record outside the scope spoke at an address the run admitted")
 	}
 }
 

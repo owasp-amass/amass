@@ -49,157 +49,37 @@ func (h *horRegRec) check(e *et.Event) error {
 		return nil
 	}
 
-	switch t {
-	case oam.AutnumRecord:
-		h.processAutnumRecord(e, orgs, locs)
-	case oam.DomainRecord:
-		h.processDomainRecord(e, orgs, locs)
-	case oam.IPNetRecord:
-		h.processIPNetRecord(e, orgs, locs)
+	// the scored expansion that weighs the registered asset for an
+	// organization in scope: it finds the asset through the registrant
+	// signal, so the scope change is scored, journaled and reconsiderable
+	expand := h.plugin.expandRelatedInfrastructure
+	if t == oam.DomainRecord {
+		expand = h.plugin.expandRelatedDomains
 	}
+	h.process(e, orgs, locs, expand)
 	return nil
 }
 
-func (h *horRegRec) processAutnumRecord(e *et.Event, orgs []*dbt.Entity, locs []*dbt.Entity) {
-	// check if the autnum record / registered autonomous system is in scope
+// process handles a registration of any kind. One in scope admits the
+// organization and the address it names. One outside the scope that names
+// an organization or an address in scope is its writer's word (speaks.go):
+// the asset it registers is weighed by expand for each such organization,
+// and nothing else it names is admitted unless that admits the asset.
+func (h *horRegRec) process(e *et.Event, orgs, locs []*dbt.Entity, expand func(*et.Event, *dbt.Entity)) {
 	if h.plugin.isEntityInScope(e.Session, e.Entity) {
-		for _, o := range orgs {
-			h.plugin.admitIfOutOfScope(e.Session, o, et.SignalSharedContactRecord)
-		}
-		for _, loc := range locs {
-			h.plugin.admitIfOutOfScope(e.Session, loc, et.SignalSharedContactRecord)
-		}
+		h.plugin.admitNamed(e.Session, orgs, locs)
 		return
 	}
-
-	var found bool
-	for _, o := range orgs {
-		if h.plugin.isEntityInScope(e.Session, o) {
-			found = true
-			break
-		}
-	}
-
-	if !found {
-		for _, loc := range locs {
-			if h.plugin.isEntityInScope(e.Session, loc) {
-				found = true
-				break
-			}
-		}
-	}
-
-	if found {
-		// The organization's autonomous system and its netblocks are added
-		// through the scored infrastructure expansion for each in-scope
-		// organization, rather than a direct single-signal enqueue, so the scope
-		// change is scored, journaled and reconsiderable.
-		for _, o := range orgs {
-			if h.plugin.isEntityInScope(e.Session, o) {
-				h.plugin.expandRelatedInfrastructure(e, o)
-			}
-		}
-		for _, o := range orgs {
-			h.plugin.admitIfOutOfScope(e.Session, o, et.SignalSharedContactRecord)
-		}
-		for _, loc := range locs {
-			h.plugin.admitIfOutOfScope(e.Session, loc, et.SignalSharedContactRecord)
-		}
-	}
-}
-
-func (h *horRegRec) processDomainRecord(e *et.Event, orgs []*dbt.Entity, locs []*dbt.Entity) {
-	// check if the domain record / registered domain name is in scope
-	if h.plugin.isEntityInScope(e.Session, e.Entity) {
-		for _, o := range orgs {
-			h.plugin.admitIfOutOfScope(e.Session, o, et.SignalSharedContactRecord)
-		}
-		for _, loc := range locs {
-			h.plugin.admitIfOutOfScope(e.Session, loc, et.SignalSharedContactRecord)
-		}
+	if !h.plugin.namesScope(e.Session, orgs, locs) {
 		return
 	}
-
-	var found bool
 	for _, o := range orgs {
 		if h.plugin.isEntityInScope(e.Session, o) {
-			found = true
-			break
+			expand(e, o)
 		}
 	}
-
-	if !found {
-		for _, loc := range locs {
-			if h.plugin.isEntityInScope(e.Session, loc) {
-				found = true
-				break
-			}
-		}
-	}
-
-	if found {
-		// The registered domain is added through the scored horizontal
-		// expansion for each in-scope organization (which includes this
-		// domain via the shared-registrant signal), rather than a direct
-		// single-signal enqueue, so the scope change is scored and journaled.
-		for _, o := range orgs {
-			if h.plugin.isEntityInScope(e.Session, o) {
-				h.plugin.expandRelatedDomains(e, o)
-			}
-		}
-		for _, o := range orgs {
-			h.plugin.admitIfOutOfScope(e.Session, o, et.SignalSharedContactRecord)
-		}
-		for _, loc := range locs {
-			h.plugin.admitIfOutOfScope(e.Session, loc, et.SignalSharedContactRecord)
-		}
-	}
-}
-
-func (h *horRegRec) processIPNetRecord(e *et.Event, orgs []*dbt.Entity, locs []*dbt.Entity) {
-	// check if the ipnet record / registered netblock is in scope
+	// the expansion admitted what the registration registers: it speaks now
 	if h.plugin.isEntityInScope(e.Session, e.Entity) {
-		for _, o := range orgs {
-			h.plugin.admitIfOutOfScope(e.Session, o, et.SignalSharedContactRecord)
-		}
-		for _, loc := range locs {
-			h.plugin.admitIfOutOfScope(e.Session, loc, et.SignalSharedContactRecord)
-		}
-		return
-	}
-
-	var found bool
-	for _, o := range orgs {
-		if h.plugin.isEntityInScope(e.Session, o) {
-			found = true
-			break
-		}
-	}
-
-	if !found {
-		for _, loc := range locs {
-			if h.plugin.isEntityInScope(e.Session, loc) {
-				found = true
-				break
-			}
-		}
-	}
-
-	if found {
-		// The registered netblock is added through the scored infrastructure
-		// expansion for each in-scope organization (which includes it via the
-		// netblock-registrant signal), rather than a direct single-signal
-		// enqueue, so the scope change is scored, journaled and reconsiderable.
-		for _, o := range orgs {
-			if h.plugin.isEntityInScope(e.Session, o) {
-				h.plugin.expandRelatedInfrastructure(e, o)
-			}
-		}
-		for _, o := range orgs {
-			h.plugin.admitIfOutOfScope(e.Session, o, et.SignalSharedContactRecord)
-		}
-		for _, loc := range locs {
-			h.plugin.admitIfOutOfScope(e.Session, loc, et.SignalSharedContactRecord)
-		}
+		h.plugin.admitNamed(e.Session, orgs, locs)
 	}
 }

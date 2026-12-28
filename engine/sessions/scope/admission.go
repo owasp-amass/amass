@@ -252,7 +252,8 @@ func personApproved(req *et.AdmissionRequest) bool {
 // transformation or plugin that reached it. Supporting evidence alone is left
 // for review. Strong evidence that says who is speaking (AssertedBy) is
 // weighed by the admission rule (voices.Decide): an authority's or both
-// sides' admits alone, any other needs a second party, and one party's word
+// sides' admits alone, any other needs a second party (which a public
+// source is not to the candidate), and one party's word
 // is left for review. Strong evidence that names nobody is a rule or a
 // decision, and admits as before.
 func (s *Scope) evidenceVerdict(req *et.AdmissionRequest) et.AdmissionVerdict {
