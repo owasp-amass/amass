@@ -4,6 +4,12 @@ on:
   push:
   pull_request:
 
+# The token every job gets reads the repository, and the pull request whose
+# new findings the linter reports, and does nothing else.
+permissions:
+  contents: read
+  pull-requests: read
+
 jobs:
   golangci:
     name: Lint
@@ -17,16 +23,19 @@ jobs:
     steps:
       -
         name: setup
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ matrix.go-version }}
       -
         name: checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       -
         name: golangci-lint
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
-          version: latest
+          # a named release, not the newest: raise it by hand
+          version: v2.16.0
           args: --timeout=60m --build-tags=browser
           only-new-issues: true

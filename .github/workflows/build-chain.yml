@@ -1,0 +1,78 @@
+name: build-chain
+
+# What Amass is built from and built by.
+#
+# govulncheck: known vulnerabilities in the Go release and the modules Amass
+# is built from, as the Go vulnerability database records them. It reports
+# only those in code Amass calls, and fails the run when it finds one.
+#
+# workflows: the workflows of the libraries Amass is built from keep the
+# rules this repository's do.
+#
+# Both run on every push and pull request, and once a week on the default
+# branch, since a vulnerability can be published when nothing here has
+# changed.
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "47 7 * * 1"
+  workflow_dispatch:
+
+# The token every job gets reads the repository and does nothing else.
+permissions:
+  contents: read
+
+jobs:
+  govulncheck:
+    name: Known vulnerabilities
+    runs-on: ubuntu-latest
+    env:
+      CGO_ENABLED: 0
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: setup Go
+        # the Go release Amass is built with: a scan reports that release's
+        # own vulnerabilities too
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5"
+      - name: scan the module
+        # a named release of the scanner, not the newest: raise it by hand
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+      - name: scan the program that copies the explorer's libraries in
+        working-directory: internal/viz/explorer/update
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+  workflows:
+    # internal/buildchain holds the rules a workflow keeps: actions named by
+    # commit, a token that only reads where a pull request starts the run,
+    # nothing fetched and run. Every test run reads this repository's
+    # workflows against them; the documentation and Compose repositories
+    # read theirs in their interfaces workflows. This job reads those of the
+    # libraries Amass is built from.
+    name: Workflows of asset-db, open-asset-model and resolve
+    runs-on: ubuntu-latest
+    env:
+      CGO_ENABLED: 0
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5"
+      - name: fetch the libraries
+        run: |
+          for repo in asset-db open-asset-model resolve; do
+            git clone --depth 1 --branch develop "https://github.com/owasp-amass/$repo.git" "$RUNNER_TEMP/$repo"
+          done
+      - name: read their workflows
+        env:
+          AMASS_BUILD_DIRS: ${{ runner.temp }}/asset-db:${{ runner.temp }}/open-asset-model:${{ runner.temp }}/resolve
+        run: go test -count=1 ./internal/buildchain

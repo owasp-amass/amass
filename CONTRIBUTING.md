@@ -44,3 +44,41 @@ organization's own network in a test is `198.51.100.0/24` or
 registry or made-up name it rejects goes in
 `internal/testpolicy/testdata/allowed_domains.txt`; a real organization's
 domain is replaced.
+
+## Workflows
+
+What builds, tests and releases Amass is in `.github/workflows`, and
+`internal/buildchain` holds the rules those files keep. `go test ./...`
+reads them, so a change that breaks a rule fails like any other test:
+
+- An action is named by the commit of a release, with the release beside
+  it: `uses: actions/checkout@<40 digits> # v7.0.1`. A tag such as `@v7`
+  can be moved by whoever holds the action's repository; a commit cannot.
+- A tool a step installs is a named release, never `latest`.
+- Nothing is downloaded and handed to a shell.
+- A workflow says what its token may do, and one a pull request starts
+  may only read.
+- A checkout sets `persist-credentials: false`, unless a later step pushes
+  with the token.
+
+Dependabot proposes newer releases of the actions, the Go modules and the
+Dockerfile's images each week, against `develop`
+(`.github/dependabot.yml`). It does not raise the tools the workflows
+name by release, which are raised by hand: GoReleaser (`go.yml` and
+`goreleaser.yml`), golangci-lint (`lint.yml`) and govulncheck
+(`build-chain.yml`).
+
+The `build-chain` workflow scans every push for known vulnerabilities in
+the Go release and the modules Amass calls. To run the scan yourself:
+
+```bash
+go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+```
+
+The same rules are kept by the workflows of the documentation, Compose,
+asset-db, open-asset-model and resolve repositories. To read a clone of
+one against them, name it in `AMASS_BUILD_DIRS`:
+
+```bash
+AMASS_BUILD_DIRS=../asset-db go test ./internal/buildchain
+```

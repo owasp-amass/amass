@@ -3,10 +3,14 @@
 # package-lock.json, and its pull request fails
 # TestExplorerLibrariesMatchPackageJSON until `go generate ./internal/viz/...`
 # has copied the new releases in (a Go program; Node is not needed).
+#
+# Every proposal is made against develop, where the work is done, once a
+# week. GitHub reads this file from the default branch.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /internal/viz/explorer
+    target-branch: develop
     schedule:
       interval: weekly
     open-pull-requests-limit: 2
@@ -14,6 +18,7 @@ updates:
   # with esbuild, a Go module of its own.
   - package-ecosystem: gomod
     directory: /internal/viz/explorer/update
+    target-branch: develop
     schedule:
       interval: weekly
     open-pull-requests-limit: 2
@@ -21,12 +26,23 @@ updates:
   # lint workflows.
   - package-ecosystem: gomod
     directory: /
+    target-branch: develop
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
-  # The actions the workflows use.
+  # The actions the workflows use, each named by its commit with the release
+  # beside it: a proposal changes both.
   - package-ecosystem: github-actions
     directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+  # The images the Dockerfile builds on. A proposal to raise Go here is a
+  # reminder to raise it in go.mod and the workflows with it.
+  - package-ecosystem: docker
+    directory: /
+    target-branch: develop
     schedule:
       interval: weekly
     open-pull-requests-limit: 2

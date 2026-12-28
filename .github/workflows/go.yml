@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: develop
 
+# The token every job gets reads the repository and does nothing else.
+permissions:
+  contents: read
+
 jobs:
   test:
     name: Test
@@ -19,12 +23,14 @@ jobs:
     steps:
       -
         name: setup Go ${{ matrix.go-version }}
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ matrix.go-version }}
       -
         name: checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       -
         name: simple test
         run: go test -v ./...
@@ -49,12 +55,14 @@ jobs:
     steps:
       -
         name: setup Go ${{ matrix.go-version }}
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ matrix.go-version }}
       -
         name: checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       -
         name: test with the race detector
         run: go test -race ./...
@@ -68,20 +76,23 @@ jobs:
     steps:
       -
         name: checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
       -
         name: setup Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: 1.27.5
       -
         name: build for every system
-        uses: goreleaser/goreleaser-action@v7
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           distribution: goreleaser
-          version: latest
+          # a named release, not the newest: raise it by hand, in go.yml and
+          # goreleaser.yml together
+          version: v2.20.7
           args: build --snapshot --clean
   coverage:
     name: Coverage
@@ -90,10 +101,12 @@ jobs:
       CGO_ENABLED: 0
     steps:
       - name: setup Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: 1.27.5
       - name: checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: measure coverage
         run: go test -v -coverprofile=coverage.out ./...
