@@ -82,6 +82,12 @@ func (m *mtaSTS) check(e *et.Event) error {
 		return nil
 	}
 
+	// a probe goes to no host outside the footprint, wherever the
+	// expansion policy lets this handler run
+	if !support.HostInScope(e, "mta-sts."+apex) {
+		return nil
+	}
+
 	since, err := support.TTLStartTime(e.Session.Config(), string(oam.FQDN), string(oam.Service), m.name)
 	if err != nil {
 		return err

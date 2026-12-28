@@ -100,6 +100,12 @@ func (h *handler) check(e *et.Event) error {
 	if domain == "" {
 		return nil
 	}
+	// A probe goes to no host outside the footprint, wherever the expansion
+	// policy lets this handler run: the registration of a candidate left
+	// for review is stored too, and its homepage is not the target's.
+	if !support.HostInScope(e, domain) {
+		return nil
+	}
 
 	since, err := support.TTLStartTime(e.Session.Config(),
 		string(oam.DomainRecord), string(oam.Organization), h.plugin.name)

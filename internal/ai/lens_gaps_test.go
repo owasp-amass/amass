@@ -184,3 +184,30 @@ func TestAddressesInOwnedNetblocksAreOwned(t *testing.T) {
 		t.Error("an address outside the owned netblocks is no longer a candidate")
 	}
 }
+
+// A certificate issued for one of the organization's names is in the
+// footprint itself. The other names it lists are still co-listing
+// evidence: every real certificate has a common name, so reading them only
+// from a certificate outside the footprint found none.
+func TestColistingOnACertificateInTheFootprint(t *testing.T) {
+	g := graphtest.CampusGapsFixture()
+	g.Links = append(g.Links, graph.Relation{ID: "cert-common_name-www.owasp.org", FromID: "cert",
+		ToID: "www.owasp.org", Label: "common_name", Type: "SimpleRelation"})
+	r, err := lens.SearchOwnershipGaps(context.Background(), g, graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog},
+		g.Assets["owasp"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range r.Candidates {
+		if c.Asset != "owasp-events.com" {
+			continue
+		}
+		for _, s := range c.Signals {
+			if s.Signal == "certificate-colisting" {
+				return
+			}
+		}
+		t.Fatalf("owasp-events.com has no co-listing signal: %+v", c.Signals)
+	}
+	t.Fatal("owasp-events.com is not a candidate")
+}

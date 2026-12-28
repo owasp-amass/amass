@@ -82,6 +82,7 @@ func TestMicrosoftLookupsAreAskedAgainAfterAFailure(t *testing.T) {
 func TestOnlyAnActiveRunAsksTheOrganizationsHosts(t *testing.T) {
 	sess := plugintest.NewSession(t)
 	sess.TTL(60)
+	sess.Scope().AddDomain("example.com")
 	p := newIdentity("Identity", kindDiscovery)
 	p.rlimit = rate.NewLimiter(rate.Inf, 1)
 	login := sess.Asset(t, &oamdns.FQDN{Name: "login.example.com"})
@@ -98,5 +99,20 @@ func TestOnlyAnActiveRunAsksTheOrganizationsHosts(t *testing.T) {
 		if got := sess.Web().Requests()[before:]; len(got) != want {
 			t.Errorf("active %t: requests = %v, want %d", active, got, want)
 		}
+	}
+
+	// A sign-in host outside the scope, and the federation server it
+	// names, are asked nothing: a probe stays inside the footprint.
+	sess.Config().Active = true
+	out := sess.Asset(t, &oamdns.FQDN{Name: "login.example.net"})
+	sess.Edge(t, out, &oamgen.SimpleRelation{Name: "identity_provider"},
+		sess.Asset(t, &oamdns.FQDN{Name: "adfs.example.net"}))
+	before := len(sess.Web().Requests())
+	oe := &et.Event{Session: sess, Entity: out, Dispatcher: &plugintest.Dispatcher{}}
+	if err := errors.Join(p.check(oe), p.providers(oe)); err != nil {
+		t.Fatal(err)
+	}
+	if got := sess.Web().Requests()[before:]; len(got) != 0 {
+		t.Errorf("hosts outside the scope were asked: %v", got)
 	}
 }

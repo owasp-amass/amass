@@ -206,7 +206,14 @@ func (p *identity) ask(e *et.Event, u string) (string, error) {
 		client = support.ScopedRedirects(e.Session.Clients().Probe,
 			func(host string) bool { return support.HostInScope(e, host) },
 			func(host string) error { return support.PaceProbe(e, host) })
-		if err := support.PaceProbe(e, support.URLHost(u, "https")); err != nil {
+		host := support.URLHost(u, "https")
+		// a probe goes to no host outside the footprint, whatever named
+		// it: a sign-in host the expansion policy let through, or a
+		// federation server a realm lookup points at
+		if !support.HostInScope(e, host) {
+			return "", nil
+		}
+		if err := support.PaceProbe(e, host); err != nil {
 			return "", err
 		}
 	}

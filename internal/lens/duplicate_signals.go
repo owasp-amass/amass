@@ -111,7 +111,8 @@ func DuplicateSignal(id string) (OwnershipSignal, bool) {
 // for many entities, so on its own, or with only an address, it shows common
 // control rather than one company: such a pair waits for review. A strong
 // signal that rests on assistants' contributions (Contributed) counts for
-// none of these.
+// none of these, and neither does a registry identifier that only the
+// organization's own page declared for one of the two (Declared).
 func AutoMergeable(signals []GapSignal) bool {
 	// document evidence never helps a merge be applied: the pair must be
 	// proposed on its other evidence alone
@@ -123,7 +124,7 @@ func AutoMergeable(signals []GapSignal) bool {
 	contact, name := false, false
 	for _, gs := range signals {
 		s, ok := DuplicateSignal(gs.Signal)
-		if !ok || gs.Contributed {
+		if !ok || gs.Contributed || gs.Declared {
 			continue
 		}
 		switch s.Matcher {
@@ -155,7 +156,9 @@ func DuplicateSignalsMarkdown() string {
 		"(with the `amass-ai` source on every moved relationship) unless attribution is set to `journal` or `off`, " +
 		"and only when its evidence includes a registry identity signal (a shared registry identifier or network " +
 		"handle, or the same jurisdiction and registration number) or a shared contact record together with the " +
-		"same name. A registry identifier names one legal entity; a contact record is written by whoever " +
+		"same name. An identifier that only an organization's own page declares for it (schema.org markup) is " +
+		"a lead to the registry and not the registry's word: such a merge waits for review. " +
+		"A registry identifier names one legal entity; a contact record is written by whoever " +
 		"registered a domain and is often reused across a parent, its subsidiaries and the firms that register " +
 		"domains for them, so with only an address beside it the proposal waits for review.\n")
 	b.WriteString("- One strong signal, or two signals of any strength, **needs review**: it waits in the review " +

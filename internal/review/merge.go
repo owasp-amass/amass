@@ -177,7 +177,12 @@ func DuplicateProposals(r lens.DuplicateReport) []DuplicateProposal {
 			AtRunEnd: c.Decision == lens.GapPropose && lens.AutoMergeable(c.Signals)}
 		for _, s := range c.Signals {
 			def, _ := lens.DuplicateSignal(s.Signal)
-			p.Signals = append(p.Signals, def.Title+": "+s.Via)
+			line := def.Title + ": " + s.Via
+			if s.Declared {
+				// why a registry identity does not apply the merge by itself
+				line += " (declared for one of them only by its own page)"
+			}
+			p.Signals = append(p.Signals, line)
 			if !slices.Contains(p.SignalIDs, s.Signal) {
 				p.SignalIDs = append(p.SignalIDs, s.Signal)
 			}

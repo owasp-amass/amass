@@ -175,6 +175,9 @@ type signalCatalog struct {
 	License string            `json:"_license"`
 	About   string            `json:"_about"`
 	Signals []OwnershipSignal `json:"signals"`
+	// SelfDeclaredSources, in the duplicate catalog, are the sources that
+	// record what an organization's own page says of it (declared.go).
+	SelfDeclaredSources []string `json:"self_declared_sources,omitempty"`
 }
 
 // loadSignalCatalog is the signal catalog's owned-asset view: the signals the

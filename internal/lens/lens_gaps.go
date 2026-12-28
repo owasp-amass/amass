@@ -80,6 +80,10 @@ type GapSignal struct {
 	// rests on was not seen again when its asset was. It then scores as
 	// supporting too (stalenessJudge).
 	Stale bool `json:"stale,omitempty"`
+	// Declared marks a registry identifier signal one side of which only
+	// the organization's own page recorded (markDeclared). It scores as it
+	// is, and never lets a merge be applied without a person.
+	Declared bool `json:"declared,omitempty"`
 	// support, when set, is the evidence a signal rests on in place of its
 	// witness chain (a duplicate signal's shared values).
 	support signalSupport

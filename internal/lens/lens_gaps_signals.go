@@ -7,6 +7,7 @@ package lens
 import (
 	"fmt"
 	"net/url"
+	"slices"
 
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
@@ -17,6 +18,14 @@ func (g *gapSearch) signalsFrom(cur graph.Asset) error {
 	steps, err := g.w.steps(cur)
 	if err != nil {
 		return err
+	}
+	// A certificate issued for a controlled name is in the footprint
+	// itself, so no step leads to it from outside: the other names it
+	// lists are read from the certificate.
+	if cur.Type == "TLSCertificate" {
+		if err := g.listedBy(cur, steps, g.pathTo(cur.ID), "san_dns_name"); err != nil {
+			return err
+		}
 	}
 	for _, s := range steps {
 		if _, mine := g.owned[s.other.ID]; mine {
@@ -180,13 +189,19 @@ func (g *gapSearch) ownSources(value graph.Asset, holders []step) int {
 // name) to the other assets it lists, unless it lists too many to signal
 // anything (a provider's multi-tenant certificate).
 func (g *gapSearch) colisting(cur, shared graph.Asset, hop graph.WitnessEdge) error {
-	// a CDN's certificate lists its customers side by side
-	if managed, err := g.providerManagedCertificate(shared); err != nil || managed {
-		return err
-	}
-
 	steps, err := g.w.steps(shared)
 	if err != nil {
+		return err
+	}
+	return g.listedBy(shared, steps, append(g.pathTo(cur.ID), hop), hop.Label)
+}
+
+// listedBy gives the co-listing signal to the assets outside the footprint
+// that shared lists (steps are its own), reached by the witness chain to.
+// label names the listing relation for the hub rule.
+func (g *gapSearch) listedBy(shared graph.Asset, steps []step, to []graph.WitnessEdge, label string) error {
+	// a CDN's certificate lists its customers side by side
+	if managed, err := g.providerManagedCertificate(shared); err != nil || managed {
 		return err
 	}
 
@@ -198,11 +213,11 @@ func (g *gapSearch) colisting(cur, shared graph.Asset, hop graph.WitnessEdge) er
 	}
 	// the names it lists besides the subject's own
 	listed = g.outsideSteps(listed)
-	if g.hub(ownedSignal(sigColisting), hop.Label, "out").over(graph.AssetLabel(shared), len(listed), false) {
+	if g.hub(ownedSignal(sigColisting), label, "out").over(graph.AssetLabel(shared), len(listed), false) {
 		return nil
 	}
 	for _, t := range listed {
-		witness := append(append(g.pathTo(cur.ID), hop), WitnessOf(t.edge, shared, t.other))
+		witness := append(slices.Clone(to), WitnessOf(t.edge, shared, t.other))
 		g.add(t.other, sigColisting, shared.Type+" "+t.edge.Label, witness)
 	}
 

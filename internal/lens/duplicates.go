@@ -100,6 +100,9 @@ type dupSearch struct {
 	linksRead bool
 	// judge tells the strong signals that rest on contributions.
 	judge *contributionJudge
+	// declared caches, by edge, whether only self-declared sources
+	// recorded it (markDeclared).
+	declared map[string]bool
 	// resolved caches exact organization lookups by folded name.
 	resolved map[string]string
 	// crowded caches, by location ID, whether too many parties are tied to
@@ -356,6 +359,7 @@ func (s *dupSearch) candidate(a, b *orgProfile) (DuplicateCandidate, bool) {
 		s.judge = newContributionJudge(s.ctx, s.graph)
 	}
 	s.judge.mark(signals, DuplicateSignal)
+	s.markDeclared(signals)
 
 	r := ScoreSignals(UseDuplicate, signals, true)
 	score, decision := r.Score, r.Decision

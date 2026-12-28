@@ -101,10 +101,12 @@ func TestFetchDoesNotFollowRedirects(t *testing.T) {
 	}
 }
 
-// The policy is on a host of the domain, so only an active run asks for it.
+// The policy is on a host of the domain, so only an active run asks for it,
+// and only for a domain in scope.
 func TestOnlyAnActiveRunReadsThePolicy(t *testing.T) {
 	sess := plugintest.NewSession(t)
 	sess.TTL(60)
+	sess.Scope().AddDomain("example.com")
 	m := NewMTASTS().(*mtaSTS)
 	m.rlimit = rate.NewLimiter(rate.Inf, 1)
 	e := &et.Event{Session: sess, Dispatcher: &plugintest.Dispatcher{},
@@ -118,6 +120,17 @@ func TestOnlyAnActiveRunReadsThePolicy(t *testing.T) {
 		if asked := len(sess.Web().Requests()) > 0; asked != active {
 			t.Errorf("active %t: requests = %v", active, sess.Web().Requests())
 		}
+	}
+
+	// a name outside the scope that the expansion policy let through
+	before := len(sess.Web().Requests())
+	out := &et.Event{Session: sess, Dispatcher: &plugintest.Dispatcher{},
+		Entity: sess.Asset(t, &oamdns.FQDN{Name: "_mta-sts.example.net"})}
+	if err := m.check(out); err != nil {
+		t.Fatal(err)
+	}
+	if got := sess.Web().Requests()[before:]; len(got) != 0 {
+		t.Errorf("a host outside the scope was asked: %v", got)
 	}
 }
 
