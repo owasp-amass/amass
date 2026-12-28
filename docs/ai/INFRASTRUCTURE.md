@@ -12,6 +12,8 @@ Infrastructure correlation associates more netblocks and autonomous systems with
 | --- | --- | --- | --- | --- |
 | [Shared netblock registrant organization](#ipnet-registrant-org) | strong | identity | 0.75 | authority |
 | [Shared AS registrant organization](#asn-registrant-org) | strong | identity | 0.75 | authority |
+| [Netblock registered to an organization of the same name](#ipnet-registrant-name) | supporting | identity | 0.30 | candidate |
+| [Autonomous system registered to an organization of the same name](#asn-registrant-name) | supporting | identity | 0.30 | candidate |
 | [AS operator organization in PeeringDB](#asn-peeringdb-org) | strong | identity | 0.70 | authority |
 | [Netblock announced by the organization's AS](#asn-announced-netblock) | supporting | infrastructure | 0.60 | subject |
 | [RPKI ROA authorizes the organization's AS](#roa-authorizes-own-asn) | strong | infrastructure | 0.75 | candidate |
@@ -47,7 +49,7 @@ Each signal records who is speaking when its evidence is found. An asset can say
 **Guards:**
 
 - A privacy or proxy registrant organization is never an anchor: it is shared by many unrelated allocations.
-- A matching organization name alone, with no shared registration record, is never sufficient.
+- A matching organization name alone is never sufficient: the registration must also be a record in scope, share its registry contact with one, or share an address, a phone number or a mail domain with one. A registration that shares only the name is the supporting ipnet-registrant-name signal.
 
 **Can still mislead when:**
 
@@ -68,12 +70,54 @@ Each signal records who is speaking when its evidence is found. An asset can say
 **Guards:**
 
 - A privacy or proxy registrant organization is never an anchor.
-- A matching organization name alone is never sufficient.
+- A matching organization name alone is never sufficient: the registration must also be a record in scope, share its registry contact with one, or share an address, a phone number or a mail domain with one. A registration that shares only the name is the supporting asn-registrant-name signal.
 
 **Can still mislead when:**
 
 - A parent or network operator can hold the AS registration for legally separate subsidiaries.
 - Upstream providers sometimes register AS numbers on behalf of customers.
+
+<a id="ipnet-registrant-name"></a>
+## Netblock registered to an organization of the same name
+
+`ipnet-registrant-name`: supporting identity signal, weight 0.30 (confidence 30).
+
+**Finds:** A netblock whose RIR/WHOIS registration (IPNetRecord) names an organization with the target's name as its registrant, when that registration shares nothing else with a record in scope: no address, phone or mail domain, and not the same registry contact.
+
+**Why it counts:** Organizations are kept one record to a name, and unrelated companies share names across countries and industries. A registry attributes the address space to an organization of that name, which may be the target or a namesake. The name is a reason to look, so the netblock is listed for review and never added to the scope by this signal.
+
+**Asserted by:** `candidate`. The netblock's own registration gives the name; nothing in the organization's records answers it.
+
+**Guards:**
+
+- A privacy or proxy registrant organization is never an anchor.
+- Never expands scope on its own: a registration that also shares an address, a phone number or a mail domain with a record in scope, or the same registry contact, is the stronger ipnet-registrant-org signal.
+
+**Can still mislead when:**
+
+- A namesake in another country holds address space of its own.
+- Anyone can ask a registry to record space under a chosen organization name where the registry does not check it.
+
+<a id="asn-registrant-name"></a>
+## Autonomous system registered to an organization of the same name
+
+`asn-registrant-name`: supporting identity signal, weight 0.30 (confidence 30).
+
+**Finds:** An autonomous system whose RIR/WHOIS registration (AutnumRecord), or whose PeeringDB organization, names an organization with the target's name, when that record shares nothing else with a record in scope: no address, phone or mail domain, and not the same registry contact.
+
+**Why it counts:** Organizations are kept one record to a name, and unrelated companies share names across countries and industries. A registry or PeeringDB attributes the autonomous system to an organization of that name, which may be the target or a namesake. The name is a reason to look, so the autonomous system is listed for review, and nothing it announces is counted as the target's.
+
+**Asserted by:** `candidate`. The autonomous system's own registration gives the name; nothing in the organization's records answers it.
+
+**Guards:**
+
+- A privacy or proxy registrant organization is never an anchor.
+- Never expands scope on its own, and the netblocks such an autonomous system announces give no signal: a record that also shares an address, a phone number or a mail domain with a record in scope, or the same registry contact, is the stronger asn-registrant-org or asn-peeringdb-org signal.
+
+**Can still mislead when:**
+
+- A namesake in another country runs a network of its own.
+- PeeringDB organizations are named by whoever creates them.
 
 <a id="asn-peeringdb-org"></a>
 ## AS operator organization in PeeringDB

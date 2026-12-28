@@ -22,8 +22,14 @@ var infrastructureSignalsJSON = semantics.File("infrastructure_signals.json")
 
 // Infrastructure signal IDs, as used in code and in infrastructure_signals.json.
 const (
-	SigIPNetRegistrantOrg   = "ipnet-registrant-org"
-	SigASNRegistrantOrg     = "asn-registrant-org"
+	SigIPNetRegistrantOrg = "ipnet-registrant-org"
+	SigASNRegistrantOrg   = "asn-registrant-org"
+	// SigIPNetRegistrantName and SigASNRegistrantName are a netblock and an
+	// autonomous system whose registration names an organization called
+	// the same and shares nothing else with a record in scope
+	// (infrastructure_vouched.go): supporting, for review.
+	SigIPNetRegistrantName  = "ipnet-registrant-name"
+	SigASNRegistrantName    = "asn-registrant-name"
 	SigASNAnnouncedNetblock = "asn-announced-netblock"
 	// SigROAOwnASN is a netblock a valid RPKI ROA authorizes one of the
 	// organization's ASes to announce.
@@ -64,11 +70,14 @@ const (
 	matchInfraSmallASN    = "small_asn_announced_netblock"
 	matchInfraPeeringDB   = "asn_peeringdb_org"
 	matchInfraNetName     = "ipnet_name_own_domain"
+	matchInfraIPNetName   = "ipnet_registrant_name"
+	matchInfraASNName     = "asn_registrant_name"
 )
 
 var infrastructureMatchers = map[string]bool{matchInfraIPNetReg: true, matchInfraASNReg: true,
 	matchInfraASNAnnounce: true, matchInfraROA: true, matchInfraIRROwn: true, matchInfraIRRShared: true,
-	matchInfraSPFRange: true, matchInfraSmallASN: true, matchInfraPeeringDB: true, matchInfraNetName: true}
+	matchInfraSPFRange: true, matchInfraSmallASN: true, matchInfraPeeringDB: true, matchInfraNetName: true,
+	matchInfraIPNetName: true, matchInfraASNName: true}
 
 var loadInfrastructureCatalog = sync.OnceValues(func() (signalCatalog, error) {
 	var c signalCatalog

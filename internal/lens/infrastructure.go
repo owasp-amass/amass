@@ -70,8 +70,21 @@ type RelatedInfrastructureReport struct {
 
 // FindRelatedInfrastructure finds the netblocks and autonomous systems the
 // infrastructure signals tie to an organization, read-only. It returns nothing
-// for a privacy proxy or a placeholder organization (principle 8).
+// for a privacy proxy or a placeholder organization (principle 8). Every
+// registration that names the organization counts as its own: a caller that
+// knows which records speak for a scope uses FindRelatedInfrastructureVouched.
 func FindRelatedInfrastructure(ctx context.Context, g graph.Graph, orgID string) (RelatedInfrastructureReport, error) {
+	return FindRelatedInfrastructureVouched(ctx, g, orgID, nil)
+}
+
+// FindRelatedInfrastructureVouched is FindRelatedInfrastructure for a caller
+// that knows which contact records speak for the scope (speaks, by contact
+// record ID), such as a session. A registration counts as the
+// organization's only when its registrant contact is one of those or
+// shares an address, a phone number or a mail domain with one; any other
+// is listed on its name alone, for review (infrastructure_vouched.go).
+func FindRelatedInfrastructureVouched(ctx context.Context, g graph.Graph, orgID string,
+	speaks func(contactID string) bool) (RelatedInfrastructureReport, error) {
 	org, err := g.GetAsset(ctx, orgID)
 	if err != nil {
 		return RelatedInfrastructureReport{}, err
@@ -113,6 +126,10 @@ func FindRelatedInfrastructure(ctx context.Context, g graph.Graph, orgID string)
 	if err != nil {
 		return report, err
 	}
+	vouched, err := vouchedContacts(ctx, g, contacts, speaks)
+	if err != nil {
+		return report, err
+	}
 	// the organization's autonomous systems and netblocks found below, for
 	// the routing security signals that start from them
 	ownAS := map[string]graph.WitnessEdge{}
@@ -124,6 +141,8 @@ func FindRelatedInfrastructure(ctx context.Context, g graph.Graph, orgID string)
 
 	ipnetSig := "shared netblock registrant organization: " + name
 	asnSig := "shared AS registrant organization: " + name
+	ipnetNameSig := "netblock registered to an organization named " + name + ", with nothing else in common"
+	asnNameSig := "AS registered to an organization named " + name + ", with nothing else in common"
 	announceSig := "announced by an AS of: " + name
 	orgWitness := func(ce graph.Relation) graph.WitnessEdge {
 		return graph.WitnessEdge{EdgeID: ce.ID, Label: "organization", RelationType: ce.Type,
@@ -169,6 +188,21 @@ func FindRelatedInfrastructure(ctx context.Context, g graph.Graph, orgID string)
 		for _, re := range records {
 			rec, err := g.GetAsset(ctx, re.FromID)
 			if err != nil {
+				continue
+			}
+			// a registration that shares only the organization's name is
+			// listed on the name, and nothing is reached through it
+			if !vouched[ce.FromID] {
+				w := graph.WitnessEdge{EdgeID: re.ID, Label: "registrant_contact", RelationType: re.Type,
+					FromID: re.FromID, FromType: rec.Type, ToID: re.ToID, ToType: "ContactRecord"}
+				switch rec.Type {
+				case "IPNetRecord":
+					add("Netblock", graph.ContentString(rec, "cidr"), SigIPNetRegistrantName, ipnetNameSig,
+						w, orgWitness(ce))
+				case "AutnumRecord":
+					add("AutonomousSystem", graph.ContentString(rec, "number"), SigASNRegistrantName, asnNameSig,
+						w, orgWitness(ce))
+				}
 				continue
 			}
 			switch rec.Type {
@@ -227,6 +261,12 @@ func FindRelatedInfrastructure(ctx context.Context, g graph.Graph, orgID string)
 			}
 			w := graph.WitnessEdge{EdgeID: oe.ID, Label: "contact", RelationType: oe.Type, FromID: oe.FromID,
 				FromType: "AutonomousSystem", ToID: oe.ToID, ToType: "ContactRecord"}
+			if !vouched[ce.FromID] {
+				// whoever creates a PeeringDB organization names it
+				add("AutonomousSystem", graph.ContentString(as, "number"), SigASNRegistrantName, asnNameSig, w,
+					orgWitness(ce))
+				continue
+			}
 			add("AutonomousSystem", graph.ContentString(as, "number"), SigASNPeeringDBOrg, peeringSig, w,
 				orgWitness(ce))
 			ownedAS(oe.FromID, w)

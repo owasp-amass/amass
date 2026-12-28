@@ -190,6 +190,9 @@ func TestExpandRelatedInfrastructureWidensScope(t *testing.T) {
 	sess.Config().AI = &config.AISettings{Attribution: config.AttributionOff}
 	h := NewHorizontals().(*horizPlugin)
 
+	// the organization is the target the run was given: every registry
+	// record of its name counts as its own (speaksFor)
+	sess.Scope().AddOrgByName("Acme Corporation")
 	org := sess.Asset(t, &oamorg.Organization{ID: "org-1", Name: "Acme Corporation"})
 	cr := sess.Asset(t, &oamcon.ContactRecord{DiscoveredAt: "https://rdap.example/ip/acme"})
 	sess.Edge(t, cr, link("organization"), org)
@@ -253,6 +256,9 @@ func TestInfrastructureInScopeIsNotLeftForReview(t *testing.T) {
 	h := NewHorizontals().(*horizPlugin)
 	h.reevals = nil
 
+	// the organization is the target the run was given: every registry
+	// record of its name counts as its own (speaksFor)
+	sess.Scope().AddOrgByName("Acme Corporation")
 	org := sess.Asset(t, &oamorg.Organization{ID: "org-1", Name: "Acme Corporation"})
 	cr := sess.Asset(t, &oamcon.ContactRecord{DiscoveredAt: "https://rdap.example/ip/acme"})
 	sess.Edge(t, cr, link("organization"), org)

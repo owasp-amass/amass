@@ -557,7 +557,7 @@ func (h *horizPlugin) scoreRelatedInfrastructure(sess et.Session, orgEnt *dbt.En
 	defer cancel()
 
 	adapter := oamrepo.New(sess.DB(), sess.Config())
-	report, err := lens.FindRelatedInfrastructure(ctx, adapter, orgEnt.ID)
+	report, err := lens.FindRelatedInfrastructureVouched(ctx, adapter, orgEnt.ID, h.speaksFor(sess, orgEnt))
 	if err != nil {
 		sess.Log().Error("related infrastructure could not be read", "error", err,
 			slog.Group("plugin", "name", h.name))

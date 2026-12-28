@@ -350,6 +350,60 @@ func TestRegistrationOutsideTheScopeAdmitsNothingElse(t *testing.T) {
 	}
 }
 
+// The organization a run admitted as its domain's registrant is one record
+// to a name, so a namesake's registry records name it too. A netblock
+// whose registrant contact shares the phone number of the domain's is the
+// organization's and is added; one that shares only the name is left for
+// review. For an organization the run was given, the name is the person's
+// word, and both are added.
+func TestANamesakesNetworkIsLeftForReview(t *testing.T) {
+	own, other := netip.MustParsePrefix("192.0.2.0/24"), netip.MustParsePrefix("198.51.100.0/24")
+	for _, given := range []bool{false, true} {
+		sess, h := handlerSession(t)
+		for _, tr := range sess.Config().Transformations {
+			tr.Confidence = 50 // the default policy
+		}
+		sess.Config().Transformations["fqdn->all"].Confidence = 0
+		sess.Scope().AddDomain("acme.com")
+		if given {
+			sess.Scope().AddOrgByName("Acme Corporation")
+		}
+		cr, org, _ := acmeContact(t, sess, "https://rdap.example/domain/acme.com")
+		phone := sess.Asset(t, &oamcon.Phone{Raw: "+13155550100", E164: "+13155550100"})
+		sess.Edge(t, cr, link("phone"), phone)
+		rr := &horRegRec{name: h.name + "-Registration-Handler", plugin: h}
+		if err := rr.check(&et.Event{Name: "acme.com", Entity: registeredTo(t, sess, "acme.com", cr), Session: sess}); err != nil {
+			t.Fatal(err)
+		}
+
+		network := func(cidr netip.Prefix, handle string, details ...*dbt.Entity) {
+			ncr := sess.Asset(t, &oamcon.ContactRecord{DiscoveredAt: "https://rdap.example/ip/" + handle})
+			sess.Edge(t, ncr, link("organization"), org)
+			for _, d := range details {
+				sess.Edge(t, ncr, link("phone"), d)
+			}
+			rec := sess.Asset(t, &oamreg.IPNetRecord{CIDR: cidr, Handle: handle, Type: "IPv4",
+				StartAddress: cidr.Addr(), EndAddress: cidr.Addr(), Name: handle})
+			sess.Edge(t, rec, link("registrant_contact"), ncr)
+			sess.Asset(t, &oamnet.Netblock{CIDR: cidr, Type: "IPv4"})
+		}
+		network(own, "ACME-NET", phone)
+		network(other, "ACME-EU", sess.Asset(t, &oamcon.Phone{Raw: "+442079460000", E164: "+442079460000"}))
+
+		h.expandRelatedInfrastructure(&et.Event{Session: sess, Entity: org}, org)
+		in := func(cidr netip.Prefix) bool {
+			_, conf := sess.Scope().IsAssetInScope(&oamnet.Netblock{CIDR: cidr, Type: "IPv4"}, 0)
+			return conf > 0
+		}
+		if !in(own) {
+			t.Errorf("given %t: the netblock that shares the registrant's phone number was not added", given)
+		}
+		if got := in(other); got != given {
+			t.Errorf("given %t: the namesake's netblock in scope = %v", given, got)
+		}
+	}
+}
+
 // Under a policy that admits nothing the handlers do nothing.
 func TestHandlersUnderAPolicyThatAdmitsNothing(t *testing.T) {
 	sess, h := handlerSession(t)

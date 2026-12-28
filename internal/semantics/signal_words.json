@@ -318,6 +318,14 @@
       "says": "The internet registry lists {org} as the holder of {asset}.",
       "doubt": "A parent company or provider can hold the registration for another organization."
     },
+    "ipnet-registrant-name": {
+      "says": "The internet registry lists an organization named like {org} as the holder of {asset}, and nothing else ties the two.",
+      "doubt": "Another company with the same name holds its own address space."
+    },
+    "asn-registrant-name": {
+      "says": "A registry or PeeringDB lists an organization named like {org} as the holder of {asset}, and nothing else ties the two.",
+      "doubt": "Another company with the same name runs its own network."
+    },
     "asn-peeringdb-org": {
       "says": "PeeringDB, where networks describe themselves, lists {asset} under {org}.",
       "doubt": "A provider can list a customer's network, and an entry can stay after a network is sold."

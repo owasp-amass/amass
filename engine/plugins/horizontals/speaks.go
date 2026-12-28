@@ -72,6 +72,31 @@ func (h *horizPlugin) contactSpeaks(sess et.Session, cr *dbt.Entity) bool {
 	return false
 }
 
+// speaksFor returns which contact records speak for the scope about the
+// organization (lens.FindRelatedInfrastructureVouched): those contactSpeaks
+// accepts, read once each. An organization the run was given is the
+// person's word that every record of the name is the target's, so every
+// contact speaks for it (nil). For one the run admitted, a registration in
+// its name counts only with something a namesake would not share.
+func (h *horizPlugin) speaksFor(sess et.Session, orgEnt *dbt.Entity) func(string) bool {
+	if sess.Scope().Standing(orgEnt.Asset) == et.InScope {
+		return nil
+	}
+
+	known := map[string]bool{}
+	return func(contactID string) bool {
+		if v, ok := known[contactID]; ok {
+			return v
+		}
+		ctx, cancel := context.WithTimeout(sess.Ctx(), 10*time.Second)
+		defer cancel()
+
+		cr, err := sess.DB().FindEntityById(ctx, contactID)
+		known[contactID] = err == nil && h.contactSpeaks(sess, cr)
+		return known[contactID]
+	}
+}
+
 // namesScope reports whether one of the organizations or addresses a
 // registration outside the scope names is in scope.
 func (h *horizPlugin) namesScope(sess et.Session, orgs, locs []*dbt.Entity) bool {
