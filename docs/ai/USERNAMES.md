@@ -160,12 +160,12 @@ as `verified_confidence`.
 - Up to 20 of its links to other sites (`siteLinks`: off-platform, not a
   platform profile, not the footprint website) are stored as its `website`
   URLs, without being enumerated. The related lens reads them for the
-  `profile-website` signal once the profile is linked to the organization; a
-  lead the judge links stores them too. The signal speaks as a `public`
-  source, not as the organization: a profile is written by whoever holds
-  the handle, and what verifies it is mostly what it says of itself. It
-  seconds the organization's own evidence about a domain, and never the
-  domain's own or another public source's.
+  `profile-website` signal once the profile is linked to the organization.
+  The signal speaks as the organization (`subject`): the links are read
+  only from a profile that is verified and linked to the organization, so
+  what it lists as its sites is the organization's own word. It seconds the
+  domain's own evidence about a domain, or a public source's; alone it adds
+  nothing, being supporting evidence.
 
 **Judging leads (`relevance.go`).** A lead is handed to the session's judge
 (`et.AccountRelevanceDecider`; `ai.AccountRelevanceModel` when a main model is

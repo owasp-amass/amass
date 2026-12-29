@@ -46,8 +46,13 @@ func TestHorizontalAdmission(t *testing.T) {
 		{"a public source alone", []string{SigOfficialWebsite}, nil, voices.Review, "only a public source says so"},
 		{"nor the candidate's page a public source", []string{SigSharedFavicon, SigOfficialWebsite}, nil,
 			voices.Review, oneHand},
-		{"a profile's link is a public source's word", []string{SigOfficialWebsite, SigProfileWebsite}, nil,
-			voices.Review, "only a public source says so"},
+		// a website is read only from a profile proved to be the
+		// organization's, so the link is the organization's word
+		{"a proved profile's link seconds a public source", []string{SigOfficialWebsite, SigProfileWebsite}, nil,
+			voices.Together, SigOfficialWebsite + " (a public source) with " + SigProfileWebsite + " (the organization)"},
+		{"a proved profile's link seconds the registration", []string{SigRegistrantOrg, SigProfileWebsite}, nil,
+			voices.Together, SigRegistrantOrg + " (the candidate) with " + SigProfileWebsite + " (the organization)"},
+		{"a proved profile's link alone", []string{SigProfileWebsite}, nil, voices.Review, "no strong signal"},
 		{"the organization's homepage seconds a public source", []string{SigOfficialWebsite, SigHomepageLink}, nil,
 			voices.Together, SigOfficialWebsite + " (a public source) with " + SigHomepageLink + " (the organization)"},
 		{"supporting signals from both sides", []string{SigReverseDNSOwnNetwork, SigResolvesIntoOwnNetwork}, nil,

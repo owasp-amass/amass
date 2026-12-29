@@ -2483,8 +2483,8 @@
           "matcher": "profile_website",
           "finds": "Another registered domain that a platform profile linked to the organization (a social media profile, a link page) names among its links (Account --website--> URL).",
           "rationale": "A profile is linked to an organization only once something ties it there, such as a handle that proves one of its domains, and the sites it links are usually the organization's own. It is supporting because a profile also links partners, events, campaigns and the services it uses.",
-          "asserted_by": "public",
-          "asserted_reason": "A profile is written on a platform anyone can write to. The platform or the organization's own site vouches that the profile is the organization's, not for each site it links.",
+          "asserted_by": "subject",
+          "asserted_reason": "The links are taken only from a profile proved to be the organization's: its handle is a domain the platform verified, or a page of the organization links to it. What such a profile lists as its sites is the organization's own word. A profile that is not proved is kept as a lead, and none of its links are read.",
           "stale_after_days": 180,
           "guards": [
             "Only profiles linked to the organization count, so a lead someone else may hold never does.",

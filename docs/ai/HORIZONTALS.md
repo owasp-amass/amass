@@ -62,7 +62,7 @@ Horizontal correlation associates more registered (apex) domains with a target o
 | [Name that imitates the organization's domain](#lookalike-name) | negative | name | 0.50 | candidate |
 | [Redirect target named for someone else](#partner-redirect-name) | negative | name | 0.50 | candidate |
 | [Primary server of the organization's zone](#soa-primary-server) | supporting | dns | 0.45 | subject |
-| [Linked from the organization's verified platform profile](#profile-website) | supporting | declaration | 0.40 | public |
+| [Linked from the organization's verified platform profile](#profile-website) | supporting | declaration | 0.40 | subject |
 | [Linked from the organization's homepage and named after it](#homepage-link-named) | supporting | declaration | 0.50 | subject |
 | [Linked from the organization's homepage, and its homepage answers](#homepage-link) | supporting | declaration | 0.40 | subject |
 | [Linked from many of the organization's pages and named after it](#site-link-named) | supporting | declaration | 0.50 | subject |
@@ -1280,7 +1280,7 @@ The same evidence is also ownership evidence: see [Web page names the organizati
 
 **Why it counts:** A profile is linked to an organization only once something ties it there, such as a handle that proves one of its domains, and the sites it links are usually the organization's own. It is supporting because a profile also links partners, events, campaigns and the services it uses.
 
-**Asserted by:** `public`. A profile is written on a platform anyone can write to. The platform or the organization's own site vouches that the profile is the organization's, not for each site it links.
+**Asserted by:** `subject`. The links are taken only from a profile proved to be the organization's: its handle is a domain the platform verified, or a page of the organization links to it. What such a profile lists as its sites is the organization's own word. A profile that is not proved is kept as a lead, and none of its links are read.
 
 **Goes stale:** when a record it rests on was not seen again within 180 days of the last time the asset it belongs to was seen. The signal then counts as supporting (`options.evidence_age` changes the window).
 
