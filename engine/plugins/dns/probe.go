@@ -61,6 +61,7 @@ func (d *dnsSubs) probeAll(e *et.Event, zone string, names []string, qtype uint1
 		wg.Add(1)
 		sem <- struct{}{}
 		go func(i int, name string) {
+			defer support.Guard(e.Session, "DNS: a probe of a name")
 			defer wg.Done()
 			defer func() { <-sem }()
 

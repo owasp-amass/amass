@@ -53,7 +53,14 @@ func NewBackgroundLane(name string, budget time.Duration) *BackgroundLane {
 // Enqueue queues work for the session, unless work under the same key is
 // already queued for it. plugin and what name the job in the log.
 func (l *BackgroundLane) Enqueue(sess et.Session, key, plugin, what string, work func(context.Context)) {
-	l.once.Do(func() { go l.run() })
+	l.once.Do(func() {
+		go func() {
+			// each job is guarded where it is done (do); this stands
+			// behind the lane's own bookkeeping
+			defer Guard(nil, l.name+": the lane itself")
+			l.run()
+		}()
+	})
 
 	qk := sess.ID().String() + "|" + key
 	l.mu.Lock()
@@ -83,6 +90,7 @@ func (l *BackgroundLane) EnqueueAfter(sess et.Session, key, plugin, what string,
 	sess.Stats().AddBackground(1)
 	sess.Stats().AddOptional(1)
 	go func() {
+		defer Guard(sess, "background work: a job that waits its time")
 		defer func() {
 			// released after the job is queued, so the run never looks done
 			// in between
@@ -168,6 +176,9 @@ func (l *BackgroundLane) do(j backgroundJob) {
 
 	ctx, cancel := context.WithTimeout(sess.Ctx(), l.budget)
 	defer cancel()
+	// the lane is one goroutine for every session: a job that panics is
+	// logged, and the lane goes on to the next
+	defer Guard(sess, l.name+" "+j.plugin+": "+j.what)
 	j.work(ctx)
 }
 
@@ -188,6 +199,7 @@ func BackgroundGo(sess et.Session, key string, budget time.Duration, work func(c
 	sess.Stats().AddBackground(1)
 	sess.Stats().AddOptional(1)
 	go func() {
+		defer Guard(sess, "background work beside the lanes: "+key)
 		defer func() {
 			backgroundGoing.Delete(qk)
 			sess.Stats().AddOptional(-1)

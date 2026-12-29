@@ -138,7 +138,10 @@ func (w *words) check(e *et.Event) error {
 		batches := slices.Collect(slices.Chunk(s.words, wordBatch))
 		e.Session.Stats().AddBackground(len(batches))
 		w.summary.Record(e.Session, wordDomains)
-		go w.try(e, s, base, batches, ent)
+		go func() {
+			defer support.Guard(e.Session, "brute forcing: trying words")
+			w.try(e, s, base, batches, ent)
+		}()
 	}
 	return nil
 }
@@ -154,6 +157,7 @@ func (w *words) session(sess et.Session) *wordSession {
 		s = &wordSession{words: sess.Config().BruteWords(), below: map[string]map[string]bool{}, tried: map[string]bool{}}
 		w.sessions[sess.ID()] = s
 		go func() {
+			defer support.Guard(sess, "brute forcing: forgetting an ended session")
 			<-sess.Ctx().Done()
 			w.mu.Lock()
 			defer w.mu.Unlock()

@@ -125,6 +125,11 @@ func (p *securityTxt) fetch(e *et.Event, host string) (string, *SecurityTxt) {
 // maxFileBytes bounds a security.txt.
 const maxFileBytes = 64 << 10
 
+// maxValues bounds how many values of one field are kept from a file: a
+// file of nothing but Contact lines is thousands of them, each of which
+// would become an asset.
+const maxValues = 32
+
 // SecurityTxt is the parsed content of a security.txt file.
 type SecurityTxt struct {
 	Contacts        []string // raw Contact values (mailto:, https://, tel:)
@@ -158,19 +163,24 @@ func ParseSecurityTxt(body string) *SecurityTxt {
 			continue
 		}
 
+		add := func(list *[]string) {
+			if len(*list) < maxValues {
+				*list = append(*list, val)
+			}
+		}
 		switch key {
 		case "contact":
-			s.Contacts = append(s.Contacts, val)
+			add(&s.Contacts)
 		case "canonical":
-			s.Canonical = append(s.Canonical, val)
+			add(&s.Canonical)
 		case "policy":
-			s.Policy = append(s.Policy, val)
+			add(&s.Policy)
 		case "encryption":
-			s.Encryption = append(s.Encryption, val)
+			add(&s.Encryption)
 		case "acknowledgments", "acknowledgements":
-			s.Acknowledgments = append(s.Acknowledgments, val)
+			add(&s.Acknowledgments)
 		case "hiring":
-			s.Hiring = append(s.Hiring, val)
+			add(&s.Hiring)
 		case "expires":
 			s.Expires = val
 		case "preferred-languages":

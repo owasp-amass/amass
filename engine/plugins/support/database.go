@@ -53,6 +53,7 @@ func storeEach(session et.Session, items []string, store func(ctx context.Contex
 	for range min(storeWidth, len(items)) {
 		wg.Add(1)
 		go func() {
+			defer Guard(session, "storing a list of items")
 			defer wg.Done()
 			for i := int(next.Add(1)) - 1; i < len(items); i = int(next.Add(1)) - 1 {
 				stored[i] = store(ctx, items[i])

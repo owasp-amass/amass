@@ -51,7 +51,10 @@ func init() {
 
 	postalReqAvail = make(chan struct{}, 1)
 	postalResponseAvail = make(chan bool, 1)
-	go postalServerHeartbeat()
+	go func() {
+		defer Guard(nil, "street addresses: the postal service heartbeat")
+		postalServerHeartbeat()
+	}()
 }
 
 func CountryToAlpha2Code(country string) string {

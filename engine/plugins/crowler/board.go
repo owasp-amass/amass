@@ -8,6 +8,8 @@ import (
 	"context"
 	"sync"
 	"time"
+
+	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 )
 
 // roundTimeout bounds one request of a round.
@@ -53,7 +55,10 @@ func (c *Client) Watch(id uint64, under string) (news <-chan Report, stop func()
 	b.waiting[id] = w
 	if !b.going {
 		b.going = true
-		go b.rounds(c)
+		go func() {
+			defer support.Guard(nil, "CROWler: rounds of the board")
+			b.rounds(c)
+		}()
 	}
 	b.mu.Unlock()
 

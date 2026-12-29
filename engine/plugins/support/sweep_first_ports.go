@@ -90,7 +90,10 @@ func queueFirstPorts(e *et.Event, ip *oamnet.IPAddress, ports []int, source stri
 		// counted before the worker starts, so the session is not
 		// reported finished between an address's work and its check
 		sess.Stats().AddBackground(1)
-		go runFirstPorts(sess)
+		go func() {
+			defer Guard(sess, "sweep: first-port checks")
+			runFirstPorts(sess)
+		}()
 	}
 }
 
@@ -130,6 +133,7 @@ func runFirstPorts(sess et.Session) {
 		}
 		stats.AddBackground(1)
 		go func() {
+			defer Guard(sess, "sweep: one first-port check")
 			defer stats.AddBackground(-1)
 			next.run(sess)
 		}()

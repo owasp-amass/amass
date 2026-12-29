@@ -103,6 +103,10 @@ func (m *mtaSTS) check(e *et.Event) error {
 	return nil
 }
 
+// maxMX bounds how many mail server patterns are kept from one policy:
+// each is stored, and a policy file can be nothing but mx lines.
+const maxMX = 64
+
 // STSPolicy is the parsed content of an MTA-STS policy file.
 type STSPolicy struct {
 	Mode   string
@@ -175,7 +179,7 @@ func ParseSTSPolicy(body string) *STSPolicy {
 		case "max_age":
 			p.MaxAge = val
 		case "mx":
-			if val != "" {
+			if val != "" && len(p.MX) < maxMX {
 				p.MX = append(p.MX, strings.ToLower(val))
 			}
 		}

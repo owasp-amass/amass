@@ -44,6 +44,7 @@ func (b *SweepBudget) watch() {
 	stats := b.sess.Stats()
 	stats.AddBackground(1)
 	go func() {
+		defer Guard(b.sess, "sweep: watching the backlog drain")
 		defer stats.AddBackground(-1)
 		defer func() {
 			b.mu.Lock()

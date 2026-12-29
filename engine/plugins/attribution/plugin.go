@@ -163,7 +163,10 @@ func (p *plugin) tracker(sess et.Session) *tracker {
 			// Counted before the watcher starts, so the session cannot be
 			// reported finished in between.
 			sess.Stats().AddBackground(1)
-			go t.watchMerges()
+			go func() {
+				defer support.Guard(sess, "attribution: watching for merges")
+				t.watchMerges()
+			}()
 		}
 	}
 
@@ -264,7 +267,10 @@ func (t *tracker) touch(ent *dbt.Entity) {
 	if !t.pending {
 		t.pending, t.first = true, now
 		t.sess.Stats().AddBackground(1)
-		go t.run()
+		go func() {
+			defer support.Guard(t.sess, "attribution: a pass over the signals")
+			t.run()
+		}()
 	}
 }
 

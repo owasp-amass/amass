@@ -54,7 +54,10 @@ func (h *hearers[T]) tell(sess et.Session, news T) {
 	h.mu.Unlock()
 
 	for _, fn := range fns {
-		go fn(sess, news)
+		go func() {
+			defer Guard(sess, "a collector of evidence")
+			fn(sess, news)
+		}()
 	}
 }
 

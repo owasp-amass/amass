@@ -171,6 +171,7 @@ func (h *horizPlugin) watchDrain(sess et.Session) {
 	stats := sess.Stats()
 	stats.AddBackground(1)
 	go func() {
+		defer support.Guard(sess, "horizontals: watching the run drain")
 		defer stats.AddBackground(-1)
 		defer func() {
 			h.mu.Lock()

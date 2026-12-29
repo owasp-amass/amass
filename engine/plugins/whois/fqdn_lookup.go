@@ -103,7 +103,10 @@ func (r *fqdnLookup) query(e *et.Event, name string, fent *dbt.Entity, src *et.S
 
 	var resp string
 	ch := make(chan string, 1)
-	go r.whoisRoutine(e.Session, name, ch)
+	go func() {
+		defer support.Guard(e.Session, "WHOIS: asking for a record", func() { ch <- "" })
+		r.whoisRoutine(e.Session, name, ch)
+	}()
 
 	select {
 	case <-ctx.Done():

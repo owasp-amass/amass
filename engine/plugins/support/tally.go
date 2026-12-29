@@ -73,6 +73,7 @@ func (t *Tallies) add(id uuid.UUID, ctx context.Context, outcome, n int) {
 		c = &tally{counts: make([]int, t.outcomes)}
 		t.sessions[id] = c
 		go func() {
+			defer Guard(nil, "tally: writing a session out")
 			<-ctx.Done()
 			t.flush(id, c)
 		}()

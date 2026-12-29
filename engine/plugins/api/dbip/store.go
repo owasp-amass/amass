@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	"github.com/owasp-amass/amass/v5/internal/mmdb"
 )
 
@@ -76,7 +77,10 @@ func (s *store) reader(ctx context.Context, client *http.Client) *mmdb.Reader {
 	now := s.now()
 	if r != nil {
 		if month != monthOf(now) && now.Sub(tried) >= retryAfter {
-			go s.refresh(client)
+			go func() {
+				defer support.Guard(nil, "DB-IP: refreshing the database")
+				s.refresh(client)
+			}()
 		}
 		return r
 	}

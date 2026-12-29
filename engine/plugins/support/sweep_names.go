@@ -52,6 +52,7 @@ func nameSwept(e *et.Event, ip *oamnet.IPAddress, src *et.Source) {
 
 	e.Session.Stats().AddBackground(1)
 	go func() {
+		defer Guard(e.Session, "sweep: reverse names of an address")
 		defer e.Session.Stats().DoneBackground(1)
 		sweepNameSlots <- struct{}{}
 		defer func() { <-sweepNameSlots }()

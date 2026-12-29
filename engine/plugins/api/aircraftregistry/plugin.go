@@ -457,6 +457,7 @@ func (p *registry) start(e *et.Event, logged slog.Attr) {
 	// a session that did not wait for it is not over before it is
 	e.Session.Stats().AddBackground(1)
 	go func() {
+		defer support.Guard(e.Session, "aircraft registry: refreshing the register")
 		defer e.Session.Stats().DoneBackground(1)
 		defer cancel()
 

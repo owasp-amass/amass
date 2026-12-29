@@ -105,7 +105,10 @@ func (fe *fqdnEndpoint) query(e *et.Event, host *dbt.Entity) []*support.Finding 
 	fch := make(chan []*support.Finding, len(ports))
 	for _, port := range ports {
 		count++
-		go fe.probeOnePort(e, host, port, fch)
+		go func() {
+			defer support.Guard(e.Session, "HTTP probe of a name", func() { fch <- nil })
+			fe.probeOnePort(e, host, port, fch)
+		}()
 	}
 
 	for range count {

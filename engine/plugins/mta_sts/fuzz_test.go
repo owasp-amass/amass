@@ -20,6 +20,7 @@ func FuzzParseSTSPolicy(f *testing.F) {
 	f.Add("version: STSv1\n")
 	f.Add("mode: none\nversion: STSv1\nversion: other\n")
 	f.Add(":\n::\nmx\n")
+	f.Add("version: STSv1\nmode: enforce\n" + strings.Repeat("mx: mail.example.com\n", maxMX+9))
 	f.Add("")
 
 	f.Fuzz(func(t *testing.T, body string) {
@@ -34,6 +35,9 @@ func FuzzParseSTSPolicy(f *testing.F) {
 			if strings.ContainsAny(v, "\r\n") || v != strings.TrimSpace(v) {
 				t.Fatalf("a value was not read alone: %q", v)
 			}
+		}
+		if len(p.MX) > maxMX {
+			t.Fatalf("%d mail server patterns, past the bound of %d", len(p.MX), maxMX)
 		}
 		for _, mx := range p.MX {
 			if mx == "" || mx != strings.ToLower(mx) {

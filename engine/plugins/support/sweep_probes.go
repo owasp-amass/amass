@@ -262,6 +262,7 @@ func showsLife(e *et.Event, ip *oamnet.IPAddress, ports []int, source string) bo
 	results := make(chan bool, len(ports))
 	for _, port := range ShufflePorts(ports) {
 		go func() {
+			defer Guard(sess, "sweep: a probe for life", func() { results <- false })
 			if err := PaceProbe(e, host); err != nil {
 				results <- false
 				return
@@ -360,7 +361,10 @@ func lookWhenFinished(sess et.Session, addr *dbt.Entity) {
 		// counted before the watcher starts, so the session is not
 		// reported finished between an address's work and its second look
 		sess.Stats().AddBackground(1)
-		go watchLooks(sess)
+		go func() {
+			defer Guard(sess, "sweep: watching second looks")
+			watchLooks(sess)
+		}()
 	}
 }
 

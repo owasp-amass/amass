@@ -21,6 +21,7 @@ func FuzzParseSecurityTxt(f *testing.F) {
 	f.Add("Policy: https://example.com/policy\n")
 	f.Add("Contact:\nContact:   \n:\n::\n")
 	f.Add("-----BEGIN PGP SIGNED MESSAGE-----\nHash: SHA256\n\nContact: mailto:security@example.com\n")
+	f.Add(strings.Repeat("Contact: mailto:a@example.com\n", maxValues+9))
 	f.Add("")
 
 	f.Fuzz(func(t *testing.T, body string) {
@@ -34,6 +35,9 @@ func FuzzParseSecurityTxt(f *testing.F) {
 		lists := [][]string{s.Contacts, s.Canonical, s.Policy, s.Encryption, s.Acknowledgments, s.Hiring,
 			{s.Expires, s.Languages}}
 		for _, list := range lists {
+			if len(list) > maxValues {
+				t.Fatalf("%d values of one field, past the bound of %d", len(list), maxValues)
+			}
 			for _, v := range list {
 				if strings.ContainsAny(v, "\r\n") || v != strings.TrimSpace(v) {
 					t.Fatalf("a value was not read alone: %q", v)

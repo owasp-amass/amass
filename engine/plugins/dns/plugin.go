@@ -117,7 +117,10 @@ func (d *dnsPlugin) Start(r et.Registry) error {
 	}); err != nil {
 		return err
 	}
-	go d.subs.releaseSessions()
+	go func() {
+		defer support.Guard(nil, "DNS: releasing ended sessions")
+		d.subs.releaseSessions()
+	}()
 
 	d.apex = &dnsApex{name: d.name + "-Apex", plugin: d}
 	if err := r.RegisterHandler(&et.Handler{

@@ -79,6 +79,7 @@ func (rd *rdapPlugin) trackSession(e *et.Event) {
 	started := time.Now()
 	e.Session.Stats().AddBackground(1)
 	go func() {
+		defer support.Guard(e.Session, "RDAP: the owners of the networks found")
 		defer e.Session.Stats().AddBackground(-1)
 		defer func() {
 			rd.mu.Lock()

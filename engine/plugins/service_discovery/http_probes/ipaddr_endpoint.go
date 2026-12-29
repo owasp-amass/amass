@@ -105,7 +105,10 @@ func (r *ipaddrEndpoint) query(e *et.Event, ipaddr *dbt.Entity) []*support.Findi
 	fch := make(chan []*support.Finding, len(ports))
 	for _, port := range ports {
 		count++
-		go r.probeOnePort(e, ipaddr, port, fch)
+		go func() {
+			defer support.Guard(e.Session, "HTTP probe of an address", func() { fch <- nil })
+			r.probeOnePort(e, ipaddr, port, fch)
+		}()
 	}
 
 	for range count {
