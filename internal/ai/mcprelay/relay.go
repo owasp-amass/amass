@@ -83,6 +83,8 @@ func (r *Relay) Run(ctx context.Context, in io.Reader, out io.Writer) error {
 				// a request may take long (a tool call): its reply is
 				// written when it comes, and later messages go on
 				wg.Add(1)
+				// unguarded: the relay is one assistant's own process; a
+				// panic ends it, which the assistant sees and starts again
 				go func(m []byte, e envelope) {
 					defer wg.Done()
 					r.forward(ctx, m, e)

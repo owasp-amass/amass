@@ -58,6 +58,7 @@ func (r *ProbeRate) send(ctx context.Context, done <-chan struct{}) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	if done != nil {
+		// unguarded: it only waits, and cancels what waits with it
 		go func() {
 			select {
 			case <-done:

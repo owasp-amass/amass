@@ -31,6 +31,8 @@ func (s *Session) shareWork() {
 	if sc != nil {
 		sc.Replicate(s.work, s.leases, s.job, s.id.String())
 	}
+	// unguarded: the engine cannot run without this loop; a panic in it
+	// stops the engine, where it is seen and the engine is started again
 	go s.followWork(sc)
 }
 

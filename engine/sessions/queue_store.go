@@ -78,6 +78,8 @@ func newQueueStore(q repository.WorkQueue, queue string) *queueStore {
 	qs := &queueStore{q: q, queue: queue, owners: map[string]bool{}, unacked: map[string]string{},
 		fresh: queueCountsFresh, arrived: map[string]time.Time{}, stop: make(chan struct{})}
 	qs.wg.Add(1)
+	// unguarded: the engine cannot run without this loop; a panic in it
+	// stops the engine, where it is seen and the engine is started again
 	go qs.renew(queueLeaseTTL / 3)
 	return qs
 }

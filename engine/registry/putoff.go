@@ -136,6 +136,8 @@ func retryPutOff(h *et.Handler, e *et.Event, until time.Time, tries int) {
 	stats := sess.Stats()
 	stats.AddBackground(1)
 	stats.AddOptional(1)
+	// unguarded: the handler is called through runHandler, which turns its
+	// panic into the event's error; what is left here is the pipeline's own
 	go func() {
 		defer stats.AddBackground(-1)
 		come := waitPutOff(sess, wait)

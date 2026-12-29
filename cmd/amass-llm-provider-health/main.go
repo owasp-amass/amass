@@ -72,6 +72,8 @@ func run() error {
 	var status state
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
+	// unguarded: the program cannot do its work without this loop; a panic
+	// in it stops the program, where it is seen
 	go func() {
 		status.probe(ctx, t)
 		for {
@@ -92,6 +94,7 @@ func run() error {
 	}()
 
 	server := &http.Server{Addr: "0.0.0.0:8091", Handler: status.handler(t), ReadHeaderTimeout: 5 * time.Second}
+	// unguarded: it waits for the end of the program and closes what is open
 	go func() {
 		<-ctx.Done()
 		closeCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

@@ -482,6 +482,8 @@ func (c *Client) Subscribe(ctx context.Context, token uuid.UUID) (<-chan string,
 
 	ch := make(chan string)
 	// Receive go routine
+	// unguarded: the client's own reading of the engine's log stream; a
+	// panic ends the command that asked for it
 	go func() {
 		for {
 			select {

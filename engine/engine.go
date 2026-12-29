@@ -51,6 +51,8 @@ func NewEngine(l *slog.Logger) (*Engine, error) {
 	}
 
 	ch := make(chan error, 1)
+	// unguarded: the engine cannot run without this loop; a panic in it
+	// stops the engine, where it is seen and the engine is started again
 	go func(errch chan error) { errch <- srv.Start() }(ch)
 
 	t := time.NewTimer(3 * time.Second)

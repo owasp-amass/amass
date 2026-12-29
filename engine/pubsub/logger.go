@@ -31,6 +31,8 @@ func NewLogger() *Logger {
 		done: make(chan struct{}),
 		q:    queue.NewQueue(),
 	}
+	// unguarded: the engine cannot run without this loop; a panic in it
+	// stops the engine, where it is seen and the engine is started again
 	go l.broadcastMessages()
 	return l
 }
@@ -123,6 +125,8 @@ func (l *Logger) msgToSubscribers(e any) {
 			return
 		case s.ch <- &msg:
 		default:
+			// unguarded: send recovers from the one panic it can meet, a subscriber
+			// that left
 			go l.send(s, msg)
 		}
 	}

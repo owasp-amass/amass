@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	et "github.com/owasp-amass/amass/v5/engine/types"
 )
 
 // upgrader keeps the package's default origin check: a request that carries
@@ -55,6 +56,7 @@ func (v *V1Handlers) WSLogsHandler(w http.ResponseWriter, r *http.Request) {
 	ps := sess.PubSub()
 	ch := ps.Subscribe()
 	go func() {
+		defer et.Guard(nil, "the log stream of a client")
 		defer func() { _ = conn.Close() }()
 		defer ps.Unsubscribe(ch)
 
@@ -69,6 +71,7 @@ func readLoop(conn *websocket.Conn) <-chan struct{} {
 	gone := make(chan struct{})
 
 	go func() {
+		defer et.Guard(nil, "reading a client's side of a log stream")
 		defer close(gone)
 
 		for {

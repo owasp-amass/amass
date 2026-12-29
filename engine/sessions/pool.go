@@ -87,6 +87,8 @@ func StartPool(ctx context.Context, mgr et.SessionManager, cfg *config.Config, s
 	runs, _ := store.(repository.RunRecorder)
 	p := &pool{mgr: m, cfg: cfg, size: size, work: topic, leases: leases, queue: q, runs: runs,
 		drained: map[uuid.UUID]int{}}
+	// unguarded: the engine cannot run without this loop; a panic in it
+	// stops the engine, where it is seen and the engine is started again
 	go func() {
 		defer func() { _ = store.Close() }()
 		t := time.NewTicker(poolInterval)
@@ -128,6 +130,8 @@ func (p *pool) check(ctx context.Context) {
 		}
 		if p.drained[id] >= poolDrainedChecks {
 			delete(p.drained, id)
+			// unguarded: it ends a session, which the engine must not get wrong
+			// quietly; a panic here stops the engine, where it is seen
 			go p.mgr.cancelFor(id, endNoWorkLeft)
 		}
 	}

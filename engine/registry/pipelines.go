@@ -36,7 +36,10 @@ func init() {
 	// Create a new client using INFLUX_* environment variables.
 	influxClient, err = influxdb3.NewFromEnv()
 	if err == nil {
-		go writeInfluxDataPoints()
+		go func() {
+			defer et.Guard(nil, "writing the engine's metrics")
+			writeInfluxDataPoints()
+		}()
 	}
 }
 
@@ -84,6 +87,8 @@ func (r *registry) runPipeline(ctx context.Context, atype oam.AssetType, stages 
 		Queue:    et.NewPipelineQueue(),
 	}
 
+	// unguarded: the engine cannot run without this pipeline; a panic in it
+	// stops the engine, where it is seen and the engine is started again
 	go func(p *et.AssetPipeline) {
 		if err := p.Pipeline.ExecuteBuffered(ctx, p.Queue, makeSink(), bufsize); err != nil {
 			r.Log().Error("pipeline terminated", "error", err.Error(), "OAM type", atype)
@@ -159,6 +164,9 @@ func stageTask(handlers []*et.Handler) (pipeline.TaskFunc, int) {
 		var wg sync.WaitGroup
 		for i, h := range hs {
 			wg.Add(1)
+			// unguarded: each handler is called through runHandler, which
+			// turns its panic into the event's error; what is left here is
+			// the pipeline's own
 			go func() {
 				defer wg.Done()
 				oks[i], errs[i] = handleElement(ctx, h, ede)
@@ -380,8 +388,11 @@ func park(h *et.Handler, e *et.Event, id string) {
 				"error", err)
 		}
 	}
+	// unguarded: resume calls the handler through runHandler, which turns
+	// its panic into the event's error; what is left is the pipeline's own
 	if !sess.Scope().Await(id, func(*et.AdmissionDecision) { go resume() }) {
 		// decided already, or unknown
+		// unguarded: as above
 		go resume()
 	}
 }

@@ -164,6 +164,8 @@ func (s *Scope) Apply(recs []*dbt.JournalRecord) {
 	}
 	if grew {
 		// cached standings are stale, and held assets may now be in
+		// unguarded: the scope's own state is rebuilt here; a panic stops the
+		// engine, where it is seen, and does not leave a scope half rebuilt
 		go s.grown()
 	}
 }

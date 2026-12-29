@@ -374,6 +374,8 @@ func (s *Session) startJob() {
 	}
 
 	s.renewing.Add(1)
+	// unguarded: the engine cannot run without this loop; a panic in it
+	// stops the engine, where it is seen and the engine is started again
 	go func() {
 		defer s.renewing.Done()
 		t := time.NewTicker(workerRenewEvery)
@@ -453,6 +455,8 @@ func (s *Session) applyJobRecords(recs []*dbt.JournalRecord) {
 			if wr.Worker != s.id.String() {
 				s.log.Info("the job ended; ending this worker", "job", s.job, "reason", wr.Reason)
 				s.noteEnd(endJobEnded)
+				// unguarded: it ends a session, which the engine must not get wrong
+				// quietly; a panic here stops the engine, where it is seen
 				go s.end()
 			}
 		}

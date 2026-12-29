@@ -111,6 +111,8 @@ func (l *Leases) Hold(ctx context.Context, name string, ttl time.Duration) (rele
 
 	hctx, stop := context.WithCancel(ctx)
 	done := make(chan struct{})
+	// unguarded: a lease that is no longer renewed must not look held; a
+	// panic stops the program, and the lease runs out
 	go func() {
 		defer close(done)
 		t := time.NewTicker(ttl / 3)

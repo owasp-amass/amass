@@ -143,6 +143,8 @@ func phaseTask(runs [][]limitedHandler) pipeline.TaskFunc {
 		var wg sync.WaitGroup
 		for i, run := range runs {
 			wg.Add(1)
+			// unguarded: each handler is called through runHandler, which turns its
+			// panic into the event's error; what is left here is the pipeline's own
 			go func() {
 				defer wg.Done()
 				oks[i] = true

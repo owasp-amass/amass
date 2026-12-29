@@ -122,6 +122,8 @@ func NewOperator(cfg *config.Config, g oamrepo.Adapter, opts OperatorOptions) (*
 			MaxLeads: cfg.AI.Documents.MaxLeads, Hold: hold,
 			MaxChunks: cfg.AI.Documents.MaxChunks, DocumentTimeout: cfg.AI.Documents.DocumentTimeoutDuration()})
 	}
+	// unguarded: the program cannot do its work without this loop; a panic
+	// in it stops the program, where it is seen
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		defer cancel()
@@ -153,6 +155,8 @@ func NewOperator(cfg *config.Config, g oamrepo.Adapter, opts OperatorOptions) (*
 				return ""
 			}}
 		ctx, cancel := context.WithCancel(context.Background())
+		// unguarded: the program cannot do its work without this loop; a panic
+		// in it stops the program, where it is seen
 		go op.Watches.Run(ctx)
 		stopWatches = cancel
 	}

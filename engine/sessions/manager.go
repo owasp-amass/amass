@@ -198,6 +198,8 @@ func (r *manager) Shutdown() {
 	var wg sync.WaitGroup
 	for _, id := range list {
 		wg.Add(1)
+		// unguarded: it ends a session, which the engine must not get wrong
+		// quietly; a panic here stops the engine, where it is seen
 		go func(id uuid.UUID, wg *sync.WaitGroup) {
 			defer wg.Done()
 

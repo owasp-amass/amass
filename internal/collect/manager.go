@@ -314,6 +314,7 @@ func (m *Manager) supervise(token uuid.UUID, r *Run, release func()) {
 	m.wg.Add(1)
 	id := r.ID
 	go func() {
+		defer et.Guard(nil, "following a collection run")
 		defer m.wg.Done()
 		defer release()
 		defer cancel()

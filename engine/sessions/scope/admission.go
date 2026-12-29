@@ -354,6 +354,11 @@ func (s *Scope) pend(ctx context.Context, req *et.AdmissionRequest, by string,
 	}
 
 	go func() {
+		// a decider reads evidence someone else wrote, and may ask a model:
+		// if it panics, the asset is not left being decided
+		defer et.Guard(s.Session, "deciding an asset's admission", func() {
+			s.settle(d.ID, et.AdmissionVerdict{Outcome: et.Rejected, Rationale: "undecided: the decider failed"}, by, true)
+		})
 		if s.Session != nil && s.Session.Stats() != nil {
 			defer s.Session.Stats().AddBackground(-1)
 		}
@@ -460,6 +465,8 @@ func (s *Scope) finish(e *admissionEntry, d *et.AdmissionDecision, publish bool)
 			_ = s.Session.Backlog().Enqueue(d.Request.Entity)
 		}
 		// cached standings are stale, and held assets may now be in
+		// unguarded: the scope's own state is rebuilt here; a panic stops the
+		// engine, where it is seen, and does not leave a scope half rebuilt
 		go s.grown()
 	}
 

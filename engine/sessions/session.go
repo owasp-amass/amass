@@ -298,8 +298,14 @@ func createSession(mgr *manager, reg et.Registry, cfg *config.Config, job string
 		// the job ended while the session joined it
 		return nil, errors.New("the running job of this scope ended while the session joined it")
 	}
+	// unguarded: the engine cannot run without this loop; a panic in it
+	// stops the engine, where it is seen and the engine is started again
 	go s.updateStats()
+	// unguarded: the engine cannot run without this loop; a panic in it
+	// stops the engine, where it is seen and the engine is started again
 	go s.updateSessionSemaphore()
+	// unguarded: the engine cannot run without this loop; a panic in it
+	// stops the engine, where it is seen and the engine is started again
 	go s.logNetUsage()
 	return s, nil
 }

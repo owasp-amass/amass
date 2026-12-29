@@ -124,6 +124,7 @@ func run() error {
 		}
 		fmt.Fprintln(os.Stderr, "mcp: operator mode enabled for the operator token")
 		if cfg.AI.DocumentModelEnabled() {
+			// unguarded: it only prints what the document model's settings lack
 			go func() {
 				for _, w := range ai.DocumentContextWarnings(context.Background(), cfg.AI.Documents) {
 					fmt.Fprintln(os.Stderr, "mcp: document model:", w)
@@ -140,6 +141,7 @@ func run() error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
+	// unguarded: it waits for the end of the program and closes what is open
 	go func() {
 		<-ctx.Done()
 		timeout, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -147,6 +149,8 @@ func run() error {
 		_ = httpServer.Shutdown(timeout)
 	}()
 	if os.Getenv(vulnRefreshEnv) != "off" {
+		// unguarded: the program cannot do its work without this loop; a panic
+		// in it stops the program, where it is seen
 		go refreshVulnerabilities(ctx, vuln.DefaultPath())
 	}
 

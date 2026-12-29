@@ -42,5 +42,6 @@ func profiler() http.Handler {
 // serveProfiler serves the profiler until the engine ends.
 func serveProfiler() {
 	srv := &http.Server{Addr: profilerAddr, Handler: profiler(), ReadHeaderTimeout: 5 * time.Second}
+	// unguarded: the profiler's own server, whose handlers net/http guards
 	go func() { _ = srv.ListenAndServe() }()
 }

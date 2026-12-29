@@ -113,12 +113,11 @@ func (v *V1Handlers) PutAssets(ctx context.Context, sess et.Session, assets []oa
 	for range min(putWorkers, len(assets)) {
 		wg.Add(1)
 		go func() {
+			defer et.Guard(sess, "storing the assets of a request")
 			defer wg.Done()
 
 			for a := range work {
-				if _, err := v.PutAsset(ctx, sess, a); err != nil {
-					failed.Add(1)
-				}
+				v.putOne(ctx, sess, a, &failed)
 			}
 		}()
 	}
@@ -132,6 +131,18 @@ func (v *V1Handlers) PutAssets(ctx context.Context, sess et.Session, assets []oa
 		v.log.Warn("some assets failed to ingest", "failed", n, "total", len(assets))
 	}
 	return int64(len(assets)) - failed.Load(), nil
+}
+
+// putOne stores one asset of a bulk request. An asset that is not stored,
+// or whose storing panics, is counted as failed, and the worker goes on to
+// the next: a worker that stopped would leave the request waiting on the
+// assets not yet handed out.
+func (v *V1Handlers) putOne(ctx context.Context, sess et.Session, a oam.Asset, failed *atomic.Int64) {
+	defer et.Guard(sess, "storing an asset of a request", func() { failed.Add(1) })
+
+	if _, err := v.PutAsset(ctx, sess, a); err != nil {
+		failed.Add(1)
+	}
 }
 
 func defaultContentFilter(asset oam.Asset) (dbt.ContentFilters, error) {

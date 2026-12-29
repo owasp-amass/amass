@@ -187,6 +187,34 @@ func TestAdmitLaterTimesOut(t *testing.T) {
 	}
 }
 
+// panicking is a decider whose later answer panics, as one would that met
+// evidence it could not read.
+type panicking struct{}
+
+func (panicking) Name() string { return "test-panicking" }
+
+func (panicking) Decide(context.Context, et.Session, *et.AdmissionRequest) (et.AdmissionVerdict, bool, error) {
+	return et.AdmissionVerdict{Outcome: et.Pending, Later: func(context.Context) (et.AdmissionVerdict, error) {
+		panic("the decider met evidence it could not read")
+	}}, true, nil
+}
+
+// A decider that panics while it decides does not stop the engine, and its
+// asset is not left being decided: the request is refused as undecided,
+// and the session's count of background work is settled.
+func TestAdmitLaterSurvivesAPanic(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	sc := sess.Scope().(*scope.Scope)
+	sc.SetAdmissionDeciders(panicking{})
+
+	d, _ := sc.Admit(request(t, sess, "broken.example", "shared-favicon"))
+	waitFor(t, func() bool { return sc.Decision(d.ID).Outcome != et.Pending })
+	if made := sc.Decision(d.ID); made.Outcome != et.Rejected || !strings.Contains(made.Rationale, "the decider failed") {
+		t.Errorf("a request whose decider panicked: %+v", made)
+	}
+	waitFor(t, func() bool { return sess.Stats().Background() == 0 })
+}
+
 func waitFor(t *testing.T, cond func() bool) {
 	t.Helper()
 	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); {

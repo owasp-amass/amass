@@ -163,6 +163,8 @@ func (c *DocumentCompanion) Begin(ctx context.Context, run collect.Run, act coll
 		interval = DefaultDocumentInterval
 	}
 
+	// unguarded: the program cannot do its work without this loop; a panic
+	// in it stops the program, where it is seen
 	go func() {
 		tick := time.NewTicker(interval)
 		defer tick.Stop()

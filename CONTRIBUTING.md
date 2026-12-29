@@ -113,3 +113,16 @@ The `tests` workflow also runs every test as a 32-bit build, in its
 ```bash
 GOARCH=386 CGO_ENABLED=0 go test ./...
 ```
+
+## Goroutines
+
+Every `go` statement says what a panic in it does, and
+`internal/testpolicy` holds each one to it:
+
+- Work on one item (a request, an answer, a document) is a function that
+  first defers `et.Guard` (`support.Guard` in a plugin). Its panic fails
+  that item and is logged with its stack, as a handler's is.
+- A loop the engine cannot run without has a comment above it that begins
+  `unguarded:` and gives the reason. Its panic stops the engine, where it
+  is seen: stopped quietly, the loop would leave an engine that runs and
+  does nothing.

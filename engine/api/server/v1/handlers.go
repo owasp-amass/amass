@@ -209,7 +209,10 @@ func (v *V1Handlers) TerminateSessionHandler(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	go v.mgr.CancelSession(sess.ID())
+	go func() {
+		defer et.Guard(sess, "ending a session a client asked to end")
+		v.mgr.CancelSession(sess.ID())
+	}()
 	w.WriteHeader(http.StatusNoContent)
 }
 

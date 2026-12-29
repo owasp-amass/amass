@@ -318,6 +318,8 @@ func CLIWorkflow(cmdName string, clArgs []string) {
 	}
 
 	done := make(chan struct{}, 1)
+	// unguarded: the command's own loop, which shows the run's progress; a
+	// panic ends the command
 	go func() {
 		var previous, finished int
 		var last *et.SessionStats

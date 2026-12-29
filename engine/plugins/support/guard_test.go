@@ -7,12 +7,7 @@ package support
 import (
 	"bytes"
 	"context"
-	"go/ast"
-	"go/parser"
-	"go/token"
-	"io/fs"
 	"log/slog"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -44,7 +39,7 @@ func TestGuardStopsAPanic(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("the waiter was never answered")
 	}
-	if out := logged.String(); !strings.Contains(out, "plugin work panicked") || !strings.Contains(out, "reading an answer") ||
+	if out := logged.String(); !strings.Contains(out, "work outside a handler panicked") || !strings.Contains(out, "reading an answer") ||
 		!strings.Contains(out, "index out of range") || !strings.Contains(out, "guard_test.go") {
 		t.Errorf("the panic was logged as: %s", out)
 	}
@@ -94,66 +89,4 @@ func TestBackgroundWorkSurvivesAPanic(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("work beside the lanes did not run after a panic")
 	}
-}
-
-// Every goroutine a plugin starts is a function that first defers Guard:
-// a panic outside a handler stops the engine otherwise.
-func TestGoroutinesAreGuarded(t *testing.T) {
-	root := filepath.Join("..")
-	fset := token.NewFileSet()
-	found := 0
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() && d.Name() == "plugintest" {
-			return filepath.SkipDir
-		}
-		if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-			return nil
-		}
-		file, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
-		if err != nil {
-			return err
-		}
-		ast.Inspect(file, func(n ast.Node) bool {
-			stmt, ok := n.(*ast.GoStmt)
-			if !ok {
-				return true
-			}
-			found++
-			if !guarded(stmt) {
-				t.Errorf("%s: this goroutine does not first defer Guard", fset.Position(stmt.Pos()))
-			}
-			return true
-		})
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if found < 20 {
-		t.Errorf("only %d go statements were found under %s", found, root)
-	}
-}
-
-// guarded reports whether a go statement starts a function literal whose
-// first statement is defer Guard(…) or defer support.Guard(…).
-func guarded(stmt *ast.GoStmt) bool {
-	lit, ok := stmt.Call.Fun.(*ast.FuncLit)
-	if !ok || len(lit.Body.List) == 0 {
-		return false
-	}
-	first, ok := lit.Body.List[0].(*ast.DeferStmt)
-	if !ok {
-		return false
-	}
-	switch fn := first.Call.Fun.(type) {
-	case *ast.Ident:
-		return fn.Name == "Guard"
-	case *ast.SelectorExpr:
-		pkg, ok := fn.X.(*ast.Ident)
-		return ok && pkg.Name == "support" && fn.Sel.Name == "Guard"
-	}
-	return false
 }
