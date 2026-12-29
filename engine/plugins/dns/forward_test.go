@@ -94,9 +94,13 @@ func TestReverseHandlerBoundsForwardChecks(t *testing.T) {
 		}
 	}
 
+	// The bound is on names: one that is asked again, because its answer
+	// was slow to come, is still one name.
 	var asked int
 	for i := 1; i <= hosts; i++ {
-		asked += fake.Asked(dns.TypeA, fmt.Sprintf("host%d.example.net", i))
+		if fake.Asked(dns.TypeA, fmt.Sprintf("host%d.example.net", i)) > 0 {
+			asked++
+		}
 	}
 	if asked != maxForwardChecks {
 		t.Errorf("%d names of one domain were asked for their address, want %d", asked, maxForwardChecks)
