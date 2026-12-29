@@ -267,7 +267,9 @@
 
     const download = h('button', { id: 'cfgDownload', onclick: () => saveFile(S.name || 'config.yaml', 'application/yaml', S.now.content), title: 'Hidden passwords stay hidden in a downloaded file' }, 'Download');
 
-    const diff = (text) => h('pre', { class: 'diff' }, text.split('\n').map((l) => h('div', { class: l.startsWith('+ ') ? 'add' : l.startsWith('- ') ? 'del' : 'm' }, l || ' ')));
+    // a line that begins with ! says a change the lines above cannot show,
+    // a password that changes: it is drawn so that it is not read past
+    const diff = (text) => h('pre', { class: 'diff' }, text.split('\n').map((l) => h('div', { class: l.startsWith('+ ') ? 'add' : l.startsWith('- ') ? 'del' : l.startsWith('! ') ? 'note' : 'm' }, l || ' ')));
     const save = h('button', { id: 'cfgSave', class: 'primary', title: files.can_save ? null : files.reason, onclick: async () => {
       await last;
       const draft = { name: S.name, from: S.from, content: S.now.content, version: S.version };

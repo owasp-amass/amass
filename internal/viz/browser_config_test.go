@@ -103,6 +103,33 @@ func withConfigs(t *testing.T, w *world) confighelp.Files {
 
 func setting(p *page, path string) *locator { return p.loc(`.set[data-path="` + path + `"]`) }
 
+// A password that changes reads the same on both sides of the difference
+// once passwords are hidden, so the save dialog is given a line of its own
+// for it. The line is drawn as a note, apart from the lines around it.
+func TestAppSaysAPasswordChange(t *testing.T) {
+	w := newWorld()
+	withConfigs(t, w)
+	w.answers["config_save"] = answerFunc(func(*call, *world) any {
+		return obj{"question": "Save the changes to config.yaml?", "confirm": "digest",
+			"changes": "  options:\n+   probe_pace_ms: 1500\n" +
+				"! the password in options.database changes (passwords are not shown)"}
+	})
+	p := openApp(t, w, "settings/pace")
+	p.loc(".cfgstatus").expectContains("Amass accepts this file.")
+
+	pace := setting(p, "options.probe_pace_ms")
+	pace.loc(".side input").fill("1500")
+	p.press("Tab")
+	pace.expectClass("changed")
+	p.loc("#cfgSave").click()
+
+	p.loc("#ask .diff .note").expectCount(1)
+	p.loc("#ask .diff .note").expectContains("the password in options.database changes")
+	p.loc("#ask .diff .add").expectCount(1)
+	p.loc("#ask .diff .del").expectCount(0)
+	p.noProblems()
+}
+
 func TestAppChangesSettings(t *testing.T) {
 	w := newWorld()
 	files := withConfigs(t, w)
