@@ -1,0 +1,35 @@
+{
+  "_about": "The authorities that issue mark certificates (VMC, CMC), and the root certificates their chains end in. A mark certificate's chain is verified against these roots, which are not among a system's own. Each root is a file in roots/, named here with where the authority publishes it and its SHA-256 fingerprint; a root with no fingerprint here, or whose file's fingerprint differs, is not trusted. To fetch the roots and fill in their fingerprints: AMASS_UPDATE_MARK_ROOTS=1 go test -v -run TestMarkRootsAreCurrent ./engine/plugins/bimi/ and then compare each fingerprint it prints with the one on the authority's own page (documentation).",
+  "_source": "https://bimigroup.org/vmc/ (the AuthIndicators Working Group's list of Mark Verifying Authorities and their root certificates, as of 2026-12-17)",
+  "authorities": [
+    {
+      "name": "DigiCert",
+      "documentation": "https://www.digicert.com/kb/digicert-root-certificates.htm",
+      "roots": [
+        {"file": "digicert-verified-mark-root.pem", "url": "https://bimigroup.org/certs/digicert.pem", "sha256": "504386c9ee8932fecc95fade427f69c3e2534b7310489e300fee448e33c46b42"}
+      ]
+    },
+    {
+      "name": "GlobalSign",
+      "documentation": "https://support.globalsign.com/ca-certificates/root-certificates/globalsign-root-certificates",
+      "roots": [
+        {"file": "globalsign-verified-mark-root-r42.pem", "url": "https://secure.globalsign.com/cacert/gsverifiedmarkrootr42.crt", "sha256": "cd122cb877c6928b9017b0f0b80dbd508196300bbd03cd7356c3beef524e7e0b"}
+      ]
+    },
+    {
+      "name": "GoDaddy",
+      "documentation": "https://certs.godaddy.com/repository",
+      "roots": [
+        {"file": "godaddy-verified-mark-root-vmcr1.pem", "url": "https://certs.godaddy.com/repository/gd_vmark_root_ca-vmcr1.crt.pem", "sha256": "6ae4f0b06b187a7fc2b5815d252b637629734ae64a409ccbb53b14a352563d61"}
+      ]
+    },
+    {
+      "name": "SSL.com",
+      "documentation": "https://www.ssl.com/repository/",
+      "roots": [
+        {"file": "sslcom-vmc-root-2024-ecc.pem", "url": "https://ssl.com/repo/certs/SSL.com-VMC-Root-2024-ECC.pem", "sha256": "1b82e7f4910b51e3e802a493acdc17ff58eac8b9eb7c09b52ac6cd2efb83598c"},
+        {"file": "sslcom-vmc-root-2024-rsa.pem", "url": "https://ssl.com/repo/certs/SSL.com-VMC-Root-2024-RSA.pem", "sha256": "8f9d1b7698886782a599b48510651c66a1aa0c5ca3192097bdc68534154bd30d"}
+      ]
+    }
+  ]
+}

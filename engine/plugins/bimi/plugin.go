@@ -276,9 +276,11 @@ func (b *bimiPlugin) store(e *et.Event, chain []*x509.Certificate, rec bimiRecor
 	}
 	// The domain itself points to this document, so the certificate is the
 	// domain's own word until its chain is verified. The authorities that
-	// issue mark certificates are not among the system's, so a real one is
-	// unverified too for now, and its organization waits for review.
-	support.NoteIssuerCheck(ctx, e.Session, certEnt, chain, b.source)
+	// issue mark certificates are not among the system's: the chain is
+	// verified against their roots (mark_authorities.json), and against
+	// nothing else once there is one. A certificate issued under none of
+	// them is unverified, and its organization waits for review.
+	support.NoteIssuerCheckUnder(ctx, e.Session, certEnt, chain, markRoots(), b.source)
 
 	cr := support.LinkContactRecord(ctx, e.Session, certEnt, "subject_contact",
 		support.X509ContactKey(cert, "Subject"), b.source)

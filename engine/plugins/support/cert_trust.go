@@ -26,6 +26,14 @@ var chainRoots *x509.CertPool
 // is checked for the last moment it was in), since an authority's word
 // about an organization is as good on an old certificate.
 func ChainVerified(certs []*x509.Certificate) bool {
+	return ChainVerifiedUnder(certs, chainRoots)
+}
+
+// ChainVerifiedUnder is ChainVerified against the authorities in roots and
+// no others: the ones that issue a kind of certificate the public
+// authorities do not, as a mark certificate's are. With no roots it asks
+// the system's.
+func ChainVerifiedUnder(certs []*x509.Certificate, roots *x509.CertPool) bool {
 	if len(certs) == 0 || certs[0] == nil {
 		return false
 	}
@@ -42,7 +50,7 @@ func ChainVerified(certs []*x509.Certificate) bool {
 	} else if at.Before(leaf.NotBefore) {
 		at = leaf.NotBefore.Add(time.Second)
 	}
-	_, err := leaf.Verify(x509.VerifyOptions{Roots: chainRoots, Intermediates: between, CurrentTime: at,
+	_, err := leaf.Verify(x509.VerifyOptions{Roots: roots, Intermediates: between, CurrentTime: at,
 		KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageAny}})
 	return err == nil
 }
@@ -54,8 +62,15 @@ func ChainVerified(certs []*x509.Certificate) bool {
 // it says.
 func NoteIssuerCheck(ctx context.Context, sess et.Session, cert *dbt.Entity, certs []*x509.Certificate,
 	src *et.Source) {
+	NoteIssuerCheckUnder(ctx, sess, cert, certs, chainRoots, src)
+}
+
+// NoteIssuerCheckUnder is NoteIssuerCheck against the authorities in roots
+// (ChainVerifiedUnder).
+func NoteIssuerCheckUnder(ctx context.Context, sess et.Session, cert *dbt.Entity, certs []*x509.Certificate,
+	roots *x509.CertPool, src *et.Source) {
 	value := graph.IssuerUnverified
-	if ChainVerified(certs) {
+	if ChainVerifiedUnder(certs, roots) {
 		value = graph.IssuerVerified
 	}
 	AddProperty(ctx, sess, cert, graph.IssuerCheckProp, value, src)
