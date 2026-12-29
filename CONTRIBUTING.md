@@ -82,3 +82,31 @@ one against them, name it in `AMASS_BUILD_DIRS`:
 ```bash
 AMASS_BUILD_DIRS=../asset-db go test ./internal/buildchain
 ```
+
+## Fuzz tests
+
+A function that reads what a server, a document or a file sent (a
+parser of bytes or of text Amass did not write) has a fuzz test beside
+it, in the package's `fuzz_test.go`. The test says what the rest of Amass
+relies on, whatever the input: the function returns, what it keeps is
+text, and nothing is larger than its bound. Its seeds run with every
+other test. To search on for new inputs:
+
+```bash
+go test -run '^$' -fuzz '^FuzzReadEXIF$' -fuzztime 60s ./internal/docmeta
+```
+
+The `fuzz` workflow does that for every fuzz test once a week, and runs
+the seeds as a 32-bit build, where a bound check that adds an offset to a
+length can wrap:
+
+```bash
+GOARCH=386 go test -run '^Fuzz' ./...
+```
+
+When a search finds a failing input, fix the function and add the input
+to the test's seeds (`f.Add`), so the test keeps it from coming back.
+
+The `tests-386` workflow runs every test as a 32-bit build. It is started
+by hand for now, and joins the `tests` workflow once its first runs are
+clean.

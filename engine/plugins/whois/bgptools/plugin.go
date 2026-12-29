@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"net"
 	"net/netip"
 	"strconv"
@@ -176,10 +177,13 @@ func parseRecord(data string) (*bgpToolsRecord, error) {
 			fields[i] = strings.TrimSpace(fields[i])
 		}
 
-		asn, err := strconv.Atoi(fields[0])
-		if err != nil {
+		// an AS number is 32 bits and never negative; where an int is 32
+		// bits, one above its range is not held
+		number, err := strconv.ParseUint(fields[0], 10, 32)
+		if err != nil || number > uint64(math.MaxInt) {
 			continue
 		}
+		asn := int(number)
 		ip, err := netip.ParseAddr(fields[1])
 		if err != nil {
 			return nil, err

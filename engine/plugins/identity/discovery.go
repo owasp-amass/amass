@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"regexp"
 	"strings"
 	"sync"
@@ -24,6 +25,7 @@ import (
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
 	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/asset-db/repository/clean"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	oamgen "github.com/owasp-amass/open-asset-model/general"
@@ -247,10 +249,16 @@ func issuerHost(body string) string {
 }
 
 // httpsHost returns the lower-cased host name of an https URL, without a
-// trailing dot, or "" when the URL is not one or the name has no dot.
+// trailing dot, or "" when the URL is not one or its host is no host name
+// to store: an address, a single label, a name with an empty label or a
+// character no host name has. The URL is what a tenant or an identity
+// provider published, and its host is stored as a name.
 func httpsHost(raw string) string {
 	host := strings.TrimSuffix(support.URLHost(raw, "https"), ".")
-	if !strings.Contains(host, ".") {
+	if !strings.Contains(host, ".") || clean.HostName(host) != "" {
+		return ""
+	}
+	if _, err := netip.ParseAddr(host); err == nil {
 		return ""
 	}
 	return host

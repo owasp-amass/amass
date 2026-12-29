@@ -258,7 +258,7 @@ func parseTarget(raw string) (host string, prefix netip.Prefix, ok bool) {
 	}
 	s = strings.TrimPrefix(strings.TrimPrefix(s, "*"), ".")
 	s = strings.TrimSuffix(s, ".")
-	if amassdns.HostName(s) != s || reverseDomainID(s) {
+	if s == "" || amassdns.HostName(s) != s || reverseDomainID(s) {
 		return "", netip.Prefix{}, false
 	}
 	return s, netip.Prefix{}, true

@@ -207,7 +207,9 @@ type entry struct {
 // ifd reads the IFD at off, once (a loop of IFD pointers is not followed).
 func (r *tiffReader) ifd(off uint32) map[uint16]entry {
 	out := map[uint16]entry{}
-	if r.seen[off] || int(off)+2 > len(r.b) {
+	// compared as 64-bit numbers: where an int is 32 bits an offset past
+	// its range is negative, and would pass
+	if r.seen[off] || uint64(off)+2 > uint64(len(r.b)) {
 		return out
 	}
 	r.seen[off] = true
@@ -255,8 +257,10 @@ func (r *tiffReader) data(e entry) []byte {
 	if size <= 4 {
 		return e.value[:size]
 	}
+	// off+size is not added up: where an int is 32 bits the sum of an
+	// offset near its range and a size wraps, and would pass
 	off := int(r.order.Uint32(e.value))
-	if off < 0 || off+size > len(r.b) {
+	if off < 0 || off > len(r.b) || size > len(r.b)-off {
 		return nil
 	}
 	return r.b[off : off+size]

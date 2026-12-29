@@ -61,6 +61,11 @@ func TestConfigAddDomains(t *testing.T) {
 
 // Settings that no port, address or autonomous system can have are refused.
 func TestScopeValuesAreChecked(t *testing.T) {
+	// one past the largest AS number. It is no constant, so that this file
+	// also builds where an int is 32 bits and cannot hold it: there it is
+	// 0, which is no AS number either
+	pastTheLargest := int64(4294967296)
+
 	for _, tt := range []struct {
 		scope Scope
 		ok    bool
@@ -75,7 +80,7 @@ func TestScopeValuesAreChecked(t *testing.T) {
 		{Scope{IP: []string{"host-5"}}, false},
 		{Scope{IP: []string{"192.0.2.1-300"}}, false},
 		{Scope{ASNs: []int{-64496}}, false},
-		{Scope{ASNs: []int{4294967296}}, false},
+		{Scope{ASNs: []int{int(pastTheLargest)}}, false},
 	} {
 		if err := tt.scope.populate(); (err == nil) != tt.ok {
 			t.Errorf("populate of %+v: %v", tt.scope, err)

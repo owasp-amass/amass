@@ -6,6 +6,8 @@ package net
 
 import (
 	"fmt"
+	"math"
+	"strconv"
 	"testing"
 )
 
@@ -22,12 +24,16 @@ func TestParsePorts(t *testing.T) {
 }
 
 func TestParseASN(t *testing.T) {
-	for in, want := range map[string]int{
+	for in, want := range map[string]int64{
 		"64496": 64496, "AS64496": 64496, " as64511 ": 64511, "4294967295": 4294967295,
 		"": 0, "AS": 0, "ASABC": 0, "0": 0, "-64496": 0, "AS-64496": 0, "4294967296": 0, "99999999999999999999": 0,
 	} {
+		// where an int is 32 bits it holds no AS number above its range
+		if strconv.IntSize == 32 && want > math.MaxInt32 {
+			want = 0
+		}
 		got, err := ParseASN(in)
-		if (err != nil) != (want == 0) || (want != 0 && got != want) {
+		if (err != nil) != (want == 0) || (want != 0 && int64(got) != want) {
 			t.Errorf("ParseASN(%q) = %d, %v; want %d", in, got, err, want)
 		}
 	}

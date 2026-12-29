@@ -137,7 +137,8 @@ func clean(s string) string {
 	}, s)
 	s = strings.TrimSpace(s)
 	if len(s) > maxField {
-		s = s[:maxField]
+		// the cut can fall inside a character: what is left of it goes
+		s = strings.ToValidUTF8(s[:maxField], "")
 	}
 	return s
 }

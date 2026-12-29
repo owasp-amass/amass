@@ -153,7 +153,9 @@ func (c *bannerConn) banner() string {
 	for _, line := range strings.Split(c.buf.String(), "\n") {
 		if line = strings.TrimSpace(line); strings.HasPrefix(line, "SSH-") {
 			if len(line) > maxBanner {
-				line = line[:maxBanner]
+				// the cut can fall inside a character: what is left of
+				// it goes
+				line = strings.ToValidUTF8(line[:maxBanner], "")
 			}
 
 			return line

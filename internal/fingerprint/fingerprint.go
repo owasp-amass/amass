@@ -122,7 +122,8 @@ func PageTitle(body string) string {
 
 	t := strings.TrimSpace(spaces.ReplaceAllString(html.UnescapeString(m[1]), " "))
 	if len(t) > maxTitle {
-		t = strings.TrimSpace(t[:maxTitle])
+		// the cut can fall inside a character: what is left of it goes
+		t = strings.TrimSpace(strings.ToValidUTF8(t[:maxTitle], ""))
 	}
 
 	return t

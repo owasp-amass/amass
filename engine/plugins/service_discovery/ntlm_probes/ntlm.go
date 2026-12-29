@@ -102,7 +102,9 @@ func parseChallenge(msg []byte) (serverInfo, error) {
 	if n == 0 {
 		return info, nil
 	}
-	if off < 0 || off+n > len(msg) {
+	// off+n is not added up: where an int is 32 bits the sum of an offset
+	// near its range and a length wraps, and would pass
+	if off < 0 || off > len(msg) || n > len(msg)-off {
 		return info, fmt.Errorf("the target information runs past the message")
 	}
 	pairs := msg[off : off+n]

@@ -1,0 +1,69 @@
+name: fuzz
+
+# The fuzz tests (func Fuzz… in the *_test.go files) hold the parsers of
+# what a server, a document or a file sent to what the rest of Amass relies
+# on. Their seeds run with every other test. Here each one searches on for
+# new inputs, a minute at a time, once a week and when started by hand; and
+# the seeds run as a 32-bit build, where the bound checks of a parser can
+# wrap. A failing input is kept as an artifact: add it to the test's seeds
+# with the fix.
+#
+# GitHub runs a schedule, and starts a workflow by hand, only from the
+# default branch. On develop this workflow runs when this file changes.
+on:
+  schedule:
+    - cron: "17 5 * * 3"
+  push:
+    branches: [ "develop" ]
+    paths: [ ".github/workflows/fuzz.yml" ]
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Seconds to fuzz each test
+        default: "60"
+
+# The token every job gets reads the repository and does nothing else.
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    name: Fuzz every parser
+    runs-on: ubuntu-latest
+    env:
+      CGO_ENABLED: 0
+      FUZZ_SECONDS: ${{ inputs.seconds || '60' }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # the weekly run searches the branch the work is done on
+          ref: ${{ github.event_name == 'schedule' && 'develop' || github.ref }}
+          persist-credentials: false
+      - name: setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5"
+      - name: the seeds, as a 32-bit build
+        run: GOARCH=386 go test -run '^Fuzz' ./...
+      - name: fuzz each test
+        run: |
+          case "$FUZZ_SECONDS" in
+            ''|*[!0-9]*) echo "seconds must be a number"; exit 1 ;;
+          esac
+          failed=0
+          for dir in $(grep -rl --include='*_test.go' '^func Fuzz' . | xargs -n1 dirname | sort -u); do
+            for fuzz in $(grep -ho '^func Fuzz[A-Za-z0-9_]*' "$dir"/*_test.go | sed 's/^func //'); do
+              echo "::group::$dir $fuzz"
+              go test -run '^$' -fuzz "^$fuzz\$" -fuzztime "${FUZZ_SECONDS}s" "$dir" || failed=1
+              echo "::endgroup::"
+            done
+          done
+          exit "$failed"
+      - name: keep the failing inputs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failing-inputs
+          path: "**/testdata/fuzz/**"
+          if-no-files-found: ignore
