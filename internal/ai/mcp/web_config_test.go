@@ -107,6 +107,38 @@ func TestWebChangesAConfiguration(t *testing.T) {
 	}
 }
 
+// A password that is the only change is said, without either password,
+// and saved: with its passwords hidden the file reads as it did.
+func TestWebSavesAChangedPassword(t *testing.T) {
+	f := newWebFixture(t)
+	dir := f.withConfig()
+	link := f.link(true)
+
+	var d confighelp.Draft
+	if code := f.get(link+"/api/config", &d); code != http.StatusOK || !strings.Contains(d.Content, ":***@") {
+		t.Fatalf("config = %d %+v", code, d)
+	}
+	save := map[string]any{"name": d.Name, "from": d.Name, "version": d.Version,
+		"content": strings.Replace(d.Content, ":***@", ":0ther@", 1)}
+	var ans configSaveAnswer
+	code, body := f.post(link+"/api/config_save", save, &ans)
+	if code != http.StatusOK || ans.Confirm == "" || ans.Saved != nil ||
+		!strings.Contains(ans.Changes, "the password in options.database changes") ||
+		strings.Contains(body, "s3cret") || strings.Contains(body, "0ther") {
+		t.Fatalf("the question = %d %s", code, body)
+	}
+
+	save["confirm"] = ans.Confirm
+	var done configSaveAnswer
+	if code, body := f.post(link+"/api/config_save", save, &done); code != http.StatusOK || done.Saved == nil {
+		t.Fatalf("save = %d %s", code, body)
+	}
+	raw, _ := os.ReadFile(filepath.Join(dir, "config.yaml"))
+	if string(raw) != strings.Replace(webMainConfig, "s3cret", "0ther", 1) {
+		t.Errorf("saved:\n%s", raw)
+	}
+}
+
 func TestWebCreatesAConfiguration(t *testing.T) {
 	f := newWebFixture(t)
 	dir := f.withConfig()

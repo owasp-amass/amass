@@ -278,5 +278,10 @@ func configDiff(configFile, proposed string) string {
 		safeProposed = proposed
 	}
 
-	return confighelp.Diff(safeCurrent, safeProposed)
+	diff := confighelp.Diff(safeCurrent, safeProposed)
+	// a password that changes reads the same on both sides once hidden
+	if notes := confighelp.PasswordChanges(current, proposed); len(notes) > 0 {
+		diff += strings.Join(notes, "\n") + "\n"
+	}
+	return diff
 }

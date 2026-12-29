@@ -264,7 +264,14 @@ func (v *VizLinks) saveConfig(name, from, draft, version, confirm string) (confi
 		}
 		out := configSaveAnswer{Question: question, Confirm: digest}
 		if version != "" {
-			if out.Changes = confighelp.Excerpt(confighelp.Diff(safe, shown)); out.Changes == "" {
+			// a password that changes reads the same on both sides once
+			// hidden: it is said in a line of its own
+			changes := []string{confighelp.Excerpt(confighelp.Diff(safe, shown))}
+			if changes[0] == "" {
+				changes = nil
+			}
+			changes = append(changes, confighelp.PasswordChanges(was, content)...)
+			if out.Changes = strings.Join(changes, "\n"); out.Changes == "" {
 				return configSaveAnswer{}, errors.New("nothing has changed since it was last saved")
 			}
 		}

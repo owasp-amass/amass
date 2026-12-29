@@ -131,3 +131,44 @@ func TestURLPasswordsAreHiddenAndPutBack(t *testing.T) {
 		}
 	}
 }
+
+// A password that changes is said, by its setting and without either
+// password; one that is still hidden, or whose address changes with it, is
+// not: the first is no change and the second shows in the difference.
+func TestPasswordChanges(t *testing.T) {
+	current := "options:\n  database: postgres://acme:s3cret@db.example:5432/assetdb\n  resolvers:\n" +
+		"    - https://user:one@doh.example/dns-query\n"
+	for name, tc := range map[string]struct {
+		proposed string
+		want     []string
+	}{
+		"nothing changes":      {current, nil},
+		"another setting":      {current + "  probe_pace_ms: 900\n", nil},
+		"the password":         {strings.Replace(current, "s3cret", "0ther", 1), []string{"options.database"}},
+		"a password in a list": {strings.Replace(current, ":one@", ":two@", 1), []string{"options.resolvers[0]"}},
+		"both passwords": {strings.Replace(strings.Replace(current, "s3cret", "0ther", 1), ":one@", ":two@", 1),
+			[]string{"options.database", "options.resolvers[0]"}},
+		"still hidden":          {strings.Replace(current, "s3cret", "***", 1), nil},
+		"the address as well":   {strings.Replace(current, "s3cret@db.example", "0ther@db2.example", 1), nil},
+		"the password removed":  {strings.Replace(current, "acme:s3cret@", "acme@", 1), nil},
+		"a new address":         {current + "  proxy: socks5://u:p@proxy.example:1080\n", nil},
+		"not a configuration":   {"options: [", nil},
+		"a password with an at": {strings.Replace(current, "s3cret", "p@ss/w", 1), []string{"options.database"}},
+	} {
+		got := PasswordChanges(current, tc.proposed)
+		if len(got) != len(tc.want) {
+			t.Errorf("%s: %q, want the settings %q", name, got, tc.want)
+			continue
+		}
+		for i, line := range got {
+			if !strings.Contains(line, "the password in "+tc.want[i]+" changes") {
+				t.Errorf("%s: %q does not name %s", name, line, tc.want[i])
+			}
+			for _, secret := range []string{"s3cret", "0ther", "one", "two", "p@ss"} {
+				if strings.Contains(line, secret) {
+					t.Errorf("%s: the line shows a password: %q", name, line)
+				}
+			}
+		}
+	}
+}

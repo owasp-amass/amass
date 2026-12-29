@@ -222,6 +222,15 @@ func TestApplyConfigKeepsTheDatabasePassword(t *testing.T) {
 		mustJSON(t, map[string]any{"content": strings.Replace(draft, "db.example", "evil.example", 1)})); err == nil {
 		t.Error("the password was sent to another address")
 	}
+
+	// another password for the same address is a change the question
+	// says, though the two lines read the same with their passwords hidden
+	msg, _, err = applyConfigCapability(path).approve(context.Background(), nil,
+		mustJSON(t, map[string]any{"content": strings.Replace(draft, "***", "0ther", 1)}))
+	if err != nil || !strings.Contains(msg, "the password in options.database changes") ||
+		strings.Contains(msg, "s3cret") || strings.Contains(msg, "0ther") {
+		t.Errorf("the question for a changed password: %v\n%s", err, msg)
+	}
 }
 
 func TestApplyConfigGuards(t *testing.T) {

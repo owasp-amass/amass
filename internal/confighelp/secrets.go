@@ -107,6 +107,36 @@ func RestoreSecrets(content, current string) (string, error) {
 	return strings.Join(lines, "\n"), nil
 }
 
+// PasswordChanges returns a line for each URL whose password differs between
+// current and proposed while the rest of it does not. A difference of the
+// two is shown with their passwords hidden (RedactSecrets), so such a
+// change is two lines that read the same, and whoever approves it would
+// approve what they were not shown. The line names the setting and never
+// either password. A password still hidden in proposed is the file's own
+// (RestoreSecrets), and is no change.
+func PasswordChanges(current, proposed string) []string {
+	var cur, prop yaml.Node
+	if yaml.Unmarshal([]byte(current), &cur) != nil || yaml.Unmarshal([]byte(proposed), &prop) != nil {
+		return nil
+	}
+	was := map[string]string{}
+	walkURLs(&cur, "", func(path string, n *yaml.Node) { was[path] = n.Value })
+
+	var out []string
+	walkURLs(&prop, "", func(path string, n *yaml.Node) {
+		old, known := was[path]
+		if !known || old == n.Value || strings.Contains(n.Value, ":"+redacted+"@") {
+			return
+		}
+		before, had := maskURL(old)
+		after, has := maskURL(n.Value)
+		if had && has && before == after {
+			out = append(out, fmt.Sprintf("! the password in %s changes (passwords are not shown)", path))
+		}
+	})
+	return out
+}
+
 // walkURLs applies fn to each single value of a document, with its path.
 func walkURLs(n *yaml.Node, path string, fn func(path string, n *yaml.Node)) {
 	switch n.Kind {
