@@ -66,6 +66,30 @@ jobs:
       -
         name: test with the race detector
         run: go test -race ./...
+  test-386:
+    # Amass is released for 386 and arm, where an int is 32 bits: a bound
+    # check that adds an offset to a length can wrap there, and a number
+    # that fits an int elsewhere may not. Every test runs as a 32-bit build
+    # too.
+    name: Test as 386
+    runs-on: ubuntu-latest
+    env:
+      CGO_ENABLED: 0
+      GOARCH: "386"
+    steps:
+      -
+        name: setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5"
+      -
+        name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      -
+        name: test
+        run: go test ./...
   release:
     # Every program of a release, built the way goreleaser.yml builds them, so
     # a system Amass no longer builds for shows before the tag and not after.

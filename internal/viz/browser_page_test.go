@@ -275,9 +275,21 @@ func (p *page) waitForWithin(d time.Duration, check func() (bool, string)) {
 
 // eval runs a script in the page and decodes what it returns into out,
 // which may be nil. A promise is awaited.
+//
+// A script that reaches the page while it is going to another address (a
+// click on a link came just before) is answered with an error and not with
+// what it asked: it is run again in the page that comes, within the time a
+// wait has.
 func (p *page) eval(script string, out any) {
 	p.t.Helper()
-	v, err := chromedp.Run(p.ctx, chromedp.Evaluate[json.RawMessage](script, chromedp.EvalAwaitPromise))
+	var v json.RawMessage
+	var err error
+	for deadline := time.Now().Add(wait); ; time.Sleep(50 * time.Millisecond) {
+		v, err = chromedp.Run(p.ctx, chromedp.Evaluate[json.RawMessage](script, chromedp.EvalAwaitPromise))
+		if err == nil || !leavingPage(err) || time.Now().After(deadline) {
+			break
+		}
+	}
 	if err != nil {
 		p.t.Fatalf("%v\nin the script: %s", err, script)
 	}
@@ -286,6 +298,18 @@ func (p *page) eval(script string, out any) {
 			p.t.Fatalf("%v: %s", err, v)
 		}
 	}
+}
+
+// leavingPage reports whether Chrome refused a script because the document
+// it was sent to was on its way out.
+func leavingPage(err error) bool {
+	for _, said := range []string{"Inspected target navigated or closed", "Execution context was destroyed",
+		"Cannot find context with specified id"} {
+		if strings.Contains(err.Error(), said) {
+			return true
+		}
+	}
+	return false
 }
 
 // pageScript is what the tests run in the page: one object of functions

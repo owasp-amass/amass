@@ -107,6 +107,9 @@ GOARCH=386 go test -run '^Fuzz' ./...
 When a search finds a failing input, fix the function and add the input
 to the test's seeds (`f.Add`), so the test keeps it from coming back.
 
-The `tests-386` workflow runs every test as a 32-bit build. It is started
-by hand for now, and joins the `tests` workflow once its first runs are
-clean.
+The `tests` workflow also runs every test as a 32-bit build, in its
+`Test as 386` job. To do the same on your machine:
+
+```bash
+GOARCH=386 CGO_ENABLED=0 go test ./...
+```
