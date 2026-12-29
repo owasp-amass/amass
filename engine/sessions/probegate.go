@@ -124,6 +124,10 @@ func resolveProbeTarget(ctx context.Context, name string) ([]netip.Addr, error) 
 	for _, qtype := range []uint16{dns.TypeA, dns.TypeAAAA} {
 		start := time.Now()
 		resp, err := resolvers.Exchange(ctx, utils.QueryMsg(name, qtype))
+		if errors.Is(err, amassdns.ErrNoAnswer) {
+			usage.DNSQuery(et.DNSNoAnswer, time.Since(start))
+			continue
+		}
 		if err != nil || resp == nil || resp.Rcode != dns.RcodeSuccess {
 			usage.DNSQuery(et.DNSFailed, time.Since(start))
 			continue

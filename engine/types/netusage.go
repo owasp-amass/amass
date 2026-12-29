@@ -32,11 +32,15 @@ type NetUsage struct {
 }
 
 // DNSUsage counts a session's DNS queries; Took includes the time a query
-// waited for the resolver pool.
+// waited for the resolver pool. A query the resolver gave no answer to in
+// time (NoAnswer) is counted apart from one it answered with an error
+// (Failed): the first says the wait is too short or the resolver is too
+// slow, the second says something of the name or of the resolver.
 type DNSUsage struct {
 	Queries  int
 	Answered int
 	NoRecord int
+	NoAnswer int
 	Failed   int
 	Took     time.Duration
 }
@@ -54,6 +58,9 @@ const maxWaitSources = 256
 const (
 	DNSAnswered = iota
 	DNSNoRecord
+	// DNSNoAnswer: no answer came in time, or the query could not be sent.
+	DNSNoAnswer
+	// DNSFailed: the resolver answered with an error, such as SERVFAIL.
 	DNSFailed
 )
 
@@ -91,6 +98,8 @@ func (u *NetUsage) DNSQuery(outcome int, took time.Duration) {
 		u.dns.Answered++
 	case DNSNoRecord:
 		u.dns.NoRecord++
+	case DNSNoAnswer:
+		u.dns.NoAnswer++
 	default:
 		u.dns.Failed++
 	}
@@ -212,7 +221,7 @@ func (u *NetUsage) Log(l *slog.Logger, msg string) {
 	}
 
 	l.Info(msg, "dns_queries", d.Queries, "dns_answered", d.Answered, "dns_no_record", d.NoRecord,
-		"dns_failed", d.Failed, "dns_took", d.Took.Round(time.Millisecond).String(),
+		"dns_no_answer", d.NoAnswer, "dns_failed", d.Failed, "dns_took", d.Took.Round(time.Millisecond).String(),
 		"dns_mean", mean.Round(time.Microsecond).String())
 
 	waits := u.Waits()

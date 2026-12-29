@@ -6,6 +6,7 @@ package dns
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"runtime"
 	"strings"
@@ -88,8 +89,18 @@ const DefaultWildcardResolver = "8.8.4.4"
 // any one resolver, across all its sessions, unless SetResolverQPS changes it.
 const DefaultResolverQPS = 15
 
-// queryTimeout is how long a query waits for its answer.
-const queryTimeout = 250 * time.Millisecond
+// queryTimeout is how long a query waits for its answer; the resolvers'
+// registry gives up on it within a quarter more. A resolver that has to
+// look a name up before it can answer takes several exchanges of its own,
+// and an answer that comes after the wait is thrown away: the query was
+// spent, the resolver is asked more slowly, and the next resolver starts
+// from nothing. Queries are sent at a rate and do not wait for each other,
+// so a longer wait slows only the ones whose answer never comes.
+const queryTimeout = time.Second
+
+// ErrNoAnswer is the error of a query that no answer came for in time, or
+// that could not be sent.
+var ErrNoAnswer = errors.New("no answer came from the resolver")
 
 // Resolvers is a pool of DNS resolvers and the wildcard detector that goes
 // with it. The resolvers themselves are shared by every pool in the engine,
@@ -176,8 +187,13 @@ func NewSessionResolvers(untrusted, trusted []string, local amassnet.LocalAddrs)
 }
 
 // Exchange sends the query to a resolver in the pool and returns its answer.
+// The error is ErrNoAnswer when none came.
 func (r *Resolvers) Exchange(ctx context.Context, msg *miekg.Msg) (*miekg.Msg, error) {
-	return r.pool.Exchange(ctx, msg)
+	resp, err := r.pool.Exchange(ctx, msg)
+	if err != nil && resp != nil && resp.Rcode == types.RcodeNoResponse {
+		return resp, ErrNoAnswer
+	}
+	return resp, err
 }
 
 // WildcardDetected reports whether the answer could come from a DNS wildcard

@@ -176,6 +176,24 @@ before they were sent is in the `rate limit waits` lines, by level
 (`probe gate domain`, `probe gate name`, `probe gate address`); only a
 probe of a name takes the domain level.
 
+## A DNS question that was not answered
+
+The session's `shared network use` line counts its DNS questions by how
+they ended: `dns_answered`, `dns_no_record`, `dns_no_answer` and
+`dns_failed`. Each attempt is counted, and a question that fails is asked
+up to five times (`queryAttempts`), each time of the next resolver.
+
+- `dns_no_answer`: no answer came within the wait of one second
+  (`queryTimeout`, which the resolvers give up on within a quarter more), or
+  the question could not be sent. Many of these say the resolvers are slow
+  or out of reach, or the wait is too short.
+- `dns_failed`: the resolver answered with an error, such as SERVFAIL or
+  REFUSED. These say something of the name's zone or of the resolver, and a
+  longer wait does not change them.
+
+The two were one count, `dns_failed`, when the wait was 250 milliseconds
+and the attempts were ten, so a count from before the change holds both.
+
 ## A data source that denied a key
 
 A source that answers 401 or 403 to a request carrying a key gives the

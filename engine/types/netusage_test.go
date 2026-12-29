@@ -76,13 +76,15 @@ func TestNetUsageLog(t *testing.T) {
 	u := &NetUsage{}
 	u.DNSQuery(DNSAnswered, 4*time.Millisecond)
 	u.DNSQuery(DNSFailed, 2*time.Millisecond)
+	u.DNSQuery(DNSNoAnswer, 3*time.Millisecond)
+	u.DNSQuery(DNSNoAnswer, 3*time.Millisecond)
 	u.Waited("scrape.(*bing).query", time.Second)
 	u.Waited("api.(*crtsh).query", 3*time.Second)
 
 	var b bytes.Buffer
 	u.Log(slog.New(slog.NewTextHandler(&b, nil)), "shared network use")
 	out := b.String()
-	for _, want := range []string{"dns_queries=2", "dns_answered=1", "dns_failed=1", "dns_mean=3ms",
+	for _, want := range []string{"dns_queries=4", "dns_answered=1", "dns_failed=1", "dns_no_answer=2", "dns_mean=3ms",
 		"source=api.(*crtsh).query"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log lacks %q:\n%s", want, out)

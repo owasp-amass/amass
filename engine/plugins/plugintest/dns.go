@@ -23,6 +23,8 @@ type DNS struct {
 	queries []string
 	// failing are zones whose names all answer SERVFAIL (Fail)
 	failing []string
+	// silent are zones whose names get no answer at all (Silent)
+	silent []string
 	// Addr is the resolver's address, host:port.
 	Addr string
 }
@@ -89,6 +91,16 @@ func (d *DNS) Fail(zone string) {
 	d.failing = append(d.failing, dns.Fqdn(strings.ToLower(zone)))
 }
 
+// Silent makes every name in the zone, and the zone itself, get no answer,
+// as a resolver that is slow or out of reach gives none in time. Each query
+// of such a name takes the engine's whole wait for an answer.
+func (d *DNS) Silent(zone string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	d.silent = append(d.silent, dns.Fqdn(strings.ToLower(zone)))
+}
+
 // Queries returns the queries asked so far, each as its type and name, such
 // as "A www.example.com.".
 func (d *DNS) Queries() []string {
@@ -134,8 +146,17 @@ func (d *DNS) serve(w dns.ResponseWriter, req *dns.Msg) {
 				failing = true
 			}
 		}
+		silent := false
+		for _, zone := range d.silent {
+			if name == zone || strings.HasSuffix(name, "."+zone) {
+				silent = true
+			}
+		}
 		d.mu.Unlock()
 
+		if silent {
+			return
+		}
 		if failing {
 			resp.Rcode = dns.RcodeServerFailure
 			_ = w.WriteMsg(resp)

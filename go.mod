@@ -30,7 +30,7 @@ require (
 	github.com/openrdap/rdap v0.10.2
 	github.com/owasp-amass/asset-db v0.24.6-0.20261229051125-b1f7e7f06947
 	github.com/owasp-amass/open-asset-model v0.15.2-0.20261225053955-bca9c78df007
-	github.com/owasp-amass/resolve v0.10.2-0.20261229073300-033b75e20607
+	github.com/owasp-amass/resolve v0.10.2-0.20261229232914-11b84d84786e
 	github.com/pioz/countries v0.2.2
 	github.com/samber/slog-common v0.22.0
 	github.com/samber/slog-syslog/v2 v2.5.4

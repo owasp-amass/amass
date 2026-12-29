@@ -5,10 +5,15 @@
 package support
 
 import (
+	"errors"
 	"testing"
+	"time"
 
 	"github.com/miekg/dns"
 	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
+	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassdns "github.com/owasp-amass/amass/v5/internal/net/dns"
+	"github.com/owasp-amass/resolve/utils"
 )
 
 func TestPerformQueryAnswersFromTheSessionResolvers(t *testing.T) {
@@ -88,5 +93,42 @@ func TestNameExists(t *testing.T) {
 	}
 	if n := fake.Asked(dns.TypeA, "nope.example.com") + fake.Asked(dns.TypeAAAA, "nope.example.com"); n != 1 {
 		t.Errorf("a name that does not exist was asked about %d times, want 1", n)
+	}
+}
+
+// A question that fails is asked queryAttempts times and no more, and what
+// went wrong is counted by its kind: an error the resolver answered with is
+// not a question it gave no answer to.
+func TestPerformQueryCountsWhatWentWrong(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	fake := sess.DNS(t)
+	fake.Fail("broken.example")
+	fake.Silent("quiet.example")
+
+	usage := &et.NetUsage{}
+	ctx := et.WithNetUsage(sess.Ctx(), usage)
+
+	if _, err := PerformQuery(ctx, "www.broken.example", dns.TypeA); err != ErrFailedMaxDNSAttempts {
+		t.Fatalf("a name whose zone fails gave %v", err)
+	}
+	if n := fake.Asked(dns.TypeA, "www.broken.example"); n != queryAttempts {
+		t.Errorf("the failing name was asked %d times, want %d", n, queryAttempts)
+	}
+	if d := usage.DNS(); d.Failed != queryAttempts || d.NoAnswer != 0 || d.Queries != queryAttempts {
+		t.Errorf("after the failing name the counts are %+v", d)
+	}
+
+	// one question that gets no answer: it waits the whole timeout, which
+	// the resolvers give up on within a quarter more
+	start := time.Now()
+	resp, err := countedQuery(ctx, utils.QueryMsg("www.quiet.example", dns.TypeA), amassdns.ResolversFrom(ctx))
+	if !errors.Is(err, amassdns.ErrNoAnswer) || resp != nil {
+		t.Fatalf("a question with no answer gave %v, %v", resp, err)
+	}
+	if took := time.Since(start); took < time.Second || took > 3*time.Second {
+		t.Errorf("the question was given up on after %v, want a little over a second", took)
+	}
+	if d := usage.DNS(); d.NoAnswer != 1 || d.Failed != queryAttempts || d.Queries != queryAttempts+1 {
+		t.Errorf("after the unanswered question the counts are %+v", d)
 	}
 }

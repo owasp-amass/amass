@@ -23,8 +23,15 @@ var (
 	ErrFailedMaxDNSAttempts = errors.New("failed the maximum number of DNS attempts")
 )
 
+// queryAttempts is how many times PerformQuery asks a question that fails.
+// Each attempt goes to the next resolver in the pool and waits a second for
+// its answer (amassdns), so a name no resolver answers for is given up on in
+// about the time it took when the wait was a quarter of that and the
+// attempts were ten.
+const queryAttempts = 5
+
 // PerformQuery asks the session's resolvers for name's records of qtype,
-// retrying up to ten times. The resolvers are the pool ctx carries
+// up to queryAttempts times. The resolvers are the pool ctx carries
 // (amassdns.WithResolvers), or the engine's default pool. Each query is
 // counted for the session whose context ctx is (et.NetUsage), so the
 // sessions' shares of the resolvers can be compared.
@@ -47,7 +54,7 @@ func performQuery(ctx context.Context, name string, qtype uint16, checkWildcard 
 		return nil, errors.New("no DNS resolvers are available")
 	}
 
-	for i := 1; i <= 10; i++ {
+	for i := 1; i <= queryAttempts; i++ {
 		msg := utils.QueryMsg(name, qtype)
 		if qtype == dns.TypePTR {
 			msg = utils.ReverseMsg(name)
@@ -120,6 +127,8 @@ func countedQuery(ctx context.Context, msg *dns.Msg, r *amassdns.Resolvers) (*dn
 		usage.DNSQuery(et.DNSAnswered, time.Since(start))
 	case err == ErrNameDoesNotExist || err == ErrNoRecordOfThisType:
 		usage.DNSQuery(et.DNSNoRecord, time.Since(start))
+	case errors.Is(err, amassdns.ErrNoAnswer):
+		usage.DNSQuery(et.DNSNoAnswer, time.Since(start))
 	default:
 		usage.DNSQuery(et.DNSFailed, time.Since(start))
 	}
