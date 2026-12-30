@@ -187,13 +187,22 @@ func NewSessionResolvers(untrusted, trusted []string, local amassnet.LocalAddrs)
 }
 
 // Exchange sends the query to a resolver in the pool and returns its answer.
-// The error is ErrNoAnswer when none came.
+// The error is ErrNoAnswer when none came, and there is then no message.
 func (r *Resolvers) Exchange(ctx context.Context, msg *miekg.Msg) (*miekg.Msg, error) {
 	resp, err := r.pool.Exchange(ctx, msg)
-	if err != nil && resp != nil && resp.Rcode == types.RcodeNoResponse {
-		return resp, ErrNoAnswer
+	if err == nil {
+		return resp, nil
 	}
-	return resp, err
+	// When the context ended the pool gives the query itself back, which it
+	// may still be writing to (the request marks its query as unanswered):
+	// that message is not looked at.
+	if ctx.Err() != nil {
+		return nil, ErrNoAnswer
+	}
+	if resp != nil && resp.Rcode == types.RcodeNoResponse {
+		return nil, ErrNoAnswer
+	}
+	return nil, err
 }
 
 // WildcardDetected reports whether the answer could come from a DNS wildcard

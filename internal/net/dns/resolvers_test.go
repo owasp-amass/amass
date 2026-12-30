@@ -6,6 +6,7 @@ package dns
 
 import (
 	"context"
+	"errors"
 	"net"
 	"net/netip"
 	"strings"
@@ -233,4 +234,50 @@ func TestNewSessionResolversLocalAddr(t *testing.T) {
 	if _, err := NewResolvers([]string{ts.addr}, ts.addr, amassnet.LocalAddrs{V4: netip.MustParseAddr("192.0.2.1")}); err == nil {
 		t.Error("a pool was built on a local address no interface has")
 	}
+}
+
+// A query whose context ended is one no answer came for, and no message
+// comes back with it. The pool gives the query itself back then, and may
+// still be marking it as unanswered: under the race detector, reading that
+// message fails this test.
+func TestExchangeGivesNoMessageWhenTheContextEnded(t *testing.T) {
+	qps := ResolverQPS()
+	t.Cleanup(func() { SetResolverQPS(qps) })
+	// one query a second: the others are still waiting to be sent when
+	// their context ends, which is when the pool writes to them
+	SetResolverQPS(1)
+
+	ts := startTestServer(t)
+	r, err := NewResolvers([]string{ts.addr}, ts.addr, amassnet.LocalAddrs{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Stop()
+
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+
+			// cancelled, not timed: a wait that cannot end before a
+			// deadline is given up on at once, and nothing is left waiting
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			time.AfterFunc(30*time.Millisecond, cancel)
+
+			msg := new(miekg.Msg)
+			msg.SetQuestion("www.example.com.", miekg.TypeA)
+			resp, err := r.Exchange(ctx, msg)
+			if err == nil {
+				return // the one query the limit let through
+			}
+			if !errors.Is(err, ErrNoAnswer) || resp != nil {
+				t.Errorf("a query whose context ended gave %v, %v", resp, err)
+			}
+		}()
+	}
+	wg.Wait()
+	// let the pool finish with the queries it gave up on
+	time.Sleep(100 * time.Millisecond)
 }
