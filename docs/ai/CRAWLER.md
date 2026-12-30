@@ -243,8 +243,9 @@ the same interface.
 
 ## Lenses that read the crawl
 
-- headers (`internal/lens/headers.go`, `crawled.go`): a host with no web
-  service headers is judged from its crawled home page's `http_response`
+- headers (`headers.go`, `headers_crawled.go` and `crawled.go` in
+  `internal/lens`): a host with no web service headers is judged from its
+  crawled home page's `http_response`
   (`from_crawl`); every crawled answer is read for cookies without Secure or
   HttpOnly, sign-in pages (`login_form`) missing HSTS, a CSP or clickjacking
   protection (`login_page_unhardened`), and the software the headers name

@@ -59,7 +59,7 @@ stored body is the first 4 MiB the probe reads (`leaks`, `enrich` and the
 manifest reader scan it, so it is not cut shorter). A redirect's target is
 stored as given, query included, because the query is part of what names the
 URL. The headers lens reports it through `maskQuery`
-(`internal/lens/exposure.go`): the names of the query parameters with
+(`internal/lens/mask_url.go`): the names of the query parameters with
 `xxxxx` for each value, for the fragment and for a parameter without a name
 longer than 24 characters, since a redirect to a sign-in page carries the
 request and state tokens the site made for the probe.

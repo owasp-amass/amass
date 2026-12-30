@@ -28,7 +28,7 @@ flowchart LR
 | Companion, leads, budget | `internal/ai/document_companion.go`, `document_leads.go`, `document_budget.go` |
 | Storage, journal, settlement | `internal/review/document_statements.go`, `document_leads.go` |
 | Document sources and lens | `internal/lens/document_sources.go`, `documents.go` |
-| Evidence | `internal/lens/document_relations.go`, `document_evidence.go`, `document_lens_evidence.go` |
+| Evidence | `internal/lens/document_relations.go`, `document_signals.go`, `document_evidence.go`, `document_lens_evidence.go` |
 | Data | `internal/semantics/statement_predicates.json`, `document_signals.json`, `document_names.json` |
 
 ## How much the engine collects in one run

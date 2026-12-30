@@ -6,7 +6,6 @@ package lens
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -247,76 +246,6 @@ func (s *familySearch) truncate(reason string) {
 	truncateOnce(&s.report.Truncated, &s.report.Reason, reason)
 }
 
-// The search reads outward from the domain: its registration contacts,
-// the subjects of certificates for its sampled names and the holders of
-// the networks those names resolve into. Only the organizations reached
-// are profiled, so the cost follows the domain's records, not the number
-// of organizations stored.
-
-// discoverRegistrants profiles the organizations named by the domain's
-// registration records.
-func (s *familySearch) discoverRegistrants(root graph.Asset) error {
-	regs, err := s.dup.edges(root.ID, "out", "registration")
-	if err != nil {
-		return err
-	}
-	for _, r := range regs {
-		orgs, err := s.recordOrganizations(r.ToID, false, leadStep{from: root, edge: r})
-		if err != nil {
-			return err
-		}
-		for _, id := range orgs {
-			if err := s.profileOrganization(id); err != nil {
-				return err
-			}
-		}
-	}
-
-	return nil
-}
-
-// discoverWebsite profiles the organizations that publish the domain as
-// their official website. A domain whose registrant is redacted names no
-// organization in its registration; its official website still does.
-func (s *familySearch) discoverWebsite(root graph.Asset) error {
-	for _, t := range WebsiteOrganizations(s.dup.ctx, s.dup.graph, root) {
-		if err := s.profileOrganization(t.Org.ID); err != nil {
-			return err
-		}
-		if _, ok := s.profiles[t.Org.ID]; ok && s.websites[t.Org.ID] == "" {
-			s.websites[t.Org.ID] = t.URL
-		}
-	}
-
-	return nil
-}
-
-// discoverCertificates profiles the subjects of the certificates whose
-// common name is the given name.
-func (s *familySearch) discoverCertificates(nameID string) error {
-	certs, err := s.dup.edges(nameID, "in", "common_name")
-	if err != nil || len(certs) == 0 {
-		return err
-	}
-	name, err := s.dup.asset(nameID)
-	if err != nil {
-		return err
-	}
-	for _, c := range certs {
-		orgs, err := s.recordOrganizations(c.FromID, true, leadStep{from: name, edge: c})
-		if err != nil {
-			return err
-		}
-		for _, id := range orgs {
-			if err := s.profileOrganization(id); err != nil {
-				return err
-			}
-		}
-	}
-
-	return nil
-}
-
 // recordOrganizations returns the organizations named by the contact
 // records a record (a domain, network, AS or certificate record) points
 // at; with controllers set, only the contacts the Open Asset Model marks as
@@ -496,75 +425,4 @@ func (s *familySearch) sampleDomain(root graph.Asset) error {
 	s.report.MoreNames = len(queue) > 0
 
 	return nil
-}
-
-// FormatFamilyReport renders a family report for a terminal.
-func FormatFamilyReport(r FamilyReport) string {
-	var b strings.Builder
-	more := ""
-	if r.MoreNames {
-		more = "; it has more"
-	}
-
-	fmt.Fprintf(&b, "Organization family of %s (%d of its names sampled%s, %d reads).", r.Domain, r.SampledNames,
-		more, r.Reads)
-	if r.Truncated {
-		fmt.Fprintf(&b, " Incomplete: %s.", r.Reason)
-	}
-
-	b.WriteString("\n")
-	if r.Main == nil {
-		b.WriteString("No stored organization is tied to the domain.\n")
-		return b.String()
-	}
-
-	fmt.Fprintf(&b, "Main organization: %s [%s]\n", graph.AssetLabel(*r.Main), r.Main.ID)
-	titles := map[string]string{FamilySame: "Same institution", FamilyDepartment: "Departments",
-		FamilyAffiliate: "Affiliates", FamilyOther: "Other organizations on its assets (providers and vendors)"}
-	last := ""
-	for _, m := range r.Members {
-		if m.Relation != last {
-			fmt.Fprintf(&b, "\n%s:\n", titles[m.Relation])
-			last = m.Relation
-		}
-
-		fmt.Fprintf(&b, "  %s [%s]\n", graph.AssetLabel(m.Organization), m.Organization.ID)
-		for _, e := range m.Evidence {
-			fmt.Fprintf(&b, "    - %s\n", e)
-		}
-	}
-
-	if len(r.Networks) > 0 {
-		b.WriteString("\nNetworks serving its names:\n")
-		for _, n := range r.Networks {
-			kind := "provider"
-			if n.Dedicated {
-				kind = "the family's"
-			}
-
-			holder := n.Holder
-			if holder == "" {
-				holder = "holder unknown"
-			}
-
-			fmt.Fprintf(&b, "  %s (%s): %d of the sampled names, %s, %.0f%% of the names stored for it are the "+
-				"domain's\n", n.CIDR, holder, n.Names, kind, n.Share*100)
-		}
-	}
-	if len(r.RelatedDomains) > 0 {
-		b.WriteString("\nOther registered domains on the family's networks:\n")
-		for _, d := range r.RelatedDomains {
-			whose := ""
-			switch {
-			case d.Own:
-				whose = ", the institution's own"
-			case d.OwnNetwork:
-				whose = ", hosted on the institution's network"
-			}
-
-			fmt.Fprintf(&b, "  %s (%d names, %s%s)\n", d.Domain, d.Names, d.CIDR, whose)
-		}
-	}
-
-	return b.String()
 }

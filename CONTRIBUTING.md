@@ -126,3 +126,10 @@ Every `go` statement says what a panic in it does, and
   `unguarded:` and gives the reason. Its panic stops the engine, where it
   is seen: stopped quietly, the loop would leave an engine that runs and
   does nothing.
+
+## File length
+
+A Go file written by hand has at most 500 lines, tests included, and
+`internal/testpolicy` holds each one to it. A file that grows past that is
+split by subject: move whole declarations, unchanged, to a new file of the
+same package named for what they are about. Generated files are exempt.
