@@ -9,8 +9,8 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/owasp-amass/amass/v5/internal/inventory"
-	"github.com/owasp-amass/amass/v5/internal/inventory/netbox"
+	"github.com/owasp-amass/amass/v6/internal/inventory"
+	"github.com/owasp-amass/amass/v6/internal/inventory/netbox"
 )
 
 // netboxName names NetBox in -to, -from and -format, and its settings in

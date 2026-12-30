@@ -10,10 +10,10 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/config"
-	"github.com/owasp-amass/amass/v5/internal/inventory"
-	"github.com/owasp-amass/amass/v5/internal/inventory/cloudflare"
-	"github.com/owasp-amass/amass/v5/internal/inventory/route53"
+	"github.com/owasp-amass/amass/v6/config"
+	"github.com/owasp-amass/amass/v6/internal/inventory"
+	"github.com/owasp-amass/amass/v6/internal/inventory/cloudflare"
+	"github.com/owasp-amass/amass/v6/internal/inventory/route53"
 	"github.com/owasp-amass/asset-db/repository"
 )
 

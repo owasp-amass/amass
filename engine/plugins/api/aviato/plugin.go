@@ -7,9 +7,9 @@ package aviato
 import (
 	"time"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/support"
-	"github.com/owasp-amass/amass/v5/engine/plugins/support/org"
-	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v6/engine/plugins/support"
+	"github.com/owasp-amass/amass/v6/engine/plugins/support/org"
+	et "github.com/owasp-amass/amass/v6/engine/types"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	"golang.org/x/time/rate"

@@ -16,8 +16,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/support"
-	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v6/engine/plugins/support"
+	et "github.com/owasp-amass/amass/v6/engine/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamnet "github.com/owasp-amass/open-asset-model/network"
 )

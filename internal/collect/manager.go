@@ -14,10 +14,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/owasp-amass/amass/v5/config"
-	client "github.com/owasp-amass/amass/v5/engine/api/client/v1"
-	et "github.com/owasp-amass/amass/v5/engine/types"
-	"github.com/owasp-amass/amass/v5/internal/coord"
+	"github.com/owasp-amass/amass/v6/config"
+	client "github.com/owasp-amass/amass/v6/engine/api/client/v1"
+	et "github.com/owasp-amass/amass/v6/engine/types"
+	"github.com/owasp-amass/amass/v6/internal/coord"
 	oam "github.com/owasp-amass/open-asset-model"
 )
 

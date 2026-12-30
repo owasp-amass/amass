@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/lens"
+	"github.com/owasp-amass/amass/v6/internal/lens"
 )
 
 // A pending ownership proposal found again on stronger evidence carries the

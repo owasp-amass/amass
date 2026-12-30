@@ -7,7 +7,7 @@ package graphtest
 import (
 	"context"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 type PlanCatalog []graph.RelationshipSchema

@@ -12,8 +12,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/lens"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/lens"
 )
 
 // Person merges reuse the DuplicateProposal journal machinery — the proposal,

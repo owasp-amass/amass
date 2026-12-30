@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // Document evidence for the classifiers: the relation findings the document

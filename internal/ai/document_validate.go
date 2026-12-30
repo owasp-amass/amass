@@ -11,7 +11,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/owasp-amass/amass/v5/internal/lens"
+	"github.com/owasp-amass/amass/v6/internal/lens"
 )
 
 // quoteSite is where a quote was found: the text around it, in lower case,

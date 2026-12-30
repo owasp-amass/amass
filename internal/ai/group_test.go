@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph/graphtest"
 )
 
 // The planner's group answer runs the lens without another model call.

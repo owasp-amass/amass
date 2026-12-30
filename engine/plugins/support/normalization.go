@@ -21,7 +21,7 @@ import (
 
 	"github.com/PuerkitoBio/purell"
 	"github.com/nyaruka/phonenumbers"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 	"github.com/owasp-amass/asset-db/repository/clean"
 	oamcert "github.com/owasp-amass/open-asset-model/certificate"
 	oamcon "github.com/owasp-amass/open-asset-model/contact"

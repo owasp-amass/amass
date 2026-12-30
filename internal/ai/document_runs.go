@@ -14,12 +14,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/ai/llm"
-	"github.com/owasp-amass/amass/v5/internal/coord"
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
-	"github.com/owasp-amass/amass/v5/internal/lens"
-	"github.com/owasp-amass/amass/v5/internal/review"
+	"github.com/owasp-amass/amass/v6/internal/ai/llm"
+	"github.com/owasp-amass/amass/v6/internal/coord"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph/oamrepo"
+	"github.com/owasp-amass/amass/v6/internal/lens"
+	"github.com/owasp-amass/amass/v6/internal/review"
 )
 
 // DocumentRootGraph resolves a domain name or an organization name to a

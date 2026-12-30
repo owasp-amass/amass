@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	amassdns "github.com/owasp-amass/amass/v5/internal/net/dns"
+	amassdns "github.com/owasp-amass/amass/v6/internal/net/dns"
 )
 
 // The parsers below read files a web server sent. Each fuzz test holds its

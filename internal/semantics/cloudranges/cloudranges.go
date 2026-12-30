@@ -27,7 +27,7 @@ import (
 	"sync"
 	"unicode"
 
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 // Provider is one cloud or CDN provider from the catalog.

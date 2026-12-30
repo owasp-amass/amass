@@ -10,7 +10,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // httpAnswer is one HTTP answer as the lenses read it: the answer the HTTP

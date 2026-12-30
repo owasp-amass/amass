@@ -13,9 +13,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/collect"
-	"github.com/owasp-amass/amass/v5/internal/explore"
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/collect"
+	"github.com/owasp-amass/amass/v6/internal/explore"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // The explorer's "Look up who holds it" button: for an asset with no owner, the

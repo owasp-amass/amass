@@ -9,8 +9,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/lens"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/lens"
 )
 
 // The layers of the infrastructure view, from the subject down to the

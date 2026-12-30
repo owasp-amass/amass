@@ -20,7 +20,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/export/targets"
+	"github.com/owasp-amass/amass/v6/internal/export/targets"
 )
 
 // outputVersion is the version of Nmap's XML output format written.

@@ -13,8 +13,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/support"
-	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v6/engine/plugins/support"
+	et "github.com/owasp-amass/amass/v6/engine/types"
 )
 
 // mavenGroup returns the Maven groupId a domain is published under: its labels

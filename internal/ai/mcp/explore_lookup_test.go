@@ -15,13 +15,13 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/owasp-amass/amass/v5/config"
-	client "github.com/owasp-amass/amass/v5/engine/api/client/v1"
-	et "github.com/owasp-amass/amass/v5/engine/types"
-	"github.com/owasp-amass/amass/v5/internal/ai"
-	"github.com/owasp-amass/amass/v5/internal/collect"
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
+	"github.com/owasp-amass/amass/v6/config"
+	client "github.com/owasp-amass/amass/v6/engine/api/client/v1"
+	et "github.com/owasp-amass/amass/v6/engine/types"
+	"github.com/owasp-amass/amass/v6/internal/ai"
+	"github.com/owasp-amass/amass/v6/internal/collect"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph/graphtest"
 	oam "github.com/owasp-amass/open-asset-model"
 )
 

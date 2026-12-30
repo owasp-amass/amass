@@ -8,7 +8,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // namedOrgGraph resolves organizations by exact stored name.

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/config"
-	"github.com/owasp-amass/amass/v5/engine/registry"
+	"github.com/owasp-amass/amass/v6/config"
+	"github.com/owasp-amass/amass/v6/engine/registry"
 )
 
 // Rules the run cannot keep to stop it before it starts, and the headers go

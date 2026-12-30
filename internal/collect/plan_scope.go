@@ -12,8 +12,8 @@ import (
 	"strings"
 
 	"github.com/nyaruka/phonenumbers"
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	amassnet "github.com/owasp-amass/amass/v5/internal/net"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	amassnet "github.com/owasp-amass/amass/v6/internal/net"
 )
 
 // networkReason returns why a plan's interface or active routes cannot be

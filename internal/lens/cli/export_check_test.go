@@ -14,7 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/config"
+	"github.com/owasp-amass/amass/v6/config"
 )
 
 // fakeMISPServer answers MISP's version to the right key alone.

@@ -8,8 +8,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/ai/classify"
-	"github.com/owasp-amass/amass/v5/internal/review"
+	"github.com/owasp-amass/amass/v6/internal/ai/classify"
+	"github.com/owasp-amass/amass/v6/internal/review"
 )
 
 // The horizontal model learns how much each horizontal signal counts toward a

@@ -20,7 +20,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/inventory"
+	"github.com/owasp-amass/amass/v6/internal/inventory"
 )
 
 // fake is a NetBox that keeps lists of objects, gives them a page at a

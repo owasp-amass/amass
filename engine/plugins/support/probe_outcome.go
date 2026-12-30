@@ -11,8 +11,8 @@ import (
 	"syscall"
 	"time"
 
-	et "github.com/owasp-amass/amass/v5/engine/types"
-	amassnet "github.com/owasp-amass/amass/v5/internal/net"
+	et "github.com/owasp-amass/amass/v6/engine/types"
+	amassnet "github.com/owasp-amass/amass/v6/internal/net"
 )
 
 // ProbeOutcome classifies an active probe's error (et.ProbeAnswered when

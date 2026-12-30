@@ -7,9 +7,9 @@ package mcp
 import (
 	"context"
 
-	"github.com/owasp-amass/amass/v5/internal/explore"
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/viz"
+	"github.com/owasp-amass/amass/v6/internal/explore"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/viz"
 )
 
 // maxCorrelationDomains bounds the domains a correlation overlay gives.

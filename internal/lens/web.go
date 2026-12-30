@@ -14,8 +14,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 // LensWeb asks for the web presence of a domain or organization: the URLs it

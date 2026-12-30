@@ -15,14 +15,14 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/config"
-	dnssd "github.com/owasp-amass/amass/v5/engine/plugins/service_discovery/dns"
-	"github.com/owasp-amass/amass/v5/internal/ai"
-	"github.com/owasp-amass/amass/v5/internal/ai/llm"
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
-	"github.com/owasp-amass/amass/v5/internal/review"
-	"github.com/owasp-amass/amass/v5/internal/tools"
+	"github.com/owasp-amass/amass/v6/config"
+	dnssd "github.com/owasp-amass/amass/v6/engine/plugins/service_discovery/dns"
+	"github.com/owasp-amass/amass/v6/internal/ai"
+	"github.com/owasp-amass/amass/v6/internal/ai/llm"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph/oamrepo"
+	"github.com/owasp-amass/amass/v6/internal/review"
+	"github.com/owasp-amass/amass/v6/internal/tools"
 )
 
 const Description = "Ask questions with a language model, MCP tools, and model-assisted review"

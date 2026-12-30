@@ -8,7 +8,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 func TestKeptHeaders(t *testing.T) {

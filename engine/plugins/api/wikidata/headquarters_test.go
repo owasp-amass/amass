@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
-	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v6/engine/plugins/plugintest"
+	et "github.com/owasp-amass/amass/v6/engine/types"
 	"github.com/owasp-amass/open-asset-model/contact"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
 )

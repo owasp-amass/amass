@@ -9,7 +9,7 @@ import (
 	"io"
 	"strings"
 
-	amassdns "github.com/owasp-amass/amass/v5/internal/net/dns"
+	amassdns "github.com/owasp-amass/amass/v6/internal/net/dns"
 )
 
 // maxContacts bounds the contact values read from one file.

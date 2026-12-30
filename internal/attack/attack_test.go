@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/lens"
-	"github.com/owasp-amass/amass/v5/internal/vuln"
+	"github.com/owasp-amass/amass/v6/internal/lens"
+	"github.com/owasp-amass/amass/v6/internal/vuln"
 )
 
 // The catalog loads, with its twenty rules numbered in order.

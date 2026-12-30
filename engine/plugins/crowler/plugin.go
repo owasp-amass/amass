@@ -24,11 +24,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/config"
-	"github.com/owasp-amass/amass/v5/engine/plugins/crawl"
-	"github.com/owasp-amass/amass/v5/engine/plugins/support"
-	et "github.com/owasp-amass/amass/v5/engine/types"
-	amassnet "github.com/owasp-amass/amass/v5/internal/net"
+	"github.com/owasp-amass/amass/v6/config"
+	"github.com/owasp-amass/amass/v6/engine/plugins/crawl"
+	"github.com/owasp-amass/amass/v6/engine/plugins/support"
+	et "github.com/owasp-amass/amass/v6/engine/types"
+	amassnet "github.com/owasp-amass/amass/v6/internal/net"
 	oam "github.com/owasp-amass/open-asset-model"
 )
 

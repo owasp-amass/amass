@@ -5,7 +5,7 @@
 package support
 
 import (
-	et "github.com/owasp-amass/amass/v5/engine/types"
+	et "github.com/owasp-amass/amass/v6/engine/types"
 )
 
 // Guard is et.Guard, by the name the plugins defer it under: first, in

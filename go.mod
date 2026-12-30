@@ -1,4 +1,4 @@
-module github.com/owasp-amass/amass/v5
+module github.com/owasp-amass/amass/v6
 
 go 1.27.5
 

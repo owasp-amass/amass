@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/config"
-	"github.com/owasp-amass/amass/v5/internal/confighelp"
+	"github.com/owasp-amass/amass/v6/config"
+	"github.com/owasp-amass/amass/v6/internal/confighelp"
 )
 
 const webMainConfig = `# the main file

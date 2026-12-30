@@ -9,7 +9,7 @@ import (
 	"sync"
 	"unicode"
 
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 var addressTermsJSON = semantics.File("address_terms.json")

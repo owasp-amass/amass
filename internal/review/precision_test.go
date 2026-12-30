@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/lens"
+	"github.com/owasp-amass/amass/v6/internal/lens"
 )
 
 // analyst is a person who reviews.

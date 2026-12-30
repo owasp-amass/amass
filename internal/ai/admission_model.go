@@ -9,9 +9,9 @@ import (
 	"fmt"
 	"strings"
 
-	et "github.com/owasp-amass/amass/v5/engine/types"
-	"github.com/owasp-amass/amass/v5/internal/ai/llm"
-	"github.com/owasp-amass/amass/v5/internal/lens"
+	et "github.com/owasp-amass/amass/v6/engine/types"
+	"github.com/owasp-amass/amass/v6/internal/ai/llm"
+	"github.com/owasp-amass/amass/v6/internal/lens"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
 )
 

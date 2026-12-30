@@ -17,15 +17,15 @@ import (
 	"strings"
 	"testing"
 
-	aicli "github.com/owasp-amass/amass/v5/internal/ai/cli"
-	ae "github.com/owasp-amass/amass/v5/internal/amass_engine"
-	"github.com/owasp-amass/amass/v5/internal/assoc"
-	"github.com/owasp-amass/amass/v5/internal/completion"
-	"github.com/owasp-amass/amass/v5/internal/enum"
-	lenscli "github.com/owasp-amass/amass/v5/internal/lens/cli"
-	secretscli "github.com/owasp-amass/amass/v5/internal/secrets/cli"
-	vizcli "github.com/owasp-amass/amass/v5/internal/viz/cli"
-	vulncli "github.com/owasp-amass/amass/v5/internal/vuln/cli"
+	aicli "github.com/owasp-amass/amass/v6/internal/ai/cli"
+	ae "github.com/owasp-amass/amass/v6/internal/amass_engine"
+	"github.com/owasp-amass/amass/v6/internal/assoc"
+	"github.com/owasp-amass/amass/v6/internal/completion"
+	"github.com/owasp-amass/amass/v6/internal/enum"
+	lenscli "github.com/owasp-amass/amass/v6/internal/lens/cli"
+	secretscli "github.com/owasp-amass/amass/v6/internal/secrets/cli"
+	vizcli "github.com/owasp-amass/amass/v6/internal/viz/cli"
+	vulncli "github.com/owasp-amass/amass/v6/internal/vuln/cli"
 )
 
 // updateSurface rewrites testdata/surface.txt from the commands as they

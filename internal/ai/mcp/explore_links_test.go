@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/ai"
-	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
+	"github.com/owasp-amass/amass/v6/internal/ai"
+	"github.com/owasp-amass/amass/v6/internal/graph/graphtest"
 )
 
 // Any link reads the relations that join what is drawn, however much that is.

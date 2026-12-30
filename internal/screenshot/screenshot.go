@@ -15,7 +15,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 // MaxSize is the largest file taken for a screenshot.

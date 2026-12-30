@@ -17,10 +17,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/docmeta"
-	"github.com/owasp-amass/amass/v5/internal/lens"
-	amassnet "github.com/owasp-amass/amass/v5/internal/net"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/internal/docmeta"
+	"github.com/owasp-amass/amass/v6/internal/lens"
+	amassnet "github.com/owasp-amass/amass/v6/internal/net"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 // DocumentFetcher gets a stored document's text for the document model to

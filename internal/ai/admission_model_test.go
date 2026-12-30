@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	et "github.com/owasp-amass/amass/v5/engine/types"
+	et "github.com/owasp-amass/amass/v6/engine/types"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	oamorg "github.com/owasp-amass/open-asset-model/org"

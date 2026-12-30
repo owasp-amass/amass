@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/lens"
-	"github.com/owasp-amass/amass/v5/internal/review"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/lens"
+	"github.com/owasp-amass/amass/v6/internal/review"
 )
 
 // An in-scope domain the lens also finds by the organization's own signals

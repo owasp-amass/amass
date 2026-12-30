@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/coord"
+	"github.com/owasp-amass/amass/v6/internal/coord"
 	"github.com/owasp-amass/asset-db/repository"
 )
 

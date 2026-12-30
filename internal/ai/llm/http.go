@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/net/pacer"
+	"github.com/owasp-amass/amass/v6/internal/net/pacer"
 )
 
 // Throttling: a provider that is rate limiting (HTTP 429) or overloaded

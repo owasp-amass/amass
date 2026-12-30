@@ -13,7 +13,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/owasp-amass/amass/v5/internal/completion"
+	"github.com/owasp-amass/amass/v6/internal/completion"
 )
 
 // groupRunners run each group's commands, as amass does.

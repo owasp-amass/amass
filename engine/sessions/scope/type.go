@@ -8,7 +8,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	et "github.com/owasp-amass/amass/v5/engine/types"
+	et "github.com/owasp-amass/amass/v6/engine/types"
 	oam "github.com/owasp-amass/open-asset-model"
 )
 

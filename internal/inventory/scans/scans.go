@@ -25,7 +25,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/inventory"
+	"github.com/owasp-amass/amass/v6/internal/inventory"
 )
 
 // The scanners whose results are read, as Read names them.

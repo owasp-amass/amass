@@ -7,8 +7,8 @@ package lens
 import (
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/registrant"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/registrant"
 )
 
 // A private or reserved address or range is no one's on the Internet, so it

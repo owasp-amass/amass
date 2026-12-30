@@ -9,8 +9,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph/graphtest"
 )
 
 // secretsGraph answers the value search for exposed_secret Identifiers.

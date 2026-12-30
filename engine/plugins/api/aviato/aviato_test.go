@@ -18,8 +18,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
-	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v6/engine/plugins/plugintest"
+	et "github.com/owasp-amass/amass/v6/engine/types"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oamfin "github.com/owasp-amass/open-asset-model/financial"
 	oamgen "github.com/owasp-amass/open-asset-model/general"

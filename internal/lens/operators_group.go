@@ -8,7 +8,7 @@ import (
 	"context"
 	"sort"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // registryContactLabels are the contacts a registry record names besides

@@ -15,10 +15,10 @@ import (
 	"errors"
 	"log/slog"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/support"
-	"github.com/owasp-amass/amass/v5/engine/plugins/support/product"
-	et "github.com/owasp-amass/amass/v5/engine/types"
-	"github.com/owasp-amass/amass/v5/internal/lens"
+	"github.com/owasp-amass/amass/v6/engine/plugins/support"
+	"github.com/owasp-amass/amass/v6/engine/plugins/support/product"
+	et "github.com/owasp-amass/amass/v6/engine/types"
+	"github.com/owasp-amass/amass/v6/internal/lens"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamplat "github.com/owasp-amass/open-asset-model/platform"
 )

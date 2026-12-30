@@ -16,7 +16,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/config"
+	"github.com/owasp-amass/amass/v6/config"
 )
 
 // healthPath is the one route every client may ask: it says only that the

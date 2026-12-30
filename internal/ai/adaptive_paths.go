@@ -12,8 +12,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/ai/llm"
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/ai/llm"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // After finding the nearest Organization, an ancestral subsidiary traversal

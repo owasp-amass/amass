@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/support"
-	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
+	"github.com/owasp-amass/amass/v6/engine/plugins/support"
+	amasshttp "github.com/owasp-amass/amass/v6/internal/net/http"
 	"golang.org/x/time/rate"
 )
 

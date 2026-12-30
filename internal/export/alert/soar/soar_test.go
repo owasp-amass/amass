@@ -16,7 +16,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/export/alert"
+	"github.com/owasp-amass/amass/v6/internal/export/alert"
 )
 
 // fakeSOAR answers as SOAR's REST API does: a container a source data

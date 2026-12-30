@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	amassnet "github.com/owasp-amass/amass/v5/internal/net"
+	amassnet "github.com/owasp-amass/amass/v6/internal/net"
 )
 
 // The options that say how an active run probes the addresses its

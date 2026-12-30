@@ -11,8 +11,8 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
-	"github.com/owasp-amass/amass/v5/internal/review"
+	"github.com/owasp-amass/amass/v6/internal/graph/oamrepo"
+	"github.com/owasp-amass/amass/v6/internal/review"
 )
 
 // Review decisions.

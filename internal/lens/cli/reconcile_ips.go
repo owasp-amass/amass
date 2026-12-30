@@ -9,11 +9,11 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/awsauth"
-	"github.com/owasp-amass/amass/v5/internal/inventory"
-	"github.com/owasp-amass/amass/v5/internal/inventory/azure"
-	"github.com/owasp-amass/amass/v5/internal/inventory/ec2"
-	"github.com/owasp-amass/amass/v5/internal/inventory/gcloud"
+	"github.com/owasp-amass/amass/v6/internal/awsauth"
+	"github.com/owasp-amass/amass/v6/internal/inventory"
+	"github.com/owasp-amass/amass/v6/internal/inventory/azure"
+	"github.com/owasp-amass/amass/v6/internal/inventory/ec2"
+	"github.com/owasp-amass/amass/v6/internal/inventory/gcloud"
 )
 
 // Names of the cloud accounts' public addresses in -from, and of their

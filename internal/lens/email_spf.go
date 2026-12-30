@@ -7,7 +7,7 @@ package lens
 import (
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // spfDNSLookupMechanisms is the RFC 7208 limit on the DNS-lookup mechanisms an

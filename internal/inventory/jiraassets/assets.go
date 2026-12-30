@@ -13,7 +13,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/inventory"
+	"github.com/owasp-amass/amass/v6/internal/inventory"
 )
 
 // Mapping says where one kind of asset is kept: the object type, by its

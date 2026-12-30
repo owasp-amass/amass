@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/config"
+	"github.com/owasp-amass/amass/v6/config"
 )
 
 // Every site is handed over as soon as it is found: the CROWler queues them

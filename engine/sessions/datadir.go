@@ -7,7 +7,7 @@ package sessions
 import (
 	"sync/atomic"
 
-	"github.com/owasp-amass/amass/v5/config"
+	"github.com/owasp-amass/amass/v6/config"
 )
 
 var dataDir atomic.Pointer[string]

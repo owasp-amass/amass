@@ -8,7 +8,7 @@ import (
 	"net/url"
 	"strings"
 
-	et "github.com/owasp-amass/amass/v5/engine/types"
+	et "github.com/owasp-amass/amass/v6/engine/types"
 )
 
 // Footprint is the registered domains an address or URL must be in to tie

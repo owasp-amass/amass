@@ -14,16 +14,16 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/owasp-amass/amass/v5/config"
-	"github.com/owasp-amass/amass/v5/internal/ai"
-	"github.com/owasp-amass/amass/v5/internal/aim"
-	"github.com/owasp-amass/amass/v5/internal/export"
-	"github.com/owasp-amass/amass/v5/internal/export/bloodhound"
-	"github.com/owasp-amass/amass/v5/internal/export/engagement"
-	"github.com/owasp-amass/amass/v5/internal/export/wordlist"
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/lens"
-	"github.com/owasp-amass/amass/v5/internal/review"
+	"github.com/owasp-amass/amass/v6/config"
+	"github.com/owasp-amass/amass/v6/internal/ai"
+	"github.com/owasp-amass/amass/v6/internal/aim"
+	"github.com/owasp-amass/amass/v6/internal/export"
+	"github.com/owasp-amass/amass/v6/internal/export/bloodhound"
+	"github.com/owasp-amass/amass/v6/internal/export/engagement"
+	"github.com/owasp-amass/amass/v6/internal/export/wordlist"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/lens"
+	"github.com/owasp-amass/amass/v6/internal/review"
 )
 
 // The tools that give what aims other tools at a subject, each the file

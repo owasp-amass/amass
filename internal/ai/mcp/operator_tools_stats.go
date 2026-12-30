@@ -10,8 +10,8 @@ import (
 	"errors"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	lenscli "github.com/owasp-amass/amass/v5/internal/lens/cli"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	lenscli "github.com/owasp-amass/amass/v6/internal/lens/cli"
 )
 
 // queryStatsStatements is how many of the slowest queries query_stats lists.

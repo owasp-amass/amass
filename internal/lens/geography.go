@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 // LensGeography asks where a domain or organization and its hosting are.

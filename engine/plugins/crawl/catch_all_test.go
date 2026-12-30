@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/support"
-	et "github.com/owasp-amass/amass/v5/engine/types"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/engine/plugins/support"
+	et "github.com/owasp-amass/amass/v6/engine/types"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 	oamgen "github.com/owasp-amass/open-asset-model/general"
 )
 

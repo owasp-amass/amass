@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/caffix/stringset"
-	amassnet "github.com/owasp-amass/amass/v5/internal/net"
+	amassnet "github.com/owasp-amass/amass/v6/internal/net"
 	"golang.org/x/net/publicsuffix"
 )
 

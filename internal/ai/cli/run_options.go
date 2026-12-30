@@ -12,9 +12,9 @@ import (
 	"os"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/config"
-	"github.com/owasp-amass/amass/v5/internal/ai"
-	"github.com/owasp-amass/amass/v5/internal/lens"
+	"github.com/owasp-amass/amass/v6/config"
+	"github.com/owasp-amass/amass/v6/internal/ai"
+	"github.com/owasp-amass/amass/v6/internal/lens"
 )
 
 // runOptions are an amass ai operation's flags, resolved against the

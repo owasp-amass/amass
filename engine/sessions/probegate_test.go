@@ -7,8 +7,8 @@ package sessions
 import (
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/config"
-	amassnet "github.com/owasp-amass/amass/v5/internal/net"
+	"github.com/owasp-amass/amass/v6/config"
+	amassnet "github.com/owasp-amass/amass/v6/internal/net"
 )
 
 func TestProbeLimitsFromConfigAndEnv(t *testing.T) {

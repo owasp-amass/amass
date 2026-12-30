@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/net/pacer"
+	"github.com/owasp-amass/amass/v6/internal/net/pacer"
 )
 
 // Update limits. NVD allows 5 requests in 30 seconds without an API key

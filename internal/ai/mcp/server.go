@@ -18,10 +18,10 @@ import (
 	"sync"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/owasp-amass/amass/v5/internal/ai"
-	"github.com/owasp-amass/amass/v5/internal/ai/llm"
-	"github.com/owasp-amass/amass/v5/internal/collect"
-	"github.com/owasp-amass/amass/v5/internal/review"
+	"github.com/owasp-amass/amass/v6/internal/ai"
+	"github.com/owasp-amass/amass/v6/internal/ai/llm"
+	"github.com/owasp-amass/amass/v6/internal/collect"
+	"github.com/owasp-amass/amass/v6/internal/review"
 )
 
 // serverVersion is reported to MCP clients.

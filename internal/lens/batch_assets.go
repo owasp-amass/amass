@@ -7,7 +7,7 @@ package lens
 import (
 	"context"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // batchAssets keeps the assets a search read in one batch, so the far ends

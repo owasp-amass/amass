@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/review"
+	"github.com/owasp-amass/amass/v6/internal/review"
 )
 
 // proposalKind is one kind of review record: how to read it from the journal

@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/export"
-	"github.com/owasp-amass/amass/v5/internal/inventory"
-	"github.com/owasp-amass/amass/v5/internal/semantics/cloudranges"
+	"github.com/owasp-amass/amass/v6/internal/export"
+	"github.com/owasp-amass/amass/v6/internal/inventory"
+	"github.com/owasp-amass/amass/v6/internal/semantics/cloudranges"
 )
 
 // rangedSource is an account whose addresses come from a provider's

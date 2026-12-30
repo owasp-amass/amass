@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	amassnet "github.com/owasp-amass/amass/v5/internal/net"
+	amassnet "github.com/owasp-amass/amass/v6/internal/net"
 )
 
 // The Bulk client waits minutes for a slow index to start answering, where the

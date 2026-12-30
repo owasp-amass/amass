@@ -11,9 +11,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/owasp-amass/amass/v5/internal/fingerprint"
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/internal/fingerprint"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 var productFingerprintsJSON = semantics.File("product_fingerprints.json")

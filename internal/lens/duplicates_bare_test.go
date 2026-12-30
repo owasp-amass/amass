@@ -9,7 +9,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
+	"github.com/owasp-amass/amass/v6/internal/graph/graphtest"
 )
 
 // A record that holds only a name, as a product's manufacturer or a

@@ -7,7 +7,7 @@ package overture
 import (
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/support"
+	"github.com/owasp-amass/amass/v6/engine/plugins/support"
 	"github.com/owasp-amass/open-asset-model/contact"
 )
 

@@ -18,9 +18,9 @@ import (
 	"strings"
 	"time"
 
-	amassnet "github.com/owasp-amass/amass/v5/internal/net"
-	"github.com/owasp-amass/amass/v5/internal/net/dns"
-	"github.com/owasp-amass/amass/v5/internal/net/pacer"
+	amassnet "github.com/owasp-amass/amass/v6/internal/net"
+	"github.com/owasp-amass/amass/v6/internal/net/dns"
+	"github.com/owasp-amass/amass/v6/internal/net/pacer"
 )
 
 const (

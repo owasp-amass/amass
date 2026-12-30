@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/lens"
+	"github.com/owasp-amass/amass/v6/internal/lens"
 )
 
 // PersonConversion records a Person converted into an Organization: the

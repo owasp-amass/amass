@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // A footprint with more assets than a drawing holds keeps them in turn

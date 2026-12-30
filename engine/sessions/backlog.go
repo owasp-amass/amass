@@ -12,7 +12,7 @@ import (
 	"slices"
 	"time"
 
-	bdb "github.com/owasp-amass/amass/v5/engine/sessions/backlogdb"
+	bdb "github.com/owasp-amass/amass/v6/engine/sessions/backlogdb"
 	"github.com/owasp-amass/asset-db/repository"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"

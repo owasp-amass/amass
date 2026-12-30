@@ -8,7 +8,7 @@ import (
 	"net/netip"
 	"strings"
 
-	amassdns "github.com/owasp-amass/amass/v5/internal/net/dns"
+	amassdns "github.com/owasp-amass/amass/v6/internal/net/dns"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamcert "github.com/owasp-amass/open-asset-model/certificate"
 	oamcon "github.com/owasp-amass/open-asset-model/contact"

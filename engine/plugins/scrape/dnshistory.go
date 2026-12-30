@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"time"
 
-	et "github.com/owasp-amass/amass/v5/engine/types"
+	et "github.com/owasp-amass/amass/v6/engine/types"
 )
 
 func NewDNSHistory() et.Plugin {

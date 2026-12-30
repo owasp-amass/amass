@@ -8,9 +8,9 @@ import (
 	"math"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/ai/classify"
-	"github.com/owasp-amass/amass/v5/internal/lens"
-	"github.com/owasp-amass/amass/v5/internal/review"
+	"github.com/owasp-amass/amass/v6/internal/ai/classify"
+	"github.com/owasp-amass/amass/v6/internal/lens"
+	"github.com/owasp-amass/amass/v6/internal/review"
 )
 
 // The ownership model learns how much each kind of signal counts from

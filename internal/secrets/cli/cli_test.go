@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/secrets"
+	"github.com/owasp-amass/amass/v6/internal/secrets"
 )
 
 func TestSecretsCommands(t *testing.T) {

@@ -8,7 +8,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/engine/sessions/scope"
+	"github.com/owasp-amass/amass/v6/engine/sessions/scope"
 	dbt "github.com/owasp-amass/asset-db/types"
 )
 

@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
-	"github.com/owasp-amass/amass/v5/internal/review"
+	"github.com/owasp-amass/amass/v6/internal/graph/oamrepo"
+	"github.com/owasp-amass/amass/v6/internal/review"
 )
 
 // decisions records what a session asked to decide.

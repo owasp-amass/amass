@@ -8,7 +8,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // A network a CDN publishes in its range feed (Netblock --provider-->

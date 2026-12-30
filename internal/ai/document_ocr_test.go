@@ -13,9 +13,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/config"
-	"github.com/owasp-amass/amass/v5/internal/ai/llm"
-	"github.com/owasp-amass/amass/v5/internal/docmeta"
+	"github.com/owasp-amass/amass/v6/config"
+	"github.com/owasp-amass/amass/v6/internal/ai/llm"
+	"github.com/owasp-amass/amass/v6/internal/docmeta"
 )
 
 // seeingModel answers each page with its text and keeps what it was shown.

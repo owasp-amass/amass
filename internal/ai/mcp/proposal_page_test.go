@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/collect"
+	"github.com/owasp-amass/amass/v6/internal/collect"
 )
 
 // list_proposals' page keeps what the enumerations of a target raised, or

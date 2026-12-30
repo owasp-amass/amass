@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/owasp-amass/amass/v5/engine/api/client"
-	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v6/engine/api/client"
+	et "github.com/owasp-amass/amass/v6/engine/types"
 	dbt "github.com/owasp-amass/asset-db/types"
 )
 

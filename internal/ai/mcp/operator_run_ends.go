@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/collect"
+	"github.com/owasp-amass/amass/v6/internal/collect"
 )
 
 // runEnd is how a run ended, as wait_for_proposals reports it.

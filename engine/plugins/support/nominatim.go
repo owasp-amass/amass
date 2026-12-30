@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/config"
-	et "github.com/owasp-amass/amass/v5/engine/types"
-	afmt "github.com/owasp-amass/amass/v5/internal/afmt"
-	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
+	"github.com/owasp-amass/amass/v6/config"
+	et "github.com/owasp-amass/amass/v6/engine/types"
+	afmt "github.com/owasp-amass/amass/v6/internal/afmt"
+	amasshttp "github.com/owasp-amass/amass/v6/internal/net/http"
 	"golang.org/x/time/rate"
 )
 

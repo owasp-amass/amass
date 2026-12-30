@@ -7,10 +7,10 @@ package mcp
 import (
 	"context"
 
-	"github.com/owasp-amass/amass/v5/internal/explore"
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/lens"
-	"github.com/owasp-amass/amass/v5/internal/review"
+	"github.com/owasp-amass/amass/v6/internal/explore"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/lens"
+	"github.com/owasp-amass/amass/v6/internal/review"
 )
 
 // assetAnswer is an asset's details with, for an organization, the

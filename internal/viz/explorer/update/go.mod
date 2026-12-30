@@ -1,4 +1,4 @@
-module github.com/owasp-amass/amass/v5/internal/viz/explorer/update
+module github.com/owasp-amass/amass/v6/internal/viz/explorer/update
 
 go 1.27.5
 

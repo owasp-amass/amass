@@ -18,7 +18,7 @@ import (
 // model configured. None of them, tests included, may import internal/ai, which
 // holds what needs a model; internal/ai builds on them, not the reverse.
 func TestModelFreePackagesDoNotImportAI(t *testing.T) {
-	const ai = "github.com/owasp-amass/amass/v5/internal/ai"
+	const ai = "github.com/owasp-amass/amass/v6/internal/ai"
 	fset := token.NewFileSet()
 	for _, dir := range []string{".", "../lens", "../review", "../semantics", "../collect"} {
 		err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {

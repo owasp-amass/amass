@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/export"
+	"github.com/owasp-amass/amass/v6/internal/export"
 )
 
 // object adds the object of an asset of an inventory kind, as written,

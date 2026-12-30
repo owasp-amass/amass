@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // ValueSearcher finds the other assets that carry a value one asset has,

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	amassdns "github.com/owasp-amass/amass/v5/internal/net/dns"
+	amassdns "github.com/owasp-amass/amass/v6/internal/net/dns"
 )
 
 // An ads.txt or sellers.json file is whatever a web server sent. The fuzz

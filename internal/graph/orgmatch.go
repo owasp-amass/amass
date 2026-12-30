@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 // Organization-name disambiguation, shared by every tool and lens that takes an

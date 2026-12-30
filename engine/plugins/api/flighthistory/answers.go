@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	et "github.com/owasp-amass/amass/v5/engine/types"
+	et "github.com/owasp-amass/amass/v6/engine/types"
 )
 
 // turn lets one lookup at a time ask about an aircraft. It is dropped when no

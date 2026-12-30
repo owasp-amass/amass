@@ -9,8 +9,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/lens"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/lens"
 )
 
 // Mermaid converts an already-bounded graph walk to a safe static diagram.

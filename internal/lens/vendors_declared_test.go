@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/internal/graph/graphtest"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 	oam "github.com/owasp-amass/open-asset-model"
 )
 

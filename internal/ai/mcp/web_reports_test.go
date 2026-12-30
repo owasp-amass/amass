@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
-	"github.com/owasp-amass/amass/v5/internal/lens"
+	"github.com/owasp-amass/amass/v6/internal/graph/graphtest"
+	"github.com/owasp-amass/amass/v6/internal/lens"
 )
 
 // Every report of the menu is given for a stored domain, by a link that

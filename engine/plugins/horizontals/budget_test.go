@@ -7,8 +7,8 @@ package horizontals
 import (
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/config"
-	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
+	"github.com/owasp-amass/amass/v6/config"
+	"github.com/owasp-amass/amass/v6/engine/plugins/plugintest"
 )
 
 // A run admits by itself, and asks the model about, no more than

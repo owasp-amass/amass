@@ -4,7 +4,7 @@
 
 package cli
 
-import "github.com/owasp-amass/amass/v5/internal/lens"
+import "github.com/owasp-amass/amass/v6/internal/lens"
 
 // useVulnData points the vulnerable lens at path when one was given.
 func useVulnData(path string) {

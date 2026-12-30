@@ -10,8 +10,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 // Lens bounds. A lens run has no size limit of its own: it is bounded by

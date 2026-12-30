@@ -9,9 +9,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph/graphtest"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 // listedGraph answers value searches for the reputation_listing property.

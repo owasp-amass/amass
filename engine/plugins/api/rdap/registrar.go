@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/openrdap/rdap"
-	"github.com/owasp-amass/amass/v5/engine/plugins/support"
-	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v6/engine/plugins/support"
+	et "github.com/owasp-amass/amass/v6/engine/types"
 )
 
 // A registry that keeps no registrant (a thin registry, as those of .com

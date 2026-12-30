@@ -15,9 +15,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	et "github.com/owasp-amass/amass/v5/engine/types"
-	amassnet "github.com/owasp-amass/amass/v5/internal/net"
-	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
+	et "github.com/owasp-amass/amass/v6/engine/types"
+	amassnet "github.com/owasp-amass/amass/v6/internal/net"
+	amasshttp "github.com/owasp-amass/amass/v6/internal/net/http"
 )
 
 // Two plugins read a host's robots.txt in a session: the web files'

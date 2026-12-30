@@ -14,7 +14,7 @@ import (
 	"time"
 
 	miekg "github.com/miekg/dns"
-	amassnet "github.com/owasp-amass/amass/v5/internal/net"
+	amassnet "github.com/owasp-amass/amass/v6/internal/net"
 	"github.com/owasp-amass/resolve/conn"
 	"github.com/owasp-amass/resolve/pool"
 	"github.com/owasp-amass/resolve/selectors"

@@ -9,8 +9,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/lens"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/lens"
 )
 
 // QueryVersion is the current Query schema version.

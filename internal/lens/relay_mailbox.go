@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/registrant"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/registrant"
 )
 
 // registrationTypes are the records a registry or registrar keeps for a

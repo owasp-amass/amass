@@ -7,7 +7,7 @@ package lens
 import (
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // A name answering with a plain web page on the ports of three different

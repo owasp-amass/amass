@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/registrant"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/registrant"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 // websiteScan bounds the URLs of a domain read for official websites when

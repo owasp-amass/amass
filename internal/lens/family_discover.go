@@ -5,7 +5,7 @@
 package lens
 
 import (
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // The search reads outward from the domain: its registration contacts,

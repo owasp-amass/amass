@@ -4,7 +4,7 @@
 
 package lens
 
-import "github.com/owasp-amass/amass/v5/internal/graph"
+import "github.com/owasp-amass/amass/v6/internal/graph"
 
 // familyWitnessChains is how many chains of edges are kept for one
 // organization's evidence.

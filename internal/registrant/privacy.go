@@ -20,7 +20,7 @@ import (
 	"sync"
 	"unicode"
 
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 // PrivacyMatch holds details about why a value was flagged.

@@ -10,8 +10,8 @@ import (
 	"io"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/inventory"
-	"github.com/owasp-amass/amass/v5/internal/inventory/servicenow"
+	"github.com/owasp-amass/amass/v6/internal/inventory"
+	"github.com/owasp-amass/amass/v6/internal/inventory/servicenow"
 )
 
 // servicenowName names ServiceNow in -to, -from and -format, and its

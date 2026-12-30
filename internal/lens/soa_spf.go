@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // SOA administrator mailboxes and SPF address ranges (engine/plugins/dns).

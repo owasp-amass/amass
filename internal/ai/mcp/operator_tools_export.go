@@ -14,7 +14,7 @@ import (
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	lenscli "github.com/owasp-amass/amass/v5/internal/lens/cli"
+	lenscli "github.com/owasp-amass/amass/v6/internal/lens/cli"
 )
 
 // ToolExportCheck checks the systems amass export sends to or reads from,

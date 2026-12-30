@@ -5,7 +5,7 @@
 package graphtest
 
 import (
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // DNSRecord builds an Evidence entry for a stored DNS record of a type.

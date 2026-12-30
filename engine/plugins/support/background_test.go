@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
+	"github.com/owasp-amass/amass/v6/engine/plugins/plugintest"
 )
 
 // A job runs beside the pipeline as the session's background work, once per

@@ -32,9 +32,9 @@ import (
 	"time"
 
 	"github.com/apache/arrow-go/v18/parquet/metadata"
-	"github.com/owasp-amass/amass/v5/engine/plugins/support"
-	et "github.com/owasp-amass/amass/v5/engine/types"
-	afmt "github.com/owasp-amass/amass/v5/internal/afmt"
+	"github.com/owasp-amass/amass/v6/engine/plugins/support"
+	et "github.com/owasp-amass/amass/v6/engine/types"
+	afmt "github.com/owasp-amass/amass/v6/internal/afmt"
 	oam "github.com/owasp-amass/open-asset-model"
 	"github.com/owasp-amass/open-asset-model/contact"
 	"golang.org/x/time/rate"

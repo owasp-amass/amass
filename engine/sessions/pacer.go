@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	et "github.com/owasp-amass/amass/v5/engine/types"
-	"github.com/owasp-amass/amass/v5/internal/net/pacer"
+	et "github.com/owasp-amass/amass/v6/engine/types"
+	"github.com/owasp-amass/amass/v6/internal/net/pacer"
 )
 
 var pacerOnce sync.Once

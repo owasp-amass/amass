@@ -9,7 +9,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // A web service's probed answer and a URL's crawled one read the same way:

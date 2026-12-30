@@ -14,9 +14,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/crawl"
-	"github.com/owasp-amass/amass/v5/engine/plugins/support"
-	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v6/engine/plugins/crawl"
+	"github.com/owasp-amass/amass/v6/engine/plugins/support"
+	et "github.com/owasp-amass/amass/v6/engine/types"
 	"golang.org/x/net/publicsuffix"
 )
 

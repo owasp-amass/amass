@@ -16,9 +16,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	amassdns "github.com/owasp-amass/amass/v5/internal/net/dns"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	amassdns "github.com/owasp-amass/amass/v6/internal/net/dns"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 // LensDangling asks for the DNS records of a domain or organization that

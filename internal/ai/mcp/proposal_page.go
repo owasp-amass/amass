@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/collect"
-	lenscli "github.com/owasp-amass/amass/v5/internal/lens/cli"
+	"github.com/owasp-amass/amass/v6/internal/collect"
+	lenscli "github.com/owasp-amass/amass/v6/internal/lens/cli"
 )
 
 // proposalsShown is how many proposals list_proposals shows without a limit,

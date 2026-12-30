@@ -11,9 +11,9 @@ import (
 
 	oam "github.com/owasp-amass/open-asset-model"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
-	"github.com/owasp-amass/amass/v5/internal/inventory"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph/graphtest"
+	"github.com/owasp-amass/amass/v6/internal/inventory"
 )
 
 // Every bug-bounty program has its page on its platform's host, so a page

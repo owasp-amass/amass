@@ -7,7 +7,7 @@ package lens
 import (
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // hierarchyLabels are the relations that put one organization over another.

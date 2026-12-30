@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/lens"
+	"github.com/owasp-amass/amass/v6/internal/lens"
 )
 
 // DuplicateEntries lists the journal's merge proposals, pending first,

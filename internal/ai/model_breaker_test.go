@@ -9,8 +9,8 @@ import (
 	"errors"
 	"testing"
 
-	et "github.com/owasp-amass/amass/v5/engine/types"
-	"github.com/owasp-amass/amass/v5/internal/ai/llm"
+	et "github.com/owasp-amass/amass/v6/engine/types"
+	"github.com/owasp-amass/amass/v6/internal/ai/llm"
 )
 
 func TestModelBreaker(t *testing.T) {

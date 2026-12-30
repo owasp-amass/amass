@@ -11,7 +11,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // OwnedTypes lists, from the Open Asset Model, the asset types an owner can

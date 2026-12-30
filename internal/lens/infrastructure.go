@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/registrant"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/registrant"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 // Infrastructure correlation associates more netblocks and autonomous systems

@@ -12,7 +12,7 @@ import (
 	"path"
 	"time"
 
-	client "github.com/owasp-amass/amass/v5/engine/api/client/v1"
+	client "github.com/owasp-amass/amass/v6/engine/api/client/v1"
 )
 
 func main() {

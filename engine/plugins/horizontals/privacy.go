@@ -9,9 +9,9 @@ import (
 	"errors"
 	"time"
 
-	et "github.com/owasp-amass/amass/v5/engine/types"
-	amassdb "github.com/owasp-amass/amass/v5/internal/db"
-	"github.com/owasp-amass/amass/v5/internal/registrant"
+	et "github.com/owasp-amass/amass/v6/engine/types"
+	amassdb "github.com/owasp-amass/amass/v6/internal/db"
+	"github.com/owasp-amass/amass/v6/internal/registrant"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
 	"github.com/owasp-amass/open-asset-model/people"

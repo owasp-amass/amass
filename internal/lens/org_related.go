@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // RelatedOrganizations is what an organization is also called, and the

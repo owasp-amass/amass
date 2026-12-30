@@ -5,7 +5,7 @@
 package graphtest
 
 import (
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // A graph without server-side bounded reads must not be traversed by an agent.

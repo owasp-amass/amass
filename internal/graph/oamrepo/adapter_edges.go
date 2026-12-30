@@ -11,7 +11,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 	neo4jrepo "github.com/owasp-amass/asset-db/repository/neo4j"
 	dbt "github.com/owasp-amass/asset-db/types"
 )

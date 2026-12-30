@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // BalanceMatches keeps at most max of a footprint's assets, taken in

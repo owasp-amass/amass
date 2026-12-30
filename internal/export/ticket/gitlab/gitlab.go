@@ -21,8 +21,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/export"
-	"github.com/owasp-amass/amass/v5/internal/export/ticket"
+	"github.com/owasp-amass/amass/v6/internal/export"
+	"github.com/owasp-amass/amass/v6/internal/export/ticket"
 )
 
 // Name names GitLab in -to, and its settings in the configuration

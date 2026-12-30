@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/coord"
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/coord"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // Managers on one database record their runs in its runs topic and see each

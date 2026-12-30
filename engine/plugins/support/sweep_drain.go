@@ -8,7 +8,7 @@ import (
 	"context"
 	"time"
 
-	et "github.com/owasp-amass/amass/v5/engine/types"
+	et "github.com/owasp-amass/amass/v6/engine/types"
 )
 
 // sweepDrainCheck is how often a session's sweep budget checks whether the

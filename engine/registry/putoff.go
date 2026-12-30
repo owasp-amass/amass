@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	et "github.com/owasp-amass/amass/v5/engine/types"
-	"github.com/owasp-amass/amass/v5/internal/net/pacer"
+	et "github.com/owasp-amass/amass/v6/engine/types"
+	"github.com/owasp-amass/amass/v6/internal/net/pacer"
 )
 
 // A data source that is paused or slowed puts a request off (internal/net/

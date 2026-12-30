@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/owasp-amass/amass/v5/internal/review"
+	"github.com/owasp-amass/amass/v6/internal/review"
 )
 
 // importJournal moves the file journal at path into the database's journal

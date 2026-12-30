@@ -19,9 +19,9 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/config"
-	"github.com/owasp-amass/amass/v5/internal/secrets"
-	"github.com/owasp-amass/amass/v5/internal/tools"
+	"github.com/owasp-amass/amass/v6/config"
+	"github.com/owasp-amass/amass/v6/internal/secrets"
+	"github.com/owasp-amass/amass/v6/internal/tools"
 )
 
 // Description describes amass secrets.

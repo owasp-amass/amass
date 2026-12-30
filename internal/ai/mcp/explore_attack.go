@@ -9,9 +9,9 @@ import (
 	"errors"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/attack"
-	"github.com/owasp-amass/amass/v5/internal/explore"
-	"github.com/owasp-amass/amass/v5/internal/lens"
+	"github.com/owasp-amass/amass/v6/internal/attack"
+	"github.com/owasp-amass/amass/v6/internal/explore"
+	"github.com/owasp-amass/amass/v6/internal/lens"
 )
 
 // attackTimeout bounds an attack plan, which reads thirteen lenses over the

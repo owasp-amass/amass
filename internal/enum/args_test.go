@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/config"
+	"github.com/owasp-amass/amass/v6/config"
 )
 
 // sourceFilter is what the arguments of amass enum make of the configuration.

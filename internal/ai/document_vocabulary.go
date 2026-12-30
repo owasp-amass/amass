@@ -16,7 +16,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
 	oampeople "github.com/owasp-amass/open-asset-model/people"

@@ -17,12 +17,12 @@ import (
 	"time"
 
 	"github.com/fatih/color"
-	"github.com/owasp-amass/amass/v5/config"
-	client "github.com/owasp-amass/amass/v5/engine/api/client/v1"
-	"github.com/owasp-amass/amass/v5/engine/plugins"
-	"github.com/owasp-amass/amass/v5/internal/afmt"
-	"github.com/owasp-amass/amass/v5/internal/secrets"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/config"
+	client "github.com/owasp-amass/amass/v6/engine/api/client/v1"
+	"github.com/owasp-amass/amass/v6/engine/plugins"
+	"github.com/owasp-amass/amass/v6/internal/afmt"
+	"github.com/owasp-amass/amass/v6/internal/secrets"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 )

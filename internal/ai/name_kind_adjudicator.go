@@ -14,11 +14,11 @@ import (
 	"time"
 	"unicode"
 
-	et "github.com/owasp-amass/amass/v5/engine/types"
-	"github.com/owasp-amass/amass/v5/internal/ai/classify"
-	"github.com/owasp-amass/amass/v5/internal/lens"
-	"github.com/owasp-amass/amass/v5/internal/review"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	et "github.com/owasp-amass/amass/v6/engine/types"
+	"github.com/owasp-amass/amass/v6/internal/ai/classify"
+	"github.com/owasp-amass/amass/v6/internal/lens"
+	"github.com/owasp-amass/amass/v6/internal/review"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 // The name-kind classifier learns, from people's decisions on name proposals

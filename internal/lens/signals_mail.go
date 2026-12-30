@@ -9,8 +9,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/registrant"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/registrant"
 )
 
 // fingerprintSignals finds the assets that share a stored fingerprint (a

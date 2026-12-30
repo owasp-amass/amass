@@ -9,10 +9,10 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/config"
-	"github.com/owasp-amass/amass/v5/internal/export/misp"
-	"github.com/owasp-amass/amass/v5/internal/export/stix"
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/config"
+	"github.com/owasp-amass/amass/v6/internal/export/misp"
+	"github.com/owasp-amass/amass/v6/internal/export/stix"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 	"github.com/owasp-amass/asset-db/repository"
 )
 

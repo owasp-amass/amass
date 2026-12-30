@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/config"
-	"github.com/owasp-amass/amass/v5/engine/plugins"
-	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
+	"github.com/owasp-amass/amass/v6/config"
+	"github.com/owasp-amass/amass/v6/engine/plugins"
+	"github.com/owasp-amass/amass/v6/internal/graph/graphtest"
 )
 
 func TestWebExportFile(t *testing.T) {

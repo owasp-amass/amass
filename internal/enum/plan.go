@@ -14,9 +14,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/config"
-	"github.com/owasp-amass/amass/v5/engine/plugins"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/config"
+	"github.com/owasp-amass/amass/v6/engine/plugins"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 // planned is how many values a line of the plan lists before it only counts

@@ -24,7 +24,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 // Source is one breach-exposure source from the catalog.

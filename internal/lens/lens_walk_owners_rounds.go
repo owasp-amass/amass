@@ -7,7 +7,7 @@ package lens
 import (
 	"sort"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // rankOwner ranks an asset for an owner search's frontier.

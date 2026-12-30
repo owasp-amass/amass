@@ -11,7 +11,7 @@ import (
 	"net/url"
 	"testing"
 
-	amassnet "github.com/owasp-amass/amass/v5/internal/net"
+	amassnet "github.com/owasp-amass/amass/v6/internal/net"
 )
 
 // Only a port that took the connection and did not answer as a web server

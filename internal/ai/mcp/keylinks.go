@@ -13,8 +13,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/config"
-	"github.com/owasp-amass/amass/v5/internal/secrets"
+	"github.com/owasp-amass/amass/v6/config"
+	"github.com/owasp-amass/amass/v6/internal/secrets"
 )
 
 // KeyLinks issues one-time pages where a user enters a data source's

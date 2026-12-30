@@ -18,7 +18,7 @@ import (
 	"encoding/json"
 	"strconv"
 
-	"github.com/owasp-amass/amass/v5/internal/fingerprint"
+	"github.com/owasp-amass/amass/v6/internal/fingerprint"
 )
 
 // jarmIDType is the id_type the JARM plugin stores (a literal, not an

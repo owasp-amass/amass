@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // FormatFamilyReport renders a family report for a terminal.

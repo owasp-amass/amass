@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/confighelp"
+	"github.com/owasp-amass/amass/v6/internal/confighelp"
 )
 
 const appConfig = `# Our settings for acme.example

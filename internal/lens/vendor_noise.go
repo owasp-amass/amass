@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // copyrightWords are the words a banner or page puts around a company's

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/config"
+	"github.com/owasp-amass/amass/v6/config"
 )
 
 // The adapter weighs the age of evidence as options.evidence_age says: the

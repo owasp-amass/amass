@@ -12,8 +12,8 @@ import (
 	"io"
 	"os"
 
-	"github.com/owasp-amass/amass/v5/internal/ai"
-	"github.com/owasp-amass/amass/v5/internal/ai/llm"
+	"github.com/owasp-amass/amass/v6/internal/ai"
+	"github.com/owasp-amass/amass/v6/internal/ai/llm"
 )
 
 // maxQueryFileBytes bounds a -query file; real queries are a few KB.

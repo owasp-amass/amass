@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // FamilyGraph builds the shape a large university's 11 Nov data had: the

@@ -11,13 +11,13 @@ import (
 	"io"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/config"
-	"github.com/owasp-amass/amass/v5/internal/attack"
-	"github.com/owasp-amass/amass/v5/internal/export/opencti"
-	"github.com/owasp-amass/amass/v5/internal/export/stix"
-	"github.com/owasp-amass/amass/v5/internal/export/taxii"
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/lens"
+	"github.com/owasp-amass/amass/v6/config"
+	"github.com/owasp-amass/amass/v6/internal/attack"
+	"github.com/owasp-amass/amass/v6/internal/export/opencti"
+	"github.com/owasp-amass/amass/v6/internal/export/stix"
+	"github.com/owasp-amass/amass/v6/internal/export/taxii"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/lens"
 	"github.com/owasp-amass/asset-db/repository"
 )
 

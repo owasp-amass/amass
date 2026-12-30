@@ -9,7 +9,7 @@ import (
 	"errors"
 	"log/slog"
 
-	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
+	amasshttp "github.com/owasp-amass/amass/v6/internal/net/http"
 )
 
 // scrubHandler takes the credentials out of what a session logs before any

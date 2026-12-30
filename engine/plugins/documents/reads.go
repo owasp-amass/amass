@@ -7,7 +7,7 @@ package documents
 import (
 	"sync"
 
-	et "github.com/owasp-amass/amass/v5/engine/types"
+	et "github.com/owasp-amass/amass/v6/engine/types"
 )
 
 // readSlots bounds how many documents one session reads at once: the

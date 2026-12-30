@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	amassdns "github.com/owasp-amass/amass/v5/internal/net/dns"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	amassdns "github.com/owasp-amass/amass/v6/internal/net/dns"
 )
 
 // Related domains found through the organization's own address space and

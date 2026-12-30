@@ -10,7 +10,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/owasp-amass/amass/v5/internal/ai/llm"
+	"github.com/owasp-amass/amass/v6/internal/ai/llm"
 )
 
 // ErrUnreadableReply is a reply that is not the JSON asked for, even after

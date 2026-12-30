@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/export"
+	"github.com/owasp-amass/amass/v6/internal/export"
 )
 
 // An observable's identifier is the one the STIX 2.1 reference library

@@ -11,11 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/config"
-	"github.com/owasp-amass/amass/v5/internal/aim"
-	"github.com/owasp-amass/amass/v5/internal/export/faraday"
-	"github.com/owasp-amass/amass/v5/internal/export/sysreptor"
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/config"
+	"github.com/owasp-amass/amass/v6/internal/aim"
+	"github.com/owasp-amass/amass/v6/internal/export/faraday"
+	"github.com/owasp-amass/amass/v6/internal/export/sysreptor"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 	"github.com/owasp-amass/asset-db/repository"
 )
 

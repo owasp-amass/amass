@@ -8,7 +8,7 @@ import (
 	"context"
 	"net/netip"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // rangeMaxReads bounds the range reads of one netblock's stored addresses.

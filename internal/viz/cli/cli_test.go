@@ -19,7 +19,7 @@ import (
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	amassmcp "github.com/owasp-amass/amass/v5/internal/ai/mcp"
+	amassmcp "github.com/owasp-amass/amass/v6/internal/ai/mcp"
 )
 
 const (

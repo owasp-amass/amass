@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // EvidenceItem is one stored relationship an answer rests on, or what a lens

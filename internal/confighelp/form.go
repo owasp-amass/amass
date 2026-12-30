@@ -10,7 +10,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 // Form is how a page shows the configuration: groups of settings, each with

@@ -12,9 +12,9 @@ import (
 	"os"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/ai"
-	"github.com/owasp-amass/amass/v5/internal/ai/llm"
-	"github.com/owasp-amass/amass/v5/internal/confighelp"
+	"github.com/owasp-amass/amass/v6/internal/ai"
+	"github.com/owasp-amass/amass/v6/internal/ai/llm"
+	"github.com/owasp-amass/amass/v6/internal/confighelp"
 )
 
 // configAssist asks the model for a configuration that meets request, shows it

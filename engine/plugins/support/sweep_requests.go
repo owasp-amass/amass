@@ -11,7 +11,7 @@ import (
 	"slices"
 	"time"
 
-	et "github.com/owasp-amass/amass/v5/engine/types"
+	et "github.com/owasp-amass/amass/v6/engine/types"
 	oamnet "github.com/owasp-amass/open-asset-model/network"
 )
 

@@ -10,9 +10,9 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
-	"github.com/owasp-amass/amass/v5/engine/plugins/support"
-	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v6/engine/plugins/plugintest"
+	"github.com/owasp-amass/amass/v6/engine/plugins/support"
+	et "github.com/owasp-amass/amass/v6/engine/types"
 	"github.com/owasp-amass/open-asset-model/contact"
 	"golang.org/x/time/rate"
 )

@@ -7,7 +7,7 @@ package scope_test
 import (
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
+	"github.com/owasp-amass/amass/v6/engine/plugins/plugintest"
 	oamgen "github.com/owasp-amass/open-asset-model/general"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
 )

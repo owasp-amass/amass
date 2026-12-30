@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // A correlator is a Goal-2 detector that concludes two assets stand in some OAM

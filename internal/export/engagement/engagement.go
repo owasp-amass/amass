@@ -39,7 +39,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/inventory"
+	"github.com/owasp-amass/amass/v6/internal/inventory"
 	"gopkg.in/yaml.v3"
 )
 

@@ -10,9 +10,9 @@ import (
 	"math"
 	"strings"
 
-	et "github.com/owasp-amass/amass/v5/engine/types"
-	"github.com/owasp-amass/amass/v5/internal/ai/classify"
-	"github.com/owasp-amass/amass/v5/internal/review"
+	et "github.com/owasp-amass/amass/v6/engine/types"
+	"github.com/owasp-amass/amass/v6/internal/ai/classify"
+	"github.com/owasp-amass/amass/v6/internal/review"
 )
 
 // The account-relevance classifier learns, from people's decisions on the

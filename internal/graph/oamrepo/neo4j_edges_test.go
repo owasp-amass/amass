@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/config"
+	"github.com/owasp-amass/amass/v6/config"
 	assetdb "github.com/owasp-amass/asset-db"
 	neo4jrepo "github.com/owasp-amass/asset-db/repository/neo4j"
 	dbt "github.com/owasp-amass/asset-db/types"

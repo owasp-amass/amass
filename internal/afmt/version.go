@@ -7,7 +7,7 @@ package afmt
 import "runtime/debug"
 
 // version is the release's tag, set by the linker: -ldflags "-X
-// github.com/owasp-amass/amass/v5/internal/afmt.version=v1.2.3". Releases
+// github.com/owasp-amass/amass/v6/internal/afmt.version=v1.2.3". Releases
 // and images set it; any other build leaves it empty.
 var version string
 

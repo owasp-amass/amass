@@ -15,7 +15,7 @@ import (
 	"time"
 
 	miekg "github.com/miekg/dns"
-	amassnet "github.com/owasp-amass/amass/v5/internal/net"
+	amassnet "github.com/owasp-amass/amass/v6/internal/net"
 )
 
 // testServer answers every A query with 192.0.2.1 and counts the queries.

@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/export"
+	"github.com/owasp-amass/amass/v6/internal/export"
 )
 
 // InRange says whether an address is in a cloud provider's published

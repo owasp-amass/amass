@@ -10,9 +10,9 @@ import (
 	"io"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/aim"
-	"github.com/owasp-amass/amass/v5/internal/export/bloodhound"
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/aim"
+	"github.com/owasp-amass/amass/v6/internal/export/bloodhound"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // exportBloodHound writes what root holds, and what was found about it,

@@ -10,8 +10,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/lens"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/lens"
 )
 
 // FootprintGraph turns the controlled-assets lens's witness paths into viz

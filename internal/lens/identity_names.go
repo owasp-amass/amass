@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 // countryCode normalizes a country name or code to ISO 3166 alpha-2.

@@ -12,9 +12,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/owasp-amass/amass/v5/config"
-	"github.com/owasp-amass/amass/v5/internal/ai/llm"
-	"github.com/owasp-amass/amass/v5/internal/docmeta"
+	"github.com/owasp-amass/amass/v6/config"
+	"github.com/owasp-amass/amass/v6/internal/ai/llm"
+	"github.com/owasp-amass/amass/v6/internal/docmeta"
 )
 
 // PageReader reads the text of a scanned document from the pictures of its

@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	amassdns "github.com/owasp-amass/amass/v5/internal/net/dns"
-	"github.com/owasp-amass/amass/v5/internal/voices"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	amassdns "github.com/owasp-amass/amass/v6/internal/net/dns"
+	"github.com/owasp-amass/amass/v6/internal/voices"
 )
 
 // ownAnchors are what a related-domain search takes as the organization's

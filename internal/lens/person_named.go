@@ -15,7 +15,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // PersonNamedPrefix starts the ID of a proposal to remove an organization

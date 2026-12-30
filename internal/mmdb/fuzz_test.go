@@ -9,7 +9,7 @@ import (
 	"net/netip"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/mmdb/mmdbtest"
+	"github.com/owasp-amass/amass/v6/internal/mmdb/mmdbtest"
 )
 
 // A database is a file from a data provider: whatever its metadata, its

@@ -17,12 +17,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/config"
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/lens"
-	lenscli "github.com/owasp-amass/amass/v5/internal/lens/cli"
-	"github.com/owasp-amass/amass/v5/internal/secrets"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/config"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/lens"
+	lenscli "github.com/owasp-amass/amass/v6/internal/lens/cli"
+	"github.com/owasp-amass/amass/v6/internal/secrets"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 // The Exports page makes the files the export commands write and runs the

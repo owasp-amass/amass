@@ -7,7 +7,7 @@ package lens
 import (
 	"fmt"
 
-	"github.com/owasp-amass/amass/v5/internal/vuln"
+	"github.com/owasp-amass/amass/v6/internal/vuln"
 )
 
 // distroNames are the families' names for the report.

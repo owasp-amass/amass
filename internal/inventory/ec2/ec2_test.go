@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/awsauth"
+	"github.com/owasp-amass/amass/v6/internal/awsauth"
 )
 
 var testKey = awsauth.Credentials{AccessKeyID: "AKIDEXAMPLE", SecretAccessKey: "not-a-real-secret"}

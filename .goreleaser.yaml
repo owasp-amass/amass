@@ -13,7 +13,7 @@ builds:
       - CGO_ENABLED=0
     # the version amass reports is the tag being released
     ldflags:
-      - -s -w -X github.com/owasp-amass/amass/v5/internal/afmt.version={{ .Tag }}
+      - -s -w -X github.com/owasp-amass/amass/v6/internal/afmt.version={{ .Tag }}
     goos:
       - windows
       - linux

@@ -12,8 +12,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 // LensAffiliation asks which other organizations a domain or organization is

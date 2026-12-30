@@ -11,8 +11,8 @@ import (
 	"testing"
 
 	"github.com/miekg/dns"
-	amassnet "github.com/owasp-amass/amass/v5/internal/net"
-	amassdns "github.com/owasp-amass/amass/v5/internal/net/dns"
+	amassnet "github.com/owasp-amass/amass/v6/internal/net"
+	amassdns "github.com/owasp-amass/amass/v6/internal/net/dns"
 )
 
 // DNS is the fake DNS of a test session (Session.DNS): a resolver on the

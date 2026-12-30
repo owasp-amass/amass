@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/support/org"
-	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
+	"github.com/owasp-amass/amass/v6/engine/plugins/support/org"
+	amasshttp "github.com/owasp-amass/amass/v6/internal/net/http"
 )
 
 // company is the organization a homepage's schema.org markup names: its name,

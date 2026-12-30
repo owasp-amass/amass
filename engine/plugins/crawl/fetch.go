@@ -12,11 +12,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/support"
-	et "github.com/owasp-amass/amass/v5/engine/types"
-	amassnet "github.com/owasp-amass/amass/v5/internal/net"
-	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/engine/plugins/support"
+	et "github.com/owasp-amass/amass/v6/engine/types"
+	amassnet "github.com/owasp-amass/amass/v6/internal/net"
+	amasshttp "github.com/owasp-amass/amass/v6/internal/net/http"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oamurl "github.com/owasp-amass/open-asset-model/url"
 )

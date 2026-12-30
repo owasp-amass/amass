@@ -22,7 +22,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/awsauth"
+	"github.com/owasp-amass/amass/v6/internal/awsauth"
 )
 
 const (

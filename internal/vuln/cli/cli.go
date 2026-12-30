@@ -19,8 +19,8 @@ import (
 	"time"
 
 	"github.com/fatih/color"
-	"github.com/owasp-amass/amass/v5/internal/afmt"
-	"github.com/owasp-amass/amass/v5/internal/vuln"
+	"github.com/owasp-amass/amass/v6/internal/afmt"
+	"github.com/owasp-amass/amass/v6/internal/vuln"
 )
 
 // Description is shown in the amass subcommand list.

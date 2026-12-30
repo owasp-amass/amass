@@ -12,12 +12,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/attack"
-	"github.com/owasp-amass/amass/v5/internal/explore"
-	"github.com/owasp-amass/amass/v5/internal/export"
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/lens"
-	lenscli "github.com/owasp-amass/amass/v5/internal/lens/cli"
+	"github.com/owasp-amass/amass/v6/internal/attack"
+	"github.com/owasp-amass/amass/v6/internal/explore"
+	"github.com/owasp-amass/amass/v6/internal/export"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/lens"
+	lenscli "github.com/owasp-amass/amass/v6/internal/lens/cli"
 )
 
 // The Reports page shows what the lenses give as tables, and the Assets

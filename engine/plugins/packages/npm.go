@@ -11,8 +11,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/support"
-	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v6/engine/plugins/support"
+	et "github.com/owasp-amass/amass/v6/engine/types"
 )
 
 // npmMaxPage is the most results the npm search returns in one answer.

@@ -7,9 +7,9 @@ package documents
 import (
 	"log/slog"
 
-	et "github.com/owasp-amass/amass/v5/engine/types"
-	"github.com/owasp-amass/amass/v5/internal/docmeta"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	et "github.com/owasp-amass/amass/v6/engine/types"
+	"github.com/owasp-amass/amass/v6/internal/docmeta"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 	oamurl "github.com/owasp-amass/open-asset-model/url"
 )
 

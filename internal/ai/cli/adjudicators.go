@@ -10,8 +10,8 @@ import (
 	"io"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/ai"
-	"github.com/owasp-amass/amass/v5/internal/review"
+	"github.com/owasp-amass/amass/v6/internal/ai"
+	"github.com/owasp-amass/amass/v6/internal/review"
 )
 
 // adjudicatorKinds returns the kind named, or every kind when name is empty.

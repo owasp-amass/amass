@@ -7,8 +7,8 @@ package lens
 import (
 	"slices"
 
-	"github.com/owasp-amass/amass/v5/internal/fingerprint"
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/fingerprint"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // A lookalike whose homepage carries the organization's analytics

@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	et "github.com/owasp-amass/amass/v5/engine/types"
+	et "github.com/owasp-amass/amass/v6/engine/types"
 )
 
 // BackgroundLane does work beside the pipeline, one job at a time, for work

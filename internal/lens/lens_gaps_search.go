@@ -10,7 +10,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // hub is the run's hub check for the signal def's values linked by label in

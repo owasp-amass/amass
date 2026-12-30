@@ -8,8 +8,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/aim"
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/aim"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // exportNavigator writes the findings of root as a layer of the ATT&CK

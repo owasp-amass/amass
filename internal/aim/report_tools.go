@@ -10,13 +10,13 @@ import (
 	"io"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/export"
-	"github.com/owasp-amass/amass/v5/internal/export/faraday"
-	"github.com/owasp-amass/amass/v5/internal/export/sysreptor"
-	"github.com/owasp-amass/amass/v5/internal/export/targets"
-	"github.com/owasp-amass/amass/v5/internal/export/ticket"
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/lens"
+	"github.com/owasp-amass/amass/v6/internal/export"
+	"github.com/owasp-amass/amass/v6/internal/export/faraday"
+	"github.com/owasp-amass/amass/v6/internal/export/sysreptor"
+	"github.com/owasp-amass/amass/v6/internal/export/targets"
+	"github.com/owasp-amass/amass/v6/internal/export/ticket"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/lens"
 )
 
 // ScopedFindings reads the findings of root and holds them to the

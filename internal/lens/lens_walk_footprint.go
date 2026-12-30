@@ -8,7 +8,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // step is one stored edge seen from the asset being expanded, with its

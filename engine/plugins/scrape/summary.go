@@ -7,7 +7,7 @@ package scrape
 import (
 	"log/slog"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/support"
+	"github.com/owasp-amass/amass/v6/engine/plugins/support"
 )
 
 // What came of one search of a site and what it gave, counted for the

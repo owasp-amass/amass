@@ -8,8 +8,8 @@ import (
 	"errors"
 	"net/netip"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 // dependencyScan finds the outside parties that controlled assets depend

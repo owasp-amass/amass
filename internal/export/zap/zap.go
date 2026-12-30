@@ -16,7 +16,7 @@ import (
 	"net/netip"
 	"regexp"
 
-	"github.com/owasp-amass/amass/v5/internal/export/engagement"
+	"github.com/owasp-amass/amass/v6/internal/export/engagement"
 )
 
 // parser is the class of ZAP's standard parameter parser, and its

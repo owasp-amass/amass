@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/review"
+	"github.com/owasp-amass/amass/v6/internal/review"
 )
 
 // PendingSummary counts the proposals in a journal that are still awaiting a

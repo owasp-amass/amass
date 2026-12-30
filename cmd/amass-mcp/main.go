@@ -23,9 +23,9 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/owasp-amass/amass/v5/internal/ai/cli"
-	"github.com/owasp-amass/amass/v5/internal/ai/mcprelay"
-	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
+	"github.com/owasp-amass/amass/v6/internal/ai/cli"
+	"github.com/owasp-amass/amass/v6/internal/ai/mcprelay"
+	amasshttp "github.com/owasp-amass/amass/v6/internal/net/http"
 )
 
 func main() {

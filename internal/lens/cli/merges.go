@@ -11,7 +11,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/review"
+	"github.com/owasp-amass/amass/v6/internal/review"
 )
 
 // isMergeProposal reports whether id names a merge proposal — an organization

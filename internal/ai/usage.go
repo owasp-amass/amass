@@ -5,7 +5,7 @@
 package ai
 
 import (
-	"github.com/owasp-amass/amass/v5/internal/ai/llm"
+	"github.com/owasp-amass/amass/v6/internal/ai/llm"
 )
 
 // metered returns a copy of a whose model records usage, and the meter.

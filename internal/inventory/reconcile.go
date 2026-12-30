@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/export"
+	"github.com/owasp-amass/amass/v6/internal/export"
 )
 
 // Held is what Amass holds for a subject, to compare an inventory with.

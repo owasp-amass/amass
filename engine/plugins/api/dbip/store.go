@@ -19,8 +19,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/support"
-	"github.com/owasp-amass/amass/v5/internal/mmdb"
+	"github.com/owasp-amass/amass/v6/engine/plugins/support"
+	"github.com/owasp-amass/amass/v6/internal/mmdb"
 )
 
 // downloadURL is where DB-IP publishes a month's IP to City Lite database.

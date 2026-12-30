@@ -12,10 +12,10 @@ import (
 	"runtime"
 	"strings"
 
-	aicli "github.com/owasp-amass/amass/v5/internal/ai/cli"
-	"github.com/owasp-amass/amass/v5/internal/completion"
-	lenscli "github.com/owasp-amass/amass/v5/internal/lens/cli"
-	secretscli "github.com/owasp-amass/amass/v5/internal/secrets/cli"
+	aicli "github.com/owasp-amass/amass/v6/internal/ai/cli"
+	"github.com/owasp-amass/amass/v6/internal/completion"
+	lenscli "github.com/owasp-amass/amass/v6/internal/lens/cli"
+	secretscli "github.com/owasp-amass/amass/v6/internal/secrets/cli"
 )
 
 // completionDescription describes amass completion.

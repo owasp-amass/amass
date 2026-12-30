@@ -18,7 +18,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/export"
+	"github.com/owasp-amass/amass/v6/internal/export"
 )
 
 // DefaultSeverity is the least severe finding an alert is sent for when

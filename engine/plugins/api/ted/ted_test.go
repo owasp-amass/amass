@@ -7,7 +7,7 @@ package ted
 import (
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/support"
+	"github.com/owasp-amass/amass/v6/engine/plugins/support"
 )
 
 func TestParseNoticesBothWrappers(t *testing.T) {

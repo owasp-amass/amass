@@ -13,12 +13,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/config"
-	"github.com/owasp-amass/amass/v5/internal/afmt"
-	"github.com/owasp-amass/amass/v5/internal/export"
-	"github.com/owasp-amass/amass/v5/internal/export/defectdojo"
-	"github.com/owasp-amass/amass/v5/internal/export/sarif"
-	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
+	"github.com/owasp-amass/amass/v6/config"
+	"github.com/owasp-amass/amass/v6/internal/afmt"
+	"github.com/owasp-amass/amass/v6/internal/export"
+	"github.com/owasp-amass/amass/v6/internal/export/defectdojo"
+	"github.com/owasp-amass/amass/v6/internal/export/sarif"
+	"github.com/owasp-amass/amass/v6/internal/graph/graphtest"
 )
 
 // fakeDojo takes a log as DefectDojo would.

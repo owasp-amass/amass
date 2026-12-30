@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/export"
+	"github.com/owasp-amass/amass/v6/internal/export"
 )
 
 var at = time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)

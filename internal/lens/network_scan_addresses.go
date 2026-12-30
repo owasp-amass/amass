@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // contents counts the addresses stored inside one of the subject's

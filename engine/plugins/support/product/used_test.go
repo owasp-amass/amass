@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
-	"github.com/owasp-amass/amass/v5/internal/lens"
+	"github.com/owasp-amass/amass/v6/engine/plugins/plugintest"
+	"github.com/owasp-amass/amass/v6/internal/lens"
 	oamplat "github.com/owasp-amass/open-asset-model/platform"
 )
 

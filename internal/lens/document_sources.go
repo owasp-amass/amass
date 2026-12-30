@@ -10,7 +10,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // propDocStatement is a statement the document model read from a document

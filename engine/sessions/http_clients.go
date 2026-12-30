@@ -12,8 +12,8 @@ import (
 	"net/http/cookiejar"
 	"time"
 
-	amassnet "github.com/owasp-amass/amass/v5/internal/net"
-	"github.com/owasp-amass/amass/v5/internal/net/pacer"
+	amassnet "github.com/owasp-amass/amass/v6/internal/net"
+	"github.com/owasp-amass/amass/v6/internal/net/pacer"
 )
 
 // Clients bundles the clients + transports so you can close idle conns.

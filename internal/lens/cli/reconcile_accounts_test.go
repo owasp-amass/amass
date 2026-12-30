@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/export"
-	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
-	"github.com/owasp-amass/amass/v5/internal/inventory/cloudflare"
-	"github.com/owasp-amass/amass/v5/internal/inventory/route53"
+	"github.com/owasp-amass/amass/v6/internal/export"
+	"github.com/owasp-amass/amass/v6/internal/graph/graphtest"
+	"github.com/owasp-amass/amass/v6/internal/inventory/cloudflare"
+	"github.com/owasp-amass/amass/v6/internal/inventory/route53"
 )
 
 // fakeRoute53API is a Route 53 account, as route53.Client reads it.

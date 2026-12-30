@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	amassdns "github.com/owasp-amass/amass/v5/internal/net/dns"
+	amassdns "github.com/owasp-amass/amass/v6/internal/net/dns"
 )
 
 // A program's scope is a list its publisher wrote, of anything at all.

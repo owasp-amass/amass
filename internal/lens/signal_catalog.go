@@ -9,8 +9,8 @@ import (
 	"regexp"
 	"sync"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 // The signal catalog defines each kind of evidence that ties an asset to an

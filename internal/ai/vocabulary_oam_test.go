@@ -7,7 +7,7 @@ package ai
 import (
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
+	"github.com/owasp-amass/amass/v6/internal/graph/oamrepo"
 )
 
 // Curated aliases must only name labels registered in the live OAM catalog;

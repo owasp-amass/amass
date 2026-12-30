@@ -15,10 +15,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/ai"
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	lenscli "github.com/owasp-amass/amass/v5/internal/lens/cli"
-	"github.com/owasp-amass/amass/v5/internal/review"
+	"github.com/owasp-amass/amass/v6/internal/ai"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	lenscli "github.com/owasp-amass/amass/v6/internal/lens/cli"
+	"github.com/owasp-amass/amass/v6/internal/review"
 )
 
 // The explorer decides proposals for a user who opened it from the

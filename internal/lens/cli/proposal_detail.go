@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/review"
+	"github.com/owasp-amass/amass/v6/internal/review"
 )
 
 // AssetContext describes a stored asset for the person deciding a proposal:

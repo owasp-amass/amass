@@ -12,9 +12,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/export"
-	"github.com/owasp-amass/amass/v5/internal/export/alert"
-	"github.com/owasp-amass/amass/v5/internal/review"
+	"github.com/owasp-amass/amass/v6/internal/export"
+	"github.com/owasp-amass/amass/v6/internal/export/alert"
+	"github.com/owasp-amass/amass/v6/internal/review"
 )
 
 // The proposals become items most pressing first, with a severity for how

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	et "github.com/owasp-amass/amass/v5/engine/types"
+	et "github.com/owasp-amass/amass/v6/engine/types"
 )
 
 func TestNameKindModel(t *testing.T) {

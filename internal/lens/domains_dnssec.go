@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // DNSSEC findings of the domains lens.

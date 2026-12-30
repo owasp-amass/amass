@@ -8,9 +8,9 @@ import (
 	"context"
 	"errors"
 
-	"github.com/owasp-amass/amass/v5/internal/chart"
-	"github.com/owasp-amass/amass/v5/internal/explore"
-	"github.com/owasp-amass/amass/v5/internal/lens"
+	"github.com/owasp-amass/amass/v6/internal/chart"
+	"github.com/owasp-amass/amass/v6/internal/explore"
+	"github.com/owasp-amass/amass/v6/internal/lens"
 )
 
 // chartView is a chart as the explorer draws it: the same numbers the

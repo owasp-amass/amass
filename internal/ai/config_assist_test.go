@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/ai/llm"
+	"github.com/owasp-amass/amass/v6/internal/ai/llm"
 )
 
 // cfgModel returns a canned reply, standing in for a provider.

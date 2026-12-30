@@ -8,7 +8,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/secrets"
+	"github.com/owasp-amass/amass/v6/internal/secrets"
 )
 
 // fillCredentials gives the data sources the session's configuration has

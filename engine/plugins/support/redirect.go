@@ -9,7 +9,7 @@ import (
 	"net/url"
 	"strings"
 
-	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
+	amasshttp "github.com/owasp-amass/amass/v6/internal/net/http"
 )
 
 // MaxRedirects bounds the redirects one probe of a target follows.

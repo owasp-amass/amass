@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
+	"github.com/owasp-amass/amass/v6/engine/plugins/plugintest"
 )
 
 // What the cache holds for a session is dropped when the session ends, not

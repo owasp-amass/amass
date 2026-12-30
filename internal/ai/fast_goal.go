@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // This fast path intentionally recognizes only a narrow, explicitly

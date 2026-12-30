@@ -9,7 +9,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/review"
+	"github.com/owasp-amass/amass/v6/internal/review"
 )
 
 // PendingRecord is a proposal awaiting a decision, with the stored assets

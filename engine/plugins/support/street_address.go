@@ -15,7 +15,7 @@ import (
 	"time"
 
 	biter "github.com/biter777/countries"
-	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
+	amasshttp "github.com/owasp-amass/amass/v6/internal/net/http"
 	"github.com/owasp-amass/open-asset-model/contact"
 )
 

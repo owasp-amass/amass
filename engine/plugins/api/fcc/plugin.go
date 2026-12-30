@@ -19,8 +19,8 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/support"
-	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v6/engine/plugins/support"
+	et "github.com/owasp-amass/amass/v6/engine/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	"golang.org/x/time/rate"
 )

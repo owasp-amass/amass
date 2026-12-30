@@ -8,9 +8,9 @@ import (
 	"context"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/explore"
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/viz"
+	"github.com/owasp-amass/amass/v6/internal/explore"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/viz"
 )
 
 // maxInfrastructureNodes bounds the assets an infrastructure view gives.

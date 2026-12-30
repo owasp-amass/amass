@@ -7,8 +7,8 @@ package ai
 import (
 	"sort"
 
-	"github.com/owasp-amass/amass/v5/internal/ai/llm"
-	"github.com/owasp-amass/amass/v5/internal/review"
+	"github.com/owasp-amass/amass/v6/internal/ai/llm"
+	"github.com/owasp-amass/amass/v6/internal/review"
 )
 
 // enumArray is a schema for an array of at most max distinct strings drawn

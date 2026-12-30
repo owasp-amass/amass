@@ -14,9 +14,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
-	"github.com/owasp-amass/amass/v5/config"
-	apiclient "github.com/owasp-amass/amass/v5/engine/api/client"
-	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v6/config"
+	apiclient "github.com/owasp-amass/amass/v6/engine/api/client"
+	et "github.com/owasp-amass/amass/v6/engine/types"
 	oam "github.com/owasp-amass/open-asset-model"
 )
 

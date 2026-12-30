@@ -16,7 +16,7 @@ import (
 	"net/netip"
 	"regexp"
 
-	"github.com/owasp-amass/amass/v5/internal/export/engagement"
+	"github.com/owasp-amass/amass/v6/internal/export/engagement"
 )
 
 // Rule is one URL-matching rule of advanced scope control. Host is a

@@ -7,8 +7,8 @@ package documents
 import (
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/config"
-	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
+	"github.com/owasp-amass/amass/v6/config"
+	"github.com/owasp-amass/amass/v6/engine/plugins/plugintest"
 )
 
 func TestReadsPerSession(t *testing.T) {

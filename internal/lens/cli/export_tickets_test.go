@@ -13,11 +13,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/config"
-	"github.com/owasp-amass/amass/v5/internal/export"
-	"github.com/owasp-amass/amass/v5/internal/export/alert"
-	"github.com/owasp-amass/amass/v5/internal/export/ticket"
-	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
+	"github.com/owasp-amass/amass/v6/config"
+	"github.com/owasp-amass/amass/v6/internal/export"
+	"github.com/owasp-amass/amass/v6/internal/export/alert"
+	"github.com/owasp-amass/amass/v6/internal/export/ticket"
+	"github.com/owasp-amass/amass/v6/internal/graph/graphtest"
 )
 
 // fakeDesk keeps tickets as a ticket system would: by key, with the

@@ -10,7 +10,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/fingerprint"
+	"github.com/owasp-amass/amass/v6/internal/fingerprint"
 )
 
 func TestParseRobots(t *testing.T) {

@@ -10,8 +10,8 @@ import (
 	"sync"
 
 	"github.com/miekg/dns"
-	"github.com/owasp-amass/amass/v5/engine/plugins/support"
-	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v6/engine/plugins/support"
+	et "github.com/owasp-amass/amass/v6/engine/types"
 )
 
 // zoneFailLimit is how many probes below one apex may fail outright (no

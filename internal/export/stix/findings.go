@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/export"
+	"github.com/owasp-amass/amass/v6/internal/export"
 )
 
 // attackChain is the kill chain ATT&CK's own objects name their tactics

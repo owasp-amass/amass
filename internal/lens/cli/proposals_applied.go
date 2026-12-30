@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/review"
+	"github.com/owasp-amass/amass/v6/internal/review"
 )
 
 // AIDecisionCounts counts, by kind, decisions the AI made on its own (a

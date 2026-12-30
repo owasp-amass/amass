@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	et "github.com/owasp-amass/amass/v5/engine/types"
-	"github.com/owasp-amass/amass/v5/internal/docmeta"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	et "github.com/owasp-amass/amass/v6/engine/types"
+	"github.com/owasp-amass/amass/v6/internal/docmeta"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oamcon "github.com/owasp-amass/open-asset-model/contact"
 	oamgen "github.com/owasp-amass/open-asset-model/general"

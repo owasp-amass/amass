@@ -14,9 +14,9 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
-	"github.com/owasp-amass/amass/v5/config"
-	v1 "github.com/owasp-amass/amass/v5/engine/api/server/v1"
-	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v6/config"
+	v1 "github.com/owasp-amass/amass/v6/engine/api/server/v1"
+	et "github.com/owasp-amass/amass/v6/engine/types"
 )
 
 type ErrorResponse struct {

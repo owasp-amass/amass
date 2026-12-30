@@ -7,7 +7,7 @@ package review
 import (
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/lens"
+	"github.com/owasp-amass/amass/v6/internal/lens"
 )
 
 // The ownership model scores a proposal without its document evidence, so a

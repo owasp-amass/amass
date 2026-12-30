@@ -25,7 +25,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/support"
+	"github.com/owasp-amass/amass/v6/engine/plugins/support"
 )
 
 // updateMarkRootsEnv, set to 1, makes TestMarkRootsAreCurrent fetch every

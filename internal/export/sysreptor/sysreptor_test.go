@@ -16,8 +16,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/export"
-	"github.com/owasp-amass/amass/v5/internal/export/ticket"
+	"github.com/owasp-amass/amass/v6/internal/export"
+	"github.com/owasp-amass/amass/v6/internal/export/ticket"
 )
 
 const project = "3fae023a-2632-4c88-a0ea-97ab5eb64c94"

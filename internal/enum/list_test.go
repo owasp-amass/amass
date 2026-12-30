@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/config"
-	client "github.com/owasp-amass/amass/v5/engine/api/client/v1"
+	"github.com/owasp-amass/amass/v6/config"
+	client "github.com/owasp-amass/amass/v6/engine/api/client/v1"
 )
 
 func TestNeedsEngine(t *testing.T) {

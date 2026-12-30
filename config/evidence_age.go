@@ -7,7 +7,7 @@ package config
 import (
 	"fmt"
 
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 // EvidenceAgeOption is the options object for how the age of stored

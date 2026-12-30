@@ -15,11 +15,11 @@ import (
 	"slices"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/support"
-	et "github.com/owasp-amass/amass/v5/engine/types"
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
-	"github.com/owasp-amass/amass/v5/internal/net/pacer"
+	"github.com/owasp-amass/amass/v6/engine/plugins/support"
+	et "github.com/owasp-amass/amass/v6/engine/types"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	amasshttp "github.com/owasp-amass/amass/v6/internal/net/http"
+	"github.com/owasp-amass/amass/v6/internal/net/pacer"
 )
 
 // maxAnswer bounds an answer, which holds at most 15 flights.

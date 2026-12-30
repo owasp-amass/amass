@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	et "github.com/owasp-amass/amass/v5/engine/types"
+	et "github.com/owasp-amass/amass/v6/engine/types"
 )
 
 // A session's closing line says why it ended and how long it ran; the first

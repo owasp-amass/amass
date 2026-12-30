@@ -4,7 +4,7 @@
 
 package lens
 
-import "github.com/owasp-amass/amass/v5/internal/graph"
+import "github.com/owasp-amass/amass/v6/internal/graph"
 
 // Witnessed is a report that names the stored edges its answer rests on,
 // so an answer built from it can cite them.

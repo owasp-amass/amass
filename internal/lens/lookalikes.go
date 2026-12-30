@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/lookalike"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/lookalike"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 // AccountJudgedUnrelated is the judgment stored on a lead that is someone

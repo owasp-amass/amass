@@ -8,7 +8,7 @@ import (
 	"hash/fnv"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/lens"
+	"github.com/owasp-amass/amass/v6/internal/lens"
 	oam "github.com/owasp-amass/open-asset-model"
 )
 

@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/export/engagement"
+	"github.com/owasp-amass/amass/v6/internal/export/engagement"
 )
 
 func excluded(t *testing.T) engagement.Entries {

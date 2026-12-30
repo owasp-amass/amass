@@ -10,10 +10,10 @@ import (
 	"os"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/config"
-	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
-	"github.com/owasp-amass/amass/v5/internal/secrets"
-	"github.com/owasp-amass/amass/v5/internal/tools"
+	"github.com/owasp-amass/amass/v6/config"
+	amasshttp "github.com/owasp-amass/amass/v6/internal/net/http"
+	"github.com/owasp-amass/amass/v6/internal/secrets"
+	"github.com/owasp-amass/amass/v6/internal/tools"
 )
 
 // storedModelKeys gives the command the model keys it needs that its

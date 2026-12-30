@@ -16,14 +16,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/config"
-	"github.com/owasp-amass/amass/v5/internal/export"
-	"github.com/owasp-amass/amass/v5/internal/export/defectdojo"
-	"github.com/owasp-amass/amass/v5/internal/export/faraday"
-	"github.com/owasp-amass/amass/v5/internal/export/misp"
-	"github.com/owasp-amass/amass/v5/internal/export/opencti"
-	"github.com/owasp-amass/amass/v5/internal/export/sysreptor"
-	"github.com/owasp-amass/amass/v5/internal/export/taxii"
+	"github.com/owasp-amass/amass/v6/config"
+	"github.com/owasp-amass/amass/v6/internal/export"
+	"github.com/owasp-amass/amass/v6/internal/export/defectdojo"
+	"github.com/owasp-amass/amass/v6/internal/export/faraday"
+	"github.com/owasp-amass/amass/v6/internal/export/misp"
+	"github.com/owasp-amass/amass/v6/internal/export/opencti"
+	"github.com/owasp-amass/amass/v6/internal/export/sysreptor"
+	"github.com/owasp-amass/amass/v6/internal/export/taxii"
 	"github.com/owasp-amass/asset-db/repository"
 )
 

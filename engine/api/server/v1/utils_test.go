@@ -8,7 +8,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
+	"github.com/owasp-amass/amass/v6/engine/plugins/plugintest"
 	oamcert "github.com/owasp-amass/open-asset-model/certificate"
 )
 

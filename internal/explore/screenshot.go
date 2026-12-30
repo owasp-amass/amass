@@ -11,9 +11,9 @@ import (
 	"sort"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/screenshot"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/screenshot"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 // Screenshot is the image a browser took of a crawled page: the name of its

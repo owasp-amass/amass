@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/owasp-amass/amass/v5/config"
+	"github.com/owasp-amass/amass/v6/config"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamcontact "github.com/owasp-amass/open-asset-model/contact"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"

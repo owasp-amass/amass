@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/lookalike"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/lookalike"
 )
 
 // impersonationGuard adds the negative signal to each candidate whose name

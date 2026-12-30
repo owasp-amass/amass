@@ -11,9 +11,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/ai/llm"
-	"github.com/owasp-amass/amass/v5/internal/confighelp"
-	"github.com/owasp-amass/amass/v5/resources"
+	"github.com/owasp-amass/amass/v6/internal/ai/llm"
+	"github.com/owasp-amass/amass/v6/internal/confighelp"
+	"github.com/owasp-amass/amass/v6/resources"
 )
 
 // SuggestConfig asks the model for a complete Amass configuration that meets

@@ -4,7 +4,7 @@
 
 package http_probes
 
-import "github.com/owasp-amass/amass/v5/engine/plugins/support"
+import "github.com/owasp-amass/amass/v6/engine/plugins/support"
 
 // What came of one probe of a port, counted for the session's summary line.
 const (

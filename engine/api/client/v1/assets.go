@@ -12,7 +12,7 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
+	amasshttp "github.com/owasp-amass/amass/v6/internal/net/http"
 	oam "github.com/owasp-amass/open-asset-model"
 )
 

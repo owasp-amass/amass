@@ -12,8 +12,8 @@ import (
 	"sync"
 
 	"github.com/caffix/stringset"
-	amassdns "github.com/owasp-amass/amass/v5/internal/net/dns"
-	"github.com/owasp-amass/amass/v5/resources"
+	amassdns "github.com/owasp-amass/amass/v6/internal/net/dns"
+	"github.com/owasp-amass/amass/v6/resources"
 )
 
 // shippedWords returns a function that gives the words of a list that comes

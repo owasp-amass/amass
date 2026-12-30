@@ -17,11 +17,11 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/config"
-	"github.com/owasp-amass/amass/v5/engine/plugins/support"
-	"github.com/owasp-amass/amass/v5/engine/plugins/support/reversesearch"
-	et "github.com/owasp-amass/amass/v5/engine/types"
-	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
+	"github.com/owasp-amass/amass/v6/config"
+	"github.com/owasp-amass/amass/v6/engine/plugins/support"
+	"github.com/owasp-amass/amass/v6/engine/plugins/support/reversesearch"
+	et "github.com/owasp-amass/amass/v6/engine/types"
+	amasshttp "github.com/owasp-amass/amass/v6/internal/net/http"
 )
 
 // searchURL is the FOFA search endpoint.

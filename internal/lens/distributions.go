@@ -10,9 +10,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
-	"github.com/owasp-amass/amass/v5/internal/vuln"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
+	"github.com/owasp-amass/amass/v6/internal/vuln"
 )
 
 var distributionsJSON = semantics.File("distributions.json")

@@ -30,9 +30,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/export"
-	"github.com/owasp-amass/amass/v5/internal/export/targets"
-	"github.com/owasp-amass/amass/v5/internal/inventory"
+	"github.com/owasp-amass/amass/v6/internal/export"
+	"github.com/owasp-amass/amass/v6/internal/export/targets"
+	"github.com/owasp-amass/amass/v6/internal/inventory"
 )
 
 // SourceKind is the kind BloodHound adds to every node of a payload.

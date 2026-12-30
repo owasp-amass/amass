@@ -13,7 +13,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	amassnet "github.com/owasp-amass/amass/v5/internal/net"
+	amassnet "github.com/owasp-amass/amass/v6/internal/net"
 )
 
 // Registration records are read only from a registry whose certificate

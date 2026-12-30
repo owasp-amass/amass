@@ -11,7 +11,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/viz"
+	"github.com/owasp-amass/amass/v6/internal/viz"
 )
 
 // Bounds of an export of the explorer's window.

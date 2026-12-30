@@ -8,8 +8,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/docmeta"
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/docmeta"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // DocumentStaleAge is how old a document's newest own date may be before its

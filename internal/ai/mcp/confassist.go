@@ -14,8 +14,8 @@ import (
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/owasp-amass/amass/v5/internal/confighelp"
-	"github.com/owasp-amass/amass/v5/resources"
+	"github.com/owasp-amass/amass/v6/internal/confighelp"
+	"github.com/owasp-amass/amass/v6/resources"
 )
 
 // Config assistant tool names.

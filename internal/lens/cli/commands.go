@@ -7,7 +7,7 @@ package cli
 import (
 	"sort"
 
-	"github.com/owasp-amass/amass/v5/internal/lens"
+	"github.com/owasp-amass/amass/v6/internal/lens"
 )
 
 // commandHelp says in a line what each amass lens, db and review command

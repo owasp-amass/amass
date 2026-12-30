@@ -15,7 +15,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/export/ticket"
+	"github.com/owasp-amass/amass/v6/internal/export/ticket"
 )
 
 const testToken = "not-a-real-token"

@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
-	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v6/engine/plugins/plugintest"
+	et "github.com/owasp-amass/amass/v6/engine/types"
 	oamreg "github.com/owasp-amass/open-asset-model/registration"
 	"golang.org/x/time/rate"
 )

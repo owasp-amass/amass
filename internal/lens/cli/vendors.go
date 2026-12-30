@@ -11,10 +11,10 @@ import (
 	"io"
 	"strings"
 
-	dnssd "github.com/owasp-amass/amass/v5/engine/plugins/service_discovery/dns"
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
-	"github.com/owasp-amass/amass/v5/internal/lens"
+	dnssd "github.com/owasp-amass/amass/v6/engine/plugins/service_discovery/dns"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph/oamrepo"
+	"github.com/owasp-amass/amass/v6/internal/lens"
 )
 
 // listVendors prints the outside parties a domain (-d) and its

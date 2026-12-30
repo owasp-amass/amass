@@ -5,7 +5,7 @@
 package graphtest
 
 import (
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 func Asset(id, typ, key string) graph.Asset { return graph.Asset{ID: id, Type: typ, Key: key} }

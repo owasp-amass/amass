@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/support/org"
-	"github.com/owasp-amass/amass/v5/internal/afmt"
-	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
+	"github.com/owasp-amass/amass/v6/engine/plugins/support/org"
+	"github.com/owasp-amass/amass/v6/internal/afmt"
+	amasshttp "github.com/owasp-amass/amass/v6/internal/net/http"
 )
 
 // endpoint is the Wikidata Query Service SPARQL endpoint.

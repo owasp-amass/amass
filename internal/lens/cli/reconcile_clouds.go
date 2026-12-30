@@ -10,9 +10,9 @@ import (
 	"os"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/inventory"
-	"github.com/owasp-amass/amass/v5/internal/inventory/azure"
-	"github.com/owasp-amass/amass/v5/internal/inventory/gcloud"
+	"github.com/owasp-amass/amass/v6/internal/inventory"
+	"github.com/owasp-amass/amass/v6/internal/inventory/azure"
+	"github.com/owasp-amass/amass/v6/internal/inventory/gcloud"
 )
 
 // azureDNSSecret is the name an Azure application's credentials are

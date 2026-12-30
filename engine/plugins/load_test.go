@@ -11,8 +11,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/engine/registry"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/engine/registry"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 // TestLoadAndStartPlugins ensures every registered plugin starts and registers

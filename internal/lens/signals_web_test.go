@@ -7,7 +7,7 @@ package lens
 import (
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/fingerprint"
+	"github.com/owasp-amass/amass/v6/internal/fingerprint"
 )
 
 // TestWebSignalsUseTheFingerprintContract keeps the catalog's property

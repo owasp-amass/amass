@@ -10,8 +10,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 // applyFamily takes the domain's own institution out of the vendor list

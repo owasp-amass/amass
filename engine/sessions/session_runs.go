@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/config"
-	et "github.com/owasp-amass/amass/v5/engine/types"
-	afmt "github.com/owasp-amass/amass/v5/internal/afmt"
+	"github.com/owasp-amass/amass/v6/config"
+	et "github.com/owasp-amass/amass/v6/engine/types"
+	afmt "github.com/owasp-amass/amass/v6/internal/afmt"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 )

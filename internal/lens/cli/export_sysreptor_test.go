@@ -14,11 +14,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/export"
-	"github.com/owasp-amass/amass/v5/internal/export/engagement"
-	"github.com/owasp-amass/amass/v5/internal/export/sysreptor"
-	"github.com/owasp-amass/amass/v5/internal/export/ticket"
-	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
+	"github.com/owasp-amass/amass/v6/internal/export"
+	"github.com/owasp-amass/amass/v6/internal/export/engagement"
+	"github.com/owasp-amass/amass/v6/internal/export/sysreptor"
+	"github.com/owasp-amass/amass/v6/internal/export/ticket"
+	"github.com/owasp-amass/amass/v6/internal/graph/graphtest"
 )
 
 // fakeProject stands in for a SysReptor project.

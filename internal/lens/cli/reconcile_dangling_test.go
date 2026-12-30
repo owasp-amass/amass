@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/inventory/azure"
-	"github.com/owasp-amass/amass/v5/internal/inventory/ec2"
-	"github.com/owasp-amass/amass/v5/internal/semantics/cloudranges"
+	"github.com/owasp-amass/amass/v6/internal/inventory/azure"
+	"github.com/owasp-amass/amass/v6/internal/inventory/ec2"
+	"github.com/owasp-amass/amass/v6/internal/semantics/cloudranges"
 )
 
 // azureFile is where the made-up download page links to.

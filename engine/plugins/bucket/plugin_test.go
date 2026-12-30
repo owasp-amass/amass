@@ -7,8 +7,8 @@ package bucket
 import (
 	"testing"
 
-	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	amasshttp "github.com/owasp-amass/amass/v6/internal/net/http"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 func TestClassify(t *testing.T) {

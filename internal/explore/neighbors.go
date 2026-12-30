@@ -9,7 +9,7 @@ import (
 	"errors"
 	"sort"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // NeighborQuery asks for a page of an asset's neighbours.

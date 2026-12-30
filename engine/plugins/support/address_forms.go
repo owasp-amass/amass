@@ -13,7 +13,7 @@ import (
 	"sync"
 	"unicode"
 
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 	pioz "github.com/pioz/countries"
 	"golang.org/x/text/unicode/norm"
 )

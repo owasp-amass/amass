@@ -17,7 +17,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/inventory"
+	"github.com/owasp-amass/amass/v6/internal/inventory"
 )
 
 // DefaultTable is the table read when none is named: the base table of

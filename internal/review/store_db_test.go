@@ -11,7 +11,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/coord"
+	"github.com/owasp-amass/amass/v6/internal/coord"
 )
 
 // A journal kept in the database records under the review topic, keyed by

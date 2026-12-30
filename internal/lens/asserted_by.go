@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/voices"
+	"github.com/owasp-amass/amass/v6/internal/voices"
 )
 
 // Who is speaking when a signal's evidence is found (asserted_by in the

@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 // SourceFilter limits which of the engine's plugins an enumeration runs, by

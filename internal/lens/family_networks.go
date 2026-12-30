@@ -9,7 +9,7 @@ import (
 	"slices"
 	"sort"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // countNameNetblocks adds one to counts for each netblock the name's

@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	et "github.com/owasp-amass/amass/v5/engine/types"
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	et "github.com/owasp-amass/amass/v6/engine/types"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // An airport is found by its ICAO code, then by the others; one that is not

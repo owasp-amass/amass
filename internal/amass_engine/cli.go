@@ -20,13 +20,13 @@ import (
 	"time"
 
 	"github.com/fatih/color"
-	"github.com/owasp-amass/amass/v5/config"
-	"github.com/owasp-amass/amass/v5/engine"
-	"github.com/owasp-amass/amass/v5/engine/sessions"
-	"github.com/owasp-amass/amass/v5/internal/afmt"
-	amassnet "github.com/owasp-amass/amass/v5/internal/net"
-	amassdns "github.com/owasp-amass/amass/v5/internal/net/dns"
-	"github.com/owasp-amass/amass/v5/internal/tools"
+	"github.com/owasp-amass/amass/v6/config"
+	"github.com/owasp-amass/amass/v6/engine"
+	"github.com/owasp-amass/amass/v6/engine/sessions"
+	"github.com/owasp-amass/amass/v6/internal/afmt"
+	amassnet "github.com/owasp-amass/amass/v6/internal/net"
+	amassdns "github.com/owasp-amass/amass/v6/internal/net/dns"
+	"github.com/owasp-amass/amass/v6/internal/tools"
 )
 
 const (

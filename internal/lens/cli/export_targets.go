@@ -13,12 +13,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/config"
-	"github.com/owasp-amass/amass/v5/internal/aim"
-	"github.com/owasp-amass/amass/v5/internal/export"
-	"github.com/owasp-amass/amass/v5/internal/export/bloodhound"
-	"github.com/owasp-amass/amass/v5/internal/export/wordlist"
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/config"
+	"github.com/owasp-amass/amass/v6/internal/aim"
+	"github.com/owasp-amass/amass/v6/internal/export"
+	"github.com/owasp-amass/amass/v6/internal/export/bloodhound"
+	"github.com/owasp-amass/amass/v6/internal/export/wordlist"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // aimedOps are the exports that aim other tools at a subject: a target

@@ -12,7 +12,7 @@ import (
 	"os"
 	"time"
 
-	et "github.com/owasp-amass/amass/v5/engine/types"
+	et "github.com/owasp-amass/amass/v6/engine/types"
 )
 
 // CachedDownload keeps a local copy of a large file at dst, downloading it

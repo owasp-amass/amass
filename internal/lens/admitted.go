@@ -7,7 +7,7 @@ package lens
 import (
 	"context"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // AdmittedDomains returns the domains admitted into the scope of the

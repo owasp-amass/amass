@@ -9,14 +9,14 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/owasp-amass/amass/v5/config"
-	"github.com/owasp-amass/amass/v5/internal/aim"
-	"github.com/owasp-amass/amass/v5/internal/export/alert"
-	"github.com/owasp-amass/amass/v5/internal/export/ticket"
-	"github.com/owasp-amass/amass/v5/internal/export/ticket/github"
-	"github.com/owasp-amass/amass/v5/internal/export/ticket/gitlab"
-	"github.com/owasp-amass/amass/v5/internal/export/ticket/jira"
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/config"
+	"github.com/owasp-amass/amass/v6/internal/aim"
+	"github.com/owasp-amass/amass/v6/internal/export/alert"
+	"github.com/owasp-amass/amass/v6/internal/export/ticket"
+	"github.com/owasp-amass/amass/v6/internal/export/ticket/github"
+	"github.com/owasp-amass/amass/v6/internal/export/ticket/gitlab"
+	"github.com/owasp-amass/amass/v6/internal/export/ticket/jira"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 	"github.com/owasp-amass/asset-db/repository"
 )
 

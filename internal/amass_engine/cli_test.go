@@ -13,9 +13,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/engine/sessions"
-	amassnet "github.com/owasp-amass/amass/v5/internal/net"
-	amassdns "github.com/owasp-amass/amass/v5/internal/net/dns"
+	"github.com/owasp-amass/amass/v6/engine/sessions"
+	amassnet "github.com/owasp-amass/amass/v6/internal/net"
+	amassdns "github.com/owasp-amass/amass/v6/internal/net/dns"
 )
 
 func TestNewFlagset(t *testing.T) {

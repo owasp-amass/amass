@@ -14,7 +14,7 @@ import (
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/owasp-amass/amass/v5/internal/collect"
+	"github.com/owasp-amass/amass/v6/internal/collect"
 )
 
 func TestStartEnumerationAsksTheUser(t *testing.T) {

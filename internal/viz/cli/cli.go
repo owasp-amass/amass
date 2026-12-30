@@ -25,10 +25,10 @@ import (
 
 	"github.com/fatih/color"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/owasp-amass/amass/v5/internal/afmt"
-	amassmcp "github.com/owasp-amass/amass/v5/internal/ai/mcp"
-	"github.com/owasp-amass/amass/v5/internal/explore"
-	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
+	"github.com/owasp-amass/amass/v6/internal/afmt"
+	amassmcp "github.com/owasp-amass/amass/v6/internal/ai/mcp"
+	"github.com/owasp-amass/amass/v6/internal/explore"
+	amasshttp "github.com/owasp-amass/amass/v6/internal/net/http"
 )
 
 // Description is shown in the amass subcommand list.

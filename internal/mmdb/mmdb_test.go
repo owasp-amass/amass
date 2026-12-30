@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/mmdb/mmdbtest"
+	"github.com/owasp-amass/amass/v6/internal/mmdb/mmdbtest"
 )
 
 func reader(t *testing.T, db []byte) *Reader {

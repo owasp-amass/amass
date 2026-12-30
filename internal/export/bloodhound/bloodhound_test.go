@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/export"
-	"github.com/owasp-amass/amass/v5/internal/export/targets"
-	"github.com/owasp-amass/amass/v5/internal/inventory"
+	"github.com/owasp-amass/amass/v6/internal/export"
+	"github.com/owasp-amass/amass/v6/internal/export/targets"
+	"github.com/owasp-amass/amass/v6/internal/inventory"
 )
 
 var seen0 = time.Date(2026, 12, 10, 6, 0, 0, 0, time.UTC)

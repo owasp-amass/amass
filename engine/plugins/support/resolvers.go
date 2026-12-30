@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"github.com/miekg/dns"
-	et "github.com/owasp-amass/amass/v5/engine/types"
-	amassdns "github.com/owasp-amass/amass/v5/internal/net/dns"
+	et "github.com/owasp-amass/amass/v6/engine/types"
+	amassdns "github.com/owasp-amass/amass/v6/internal/net/dns"
 	"github.com/owasp-amass/resolve/utils"
 	"golang.org/x/net/publicsuffix"
 )

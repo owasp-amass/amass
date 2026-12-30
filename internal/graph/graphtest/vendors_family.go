@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // PagedVendorGraph adds paged edge reads to the vendor fixture; the cursor

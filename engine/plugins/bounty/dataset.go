@@ -13,8 +13,8 @@ import (
 	"strconv"
 	"strings"
 
-	amassdns "github.com/owasp-amass/amass/v5/internal/net/dns"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	amassdns "github.com/owasp-amass/amass/v6/internal/net/dns"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 	"golang.org/x/net/publicsuffix"
 )
 

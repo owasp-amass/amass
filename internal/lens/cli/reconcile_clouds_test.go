@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/inventory/azure"
-	"github.com/owasp-amass/amass/v5/internal/inventory/gcloud"
+	"github.com/owasp-amass/amass/v6/internal/inventory/azure"
+	"github.com/owasp-amass/amass/v6/internal/inventory/gcloud"
 )
 
 type fakeAzureDNSAPI struct{ snap azure.Snapshot }

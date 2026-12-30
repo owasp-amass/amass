@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // Advance expands at most batch paths, or all currently pending paths when

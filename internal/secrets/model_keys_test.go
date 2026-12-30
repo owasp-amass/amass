@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/config"
+	"github.com/owasp-amass/amass/v6/config"
 )
 
 // testEnv is an environment for a test: lookup and setenv over a map.

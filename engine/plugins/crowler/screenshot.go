@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/screenshot"
+	"github.com/owasp-amass/amass/v6/internal/screenshot"
 )
 
 // The CROWler takes a screenshot of a Source's start page when its

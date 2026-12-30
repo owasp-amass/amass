@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/resources"
+	"github.com/owasp-amass/amass/v6/resources"
 )
 
 func saved(t *testing.T) Files {

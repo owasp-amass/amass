@@ -5,7 +5,7 @@
 package review
 
 import (
-	"github.com/owasp-amass/amass/v5/internal/lens"
+	"github.com/owasp-amass/amass/v6/internal/lens"
 )
 
 // ScoreGapCandidates re-scores an ownership-gap report with a trained model,

@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/plugintest"
+	"github.com/owasp-amass/amass/v6/engine/plugins/plugintest"
 )
 
 // A panic in work that defers Guard is stopped and logged with what the

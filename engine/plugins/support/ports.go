@@ -8,7 +8,7 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/owasp-amass/amass/v5/config"
+	"github.com/owasp-amass/amass/v6/config"
 )
 
 // The configuration's scope.ports lists every port active enumeration may

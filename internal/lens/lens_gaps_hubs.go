@@ -4,7 +4,7 @@
 
 package lens
 
-import "github.com/owasp-amass/amass/v5/internal/graph"
+import "github.com/owasp-amass/amass/v6/internal/graph"
 
 // The gap lens's hub limits count only the holders outside the footprint: a
 // value is a hub when many unrelated parties share it, and a large

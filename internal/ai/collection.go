@@ -5,8 +5,8 @@
 package ai
 
 import (
-	"github.com/owasp-amass/amass/v5/internal/collect"
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/collect"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // CollectionPlan is a proposal, never permission; see collect.Plan. A model

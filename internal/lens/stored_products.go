@@ -4,7 +4,7 @@
 
 package lens
 
-import "github.com/owasp-amass/amass/v5/internal/vuln"
+import "github.com/owasp-amass/amass/v6/internal/vuln"
 
 // The engine stores the software it identifies as Product and
 // ProductRelease assets of the service that runs it. It identifies with the

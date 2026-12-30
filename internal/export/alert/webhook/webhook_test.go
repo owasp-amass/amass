@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/export/alert"
+	"github.com/owasp-amass/amass/v6/internal/export/alert"
 )
 
 const testKey = "not-a-real-signing-key"

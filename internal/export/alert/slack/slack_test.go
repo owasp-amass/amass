@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/export/alert"
+	"github.com/owasp-amass/amass/v6/internal/export/alert"
 )
 
 func items(n int) []alert.Item {

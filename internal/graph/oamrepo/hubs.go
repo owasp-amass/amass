@@ -7,8 +7,8 @@ package oamrepo
 import (
 	"context"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
-	"github.com/owasp-amass/amass/v5/internal/hubs"
+	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/hubs"
 )
 
 // HubRule implements graph.HubLimiter with the database's thresholds, or

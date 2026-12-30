@@ -13,7 +13,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 func parentChildLabels() []string {

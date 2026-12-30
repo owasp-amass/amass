@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/support"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/engine/plugins/support"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 // maxSummaryLinks bounds the links a profile summary keeps.

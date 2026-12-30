@@ -7,7 +7,7 @@ package lens
 import (
 	"testing"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 func TestIdentifyDistribution(t *testing.T) {

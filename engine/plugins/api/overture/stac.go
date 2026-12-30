@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	et "github.com/owasp-amass/amass/v5/engine/types"
-	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
+	et "github.com/owasp-amass/amass/v6/engine/types"
+	amasshttp "github.com/owasp-amass/amass/v6/internal/net/http"
 )
 
 // stacRoot is the catalog that names every release and the latest one.

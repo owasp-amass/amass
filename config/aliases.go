@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // AliasesOption names the curated organization aliases file:

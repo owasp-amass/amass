@@ -9,10 +9,10 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/config"
-	"github.com/owasp-amass/amass/v5/engine/plugins/support"
-	et "github.com/owasp-amass/amass/v5/engine/types"
-	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
+	"github.com/owasp-amass/amass/v6/config"
+	"github.com/owasp-amass/amass/v6/engine/plugins/support"
+	et "github.com/owasp-amass/amass/v6/engine/types"
+	amasshttp "github.com/owasp-amass/amass/v6/internal/net/http"
 )
 
 // NewWhoisXMLAPI returns the plugin that asks WhoisXML API's Subdomains

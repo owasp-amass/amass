@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/coord"
+	"github.com/owasp-amass/amass/v6/internal/coord"
 )
 
 // Watch re-runs one approved plan on a schedule, so changes to a target's

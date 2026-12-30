@@ -10,7 +10,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/leaks"
+	"github.com/owasp-amass/amass/v6/engine/plugins/leaks"
 )
 
 // A site tells every visitor's browser to ask for more than its pages: the

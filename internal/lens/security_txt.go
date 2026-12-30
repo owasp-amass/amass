@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // A stored security.txt (engine plugin security_txt) is its URL, joined to

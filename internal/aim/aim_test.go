@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/internal/export"
-	"github.com/owasp-amass/amass/v5/internal/export/engagement"
-	"github.com/owasp-amass/amass/v5/internal/export/targets"
-	"github.com/owasp-amass/amass/v5/internal/inventory"
+	"github.com/owasp-amass/amass/v6/internal/export"
+	"github.com/owasp-amass/amass/v6/internal/export/engagement"
+	"github.com/owasp-amass/amass/v6/internal/export/targets"
+	"github.com/owasp-amass/amass/v6/internal/inventory"
 )
 
 // A list holds every kind of target, a Burp scope and a ZAP context

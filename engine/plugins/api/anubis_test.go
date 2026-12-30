@@ -11,7 +11,7 @@ import (
 	"slices"
 	"testing"
 
-	et "github.com/owasp-amass/amass/v5/engine/types"
+	et "github.com/owasp-amass/amass/v6/engine/types"
 	"golang.org/x/time/rate"
 )
 

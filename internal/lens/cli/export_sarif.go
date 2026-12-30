@@ -11,12 +11,12 @@ import (
 	"os"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/config"
-	"github.com/owasp-amass/amass/v5/internal/afmt"
-	"github.com/owasp-amass/amass/v5/internal/attack"
-	"github.com/owasp-amass/amass/v5/internal/export/defectdojo"
-	"github.com/owasp-amass/amass/v5/internal/export/sarif"
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/config"
+	"github.com/owasp-amass/amass/v6/internal/afmt"
+	"github.com/owasp-amass/amass/v6/internal/attack"
+	"github.com/owasp-amass/amass/v6/internal/export/defectdojo"
+	"github.com/owasp-amass/amass/v6/internal/export/sarif"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 	"github.com/owasp-amass/asset-db/repository"
 )
 

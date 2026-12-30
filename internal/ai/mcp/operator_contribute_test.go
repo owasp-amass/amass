@@ -13,9 +13,9 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/owasp-amass/amass/v5/internal/graph/oamrepo"
-	lenscli "github.com/owasp-amass/amass/v5/internal/lens/cli"
-	"github.com/owasp-amass/amass/v5/internal/review"
+	"github.com/owasp-amass/amass/v6/internal/graph/oamrepo"
+	lenscli "github.com/owasp-amass/amass/v6/internal/lens/cli"
+	"github.com/owasp-amass/amass/v6/internal/review"
 	assetdb "github.com/owasp-amass/asset-db"
 	"github.com/owasp-amass/asset-db/repository/sqlite3"
 	oam "github.com/owasp-amass/open-asset-model"

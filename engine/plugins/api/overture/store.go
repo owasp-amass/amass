@@ -10,10 +10,10 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/engine/plugins/support"
-	orgsupport "github.com/owasp-amass/amass/v5/engine/plugins/support/org"
-	et "github.com/owasp-amass/amass/v5/engine/types"
-	"github.com/owasp-amass/amass/v5/internal/semantics"
+	"github.com/owasp-amass/amass/v6/engine/plugins/support"
+	orgsupport "github.com/owasp-amass/amass/v6/engine/plugins/support/org"
+	et "github.com/owasp-amass/amass/v6/engine/types"
+	"github.com/owasp-amass/amass/v6/internal/semantics"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
 )
 

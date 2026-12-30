@@ -8,7 +8,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/owasp-amass/amass/v5/internal/graph"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
 // contributionJudge tells the strong signals that rest on what assistants

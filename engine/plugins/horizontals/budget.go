@@ -8,8 +8,8 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/owasp-amass/amass/v5/config"
-	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v6/config"
+	et "github.com/owasp-amass/amass/v6/engine/types"
 )
 
 // runBudget is what one session's expansion did by itself: the assets it

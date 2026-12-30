@@ -4,7 +4,7 @@
 
 package llm
 
-import "github.com/owasp-amass/amass/v5/internal/secretscan"
+import "github.com/owasp-amass/amass/v6/internal/secretscan"
 
 // Masked returns history with every credential in its text replaced by the
 // credential's kind and masked preview, so a found key never reaches a

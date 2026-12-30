@@ -10,8 +10,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/owasp-amass/amass/v5/internal/lens"
-	"github.com/owasp-amass/amass/v5/internal/review"
+	"github.com/owasp-amass/amass/v6/internal/lens"
+	"github.com/owasp-amass/amass/v6/internal/review"
 )
 
 // Explanation is why a proposal was made, in the words of a person who

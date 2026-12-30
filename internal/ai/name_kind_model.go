@@ -10,8 +10,8 @@ import (
 	"slices"
 	"strings"
 
-	et "github.com/owasp-amass/amass/v5/engine/types"
-	"github.com/owasp-amass/amass/v5/internal/ai/llm"
+	et "github.com/owasp-amass/amass/v6/engine/types"
+	"github.com/owasp-amass/amass/v6/internal/ai/llm"
 )
 
 // NameKindModel lets the main model answer what a name found in a person's

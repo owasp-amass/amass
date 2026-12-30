@@ -20,12 +20,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/owasp-amass/amass/v5/config"
-	"github.com/owasp-amass/amass/v5/internal/ai"
-	"github.com/owasp-amass/amass/v5/internal/ai/llm"
-	amasshttp "github.com/owasp-amass/amass/v5/internal/net/http"
-	"github.com/owasp-amass/amass/v5/internal/secrets"
-	"github.com/owasp-amass/amass/v5/internal/tools"
+	"github.com/owasp-amass/amass/v6/config"
+	"github.com/owasp-amass/amass/v6/internal/ai"
+	"github.com/owasp-amass/amass/v6/internal/ai/llm"
+	amasshttp "github.com/owasp-amass/amass/v6/internal/net/http"
+	"github.com/owasp-amass/amass/v6/internal/secrets"
+	"github.com/owasp-amass/amass/v6/internal/tools"
 )
 
 // freshFor is how long a successful probe keeps the provider ready; probes

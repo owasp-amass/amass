@@ -9,7 +9,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/owasp-amass/amass/v5/config"
+	"github.com/owasp-amass/amass/v6/config"
 )
 
 // EnvPrefix begins the environment variables that give a data source's
