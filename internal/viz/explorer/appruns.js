@@ -16,6 +16,8 @@
 
   // how is a run's mode and state in words
   const STATES = { running: 'running', finished: 'finished', stopped: 'stopped by a person', timed_out: 'timed out', failed: 'failed', lost: 'lost' };
+  // a run started elsewhere can end for more reasons than a person
+  const stateOf = (r) => (r.elsewhere && r.state === 'stopped' ? 'stopped' : STATES[r.state]);
   const early = (r) => ['timed_out', 'failed', 'lost'].includes(r.state);
 
   const figure = (n, what) => h('div', {}, h('b', {}, n), what);
@@ -23,7 +25,7 @@
 
   function runLink(r, current) {
     const state = r.state === 'running' ? h('span', { class: 'warn' }, 'Running') :
-      h('span', { class: early(r) ? 'bad' : '' }, STATES[r.state].replace(/^./, (c) => c.toUpperCase()));
+      h('span', { class: early(r) ? 'bad' : '' }, stateOf(r).replace(/^./, (c) => c.toUpperCase()));
     return h('a', { href: '#/runs/' + r.run_id, 'aria-current': r.run_id === current ? 'true' : null }, h('b', {}, r.target, r.also ? ' and ' + num(r.also.length) + ' more' : ''), h('br'),
       h('span', { class: 'm' }, state, ', ' + r.mode + ', ' + (r.state === 'running' ? progress(r) + '%' : when(r.ended_at || r.started_at))));
   }
@@ -99,12 +101,12 @@
           const hits = await get('search', { q: target }).catch(() => null) || [];
           const hit = hits.find((x) => x.label.toLowerCase() === target.toLowerCase()) || hits[0];
           location.href = base + (hit ? '#focus=' + encodeURIComponent(hit.id) : '');
-        } }, 'Open in graph'), live ? h('button', { class: 'stops', id: 'stop', onclick: stop }, 'Stop…') : null),
+        } }, 'Open in graph'), live && !r.elsewhere ? h('button', { class: 'stops', id: 'stop', onclick: stop }, 'Stop…') : null),
       live ? bar(r) : null,
       answer.ended_early ? h('p', { class: 'note bad' }, answer.ended_early) : null,
       answer.stalled ? h('p', { class: 'note warn' }, answer.stalled) : null,
       r.error && !answer.ended_early ? h('p', { class: 'note bad' }, r.error) : null,
-      h('div', { class: 'figures' }, figure(num(r.work_items_completed), 'of ' + num(r.work_items_total) + ' items'),
+      h('div', { class: 'figures' }, r.work_items_total ? figure(num(r.work_items_completed), 'of ' + num(r.work_items_total) + ' items') : null,
         found ? [figure(num(found.names), 'new host names'), figure(num(found.addresses) + (found.more ? '+' : ''), 'new addresses')] : null,
         act.documents_read ? figure(num(act.documents_read), 'documents read') : null,
         ai ? figure(num(ai), 'decided by the AI') : null,
@@ -114,9 +116,10 @@
         scope ? h('div', {}, h('div', { class: 'sec' }, h('h2', {}, 'Scope')), scopeTable(scope, again)) : null,
         h('div', {}, h('div', { class: 'sec' }, h('h2', {}, 'Data sources')),
           silent.length ? h('p', {}, h('span', { class: 'bad' }, 'Gave no answer: '), silent.join(', ') + '. What ' + (silent.length === 1 ? 'it knows' : 'they know') + ' may be missing.') :
-            h('p', { class: 'm' }, 'Every source asked for host names has answered.'),
+            h('p', { class: 'm' }, r.elsewhere ? 'Which sources gave no answer is said where it was started.' : 'Every source asked for host names has answered.'),
           keyless ? h('p', { class: 'm' }, num(keyless) + (keyless === 1 ? ' source has' : ' sources have') + ' no credentials, so enumerations skip ' + (keyless === 1 ? 'it' : 'them') + '. ', h('a', { href: '#/sources' }, 'Add them')) : null,
           found && found.latest.length ? [h('div', { class: 'sec' }, h('h2', {}, 'Latest finds')), h('table', { id: 'latest' }, h('tbody', {}, found.latest.map((n) => h('tr', {}, h('td', {}, graphLink(n.id, {}, n.name)), h('td', { class: 'n m' }, ago(n.stored_at))))))] : null,
+          r.elsewhere ? h('p', { class: 'm', id: 'elsewhere' }, 'Started outside the web interface, such as with amass enum.' + (live ? ' Stop it where it was started.' : '')) : null,
           r.approved_by ? h('p', { class: 'm' }, startedBy(r.approved_by)) : null)),
       live ? null : [h('div', { class: 'sec' }, h('h2', {}, 'What it changed')), changes(id)]);
   }
@@ -134,7 +137,7 @@
       const current = id || (runs[0] && runs[0].run_id);
       const top = h('div', { class: 'top' }, h('h1', {}, 'Enumerations'), h('span', { class: 'gap' }), newButton());
       if (!runs.length) {
-        view.show(top, h('p', { class: 'm' }, 'Nothing has been enumerated from here yet.'));
+        view.show(top, h('p', { class: 'm' }, 'Nothing has been enumerated yet.'));
         return;
       }
       const list = h('nav', { 'aria-label': 'Enumerations' }, runs.map((r) => runLink(r, current)));

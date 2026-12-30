@@ -180,7 +180,7 @@
         look && look.box,
         h('div', { class: 'beside' }, h('div', {},
           op ? h('div', { class: 'sec' }, h('h2', {}, 'Targets')) : null,
-          op && !now.targets.length ? h('p', { class: 'm' }, 'Nothing has been enumerated from here yet. Start with New enumeration.') : null,
+          op && !now.targets.length ? h('p', { class: 'm' }, 'Nothing has been enumerated yet. Start with New enumeration.') : null,
           now.targets.length ? h('table', { id: 'targets' }, h('thead', {}, h('tr', {}, h('th', {}, 'Target'), h('th', {}, 'Last enumerated'), h('th', { class: 'n' }, 'Host names'),
             h('th', { class: 'n', title: 'First stored since the last enumeration began' }, 'New in it'), h('th', { class: 'n' }, 'To review'), h('th', {}))),
           h('tbody', {}, now.targets.map((x) => targetRow(x, t, choose)))) : null,

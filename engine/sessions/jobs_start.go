@@ -118,7 +118,7 @@ func endAbandoned(j *job, work *coord.Topic, leases *coord.Leases, runs reposito
 		return false
 	}
 	_, _ = work.Append(JobStoppedKind, j.ID, workerRecord{Worker: by,
-		Reason: "every worker stopped without ending the job"})
+		Reason: reasonAbandoned})
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()

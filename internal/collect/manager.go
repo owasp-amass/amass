@@ -69,6 +69,9 @@ type Run struct {
 	// the document model read and the leads it submitted. It is replaced, not
 	// changed in place, so a copy of the Run can be read without the lock.
 	Activity map[string]int `json:"activity,omitempty"`
+	// Elsewhere is set for a run this server did not start, such as one of
+	// amass enum: it can be read here, and is stopped where it was started.
+	Elsewhere bool `json:"elsewhere,omitempty"`
 	// Unanswered names the data sources that gave the run no answer, so what
 	// they know may be missing. It is replaced, not changed in place.
 	Unanswered []string `json:"unanswered_sources,omitempty"`
@@ -140,7 +143,10 @@ type Manager struct {
 	RunTopic   *coord.Topic
 	// Leases keeps managers on one database from supervising one run
 	// twice; nil supervises every run.
-	Leases       *coord.Leases
+	Leases *coord.Leases
+	// JobRuns lists every enumeration recorded in the database, whoever
+	// started it (sessions.JobRuns); nil lists only the manager's.
+	JobRuns      func() []Run
 	IdleTimeout  time.Duration
 	MaxDuration  time.Duration
 	PollInterval time.Duration
@@ -314,6 +320,9 @@ func (m *Manager) Stop(ctx context.Context, id string) (Run, error) {
 	r, ok := m.runs[id]
 	if !ok {
 		m.mu.Unlock()
+		if r, ok := m.elsewhere(id); ok {
+			return r, fmt.Errorf("run %s was not started here, so it is stopped where it was started", id)
+		}
 		return Run{}, fmt.Errorf("no enumeration run %s", id)
 	}
 	if r.State != StateRunning {
@@ -342,17 +351,17 @@ func (m *Manager) Stop(ctx context.Context, id string) (Run, error) {
 	return out, nil
 }
 
-// Get returns a run.
+// Get returns a run by its ID, those started elsewhere included.
 func (m *Manager) Get(id string) (Run, bool) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	m.load()
 	r, ok := m.runs[id]
-	if !ok {
-		return Run{}, false
+	if ok {
+		defer m.mu.Unlock()
+		return *r, true
 	}
-
-	return *r, true
+	m.mu.Unlock()
+	return m.elsewhere(id)
 }
 
 // Workers lists the engine sessions working on a running run's job, with

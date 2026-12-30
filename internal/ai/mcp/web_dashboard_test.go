@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/owasp-amass/amass/v5/internal/collect"
 	"github.com/owasp-amass/amass/v5/internal/graph"
 	"github.com/owasp-amass/amass/v5/internal/graph/graphtest"
 	"github.com/owasp-amass/amass/v5/internal/lens"
@@ -126,5 +127,40 @@ func TestWebCoverageKnowsTheEnumerations(t *testing.T) {
 	}
 	if n := missing(true); n != before-1 {
 		t.Errorf("a domain taken into a scope: %v are not enumerated, %v were", n, before)
+	}
+}
+
+// An enumeration started elsewhere, such as with amass enum, is on the
+// Dashboard as it runs, and its target stays there afterwards.
+func TestWebDashboardShowsEnumerationsStartedElsewhere(t *testing.T) {
+	f := newWebFixture(t)
+	run := collect.Run{ID: "cli", State: collect.StateRunning, StartedAt: time.Now(), Completed: 3, Total: 9,
+		Plan: collect.Plan{Mode: collect.Passive, ScopeType: "domain", ScopeValue: "acme.example"}}
+	f.op.Collect.JobRuns = func() []collect.Run { return []collect.Run{run} }
+
+	link := f.link(true)
+	get := func() (out webDashboard) {
+		t.Helper()
+		if code := f.get(link+"/api/dashboard", &out); code != http.StatusOK {
+			t.Fatalf("dashboard = %d", code)
+		}
+		return out
+	}
+	out := get()
+	if len(out.Running) != 1 || !out.Running[0].Elsewhere || out.Running[0].Total != 9 {
+		t.Errorf("running = %+v", out.Running)
+	}
+	if len(out.Targets) != 1 || out.Targets[0].Target != "acme.example" || out.Targets[0].Last.RunID != "cli" {
+		t.Errorf("targets = %+v", out.Targets)
+	}
+
+	run.State, run.EndedAt = collect.StateFinished, time.Now()
+	if out = get(); len(out.Running) != 0 || len(out.Targets) != 1 {
+		t.Errorf("once it finished: running %+v, targets %+v", out.Running, out.Targets)
+	}
+
+	var reader webDashboard
+	if f.get(f.link(false)+"/api/dashboard", &reader); len(reader.Running) != 0 || len(reader.Targets) != 0 {
+		t.Errorf("a read-only link was told of %+v", reader)
 	}
 }

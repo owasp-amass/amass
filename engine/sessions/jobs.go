@@ -109,6 +109,9 @@ func errSecondEngine(addr string) error {
 		"per public address (or wait a minute if that engine has stopped)", addr)
 }
 
+// reasonAbandoned is why a job whose workers are all gone was stopped.
+const reasonAbandoned = "every worker stopped without ending the job"
+
 func jobEndLease(job string) string { return "job-end:" + job }
 
 // foldJobs adds what the job records among recs say to jobs, by job ID.

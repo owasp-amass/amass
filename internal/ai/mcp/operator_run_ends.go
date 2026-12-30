@@ -72,6 +72,8 @@ type runRow struct {
 	EndedAt   time.Time `json:"ended_at,omitzero"`
 	Completed int       `json:"work_items_completed"`
 	Total     int       `json:"work_items_total"`
+	// Elsewhere is set for a run this server did not start.
+	Elsewhere bool `json:"elsewhere,omitempty"`
 	// EndedEarly is the run's Outcome when it ended before its work was
 	// done, and Stalled says a running one makes no progress.
 	EndedEarly string `json:"ended_early,omitempty"`
@@ -90,6 +92,7 @@ func runRows(runs []collect.Run, target string, now time.Time) []runRow {
 		}
 		row := runRow{RunID: r.ID, Target: r.Target(), Mode: string(r.Plan.Mode), Expand: r.Plan.Expand,
 			State: r.State, StartedAt: r.StartedAt, EndedAt: r.EndedAt, Completed: r.Completed, Total: r.Total,
+			Elsewhere:  r.Elsewhere,
 			EndedEarly: r.Outcome(), Stalled: r.Stalled(now), Unanswered: r.Unanswered}
 		for _, e := range r.Plan.Also {
 			row.Also = append(row.Also, e.Value)

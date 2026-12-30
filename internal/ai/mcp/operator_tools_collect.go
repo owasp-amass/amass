@@ -177,9 +177,9 @@ func (t *operatorTools) collectionTools() {
 		})
 
 	t.add(ToolEnumerationStatus, "Enumeration status",
-		"To see whether an enumeration finished: the runs this server started, latest first, with their progress; "+
-			"ended_early says one stopped before its work was done, and stalled that a running one makes no "+
-			"progress. run_id gives one in full: its workers and model calls, and once finished, what changed "+
+		"To see whether an enumeration finished: the database's runs, latest first, with their progress; "+
+			"elsewhere marks one this server did not start (amass enum, say) and cannot stop, ended_early one that "+
+			"stopped before its work was done, and stalled a running one that makes no progress. run_id gives one in full: its workers and model calls, and once finished, what changed "+
 			"since it started.",
 		obj(nil, map[string]any{
 			"run_id": map[string]any{"type": "string", "description": "Show this one run in full."},
@@ -200,7 +200,7 @@ func (t *operatorTools) collectionTools() {
 				return nil, errors.New("no engine is configured")
 			}
 			if a.RunID == "" {
-				return jsonResult(map[string]any{"runs": runRows(op.Collect.Runs(), a.Target, time.Now())}), nil
+				return jsonResult(map[string]any{"runs": runRows(op.Collect.AllRuns(), a.Target, time.Now())}), nil
 			}
 
 			run, ok := op.Collect.Get(a.RunID)

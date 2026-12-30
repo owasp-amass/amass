@@ -14,6 +14,7 @@ import (
 	"github.com/owasp-amass/amass/v5/config"
 	client "github.com/owasp-amass/amass/v5/engine/api/client/v1"
 	"github.com/owasp-amass/amass/v5/engine/plugins"
+	"github.com/owasp-amass/amass/v5/engine/sessions"
 	"github.com/owasp-amass/amass/v5/internal/ai"
 	"github.com/owasp-amass/amass/v5/internal/collect"
 	"github.com/owasp-amass/amass/v5/internal/confighelp"
@@ -87,6 +88,7 @@ func NewOperator(cfg *config.Config, g oamrepo.Adapter, opts OperatorOptions) (*
 		Journal:     opts.RunJournal,
 		RunTopic:    coord.Open(g.Repo, "runs"),
 		Leases:      coord.OpenLeases(g.Repo),
+		JobRuns:     sessions.JobRuns(g.Repo),
 		IdleTimeout: opts.IdleTimeout,
 		MaxDuration: opts.MaxDuration,
 	}

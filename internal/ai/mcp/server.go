@@ -119,7 +119,7 @@ func newSDKServer(runner ai.ToolRunner, model llm.Model, store *ai.EvidenceStore
 		journal = op.Journal
 	}
 	if op != nil && op.Collect != nil {
-		runner.RunNote = func(subject string) string { return collect.SubjectNote(op.Collect.Runs(), subject) }
+		runner.RunNote = func(subject string) string { return collect.SubjectNote(op.Collect.AllRuns(), subject) }
 	}
 	caps := readCapabilities(runner, model, store, journal)
 	if runner.Catalog != nil {

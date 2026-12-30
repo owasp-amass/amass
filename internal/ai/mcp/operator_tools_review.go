@@ -111,7 +111,7 @@ func (t *operatorTools) reviewTools() {
 
 			var runs []collect.Run
 			if op.Collect != nil {
-				runs = op.Collect.Runs()
+				runs = op.Collect.AllRuns()
 			}
 			page, err := proposalPage(runs, a.Target, a.RunID, a.Offset, a.Limit)
 			if err != nil {

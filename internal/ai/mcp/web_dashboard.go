@@ -100,7 +100,7 @@ func (v *VizLinks) webDashboard(ctx context.Context, l vizLink) (webDashboard, e
 		return out, nil
 	}
 
-	runs := v.Operator.Collect.Runs()
+	runs := v.Operator.Collect.AllRuns()
 	every := map[string]float64{}
 	if v.Operator.Watches != nil {
 		list := v.Operator.Watches.List()
@@ -191,7 +191,7 @@ func (v *VizLinks) webNamesByRun(ctx context.Context, l vizLink, target string) 
 		return out, nil
 	}
 	var runs []collect.Run
-	for _, r := range v.Operator.Collect.Runs() {
+	for _, r := range v.Operator.Collect.AllRuns() {
 		if r.State != collect.StateFailed && slices.ContainsFunc(r.Plan.Entries(),
 			func(e collect.ScopeEntry) bool { return e.Type == "domain" && e.Value == target }) {
 			runs = append(runs, r)
@@ -232,10 +232,10 @@ func (v *VizLinks) webNamesByRun(ctx context.Context, l vizLink, target string) 
 	return out, nil
 }
 
-// enumerated says whether an enumeration was started here for a domain:
+// enumerated says whether an enumeration was started for a domain:
 // one that named it, or one that took it into its scope.
 func (v *VizLinks) enumerated() func(domain string) bool {
-	runs := slices.DeleteFunc(v.Operator.Collect.Runs(), func(r collect.Run) bool { return r.State == collect.StateFailed })
+	runs := slices.DeleteFunc(v.Operator.Collect.AllRuns(), func(r collect.Run) bool { return r.State == collect.StateFailed })
 	admitted := map[string]bool{}
 	if j := v.Operator.Journal; j != nil {
 		// without them, a domain counts as enumerated only when it was named
@@ -340,7 +340,7 @@ func (v *VizLinks) webRunScope(ctx context.Context, l vizLink, runID string) (we
 // target enumerated last, else at a stored organization or domain.
 func (v *VizLinks) graphStart(ctx context.Context, l vizLink) (graph.Asset, error) {
 	if v.webAccess(l).Operator && v.Operator.Collect != nil {
-		for _, r := range v.Operator.Collect.Runs() {
+		for _, r := range v.Operator.Collect.AllRuns() {
 			if a, err := resolveSubject(ctx, v.Runner.Graph, r.Target()); err == nil {
 				return a, nil
 			}

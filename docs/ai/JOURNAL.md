@@ -162,6 +162,11 @@ they read the job's end. A job whose worker leases have all expired is
 ended, its run stopped and its queue deleted, by the next session that
 looks.
 
+Because every session records its job, whoever started it, the job records
+are also how the web interface and the MCP server list enumerations they did
+not start (`sessions.JobRuns`, `collect.Manager.AllRuns`). Such a run is read
+only: the manager does not supervise, resume or stop it, or give it leads.
+
 One engine per public address: the engine finds its public address at
 startup (`amassnet.FindEgress`, asking OpenDNS's name servers for
 `myip.opendns.com` through its interface; `-egress` or `AMASS_EGRESS`
