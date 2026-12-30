@@ -72,9 +72,18 @@ func TestJobRunsListsEverySession(t *testing.T) {
 		t.Errorf("with a joined session, %d enumerations are listed (joined %v)", len(runs), second.joined)
 	}
 
+	// the counts outlive the queue, which is deleted when the job ends
+	if won, err := q.ClaimWork(ctx, s.job, "FQDN", "w", 1, time.Minute); err != nil || len(won) != 1 {
+		t.Fatalf("claimed %v, %v", won, err)
+	} else if err := q.AckWork(ctx, s.job, won[0], "w"); err != nil {
+		t.Fatal(err)
+	}
 	leave(second)
 	leave(s)
-	if r = get(s.job); r.State != collect.StateStopped || r.EndedAt.IsZero() {
+	if err := q.DeleteQueue(ctx, s.job); err != nil {
+		t.Fatal(err)
+	}
+	if r = get(s.job); r.State != collect.StateStopped || r.EndedAt.IsZero() || r.Completed != 1 || r.Total != 2 {
 		t.Errorf("an enumeration that left work is %+v", r)
 	}
 }

@@ -5,6 +5,7 @@
 package sessions
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -19,6 +20,7 @@ import (
 	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/internal/coord"
 	amassnet "github.com/owasp-amass/amass/v5/internal/net"
+	"github.com/owasp-amass/asset-db/repository"
 	dbt "github.com/owasp-amass/asset-db/types"
 )
 
@@ -61,6 +63,10 @@ type workerRecord struct {
 	Worker     string `json:"worker"`
 	Reason     string `json:"reason,omitempty"`
 	ModelCalls int64  `json:"model_calls,omitempty"`
+	// Done and Items are how much of the job's work was done and how much
+	// there was, in the record of its end: its queue is deleted then.
+	Done  int64 `json:"items_done,omitempty"`
+	Items int64 `json:"items,omitempty"`
 }
 
 // workerData is the data on a worker's lease.
@@ -354,11 +360,33 @@ func (s *Session) leaveJob() {
 		return
 	}
 
+	queue, _ := s.db.(repository.WorkQueue)
+	done, items := workCounts(queue, s.job)
 	kind, reason := JobStoppedKind, "the last worker stopped with work left"
 	if s.finishRun() == dbt.RunFinished {
 		kind, reason = JobFinishedKind, ""
 	}
-	_, _ = s.work.Append(kind, s.job, workerRecord{Worker: worker, Reason: reason, ModelCalls: s.breaker.Requests()})
+	_, _ = s.work.Append(kind, s.job, workerRecord{Worker: worker, Reason: reason,
+		ModelCalls: s.breaker.Requests(), Done: done, Items: items})
+}
+
+// countsTimeout bounds the count of one job's work.
+const countsTimeout = 5 * time.Second
+
+// workCounts returns how much of a job's work is done and how much there
+// is, or zeros when its queue cannot be read.
+func workCounts(q repository.WorkQueue, job string) (done, items int64) {
+	if q == nil {
+		return 0, 0
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), countsTimeout)
+	defer cancel()
+	counts, err := q.CountWorkByKind(ctx, job)
+	if err != nil {
+		return 0, 0
+	}
+	c := counts.Total()
+	return c.Done, c.Done + c.Queued + c.Leased
 }
 
 // jobQueue names the session's work queue: its job's.

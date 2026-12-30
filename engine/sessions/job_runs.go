@@ -5,7 +5,6 @@
 package sessions
 
 import (
-	"context"
 	"encoding/json"
 	"strings"
 	"sync"
@@ -18,9 +17,6 @@ import (
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 )
-
-// countsTimeout bounds the count of one running job's work.
-const countsTimeout = 5 * time.Second
 
 // jobRuns reads the jobs recorded in a database as enumeration runs. Every
 // session on a database that keeps jobs records one, whoever started it, so
@@ -97,6 +93,7 @@ func (r *jobRuns) read(rec *dbt.JournalRecord) {
 		var wr workerRecord
 		_ = json.Unmarshal(rec.Data, &wr)
 		run.EndedAt, run.State = rec.At, collect.StateFinished
+		run.Completed, run.Total = int(wr.Done), int(wr.Items)
 		switch {
 		case rec.Kind == JobStoppedKind && wr.Reason == reasonAbandoned:
 			run.State, run.Error = collect.StateLost, wr.Reason
@@ -121,12 +118,8 @@ func (r *jobRuns) progress(j *job, run *collect.Run) {
 		run.State, run.Error = collect.StateLost, reasonAbandoned
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), countsTimeout)
-	defer cancel()
-	if counts, err := r.queue.CountWorkByKind(ctx, j.ID); err == nil {
-		c := counts.Total()
-		run.Completed, run.Total = int(c.Done), int(c.Done+c.Queued+c.Leased)
-	}
+	done, items := workCounts(r.queue, j.ID)
+	run.Completed, run.Total = int(done), int(items)
 }
 
 // jobPlan is what a job's configuration says it enumerates: its scope, or

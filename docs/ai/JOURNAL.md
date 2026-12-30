@@ -166,6 +166,9 @@ Because every session records its job, whoever started it, the job records
 are also how the web interface and the MCP server list enumerations they did
 not start (`sessions.JobRuns`, `collect.Manager.AllRuns`). Such a run is read
 only: the manager does not supervise, resume or stop it, or give it leads.
+The record of a job's end holds how much of its work was done and how much
+there was (`items_done`, `items`), counted before its queue is deleted. A job
+that ended before these were recorded shows no counts.
 
 One engine per public address: the engine finds its public address at
 startup (`amassnet.FindEgress`, asking OpenDNS's name servers for

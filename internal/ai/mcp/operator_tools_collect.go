@@ -379,9 +379,19 @@ func (op *Operator) knowsConfig(name string) error {
 // shownRun is a run as a tool answers with it: its plan reads as approved,
 // since a run starts only once the user approves its plan, and a plan that
 // still said approval_required would read as waiting for it.
-func shownRun(r collect.Run) collect.Run {
+func shownRun(r collect.Run) shownRunFields {
 	if r.Plan.Status == collect.StatusApprovalRequired {
 		r.Plan.Status = collect.StatusApproved
 	}
-	return r
+	out := shownRunFields{Run: r}
+	out.Completed, out.Total = itemCounts(r)
+	return out
+}
+
+// shownRunFields is a run whose counts of its work are left out when they
+// are not known.
+type shownRunFields struct {
+	collect.Run
+	Completed *int `json:"work_items_completed,omitempty"`
+	Total     *int `json:"work_items_total,omitempty"`
 }

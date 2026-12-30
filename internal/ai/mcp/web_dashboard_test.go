@@ -147,7 +147,7 @@ func TestWebDashboardShowsEnumerationsStartedElsewhere(t *testing.T) {
 		return out
 	}
 	out := get()
-	if len(out.Running) != 1 || !out.Running[0].Elsewhere || out.Running[0].Total != 9 {
+	if len(out.Running) != 1 || !out.Running[0].Elsewhere || *out.Running[0].Total != 9 {
 		t.Errorf("running = %+v", out.Running)
 	}
 	if len(out.Targets) != 1 || out.Targets[0].Target != "acme.example" || out.Targets[0].Last.RunID != "cli" {
@@ -157,6 +157,12 @@ func TestWebDashboardShowsEnumerationsStartedElsewhere(t *testing.T) {
 	run.State, run.EndedAt = collect.StateFinished, time.Now()
 	if out = get(); len(out.Running) != 0 || len(out.Targets) != 1 {
 		t.Errorf("once it finished: running %+v, targets %+v", out.Running, out.Targets)
+	}
+
+	// it ended before its job recorded how much work it did
+	run.Completed, run.Total = 0, 0
+	if out = get(); out.Targets[0].Last.Total != nil || out.Targets[0].Last.Completed != nil {
+		t.Errorf("counts that are not known are shown: %+v", out.Targets[0].Last)
 	}
 
 	var reader webDashboard
