@@ -272,8 +272,8 @@ github.com/owasp-amass/asset-db v0.24.6-0.20261229051125-b1f7e7f06947 h1:GSGONki
 github.com/owasp-amass/asset-db v0.24.6-0.20261229051125-b1f7e7f06947/go.mod h1:00USZgO1v2aYSJcVmOVV8fnzxL7Vjl7Iu2q63U4dLyw=
 github.com/owasp-amass/open-asset-model v0.15.2-0.20261225053955-bca9c78df007 h1:a7gSYhBmO1Ylz9IKLaia6F1qycpZpICQi2b6qUV08L4=
 github.com/owasp-amass/open-asset-model v0.15.2-0.20261225053955-bca9c78df007/go.mod h1:lNpoDkozJlcCDJvJ3utYqNOZJi/lRlkM1KLHHEDYc80=
-github.com/owasp-amass/resolve v0.10.2-0.20261229232914-11b84d84786e h1:UA0xWZSj9xHGqS85YTgPunpVu/lyy1CeE4kKAtbjzw4=
-github.com/owasp-amass/resolve v0.10.2-0.20261229232914-11b84d84786e/go.mod h1:U5k7VLq8i7Vbq68hH+2mFbwxUiolrQWIVTOAnO+h9F4=
+github.com/owasp-amass/resolve v0.10.2-0.20261230041051-65df68a66a61 h1:ylRddOMUF+g8dA66srJeXc/kAQeLE2YUKlCbTp6hE44=
+github.com/owasp-amass/resolve v0.10.2-0.20261230041051-65df68a66a61/go.mod h1:U5k7VLq8i7Vbq68hH+2mFbwxUiolrQWIVTOAnO+h9F4=
 github.com/pierrec/lz4/v4 v4.2.0 h1:2H7H6la+rnH1saHFGCLfLrBebIki/TENdfOSCJwu21Y=
 github.com/pierrec/lz4/v4 v4.2.0/go.mod h1:R7aiqKav9M7+k1JW19D7y7rcavDvw9Te/YTdFJyNXBs=
 github.com/pioz/countries v0.2.2 h1:/azGjMXnjNxb8SiMJg1VWX7Hl6faOGc0Y3gi2F5NZGs=
