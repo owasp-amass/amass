@@ -91,7 +91,6 @@ completion. The
 | How | Command |
 | --- | --- |
 | Go | `go install github.com/owasp-amass/amass/v6/cmd/amass@latest` |
-| Homebrew | `brew tap owasp-amass/homebrew-amass` then `brew install amass` |
 | Docker | `docker pull owaspamass/amass:latest` |
 | Binaries | [The latest release](https://github.com/owasp-amass/amass/releases/latest) |
 | The whole framework | [amass-docker-compose](https://github.com/owasp-amass/amass-docker-compose) |
