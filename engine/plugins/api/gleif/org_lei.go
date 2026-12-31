@@ -51,10 +51,10 @@ func (g *gleif) updateOrgFromLEIRecord(e *et.Event, orgent *dbt.Entity, lei *LEI
 
 	var otherNames []string
 	for _, other := range lei.Attributes.Entity.OtherNames {
-		otherNames = append(otherNames, strings.ToLower(other.Name))
+		otherNames = append(otherNames, other.Name)
 	}
 	for _, other := range lei.Attributes.Entity.TransliteratedOtherNames {
-		otherNames = append(otherNames, strings.ToLower(other.Name))
+		otherNames = append(otherNames, other.Name)
 	}
 	_ = g.addIdentifiersToOrg(e, orgent, oamgen.OrganizationName, otherNames, conf)
 

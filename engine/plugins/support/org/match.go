@@ -7,12 +7,10 @@ package org
 import (
 	"context"
 	"errors"
-	"strings"
 	"time"
 
 	et "github.com/owasp-amass/amass/v6/engine/types"
 	amassdb "github.com/owasp-amass/amass/v6/internal/db"
-	"github.com/owasp-amass/amass/v6/internal/graph"
 	"github.com/owasp-amass/amass/v6/internal/semantics"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
@@ -57,18 +55,11 @@ func orgsWithSameNames(sess et.Session, names []string) ([]*dbt.Entity, error) {
 	ctx, cancel := context.WithTimeout(sess.Ctx(), 2*time.Minute)
 	defer cancel()
 
-	// Name claims keep the name as each source wrote it, and callers pass
-	// either that or the normalized lower-case name, so both forms are
-	// looked up.
-	var forms []string
-	for _, n := range names {
-		if n == "" {
+	// the database finds a name in any case
+	for _, name := range names {
+		if name == "" {
 			continue
 		}
-		graph.AddUnique(&forms, n)
-		graph.AddUnique(&forms, strings.ToLower(n))
-	}
-	for _, name := range forms {
 		for _, idType := range []string{general.OrganizationName, general.LegalName} {
 			if assets, err := sess.DB().FindEntitiesByContent(ctx, oam.Identifier, time.Time{}, 0, dbt.ContentFilters{
 				"unique_id": idType + ":" + name,

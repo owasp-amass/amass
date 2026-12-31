@@ -12,6 +12,7 @@ import (
 	"github.com/owasp-amass/amass/v6/engine/plugins/plugintest"
 	et "github.com/owasp-amass/amass/v6/engine/types"
 	dbt "github.com/owasp-amass/asset-db/types"
+	"github.com/owasp-amass/open-asset-model/general"
 	oamorg "github.com/owasp-amass/open-asset-model/org"
 )
 
@@ -165,5 +166,43 @@ func TestStoreMajorityIdentifier(t *testing.T) {
 				t.Errorf("the identifier %s was not stored: %v", c.want, err)
 			}
 		})
+	}
+}
+
+// A name reported in capitals by one source and not by another is one name,
+// which both vouch for and each finds again as it writes it.
+func TestNameClaimsIgnoreCase(t *testing.T) {
+	sess := plugintest.NewSession(t)
+	orgent := newOrg(t, sess, "acme:1", "acme")
+	other := newOrg(t, sess, "acme:2", "acme")
+
+	upper, err := CreateOrgNameClaim(sess, orgent, "ACME CORP", srcA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mixed, err := CreateOrgNameClaim(sess, orgent, "Acme Corp", srcB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if upper.ID != mixed.ID {
+		t.Error("one name was stored twice")
+	}
+	if id := mixed.Asset.(*general.Identifier); id.ID != "Acme Corp" {
+		t.Errorf("the name is stored as %q", id.ID)
+	}
+	for name, src := range map[string]*et.Source{"ACME CORP": srcA, "Acme Corp": srcB, "acme corp": srcA} {
+		if got, err := FindOrgByNameClaim(sess, name, src); err != nil || got.ID != orgent.ID {
+			t.Errorf("%s: %q was not found: %v", src.Name, name, err)
+		}
+	}
+	if names := Names(sess, orgent); len(names) != 2 {
+		t.Errorf("Names = %q; want the shown name and the claimed one", names)
+	}
+
+	if _, err := CreateOrgLegalNameClaim(sess, other, "Acme Corp", srcA); err != nil {
+		t.Fatal(err)
+	}
+	if got := OrgsSharingName(sess, []string{"aCME cORP"}); len(got) != 2 {
+		t.Errorf("OrgsSharingName found %d organizations; want both", len(got))
 	}
 }

@@ -282,8 +282,8 @@ func (a Adapter) ResolveOrganizations(ctx context.Context, query graph.Organizat
 
 // Alias-specific lookup retains the actual curated source rather than
 // mislabeling an alias as a database-exact name match.
-// queryByNameClaim adds the organizations claiming the exact name as a name
-// claim (Organization --id--> Identifier of the org_name or legal_name type).
+// queryByNameClaim adds the organizations claiming the name, in any case, as a
+// name claim (Organization --id--> Identifier of the org_name or legal_name type).
 func (a Adapter) queryByNameClaim(ctx context.Context, name string, limit int,
 	add func(*dbt.Entity, string, string, string) error) error {
 	for _, idType := range []string{general.OrganizationName, general.LegalName} {

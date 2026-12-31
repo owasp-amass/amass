@@ -155,7 +155,7 @@ func TestFuzzyCompletionsLinksTheLEIRecord(t *testing.T) {
 	if id := ids[lei]; id == nil || id.Status != "ISSUED" {
 		t.Errorf("the LEI Identifier was not linked to the organization: %v", ids)
 	}
-	if ids[oamgen.LegalName+":ACME WIDGETS INC"] == nil {
+	if ids[oamgen.LegalName+":acme widgets inc"] == nil {
 		t.Errorf("the legal name was not recorded: %v", ids)
 	}
 
