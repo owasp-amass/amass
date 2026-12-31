@@ -61,7 +61,8 @@ func PageNotices(body string) (copyright, orgNames []string) {
 		}
 		rest := text[loc[1]:]
 		if len(rest) > noticeLength {
-			rest = rest[:noticeLength]
+			// the cut can fall inside a character: what is left of it goes
+			rest = strings.ToValidUTF8(rest[:noticeLength], "")
 		}
 		if end := noticeEnd.FindStringIndex(rest); end != nil {
 			rest = rest[:end[0]]
