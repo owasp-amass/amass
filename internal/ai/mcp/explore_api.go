@@ -291,7 +291,7 @@ func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLin
 		out = v.reviewStatus(l)
 	case "confirm":
 		out, err = v.confirmDecision(ctx, exploreDecision{ID: q.Get("id"), Decision: q.Get("decision"),
-			As: q.Get("as"), Name: q.Get("name"), Only: q.Get("only") == "true"})
+			As: q.Get("as"), Name: q.Get("name"), Only: q.Get("only") == "true", Under: q.Get("under")})
 	case "infrastructure":
 		fctx, fcancel := context.WithTimeout(lens.WithUnvetted(lens.WithAdmitted(r.Context(),
 			v.Journal.AdmittedDomains()), v.Journal.UnvettedDomains()), footprintTimeout)

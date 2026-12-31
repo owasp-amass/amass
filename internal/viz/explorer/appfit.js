@@ -87,9 +87,9 @@
 
   // pick finds the organization to relate another to: find searches, and
   // picked runs with the one chosen
-  function pick(label, find, picked) {
+  function pick(label, find, picked, id = 'otherOrg') {
     const list = h('ul', { class: 'orgpick' });
-    const input = h('input', { type: 'text', id: 'otherOrg', autocomplete: 'off', spellcheck: 'false', placeholder: 'Its name' });
+    const input = h('input', { type: 'text', id, autocomplete: 'off', spellcheck: 'false', placeholder: 'Its name' });
     let asked = 0;
     let typing = 0;
     input.addEventListener('input', () => {
@@ -113,8 +113,70 @@
           [h('li', { class: 'muted' }, 'No stored organization has that in its name.')]));
       }, 250);
     });
-    return h('div', { class: 'field' }, h('label', { for: 'otherOrg' }, label), input, list);
+    return h('div', { class: 'field' }, h('label', { for: id }, label), input, list);
   }
 
-  window.AmassApp.fit = { answers, decisionOf, related, pick };
+  // parents is the choice of which organization a unit is a part of: the
+  // organization and its parts, each below its parent, with the one
+  // proposed chosen, any other organization, found by its name (find), or a
+  // part not recorded yet. changed runs with the choice at every change;
+  // chosen gives it, or null while it is not complete.
+  function parents(d, find, changed) {
+    const list = d.parents || [];
+    const name = 'parent' + (++forms);
+    const best = list.find((p) => p.best) || list[0];
+    let chosen = best;
+    const box = h('div', { class: 'parents', role: 'radiogroup', 'aria-label': 'Part of' });
+    const choose = (p) => {
+      chosen = p;
+      if (changed) changed(p);
+    };
+    const row = (p, depth, pick, more) => h('label', { class: 'parent', style: '--depth:' + Math.min(depth, 6) },
+      h('input', { type: 'radio', name, checked: p === best, onchange: pick }), h('span', {}, more,
+        p && p.new ? h('span', { class: 'fitsbest' }, 'not recorded yet') : null, p === best && p.why ? h('span', { class: 'm' }, 'Proposed: ' + p.why) : null));
+    const other = h('div', { hidden: true });
+    const fresh = h('input', { type: 'text', id: name + 'New', maxlength: 180, autocomplete: 'off', placeholder: 'Its name' });
+    const made = h('div', { class: 'field', hidden: true }, h('label', { for: name + 'New' }, 'A part of ' + (list[0] || {}).name), fresh);
+    const open = (which) => {
+      other.hidden = which !== other;
+      made.hidden = which !== made;
+    };
+    const named = () => {
+      const text = fresh.value.trim();
+      choose(text ? { under: 'new:' + text, name: text, new: true } : null);
+    };
+    fresh.addEventListener('input', named);
+    const found = h('b', {});
+    const search = () => {
+      other.replaceChildren(pick('Which organization?', find, (o) => {
+        found.textContent = o.label;
+        other.replaceChildren(h('p', {}, found, ' ', h('button', { class: 'link', type: 'button', onclick: search }, 'Change')));
+        choose({ under: o.id, name: o.label });
+      }, name + 'Other'));
+      choose(null);
+    };
+    box.append(...list.map((p) => row(p, p.depth, () => {
+      open(null);
+      choose(p);
+    }, p.name)));
+    const rest = h('div', { class: 'parents rest' }, row(null, 0, () => {
+      open(other);
+      search();
+    }, 'Another stored organization…'), other, row(null, 0, () => {
+      open(made);
+      named();
+    }, 'A part that is not recorded yet…'), made);
+    return { node: h('div', { class: 'field' }, h('div', { class: 'partof' }, 'Part of'), box,
+      d.more_parents ? h('div', { class: 'm' }, 'There are more: search for one below.') : null, rest),
+      chosen: () => chosen, best };
+  }
+
+  // parentEffect says what approving does with the parent chosen
+  const parentEffect = (d, chosen, best, several) => {
+    if (!chosen) return 'Choose the organization first.';
+    if (chosen === best) return d.plain.approve;
+    return (several ? 'Each of them' : 'It') + ' will be recorded as a part of ' + chosen.name + '.' + (chosen.new ? ' ' + chosen.name + ' is not recorded yet: it will be, as a part of ' + d.parents[0].name + '.' : '') + ' You can take it back later.';
+  };
+
+  window.AmassApp.fit = { answers, decisionOf, related, pick, parents, parentEffect };
 })();

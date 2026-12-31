@@ -2397,14 +2397,29 @@
       const msg = el('p', 'Reading the question…');
       const full = window.AmassApp.record('');
       full.hidden = true;
+      const place = el('div');
+      let choice = null;
       const ask = async () => {
         x.ok = false;
         update();
         try {
-          const c = await api('confirm', { id: x.d.id, decision: x.d.decision, as: x.d.as, name: x.d.name,
-            only: x.d.only ? 'true' : '' }, true);
           const does = await api('proposal', { id: x.d.id }, true);
-          msg.textContent = window.AmassApp.effect(does, x.d.decision, x.d.as);
+          const { fit } = window.AmassApp;
+          if (!choice && x.d.decision === 'approve' && (does.parents || []).length) {
+            // which organization a unit is a part of
+            choice = fit.parents(does, (text) => api('search', { q: text, types: ['Organization'] }, true), () => ask());
+            place.append(choice.node);
+          }
+          if (choice) {
+            const p = choice.chosen();
+            msg.textContent = fit.parentEffect(does, p, choice.best, false);
+            if (!p) return;
+            x.d.under = p.under;
+          } else {
+            msg.textContent = window.AmassApp.effect(does, x.d.decision, x.d.as);
+          }
+          const c = await api('confirm', { id: x.d.id, decision: x.d.decision, as: x.d.as, name: x.d.name,
+            under: x.d.under, only: x.d.only ? 'true' : '' }, true);
           full.querySelector('pre').textContent = c.message;
           full.hidden = false;
           msg.classList.remove('error');
@@ -2445,7 +2460,7 @@
       } else {
         ask();
       }
-      card.append(msg, full);
+      card.append(place, msg, full);
       list.append(card);
     }
     const cancel = el('button', 'Cancel');

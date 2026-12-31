@@ -47,6 +47,13 @@ type RelationCandidate struct {
 	// NewTo, when set, is the destination to create on approval (ToID is
 	// empty): a unit a document names that no source has stored.
 	NewTo *NewAsset `json:"new_to,omitempty"`
+	// Under, when set, is the part of From that To belongs to: the
+	// relationship is recorded from it, and it is created below From when
+	// no source has stored it.
+	Under *UnitParent `json:"under,omitempty"`
+	// Site is the host of the document that states a unit of From, so that
+	// units from one site can be decided alike.
+	Site string `json:"site,omitempty"`
 }
 
 // RelationReport is the result of one correlator: the relationships it proposes.
@@ -76,7 +83,11 @@ func FormatRelationReport(r RelationReport) string {
 		return b.String()
 	}
 	for _, c := range r.Candidates {
-		fmt.Fprintf(&b, "  %s --%s--> %s (confidence %d): %s\n", c.From, c.Label, c.To, c.Confidence,
+		from := c.From
+		if c.Under != nil {
+			from = c.Under.Name + " (part of " + c.From + ")"
+		}
+		fmt.Fprintf(&b, "  %s --%s--> %s (confidence %d): %s\n", from, c.Label, c.To, c.Confidence,
 			strings.Join(c.Signals, ", "))
 	}
 

@@ -19,17 +19,18 @@ import (
 	"github.com/owasp-amass/amass/v6/internal/review"
 )
 
-// decideFunc decides one proposal as DecideNamed does, and returns what it
+// decideFunc decides one proposal as Decide does, and returns what it
 // reports.
-type decideFunc func(decision, id, as, writtenAs string, only bool) (string, error)
+type decideFunc func(c Choice) (string, error)
 
-// decideWith decides through g as DecideNamed does, each decision with the
+// decideWith decides through g as Decide does, each decision with the
 // run's time limit, so a session that takes longer than it is not cut off.
 func decideWith(g oamrepo.Adapter, j *review.Journal, reviewer string, timeout time.Duration) decideFunc {
-	return func(decision, id, as, writtenAs string, only bool) (string, error) {
+	return func(c Choice) (string, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), timeout)
 		defer cancel()
-		return DecideNamed(ctx, g, j, decision, id, as, writtenAs, reviewer, only)
+		c.Reviewer = reviewer
+		return Decide(ctx, g, j, c)
 	}
 }
 
@@ -93,21 +94,22 @@ func reviewNext(j *review.Journal, exists EntityExists, reviewer string, decide 
 		}
 		switch answer {
 		case "a", "approve":
-			as, writtenAs, only, ok := approvalChoices(j, x, ask)
+			c, ok := approvalChoices(j, x, ask)
 			if !ok {
 				continue
 			}
-			text, err := decide(DecisionApprove, x.rec.id, as, writtenAs, only)
+			text, err := decide(c)
 			if errors.Is(err, oamrepo.ErrNotAPersonName) {
 				if name, ok := ask("How is the person's name written (as \"Pat Lee\")? "); ok && name != "" {
-					text, err = decide(DecisionApprove, x.rec.id, as, strings.TrimSpace(lines.Text()), only)
+					c.WrittenAs = strings.TrimSpace(lines.Text())
+					text, err = decide(c)
 				}
 			}
 			if report(out, text, err) {
 				approved++
 			}
 		case "r", "reject":
-			text, err := decide(DecisionReject, x.rec.id, "", "", false)
+			text, err := decide(Choice{Decision: DecisionReject, ID: x.rec.id})
 			if report(out, text, err) {
 				rejected++
 			}
@@ -139,34 +141,41 @@ func showNext(j *review.Journal, x rankedRecord, n int, out io.Writer) error {
 // approvalChoices asks what an approval needs beyond the proposal: what a
 // name names, how two organizations relate, and whether a merge takes its
 // institution's other pending merges with it. ok is false when the answer was not given.
-func approvalChoices(j *review.Journal, x rankedRecord, ask func(string) (string, bool)) (as, writtenAs string, only, ok bool) {
+func approvalChoices(j *review.Journal, x rankedRecord, ask func(string) (string, bool)) (c Choice, ok bool) {
+	c = Choice{Decision: DecisionApprove, ID: x.rec.id}
 	switch {
 	case review.IsNameKindProposal(x.rec.id):
 		answer, ok := ask("Is the name a person's or an organization's? [p/o] ")
 		switch {
 		case !ok:
-			return "", "", false, false
+			return c, false
 		case answer == "p" || answer == review.NameKindPerson:
-			return review.NameKindPerson, "", false, true
+			c.As = review.NameKindPerson
 		case answer == "o" || answer == review.NameKindOrganization:
-			return review.NameKindOrganization, "", false, true
+			c.As = review.NameKindOrganization
 		}
-		return "", "", false, false
+		return c, c.As != ""
 	case x.rec.orgs != nil:
 		q := x.rec.orgs
 		best := cmp.Or(q.Best, q.Proposed)
 		answer, ok := ask(fmt.Sprintf("%s is to %s: %s? [%s] ", q.Subject, q.Other, fitNames(), best))
 		as := cmp.Or(lens.Fit(strings.ReplaceAll(answer, " ", "_")), best)
 		if !ok || !as.Known() {
-			return "", "", false, false
+			return c, false
 		}
+		c.As = string(as)
 		if as != lens.FitSame || len(review.InstitutionMerges(j, q.OtherID)) < 2 {
-			return string(as), "", false, true
+			return c, true
 		}
 		answer, ok = ask("Approve the institution's other pending merges with it? [Y/n] ")
-		return string(as), "", answer == "n" || answer == "no", ok
+		c.Only = answer == "n" || answer == "no"
+		return c, ok
+	case x.rec.parent != "":
+		c.Under, ok = ask(fmt.Sprintf("Part of which organization? Its name or ID, or %sNAME for a part not "+
+			"recorded yet. [%s] ", NewParent, x.rec.parent))
+		return c, ok
 	}
-	return "", "", false, true
+	return c, true
 }
 
 // report writes what a decision reported, or why it failed, and says

@@ -142,15 +142,18 @@ func onlyAdds(a, b string, rules familyRules) bool {
 		!slices.ContainsFunc(strings.Fields(b), func(w string) bool { return slices.Contains(rules.RenameWords, w) })
 }
 
+// hasPartWord reports whether a name has a department's word, or ends in a
+// building's.
+func hasPartWord(name string, rules familyRules) bool {
+	f := strings.Fields(name)
+	return hasPhrase(name, rules.DepartmentWords) || len(f) > 1 && slices.Contains(rules.UnitNouns, f[len(f)-1])
+}
+
 // unitByName reports whether name a is that of a part of b: it has a
 // department's or a building's word that b lacks, or it begins with b's
 // name or initials and goes on.
 func unitByName(a, b string, rules familyRules) bool {
-	words := func(name string) bool {
-		f := strings.Fields(name)
-		return hasPhrase(name, rules.DepartmentWords) || len(f) > 1 && slices.Contains(rules.UnitNouns, f[len(f)-1])
-	}
-	if words(a) && !words(b) {
+	if hasPartWord(a, rules) && !hasPartWord(b, rules) {
 		return true
 	}
 	stop := semantics.OrgInitialsStopWords()

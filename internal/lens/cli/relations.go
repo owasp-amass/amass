@@ -229,15 +229,20 @@ func approveRelation(ctx context.Context, w review.RelationApplier, j *review.Jo
 	if err != nil {
 		return err
 	}
+	return applyRelation(ctx, w, j, p, reviewer, out)
+}
 
+// applyRelation writes a proposal as it is given and says so.
+func applyRelation(ctx context.Context, w review.RelationApplier, j *review.Journal, p review.RelationProposal,
+	reviewer string, out io.Writer) error {
 	edgeID, err := review.ApplyRelation(ctx, w, j, p, reviewer)
 	if err != nil {
 		return err
 	}
 
 	_, err = fmt.Fprintf(out, "Linked %s --%s--> %s as edge %s (source %s, confidence %d). Undo with "+
-		"`amass review retract %s -reviewer %s`.\n", p.From, p.Label, p.To, edgeID,
-		review.InferenceSource, p.Confidence, id, reviewer)
+		"`amass review retract %s -reviewer %s`.\n", p.Parent(), p.Label, p.To, edgeID,
+		review.InferenceSource, p.Confidence, p.ID, reviewer)
 	return err
 }
 
@@ -261,7 +266,7 @@ func rejectRelation(j *review.Journal, id, reviewer string, out io.Writer) error
 
 // retractRelation removes the edge an applied relation proposal created and
 // records the retraction, so automatic re-checking never writes it again.
-func retractRelation(ctx context.Context, d review.RelationDeleter, j *review.Journal, id, reviewer string,
+func retractRelation(ctx context.Context, g graph.Graph, d review.RelationDeleter, j *review.Journal, id, reviewer string,
 	out io.Writer) error {
 	if j == nil {
 		return errors.New("-journal required")
@@ -274,10 +279,10 @@ func retractRelation(ctx context.Context, d review.RelationDeleter, j *review.Jo
 	if err != nil {
 		return err
 	}
-	if err := review.RetractRelation(ctx, d, j, id, reviewer); err != nil {
+	if err := review.RetractRelation(ctx, g, d, j, id, reviewer); err != nil {
 		return err
 	}
 
-	_, err = fmt.Fprintf(out, "Removed %s --%s--> %s.\n", p.From, p.Label, p.To)
+	_, err = fmt.Fprintf(out, "Removed %s --%s--> %s.\n", p.Parent(), p.Label, p.To)
 	return err
 }

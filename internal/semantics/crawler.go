@@ -39,6 +39,10 @@ const UnpinnedScriptProperty = "unpinned_script"
 // virtual host serving that host's site, which is read no further.
 const SameSiteProperty = "same_site_as"
 
+// PageTitleProperty on a crawled page's File holds the page's title, as
+// written.
+const PageTitleProperty = "title"
+
 // GeneratorProperty on a crawled page's URL holds what the page names as the
 // software that generated it (meta name=generator), as written.
 const GeneratorProperty = "generator"

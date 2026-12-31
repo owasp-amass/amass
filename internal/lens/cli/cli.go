@@ -85,7 +85,7 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 	fs := flag.NewFlagSet(group, flag.ContinueOnError)
 	fs.SetOutput(errout)
 	var dir, configPath, journalPath, outputFormat, domainName, orgName, proposalID, reviewer, since, as string
-	var writtenAs string
+	var writtenAs, under string
 	var only, pending bool
 	var withDomain, withOrg, address string
 	var lensAssets, lensReads, ownerSteps, ownerDepth int
@@ -169,6 +169,7 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 		// what each of these means to each command is in flagHelp
 		fs.StringVar(&reviewer, "reviewer", "", "Name recorded with each decision")
 		fs.StringVar(&as, "as", "", "person or organization for a name; else same, part, has_part, subsidiary, has_subsidiary, affiliate")
+		fs.StringVar(&under, "under", "", "The organization a unit is a part of: its name or ID, or new:NAME")
 		fs.StringVar(&writtenAs, "name", "", "How the person's name is written")
 		fs.BoolVar(&only, "only", false, "Decide just this proposal")
 		fs.StringVar(&output, "output", "", "File the review journal is written to")
@@ -300,7 +301,7 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 		return exportJournal(j, output, out)
 	case "reject":
 		if only {
-			text, err := Decide(ctx, g, j, operation, proposalID, "", reviewer, true)
+			text, err := Decide(ctx, g, j, Choice{Decision: operation, ID: proposalID, Reviewer: reviewer, Only: true})
 			if _, werr := fmt.Fprint(out, text); err == nil {
 				err = werr
 			}
@@ -308,7 +309,8 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 		}
 		return rejectProposal(j, proposalID, reviewer, out)
 	case DecisionApprove, DecisionRetract:
-		text, err := DecideNamed(ctx, g, j, operation, proposalID, as, writtenAs, reviewer, only)
+		text, err := Decide(ctx, g, j, Choice{Decision: operation, ID: proposalID, As: as, WrittenAs: writtenAs,
+			Under: under, Reviewer: reviewer, Only: only})
 		if _, werr := fmt.Fprint(out, text); err == nil {
 			err = werr
 		}

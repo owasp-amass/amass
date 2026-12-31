@@ -121,7 +121,7 @@ func TestApproveRetractRelationCLI(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := retractRelation(ctx, store, journalPath, id, "tester", &out); err != nil {
+	if err := retractRelation(ctx, nil, store, journalPath, id, "tester", &out); err != nil {
 		t.Fatalf("retractRelation: %v", err)
 	}
 	if !strings.Contains(out.String(), "Removed") {

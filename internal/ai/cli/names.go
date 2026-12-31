@@ -70,7 +70,8 @@ func decideNames(ctx context.Context, g oamrepo.Adapter, j *review.Journal, appl
 	for _, id := range ids {
 		a := answers[id]
 		reviewer := review.ClassifierReviewer(a.Model)
-		text, err := lenscli.DecideNamed(ctx, g, j, lenscli.DecisionApprove, id, a.Kind, "", reviewer, true)
+		text, err := lenscli.Decide(ctx, g, j, lenscli.Choice{Decision: lenscli.DecisionApprove, ID: id, As: a.Kind,
+			Reviewer: reviewer, Only: true})
 		if err != nil {
 			failed++
 			_, _ = fmt.Fprintf(out, "  %s  %s: not decided: %v\n", id, a.Name, err)

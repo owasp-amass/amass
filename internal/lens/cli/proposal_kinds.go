@@ -68,6 +68,9 @@ type record struct {
 	askAll         func(n int) string
 	// orgs is what a question about how two organizations relate asks.
 	orgs *review.OrgQuestion
+	// newName is the unit a proposal would create, and parent the
+	// organization it is proposed as a part of.
+	newName, parent string
 }
 
 // asOrgQuestion makes the record of an entry that asks about two
@@ -261,9 +264,9 @@ var proposalKinds = []proposalKind{
 			return readRecords(func() ([]review.RelationEntry, error) { return j.RelationEntries("") },
 				func(e review.RelationEntry) record {
 					return record{id: e.Proposal.ID, status: e.Status, created: e.Proposal.CreatedAt,
-						entities: []string{e.Proposal.FromID, e.Proposal.ToID}, sure: percent(e.Proposal.Confidence),
+						entities: relationEntities(e.Proposal), sure: percent(e.Proposal.Confidence),
 						scored: true, question: fmt.Sprintf("Is %s related to %s?", e.Proposal.From, e.Proposal.To),
-						explain: func(x explained) Explanation { return explainRelation(e.Proposal, x) }}.asOrgQuestion(e)
+						explain: func(x explained) Explanation { return explainRelation(e.Proposal, x) }}.asOrgQuestion(e).asNewUnit(e.Proposal)
 				}, review.FormatRelationEntries)
 		}},
 	{name: "name_kind", key: "name_kinds", heading: "Names to decide as a person or an organization",

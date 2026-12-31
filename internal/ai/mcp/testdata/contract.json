@@ -1486,6 +1486,11 @@
             },
             "proposal_id": {
               "type": "string"
+            },
+            "under": {
+              "description": "The organization a unit is a part of, when not the one proposed: its name or ID, or new:NAME to record it. Approving an applied unit proposal with it moves the unit",
+              "maxLength": 200,
+              "type": "string"
             }
           },
           "required": [

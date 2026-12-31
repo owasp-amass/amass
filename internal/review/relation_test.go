@@ -111,7 +111,7 @@ func TestPendingAppliedRetractLifecycle(t *testing.T) {
 	}
 
 	// Retract deletes the edge and records it.
-	if err := RetractRelation(ctx, w, j, p.ID, "jeff"); err != nil {
+	if err := RetractRelation(ctx, nil, w, j, p.ID, "jeff"); err != nil {
 		t.Fatalf("retract: %v", err)
 	}
 	if w.hasEdge(edgeID) {

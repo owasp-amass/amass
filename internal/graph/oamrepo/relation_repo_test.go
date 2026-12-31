@@ -80,7 +80,7 @@ func TestApplyRetractRelationSQLite(t *testing.T) {
 		t.Fatal("org_unit edge was not created in the database")
 	}
 
-	if err := review.RetractRelation(ctx, repo, j, p.ID, "jeff"); err != nil {
+	if err := review.RetractRelation(ctx, a, repo, j, p.ID, "jeff"); err != nil {
 		t.Fatal(err)
 	}
 	if hasOrgUnitEdge(t, ctx, a, parent, unit) {

@@ -101,6 +101,9 @@ type exploreDecision struct {
 	As       string `json:"as,omitempty"`
 	Name     string `json:"name,omitempty"`
 	Only     bool   `json:"only,omitempty"`
+	// Under is the organization a unit is a part of, when it is not the one
+	// proposed (lenscli.ParentChoice).
+	Under string `json:"under,omitempty"`
 }
 
 func (d exploreDecision) check() error {
@@ -149,6 +152,9 @@ func (v *VizLinks) confirmDecision(ctx context.Context, d exploreDecision) (deci
 	if d.Name != "" {
 		target += fmt.Sprintf(" named %q", d.Name)
 	}
+	if d.Under != "" {
+		target += " under " + v.parentName(ctx, d.Under)
+	}
 	if review.IsNameKindProposal(d.ID) && !d.Only {
 		target += ", and every pending proposal of the same name in the same field"
 	}
@@ -164,6 +170,15 @@ func (v *VizLinks) confirmDecision(ctx context.Context, d exploreDecision) (deci
 	}
 	out.Message += reviewDetail(ctx, j, v.Runner.Graph, d.ID, d.Decision, d.Only, d.As)
 	return out, nil
+}
+
+// parentName is what a chosen parent is called: a stored one's name, or
+// the name given for one to record.
+func (v *VizLinks) parentName(ctx context.Context, under string) string {
+	if a, err := v.Runner.Graph.GetAsset(ctx, under); err == nil {
+		return graph.AssetLabel(a)
+	}
+	return strings.TrimPrefix(under, lenscli.NewParent)
 }
 
 // decisionResult is what became of one decision.
@@ -223,8 +238,8 @@ func (v *VizLinks) serveDecide(w http.ResponseWriter, r *http.Request, l vizLink
 			err = personNameProblem(op.Journal, d.ID, d.Decision, d.As, d.Name)
 		}
 		if err == nil {
-			res.Text, err = lenscli.DecideNamed(ctx, op.Graph, op.Journal, d.Decision, d.ID, d.As, d.Name,
-				reviewer, d.Only)
+			res.Text, err = lenscli.Decide(ctx, op.Graph, op.Journal, lenscli.Choice{Decision: d.Decision, ID: d.ID,
+				As: d.As, WrittenAs: d.Name, Under: d.Under, Reviewer: reviewer, Only: d.Only})
 		}
 		if err != nil {
 			res.Error = err.Error()
@@ -326,8 +341,8 @@ func (v *VizLinks) serveClassifyNames(w http.ResponseWriter, r *http.Request, l 
 	for _, id := range ids {
 		a := answers[id]
 		res := decisionResult{ID: id, Decision: lenscli.DecisionApprove}
-		text, err := lenscli.DecideNamed(ctx, op.Graph, op.Journal, lenscli.DecisionApprove, id, a.Kind, "",
-			review.ClassifierReviewer(a.Model), true)
+		text, err := lenscli.Decide(ctx, op.Graph, op.Journal, lenscli.Choice{Decision: lenscli.DecisionApprove, ID: id,
+			As: a.Kind, Reviewer: review.ClassifierReviewer(a.Model), Only: true})
 		if err != nil {
 			res.Error = a.Name + ": " + err.Error()
 		} else {

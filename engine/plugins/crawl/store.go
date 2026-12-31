@@ -140,7 +140,7 @@ func (s *store) content(ctx context.Context, urlent *dbt.Entity, pg Page) bool {
 	}
 	s.pages++
 	if title := strings.TrimSpace(support.Clip(pg.Title, s.p.rules.MaxTitle)); title != "" {
-		support.AddProperty(ctx, sess, fent, "title", title, src)
+		support.AddProperty(ctx, sess, fent, semantics.PageTitleProperty, title, src)
 	}
 	if gen := strings.TrimSpace(support.Clip(pg.Generator, s.p.rules.MaxTitle)); gen != "" {
 		support.AddProperty(ctx, sess, urlent, semantics.GeneratorProperty, gen, src)

@@ -108,10 +108,10 @@ func questionOfOwnership(e OwnershipEntry) (OrgQuestion, bool) {
 func questionOfRelation(e RelationEntry) (OrgQuestion, bool) {
 	p := e.Proposal
 	fit := lens.FitOfRelation(p.Label)
-	if fit == "" || p.ToID == "" {
+	if fit == "" || p.ToID == "" || p.ParentID() == "" {
 		return OrgQuestion{}, false
 	}
-	return OrgQuestion{ID: p.ID, Subject: p.To, SubjectID: p.ToID, Other: p.From, OtherID: p.FromID, Proposed: fit,
+	return OrgQuestion{ID: p.ID, Subject: p.To, SubjectID: p.ToID, Other: p.Parent(), OtherID: p.ParentID(), Proposed: fit,
 		Best: fit, Status: e.Status, Signals: p.Signals, Evidence: p.EvidenceIDs, Witness: p.Witness,
 		Score: float64(p.Confidence) / 100, answer: e.Answer}, true
 }

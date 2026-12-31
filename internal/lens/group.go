@@ -222,6 +222,14 @@ func FindCorporateGroup(ctx context.Context, g graph.Graph, root graph.Asset) (G
 	return s.report, nil
 }
 
+// OrganizationsBelow lists an organization, first and at depth zero, and
+// every organization stored below it, breadth first.
+func OrganizationsBelow(ctx context.Context, g graph.Graph, top graph.Asset) ([]GroupMember, error) {
+	s := &groupSearch{ctx: ctx, graph: g, labels: corporateLabels(), assets: map[string]graph.Asset{top.ID: top}}
+	err := s.descend([]graph.Asset{top})
+	return s.report.Members, err
+}
+
 // climb returns the organizations above subject that have no stored
 // parent: the ultimate parent, or several when sources disagree.
 func (s *groupSearch) climb(subject graph.Asset) ([]graph.Asset, error) {

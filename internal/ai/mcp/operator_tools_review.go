@@ -198,6 +198,9 @@ func (t *operatorTools) reviewTools() {
 			"only": map[string]any{"type": "boolean",
 				"description": "Decide just this name proposal, not the others of the same name; or approve just " +
 					"this merge, not the institution's other pending merges"},
+			"under": map[string]any{"type": "string", "maxLength": 200,
+				"description": "The organization a unit is a part of, when not the one proposed: its name or ID, or " +
+					"new:NAME to record it. Approving an applied unit proposal with it moves the unit"},
 			"name": map[string]any{"type": "string", "maxLength": 200,
 				"description": "With as person: how the person's name is written, as the user gave it"},
 		}),
@@ -208,6 +211,7 @@ func (t *operatorTools) reviewTools() {
 				Decision   string
 				As         string
 				Name       string
+				Under      string
 				Only       bool
 			}
 			if err := json.Unmarshal(raw, &a); err != nil {
@@ -220,8 +224,8 @@ func (t *operatorTools) reviewTools() {
 			decide := func(via string) (*mcp.CallToolResult, error) {
 				dctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Minute)
 				defer cancel()
-				text, err := lenscli.DecideNamed(dctx, op.Graph, op.Journal, a.Decision, a.ProposalID, a.As, a.Name,
-					approver(req, via), a.Only)
+				text, err := lenscli.Decide(dctx, op.Graph, op.Journal, lenscli.Choice{Decision: a.Decision,
+					ID: a.ProposalID, As: a.As, WrittenAs: a.Name, Under: a.Under, Reviewer: approver(req, via), Only: a.Only})
 				if err != nil {
 					return nil, err
 				}
@@ -244,6 +248,9 @@ func (t *operatorTools) reviewTools() {
 			}
 			if a.Name != "" {
 				target += fmt.Sprintf(" named %q", a.Name)
+			}
+			if a.Under != "" {
+				target += fmt.Sprintf(" under %q", a.Under)
 			}
 			if review.IsNameKindProposal(a.ProposalID) && a.Decision == lenscli.DecisionApprove && !a.Only {
 				target += ", and every pending proposal of the same name in the same field"
@@ -413,7 +420,8 @@ func (op *Operator) declineReview(ctx context.Context, raw json.RawMessage, revi
 	}
 
 	only := a.Only && review.IsNameKindProposal(a.ProposalID)
-	return lenscli.DecideNamed(ctx, op.Graph, op.Journal, lenscli.DecisionReject, a.ProposalID, "", "", reviewer, only)
+	return lenscli.Decide(ctx, op.Graph, op.Journal, lenscli.Choice{Decision: lenscli.DecisionReject, ID: a.ProposalID,
+		Reviewer: reviewer, Only: only})
 }
 
 // appliedNote tells, below the pending proposals, what the AI decided on

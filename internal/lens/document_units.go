@@ -7,6 +7,7 @@ package lens
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -49,17 +50,29 @@ func UnitKey(parent graph.Asset, name string) string {
 	return id + " / " + strings.Join(strings.Fields(name), " ")
 }
 
+// unitPlace is where in the publisher a document's units belong: under a
+// part of it (nil for the publisher itself), by the site it is on.
+type unitPlace struct {
+	under *UnitParent
+	site  string
+}
+
+// named reports whether a finding's object is the part the place is under.
+func (p unitPlace) named(object string) bool {
+	return p.under != nil && SameUnitName(object, p.under.Name)
+}
+
 // unitOfOther reports whether a stored organization is already a unit or
-// subsidiary of an organization other than parent: an office of one name at
+// subsidiary of an organization other than parents: an office of one name at
 // another organization.
-func (r *docRelations) unitOfOther(unit, parent graph.Asset) (bool, error) {
-	for _, l := range []string{"org_unit", "subsidiary"} {
+func (r *docRelations) unitOfOther(unit graph.Asset, parents ...string) (bool, error) {
+	for _, l := range hierarchyLabels {
 		edges, err := r.g.Edges(r.ctx, unit.ID, "in", l, time.Time{})
 		if err != nil {
 			return false, err
 		}
 		for _, e := range edges {
-			if e.FromID != parent.ID {
+			if !slices.Contains(parents, e.FromID) {
 				return true, nil
 			}
 		}
@@ -67,20 +80,71 @@ func (r *docRelations) unitOfOther(unit, parent graph.Asset) (bool, error) {
 	return false, nil
 }
 
+// addUnitOfPublisher counts a finding that names a unit of the publisher,
+// which belongs to the part of it whose site the document is on, if any.
+// One no source has stored, or one of that name stored under another
+// organization, is proposed as a new unit.
+func (r *docRelations) addUnitOfPublisher(src DocumentSource, st docStatement, sig DocumentSignal,
+	place unitPlace) error {
+	if place.named(st.Subject) {
+		// the part itself
+		place.under = nil
+	}
+	parent := r.publisher
+	if place.under != nil {
+		if stored, err := r.sites.stored(st.Subject, *place.under); err != nil || stored {
+			return err
+		}
+		parent = place.under.Asset()
+	}
+	subj, err := r.resolve(st.SubjectType, st.Subject)
+	if err != nil {
+		return err
+	}
+	if subj.ok {
+		other, err := r.unitOfOther(subj.asset, r.publisher.ID, parent.ID)
+		if err != nil {
+			return err
+		}
+		subj.ok = !other
+	}
+	if !subj.ok {
+		return r.addNewUnit(src, st, sig, parent, place)
+	}
+
+	to := subj.asset
+	if to.ID == r.publisher.ID || to.ID == parent.ID {
+		return nil
+	}
+	for _, id := range []string{r.publisher.ID, parent.ID} {
+		if id == "" {
+			continue
+		}
+		if linked, err := r.isLinked(id, to.ID, sig.Label); err != nil || linked {
+			return err
+		}
+	}
+	if bad, err := r.contradictsStored(r.publisher, to, sig.Label); err != nil || bad {
+		return err
+	}
+	r.count(src, st, sig, r.publisher.ID+"\x00"+sig.Label+"\x00"+to.ID, r.publisher, to, place)
+	return nil
+}
+
 // addNewUnit counts a finding that names a unit of parent no source has
 // stored (or stored only under another parent) toward a proposal to create
 // it. A unit stored under parent's scoped key is linked instead.
 func (r *docRelations) addNewUnit(src DocumentSource, st docStatement, sig DocumentSignal,
-	parent graph.Asset) error {
+	parent graph.Asset, place unitPlace) error {
 	name := strings.Join(strings.Fields(st.Subject), " ")
-	if name == "" || docFold(name) == docFold(graph.ContentString(parent, "name")) {
+	if name == "" || docFold(name) == docFold(graph.ContentString(r.publisher, "name")) {
 		return nil
 	}
 	key := UnitKey(parent, name)
 
 	to := graph.Asset{Type: "Organization", Key: key, Content: map[string]any{"unique_id": key, "name": name}}
 	if res, err := r.g.ResolveAsset(r.ctx, graph.AssetSelector{Type: "Organization", Field: "unique_id",
-		Value: key}, 2); err == nil && len(res.Candidates) == 1 {
+		Value: key}, 2); err == nil && parent.ID != "" && len(res.Candidates) == 1 {
 		to = res.Candidates[0].Asset
 		linked, err := r.isLinked(parent.ID, to.ID, sig.Label)
 		if err != nil || linked {
@@ -88,11 +152,11 @@ func (r *docRelations) addNewUnit(src DocumentSource, st docStatement, sig Docum
 		}
 	}
 
-	found := parent.ID + "\x00" + sig.Label + "\x00" + to.ID
+	found := r.publisher.ID + "\x00" + sig.Label + "\x00" + to.ID
 	if to.ID == "" {
-		found = parent.ID + "\x00" + sig.Label + "\x00new:" + docFold(name)
+		found = r.publisher.ID + "\x00" + sig.Label + "\x00new:" + docFold(key)
 	}
-	r.count(src, st, sig, found, parent, to)
+	r.count(src, st, sig, found, r.publisher, to, place)
 	return nil
 }
 

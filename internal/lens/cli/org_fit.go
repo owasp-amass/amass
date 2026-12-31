@@ -144,9 +144,10 @@ func fitEffect(as string) string {
 // decideOrgFit approves a question about two organizations with an answer;
 // done is false when it is what the proposal proposed, which approving it
 // already records.
-func decideOrgFit(ctx context.Context, g oamrepo.Adapter, j *review.Journal, id, as, reviewer string,
-	out *bytes.Buffer) (done bool, err error) {
-	if as == "" && !strings.HasPrefix(id, review.OrgPairPrefix) {
+func decideOrgFit(ctx context.Context, g oamrepo.Adapter, j *review.Journal, c Choice, out *bytes.Buffer) (done bool,
+	err error) {
+	id, as, reviewer := c.ID, c.As, c.Reviewer
+	if as == "" && c.Under == "" && !strings.HasPrefix(id, review.OrgPairPrefix) {
 		return false, nil
 	}
 	if reviewer == "" {
@@ -156,12 +157,34 @@ func decideOrgFit(ctx context.Context, g oamrepo.Adapter, j *review.Journal, id,
 	if err != nil {
 		return false, err
 	}
+	if c.Under != "" {
+		if as != "" && lens.Fit(as) != lens.FitPart {
+			return false, errors.New("-under says which organization it is a part of, so the answer is part")
+		}
+		under, err := parentNamed(ctx, g, q.OtherID, nil, c.Under)
+		if err != nil {
+			return false, err
+		}
+		as = string(lens.FitPart)
+		if under != nil {
+			if under.ID == "" {
+				return false, errors.New("choose a stored organization: only a unit a document names can be put under a new one")
+			}
+			// another organization than the one asked about
+			q.Other, q.OtherID, q.Proposed = under.Name, under.ID, ""
+		}
+	}
 	fit := lens.Fit(as)
 	if !fit.Known() {
 		return false, fmt.Errorf("say how the two organizations relate with -as: %s", fitNames())
 	}
 	if fit == q.Proposed {
 		return false, nil
+	}
+	if fit == lens.FitPart && strings.HasPrefix(id, review.OrgPairPrefix) {
+		if done, err := moveBelow(ctx, g, j, q.SubjectID, q.OtherID, reviewer, out); done || err != nil {
+			return true, err
+		}
 	}
 	recorded, err := review.RecordOrgFit(ctx, g, j, q, fit, reviewer)
 	if err != nil {

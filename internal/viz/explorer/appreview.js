@@ -18,7 +18,12 @@
     const each = ids.map((one) => ({ id: one, decision, ...extra, fit: undefined }));
     const question = () => Promise.all(each.map((d) => get('confirm', { ...d, only: d.only ? 'true' : '' }))).then((all) => all.map((q) => q.message).join('\n\n'));
     const person = decision === 'approve' && each[0].as === 'person';
-    const does = decision === 'retract' ? '' : await explained(ids).then((d) => effect(d, decision, each[0].as), () => '');
+    const about = decision === 'retract' ? null : await explained(ids).catch(() => null);
+    const does = effect(about, decision, each[0].as);
+    // which organization a unit is a part of
+    const place = decision === 'approve' && about && (about.parents || []).length ? fit.parents(about, (q) => get('search', { q, types: 'Organization' }), (p) => placed(p)) : null;
+    const under = (p) => each.forEach((d) => { d.under = p ? p.under : undefined; });
+    if (place) under(place.chosen());
     let failed = false;
     let says;
     try {
@@ -34,7 +39,13 @@
     const said = full ? full.querySelector('pre') : h('pre', { class: 'said' }, says);
     const written = h('input', { type: 'text', id: 'writtenAs', maxlength: 200, autocomplete: 'off', placeholder: 'Given name and family name' });
     const you = h('input', { type: 'text', id: 'reviewer', maxlength: 60, autocomplete: 'name', value: reviewer(), placeholder: 'Optional' });
-    const body = h('div', {}, asked ? h('p', { class: 'asked' }, asked) : null, does ? h('p', {}, does) : null,
+    const effects = h('p', { hidden: !does }, does);
+    async function placed(p) {
+      effects.textContent = fit.parentEffect(about, p, place.best, ids.length > 1);
+      under(p);
+      if (p && full) said.textContent = await question().catch((err) => err.message);
+    }
+    const body = h('div', {}, asked ? h('p', { class: 'asked' }, asked) : null, place ? place.node : null, effects,
       full ? null : said,
       person ? h('div', { class: 'field' }, h('label', { for: 'writtenAs' }, 'Their full name'), written,
         h('div', { class: 'm' }, 'Only if the name above is not the whole of it. It must have the same letters.')) : null,
@@ -44,6 +55,7 @@
     // decided stays so when the rest is left
     let left = each;
     const all = await ask(title, body, 'Confirm', async () => {
+      if (place && !place.chosen()) throw new Error('Choose the organization it is a part of.');
       each[0].name = person && written.value.trim() ? written.value.trim() : undefined;
       if (person) said.textContent = await question();
       const out = await post('decide', { decisions: left, reviewer: reviewer(you.value) || undefined });
@@ -139,7 +151,7 @@
       open.setAttribute('aria-expanded', String(!each.hidden));
     } }, 'One by one');
     const pair = list[0].kind === 'org_fit';
-    const names = list.map((p) => ((p.assets || []).find((a) => a.id === p.about) || { label: p.question }).label);
+    const names = list.map((p) => p.new_unit || ((p.assets || []).find((a) => a.id === p.about) || { label: p.question }).label);
     return h('div', { class: 'ask group' }, h('div', { class: 'q' }, g.question), g.reason ? h('div', { class: 'm' }, 'For each: ' + g.reason[0].toLowerCase() + g.reason.slice(1)) : null,
       h('div', { class: 'names' }, names.join(', ')),
       h('div', { class: 'acts' }, operator ? h('button', { class: 'primary', onclick: act('approve') }, pair ? 'Yes, all of them…' : 'Approve all…') : null,

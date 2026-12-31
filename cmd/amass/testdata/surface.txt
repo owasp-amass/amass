@@ -825,6 +825,9 @@ amass review
             approve, next, reject, retract
     -timeout
         <duration> Longest one run may take (AMASS_LLM_INVESTIGATION_TIMEOUT sets its default, as for amass ai)
+    -under
+        <string> Organization a unit is a part of: its name or ID, or new:NAME; an applied unit is moved there
+            approve
 
 amass secrets
     Keep data source and model API keys encrypted in the Asset Database

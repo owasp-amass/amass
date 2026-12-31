@@ -196,6 +196,12 @@ ul.plist.picked button.link { text-align: left; }
 .related dl { display: grid; grid-template-columns: max-content 1fr; gap: .35rem .8rem; margin: .3rem 0; }
 .related dt { color: var(--muted); }
 .related dd { margin: 0; min-width: 0; word-break: break-word; }
+.partof { font-weight: 600; margin-bottom: .3rem; }
+.parents { display: grid; gap: .15rem; max-height: 16rem; overflow: auto; }
+.parents.rest { max-height: none; margin-top: .3rem; padding-top: .3rem; border-top: 1px solid var(--border); }
+.parent { display: flex; gap: .5rem; align-items: baseline; padding: .15rem 0 .15rem calc(var(--depth, 0) * 1.2rem); cursor: pointer; }
+.parent input { margin: 0; flex: none; }
+.parent .m { display: block; color: var(--muted); font-size: 12.5px; }
 ul.orgpick { list-style: none; margin: .5rem 0; padding: 0; display: grid; gap: .3rem; max-height: 20rem; overflow: auto; }
 #otherOrg { width: 100%; }
 .confirms .confirm { border: 1px solid var(--border); border-radius: 10px; padding: .4rem .6rem; margin: .5rem 0; }

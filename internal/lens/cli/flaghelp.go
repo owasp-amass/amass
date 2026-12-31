@@ -66,6 +66,7 @@ var flagHelp = map[string]map[string]map[string]string{
 		"format":   {"signals": "Output format: text, json or markdown"},
 		"as":       {"approve retract": "person or organization for a name; else same, part, has_part, subsidiary, has_subsidiary, affiliate", "*": hidden},
 		"name":     {"approve retract": "With -as person: how the name is written if the rules cannot split it (\"GerryGall\" as \"Gerry Gall\")", "*": hidden},
+		"under":    {"approve": "Organization a unit is a part of: its name or ID, or new:NAME; an applied unit is moved there", "*": hidden},
 		"only":     {"approve reject retract": "Decide just this proposal, not the others pending for the same name or institution", "*": hidden},
 		"reviewer": {"approve reject retract next": "Name recorded with each decision", "*": hidden},
 		"output":   {"export-journal": "File the review journal is written to", "*": hidden},

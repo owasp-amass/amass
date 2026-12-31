@@ -56,7 +56,7 @@ func newFitWorld(t *testing.T) fitWorld {
 
 func (w fitWorld) decide(decision, id, as string) string {
 	w.Helper()
-	text, err := Decide(w.Context(), w.g, w.j, decision, id, as, "jeff", false)
+	text, err := Decide(w.Context(), w.g, w.j, Choice{Decision: decision, ID: id, As: as, Reviewer: "jeff"})
 	if err != nil {
 		w.Fatalf("%s %s as %q: %v", decision, id, as, err)
 	}
@@ -156,7 +156,7 @@ func TestUnrelatedAndByHand(t *testing.T) {
 		t.Errorf("the question = %+v %+v %v %v", d, e, own, err)
 	}
 	for _, bad := range []string{"", "person"} {
-		if _, err := Decide(context.Background(), w.g, w.j, DecisionApprove, pair, bad, "jeff", false); err == nil {
+		if _, err := Decide(context.Background(), w.g, w.j, Choice{Decision: DecisionApprove, ID: pair, As: bad, Reviewer: "jeff"}); err == nil {
 			t.Errorf("answered as %q", bad)
 		}
 	}
@@ -164,11 +164,11 @@ func TestUnrelatedAndByHand(t *testing.T) {
 	if got := w.related("Utica University", "Welcome Desk"); len(got) != 1 || got[0] != "org_unit" {
 		t.Errorf("recorded %q", got)
 	}
-	if _, err := Decide(context.Background(), w.g, w.j, DecisionApprove, pair, "part", "jeff", false); err == nil {
+	if _, err := Decide(context.Background(), w.g, w.j, Choice{Decision: DecisionApprove, ID: pair, As: "part", Reviewer: "jeff"}); err == nil {
 		t.Error("recorded twice")
 	}
 	for _, bad := range []string{"pair-" + uni, "pair-" + uni + "-" + uni, review.OrgPairID(uni, "999999")} {
-		if _, err := Decide(context.Background(), w.g, w.j, DecisionApprove, bad, "part", "jeff", false); err == nil {
+		if _, err := Decide(context.Background(), w.g, w.j, Choice{Decision: DecisionApprove, ID: bad, As: "part", Reviewer: "jeff"}); err == nil {
 			t.Errorf("%s was answered", bad)
 		}
 	}
@@ -214,5 +214,29 @@ func TestOrgQuestionsAsked(t *testing.T) {
 		if r.AskAll != nil && r.AskAll(3) != "Are these 3 organizations part of Utica University?" {
 			t.Errorf("asked together: %s", r.AskAll(3))
 		}
+	}
+}
+
+// A question about two organizations can be answered with another one the
+// subject is a part of: that is recorded, and the question is closed.
+func TestQuestionAnsweredWithAnotherOrganization(t *testing.T) {
+	w := newFitWorld(t)
+	text, err := Decide(t.Context(), w.g, w.j, Choice{Decision: DecisionApprove, ID: w.ask, Under: "campus library",
+		Reviewer: "jeff"})
+	if err != nil || !strings.Contains(text, "Campus Library") {
+		t.Fatalf("reported %q, %v", text, err)
+	}
+	if got := w.related("Campus Library", "Welcome Desk"); len(got) != 1 || got[0] != "org_unit" {
+		t.Errorf("related by %v", got)
+	}
+	if got := w.related("Utica University", "Welcome Desk"); len(got) != 0 {
+		t.Errorf("related to the organization asked about by %v", got)
+	}
+	if q, ok, err := w.j.OrgQuestion(w.ask); err != nil || !ok || q.Status != review.ProposalRejected {
+		t.Errorf("the question is %+v, %v", q, err)
+	}
+	if _, err := Decide(t.Context(), w.g, w.j, Choice{Decision: DecisionApprove, ID: w.ask, As: "subsidiary",
+		Under: "campus library", Reviewer: "jeff"}); err == nil {
+		t.Error("-under was taken with an answer that is not a part")
 	}
 }

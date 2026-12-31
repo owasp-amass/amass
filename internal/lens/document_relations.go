@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -90,7 +91,11 @@ func FindDocumentRelations(ctx context.Context, g graph.Graph, schema graph.Sche
 		return report, err
 	}
 
-	r := &docRelations{ctx: ctx, g: dg, publisher: publisher, resolved: map[string]docEnd{},
+	sites, err := newSiteUnits(ctx, dg, publisher)
+	if err != nil {
+		return report, err
+	}
+	r := &docRelations{ctx: ctx, g: dg, publisher: publisher, sites: sites, resolved: map[string]docEnd{},
 		found: map[string]*docRelation{}, linked: map[string]bool{}, ancestors: map[string]map[string]bool{}}
 	for _, src := range sources {
 		if ctx.Err() != nil {
@@ -137,6 +142,10 @@ type docEnd struct {
 type docRelation struct {
 	signal   DocumentSignal
 	from, to graph.Asset
+	// under is the part of from that to belongs to, and site the host the
+	// first document stating it is on, for a unit of the publisher
+	under    *UnitParent
+	site     string
 	versions map[string]bool
 	files    map[string]bool
 	cited    []string
@@ -160,6 +169,11 @@ func (d *docRelation) candidate() RelationCandidate {
 		Confidence:  documentConfidence(weight),
 		Signals:     d.cited,
 		EvidenceIDs: files,
+		Under:       d.under,
+		Site:        d.site,
+	}
+	if d.under != nil {
+		c.Signals = append(slices.Clone(c.Signals), d.under.Why)
 	}
 	if d.to.ID == "" {
 		name := graph.ContentString(d.to, "name")
@@ -183,9 +197,11 @@ type docRelations struct {
 	// publisher is the organization that published the documents read, for
 	// findings that name it as DocumentPublisher
 	publisher graph.Asset
-	resolved  map[string]docEnd
-	found     map[string]*docRelation
-	linked    map[string]bool
+	// sites finds the part of the publisher a document's site is of
+	sites    *siteUnits
+	resolved map[string]docEnd
+	found    map[string]*docRelation
+	linked   map[string]bool
 	// ancestors caches, by organization ID, the organizations stored above
 	// it (ancestorsOf)
 	ancestors map[string]map[string]bool
@@ -200,6 +216,16 @@ func (r *docRelations) add(src DocumentSource, st docStatement) error {
 	if st.Subject == DocumentPublisher {
 		return nil
 	}
+	var place unitPlace
+	if sig.Label == "org_unit" && sig.Direction == "inverse" {
+		under, site, err := r.sites.of(src.URL)
+		if err != nil {
+			return err
+		}
+		if place = (unitPlace{under: under, site: site}); place.named(st.Object) {
+			return r.addUnitOfPublisher(src, st, sig, place)
+		}
+	}
 	obj, err := r.resolve(st.ObjectType, st.Object)
 	if err != nil || !obj.ok {
 		return err
@@ -208,20 +234,9 @@ func (r *docRelations) add(src DocumentSource, st docStatement) error {
 	if err != nil {
 		return err
 	}
-	// a unit of the publisher: one no source has stored, or one of that
-	// name stored under another organization, is proposed as a new unit
 	if sig.Label == "org_unit" && sig.Direction == "inverse" && r.publisher.ID != "" &&
 		obj.asset.ID == r.publisher.ID {
-		if subj.ok {
-			other, err := r.unitOfOther(subj.asset, obj.asset)
-			if err != nil {
-				return err
-			}
-			subj.ok = !other
-		}
-		if !subj.ok {
-			return r.addNewUnit(src, st, sig, obj.asset)
-		}
+		return r.addUnitOfPublisher(src, st, sig, place)
 	}
 	if !subj.ok {
 		return nil
@@ -242,16 +257,17 @@ func (r *docRelations) add(src DocumentSource, st docStatement) error {
 		return err
 	}
 
-	r.count(src, st, sig, from.ID+"\x00"+sig.Label+"\x00"+to.ID, from, to)
+	r.count(src, st, sig, from.ID+"\x00"+sig.Label+"\x00"+to.ID, from, to, unitPlace{})
 	return nil
 }
 
 // count adds one document's finding to the relationship found under key.
 func (r *docRelations) count(src DocumentSource, st docStatement, sig DocumentSignal, key string,
-	from, to graph.Asset) {
+	from, to graph.Asset, place unitPlace) {
 	d, ok := r.found[key]
 	if !ok {
-		d = &docRelation{signal: sig, from: from, to: to, versions: map[string]bool{}, files: map[string]bool{}}
+		d = &docRelation{signal: sig, from: from, to: to, under: place.under, site: place.site,
+			versions: map[string]bool{}, files: map[string]bool{}}
 		r.found[key] = d
 	}
 	version := st.SHA256

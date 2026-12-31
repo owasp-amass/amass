@@ -86,6 +86,8 @@ type exploreProposal struct {
 	// empty when it is not stored.
 	About    string `json:"about,omitempty"`
 	AtRunEnd bool   `json:"at_run_end,omitempty"`
+	// NewUnit is the name of the organization approving would create.
+	NewUnit string `json:"new_unit,omitempty"`
 	// Advice is the trained name-kind classifier's answer for a name
 	// proposal it is sure of.
 	Advice *ai.NameKindPendingAnswer `json:"advice,omitempty"`
@@ -119,7 +121,7 @@ func (v *VizLinks) proposalsOverlay(ctx context.Context) (proposalsView, error) 
 			continue
 		}
 		p := exploreProposal{ID: r.ID, Kind: r.Kind, Heading: r.Heading, Reason: r.Reason, Question: r.Question,
-			Assets: v.nodesOf(ctx, r.Entities), AtRunEnd: r.AtRunEnd}
+			Assets: v.nodesOf(ctx, r.Entities), AtRunEnd: r.AtRunEnd, NewUnit: r.NewUnit}
 		if a, ok := advice[r.ID]; ok {
 			p.Advice = &a
 		}
@@ -145,7 +147,9 @@ func (v *VizLinks) alikeDetail(ctx context.Context, ids []string) (proposalDetai
 	if err != nil {
 		return proposalDetail{}, err
 	}
-	return proposalDetail{Status: review.ProposalPending, Plain: &plain}, nil
+	out := proposalDetail{Status: review.ProposalPending, Plain: &plain}
+	out.Parents, out.MoreParents, err = lenscli.ParentChoices(ctx, v.Runner.Graph, v.Journal, ids[0])
+	return out, err
 }
 
 // proposedAsset looks up an asset a proposal knows by its type and name.
@@ -177,6 +181,10 @@ type proposalDetail struct {
 	// while it awaits a decision.
 	Plain  *lenscli.Explanation `json:"plain,omitempty"`
 	Assets []proposalAsset      `json:"assets,omitempty"`
+	// Parents are the organizations its unit can be recorded as a part of,
+	// and MoreParents that there are more than these.
+	Parents     []lenscli.ParentChoice `json:"parents,omitempty"`
+	MoreParents bool                   `json:"more_parents,omitempty"`
 }
 
 // proposalAsset is a stored asset as a person deciding a proposal needs it:
@@ -358,6 +366,7 @@ func (v *VizLinks) proposalOverlayDetail(ctx context.Context, id string) (propos
 	out := proposalDetail{ID: id, Kind: d.Kind, Status: d.Status, Text: d.Text}
 	if d.Status == review.ProposalPending {
 		v.explain(ctx, &out)
+		out.Parents, out.MoreParents, err = lenscli.ParentChoices(ctx, v.Runner.Graph, v.Journal, id)
 	}
-	return out, nil
+	return out, err
 }

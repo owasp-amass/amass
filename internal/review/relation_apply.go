@@ -8,7 +8,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
+	"github.com/owasp-amass/amass/v6/internal/graph"
 	"github.com/owasp-amass/amass/v6/internal/lens"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
@@ -65,59 +67,91 @@ func ApplyRelation(ctx context.Context, w RelationApplier, j *Journal, p Relatio
 		return "", errors.New("relation proposal needs endpoints and a label")
 	}
 
-	from, err := w.FindEntityById(ctx, p.FromID)
-	if err != nil || from == nil {
-		return "", fmt.Errorf("from asset %s not found: %w", p.FromID, err)
+	from, made, err := parentEntity(ctx, w, p)
+	if err != nil {
+		return "", err
 	}
 	var to *dbt.Entity
 	createdID := ""
 	if p.ToID == "" {
-		creator, ok := w.(assetCreator)
-		if !ok {
-			return "", errors.New("this store cannot create the proposal's new asset")
-		}
-		asset, err := newAsset(p.NewTo)
-		if err != nil {
+		if to, err = createAsset(ctx, w, p.NewTo); err != nil {
 			return "", err
-		}
-		if to, err = creator.CreateAsset(ctx, asset); err != nil || to == nil {
-			return "", fmt.Errorf("create %s %s: %w", p.NewTo.Type, p.NewTo.Name, err)
 		}
 		createdID = to.ID
 	} else if to, err = w.FindEntityById(ctx, p.ToID); err != nil || to == nil {
 		return "", fmt.Errorf("to asset %s not found: %w", p.ToID, err)
 	}
 
+	edgeID, err := linkEntities(ctx, w, p, from, to)
+	if err != nil {
+		return "", err
+	}
+	if err := j.RecordRelation(RelationOutcome{ProposalID: p.ID, Status: ProposalApplied, Reviewer: reviewer,
+		EdgeID: edgeID, CreatedID: createdID, Under: recordedParent(p, from.ID), MadeParent: made}); err != nil {
+		return edgeID, fmt.Errorf("%s --%s--> %s was linked but the journal was not updated: %w", p.Parent(), p.Label,
+			p.To, err)
+	}
+
+	return edgeID, nil
+}
+
+// createAsset stores the asset a proposal adds.
+func createAsset(ctx context.Context, w RelationApplier, n *lens.NewAsset) (*dbt.Entity, error) {
+	creator, ok := w.(assetCreator)
+	if !ok {
+		return nil, errors.New("this store cannot create the proposal's new asset")
+	}
+	asset, err := newAsset(n)
+	if err != nil {
+		return nil, err
+	}
+	created, err := creator.CreateAsset(ctx, asset)
+	if err != nil || created == nil {
+		return nil, fmt.Errorf("create %s %s: %w", n.Type, n.Name, err)
+	}
+	return created, nil
+}
+
+// linkEntities writes a proposal's relationship from one entity to another,
+// with its source, and returns the edge's ID.
+func linkEntities(ctx context.Context, w RelationApplier, p RelationProposal, from, to *dbt.Entity) (string, error) {
 	edge, err := w.CreateEdge(ctx, &dbt.Edge{
 		Relation:   &oamgen.SimpleRelation{Name: p.Label},
 		FromEntity: from,
 		ToEntity:   to,
 	})
 	if err != nil || edge == nil {
-		return "", fmt.Errorf("link %s --%s--> %s: %w", p.From, p.Label, p.To, err)
+		return "", fmt.Errorf("link %s --%s--> %s: %w", p.Parent(), p.Label, p.To, err)
 	}
 	if _, err := w.CreateEdgeProperty(ctx, edge, &oamgen.SourceProperty{Source: InferenceSource,
 		Confidence: p.Confidence}); err != nil {
 		// without its source the relation would read as collected evidence
-		return "", errors.Join(fmt.Errorf("record the source of %s --%s--> %s: %w", p.From, p.Label, p.To, err),
+		return "", errors.Join(fmt.Errorf("record the source of %s --%s--> %s: %w", p.Parent(), p.Label, p.To, err),
 			undoEdge(ctx, w, edge.ID))
 	}
-
-	if err := j.RecordRelation(RelationOutcome{ProposalID: p.ID, Status: ProposalApplied, Reviewer: reviewer,
-		EdgeID: edge.ID, CreatedID: createdID}); err != nil {
-		return edge.ID, fmt.Errorf("%s --%s--> %s was linked but the journal was not updated: %w", p.From, p.Label,
-			p.To, err)
-	}
-
 	return edge.ID, nil
 }
 
 // RetractRelation undoes an applied relation proposal: the edge it created is
-// deleted and the retraction recorded.
-func RetractRelation(ctx context.Context, w RelationDeleter, j *Journal, id, reviewer string) error {
+// deleted, with the asset it created and the part of the organization it was
+// put under when a proposal created that and nothing else is under it, and
+// the retraction recorded. g reads what is linked to them; without it, only
+// the asset is removed.
+func RetractRelation(ctx context.Context, g graph.Graph, w RelationDeleter, j *Journal, id, reviewer string) error {
 	p, edgeID, err := j.AppliedRelation(id)
 	if err != nil {
 		return err
+	}
+	applied := j.appliedOutcome(id)
+	if applied.CreatedID != "" && g != nil {
+		parts, err := partsOf(ctx, g, applied.CreatedID)
+		if err != nil {
+			return err
+		}
+		if len(parts) > 0 {
+			return fmt.Errorf("%s has parts of its own (%s): move them or take them back first", p.To,
+				strings.Join(parts, ", "))
+		}
 	}
 	if edgeID != "" {
 		if err := w.DeleteEdge(ctx, edgeID); err != nil {
@@ -125,16 +159,16 @@ func RetractRelation(ctx context.Context, w RelationDeleter, j *Journal, id, rev
 		}
 	}
 	// the asset the apply created goes too
-	if created := j.appliedOutcome(id).CreatedID; created != "" {
+	if applied.CreatedID != "" {
 		if d, ok := w.(assetDeleter); ok {
-			if err := d.DeleteEntity(ctx, created); err != nil {
+			if err := d.DeleteEntity(ctx, applied.CreatedID); err != nil {
 				return fmt.Errorf("undo relation %s: remove %s: %w", id, p.To, err)
 			}
 		}
 	}
 	if err := j.RecordRelation(RelationOutcome{ProposalID: id, Status: ProposalRetracted, Reviewer: reviewer}); err != nil {
-		return fmt.Errorf("%s --%s--> %s was unlinked but the journal was not updated: %w", p.From, p.Label, p.To, err)
+		return fmt.Errorf("%s --%s--> %s was unlinked but the journal was not updated: %w", p.Parent(), p.Label, p.To,
+			err)
 	}
-
-	return nil
+	return dropEmptyParent(ctx, g, w, j, applied.Under)
 }

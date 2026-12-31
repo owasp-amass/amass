@@ -46,9 +46,14 @@ type RelationProposal struct {
 	Witness []graph.WitnessEdge `json:"witness,omitempty"`
 	// NewTo, when set, is the destination ApplyRelation creates (ToID is
 	// empty): a unit a document names that no source has stored.
-	NewTo     *lens.NewAsset `json:"new_to,omitempty"`
-	Status    string         `json:"status"`
-	CreatedAt time.Time      `json:"created_at"`
+	NewTo *lens.NewAsset `json:"new_to,omitempty"`
+	// Under, when set, is the part of From that To belongs to, by the site
+	// of the document that states it (Site is its host) or as a person chose
+	// it for another document there: the relationship is recorded from it.
+	Under     *lens.UnitParent `json:"under,omitempty"`
+	Site      string           `json:"site,omitempty"`
+	Status    string           `json:"status"`
+	CreatedAt time.Time        `json:"created_at"`
 	// AlsoBy are the other correlators that concluded the same relationship;
 	// their signals and evidence are added to this proposal
 	// (RelationSupport) instead of a second proposal being raised.
@@ -63,8 +68,13 @@ type RelationOutcome struct {
 	Reviewer   string `json:"reviewer"`
 	EdgeID     string `json:"edge_id,omitempty"`
 	// CreatedID is the asset the apply created (NewTo), removed on undo.
-	CreatedID string    `json:"created_id,omitempty"`
-	At        time.Time `json:"at"`
+	CreatedID string `json:"created_id,omitempty"`
+	// Under is the part of the organization a unit was recorded under, and
+	// MadeParent whether the apply created that part, which is removed when
+	// nothing is under it any more.
+	Under      *lens.UnitParent `json:"under,omitempty"`
+	MadeParent bool             `json:"made_parent,omitempty"`
+	At         time.Time        `json:"at"`
 	Answered
 }
 
@@ -94,6 +104,9 @@ func RelationProposals(r lens.RelationReport) []RelationProposal {
 		if to == "" && c.NewTo != nil && c.NewTo.Key != "" {
 			to = "new:" + c.NewTo.Type + ":" + c.NewTo.Key
 		}
+		if c.ToID != "" && c.Under != nil {
+			to += "\x00" + c.Under.Key
+		}
 		if c.FromID == "" || to == "" || c.Label == "" {
 			continue
 		}
@@ -110,6 +123,8 @@ func RelationProposals(r lens.RelationReport) []RelationProposal {
 			EvidenceIDs: c.EvidenceIDs,
 			Witness:     c.Witness,
 			NewTo:       c.NewTo,
+			Under:       c.Under,
+			Site:        c.Site,
 			Status:      ProposalPending,
 			CreatedAt:   now,
 		})
@@ -176,7 +191,7 @@ func (j *Journal) SubmitRelations(proposals []RelationProposal) ([]RelationPropo
 			continue
 		}
 		if lens.FitOfRelation(p.Label) != "" && p.ToID != "" {
-			if known, err := asked(p.FromID, p.ToID, p.ID); err != nil {
+			if known, err := asked(p.ParentID(), p.ToID, p.ID); err != nil {
 				return added, err
 			} else if known {
 				continue
@@ -270,6 +285,11 @@ func (j *Journal) relationRecords(kind string) (map[string]RelationProposal, map
 			continue
 		}
 		moved := r.redirected(&p.FromID, &p.ToID)
+		if p.Under != nil {
+			under := *p.Under
+			r.redirected(&under.ID)
+			p.Under = &under
+		}
 		proposals[id] = p
 		to := p.ToID
 		if to == "" {
@@ -279,6 +299,16 @@ func (j *Journal) relationRecords(kind string) (map[string]RelationProposal, map
 			collapsed: p.FromID == p.ToID, created: p.CreatedAt, moved: moved})
 	}
 	markSuperseded(items, func(id, _ string, _ time.Time) { status[id] = ProposalSuperseded })
+	dropUnplaced(proposals, status)
+	outcomes := j.latestOutcomes()
+	chosenParents(proposals, outcomes, status)
+	for id, p := range proposals {
+		if status[id] == ProposalApplied {
+			// where it was put, whatever was proposed
+			p.Under = outcomes[id].Under
+			proposals[id] = p
+		}
+	}
 
 	return proposals, status, nil
 }
@@ -342,22 +372,6 @@ func (j *Journal) appliedOutcome(id string) RelationOutcome {
 	return out
 }
 
-// relationAnswers are the answers the latest outcomes keep, by proposal.
-func (j *Journal) relationAnswers() map[string]Answered {
-	out := map[string]Answered{}
-	hist, _ := j.History()
-	for _, raw := range hist {
-		var rec struct {
-			Kind string          `json:"kind"`
-			Data RelationOutcome `json:"data"`
-		}
-		if json.Unmarshal(raw, &rec) == nil && rec.Kind == "relation_outcome" {
-			out[rec.Data.ProposalID] = rec.Data.Answered
-		}
-	}
-	return out
-}
-
 // RelationEntry is a relation proposal paired with its latest status, for
 // listing proposals in the CLI and over MCP.
 type RelationEntry struct {
@@ -376,10 +390,10 @@ func (j *Journal) RelationEntries(kind string) ([]RelationEntry, error) {
 		return nil, err
 	}
 
-	answers := j.relationAnswers()
+	outcomes := j.latestOutcomes()
 	out := make([]RelationEntry, 0, len(proposals))
 	for id, p := range proposals {
-		out = append(out, RelationEntry{Proposal: p, Status: status[id], Answer: answers[id]})
+		out = append(out, RelationEntry{Proposal: p, Status: status[id], Answer: outcomes[id].Answered})
 	}
 
 	sort.Slice(out, func(a, b int) bool {
@@ -407,9 +421,10 @@ func FormatRelationEntries(entries []RelationEntry) string {
 	var b strings.Builder
 	for _, e := range entries {
 		p := e.Proposal
-		fmt.Fprintf(&b, "%s [%s, %s] %s --%s--> %s (confidence %d)\n", p.ID, e.Status, p.Kind, p.From, p.Label,
+		fmt.Fprintf(&b, "%s [%s, %s] %s --%s--> %s (confidence %d)\n", p.ID, e.Status, p.Kind, p.Parent(), p.Label,
 			p.To, p.Confidence)
 		b.WriteString(e.Answer.text())
+		b.WriteString(p.parentText())
 		b.WriteString(fitChoices(e))
 		if len(p.Signals) > 0 {
 			fmt.Fprintf(&b, "  signals: %s\n", strings.Join(p.Signals, "; "))

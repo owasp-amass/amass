@@ -27,7 +27,7 @@ func TestRetractScopeExpansion(t *testing.T) {
 	}
 	id := review.ScopeExpansionID("org-1", "", "acme-arts.org")
 
-	text, err := Decide(context.Background(), oamrepo.Adapter{}, path, DecisionRetract, id, "", "jeff", false)
+	text, err := Decide(context.Background(), oamrepo.Adapter{}, path, Choice{Decision: DecisionRetract, ID: id, Reviewer: "jeff"})
 	if err != nil || !strings.Contains(text, "acme-arts.org") {
 		t.Fatalf("Decide = %q, %v", text, err)
 	}
@@ -35,7 +35,7 @@ func TestRetractScopeExpansion(t *testing.T) {
 		t.Error("the retraction was not recorded as a person's")
 	}
 
-	if _, err := Decide(context.Background(), oamrepo.Adapter{}, path, DecisionRetract, id, "", "jeff", false); err == nil ||
+	if _, err := Decide(context.Background(), oamrepo.Adapter{}, path, Choice{Decision: DecisionRetract, ID: id, Reviewer: "jeff"}); err == nil ||
 		!strings.Contains(err.Error(), "not applied") {
 		t.Errorf("retracting twice: %v", err)
 	}
@@ -53,7 +53,7 @@ func TestRetractAutomaticScopeRejection(t *testing.T) {
 	}
 	id := review.ScopeExpansionID("org-1", "", "acme-arts.org")
 
-	text, err := Decide(context.Background(), oamrepo.Adapter{}, j, DecisionRetract, id, "", "jeff", false)
+	text, err := Decide(context.Background(), oamrepo.Adapter{}, j, Choice{Decision: DecisionRetract, ID: id, Reviewer: "jeff"})
 	if err != nil || !strings.Contains(text, "waits for review") {
 		t.Fatalf("Decide = %q, %v", text, err)
 	}
@@ -63,7 +63,7 @@ func TestRetractAutomaticScopeRejection(t *testing.T) {
 	if pending, _ := j.PendingScopeExpansions(); len(pending) != 1 || pending[0].Advice == nil {
 		t.Errorf("pending = %+v", pending)
 	}
-	if text, err = Decide(context.Background(), oamrepo.Adapter{}, j, DecisionApprove, id, "", "jeff", false); err != nil ||
+	if text, err = Decide(context.Background(), oamrepo.Adapter{}, j, Choice{Decision: DecisionApprove, ID: id, Reviewer: "jeff"}); err != nil ||
 		!strings.Contains(text, "Approved") {
 		t.Fatalf("approve = %q, %v", text, err)
 	}
@@ -91,11 +91,11 @@ func TestDecidePendingScopeExpansion(t *testing.T) {
 		t.Errorf("summary = %+v", s)
 	}
 
-	if text, err = Decide(context.Background(), oamrepo.Adapter{}, path, DecisionApprove, arts, "", "jeff", false); err != nil ||
+	if text, err = Decide(context.Background(), oamrepo.Adapter{}, path, Choice{Decision: DecisionApprove, ID: arts, Reviewer: "jeff"}); err != nil ||
 		!strings.Contains(text, "Approved") {
 		t.Fatalf("approve = %q, %v", text, err)
 	}
-	if text, err = Decide(context.Background(), oamrepo.Adapter{}, path, DecisionReject, shop, "", "jeff", false); err != nil ||
+	if text, err = Decide(context.Background(), oamrepo.Adapter{}, path, Choice{Decision: DecisionReject, ID: shop, Reviewer: "jeff"}); err != nil ||
 		!strings.Contains(text, "Rejected") {
 		t.Fatalf("reject = %q, %v", text, err)
 	}

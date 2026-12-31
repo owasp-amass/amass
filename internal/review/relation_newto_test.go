@@ -66,7 +66,7 @@ func TestApplyRelationCreatesNewUnit(t *testing.T) {
 		t.Errorf("edge %+v", e)
 	}
 
-	if err := RetractRelation(ctx, w, j, p.ID, "jeff"); err != nil {
+	if err := RetractRelation(ctx, nil, w, j, p.ID, "jeff"); err != nil {
 		t.Fatal(err)
 	}
 	if w.hasEdge(edgeID) {

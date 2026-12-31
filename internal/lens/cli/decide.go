@@ -48,27 +48,42 @@ func PendingProposalsTextLive(j *review.Journal, exists EntityExists, page Propo
 	return out.String(), err
 }
 
+// Choice is a decision on a proposal, with what a person chooses beside it.
+type Choice struct {
+	// Decision is one of the review decisions, on the proposal ID.
+	Decision string
+	ID       string
+	// As says what an approved name proposal names (person or organization),
+	// which those require, or how the two organizations of a merge, unit or
+	// subsidiary proposal relate (lens.Fit); every other kind refuses it.
+	As string
+	// WrittenAs is how a person's name is written, for approving a name
+	// proposal as a person whose name the rules cannot split into a given and
+	// a family name, such as one written without a space. Only its spaces and
+	// punctuation may differ from the name given.
+	WrittenAs string
+	// Under is the organization a unit is a part of, when it is not the one
+	// proposed: an organization's ID or name, or NewParent and the name of a
+	// part to record. Approving an applied unit proposal with it moves the
+	// unit there.
+	Under string
+	// Reviewer is recorded as who decided.
+	Reviewer string
+	// Only decides just this name proposal, not every pending one of the same
+	// name in the same field, or just this merge.
+	Only bool
+}
+
 // Decide approves, rejects or retracts a proposal of any kind as amass
 // review does, and returns what it reports. Approving and retracting write
 // to the Asset Database through g; rejecting only appends to the journal.
-// as says what an approved name proposal names (person or organization),
-// which those require, or how the two organizations of a merge, unit or
-// subsidiary proposal relate (lens.Fit); every other kind refuses it. Approving or
-// rejecting a name proposal decides every pending one of the same name in
-// the same field, unless only is set.
-func Decide(ctx context.Context, g oamrepo.Adapter, j *review.Journal, decision, id, as, reviewer string,
-	only bool) (string, error) {
-	return DecideNamed(ctx, g, j, decision, id, as, "", reviewer, only)
-}
-
-// DecideNamed is Decide with how a person's name is written (writtenAs),
-// for approving a name proposal as a person whose name the rules cannot
-// split into a given and a family name, such as one written without a
-// space. Only its spaces and punctuation may differ from the name given.
-func DecideNamed(ctx context.Context, g oamrepo.Adapter, j *review.Journal, decision, id, as, writtenAs,
-	reviewer string, only bool) (string, error) {
+func Decide(ctx context.Context, g oamrepo.Adapter, j *review.Journal, c Choice) (string, error) {
+	decision, id, as, writtenAs, reviewer, only := c.Decision, c.ID, c.As, c.WrittenAs, c.Reviewer, c.Only
 	if as != "" && decision != DecisionApprove {
 		return "", errors.New("-as is only for approving a proposal")
+	}
+	if c.Under != "" && decision != DecisionApprove {
+		return "", errors.New("-under is only for approving a proposal")
 	}
 	if writtenAs != "" && as != review.NameKindPerson {
 		return "", errors.New("-name is only for approving a name proposal (nk-...) as a person")
@@ -84,10 +99,15 @@ func DecideNamed(ctx context.Context, g oamrepo.Adapter, j *review.Journal, deci
 
 	var out bytes.Buffer
 	var err error
+	if decision == DecisionApprove && isRelationProposal(id) {
+		if done, err := approveUnit(ctx, g, j, c, &out); done || err != nil {
+			return out.String(), err
+		}
+	}
 	if decision == DecisionApprove && !review.IsNameKindProposal(id) {
 		// a question about two organizations takes other answers than the
 		// one it proposes
-		if done, err := decideOrgFit(ctx, g, j, id, as, reviewer, &out); done || err != nil {
+		if done, err := decideOrgFit(ctx, g, j, c, &out); done || err != nil {
 			return out.String(), err
 		}
 	}
@@ -138,7 +158,7 @@ func DecideNamed(ctx context.Context, g oamrepo.Adapter, j *review.Journal, deci
 			// before isRelationProposal, whose pattern its IDs also fit
 			err = retractScopeExpansion(j, id, reviewer, &out)
 		case isRelationProposal(id):
-			err = retractRelation(ctx, g.Repo, j, id, reviewer, &out)
+			err = retractRelation(ctx, g, g.Repo, j, id, reviewer, &out)
 		case isDocumentDecision(id):
 			err = retractDocument(ctx, g.Repo, j, id, reviewer, &out)
 		case review.IsContribution(id):

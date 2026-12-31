@@ -19,17 +19,17 @@ import (
 // decisions records what a session asked to decide.
 type decisions struct {
 	calls []string
-	fail  func(decision, id, as, writtenAs string) error
+	fail  func(c Choice) error
 }
 
-func (d *decisions) decide(decision, id, as, writtenAs string, only bool) (string, error) {
-	d.calls = append(d.calls, fmt.Sprintf("%s %s as=%s name=%s only=%v", decision, id, as, writtenAs, only))
+func (d *decisions) decide(c Choice) (string, error) {
+	d.calls = append(d.calls, fmt.Sprintf("%s %s as=%s name=%s only=%v", c.Decision, c.ID, c.As, c.WrittenAs, c.Only))
 	if d.fail != nil {
-		if err := d.fail(decision, id, as, writtenAs); err != nil {
+		if err := d.fail(c); err != nil {
 			return "", err
 		}
 	}
-	return decision + "d " + id + "\n", nil
+	return c.Decision + "d " + c.ID + "\n", nil
 }
 
 // A session offers the proposals most pressing first, each once, asks what
@@ -81,8 +81,8 @@ func TestReviewNextStepsThroughTheRanking(t *testing.T) {
 // as typed.
 func TestReviewNextAsksHowANameIsWritten(t *testing.T) {
 	j := rankedJournal(t)
-	d := decisions{fail: func(decision, id, as, writtenAs string) error {
-		if review.IsNameKindProposal(id) && as == review.NameKindPerson && writtenAs == "" {
+	d := decisions{fail: func(c Choice) error {
+		if review.IsNameKindProposal(c.ID) && c.As == review.NameKindPerson && c.WrittenAs == "" {
 			return fmt.Errorf("record x: %w", oamrepo.ErrNotAPersonName)
 		}
 		return nil
