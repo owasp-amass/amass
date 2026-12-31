@@ -312,3 +312,67 @@ func TestViewsHostingKeepsTheNetworks(t *testing.T) {
 	}
 	p.noProblems()
 }
+
+// A network with more addresses than one read gives keeps the count of its
+// group as pages of it are opened.
+func TestGroupOfMoreThanAReadKeepsItsCount(t *testing.T) {
+	w := newWorld()
+	w.answers["infrastructure"] = answerFunc(func(_ *call, w *world) any {
+		v := hostingStoredView(w)
+		nodes := v["nodes"].([]any)
+		nodes[2] = merged(nodes[2].(obj), obj{"addresses": 11402, "more": 11400})
+		return v
+	})
+	p := open(t, w, "")
+	p.details().role("button", "Hosting").first().click()
+	p.loc("#fillNote").expectContains("names are hosted")
+
+	w.mu.Lock()
+	page := obj{"focus": w.node("nb1"), "edges": []any{}, "total": 5000, "next": 50, "capped": true,
+		"by_type": obj{"IPAddress": 5000}, "by_label": obj{"out:contains": 5000}}
+	var nodes []any
+	for i := range 50 {
+		nodes = append(nodes, obj{"id": fmt.Sprintf("more%d", i), "type": "IPAddress", "label": fmt.Sprintf("198.51.100.%d", 100+i)})
+	}
+	page["nodes"] = nodes
+	w.answers["neighbors"] = page
+	w.mu.Unlock()
+	p.waitFor(func() (bool, string) {
+		var display string
+		p.eval(`(() => { const group = () => document.getElementById('graph')._cyreg.cy.getElementById('group:nb1:IPAddress');
+			if (!group().data('opened')) { group().data('opened', 1); group().emit('dbltap'); } return group().data('display'); })()`, &display)
+		return display == "11,350 more IPAddress", "the group says " + display
+	})
+	p.noProblems()
+}
+
+// The view's key does not lie over the drawing it describes.
+func TestViewsAreFramedClearOfTheKey(t *testing.T) {
+	w := newWorld()
+	w.answers["infrastructure"] = answerFunc(func(_ *call, w *world) any {
+		v := hostingStoredView(w)
+		nodes := v["nodes"].([]any)
+		for i := range 300 {
+			id, name := fmt.Sprintf("n%d", i), fmt.Sprintf("host%d.acme.example", i)
+			w.setNode(id, "FQDN", name)
+			nodes = append(nodes, merged(w.node(id), obj{"layer": "name", "party": "Example Vendor", "stored": true}))
+		}
+		parties := obj{}
+		for i := range 9 {
+			parties[fmt.Sprintf("Example Vendor %d", i)] = 300 - i
+		}
+		v["nodes"], v["parties"] = nodes, parties
+		return v
+	})
+	p := open(t, w, "")
+	p.details().role("button", "Hosting").first().click()
+	p.loc("#parties").expectContains("Example Vendor 8")
+	p.waitFor(func() (bool, string) {
+		// also while the first arrangement still moved
+		var at struct{ Top, Bottom, Key, Left, Right, Wide float64 }
+		p.eval(`(() => { const g = document.getElementById('graph'); const b = g._cyreg.cy.elements().renderedBoundingBox();
+			return { Top: b.y1, Bottom: b.y2, Left: b.x1, Right: b.x2, Wide: g.clientWidth, Key: document.getElementById('viewKey').getBoundingClientRect().top - g.getBoundingClientRect().top }; })()`, &at)
+		return at.Top >= 0 && at.Bottom <= at.Key && at.Left >= 0 && at.Right <= at.Wide, fmt.Sprintf("the drawing is at %+v", at)
+	})
+	p.noProblems()
+}

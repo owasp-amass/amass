@@ -621,8 +621,11 @@
       return;
     }
     state.hiddenTypes.delete(type);
+    const count = g.data('count');
     const r = await expand(of, { types: [type], labels: filterLabels(), limit: GROUP_PAGE, near: id });
-    const left = r.next ? r.total - r.shown : 0;
+    // an asset with more neighbours than one read gives has at least as many
+    // left as the group said, less those just brought in
+    const left = r.next ? Math.max(r.total - r.shown, r.capped ? count - r.fresh : 0) : 0;
     if (left <= 0) {
       if (state.selected === id) state.selected = '';
       cy.remove(g);
@@ -760,6 +763,7 @@
     // a few pages at most
     let offset = at ? at.next : 0;
     let page;
+    let brought = 0;
     for (let tries = 0; tries < 5; tries++) {
       page = await api('neighbors', { id, direction: f.direction, types, labels, offset, limit: f.limit || PAGE });
       const fresh = page.nodes.filter((n) => cy.getElementById(n.id).empty()).length;
@@ -771,12 +775,13 @@
       });
       page.edges.forEach(addEdge);
       offset += page.nodes.length;
+      brought += fresh;
       if (fresh > 0 || !page.next) break;
     }
     // before the drawing is arranged, so its relations take part
     await linkDrawn();
     const shown = offset;
-    const result = { next: page.next || 0, total: page.total, shown };
+    const result = { next: page.next || 0, total: page.total, shown, capped: !!page.capped, fresh: brought };
     done.set(key, result);
     state.expansions.set(id, done);
     touch(id);
@@ -1401,8 +1406,18 @@
   // to follow and to read between
   const LONGER = 1.4;
 
+  // arranging is the arrangement made last: one still moving when another
+  // is asked for stops, or it would set the view back when it ends
+  let arranging = null;
+
   function arrange() {
     scheduleMap();
+    if (arranging) {
+      arranging.stop();
+      cy.nodes().stop(true);
+      cy.stop(true);
+      arranging = null;
+    }
     if (state.dims === 3) {
       show3D(true).catch(showError);
       return;
@@ -1438,13 +1453,34 @@
     const layout = cy.layout(Object.assign({ fit: true, padding: 40, animate: animate ? (options.name === 'cose' ? 'end' : true) : false,
       animationDuration: 550, animationEasing: 'ease-out-cubic' }, options));
     // a few assets are not blown up to fill the window
+    arranging = layout;
     layout.one('layoutstop', () => {
+      if (arranging !== layout) return;
+      arranging = null;
       if (cy.zoom() > 1.2) {
         cy.zoom(1.2);
         cy.center();
       }
+      clearOfKey();
     });
     layout.run();
+  }
+
+  // clearOfKey frames the drawing above the view's key where the key would
+  // lie over it, and leaves room enough to see it there.
+  function clearOfKey() {
+    const key = $('viewKey');
+    if (key.hidden || cy.elements().empty()) return;
+    const k = key.getBoundingClientRect();
+    const g = $('graph').getBoundingClientRect();
+    const b = cy.elements().renderedBoundingBox();
+    const above = k.top - g.top;
+    if (!k.height || above < 200 || b.y2 < above || b.x1 > k.right - g.left || b.x2 < k.left - g.left) return;
+    const pad = 30;
+    const shrink = Math.min(1, (above - 2 * pad) / b.h);
+    cy.zoom({ level: cy.zoom() * shrink, renderedPosition: { x: g.width / 2, y: 0 } });
+    const now = cy.elements().renderedBoundingBox();
+    cy.panBy({ x: g.width / 2 - (now.x1 + now.x2) / 2, y: above / 2 - (now.y1 + now.y2) / 2 });
   }
 
   // ---- filling the window ----
