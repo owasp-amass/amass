@@ -1117,13 +1117,7 @@
     const drawn = ids.map(drawnID).filter((id) => cy.getElementById(id).nonempty());
     if (ids.length === 1) {
       clearSpot();
-      const n = cy.getElementById(drawn[0] || ids[0]);
-      if (n.nonempty()) {
-        cy.$(':selected').unselect();
-        n.select();
-        cy.animate({ center: { eles: n } }, { duration: 300 });
-      }
-      await select(n.nonempty() ? n.id() : ids[0]);
+      await showAsset(ids[0]);
       return;
     }
     spotlight((from ? 'diffs:' : 'chart:') + label, label, () => {
@@ -1181,6 +1175,22 @@
     await linkDrawn();
     if (added.length) afterAdding(added.concat(hosts));
     return { added: added.length, left: missing.length - take.length };
+  }
+
+  // showAsset selects the asset a link names: it is brought into the drawing
+  // if it is not there, and its details are shown. The focus stays where it
+  // is: only its own controls (Make focus, the search, the trail) move it.
+  async function showAsset(id) {
+    await bringAssets([id], 1);
+    // the link can be followed from inside a group, to what is outside it
+    if (state.inside && !state.inside.nodes.has(id)) await leaveGroup();
+    const n = cy.getElementById(drawnID(id));
+    cy.elements(':selected').unselect();
+    if (n.nonempty()) {
+      n.select();
+      cy.animate({ center: { eles: n } }, { duration: 300 });
+    }
+    await select(n.nonempty() ? n.id() : id);
   }
 
   // SERVICE_HOSTS are the types a service runs on: a chart brings a service
@@ -2346,12 +2356,6 @@
       const { left } = await bringAssets(ids, limit);
       if (left) $('details').append(el('p', left.toLocaleString() + ' more are not drawn.', 'hint'));
     };
-    const shown = async (id) => {
-      await draw([id], 1);
-      cy.elements(':selected').unselect();
-      cy.getElementById(drawnID(id)).select();
-      await select(drawnID(id));
-    };
     const a = d.asset;
     const relate = () => {
       const box = $('details');
@@ -2360,7 +2364,7 @@
           (o) => askFit('pair-' + a.id + '-' + o.id).catch(showError)));
       box.querySelector('#otherOrg').focus();
     };
-    return fit.related(d, { open: (id) => shown(id).catch(showError), bring: (ids) => draw(ids, PAGE).catch(showError),
+    return fit.related(d, { open: (id) => showAsset(id).catch(showError), bring: (ids) => draw(ids, PAGE).catch(showError),
       asked: (id) => askFit(id).catch(showError), relate: state.review && state.review.can_decide ? relate : null });
   }
 
@@ -3342,8 +3346,8 @@
       const ring = el('span', null, 'ring');
       ring.style.borderColor = ownerColor(id);
       const name = el('button', names.get(id) || id, 'link');
-      name.title = 'Make it the focus';
-      name.addEventListener('click', () => focus(id).catch(showError));
+      name.title = 'Select it';
+      name.addEventListener('click', () => showAsset(id).catch(showError));
       li.append(ring, name, el('span', n, 'count'));
       list.append(li);
     });
@@ -4800,7 +4804,7 @@
         ring.style.display = 'inline-block';
         ring.style.verticalAlign = 'middle';
         const name = el('button', orgLabel(w.org), 'link');
-        name.addEventListener('click', () => focus(w.org.id).catch(showError));
+        name.addEventListener('click', () => showAsset(w.org.id).catch(showError));
         line.append(ring, el('span', w.basis === 'provider_range' ? ' Address space held by ' : ' Belongs to '), name);
         if (w.basis === 'provider_range') {
           line.append(el('span', ' (in its published IP ranges)', 'muted'));
@@ -4828,7 +4832,7 @@
     hosts.forEach((h) => {
       const line = el('div');
       const name = el('button', orgLabel(h.org), 'link');
-      name.addEventListener('click', () => focus(h.org.id).catch(showError));
+      name.addEventListener('click', () => showAsset(h.org.id).catch(showError));
       line.append(el('span', (ROLE[h.role] || h.role) + ' '), name, el('span', ' · ' + h.via, 'muted'));
       box.append(line);
     });
@@ -4845,7 +4849,7 @@
     (g.registrants || []).forEach((r) => {
       const line = el('div');
       const name = el('button', orgLabel(r.organization), 'link');
-      name.addEventListener('click', () => focus(r.organization.id).catch(showError));
+      name.addEventListener('click', () => showAsset(r.organization.id).catch(showError));
       const n = r.networks || 0;
       line.append(name, el('span', ' · ' + n.toLocaleString() + (n === 1 ? ' network' : ' networks'), 'muted'));
       box.append(line);

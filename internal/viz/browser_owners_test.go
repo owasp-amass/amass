@@ -131,11 +131,44 @@ func TestOwnerOperatorShowsItsRegistrantGroup(t *testing.T) {
 	group.expectContains("no relationship is recorded. 26 of its registered networks were read.")
 
 	group.role("button", "Acme Data Services").first().click()
+	p.details().loc("h2").expectText("Acme Data Services")
 	p.details().expectNotContains("Its networks are registered to a group")
+	p.expectHash("focus", "org1")
 	for _, c := range w.allCalls() {
 		if c.Method == "POST" && c.Request != "links" {
 			t.Errorf("%s was posted", c.Request)
 		}
 	}
+	p.noProblems()
+}
+
+// A link to an organization selects it, drawn if it was not, and leaves the
+// focus where it is: Make focus moves it.
+func TestOwnerLinksSelectAndLeaveTheFocus(t *testing.T) {
+	w := newWorld()
+	w.own("ip1", "org2")
+	w.hosting["d1"] = obj{"hosts": []any{obj{"org": w.org("org2"), "role": "cloud provider", "via": "198.51.100.7"}}}
+	p := open(t, w, "focus=d1")
+	drawn := p.loc("#trail li")
+	drawn.expectCount(1)
+
+	stays := func(shown string) {
+		t.Helper()
+		p.details().loc("h2").expectText(shown)
+		p.loc("#focus").expectContains("acme.example")
+		p.expectHash("focus", "d1")
+		drawn.expectCount(1)
+	}
+	p.details().loc(".hosts").first().role("button", "Example Vendor").first().click()
+	stays("Example Vendor")
+	p.loc("#owners").role("button", "Acme Example").first().click()
+	stays("Acme Example")
+	p.load("focus=d1")
+	p.details().loc(".owner").first().role("button", "Acme Example").first().click()
+	stays("Acme Example")
+
+	p.details().role("button", "Make focus").first().click()
+	p.loc("#focus").expectContains("Acme Example")
+	p.expectHash("focus", "org1")
 	p.noProblems()
 }
