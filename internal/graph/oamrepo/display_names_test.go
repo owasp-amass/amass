@@ -47,3 +47,24 @@ func TestOrganizationsShowTheirWrittenName(t *testing.T) {
 		t.Errorf("batch labels %q, %q", graph.AssetLabel(batch[acme.ID]), graph.AssetLabel(batch[plain.ID]))
 	}
 }
+
+// An organization a merge gave another stored name is labelled by that one
+// at once, by an adapter that read it before.
+func TestRenamedOrganizationShowsItsNewName(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	f := mergeFixture{t: t, ctx: ctx, repo: openSQLite(t, "renamed.db")}
+	acme := f.asset(&oamorg.Organization{ID: "acme:1", Name: "acme"})
+	for _, name := range []string{"Acme Corporation", "Acme Holdings"} {
+		f.edge(acme, f.asset(&oamgen.Identifier{UniqueID: oamgen.OrganizationName + ":" + name, ID: name,
+			Type: oamgen.OrganizationName}), "id", "")
+	}
+
+	a := New(f.repo, nil)
+	for stored, want := range map[string]string{"acme": "Acme Corporation", "acme holdings": "Acme Holdings"} {
+		f.asset(&oamorg.Organization{ID: "acme:1", Name: stored})
+		if got, err := a.GetAsset(ctx, acme.ID); err != nil || graph.AssetLabel(got) != want {
+			t.Errorf("stored as %q it is labelled %q, %v; want %q", stored, graph.AssetLabel(got), err, want)
+		}
+	}
+}

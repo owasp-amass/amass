@@ -27,32 +27,36 @@ const displayNamesMost = 100000
 // off: "SSL Corporation" is stored as "ssl"), and the written name only
 // as a name claim, so answers would otherwise show the key. A name not
 // found is not kept: the claim is written just after the organization,
-// and may yet come.
+// and may yet come. A name is kept for the stored name it was read for: a
+// merge can give the organization another.
 type DisplayNames struct {
 	mu    sync.Mutex
-	names map[string]string
+	names map[string]displayName
 }
 
-func (d *DisplayNames) get(id string) (string, bool) {
+// displayName is a stored name as it was written.
+type displayName struct{ stored, written string }
+
+func (d *DisplayNames) get(id, stored string) (string, bool) {
 	if d == nil {
 		return "", false
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	name, ok := d.names[id]
-	return name, ok
+	return name.written, ok && name.stored == stored
 }
 
-func (d *DisplayNames) put(id, name string) {
-	if d == nil || name == "" {
+func (d *DisplayNames) put(id, stored, written string) {
+	if d == nil || written == "" {
 		return
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.names == nil || len(d.names) >= displayNamesMost {
-		d.names = map[string]string{}
+		d.names = map[string]displayName{}
 	}
-	d.names[id] = name
+	d.names[id] = displayName{stored, written}
 }
 
 // asset converts an entity, labelling an organization by its written name
@@ -73,7 +77,7 @@ func (a Adapter) asset(ctx context.Context, e *dbt.Entity) (graph.Asset, error) 
 // normalized form is its stored name: the name it was recorded under, as
 // written. It is empty when there is none, or it reads as the stored name.
 func (a Adapter) writtenName(ctx context.Context, e *dbt.Entity, stored string) string {
-	if name, ok := a.Display.get(e.ID); ok {
+	if name, ok := a.Display.get(e.ID, stored); ok {
 		return name
 	}
 	if a.Repo == nil || stored == "" {
@@ -101,7 +105,7 @@ func (a Adapter) writtenName(ctx context.Context, e *dbt.Entity, stored string) 
 			continue
 		}
 
-		a.Display.put(e.ID, id.ID)
+		a.Display.put(e.ID, stored, id.ID)
 		return id.ID
 	}
 	return ""
