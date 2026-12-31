@@ -22,9 +22,9 @@
     light: { accent: '#2563eb', good: '#059669', warn: '#d97706', bad: '#dc2626', muted: '#94a3b8' },
   };
 
-  // LAYERS are the columns of the hosting flow, from the addresses down.
-  const LAYERS = ['address', 'network', 'autonomous_system', 'provider'];
-  const LAYER_NAMES = { address: 'addresses', network: 'networks', autonomous_system: 'autonomous systems',
+  // LAYERS are the columns of the hosting flow, from the networks down.
+  const LAYERS = ['network', 'autonomous_system', 'provider'];
+  const LAYER_NAMES = { network: 'networks', autonomous_system: 'autonomous systems',
     provider: 'hosting parties' };
   // FLOW_NODES bounds the nodes of one column of the flow; the rest are one
   // node, "other".
@@ -134,55 +134,60 @@
     // the addresses it carries
     function flow(view, t) {
       const byID = new Map(view.nodes.map((n) => [n.id, n]));
-      const layerOf = (id) => (byID.get(id) || {}).layer;
-      // each link joins two neighbouring columns, from the upper one
-      const pairs = [];
-      view.edges.forEach((e) => {
-        const a = LAYERS.indexOf(layerOf(e.from));
-        const b = LAYERS.indexOf(layerOf(e.to));
-        if (a < 0 || b < 0 || Math.abs(a - b) !== 1) return;
-        pairs.push(a < b ? [e.from, e.to] : [e.to, e.from]);
-      });
-      // the addresses each node carries
+      // the subject holds its networks as any party does
+      const parties = new Set(view.edges.filter((e) => e.label === 'held_by').map((e) => e.to));
+      const layerOf = (id) => (parties.has(id) ? 'provider' : (byID.get(id) || {}).layer);
+      const tie = (layer, other) => (e) => [[e.from, e.to], [e.to, e.from]].find(([a, b]) => layerOf(a) === layer && layerOf(b) === other);
+      const inNetwork = view.edges.map(tie('network', 'address')).filter(Boolean);
+      const announced = new Map(view.edges.map(tie('network', 'autonomous_system')).filter(Boolean));
+      const held = new Map(view.edges.map(tie('network', 'provider')).filter(Boolean));
+      // each network carries its addresses, also those the view leaves out,
+      // to the autonomous system announcing it and on to the party holding it
       const weight = new Map();
-      view.nodes.filter((n) => n.layer === 'address').forEach((n) => weight.set(n.id, 1));
-      for (let i = 0; i < LAYERS.length - 1; i++) {
-        pairs.filter(([a]) => layerOf(a) === LAYERS[i]).forEach(([a, b]) => {
-          weight.set(b, (weight.get(b) || 0) + (weight.get(a) || 0));
-        });
-      }
-      // the largest nodes of each column keep their names; addresses are one
-      // node per network, the rest of a column is "other"
+      const carry = (id, n) => weight.set(id, (weight.get(id) || 0) + n);
+      const pairs = [];
+      view.nodes.filter((n) => n.layer === 'network').forEach((n) => {
+        const carried = n.addresses || inNetwork.filter(([net]) => net === n.id).length;
+        if (!carried) return;
+        carry(n.id, carried);
+        const as = announced.get(n.id);
+        const party = held.get(n.id);
+        if (as) {
+          carry(as, carried);
+          pairs.push([n.id, as, carried]);
+        }
+        if (party) {
+          carry(party, carried);
+          pairs.push([as || n.id, party, carried]);
+        }
+      });
+      // the largest nodes of each column keep their names; the rest of a
+      // column is "other"
       const name = new Map();
       LAYERS.forEach((layer) => {
-        const list = view.nodes.filter((n) => n.layer === layer).sort((x, y) => (weight.get(y.id) || 0) - (weight.get(x.id) || 0));
-        list.forEach((n, i) => {
-          if (layer === 'address') name.set(n.id, '');
-          else name.set(n.id, i < FLOW_NODES ? n.label : 'other ' + LAYER_NAMES[layer]);
-        });
+        const list = view.nodes.filter((n) => layerOf(n.id) === layer).sort((x, y) => (weight.get(y.id) || 0) - (weight.get(x.id) || 0));
+        list.forEach((n, i) => name.set(n.id, i < FLOW_NODES ? n.label : 'other ' + LAYER_NAMES[layer]));
       });
       // the assets each named node stands for: "other" stands for several
       const named = new Map();
       name.forEach((k, id) => {
-        if (!k) return;
         if (!named.has(k)) named.set(k, []);
         named.get(k).push(id);
       });
       const links = new Map();
       const nodes = new Map();
       const add = (k, layer, id) => {
-        if (!nodes.has(k)) nodes.set(k, { name: k, depth: LAYERS.indexOf(layer) - 1, id, layer });
+        if (!nodes.has(k)) nodes.set(k, { name: k, depth: LAYERS.indexOf(layer), id, layer });
       };
-      pairs.forEach(([a, b]) => {
+      pairs.forEach(([a, b, carried]) => {
         const la = layerOf(a);
-        if (la === 'address') return;
         const ka = name.get(a);
         const kb = name.get(b);
         if (!ka || !kb || ka === kb) return;
         add(ka, la, a);
         add(kb, layerOf(b), b);
         const k = ka + '\u0000' + kb;
-        links.set(k, (links.get(k) || 0) + (weight.get(a) || 1));
+        links.set(k, (links.get(k) || 0) + carried);
       });
       const palette = Object.values(colors());
       return Object.assign(base(t), {
@@ -196,7 +201,7 @@
           lineStyle: { color: 'gradient', opacity: 0.35, curveness: 0.5 },
           // a node is known by its name (an id would make the links name
           // ids); it carries the assets it stands for
-          data: [...nodes.values()].map((n, i) => item({ name: n.name, depth: Math.max(0, n.depth),
+          data: [...nodes.values()].map((n, i) => item({ name: n.name, depth: n.depth,
             itemStyle: { color: palette[i % palette.length], borderRadius: 4 } }, named.get(n.name), n.name, 0, i)),
           links: [...links.entries()].map(([k, value]) => {
             const [source, target] = k.split('\u0000');

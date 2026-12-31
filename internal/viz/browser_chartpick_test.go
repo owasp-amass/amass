@@ -264,7 +264,7 @@ func TestPickNodeOfTheHostingFlow(t *testing.T) {
 			obj{"id": "org2", "type": "Organization", "label": "Example Vendor", "layer": "provider", "stored": true},
 		},
 		"edges": []any{obj{"from": "nb1", "to": "ip1", "label": "contains"}, obj{"from": "as1", "to": "nb1", "label": "announces"},
-			obj{"from": "as1", "to": "org2", "label": "provider"}},
+			obj{"from": "nb1", "to": "org2", "label": "held_by", "derived": true}},
 		"layers":  []any{"domain", "name", "address", "network", "autonomous_system", "provider"},
 		"parties": obj{},
 	}
@@ -275,6 +275,10 @@ func TestPickNodeOfTheHostingFlow(t *testing.T) {
 	if !slices.Contains(askedIDs(w, "asset"), "as1") {
 		t.Error("the autonomous system was not read")
 	}
+	// the parties are tied to their networks, past the system's column
+	time.Sleep(700 * time.Millisecond)
+	clickItem(p, "Example Vendor")
+	p.details().loc("h2").expectText("Example Vendor")
 	p.noProblems()
 }
 

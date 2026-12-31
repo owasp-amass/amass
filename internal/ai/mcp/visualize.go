@@ -213,22 +213,24 @@ func resolveSubject(ctx context.Context, g graph.Graph, subject string) (graph.A
 // infrastructure computes the drawing of where a subject's names are hosted.
 func infrastructure(ctx context.Context, runner ai.ToolRunner, subject string) ([]viz.Node, []viz.Edge,
 	lens.NetworkReport, error) {
-	if runner.Graph == nil || runner.Catalog == nil {
-		return nil, nil, lens.NetworkReport{}, errors.New("no database is configured")
-	}
-
-	root, err := resolveSubject(ctx, runner.Graph, subject)
-	if err != nil {
-		return nil, nil, lens.NetworkReport{}, err
-	}
-
-	report, err := lens.FindNetworkInfrastructure(ctx, runner.Graph, runner.Catalog, root, lens.LensLimits{})
+	report, err := infrastructureReport(ctx, runner, subject)
 	if err != nil {
 		return nil, nil, report, err
 	}
-
 	nodes, edges := viz.InfrastructureGraph(report)
 	return nodes, edges, report, nil
+}
+
+// infrastructureReport is the network lens of a subject.
+func infrastructureReport(ctx context.Context, runner ai.ToolRunner, subject string) (lens.NetworkReport, error) {
+	if runner.Graph == nil || runner.Catalog == nil {
+		return lens.NetworkReport{}, errors.New("no database is configured")
+	}
+	root, err := resolveSubject(ctx, runner.Graph, subject)
+	if err != nil {
+		return lens.NetworkReport{}, err
+	}
+	return lens.FindNetworkInfrastructure(ctx, runner.Graph, runner.Catalog, root, lens.LensLimits{})
 }
 
 // correlation computes the drawing of the horizontal correlation of a

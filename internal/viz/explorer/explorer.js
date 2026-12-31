@@ -45,8 +45,15 @@
   const INSIDE_PAGE = 100;
   // past FAST_EDGES relations, they are drawn as plain lines
   const FAST_EDGES = 1200;
+  // past FORCE_AT assets, the force arrangement is explorerforce.js's, which
+  // takes a second where Cytoscape's would hold the page for many
+  const FORCE_AT = 250;
   const LAYER_NAMES = { domain: 'subject', name: 'name', alias: 'alias', address: 'address', network: 'network',
     autonomous_system: 'autonomous system', provider: 'hosting party' };
+  // TYPE_LAYERS is the layer of an asset the hosting view did not bring in
+  // itself, and HOLDS the layers that hold others, which stay the longest
+  const TYPE_LAYERS = { FQDN: 'name', IPAddress: 'address', Netblock: 'network', AutonomousSystem: 'autonomous_system' };
+  const HOLDS = ['network', 'autonomous_system', 'provider'];
 
   const state = {
     spot: null, // the spotlight on: { key, label, collect }
@@ -54,7 +61,7 @@
     diffRings: true, // ring the drawn assets the file names
     focus: '', trail: [], pinned: new Set(), hiddenTypes: new Set(), hiddenLabels: new Set(),
     trailLabels: new Map(), layout: 'force', dims: 2, turn: false, theme: 'auto', panel: true, details: true,
-    limit: 800, ownerColor: true, fill: '', overlays: new Set(),
+    limit: 2000, ownerColor: true, fill: '', overlays: new Set(),
     layers: [], partyColor: false, partyColors: new Map(),
     touched: new Map(), tick: 0,
     expansions: new Map(), // id -> {key -> {next, total}}
@@ -685,6 +692,10 @@
       cy.remove(edges.sort((a, b) => age(a) - age(b)).slice(0, extra));
     }
   }
+
+  // room is how many assets a view that fills the window can bring in beside
+  // what stays in it.
+  function room() { return Math.max(50, state.limit - 1 - state.pinned.size); }
 
   function dropOldest(nodes, over) {
     const keep = (id) => id === state.focus || id === state.selected || state.pinned.has(id);
@@ -1416,9 +1427,11 @@
           const d = dj.distanceTo(node);
           return 100 - (isFinite(d) ? Math.min(d, 99) : 99);
         } };
+    } else if (cy.nodes().length > FORCE_AT) {
+      options = forceLayout();
     } else {
       options = { name: 'cose', randomize: false, nodeRepulsion: () => 9000, idealEdgeLength: () => 70,
-        edgeElasticity: () => 80, gravity: 0.35, numIter: cy.nodes().length > 1500 ? 300 : 1000, nodeOverlap: 8, spacingFactor: LONGER };
+        edgeElasticity: () => 80, gravity: 0.35, numIter: 1000, nodeOverlap: 8, spacingFactor: LONGER };
     }
     // a window of moderate size settles in motion; a large one at once
     const animate = cy.nodes().length <= 400 && options.name !== 'preset';
@@ -1448,7 +1461,7 @@
     note.textContent = 'Finding what ' + (root.nonempty() ? root.data('label') : id) + ' controls…';
     let v;
     try {
-      v = await api('footprint', { id, limit: state.limit });
+      v = await api('footprint', { id, limit: room() });
     } catch (err) {
       note.textContent = '';
       throw err;
@@ -1460,6 +1473,7 @@
     r.data('display', display(r.data()));
     v.nodes.forEach((n, i) => addNode(n, r, i, v.nodes.length));
     v.edges.forEach(addEdge);
+    touch(r.id());
     await linkDrawn();
     state.fill = 'footprint';
     $('partyBox').hidden = true;
@@ -1485,7 +1499,7 @@
     note.textContent = 'Finding where ' + (root.nonempty() ? root.data('label') : id) + '\'s names are hosted…';
     let v;
     try {
-      v = await api('infrastructure', { id });
+      v = await api('infrastructure', { id, limit: room() });
     } catch (err) {
       note.textContent = '';
       throw err;
@@ -1515,10 +1529,20 @@
           label: e.label, title: e.title || '' } });
       }
     });
+    // the addresses of each network that are not drawn, as a group to open
+    const more = v.nodes.filter((n) => n.more > 0 && n.stored);
+    more.forEach((n, i) => addGroup(drawnID(n.id), 'IPAddress', n.more, i, more.length));
+    // names and addresses leave before what they lead to
+    v.nodes.filter((n) => HOLDS.includes(n.layer)).forEach((n) => touch(drawnID(n.id)));
+    touch(r.id());
     await linkDrawn();
     state.fill = 'infrastructure';
     $('addressBox').hidden = true;
     let text = 'Where ' + v.root.label + '\'s names are hosted: ' + v.nodes.length.toLocaleString() + ' assets';
+    if (v.names > v.drawn_names) {
+      text += ', for ' + v.drawn_names.toLocaleString() + ' of its ' + v.names.toLocaleString() + ' names, with every network they are in.' +
+        (more.length ? ' Open a network\'s group for more of its addresses.' : '');
+    }
     if (v.truncated && v.reason) text += ' (' + v.reason + ')';
     note.textContent = text;
     renderParties(v.parties || {});
@@ -1641,8 +1665,8 @@
       li.append(sw, el('span', party), el('span', n.toLocaleString(), 'count'));
       li.dataset.spot = 'party:' + party;
       li.classList.add('spotable');
-      li.title = 'Click to light what ' + name + ' hosts and dim the rest; click again to clear';
-      li.addEventListener('click', () => spotlight('party:' + party, 'Hosted by ' + name, () => {
+      li.title = party + ' hosts ' + n.toLocaleString() + (n === 1 ? ' name' : ' names') + '. Click to light what is drawn of it and dim the rest; click again to clear';
+      li.addEventListener('click', () => spotlight('party:' + party, 'Hosted by ' + party, () => {
         const hosted = cy.nodes().filter((x) => x.data('party') === party);
         return { main: hosted.union(hosted.edgesWith(hosted)), near: hosted.connectedEdges() };
       }));
@@ -1750,6 +1774,16 @@
       () => ({ main: cy.edges('.attack').filter((e) => e.data('path') === index) }), keep);
   }
 
+  // forceLayout arranges a large drawing by its relations, from where its
+  // assets are.
+  function forceLayout() {
+    const nodes = cy.nodes().toArray();
+    const index = new Map(nodes.map((n, i) => [n.id(), i]));
+    const links = cy.edges().toArray().map((e) => [index.get(e.data('source')), index.get(e.data('target'))]).filter(([a, b]) => a !== b);
+    const placed = window.AmassForce.positions(nodes.map((n) => n.position()), links, 70 * LONGER);
+    return { name: 'preset', positions: (n) => placed[index.get(n.id())] };
+  }
+
   // layersLayout places each asset in its layer's row, the subject on top. A
   // layer of many goes on in rows closer together, so a domain of hundreds
   // of names is a block to look at and not a line too long to read.
@@ -1757,7 +1791,7 @@
     const order = state.layers.length ? state.layers : Object.keys(LAYER_NAMES);
     const rows = new Map();
     cy.nodes().forEach((n) => {
-      let i = order.indexOf(n.data('layer'));
+      let i = order.indexOf(n.data('layer') || TYPE_LAYERS[n.data('type')]);
       if (i < 0) i = order.length;
       if (!rows.has(i)) rows.set(i, []);
       rows.get(i).push(n);

@@ -34,7 +34,7 @@ func hostingFlow() obj {
 			obj{"id": "org2", "type": "Organization", "label": "Example Vendor", "layer": "provider", "stored": true},
 		},
 		"edges": []any{obj{"from": "nb1", "to": "ip1", "label": "contains"}, obj{"from": "nb1", "to": "ip2", "label": "contains"},
-			obj{"from": "as1", "to": "nb1", "label": "announces"}, obj{"from": "as1", "to": "org2", "label": "provider"}},
+			obj{"from": "as1", "to": "nb1", "label": "announces"}, obj{"from": "nb1", "to": "org2", "label": "held_by", "derived": true}},
 		"layers":  []any{"domain", "name", "address", "network", "autonomous_system", "provider"},
 		"parties": obj{},
 	}

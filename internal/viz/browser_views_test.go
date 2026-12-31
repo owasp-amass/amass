@@ -260,3 +260,55 @@ func TestAddressViewOpensAgainFromTheLink(t *testing.T) {
 	p.loc("#fillNote").expectContains("At 100 MAIN ST, ANYTOWN, NY 13500, US: 1 organization")
 	p.noProblems()
 }
+
+// With more hosted names than the drawing holds, every network stays, with
+// what it leads to, and has a group of its other addresses to open.
+func TestViewsHostingKeepsTheNetworks(t *testing.T) {
+	w := newWorld()
+	w.setNode("as1", "AutonomousSystem", "AS64500")
+	w.answers["infrastructure"] = answerFunc(func(c *call, w *world) any {
+		v := hostingStoredView(w)
+		nodes, edges := v["nodes"].([]any), v["edges"].([]any)
+		// the networks come first, as the first names lead to them
+		nodes[2] = merged(nodes[2].(obj), obj{"addresses": 1200, "more": 1150})
+		nodes = append(nodes, merged(w.node("as1"), obj{"layer": "autonomous_system", "stored": true}))
+		edges = append(edges, obj{"from": "as1", "to": "nb1", "label": "announces"})
+		for i := len(nodes); i < atoi(c.Query.Get("limit"))-1; i++ {
+			id, name := fmt.Sprintf("n%d", i), fmt.Sprintf("host%d.acme.example", i)
+			w.setNode(id, "FQDN", name)
+			nodes = append(nodes, merged(w.node(id), obj{"layer": "name", "party": "Example Vendor", "stored": true}))
+		}
+		v["nodes"], v["edges"], v["names"], v["drawn_names"] = nodes, edges, 1300, 95
+		return v
+	})
+	p := open(t, w, "limit=100")
+	p.details().role("button", "Hosting").first().click()
+	p.loc("#fillNote").expectContains("for 95 of its 1,300 names, with every network they are in")
+
+	have := func(js string) bool {
+		var ok bool
+		p.eval("(() => { const cy = document.getElementById('graph')._cyreg.cy; return "+js+"; })()", &ok)
+		return ok
+	}
+	for _, id := range []string{"d1", "nb1", "as1", "org2"} {
+		if !have("cy.getElementById('" + id + "').nonempty()") {
+			t.Errorf("%s was left out", id)
+		}
+	}
+	if !have("cy.getElementById('group:nb1:IPAddress').data('display') === '1,150 IPAddress'") {
+		t.Error("the network has no group of its other addresses")
+	}
+	if !have("cy.getElementById('group:nb1:IPAddress').position('y') === cy.getElementById('ip1').position('y')") {
+		t.Error("the group is not in the row of the addresses")
+	}
+
+	// what is brought in later takes the place of names, not of networks
+	have("!!cy.getElementById('org2').emit('dbltap')")
+	p.waitFor(func() (bool, string) { return len(w.called("neighbors")) > 0, "nothing was brought in" })
+	for _, id := range []string{"d1", "nb1", "as1"} {
+		if !have("cy.getElementById('" + id + "').nonempty()") {
+			t.Errorf("%s left before the names did", id)
+		}
+	}
+	p.noProblems()
+}

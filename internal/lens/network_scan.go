@@ -42,6 +42,9 @@ type networkScan struct {
 	// stored on its addresses and those of the names resolving into it,
 	// since a probe stores a service on the name it reached it by.
 	services map[string]map[string]bool
+	// reached marks each address counted in a network and each network and
+	// party a path was kept for (path).
+	reached map[string]bool
 }
 
 // service counts a service in an own netblock once.
@@ -245,9 +248,19 @@ func (n *networkScan) holder(id string, own bool) (string, string, error) {
 	return graph.AssetLabel(a), a.ID, nil
 }
 
-// path keeps one way a name reaches its hosting, up to maxHostingPaths.
+// path counts one way a name reaches its hosting, and keeps it up to
+// maxHostingPaths, or when it is the first into a network or to a party.
 func (n *networkScan) path(out *NetworkReport, p HostingPath) {
-	if len(out.Paths) < maxHostingPaths {
+	if n.reached == nil {
+		n.reached, out.Carried = map[string]bool{}, map[string]int{}
+	}
+	if at := "address\x00" + p.CIDR + "\x00" + p.Address; p.CIDR != "" && !n.reached[at] {
+		n.reached[at] = true
+		out.Carried[p.CIDR]++
+	}
+	where := "party\x00" + p.CIDR + "\x00" + p.ASN + "\x00" + p.Party
+	if len(out.Paths) < maxHostingPaths || !n.reached[where] {
+		n.reached[where] = true
 		out.Paths = append(out.Paths, p)
 	}
 }

@@ -24,11 +24,14 @@ type infrastructureView struct {
 	Nodes []infraNode  `json:"nodes"`
 	Edges []infraEdge  `json:"edges"`
 	// Layers lists the layers from the subject down; Parties counts the
-	// assets each party hosts.
+	// names each party hosts.
 	Layers  []string       `json:"layers"`
 	Parties map[string]int `json:"parties"`
-	// Truncated is set when the lens stopped early (Reason says why) or the
-	// view holds more assets than it gives.
+	// Names counts the names that are hosted somewhere, and DrawnNames
+	// those of them in the view.
+	Names      int `json:"names"`
+	DrawnNames int `json:"drawn_names"`
+	// Truncated is set when the lens stopped early (Reason says why).
 	Truncated bool   `json:"truncated,omitempty"`
 	Reason    string `json:"reason,omitempty"`
 }
@@ -43,6 +46,10 @@ type infraNode struct {
 	Layer  string `json:"layer"`
 	Party  string `json:"party,omitempty"`
 	Stored bool   `json:"stored"`
+	// Addresses counts, for a network, the addresses in it the names
+	// resolve to, and More those of them that are not in the view.
+	Addresses int `json:"addresses,omitempty"`
+	More      int `json:"more,omitempty"`
 }
 
 // infraEdge is one line of the view: a stored relation, by its label and
@@ -67,31 +74,43 @@ var infraField = map[string][2]string{
 }
 
 // infrastructureOverlay finds where an asset's names are hosted, as the
-// infrastructure view draws it, each asset matched to the stored one.
-func (v *VizLinks) infrastructureOverlay(ctx context.Context, id string) (infrastructureView, error) {
-	nodes, edges, report, err := infrastructure(ctx, v.Runner, id)
+// infrastructure view draws it, each asset matched to the stored one. It
+// gives at most limit assets (maxInfrastructureNodes when it is 0), those
+// of every network first, and leaves room among them for one group of the
+// rest of each network's addresses.
+func (v *VizLinks) infrastructureOverlay(ctx context.Context, id string, limit int) (infrastructureView, error) {
+	report, err := infrastructureReport(ctx, v.Runner, id)
 	if err != nil {
 		return infrastructureView{}, err
+	}
+	if limit <= 0 || limit > maxInfrastructureNodes {
+		limit = maxInfrastructureNodes
+	}
+	report.Paths = viz.InfrastructureFit(report.Paths, max(limit-len(report.Carried), limit/2))
+	nodes, edges := viz.InfrastructureGraph(report)
+	names, given := map[string]bool{}, map[string]map[string]bool{}
+	for _, p := range report.Paths {
+		names[p.Name] = true
+		if given[p.CIDR] == nil {
+			given[p.CIDR] = map[string]bool{}
+		}
+		given[p.CIDR][p.Address] = true
 	}
 
 	out := infrastructureView{Root: explore.NodeOf(report.Root), Nodes: []infraNode{}, Edges: []infraEdge{},
 		Layers: viz.InfrastructureLayers, Parties: map[string]int{}, Truncated: report.Truncated,
-		Reason: report.Reason}
+		Reason: report.Reason, Names: report.Resolved, DrawnNames: len(names)}
+	for _, h := range report.Hosting {
+		out.Parties[h.Party] = h.Names
+	}
 	resolver, _ := v.Runner.Graph.(graph.AssetResolver)
 	ids := make([]string, len(nodes))
-	given := map[string]bool{report.Root.ID: true}
+	listed := map[string]bool{report.Root.ID: true}
 	for i, n := range nodes {
 		if i == 0 {
 			ids[i] = report.Root.ID
 			out.Nodes = append(out.Nodes, infraNode{Node: explore.NodeOf(report.Root), Layer: n.Layer, Stored: true})
 			continue
-		}
-		if len(out.Nodes) == maxInfrastructureNodes {
-			out.Truncated = true
-			if out.Reason == "" {
-				out.Reason = "the view holds more assets than the window"
-			}
-			break
 		}
 		node := infraNode{Node: explore.Node{ID: "infra:" + n.Type + ":" + strings.ToLower(n.Label), Type: n.Type,
 			Label: n.Label}, Layer: n.Layer, Party: n.Group}
@@ -106,14 +125,15 @@ func (v *VizLinks) infrastructureOverlay(ctx context.Context, id string) (infras
 			node.Node, node.Stored = explore.NodeOf(a), true
 			node.Label = n.Label
 		}
+		if n.Layer == viz.LayerNetwork {
+			node.Addresses = report.Carried[n.Label]
+			node.More = node.Addresses - len(given[n.Label])
+		}
 		ids[i] = node.ID
-		if given[node.ID] {
+		if listed[node.ID] {
 			continue
 		}
-		given[node.ID] = true
-		if node.Party != "" {
-			out.Parties[node.Party]++
-		}
+		listed[node.ID] = true
 		out.Nodes = append(out.Nodes, node)
 	}
 	for _, e := range edges {

@@ -21,12 +21,12 @@ import (
 // building the 3D library from explorer/three-entry.js.
 // explorer3d.js gives the 3D view its look; explorercharts.js draws the
 // charts with Apache ECharts, at the release package.json pins too;
-// explorerdiffs.js reads, in the page, a file of differences that amass
+// explorerforce.js arranges a large drawing, and explorerdiffs.js reads, in the page, a file of differences that amass
 // reconcile -o wrote.
 //
 //go:generate go -C explorer/update run .
 //go:embed explorer/explorer.html explorer/explorer.js explorer/explorer3d.js explorer/explorercharts.js
-//go:embed explorer/explorerdiffs.js
+//go:embed explorer/explorerdiffs.js explorer/explorerforce.js
 //go:embed explorer/app.html explorer/app.js explorer/appdashboard.js explorer/appreview.js explorer/appchanges.js explorer/appruns.js
 //go:embed explorer/apptable.js explorer/appreports.js explorer/appexports.js explorer/appcontrols.js explorer/appconfig.js explorer/appwhy.js explorer/appfit.js explorer/appcharts.js explorer/app.css
 //go:embed explorer/explorer.css explorer/amass_icon.svg explorer/cytoscape.min.js explorer/echarts.min.js

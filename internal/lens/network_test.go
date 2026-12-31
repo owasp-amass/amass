@@ -7,6 +7,7 @@ package lens
 import (
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -386,5 +387,25 @@ func TestSPFAuthorizedAddressIsNotHosting(t *testing.T) {
 	}
 	if !slices.Contains(ids, "mail-a") || slices.Contains(ids, "owasp-spf") {
 		t.Errorf("witness edges = %v", ids)
+	}
+}
+
+// The addresses in each network are all counted, and the first path into a
+// network and to a party is kept, past the most paths a report keeps.
+func TestHostingPathsKeepEveryNetwork(t *testing.T) {
+	var n networkScan
+	var r NetworkReport
+	for i := range maxHostingPaths + 10 {
+		n.path(&r, HostingPath{Name: "a", Address: strconv.Itoa(i / 2), CIDR: "198.51.100.0/24", Party: "Acme"})
+	}
+	for range 2 {
+		n.path(&r, HostingPath{Name: "b", Address: "203.0.113.9", CIDR: "203.0.113.0/24", Party: "Example Cloud"})
+		n.path(&r, HostingPath{Name: "c", Party: "saas.example"})
+	}
+	if len(r.Paths) != maxHostingPaths+2 {
+		t.Errorf("%d paths are kept, want %d and one for each of two more parties", len(r.Paths), maxHostingPaths)
+	}
+	if len(r.Carried) != 2 || r.Carried["198.51.100.0/24"] != maxHostingPaths/2+5 || r.Carried["203.0.113.0/24"] != 1 {
+		t.Errorf("the networks carry %v", r.Carried)
 	}
 }

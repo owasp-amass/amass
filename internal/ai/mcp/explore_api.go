@@ -299,7 +299,10 @@ func (v *VizLinks) serveExplore(w http.ResponseWriter, r *http.Request, l vizLin
 		if q.Get("id") == "" {
 			err = errors.New("an asset ID is required")
 		} else {
-			out, err = v.infrastructureOverlay(fctx, q.Get("id"))
+			var limit int
+			if limit, err = optionalInt(q.Get("limit")); err == nil {
+				out, err = v.infrastructureOverlay(fctx, q.Get("id"), limit)
+			}
 		}
 	case "address":
 		if q.Get("id") == "" {

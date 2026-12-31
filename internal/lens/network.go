@@ -94,7 +94,9 @@ type HostingPath struct {
 	HolderID string `json:"holder_id,omitempty"`
 }
 
-// maxHostingPaths bounds the paths a network report keeps for a drawing.
+// maxHostingPaths bounds the paths a network report keeps for a drawing. The
+// first path into each network and to each party is kept past it, so that a
+// subject of many names has all of them.
 const maxHostingPaths = 5000
 
 // Witnesses are the stored records the report's hosting rests on, so an
@@ -131,12 +133,14 @@ type NetworkReport struct {
 	// netblocks, by an address record or a pointer record.
 	Foreign []ForeignNames `json:"foreign,omitempty"`
 	// Paths are each name's way to its hosting, for the infrastructure
-	// drawing (at most maxHostingPaths); they are not part of the lens's
-	// answer.
-	Paths     []HostingPath `json:"-"`
-	Reads     int           `json:"reads"`
-	Truncated bool          `json:"truncated"`
-	Reason    string        `json:"reason,omitempty"`
+	// drawing (see maxHostingPaths), and Carried counts, by CIDR, all the
+	// addresses in each network the names resolve to; they are not part of
+	// the lens's answer.
+	Paths     []HostingPath  `json:"-"`
+	Carried   map[string]int `json:"-"`
+	Reads     int            `json:"reads"`
+	Truncated bool           `json:"truncated"`
+	Reason    string         `json:"reason,omitempty"`
 	// witness are the stored records the hosting rests on: alias and
 	// address records, and the edges putting addresses in netblocks.
 	witness []graph.WitnessEdge
