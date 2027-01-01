@@ -70,17 +70,27 @@ func hostFileURL(name, path string) string { return "https://" + name + path }
 
 // lookUpHostFiles finds the files at paths on every host the subject
 // controls in one read, before a lens asks for them host by host
-// (hostFiles). When it fails, each is asked for by itself.
+// (hostFiles).
 func (s *scope) lookUpHostFiles(paths []string) {
-	var urls []string
+	var hosts []graph.Asset
 	for _, id := range s.order {
 		if a := s.owned[id]; a.Type == "FQDN" {
-			for _, p := range paths {
-				urls = append(urls, hostFileURL(graph.FQDNName(a), p))
-			}
+			hosts = append(hosts, a)
 		}
 	}
-	_ = graph.LookUpURLs(s.w.ctx, s.w.graph, urls)
+	lookUpFilesOn(s.w.ctx, s.w.graph, hosts, paths)
+}
+
+// lookUpFilesOn finds the files at paths on the hosts in one read. When it
+// fails, each is asked for by itself.
+func lookUpFilesOn(ctx context.Context, g graph.Graph, hosts []graph.Asset, paths []string) {
+	urls := make([]string, 0, len(hosts)*len(paths))
+	for _, h := range hosts {
+		for _, p := range paths {
+			urls = append(urls, hostFileURL(graph.FQDNName(h), p))
+		}
+	}
+	_ = graph.LookUpURLs(ctx, g, urls)
 }
 
 // securityTxt is what one stored security.txt says.

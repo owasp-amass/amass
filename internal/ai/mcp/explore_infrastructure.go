@@ -79,7 +79,7 @@ var infraField = map[string][2]string{
 // of every network first, and leaves room among them for one group of the
 // rest of each network's addresses.
 func (v *VizLinks) infrastructureOverlay(ctx context.Context, id string, limit int) (infrastructureView, error) {
-	report, err := infrastructureReport(ctx, v.Runner, id)
+	report, err := infrastructureReport(ctx, v.shared(ctx), id)
 	if err != nil {
 		return infrastructureView{}, err
 	}

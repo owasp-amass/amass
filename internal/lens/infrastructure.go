@@ -85,6 +85,7 @@ func FindRelatedInfrastructure(ctx context.Context, g graph.Graph, orgID string)
 // is listed on its name alone, for review (infrastructure_vouched.go).
 func FindRelatedInfrastructureVouched(ctx context.Context, g graph.Graph, orgID string,
 	speaks func(contactID string) bool) (RelatedInfrastructureReport, error) {
+	g = graph.Cached(g)
 	org, err := g.GetAsset(ctx, orgID)
 	if err != nil {
 		return RelatedInfrastructureReport{}, err

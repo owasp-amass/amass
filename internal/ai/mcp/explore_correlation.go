@@ -41,7 +41,7 @@ type correlationDomain struct {
 // correlationOverlay finds the correlation of an asset's organization (the
 // organization itself, or a domain's), as the correlation view draws it.
 func (v *VizLinks) correlationOverlay(ctx context.Context, id string) (correlationView, error) {
-	nodes, edges, org, err := correlation(ctx, v.Runner, v.Journal, id)
+	nodes, edges, org, err := correlation(ctx, v.shared(ctx), v.Journal, id)
 	if err != nil {
 		return correlationView{}, err
 	}

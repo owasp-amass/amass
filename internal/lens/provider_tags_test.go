@@ -48,6 +48,17 @@ func TestProviderTagTiesNoOne(t *testing.T) {
 		t.Fatalf("providers = %v", providers)
 	}
 
+	// a host below the domain is served by the domain's name servers too, and
+	// by what its own records name
+	fqdn("www.acmeathletics.example")
+	fqdn("edge.cdn.example")
+	link("www.acmeathletics.example", "dns_record", "edge.cdn.example",
+		map[string]any{"header": map[string]any{"rr_type": 5}})
+	if got := providerApexes(context.Background(), resolvingFake{fg}, fg.Assets["www.acmeathletics.example"]); !got["cdn.example"] ||
+		!got["vendor.example"] || len(got) != 2 {
+		t.Errorf("providers of a host below the domain = %v", got)
+	}
+
 	hub := hubCheck{rule: graph.HubRule{Limit: 25}, skips: &hubSkips{}}
 	got := map[string]bool{}
 	add := func(apex, _, _ string, _ ...graph.WitnessEdge) { got[apex] = true }
@@ -62,4 +73,15 @@ func TestProviderTagTiesNoOne(t *testing.T) {
 	if !got["vendor.example"] || !got["otherschool.example"] {
 		t.Errorf("without the vendor known, the tag tied %v", got)
 	}
+}
+
+// resolvingFake finds a name by itself.
+type resolvingFake struct{ graphtest.FakeGraph }
+
+func (r resolvingFake) ResolveAsset(_ context.Context, s graph.AssetSelector, _ int) (graph.AssetResolution, error) {
+	out := graph.AssetResolution{Query: s}
+	if a, ok := r.Assets[s.Value]; ok {
+		out.Candidates = append(out.Candidates, graph.OrganizationCandidate{Asset: a})
+	}
+	return out, nil
 }

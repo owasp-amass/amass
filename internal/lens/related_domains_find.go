@@ -23,6 +23,8 @@ import (
 // domains when the caller named them, and nil when it did not.
 func findRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, orgID string,
 	anchors []string) (RelatedDomainsReport, error) {
+	// the pivots go through the same hosts one after another
+	g = graph.Cached(g)
 	org, err := g.GetAsset(ctx, orgID)
 	if err != nil {
 		return RelatedDomainsReport{}, err

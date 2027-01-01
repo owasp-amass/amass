@@ -11,6 +11,7 @@ import (
 
 	"github.com/owasp-amass/amass/v6/internal/attack"
 	"github.com/owasp-amass/amass/v6/internal/explore"
+	"github.com/owasp-amass/amass/v6/internal/graph"
 	"github.com/owasp-amass/amass/v6/internal/lens"
 )
 
@@ -41,7 +42,12 @@ func (v *VizLinks) attackOverlay(ctx context.Context, id string) (attackView, er
 			return attackView{}, errors.New("attack paths start from an organization or a domain")
 		}
 	}
-	r, err := attack.Plan(ctx, v.reading(ctx), v.Runner.Catalog, root, lens.LensLimits{})
+	g := v.reading(ctx)
+	r, err := graph.Remembered(ctx, g, v.keptAs("attack paths", root.ID), func() (attack.Report, bool, error) {
+		r, err := attack.Plan(ctx, g, v.Runner.Catalog, root, lens.LensLimits{})
+		unread, partial := r.Unread()
+		return r, len(unread)+len(partial) == 0, err
+	})
 	if err != nil {
 		return attackView{}, err
 	}

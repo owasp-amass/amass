@@ -239,7 +239,7 @@ func allowedOriginPivot(ctx context.Context, g graph.Graph, ownApexes []string,
 }
 
 // apexHosts returns an apex and the host names stored beneath it (FQDN
-// --node--> FQDN).
+// --node--> FQDN), in the order its reader goes through them.
 func apexHosts(ctx context.Context, g graph.Graph, apexID string) []string {
 	hosts := []string{apexID}
 	if nodes, err := g.Edges(ctx, apexID, "out", "node", time.Time{}); err == nil {
@@ -247,6 +247,7 @@ func apexHosts(ctx context.Context, g graph.Graph, apexID string) []string {
 			hosts = append(hosts, n.ToID)
 		}
 	}
+	graph.ReadInOrder(g, hosts)
 	return hosts
 }
 
@@ -262,49 +263,74 @@ func providerApexes(ctx context.Context, g graph.Graph, host graph.Asset) map[st
 	name := graph.FQDNName(host)
 	own := graph.RegisteredDomain(name)
 	out := map[string]bool{}
-	add := func(id string) {
+	apexesAt(ctx, g, recordTargets(ctx, g, host.ID, RRTypeNS, rrTypeCNAME), out)
+	if own == "" || own == name {
+		apexesAt(ctx, g, registeredNameServers(ctx, g, host.ID), out)
+	} else {
+		// a large domain's thousands of hosts have the same answer
+		served, _ := graph.Remembered(ctx, g, "name servers of "+own, func() (map[string]bool, bool, error) {
+			found := map[string]bool{}
+			r, ok := g.(graph.AssetResolver)
+			if !ok {
+				return found, true, nil
+			}
+			res, err := r.ResolveAsset(ctx, graph.AssetSelector{Type: "FQDN", Field: "name", Value: own}, 2)
+			if err != nil || len(res.Candidates) == 0 {
+				return found, err == nil, nil
+			}
+			id := res.Candidates[0].Asset.ID
+			apexesAt(ctx, g, append(recordTargets(ctx, g, id, RRTypeNS), registeredNameServers(ctx, g, id)...), found)
+			return found, ctx.Err() == nil, nil
+		})
+		maps.Copy(out, served)
+	}
+	delete(out, own)
+	return out
+}
+
+// recordTargets returns the IDs of what a name's DNS records of the types
+// name.
+func recordTargets(ctx context.Context, g graph.Graph, id string, types ...int) []string {
+	edges, err := g.Edges(ctx, id, "out", "dns_record", time.Time{})
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, e := range edges {
+		if slices.Contains(types, relationRRType(e)) {
+			out = append(out, e.ToID)
+		}
+	}
+	return out
+}
+
+// registeredNameServers returns the IDs of the name servers in a domain's
+// registration.
+func registeredNameServers(ctx context.Context, g graph.Graph, apexID string) []string {
+	regs, err := g.Edges(ctx, apexID, "out", "registration", time.Time{})
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, re := range regs {
+		nss, err := g.Edges(ctx, re.ToID, "out", "name_server", time.Time{})
+		if err != nil {
+			continue
+		}
+		for _, ns := range nss {
+			out = append(out, ns.ToID)
+		}
+	}
+	return out
+}
+
+// apexesAt adds the registered domains of the names ids to out.
+func apexesAt(ctx context.Context, g graph.Graph, ids []string, out map[string]bool) {
+	for _, id := range ids {
 		if a, err := g.GetAsset(ctx, id); err == nil && a.Type == "FQDN" {
-			if apex := graph.RegisteredDomain(graph.FQDNName(a)); apex != "" && apex != own {
+			if apex := graph.RegisteredDomain(graph.FQDNName(a)); apex != "" {
 				out[apex] = true
 			}
 		}
 	}
-	records := func(id string, types ...int) {
-		edges, err := g.Edges(ctx, id, "out", "dns_record", time.Time{})
-		if err != nil {
-			return
-		}
-		for _, e := range edges {
-			if slices.Contains(types, relationRRType(e)) {
-				add(e.ToID)
-			}
-		}
-	}
-	records(host.ID, RRTypeNS, rrTypeCNAME)
-
-	apexID := host.ID
-	if own != "" && own != name {
-		apexID = ""
-		if r, ok := g.(graph.AssetResolver); ok {
-			if res, err := r.ResolveAsset(ctx, graph.AssetSelector{Type: "FQDN", Field: "name", Value: own}, 2); err == nil &&
-				len(res.Candidates) > 0 {
-				apexID = res.Candidates[0].Asset.ID
-			}
-		}
-		if apexID != "" {
-			records(apexID, RRTypeNS)
-		}
-	}
-	if apexID != "" {
-		if regs, err := g.Edges(ctx, apexID, "out", "registration", time.Time{}); err == nil {
-			for _, re := range regs {
-				if nss, err := g.Edges(ctx, re.ToID, "out", "name_server", time.Time{}); err == nil {
-					for _, ns := range nss {
-						add(ns.ToID)
-					}
-				}
-			}
-		}
-	}
-	return out
 }

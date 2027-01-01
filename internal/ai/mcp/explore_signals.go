@@ -214,7 +214,7 @@ func (v *VizLinks) ownershipSignals(ctx context.Context, id string) (signalView,
 	if err != nil {
 		return signalView{}, err
 	}
-	r, err := lens.SearchOwnershipGaps(ctx, v.Runner.Graph, v.Runner.Catalog, org)
+	r, err := lens.SearchOwnershipGaps(ctx, v.reading(ctx), v.Runner.Catalog, org)
 	if err != nil {
 		return signalView{}, err
 	}
@@ -255,7 +255,7 @@ func (v *VizLinks) ownershipSignals(ctx context.Context, id string) (signalView,
 // (in scope, admitted, candidate, rejected) as the correlation view places
 // it, with the signals and the relations that found it.
 func (v *VizLinks) domainSignals(ctx context.Context, id string) (signalView, error) {
-	org, report, expansions, err := correlationReport(ctx, v.Runner, v.Journal, id)
+	org, report, expansions, err := correlationReport(ctx, v.shared(ctx), v.Journal, id)
 	if err != nil {
 		return signalView{}, err
 	}
@@ -342,7 +342,7 @@ func (v *VizLinks) networkSignals(ctx context.Context, id string) (signalView, e
 	if err != nil {
 		return signalView{}, err
 	}
-	r, err := lens.FindRelatedInfrastructure(ctx, v.Runner.Graph, org.ID)
+	r, err := lens.FindRelatedInfrastructure(ctx, v.reading(ctx), org.ID)
 	if err != nil {
 		return signalView{}, err
 	}

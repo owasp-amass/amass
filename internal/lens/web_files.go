@@ -70,11 +70,14 @@ func webFilePivot(ctx context.Context, g graph.Graph, ownApexes, ownDomains []st
 	appPaths := slices.Concat(c.AppAssociation.AndroidPaths, c.AppAssociation.ApplePaths, c.Manifest.Paths)
 	seen := map[string]bool{}
 	for _, apexID := range ownApexes {
+		var hosts []graph.Asset
 		for _, hostID := range apexHosts(ctx, g, apexID) {
-			host, err := g.GetAsset(ctx, hostID)
-			if err != nil || aliasTarget(ctx, g, host) != "" {
-				continue
+			if host, err := g.GetAsset(ctx, hostID); err == nil && aliasTarget(ctx, g, host) == "" {
+				hosts = append(hosts, host)
 			}
+		}
+		lookUpFilesOn(ctx, g, hosts, slices.Concat(c.CrossDomain.Paths, appPaths))
+		for _, host := range hosts {
 			for _, file := range hostFiles(ctx, g, host, c.CrossDomain.Paths) {
 				namedHosts(ctx, g, host, file, "allowed_origin", SigAllowedOrigin,
 					"allowed by the cross-domain policy file", add)

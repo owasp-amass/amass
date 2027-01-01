@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/owasp-amass/amass/v6/internal/ai"
 	"github.com/owasp-amass/amass/v6/internal/graph"
 	"github.com/owasp-amass/amass/v6/internal/lens"
 )
@@ -61,17 +62,31 @@ func (v *VizLinks) reading(ctx context.Context) graph.Graph {
 	return v.read.graph(ctx, v.Runner.Graph)
 }
 
+// shared is the runner whose lenses read that graph.
+func (v *VizLinks) shared(ctx context.Context) ai.ToolRunner {
+	r := v.Runner
+	if r.Graph != nil {
+		r.Graph = v.reading(ctx)
+	}
+	return r
+}
+
 // keptReport returns a report made for the same question since the database
 // last changed, or makes it now. A report depends on the day it is made
 // (what expires soon, what is stale) and on the domains the review admitted.
 // One that a limit cut short is not kept.
 func (v *VizLinks) keptReport(ctx context.Context, g graph.Graph, name string, root graph.Asset, other string,
 	report func() (lens.ReportView, error)) (lens.ReportView, error) {
-	key := strings.Join([]string{"web report", name, root.ID, other, v.now().Format(time.DateOnly), v.admitted()}, "\x00")
-	return graph.Remembered(ctx, g, key, func() (lens.ReportView, bool, error) {
+	return graph.Remembered(ctx, g, v.keptAs("web report", name, root.ID, other), func() (lens.ReportView, bool, error) {
 		view, err := report()
 		return view, view.Partial == "", err
 	})
+}
+
+// keptAs names an answer by what was asked and what else it depends on: the
+// day and the domains the review admitted.
+func (v *VizLinks) keptAs(asked ...string) string {
+	return strings.Join(append(asked, v.now().Format(time.DateOnly), v.admitted()), "\x00")
 }
 
 // admitted names the domains the review admitted for organizations, which
