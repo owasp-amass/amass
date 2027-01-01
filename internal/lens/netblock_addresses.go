@@ -11,8 +11,14 @@ import (
 	"github.com/owasp-amass/amass/v6/internal/graph"
 )
 
-// rangeMaxReads bounds the range reads of one netblock's stored addresses.
-const rangeMaxReads = 64
+// netRangeAddresses bounds the stored addresses one range read of a
+// netblock returns, and rangeMaxReads the range reads of one netblock: with
+// a read for each half of a range that holds more, they bring a few hundred
+// thousand addresses.
+const (
+	netRangeAddresses = 1000
+	rangeMaxReads     = 1000
+)
 
 // netblockAddresses returns the IDs of a netblock's stored addresses:
 // those it is linked to (Netblock --contains--> IPAddress), with that edge
@@ -47,36 +53,65 @@ func netblockAddresses(ctx context.Context, g graph.Graph, netblockID, cidr stri
 
 // rangeAddresses returns the IDs of the stored addresses inside prefix,
 // each once, whatever edges they have, or none when the graph cannot search
-// by range. One read returns at most netRangeAddresses, so a range that
-// holds more is read again by halves, in at most rangeMaxReads reads; a
-// range larger than that allows is returned in part.
+// by range.
 func rangeAddresses(ctx context.Context, g graph.Graph, prefix netip.Prefix) []string {
-	rr, ok := g.(graph.RangeReader)
-	if !ok || !prefix.IsValid() {
-		return nil
-	}
-
+	found, _ := storedInRange(ctx, g, prefix)
 	var ids []string
-	seen := map[string]bool{}
-	queue := []netip.Prefix{prefix.Masked()}
-	for reads := 0; len(queue) > 0 && reads < rangeMaxReads; reads++ {
-		p := queue[0]
-		queue = queue[1:]
-		addrs, more, err := rr.AddressesInRange(ctx, p, netRangeAddresses)
-		if err != nil {
-			break
-		}
-		for _, a := range addrs {
-			if !seen[a.ID] {
-				seen[a.ID] = true
-				ids = append(ids, a.ID)
-			}
-		}
-		if lo, hi, ok := prefixHalves(p); more && ok {
-			queue = append(queue, lo, hi)
-		}
+	for _, a := range found.addresses {
+		ids = append(ids, a.ID)
 	}
 	return ids
+}
+
+// rangeContents are the stored addresses inside a prefix. Partial is set
+// when it holds more than rangeMaxReads reads bring.
+type rangeContents struct {
+	addresses []graph.Asset
+	reads     int
+	partial   bool
+}
+
+// storedInRange reads every stored address inside prefix. One read returns
+// at most netRangeAddresses, so a range that holds more is read again by
+// halves. What it found is shared with the lenses that ask next
+// (graph.Remembered), which must not change it. A graph that cannot search
+// by range gives graph.ErrUnsupported.
+func storedInRange(ctx context.Context, g graph.Graph, prefix netip.Prefix) (rangeContents, error) {
+	rr, ok := g.(graph.RangeReader)
+	if !ok || !prefix.IsValid() {
+		return rangeContents{}, graph.ErrUnsupported
+	}
+
+	prefix = prefix.Masked()
+	return graph.Remembered(ctx, g, "addresses in "+prefix.String(), func() (rangeContents, bool, error) {
+		var out rangeContents
+		seen := map[string]bool{}
+		queue := []netip.Prefix{prefix}
+		for len(queue) > 0 {
+			if out.reads == rangeMaxReads {
+				out.partial = true
+				break
+			}
+
+			p := queue[0]
+			queue = queue[1:]
+			out.reads++
+			addrs, more, err := rr.AddressesInRange(ctx, p, netRangeAddresses)
+			if err != nil {
+				return out, false, err
+			}
+			for _, a := range addrs {
+				if !seen[a.ID] {
+					seen[a.ID] = true
+					out.addresses = append(out.addresses, a)
+				}
+			}
+			if lo, hi, ok := prefixHalves(p); more && ok {
+				queue = append(queue, lo, hi)
+			}
+		}
+		return out, !out.partial, nil
+	})
 }
 
 // prefixHalves splits a prefix into its lower and upper halves; ok is false

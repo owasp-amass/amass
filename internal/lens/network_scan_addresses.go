@@ -36,17 +36,12 @@ func (n *networkScan) contents(block graph.Asset) error {
 	return n.addressesInRange(block, net)
 }
 
-// netRangeAddresses bounds the stored addresses one range read of a
-// netblock returns.
-const netRangeAddresses = 1000
-
 // addressesInRange counts the addresses stored inside one of the subject's
 // netblocks that the netblock is not linked to, when the graph can search
 // by range.
 func (n *networkScan) addressesInRange(block graph.Asset, net *OwnNetwork) error {
-	rr, ok := n.w.graph.(graph.RangeReader)
 	prefix, known := n.prefixes[block.ID]
-	if !ok || !known {
+	if !known {
 		return nil
 	}
 	if n.w.outOfReads() {
@@ -54,22 +49,42 @@ func (n *networkScan) addressesInRange(block graph.Asset, net *OwnNetwork) error
 		return nil
 	}
 
-	n.w.report.Reads++
-	addrs, more, err := rr.AddressesInRange(n.w.ctx, prefix, netRangeAddresses)
+	found, err := storedInRange(n.w.ctx, n.w.graph, prefix)
 	if errors.Is(err, graph.ErrUnsupported) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
+	n.w.report.Reads += found.reads
 
-	for _, a := range addrs {
-		if err := n.address(a, net); err != nil {
-			return err
+	// the edges of those not counted yet are read a batch at a time
+	var ask []graph.Asset
+	for _, a := range found.addresses {
+		if !n.counted[a.ID] {
+			ask = append(ask, a)
 		}
 	}
-	if more {
-		n.w.truncate(fmt.Sprintf("%s holds more than %d stored addresses", net.CIDR, netRangeAddresses))
+	for batch := range slices.Chunk(ask, footprintBatch) {
+		if n.w.outOfReads() {
+			n.w.truncate("database read limit")
+			return nil
+		}
+		ids := make([]string, 0, len(batch))
+		for _, a := range batch {
+			ids = append(ids, a.ID)
+		}
+		if err := n.w.prefetchEdges(ids); err != nil {
+			return err
+		}
+		for _, a := range batch {
+			if err := n.address(a, net); err != nil {
+				return err
+			}
+		}
+	}
+	if found.partial {
+		n.w.truncate(fmt.Sprintf("%s holds more than %d stored addresses", net.CIDR, len(found.addresses)))
 	}
 
 	return nil

@@ -156,3 +156,43 @@ func TestThirdPartiesNameAddressNetworksByRange(t *testing.T) {
 		t.Errorf("with range reads, api.owasp.org's vendors are %v, want AMAZON-02 among them", got)
 	}
 }
+
+// A netblock that stores more addresses than one range read returns is
+// counted whole, and the report is not partial for it.
+func TestNetworkLensCountsALargeNetblockWhole(t *testing.T) {
+	g := networkFixture()
+	const block = "203.0.113.0/24"
+	stored := map[string]bool{}
+	for _, a := range g.Assets {
+		if a.Type == "IPAddress" {
+			stored[graph.ContentString(a, "address")] = true
+		}
+	}
+	for i := range 256 {
+		ip := netip.AddrFrom4([4]byte{203, 0, 113, byte(i)}).String()
+		if !stored[ip] {
+			g.Assets["ip-"+ip] = graph.Asset{ID: "ip-" + ip, Type: "IPAddress", Key: ip, Content: map[string]any{"address": ip}}
+		}
+	}
+
+	catalog := graphtest.VendorCatalog{PlanCatalog: graphtest.TestOAMCatalog}
+	r, err := FindNetworkInfrastructure(context.Background(), pagedRanges{rangedGraph{g}}, catalog, g.Assets["owasp.org"],
+		LensLimits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Truncated {
+		t.Errorf("the report is partial: %s", r.Reason)
+	}
+	at := slices.IndexFunc(r.Networks, func(n OwnNetwork) bool { return n.CIDR == block })
+	if at < 0 || r.Networks[at].Addresses != 256 {
+		t.Errorf("networks = %+v, want all 256 addresses of %s", r.Networks, block)
+	}
+}
+
+// pagedRanges returns few addresses in one range read.
+type pagedRanges struct{ rangedGraph }
+
+func (p pagedRanges) AddressesInRange(ctx context.Context, prefix netip.Prefix, _ int) ([]graph.Asset, bool, error) {
+	return p.rangedGraph.AddressesInRange(ctx, prefix, 10)
+}
