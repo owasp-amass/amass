@@ -140,7 +140,7 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string) error
 	// it keeps one, otherwise the file.
 	switch operation {
 	case "train", "status", "review":
-		if repo := tools.OpenGraphDatabase(cfg); repo != nil {
+		if repo, err := tools.OpenGraphDatabase(cfg); err == nil {
 			defer func() { _ = repo.Close() }()
 			e.journal = review.OpenJournal(o.journalPath, repo)
 		} else {
@@ -161,9 +161,9 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string) error
 		return e.configAssist()
 	}
 
-	repo := tools.OpenGraphDatabase(cfg)
-	if repo == nil {
-		return errors.New("unable to open OAM database")
+	repo, err := tools.OpenGraphDatabase(cfg)
+	if err != nil {
+		return err
 	}
 
 	defer func() { _ = repo.Close() }()

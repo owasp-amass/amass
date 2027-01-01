@@ -5,8 +5,12 @@
 package main
 
 import (
+	"os"
+	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/owasp-amass/amass/v6/internal/ai/mcp"
 )
 
 func TestTokens(t *testing.T) {
@@ -18,7 +22,7 @@ func TestTokens(t *testing.T) {
 	}{
 		"read-only only":      {strong, "", true},
 		"with operator":       {strong, other, true},
-		"no token":            {"", "", false},
+		"operator alone":      {"", other, false},
 		"short token":         {strong[:31], "", false},
 		"short operator":      {strong, other[:31], false},
 		"operator same token": {strong, strong, false},
@@ -32,13 +36,59 @@ func TestTokens(t *testing.T) {
 			}
 			return ""
 		}
-		token, op, err := tokens(getenv)
+		token, op, err := tokens(getenv, t.TempDir())
 		if (err == nil) != c.ok {
 			t.Errorf("%s: err = %v, want ok %v", name, err, c.ok)
 			continue
 		}
 		if c.ok && (token != c.token || op != c.op) {
 			t.Errorf("%s: tokens = %q, %q", name, token, op)
+		}
+	}
+}
+
+// A server whose environment names no token makes both, keeps them in files
+// only the user can read, and has the same ones at its next start, which is
+// where amass viz finds them.
+func TestTokensKept(t *testing.T) {
+	dir := t.TempDir()
+	none := func(string) string { return "" }
+	token, op, err := tokens(none, dir)
+	if err != nil || len(token) < minTokenLength || len(op) < minTokenLength || token == op {
+		t.Fatalf("tokens of %d and %d characters, %v", len(token), len(op), err)
+	}
+	if again, opAgain, err := tokens(none, dir); err != nil || again != token || opAgain != op {
+		t.Errorf("the next start has other tokens (%v)", err)
+	}
+	for env, want := range map[string]string{mcp.TokenEnv: token, mcp.OperatorTokenEnv: op} {
+		if kept, err := mcp.KeptToken(dir, env); err != nil || kept != want {
+			t.Errorf("%s was not kept (%v)", env, err)
+		}
+	}
+	files, err := os.ReadDir(dir)
+	if err != nil || len(files) != 2 {
+		t.Fatalf("files %v, %v", files, err)
+	}
+	for _, f := range files {
+		info, err := f.Info()
+		if err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0600) {
+			t.Errorf("%s: %v, %v", f.Name(), info.Mode(), err)
+		}
+	}
+}
+
+// The links name the address given, or the server's own when it listens on
+// this computer alone: one that others may reach is not guessed at.
+func TestPublicURL(t *testing.T) {
+	for _, c := range []struct{ given, addr, want string }{
+		{"", mcp.LocalAddress, "http://127.0.0.1:18090"},
+		{"", "[::1]:9000", "http://[::1]:9000"},
+		{"https://amass.example.com", mcp.LocalAddress, "https://amass.example.com"},
+		{"", "0.0.0.0:8090", ""},
+		{"", ":8090", ""},
+	} {
+		if got := publicURL(c.given, c.addr); got != c.want {
+			t.Errorf("publicURL(%q, %q) = %q, want %q", c.given, c.addr, got, c.want)
 		}
 	}
 }

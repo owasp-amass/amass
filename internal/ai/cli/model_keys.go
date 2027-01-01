@@ -42,8 +42,8 @@ func storedModelKeys(cfg *config.Config, variables []string, errout io.Writer) {
 	if key == nil {
 		return
 	}
-	repo := tools.OpenGraphDatabase(cfg)
-	if repo == nil {
+	repo, err := tools.OpenGraphDatabase(cfg)
+	if err != nil {
 		return
 	}
 	defer func() { _ = repo.Close() }()

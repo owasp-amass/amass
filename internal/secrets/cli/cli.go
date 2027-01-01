@@ -69,9 +69,9 @@ var OpenStore = func(dir, configPath string, key *secrets.Key) (*secrets.Store, 
 		return nil, nil, fmt.Errorf("load Amass config: %w", err)
 	}
 
-	repo := tools.OpenGraphDatabase(cfg)
-	if repo == nil {
-		return nil, nil, errors.New("unable to open the Asset Database")
+	repo, err := tools.OpenGraphDatabase(cfg)
+	if err != nil {
+		return nil, nil, err
 	}
 
 	store := secrets.Open(repo, key)

@@ -5,13 +5,16 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -37,10 +40,26 @@ func main() {
 }
 
 func run() error {
-	cfgFile := flag.String("config", "/.config/amass/config.yaml", "Existing Amass configuration")
-	addr := flag.String("listen", "0.0.0.0:8090", "Internal MCP HTTP listener")
+	cfgFile := flag.String("config", "", "Amass configuration (default: the one the other commands use)")
+	addr := flag.String("listen", mcp.LocalAddress, "Address and port to listen on")
+	flag.Usage = func() {
+		_, _ = fmt.Fprintf(flag.CommandLine.Output(), "Usage: %s [flags]\n\nServes the Amass web interface (amass viz prints "+
+			"a link to it) and the MCP tools for AI assistants, until it is interrupted.\n\nFlags:\n", os.Args[0])
+		flag.PrintDefaults()
+	}
 	flag.Parse()
-	token, opToken, err := tokens(os.Getenv)
+
+	dir := config.OutputDirectory()
+	if *cfgFile == "" {
+		// as for the amass command: a first run finds its configuration made
+		if err := tools.CreateOutputDirectory(""); err != nil {
+			return err
+		}
+		if err := tools.CreateDefaultConfigFiles(dir); err != nil {
+			return err
+		}
+	}
+	token, opToken, err := tokens(os.Getenv, dir)
 	if err != nil {
 		return err
 	}
@@ -50,9 +69,9 @@ func run() error {
 		return fmt.Errorf("load Amass config: %w", err)
 	}
 
-	repo := tools.OpenGraphDatabase(cfg)
-	if repo == nil {
-		return errors.New("unable to open OAM database")
+	repo, err := tools.OpenGraphDatabase(cfg)
+	if err != nil {
+		return err
 	}
 
 	defer func() { _ = repo.Close() }()
@@ -74,7 +93,7 @@ func run() error {
 		KnownVerification: dnssd.IsVerificationRecord,
 	}, token)
 	// The config assistant reads this file, and writes it in operator mode.
-	server.ConfigFile = *cfgFile
+	server.ConfigFile = cfg.Filepath
 	// The tools that aim other tools are held to the engagement's scope
 	// file the loaded configuration names, read again for every call.
 	server.Scope = mcp.ConfiguredScope(cfg.Filepath)
@@ -92,22 +111,23 @@ func run() error {
 
 	// Interactive drawings are served at links the visualize tool returns;
 	// the correlation view reads the review journal's scope expansions.
-	if public := os.Getenv("AMASS_MCP_PUBLIC_URL"); public != "" {
+	public := publicURL(os.Getenv("AMASS_MCP_PUBLIC_URL"), *addr)
+	if public != "" {
 		// with a page's details the explorer shows the screenshot the
 		// CROWler took of it, read from the folder options.crowler names
 		// in the configuration file as it is when the page is shown
 		server.Viz = &mcp.VizLinks{BaseURL: public, Runner: server.Runner, Journal: journal,
-			Screenshots: func() string { return config.CROWlerImagesOf(*cfgFile) }}
+			Screenshots: func() string { return config.CROWlerImagesOf(cfg.Filepath) }}
 	}
 
 	// Operator mode: a second, different token unlocks the tools that start
 	// enumerations, review proposals and manage data sources.
 	if opToken != "" {
 		op, release, err := mcp.NewOperator(cfg, g, mcp.OperatorOptions{
-			ConfigFile:          *cfgFile,
-			RunJournal:          os.Getenv("AMASS_MCP_RUN_JOURNAL"),
-			WatchFile:           os.Getenv("AMASS_MCP_WATCHES"),
-			PublicURL:           os.Getenv("AMASS_MCP_PUBLIC_URL"),
+			ConfigFile:          cfg.Filepath,
+			RunJournal:          cmp.Or(os.Getenv("AMASS_MCP_RUN_JOURNAL"), filepath.Join(dir, "enumerations.jsonl")),
+			WatchFile:           cmp.Or(os.Getenv("AMASS_MCP_WATCHES"), filepath.Join(dir, "watches.json")),
+			PublicURL:           public,
 			ApprovalsFile:       os.Getenv("AMASS_MCP_APPROVALS"),
 			RequireConfirmation: os.Getenv("AMASS_MCP_REQUIRE_CONFIRMATION") == "true",
 		})
@@ -134,7 +154,6 @@ func run() error {
 	}
 
 	httpServer := &http.Server{
-		Addr:              *addr,
 		Handler:           server.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		MaxHeaderBytes:    16 << 10,
@@ -154,8 +173,15 @@ func run() error {
 		go refreshVulnerabilities(ctx, vuln.DefaultPath())
 	}
 
-	fmt.Fprintln(os.Stderr, "mcp: authenticated read-only HTTP listener enabled")
-	err = httpServer.ListenAndServe()
+	ln, err := net.Listen("tcp", *addr)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintln(os.Stderr, "mcp: authenticated read-only HTTP listener enabled on", ln.Addr())
+	if public != "" && os.Getenv("AMASS_MCP_PUBLIC_URL") == "" {
+		fmt.Fprintln(os.Stderr, "mcp: amass viz prints a link that opens the web interface")
+	}
+	err = httpServer.Serve(ln)
 	if errors.Is(err, http.ErrServerClosed) {
 		return nil
 	}
@@ -167,15 +193,36 @@ func run() error {
 // minTokenLength is the shortest bearer token accepted.
 const minTokenLength = 32
 
-// tokens returns the read-only bearer token and the optional operator token.
-// Each must be a strong random secret, and the operator token must differ from
+// publicURL is the address browsers reach the server at: the one given, or
+// else its own when it listens on this computer alone. "" turns the links off.
+func publicURL(given, addr string) string {
+	if given != "" {
+		return given
+	}
+	if host, _, err := net.SplitHostPort(addr); err == nil && config.LoopbackHost(host) {
+		return "http://" + addr
+	}
+	return ""
+}
+
+// tokens returns the read-only bearer token and the optional operator token
+// of the environment, or those kept in dir when it names neither. Each must be a strong random secret, and the operator token must differ from
 // the read-only one so that it alone unlocks the operator tools.
-func tokens(getenv func(string) string) (string, string, error) {
-	token := getenv("AMASS_MCP_TOKEN")
+func tokens(getenv func(string) string, dir string) (string, string, error) {
+	if getenv(mcp.TokenEnv) == "" && getenv(mcp.OperatorTokenEnv) == "" {
+		token, err := mcp.KeepToken(dir, mcp.TokenEnv)
+		if err != nil {
+			return "", "", err
+		}
+		opToken, err := mcp.KeepToken(dir, mcp.OperatorTokenEnv)
+		return token, opToken, err
+	}
+
+	token := getenv(mcp.TokenEnv)
 	if len(token) < minTokenLength {
 		return "", "", errors.New("AMASS_MCP_TOKEN must be a strong random secret (at least 32 characters)")
 	}
-	opToken := getenv("AMASS_MCP_OPERATOR_TOKEN")
+	opToken := getenv(mcp.OperatorTokenEnv)
 	if opToken != "" && (len(opToken) < minTokenLength || opToken == token) {
 		return "", "", errors.New("AMASS_MCP_OPERATOR_TOKEN must be a strong random secret (at least 32 " +
 			"characters) different from AMASS_MCP_TOKEN")

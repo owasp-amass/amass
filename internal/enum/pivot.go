@@ -16,6 +16,7 @@ import (
 	"github.com/owasp-amass/amass/v6/internal/graph"
 	"github.com/owasp-amass/amass/v6/internal/graph/oamrepo"
 	"github.com/owasp-amass/amass/v6/internal/lens"
+	amasshttp "github.com/owasp-amass/amass/v6/internal/net/http"
 	"github.com/owasp-amass/amass/v6/internal/tools"
 )
 
@@ -49,9 +50,9 @@ func pivotSeedDomains(cfg *config.Config, args *Args, out io.Writer) bool {
 		seed = graph.AssetSelector{Type: "Phone", Field: "e164", Value: phone}
 	}
 
-	repo := tools.OpenGraphDatabase(cfg)
-	if repo == nil {
-		_, _ = afmt.R.Fprintln(out, "Unable to open the OAM database to resolve the seed")
+	repo, err := tools.OpenGraphDatabase(cfg)
+	if err != nil {
+		_, _ = afmt.R.Fprintf(out, "The seed could not be resolved: %s\n", amasshttp.Scrub(err.Error()))
 		return false
 	}
 	defer func() { _ = repo.Close() }()

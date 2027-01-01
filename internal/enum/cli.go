@@ -410,8 +410,8 @@ func printPendingProposals(cfg *config.Config) {
 	}
 
 	// the journal is kept in the database when it keeps one
-	repo := tools.OpenGraphDatabase(cfg)
-	if repo != nil {
+	repo, err := tools.OpenGraphDatabase(cfg)
+	if err == nil {
 		defer func() { _ = repo.Close() }()
 	}
 	journal := review.OpenJournal(path, repo)

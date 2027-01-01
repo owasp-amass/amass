@@ -25,6 +25,7 @@ import (
 
 	"github.com/fatih/color"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/owasp-amass/amass/v6/config"
 	"github.com/owasp-amass/amass/v6/internal/afmt"
 	amassmcp "github.com/owasp-amass/amass/v6/internal/ai/mcp"
 	"github.com/owasp-amass/amass/v6/internal/explore"
@@ -35,14 +36,15 @@ import (
 const Description = "Print a link that opens the web interface, at Home or at an asset"
 
 // The environment the command reads: where the Amass MCP HTTP server is,
-// and its tokens. Tokens are read only from the environment, never from a
-// flag, so they do not show in the process list or the shell's history.
+// and its tokens. Tokens are read from the environment or a file, never from
+// a flag, so they do not show in the process list or the shell's history.
 const (
 	ServerEnv        = "AMASS_MCP_URL"
-	TokenEnv         = "AMASS_MCP_TOKEN"
-	OperatorTokenEnv = "AMASS_MCP_OPERATOR_TOKEN"
-	// DefaultServer is where the Compose stack publishes the server.
-	DefaultServer = "http://127.0.0.1:18090/mcp"
+	TokenEnv         = amassmcp.TokenEnv
+	OperatorTokenEnv = amassmcp.OperatorTokenEnv
+	// DefaultServer is where the server listens when it is told nothing, and
+	// where the Compose stack publishes it.
+	DefaultServer = "http://" + amassmcp.LocalAddress + "/mcp"
 )
 
 var views = []string{amassmcp.ViewFootprint, amassmcp.ViewCorrelation, amassmcp.ViewInfrastructure}
@@ -124,15 +126,20 @@ func Run(ctx context.Context, cmdName string, args []string, out, errout io.Writ
 }
 
 // tokenFrom is the token in the variable env, or else in the file the
-// variable env_FILE names, as Compose hands a token kept in a file.
+// variable env_FILE names, as Compose hands a token kept in a file, or else
+// the one a server on this computer keeps in the Amass directory.
 func tokenFrom(env string, getenv func(string) string) (string, error) {
 	if token := strings.TrimSpace(getenv(env)); token != "" {
 		return token, nil
 	}
 	path := getenv(env + "_FILE")
 	if path == "" {
-		return "", fmt.Errorf("%s is not set (nor %s_FILE): amass viz asks the Amass MCP HTTP server for the "+
-			"link with that token", env, env)
+		token, err := amassmcp.KeptToken(config.OutputDirectory(), env)
+		if token == "" && err == nil {
+			err = fmt.Errorf("no Amass MCP HTTP server has run on this computer: start amass-mcp-http, which gives "+
+				"the link, or set %s (or %s_FILE) for one elsewhere", env, env)
+		}
+		return token, err
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -239,8 +246,8 @@ func unreachable(endpoint, env string, status int, err error) error {
 	case http.StatusUnauthorized, http.StatusForbidden:
 		return fmt.Errorf("the Amass MCP HTTP server at %s refused the token in %s", endpoint, env)
 	}
-	return fmt.Errorf("could not reach the Amass MCP HTTP server at %s (%v); start it, or give its address "+
-		"with -server or %s", endpoint, err, ServerEnv)
+	return fmt.Errorf("could not reach the Amass MCP HTTP server at %s (%v); start it (amass-mcp-http), or give "+
+		"its address with -server or %s", endpoint, err, ServerEnv)
 }
 
 // report writes the link to out and what it shows to errout; a subject

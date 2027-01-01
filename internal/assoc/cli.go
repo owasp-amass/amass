@@ -16,6 +16,7 @@ import (
 	"github.com/fatih/color"
 	"github.com/owasp-amass/amass/v6/config"
 	"github.com/owasp-amass/amass/v6/internal/afmt"
+	amasshttp "github.com/owasp-amass/amass/v6/internal/net/http"
 	"github.com/owasp-amass/amass/v6/internal/tools"
 	"github.com/owasp-amass/asset-db/triples"
 )
@@ -130,9 +131,9 @@ func CLIWorkflow(cmdName string, clArgs []string) {
 		os.Exit(1)
 	}
 	// Connect with the graph database containing the enumeration data
-	db := tools.OpenGraphDatabase(cfg)
-	if db == nil {
-		_, _ = afmt.R.Fprintln(color.Error, "Failed to connect with the database")
+	db, err := tools.OpenGraphDatabase(cfg)
+	if err != nil {
+		_, _ = afmt.R.Fprintln(color.Error, amasshttp.Scrub(err.Error()))
 		os.Exit(1)
 	}
 

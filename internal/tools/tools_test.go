@@ -161,12 +161,17 @@ func TestNewSyslogLoggerNeedsAHost(t *testing.T) {
 }
 
 func TestNewGraph(t *testing.T) {
-	if db := NewGraph("unknown", "x", ""); db != nil {
+	if db, err := NewGraph("unknown", "x", ""); db != nil || err == nil {
 		t.Error("an unknown system opened a database")
 	}
-	db := NewGraph("local", filepath.Join(t.TempDir(), "asset.db"), "")
-	if db == nil {
-		t.Fatal("the local database was not opened")
+	// the reason a database does not open is said, not only that it did not
+	missing := filepath.Join(t.TempDir(), "missing", "asset.db")
+	if db, err := NewGraph("local", missing, ""); db != nil || err == nil || err.Error() == "" {
+		t.Errorf("a database in a missing folder gave %v, %v", db, err)
+	}
+	db, err := NewGraph("local", filepath.Join(t.TempDir(), "asset.db"), "")
+	if err != nil {
+		t.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
 	if db.Type() != sqlite3.SQLite {
@@ -177,9 +182,9 @@ func TestNewGraph(t *testing.T) {
 func TestOpenGraphDatabaseLocal(t *testing.T) {
 	cfg := config.NewConfig()
 	cfg.Dir = t.TempDir()
-	db := OpenGraphDatabase(cfg)
-	if db == nil {
-		t.Fatal("the default local database was not opened")
+	db, err := OpenGraphDatabase(cfg)
+	if err != nil {
+		t.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
 	if _, err := os.Stat(filepath.Join(cfg.Dir, "asset.db")); err != nil {

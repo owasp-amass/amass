@@ -261,9 +261,9 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 	if definition {
 		return writeDefinition(operation, domainName, orgName, output, out)
 	}
-	repo := tools.OpenGraphDatabase(cfg)
-	if repo == nil {
-		return errors.New("unable to open OAM database")
+	repo, err := tools.OpenGraphDatabase(cfg)
+	if err != nil {
+		return err
 	}
 
 	defer func() { _ = repo.Close() }()

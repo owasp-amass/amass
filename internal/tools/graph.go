@@ -5,6 +5,8 @@
 package tools
 
 import (
+	"errors"
+	"fmt"
 	"path/filepath"
 
 	"github.com/owasp-amass/amass/v6/config"
@@ -15,54 +17,39 @@ import (
 	"github.com/owasp-amass/asset-db/repository/sqlite3"
 )
 
-func OpenGraphDatabase(cfg *config.Config) repository.Repository {
+// OpenGraphDatabase opens the configuration's primary database, the local one
+// when it names none.
+func OpenGraphDatabase(cfg *config.Config) (repository.Repository, error) {
 	// Add the local database settings to the configuration
 	cfg.GraphDBs = append(cfg.GraphDBs, cfg.LocalDatabaseSettings(cfg.GraphDBs))
 
 	for _, db := range cfg.GraphDBs {
-		if db.Primary {
-			var dbase repository.Repository
-
-			switch db.System {
-			case "local":
-				path := filepath.Join(config.OutputDirectory(cfg.Dir), "asset.db")
-				dbase = NewGraph(db.System, path, db.Options)
-			case "postgres":
-				dbase = NewGraph(db.System, db.PostgresDSN(), db.Options)
-			default:
-				dbase = NewGraph(db.System, db.URL, db.Options)
-			}
-
-			if dbase != nil {
-				return dbase
-			}
-			break
+		if !db.Primary {
+			continue
+		}
+		switch db.System {
+		case "local":
+			return NewGraph(db.System, filepath.Join(config.OutputDirectory(cfg.Dir), "asset.db"), db.Options)
+		case "postgres":
+			return NewGraph(db.System, db.PostgresDSN(), db.Options)
+		default:
+			return NewGraph(db.System, db.URL, db.Options)
 		}
 	}
-
-	return nil
+	return nil, errors.New("the configuration names no primary Asset Database")
 }
 
-func NewGraph(system, path string, options string) repository.Repository {
-	var dsn string
-	var dbtype string
-
-	switch system {
-	case "local":
-		dbtype = sqlite3.SQLite
-		dsn = path
-	case "postgres":
-		dbtype = postgres.Postgres
-		dsn = path
-	case "bolt":
-		dbtype = neo4j.Neo4j
-		dsn = path
-	default:
-		return nil
+// NewGraph opens the database of a system (local, postgres or bolt) at path.
+func NewGraph(system, path string, options string) (repository.Repository, error) {
+	dbtypes := map[string]string{"local": sqlite3.SQLite, "postgres": postgres.Postgres, "bolt": neo4j.Neo4j}
+	dbtype, ok := dbtypes[system]
+	if !ok {
+		return nil, fmt.Errorf("the Asset Database cannot be a %q database", system)
 	}
 
-	if store, err := assetdb.New(dbtype, dsn); err == nil {
-		return store
+	store, err := assetdb.New(dbtype, path)
+	if err != nil {
+		return nil, fmt.Errorf("the Asset Database could not be opened: %w", err)
 	}
-	return nil
+	return store, nil
 }

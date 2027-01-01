@@ -19,6 +19,7 @@ import (
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/owasp-amass/amass/v6/config"
 	amassmcp "github.com/owasp-amass/amass/v6/internal/ai/mcp"
 )
 
@@ -151,6 +152,7 @@ func TestVizListsMatches(t *testing.T) {
 }
 
 func TestVizFailures(t *testing.T) {
+	emptyAmassDirectory(t)
 	f := &fakeServer{answer: func(args map[string]any) *mcp.CallToolResult {
 		if args["subject"] == "nothing.example" {
 			return &mcp.CallToolResult{IsError: true,
@@ -170,8 +172,8 @@ func TestVizFailures(t *testing.T) {
 	}{
 		{"two subjects", good, []string{"-d", "acme.example", "-org", "Acme"}, "name one subject"},
 		{"bad view", good, []string{"-view", "3d", "acme.example"}, "-view is one of"},
-		{"no token", env(map[string]string{ServerEnv: base}), []string{"acme.example"}, TokenEnv + " is not set"},
-		{"no operator token", good, []string{"-operator", "acme.example"}, OperatorTokenEnv + " is not set"},
+		{"no token", env(map[string]string{ServerEnv: base}), []string{"acme.example"}, "set " + TokenEnv},
+		{"no operator token", good, []string{"-operator", "acme.example"}, "set " + OperatorTokenEnv},
 		{"wrong token", env(map[string]string{TokenEnv: "wrong", ServerEnv: base}), []string{"acme.example"},
 			"refused the token in " + TokenEnv},
 		{"no server", env(map[string]string{TokenEnv: readToken, ServerEnv: "http://127.0.0.1:1"}),
@@ -221,6 +223,41 @@ func TestVizReadsTheTokenFromAFile(t *testing.T) {
 		if _, _, err := run(t, env(map[string]string{TokenEnv + "_FILE": path, ServerEnv: base}),
 			"acme.example"); err == nil || !strings.Contains(err.Error(), TokenEnv+"_FILE") {
 			t.Errorf("a %s token file: %v", name, err)
+		}
+	}
+}
+
+// emptyAmassDirectory gives the test an Amass directory of its own, with
+// nothing in it, and returns it.
+func emptyAmassDirectory(t *testing.T) string {
+	t.Helper()
+	home := t.TempDir()
+	for _, env := range []string{"HOME", "XDG_CONFIG_HOME", "AppData"} {
+		t.Setenv(env, home)
+	}
+	dir := config.OutputDirectory()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+// Without a token in the environment the command uses the one a server on
+// this computer keeps in the Amass directory, and the environment's first.
+func TestTokenKeptByTheServer(t *testing.T) {
+	kept, err := amassmcp.KeepToken(emptyAmassDirectory(t), OperatorTokenEnv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for given, want := range map[string]string{"": kept, "from-the-environment": "from-the-environment"} {
+		token, err := tokenFrom(OperatorTokenEnv, func(env string) string {
+			if env == OperatorTokenEnv {
+				return given
+			}
+			return ""
+		})
+		if err != nil || token != want {
+			t.Errorf("given %q: another token, %v", given, err)
 		}
 	}
 }

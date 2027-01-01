@@ -127,9 +127,9 @@ func storedKey(cfgFile string, lookup func(string) (string, bool), setenv func(s
 	if err := config.AcquireConfig("", cfgFile, cfg); err != nil {
 		return fmt.Errorf("load Amass config: %w", err)
 	}
-	repo := tools.OpenGraphDatabase(cfg)
-	if repo == nil {
-		return errors.New("unable to open the Asset Database")
+	repo, err := tools.OpenGraphDatabase(cfg)
+	if err != nil {
+		return err
 	}
 	defer func() { _ = repo.Close() }()
 
