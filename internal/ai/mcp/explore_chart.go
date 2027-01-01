@@ -58,7 +58,7 @@ func (v *VizLinks) chartOverlay(ctx context.Context, id, kind string) (chartView
 			return chartView{}, errors.New("a chart is of an organization or a domain")
 		}
 	}
-	c, err := k.Build(ctx, v.Runner.Graph, v.Runner.Catalog, root, lens.LensLimits{})
+	c, err := k.Build(ctx, v.reading(ctx), v.Runner.Catalog, root, lens.LensLimits{})
 	if err != nil {
 		return chartView{}, err
 	}

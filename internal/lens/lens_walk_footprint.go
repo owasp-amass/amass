@@ -5,7 +5,9 @@
 package lens
 
 import (
-	"sort"
+	"cmp"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/owasp-amass/amass/v6/internal/graph"
@@ -104,7 +106,7 @@ func (w *lensWalker) footprintSteps() []graph.Step {
 // footprint walk leaves for the lens's own reads after it.
 const footprintReserve = 5
 
-// controlledFootprint collects the assets controlled by the roots along
+// walkFootprint collects the assets controlled by the roots along
 // footprintPass, a round at a time: each round reads, in one step read per
 // batch, the edges control passes along from the assets the last round
 // admitted (graph.StepsFrom), so only those edges are read. It never enters
@@ -113,9 +115,7 @@ const footprintReserve = 5
 // The walk has no size limit of its own: it stops at an optional asset or
 // read limit (LensLimits), or when it has spent all but a fifth of the
 // run's time, and then reports the footprint as truncated.
-func (w *lensWalker) controlledFootprint(roots []graph.Asset) (map[string]graph.Asset, []string, error) {
-	// the domains admitted for an organization among the roots are its own
-	roots = append(roots[:len(roots):len(roots)], w.admittedRoots(roots)...)
+func (w *lensWalker) walkFootprint(roots []graph.Asset) (map[string]graph.Asset, []string, error) {
 	owned := map[string]graph.Asset{}
 	w.footprint = owned
 	var order, frontier []string
@@ -183,7 +183,6 @@ func (w *lensWalker) controlledFootprint(roots []graph.Asset) (map[string]graph.
 		}
 	}
 
-	w.orderIndex(order)
 	return owned, order, nil
 }
 
@@ -193,6 +192,7 @@ type footprintCandidate struct {
 	asset  graph.Asset
 	parent string
 	via    graph.Relation
+	label  string
 }
 
 // footprintCandidates returns, in the round's order, the assets the edges
@@ -229,7 +229,8 @@ func (w *lensWalker) footprintCandidates(round []string, edges []graph.Relation,
 			}
 
 			queued[other.ID] = true
-			byParent[cur.ID] = append(byParent[cur.ID], footprintCandidate{asset: other, parent: cur.ID, via: e})
+			byParent[cur.ID] = append(byParent[cur.ID], footprintCandidate{asset: other, parent: cur.ID, via: e,
+				label: graph.AssetLabel(other)})
 			if w.summarizeBareAddrs && other.Type == "IPAddress" && (cur.Type == "Netblock" || cur.Type == "IPNetRecord") {
 				bare = append(bare, other.ID)
 				bareSet[other.ID] = true
@@ -246,15 +247,9 @@ func (w *lensWalker) footprintCandidates(round []string, edges []graph.Relation,
 		// in a stable order, whatever order the store returned the edges in,
 		// so a run an optional limit stops keeps the same assets
 		found := byParent[id]
-		sort.SliceStable(found, func(i, j int) bool {
-			a, b := found[i].asset, found[j].asset
-			if a.Type != b.Type {
-				return a.Type < b.Type
-			}
-			if la, lb := graph.AssetLabel(a), graph.AssetLabel(b); la != lb {
-				return la < lb
-			}
-			return a.ID < b.ID
+		slices.SortStableFunc(found, func(a, b footprintCandidate) int {
+			return cmp.Or(strings.Compare(a.asset.Type, b.asset.Type), strings.Compare(a.label, b.label),
+				strings.Compare(a.asset.ID, b.asset.ID))
 		})
 		for _, c := range found {
 			if bareSet[c.asset.ID] && !hosting[c.asset.ID] {

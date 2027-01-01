@@ -19,11 +19,11 @@ import (
 // each, as the database does.
 type batched struct{ graphtest.FakeGraph }
 
-func (b batched) EdgesForAssets(ctx context.Context, ids []string, dir string, since time.Time, per int) (
+func (b batched) EdgesForAssets(ctx context.Context, ids []string, dir, label string, since time.Time, per int) (
 	map[string][]graph.Relation, map[string]bool, error) {
 	out, more := map[string][]graph.Relation{}, map[string]bool{}
 	for _, id := range ids {
-		rels, err := b.Edges(ctx, id, dir, "", since)
+		rels, err := b.Edges(ctx, id, dir, label, since)
 		if err != nil {
 			return nil, nil, err
 		}

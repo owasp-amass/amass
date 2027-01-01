@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -26,6 +27,8 @@ type fullGraph interface {
 	AssetBatchReader
 	LabeledEdgeReader
 	MultiEdgeReader
+	EvidenceBatchReader
+	URLBatchReader
 }
 
 // maxCached bounds the reads one cached graph keeps.
@@ -53,6 +56,38 @@ type cachedGraph struct {
 	inner   fullGraph
 	mu      sync.Mutex
 	entries map[string]any
+	// age counts the times a LastingCache dropped what changed: an answer
+	// asked for before then may be out of date, and is not kept.
+	age int
+	// places is where each asset stands in the order its reader goes in
+	// (ReadInOrder).
+	places map[string]orderPlace
+	// making are the shared readings (Remembered) being made, each with a
+	// channel that closes when its request is done.
+	making map[string]chan struct{}
+}
+
+// Entries are kept under a letter for the kind of read, the asset and what
+// else was asked.
+
+func assetKey(id string) string { return "a\x00" + id }
+
+func evidenceKey(id string) string { return "v\x00" + id }
+
+func edgesKey(id, dir, label string, since time.Time) string {
+	return "e\x00" + id + "\x00" + dir + "\x00" + label + "\x00" + strconv.FormatInt(since.UnixNano(), 10)
+}
+
+// kindURL keys the URLs looked up ahead, by the URL. A refresh drops them
+// all when any URL changed, since what was not stored then may be now.
+const kindURL = "u"
+
+func urlKey(raw string) string { return kindURL + "\x00\x00" + raw }
+
+func (c *cachedGraph) began() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.age
 }
 
 type edgesResult struct {
@@ -65,29 +100,27 @@ func (c *cachedGraph) get(key string) (any, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	v, ok := c.entries[key]
+	if ok {
+		v = c.asked(key, v)
+	}
 	return v, ok
 }
 
-func (c *cachedGraph) put(key string, v any) {
+// put keeps an answer to a question asked when the cache had the age began.
+func (c *cachedGraph) put(began int, key string, v any) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if len(c.entries) < maxCached {
+	if began == c.age && len(c.entries) < maxCached {
 		c.entries[key] = v
 	}
 }
 
 func (c *cachedGraph) GetAsset(ctx context.Context, id string) (Asset, error) {
-	key := "a\x00" + id
-	if v, ok := c.get(key); ok {
+	if v, ok := c.get(assetKey(id)); ok {
 		return v.(Asset), nil
 	}
 
-	a, err := c.inner.GetAsset(ctx, id)
-	if err == nil {
-		c.put(key, a)
-	}
-
-	return a, err
+	return c.assetAhead(ctx, id)
 }
 
 func (c *cachedGraph) FindAssets(ctx context.Context, kind string, since time.Time, limit int) ([]Asset, error) {
@@ -95,17 +128,12 @@ func (c *cachedGraph) FindAssets(ctx context.Context, kind string, since time.Ti
 }
 
 func (c *cachedGraph) Edges(ctx context.Context, id, dir, label string, since time.Time) ([]Relation, error) {
-	key := fmt.Sprintf("e\x00%s\x00%s\x00%s\x00%d", id, dir, label, since.UnixNano())
-	if v, ok := c.get(key); ok {
+	if v, ok := c.get(edgesKey(id, dir, label, since)); ok {
 		return slices.Clone(v.(edgesResult).edges), nil
 	}
 
-	edges, err := c.inner.Edges(ctx, id, dir, label, since)
-	if err == nil {
-		c.put(key, edgesResult{edges: edges})
-	}
-
-	return edges, err
+	edges, err := c.edgesAhead(ctx, id, dir, label, since)
+	return slices.Clone(edges), err
 }
 
 func (c *cachedGraph) EdgesLimited(ctx context.Context, id, dir, label string, since time.Time,
@@ -116,9 +144,10 @@ func (c *cachedGraph) EdgesLimited(ctx context.Context, id, dir, label string, s
 		return slices.Clone(r.edges), r.more, nil
 	}
 
+	began := c.began()
 	edges, more, err := c.inner.EdgesLimited(ctx, id, dir, label, since, limit)
 	if err == nil {
-		c.put(key, edgesResult{edges: edges, more: more})
+		c.put(began, key, edgesResult{edges: edges, more: more})
 	}
 
 	return edges, more, err
@@ -132,26 +161,24 @@ func (c *cachedGraph) EdgesPage(ctx context.Context, id, dir, label string, sinc
 		return slices.Clone(r.edges), r.next, nil
 	}
 
+	began := c.began()
 	edges, next, err := c.inner.EdgesPage(ctx, id, dir, label, since, cursor, limit)
 	if err == nil {
-		c.put(key, edgesResult{edges: edges, next: next})
+		c.put(began, key, edgesResult{edges: edges, next: next})
 	}
 
 	return edges, next, err
 }
 
 func (c *cachedGraph) Evidence(ctx context.Context, id string, limit int) ([]Evidence, error) {
-	key := fmt.Sprintf("v\x00%s\x00%d", id, limit)
-	if v, ok := c.get(key); ok {
-		return slices.Clone(v.([]Evidence)), nil
+	if v, ok := c.get(evidenceKey(id)); ok {
+		if ev, enough := v.(evidenceResult).first(limit); enough {
+			return ev, nil
+		}
 	}
 
-	ev, err := c.inner.Evidence(ctx, id, limit)
-	if err == nil {
-		c.put(key, ev)
-	}
-
-	return ev, err
+	ev, err := c.evidenceAhead(ctx, id, limit)
+	return slices.Clone(ev[:min(limit, len(ev))]), err
 }
 
 func (c *cachedGraph) EdgeEvidence(ctx context.Context, id string, limit int) ([]Evidence, error) {
@@ -160,15 +187,24 @@ func (c *cachedGraph) EdgeEvidence(ctx context.Context, id string, limit int) ([
 		return slices.Clone(v.([]Evidence)), nil
 	}
 
+	began := c.began()
 	ev, err := c.inner.EdgeEvidence(ctx, id, limit)
 	if err == nil {
-		c.put(key, ev)
+		c.put(began, key, ev)
 	}
 
 	return ev, err
 }
 
+// ResolveAsset answers for a URL that was looked up ahead (LookUpURLs), and
+// otherwise asks the inner graph, uncached.
 func (c *cachedGraph) ResolveAsset(ctx context.Context, s AssetSelector, limit int) (AssetResolution, error) {
+	if s.Type == "URL" && s.Field == "url" && s.EntityID == "" {
+		if v, ok := c.get(urlKey(s.Value)); ok {
+			return urlResolution(s, v.(Asset)), nil
+		}
+	}
+
 	return c.inner.ResolveAsset(ctx, s, limit)
 }
 
@@ -253,7 +289,7 @@ func (c *cachedGraph) GetAssets(ctx context.Context, ids []string) (map[string]A
 	var missing []string
 	asked := map[string]bool{}
 	for _, id := range ids {
-		if v, ok := c.get("a\x00" + id); ok {
+		if v, ok := c.get(assetKey(id)); ok {
 			out[id] = v.(Asset)
 		} else if !asked[id] {
 			asked[id] = true
@@ -264,12 +300,13 @@ func (c *cachedGraph) GetAssets(ctx context.Context, ids []string) (map[string]A
 		return out, nil
 	}
 
+	began := c.began()
 	found, err := c.inner.GetAssets(ctx, missing)
 	if err != nil {
 		return nil, err
 	}
 	for id, a := range found {
-		c.put("a\x00"+id, a)
+		c.put(began, assetKey(id), a)
 		out[id] = a
 	}
 
@@ -285,9 +322,10 @@ func (c *cachedGraph) EdgesPerLabel(ctx context.Context, id, dir string, labels 
 		return slices.Clone(r.edges), slices.Clone(r.more), nil
 	}
 
+	began := c.began()
 	edges, more, err := c.inner.EdgesPerLabel(ctx, id, dir, labels, since, perLabel)
 	if err == nil {
-		c.put(key, labeledResult{edges: edges, more: more})
+		c.put(began, key, labeledResult{edges: edges, more: more})
 	}
 
 	return slices.Clone(edges), slices.Clone(more), err
@@ -301,10 +339,10 @@ type labeledResult struct {
 // EdgesForAssets reads the edges of the assets not already read and keeps
 // each asset's result as its EdgesLimited read, so a later bounded read of
 // one of them is answered from memory.
-func (c *cachedGraph) EdgesForAssets(ctx context.Context, ids []string, dir string, since time.Time,
+func (c *cachedGraph) EdgesForAssets(ctx context.Context, ids []string, dir, label string, since time.Time,
 	perAsset int) (map[string][]Relation, map[string]bool, error) {
 	key := func(id string) string {
-		return fmt.Sprintf("l\x00%s\x00%s\x00%s\x00%d\x00%d", id, dir, "", since.UnixNano(), perAsset)
+		return fmt.Sprintf("l\x00%s\x00%s\x00%s\x00%d\x00%d", id, dir, label, since.UnixNano(), perAsset)
 	}
 
 	out := make(map[string][]Relation, len(ids))
@@ -327,12 +365,13 @@ func (c *cachedGraph) EdgesForAssets(ctx context.Context, ids []string, dir stri
 		return out, more, nil
 	}
 
-	read, partial, err := c.inner.EdgesForAssets(ctx, missing, dir, since, perAsset)
+	began := c.began()
+	read, partial, err := c.inner.EdgesForAssets(ctx, missing, dir, label, since, perAsset)
 	if err != nil {
 		return nil, nil, err
 	}
 	for _, id := range missing {
-		c.put(key(id), edgesResult{edges: read[id], more: partial[id]})
+		c.put(began, key(id), edgesResult{edges: read[id], more: partial[id]})
 		out[id] = slices.Clone(read[id])
 		if partial[id] {
 			more[id] = true

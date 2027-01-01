@@ -6,10 +6,12 @@ package oamrepo
 
 import (
 	"context"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/owasp-amass/amass/v6/internal/graph"
 	"github.com/owasp-amass/amass/v6/internal/lens"
 	"github.com/owasp-amass/asset-db/repository"
 	dbt "github.com/owasp-amass/asset-db/types"
@@ -90,13 +92,31 @@ func checkPostureLenses(t *testing.T, repo repository.Repository) {
 		}
 	}
 
-	// Every other registered lens runs on the stored data.
+	// Every registered lens runs on the stored data, and says the same when
+	// it shares what the lenses before it read.
+	shared := graph.Cached(adapter)
+	opts := lens.Options{Since: time.Now().Add(-time.Hour)}
 	for _, l := range lens.SubjectLenses() {
 		if l.NeedsOther {
 			continue
 		}
-		if _, err := l.Find(ctx, adapter, Catalog{}, root, lens.Options{}); err != nil {
+		alone, err := l.Find(ctx, adapter, Catalog{}, root, opts)
+		if err != nil {
 			t.Errorf("%s: %v", l.Name, err)
+			continue
+		}
+		together, err := l.Find(ctx, shared, Catalog{}, root, opts)
+		if err != nil {
+			t.Errorf("%s on a shared graph: %v", l.Name, err)
+			continue
+		}
+		if a, b := withoutReads(alone.Text()), withoutReads(together.Text()); a != b {
+			t.Errorf("%s says something else on a shared graph:\n%s\n---\n%s", l.Name, a, b)
 		}
 	}
+}
+
+// withoutReads is a report's text without how many reads it took.
+func withoutReads(text string) string {
+	return regexp.MustCompile(`\d+ reads`).ReplaceAllString(text, "some reads")
 }

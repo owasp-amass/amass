@@ -121,12 +121,13 @@
         (label) => report('network', t.target, label)), coverage.done);
       const sites = slot('Largest websites, by pages found', async (title) => drawn(await of('web'), 'bars', title,
         (label) => report('web', t.target, label)), hosting.done);
-      const found = sites.done.then(() => of('findings'));
+      const expiry = slot('When certificates run out', async (title) => drawn(await of('certificates'), 'dates', title,
+        (_, r) => (r.ids && r.ids[0] ? base + '#focus=' + encodeURIComponent(r.ids[0]) : report('certificates', t.target))), sites.done);
+      // the findings read what most reports do, so they come last
+      const found = expiry.done.then(() => of('findings'));
       const problems = slot('Problems, by severity', async (title) => drawn(await found, 'share', title, (label) => report('findings', t.target, label)));
       const stands = h('div', {}, h('p', { class: 'm' }, 'Reading what is stored…'));
       found.then((r) => stands.replaceChildren(standing(t, r.tables[0])), (err) => stands.replaceChildren(h('p', { class: 'error' }, err.message)));
-      const expiry = slot('When certificates run out', async (title) => drawn(await of('certificates'), 'dates', title,
-        (_, r) => (r.ids && r.ids[0] ? base + '#focus=' + encodeURIComponent(r.ids[0]) : report('certificates', t.target))), problems.done);
       return { problems, expiry, coverage, hosting, sites, stands };
     });
   }

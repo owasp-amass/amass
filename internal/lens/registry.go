@@ -91,10 +91,16 @@ func SubjectLenses() []SubjectLens {
 }
 
 // SubjectLensNamed returns the registered lens with an answer kind or
-// command name.
+// command name. It reads through a cached graph, which answers what a lens
+// asks twice from memory and reads ahead of it.
 func SubjectLensNamed(name string) (SubjectLens, bool) {
 	for _, l := range SubjectLenses() {
 		if l.Name == name || l.Command == name {
+			find := l.Find
+			l.Find = func(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, root graph.Asset,
+				opts Options) (Report, error) {
+				return find(ctx, graph.Cached(g), schema, root, opts)
+			}
 			return l, true
 		}
 	}

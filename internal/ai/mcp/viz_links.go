@@ -67,6 +67,8 @@ type VizLinks struct {
 	// findings are those read last of each subject, by its ID
 	// (keepFindings)
 	findings map[string]foundAt
+	// read is what the lenses of recent requests read (reading)
+	read webReading
 }
 
 type vizLink struct {

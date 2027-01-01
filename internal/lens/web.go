@@ -250,6 +250,11 @@ func (s *scope) ownedURLs() ([]graph.Asset, error) {
 		ordered = append(ordered, u)
 	}
 	sort.Slice(ordered, func(i, j int) bool { return ordered[i].ID < ordered[j].ID })
+	ids := make([]string, 0, len(ordered))
+	for _, u := range ordered {
+		ids = append(ids, u.ID)
+	}
+	graph.ReadInOrder(s.w.graph, ids)
 	return ordered, nil
 }
 

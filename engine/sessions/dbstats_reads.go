@@ -36,6 +36,17 @@ func (r *countingRepository) FindEntitiesByIds(ctx context.Context, ids []string
 	return r.sql().FindEntitiesByIds(ctx, ids)
 }
 
+func (r *countingRepository) ReadTagsForEntities(ctx context.Context,
+	ids []string) (map[string][]*dbt.EntityTag, error) {
+	defer r.stats.record("ReadTagsForEntities", time.Now())
+	return r.sql().ReadTagsForEntities(ctx, ids)
+}
+
+func (r *countingRepository) FindEntitiesByURLs(ctx context.Context, urls []string) ([]*dbt.Entity, error) {
+	defer r.stats.record("FindEntitiesByURLs", time.Now())
+	return r.sql().FindEntitiesByURLs(ctx, urls)
+}
+
 func (r *countingRepository) ReadEdgesPerLabel(ctx context.Context, e *dbt.Entity, dir string, since time.Time,
 	perLabel int, labels ...string) ([]*dbt.Edge, []string, error) {
 	defer r.stats.record("ReadEdgesPerLabel", time.Now())

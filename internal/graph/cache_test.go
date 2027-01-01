@@ -83,7 +83,7 @@ func (c *countingGraph) EdgesPerLabel(context.Context, string, string, []string,
 	return []Relation{{ID: "e"}}, []string{"node"}, nil
 }
 
-func (c *countingGraph) EdgesForAssets(_ context.Context, ids []string, _ string, _ time.Time, _ int) (map[string][]Relation, map[string]bool, error) {
+func (c *countingGraph) EdgesForAssets(_ context.Context, ids []string, _, _ string, _ time.Time, _ int) (map[string][]Relation, map[string]bool, error) {
 	c.n("multi")
 	c.calls["multi:"+strings.Join(ids, ",")]++
 	out := map[string][]Relation{}
@@ -92,6 +92,31 @@ func (c *countingGraph) EdgesForAssets(_ context.Context, ids []string, _ string
 	}
 
 	return out, map[string]bool{"busy": true}, nil
+}
+
+func (c *countingGraph) EvidenceForAssets(_ context.Context, ids []string, _ int) (map[string][]Evidence, error) {
+	c.n("evidencebatch")
+	c.calls["evidencebatch:"+strings.Join(ids, ",")]++
+	out := map[string][]Evidence{}
+	for _, id := range ids {
+		if id != "bare" {
+			out[id] = []Evidence{{ID: "p-" + id, SubjectID: id}}
+		}
+	}
+
+	return out, nil
+}
+
+func (c *countingGraph) AssetsAtURLs(_ context.Context, urls []string) (map[string]Asset, error) {
+	c.n("urls")
+	out := map[string]Asset{}
+	for _, u := range urls {
+		if !strings.Contains(u, "missing") {
+			out[u] = Asset{ID: "at-" + u, Type: "URL"}
+		}
+	}
+
+	return out, nil
 }
 
 func TestCachedGraphReadsOnce(t *testing.T) {
@@ -174,7 +199,7 @@ func TestCachedGraphEdgesForAssets(t *testing.T) {
 	ctx := context.Background()
 	m := g.(MultiEdgeReader)
 
-	got, more, err := m.EdgesForAssets(ctx, []string{"x", "busy"}, "out", time.Time{}, 5)
+	got, more, err := m.EdgesForAssets(ctx, []string{"x", "busy"}, "out", "", time.Time{}, 5)
 	if err != nil || len(got["x"]) != 1 || !more["busy"] {
 		t.Fatalf("got %v more %v err %v", got, more, err)
 	}
@@ -184,7 +209,7 @@ func TestCachedGraphEdgesForAssets(t *testing.T) {
 		t.Errorf("the bounded read was not answered from the batch: %v %v %v", edges, partial, inner.calls)
 	}
 
-	if _, _, err := m.EdgesForAssets(ctx, []string{"x", "y"}, "out", time.Time{}, 5); err != nil ||
+	if _, _, err := m.EdgesForAssets(ctx, []string{"x", "y"}, "out", "", time.Time{}, 5); err != nil ||
 		inner.calls["multi:y"] != 1 {
 		t.Errorf("cached assets were read again: %v", inner.calls)
 	}

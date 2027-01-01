@@ -7,6 +7,7 @@ package lens
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -157,46 +158,65 @@ func (c contactSet) documentContacts(s *scope) error {
 	if err != nil {
 		return err
 	}
-	for _, u := range urls {
+	for chunk := range slices.Chunk(urls, footprintBatch) {
 		if s.spent() {
 			break
 		}
-		steps, err := s.w.steps(u)
-		if err != nil {
-			return err
-		}
-		for _, st := range steps {
-			if !st.forward || st.other.Type != "File" {
-				continue
-			}
-			contents, err := s.w.steps(st.other)
+		// the files of a batch of URLs, whose own edges are read together
+		var files []graph.Asset
+		var ids []string
+		for _, u := range chunk {
+			steps, err := s.w.steps(u)
 			if err != nil {
 				return err
 			}
-			// a File of a page type is a web page the crawler read
-			from := contactFromDocument
-			if semantics.Crawler().ReadsPage(graph.ContentString(st.other, "type")) {
-				from = contactFromPage
-			}
-			for _, ct := range contents {
-				person := ct.other.Type == "Person"
-				// an author counts like a person the document lists, when the
-				// document also gives their own mailbox or phone
-				if !ct.forward || (ct.edge.Label != "contains" && (!person || ct.edge.Label != "author")) {
-					continue
+			for _, st := range steps {
+				if st.forward && st.other.Type == "File" {
+					files = append(files, st.other)
+					ids = append(ids, st.other.ID)
 				}
-				if person {
-					listed, err := listedWithContact(s, ct.other)
-					if err != nil {
-						return err
-					}
-					if !listed {
-						continue
-					}
-				}
-				c.detail(ct.other, from)
 			}
 		}
+		if err := s.w.prefetchEdges(ids); err != nil {
+			return err
+		}
+		for _, file := range files {
+			if err := c.fileContacts(s, file); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// fileContacts adds what one document or web page lists.
+func (c contactSet) fileContacts(s *scope, file graph.Asset) error {
+	contents, err := s.w.steps(file)
+	if err != nil {
+		return err
+	}
+	// a File of a page type is a web page the crawler read
+	from := contactFromDocument
+	if semantics.Crawler().ReadsPage(graph.ContentString(file, "type")) {
+		from = contactFromPage
+	}
+	for _, ct := range contents {
+		person := ct.other.Type == "Person"
+		// an author counts like a person the document lists, when the
+		// document also gives their own mailbox or phone
+		if !ct.forward || (ct.edge.Label != "contains" && (!person || ct.edge.Label != "author")) {
+			continue
+		}
+		if person {
+			listed, err := listedWithContact(s, ct.other)
+			if err != nil {
+				return err
+			}
+			if !listed {
+				continue
+			}
+		}
+		c.detail(ct.other, from)
 	}
 	return nil
 }

@@ -17,7 +17,6 @@ import (
 	"github.com/owasp-amass/asset-db/repository"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
-	oamgen "github.com/owasp-amass/open-asset-model/general"
 )
 
 type Adapter struct {
@@ -161,85 +160,6 @@ func (a Adapter) FindAssets(ctx context.Context, t string, since time.Time, limi
 	return out, nil
 }
 
-func (a Adapter) Evidence(ctx context.Context, id string, limit int) ([]graph.Evidence, error) {
-	defer a.Stats.record("Evidence", time.Now())
-
-	if ent, err := a.Repo.FindEntityById(ctx, id); err == nil {
-		tags, err := a.Repo.FindEntityTags(ctx, ent, time.Time{})
-		if emptyTagLookup(err) {
-			return []graph.Evidence{}, nil
-		}
-		if err != nil {
-			return nil, err
-		}
-
-		out := make([]graph.Evidence, 0)
-		for _, tag := range tags {
-			if tag == nil || tag.Property == nil {
-				continue
-			}
-			if len(out) >= limit {
-				break
-			}
-
-			out = append(out, graph.Evidence{ID: tag.ID, SubjectID: id, SourceID: source(tag.Property),
-				Collector: PropertySource(tag.Property), Kind: string(tag.Property.PropertyType()),
-				Property: a.visible(tag.ID, tag.Property), LastSeen: tag.LastSeen, CreatedAt: tag.CreatedAt})
-		}
-
-		return out, nil
-	}
-
-	edge, err := a.Repo.FindEdgeById(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-
-	tags, err := a.Repo.FindEdgeTags(ctx, edge, time.Time{})
-	if emptyTagLookup(err) {
-		return []graph.Evidence{}, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-
-	out := make([]graph.Evidence, 0)
-	for _, tag := range tags {
-		if tag == nil || tag.Property == nil {
-			continue
-		}
-		if len(out) >= limit {
-			break
-		}
-
-		out = append(out, graph.Evidence{ID: tag.ID, SubjectID: id, SourceID: source(tag.Property),
-			Collector: PropertySource(tag.Property), Kind: string(tag.Property.PropertyType()),
-			Property: tag.Property, LastSeen: tag.LastSeen, CreatedAt: tag.CreatedAt})
-	}
-
-	return out, nil
-}
-
-// emptyTagLookup recognizes only exact repository-specific empty-result
-// messages. Asset Database currently returns ordinary errors for missing
-// tags instead of a shared sentinel. Do not treat arbitrary lookup errors
-// as absence: storage, authentication, and decoding failures remain fatal.
-func emptyTagLookup(err error) bool {
-	if err == nil {
-		return false
-	}
-	switch strings.TrimSpace(err.Error()) {
-	case "no tags found for edge", // sqlite
-		"no tags found for entity", // postgres (edge-tag reader)
-		"no edge tags found",       // neo4j
-		"no entity tags found",     // neo4j
-		"zero tags found":          // neo4j
-		return true
-	}
-
-	return false
-}
-
 // createEdge stores an edge between two entities. An entity read as the far
 // end of another edge can carry only its ID; the Neo4j repository needs each
 // end's asset to check the relationship, so such an end is read first.
@@ -258,59 +178,6 @@ func (a Adapter) createEdge(ctx context.Context, edge *dbt.Edge) (*dbt.Edge, err
 	}
 
 	return a.Repo.CreateEdge(ctx, edge)
-}
-
-// EdgeEvidence always queries the relation namespace. Entity and edge
-// identifiers may be identical; a generic FindEntityById-first lookup cannot
-// safely be used for source-level relationship attribution.
-func (a Adapter) EdgeEvidence(ctx context.Context, id string, limit int) ([]graph.Evidence, error) {
-	if a.Repo == nil {
-		return nil, errors.New("missing OAM repository")
-	}
-	if id == "" || limit < 1 || limit > 500 {
-		return nil, errors.New("invalid edge evidence query or limit")
-	}
-
-	edge, err := a.Repo.FindEdgeById(ctx, id)
-	if err != nil {
-		return nil, fmt.Errorf("resolve exact edge for evidence: %w", err)
-	}
-
-	tags, err := a.Repo.FindEdgeTags(ctx, edge, time.Time{})
-	if emptyTagLookup(err) {
-		return []graph.Evidence{}, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("read edge %s provenance tags: %w", id, err)
-	}
-
-	out := make([]graph.Evidence, 0, min(len(tags), limit))
-	for _, tag := range tags {
-		if tag == nil || tag.Property == nil {
-			continue
-		}
-		if len(out) >= limit {
-			break
-		}
-
-		out = append(out, graph.Evidence{ID: tag.ID, SubjectID: id, SourceID: source(tag.Property),
-			Collector: PropertySource(tag.Property), Kind: string(tag.Property.PropertyType()),
-			Property: tag.Property, LastSeen: tag.LastSeen, CreatedAt: tag.CreatedAt})
-	}
-
-	return out, nil
-}
-
-var _ graph.EdgeEvidenceReader = Adapter{}
-
-// Source identity is only assigned to explicitly typed provenance properties.
-// Other properties are evidence but do not establish independent sources.
-func source(p oam.Property) string {
-	if p.PropertyType() != oam.SourceProperty {
-		return ""
-	}
-
-	return p.Name()
 }
 
 var _ graph.Graph = Adapter{}
@@ -358,21 +225,6 @@ var _ graph.SemanticsCatalog = Catalog{}
 var _ graph.AssetSearchCatalog = Catalog{}
 
 var _ graph.AssetResolver = Adapter{}
-
-// visible is the property a reader may see: a document text property's value
-// is replaced by a marker naming the tag, so each stays distinct and countable,
-// when document text is withheld.
-func (a Adapter) visible(tagID string, p oam.Property) oam.Property {
-	if !a.WithholdDocumentText {
-		return p
-	}
-	sp, ok := p.(*oamgen.SimpleProperty)
-	if !ok || !graph.IsDocumentTextProperty(sp.PropertyName) {
-		return p
-	}
-	return &oamgen.SimpleProperty{PropertyName: sp.PropertyName, PropertyValue: graph.WithheldDocumentText(tagID),
-		Source: sp.Source}
-}
 
 // noEntities reports whether a repository search failed only because it
 // found nothing, as the repositories say it.

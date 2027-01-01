@@ -56,75 +56,55 @@ func thirdPartyScripts(ctx context.Context, g graph.Graph, s *scope) []WebScript
 	pages := map[string]map[string]bool{}
 	unpinned := map[string]map[string]bool{}
 
-	for _, id := range s.order {
-		host := s.owned[id]
-		if host.Type != "FQDN" {
-			continue
-		}
-		site := graph.FQDNName(host)
-		urls, err := g.Edges(ctx, host.ID, "in", "domain", time.Time{})
+	for _, page := range crawledPages(ctx, g, s) {
+		// the scripts the page loads without an integrity hash, read once it
+		// loads an outside one
+		var bare []string
+		read := false
+		items, err := g.Edges(ctx, page.file, "out", "contains", time.Time{})
 		if err != nil {
 			continue
 		}
-		for i, ue := range urls {
-			if i >= crawledPagesPerHost() {
-				break
+		for _, ie := range items {
+			f, err := g.GetAsset(ctx, ie.ToID)
+			if err != nil || f.Type != "File" || graph.ContentString(f, "type") != scriptType {
+				continue
 			}
-			// the scripts the page loads without an integrity hash, read
-			// once it loads an outside one
-			var bare []string
-			read := false
-			files, err := g.Edges(ctx, ue.FromID, "out", "file", time.Time{})
+			raw := graph.ContentString(f, "url")
+			u, err := url.Parse(raw)
 			if err != nil {
 				continue
 			}
-			for _, fe := range files {
-				items, err := g.Edges(ctx, fe.ToID, "out", "contains", time.Time{})
-				if err != nil {
-					continue
-				}
-				for _, ie := range items {
-					f, err := g.GetAsset(ctx, ie.ToID)
-					if err != nil || f.Type != "File" || graph.ContentString(f, "type") != scriptType {
-						continue
-					}
-					raw := graph.ContentString(f, "url")
-					u, err := url.Parse(raw)
-					if err != nil {
-						continue
-					}
-					name := strings.ToLower(u.Hostname())
-					dom := graph.RegisteredDomain(name)
-					if dom == "" || s.ownDomains[dom] {
-						continue
-					}
+			name := strings.ToLower(u.Hostname())
+			dom := graph.RegisteredDomain(name)
+			if dom == "" || s.ownDomains[dom] {
+				continue
+			}
 
-					src := sources[dom]
-					if src == nil {
-						src = &WebScriptSource{Domain: dom}
-						sources[dom] = src
-						pages[dom] = map[string]bool{}
-					}
-					graph.AddUnique(&src.Hosts, name)
-					graph.AddUnique(&src.Sites, site)
-					if len(src.Scripts) < webScriptExamples() {
-						graph.AddUnique(&src.Scripts, raw)
-					}
-					if strings.EqualFold(u.Scheme, "http") {
-						src.Plaintext = true
-					}
-					pages[dom][fe.ToID] = true
-					if !read {
-						r, _ := urlResponse(ctx, g, graph.Asset{ID: ue.FromID})
-						bare, read = r.Unpinned, true
-					}
-					if slices.Contains(bare, raw) {
-						if unpinned[dom] == nil {
-							unpinned[dom] = map[string]bool{}
-						}
-						unpinned[dom][fe.ToID] = true
-					}
+			src := sources[dom]
+			if src == nil {
+				src = &WebScriptSource{Domain: dom}
+				sources[dom] = src
+				pages[dom] = map[string]bool{}
+			}
+			graph.AddUnique(&src.Hosts, name)
+			graph.AddUnique(&src.Sites, page.site)
+			if len(src.Scripts) < webScriptExamples() {
+				graph.AddUnique(&src.Scripts, raw)
+			}
+			if strings.EqualFold(u.Scheme, "http") {
+				src.Plaintext = true
+			}
+			pages[dom][page.file] = true
+			if !read {
+				r, _ := urlResponse(ctx, g, graph.Asset{ID: page.url})
+				bare, read = r.Unpinned, true
+			}
+			if slices.Contains(bare, raw) {
+				if unpinned[dom] == nil {
+					unpinned[dom] = map[string]bool{}
 				}
+				unpinned[dom][page.file] = true
 			}
 		}
 	}
@@ -147,6 +127,50 @@ func thirdPartyScripts(ctx context.Context, g graph.Graph, s *scope) []WebScript
 	return out
 }
 
+// crawledPage is a page the crawler read on a host, by its URL's and its
+// file's ID.
+type crawledPage struct {
+	site, url, file string
+}
+
+// crawledPages lists the pages read on the subject's own hosts, up to
+// crawledPagesPerHost URLs of each, and has a cached graph read what they
+// hold in that order.
+func crawledPages(ctx context.Context, g graph.Graph, s *scope) []crawledPage {
+	var urls []crawledPage
+	var ids []string
+	for _, id := range s.order {
+		host := s.owned[id]
+		if host.Type != "FQDN" {
+			continue
+		}
+		found, err := g.Edges(ctx, host.ID, "in", "domain", time.Time{})
+		if err != nil {
+			continue
+		}
+		for _, e := range found[:min(crawledPagesPerHost(), len(found))] {
+			urls = append(urls, crawledPage{site: graph.FQDNName(host), url: e.FromID})
+			ids = append(ids, e.FromID)
+		}
+	}
+
+	graph.ReadInOrder(g, ids)
+	var out []crawledPage
+	ids = nil
+	for _, u := range urls {
+		files, err := g.Edges(ctx, u.url, "out", "file", time.Time{})
+		if err != nil {
+			continue
+		}
+		for _, e := range files {
+			out = append(out, crawledPage{site: u.site, url: u.url, file: e.ToID})
+			ids = append(ids, e.ToID)
+		}
+	}
+	graph.ReadInOrder(g, ids)
+	return out
+}
+
 // WebSameSite is a site that other names of the subject serve too: catch-all
 // virtual hosts whose home page the crawler found to repeat the site's, and
 // read no further.
@@ -158,6 +182,7 @@ type WebSameSite struct {
 // sameSites groups the subject's hosts whose crawled home page repeats
 // another host's site (the crawler's same_site_as property) by that site.
 func sameSites(ctx context.Context, g graph.Graph, s *scope) []WebSameSite {
+	s.lookUpHostFiles([]string{"/"})
 	by := map[string][]string{}
 	for _, id := range s.order {
 		host := s.owned[id]
@@ -197,6 +222,7 @@ type WebStatusPage struct {
 // components a status page reports (the Statuspage reader's
 // status_component properties), by host.
 func statusPages(ctx context.Context, g graph.Graph, s *scope) []WebStatusPage {
+	s.lookUpHostFiles([]string{"/"})
 	var out []WebStatusPage
 	for _, id := range s.order {
 		host := s.owned[id]

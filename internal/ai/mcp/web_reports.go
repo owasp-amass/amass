@@ -52,16 +52,27 @@ func (v *VizLinks) webReport(ctx context.Context, l vizLink, name, subject, othe
 		return webReportAnswer{webSubject: out}, err
 	}
 
-	var report any
+	g := v.reading(ctx)
+	run := func() (lens.ReportView, error) {
+		var report any
+		var err error
+		if name == lens.LensCoverage {
+			report, err = v.runCoverage(ctx, g, l, root)
+		} else {
+			report, err = v.runReport(ctx, g, name, root, other)
+		}
+		if err != nil {
+			return lens.ReportView{}, err
+		}
+		return lens.ViewReport(name, report, webReportRows)
+	}
+	var view lens.ReportView
 	if name == lens.LensCoverage {
-		report, err = v.runCoverage(ctx, l, root)
+		// it also depends on the enumerations made, and on who asks
+		view, err = run()
 	} else {
-		report, err = v.runReport(ctx, name, root, other)
+		view, err = v.keptReport(ctx, g, name, root, other, run)
 	}
-	if err != nil {
-		return webReportAnswer{}, err
-	}
-	view, err := lens.ViewReport(name, report, webReportRows)
 	return webReportAnswer{webSubject: out, ReportView: &view}, err
 }
 
@@ -71,8 +82,9 @@ func (v *VizLinks) webRoot(ctx context.Context, subject string) (graph.Asset, we
 }
 
 // runReport runs the lens a report shows.
-func (v *VizLinks) runReport(ctx context.Context, name string, root graph.Asset, other string) (any, error) {
-	g, schema := v.Runner.Graph, v.Runner.Catalog
+func (v *VizLinks) runReport(ctx context.Context, g graph.Graph, name string, root graph.Asset,
+	other string) (any, error) {
+	schema := v.Runner.Catalog
 	switch name {
 	case "findings":
 		plan, err := attack.Plan(ctx, g, schema, root, lens.LensLimits{})
@@ -136,12 +148,12 @@ const webCoverageExamples = 500
 
 // runCoverage says what is not known yet, for the operator with the domains
 // that were never enumerated.
-func (v *VizLinks) runCoverage(ctx context.Context, l vizLink, root graph.Asset) (any, error) {
+func (v *VizLinks) runCoverage(ctx context.Context, g graph.Graph, l vizLink, root graph.Asset) (any, error) {
 	opts := lens.CoverageOptions{Examples: webCoverageExamples}
 	if v.webAccess(l).Operator && v.Operator.Collect != nil {
 		opts.Enumerated = v.enumerated()
 	}
-	return lens.FindCoverage(ctx, v.Runner.Graph, v.Runner.Catalog, root, lens.LensLimits{}, opts)
+	return lens.FindCoverage(ctx, g, v.Runner.Catalog, root, lens.LensLimits{}, opts)
 }
 
 // webAssetList is the inventory of a subject.
@@ -174,7 +186,7 @@ func (v *VizLinks) webAssets(ctx context.Context, subject string) (webAssetList,
 	if err != nil || len(about.Candidates) > 0 {
 		return out, err
 	}
-	r, err := lens.FindInventory(ctx, v.Runner.Graph, v.Runner.Catalog, root, lens.LensLimits{})
+	r, err := lens.FindInventory(ctx, v.reading(ctx), v.Runner.Catalog, root, lens.LensLimits{})
 	if err != nil {
 		return out, err
 	}

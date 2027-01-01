@@ -18,7 +18,7 @@ type prefetchedEdges struct {
 }
 
 // footprintBatch is how many footprint assets' edges are read at a time.
-const footprintBatch = 64
+const footprintBatch = 256
 
 // prefetchFootprint reads, when id is in the footprint and its edges are not
 // read yet, its edges with those of the footprint assets after it in the
@@ -83,7 +83,7 @@ func (w *lensWalker) prefetchEdges(ids []string) error {
 		}
 
 		w.report.Reads++
-		read, more, err := multi.EdgesForAssets(w.ctx, need, dir, time.Time{}, lensMaxPerAsset)
+		read, more, err := multi.EdgesForAssets(w.ctx, need, dir, "", time.Time{}, lensMaxPerAsset)
 		if err != nil {
 			return err
 		}

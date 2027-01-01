@@ -71,6 +71,7 @@ func FindDisclosure(ctx context.Context, g graph.Graph, schema graph.SchemaCatal
 		return out, err
 	}
 
+	s.lookUpHostFiles(securityTxtPaths)
 	for _, id := range s.order {
 		if s.spent() {
 			break

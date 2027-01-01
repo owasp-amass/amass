@@ -90,7 +90,7 @@ func (e Explorer) Links(ctx context.Context, drawn, fresh []string) ([]Edge, err
 func (e Explorer) edgesOfMany(ctx context.Context, ids []string, dir string) (map[string][]graph.Relation,
 	map[string]bool, error) {
 	if m, ok := e.Graph.(graph.MultiEdgeReader); ok {
-		return m.EdgesForAssets(ctx, ids, dir, time.Time{}, graph.MaxEdgeRead)
+		return m.EdgesForAssets(ctx, ids, dir, "", time.Time{}, graph.MaxEdgeRead)
 	}
 	out, more := map[string][]graph.Relation{}, map[string]bool{}
 	for _, id := range ids {

@@ -83,12 +83,13 @@ func (c *cachedGraph) NetblocksContaining(ctx context.Context, addr netip.Addr, 
 	if v, ok := c.get(key); ok {
 		return v.([]Asset), nil
 	}
+	began := c.began()
 	blocks, err := r.NetblocksContaining(ctx, addr, limit)
 	if err != nil {
 		return nil, err
 	}
 
-	c.put(key, blocks)
+	c.put(began, key, blocks)
 	return blocks, nil
 }
 

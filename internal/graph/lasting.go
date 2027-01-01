@@ -44,8 +44,9 @@ const changeOverlap = time.Minute
 // enumeration's repeated attribution passes over the same footprint. Before
 // each request, Refresh asks the store what changed: anything deleted
 // starts the cache over, and otherwise only what the cache holds about the
-// changed assets is dropped. It is not safe for requests that run at the
-// same time as a Refresh.
+// changed assets is dropped. A request that is still reading when another
+// refreshes goes on with the graph it has: what it asked for before then is
+// not kept.
 type LastingCache struct {
 	inner     Graph
 	mu        sync.Mutex
@@ -91,6 +92,9 @@ func (l *LastingCache) Refresh(ctx context.Context) (Graph, error) {
 		if slices.Contains(ch.Types, "Netblock") {
 			l.cache.forgetKind(kindContaining)
 		}
+		if slices.Contains(ch.Types, "URL") {
+			l.cache.forgetKind(kindURL)
+		}
 	}
 
 	l.since, l.deletions = ch.Now, ch.Deletions
@@ -101,6 +105,7 @@ func (l *LastingCache) Refresh(ctx context.Context) (Graph, error) {
 func (c *cachedGraph) forgetKind(kind string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.age++
 	for key := range c.entries {
 		if k, _, _ := strings.Cut(key, "\x00"); k == kind {
 			delete(c.entries, key)
@@ -109,8 +114,9 @@ func (c *cachedGraph) forgetKind(kind string) {
 }
 
 // forget drops what the cache holds about ids: their assets, relations and
-// evidence. Relation evidence is kept by relation rather than by asset, so
-// any change drops all of it.
+// evidence. Relation evidence is kept by relation rather than by asset, and
+// a shared reading (Remembered) takes in many, so any change drops all of
+// both.
 func (c *cachedGraph) forget(ids []string) {
 	if len(ids) == 0 {
 		return
@@ -123,9 +129,10 @@ func (c *cachedGraph) forget(ids []string) {
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.age++
 	for key := range c.entries {
 		kind, rest, _ := strings.Cut(key, "\x00")
-		if kind == "x" {
+		if kind == "x" || kind == kindShared {
 			delete(c.entries, key)
 			continue
 		}

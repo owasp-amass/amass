@@ -265,7 +265,7 @@ func (v *VizLinks) assetFindings(ctx context.Context, id string, read bool) (ass
 	}
 	root, ok := v.findingsRoot(ctx, id)
 	if ok && read {
-		if _, err := v.runReport(ctx, "findings", root, ""); err != nil {
+		if _, err := v.runReport(ctx, v.reading(ctx), "findings", root, ""); err != nil {
 			return out, err
 		}
 	}

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -23,6 +24,7 @@ import (
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	oamgen "github.com/owasp-amass/open-asset-model/general"
 	oamplat "github.com/owasp-amass/open-asset-model/platform"
+	oamurl "github.com/owasp-amass/open-asset-model/url"
 )
 
 // onlyRepository hides asset-db's batch reads, so the adapter's fallbacks
@@ -110,20 +112,74 @@ func assertBatchReads(t *testing.T, repo repository.Repository, fallback bool) {
 		}
 	}
 	for name, a := range adapters {
-		got, more, err := a.EdgesForAssets(ctx, []string{root.ID, ids[0], "987654321"}, "out", time.Time{}, 3)
+		got, more, err := a.EdgesForAssets(ctx, []string{root.ID, ids[0], "987654321"}, "out", "", time.Time{}, 3)
 		if err != nil || len(got[root.ID]) != 3 || !more[root.ID] || len(got[ids[0]]) != 0 || len(more) != 1 {
 			t.Fatalf("%s: out edges %v more %v err %v", name, got, more, err)
 		}
 
-		in, more, err := a.EdgesForAssets(ctx, []string{ids[1], svc.ID}, "in", time.Time{}, 3)
+		in, more, err := a.EdgesForAssets(ctx, []string{ids[1], svc.ID}, "in", "", time.Time{}, 3)
 		if err != nil || len(more) != 0 || len(in[ids[1]]) != 1 || len(in[svc.ID]) != 1 ||
 			in[svc.ID][0].Label != "port" || in[svc.ID][0].Direction != "in" {
 			t.Fatalf("%s: in edges %v more %v err %v", name, in, more, err)
 		}
+
+		ports, more, err := a.EdgesForAssets(ctx, []string{root.ID, ids[0]}, "out", "port", time.Time{}, 5)
+		if err != nil || len(more) != 0 || len(ports[root.ID]) != 1 || ports[root.ID][0].ToID != svc.ID {
+			t.Fatalf("%s: ports %v more %v err %v", name, ports, more, err)
+		}
 	}
+	assertBatchEvidence(t, ctx, repo, adapters, ids)
 	if batch.Stats.calls["GetAssets"] != 1 || batch.Stats.calls["EdgesPerLabel"] != 2 ||
-		batch.Stats.calls["EdgesForAssets"] != 2 {
+		batch.Stats.calls["EdgesForAssets"] != 3 {
 		t.Errorf("stats %v", batch.Stats.calls)
+	}
+}
+
+// assertBatchEvidence checks that the evidence of many assets is each one's
+// own, and that the stored ones of several URLs are found.
+func assertBatchEvidence(t *testing.T, ctx context.Context, repo repository.Repository, adapters map[string]Adapter,
+	ids []string) {
+	t.Helper()
+	home := &oamurl.URL{Raw: "https://h0.batch.example/Home", Scheme: "https", Host: "h0.batch.example", Path: "/Home"}
+	page, err := repo.CreateAsset(ctx, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, id := range []string{ids[0], ids[1], ids[1], page.ID} {
+		ent, err := repo.FindEntityById(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := repo.CreateEntityProperty(ctx, ent, &oamgen.SimpleProperty{PropertyName: "seen",
+			PropertyValue: fmt.Sprint(i)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for name, a := range adapters {
+		got, err := a.EvidenceForAssets(ctx, []string{ids[0], ids[1], ids[2], page.ID}, 10)
+		if err != nil || len(got) != 3 {
+			t.Fatalf("%s: evidence of %d assets, %v", name, len(got), err)
+		}
+		for _, id := range []string{ids[0], ids[1], ids[2], page.ID} {
+			alone, err := a.Evidence(ctx, id, 10)
+			if err != nil || len(alone) != len(got[id]) {
+				t.Fatalf("%s: %s has %d by itself and %d in a batch, %v", name, id, len(alone), len(got[id]), err)
+			}
+			for _, ev := range alone {
+				if !slices.ContainsFunc(got[id], func(b graph.Evidence) bool { return reflect.DeepEqual(b, ev) }) {
+					t.Errorf("%s: %+v of %s is not in the batch's %+v", name, ev, id, got[id])
+				}
+			}
+		}
+		if one, err := a.EvidenceForAssets(ctx, ids[1:2], 1); err != nil || len(one[ids[1]]) != 1 {
+			t.Errorf("%s: up to one property gave %v, %v", name, one, err)
+		}
+
+		found, err := a.AssetsAtURLs(ctx, []string{home.Raw, "https://h0.batch.example/home", "https://h1.batch.example/"})
+		if err != nil || len(found) != 1 || found[home.Raw].ID != page.ID {
+			t.Errorf("%s: found %v, %v", name, found, err)
+		}
 	}
 }
 

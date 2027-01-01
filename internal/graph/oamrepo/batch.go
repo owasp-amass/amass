@@ -16,7 +16,9 @@ import (
 	"time"
 
 	"github.com/owasp-amass/amass/v6/internal/graph"
+	"github.com/owasp-amass/asset-db/repository"
 	dbt "github.com/owasp-amass/asset-db/types"
+	oam "github.com/owasp-amass/open-asset-model"
 )
 
 // maxBatchIDs and maxBatchLabels are the most IDs and labels asset-db's
@@ -276,11 +278,11 @@ func relationOf(e *dbt.Edge, id string) graph.Relation {
 		LastSeen: e.LastSeen}
 }
 
-// EdgesForAssets reads the edges of many assets in one direction with up to
-// perAsset edges for each: in one query per batch with asset-db's
-// ReadEdgesForEntities when the repository has it, otherwise one
-// EdgesLimited read per asset.
-func (a Adapter) EdgesForAssets(ctx context.Context, ids []string, direction string, since time.Time,
+// EdgesForAssets reads the edges of many assets in one direction, with one
+// label unless it is empty, and up to perAsset edges for each: in one query
+// per batch with asset-db's ReadEdgesForEntities when the repository has it,
+// otherwise one EdgesLimited read per asset.
+func (a Adapter) EdgesForAssets(ctx context.Context, ids []string, direction, label string, since time.Time,
 	perAsset int) (map[string][]graph.Relation, map[string]bool, error) {
 	if a.Repo == nil {
 		return nil, nil, errors.New("missing repository")
@@ -294,7 +296,7 @@ func (a Adapter) EdgesForAssets(ctx context.Context, ids []string, direction str
 	})
 	if !ok {
 		for _, id := range ids {
-			edges, m, err := a.EdgesLimited(ctx, id, direction, "", since, perAsset)
+			edges, m, err := a.EdgesLimited(ctx, id, direction, label, since, perAsset)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -311,7 +313,7 @@ func (a Adapter) EdgesForAssets(ctx context.Context, ids []string, direction str
 	defer a.Stats.record("EdgesForAssets", time.Now())
 
 	for chunk := range slices.Chunk(ids, maxBatchIDs) {
-		read, partial, err := reader.ReadEdgesForEntities(ctx, chunk, direction, since, perAsset)
+		read, partial, err := reader.ReadEdgesForEntities(ctx, chunk, direction, since, perAsset, storedLabels(label)...)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -325,6 +327,9 @@ func (a Adapter) EdgesForAssets(ctx context.Context, ids []string, direction str
 			for _, e := range edges {
 				if e == nil || e.Relation == nil || e.FromEntity == nil || e.ToEntity == nil {
 					return nil, nil, errors.New("malformed batched edge")
+				}
+				if label != "" && schemaLabel(e.Relation) != label {
+					continue
 				}
 
 				rels = append(rels, relationOf(e, id))
@@ -341,3 +346,43 @@ func (a Adapter) EdgesForAssets(ctx context.Context, ids []string, direction str
 }
 
 var _ graph.MultiEdgeReader = Adapter{}
+
+// AssetsAtURLs finds the stored ones of urls, whose scheme and host are in
+// lower case as they are stored: in one query per batch when the repository
+// reads many at once, otherwise one at a time.
+func (a Adapter) AssetsAtURLs(ctx context.Context, urls []string) (map[string]graph.Asset, error) {
+	if a.Repo == nil {
+		return nil, errors.New("missing repository")
+	}
+
+	out := map[string]graph.Asset{}
+	reader, ok := a.Repo.(repository.EntityBatchReader)
+	if !ok {
+		for _, u := range urls {
+			res, err := a.ResolveAsset(ctx, graph.AssetSelector{Type: string(oam.URL), Field: "url", Value: u}, 1)
+			if err != nil {
+				return nil, err
+			}
+			if len(res.Candidates) > 0 {
+				out[u] = res.Candidates[0].Asset
+			}
+		}
+		return out, nil
+	}
+
+	defer a.Stats.record("AssetsAtURLs", time.Now())
+	for chunk := range slices.Chunk(urls, maxBatchIDs) {
+		ents, err := reader.FindEntitiesByURLs(ctx, chunk)
+		if err != nil {
+			return nil, err
+		}
+		for _, ent := range ents {
+			if out[ent.Asset.Key()], err = a.asset(ctx, ent); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return out, nil
+}
+
+var _ graph.URLBatchReader = Adapter{}

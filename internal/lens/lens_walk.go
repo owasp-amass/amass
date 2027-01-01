@@ -285,12 +285,20 @@ func (w *lensWalker) outOfReads() bool {
 }
 
 // orderIndex records the footprint's order, so neighbors reads the edges of
-// the footprint assets after the one asked for with it.
+// the footprint assets after the one asked for with it, and a cached graph
+// what else a lens asks of them. A lens goes through the assets of one type
+// at a time.
 func (w *lensWalker) orderIndex(order []string) {
 	w.order = order
 	w.position = make(map[string]int, len(order))
+	byType := map[string][]string{}
 	for i, id := range order {
 		w.position[id] = i
+		t := w.footprint[id].Type
+		byType[t] = append(byType[t], id)
+	}
+	for _, ids := range byType {
+		graph.ReadInOrder(w.graph, ids)
 	}
 }
 

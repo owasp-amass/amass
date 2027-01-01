@@ -5,7 +5,6 @@
 package graph
 
 import (
-	"encoding/json"
 	"regexp"
 	"strings"
 )
@@ -53,37 +52,6 @@ func serviceLabel(uid string) string {
 		return uid
 	}
 	return uid[:i]
-}
-
-// ContentString returns the first non-empty string or number content field.
-func ContentString(a Asset, keys ...string) string {
-	data, err := json.Marshal(a.Content)
-	if err != nil {
-		return ""
-	}
-
-	var fields map[string]json.RawMessage
-	if json.Unmarshal(data, &fields) != nil {
-		return ""
-	}
-	for _, key := range keys {
-		raw, ok := fields[key]
-		if !ok {
-			continue
-		}
-
-		var s string
-		if json.Unmarshal(raw, &s) == nil && s != "" {
-			return s
-		}
-
-		var n json.Number
-		if json.Unmarshal(raw, &n) == nil && n != "" && n != "0" {
-			return n.String()
-		}
-	}
-
-	return ""
 }
 
 func FQDNName(a Asset) string {

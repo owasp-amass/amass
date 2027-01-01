@@ -41,7 +41,7 @@ func (v *VizLinks) attackOverlay(ctx context.Context, id string) (attackView, er
 			return attackView{}, errors.New("attack paths start from an organization or a domain")
 		}
 	}
-	r, err := attack.Plan(ctx, v.Runner.Graph, v.Runner.Catalog, root, lens.LensLimits{})
+	r, err := attack.Plan(ctx, v.reading(ctx), v.Runner.Catalog, root, lens.LensLimits{})
 	if err != nil {
 		return attackView{}, err
 	}

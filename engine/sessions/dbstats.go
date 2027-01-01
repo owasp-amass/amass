@@ -74,6 +74,7 @@ type sqlReads interface {
 	repository.ChangeReader
 	repository.CoKeyedGrouper
 	repository.DegreeReader
+	repository.EntityBatchReader
 	repository.EntityPager
 	repository.IPRangeReader
 	repository.ValueHistogramReader
