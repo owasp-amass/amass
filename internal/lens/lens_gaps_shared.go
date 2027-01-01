@@ -48,7 +48,8 @@ func (g *gapSearch) providerRange(a graph.Asset) (bool, error) {
 		if err != nil || block.ID == "" {
 			return false, err
 		}
-		a = block
+		// the network has one answer for all of its addresses
+		return g.sharedAddress(block)
 	}
 
 	_, _, _, ok, err := dependencyScan{w: g.w}.cloudProvider([]graph.Asset{a})

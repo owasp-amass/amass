@@ -204,7 +204,9 @@ type lensWalker struct {
 	relations []graph.RelationshipSchema
 	assets    map[string]graph.Asset
 	edges     map[string][]graph.Relation
-	report    *ThirdPartyReport
+	// busy holds the steps of the assets with many, once worked out.
+	busy   map[string][]step
+	report *ThirdPartyReport
 	// expand, when set, limits which controlled asset types are expanded
 	// further; other controlled assets are recorded but not read.
 	expand map[string]bool

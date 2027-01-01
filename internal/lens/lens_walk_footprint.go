@@ -24,7 +24,18 @@ type step struct {
 	vendor  bool
 }
 
+// busySteps is how many relations an asset has for its steps to be kept.
+const busySteps = 100
+
+// steps returns the stored edges of an asset with their semantics. Those of
+// an asset with many, such as a netblock with thousands of addresses, are
+// worked out once: a lens asks who runs the network of each service on it.
+// The callers share them, so none may change them.
 func (w *lensWalker) steps(cur graph.Asset) ([]step, error) {
+	if kept, ok := w.busy[cur.ID]; ok {
+		return kept, nil
+	}
+
 	edges, err := w.neighbors(cur.ID)
 	if err != nil {
 		return nil, err
@@ -64,6 +75,12 @@ func (w *lensWalker) steps(cur graph.Asset) ([]step, error) {
 			vendor: m.Vendor})
 	}
 
+	if len(edges) >= busySteps {
+		if w.busy == nil {
+			w.busy = map[string][]step{}
+		}
+		w.busy[cur.ID] = slices.Clip(out)
+	}
 	return out, nil
 }
 
