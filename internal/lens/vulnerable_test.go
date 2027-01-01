@@ -220,7 +220,7 @@ func TestFindVulnerableReadsStoredVulnerabilities(t *testing.T) {
 	g := graphtest.ServicesFixture()
 	vulnProp := func(id, desc string) graph.Evidence {
 		return graph.Evidence{Kind: "VulnProperty", Collector: "scanner",
-			Property: map[string]any{"id": id, "desc": desc, "ref": "https://vulns.example/" + id}}
+			Property: map[string]any{"id": id, "description": desc, "reference": "https://vulns.example/" + id}}
 	}
 	g.EvidenceByID = map[string][]graph.Evidence{
 		"svc-ssh": {vulnProp("EXAMPLE-2026-0001", "weak key exchange")},

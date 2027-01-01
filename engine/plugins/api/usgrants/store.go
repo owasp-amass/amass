@@ -93,5 +93,5 @@ func (h *source) storeMatched(e *et.Event, orgent *dbt.Entity, name string, gran
 	if ident := org.StoreMajorityIdentifier(e.Session, orgent, org.UEIIdentifier, ueis, h.src); ident != nil {
 		org.DispatchIdentifier(e, ident)
 	}
-	org.StoreMajorityIdentifier(e.Session, orgent, oamgen.DUNSNumer, duns, h.src)
+	org.StoreMajorityIdentifier(e.Session, orgent, oamgen.DUNSNumber, duns, h.src)
 }

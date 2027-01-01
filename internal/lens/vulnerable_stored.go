@@ -65,9 +65,9 @@ func storedVulnerabilities(ctx context.Context, g graph.Graph, services []Expose
 			}
 			var p struct {
 				ID          string `json:"id"`
-				Description string `json:"desc"`
+				Description string `json:"description"`
 				DataSource  string `json:"data_source"`
-				Reference   string `json:"ref"`
+				Reference   string `json:"reference"`
 				Source      string `json:"source"`
 			}
 			if json.Unmarshal(raw, &p) != nil || strings.TrimSpace(p.ID) == "" {
