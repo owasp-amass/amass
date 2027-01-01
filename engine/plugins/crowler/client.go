@@ -50,8 +50,10 @@ const pagesLimit = 500
 // one request and one moment's view. A var for the tests.
 var rowsLimit = 5000
 
-// errOldCROWler is a list that does not say whether there is more of it.
-var errOldCROWler = errors.New("the CROWler is older than version 2.3.3, the first that Amass can read lists from")
+// errOldCROWler is a CROWler that keeps its browser's own error page as a
+// site's, takes a removal by GET alone, or does not say whether there is more
+// of a list.
+var errOldCROWler = errors.New("the CROWler is older than version 2.3.4, the first that Amass can use")
 
 // maxAnswer bounds how much of an answer that is read whole is read, and
 // callTimeout how long one may take.
@@ -150,8 +152,17 @@ func (c *Client) Ready(ctx context.Context) error {
 	if _, err := c.sendAs(ctx, http.MethodGet, pathReady, nil, nil, ""); err != nil {
 		return fmt.Errorf("the CROWler is not ready: %w", err)
 	}
-	if _, err := c.bearer(ctx, false); err != nil {
+	// The API does not say its version. What tells an older one is its
+	// answer to a HEAD of the route that removes a Source: it takes any
+	// method there and misses the site, where a newer one refuses the method.
+	// Neither removes anything.
+	_, err := c.call(ctx, http.MethodHead, pathRemove, nil, nil)
+	var st *errStatus
+	switch {
+	case !errors.As(err, &st):
 		return err
+	case st.Status == http.StatusBadRequest:
+		return errOldCROWler
 	}
 	return nil
 }
@@ -301,6 +312,8 @@ func (c *Client) Add(ctx context.Context, site, name string) (uint64, error) {
 				"source_type":             "website",
 				"check_for_robots":        true,
 				"enforce_final_url_scope": true,
+				// as the built-in crawler reads a site, whatever its certificate
+				"accept_insecure_certs": true,
 			},
 			"custom": map[string]any{"created_by": createdBy},
 		},
@@ -462,6 +475,7 @@ func (c *Client) Pages(ctx context.Context, id uint64, offset int) ([]Page, bool
 
 // Remove removes the Source of site and what the CROWler holds of it.
 func (c *Client) Remove(ctx context.Context, site string) error {
-	_, err := c.call(ctx, http.MethodGet, pathRemove, url.Values{"q": {site}}, nil)
+	body, _ := json.Marshal(map[string]any{"url": site})
+	_, err := c.call(ctx, http.MethodPost, pathRemove, nil, body)
 	return err
 }

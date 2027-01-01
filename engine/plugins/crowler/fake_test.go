@@ -225,7 +225,21 @@ func (f *fakeCROWler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		fail(http.StatusNotFound, "no such source")
 	case pathRemove:
-		q := r.URL.Query().Get("q")
+		switch {
+		case r.Method == http.MethodHead && f.old:
+			// an older CROWler takes any method, and misses the site
+			fail(http.StatusBadRequest, "query parameter 'q' is required")
+			return
+		case r.Method != http.MethodPost:
+			fail(http.StatusMethodNotAllowed, "method not allowed")
+			return
+		}
+		var in struct {
+			URL string `json:"url"`
+		}
+		raw, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(raw, &in)
+		q := in.URL
 		if _, ok := f.sources[q]; !ok {
 			fail(http.StatusInternalServerError, "sql: no rows in result set")
 			return
@@ -277,18 +291,4 @@ func fakeObject(page, html string, links []string, log ...map[string]any) map[st
 	return map[string]any{"source_uid": "uid", "page_url": page, "link": "db", "type": "text/html", "hash": "h", "content": "",
 		"html": html, "details": map[string]any{"links": links, "detected_tech": map[string]any{},
 			"performance": map[string]any{"page_load": "0.5", "log_entries": log}}}
-}
-
-// unanswered returns the web object as the CROWler keeps one of a page its
-// browser got no answer for: the page is the browser's own error page, and
-// the outcome says so, by a failure when it is known.
-func unanswered(object map[string]any, failure string) map[string]any {
-	out := map[string]any{"requested_url": object["page_url"], "http_status_known": false}
-	if failure != "" {
-		out["transport_failure"], out["evidence"] = failure, "performance_log_url_only"
-	} else {
-		out["evidence"] = noDocument
-	}
-	object["details"].(map[string]any)["document_outcome"] = out
-	return object
 }

@@ -46,7 +46,7 @@ func TestClientHandsASiteOverAndReadsItBack(t *testing.T) {
 		cc, _ := cfg["crawling_config"].(map[string]any)
 		custom, _ := cfg["custom"].(map[string]any)
 		if sent["restricted"] != float64(1) || cc["site"] != site || cc["check_for_robots"] != true ||
-			cc["enforce_final_url_scope"] != true || cc["source_type"] != "website" ||
+			cc["enforce_final_url_scope"] != true || cc["accept_insecure_certs"] != true || cc["source_type"] != "website" ||
 			custom["created_by"] != createdBy || cfg["format_version"] != "1.0.0" {
 			t.Errorf("the source sent: %v", sent)
 		}

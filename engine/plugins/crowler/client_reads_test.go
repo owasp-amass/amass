@@ -177,6 +177,9 @@ func TestClientReadsWholeLists(t *testing.T) {
 func TestClientNamesAnOldCROWler(t *testing.T) {
 	f, c := fakeAPI(t)
 	f.old = true
+	if err := c.Ready(context.Background()); !errors.Is(err, errOldCROWler) {
+		t.Errorf("ready: %v", err)
+	}
 	if _, err := c.Sources(context.Background(), "https://www.example.com/"); !errors.Is(err, errOldCROWler) {
 		t.Errorf("statuses: %v", err)
 	}
