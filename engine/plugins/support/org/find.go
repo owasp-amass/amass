@@ -7,6 +7,7 @@ package org
 import (
 	"context"
 	"errors"
+	"iter"
 	"time"
 
 	"github.com/caffix/stringset"
@@ -229,9 +230,8 @@ func matchingStreetAddresses(sess et.Session, locs []*dbt.Entity) []*dbt.Entity 
 		}
 
 		ctx, cancel := context.WithTimeout(sess.Ctx(), 10*time.Second)
-		defer cancel()
-
 		ents, err := sess.DB().FindEntitiesByContent(ctx, oam.StreetAddress, time.Time{}, 0, cf)
+		cancel()
 		if err != nil || len(ents) == 0 {
 			continue
 		}
@@ -260,17 +260,9 @@ func existsAndSharesAncestorEntity(sess et.Session, obj *dbt.Entity, o *oamorg.O
 		remaining := assets
 		assets = []*dbt.Entity{}
 
-		ctx, cancel := context.WithTimeout(sess.Ctx(), 30*time.Second)
-		defer cancel()
-
 		for _, r := range remaining {
-			if edges, err := sess.DB().IncomingEdges(ctx, r, time.Time{}); err == nil {
-				for _, a := range amassdb.EachEdgeEnd(ctx, sess.DB(), edges, true) {
-					if _, found := ancestors[a.ID]; !found {
-						ancestors[a.ID] = struct{}{}
-						assets = append(assets, a)
-					}
-				}
+			for _, a := range parents(sess, r, ancestors) {
+				assets = append(assets, a)
 			}
 		}
 	}
@@ -284,23 +276,37 @@ func existsAndSharesAncestorEntity(sess et.Session, obj *dbt.Entity, o *oamorg.O
 			assets = []*dbt.Entity{}
 
 			for _, r := range remaining {
-				ctx, cancel := context.WithTimeout(sess.Ctx(), 30*time.Second)
-				defer cancel()
-
-				if edges, err := sess.DB().IncomingEdges(ctx, r, time.Time{}); err == nil {
-					for _, a := range amassdb.EachEdgeEnd(ctx, sess.DB(), unvisited(edges, visited), true) {
-						if _, found := ancestors[a.ID]; !found {
-							assets = append(assets, a)
-						} else {
-							return orgent, nil
-						}
+				for _, a := range parents(sess, r, visited) {
+					if _, found := ancestors[a.ID]; found {
+						return orgent, nil
 					}
+					assets = append(assets, a)
 				}
 			}
 		}
 	}
 
 	return nil, errors.New("no matching org found")
+}
+
+// parents gives each edge that leads to ent and the entity it comes from,
+// reading them with a time limit of their own. The entities in visited are
+// left out, and those given are added to it.
+func parents(sess et.Session, ent *dbt.Entity, visited map[string]struct{}) iter.Seq2[*dbt.Edge, *dbt.Entity] {
+	return func(yield func(*dbt.Edge, *dbt.Entity) bool) {
+		ctx, cancel := context.WithTimeout(sess.Ctx(), 30*time.Second)
+		defer cancel()
+
+		edges, err := sess.DB().IncomingEdges(ctx, ent, time.Time{})
+		if err != nil {
+			return
+		}
+		for edge, from := range amassdb.EachEdgeEnd(ctx, sess.DB(), unvisited(edges, visited), true) {
+			if !yield(edge, from) {
+				return
+			}
+		}
+	}
 }
 
 // unvisited returns the edges whose source has not been visited, and marks
@@ -335,16 +341,11 @@ func existsAndHasAncestorInSession(sess et.Session, o *oamorg.Organization) (*db
 			assets = []*dbt.Entity{}
 
 			for _, r := range remaining {
-				ctx, cancel := context.WithTimeout(sess.Ctx(), 30*time.Second)
-				defer cancel()
-
-				if edges, err := sess.DB().IncomingEdges(ctx, r, time.Time{}); err == nil {
-					for edge, a := range amassdb.EachEdgeEnd(ctx, sess.DB(), unvisited(edges, visited), true) {
-						if sess.Backlog().Has(edge.FromEntity) {
-							return orgent, nil
-						}
-						assets = append(assets, a)
+				for edge, a := range parents(sess, r, visited) {
+					if sess.Backlog().Has(edge.FromEntity) {
+						return orgent, nil
 					}
+					assets = append(assets, a)
 				}
 			}
 		}

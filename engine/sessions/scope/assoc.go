@@ -181,10 +181,10 @@ func (s *Scope) AssetsWithAssociation(asset *dbt.Entity) []*dbt.Entity {
 			case *oamcert.TLSCertificate:
 				found = true
 				ctx, cancel := context.WithTimeout(s.Session.Ctx(), 10*time.Second)
-				defer cancel()
-
+				_, err := s.Session.DB().IncomingEdges(ctx, a, since, "certificate")
+				cancel()
 				// only certificates directly used by the services are considered
-				if _, err := s.Session.DB().IncomingEdges(ctx, a, since, "certificate"); err == nil {
+				if err == nil {
 					results = append(results, a)
 				}
 			}

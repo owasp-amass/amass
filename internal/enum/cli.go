@@ -271,9 +271,9 @@ func CLIWorkflow(cmdName string, clArgs []string) {
 	// no explicit seed, SeedScope falls back to the whole scope.
 	for _, a := range convertScopeToAssets(cfg.SeedScope()) {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer cancel()
-
-		if _, err := c.CreateAsset(ctx, token, a); err != nil {
+		_, err := c.CreateAsset(ctx, token, a)
+		cancel()
+		if err != nil {
 			_, _ = afmt.R.Fprintf(color.Error, "Failed to create asset on the engine: %v\n", err)
 			continue
 		}
@@ -289,9 +289,8 @@ func CLIWorkflow(cmdName string, clArgs []string) {
 
 		if fcount == client.MaxBulkItems {
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-			defer cancel()
-
 			stored, err := c.CreateAssetsBulk(ctx, token, string(oam.FQDN), provFQDNs)
+			cancel()
 			if err != nil {
 				_, _ = afmt.R.Fprintf(color.Error, "Failed to perform a bulk transfer of assets: %v\n", err)
 			}
@@ -462,9 +461,8 @@ func unansweredNote(sources []string) string {
 func printScope(c *client.Client, token uuid.UUID) {
 	for _, atype := range oam.AssetList {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-
 		assets, err := c.SessionScope(ctx, token, atype)
+		cancel()
 		if err != nil {
 			continue
 		}
