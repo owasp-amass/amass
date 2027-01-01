@@ -24,7 +24,7 @@ const (
 
 	// maxNotices is the most notices of each kind kept from one page.
 	maxNotices = 3
-	// noticeLength is the most characters kept after a copyright marker.
+	// noticeLength is the most bytes kept after a copyright marker.
 	noticeLength = 100
 	// noticeWindow is how far from an Organization type its name may be.
 	noticeWindow = 400
@@ -45,7 +45,7 @@ var (
 )
 
 // PageNotices returns a page's copyright notices, each its marker and up to
-// noticeLength characters after it up to where the footer moves on, and the
+// noticeLength bytes after it up to where the footer moves on, and the
 // names its schema.org Organization markup gives; at most maxNotices of
 // each, in page order.
 func PageNotices(body string) (copyright, orgNames []string) {
@@ -61,7 +61,7 @@ func PageNotices(body string) (copyright, orgNames []string) {
 		}
 		rest := text[loc[1]:]
 		if len(rest) > noticeLength {
-			rest = rest[:noticeLength]
+			rest = strings.ToValidUTF8(rest[:noticeLength], "")
 		}
 		if end := noticeEnd.FindStringIndex(rest); end != nil {
 			rest = rest[:end[0]]
