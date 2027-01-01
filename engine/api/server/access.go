@@ -57,6 +57,19 @@ func newAccess() access {
 	return a
 }
 
+// local reports whether the API answers clients on this host only.
+func (a access) local() bool { return !a.required || (!a.encrypted && !a.plain) }
+
+// address is what the API listens on: the loopback address when it answers
+// this host only, so that no other host finds the port open, and every
+// address when it answers others.
+func (a access) address() string {
+	if a.local() {
+		return "127.0.0.1:4000"
+	}
+	return ":4000"
+}
+
 // mode describes whom the API answers, for the log.
 func (a access) mode() string {
 	switch {
@@ -90,7 +103,7 @@ func (a access) middleware(next http.Handler) http.Handler {
 		}
 
 		switch {
-		case a.required && !a.encrypted && !a.plain && !loopbackAddr(r.RemoteAddr):
+		case a.required && a.local() && !loopbackAddr(r.RemoteAddr):
 			writeError(w, http.StatusForbidden, "plain HTTP from another host is refused",
 				errors.New("give the engine a certificate (AMASS_ENGINE_TLS_CERT and AMASS_ENGINE_TLS_KEY), "+
 					"or set AMASS_ENGINE_ALLOW_HTTP=true where the network between the hosts is private"))

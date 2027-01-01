@@ -47,6 +47,7 @@ func NewServer(logger *slog.Logger, d et.Dispatcher, mgr et.SessionManager) (*Se
 		return nil, err
 	}
 
+	access := newAccess()
 	srv := &Server{
 		ctx:    ctx,
 		cancel: cancel,
@@ -55,14 +56,14 @@ func NewServer(logger *slog.Logger, d et.Dispatcher, mgr et.SessionManager) (*Se
 		mgr:    mgr,
 		ch:     make(chan struct{}),
 		srv: &http.Server{
-			Addr:         ":4000",
+			Addr:         access.address(),
 			Handler:      r,
 			ReadTimeout:  15 * time.Second,
 			WriteTimeout: 15 * time.Second,
 			IdleTimeout:  60 * time.Second,
 		},
 		apiV1:  apiV1,
-		access: newAccess(),
+		access: access,
 	}
 
 	srv.routes(r)

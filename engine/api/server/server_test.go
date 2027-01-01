@@ -360,6 +360,11 @@ func TestAccessWithoutCredentials(t *testing.T) {
 	h, _, _ := newServer(t)
 	const list = "/api/v1/sessions/list"
 
+	// no other host finds the port open; the requests below from one are
+	// refused all the same, should one arrive
+	if got := newAccess().address(); got != "127.0.0.1:4000" {
+		t.Errorf("the engine listens on %q", got)
+	}
 	if code, _ := send(t, h, localRequest(http.MethodGet, list, "")); code != http.StatusOK {
 		t.Errorf("a local client was answered %d", code)
 	}
@@ -455,6 +460,9 @@ func TestPlainHTTPFromAnotherHost(t *testing.T) {
 				t.Setenv(k, v)
 			}
 			h, _, _ := newServer(t)
+			if got := newAccess().address(); (got == "127.0.0.1:4000") != (tc.away == http.StatusForbidden) {
+				t.Errorf("the engine listens on %q", got)
+			}
 			if got := newAccess().mode(); !strings.Contains(got, tc.mode) {
 				t.Errorf("the engine says it answers %q, want it to say %q", got, tc.mode)
 			}

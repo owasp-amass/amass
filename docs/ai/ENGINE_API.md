@@ -3,7 +3,11 @@
 The engine's API (`engine/api/server`, port 4000) creates and ends sessions
 and adds assets to them, so whoever can call it can make the engine collect
 from its address. `engine/api/server/access.go` decides which requests the
-API answers; it is a mux middleware, added after the body limit.
+API answers; it is a mux middleware, added after the body limit. It also
+gives the address the engine listens on (`access.address`): `127.0.0.1:4000`
+when it answers its own host only, so that another host doesn't find the port
+open, and every address when it answers others. The rules below hold
+whichever it is.
 
 ## Rules
 
