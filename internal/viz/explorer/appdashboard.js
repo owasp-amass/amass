@@ -174,7 +174,7 @@
         again();
       };
       view.show(
-        h('div', { class: 'top' }, h('h1', {}, 'Dashboard'), h('span', { class: 'gap' }), h('a', { href: base }, 'Open the graph'),
+        h('div', { class: 'top' }, h('h1', {}, 'Dashboard'), h('span', { class: 'gap' }), h('a', { href: '#/graph' }, 'Open the graph'),
           op ? h('button', { class: 'primary', onclick: () => { location.hash = '#/new'; } }, 'New enumeration') : null),
         op ? null : h('p', { class: 'note' }, now.access.reason),
         now.running.map((r) => runCard(r, now.targets)),

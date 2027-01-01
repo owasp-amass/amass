@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  const base = location.pathname.replace(/\/+$/, '');
+  const base = document.body.dataset.base;
   const PAGE = 100;
   const OWNER_BATCH = 200;
   const OWNER_COLORS = ['#e6194b', '#3cb44b', '#4363d8', '#f58231', '#911eb4', '#46a0a0', '#f032e6',
@@ -2074,7 +2074,9 @@
   function reportLink(text, of) {
     const p = el('p');
     const a = el('a', text);
-    a.href = document.body.dataset.base + '/app#/reports/findings/' + encodeURIComponent(of);
+    a.href = base + '#/reports/findings/' + encodeURIComponent(of);
+    // the report is a page beside this one
+    a.target = '_top';
     p.append(a);
     return p;
   }
@@ -4301,11 +4303,12 @@
       exportWindow(b.dataset.export).catch(showError)));
     $('copyLink').addEventListener('click', async () => {
       const note = $('copyNote');
+      const link = location.origin + base + location.hash;
       try {
-        await navigator.clipboard.writeText(location.href);
+        await navigator.clipboard.writeText(link);
         note.textContent = 'Copied.';
       } catch (err) {
-        note.textContent = location.href;
+        note.textContent = link;
       }
       note.hidden = false;
       setTimeout(() => { note.hidden = true; }, 4000);
@@ -5090,14 +5093,31 @@
       if (state.evidence.of) p.set('of', state.evidence.of);
     }
     history.replaceState(null, '', '#' + p.toString());
+    if (shell) shell.graphMoved(location.hash);
+    // the view of hosting brings a layout of its own, which the user did not
+    // choose
+    if (state.fill === 'infrastructure') return;
+    try {
+      localStorage.setItem(VIEW_KEPT, new URLSearchParams([...p].filter(([k]) => VIEW.includes(k))).toString());
+    } catch (err) { /* the browser keeps nothing here */ }
   }
+
+  // VIEW are the View options an address holds. They are kept in this browser
+  // for an address that names only an asset.
+  const VIEW = ['layout', 'dims', 'turn', 'panel', 'details', 'limit', 'owners', 'map'];
+  const VIEW_KEPT = 'amass-explorer-view';
 
   function loadHash() {
     const p = new URLSearchParams(location.hash.slice(1));
+    if (!p.has('layout')) {
+      try {
+        new URLSearchParams(localStorage.getItem(VIEW_KEPT) || '').forEach((v, k) => { if (!p.has(k)) p.set(k, v); });
+      } catch (err) { /* the browser keeps nothing here */ }
+    }
     const split = (s) => (s ? s.split(',').filter(Boolean) : []);
     // a 3D layout in an older address is the 3D switch now
     setDims(p.get('dims') === '3' || p.get('layout') === '3d' ? 3 : 2);
-    state.layout = ['force', 'hierarchy', 'radial', 'layers'].includes(p.get('layout')) ? p.get('layout') : 'force';
+    state.layout = ['force', 'hierarchy', 'radial', 'layers', 'owners'].includes(p.get('layout')) ? p.get('layout') : 'force';
     let saved = '';
     try {
       saved = localStorage.getItem('amass-explorer-theme') || '';
@@ -5165,7 +5185,6 @@
     $('layout').value = state.layout;
     $('limit').value = state.limit;
     $('ownerColor').checked = state.ownerColor;
-    return p.get('focus') || '';
   }
 
   // ---- wiring ----
@@ -5623,12 +5642,54 @@
     });
   });
 
+  // goTo opens the graph where an address asks: at an asset, or filled with a
+  // view of it. A page that lists proposals opens it at one of them, and a
+  // report at what a finding rests on, or at a name it holds.
+  async function goTo(asked) {
+    const named = !asked.get('focus') && asked.get('name');
+    const first = asked.get('focus') || (await (named ? api('named', { name: named }) : api('start'))).id;
+    const fill = { footprint, infrastructure, address: addressFill }[asked.get('fill')];
+    if (fill) await fill(first);
+    else if (asked.get('proposal')) await focusProposal(asked.get('proposal'), first);
+    else if (asked.get('evidence')) await showEvidence(first, asked.get('evidence'), asked.get('finding') || 'Evidence', asked.get('of') || '');
+    else if (first === state.focus && cy.getElementById(first).nonempty()) {
+      // the focus already: the view moves to it, and the drawing stays
+      await select(first);
+      nav('center');
+    } else await focus(first);
+  }
+
+  // shell is the web interface this page is the Graph of, when it is in its
+  // frame. It keeps the page while another is shown, and comes back to it with
+  // show, at another asset when its address names one. What is drawn and the
+  // View options stay as they are.
+  const shell = window.parent !== window ? window.parent.AmassApp : null;
+  window.AmassGraph = {
+    away() { if (fg) fg.pauseAnimation(); },
+    show(address) {
+      if (fg && state.dims === 3) fg.resumeAnimation();
+      // what other pages stored or decided meanwhile
+      api('summary', {}, true).then((s) => { state.summary = s; renderSummary(); }).catch(() => {});
+      refreshReview();
+      if (!address || address === location.hash) return;
+      clearSpot();
+      state.evidence = null;
+      goTo(new URLSearchParams(address.slice(1))).then(() => {
+        // an asset asked for is shown, whatever the types hidden
+        const n = cy.getElementById(state.focus);
+        if (!n.hasClass('hidden')) return;
+        state.hiddenTypes.delete(n.data('type'));
+        renderTypes();
+        cy.elements().forEach(applyFilter);
+        schedule3D();
+        saveHash();
+      }).catch(showError);
+    },
+  };
+
   async function start() {
-    // a page that lists proposals opens the graph at one of them, and a
-    // report at what a finding rests on, or at a name it holds
     const asked = new URLSearchParams(location.hash.slice(1));
-    const proposal = asked.get('proposal');
-    const wanted = loadHash();
+    loadHash();
     applyTheme();
     applyPanels();
     try {
@@ -5645,14 +5706,7 @@
       }).catch(() => {});
       state.palette = state.summary.colors || {};
       renderSummary();
-      const named = !wanted && asked.get('name');
-      const first = wanted || (await (named ? api('named', { name: named }) : api('start'))).id;
-      if (state.fill === 'footprint') await footprint(first);
-      else if (state.fill === 'infrastructure') await infrastructure(first);
-      else if (state.fill === 'address') await addressFill(first);
-      else if (proposal) await focusProposal(proposal, first);
-      else if (asked.get('evidence')) await showEvidence(first, asked.get('evidence'), asked.get('finding') || 'Evidence', asked.get('of') || '');
-      else await focus(first);
+      await goTo(asked);
       if (state.chart) drawChart(state.chart).catch(showError);
     } catch (err) {
       showError(err);

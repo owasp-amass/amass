@@ -209,7 +209,7 @@ func TestReviewLeadsToWhatIsAskedAbout(t *testing.T) {
 	ask := p.loc(`.ask[data-id="own-2"]`)
 	ask.expectContains("Does 198.51.100.0/24 belong to Acme Example?")
 	ask.getText("Graph").click()
-	p.ready()
+	p.intoGraph()
 	p.expectHash("focus", "nb1")
 	p.details().loc("h2").first().expectText("198.51.100.0/24")
 	line := func() (bool, string) {

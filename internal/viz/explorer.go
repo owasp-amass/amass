@@ -28,7 +28,7 @@ import (
 //go:embed explorer/explorer.html explorer/explorer.js explorer/explorer3d.js explorer/explorercharts.js
 //go:embed explorer/explorerdiffs.js explorer/explorerforce.js
 //go:embed explorer/app.html explorer/app.js explorer/appdashboard.js explorer/appreview.js explorer/appchanges.js explorer/appruns.js
-//go:embed explorer/apptable.js explorer/appreports.js explorer/appexports.js explorer/appcontrols.js explorer/appconfig.js explorer/appwhy.js explorer/appfit.js explorer/appcharts.js explorer/app.css
+//go:embed explorer/apptable.js explorer/appreports.js explorer/appexports.js explorer/appcontrols.js explorer/appconfig.js explorer/appwhy.js explorer/appfit.js explorer/appcharts.js explorer/appgraph.js explorer/app.css
 //go:embed explorer/explorer.css explorer/amass_icon.svg explorer/cytoscape.min.js explorer/echarts.min.js
 //go:embed explorer/3d-force-graph.min.js explorer/LICENSES.txt explorer/package.json
 var explorerFiles embed.FS
@@ -46,16 +46,17 @@ var explorerTypes = map[string]string{
 	".svg": "image/svg+xml",
 }
 
-// WriteExplorer writes the explorer page of the link at base (its path,
-// such as /viz/<link>), which loads its script and styles from
-// base/static/ and asks base/api/ for the graph.
+// WriteExplorer writes the explorer of the link at base (its path, such as
+// /viz/<link>), which loads its script and styles from base/static/ and asks
+// base/api/ for the graph. The web interface holds it in a frame.
 func WriteExplorer(w io.Writer, base string) error {
 	return explorerPage.Execute(w, struct{ Base string }{Base: base})
 }
 
 // WriteApp writes the web interface of the link at base: Home, the
 // enumerations and the other pages beside the explorer, which is its Graph
-// page. app.js holds what the pages share, and a file of its own each page.
+// page (appgraph.js). app.js holds what the pages share, and a file of its own
+// each page.
 func WriteApp(w io.Writer, base string) error {
 	return appPage.Execute(w, struct{ Base string }{Base: base})
 }
@@ -77,10 +78,11 @@ func ExplorerFile(name string) ([]byte, string, bool) {
 	return data, ctype, true
 }
 
-// ExplorerPolicy is the Content-Security-Policy of the explorer page: its
-// own script and styles, and requests to its own server only. Its library
-// sets styles on the elements it draws, which the styles allow.
-func ExplorerPolicy() string {
+// PagePolicy is the Content-Security-Policy of the web interface and the
+// explorer: their own script and styles, and requests to their own server
+// only. The explorer's library sets styles on the elements it draws, which the
+// styles allow. Only a page of the same server may hold either in a frame.
+func PagePolicy() string {
 	return "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; " +
-		"img-src 'self' data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		"img-src 'self' data: blob:; base-uri 'none'; form-action 'none'; frame-src 'self'; frame-ancestors 'self'"
 }

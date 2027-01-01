@@ -119,7 +119,7 @@ func TestAppReportLeadsToTheGraph(t *testing.T) {
 	withReports(t, w)
 	p := openApp(t, w, "reports/certificates/acme.example")
 	p.loc("#report .rtable").nth(1).loc("tbody a").hasText("www.acme.example").click()
-	p.ready()
+	p.intoGraph()
 	p.expectHash("focus", "d2")
 	p.noProblems()
 }

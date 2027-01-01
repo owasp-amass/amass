@@ -5,8 +5,8 @@
 // The web interface: what its pages share (requests, dialogs, times, the
 // menu, the search) and the router. Each page is a function of its own file
 // (appdashboard.js, appruns.js and the like), registered in AmassApp.pages by its address:
-// #/runs/<id> calls pages.runs(view, id). The explorer page loads this file
-// too, for the menu alone.
+// #/runs/<id> calls pages.runs(view, id). The Graph page is the explorer, in
+// a frame that stays (appgraph.js); it loads this file too, for what is shared.
 (function () {
   'use strict';
 
@@ -161,7 +161,9 @@
 
   function drawMenu(current) {
     const rail = document.querySelector('nav.rail');
-    rail.replaceChildren(...MENU.map(([key, name]) => h('a', { class: ['reports', 'sources'].includes(key) ? 'part' : null, href: key === 'graph' ? base : base + '/app#/' + key,
+    // on the Graph page the drawing has the room, and the menu is icons
+    rail.classList.toggle('slim', current === 'graph');
+    rail.replaceChildren(...MENU.map(([key, name]) => h('a', { class: ['reports', 'sources'].includes(key) ? 'part' : null, href: '#/' + key,
       title: rail.classList.contains('slim') ? name : null, 'data-page': key, 'aria-current': key === current ? 'page' : null },
     icon(key), h('span', { class: 't' }, name), h('span', { class: 'n', hidden: true }))));
   }
@@ -196,25 +198,25 @@
     return last;
   }
 
-  window.AmassApp = { base, h, get, post, tool, reviewer, num, plural, span, ago, when, save, ask, dashboard, drawMenu, pages: {},
+  window.AmassApp = { base, h, get, post, tool, reviewer, num, plural, span, ago, when, save, ask, dashboard, pages: {},
     // graphLink opens the Graph page at an asset
     graphLink: (id, attrs, ...text) => h('a', { ...attrs, href: base + '#focus=' + encodeURIComponent(id) }, ...text) };
 
-  let theme = '';
-  try {
-    theme = localStorage.getItem('amass-explorer-theme') || '';
-  } catch { /* the browser keeps nothing here */ }
+  // the explorer has pages of its own
+  if (!document.body.classList.contains('webapp')) return;
 
-  if (!document.body.classList.contains('webapp')) {
-    // the explorer: the menu alone
-    drawMenu('graph');
-    dashboard().catch(() => { /* the explorer says itself when the link has expired */ });
-    return;
-  }
+  // the colour scheme is chosen in the Graph page, and every page follows
   const dark = window.matchMedia('(prefers-color-scheme: dark)');
-  const paint = () => { document.documentElement.dataset.theme = ['dark', 'graphite', 'light'].includes(theme) ? theme : dark.matches ? 'dark' : 'light'; };
+  function paint() {
+    let theme = '';
+    try {
+      theme = localStorage.getItem('amass-explorer-theme') || '';
+    } catch { /* the browser keeps nothing here */ }
+    document.documentElement.dataset.theme = ['dark', 'graphite', 'light'].includes(theme) ? theme : dark.matches ? 'dark' : 'light';
+  }
   paint();
   dark.addEventListener('change', paint);
+  window.addEventListener('storage', paint);
 
   // ---- the router ----
 
@@ -224,6 +226,16 @@
   let visit = 0;
   function route() {
     const mine = ++visit;
+    // the Graph page's address is #/graph, or the explorer's own (#focus=…)
+    const graph = location.hash === '#/graph' || /^#[^/]/.test(location.hash);
+    document.body.classList.toggle('graphing', graph);
+    window.AmassApp.graph(graph ? location.hash : '');
+    if (graph) {
+      drawMenu('graph');
+      if (last) counts(last);
+      dashboard().catch(() => { /* the explorer says itself when the link has expired */ });
+      return;
+    }
     const [name, ...rest] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
     const page = window.AmassApp.pages[name] ? name : 'dashboard';
     const box = $('page');
@@ -264,7 +276,7 @@
   }
   window.addEventListener('hashchange', route);
   // the pages' own files load after this one
-  window.addEventListener('DOMContentLoaded', () => { route(); if (location.hash && !location.hash.startsWith('#/dashboard')) dashboard().catch(() => {}); });
+  window.addEventListener('DOMContentLoaded', () => { route(); if (location.hash.startsWith('#/') && !location.hash.startsWith('#/dashboard')) dashboard().catch(() => {}); });
 
   // ---- the search ----
 
@@ -278,7 +290,10 @@
     search.setAttribute('aria-expanded', 'false');
     at = -1;
   }
-  function open(hit) { location.href = base + '#focus=' + encodeURIComponent(hit.id); }
+  function open(hit) {
+    closeResults();
+    location.href = base + '#focus=' + encodeURIComponent(hit.id);
+  }
   let typing = 0;
   search.addEventListener('input', () => {
     clearTimeout(typing);

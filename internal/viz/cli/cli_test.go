@@ -121,10 +121,10 @@ func TestVizPrintsTheLink(t *testing.T) {
 // With no subject the link opens the web interface at Home.
 func TestVizOpensHome(t *testing.T) {
 	f := &fakeServer{answer: func(map[string]any) *mcp.CallToolResult {
-		return toolText(map[string]any{"view": "dashboard", "interactive_url": "http://127.0.0.1:18090/viz/abc/app"})
+		return toolText(map[string]any{"view": "dashboard", "interactive_url": "http://127.0.0.1:18090/viz/abc"})
 	}}
 	out, errout, err := run(t, env(map[string]string{TokenEnv: readToken, ServerEnv: f.start(t)}))
-	if err != nil || out != "http://127.0.0.1:18090/viz/abc/app\n" || !strings.Contains(errout, "at Home") {
+	if err != nil || out != "http://127.0.0.1:18090/viz/abc\n" || !strings.Contains(errout, "at Home") {
 		t.Errorf("out %q, errout %q, %v", out, errout, err)
 	}
 	if _, named := f.args[0]["subject"]; named {

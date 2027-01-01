@@ -84,8 +84,6 @@ func viewHash(id, view string) string {
 	case ViewInfrastructure:
 		q.Set("fill", "infrastructure")
 		q.Set("layout", "layers")
-	default:
-		return ""
 	}
 	return "#" + q.Encode()
 }
@@ -379,7 +377,7 @@ func visualizeCapability(runner ai.ToolRunner, links *VizLinks, journal *review.
 				if err != nil {
 					return errorResult(err), nil
 				}
-				return jsonResult(map[string]any{"view": ViewDashboard, "interactive_url": link + webAppPath}), nil
+				return jsonResult(map[string]any{"view": ViewDashboard, "interactive_url": link}), nil
 			}
 			askedView := a.View != ""
 			if !askedView {

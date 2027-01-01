@@ -214,24 +214,24 @@ func TestWebReadOnlyLinkOnlyReads(t *testing.T) {
 	}
 }
 
-// A link serves the web interface at /app, and its Graph page begins at a
-// stored asset when the link names none.
+// A link serves the web interface, which holds its Graph page in a frame that
+// only it may, and the graph begins at a stored asset when the link names none.
 func TestWebLinkOpensDashboardAndGraph(t *testing.T) {
 	f := newWebFixture(t)
 	link := f.link(false)
 	rec := httptest.NewRecorder()
-	f.links.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, link+"/app", nil))
+	f.links.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, link, nil))
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `data-base="`+link+`"`) ||
-		!strings.Contains(rec.Header().Get("Content-Security-Policy"), "script-src 'self'") {
-		t.Errorf("/app = %d %s", rec.Code, rec.Body)
+		!strings.Contains(rec.Header().Get("Content-Security-Policy"), "frame-ancestors 'self'") {
+		t.Errorf("page = %d %s", rec.Code, rec.Body)
 	}
 	var start struct{ ID string }
 	if code := f.get(link+"/api/start", &start); code != http.StatusOK || start.ID == "" {
 		t.Errorf("start = %d %+v", code, start)
 	}
 	rec = httptest.NewRecorder()
-	if f.links.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, link+"/app/api/dashboard", nil)); rec.Code == http.StatusOK {
-		t.Error("an address under /app answered")
+	if f.links.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, link+"/graph/api/dashboard", nil)); rec.Code == http.StatusOK {
+		t.Error("an address under /graph answered")
 	}
 }
 

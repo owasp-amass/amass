@@ -92,10 +92,11 @@ func (v *VizLinks) now() time.Time {
 	return time.Now()
 }
 
-// webAppPath is where a link serves the web interface: /viz/<link>/app.
-const webAppPath = "/app"
+// graphPath is where a link serves the explorer, which the web interface at
+// the link itself shows as its Graph page: /viz/<link>/graph.
+const graphPath = "/graph"
 
-// New issues a link that opens the explorer at a subject.
+// New issues a link that opens the web interface at a subject.
 func (v *VizLinks) New(subject, view string) (string, error) {
 	return v.NewDrawing(subject, view, nil)
 }
@@ -132,8 +133,8 @@ func (v *VizLinks) newLink(subject, view string, d *drawing, review bool) (strin
 	return strings.TrimSuffix(v.BaseURL, "/") + vizLinkPrefix + id, nil
 }
 
-// ServeHTTP renders a link: the explorer, starting at the link's subject,
-// with its files (/static/) and requests (/api/); or the drawing the
+// ServeHTTP renders a link: the web interface, whose Graph page starts at the
+// link's subject, with its files (/static/) and requests (/api/); or the drawing the
 // visualize call made, as a file by its suffix (.json, .cyjs, .graphml,
 // .dot, .gexf).
 func (v *VizLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -175,9 +176,8 @@ func (v *VizLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(data)
 		return
 	}
-	// a link's /app is the web interface, whose Graph page is the explorer
-	id, app := strings.CutSuffix(id, webAppPath)
-	// a link opens the explorer, or serves its drawing as a file by suffix
+	id, explorer := strings.CutSuffix(id, graphPath)
+	// a link opens a page, or serves its drawing as a file by suffix
 	ext := path.Ext(id)
 	download, isFile := vizDownloads[ext]
 	if ext != "" && !isFile {
@@ -208,10 +208,10 @@ func (v *VizLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Content-Security-Policy", viz.ExplorerPolicy())
-	if app {
-		_ = viz.WriteApp(w, vizLinkPrefix+id)
+	w.Header().Set("Content-Security-Policy", viz.PagePolicy())
+	if explorer {
+		_ = viz.WriteExplorer(w, vizLinkPrefix+id)
 		return
 	}
-	_ = viz.WriteExplorer(w, vizLinkPrefix+id)
+	_ = viz.WriteApp(w, vizLinkPrefix+id)
 }

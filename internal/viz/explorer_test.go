@@ -40,7 +40,7 @@ func TestExplorerPage(t *testing.T) {
 			t.Errorf("%q is served", name)
 		}
 	}
-	if p := ExplorerPolicy(); !strings.Contains(p, "script-src 'self'") || strings.Contains(p, "unsafe-eval") {
+	if p := PagePolicy(); !strings.Contains(p, "script-src 'self'") || strings.Contains(p, "unsafe-eval") {
 		t.Errorf("policy = %s", p)
 	}
 }

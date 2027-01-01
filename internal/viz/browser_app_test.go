@@ -355,26 +355,6 @@ func TestAppWatches(t *testing.T) {
 	p.noProblems()
 }
 
-// The menu is on the Graph page too, as icons, and leads both ways; the
-// search opens the graph at what was found.
-func TestAppMenuAndSearch(t *testing.T) {
-	w := newWorld()
-	withRuns(w)
-	p := open(t, w, "")
-	p.loc(".rail.slim a").expectCount(10)
-	p.loc(`.rail a[data-page="graph"]`).expectAttr("aria-current", "page")
-	p.loc(`.rail a[data-page="review"]`).click()
-	p.loc("#page h1").expectText("Review")
-	p.loc("#page .ask").expectCount(2)
-
-	p.loc("#search").fill("198.51.100.7")
-	p.loc("#results li").expectCount(1)
-	p.press("Enter")
-	p.ready()
-	p.expectHash("focus", "ip1")
-	p.noProblems()
-}
-
 // A name of one word is recorded as a person's once the user says how the
 // whole of it is written.
 func TestAppWritesAPersonsFullName(t *testing.T) {

@@ -37,7 +37,7 @@ func TestFindingLeadsToItsEvidence(t *testing.T) {
 	p.loc("tr.under tbody tr").nth(1).loc("td.leads a").expectCount(1)
 	rows.nth(0).loc("td.leads a").first().click()
 
-	p.ready()
+	p.intoGraph()
 	p.details().loc("h2").expectText("No HSTS")
 	p.details().expectContains("Found at acme.example. It rests on these 2 stored assets")
 	p.details().loc("ul.evidence li").expectCount(2)
@@ -73,7 +73,7 @@ func TestReportNamesLeadToTheirAssets(t *testing.T) {
 	rows.nth(1).getText("www.acme").click()
 	rows.nth(1).loc("a").expectCount(1)
 	rows.nth(0).getText("www.acme.example").click()
-	p.ready()
+	p.intoGraph()
 	p.expectHash("focus", "d2")
 }
 
@@ -104,7 +104,7 @@ func TestDetailsListTheProblemsFound(t *testing.T) {
 	found.loc(".problem").expectCount(2)
 	found.loc(".problem").first().expectContains("Medium CVE 4 vulnerabilities")
 	found.loc(".problem").first().expectContains("What fixes it: Update it")
-	found.getText("All findings of acme.example").expectAttr("href", "/viz/t/app#/reports/findings/acme.example")
+	found.getText("All findings of acme.example").expectAttr("href", "/viz/t#/reports/findings/acme.example")
 	for _, c := range w.called("asset_findings")[:1] {
 		if strings.Contains(c.Query.Encode(), "read=true") {
 			t.Error("the problems were looked for before being asked")

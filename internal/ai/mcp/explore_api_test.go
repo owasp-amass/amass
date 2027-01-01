@@ -112,7 +112,7 @@ func TestExplorerPageServed(t *testing.T) {
 		return rec
 	}
 
-	page := get(base)
+	page := get(base + "/graph")
 	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), base+"/static/explorer.js") ||
 		!strings.Contains(page.Header().Get("Content-Security-Policy"), "script-src 'self'") {
 		t.Errorf("page = %d %q", page.Code, page.Header())

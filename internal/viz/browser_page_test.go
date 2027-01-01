@@ -104,7 +104,7 @@ func open(t *testing.T, w *world, hash string) *page {
 func openApp(t *testing.T, w *world, name string) *page {
 	t.Helper()
 	p := tab(t, w)
-	if err := chromedp.Do(p.ctx, chromedp.Navigate(p.server.URL+base+"/app#/"+name)); err != nil {
+	if err := chromedp.Do(p.ctx, chromedp.Navigate(p.server.URL+base+"#/"+name)); err != nil {
 		t.Fatal(err)
 	}
 	p.loc("#page h1").expectVisible()
@@ -150,7 +150,7 @@ func tab(t *testing.T, w *world) *page {
 // load opens the page afresh at the hash.
 func (p *page) load(hash string) {
 	p.t.Helper()
-	u := p.server.URL + base + "/"
+	u := p.server.URL + base + "/graph"
 	if hash != "" {
 		u += "#" + hash
 	}
@@ -187,12 +187,12 @@ func (p *page) reload() {
 func (p *page) serve(rw http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
 	switch {
-	case path == base || path == base+"/":
-		rw.Header().Set("Content-Security-Policy", ExplorerPolicy())
+	case path == base+"/graph":
+		rw.Header().Set("Content-Security-Policy", PagePolicy())
 		rw.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_ = WriteExplorer(rw, base)
-	case path == base+"/app":
-		rw.Header().Set("Content-Security-Policy", ExplorerPolicy())
+	case path == base:
+		rw.Header().Set("Content-Security-Policy", PagePolicy())
 		rw.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_ = WriteApp(rw, base)
 	case strings.HasPrefix(path, base+"/static/"):

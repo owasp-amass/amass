@@ -248,6 +248,11 @@ table.rows tr.under table.rows { font-size: 13px; }
 #send li { padding: .45rem 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 #send .deliveries { margin-bottom: .8rem; }
 #sources td:first-child { white-space: nowrap; }
+/* The Graph page: the explorer beside the menu's icons, with a header of its
+ * own. Out of sight it keeps its size, so what it arranges meanwhile fits. */
+#graphFrame { position: fixed; inset: 0 0 0 44px; width: calc(100% - 44px); height: 100%; border: none; }
+#graphFrame.away { visibility: hidden; }
+.graphing header, .graphing .page { display: none; }
 @media (max-width: 1250px) {
   .cfg { grid-template-columns: 12.5rem minmax(0, 1fr); }
   .cfgright { grid-column: 2; position: static; }
@@ -258,10 +263,10 @@ table.rows tr.under table.rows { font-size: 13px; }
   .cfgright { grid-column: auto; }
 }
 @media (max-width: 700px) {
-  .webapp main { flex-direction: column; }
-  .webapp .rail { width: auto; flex-direction: row; border-right: none; border-bottom: 1px solid var(--border); padding: .4rem; }
-  .webapp .rail a { padding: .45rem .55rem; }
-  .webapp .rail a:not([aria-current]) .t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .webapp:not(.graphing) main { flex-direction: column; }
+  .webapp:not(.graphing) .rail { width: auto; flex-direction: row; border-right: none; border-bottom: 1px solid var(--border); padding: .4rem; }
+  .webapp:not(.graphing) .rail a { padding: .45rem .55rem; }
+  .webapp:not(.graphing) .rail a:not([aria-current]) .t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .webapp .brand { width: auto; }
   .webapp #access { display: none; }
   .page { padding: 1rem; }
