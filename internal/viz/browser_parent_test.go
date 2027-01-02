@@ -16,7 +16,7 @@ func withUnits(w *world) {
 	withProposals(w)
 	w.answers["review"] = obj{"can_decide": true}
 	unit := func(id, name string) obj {
-		return obj{"id": id, "kind": "relation", "heading": "Relationship proposals", "new_unit": name, "about": "org1",
+		return obj{"id": id, "kind": "relation", "heading": "Relationship proposals", "new_unit": name, "unit": true, "about": "org1",
 			"question": "Is " + name + " a part of Example Libraries?", "assets": []any{obj{"id": "org1",
 				"label": "Acme Example", "type": "Organization"}}}
 	}
@@ -26,7 +26,7 @@ func withUnits(w *world) {
 			"means":   "A document of Acme Example names Access Services, which no source has recorded.",
 			"approve": "Example Libraries is not recorded yet: it will be. Access Services will be recorded as a part of it.",
 			"reject":  "Nothing will be recorded."},
-			"parents": []any{obj{"under": "org1", "name": "Acme Example", "depth": 0},
+			"parents_as": "part", "new_parent": true, "parents": []any{obj{"under": "org1", "name": "Acme Example", "depth": 0},
 				obj{"under": "new:Example Libraries", "name": "Example Libraries", "depth": 1, "best": true, "new": true,
 					"why": "the pages are titled \"Example Libraries - Acme Example\""},
 				obj{"under": "org9", "name": "Office of Research", "depth": 1}}}
@@ -103,6 +103,46 @@ func TestReviewChoosesAnotherParent(t *testing.T) {
 	p.loc("#askYes").click()
 	if d := lastDecision(p, w); d["under"] != "new:Office of Maps" {
 		t.Errorf("decided %v", d)
+	}
+	p.noProblems()
+}
+
+// The card itself offers another organization, which goes straight to
+// finding it by its name.
+func TestReviewCardOffersAnotherOrganization(t *testing.T) {
+	w := newWorld()
+	withRuns(w)
+	withUnits(w)
+	p := openApp(t, w, "review")
+	p.loc(".ask").nth(0).role("button", "Another organization…").click()
+	ask := p.loc("#ask")
+	ask.expectContains("Choose the organization first.")
+	ask.loc(".rest input[type=text]").first().fill("vendor")
+	ask.loc("ul.orgpick").role("button", "Example Vendor").click()
+	ask.expectContains("It will be recorded as a part of Example Vendor.")
+	p.loc("#askYes").click()
+	if d := lastDecision(p, w); d["id"] != "doc-1" || d["under"] != "org2" || d["decision"] != "approve" {
+		t.Errorf("decided %v", d)
+	}
+	p.noProblems()
+}
+
+// The graph's details offer it too.
+func TestGraphOffersAnotherOrganization(t *testing.T) {
+	w := newWorld()
+	withUnits(w)
+	p := open(t, w, "focus=org1")
+	showProposals(p)
+	p.loc("#proposalList li button").first().click()
+	d := p.details()
+	d.role("button", "Another organization…").first().click()
+	d.expectContains("Choose the organization first.")
+	d.loc(".rest input[type=text]").first().fill("vendor")
+	d.loc("ul.orgpick").role("button", "Example Vendor").click()
+	d.expectContains("It will be recorded as a part of Example Vendor.")
+	d.roleExact("button", "Confirm").first().click()
+	if got := lastDecision(p, w); got["under"] != "org2" {
+		t.Errorf("decided %v", got)
 	}
 	p.noProblems()
 }

@@ -199,8 +199,8 @@ func (t *operatorTools) reviewTools() {
 				"description": "Decide just this name proposal, not the others of the same name; or approve just " +
 					"this merge, not the institution's other pending merges"},
 			"under": map[string]any{"type": "string", "maxLength": 200,
-				"description": "The organization a unit is a part of, when not the one proposed: its name or ID, or " +
-					"new:NAME to record it. Approving an applied unit proposal with it moves the unit"},
+				"description": "The right organization, when not the one proposed: for a unit, or for how two relate (then " +
+					"as says how the first relates to it). Its name or ID, or new:NAME to record a unit's. Approving an applied unit proposal with it moves the unit"},
 			"name": map[string]any{"type": "string", "maxLength": 200,
 				"description": "With as person: how the person's name is written, as the user gave it"},
 		}),

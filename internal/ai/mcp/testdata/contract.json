@@ -1488,7 +1488,7 @@
               "type": "string"
             },
             "under": {
-              "description": "The organization a unit is a part of, when not the one proposed: its name or ID, or new:NAME to record it. Approving an applied unit proposal with it moves the unit",
+              "description": "The right organization, when not the one proposed: for a unit, or for how two relate (then as says how the first relates to it). Its name or ID, or new:NAME to record a unit's. Approving an applied unit proposal with it moves the unit",
               "maxLength": 200,
               "type": "string"
             }

@@ -2390,10 +2390,22 @@
     const reject = el('button', 'Reject…');
     reject.type = 'button';
     reject.addEventListener('click', () => go('reject'));
-    actions.append(approve, reject);
+    actions.append(approve);
+    if (p.unit) {
+      const another = el('button', 'Another organization…');
+      another.type = 'button';
+      another.addEventListener('click', () => confirmDecisions([{ id: p.id, decision: 'approve', another: true }]).catch(showError));
+      actions.append(another);
+    }
+    actions.append(reject);
     wrap.append(actions);
     return wrap;
   }
+
+  // organizations finds the stored organizations with a text in their names,
+  // and ORGS is what a question about two of them needs to ask of another.
+  const organizations = (text) => api('search', { q: text, types: ['Organization'] }, true);
+  const ORGS = { find: organizations, read: (id) => api('proposal', { id }, true) };
 
   // relating is the choice of how two organizations relate, and what goes on
   // with it.
@@ -2401,7 +2413,7 @@
     const next = el('button', 'Continue…', 'primary');
     next.type = 'button';
     const { fit } = window.AmassApp;
-    const form = fit.answers(d, (a) => { next.disabled = !a; });
+    const form = fit.answers(d, (a) => { next.disabled = !a; }, /^pair-/.test(d.id) ? {} : ORGS);
     next.addEventListener('click', () => confirmDecisions([fit.decisionOf(d.id, form.chosen())]).catch(showError));
     const actions = el('div', null, 'actions');
     actions.append(next);
@@ -2432,7 +2444,7 @@
     const relate = () => {
       const box = $('details');
       box.replaceChildren(el('h2', 'Relate ' + a.label + ' to another organization'),
-        fit.pick('Which organization?', async (text) => (await api('search', { q: text, types: ['Organization'] }, true)).filter((o) => o.id !== a.id),
+        fit.pick('Which organization?', async (text) => (await organizations(text)).filter((o) => o.id !== a.id),
           (o) => askFit('pair-' + a.id + '-' + o.id).catch(showError)));
       box.querySelector('#otherOrg').focus();
     };
@@ -2477,10 +2489,14 @@
         try {
           const does = await api('proposal', { id: x.d.id }, true);
           const { fit } = window.AmassApp;
-          if (!choice && x.d.decision === 'approve' && (does.parents || []).length) {
+          if (!choice && fit.placing(does, x.d)) {
             // which organization a unit is a part of
-            choice = fit.parents(does, (text) => api('search', { q: text, types: ['Organization'] }, true), () => ask());
+            choice = fit.parents(does, organizations, () => ask());
             place.append(choice.node);
+            if (x.d.another) {
+              choice.another();
+              return;
+            }
           }
           if (choice) {
             const p = choice.chosen();
@@ -2488,7 +2504,7 @@
             if (!p) return;
             x.d.under = p.under;
           } else {
-            msg.textContent = window.AmassApp.effect(does, x.d.decision, x.d.as);
+            msg.textContent = x.d.does || window.AmassApp.effect(does, x.d.decision, x.d.as);
           }
           const c = await api('confirm', { id: x.d.id, decision: x.d.decision, as: x.d.as, name: x.d.name,
             under: x.d.under, only: x.d.only ? 'true' : '' }, true);
@@ -2527,7 +2543,7 @@
             if (!a) return;
             x.d = window.AmassApp.fit.decisionOf(x.d.id, a);
             ask();
-          }).node);
+          }, ORGS).node);
         }, (err) => { msg.textContent = err.message; });
       } else {
         ask();
@@ -2565,7 +2581,7 @@
     busy('Deciding…', true);
     let ans;
     try {
-      ans = await apiPost('decide', { decisions, reviewer: window.AmassApp.reviewer() || undefined });
+      ans = await apiPost('decide', { decisions: decisions.map(window.AmassApp.fit.posted), reviewer: window.AmassApp.reviewer() || undefined });
     } finally {
       busy('Deciding…', false);
     }

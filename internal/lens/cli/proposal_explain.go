@@ -34,10 +34,20 @@ type Explanation struct {
 	// question.
 	Asks    string   `json:"asks,omitempty"`
 	Answers []Answer `json:"answers,omitempty"`
+	// Subject and Other are the two organizations of such a question, when
+	// it is about one subject and not several.
+	Subject *NamedOrg `json:"subject,omitempty"`
+	Other   *NamedOrg `json:"other,omitempty"`
 	// describe are the stored assets worth describing beside it, and named
 	// one known by its type and name alone.
 	describe []string
 	named    ProposedAsset
+}
+
+// NamedOrg is a stored organization and what an explanation calls it.
+type NamedOrg struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 // Describe gives the assets to describe with the explanation, by ID or by

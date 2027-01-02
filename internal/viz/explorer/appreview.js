@@ -15,13 +15,13 @@
   // id is a proposal's, or a list of those decided together.
   async function decide(id, decision, extra, asked) {
     const ids = [id].flat();
-    const each = ids.map((one) => ({ id: one, decision, ...extra, fit: undefined }));
+    const each = ids.map((one) => ({ id: one, decision, ...fit.posted(extra || {}) }));
     const question = () => Promise.all(each.map((d) => get('confirm', { ...d, only: d.only ? 'true' : '' }))).then((all) => all.map((q) => q.message).join('\n\n'));
     const person = decision === 'approve' && each[0].as === 'person';
     const about = decision === 'retract' ? null : await explained(ids).catch(() => null);
-    const does = effect(about, decision, each[0].as);
-    // which organization a unit is a part of
-    const place = decision === 'approve' && about && (about.parents || []).length ? fit.parents(about, (q) => get('search', { q, types: 'Organization' }), (p) => placed(p)) : null;
+    const does = (extra && extra.does) || effect(about, decision, each[0].as);
+    // which organization a unit is a part of, or several relate to
+    const place = fit.placing(about, each[0]) ? fit.parents(about, organizations, (p) => placed(p)) : null;
     const under = (p) => each.forEach((d) => { d.under = p ? p.under : undefined; });
     if (place) under(place.chosen());
     let failed = false;
@@ -50,12 +50,13 @@
       person ? h('div', { class: 'field' }, h('label', { for: 'writtenAs' }, 'Their full name'), written,
         h('div', { class: 'm' }, 'Only if the name above is not the whole of it. It must have the same letters.')) : null,
       h('div', { class: 'field' }, h('label', { for: 'reviewer' }, 'Your name'), you, h('div', { class: 'm' }, 'Recorded with this decision, and kept in this browser for the next one.')), full);
+    if (place && extra && extra.another) place.another();
     const title = extra && extra.fit ? 'Record this answer?' : { approve: 'Approve', reject: 'Reject', retract: 'Take back' }[decision] + (ids.length > 1 ? ' all ' + num(ids.length) + '?' : ' this?');
     // of several, those that fail are the ones Confirm tries again; what was
     // decided stays so when the rest is left
     let left = each;
     const all = await ask(title, body, 'Confirm', async () => {
-      if (place && !place.chosen()) throw new Error('Choose the organization it is a part of.');
+      if (place && !place.chosen()) throw new Error('Choose the organization first.');
       each[0].name = person && written.value.trim() ? written.value.trim() : undefined;
       if (person) said.textContent = await question();
       const out = await post('decide', { decisions: left, reviewer: reviewer(you.value) || undefined });
@@ -65,6 +66,9 @@
     });
     return all || left.length < each.length;
   }
+
+  // organizations finds the stored organizations with a text in their names
+  const organizations = (q) => get('search', { q, types: 'Organization' });
 
   // explained reads why a proposal was made, or those decided together
   const explained = (ids) => (ids.length > 1 ? get('proposals_alike', { ids: ids.join(',') }) : get('proposal', { id: ids[0] }));
@@ -110,9 +114,10 @@
         const d = await get('proposal', { id: p.id });
         const next = h('button', { class: 'primary', onclick: () => {
           const a = form.chosen();
-          act(a.as ? 'approve' : 'reject', { as: a.as, fit: true })();
+          const { decision, ...answer } = fit.decisionOf(undefined, a);
+          act(decision, { ...answer, id: p.id, fit: true })();
         } }, 'Continue…');
-        const form = fit.answers(d, (a) => { next.disabled = !a; });
+        const form = fit.answers(d, (a) => { next.disabled = !a; }, { find: organizations, read: (id) => get('proposal', { id }) });
         box.replaceChildren(form.node, next);
       } catch (err) {
         box.replaceChildren(h('p', { class: 'error' }, err.message));
@@ -134,6 +139,7 @@
       p.reason ? h('div', { class: 'm' }, p.reason) : null, choices,
       h('div', { class: 'acts' }, choose,
         operator && !kinds && !pair ? h('button', { class: 'primary', onclick: act('approve') }, 'Approve…') : null,
+        operator && p.unit ? h('button', { onclick: act('approve', { another: true }) }, 'Another organization…') : null,
         operator && kinds ? h('button', { onclick: act('approve', { as: 'person' }) }, 'A person…') : null,
         operator && kinds ? h('button', { onclick: act('approve', { as: 'organization' }) }, 'An organization…') : null,
         operator && !pair ? h('button', { onclick: act('reject') }, 'Reject…') : null, more,
@@ -155,6 +161,7 @@
     return h('div', { class: 'ask group' }, h('div', { class: 'q' }, g.question), g.reason ? h('div', { class: 'm' }, 'For each: ' + g.reason[0].toLowerCase() + g.reason.slice(1)) : null,
       h('div', { class: 'names' }, names.join(', ')),
       h('div', { class: 'acts' }, operator ? h('button', { class: 'primary', onclick: act('approve') }, pair ? 'Yes, all of them…' : 'Approve all…') : null,
+        operator && (pair || list[0].unit) ? h('button', { onclick: act('approve', { another: true }) }, 'Another organization…') : null,
         operator ? h('button', { onclick: act('reject') }, pair ? 'No, none are related…' : 'Reject all…') : null, more, open), answer, fail, each);
   }
 

@@ -62,8 +62,8 @@ type Choice struct {
 	// a family name, such as one written without a space. Only its spaces and
 	// punctuation may differ from the name given.
 	WrittenAs string
-	// Under is the organization a unit is a part of, when it is not the one
-	// proposed: an organization's ID or name, or NewParent and the name of a
+	// Under is the organization a unit is a part of, or the one a question
+	// about two organizations should name, when it is not the one proposed: an organization's ID or name, or NewParent and the name of a
 	// part to record. Approving an applied unit proposal with it moves the
 	// unit there.
 	Under string

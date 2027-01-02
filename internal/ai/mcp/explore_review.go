@@ -101,8 +101,8 @@ type exploreDecision struct {
 	As       string `json:"as,omitempty"`
 	Name     string `json:"name,omitempty"`
 	Only     bool   `json:"only,omitempty"`
-	// Under is the organization a unit is a part of, when it is not the one
-	// proposed (lenscli.ParentChoice).
+	// Under is the right organization, when it is not the one proposed
+	// (lenscli.ParentChoice).
 	Under string `json:"under,omitempty"`
 }
 

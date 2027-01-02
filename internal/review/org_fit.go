@@ -147,7 +147,7 @@ func fitChoices(entry any) string {
 	if q.Best != "" {
 		best = "; " + string(q.Best) + " fits best"
 	}
-	return fmt.Sprintf("  how they relate, if not %s: %s (approve with -as), or reject when unrelated%s\n", q.Proposed,
+	return fmt.Sprintf("  how they relate, if not %s: %s (approve with -as), or reject when unrelated%s\n  another organization than these: approve with -under\n", q.Proposed,
 		strings.Join(others, ", "), best)
 }
 

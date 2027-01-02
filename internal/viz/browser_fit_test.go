@@ -18,16 +18,25 @@ func withFit(w *world) {
 	w.proposals[0]["question"] = "How does Example Vendor relate to Acme Example?"
 	w.proposals = w.proposals[:1]
 	w.answers["proposal"] = answerFunc(func(c *call, _ *world) any {
+		if id := c.Query.Get("id"); id == "pair-org2-org3" {
+			// the same question about the organization chosen instead
+			return obj{"id": id, "status": "proposed", "plain": obj{"means": "You choose.", "asks": "How?", "approve": "", "reject": "",
+				"answers": []any{obj{"as": "same", "says": "They are the same organization", "hint": "So.", "does": "Merged."},
+					obj{"as": "part", "says": "It is a part of Acme Holdings", "hint": "So.", "does": "Recorded with Acme Holdings."}}}}
+		}
 		answer := func(as, says string, best, turned bool) obj {
 			return obj{"as": as, "says": says, "hint": "When it is so.", "does": "Recorded: " + says, "best": best, "turned": turned}
 		}
 		return obj{"id": c.Query.Get("id"), "status": "proposed", "text": "the record", "plain": obj{
 			"means": "Only a person can say how they relate.", "asks": "How does Example Vendor relate to Acme Example?", "approve": "Merged.", "reject": "Nothing will be recorded.",
+			"subject": obj{"id": "org2", "name": "Example Vendor"}, "other": obj{"id": "org1", "name": "Acme Example"},
 			"notes": []any{"If they are the same, these are merged with it: Acme."},
 			"answers": []any{answer("same", "They are the same organization", false, false),
 				answer("part", "It is a part of Acme Example", true, false), answer("has_part", "Acme Example is a part of it", false, true),
 				answer("affiliate", "It is affiliated with Acme Example", false, false),
-				obj{"says": "They are not related", "hint": "Nothing is recorded.", "does": "Nothing will be recorded."}}}}
+				obj{"says": "They are not related", "hint": "Nothing is recorded.", "does": "Nothing will be recorded."}}},
+			"parents_as": "part", "parents": []any{obj{"under": "org1", "name": "Acme Example", "depth": 0, "best": true},
+				obj{"under": "org3", "name": "Acme Holdings", "depth": 1}}}
 	})
 }
 
@@ -48,7 +57,7 @@ func TestReviewAsksHowOrganizationsRelate(t *testing.T) {
 	withFit(w)
 	p := openApp(t, w, "review")
 	p.loc("#page").expectContains("How two organizations relate")
-	p.loc(".fits .fit").expectCount(4)
+	p.loc(".fits .fit").expectCount(5)
 	p.loc(".fits .fit.on").expectContains("It is a part of Acme Example")
 	p.loc(".turn").click()
 	p.loc(".fits .fit.on").expectContains("Acme Example is a part of it")
@@ -60,6 +69,35 @@ func TestReviewAsksHowOrganizationsRelate(t *testing.T) {
 	p.loc("#ask").expectContains("Recorded: It is a part of Acme Example")
 	p.loc("#askYes").click()
 	if d := lastDecision(p, w); d["decision"] != "approve" || d["as"] != "part" || d["id"] != "dup-1" {
+		t.Errorf("decided %v", d)
+	}
+	p.noProblems()
+}
+
+// Where the organization asked about is the wrong one, the right one is
+// chosen in the card, and the answers are then about it.
+func TestReviewAnswersWithAnotherOrganization(t *testing.T) {
+	w := newWorld()
+	withRuns(w)
+	withFit(w)
+	p := openApp(t, w, "review")
+	page := p.loc("#page")
+	p.loc(".fits .fit").nth(4).click()
+	page.role("button", "Continue…").expectDisabled()
+	// what is below the organization asked about is offered first
+	page.loc("ul.orgpick li").expectTexts("Acme Holdings")
+	page.loc("ul.orgpick").role("button", "Acme Holdings").click()
+	page.expectContains("Acme Holdings instead of Acme Example.")
+	p.loc(".fits .fit.on").expectContains("It is a part of Acme Holdings")
+	page.role("button", "Back to Acme Example").click()
+	p.loc(".fits .fit.on").expectContains("It is a part of Acme Example")
+	p.loc(".fits .fit").nth(4).click()
+	page.loc("ul.orgpick").role("button", "Acme Holdings").click()
+	page.role("button", "Continue…").click()
+	p.loc("#ask").expectContains("Recorded with Acme Holdings.")
+	p.loc("#askYes").click()
+	d := lastDecision(p, w)
+	if d["id"] != "dup-1" || d["as"] != "part" || d["under"] != "org3" || d["decision"] != "approve" || len(d) != 4 {
 		t.Errorf("decided %v", d)
 	}
 	p.noProblems()
@@ -126,6 +164,23 @@ func TestDetailsAnswerWaitingQuestion(t *testing.T) {
 	d.expectContains("Recorded: It is a part of Acme Example")
 	d.role("button", "Confirm").click()
 	if got := lastDecision(p, w); got["id"] != "dup-1" || got["as"] != "part" {
+		t.Errorf("decided %v", got)
+	}
+	p.noProblems()
+}
+
+// The details take another organization for a question that waits.
+func TestDetailsAnswerWithAnotherOrganization(t *testing.T) {
+	w := relatedWorld()
+	p := open(t, w, "focus=org1")
+	d := p.details()
+	d.loc(".related dd").nth(1).role("button", "Example Vendor").click()
+	d.loc(".fits .fit").nth(4).click()
+	d.loc("ul.orgpick").role("button", "Acme Holdings").click()
+	d.role("button", "Continue…").click()
+	d.expectContains("Recorded with Acme Holdings.")
+	d.role("button", "Confirm").click()
+	if got := lastDecision(p, w); got["id"] != "dup-1" || got["as"] != "part" || got["under"] != "org3" || len(got) != 4 {
 		t.Errorf("decided %v", got)
 	}
 	p.noProblems()

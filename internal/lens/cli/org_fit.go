@@ -6,6 +6,7 @@ package cli
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -106,7 +107,9 @@ func answersTo(q review.OrgQuestion, x explained) []Answer {
 func explainFit(out Explanation, q review.OrgQuestion, x explained) Explanation {
 	a, b := pairNames(q, x)
 	out.Means = eachBegins(fmt.Sprintf("%s and %s have something in common, and only a person can say how they relate.", a, b))
-	if x.each != "" {
+	if x.each == "" {
+		out.Subject, out.Other = &NamedOrg{ID: q.SubjectID, Name: a}, &NamedOrg{ID: q.OtherID, Name: b}
+	} else {
 		out.Means = eachBegins(fmt.Sprintf("%s has something in common with %s, and only a person can say how they relate.", a, b))
 	}
 	if strings.HasPrefix(q.ID, review.OrgPairPrefix) {
@@ -158,17 +161,17 @@ func decideOrgFit(ctx context.Context, g oamrepo.Adapter, j *review.Journal, c C
 		return false, err
 	}
 	if c.Under != "" {
-		if as != "" && lens.Fit(as) != lens.FitPart {
-			return false, errors.New("-under says which organization it is a part of, so the answer is part")
-		}
 		under, err := parentNamed(ctx, g, q.OtherID, nil, c.Under)
 		if err != nil {
 			return false, err
 		}
-		as = string(lens.FitPart)
+		as = cmp.Or(as, string(relatesAs(q)))
 		if under != nil {
-			if under.ID == "" {
+			switch under.ID {
+			case "":
 				return false, errors.New("choose a stored organization: only a unit a document names can be put under a new one")
+			case q.SubjectID:
+				return false, fmt.Errorf("%s cannot be related to itself", q.Subject)
 			}
 			// another organization than the one asked about
 			q.Other, q.OtherID, q.Proposed = under.Name, under.ID, ""

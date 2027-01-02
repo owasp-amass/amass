@@ -43,25 +43,60 @@ type ParentChoice struct {
 	Why  string `json:"why,omitempty"`
 }
 
-// ParentChoices lists, for a proposal that puts a unit in an organization,
-// that organization and the parts stored below it, each below its parent;
-// none for any other proposal. more reports that there are more of them.
-func ParentChoices(ctx context.Context, g graph.Graph, j *review.Journal, id string) (choices []ParentChoice, more bool,
-	err error) {
-	if j == nil || g == nil || !isRelationProposal(id) {
-		return nil, false, nil
+// ParentOptions are the organizations a proposal about one of them can be
+// recorded with, besides any other that is stored.
+type ParentOptions struct {
+	Parents []ParentChoice `json:"parents,omitempty"`
+	// More says that there are more than these.
+	More bool `json:"more_parents,omitempty"`
+	// As is how the one asked about is recorded to relate to the one chosen
+	// (lens.Fit).
+	As lens.Fit `json:"parents_as,omitempty"`
+	// Unrecorded says that a part no source has stored can be named too.
+	Unrecorded bool `json:"new_parent,omitempty"`
+}
+
+// ParentChoices lists, for a proposal that puts a unit in an organization or
+// asks how two organizations relate, the organization proposed and the parts
+// stored below it, each below its parent; none for any other proposal.
+func ParentChoices(ctx context.Context, g graph.Graph, j *review.Journal, id string) (ParentOptions, error) {
+	if j == nil || g == nil {
+		return ParentOptions{}, nil
 	}
-	p, err := j.PendingRelation(id)
-	if err != nil || !p.IsUnit() {
-		return nil, false, nil
+	if isRelationProposal(id) {
+		if p, err := j.PendingRelation(id); err == nil && p.IsUnit() {
+			return parentsIn(ctx, g, p)
+		}
 	}
+	q, ok, err := j.OrgQuestion(id)
+	if err != nil || !ok || q.Status != review.ProposalPending {
+		return ParentOptions{}, err
+	}
+	out, err := parentsIn(ctx, g, review.RelationProposal{FromID: q.OtherID, From: q.Other, ToID: q.SubjectID})
+	out.As, out.Unrecorded = relatesAs(q), false
+	return out, err
+}
+
+// relatesAs is how the subject of a question is recorded to relate to
+// another organization than the one asked about, when no answer says it: as
+// was proposed, and as its part where that is no relation to it.
+func relatesAs(q review.OrgQuestion) lens.Fit {
+	if label, fromOther := q.Proposed.Relation(); label != "" && fromOther {
+		return q.Proposed
+	}
+	return lens.FitPart
+}
+
+// parentsIn lists the organization a proposal's relationship is recorded
+// from with its parts, without what the relationship leads to.
+func parentsIn(ctx context.Context, g graph.Graph, p review.RelationProposal) (ParentOptions, error) {
 	top, err := g.GetAsset(ctx, p.FromID)
 	if err != nil {
-		return nil, false, err
+		return ParentOptions{}, err
 	}
 	members, err := lens.OrganizationsBelow(ctx, g, top)
 	if err != nil {
-		return nil, false, err
+		return ParentOptions{}, err
 	}
 
 	below := map[string][]lens.GroupMember{}
@@ -84,7 +119,8 @@ func ParentChoices(ctx context.Context, g graph.Graph, j *review.Journal, id str
 		return true, ""
 	}
 	isBest, why := best(top.ID)
-	choices = []ParentChoice{{Under: top.ID, Name: graph.AssetLabel(top), Best: isBest, Why: why}}
+	more := false
+	choices := []ParentChoice{{Under: top.ID, Name: graph.AssetLabel(top), Best: isBest, Why: why}}
 	if p.Under != nil && p.Under.ID == "" {
 		choices = append(choices, ParentChoice{Under: NewParent + p.Under.Name, Name: p.Under.Name, Depth: 1, Best: true,
 			New: true, Why: p.Under.Why})
@@ -107,7 +143,7 @@ func ParentChoices(ctx context.Context, g graph.Graph, j *review.Journal, id str
 		}
 	}
 	walk(top.ID)
-	return choices, more, nil
+	return ParentOptions{Parents: choices, More: more, As: lens.FitPart, Unrecorded: true}, nil
 }
 
 // parentNamed is the part of the organization orgID that text asks for: an
@@ -264,6 +300,7 @@ func unitOf(p review.RelationProposal) string {
 // asNewUnit makes the record of a proposal to record a new unit ask which
 // organization it is a part of, together with the others from one site.
 func (r record) asNewUnit(p review.RelationProposal) record {
+	r.unit = p.IsUnit()
 	if !p.IsUnit() || p.NewTo == nil {
 		return r
 	}

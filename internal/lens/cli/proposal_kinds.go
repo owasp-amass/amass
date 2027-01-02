@@ -71,6 +71,8 @@ type record struct {
 	// newName is the unit a proposal would create, and parent the
 	// organization it is proposed as a part of.
 	newName, parent string
+	// unit marks a proposal to put a unit in an organization.
+	unit bool
 }
 
 // asOrgQuestion makes the record of an entry that asks about two

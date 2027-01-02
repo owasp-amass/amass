@@ -197,9 +197,9 @@ func TestChosenPartIsRemembered(t *testing.T) {
 	if p, _ := w.j.PendingRelation(w.unit["Grants"]); p.Under != nil {
 		t.Errorf("a unit from another site is proposed under %+v", p.Under)
 	}
-	choices, more, err := ParentChoices(context.Background(), w.g, w.j, w.unit["Grants"])
-	if err != nil || more || len(choices) != 1 || !choices[0].Best || choices[0].Under != w.top.ID {
-		t.Errorf("choices %+v, %v, %v", choices, more, err)
+	o, err := ParentChoices(context.Background(), w.g, w.j, w.unit["Grants"])
+	if err != nil || o.More || len(o.Parents) != 1 || !o.Parents[0].Best || o.Parents[0].Under != w.top.ID {
+		t.Errorf("choices %+v, %v", o, err)
 	}
 }
 
@@ -261,12 +261,12 @@ func TestPlacedUnitReplacesTheUnplaced(t *testing.T) {
 func TestParentChoices(t *testing.T) {
 	w := newUnitWorld(t)
 	w.must(DecisionApprove, "Grants", "new:Office of Research")
-	choices, _, err := ParentChoices(context.Background(), w.g, w.j, w.unit["Shipping"])
-	if err != nil {
-		t.Fatal(err)
+	o, err := ParentChoices(context.Background(), w.g, w.j, w.unit["Shipping"])
+	if err != nil || o.As != lens.FitPart || !o.Unrecorded {
+		t.Fatalf("choices %+v, %v", o, err)
 	}
 	var got []string
-	for _, c := range choices {
+	for _, c := range o.Parents {
 		line := strings.Repeat(">", c.Depth) + c.Name
 		if c.Best {
 			line += " (best)"
@@ -281,7 +281,7 @@ func TestParentChoices(t *testing.T) {
 		t.Errorf("choices %q, want %q", got, want)
 	}
 
-	if c, _, err := ParentChoices(context.Background(), w.g, w.j, "own-0123456789abcdef"); err != nil || c != nil {
+	if c, err := ParentChoices(context.Background(), w.g, w.j, "own-0123456789abcdef"); err != nil || c.Parents != nil {
 		t.Errorf("another kind of proposal has the choices %+v, %v", c, err)
 	}
 }

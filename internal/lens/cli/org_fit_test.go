@@ -235,8 +235,35 @@ func TestQuestionAnsweredWithAnotherOrganization(t *testing.T) {
 	if q, ok, err := w.j.OrgQuestion(w.ask); err != nil || !ok || q.Status != review.ProposalRejected {
 		t.Errorf("the question is %+v, %v", q, err)
 	}
-	if _, err := Decide(t.Context(), w.g, w.j, Choice{Decision: DecisionApprove, ID: w.ask, As: "subsidiary",
-		Under: "campus library", Reviewer: "jeff"}); err == nil {
-		t.Error("-under was taken with an answer that is not a part")
+}
+
+// The organization that is the right one takes every answer, as the one
+// asked about does, and is never the subject itself.
+func TestAnotherOrganizationTakesEveryAnswer(t *testing.T) {
+	w := newFitWorld(t)
+	o, err := ParentChoices(t.Context(), w.g, w.j, w.ask)
+	if err != nil || len(o.Parents) != 1 || o.Parents[0].Under != w.ids["Utica University"] || o.As != lens.FitPart ||
+		o.Unrecorded {
+		t.Errorf("offered %+v, %v", o, err)
+	}
+	e, err := ExplainProposal(w.j, w.ask, nil)
+	if err != nil || e.Subject == nil || e.Subject.ID != w.ids["Welcome Desk"] || e.Other == nil ||
+		e.Other.ID != w.ids["Utica University"] {
+		t.Errorf("about %+v and %+v, %v", e.Subject, e.Other, err)
+	}
+
+	c := Choice{Decision: DecisionApprove, ID: w.ask, As: "subsidiary", Under: w.ids["Welcome Desk"], Reviewer: "jeff"}
+	if _, err := Decide(t.Context(), w.g, w.j, c); err == nil {
+		t.Error("an organization became its own subsidiary")
+	}
+	c.Under = w.ids["Campus Library"]
+	if _, err := Decide(t.Context(), w.g, w.j, c); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.related("Campus Library", "Welcome Desk"); len(got) != 1 || got[0] != "subsidiary" {
+		t.Errorf("related by %v", got)
+	}
+	if q, ok, err := w.j.OrgQuestion(w.ask); err != nil || !ok || q.Status != review.ProposalRejected {
+		t.Errorf("the question is %+v, %v", q, err)
 	}
 }

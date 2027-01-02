@@ -100,6 +100,22 @@ func TestReviewNextAsksHowANameIsWritten(t *testing.T) {
 	}
 }
 
+// A question about two organizations can be answered with another one.
+func TestReviewNextTakesAnotherOrganization(t *testing.T) {
+	var got Choice
+	d := decisions{fail: func(c Choice) error {
+		got = c
+		return nil
+	}}
+	in := strings.NewReader("a\nother\nCampus Library\n\nq\n")
+	if err := reviewNext(rankedJournal(t), nil, "jeff", d.decide, in, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	if got.Under != "Campus Library" || got.As != "part" || got.Only {
+		t.Errorf("decided %+v", got)
+	}
+}
+
 // A session needs a reviewer, ends quietly when its input does, and says
 // when nothing is left.
 func TestReviewNextEnds(t *testing.T) {

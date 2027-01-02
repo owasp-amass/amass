@@ -59,7 +59,7 @@ func reviewNext(j *review.Journal, exists EntityExists, reviewer string, decide 
 			_, _ = fmt.Fprintln(out)
 			return "", false
 		}
-		return strings.ToLower(strings.TrimSpace(lines.Text())), true
+		return strings.TrimSpace(lines.Text()), true
 	}
 
 	seen := map[string]bool{}
@@ -92,7 +92,7 @@ func reviewNext(j *review.Journal, exists EntityExists, reviewer string, decide 
 		if !ok {
 			return summary()
 		}
-		switch answer {
+		switch strings.ToLower(answer) {
 		case "a", "approve":
 			c, ok := approvalChoices(j, x, ask)
 			if !ok {
@@ -101,7 +101,7 @@ func reviewNext(j *review.Journal, exists EntityExists, reviewer string, decide 
 			text, err := decide(c)
 			if errors.Is(err, oamrepo.ErrNotAPersonName) {
 				if name, ok := ask("How is the person's name written (as \"Pat Lee\")? "); ok && name != "" {
-					c.WrittenAs = strings.TrimSpace(lines.Text())
+					c.WrittenAs = name
 					text, err = decide(c)
 				}
 			}
@@ -143,9 +143,14 @@ func showNext(j *review.Journal, x rankedRecord, n int, out io.Writer) error {
 // institution's other pending merges with it. ok is false when the answer was not given.
 func approvalChoices(j *review.Journal, x rankedRecord, ask func(string) (string, bool)) (c Choice, ok bool) {
 	c = Choice{Decision: DecisionApprove, ID: x.rec.id}
+	// a name is kept as it was typed, and any other answer is not
+	choose := func(prompt string) (string, bool) {
+		answer, ok := ask(prompt)
+		return strings.ToLower(answer), ok
+	}
 	switch {
 	case review.IsNameKindProposal(x.rec.id):
-		answer, ok := ask("Is the name a person's or an organization's? [p/o] ")
+		answer, ok := choose("Is the name a person's or an organization's? [p/o] ")
 		switch {
 		case !ok:
 			return c, false
@@ -158,16 +163,24 @@ func approvalChoices(j *review.Journal, x rankedRecord, ask func(string) (string
 	case x.rec.orgs != nil:
 		q := x.rec.orgs
 		best := cmp.Or(q.Best, q.Proposed)
-		answer, ok := ask(fmt.Sprintf("%s is to %s: %s? [%s] ", q.Subject, q.Other, fitNames(), best))
+		answer, ok := choose(fmt.Sprintf("%s is to %s: %s? Or other, for another organization. [%s] ", q.Subject, q.Other,
+			fitNames(), best))
+		if ok && answer == "other" {
+			if c.Under, ok = ask("Which organization? Its name or ID. "); !ok || c.Under == "" {
+				return c, false
+			}
+			best = relatesAs(*q)
+			answer, ok = choose(fmt.Sprintf("%s is to %s: %s? [%s] ", q.Subject, c.Under, fitNames(), best))
+		}
 		as := cmp.Or(lens.Fit(strings.ReplaceAll(answer, " ", "_")), best)
 		if !ok || !as.Known() {
 			return c, false
 		}
 		c.As = string(as)
-		if as != lens.FitSame || len(review.InstitutionMerges(j, q.OtherID)) < 2 {
+		if as != lens.FitSame || c.Under != "" || len(review.InstitutionMerges(j, q.OtherID)) < 2 {
 			return c, true
 		}
-		answer, ok = ask("Approve the institution's other pending merges with it? [Y/n] ")
+		answer, ok = choose("Approve the institution's other pending merges with it? [Y/n] ")
 		c.Only = answer == "n" || answer == "no"
 		return c, ok
 	case x.rec.parent != "":

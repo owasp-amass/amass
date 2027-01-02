@@ -826,7 +826,7 @@ amass review
     -timeout
         <duration> Longest one run may take (AMASS_LLM_INVESTIGATION_TIMEOUT sets its default, as for amass ai)
     -under
-        <string> Organization a unit is a part of: its name or ID, or new:NAME; an applied unit is moved there
+        <string> The right organization, if not the one proposed: a name, an ID, or new:NAME for a unit's
             approve
 
 amass secrets
