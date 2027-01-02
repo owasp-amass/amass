@@ -127,8 +127,8 @@ func TestFindServicesCrawledLibraries(t *testing.T) {
 		labels, want) {
 		t.Errorf("identified = %v, want %v", labels, want)
 	}
-	if u := r.Crawled[0].Unsupported; len(u) != 1 || u[0].Product != "AngularJS" || u[0].Version != "1.8.3" ||
-		u[0].Series != "1" {
+	if u := r.Crawled[0].Unsupported; len(u) != 2 || u[0].Product != "AngularJS" || u[0].Version != "1.8.3" ||
+		u[0].Series != "1" || u[1].Product != "Bootstrap" || u[1].Version != "4.6.2" {
 		t.Errorf("unsupported = %+v", u)
 	}
 }

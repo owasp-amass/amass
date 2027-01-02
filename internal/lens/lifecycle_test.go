@@ -46,6 +46,18 @@ func TestUnsupportedSoftware(t *testing.T) {
 		t.Error("an unversioned product reported unsupported")
 	}
 
+	for product, version := range map[string]string{"PHP": "5.3.3", "jQuery": "1.4.2", "Bootstrap": "4.4.1"} {
+		if _, ok := unsupportedRelease(IdentifiedProduct{Product: product, Version: version}); !ok {
+			t.Errorf("%s %s is not reported unsupported", product, version)
+		}
+	}
+	for _, p := range []IdentifiedProduct{{Product: "PHP", Version: "8.2.35"}, {Product: "jQuery", Version: "3.7.1"},
+		{Product: "Bootstrap", Version: "5.3.3"}} {
+		if _, ok := unsupportedRelease(p); ok {
+			t.Errorf("%s %s is reported unsupported", p.Product, p.Version)
+		}
+	}
+
 	// A line is reported only once its end of support has passed.
 	lifecycleNow = func() time.Time { return time.Date(2025, 6, 1, 0, 0, 0, 0, time.UTC) }
 	if _, ok := unsupportedRelease(IdentifiedProduct{Product: "PHP", Version: "8.1.2"}); ok {
