@@ -42,11 +42,11 @@ func (s AppliedSummary) Empty() bool { return s.Total == 0 && s.Rejected == nil 
 
 // AppliedByAISummary counts the decisions the AI made on its own, by kind,
 // whose latest outcome is applied, or rejected, by an automatic reviewer.
-// When since is non-zero only decisions made at or after it are counted,
+// keep, when set, chooses by the time a decision was made which are counted,
 // so a caller can report just the current run. Decisions whose entities
 // exists says are gone are not counted, as the listing leaves them out; nil
 // counts them all. It reads the same journal that "amass review" reads.
-func AppliedByAISummary(j *review.Journal, since time.Time, exists EntityExists) (AppliedSummary, error) {
+func AppliedByAISummary(j *review.Journal, keep func(time.Time) bool, exists EntityExists) (AppliedSummary, error) {
 	var s AppliedSummary
 	if j == nil {
 		return s, errors.New("-journal required")
@@ -63,11 +63,12 @@ func AppliedByAISummary(j *review.Journal, since time.Time, exists EntityExists)
 		}
 		for _, r := range recs.records() {
 			switch {
-			case k.applied[0] != "" && r.appliedByAI(since):
+			case keep != nil && !keep(r.decided):
+			case k.applied[0] != "" && r.decidedByAI(review.ProposalApplied):
 				if live(exists, r.entities...) {
 					s.add(k.key)
 				}
-			case k.rejected[0] != "" && r.rejectedByAI(since):
+			case k.rejected[0] != "" && r.decidedByAI(review.ProposalRejected):
 				if live(exists, r.entities...) {
 					rejected.add(k.key)
 				}
@@ -147,7 +148,7 @@ func listApplied(j *review.Journal, format string, out io.Writer) error {
 		return errors.New("-journal required")
 	}
 
-	s, err := AppliedByAISummary(j, time.Time{}, nil)
+	s, err := AppliedByAISummary(j, nil, nil)
 	if err != nil {
 		return err
 	}

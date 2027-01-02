@@ -139,9 +139,9 @@ func DecisionItems(j *review.Journal) ([]DecisionItem, error) {
 			switch {
 			case k.heading != "" && r.isPending():
 				item.Status, item.At = DecisionPending, r.created
-			case k.applied[0] != "" && r.appliedByAI(time.Time{}):
+			case k.applied[0] != "" && r.decidedByAI(review.ProposalApplied):
 				item.Status, item.Reviewer = DecisionApplied, r.reviewer
-			case k.rejected[0] != "" && r.rejectedByAI(time.Time{}):
+			case k.rejected[0] != "" && r.decidedByAI(review.ProposalRejected):
 				item.Status, item.Reviewer = DecisionRejected, r.reviewer
 			default:
 				return

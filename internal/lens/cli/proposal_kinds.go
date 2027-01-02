@@ -95,19 +95,10 @@ func (r record) asOrgQuestion(entry any) record {
 
 func (r record) isPending() bool { return r.status == review.ProposalPending }
 
-func (r record) appliedByAI(since time.Time) bool {
-	return r.decidedByAI(review.ProposalApplied, since)
-}
-
-func (r record) rejectedByAI(since time.Time) bool {
-	return r.decidedByAI(review.ProposalRejected, since)
-}
-
 // decidedByAI reports whether the record's latest decision is status, made
-// by a model, a classifier or the rules on their own, at or after since
-// when it is set.
-func (r record) decidedByAI(status string, since time.Time) bool {
-	return r.status == status && review.IsAIReviewer(r.reviewer) && (since.IsZero() || !r.decided.Before(since))
+// by a model, a classifier or the rules on their own.
+func (r record) decidedByAI(status string) bool {
+	return r.status == status && review.IsAIReviewer(r.reviewer)
 }
 
 // kindRecords are one kind's records, kept in the review package's own
