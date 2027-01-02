@@ -146,13 +146,10 @@ func HostingOf(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, a
 					// an address or block with a narrower record of its own
 					// on its blocks: the wider block's holder holds the space
 					for _, o := range coveringOwners(ctx, g, schema, r) {
-						out.addHost(o.Org, "address space", coveringVia(o, r), own)
+						out.addHost(o, "address space", coveringVia(o, r), own)
 					}
 				}
 				for _, o := range owners[r.ID].Owners {
-					if o.StandIn {
-						continue
-					}
 					role := "address space"
 					switch {
 					case r.Type == "AutonomousSystem":
@@ -160,7 +157,7 @@ func HostingOf(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, a
 					case o.Basis == BasisProviderRange:
 						role = "cloud provider"
 					}
-					out.addHost(o.Org, role, via[r.ID], own)
+					out.addHost(o, role, via[r.ID], own)
 				}
 			}
 		}
@@ -172,7 +169,7 @@ func HostingOf(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, a
 			state, block := ownRecord(ctx, g, a)
 			if state != recordNone {
 				for _, o := range coveringOwners(ctx, g, schema, a) {
-					out.addHost(o.Org, "address space", coveringVia(o, a), own)
+					out.addHost(o, "address space", coveringVia(o, a), own)
 				}
 			}
 			cidr := graph.ContentString(block, "cidr")
@@ -190,9 +187,11 @@ func HostingOf(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, a
 	return out
 }
 
-// addHost adds a host once, leaving out the asset's own owners.
-func (h *Hosting) addHost(org graph.Asset, role, via string, own Ownership) {
-	if slices.ContainsFunc(own.Owners, func(o AssetOwner) bool { return o.Org.ID == org.ID && role != "network" }) {
+// addHost adds a host once, leaving out the asset's own owners and what only
+// stands in for a registrant.
+func (h *Hosting) addHost(host AssetOwner, role, via string, own Ownership) {
+	org := host.Org
+	if host.StandIn || slices.ContainsFunc(own.Owners, func(o AssetOwner) bool { return o.Org.ID == org.ID && role != "network" }) {
 		return
 	}
 	for _, x := range h.Hosts {

@@ -9,7 +9,6 @@ import (
 	"net/netip"
 
 	"github.com/owasp-amass/amass/v6/internal/graph"
-	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 // dependencyScan finds the outside parties that controlled assets depend
@@ -303,11 +302,11 @@ func (w *lensWalker) netblockByRange(ip graph.Asset) (graph.Asset, error) {
 }
 
 // namedOrganization returns the closest organization whose name identifies
-// someone. Organizations stored before a placeholder such as "domain admin"
-// was refused are skipped, so the party is named by what lies behind them.
+// someone. A registration privacy service, and a placeholder such as "domain
+// admin", are skipped, so the party is named by what lies behind them.
 func namedOrganization(orgs []graph.Asset) (graph.Asset, bool) {
 	for _, o := range orgs {
-		if !semantics.IsPlaceholderOrganization(graph.AssetLabel(o)) {
+		if !namesNoOne(graph.AssetLabel(o)) {
 			return o, true
 		}
 	}

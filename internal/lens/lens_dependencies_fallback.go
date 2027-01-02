@@ -12,7 +12,6 @@ import (
 	"strings"
 
 	"github.com/owasp-amass/amass/v6/internal/graph"
-	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 // fallbackName names a party with no documented Organization by the
@@ -20,10 +19,11 @@ import (
 // it registers). FQDNs are named by their registrable domain, and a domain
 // of the footprint counts as controlled.
 func (d dependencyScan) fallbackName(visited []graph.Asset) (string, string, bool, string, error) {
-	// An organization reached here was skipped as a placeholder (legal
-	// department, someorganization); it never names the party.
+	// An organization reached here was skipped as a privacy service or a
+	// placeholder (legal department, someorganization); it never names the
+	// party.
 	visited = slices.DeleteFunc(slices.Clone(visited), func(a graph.Asset) bool {
-		return a.Type == "Organization" && semantics.IsPlaceholderOrganization(graph.AssetLabel(a))
+		return a.Type == "Organization" && namesNoOne(graph.AssetLabel(a))
 	})
 	if len(visited) == 0 {
 		return "", "", false, "", nil

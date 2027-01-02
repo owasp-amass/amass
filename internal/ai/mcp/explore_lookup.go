@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"mime"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/owasp-amass/amass/v6/internal/collect"
@@ -119,7 +120,7 @@ func (v *VizLinks) serveLookup(w http.ResponseWriter, r *http.Request, l vizLink
 func lookupText(res collect.OwnerLookupResult, after explore.AssetDetail) string {
 	what := fmt.Sprintf("The registration of %s", res.Value)
 	switch {
-	case len(after.Ownership.Owners) > 0:
+	case ownerNames(after) != "":
 		return fmt.Sprintf("%s was looked up: it belongs to %s.", what, ownerNames(after))
 	case !res.Finished:
 		return what + " was asked for, and the registry had not answered all of it in time; what it did " +
@@ -130,13 +131,14 @@ func lookupText(res collect.OwnerLookupResult, after explore.AssetDetail) string
 	return what + " was looked up, and does not say who it belongs to."
 }
 
+// ownerNames names who an asset belongs to; a privacy service its
+// registration names stands in for them, and is left out.
 func ownerNames(d explore.AssetDetail) string {
-	out := ""
-	for i, o := range d.Ownership.Owners {
-		if i > 0 {
-			out += ", "
+	var out []string
+	for _, o := range d.Ownership.Owners {
+		if !o.StandIn {
+			out = append(out, graph.AssetLabel(o.Org))
 		}
-		out += graph.AssetLabel(o.Org)
 	}
-	return out
+	return strings.Join(out, ", ")
 }

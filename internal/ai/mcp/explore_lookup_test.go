@@ -20,8 +20,10 @@ import (
 	et "github.com/owasp-amass/amass/v6/engine/types"
 	"github.com/owasp-amass/amass/v6/internal/ai"
 	"github.com/owasp-amass/amass/v6/internal/collect"
+	"github.com/owasp-amass/amass/v6/internal/explore"
 	"github.com/owasp-amass/amass/v6/internal/graph"
 	"github.com/owasp-amass/amass/v6/internal/graph/graphtest"
+	"github.com/owasp-amass/amass/v6/internal/lens"
 	oam "github.com/owasp-amass/open-asset-model"
 )
 
@@ -142,5 +144,24 @@ func TestExploreLooksUpAnOwner(t *testing.T) {
 	if len(eng.seeded) != 1 || eng.seeded[0].Key() != "198.51.100.0/24" || eng.ended != 1 ||
 		!eng.configs[0].OwnerLookup() {
 		t.Errorf("the engine was given %v (ended %d)", eng.seeded, eng.ended)
+	}
+}
+
+// A lookup that finds only a privacy service does not say the asset belongs
+// to it.
+func TestLookupTextLeavesOutAPrivacyService(t *testing.T) {
+	org := func(name string, standIn bool) lens.AssetOwner {
+		return lens.AssetOwner{StandIn: standIn, Org: graph.Asset{ID: name, Type: "Organization",
+			Content: map[string]any{"name": name}}}
+	}
+	res := collect.OwnerLookupResult{Value: "acme.example", Finished: true}
+	var d explore.AssetDetail
+	d.Ownership.Owners = []lens.AssetOwner{org("c/o whoisproxy.example", true)}
+	if s := lookupText(res, d); strings.Contains(s, "belongs to c/o") || !strings.Contains(s, "does not say") {
+		t.Errorf("text = %q", s)
+	}
+	d.Ownership.Owners = append(d.Ownership.Owners, org("Acme", false))
+	if s := lookupText(res, d); !strings.HasSuffix(s, "it belongs to Acme.") {
+		t.Errorf("text = %q", s)
 	}
 }

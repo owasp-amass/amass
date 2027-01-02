@@ -14,8 +14,6 @@ import (
 
 	"github.com/owasp-amass/amass/v6/internal/graph"
 	amassdns "github.com/owasp-amass/amass/v6/internal/net/dns"
-	"github.com/owasp-amass/amass/v6/internal/registrant"
-	"github.com/owasp-amass/amass/v6/internal/semantics"
 	"github.com/owasp-amass/amass/v6/internal/voices"
 )
 
@@ -38,7 +36,7 @@ func findRelatedDomains(ctx context.Context, g graph.Graph, schema graph.SchemaC
 	skips := &hubSkips{}
 
 	// Never correlate on a privacy proxy or a placeholder organization.
-	if name == "" || registrant.IsPrivacyProxyName(name) || semantics.IsPlaceholderOrganization(name) {
+	if name == "" || namesNoOne(name) {
 		return report, nil
 	}
 

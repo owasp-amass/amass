@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/owasp-amass/amass/v6/internal/graph"
-	"github.com/owasp-amass/amass/v6/internal/registrant"
 	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
@@ -205,7 +204,7 @@ func domainLinkedUnits(ctx context.Context, g graph.Graph, seen map[[2]string]bo
 	byBrand, byAcronym := map[string][]int{}, map[string][]int{}
 	for _, o := range orgs {
 		name := graph.ContentString(o, "name")
-		if name == "" || registrant.IsPrivacyProxyName(name) || semantics.IsPlaceholderOrganization(name) ||
+		if name == "" || namesNoOne(name) ||
 			graph.IsPlaceholder(o) {
 			continue
 		}

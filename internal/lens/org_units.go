@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/owasp-amass/amass/v6/internal/graph"
-	"github.com/owasp-amass/amass/v6/internal/registrant"
 	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
@@ -103,7 +102,7 @@ func FindOrgUnits(ctx context.Context, g graph.Graph) (RelationReport, error) {
 	var profiles []*orgUnitProfile
 	for _, o := range orgs {
 		name := graph.ContentString(o, "name")
-		if name == "" || registrant.IsPrivacyProxyName(name) || semantics.IsPlaceholderOrganization(name) {
+		if name == "" || namesNoOne(name) {
 			continue
 		}
 		if graph.IsPlaceholder(o) {

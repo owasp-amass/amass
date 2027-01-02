@@ -84,8 +84,9 @@ func FindOperatorParents(ctx context.Context, g graph.Graph) ([]OperatorParent, 
 		}
 		reg, err := g.GetAsset(ctx, best)
 		// two records of one name are one company, which the duplicate
-		// search merges: not a parent and its subsidiary
-		if err != nil || sameOrgName(op, reg) {
+		// search merges, and a privacy service is no one's parent: not a
+		// parent and its subsidiary
+		if err != nil || sameOrgName(op, reg) || standIn(reg) {
 			continue
 		}
 		shown := networks[best]

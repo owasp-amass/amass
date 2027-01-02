@@ -13,8 +13,6 @@ import (
 	"time"
 
 	"github.com/owasp-amass/amass/v6/internal/graph"
-	"github.com/owasp-amass/amass/v6/internal/registrant"
-	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 // websiteScan bounds the URLs of a domain read for official websites when
@@ -89,7 +87,7 @@ func WebsiteOrganizations(ctx context.Context, g graph.Graph, domain graph.Asset
 				continue
 			}
 			oname := graph.ContentString(o, "name")
-			if oname == "" || registrant.IsPrivacyProxyName(oname) || semantics.IsPlaceholderOrganization(oname) {
+			if oname == "" || namesNoOne(oname) {
 				continue
 			}
 			if slices.ContainsFunc(ties, func(t WebsiteTie) bool { return t.Org.ID == o.ID }) {

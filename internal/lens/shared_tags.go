@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/owasp-amass/amass/v6/internal/graph"
-	"github.com/owasp-amass/amass/v6/internal/registrant"
 	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
@@ -80,7 +79,7 @@ func registrantOrgNames(ctx context.Context, g graph.Graph, apex string) []strin
 					continue
 				}
 				name := graph.ContentString(org, "name")
-				if name == "" || registrant.IsPrivacyProxyName(name) || semantics.IsPlaceholderOrganization(name) {
+				if name == "" || namesNoOne(name) {
 					continue
 				}
 				names = append(names, name)

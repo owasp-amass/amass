@@ -13,8 +13,6 @@ import (
 	"time"
 
 	"github.com/owasp-amass/amass/v6/internal/graph"
-	"github.com/owasp-amass/amass/v6/internal/registrant"
-	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
 // Infrastructure correlation associates more netblocks and autonomous systems
@@ -96,7 +94,7 @@ func FindRelatedInfrastructureVouched(ctx context.Context, g graph.Graph, orgID 
 
 	name := graph.ContentString(org, "name")
 	report := RelatedInfrastructureReport{OrgID: orgID, Org: name}
-	if name == "" || registrant.IsPrivacyProxyName(name) || semantics.IsPlaceholderOrganization(name) {
+	if name == "" || namesNoOne(name) {
 		return report, nil
 	}
 

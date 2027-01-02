@@ -346,7 +346,13 @@ func standIn(o graph.Asset) bool {
 	if graph.IsPlaceholder(o) {
 		return true
 	}
-	name := graph.ContentString(o, "name")
+	return namesNoOne(graph.ContentString(o, "name"))
+}
+
+// namesNoOne reports whether an organization's name is a registration
+// privacy service's or a placeholder's, which identifies no party: no lens
+// names one by it, nor ties two assets by it.
+func namesNoOne(name string) bool {
 	return registrant.IsPrivacyProxyName(name) || semantics.IsPlaceholderOrganization(name)
 }
 
