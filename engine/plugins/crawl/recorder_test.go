@@ -192,7 +192,7 @@ func TestRecorderReadsRenderedHTML(t *testing.T) {
 
 	const html = `<html><head><title>Sign in</title><meta name="generator" content="Example CMS 4.2">
 <link rel="canonical" href="https://www.example.com/login">
-<script src="https://cdn.example.net/lib.js"></script></head><body>
+<script src="https://cdn.example.net/lib.js?sid=8f2c"></script></head><body>
 <form action="/session" method="post"><input type="password" name="p"></form>
 <a href="/help">Help</a> <a href="mailto:support@example.com">Mail</a> <a href="tel:+13155550100">Call</a>
 </body></html>`
@@ -203,7 +203,7 @@ func TestRecorderReadsRenderedHTML(t *testing.T) {
 		// with other queries, and a script that its HTML does not name
 		Calls: []string{"https://api.example.com/v1/items?page=1&t=1766000000", "https://api.example.com/v1/items?page=2",
 			"data:text/plain,x"},
-		Scripts: []string{"https://cdn.example.net/lib.js", "https://tags.example.net/late.js"},
+		Scripts: []string{"https://cdn.example.net/lib.js", "https://tags.example.net/late.js?random=1798865954430#x"},
 		// what the browser found the page running: two libraries, one of
 		// them twice, and two that are no key and version
 		Libraries: []Library{{Key: "jquery", Version: "3.6.0"}, {Key: "Bootstrap", Version: "4.6.2"},

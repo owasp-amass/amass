@@ -163,11 +163,9 @@ func (s *store) content(ctx context.Context, urlent *dbt.Entity, pg Page) bool {
 	}
 	// a script from another registered domain loaded without an integrity
 	// hash; one of the site's own is the site's to change
-	own := graph.RegisteredDomain(s.host)
 	for _, raw := range pg.Unpinned {
-		if su, err := url.Parse(raw); err == nil && !s.tooLong(raw) &&
-			graph.RegisteredDomain(strings.ToLower(su.Hostname())) != own {
-			support.AddProperty(ctx, sess, urlent, semantics.UnpinnedScriptProperty, raw, src)
+		if addr, outside := s.scriptAddress(raw); outside && !s.tooLong(addr) {
+			support.AddProperty(ctx, sess, urlent, semantics.UnpinnedScriptProperty, addr, src)
 		}
 	}
 	s.contacts(ctx, fent, pg)
@@ -245,11 +243,29 @@ func (s *store) contacts(ctx context.Context, fent *dbt.Entity, pg Page) {
 	}
 }
 
+// scriptAddress is a script's address as it is stored, and whether another
+// registered domain than the site's serves it. Such a script is stored
+// without its query: a browser loads advertising and analytics scripts with
+// the time and the visitor in it, which would be another script on each page
+// and in each crawl.
+func (s *store) scriptAddress(raw string) (string, bool) {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return raw, false
+	}
+	if graph.RegisteredDomain(strings.ToLower(u.Hostname())) == graph.RegisteredDomain(s.host) {
+		return raw, false
+	}
+	u.RawQuery, u.ForceQuery, u.Fragment, u.RawFragment = "", false, "", ""
+	return u.String(), true
+}
+
 // script records a script the page loads as a File of the script media type
 // (File --contains--> File), so a page's dependencies are told apart from its
 // links. A host in scope it is served from, found for the first time, is
 // linked as a host the page names (File --contains--> FQDN) and dispatched.
 func (s *store) script(ctx context.Context, fent *dbt.Entity, raw string) {
+	raw, _ = s.scriptAddress(raw)
 	if s.tooLong(raw) {
 		return
 	}

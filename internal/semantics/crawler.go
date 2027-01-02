@@ -30,8 +30,8 @@ const FormProperty = "form"
 
 // UnpinnedScriptProperty on a page's URL holds the URL of a script the page
 // loads from another registered domain without a Subresource Integrity hash
-// (its script tag has no integrity attribute): code another party serves
-// and can change without the page noticing.
+// (its script tag has no integrity attribute), without its query: code
+// another party serves and can change without the page noticing.
 const UnpinnedScriptProperty = "unpinned_script"
 
 // SameSiteProperty on a crawled home page's URL holds the home page URL of
