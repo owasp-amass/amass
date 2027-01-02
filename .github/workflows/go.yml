@@ -65,7 +65,9 @@ jobs:
           persist-credentials: false
       -
         name: test with the race detector
-        run: go test -race ./...
+        # the slowest package alone takes up to ten minutes on Windows, which is
+        # where go test stops one by itself
+        run: go test -race -timeout 30m ./...
   test-386:
     # Amass is released for 386 and arm, where an int is 32 bits: a bound
     # check that adds an offset to a length can wrap there, and a number
