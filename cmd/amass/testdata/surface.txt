@@ -861,6 +861,8 @@ amass viz
   flags:
     -d
         <string> Domain the explorer opens at
+    -dir
+        <string> Amass data directory the server on this computer was given
     -id
         <string> Asset ID the explorer opens at (as a list of matches gives it)
     -operator

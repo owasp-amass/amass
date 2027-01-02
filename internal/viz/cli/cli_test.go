@@ -250,7 +250,7 @@ func TestTokenKeptByTheServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	for given, want := range map[string]string{"": kept, "from-the-environment": "from-the-environment"} {
-		token, err := tokenFrom(OperatorTokenEnv, func(env string) string {
+		token, err := tokenFrom(OperatorTokenEnv, "", func(env string) string {
 			if env == OperatorTokenEnv {
 				return given
 			}
@@ -259,5 +259,23 @@ func TestTokenKeptByTheServer(t *testing.T) {
 		if err != nil || token != want {
 			t.Errorf("given %q: another token, %v", given, err)
 		}
+	}
+}
+
+// A server given a data directory keeps its token there, and the command
+// given the same one finds it.
+func TestTokenKeptInTheDirectoryGiven(t *testing.T) {
+	emptyAmassDirectory(t)
+	dir := t.TempDir()
+	kept, err := amassmcp.KeepToken(dir, TokenEnv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	none := func(string) string { return "" }
+	if token, err := tokenFrom(TokenEnv, dir, none); err != nil || token != kept {
+		t.Errorf("another token, %v", err)
+	}
+	if _, err := tokenFrom(TokenEnv, "", none); err == nil || !strings.Contains(err.Error(), config.OutputDirectory()) {
+		t.Errorf("without it: %v", err)
 	}
 }

@@ -14,7 +14,6 @@ import (
 	"io"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"syscall"
 	"time"
 
@@ -72,12 +71,8 @@ func Run(cmdName string, args []string, out, errout io.Writer) error {
 		return errors.New("the timeout must be positive")
 	}
 
-	switch {
-	case path != "":
-	case dir != "" && os.Getenv(vuln.DataEnv) == "":
-		path = filepath.Join(dir, "vulnerabilities.json")
-	default:
-		path = vuln.DefaultPath()
+	if path == "" {
+		path = vuln.PathIn(dir)
 	}
 
 	if every != 0 {

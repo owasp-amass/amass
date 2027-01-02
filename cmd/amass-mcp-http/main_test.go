@@ -6,6 +6,7 @@ package main
 
 import (
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
@@ -43,6 +44,24 @@ func TestTokens(t *testing.T) {
 		}
 		if c.ok && (token != c.token || op != c.op) {
 			t.Errorf("%s: tokens = %q, %q", name, token, op)
+		}
+	}
+}
+
+// The directory is made whether or not it has been used before, also with a
+// configuration kept elsewhere, and is where the tokens then go.
+func TestPrepareDirectory(t *testing.T) {
+	for _, cfgFile := range []string{"", "elsewhere.yaml"} {
+		given := filepath.Join(t.TempDir(), "Application Support", "amass")
+		dir, err := prepareDirectory(given, cfgFile)
+		if err != nil || dir != given {
+			t.Fatalf("with -config %q: %q, %v", cfgFile, dir, err)
+		}
+		if _, err := os.Stat(filepath.Join(dir, "config.yaml")); (err == nil) != (cfgFile == "") {
+			t.Errorf("with -config %q: the default configuration: %v", cfgFile, err)
+		}
+		if _, _, err := tokens(func(string) string { return "" }, dir); err != nil {
+			t.Errorf("with -config %q: %v", cfgFile, err)
 		}
 	}
 }

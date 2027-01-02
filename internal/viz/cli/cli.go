@@ -69,7 +69,7 @@ func Run(ctx context.Context, cmdName string, args []string, out, errout io.Writ
 	fs := flag.NewFlagSet(cmdName, flag.ContinueOnError)
 	fs.SetOutput(errout)
 
-	var domain, org, id, view, server string
+	var domain, org, id, view, server, dir string
 	var operator bool
 	var timeout time.Duration
 	fs.StringVar(&domain, "d", "", "Domain the explorer opens at")
@@ -79,6 +79,7 @@ func Run(ctx context.Context, cmdName string, args []string, out, errout io.Writ
 		" (default footprint)")
 	fs.StringVar(&server, "server", "", "Amass MCP HTTP server's address (default from "+ServerEnv+", or "+
 		DefaultServer+")")
+	fs.StringVar(&dir, "dir", "", "Amass data directory the server on this computer was given")
 	fs.BoolVar(&operator, "operator", false, "Use the operator token ("+OperatorTokenEnv+"), to start "+
 		"enumerations and decide proposals")
 	fs.DurationVar(&timeout, "timeout", 3*time.Minute, "Longest to wait for the link")
@@ -111,7 +112,7 @@ func Run(ctx context.Context, cmdName string, args []string, out, errout io.Writ
 	if operator {
 		env = OperatorTokenEnv
 	}
-	token, err := tokenFrom(env, getenv)
+	token, err := tokenFrom(env, dir, getenv)
 	if err != nil {
 		return err
 	}
@@ -127,17 +128,19 @@ func Run(ctx context.Context, cmdName string, args []string, out, errout io.Writ
 
 // tokenFrom is the token in the variable env, or else in the file the
 // variable env_FILE names, as Compose hands a token kept in a file, or else
-// the one a server on this computer keeps in the Amass directory.
-func tokenFrom(env string, getenv func(string) string) (string, error) {
+// the one a server on this computer keeps in its data directory (dir, or the
+// default).
+func tokenFrom(env, dir string, getenv func(string) string) (string, error) {
 	if token := strings.TrimSpace(getenv(env)); token != "" {
 		return token, nil
 	}
 	path := getenv(env + "_FILE")
 	if path == "" {
-		token, err := amassmcp.KeptToken(config.OutputDirectory(), env)
+		token, err := amassmcp.KeptToken(config.OutputDirectory(dir), env)
 		if token == "" && err == nil {
-			err = fmt.Errorf("no Amass MCP HTTP server has run on this computer: start amass-mcp-http, which gives "+
-				"the link, or set %s (or %s_FILE) for one elsewhere", env, env)
+			err = fmt.Errorf("no Amass MCP HTTP server has kept a token in %s: start amass-mcp-http, which gives "+
+				"the link, give -dir if it was given one, or set %s (or %s_FILE) for one elsewhere",
+				config.OutputDirectory(dir), env, env)
 		}
 		return token, err
 	}

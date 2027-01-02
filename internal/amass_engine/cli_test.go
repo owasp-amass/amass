@@ -42,7 +42,7 @@ func TestSelectLoggerWritesToTheLogDir(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(root) })
 	dir := filepath.Join(root, "logs")
-	l, err := selectLogger(dir)
+	l, err := selectLogger(dir, "")
 	if err != nil || l == nil {
 		t.Fatalf("selectLogger = %v, %v", l, err)
 	}

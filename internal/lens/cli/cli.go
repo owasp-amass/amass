@@ -366,7 +366,7 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 			return errors.New("amass export run delivers what options.export.run names: -to, -o, -inventory, " +
 				"-from, -scan and -scope are for the exports run alone")
 		}
-		useVulnData(vulnData)
+		useVulnData(vulnData, dir)
 		r := &exportRunner{cfg: cfg, repo: repo, lookup: os.LookupEnv, environ: os.Environ(), out: out,
 			errout: errout, base: exportRequest{domain: domainName, org: orgName, since: since, limits: limits,
 				minSeverity: minSeverity, kinds: splitKinds(onlyKinds), memory: alertMemoryPath(journalPath),
@@ -397,10 +397,10 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 		if err := connectExport(&req, &d, cfg, repo, os.LookupEnv, os.Environ()); err != nil {
 			return err
 		}
-		useVulnData(vulnData)
+		useVulnData(vulnData, dir)
 		return runExport(lens.WithUnvetted(lens.WithAdmitted(ctx, j.AdmittedDomains()), j.UnvettedDomains()), g, req, d)
 	case "attack-paths":
-		useVulnData(vulnData)
+		useVulnData(vulnData, dir)
 		return listAttackPaths(lens.WithUnvetted(lens.WithAdmitted(ctx, j.AdmittedDomains()), j.UnvettedDomains()),
 			g, domainName, orgName, limits, pathNumber, format, out)
 	case "applied":
@@ -423,7 +423,7 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string, word 
 	}
 
 	if l, ok := lens.SubjectLensNamed(operation); ok {
-		useVulnData(vulnData)
+		useVulnData(vulnData, dir)
 		root, err := groupRoot(ctx, g, domainName, orgName)
 		if err != nil {
 			return err

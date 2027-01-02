@@ -25,6 +25,7 @@ import (
 	"github.com/owasp-amass/amass/v6/internal/ai/mcp"
 	"github.com/owasp-amass/amass/v6/internal/graph"
 	"github.com/owasp-amass/amass/v6/internal/graph/oamrepo"
+	"github.com/owasp-amass/amass/v6/internal/lens"
 	amasshttp "github.com/owasp-amass/amass/v6/internal/net/http"
 	"github.com/owasp-amass/amass/v6/internal/review"
 	"github.com/owasp-amass/amass/v6/internal/secrets"
@@ -41,6 +42,7 @@ func main() {
 
 func run() error {
 	cfgFile := flag.String("config", "", "Amass configuration (default: the one the other commands use)")
+	dataDir := flag.String("dir", "", "Amass data directory: the local database, the configuration and the tokens")
 	addr := flag.String("listen", mcp.LocalAddress, "Address and port to listen on")
 	flag.Usage = func() {
 		_, _ = fmt.Fprintf(flag.CommandLine.Output(), "Usage: %s [flags]\n\nServes the Amass web interface (amass viz prints "+
@@ -49,23 +51,18 @@ func run() error {
 	}
 	flag.Parse()
 
-	dir := config.OutputDirectory()
-	if *cfgFile == "" {
-		// as for the amass command: a first run finds its configuration made
-		if err := tools.CreateOutputDirectory(""); err != nil {
-			return err
-		}
-		if err := tools.CreateDefaultConfigFiles(dir); err != nil {
-			return err
-		}
+	dir, err := prepareDirectory(*dataDir, *cfgFile)
+	if err != nil {
+		return err
 	}
+	lens.VulnDataPath = func() string { return vuln.PathIn(dir) }
 	token, opToken, err := tokens(os.Getenv, dir)
 	if err != nil {
 		return err
 	}
 
 	cfg := config.NewConfig()
-	if err := config.AcquireConfig("", *cfgFile, cfg); err != nil {
+	if err := config.AcquireConfig(dir, *cfgFile, cfg); err != nil {
 		return fmt.Errorf("load Amass config: %w", err)
 	}
 
@@ -124,6 +121,7 @@ func run() error {
 	// enumerations, review proposals and manage data sources.
 	if opToken != "" {
 		op, release, err := mcp.NewOperator(cfg, g, mcp.OperatorOptions{
+			Dir:                 dir,
 			ConfigFile:          cfg.Filepath,
 			RunJournal:          cmp.Or(os.Getenv("AMASS_MCP_RUN_JOURNAL"), filepath.Join(dir, "enumerations.jsonl")),
 			WatchFile:           cmp.Or(os.Getenv("AMASS_MCP_WATCHES"), filepath.Join(dir, "watches.json")),
@@ -170,7 +168,7 @@ func run() error {
 	if os.Getenv(vulnRefreshEnv) != "off" {
 		// unguarded: the program cannot do its work without this loop; a panic
 		// in it stops the program, where it is seen
-		go refreshVulnerabilities(ctx, vuln.DefaultPath())
+		go refreshVulnerabilities(ctx, lens.VulnDataPath())
 	}
 
 	ln, err := net.Listen("tcp", *addr)
@@ -189,7 +187,23 @@ func run() error {
 	return err
 }
 
-// vulnRefreshEnv set to "off" stops the daily vulnerability data refresh.
+// prepareDirectory makes the Amass data directory, the one given or else the
+// default, and returns it. The tokens are kept there whichever configuration
+// is used; without one, a first run finds its configuration made, as for the
+// amass command.
+func prepareDirectory(given, cfgFile string) (string, error) {
+	if err := tools.CreateOutputDirectory(given); err != nil {
+		return "", err
+	}
+	dir := config.OutputDirectory(given)
+	if cfgFile == "" {
+		if err := tools.CreateDefaultConfigFiles(dir); err != nil {
+			return "", err
+		}
+	}
+	return dir, nil
+}
+
 // minTokenLength is the shortest bearer token accepted.
 const minTokenLength = 32
 
@@ -206,8 +220,9 @@ func publicURL(given, addr string) string {
 }
 
 // tokens returns the read-only bearer token and the optional operator token
-// of the environment, or those kept in dir when it names neither. Each must be a strong random secret, and the operator token must differ from
-// the read-only one so that it alone unlocks the operator tools.
+// of the environment, or those kept in dir when it names neither. Each must be
+// a strong random secret, and the operator token must differ from the
+// read-only one so that it alone unlocks the operator tools.
 func tokens(getenv func(string) string, dir string) (string, string, error) {
 	if getenv(mcp.TokenEnv) == "" && getenv(mcp.OperatorTokenEnv) == "" {
 		token, err := mcp.KeepToken(dir, mcp.TokenEnv)
@@ -230,6 +245,7 @@ func tokens(getenv func(string) string, dir string) (string, string, error) {
 	return token, opToken, nil
 }
 
+// vulnRefreshEnv set to "off" stops the daily vulnerability data refresh.
 const vulnRefreshEnv = "AMASS_MCP_VULN_REFRESH"
 
 // refreshVulnerabilities keeps the vulnerable lens's data current: it is

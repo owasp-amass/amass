@@ -21,8 +21,10 @@ import (
 	"github.com/owasp-amass/amass/v6/internal/ai/llm"
 	"github.com/owasp-amass/amass/v6/internal/graph"
 	"github.com/owasp-amass/amass/v6/internal/graph/oamrepo"
+	"github.com/owasp-amass/amass/v6/internal/lens"
 	"github.com/owasp-amass/amass/v6/internal/review"
 	"github.com/owasp-amass/amass/v6/internal/tools"
+	"github.com/owasp-amass/amass/v6/internal/vuln"
 )
 
 const Description = "Ask questions with a language model, MCP tools, and model-assisted review"
@@ -95,6 +97,7 @@ func run(group string, in io.Reader, out, errout io.Writer, args []string) error
 	}
 
 	cfg := config.NewConfig()
+	lens.VulnDataPath = func() string { return vuln.PathIn(o.dir) }
 	if err := config.AcquireIfPresent(o.dir, o.configPath, cfg); err != nil {
 		return fmt.Errorf("load Amass config: %w", err)
 	}

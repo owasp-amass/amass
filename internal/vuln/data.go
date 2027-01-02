@@ -117,10 +117,15 @@ func (d *Data) Save(path string) error {
 
 // DefaultPath is the data file: DataEnv when set, otherwise
 // vulnerabilities.json in the Amass output directory.
-func DefaultPath() string {
+func DefaultPath() string { return PathIn("") }
+
+// PathIn is the data file of commands given dir as the Amass data directory
+// ("" for the default): DataEnv when set, otherwise vulnerabilities.json in
+// it.
+func PathIn(dir string) string {
 	if p := os.Getenv(DataEnv); p != "" {
 		return p
 	}
 
-	return filepath.Join(config.OutputDirectory(), "vulnerabilities.json")
+	return filepath.Join(config.OutputDirectory(dir), "vulnerabilities.json")
 }

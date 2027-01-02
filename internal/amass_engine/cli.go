@@ -195,7 +195,7 @@ func CLIWorkflow(cmdName string, clArgs []string) {
 		amassnet.SetEgress(a)
 	}
 
-	l, err := selectLogger(args.Filepaths.LogDir)
+	l, err := selectLogger(args.Filepaths.LogDir, args.Filepaths.Dir)
 	if err != nil {
 		_, _ = afmt.R.Fprintf(color.Error, "Failed to create the logger: %v", err)
 		os.Exit(1)
@@ -346,12 +346,14 @@ func setting(flagValue, env string, lookup func(string) (string, bool)) string {
 	return ""
 }
 
-func selectLogger(dir string) (*slog.Logger, error) {
+// selectLogger returns the engine's log: a file in logDir when one was given,
+// else the system log, else a file in the data directory.
+func selectLogger(logDir, dataDir string) (*slog.Logger, error) {
 	// no colons: Windows does not allow them in a file name
 	filename := fmt.Sprintf("amass_engine_%s.log", time.Now().Format("2006-01-02T15-04-05"))
 
-	if dir != "" {
-		return tools.NewFileLogger(dir, filename)
+	if logDir != "" {
+		return tools.NewFileLogger(logDir, filename)
 	}
 	if l, err := tools.NewSyslogLogger(); err == nil && l != nil {
 		// In a container, standard error is what "docker logs" shows; keep
@@ -362,8 +364,7 @@ func selectLogger(dir string) (*slog.Logger, error) {
 		return l, nil
 	}
 
-	dir = config.OutputDirectory("")
-	if l, err := tools.NewFileLogger(dir, filename); err == nil && l != nil {
+	if l, err := tools.NewFileLogger(config.OutputDirectory(dataDir), filename); err == nil && l != nil {
 		return l, nil
 	}
 
