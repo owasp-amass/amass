@@ -220,10 +220,42 @@
 
   // ---- the router ----
 
+  // SIDE is a page's list of what it can show: its reports, its enumerations
+  const SIDE = '.reports > nav, .runs > nav';
+
+  // settle puts what was drawn where the user was looking: the list beside it
+  // as far down as the one it replaces (was), and the page where it was (top).
+  // Something else chosen from the list (chosen) is shown from its start, with
+  // the list still in its place, and the choice within the list's view. The
+  // entry that had the keyboard's focus keeps it.
+  function settle(box, was, top, chosen) {
+    const side = box.querySelector(SIDE);
+    if (side && was) side.scrollTop = was.at;
+    const current = side && chosen && side.querySelector('[aria-current]');
+    if (current) {
+      const [a, b] = [current.getBoundingClientRect(), side.getBoundingClientRect()];
+      if (a.top < b.top || a.bottom > b.bottom) side.scrollTop += a.top - b.top - (b.height - a.height) / 2;
+    }
+    if (side && was) {
+      const held = was.focused && [...side.querySelectorAll('a')].find((a) => a.getAttribute('href') === was.focused);
+      if (held) held.focus({ preventScroll: true });
+      const beside = side.parentElement;
+      beside.style.minHeight = was.room;
+      if (chosen && top && getComputedStyle(side).position === 'sticky') {
+        // room to stay there while the page is short, as it is read
+        beside.style.minHeight = box.clientHeight + 'px';
+        const start = beside.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+        top = Math.min(top, start - parseFloat(getComputedStyle(box).paddingTop));
+      }
+    }
+    box.scrollTop = top;
+  }
+
   // Each visit to a page is a view: refresh(ms, fn) runs fn again and again
   // while the page is the one shown, the window is looked at and no question
   // is open; live() says whether it still is.
   let visit = 0;
+  let shown = '';
   function route() {
     const mine = ++visit;
     // the Graph page's address is #/graph, or the explorer's own (#focus=…)
@@ -231,6 +263,7 @@
     document.body.classList.toggle('graphing', graph);
     window.AmassApp.graph(graph ? location.hash : '');
     if (graph) {
+      shown = '';
       drawMenu('graph');
       if (last) counts(last);
       dashboard().catch(() => { /* the explorer says itself when the link has expired */ });
@@ -241,12 +274,19 @@
     const box = $('page');
     const timers = [];
     const live = () => mine === visit;
+    // something else of the same page, chosen from the list beside it: the
+    // page stays until that is drawn
+    const list = page === shown ? box.querySelector(SIDE) : null;
+    let first = true;
+    shown = page;
     const view = {
       box, live,
       show(...children) {
         if (!live()) return;
         const kept = document.activeElement && box.contains(document.activeElement) ? document.activeElement.id : '';
         const top = box.scrollTop;
+        const side = box.querySelector(SIDE);
+        const was = side && { at: side.scrollTop, focused: side.contains(document.activeElement) && document.activeElement.getAttribute('href'), room: side.parentElement.style.minHeight };
         // what is drawn again unchanged stays in place: a button that was
         // taken out and put back while it is pressed would lose the click
         const next = children.flat().filter(Boolean);
@@ -254,7 +294,8 @@
         while (same < next.length && box.childNodes[same] === next[same]) same++;
         while (box.childNodes.length > same) box.lastChild.remove();
         box.append(...next.slice(same));
-        box.scrollTop = top;
+        settle(box, was, top, first);
+        first = false;
         if (kept && $(kept)) $(kept).focus();
       },
       fail(err) { view.show(h('p', { class: 'error', role: 'alert' }, err.message)); },
@@ -270,8 +311,12 @@
     window.addEventListener('hashchange', () => timers.forEach(clearTimeout), { once: true });
     drawMenu(page === 'new' ? 'runs' : page);
     if (last) counts(last);
-    box.replaceChildren(h('p', { class: 'm' }, 'Reading…'));
-    box.scrollTop = 0;
+    if (list) {
+      list.querySelectorAll('a').forEach((a) => (a.getAttribute('href') === location.hash ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
+    } else {
+      box.replaceChildren(h('p', { class: 'm' }, 'Reading…'));
+      box.scrollTop = 0;
+    }
     Promise.resolve(window.AmassApp.pages[page](view, ...rest)).catch((err) => { if (live()) view.fail(err); });
   }
   window.addEventListener('hashchange', route);

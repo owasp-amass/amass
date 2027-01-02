@@ -17,8 +17,8 @@ import (
 const theRun = "11111111-1111-4111-8111-111111111111"
 
 // withRuns gives the world an enumeration that runs, one that finished, a
-// watch, and the tools the pages call.
-func withRuns(w *world) {
+// watch, and the tools the pages call. more are further enumerations to list.
+func withRuns(w *world, more ...any) {
 	now := time.Now().UTC()
 	at := func(ago time.Duration) string { return now.Add(-ago).Format(time.RFC3339) }
 	running := obj{"run_id": theRun, "target": "acme.example", "mode": "active", "expand": true, "state": "running",
@@ -26,7 +26,7 @@ func withRuns(w *world) {
 	finished := obj{"run_id": "22222222-2222-4222-8222-222222222222", "target": "example.org", "mode": "passive",
 		"state": "finished", "started_at": at(50 * time.Hour), "ended_at": at(49 * time.Hour),
 		"work_items_completed": 900, "work_items_total": 900}
-	runs := []any{running, finished}
+	runs := append([]any{running, finished}, more...)
 	withProposals(w)
 	w.proposals[0]["question"] = "Merge Acme Example into Example Vendor?"
 	w.proposals[1]["question"] = "Does 198.51.100.0/24 belong to Acme Example?"

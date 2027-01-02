@@ -169,7 +169,7 @@ pre.diff { font: 12.5px/1.6 ui-monospace, Menlo, monospace; white-space: pre-wra
 .subject { display: flex; gap: .45rem; flex: 1; max-width: 34rem; }
 .subject input { flex: 1; min-width: 0; padding: .4rem .7rem; font-size: 14px; }
 .reports { display: grid; grid-template-columns: 12.5rem minmax(0, 1fr); gap: 1.6rem; align-items: start; }
-.reports > nav { position: sticky; top: 0; max-height: calc(100vh - 6rem); overflow: auto; }
+.reports > nav, .runs > nav { position: sticky; top: 0; max-height: calc(100vh - 6rem); overflow: auto; }
 .reports h2 { font-size: 18px; margin-top: .2rem; }
 .about { max-width: 46rem; }
 .figures { display: flex; flex-wrap: wrap; gap: .6rem 2rem; margin: 1rem 0; }
@@ -259,7 +259,7 @@ table.rows tr.under table.rows { font-size: 13px; }
 }
 @media (max-width: 1000px) {
   .beside, .runs, .plan-page, .pair, .cfg, .reports { grid-template-columns: minmax(0, 1fr); }
-  .cfg > div:first-child, .reports > nav { position: static; }
+  .cfg > div:first-child, .reports > nav, .runs > nav { position: static; }
   .cfgright { grid-column: auto; }
 }
 @media (max-width: 700px) {

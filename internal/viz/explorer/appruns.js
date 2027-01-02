@@ -141,11 +141,13 @@
         return;
       }
       const list = h('nav', { 'aria-label': 'Enumerations' }, runs.map((r) => runLink(r, current)));
+      const beside = h('div', { class: 'runs' }, list, h('p', { class: 'm' }, 'Reading the enumeration…'));
       // a finished run's changes take a while to work out
-      if (!state) view.show(top, h('div', { class: 'runs' }, list, h('p', { class: 'm' }, 'Reading the enumeration…')));
+      if (!state) view.show(top, beside);
       const detail = await runDetail(current, () => draw().catch(view.fail));
       state = detail.dataset.state;
-      view.show(top, h('div', { class: 'runs' }, list, detail));
+      beside.lastChild.replaceWith(detail);
+      view.show(top, beside);
     };
     await draw();
     view.refresh(5000, async () => { if (state === 'running') await draw(); });
