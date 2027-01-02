@@ -118,13 +118,13 @@ func TestVizPrintsTheLink(t *testing.T) {
 	}
 }
 
-// With no subject the link opens the web interface at Home.
-func TestVizOpensHome(t *testing.T) {
+// With no subject the link opens the web interface at the Dashboard.
+func TestVizOpensTheDashboard(t *testing.T) {
 	f := &fakeServer{answer: func(map[string]any) *mcp.CallToolResult {
 		return toolText(map[string]any{"view": "dashboard", "interactive_url": "http://127.0.0.1:18090/viz/abc"})
 	}}
 	out, errout, err := run(t, env(map[string]string{TokenEnv: readToken, ServerEnv: f.start(t)}))
-	if err != nil || out != "http://127.0.0.1:18090/viz/abc\n" || !strings.Contains(errout, "at Home") {
+	if err != nil || out != "http://127.0.0.1:18090/viz/abc\n" || !strings.Contains(errout, "at the Dashboard") {
 		t.Errorf("out %q, errout %q, %v", out, errout, err)
 	}
 	if _, named := f.args[0]["subject"]; named {
@@ -227,6 +227,21 @@ func TestVizReadsTheTokenFromAFile(t *testing.T) {
 	}
 }
 
+// A server started with -dir refuses the token of another directory: the
+// command says which directory that is, and to give the server's.
+func TestVizNamesTheDirectoryOfARefusedToken(t *testing.T) {
+	dir := emptyAmassDirectory(t)
+	if _, err := amassmcp.KeepToken(dir, TokenEnv); err != nil {
+		t.Fatal(err)
+	}
+	base := (&fakeServer{}).start(t)
+	_, _, err := run(t, env(map[string]string{ServerEnv: base}), "acme.example")
+	if err == nil || !strings.Contains(err.Error(), "refused the token in "+dir) ||
+		!strings.Contains(err.Error(), "give the same -dir") {
+		t.Errorf("err = %v", err)
+	}
+}
+
 // emptyAmassDirectory gives the test an Amass directory of its own, with
 // nothing in it, and returns it.
 func emptyAmassDirectory(t *testing.T) string {
@@ -250,7 +265,7 @@ func TestTokenKeptByTheServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	for given, want := range map[string]string{"": kept, "from-the-environment": "from-the-environment"} {
-		token, err := tokenFrom(OperatorTokenEnv, "", func(env string) string {
+		token, _, err := tokenFrom(OperatorTokenEnv, "", func(env string) string {
 			if env == OperatorTokenEnv {
 				return given
 			}
@@ -272,10 +287,10 @@ func TestTokenKeptInTheDirectoryGiven(t *testing.T) {
 		t.Fatal(err)
 	}
 	none := func(string) string { return "" }
-	if token, err := tokenFrom(TokenEnv, dir, none); err != nil || token != kept {
+	if token, _, err := tokenFrom(TokenEnv, dir, none); err != nil || token != kept {
 		t.Errorf("another token, %v", err)
 	}
-	if _, err := tokenFrom(TokenEnv, "", none); err == nil || !strings.Contains(err.Error(), config.OutputDirectory()) {
+	if _, _, err := tokenFrom(TokenEnv, "", none); err == nil || !strings.Contains(err.Error(), config.OutputDirectory()) {
 		t.Errorf("without it: %v", err)
 	}
 }

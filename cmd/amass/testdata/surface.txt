@@ -857,7 +857,7 @@ amass secrets
         <string> Credential set: set and delete use shared without one, and list shows every set
 
 amass viz
-    Print a link that opens the web interface, at Home or at an asset
+    Print a link that opens the web interface, at the Dashboard or at an asset
   flags:
     -d
         <string> Domain the explorer opens at

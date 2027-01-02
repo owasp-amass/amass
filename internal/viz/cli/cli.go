@@ -3,9 +3,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package cli is the amass viz command, which asks the Amass MCP HTTP server
-// (amass-mcp-http) for a link that opens the web interface, at Home or in the
-// graph at a subject. The server keeps the link, and serves the interface
-// behind it, for eight hours; the command prints it and exits.
+// (amass-mcp-http) for a link that opens the web interface, at the Dashboard
+// or in the graph at a subject. The server keeps the link, and serves the
+// interface behind it, for eight hours; the command prints it and exits.
 package cli
 
 import (
@@ -33,7 +33,7 @@ import (
 )
 
 // Description is shown in the amass subcommand list.
-const Description = "Print a link that opens the web interface, at Home or at an asset"
+const Description = "Print a link that opens the web interface, at the Dashboard or at an asset"
 
 // The environment the command reads: where the Amass MCP HTTP server is,
 // and its tokens. Tokens are read from the environment or a file, never from
@@ -84,7 +84,7 @@ func Run(ctx context.Context, cmdName string, args []string, out, errout io.Writ
 		"enumerations and decide proposals")
 	fs.DurationVar(&timeout, "timeout", 3*time.Minute, "Longest to wait for the link")
 	fs.Usage = func() {
-		_, _ = fmt.Fprintf(errout, "Usage: %s [flags] [subject]\n\n%s.\nWithout a subject it opens at Home. "+
+		_, _ = fmt.Fprintf(errout, "Usage: %s [flags] [subject]\n\n%s.\nWithout a subject it opens at the Dashboard. "+
 			"The subject is a domain (-d), an organization (-org), an asset ID (-id) or any text a stored asset "+
 			"holds, such as a person's name or a street address. The Amass MCP HTTP server gives the link, which "+
 			"works for eight hours.\n\nFlags:\n", cmdName, Description)
@@ -112,14 +112,14 @@ func Run(ctx context.Context, cmdName string, args []string, out, errout io.Writ
 	if operator {
 		env = OperatorTokenEnv
 	}
-	token, err := tokenFrom(env, dir, getenv)
+	token, source, err := tokenFrom(env, dir, getenv)
 	if err != nil {
 		return err
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	ans, err := askLink(ctx, endpoint, token, env, subject, view)
+	ans, err := askLink(ctx, endpoint, token, source, subject, view)
 	if err != nil {
 		return err
 	}
@@ -129,31 +129,30 @@ func Run(ctx context.Context, cmdName string, args []string, out, errout io.Writ
 // tokenFrom is the token in the variable env, or else in the file the
 // variable env_FILE names, as Compose hands a token kept in a file, or else
 // the one a server on this computer keeps in its data directory (dir, or the
-// default).
-func tokenFrom(env, dir string, getenv func(string) string) (string, error) {
+// default). It also gives where that is, for a token the server refuses.
+func tokenFrom(env, dir string, getenv func(string) string) (token, source string, err error) {
 	if token := strings.TrimSpace(getenv(env)); token != "" {
-		return token, nil
+		return token, env, nil
 	}
 	path := getenv(env + "_FILE")
 	if path == "" {
-		token, err := amassmcp.KeptToken(config.OutputDirectory(dir), env)
+		dir = config.OutputDirectory(dir)
+		token, err := amassmcp.KeptToken(dir, env)
 		if token == "" && err == nil {
 			err = fmt.Errorf("no Amass MCP HTTP server has kept a token in %s: start amass-mcp-http, which gives "+
-				"the link, give -dir if it was given one, or set %s (or %s_FILE) for one elsewhere",
-				config.OutputDirectory(dir), env, env)
+				"the link, give -dir if it was given one, or set %s (or %s_FILE) for one elsewhere", dir, env, env)
 		}
-		return token, err
+		return token, dir + ": if it was started with -dir, give the same -dir", err
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return "", fmt.Errorf("%s_FILE: %w", env, err)
+		return "", "", fmt.Errorf("%s_FILE: %w", env, err)
 	}
-	token := strings.TrimSpace(string(data))
-	if token == "" {
-		return "", fmt.Errorf("%s_FILE: %s holds no token; scripts/up writes it when it starts the MCP server",
+	if token = strings.TrimSpace(string(data)); token == "" {
+		return "", "", fmt.Errorf("%s_FILE: %s holds no token; scripts/up writes it when it starts the MCP server",
 			env, path)
 	}
-	return token, nil
+	return token, path + ", which " + env + "_FILE names", nil
 }
 
 // oneSubject is the one subject the flags and the arguments name.
@@ -166,7 +165,7 @@ func oneSubject(domain, org, id, text string) (string, error) {
 	}
 	switch len(named) {
 	case 0:
-		// the web interface opens at Home
+		// the web interface opens at the Dashboard
 		return "", nil
 	case 1:
 		return named[0], nil
@@ -205,13 +204,13 @@ type answer struct {
 }
 
 // askLink calls the server's visualize tool for the subject.
-func askLink(ctx context.Context, endpoint, token, env, subject, view string) (answer, error) {
+func askLink(ctx context.Context, endpoint, token, source, subject, view string) (answer, error) {
 	tr := &bearer{token: token, base: http.DefaultTransport}
 	client := mcp.NewClient(&mcp.Implementation{Name: "amass-viz", Version: afmt.Version}, nil)
 	cs, err := client.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: endpoint,
 		HTTPClient: &http.Client{Transport: tr}, DisableStandaloneSSE: true}, nil)
 	if err != nil {
-		return answer{}, unreachable(endpoint, env, tr.refused(), err)
+		return answer{}, unreachable(endpoint, source, tr.refused(), err)
 	}
 	defer func() { _ = cs.Close() }()
 
@@ -224,7 +223,7 @@ func askLink(ctx context.Context, endpoint, token, env, subject, view string) (a
 	}
 	res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: amassmcp.ToolVisualize, Arguments: args})
 	if err != nil {
-		return answer{}, unreachable(endpoint, env, tr.refused(), err)
+		return answer{}, unreachable(endpoint, source, tr.refused(), err)
 	}
 	var text strings.Builder
 	for _, c := range res.Content {
@@ -243,11 +242,12 @@ func askLink(ctx context.Context, endpoint, token, env, subject, view string) (a
 	return ans, nil
 }
 
-// unreachable says why the server gave no answer.
-func unreachable(endpoint, env string, status int, err error) error {
+// unreachable says why the server gave no answer. source is where the token
+// came from (tokenFrom).
+func unreachable(endpoint, source string, status int, err error) error {
 	switch status {
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return fmt.Errorf("the Amass MCP HTTP server at %s refused the token in %s", endpoint, env)
+		return fmt.Errorf("the Amass MCP HTTP server at %s refused the token in %s", endpoint, source)
 	}
 	return fmt.Errorf("could not reach the Amass MCP HTTP server at %s (%v); start it (amass-mcp-http), or give "+
 		"its address with -server or %s", endpoint, err, ServerEnv)
@@ -275,7 +275,7 @@ func report(ans answer, operator bool, out, errout io.Writer) error {
 	}
 	switch {
 	case ans.View == amassmcp.ViewDashboard:
-		_, _ = fmt.Fprintln(errout, "Opens the web interface at Home. The link works for eight hours.")
+		_, _ = fmt.Fprintln(errout, "Opens the web interface at the Dashboard. The link works for eight hours.")
 	case what != "":
 		_, _ = fmt.Fprintf(errout, "Opens the explorer at %s (%s view). The link works for eight hours.\n",
 			what, ans.View)

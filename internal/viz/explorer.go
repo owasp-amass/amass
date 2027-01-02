@@ -53,7 +53,7 @@ func WriteExplorer(w io.Writer, base string) error {
 	return explorerPage.Execute(w, struct{ Base string }{Base: base})
 }
 
-// WriteApp writes the web interface of the link at base: Home, the
+// WriteApp writes the web interface of the link at base: the Dashboard, the
 // enumerations and the other pages beside the explorer, which is its Graph
 // page (appgraph.js). app.js holds what the pages share, and a file of its own
 // each page.
