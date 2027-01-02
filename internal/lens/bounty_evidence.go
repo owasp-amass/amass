@@ -31,7 +31,7 @@ const DeclarationSignalKind = "declaration"
 // matchBountyScope is the matcher of the bug-bounty-scope ownership signal.
 const matchBountyScope = "bounty_program_scope"
 
-// BountyAccountType is the account_type of a bug-bounty program Account.
+// BountyAccountType is the type of a bug-bounty program Account.
 const BountyAccountType = "bug_bounty_program"
 
 // bountyPropName is the program Account property the bounty plugin stores
@@ -40,7 +40,7 @@ const bountyPropName = "bounty_program_name"
 
 // isBountyProgram reports whether a is a bug-bounty program Account.
 func isBountyProgram(a graph.Asset) bool {
-	return a.Type == "Account" && graph.ContentString(a, "account_type") == BountyAccountType
+	return a.Type == "Account" && graph.ContentString(a, "type") == BountyAccountType
 }
 
 // bountyProgramID splits a program's unique ID, <platform>:<handle>.

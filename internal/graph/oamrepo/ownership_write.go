@@ -75,7 +75,7 @@ func (a Adapter) ApplyOwnership(ctx context.Context, e lens.ProposedEdge, confid
 	}
 
 	if _, err := a.Repo.CreateEdgeProperty(wctx, edge, &general.SourceProperty{
-		Source:     review.InferenceSource,
+		DataSource: review.InferenceSource,
 		Confidence: confidence,
 	}); err != nil {
 		return edge.ID, false, err

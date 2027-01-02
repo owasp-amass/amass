@@ -31,7 +31,7 @@ func TestFindExposureCrawledLogins(t *testing.T) {
 		g.Links = append(g.Links, graph.Relation{ID: p.id + "-domain", FromID: p.id, ToID: "owasp.org",
 			Label: "domain", Type: "SimpleRelation"})
 		g.EvidenceByID[p.id] = []graph.Evidence{
-			{Kind: httpResponseKind, Property: map[string]any{"status": 200,
+			{Kind: httpResponseKind, Property: map[string]any{"status_code": 200,
 				"headers": map[string]any{"X-Powered-By": []any{"PHP/8.2.12"}}}},
 			graphtest.SimpleProp("login_form", p.raw),
 		}
@@ -97,7 +97,7 @@ func TestFindServicesCrawledLibraries(t *testing.T) {
 			Label: "domain", Type: "SimpleRelation"})
 		g.EvidenceByID[id] = evidence
 	}
-	answer := graph.Evidence{Kind: httpResponseKind, Property: map[string]any{"status": 200,
+	answer := graph.Evidence{Kind: httpResponseKind, Property: map[string]any{"status_code": 200,
 		"headers": map[string]any{"Server": []any{"nginx"}}}}
 	page("url-lib-a", "/", answer, graphtest.SimpleProp("library", "jquery 3.4.1"),
 		graphtest.SimpleProp("library", "angularjs 1.8.3"), graphtest.SimpleProp("library", "acmewidgets 1.9.4"),

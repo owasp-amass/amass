@@ -362,7 +362,7 @@ and registry numbers, OpenCorporates and registry handles and the like — each
 with the asset it hangs off (usually an organization) and its status, grouped
 by identifier type. These identifiers tie an organization to outside
 registries and are useful for confirming identity and corporate structure.
-The types are the Open Asset Model's `id_type` values. These are stored
+The types are the Open Asset Model's Identifier `type` values. These are stored
 identifiers, not a live registry lookup.
 
 For an email identifier, the lens also reports the known data **breaches** it

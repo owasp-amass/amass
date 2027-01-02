@@ -50,7 +50,7 @@ func (a Adapter) ApplyNameKind(ctx context.Context, p review.NameKindProposal, k
 		if perr != nil {
 			return o, perr
 		}
-		asset = &oampeople.Person{ID: name.Full, FullName: name.Full, FirstName: name.First,
+		asset = &oampeople.Person{ID: name.Full, FullName: name.Full, GivenName: name.First,
 			MiddleName: name.Middle, FamilyName: name.Last}
 		existing, _ = a.Repo.FindEntitiesByContent(ctx, oam.Person, time.Time{}, 1,
 			dbt.ContentFilters{"unique_id": name.Full})

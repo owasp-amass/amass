@@ -90,7 +90,7 @@ func (f mergeFixture) edge(from, to *dbt.Entity, label, src string) *dbt.Edge {
 		f.t.Fatal(err)
 	}
 	if src != "" {
-		if _, err := f.repo.CreateEdgeProperty(f.ctx, e, &oamgen.SourceProperty{Source: src, Confidence: 100}); err != nil {
+		if _, err := f.repo.CreateEdgeProperty(f.ctx, e, &oamgen.SourceProperty{DataSource: src, Confidence: 100}); err != nil {
 			f.t.Fatal(err)
 		}
 	}

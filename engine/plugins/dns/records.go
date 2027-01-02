@@ -26,8 +26,8 @@ func storeRecordProperty(ctx context.Context, sess et.Session, ent *dbt.Entity, 
 			Class:  int(record.Header().Class),
 			TTL:    int(record.Header().Ttl),
 		},
-		Data:   data,
-		Source: support.SourceName(src),
+		Data:       data,
+		DataSource: support.SourceName(src),
 	})
 	if err != nil {
 		return err

@@ -82,7 +82,7 @@ func documentFixture() graphtest.VendorGraph {
 				Type: "SimpleRelation"})
 		if f != "b" {
 			g.Assets["h-"+f] = graph.Asset{ID: "h-" + f, Type: "Identifier", Key: "file_sha256:sha-" + f + ".pdf",
-				Content: map[string]any{"id": "sha-" + f + ".pdf", "id_type": "file_sha256"}}
+				Content: map[string]any{"id": "sha-" + f + ".pdf", "type": "file_sha256"}}
 			g.Links = append(g.Links, graph.Relation{ID: "f-" + f + "-fp", FromID: "f-" + f, ToID: "h-" + f,
 				Label: "fingerprint", Type: "SimpleRelation"})
 		}

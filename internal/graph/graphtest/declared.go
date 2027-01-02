@@ -33,11 +33,11 @@ func DeclaredFixture() VendorGraph {
 	page("subs", "https://www.owasp.org/legal/subprocessors", "/legal/subprocessors")
 	add("apple-id", "Identifier", "apple_app:ABCDE12345.org.owasp.app",
 		map[string]any{"unique_id": "apple_app:ABCDE12345.org.owasp.app", "id": "ABCDE12345.org.owasp.app",
-			"id_type": fingerprint.AppleApp})
+			"type": fingerprint.AppleApp})
 	add("android-id", "Identifier", "android_app:org.owasp.app",
-		map[string]any{"unique_id": "android_app:org.owasp.app", "id": "org.owasp.app", "id_type": fingerprint.AndroidApp})
+		map[string]any{"unique_id": "android_app:org.owasp.app", "id": "org.owasp.app", "type": fingerprint.AndroidApp})
 	add("app", "Product", "apple_app:1234567890", map[string]any{"unique_id": "apple_app:1234567890",
-		"product_name": "OWASP App", "product_type": semantics.AppStoreCatalog().ProductType, "category": "Education"})
+		"name": "OWASP App", "type": semantics.AppStoreCatalog().ProductType, "category": "Education"})
 	add("r1", "ProductRelease", "OWASP App 1.0", map[string]any{"name": "OWASP App 1.0",
 		"release_date": "2026-01-05T08:00:00Z"})
 	add("r2", "ProductRelease", "OWASP App 2.0", map[string]any{"name": "OWASP App 2.0",

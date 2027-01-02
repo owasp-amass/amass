@@ -150,7 +150,7 @@ func TestWaybackURLs(t *testing.T) {
 				first = p.PropertyValue
 			}
 		case *oamgen.SourceProperty:
-			source = p.Source
+			source = p.DataSource
 		}
 	}
 	if first != "2021-06-15T12:00:00Z" || source != "Wayback" {

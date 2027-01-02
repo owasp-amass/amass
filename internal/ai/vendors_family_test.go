@@ -93,9 +93,9 @@ func TestThirdPartyLensNamesContactsByEmail(t *testing.T) {
 	}
 
 	add("https://rdap.arin.net/registry/entity/RG3622-ARIN", "ContactRecord", nil)
-	add("email-own", "Identifier", map[string]any{"id": "netops@owasp.org", "id_type": "email"})
+	add("email-own", "Identifier", map[string]any{"id": "netops@owasp.org", "type": "email"})
 	add("https://rdap.arin.net/registry/entity/NOC1-ARIN", "ContactRecord", nil)
-	add("email-out", "Identifier", map[string]any{"id": "noc@acmehosting.com", "id_type": "email"})
+	add("email-out", "Identifier", map[string]any{"id": "noc@acmehosting.com", "type": "email"})
 	add("https://rdap.arin.net/registry/entity/NONE-ARIN", "ContactRecord", nil)
 	link("ipnet-own", "technical_contact", "https://rdap.arin.net/registry/entity/RG3622-ARIN")
 	link("https://rdap.arin.net/registry/entity/RG3622-ARIN", "id", "email-own")

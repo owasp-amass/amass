@@ -98,7 +98,7 @@ appends it under the source's key:
 - `<label>|<direction>`: the values a relation label links, from
   asset-db's `DegreeHistograms`;
 - `<label>|<direction>|<type>.<key>=<value>`: the same, only the values
-  whose attribute equals value (each fingerprint `id_type` has its own),
+  whose attribute equals value (each fingerprint `type` has its own),
   from `DegreeHistogramWhere`;
 - `tag:<type>|<property>|<prefixes>`: a tag's exact values starting with a
   signal's prefixes (the TXT verification tokens), from

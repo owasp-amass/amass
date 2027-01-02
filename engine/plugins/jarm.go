@@ -158,7 +158,7 @@ func (j *jarmPlugin) query(e *et.Event, since time.Time) {
 		portrel := target.port.Relation.(*oamgen.PortRelation)
 		start := time.Now()
 		fp, err := support.JARMFingerprint(e.Session, target.asset.Asset, portrel)
-		support.RecordProbe(e, target.asset.Asset.Key()+":"+strconv.Itoa(portrel.PortNumber), err, time.Since(start))
+		support.RecordProbe(e, target.asset.Asset.Key()+":"+strconv.Itoa(portrel.Port), err, time.Since(start))
 		if err == nil && fp != "" {
 			results = append(results, &fingerprint{
 				asset: target.asset,

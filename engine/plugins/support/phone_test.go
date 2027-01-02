@@ -38,10 +38,10 @@ func TestPhoneDetails(t *testing.T) {
 // The country is the number's own, not the hint it was parsed with.
 func TestPhoneCountry(t *testing.T) {
 	uk := example(t, "GB", phonenumbers.FIXED_LINE)
-	if p := PhoneToOAMPhone(uk, "", "US"); p == nil || p.CountryAbbrev != "GB" || p.CountryCode != 44 {
+	if p := PhoneToOAMPhone(uk, "", "US"); p == nil || p.Country != "GB" || p.CountryCode != 44 {
 		t.Errorf("a UK number with a US hint = %+v", p)
 	}
-	if p := PhoneToOAMPhone(uk, "", ""); p == nil || p.CountryAbbrev != "GB" {
+	if p := PhoneToOAMPhone(uk, "", ""); p == nil || p.Country != "GB" {
 		t.Errorf("a UK number with no hint = %+v", p)
 	}
 }

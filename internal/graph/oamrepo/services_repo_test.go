@@ -39,7 +39,7 @@ func checkServices(t *testing.T, repo repository.Repository) {
 	svc := f.asset(&oamplat.Service{ID: "svc-1", Type: "web-service", Output: "<html>", OutputLen: 6,
 		Attributes: map[string][]string{"Server": {"Apache/2.4.58"}}})
 	if _, err := repo.CreateEdge(ctx, &dbt.Edge{FromEntity: www, ToEntity: svc,
-		Relation: &oamgen.PortRelation{Name: "port", PortNumber: 8443, Protocol: "TCP"}}); err != nil {
+		Relation: &oamgen.PortRelation{Name: "port", Port: 8443, Protocol: "TCP"}}); err != nil {
 		t.Fatal(err)
 	}
 	cert := f.asset(&oamcert.TLSCertificate{Version: "3", SerialNumber: "9", SubjectCommonName: "www.example.edu",

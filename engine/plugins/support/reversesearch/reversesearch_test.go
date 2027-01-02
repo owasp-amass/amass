@@ -51,7 +51,7 @@ func TestFofaQueryBase64(t *testing.T) {
 		t.Errorf("decoded = %q", dec)
 	}
 	if _, ok := FofaQueryBase64("http_title", "x"); ok {
-		t.Error("an unsupported id_type should not build a query")
+		t.Error("an unsupported type should not build a query")
 	}
 }
 

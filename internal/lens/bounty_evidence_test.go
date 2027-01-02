@@ -16,7 +16,7 @@ import (
 func bountyProgramAsset(id, uniqueID string) graph.Asset {
 	handle := uniqueID[strings.Index(uniqueID, ":")+1:]
 	return graph.Asset{ID: id, Type: "Account", Key: uniqueID,
-		Content: map[string]any{"unique_id": uniqueID, "account_type": BountyAccountType, "username": handle}}
+		Content: map[string]any{"unique_id": uniqueID, "type": BountyAccountType, "username": handle}}
 }
 
 func TestBountyAnchor(t *testing.T) {

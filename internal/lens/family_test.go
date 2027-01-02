@@ -74,7 +74,7 @@ func TestFindOrganizationFamilyOfCompany(t *testing.T) {
 	g.Link("dr", "cr-sec", "technical_contact")
 	g.Link("cr-sec", "secops", "organization")
 	g.Graph.Assets["email:soc@acme.example"] = graph.Asset{ID: "email:soc@acme.example", Type: "Identifier",
-		Key: "email:soc@acme.example", Content: map[string]any{"id": "soc@acme.example", "id_type": "email"}}
+		Key: "email:soc@acme.example", Content: map[string]any{"id": "soc@acme.example", "type": "email"}}
 	g.Link("cr-sec", "email:soc@acme.example", "id")
 
 	r, err := FindOrganizationFamily(context.Background(), g.Graph, g.Graph.Assets["acme.example"])

@@ -31,9 +31,20 @@ func AssetLabel(a Asset) string {
 		}
 	}
 	// a product is named by its name, not by the CPE name it is stored under
-	if v := ContentString(a, "name", "product_name", "legal_name", "url", "subject_common_name", "cidr", "address",
-		"number", "handle", "service_type"); v != "" {
+	if v := ContentString(a, "name", "legal_name", "url", "subject_common_name", "cidr", "address"); v != "" {
 		return v
+	}
+	switch a.Type {
+	case "Account":
+		// known by its unique ID: a number alone names no account
+	case "Service":
+		if v := ContentString(a, "type"); v != "" {
+			return v
+		}
+	default:
+		if v := ContentString(a, "number", "handle"); v != "" {
+			return v
+		}
 	}
 
 	return a.Key

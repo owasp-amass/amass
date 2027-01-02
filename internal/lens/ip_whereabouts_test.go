@@ -28,7 +28,7 @@ func ipGraph(countries map[string]string) graphtest.FakeGraph {
 	prop := func(name, value, source string) {
 		g.EvidenceByID["ip1"] = append(g.EvidenceByID["ip1"], graph.Evidence{SubjectID: "ip1", Collector: source,
 			Kind: "SimpleProperty", Property: map[string]any{"property_name": name, "property_value": value,
-				"source": source}})
+				"data_source": source}})
 	}
 	for source, country := range countries {
 		prop(graph.GeoCountryProperty, country, source)

@@ -163,7 +163,7 @@ func newSiteUnits(ctx context.Context, g docRelationGraph, publisher graph.Asset
 		if err != nil {
 			return nil, err
 		}
-		if t := graph.ContentString(a, "id_type"); t == "org_name" || t == "legal_name" {
+		if t := graph.ContentString(a, "type"); t == "org_name" || t == "legal_name" {
 			s.names = append(s.names, graph.ContentString(a, "id"))
 		}
 	}
@@ -244,7 +244,7 @@ func (s *siteUnits) titleOf(page string) (string, error) {
 				if err != nil {
 					return "", err
 				}
-				if graph.ContentString(a, "id_type") == fingerprint.Title {
+				if graph.ContentString(a, "type") == fingerprint.Title {
 					return graph.ContentString(a, "id"), nil
 				}
 			case "file":

@@ -109,7 +109,7 @@ func (s *dupSearch) profile(o graph.Asset) (*orgProfile, error) {
 			return nil, err
 		}
 
-		if t, v, ok := p.addIdentifier(graph.ContentString(a, "id_type"), graph.ContentString(a, "id")); ok {
+		if t, v, ok := p.addIdentifier(graph.ContentString(a, "type"), graph.ContentString(a, "id")); ok {
 			p.idEdges[t+"\x00"+v] = append(p.idEdges[t+"\x00"+v], e.ID)
 			p.noteRegistryStatus(graph.ContentString(a, "status"))
 		}

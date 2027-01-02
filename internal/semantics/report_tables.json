@@ -261,8 +261,8 @@
               "title": "Details"
             },
             {
-              "path": "data_source",
-              "title": "Source"
+              "path": "reported_by",
+              "title": "Reported by"
             }
           ]
         },
@@ -339,7 +339,7 @@
         "software.settled",
         "software.kev_fixed_by_update",
         "stored.reference",
-        "stored.source",
+        "stored.data_source",
         "stored.asset_type",
         "stored.service_id"
       ]

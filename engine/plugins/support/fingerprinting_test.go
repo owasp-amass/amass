@@ -42,7 +42,7 @@ func tlsTarget(t *testing.T) (*network.IPAddress, *general.PortRelation) {
 
 	p, _ := strconv.Atoi(port)
 	return &network.IPAddress{Address: netip.MustParseAddr(host), Type: "IPv4"},
-		&general.PortRelation{Name: "port", PortNumber: p, Protocol: "TCP"}
+		&general.PortRelation{Name: "port", Port: p, Protocol: "TCP"}
 }
 
 func plainDial(ctx context.Context, network, address string) (net.Conn, error) {
@@ -135,11 +135,11 @@ func TestJARMStopsAtAnInternalAddress(t *testing.T) {
 
 func TestJARMRejectsUnsupportedTargets(t *testing.T) {
 	if _, err := jarmFingerprint(context.Background(), plainDial, &oamdns.FQDN{Name: "example.com"},
-		&general.PortRelation{PortNumber: 0}); err == nil {
+		&general.PortRelation{Port: 0}); err == nil {
 		t.Error("port 0 was accepted")
 	}
 	if _, err := jarmFingerprint(context.Background(), plainDial, &network.Netblock{},
-		&general.PortRelation{PortNumber: 443}); err == nil {
+		&general.PortRelation{Port: 443}); err == nil {
 		t.Error("a target that is not a host was accepted")
 	}
 }

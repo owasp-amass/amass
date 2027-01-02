@@ -45,7 +45,7 @@ func (s *scope) storedAccounts() []AccountEntry {
 		}
 		seen[id] = true
 		if a, err := g.GetAsset(ctx, id); err == nil && a.Type == "Account" &&
-			storedPlatformTypes[graph.ContentString(a, "account_type")] {
+			storedPlatformTypes[graph.ContentString(a, "type")] {
 			queue = append(queue, a)
 		}
 	}
@@ -65,7 +65,7 @@ func (s *scope) storedAccounts() []AccountEntry {
 		switch a.Type {
 		case "Account":
 			add(a.ID)
-			if graph.ContentString(a, "account_type") == "directory" {
+			if graph.ContentString(a, "type") == "directory" {
 				seeded(a.ID)
 			}
 		case "Organization", "Person":
@@ -79,7 +79,7 @@ func (s *scope) storedAccounts() []AccountEntry {
 				seeded(a.ID)
 			}
 		case "Identifier":
-			if graph.ContentString(a, "id_type") == "email" {
+			if graph.ContentString(a, "type") == "email" {
 				seeded(a.ID)
 			}
 		}

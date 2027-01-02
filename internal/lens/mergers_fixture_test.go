@@ -63,7 +63,7 @@ func (f *mergersFixture) recorded(info graph.AircraftInfo) {
 
 // named stores a name of the organization as an identifier.
 func (f *mergersFixture) named(typ, name string) {
-	f.add(typ+":"+name, "Identifier", map[string]any{"unique_id": typ + ":" + name, "id": name, "id_type": typ})
+	f.add(typ+":"+name, "Identifier", map[string]any{"unique_id": typ + ":" + name, "id": name, "type": typ})
 	f.link("acme", "id", typ+":"+name)
 }
 
@@ -72,7 +72,7 @@ func (f *mergersFixture) named(typ, name string) {
 func (f *mergersFixture) aircraft(registration string, months map[string][]graph.AirportVisits) {
 	f.t.Helper()
 	f.add(registration, "Identifier", map[string]any{"unique_id": graph.AircraftIdentifier + ":" + registration,
-		"id": registration, "id_type": graph.AircraftIdentifier})
+		"id": registration, "type": graph.AircraftIdentifier})
 	f.link("acme", "id", registration)
 	f.recorded(graph.AircraftInfo{Registration: registration, Model: "Example Jet 500",
 		Registrant: strings.ToUpper(graph.ContentString(f.g.Assets["acme"], "name")), Source: "Example registry"})
@@ -84,7 +84,7 @@ func (f *mergersFixture) aircraft(registration string, months map[string][]graph
 // filings stores merger filings on an SEC identifier of an organization.
 func (f *mergersFixture) filings(org, cik string, filings ...graph.MergerFiling) {
 	f.t.Helper()
-	f.add("cik-"+cik, "Identifier", map[string]any{"unique_id": "SEC CIK:" + cik, "id": cik, "id_type": "SEC CIK"})
+	f.add("cik-"+cik, "Identifier", map[string]any{"unique_id": "SEC CIK:" + cik, "id": cik, "type": "SEC CIK"})
 	f.link(org, "id", "cik-"+cik)
 	for _, m := range filings {
 		store(f, "cik-"+cik, graph.MergerFilingProperty, m)

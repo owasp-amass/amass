@@ -28,7 +28,7 @@ import (
 // histogram: with Label set, the values a relation label links to their
 // holders, which point at them ("in") or are listed by them ("out"), only
 // the values of AssetType whose attribute Property equals Value when Value
-// is set (the fingerprint Identifiers of one id_type); otherwise, with
+// is set (the fingerprint Identifiers of one type); otherwise, with
 // AssetType and Property set, the exact values of that tag on assets of the
 // type, only those starting with one of Prefixes when there are any, or of
 // that stored attribute when Attribute is set.

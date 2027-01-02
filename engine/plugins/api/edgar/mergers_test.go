@@ -147,8 +147,8 @@ func TestMergerFilingsAreStoredOnTheCIK(t *testing.T) {
 	if err != nil || len(tags) != len(want) {
 		t.Fatalf("properties = %v, %v", tags, err)
 	}
-	if p := tags[0].Property.(*general.SimpleProperty); p.Source != ed.source.Name {
-		t.Errorf("the property's source = %q", p.Source)
+	if p := tags[0].Property.(*general.SimpleProperty); p.DataSource != ed.source.Name {
+		t.Errorf("the property's source = %q", p.DataSource)
 	}
 	if log := logged.String(); strings.Count(log, "merger-related filings stored") != 1 || !strings.Contains(log, "count=3") {
 		t.Errorf("log = %s", log)

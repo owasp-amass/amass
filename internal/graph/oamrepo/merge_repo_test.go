@@ -123,8 +123,8 @@ func TestPersonMergeKeepsEveryName(t *testing.T) {
 	f := mergeFixture{t: t, ctx: ctx, repo: repo}
 	adapter := Adapter{Repo: repo}
 
-	surv := f.asset(&oampeople.Person{ID: "p:surv", FullName: "J. Smith", FirstName: "J.", FamilyName: "Smith"})
-	dup := f.asset(&oampeople.Person{ID: "p:dup", FullName: "James Smith", FirstName: "James", FamilyName: "Smith"})
+	surv := f.asset(&oampeople.Person{ID: "p:surv", FullName: "J. Smith", GivenName: "J.", FamilyName: "Smith"})
+	dup := f.asset(&oampeople.Person{ID: "p:dup", FullName: "James Smith", GivenName: "James", FamilyName: "Smith"})
 
 	rec, err := adapter.MergePersons(ctx, surv.ID, dup.ID, 75)
 	if err != nil {
@@ -134,7 +134,7 @@ func TestPersonMergeKeepsEveryName(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p := ent.Asset.(*oampeople.Person); p.FullName != "James Smith" || p.FirstName != "James" {
+	if p := ent.Asset.(*oampeople.Person); p.FullName != "James Smith" || p.GivenName != "James" {
 		t.Errorf("the survivor after the merge: %+v", p)
 	}
 	if got := f.aliases(surv); len(got) != 1 || got[0] != "J. Smith" {
@@ -150,7 +150,7 @@ func TestPersonMergeKeepsEveryName(t *testing.T) {
 	if ent, err = repo.FindEntityById(ctx, surv.ID); err != nil {
 		t.Fatal(err)
 	}
-	if p := ent.Asset.(*oampeople.Person); p.FullName != "J. Smith" || p.FirstName != "J." {
+	if p := ent.Asset.(*oampeople.Person); p.FullName != "J. Smith" || p.GivenName != "J." {
 		t.Errorf("the survivor after the undo: %+v", p)
 	}
 	if got := f.aliases(surv); len(got) != 0 {
@@ -196,10 +196,10 @@ func mergeAndUnmerge(t *testing.T, repo repository.Repository) {
 	surv := f.asset(&oamorg.Organization{ID: "globalsign:1", Name: "globalsign", Jurisdiction: "BE"})
 	dup := f.asset(&oamorg.Organization{ID: "globalsign:2", Name: "globalsign", Jurisdiction: "NL",
 		LegalName: "globalsign nv", RegistrationID: "0459134256", FoundingDate: "1996-01-01"})
-	if _, err := repo.CreateEntityProperty(ctx, surv, &oamgen.SourceProperty{Source: "GLEIF", Confidence: 100}); err != nil {
+	if _, err := repo.CreateEntityProperty(ctx, surv, &oamgen.SourceProperty{DataSource: "GLEIF", Confidence: 100}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := repo.CreateEntityProperty(ctx, dup, &oamgen.SourceProperty{Source: "DNS-SD", Confidence: 80}); err != nil {
+	if _, err := repo.CreateEntityProperty(ctx, dup, &oamgen.SourceProperty{DataSource: "DNS-SD", Confidence: 80}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -276,7 +276,7 @@ func mergeAndUnmerge(t *testing.T, repo repository.Repository) {
 	// Another source records a moved relationship after the merge: undoing
 	// the merge must keep it.
 	if _, err := repo.CreateEdgeProperty(ctx, links["in organization "+cr.ID],
-		&oamgen.SourceProperty{Source: "RDAP", Confidence: 100}); err != nil {
+		&oamgen.SourceProperty{DataSource: "RDAP", Confidence: 100}); err != nil {
 		t.Fatal(err)
 	}
 

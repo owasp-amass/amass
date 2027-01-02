@@ -221,7 +221,7 @@ func TestFindEmailSecurityFlagsMTASTSTesting(t *testing.T) {
 	g.Assets["mta-sts.owasp.org"] = graph.Asset{ID: "mta-sts.owasp.org", Type: "FQDN",
 		Key: "mta-sts.owasp.org", Content: map[string]any{"name": "mta-sts.owasp.org"}}
 	g.Assets["svc-mtasts"] = graph.Asset{ID: "svc-mtasts", Type: "Service", Key: "svc-mtasts",
-		Content: map[string]any{"service_type": "web-service"}}
+		Content: map[string]any{"type": "web-service"}}
 	g.Links = append(g.Links,
 		graph.Relation{ID: "owasp.org-node-mta-sts", FromID: "owasp.org", ToID: "mta-sts.owasp.org",
 			Label: "node", Type: "SimpleRelation"},

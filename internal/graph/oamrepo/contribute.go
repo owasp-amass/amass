@@ -46,7 +46,7 @@ func (a Adapter) WriteContribution(ctx context.Context, source string,
 		if conf == 0 {
 			conf = contributionConfidence
 		}
-		src := &oamgen.SourceProperty{Source: source, Confidence: conf}
+		src := &oamgen.SourceProperty{DataSource: source, Confidence: conf}
 
 		var err error
 		switch it.Kind {
@@ -377,13 +377,13 @@ func (a Adapter) seenAgain(ctx context.Context, t review.ContributionTag) bool {
 func PropertySource(p oam.Property) string {
 	switch v := p.(type) {
 	case *oamgen.SimpleProperty:
-		return v.Source
+		return v.DataSource
 	case *oamdns.DNSRecordProperty:
-		return v.Source
+		return v.DataSource
 	case *oamplat.VulnProperty:
-		return v.Source
+		return v.DataSource
 	case *oamurl.HTTPResponseProperty:
-		return v.Source
+		return v.DataSource
 	}
 	return ""
 }
@@ -392,12 +392,12 @@ func PropertySource(p oam.Property) string {
 func setPropertySource(p oam.Property, source string) {
 	switch v := p.(type) {
 	case *oamgen.SimpleProperty:
-		v.Source = source
+		v.DataSource = source
 	case *oamdns.DNSRecordProperty:
-		v.Source = source
+		v.DataSource = source
 	case *oamplat.VulnProperty:
-		v.Source = source
+		v.DataSource = source
 	case *oamurl.HTTPResponseProperty:
-		v.Source = source
+		v.DataSource = source
 	}
 }

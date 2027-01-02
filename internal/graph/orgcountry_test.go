@@ -26,7 +26,7 @@ func orgCountryFixture(name, jurisdiction, locCountry, phoneCountry string) (gra
 	}
 	if phoneCountry != "" {
 		og.Graph.Assets["ph"] = graph.Asset{ID: "ph", Type: "Phone", Key: "+0",
-			Content: map[string]any{"country_abbrev": phoneCountry}}
+			Content: map[string]any{"country": phoneCountry}}
 		og.Link("cr", "ph", "phone")
 	}
 	return og.Graph, "org"

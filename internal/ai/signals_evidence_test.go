@@ -202,12 +202,12 @@ func TestCorroboratedPhoneCountsTwice(t *testing.T) {
 
 func TestMarkCertificateForTheOrganizationsLEI(t *testing.T) {
 	g := newEvidenceGraph()
-	g.add("lei", "Identifier", "lei:5493001KJTIIGC8Y1R12", map[string]any{"id": "5493001KJTIIGC8Y1R12", "id_type": "lei"})
+	g.add("lei", "Identifier", "lei:5493001KJTIIGC8Y1R12", map[string]any{"id": "5493001KJTIIGC8Y1R12", "type": "lei"})
 	g.link("owasp", "id", "lei", "SimpleRelation")
 
 	g.registered("owasp-brand.com")
 	g.add("cert-vmc", "TLSCertificate", "vmc", map[string]any{"serial_number": "vmc",
-		"ext_key_usage": []string{"Brand Indicator for Message Identification"}})
+		"extended_key_usage": []string{"Brand Indicator for Message Identification"}})
 	g.add("cr-vmc", "ContactRecord", "vmc-subject", nil)
 	g.link("cert-vmc", "subject_contact", "cr-vmc", "SimpleRelation")
 	g.link("cr-vmc", "id", "lei", "SimpleRelation")

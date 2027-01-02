@@ -28,9 +28,9 @@ func TestFindCertificates(t *testing.T) {
 	for _, host := range []string{"www.owasp.org", "owasp.org"} {
 		svc := "svc-" + host
 		g.Assets[svc] = graph.Asset{ID: svc, Type: "Service", Key: svc,
-			Content: map[string]any{"unique_id": svc, "service_type": "web-service"}}
+			Content: map[string]any{"unique_id": svc, "type": "web-service"}}
 		g.Links = append(g.Links, graph.Relation{ID: host + "-port", FromID: host, ToID: svc, Label: "port",
-			Type: "PortRelation", Content: map[string]any{"port_number": 443, "protocol": "TCP"}},
+			Type: "PortRelation", Content: map[string]any{"port": 443, "protocol": "TCP"}},
 			graph.Relation{ID: svc + "-cert", FromID: svc, ToID: "cert", Label: "certificate", Type: "SimpleRelation"})
 	}
 	r, err := FindCertificates(context.Background(), g, postureCatalog(), g.Assets["owasp.org"], LensLimits{})
@@ -194,16 +194,16 @@ func TestFindCertificatesMarkCertificate(t *testing.T) {
 	add("cert-vmc", "TLSCertificate", "cert-vmc", map[string]any{"serial_number": "77",
 		"subject_common_name": "OWASP Foundation", "issuer_common_name": "DigiCert Verified Mark RSA4096 SHA256 2021 CA1",
 		"not_before": "2026-06-01T00:00:00Z", "not_after": "2027-06-01T00:00:00Z", "signature_algorithm": "SHA256-RSA",
-		"ext_key_usage": []any{"Brand Indicator for Message Identification"}})
+		"extended_key_usage": []any{"Brand Indicator for Message Identification"}})
 	link("cert-vmc", "san_dns_name", "owasp.org")
 	add("cr-vmc", "ContactRecord", "x509 Certificate: 77, Subject", map[string]any{
 		"discovered_at": "x509 Certificate: 77, Subject"})
 	link("cert-vmc", "subject_contact", "cr-vmc")
 	link("cr-vmc", "organization", "owasp")
 	add("tm", "Identifier", "trademark:US:1234567", map[string]any{"unique_id": "trademark:US:1234567",
-		"id": "US:1234567", "id_type": "trademark"})
+		"id": "US:1234567", "type": "trademark"})
 	add("lei", "Identifier", "lei:5493001KJTIIGC8Y1R12", map[string]any{"unique_id": "lei:5493001KJTIIGC8Y1R12",
-		"id": "5493001KJTIIGC8Y1R12", "id_type": "lei"})
+		"id": "5493001KJTIIGC8Y1R12", "type": "lei"})
 	link("cr-vmc", "id", "tm")
 	link("cr-vmc", "id", "lei")
 	// the BIMI record's logo, and the trademark office as the registration's
@@ -258,7 +258,7 @@ func TestMarkCertificateIsNotOverlong(t *testing.T) {
 	g.Assets["cert-vmc"] = graph.Asset{ID: "cert-vmc", Type: "TLSCertificate", Key: "cert-vmc",
 		Content: map[string]any{"serial_number": "77", "subject_common_name": "OWASP Foundation",
 			"issuer_common_name": "Mark CA", "not_before": "2026-06-01T00:00:00Z", "not_after": "2027-06-01T00:00:00Z",
-			"signature_algorithm": "SHA256-RSA", "ext_key_usage": []any{"Brand Indicator for Message Identification"}}}
+			"signature_algorithm": "SHA256-RSA", "extended_key_usage": []any{"Brand Indicator for Message Identification"}}}
 	g.Links = append(g.Links, graph.Relation{ID: "vmc-san", FromID: "cert-vmc", ToID: "owasp.org",
 		Label: "san_dns_name", Type: "SimpleRelation"})
 

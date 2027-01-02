@@ -62,8 +62,7 @@ var documentAttributeTypes = map[oam.AssetType]any{
 
 // attributeKeyFields are fields that identify an asset rather than describe
 // it; the asset's name is its finding's subject.
-var attributeKeyFields = map[string]bool{"unique_id": true, "id": true, "name": true, "product_name": true,
-	"full_name": true}
+var attributeKeyFields = map[string]bool{"unique_id": true, "id": true, "name": true, "full_name": true}
 
 // docVocabulary is what the document model may report: OAM asset types, the
 // OAM relations between them, the statement catalog's natural-reading

@@ -32,7 +32,7 @@ func TestProviderTagTiesNoOne(t *testing.T) {
 		map[string]any{"header": map[string]any{"rr_type": 2}})
 
 	fg.Assets["tag"] = graph.Asset{ID: "tag", Type: "Identifier", Key: "analytics_id:GTM-VENDOR1",
-		Content: map[string]any{"id_type": "analytics_id", "id": "GTM-VENDOR1"}}
+		Content: map[string]any{"type": "analytics_id", "id": "GTM-VENDOR1"}}
 	fg.Assets["own"] = graph.Asset{ID: "own", Type: "Service", Key: "own"}
 	link("acmeathletics.example", "port", "own", nil)
 	link("own", "fingerprint", "tag", nil)

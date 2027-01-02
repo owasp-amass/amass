@@ -384,7 +384,7 @@ func orgKnownNames(ctx context.Context, g graph.Graph, org graph.Asset) []string
 			if err != nil || id.Type != "Identifier" {
 				continue
 			}
-			if t := graph.ContentString(id, "id_type"); t == "org_name" || t == "legal_name" {
+			if t := graph.ContentString(id, "type"); t == "org_name" || t == "legal_name" {
 				add(graph.ContentString(id, "id"))
 			}
 		}

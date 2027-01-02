@@ -18,7 +18,7 @@ func personVariantGraph() graphtest.FakeGraph {
 	g := graphtest.FakeGraph{Assets: map[string]graph.Asset{}}
 	person := func(id, full, first, middle, family string) {
 		g.Assets[id] = graph.Asset{ID: id, Type: "Person", Key: full, Content: map[string]any{
-			"full_name": full, "first_name": first, "middle_name": middle, "family_name": family}}
+			"full_name": full, "given_name": first, "middle_name": middle, "family_name": family}}
 	}
 	g.Assets["acme"] = graph.Asset{ID: "acme", Type: "Organization", Key: "acme:1",
 		Content: map[string]any{"name": "acme"}}
@@ -105,7 +105,7 @@ func TestPersonDuplicatesReadOtherNames(t *testing.T) {
 	g := graphtest.FakeGraph{Assets: map[string]graph.Asset{}, EvidenceByID: map[string][]graph.Evidence{}}
 	for id, first := range map[string]string{"bob": "Morgan", "robert": "Riley"} {
 		g.Assets[id] = graph.Asset{ID: id, Type: "Person", Key: first + " Smith", Content: map[string]any{
-			"full_name": first + " Smith", "first_name": first, "family_name": "Smith"}}
+			"full_name": first + " Smith", "given_name": first, "family_name": "Smith"}}
 		g.Links = append(g.Links, graph.Relation{ID: "m" + id, FromID: "acme", ToID: id, Label: "member",
 			Type: "SimpleRelation"})
 	}
@@ -130,7 +130,7 @@ func TestPersonDuplicatesAcrossFamilyNames(t *testing.T) {
 	g := graphtest.FakeGraph{Assets: map[string]graph.Asset{}, EvidenceByID: map[string][]graph.Evidence{}}
 	for id, family := range map[string]string{"doe": "Doe", "smith": "Smith"} {
 		g.Assets[id] = graph.Asset{ID: id, Type: "Person", Key: "Jane " + family, Content: map[string]any{
-			"full_name": "Jane " + family, "first_name": "Jane", "family_name": family}}
+			"full_name": "Jane " + family, "given_name": "Jane", "family_name": family}}
 		g.Links = append(g.Links, graph.Relation{ID: "m" + id, FromID: "acme", ToID: id, Label: "member",
 			Type: "SimpleRelation"})
 	}
@@ -166,7 +166,7 @@ func TestPersonDuplicatesGivenNameFormsAndContacts(t *testing.T) {
 	}
 	for id, first := range map[string]string{"bob": "Bob", "robert": "Robert"} {
 		g.Assets[id] = graph.Asset{ID: id, Type: "Person", Key: first + " Smith", Content: map[string]any{
-			"full_name": first + " Smith", "first_name": first, "family_name": "Smith"}}
+			"full_name": first + " Smith", "given_name": first, "family_name": "Smith"}}
 		cr := "cr-" + id
 		g.Assets[cr] = graph.Asset{ID: cr, Type: "ContactRecord", Key: cr}
 		link(cr, "person", id)

@@ -123,7 +123,7 @@ func linkEntities(ctx context.Context, w RelationApplier, p RelationProposal, fr
 	if err != nil || edge == nil {
 		return "", fmt.Errorf("link %s --%s--> %s: %w", p.Parent(), p.Label, p.To, err)
 	}
-	if _, err := w.CreateEdgeProperty(ctx, edge, &oamgen.SourceProperty{Source: InferenceSource,
+	if _, err := w.CreateEdgeProperty(ctx, edge, &oamgen.SourceProperty{DataSource: InferenceSource,
 		Confidence: p.Confidence}); err != nil {
 		// without its source the relation would read as collected evidence
 		return "", errors.Join(fmt.Errorf("record the source of %s --%s--> %s: %w", p.Parent(), p.Label, p.To, err),

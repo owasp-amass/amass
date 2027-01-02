@@ -249,7 +249,7 @@ func (g *gapSearch) markCertificateSignals() error {
 	}
 	for _, s := range steps {
 		if !s.forward || s.edge.Label != mr.IdentifierLabel || s.other.Type != "Identifier" ||
-			!strings.EqualFold(graph.ContentString(s.other, "id_type"), mr.LEIIDType) {
+			!strings.EqualFold(graph.ContentString(s.other, "type"), mr.LEIIDType) {
 			continue
 		}
 

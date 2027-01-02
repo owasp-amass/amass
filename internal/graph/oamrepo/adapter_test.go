@@ -11,8 +11,8 @@ import (
 )
 
 func TestSourceIdentityExcludesConfidence(t *testing.T) {
-	low := &general.SourceProperty{Source: "registrar-example", Confidence: 30}
-	high := &general.SourceProperty{Source: "registrar-example", Confidence: 95}
+	low := &general.SourceProperty{DataSource: "registrar-example", Confidence: 30}
+	high := &general.SourceProperty{DataSource: "registrar-example", Confidence: 95}
 	if source(low) != source(high) || source(low) != "registrar-example" {
 		t.Fatalf("source identity incorrectly depends on confidence: %q vs %q", source(low), source(high))
 	}

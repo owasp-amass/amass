@@ -84,7 +84,7 @@ func (a Adapter) mergeEntities(ctx context.Context, survivorID, duplicateID stri
 		return rec, a.rollback(wctx, rec, err)
 	}
 
-	src := &general.SourceProperty{Source: review.InferenceSource, Confidence: confidence}
+	src := &general.SourceProperty{DataSource: review.InferenceSource, Confidence: confidence}
 	for _, outgoing := range []bool{true, false} {
 		edges, err := a.edgesOf(wctx, dup, outgoing)
 		if err != nil {

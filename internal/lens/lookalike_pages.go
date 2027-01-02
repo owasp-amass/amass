@@ -41,7 +41,7 @@ func (s *scope) pageCopies(l *Lookalike, u graph.Asset) error {
 		if !st.forward || st.edge.Label != "fingerprint" || st.other.Type != "Identifier" {
 			continue
 		}
-		kind := graph.ContentString(st.other, "id_type")
+		kind := graph.ContentString(st.other, "type")
 		name, ok := copyNames[kind]
 		if !ok {
 			continue

@@ -39,7 +39,7 @@ func TestAddPropertyIsOnePerCollector(t *testing.T) {
 	got := map[string]bool{}
 	for _, tag := range tags {
 		if p, ok := tag.Property.(*general.SimpleProperty); ok {
-			got[p.Source] = true
+			got[p.DataSource] = true
 		}
 	}
 	if len(tags) != 2 || !got["Web-Crawl"] || !got["Web-App-Manifest"] {

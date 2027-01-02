@@ -156,7 +156,7 @@ func (sp *sshProbing) probe(e *et.Event, entity *dbt.Entity, ip *network.IPAddre
 	serv.Type = "ssh"
 	serv.Output = banner
 	serv.OutputLen = len(banner)
-	portrel := &oamgen.PortRelation{Name: "tcp_port_" + strconv.Itoa(port), PortNumber: port, Protocol: "TCP"}
+	portrel := &oamgen.PortRelation{Name: "tcp_port_" + strconv.Itoa(port), Port: port, Protocol: "TCP"}
 
 	svc, err := support.CreateServiceAsset(e.Session, entity, portrel, serv, nil, sp.source)
 	if err != nil || svc == nil {

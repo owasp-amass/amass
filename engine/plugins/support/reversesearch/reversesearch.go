@@ -21,7 +21,7 @@ import (
 	"github.com/owasp-amass/amass/v6/internal/fingerprint"
 )
 
-// jarmIDType is the id_type the JARM plugin stores (a literal, not an
+// jarmIDType is the type the JARM plugin stores (a literal, not an
 // internal/fingerprint constant).
 const jarmIDType = "JARM"
 
@@ -38,7 +38,7 @@ type Hit struct {
 }
 
 // ShodanQuery builds a Shodan search query for a fingerprint, or ok=false when
-// Shodan cannot key on that id_type. Shodan indexes the mmh3 favicon hash and
+// Shodan cannot key on that type. Shodan indexes the mmh3 favicon hash and
 // the JARM.
 func ShodanQuery(idType, value string) (string, bool) {
 	switch idType {
@@ -52,7 +52,7 @@ func ShodanQuery(idType, value string) (string, bool) {
 }
 
 // FofaQuery builds a FOFA query string for a fingerprint (before base-64
-// encoding), or ok=false when FOFA cannot key on that id_type.
+// encoding), or ok=false when FOFA cannot key on that type.
 func FofaQuery(idType, value string) (string, bool) {
 	switch idType {
 	case fingerprint.FaviconMMH3:
@@ -76,7 +76,7 @@ func FofaQueryBase64(idType, value string) (string, bool) {
 }
 
 // ZoomEyeQuery builds a ZoomEye search query for a fingerprint, or ok=false when
-// ZoomEye cannot key on that id_type.
+// ZoomEye cannot key on that type.
 func ZoomEyeQuery(idType, value string) (string, bool) {
 	switch idType {
 	case fingerprint.FaviconMMH3:
@@ -89,7 +89,7 @@ func ZoomEyeQuery(idType, value string) (string, bool) {
 }
 
 // CensysQuery builds a Censys hosts-search query for a fingerprint, or ok=false
-// when Censys cannot key on that id_type. Censys indexes the JARM and the MD5
+// when Censys cannot key on that type. Censys indexes the JARM and the MD5
 // favicon hash; it does not index the mmh3 favicon Amass stores today.
 func CensysQuery(idType, value string) (string, bool) {
 	switch idType {

@@ -222,7 +222,7 @@ func TestRegistrantEmailDomainSignal(t *testing.T) {
 			Label: label, Type: "SimpleRelation"})
 	}
 	email := func(id, addr string) {
-		add(id, "Identifier", id, map[string]any{"id": addr, "id_type": "email"})
+		add(id, "Identifier", id, map[string]any{"id": addr, "type": "email"})
 	}
 	sibling := func(domain, crID, idID, addr string) {
 		add(domain, "FQDN", domain, map[string]any{"name": domain})
@@ -279,7 +279,7 @@ func TestEmailDomainSignalSpansIPAndDomainRegistrations(t *testing.T) {
 		g.Links = append(g.Links, graph.Relation{ID: from + "-" + label + "-" + to, FromID: from, ToID: to,
 			Label: label, Type: "SimpleRelation"})
 	}
-	email := func(id, addr string) { add(id, "Identifier", id, map[string]any{"id": addr, "id_type": "email"}) }
+	email := func(id, addr string) { add(id, "Identifier", id, map[string]any{"id": addr, "type": "email"}) }
 
 	// OWASP's controlled network registration has its own operations contact
 	// at a custom mail domain.
@@ -381,7 +381,7 @@ func TestSecurityTxtReferenceSignal(t *testing.T) {
 
 	// An unowned site whose security contact is a mailbox at owasp.org.
 	fqdn("vendor-site.example")
-	add("id-b", "Identifier", map[string]any{"id": "security@owasp.org", "id_type": "email"})
+	add("id-b", "Identifier", map[string]any{"id": "security@owasp.org", "type": "email"})
 	link(secTxt("vendor-site.example"), "id", "id-b", "SimpleRelation")
 
 	r := signalsReport(t, g)

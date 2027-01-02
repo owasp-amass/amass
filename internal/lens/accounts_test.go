@@ -107,7 +107,7 @@ func TestFindAccountsStored(t *testing.T) {
 	}
 	account := func(id, uid, kind, user string, props map[string]string) {
 		g.Assets[id] = graph.Asset{ID: id, Type: "Account", Key: uid,
-			Content: map[string]any{"unique_id": uid, "account_type": kind, "username": user}}
+			Content: map[string]any{"unique_id": uid, "type": kind, "username": user}}
 		for name, value := range props {
 			g.EvidenceByID[id] = append(g.EvidenceByID[id], graph.Evidence{ID: id + name, SubjectID: id,
 				Kind: "property", Property: map[string]any{"property_name": name, "property_value": value}})

@@ -47,7 +47,7 @@ func TestFindDisclosure(t *testing.T) {
 	f0.Key = "https://owasp.org/.well-known/security.txt"
 	g.Assets["file"] = f0
 	add("cr-sec", "ContactRecord", map[string]any{"discovered_at": "https://owasp.org/.well-known/security.txt"})
-	add("id-sec", "Identifier", map[string]any{"id": "security@owasp.org", "id_type": "email"})
+	add("id-sec", "Identifier", map[string]any{"id": "security@owasp.org", "type": "email"})
 	add("url-policy", "URL", map[string]any{"url": "https://owasp.org/security-policy"})
 	link("file", "domain", "owasp.org", "SimpleRelation")
 	link("file", "contact", "cr-sec", "SimpleRelation")

@@ -421,7 +421,7 @@ func ApplyAccount(ctx context.Context, w AccountApplier, p AccountProposal) (Acc
 		// verified=true where one was recorded
 		for name, value := range map[string]string{"verified": "true", "verified_by": "review"} {
 			if tag, err := w.CreateEntityProperty(ctx, acct, &oamgen.SimpleProperty{PropertyName: name,
-				PropertyValue: value, Source: InferenceSource}); err == nil && tag != nil {
+				PropertyValue: value, DataSource: InferenceSource}); err == nil && tag != nil {
 				o.TagIDs = append(o.TagIDs, tag.ID)
 			}
 		}
@@ -432,7 +432,7 @@ func ApplyAccount(ctx context.Context, w AccountApplier, p AccountProposal) (Acc
 			return o, fmt.Errorf("create account %s: %w", accountUniqueID(p), err)
 		}
 	}
-	if _, err := w.CreateEntityProperty(ctx, acct, &oamgen.SourceProperty{Source: InferenceSource,
+	if _, err := w.CreateEntityProperty(ctx, acct, &oamgen.SourceProperty{DataSource: InferenceSource,
 		Confidence: p.Confidence}); err != nil {
 		return o, fmt.Errorf("record the source of account %s: %w", accountUniqueID(p), err)
 	}
@@ -445,7 +445,7 @@ func ApplyAccount(ctx context.Context, w AccountApplier, p AccountProposal) (Acc
 	if err != nil || edge == nil {
 		return o, fmt.Errorf("link %s to account: %w", p.Owner, err)
 	}
-	if _, err := w.CreateEdgeProperty(ctx, edge, &oamgen.SourceProperty{Source: InferenceSource,
+	if _, err := w.CreateEdgeProperty(ctx, edge, &oamgen.SourceProperty{DataSource: InferenceSource,
 		Confidence: p.Confidence}); err != nil {
 		// without its source the relation would read as collected evidence
 		return o, errors.Join(fmt.Errorf("record the source of %s's account relation: %w", p.Owner, err),

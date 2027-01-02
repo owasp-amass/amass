@@ -28,7 +28,7 @@ func routingInfraGraph() graphtest.FakeGraph {
 	}
 	mnt := func(id string, routes string) {
 		g.Assets[id] = graph.Asset{ID: id, Type: "Identifier", Key: "irr_maintainer:" + id,
-			Content: map[string]any{"unique_id": "irr_maintainer:" + id, "id": id, "id_type": "irr_maintainer"}}
+			Content: map[string]any{"unique_id": "irr_maintainer:" + id, "id": id, "type": "irr_maintainer"}}
 		g.EvidenceByID[id] = []graph.Evidence{graphtest.SimpleProp(propIRRRoutes, routes)}
 	}
 	// each route netblock names its origin AS

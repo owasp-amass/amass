@@ -30,13 +30,13 @@ func accountTokenGraph(holders int) graphtest.FakeGraph {
 
 	token := "atlassian-domain-verification=Zx81Qp0Lm2Ns4Tv6Wy8"
 	add("token", "Identifier", graph.VerificationTokenType+":"+token, map[string]any{
-		"unique_id": graph.VerificationTokenType + ":" + token, "id": token, "id_type": graph.VerificationTokenType})
+		"unique_id": graph.VerificationTokenType + ":" + token, "id": token, "type": graph.VerificationTokenType})
 	account := "https://acme-v02.api.letsencrypt.org/acme/acct/123456789"
 	add("account", "Identifier", graph.ACMEAccountType+":"+account, map[string]any{
-		"unique_id": graph.ACMEAccountType + ":" + account, "id": account, "id_type": graph.ACMEAccountType})
+		"unique_id": graph.ACMEAccountType + ":" + account, "id": account, "type": graph.ACMEAccountType})
 
 	add("svc", "Identifier", "service_account:sendgrid:1234567", map[string]any{
-		"unique_id": "service_account:sendgrid:1234567", "id": "sendgrid:1234567", "id_type": "service_account"})
+		"unique_id": "service_account:sendgrid:1234567", "id": "sendgrid:1234567", "type": "service_account"})
 	fqdn("fq_acme_mail", "acme-mail.org")
 	link("fq_acme_net", "svc", graph.AccountIDLabel)
 	link("fq_acme_mail", "svc", graph.AccountIDLabel)

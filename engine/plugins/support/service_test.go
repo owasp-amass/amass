@@ -18,7 +18,7 @@ import (
 )
 
 func port(n int) *oamgen.PortRelation {
-	return &oamgen.PortRelation{Name: "port", PortNumber: n, Protocol: "tcp"}
+	return &oamgen.PortRelation{Name: "port", Port: n, Protocol: "tcp"}
 }
 
 func web(id, server string) *oamplat.Service {

@@ -126,7 +126,7 @@ func webFilesDone(t *testing.T, sess *plugintest.Session, host string) {
 	serv := support.ServiceWithIdentifier(host, "tcp", 443)
 	serv.Type = "web-service"
 	svc := sess.Asset(t, serv)
-	if _, err := sess.DB().CreateEdge(ctx, &dbt.Edge{Relation: &oamgen.PortRelation{Name: "port", PortNumber: 443,
+	if _, err := sess.DB().CreateEdge(ctx, &dbt.Edge{Relation: &oamgen.PortRelation{Name: "port", Port: 443,
 		Protocol: "tcp"}, FromEntity: fq, ToEntity: svc}); err != nil {
 		t.Fatal(err)
 	}

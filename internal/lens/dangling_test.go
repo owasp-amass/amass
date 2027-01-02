@@ -108,9 +108,9 @@ func danglingFixture() graphtest.VendorGraph {
 		ip("ip-"+n, addr)
 		record(target, "ip-"+n, 1)
 		g.Assets["svc-"+n] = graph.Asset{ID: "svc-" + n, Type: "Service", Key: "svc-" + n,
-			Content: map[string]any{"unique_id": "svc-" + n, "service_type": "web-service", "output": body}}
+			Content: map[string]any{"unique_id": "svc-" + n, "type": "web-service", "output": body}}
 		g.Links = append(g.Links, graph.Relation{ID: n + "-port", FromID: n, ToID: "svc-" + n, Label: "port",
-			Type: "PortRelation", Content: map[string]any{"port_number": 443, "protocol": "TCP"}})
+			Type: "PortRelation", Content: map[string]any{"port": 443, "protocol": "TCP"}})
 	}
 	served("docs.owasp.org", "owasp-docs.github.io", "192.0.2.53",
 		"<html><title>Site not found</title><h1>404</h1><p>There isn't a GitHub Pages site here.</p></html>")

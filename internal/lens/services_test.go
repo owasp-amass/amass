@@ -121,7 +121,7 @@ func TestFindServicesWithNone(t *testing.T) {
 
 func TestIdentifyProducts(t *testing.T) {
 	svc := func(kind, output string, headers map[string]any) graph.Asset {
-		return graph.Asset{ID: "s", Type: "Service", Content: map[string]any{"service_type": kind, "output": output,
+		return graph.Asset{ID: "s", Type: "Service", Content: map[string]any{"type": kind, "output": output,
 			"attributes": headers}}
 	}
 	for _, c := range []struct {
@@ -174,7 +174,7 @@ func TestIdentifyProducts(t *testing.T) {
 // the cookie named it first.
 func TestIdentifiedConsoleKeepsItsExposure(t *testing.T) {
 	svc := func(output string) graph.Asset {
-		return graph.Asset{ID: "s", Type: "Service", Content: map[string]any{"service_type": "web-service",
+		return graph.Asset{ID: "s", Type: "Service", Content: map[string]any{"type": "web-service",
 			"output": output, "attributes": map[string]any{"Set-Cookie": []any{"BIGipServerweb=1.2.0000"}}}}
 	}
 	if ids := identifyProducts(svc("")); len(ids) != 1 || ids[0].Product != "BIG-IP" || ids[0].Exposure != "" {
@@ -255,7 +255,7 @@ func TestFindServicesCrawledSoftware(t *testing.T) {
 		g.Links = append(g.Links, graph.Relation{ID: id + "-domain", FromID: id, ToID: "owasp.org",
 			Label: "domain", Type: "SimpleRelation"})
 		g.EvidenceByID[id] = []graph.Evidence{{Kind: httpResponseKind,
-			Property: map[string]any{"status": 200, "headers": h}}}
+			Property: map[string]any{"status_code": 200, "headers": h}}}
 	}
 
 	r, err := FindServices(context.Background(), g,

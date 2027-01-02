@@ -84,15 +84,15 @@ func (f *fakeDegrees) DegreeHistogramWhere(_ context.Context, _, label string, a
 func TestFilteredEdgeSource(t *testing.T) {
 	degrees := &fakeDegrees{h: dbt.DegreeHistogram{1: 400, 2: 300, 4: 200, 8: 100, 16: 40, 1000: 1}}
 	table := &Table{degrees: degrees, known: map[string]Threshold{}}
-	favicon := Source{Label: "fingerprint", Direction: "in", AssetType: "Identifier", Property: "id_type",
+	favicon := Source{Label: "fingerprint", Direction: "in", AssetType: "Identifier", Property: "type",
 		Value: "favicon_mmh3"}
 	if n := table.Limit(context.Background(), favicon, 50); n == 50 {
 		t.Error("the favicon source gave the fallback")
 	}
-	if len(degrees.where) != 1 || degrees.where[0] != "fingerprint Identifier.id_type=favicon_mmh3" {
+	if len(degrees.where) != 1 || degrees.where[0] != "fingerprint Identifier.type=favicon_mmh3" {
 		t.Errorf("reads = %v", degrees.where)
 	}
-	if favicon.Key() != "fingerprint|in|identifier.id_type=favicon_mmh3" {
+	if favicon.Key() != "fingerprint|in|identifier.type=favicon_mmh3" {
 		t.Errorf("key %q", favicon.Key())
 	}
 }

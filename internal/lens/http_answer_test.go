@@ -16,7 +16,7 @@ import (
 // header names in lower case, cookies by name and flags.
 func TestHTTPAnswerFromEitherCollector(t *testing.T) {
 	svc := graph.Asset{ID: "s", Type: "Service", Content: map[string]any{
-		"service_type": "web-service",
+		"type": "web-service",
 		"attributes": map[string][]string{
 			"Server":        {"nginx/1.25.3"},
 			"Set-Cookie":    {"sid=a1b2c3; Path=/; Secure; HttpOnly", "pref=x; Path=/"},
@@ -24,7 +24,7 @@ func TestHTTPAnswerFromEitherCollector(t *testing.T) {
 		}}}
 	probed := serviceAnswer(svc)
 
-	ev := graph.Evidence{Kind: httpResponseKind, Property: map[string]any{"status": 200,
+	ev := graph.Evidence{Kind: httpResponseKind, Property: map[string]any{"status_code": 200,
 		"headers": map[string][]string{"Server": {"nginx/1.25.3"},
 			"Set-Cookie": {"sid; Path=/; Secure; HttpOnly", "pref; Path=/"}}}}
 	crawled, ok := responseAnswer(ev)
@@ -64,7 +64,7 @@ func TestHTTPAnswerNothingStored(t *testing.T) {
 			t.Errorf("%s read as an answer: %+v", ev.Kind, a)
 		}
 	}
-	a := serviceAnswer(graph.Asset{ID: "s", Type: "Service", Content: map[string]any{"service_type": "web-service"}})
+	a := serviceAnswer(graph.Asset{ID: "s", Type: "Service", Content: map[string]any{"type": "web-service"}})
 	if len(a.Header) != 0 || a.insecureCookie() || len(a.cookies()) != 0 {
 		t.Errorf("a service with no answer read as %+v", a)
 	}

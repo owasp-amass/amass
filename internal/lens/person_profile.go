@@ -59,7 +59,7 @@ func newPersonProfileWith(ctx context.Context, g graph.Graph, p graph.Asset, ali
 		full:  graph.ContentString(p, "full_name"),
 		names: []personName{{
 			family: semantics.PlainText(graph.ContentString(p, "family_name")),
-			first:  semantics.PlainText(graph.ContentString(p, "first_name")),
+			first:  semantics.PlainText(graph.ContentString(p, "given_name")),
 			middle: semantics.PlainText(graph.ContentString(p, "middle_name")),
 		}},
 		orgs:     map[string]bool{},

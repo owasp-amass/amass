@@ -36,7 +36,7 @@ func storedFindings(stored []lens.StoredVulnerability) []Finding {
 			where = v.Asset
 		}
 		f.Vulns = append(f.Vulns, Vuln{ID: v.ID, Score: v.Score, Severity: v.Severity, KEV: v.KEV, Where: where,
-			Stored: true, StoredBy: v.Source, Description: v.Description, Reference: v.Reference})
+			Stored: true, StoredBy: v.DataSource, Description: v.Description, Reference: v.Reference})
 	}
 	out := make([]Finding, 0, len(order))
 	for _, id := range order {

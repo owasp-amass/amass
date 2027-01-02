@@ -40,7 +40,7 @@ func (o *orgGraph) Ident(org, idtype, value string) {
 	key := idtype + ":" + value
 	if _, ok := o.Graph.Assets[key]; !ok {
 		o.Graph.Assets[key] = graph.Asset{ID: key, Type: "Identifier", Key: key,
-			Content: map[string]any{"id": value, "id_type": idtype}}
+			Content: map[string]any{"id": value, "type": idtype}}
 	}
 	o.Link(org, key, "id")
 }

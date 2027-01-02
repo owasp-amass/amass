@@ -63,16 +63,16 @@ func sunyitServicesFixture() graphtest.VendorGraph {
 	g.Assets["ip-mail"] = graph.Asset{ID: "ip-mail", Type: "IPAddress", Key: "192.0.2.25",
 		Content: map[string]any{"address": "192.0.2.25"}}
 	g.Assets["svc-https"] = graph.Asset{ID: "svc-https", Type: "Service", Key: "a1b2",
-		Content: map[string]any{"unique_id": "a1b2", "service_type": "https"}}
+		Content: map[string]any{"unique_id": "a1b2", "type": "https"}}
 	g.Assets["svc-smtp"] = graph.Asset{ID: "svc-smtp", Type: "Service", Key: "c3d4",
-		Content: map[string]any{"unique_id": "c3d4", "service_type": "smtp"}}
+		Content: map[string]any{"unique_id": "c3d4", "type": "smtp"}}
 	g.Links = append(g.Links,
 		graph.Relation{ID: "p-www", FromID: "www.sunyit.edu", ToID: "svc-https", Label: "port", Type: "PortRelation",
-			Content: map[string]any{"label": "port", "port_number": 443, "protocol": "tcp"}},
+			Content: map[string]any{"label": "port", "port": 443, "protocol": "tcp"}},
 		graph.Relation{ID: "a-mail", FromID: "mail.sunyit.edu", ToID: "ip-mail", Label: "dns_record",
 			Type: "BasicDNSRelation"},
 		graph.Relation{ID: "p-mail", FromID: "ip-mail", ToID: "svc-smtp", Label: "port", Type: "PortRelation",
-			Content: map[string]any{"label": "port", "port_number": 25, "protocol": "tcp"}})
+			Content: map[string]any{"label": "port", "port": 25, "protocol": "tcp"}})
 	return graphtest.VendorGraph{PlannedGraph: graphtest.PlannedGraph{FakeGraph: g}}
 }
 

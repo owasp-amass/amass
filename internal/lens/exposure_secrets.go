@@ -41,7 +41,7 @@ func leakedCredentials(ctx context.Context, g graph.Graph, owned map[string]grap
 	if !ok {
 		return nil
 	}
-	found, _, err := vs.FindByAttribute(ctx, "Identifier", "id_type", exposedSecretType, false, 0)
+	found, _, err := vs.FindByAttribute(ctx, "Identifier", "type", exposedSecretType, false, 0)
 	if errors.Is(err, ErrValueSearchUnsupported) {
 		return nil
 	} else if err != nil {
@@ -132,7 +132,7 @@ func awsAccountsDisclosed(ctx context.Context, g graph.Graph, id string) ([]stri
 	var accounts []string
 	for _, e := range out {
 		key, err := g.GetAsset(ctx, e.ToID)
-		if err != nil || graph.ContentString(key, "id_type") != accessKeyIDType {
+		if err != nil || graph.ContentString(key, "type") != accessKeyIDType {
 			continue
 		}
 		links, err := g.Edges(ctx, key.ID, "out", graph.AccountIDLabel, time.Time{})

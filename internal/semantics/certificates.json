@@ -12,7 +12,7 @@
     "not_after": "not_after",
     "signature_algorithm": "signature_algorithm",
     "ca": "is_ca",
-    "ext_key_usage": "ext_key_usage",
+    "extended_key_usage": "extended_key_usage",
     "public_key_algorithm": "public_key_algorithm",
     "public_key_bits": "public_key_bits"
   },

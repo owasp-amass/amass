@@ -40,7 +40,7 @@ func moreSignalsFixture() valueGraph {
 		link("dr-"+domain, "registrant_contact", "cr-"+domain, "SimpleRelation")
 	}
 	service := func(id string, attrs map[string]any) {
-		add(id, "Service", id, map[string]any{"unique_id": id, "service_type": "web-service", "attributes": attrs})
+		add(id, "Service", id, map[string]any{"unique_id": id, "type": "web-service", "attributes": attrs})
 	}
 
 	add("ip-ptr", "IPAddress", "198.51.100.5", map[string]any{"address": "198.51.100.5"})
@@ -78,7 +78,7 @@ func moreSignalsFixture() valueGraph {
 
 	const jarmHash = "2ad2ad0002ad2ad0042d42d000000ad"
 	jarmID := "JARM:" + jarmHash
-	add(jarmID, "Identifier", jarmID, map[string]any{"id_type": "JARM", "id": jarmHash})
+	add(jarmID, "Identifier", jarmID, map[string]any{"type": "JARM", "id": jarmHash})
 	service("svc-www", nil)
 	link("www.owasp.org", "port", "svc-www", "PortRelation")
 	link("svc-www", "fingerprint", jarmID, "SimpleRelation")

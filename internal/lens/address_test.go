@@ -35,8 +35,8 @@ func addressGraph() graphtest.FakeGraph {
 	add("org1", "Organization", map[string]any{"name": "Acme Example"})
 	add("cr1", "ContactRecord", nil)
 	add("cr2", "ContactRecord", nil)
-	add("ein1", "Identifier", map[string]any{"id": "99-0000001", "id_type": "EIN"})
-	add("name1", "Identifier", map[string]any{"id": "Acme Example", "id_type": "org_name"})
+	add("ein1", "Identifier", map[string]any{"id": "99-0000001", "type": "EIN"})
+	add("name1", "Identifier", map[string]any{"id": "Acme Example", "type": "org_name"})
 	add("url1", "URL", map[string]any{"url": "https://www.acme.example/", "host": "www.acme.example"})
 
 	link("g1", "loc1", "geo1", "geolocation", "Census-Geocoder")

@@ -40,7 +40,7 @@ func (secretsGraph) FindByTagValue(context.Context, string, string, string, bool
 func TestLeakedCredentials(t *testing.T) {
 	ident := func(id, typ, value string) graph.Asset {
 		return graph.Asset{ID: id, Type: "Identifier", Key: typ + ":" + value,
-			Content: map[string]any{"id": value, "id_type": typ}}
+			Content: map[string]any{"id": value, "type": typ}}
 	}
 	prop := func(name, value string) graph.Evidence {
 		return graph.Evidence{Kind: "property", Property: map[string]any{"property_name": name, "property_value": value}}

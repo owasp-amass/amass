@@ -78,13 +78,13 @@ func TestFindHeaders(t *testing.T) {
 	}
 
 	// A bare HTTPS web service with an insecure cookie.
-	add("svc-weak", "Service", map[string]any{"service_type": "web-service",
+	add("svc-weak", "Service", map[string]any{"type": "web-service",
 		"attributes": map[string]any{"Server": []any{"nginx"}, "Set-Cookie": []any{"sid=abc; Path=/"}}})
 	add("cert-weak", "TLSCertificate", map[string]any{"serial_number": "1"})
 	link("owasp.org", "port", "svc-weak", "PortRelation")
 	link("svc-weak", "certificate", "cert-weak", "SimpleRelation")
 	// the host answers the same over HTTPS on another port
-	add("svc-same", "Service", map[string]any{"service_type": "web-service",
+	add("svc-same", "Service", map[string]any{"type": "web-service",
 		"attributes": map[string]any{"Server": []any{"nginx"}, "Set-Cookie": []any{"sid=abc; Path=/"}}})
 	link("owasp.org", "port", "svc-same", "PortRelation")
 	link("svc-same", "certificate", "cert-weak", "SimpleRelation")
@@ -132,16 +132,16 @@ func TestFindHeadersRedirects(t *testing.T) {
 	headers := map[string]any{"Server": []any{"nginx"}}
 
 	// port 80 serves the page itself
-	add("svc-plain", "Service", map[string]any{"service_type": "web-service", "attributes": headers})
+	add("svc-plain", "Service", map[string]any{"type": "web-service", "attributes": headers})
 	link("owasp.org", "port", "svc-plain", "PortRelation")
 	// www's port 80 redirects to HTTPS on the organization's own site
-	add("svc-up", "Service", map[string]any{"service_type": "web-service",
+	add("svc-up", "Service", map[string]any{"type": "web-service",
 		"attributes": map[string]any{"Location": []any{"https://owasp.org/"}}})
 	add("url-own", "URL", map[string]any{"url": "https://owasp.org/", "host": "owasp.org", "scheme": "https"})
 	link("www.owasp.org", "port", "svc-up", "PortRelation")
 	link("svc-up", "redirects_to", "url-own", "SimpleRelation")
 	// an HTTPS service that redirects to another company's site
-	add("svc-away", "Service", map[string]any{"service_type": "web-service",
+	add("svc-away", "Service", map[string]any{"type": "web-service",
 		"attributes": map[string]any{"Location": []any{"https://www.example.net/"}}})
 	add("cert-away", "TLSCertificate", map[string]any{"serial_number": "2"})
 	add("url-away", "URL", map[string]any{"url": "https://www.example.net/", "host": "www.example.net",
@@ -158,7 +158,7 @@ func TestFindHeadersRedirects(t *testing.T) {
 		link("owasp.org", "node", name, "SimpleRelation")
 		g.Links = append(g.Links, graph.Relation{ID: name + "-cname", FromID: name, ToID: "tr.platform.example",
 			Label: "dns_record", Type: "BasicDNSRelation", Content: map[string]any{"header": map[string]any{"rr_type": 5}}})
-		add("svc-"+lang, "Service", map[string]any{"service_type": "web-service", "attributes": headers})
+		add("svc-"+lang, "Service", map[string]any{"type": "web-service", "attributes": headers})
 		link(name, "port", "svc-"+lang, "PortRelation")
 	}
 
@@ -215,7 +215,7 @@ func TestFindHeadersCrawled(t *testing.T) {
 			Content: map[string]any{"url": raw, "host": "owasp.org", "path": path, "scheme": "https"}}
 		g.Links = append(g.Links, graph.Relation{ID: id + "-domain", FromID: id, ToID: "owasp.org",
 			Label: "domain", Type: "SimpleRelation"})
-		ev := []graph.Evidence{{Kind: httpResponseKind, Property: map[string]any{"status": 200, "headers": headers}}}
+		ev := []graph.Evidence{{Kind: httpResponseKind, Property: map[string]any{"status_code": 200, "headers": headers}}}
 		if login {
 			ev = append(ev, graphtest.SimpleProp("login_form", raw))
 		}

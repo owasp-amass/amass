@@ -25,7 +25,7 @@ import (
 // is shared by many records.
 const maxSameNameOrgs = 50
 
-// registrationIDType is the id_type of an organization's registration number
+// registrationIDType is the type of an organization's registration number
 // Identifier, read together with its jurisdiction.
 const registrationIDType = "registration_id"
 
@@ -86,7 +86,7 @@ func CreateOrgRegistrationIDClaim(sess et.Session, orgent *dbt.Entity, regID str
 	return createIDClaim(sess, orgent, registrationIDType, regID, src)
 }
 
-// UEIIdentifier is the id_type of a SAM.gov Unique Entity ID, the identifier
+// UEIIdentifier is the type of a SAM.gov Unique Entity ID, the identifier
 // the US government issues to every entity it funds or contracts with.
 const UEIIdentifier = "uei"
 
@@ -164,8 +164,8 @@ func findOrgByIDClaim(sess et.Session, idType, value string, src *et.Source) (*d
 	defer cancel()
 
 	ids, err := sess.DB().FindEntitiesByContent(ctx, oam.Identifier, time.Time{}, 1, dbt.ContentFilters{
-		"id":      value,
-		"id_type": idType,
+		"id":   value,
+		"type": idType,
 	})
 	if err != nil || len(ids) != 1 {
 		return nil, fmt.Errorf("failed to obtain the entity for Identifier - %s:%s", idType, value)
@@ -194,7 +194,7 @@ func CreateOrgJurisdictionClaim(sess et.Session, orgent *dbt.Entity, jurisdictio
 	if _, err := sess.DB().CreateEntityProperty(ctx, orgent, &oamgen.SimpleProperty{
 		PropertyName:  "jurisdiction",
 		PropertyValue: jurisdiction,
-		Source:        support.SourceName(src),
+		DataSource:    support.SourceName(src),
 	}); err == nil {
 		return nil
 	}
@@ -270,8 +270,8 @@ func FindOrgByJurisdictionAndRegistrationIDClaim(sess et.Session, jurisdiction, 
 	defer cancel()
 
 	ids, err := sess.DB().FindEntitiesByContent(ctx, oam.Identifier, time.Time{}, 1, dbt.ContentFilters{
-		"id":      regID,
-		"id_type": registrationIDType,
+		"id":   regID,
+		"type": registrationIDType,
 	})
 	if err != nil || len(ids) != 1 {
 		return nil, fmt.Errorf("failed to obtain the entity for Identifier - %s:%s", registrationIDType, regID)

@@ -267,9 +267,9 @@ func (c *inventoryCollector) asset(a graph.Asset, derived bool) {
 		}
 	case "Account":
 		// by its number: a user name could name a person
-		c.add(inventory.Account, a, graph.ContentString(a, "account_number"), derived)
+		c.add(inventory.Account, a, graph.ContentString(a, "number"), derived)
 	case "Identifier":
-		kind := strings.ToLower(graph.ContentString(a, "id_type"))
+		kind := strings.ToLower(graph.ContentString(a, "type"))
 		for _, word := range accountIDTypes {
 			if strings.Contains(kind, word) {
 				c.add(inventory.Account, a, graph.ContentString(a, "id", "unique_id"), derived)
@@ -277,7 +277,7 @@ func (c *inventoryCollector) asset(a graph.Asset, derived bool) {
 			}
 		}
 	case "Product":
-		c.add(inventory.Software, a, graph.ContentString(a, "product_name", "name"), derived)
+		c.add(inventory.Software, a, graph.ContentString(a, "name"), derived)
 	case "ProductRelease":
 		// a release is its product's name and version: the product is
 		// one item, with every version seen

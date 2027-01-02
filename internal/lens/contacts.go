@@ -307,7 +307,7 @@ func emailValue(a graph.Asset) (string, bool) {
 	if val == "" {
 		return "", false
 	}
-	if strings.EqualFold(graph.ContentString(a, "id_type"), "email") || strings.Contains(val, "@") {
+	if strings.EqualFold(graph.ContentString(a, "type"), "email") || strings.Contains(val, "@") {
 		return val, true
 	}
 	return "", false

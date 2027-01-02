@@ -40,7 +40,7 @@ func accountTokenPivot(ctx context.Context, g graph.Graph, ownApexes, ownDomains
 	}
 	for _, k := range kinds {
 		hub := signalHub(ctx, g, relatedHub(k.signal), graph.HubSource{Label: label, Direction: "in",
-			AssetType: "Identifier", Property: "id_type", Value: k.idType}, k.idType, skips)
+			AssetType: "Identifier", Property: "type", Value: k.idType}, k.idType, skips)
 		seen := map[string]bool{}
 		for _, apexID := range ownApexes {
 			edges, err := g.Edges(ctx, apexID, "out", label, time.Time{})
@@ -53,7 +53,7 @@ func accountTokenPivot(ctx context.Context, g graph.Graph, ownApexes, ownDomains
 				}
 				seen[te.ToID] = true
 				if ident, err := g.GetAsset(ctx, te.ToID); err != nil ||
-					graph.ContentString(ident, "id_type") != k.idType {
+					graph.ContentString(ident, "type") != k.idType {
 					continue
 				}
 				sharedAccount(ctx, g, te, label, k.signal, k.what, ownDomains, hub, add)

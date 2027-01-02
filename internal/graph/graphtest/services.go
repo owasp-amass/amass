@@ -19,16 +19,16 @@ func ServicesFixture() VendorGraph {
 	}
 	port := func(from, to string, n int) {
 		g.Links = append(g.Links, graph.Relation{ID: from + "-port-" + to, FromID: from, ToID: to, Label: "port",
-			Type: "PortRelation", Content: map[string]any{"port_number": n, "protocol": "TCP"}})
+			Type: "PortRelation", Content: map[string]any{"port": n, "protocol": "TCP"}})
 	}
 	link := func(from, label, to string) {
 		g.Links = append(g.Links, graph.Relation{ID: from + "-" + label + "-" + to, FromID: from, ToID: to, Label: label,
 			Type: "SimpleRelation"})
 	}
 
-	add("svc-web", "Service", map[string]any{"unique_id": "svc-web", "service_type": "web-service",
+	add("svc-web", "Service", map[string]any{"unique_id": "svc-web", "type": "web-service",
 		"attributes": map[string]any{"Server": []any{"nginx/1.18.0"}, "Content-Type": []any{"text/html"}}})
-	add("svc-ssh", "Service", map[string]any{"unique_id": "svc-ssh", "service_type": "ssh"})
+	add("svc-ssh", "Service", map[string]any{"unique_id": "svc-ssh", "type": "ssh"})
 	add("cert-web", "TLSCertificate", map[string]any{"subject_common_name": "www.owasp.org",
 		"issuer_common_name": "R11", "not_after": "2026-01-01T00:00:00Z"})
 	add("cert-ssh", "TLSCertificate", map[string]any{"subject_common_name": "portal.owasp.org",

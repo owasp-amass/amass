@@ -51,7 +51,7 @@ func registrantDetails(ctx context.Context, g graph.Graph, contactID string) (ma
 				continue
 			}
 			if _, domain, ok := strings.Cut(graph.ContentString(id, "id"), "@"); ok && domain != "" &&
-				strings.EqualFold(graph.ContentString(id, "id_type"), "email") {
+				strings.EqualFold(graph.ContentString(id, "type"), "email") {
 				out[mailDetail(domain)] = true
 			}
 		}

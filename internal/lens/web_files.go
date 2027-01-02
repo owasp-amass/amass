@@ -142,7 +142,7 @@ func declaredApps(ctx context.Context, g graph.Graph, file graph.Asset, ownDomai
 		if err != nil || seen[ident.ID] {
 			continue
 		}
-		idType := graph.ContentString(ident, "id_type")
+		idType := graph.ContentString(ident, "type")
 		value := graph.ContentString(ident, "id")
 		signalID, label, ok := appSignalFor(idType, value, ownDomains)
 		if !ok {

@@ -31,7 +31,7 @@ func NameKind(sess et.Session, raw string, orgNames, emails []string) (semantics
 	clues := semantics.NameClues{OrgNames: orgNames, Emails: emails, StoredOrg: storedOrgNamed(sess, raw)}
 	p := FullNameToPerson(raw)
 	if p != nil {
-		clues.First, clues.Middle, clues.Last = p.FirstName, p.MiddleName, p.FamilyName
+		clues.First, clues.Middle, clues.Last = p.GivenName, p.MiddleName, p.FamilyName
 	}
 
 	kind, why := semantics.NameKindOf(raw, clues)
@@ -109,7 +109,7 @@ func ListedPerson(raw string) *oampeop.Person {
 	if p == nil {
 		return nil
 	}
-	switch kind, _ := semantics.NameKindOf(raw, semantics.NameClues{First: p.FirstName, Middle: p.MiddleName,
+	switch kind, _ := semantics.NameKindOf(raw, semantics.NameClues{First: p.GivenName, Middle: p.MiddleName,
 		Last: p.FamilyName}); kind {
 	case semantics.NameKindOrganization, semantics.NameKindRole:
 		return nil

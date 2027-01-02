@@ -216,7 +216,7 @@ func (p *plugin) record(e *et.Event, records []graph.BreachInfo) error {
 		}
 		if _, err := e.Session.DB().CreateEntityProperty(ctx, e.Entity,
 			&oamgen.SimpleProperty{PropertyName: graph.BreachProperty, PropertyValue: value,
-				Source: p.source.Name}); err != nil {
+				DataSource: p.source.Name}); err != nil {
 			return err
 		}
 	}

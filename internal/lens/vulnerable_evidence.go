@@ -121,7 +121,7 @@ func (r VulnerableReport) Witnesses() []graph.WitnessEdge {
 	for _, v := range r.Stored[:min(len(r.Stored), storedVulnWitnesses)] {
 		out = append(out, graph.WitnessEdge{Label: "vulnerability", RelationType: "property", FromID: v.AssetID,
 			FromType: v.AssetType, From: v.Asset, ToID: "Vulnerability:" + v.ID, ToType: "Vulnerability", To: v.ID,
-			Detail: v.Source})
+			Detail: v.DataSource})
 	}
 	return out
 }

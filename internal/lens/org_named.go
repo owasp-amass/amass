@@ -102,7 +102,7 @@ func checkOrgNamed(s *personNamedSearch, p graph.Asset) (*OrgNamedPerson, error)
 		return nil, nil
 	}
 
-	clues := semantics.NameClues{First: graph.ContentString(p, "first_name"),
+	clues := semantics.NameClues{First: graph.ContentString(p, "given_name"),
 		Middle: graph.ContentString(p, "middle_name"), Last: graph.ContentString(p, "family_name")}
 	c := &OrgNamedPerson{ID: OrgNamedID(p.ID), PersonID: p.ID, Person: name}
 	orgByKey := map[string]string{}

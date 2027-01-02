@@ -169,7 +169,7 @@ func CreateServiceAsset(session et.Session, src *dbt.Entity, rel oam.Relation, s
 				var ports []*dbt.Edge
 				for _, edge := range edges {
 					if eport, ok := edge.Relation.(*oamgen.PortRelation); ok &&
-						eport.PortNumber == rport.PortNumber && strings.EqualFold(eport.Protocol, rport.Protocol) {
+						eport.Port == rport.Port && strings.EqualFold(eport.Protocol, rport.Protocol) {
 						ports = append(ports, edge)
 					}
 				}

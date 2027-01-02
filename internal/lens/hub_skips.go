@@ -113,10 +113,10 @@ func edgeSource(label, direction string) graph.HubSource {
 }
 
 // fingerprintSource is the hub source for the fingerprint Identifiers of one
-// id_type: a page title and a favicon spread very differently, so each type
+// type: a page title and a favicon spread very differently, so each type
 // has its own limit.
 func fingerprintSource(idType string) graph.HubSource {
-	return graph.HubSource{Label: "fingerprint", Direction: "in", AssetType: "Identifier", Property: "id_type",
+	return graph.HubSource{Label: "fingerprint", Direction: "in", AssetType: "Identifier", Property: "type",
 		Value: idType}
 }
 

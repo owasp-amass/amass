@@ -38,7 +38,7 @@ func TestDocumentSources(t *testing.T) {
 		asset(d.file, "File", d.url, map[string]any{"url": d.url, "type": "application/pdf"})
 		link("u-"+d.file, "file", d.file)
 	}
-	asset("h-plan", "Identifier", "file_sha256:abc", map[string]any{"id": "abc", "id_type": "file_sha256"})
+	asset("h-plan", "Identifier", "file_sha256:abc", map[string]any{"id": "abc", "type": "file_sha256"})
 	link("f-plan", "fingerprint", "h-plan")
 	archived := "https://web.archive.org/web/2id_/https://www.owasp.org/it/plan.pdf"
 	g.EvidenceByID["f-plan"] = []graph.Evidence{

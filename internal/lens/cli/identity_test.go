@@ -40,7 +40,7 @@ func TestIdentityReviewFlow(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := repo.CreateEdgeProperty(ctx, e, &oamgen.SourceProperty{Source: src, Confidence: 100}); err != nil {
+		if _, err := repo.CreateEdgeProperty(ctx, e, &oamgen.SourceProperty{DataSource: src, Confidence: 100}); err != nil {
 			t.Fatal(err)
 		}
 	}

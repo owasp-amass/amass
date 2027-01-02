@@ -193,7 +193,7 @@ func phoneCountry(ph *contact.Phone) string {
 	if ph == nil {
 		return ""
 	}
-	c := strings.ToUpper(strings.TrimSpace(ph.CountryAbbrev))
+	c := strings.ToUpper(strings.TrimSpace(ph.Country))
 	if len(c) == 2 && c[0] >= 'A' && c[0] <= 'Z' && c[1] >= 'A' && c[1] <= 'Z' {
 		return c
 	}

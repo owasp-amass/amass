@@ -45,7 +45,7 @@ func TestFindLookalikes(t *testing.T) {
 		Label: "domain", Type: "SimpleRelation"})
 	fp := func(id, kind, value string, carriers ...string) {
 		g.Assets[id] = graph.Asset{ID: id, Type: "Identifier", Key: kind + ":" + value,
-			Content: map[string]any{"id_type": kind, "id": value}}
+			Content: map[string]any{"type": kind, "id": value}}
 		for _, c := range carriers {
 			g.Links = append(g.Links, graph.Relation{ID: c + "-fp-" + id, FromID: c, ToID: id, Label: "fingerprint",
 				Type: "SimpleRelation"})
@@ -115,7 +115,7 @@ func TestLookalikeHandles(t *testing.T) {
 	g.EvidenceByID = map[string][]graph.Evidence{}
 	lead := func(id, uid, user, seed string, props map[string]string) {
 		g.Assets[id] = graph.Asset{ID: id, Type: "Account", Key: uid,
-			Content: map[string]any{"unique_id": uid, "account_type": "platform_profile", "username": user}}
+			Content: map[string]any{"unique_id": uid, "type": "platform_profile", "username": user}}
 		props["verified"], props["seed_kind"] = "false", seed
 		for name, value := range props {
 			g.EvidenceByID[id] = append(g.EvidenceByID[id], graph.Evidence{ID: id + name, SubjectID: id,
@@ -155,7 +155,7 @@ func TestLookalikeReceivingTheReportsIsOwn(t *testing.T) {
 	g.Assets["url-owaspp"] = graph.Asset{ID: "url-owaspp", Type: "URL", Key: "https://owaspp.org/",
 		Content: map[string]any{"url": "https://owaspp.org/"}}
 	g.Assets["fp-ga"] = graph.Asset{ID: "fp-ga", Type: "Identifier", Key: "analytics_id:GTM-K9X2ZQ",
-		Content: map[string]any{"id_type": "analytics_id", "id": "GTM-K9X2ZQ"}}
+		Content: map[string]any{"type": "analytics_id", "id": "GTM-K9X2ZQ"}}
 	g.Links = append(g.Links,
 		graph.Relation{ID: "url-owaspp-domain", FromID: "url-owaspp", ToID: "owaspp.org", Label: "domain",
 			Type: "SimpleRelation"},

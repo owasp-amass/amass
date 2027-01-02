@@ -57,7 +57,7 @@ func JARMFingerprint(sess et.Session, target oam.Asset, portrel *general.PortRel
 }
 
 func jarmFingerprint(ctx context.Context, dial dialFunc, target oam.Asset, portrel *general.PortRelation) (string, error) {
-	if portrel == nil || portrel.PortNumber < 1 || portrel.PortNumber > 65535 {
+	if portrel == nil || portrel.Port < 1 || portrel.Port > 65535 {
 		return "", errors.New("a valid TCP port is required")
 	}
 
@@ -70,8 +70,8 @@ func jarmFingerprint(ctx context.Context, dial dialFunc, target oam.Asset, portr
 		return "", errors.New("target must be a FQDN or IPAddress")
 	}
 
-	addr := net.JoinHostPort(host, strconv.Itoa(portrel.PortNumber))
-	probes := jarm.GetProbes(host, portrel.PortNumber)
+	addr := net.JoinHostPort(host, strconv.Itoa(portrel.Port))
+	probes := jarm.GetProbes(host, portrel.Port)
 	results := make([]string, 0, len(probes))
 	for _, probe := range probes {
 		if err := amassnet.WaitProbeTurn(ctx); err != nil {

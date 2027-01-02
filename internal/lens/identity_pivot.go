@@ -29,7 +29,7 @@ func identityPivot(ctx context.Context, g graph.Graph, ownApexes, ownDomains []s
 		h, ok := hubs[idType]
 		if !ok {
 			h = signalHub(ctx, g, relatedHub(SigSharedIdentityTenant), graph.HubSource{Label: graph.AccountIDLabel,
-				Direction: "in", AssetType: "Identifier", Property: "id_type", Value: idType}, "identity tenant", skips)
+				Direction: "in", AssetType: "Identifier", Property: "type", Value: idType}, "identity tenant", skips)
 			hubs[idType] = h
 		}
 		return h
@@ -44,7 +44,7 @@ func identityPivot(ctx context.Context, g graph.Graph, ownApexes, ownDomains []s
 			}
 			seen[te.ToID] = true
 			if ident, err := g.GetAsset(ctx, te.ToID); err == nil {
-				sharedTenant(ctx, g, te, ownDomains, tenantHub(graph.ContentString(ident, "id_type")), add)
+				sharedTenant(ctx, g, te, ownDomains, tenantHub(graph.ContentString(ident, "type")), add)
 			}
 		}
 
@@ -126,7 +126,7 @@ func tenantEdges(ctx context.Context, g graph.Graph, id, direction string) []gra
 			identID = id
 		}
 		if ident, err := g.GetAsset(ctx, identID); err == nil &&
-			slices.Contains(types, graph.ContentString(ident, "id_type")) {
+			slices.Contains(types, graph.ContentString(ident, "type")) {
 			out = append(out, e)
 		}
 	}

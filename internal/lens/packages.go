@@ -54,7 +54,7 @@ func packagePivot(ctx context.Context, g graph.Graph, ownApexes, ownDomains []st
 			}
 			tiedW := graph.WitnessEdge{EdgeID: te.ID, Label: "namespace_domain", RelationType: te.Type,
 				FromID: te.FromID, FromType: "Account", ToID: te.ToID, ToType: "FQDN"}
-			switch graph.ContentString(ns, "account_type") {
+			switch graph.ContentString(ns, "type") {
 			case codeHostAccountType:
 				// a code-host organization tied to the domain names its own
 				// and its repositories' websites (engine plugin codehost)
@@ -97,8 +97,8 @@ func profilePivot(ctx context.Context, g graph.Graph, orgID string, ownDomains [
 		// code-host organizations and registry namespaces are read by
 		// packagePivot, from the domain they are tied to
 		if acct, err := g.GetAsset(ctx, ae.ToID); err != nil || acct.Type != "Account" ||
-			graph.ContentString(acct, "account_type") == codeHostAccountType ||
-			graph.ContentString(acct, "account_type") == packageAccountType {
+			graph.ContentString(acct, "type") == codeHostAccountType ||
+			graph.ContentString(acct, "type") == packageAccountType {
 			continue
 		}
 		acctW := graph.WitnessEdge{EdgeID: ae.ID, Label: "account", RelationType: ae.Type, FromID: ae.FromID,

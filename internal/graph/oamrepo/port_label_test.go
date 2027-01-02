@@ -38,7 +38,7 @@ func TestPortRelationsReadAsPort(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := db.CreateEdge(ctx, &dbt.Edge{FromEntity: name, ToEntity: svc,
-		Relation: &general.PortRelation{Name: "tcp_port_443", PortNumber: 443, Protocol: "TCP"}}); err != nil {
+		Relation: &general.PortRelation{Name: "tcp_port_443", Port: 443, Protocol: "TCP"}}); err != nil {
 		t.Fatal(err)
 	}
 

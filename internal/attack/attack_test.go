@@ -244,7 +244,7 @@ func TestSoftwareTarget(t *testing.T) {
 func TestStoredFindings(t *testing.T) {
 	got := storedFindings([]lens.StoredVulnerability{
 		{ID: "CVE-2099-0003", KEV: true, Score: 8.1, Severity: "HIGH", AssetID: "prod-1", AssetType: "Product",
-			Asset: "nginx", Endpoint: "www.acme.example:443", ServiceID: "svc-1", Source: "scanner"},
+			Asset: "nginx", Endpoint: "www.acme.example:443", ServiceID: "svc-1", DataSource: "scanner"},
 		{ID: "EXAMPLE-2026-0002", AssetID: "prod-1", AssetType: "Product", Asset: "nginx",
 			Endpoint: "www.acme.example:443", ServiceID: "svc-1"},
 		{ID: "EXAMPLE-2026-0001", AssetID: "svc-2", AssetType: "Service", Asset: "svc-2",

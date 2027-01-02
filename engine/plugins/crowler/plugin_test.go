@@ -309,7 +309,7 @@ func TestJobStoresPagesFromTheirWebObjects(t *testing.T) {
 			if n := strings.Count(logged.String(), "gives no status for a page's answer"); n != 1 {
 				t.Errorf("%s: the log says %d times that no status is given", name, n)
 			}
-		} else if len(answers) != 1 || answers[0].Status != 200 ||
+		} else if len(answers) != 1 || answers[0].StatusCode != 200 ||
 			!slices.Equal(answers[0].Headers["Server"], []string{"nginx"}) || answers[0].Headers["Date"] != nil {
 			t.Errorf("%s: the home page's answer = %+v", name, answers)
 		}

@@ -60,8 +60,8 @@ func TestX509ToOAMTLSCertificateMarksBIMIUsage(t *testing.T) {
 		SerialNumber:       big.NewInt(2),
 		UnknownExtKeyUsage: []asn1.ObjectIdentifier{OIDBIMIKeyUsage, {1, 2, 3}},
 	})
-	if c == nil || !slices.Contains(c.ExtKeyUsage, oamcert.ExtKeyUsageBIMI) || len(c.ExtKeyUsage) != 1 {
-		t.Fatalf("ExtKeyUsage = %v, want only the BIMI usage", c.ExtKeyUsage)
+	if c == nil || !slices.Contains(c.ExtendedKeyUsage, oamcert.ExtendedKeyUsageBIMI) || len(c.ExtendedKeyUsage) != 1 {
+		t.Fatalf("ExtKeyUsage = %v, want only the BIMI usage", c.ExtendedKeyUsage)
 	}
 }
 

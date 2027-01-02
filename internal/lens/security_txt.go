@@ -145,7 +145,7 @@ func readSecurityTxtRecord(ctx context.Context, g graph.Graph, er graph.EdgeEvid
 		}
 		switch e.Label {
 		case "id":
-			if strings.EqualFold(graph.ContentString(other, "id_type"), "email") {
+			if strings.EqualFold(graph.ContentString(other, "type"), "email") {
 				graph.AddUnique(&st.contacts, graph.ContentString(other, "id"))
 			}
 		case "phone":

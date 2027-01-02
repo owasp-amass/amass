@@ -316,7 +316,7 @@ func FindServices(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog
 // describeService reads a service's type, the software its response
 // headers name, and the certificates and products stored for it.
 func describeService(w *lensWalker, svc graph.Asset, rules serviceRules) (*ExposedService, error) {
-	out := &ExposedService{Service: svc, ServiceType: graph.ContentString(svc, "service_type")}
+	out := &ExposedService{Service: svc, ServiceType: graph.ContentString(svc, "type")}
 	out.Software = serviceAnswer(svc).named(rules.SoftwareHeaders)
 	out.Identified = identifyProducts(svc)
 	for _, p := range out.Identified {
@@ -340,7 +340,7 @@ func describeService(w *lensWalker, svc graph.Asset, rules serviceRules) (*Expos
 			graph.AddUnique(&out.Products, graph.AssetLabel(s.other))
 			out.stored = append(out.stored, s.other)
 		case s.edge.Label == "fingerprint" &&
-			graph.ContentString(s.other, "id_type") == fingerprint.NodeInfoSoftware:
+			graph.ContentString(s.other, "type") == fingerprint.NodeInfoSoftware:
 			// the server software its NodeInfo document names
 			graph.AddUnique(&out.Software, "nodeinfo: "+graph.ContentString(s.other, "id"))
 		}

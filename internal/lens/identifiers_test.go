@@ -17,7 +17,7 @@ func TestFindIdentifiers(t *testing.T) {
 	g := graphtest.VendorFixture()
 	add := func(id, idType, value, status string) {
 		g.Assets[id] = graph.Asset{ID: id, Type: "Identifier", Key: id,
-			Content: map[string]any{"id_type": idType, "id": value, "status": status}}
+			Content: map[string]any{"type": idType, "id": value, "status": status}}
 	}
 	link := func(from, to string) {
 		g.Links = append(g.Links, graph.Relation{ID: from + "-id-" + to, FromID: from, ToID: to,
@@ -66,7 +66,7 @@ func TestFindIdentifiers(t *testing.T) {
 func TestFindIdentifiersBreach(t *testing.T) {
 	g := graphtest.VendorFixture()
 	g.Assets["id-email"] = graph.Asset{ID: "id-email", Type: "Identifier", Key: "id-email",
-		Content: map[string]any{"id_type": "email", "id": "cio@owasp.org"}}
+		Content: map[string]any{"type": "email", "id": "cio@owasp.org"}}
 	g.Links = append(g.Links, graph.Relation{ID: "owasp-id-id-email", FromID: "owasp", ToID: "id-email",
 		Label: "id", Type: "SimpleRelation"})
 

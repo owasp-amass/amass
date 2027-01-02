@@ -205,7 +205,7 @@ func TestFindChangesAnswers(t *testing.T) {
 	}
 	answer := func(status int, headers map[string][]string, first, last time.Time) graph.Evidence {
 		return graph.Evidence{Kind: httpResponseKind, CreatedAt: first, LastSeen: last,
-			Property: map[string]any{"property_name": "http_response", "status": status, "headers": headers}}
+			Property: map[string]any{"property_name": "http_response", "status_code": status, "headers": headers}}
 	}
 	hardened := map[string][]string{"Strict-Transport-Security": {"max-age=31536000"},
 		"Content-Security-Policy": {"default-src 'self'"}, "X-Content-Type-Options": {"nosniff"},

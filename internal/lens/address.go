@@ -235,7 +235,7 @@ func orgIdentifiers(ctx context.Context, g graph.Graph, id string) []AddressIden
 		if err != nil || a.Type != "Identifier" {
 			continue
 		}
-		typ, val := graph.ContentString(a, "id_type"), graph.ContentString(a, "id")
+		typ, val := graph.ContentString(a, "type"), graph.ContentString(a, "id")
 		if typ == "" || val == "" || slices.Contains(nameIdentifiers, strings.ToLower(typ)) {
 			continue
 		}

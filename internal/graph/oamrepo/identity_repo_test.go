@@ -67,7 +67,7 @@ func identityConflicts(t *testing.T, repo repository.Repository) {
 	f.edge(apple, ident(oamgen.LegalName, "APPLE 12"), "id", "GLEIF")
 	f.edge(apple, ident("ocid", "fr/532672227"), "id", "GLEIF")
 	lei := f.edge(apple, ident(oamgen.LEICode, "969500RDBEVTUKOLE690"), "id", "GLEIF")
-	if _, err := repo.CreateEdgeProperty(ctx, lei, &oamgen.SourceProperty{Source: "RDAP", Confidence: 100}); err != nil {
+	if _, err := repo.CreateEdgeProperty(ctx, lei, &oamgen.SourceProperty{DataSource: "RDAP", Confidence: 100}); err != nil {
 		t.Fatal(err)
 	}
 	cr := f.asset(&contact.ContactRecord{DiscoveredAt: "https://apple.example"})

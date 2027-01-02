@@ -13,12 +13,12 @@ func TestServiceLabel(t *testing.T) {
 		content map[string]any
 		want    string
 	}{
-		{map[string]any{"unique_id": "www.owasp.org:tcp:443-57189b4b0f07b1e3", "service_type": "web-service"},
+		{map[string]any{"unique_id": "www.owasp.org:tcp:443-57189b4b0f07b1e3", "type": "web-service"},
 			"www.owasp.org:tcp:443"},
 		{map[string]any{"unique_id": "my-host.owasp.org:tcp:22-0a1b2c3d4e5f6a7b"}, "my-host.owasp.org:tcp:22"},
 		{map[string]any{"unique_id": "owasp.org:443"}, "owasp.org:443"},
-		{map[string]any{"unique_id": "c3d4", "service_type": "smtp"}, "smtp"},
-		{map[string]any{"service_type": "web-service"}, "web-service"},
+		{map[string]any{"unique_id": "c3d4", "type": "smtp"}, "smtp"},
+		{map[string]any{"type": "web-service"}, "web-service"},
 	} {
 		if got := AssetLabel(Asset{Type: "Service", Content: c.content}); got != c.want {
 			t.Errorf("AssetLabel(%v) = %q, want %q", c.content, got, c.want)
@@ -32,7 +32,7 @@ func TestServiceLabel(t *testing.T) {
 func TestProductLabel(t *testing.T) {
 	for want, a := range map[string]Asset{
 		"nginx": {Type: "Product", Key: "cpe:2.3:a:f5:nginx", Content: map[string]any{
-			"unique_id": "cpe:2.3:a:f5:nginx", "product_name": "nginx", "product_type": "software"}},
+			"unique_id": "cpe:2.3:a:f5:nginx", "name": "nginx", "type": "software"}},
 		"nginx 1.24.0": {Type: "ProductRelease", Key: "nginx 1.24.0", Content: map[string]any{"name": "nginx 1.24.0"}},
 		"cpe:2.3:a:f5:njs": {Type: "Product", Key: "cpe:2.3:a:f5:njs", Content: map[string]any{
 			"unique_id": "cpe:2.3:a:f5:njs"}},

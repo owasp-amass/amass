@@ -19,7 +19,7 @@ import (
 // that carry the same value share the one Identifier, so they sit one hop apart
 // in the graph and can be pivoted on: an origin server behind a CDN by its
 // favicon hash, services on the same stack by their JARM, the pages of one
-// owner by a shared analytics identifier. The id_type names the fingerprint and
+// owner by a shared analytics identifier. The type names the fingerprint and
 // the id is the value, the way JARM was stored by value before. An empty value
 // is ignored; it reports whether the fingerprint was stored.
 //

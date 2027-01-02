@@ -20,7 +20,7 @@ import (
 	"github.com/owasp-amass/open-asset-model/general"
 )
 
-// identifiers returns the id_type -> id of the Identifiers among ents.
+// identifiers returns the type -> id of the Identifiers among ents.
 func identifiers(t *testing.T, ents []*dbt.Entity) map[string]string {
 	t.Helper()
 

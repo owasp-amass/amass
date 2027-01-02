@@ -328,7 +328,7 @@ func newOrgUnitProfile(ctx context.Context, g graph.Graph, o graph.Asset, name s
 				continue
 			}
 			// Only strong, registry-grade identifiers corroborate ownership.
-			idtype := strings.ToLower(strings.TrimSpace(graph.ContentString(id, "id_type")))
+			idtype := strings.ToLower(strings.TrimSpace(graph.ContentString(id, "type")))
 			val := strings.ToLower(strings.TrimSpace(graph.ContentString(id, "id")))
 			if val == "" || !orgUnitStrongIDType(idtype) {
 				continue

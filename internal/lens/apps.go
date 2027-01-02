@@ -83,7 +83,7 @@ func FindApps(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog, ro
 			if err := s.declaredApps(a, apps); err != nil {
 				return out, err
 			}
-		case a.Type == "Product" && graph.ContentString(a, "product_type") == productType:
+		case a.Type == "Product" && graph.ContentString(a, "type") == productType:
 			if err := s.listedApp(a, apps); err != nil {
 				return out, err
 			}
@@ -113,7 +113,7 @@ func (s *scope) declaredApps(u graph.Asset, apps map[string]*AppEntry) error {
 		return err
 	}
 	for _, st := range steps {
-		if !st.forward || st.other.Type != "Identifier" || !appStores[graph.ContentString(st.other, "id_type")] {
+		if !st.forward || st.other.Type != "Identifier" || !appStores[graph.ContentString(st.other, "type")] {
 			continue
 		}
 		e, err := s.appEntry(st.other, apps)
@@ -135,7 +135,7 @@ func (s *scope) listedApp(p graph.Asset, apps map[string]*AppEntry) error {
 	}
 	for _, st := range steps {
 		if st.forward && st.edge.Label == "id" && st.other.Type == "Identifier" &&
-			appStores[graph.ContentString(st.other, "id_type")] {
+			appStores[graph.ContentString(st.other, "type")] {
 			_, err := s.appEntry(st.other, apps)
 			return err
 		}
@@ -149,7 +149,7 @@ func (s *scope) appEntry(ident graph.Asset, apps map[string]*AppEntry) (*AppEntr
 	if e, ok := apps[ident.ID]; ok {
 		return e, nil
 	}
-	e := &AppEntry{Store: graph.ContentString(ident, "id_type"), ID: graph.ContentString(ident, "id")}
+	e := &AppEntry{Store: graph.ContentString(ident, "type"), ID: graph.ContentString(ident, "id")}
 	if e.ID == "" {
 		e.ID = graph.AssetLabel(ident)
 	}
@@ -170,7 +170,7 @@ func (s *scope) appEntry(ident graph.Asset, apps map[string]*AppEntry) (*AppEntr
 // fillApp copies a store product's name, category, maker and latest
 // release into an app's entry.
 func (s *scope) fillApp(e *AppEntry, p graph.Asset) error {
-	e.Name = graph.ContentString(p, "product_name")
+	e.Name = graph.ContentString(p, "name")
 	e.Category = graph.ContentString(p, "category")
 	steps, err := s.w.steps(p)
 	if err != nil {

@@ -126,7 +126,7 @@ func CertificateAuthority(issuer string) (string, bool) {
 // isMarkCertificate reports whether a certificate is a BIMI mark certificate:
 // its extended key usage names mark_certificates.usage.
 func isMarkCertificate(cert graph.Asset, rules certificateRules) bool {
-	return slices.Contains(contentStrings(cert, rules.Fields["ext_key_usage"]), rules.MarkCertificates.Usage)
+	return slices.Contains(contentStrings(cert, rules.Fields["extended_key_usage"]), rules.MarkCertificates.Usage)
 }
 
 // ProviderManagedName reports whether a name a certificate covers marks it
@@ -370,7 +370,7 @@ func (s *scope) markSubject(cr graph.Asset, rules certificateRules, m *MarkCerti
 			}
 		case mr.IdentifierLabel:
 			id := graph.ContentString(st.other, "id")
-			switch graph.ContentString(st.other, "id_type") {
+			switch graph.ContentString(st.other, "type") {
 			case mr.TrademarkIDType:
 				m.Trademark = id
 				if offices := contactTargets(s.w.ctx, s.w.graph, st.other.ID, mr.AuthorityLabel,

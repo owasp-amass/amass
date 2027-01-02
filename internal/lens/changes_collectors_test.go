@@ -29,7 +29,7 @@ func collectorAnswer(collector string, status int, at time.Time, cookies ...stri
 		headers["Set-Cookie"] = cookies
 	}
 	return graph.Evidence{Kind: httpResponseKind, Collector: collector, CreatedAt: at, LastSeen: at,
-		Property: map[string]any{"status": status, "headers": headers}}
+		Property: map[string]any{"status_code": status, "headers": headers}}
 }
 
 // One crawler's answer is not compared with the other's, a cookie no longer

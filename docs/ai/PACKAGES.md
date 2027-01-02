@@ -52,7 +52,7 @@ by text for the domain.
   is read from a domain.
 
 **Storage (`store`):**
-- `Account{unique_id: <registry>:<namespace>, account_type: package_namespace}`;
+- `Account{unique_id: <registry>:<namespace>, type: package_namespace}`;
   `namespace_domain` → `pkg.domain`: the apex FQDN for a Maven group (named for
   it), or the footprint domain that kept the package. The namespace's
   `verified_confidence` is the tie: 95 for a Maven group (Maven Central
@@ -65,7 +65,7 @@ by text for the domain.
   namespace's `ContactRecord` (`Account --contact--> ContactRecord --id-->`
   email `Identifier`), keyed by the registry's namespace page
   (`pkg.namespacePage`).
-- `Product{unique_id: purl, product_name, product_type: software_package,
+- `Product{unique_id: purl, name, type: software_package,
   category: maven|npm|nuget|cargo|gem|composer}` joined by `package` (when
   the registry has namespaces), with `id` → a `purl` Identifier.
 - Each http(s) URL becomes `Product --website--> URL` with a `url_role` edge

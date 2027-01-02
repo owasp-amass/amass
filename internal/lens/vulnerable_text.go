@@ -95,8 +95,8 @@ func (r VulnerableReport) Text() string {
 			if v.KEV {
 				line += ", known exploited"
 			}
-			if v.Source != "" {
-				line += "; stored by " + v.Source
+			if v.DataSource != "" {
+				line += "; stored by " + v.DataSource
 			}
 			if v.Description != "" {
 				line += ": " + v.Description

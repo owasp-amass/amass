@@ -53,21 +53,21 @@ func TestFindDocuments(t *testing.T) {
 
 	asset("p-jsmith", "Person", "John Smith", map[string]any{"full_name": "John Smith"})
 	asset("prod-word", "Product", "cpe:2.3:a:microsoft:word", map[string]any{
-		"unique_id": "cpe:2.3:a:microsoft:word", "product_name": "Microsoft Word"})
+		"unique_id": "cpe:2.3:a:microsoft:word", "name": "Microsoft Word"})
 	asset("acct-jsmith", "Account", "directory:owasp.org:jsmith", map[string]any{
-		"unique_id": "directory:owasp.org:jsmith", "account_type": "directory", "username": "jsmith"})
+		"unique_id": "directory:owasp.org:jsmith", "type": "directory", "username": "jsmith"})
 	asset("id-email", "Identifier", "email:jsmith@owasp.org", map[string]any{
-		"unique_id": "email:jsmith@owasp.org", "id": "jsmith@owasp.org", "id_type": "email"})
+		"unique_id": "email:jsmith@owasp.org", "id": "jsmith@owasp.org", "type": "email"})
 	asset("vpn.owasp.org", "FQDN", "vpn.owasp.org", map[string]any{"name": "vpn.owasp.org"})
 	asset("id-hash", "Identifier", "file_sha256:abc", map[string]any{
-		"unique_id": "file_sha256:abc", "id": "abc", "id_type": "file_sha256"})
+		"unique_id": "file_sha256:abc", "id": "abc", "type": "file_sha256"})
 
 	// an embedded photo's EXIF: where it was taken, by whom, with which body
 	asset("geo-hall", "GeoLocation", "42.818900,-75.535100", map[string]any{
 		"latitude": 42.8189, "longitude": -75.5351, "uncertainty": 12.5})
 	asset("p-jdoe", "Person", "Jane Doe", map[string]any{"full_name": "Jane Doe"})
 	asset("id-serial", "Identifier", "serial:canon:032021001234", map[string]any{
-		"unique_id": "serial:canon:032021001234", "id": "032021001234", "id_type": "serial"})
+		"unique_id": "serial:canon:032021001234", "id": "032021001234", "type": "serial"})
 	link("f-plan", "contains", "geo-hall")
 	link("f-plan", "contains", "p-jdoe")
 	link("f-plan", "contains", "id-serial")

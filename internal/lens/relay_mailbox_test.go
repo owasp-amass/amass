@@ -25,7 +25,7 @@ func TestPartyEmailDomainsSkipRelays(t *testing.T) {
 			Type: "SimpleRelation"})
 	}
 	email := func(id, addr string) {
-		add(id, "Identifier", map[string]any{"id": addr, "id_type": "email"})
+		add(id, "Identifier", map[string]any{"id": addr, "type": "email"})
 	}
 
 	add("rec", "DomainRecord", map[string]any{"domain": "acme-widgets.example"})

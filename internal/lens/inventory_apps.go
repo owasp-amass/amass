@@ -31,7 +31,7 @@ func (c *inventoryCollector) apps(w *lensWalker, owned map[string]graph.Asset, o
 		switch {
 		case a.Type == "URL" && slices.Contains(paths, graph.ContentString(a, "path")):
 			label = "fingerprint"
-		case a.Type == "Product" && graph.ContentString(a, "product_type") == productType:
+		case a.Type == "Product" && graph.ContentString(a, "type") == productType:
 			label = "id"
 		default:
 			continue
@@ -52,7 +52,7 @@ func (c *inventoryCollector) apps(w *lensWalker, owned map[string]graph.Asset, o
 			if err != nil {
 				return err
 			}
-			if ident.Type == "Identifier" && appStores[graph.ContentString(ident, "id_type")] {
+			if ident.Type == "Identifier" && appStores[graph.ContentString(ident, "type")] {
 				c.add(inventory.App, ident, graph.ContentString(ident, "id"), false)
 			}
 		}

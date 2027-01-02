@@ -20,7 +20,7 @@ import (
 	"golang.org/x/net/publicsuffix"
 )
 
-// DirectoryAccount is the account_type of a user account in an
+// DirectoryAccount is the type of a user account in an
 // organization's directory, as a document's metadata shows it (the user
 // folder in a file path written by the author's computer).
 const DirectoryAccount = "directory"

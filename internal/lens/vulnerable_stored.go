@@ -22,8 +22,8 @@ type StoredVulnerability struct {
 	ID          string  `json:"id"`
 	Description string  `json:"description,omitempty"`
 	Reference   string  `json:"reference,omitempty"`
+	ReportedBy  string  `json:"reported_by,omitempty"`
 	DataSource  string  `json:"data_source,omitempty"`
-	Source      string  `json:"source,omitempty"`
 	AssetID     string  `json:"asset_id"`
 	AssetType   string  `json:"asset_type"`
 	Asset       string  `json:"asset"`
@@ -66,18 +66,18 @@ func storedVulnerabilities(ctx context.Context, g graph.Graph, services []Expose
 			var p struct {
 				ID          string `json:"id"`
 				Description string `json:"description"`
-				DataSource  string `json:"data_source"`
+				ReportedBy  string `json:"reported_by"`
 				Reference   string `json:"reference"`
-				Source      string `json:"source"`
+				DataSource  string `json:"data_source"`
 			}
 			if json.Unmarshal(raw, &p) != nil || strings.TrimSpace(p.ID) == "" {
 				continue
 			}
 			v := StoredVulnerability{ID: strings.TrimSpace(p.ID), Description: p.Description, Reference: p.Reference,
-				DataSource: p.DataSource, Source: p.Source, AssetID: a.ID, AssetType: a.Type,
+				ReportedBy: p.ReportedBy, DataSource: p.DataSource, AssetID: a.ID, AssetType: a.Type,
 				Asset: graph.AssetLabel(a), ServiceID: s.Service.ID}
-			if v.Source == "" {
-				v.Source = e.Collector
+			if v.DataSource == "" {
+				v.DataSource = e.Collector
 			}
 			if len(s.Endpoints) > 0 {
 				v.Endpoint = s.Endpoints[0]

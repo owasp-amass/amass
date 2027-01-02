@@ -181,7 +181,7 @@ func TestDispatchedAgainWithinTheTTL(t *testing.T) {
 				continue
 			}
 			if _, err := first.DB().CreateEntityProperty(context.Background(), ident, &oamgen.SimpleProperty{
-				PropertyName: graph.AircraftProperty, PropertyValue: value, Source: info.Source}); err != nil {
+				PropertyName: graph.AircraftProperty, PropertyValue: value, DataSource: info.Source}); err != nil {
 				t.Fatal(err)
 			}
 		}

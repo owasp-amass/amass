@@ -49,23 +49,23 @@ func (oamCatalog) SearchFields() []graph.AssetSearchSchema {
 	fields := map[string][]string{
 		"Account": {
 			"unique_id",
-			"account_type",
+			"type",
 			"username",
-			"account_number",
+			"number",
 		}, "AutnumRecord": {"number", "handle", "name", "whois_server"},
 		"AutonomousSystem": {
 			"number",
 		}, "DomainRecord": {"domain", "name", "extension", "punycode", "id", "whois_server"},
 		"File": {"url", "name", "type"}, "FQDN": {"name"}, "FundsTransfer": {"unique_id", "amount", "reference_number"},
-		"Identifier": {"unique_id", "id", "id_type"}, "IPAddress": {"address"},
+		"Identifier": {"unique_id", "id", "type"}, "IPAddress": {"address"},
 		"IPNetRecord":   {"cidr", "handle", "name", "start_address", "end_address", "whois_server", "parent_handle"},
 		"StreetAddress": {"address", "city", "country", "postal_code"}, "Netblock": {"cidr"},
 		"Organization": {"unique_id", "name", "legal_name", "registration_id", "jurisdiction"},
-		"Person":       {"unique_id", "full_name", "first_name", "family_name"}, "Phone": {"e164", "country_code"},
-		"Product": {"unique_id", "product_name", "product_type"}, "ProductRelease": {"name"},
+		"Person":       {"unique_id", "full_name", "given_name", "family_name"}, "Phone": {"e164", "country_code"},
+		"Product": {"unique_id", "name", "type"}, "ProductRelease": {"name"},
 		"Service": {
 			"unique_id",
-			"service_type",
+			"type",
 		}, "TLSCertificate": {"serial_number", "subject_common_name"}, "URL": {"url", "scheme"},
 	}
 	out := make([]graph.AssetSearchSchema, 0, len(fields))

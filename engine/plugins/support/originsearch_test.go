@@ -44,7 +44,7 @@ func newOriginFixture(t *testing.T) originFixture {
 	host := sess.Asset(t, &oamdns.FQDN{Name: "www.example.com"})
 	svc := sess.Asset(t, &oamplat.Service{ID: "svc-1", Type: "HTTP"})
 	ident := sess.Asset(t, &oamgen.Identifier{UniqueID: "favicon_mmh3:-123", ID: "-123", Type: "favicon_mmh3"})
-	sess.Edge(t, host, &oamgen.PortRelation{Name: "port", PortNumber: 443, Protocol: "tcp"}, svc)
+	sess.Edge(t, host, &oamgen.PortRelation{Name: "port", Port: 443, Protocol: "tcp"}, svc)
 	sess.Edge(t, svc, &oamgen.SimpleRelation{Name: "fingerprint"}, ident)
 
 	hits, status := &atomic.Int32{}, &atomic.Int32{}
@@ -111,7 +111,7 @@ func TestOriginSearchStoresAndEnqueuesHits(t *testing.T) {
 		tags, _ := f.sess.DB().FindEntityTags(context.Background(), ip, time.Time{})
 		sourced := false
 		for _, tag := range tags {
-			if sp, ok := tag.Property.(*oamgen.SourceProperty); ok && sp.Source == "TestSearch" {
+			if sp, ok := tag.Property.(*oamgen.SourceProperty); ok && sp.DataSource == "TestSearch" {
 				sourced = true
 			}
 		}

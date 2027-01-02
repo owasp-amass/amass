@@ -89,7 +89,7 @@ func namesAPerson(a graph.Asset) bool {
 	case "Person":
 		return true
 	case "Identifier":
-		return strings.EqualFold(graph.ContentString(a, "id_type"), "email") ||
+		return strings.EqualFold(graph.ContentString(a, "type"), "email") ||
 			strings.Contains(graph.AssetLabel(a), "@")
 	}
 	return false

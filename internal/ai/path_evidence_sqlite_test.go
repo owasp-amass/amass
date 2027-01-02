@@ -46,11 +46,11 @@ func TestEdgeProvenanceDoesNotAliasEntityTagsOnSQLite(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := db.CreateEntityProperty(ctx, parent,
-		&general.SourceProperty{Source: "synthetic-asset-source", Confidence: 40}); err != nil {
+		&general.SourceProperty{DataSource: "synthetic-asset-source", Confidence: 40}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.CreateEdgeProperty(ctx, edge,
-		&general.SourceProperty{Source: "synthetic-edge-source", Confidence: 90}); err != nil {
+		&general.SourceProperty{DataSource: "synthetic-edge-source", Confidence: 90}); err != nil {
 		t.Fatal(err)
 	}
 

@@ -382,7 +382,7 @@ func (s *familySearch) controls(p *familyProfile) error {
 			if err != nil {
 				return err
 			}
-			if strings.EqualFold(graph.ContentString(a, "id_type"), "email") {
+			if strings.EqualFold(graph.ContentString(a, "type"), "email") {
 				if _, dom, ok := strings.Cut(graph.ContentString(a, "id"), "@"); ok && dom != "" {
 					p.emails[graph.RegisteredDomain(dom)] = true
 				}

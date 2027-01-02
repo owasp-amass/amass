@@ -275,7 +275,7 @@ func storeService(e *et.Event, entity *dbt.Entity, ip *network.IPAddress, port i
 	serv.Type = serviceType
 	serv.Output = output
 	serv.OutputLen = len(output)
-	portrel := &oamgen.PortRelation{Name: "tcp_port_" + strconv.Itoa(port), PortNumber: port, Protocol: "TCP"}
+	portrel := &oamgen.PortRelation{Name: "tcp_port_" + strconv.Itoa(port), Port: port, Protocol: "TCP"}
 
 	leaf, leafCert, findings := support.CreateCertificateChain(e.Session, certs, src)
 	var cert *oamcert.TLSCertificate

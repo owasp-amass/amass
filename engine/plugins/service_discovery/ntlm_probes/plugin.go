@@ -157,11 +157,11 @@ func (np *ntlmProbing) target(e *et.Event, since time.Time) (string, int, bool) 
 			}
 			// an address is preferred: the exchange needs no name
 			if ip, isIP := a.Asset.(*network.IPAddress); isIP {
-				host, port = ip.Address.String(), portrel.PortNumber
+				host, port = ip.Address.String(), portrel.Port
 				break
 			}
 			if fqdn, isName := a.Asset.(*oamdns.FQDN); isName && host == "" {
-				host, port = fqdn.Name, portrel.PortNumber
+				host, port = fqdn.Name, portrel.Port
 			}
 		}
 	}

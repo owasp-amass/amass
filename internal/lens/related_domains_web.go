@@ -15,7 +15,7 @@ import (
 	"github.com/owasp-amass/amass/v6/internal/semantics"
 )
 
-// fingerprintSignalFor maps a service fingerprint id_type to the horizontal
+// fingerprintSignalFor maps a service fingerprint type to the horizontal
 // signal it supports, for the id_types that are good horizontal evidence. A
 // JARM (a TLS-stack fingerprint shared by many unrelated servers) and the page
 // title (too generic) are deliberately not horizontal evidence and return
@@ -73,7 +73,7 @@ func sharedFingerprintPivot(ctx context.Context, g graph.Graph, w *lensWalker, o
 					continue
 				}
 				ident := fs.other
-				idType := graph.ContentString(ident, "id_type")
+				idType := graph.ContentString(ident, "type")
 				signalID, label, ok := fingerprintSignalFor(idType)
 				if !ok {
 					continue

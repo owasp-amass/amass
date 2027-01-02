@@ -97,7 +97,7 @@ func otherNames(ctx context.Context, g graph.Graph, org graph.Asset) []string {
 			if err != nil {
 				continue
 			}
-			switch strings.ToLower(graph.ContentString(a, "id_type")) {
+			switch strings.ToLower(graph.ContentString(a, "type")) {
 			case "org_name", "legal_name":
 				names = append(names, graph.ContentString(a, "id"))
 			}

@@ -271,7 +271,7 @@ func TestFindWebSameSites(t *testing.T) {
 	g.Links = append(g.Links, graph.Relation{ID: "u-www-home-domain", FromID: "u-www-home", ToID: "www.owasp.org",
 		Label: "domain", Type: "SimpleRelation"})
 	g.EvidenceByID["u-www-home"] = []graph.Evidence{
-		{Kind: httpResponseKind, Property: map[string]any{"status": 200}},
+		{Kind: httpResponseKind, Property: map[string]any{"status_code": 200}},
 		graphtest.SimpleProp("same_site_as", "https://owasp.org/"),
 	}
 

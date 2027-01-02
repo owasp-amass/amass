@@ -82,7 +82,7 @@ func TestFingerprintsAreNotRegistrantDetails(t *testing.T) {
 			Type: rt})
 	}
 	add("jarm", "Identifier", "JARM:27d27d27d00027d00041d41d00041da7", map[string]any{"id": "27d27d27d00027d00041d41d00041da7",
-		"id_type": "JARM"})
+		"type": "JARM"})
 	add("svc-own", "Service", "www.owasp.org:443", map[string]any{"unique_id": "www.owasp.org:443"})
 	link("www.owasp.org", "port", "svc-own", "PortRelation")
 	link("svc-own", "fingerprint", "jarm", "SimpleRelation")

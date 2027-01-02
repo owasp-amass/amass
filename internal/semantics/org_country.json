@@ -24,7 +24,7 @@
     {
       "name": "registrant_phone",
       "path": ["in organization", "out phone"],
-      "field": "country_abbrev",
+      "field": "country",
       "form": "iso2",
       "confidence": 55,
       "why": "A registrant phone's country is a weaker locator: a company may publish a contact number in another country.",

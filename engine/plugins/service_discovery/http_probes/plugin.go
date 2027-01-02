@@ -228,9 +228,9 @@ func (hp *httpProbing) store(e *et.Event, resp *amasshttp.Response, entity *dbt.
 	}
 
 	portrel := &oamgen.PortRelation{
-		Name:       fmt.Sprintf("tcp_port_%d", port),
-		PortNumber: port,
-		Protocol:   "TCP",
+		Name:     fmt.Sprintf("tcp_port_%d", port),
+		Port:     port,
+		Protocol: "TCP",
 	}
 
 	s, err := support.CreateServiceAsset(e.Session, entity, portrel, serv, c, hp.source)

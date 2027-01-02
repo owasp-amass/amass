@@ -37,7 +37,7 @@ var identifiersLens = SubjectLens{
 
 // IdentifierEntry is one registered identifier and what it is attached to.
 type IdentifierEntry struct {
-	// Type is the OAM id_type (lei, ein, duns, ocid, arin and so on).
+	// Type is the OAM type (lei, ein, duns, ocid, arin and so on).
 	Type  string `json:"type"`
 	Value string `json:"value"`
 	// Holder is the label of the asset the identifier is attached to, and
@@ -54,7 +54,7 @@ type IdentifierEntry struct {
 type IdentifiersReport struct {
 	lensBase
 	Identifiers []IdentifierEntry `json:"identifiers"`
-	// ByType counts the identifiers of each id_type, most common first.
+	// ByType counts the identifiers of each type, most common first.
 	ByType []ChangeGroup `json:"by_type,omitempty"`
 	// Exposed counts the identifiers appearing in at least one known breach.
 	Exposed int `json:"exposed,omitempty"`
@@ -140,7 +140,7 @@ func FindIdentifiers(ctx context.Context, g graph.Graph, schema graph.SchemaCata
 
 // identifierEntry reads a stored identifier and the asset it hangs off.
 func identifierEntry(id, holder graph.Asset) (IdentifierEntry, bool) {
-	typ := graph.ContentString(id, "id_type")
+	typ := graph.ContentString(id, "type")
 	value := graph.ContentString(id, "id")
 	if value == "" {
 		value = graph.AssetLabel(id)

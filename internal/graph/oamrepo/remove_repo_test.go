@@ -31,7 +31,7 @@ func checkPersonNamedRemoval(t *testing.T, repo repository.Repository) {
 	f := mergeFixture{t: t, ctx: ctx, repo: repo}
 
 	org := f.asset(&oamorg.Organization{ID: "jane:1", Name: "Jane Doe"})
-	person := f.asset(&people.Person{ID: "jane", FullName: "Jane Doe", FirstName: "Jane",
+	person := f.asset(&people.Person{ID: "jane", FullName: "Jane Doe", GivenName: "Jane",
 		FamilyName: "Doe"})
 	cr := f.asset(&contact.ContactRecord{DiscoveredAt: "whois"})
 	dr := f.asset(&oamreg.DomainRecord{Domain: "doe.example", Name: "doe.example",

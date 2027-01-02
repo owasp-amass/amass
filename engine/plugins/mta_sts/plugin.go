@@ -204,7 +204,7 @@ func (m *mtaSTS) store(e *et.Event, apex string, p *STSPolicy) *dbt.Entity {
 
 	serv := support.ServiceWithIdentifier(host, "tcp", 443)
 	serv.Type = "web-service"
-	portrel := &oamgen.PortRelation{Name: "tcp_port_443", PortNumber: 443, Protocol: "TCP"}
+	portrel := &oamgen.PortRelation{Name: "tcp_port_443", Port: 443, Protocol: "TCP"}
 
 	s, err := support.CreateServiceAsset(e.Session, hostEnt, portrel, serv, nil, m.source)
 	if err != nil || s == nil {
@@ -235,6 +235,6 @@ func (m *mtaSTS) store(e *et.Event, apex string, p *STSPolicy) *dbt.Entity {
 
 func (m *mtaSTS) setProperty(ctx context.Context, e *et.Event, entity *dbt.Entity, name, value string) {
 	_, err := e.Session.DB().CreateEntityProperty(ctx, entity,
-		&oamgen.SimpleProperty{PropertyName: name, PropertyValue: value, Source: m.source.Name})
+		&oamgen.SimpleProperty{PropertyName: name, PropertyValue: value, DataSource: m.source.Name})
 	support.WriteFailed(e.Session, "property", err)
 }

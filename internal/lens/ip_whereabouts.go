@@ -133,7 +133,7 @@ func simpleProperty(e graph.Evidence) (string, string, string) {
 	var p struct {
 		Name   string `json:"property_name"`
 		Value  string `json:"property_value"`
-		Source string `json:"source"`
+		Source string `json:"data_source"`
 	}
 	if json.Unmarshal(data, &p) != nil {
 		return "", "", ""

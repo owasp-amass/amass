@@ -167,7 +167,7 @@ func (d dependencyScan) fallbackName(visited []graph.Asset) (string, string, boo
 
 // contactEmailDomains returns the registered domains of a contact record's
 // email identifiers (the Identifier assets reached by a forward "id" edge whose
-// id_type is email), lower-cased, de-duplicated and sorted. It is the shared
+// type is email), lower-cased, de-duplicated and sorted. It is the shared
 // helper used by the dependency scan and the ownership-gap search.
 func (w *lensWalker) contactEmailDomains(cr graph.Asset) ([]string, error) {
 	steps, err := w.steps(cr)
@@ -178,7 +178,7 @@ func (w *lensWalker) contactEmailDomains(cr graph.Asset) ([]string, error) {
 	set := map[string]bool{}
 	for _, s := range steps {
 		if !s.forward || s.edge.Label != "id" || s.other.Type != "Identifier" ||
-			!strings.EqualFold(graph.ContentString(s.other, "id_type"), "email") {
+			!strings.EqualFold(graph.ContentString(s.other, "type"), "email") {
 			continue
 		}
 		if _, dom, ok := strings.Cut(strings.ToLower(graph.ContentString(s.other, "id")), "@"); ok && dom != "" {

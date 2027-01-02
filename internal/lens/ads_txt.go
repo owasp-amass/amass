@@ -133,7 +133,7 @@ func adsAccounts(ctx context.Context, g graph.Graph, file graph.Asset, ownDomain
 	}
 	for _, fe := range fps {
 		ident, err := g.GetAsset(ctx, fe.ToID)
-		if err != nil || graph.ContentString(ident, "id_type") != fingerprint.AdsSeller || seen[ident.ID] {
+		if err != nil || graph.ContentString(ident, "type") != fingerprint.AdsSeller || seen[ident.ID] {
 			continue
 		}
 		seen[ident.ID] = true
@@ -171,7 +171,7 @@ func adsSeller(ctx context.Context, g graph.Graph, identID string) (string, stri
 	}
 	for _, ie := range ids {
 		acct, err := g.GetAsset(ctx, ie.FromID)
-		if err != nil || acct.Type != "Account" || graph.ContentString(acct, "account_type") != adsSellerAccount {
+		if err != nil || acct.Type != "Account" || graph.ContentString(acct, "type") != adsSellerAccount {
 			continue
 		}
 		var sellerType string

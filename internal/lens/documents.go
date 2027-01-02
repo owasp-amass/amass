@@ -259,13 +259,13 @@ func (s *scope) document(f graph.Asset) (Document, string, error) {
 		case "author":
 			graph.AddUnique(&d.Authors, label)
 		case "created_with":
-			name := graph.ContentString(st.other, "product_name", "name")
+			name := graph.ContentString(st.other, "name")
 			if name == "" {
 				name = label
 			}
 			graph.AddUnique(&d.Software, name)
 		case "fingerprint":
-			if graph.ContentString(st.other, "id_type") == "file_sha256" {
+			if graph.ContentString(st.other, "type") == "file_sha256" {
 				hash = graph.ContentString(st.other, "id")
 			}
 		case "contains":
@@ -277,7 +277,7 @@ func (s *scope) document(f graph.Asset) (Document, string, error) {
 				}
 				graph.AddUnique(&d.Accounts, user)
 			case "Identifier":
-				switch graph.ContentString(st.other, "id_type") {
+				switch graph.ContentString(st.other, "type") {
 				case "email":
 					graph.AddUnique(&d.Emails, graph.ContentString(st.other, "id"))
 					d.Mentions[st.other.Type]++

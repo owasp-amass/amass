@@ -49,7 +49,7 @@ func TestLookupWithinTTL(t *testing.T) {
 	resolved := func(rel oam.Relation, to *dbt.Entity) {
 		edge := sess.Edge(t, name, rel, to)
 		if _, err := sess.DB().CreateEdgeProperty(context.Background(), edge,
-			&general.SourceProperty{Source: d.source.Name, Confidence: 100}); err != nil {
+			&general.SourceProperty{DataSource: d.source.Name, Confidence: 100}); err != nil {
 			t.Fatal(err)
 		}
 	}

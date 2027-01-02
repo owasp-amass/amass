@@ -67,7 +67,7 @@ func responseAnswer(ev graph.Evidence) (httpAnswer, bool) {
 		return httpAnswer{}, false
 	}
 	var p struct {
-		Status  int                 `json:"status"`
+		Status  int                 `json:"status_code"`
 		Headers map[string][]string `json:"headers"`
 	}
 	if json.Unmarshal(data, &p) != nil || p.Status == 0 {

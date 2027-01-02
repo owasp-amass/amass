@@ -25,7 +25,7 @@ func TestContributedPropertyIsItsOwnTag(t *testing.T) {
 	apex := f.asset(&oamdns.FQDN{Name: "example.com"})
 
 	if _, err := repo.CreateEntityProperty(ctx, apex, &oamgen.SimpleProperty{PropertyName: "title",
-		PropertyValue: "Example Home", Source: "Web-Crawl"}); err != nil {
+		PropertyValue: "Example Home", DataSource: "Web-Crawl"}); err != nil {
 		t.Fatal(err)
 	}
 

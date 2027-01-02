@@ -21,9 +21,9 @@ func TestKnownNamesReadClaims(t *testing.T) {
 		"org": {ID: "org", Type: "Organization", Key: "acme college",
 			Content: map[string]any{"name": "acme college", "legal_name": "Acme College"}},
 		"n1": {ID: "n1", Type: "Identifier", Key: "org_name:Acme University",
-			Content: map[string]any{"id_type": "org_name", "id": "Acme University"}},
+			Content: map[string]any{"type": "org_name", "id": "Acme University"}},
 		"n2": {ID: "n2", Type: "Identifier", Key: "lei:5493001KJTIIGC8Y1R12",
-			Content: map[string]any{"id_type": "lei", "id": "5493001KJTIIGC8Y1R12"}},
+			Content: map[string]any{"type": "lei", "id": "5493001KJTIIGC8Y1R12"}},
 	}}
 	for _, id := range []string{"n1", "n2"} {
 		g.Links = append(g.Links, graph.Relation{ID: "id-" + id, FromID: "org", ToID: id, Label: "id",

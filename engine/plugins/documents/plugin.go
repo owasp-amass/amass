@@ -63,7 +63,7 @@ const (
 	PropRetrievedFrom = "doc_retrieved_from"
 )
 
-// FingerprintType is the Identifier id_type of a File's content hash.
+// FingerprintType is the Identifier type of a File's content hash.
 const FingerprintType = "file_sha256"
 
 // errTooLarge is returned when a document is longer than the catalog allows.

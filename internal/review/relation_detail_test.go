@@ -13,7 +13,7 @@ import (
 )
 
 func TestRelationDetailShowsPorts(t *testing.T) {
-	e := graph.Relation{Label: "port", Content: map[string]any{"port_number": 443, "protocol": "tcp"}}
+	e := graph.Relation{Label: "port", Content: map[string]any{"port": 443, "protocol": "tcp"}}
 	if got := lens.RelationDetail(e); got != "443/tcp" {
 		t.Errorf("detail = %q, want 443/tcp", got)
 	}

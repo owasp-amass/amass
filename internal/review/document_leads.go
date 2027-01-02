@@ -114,8 +114,8 @@ func RecordDocumentLead(ctx context.Context, w DocumentStatementStore, j *Journa
 		return l, err
 	}
 	for _, p := range []oam.Property{
-		&oamgen.SourceProperty{Source: InferenceSource, Confidence: documentLeadConfidence},
-		&oamgen.SimpleProperty{PropertyName: PropDocLead, PropertyValue: string(value), Source: InferenceSource},
+		&oamgen.SourceProperty{DataSource: InferenceSource, Confidence: documentLeadConfidence},
+		&oamgen.SimpleProperty{PropertyName: PropDocLead, PropertyValue: string(value), DataSource: InferenceSource},
 	} {
 		if tag, err := w.CreateEntityProperty(ctx, ent, p); err == nil && tag != nil {
 			l.TagIDs = append(l.TagIDs, tag.ID)
@@ -279,7 +279,7 @@ func SettleDocumentLeads(ctx context.Context, w DocumentLeadStore, j *Journal, r
 		}
 		for _, e := range edges {
 			if tag, err := w.CreateEdgeProperty(ctx, e, &oamgen.SimpleProperty{PropertyName: PropDocLead,
-				PropertyValue: string(value), Source: InferenceSource}); err == nil && tag != nil {
+				PropertyValue: string(value), DataSource: InferenceSource}); err == nil && tag != nil {
 				l.EdgeTagIDs = append(l.EdgeTagIDs, tag.ID)
 			}
 		}
@@ -317,7 +317,7 @@ func otherSource(ctx context.Context, w DocumentLeadStore, ent *dbt.Entity) bool
 		return !strings.Contains(msg, "no tags") && !strings.Contains(msg, "zero")
 	}
 	for _, t := range tags {
-		if sp, ok := t.Property.(*oamgen.SourceProperty); ok && sp.Source != InferenceSource {
+		if sp, ok := t.Property.(*oamgen.SourceProperty); ok && sp.DataSource != InferenceSource {
 			return true
 		}
 	}

@@ -108,7 +108,7 @@ func selfSigned(t *testing.T, name string) cryptotls.Certificate {
 	return cryptotls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
 }
 
-// fingerprints returns the id_type -> id of every fingerprint Identifier
+// fingerprints returns the type -> id of every fingerprint Identifier
 // linked from ent by a "fingerprint" edge.
 func fingerprints(t *testing.T, sess *plugintest.Session, ent *dbt.Entity) map[string]string {
 	t.Helper()
@@ -148,7 +148,7 @@ func TestProbeStoresTheService(t *testing.T) {
 	if !ok || svc.Type != "web-service" || svc.Output != page {
 		t.Fatalf("got %+v", findings[0].To.Asset)
 	}
-	if rel, ok := findings[0].Rel.(*oamgen.PortRelation); !ok || rel.PortNumber != 8080 || rel.Protocol != "TCP" {
+	if rel, ok := findings[0].Rel.(*oamgen.PortRelation); !ok || rel.Port != 8080 || rel.Protocol != "TCP" {
 		t.Errorf("the relation is %+v", findings[0].Rel)
 	}
 	fps := fingerprints(t, sess, findings[0].To)
@@ -235,15 +235,15 @@ func TestLookupOnlyThisPluginsServices(t *testing.T) {
 	mine := sess.Asset(t, &oamplat.Service{ID: "mine", Type: "web-service"})
 	theirs := sess.Asset(t, &oamplat.Service{ID: "theirs", Type: "ssh"})
 
-	edge := sess.Edge(t, host, &oamgen.PortRelation{Name: "tcp_port_443", PortNumber: 443, Protocol: "TCP"}, mine)
+	edge := sess.Edge(t, host, &oamgen.PortRelation{Name: "tcp_port_443", Port: 443, Protocol: "TCP"}, mine)
 	if _, err := sess.DB().CreateEdgeProperty(sess.Ctx(), edge,
-		&oamgen.SourceProperty{Source: hp.source.Name, Confidence: 100}); err != nil {
+		&oamgen.SourceProperty{DataSource: hp.source.Name, Confidence: 100}); err != nil {
 		t.Fatal(err)
 	}
 
-	other := sess.Edge(t, host, &oamgen.PortRelation{Name: "tcp_port_22", PortNumber: 22, Protocol: "TCP"}, theirs)
+	other := sess.Edge(t, host, &oamgen.PortRelation{Name: "tcp_port_22", Port: 22, Protocol: "TCP"}, theirs)
 	if _, err := sess.DB().CreateEdgeProperty(sess.Ctx(), other,
-		&oamgen.SourceProperty{Source: "Banner-Probes", Confidence: 100}); err != nil {
+		&oamgen.SourceProperty{DataSource: "Banner-Probes", Confidence: 100}); err != nil {
 		t.Fatal(err)
 	}
 

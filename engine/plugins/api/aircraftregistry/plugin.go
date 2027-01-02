@@ -356,7 +356,7 @@ func (p *registry) record(e *et.Event, ident *dbt.Entity, info graph.AircraftInf
 	g := oamrepo.New(e.Session.DB(), e.Session.Config())
 	for try := 0; ; try++ {
 		if _, err := e.Session.DB().CreateEntityProperty(ctx, ident, &oamgen.SimpleProperty{
-			PropertyName: graph.AircraftProperty, PropertyValue: value, Source: p.source.Name}); err != nil {
+			PropertyName: graph.AircraftProperty, PropertyValue: value, DataSource: p.source.Name}); err != nil {
 			return err
 		}
 		found, err := graph.Aircraft(ctx, g, ident.ID)

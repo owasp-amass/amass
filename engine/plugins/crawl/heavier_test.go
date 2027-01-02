@@ -70,7 +70,7 @@ func TestCrawlerReadsOnlyTheHomePageOfASiteHandedOver(t *testing.T) {
 		t.Fatalf("handed over = %v", h.taken)
 	}
 	home := urlEntity(t, sess, "https://www.example.com/")
-	if r := responses(t, sess, home); len(r) != 1 || r[0].Status != 200 {
+	if r := responses(t, sess, home); len(r) != 1 || r[0].StatusCode != 200 {
 		t.Errorf("the home page's answer = %v", r)
 	}
 	tags, _ := sess.DB().FindEntityTags(context.Background(), home, time.Time{}, semantics.LoginFormProperty)
@@ -190,7 +190,7 @@ func TestCrawlerReadsTheScriptsOfItsPages(t *testing.T) {
 	if found := related(t, sess, script, "discloses"); len(found) == 0 {
 		t.Error("what the script discloses was not stored on it")
 	}
-	if r := responses(t, sess, script); len(r) != 1 || r[0].Status != http.StatusOK {
+	if r := responses(t, sess, script); len(r) != 1 || r[0].StatusCode != http.StatusOK {
 		t.Errorf("the script's answers = %+v", r)
 	}
 }

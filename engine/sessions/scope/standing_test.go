@@ -31,7 +31,7 @@ import (
 
 // port is the relation to a service as the probes store it.
 func port() *oamgen.PortRelation {
-	return &oamgen.PortRelation{Name: "tcp_port_443", PortNumber: 443, Protocol: "TCP"}
+	return &oamgen.PortRelation{Name: "tcp_port_443", Port: 443, Protocol: "TCP"}
 }
 
 // Assets the scope cannot judge take the standing of what they hang off.

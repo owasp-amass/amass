@@ -30,7 +30,7 @@ The shared helpers report their own failures: `LinkAsset`, `Relate` and
 A plugin that writes through the repository directly calls `WriteFailed`
 with the error instead of discarding it; a simple property is better
 written with `support.AddProperty`, which records the plugin's source on
-the property (its `source` field). A property is one per collector: the
+the property (its `data_source` field). A property is one per collector: the
 same name and value from two plugins are two tags, each removable on its
 own.
 

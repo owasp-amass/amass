@@ -26,7 +26,7 @@ func TestCodeHostPivot(t *testing.T) {
 	url := func(id, host string) { add(id, "URL", map[string]any{"url": "https://" + host + "/", "host": host}) }
 
 	add("acme.com", "FQDN", map[string]any{"name": "acme.com"})
-	add("gh", "Account", map[string]any{"unique_id": "github:acme", "account_type": "code_host_organization"})
+	add("gh", "Account", map[string]any{"unique_id": "github:acme", "type": "code_host_organization"})
 	url("u-docs", "docs.acme-dev.io")
 	url("u-own", "www.acme.com")
 	url("u-pages", "acme.github.io")
@@ -66,8 +66,8 @@ func TestProfilePivot(t *testing.T) {
 	url := func(id, host string) { add(id, "URL", map[string]any{"url": "https://" + host + "/", "host": host}) }
 
 	add("org", "Organization", map[string]any{"name": "Acme"})
-	add("lt", "Account", map[string]any{"unique_id": "linktr.ee:acme", "account_type": "platform_profile"})
-	add("gh", "Account", map[string]any{"unique_id": "github:acme", "account_type": "code_host_organization"})
+	add("lt", "Account", map[string]any{"unique_id": "linktr.ee:acme", "type": "platform_profile"})
+	add("gh", "Account", map[string]any{"unique_id": "github:acme", "type": "code_host_organization"})
 	url("u-shop", "shop.acme-store.com")
 	url("u-own", "www.acme.com")
 	url("u-social", "x.com")

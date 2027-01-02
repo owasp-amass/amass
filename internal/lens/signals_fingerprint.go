@@ -56,7 +56,7 @@ func (g *gapSearch) fingerprintSignals(owned graph.Asset) error {
 				continue
 			}
 
-			idType := graph.ContentString(s.other, "id_type")
+			idType := graph.ContentString(s.other, "type")
 			value := graph.ContentString(s.other, "id")
 			for _, def := range defs {
 				if !strings.EqualFold(def.Params.Property, idType) ||
@@ -82,7 +82,7 @@ func (g *gapSearch) fingerprintSignals(owned graph.Asset) error {
 
 // fingerprintMatches records the candidates behind the other assets that share
 // the fingerprint Identifier ident with src, unless more do than the
-// database's hub limit for fingerprints of its id_type (GapMaxShared
+// database's hub limit for fingerprints of its type (GapMaxShared
 // without one).
 // The shared Identifier is the pivot: its incoming "fingerprint" edges are the
 // assets carrying the same value, read bounded so a value on many hosts (a
@@ -93,7 +93,7 @@ func (g *gapSearch) fingerprintMatches(def OwnershipSignal, src, ident graph.Ass
 		return nil
 	}
 
-	idType := graph.ContentString(ident, "id_type")
+	idType := graph.ContentString(ident, "type")
 	hub := g.value(def, fingerprintSource(idType), "fingerprint "+idType)
 	edges, more, err := graph.ReadEdges(g.w.ctx, g.w.graph, ident.ID, "in", "fingerprint",
 		g.searchBound(hub.rule.Limit, "Service", "URL"), g.read)

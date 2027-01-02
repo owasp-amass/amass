@@ -128,7 +128,7 @@ func (s *scope) documentSource(f graph.Asset) (DocumentSource, error) {
 		return src, err
 	}
 	for _, st := range steps {
-		if st.forward && st.edge.Label == "fingerprint" && graph.ContentString(st.other, "id_type") == "file_sha256" {
+		if st.forward && st.edge.Label == "fingerprint" && graph.ContentString(st.other, "type") == "file_sha256" {
 			src.SHA256 = graph.ContentString(st.other, "id")
 		}
 	}

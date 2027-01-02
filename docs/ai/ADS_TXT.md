@@ -14,7 +14,7 @@ and `/app-ads.txt` for each in-scope registered domain
   the file's URL}`, with `fqdn` → the OWNERDOMAIN and each `contact=` value
   as an email Identifier (`id`), a URL (`url`) or a phone (`phone`).
 - **Storage:** the file's URL (`URL --domain--> FQDN` to the apex) and, per
-  account, `support.StoreFingerprint` with id_type `fingerprint.AdsSeller`
+  account, `support.StoreFingerprint` with type `fingerprint.AdsSeller`
   (`ads_seller`, value `<ad system>:<account id>`), so domains listing the
   same account share one Identifier.
 - **Where the files come from:** ads.txt and app-ads.txt are read with
@@ -30,7 +30,7 @@ and `/app-ads.txt` for each in-scope registered domain
   once per `sellers_ttl_hours`, skipped above `max_sellers_bytes` (25 MB), and
   indexed in memory per day. A matching, non-confidential seller is stored
   by `storeSeller` as `Account{unique_id: <ad system>:<account id>,
-  account_type: ads_seller}` with `id` → the fingerprint Identifier and a
+  type: ads_seller}` with `id` → the fingerprint Identifier and a
   `seller_type` property, and `contact` → a ContactRecord (key
   `https://<ad system>/sellers.json#<account id>`) with `fqdn` → the seller
   domain and, unless the seller is an `INTERMEDIARY`, `organization` → the

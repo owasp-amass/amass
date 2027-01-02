@@ -40,7 +40,7 @@ func TestIdentifyDistribution(t *testing.T) {
 // Identified products carry the distribution their own header or banner
 // names, and the package version when it gives the revision.
 func TestIdentifyProductsDistribution(t *testing.T) {
-	ssh := graph.Asset{ID: "s", Type: "Service", Content: map[string]any{"service_type": "ssh",
+	ssh := graph.Asset{ID: "s", Type: "Service", Content: map[string]any{"type": "ssh",
 		"output": "SSH-2.0-OpenSSH_8.9p1 Ubuntu-3ubuntu0.10\r\n"}}
 	ids := identifyProducts(ssh)
 	if len(ids) != 1 || ids[0].Distribution != "Ubuntu" || ids[0].Package != "8.9p1-3ubuntu0.10" ||
@@ -48,7 +48,7 @@ func TestIdentifyProductsDistribution(t *testing.T) {
 		t.Errorf("ssh: %+v", ids)
 	}
 
-	web := graph.Asset{ID: "w", Type: "Service", Content: map[string]any{"service_type": "web-service",
+	web := graph.Asset{ID: "w", Type: "Service", Content: map[string]any{"type": "web-service",
 		"attributes": map[string]any{"server": []any{"Apache/2.4.37 (Red Hat Enterprise Linux) OpenSSL/1.1.1k"},
 			"x-powered-by": []any{"PHP/7.2.24"}}}}
 	for _, p := range identifyProducts(web) {

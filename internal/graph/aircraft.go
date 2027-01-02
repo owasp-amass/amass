@@ -21,7 +21,7 @@ const AircraftIdentifier = "aircraft_registration"
 // aircraft is sold, and companies share one, so two organizations that hold
 // the same registration are no likelier to be one.
 func IsAircraft(a Asset) bool {
-	return a.Type == "Identifier" && ContentString(a, "id_type") == AircraftIdentifier
+	return a.Type == "Identifier" && ContentString(a, "type") == AircraftIdentifier
 }
 
 // The properties the aircraft sources store, each a JSON value.

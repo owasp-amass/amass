@@ -96,12 +96,12 @@ func TestCrawlerStoresPagesAndLinks(t *testing.T) {
 	// every answer's status and headers are on its URL, kept without what
 	// changes with every answer
 	homeResp := responses(t, sess, home)
-	if len(homeResp) != 1 || homeResp[0].Status != 200 || homeResp[0].Headers["Date"] != nil ||
+	if len(homeResp) != 1 || homeResp[0].StatusCode != 200 || homeResp[0].Headers["Date"] != nil ||
 		!slices.Equal(homeResp[0].Headers["Set-Cookie"], []string{"sid; Path=/; Secure; HttpOnly"}) {
 		t.Errorf("the home page's responses = %+v", homeResp)
 	}
 	moved := responses(t, sess, urlEntity(t, sess, "https://www.example.com/about"))
-	if len(moved) != 1 || moved[0].Status != http.StatusMovedPermanently ||
+	if len(moved) != 1 || moved[0].StatusCode != http.StatusMovedPermanently ||
 		!slices.Equal(moved[0].Headers["Location"], []string{"/about/"}) {
 		t.Errorf("the redirect's responses = %+v", moved)
 	}
@@ -175,7 +175,7 @@ func TestCrawlerStoresPagesAndLinks(t *testing.T) {
 	}
 
 	// the robots.txt answer is stored like a page's
-	if r := responses(t, sess, urlEntity(t, sess, "https://www.example.com/robots.txt")); len(r) != 1 || r[0].Status != 200 {
+	if r := responses(t, sess, urlEntity(t, sess, "https://www.example.com/robots.txt")); len(r) != 1 || r[0].StatusCode != 200 {
 		t.Errorf("robots.txt responses = %+v", r)
 	}
 }
@@ -223,7 +223,7 @@ func TestCrawlerFollowsRobotsRedirects(t *testing.T) {
 				t.Errorf("requests = %v", w.Requests())
 			}
 			if r := responses(t, sess, urlEntity(t, sess, "https://www.example.com/robots.txt")); len(r) != 1 ||
-				r[0].Status != http.StatusFound {
+				r[0].StatusCode != http.StatusFound {
 				t.Errorf("the redirect's responses = %+v", r)
 			}
 		})

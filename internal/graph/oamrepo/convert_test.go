@@ -38,7 +38,7 @@ func TestConvertPersonToOrganization(t *testing.T) {
 
 		name := "Acme Widgets LLC"
 		cr := mustAsset(t, repo, &contact.ContactRecord{DiscoveredAt: "https://rdap.example/entity/acme"})
-		person := mustAsset(t, repo, &oampeople.Person{ID: name, FullName: name, FirstName: "Acme",
+		person := mustAsset(t, repo, &oampeople.Person{ID: name, FullName: name, GivenName: "Acme",
 			MiddleName: "Widgets", FamilyName: "LLC"})
 		phone := mustAsset(t, repo, &contact.Phone{Raw: "+13155550100", E164: "+13155550100"})
 		addr := mustAsset(t, repo, &contact.StreetAddress{Address: "1 Main St Utica NY US", City: "Utica",

@@ -142,7 +142,7 @@ func TestApplyNameKindWrittenAs(t *testing.T) {
 		t.Fatalf("the person was not stored: %v", err)
 	}
 	if person, ok := ent.Asset.(*oampeople.Person); !ok || person.FullName != "Pat Lee" ||
-		person.FirstName != "Pat" || person.FamilyName != "Lee" {
+		person.GivenName != "Pat" || person.FamilyName != "Lee" {
 		t.Errorf("person = %+v", ent.Asset)
 	}
 	tags, _ := repo.FindEntityTags(ctx, rec, time.Time{}, graph.UncertainNameProp)

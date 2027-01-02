@@ -120,7 +120,7 @@ func TestRetractOwnershipKeepsOtherSourcesOnSQLite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.CreateEdgeProperty(ctx, edge, &general.SourceProperty{Source: "RDAP", Confidence: 100}); err != nil {
+	if _, err := db.CreateEdgeProperty(ctx, edge, &general.SourceProperty{DataSource: "RDAP", Confidence: 100}); err != nil {
 		t.Fatal(err)
 	}
 

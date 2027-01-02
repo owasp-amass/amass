@@ -36,7 +36,7 @@ func AddSource(ctx context.Context, sess et.Session, ent *dbt.Entity, src *et.So
 		return
 	}
 	_, err := sess.DB().CreateEntityProperty(ctx, ent, &general.SourceProperty{
-		Source:     src.Name,
+		DataSource: src.Name,
 		Confidence: src.Confidence,
 	})
 	if err != nil {
@@ -106,7 +106,7 @@ func createAsset(ctx context.Context, sess et.Session, asset oam.Asset, src *et.
 		return ent, err
 	}
 
-	ent, _, err := w.CreateAssetWithProperty(ctx, asset, &general.SourceProperty{Source: src.Name,
+	ent, _, err := w.CreateAssetWithProperty(ctx, asset, &general.SourceProperty{DataSource: src.Name,
 		Confidence: src.Confidence})
 	if ent == nil {
 		if err == nil {
@@ -173,7 +173,7 @@ func AddProperty(ctx context.Context, sess et.Session, ent *dbt.Entity, name, va
 		return ""
 	}
 	tag, err := sess.DB().CreateEntityProperty(ctx, ent, &general.SimpleProperty{PropertyName: name,
-		PropertyValue: value, Source: SourceName(src)})
+		PropertyValue: value, DataSource: SourceName(src)})
 	if err != nil || tag == nil {
 		writeFailedFor(sess, "property", err, ent.ID)
 		return ""
@@ -189,7 +189,7 @@ func AddEdgeProperty(ctx context.Context, sess et.Session, edge *dbt.Edge, name,
 		return
 	}
 	_, err := sess.DB().CreateEdgeProperty(ctx, edge, &general.SimpleProperty{PropertyName: name,
-		PropertyValue: value, Source: SourceName(src)})
+		PropertyValue: value, DataSource: SourceName(src)})
 	WriteFailed(sess, "relation property", err)
 }
 
@@ -227,7 +227,7 @@ func Relate(ctx context.Context, sess et.Session, from *dbt.Entity, rel oam.Rela
 // with the error.
 func writeEdge(ctx context.Context, sess et.Session, e *dbt.Edge, src *et.Source) (*dbt.Edge, error) {
 	if src != nil {
-		prop := &general.SourceProperty{Source: src.Name, Confidence: src.Confidence}
+		prop := &general.SourceProperty{DataSource: src.Name, Confidence: src.Confidence}
 		if w, ok := sess.DB().(repository.EdgePropertyWriter); ok {
 			edge, _, err := w.CreateEdgeWithProperty(ctx, e, prop)
 			if edge == nil && err == nil {

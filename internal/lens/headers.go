@@ -153,7 +153,7 @@ func FindHeaders(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog,
 			if !st.forward || st.other.Type != "Service" || seen[st.other.ID] {
 				continue
 			}
-			if graph.ContentString(st.other, "service_type") != "web-service" {
+			if graph.ContentString(st.other, "type") != "web-service" {
 				continue
 			}
 

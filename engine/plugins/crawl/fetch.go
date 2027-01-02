@@ -58,7 +58,7 @@ func (c *plugin) storedRedirect(ctx context.Context, e *et.Event, ent *dbt.Entit
 	var loc string
 	for _, t := range tags {
 		r, ok := t.Property.(*oamurl.HTTPResponseProperty)
-		if !ok || r.Status < 300 || r.Status >= 400 || len(r.Headers["Location"]) == 0 || t.LastSeen.Before(latest) {
+		if !ok || r.StatusCode < 300 || r.StatusCode >= 400 || len(r.Headers["Location"]) == 0 || t.LastSeen.Before(latest) {
 			continue
 		}
 		latest, loc = t.LastSeen, r.Headers["Location"][0]

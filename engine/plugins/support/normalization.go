@@ -39,7 +39,7 @@ func FullNameToPerson(raw string) *oampeop.Person {
 	return &oampeop.Person{
 		ID:         name.Full,
 		FullName:   name.Full,
-		FirstName:  name.First,
+		GivenName:  name.First,
 		MiddleName: name.Middle,
 		FamilyName: name.Last,
 	}
@@ -72,11 +72,11 @@ func PhoneToOAMPhone(phone, ext, country string) *oamcon.Phone {
 		country = region
 	}
 	return &oamcon.Phone{
-		Raw:           raw,
-		E164:          e164,
-		CountryAbbrev: strings.ToUpper(country),
-		CountryCode:   int(num.GetCountryCode()),
-		Ext:           ext,
+		Raw:         raw,
+		E164:        e164,
+		Country:     strings.ToUpper(country),
+		CountryCode: int(num.GetCountryCode()),
+		Extension:   ext,
 	}
 }
 
@@ -362,40 +362,40 @@ func X509ToOAMTLSCertificate(cert *x509.Certificate) *oamcert.TLSCertificate {
 	for _, usage := range cert.ExtKeyUsage {
 		switch usage {
 		case x509.ExtKeyUsageAny:
-			c.ExtKeyUsage = append(c.ExtKeyUsage, oamcert.ExtKeyUsageAny)
+			c.ExtendedKeyUsage = append(c.ExtendedKeyUsage, oamcert.ExtendedKeyUsageAny)
 		case x509.ExtKeyUsageServerAuth:
-			c.ExtKeyUsage = append(c.ExtKeyUsage, oamcert.ExtKeyUsageServerAuth)
+			c.ExtendedKeyUsage = append(c.ExtendedKeyUsage, oamcert.ExtendedKeyUsageServerAuth)
 		case x509.ExtKeyUsageClientAuth:
-			c.ExtKeyUsage = append(c.ExtKeyUsage, oamcert.ExtKeyUsageClientAuth)
+			c.ExtendedKeyUsage = append(c.ExtendedKeyUsage, oamcert.ExtendedKeyUsageClientAuth)
 		case x509.ExtKeyUsageCodeSigning:
-			c.ExtKeyUsage = append(c.ExtKeyUsage, oamcert.ExtKeyUsageCodeSigning)
+			c.ExtendedKeyUsage = append(c.ExtendedKeyUsage, oamcert.ExtendedKeyUsageCodeSigning)
 		case x509.ExtKeyUsageEmailProtection:
-			c.ExtKeyUsage = append(c.ExtKeyUsage, oamcert.ExtKeyUsageEmailProtection)
+			c.ExtendedKeyUsage = append(c.ExtendedKeyUsage, oamcert.ExtendedKeyUsageEmailProtection)
 		case x509.ExtKeyUsageIPSECEndSystem:
-			c.ExtKeyUsage = append(c.ExtKeyUsage, oamcert.ExtKeyUsageIPSECEndSystem)
+			c.ExtendedKeyUsage = append(c.ExtendedKeyUsage, oamcert.ExtendedKeyUsageIPSECEndSystem)
 		case x509.ExtKeyUsageIPSECTunnel:
-			c.ExtKeyUsage = append(c.ExtKeyUsage, oamcert.ExtKeyUsageIPSECTunnel)
+			c.ExtendedKeyUsage = append(c.ExtendedKeyUsage, oamcert.ExtendedKeyUsageIPSECTunnel)
 		case x509.ExtKeyUsageIPSECUser:
-			c.ExtKeyUsage = append(c.ExtKeyUsage, oamcert.ExtKeyUsageIPSECUser)
+			c.ExtendedKeyUsage = append(c.ExtendedKeyUsage, oamcert.ExtendedKeyUsageIPSECUser)
 		case x509.ExtKeyUsageTimeStamping:
-			c.ExtKeyUsage = append(c.ExtKeyUsage, oamcert.ExtKeyUsageTimeStamping)
+			c.ExtendedKeyUsage = append(c.ExtendedKeyUsage, oamcert.ExtendedKeyUsageTimeStamping)
 		case x509.ExtKeyUsageOCSPSigning:
-			c.ExtKeyUsage = append(c.ExtKeyUsage, oamcert.ExtKeyUsageOCSPSigning)
+			c.ExtendedKeyUsage = append(c.ExtendedKeyUsage, oamcert.ExtendedKeyUsageOCSPSigning)
 		case x509.ExtKeyUsageMicrosoftServerGatedCrypto:
-			c.ExtKeyUsage = append(c.ExtKeyUsage, oamcert.ExtKeyUsageMicrosoftServerGatedCrypto)
+			c.ExtendedKeyUsage = append(c.ExtendedKeyUsage, oamcert.ExtendedKeyUsageMicrosoftServerGatedCrypto)
 		case x509.ExtKeyUsageNetscapeServerGatedCrypto:
-			c.ExtKeyUsage = append(c.ExtKeyUsage, oamcert.ExtKeyUsageNetscapeServerGatedCrypto)
+			c.ExtendedKeyUsage = append(c.ExtendedKeyUsage, oamcert.ExtendedKeyUsageNetscapeServerGatedCrypto)
 		case x509.ExtKeyUsageMicrosoftCommercialCodeSigning:
-			c.ExtKeyUsage = append(c.ExtKeyUsage, oamcert.ExtKeyUsageMicrosoftCommercialCodeSigning)
+			c.ExtendedKeyUsage = append(c.ExtendedKeyUsage, oamcert.ExtendedKeyUsageMicrosoftCommercialCodeSigning)
 		case x509.ExtKeyUsageMicrosoftKernelCodeSigning:
-			c.ExtKeyUsage = append(c.ExtKeyUsage, oamcert.ExtKeyUsageMicrosoftKernelCodeSigning)
+			c.ExtendedKeyUsage = append(c.ExtendedKeyUsage, oamcert.ExtendedKeyUsageMicrosoftKernelCodeSigning)
 		default:
-			c.ExtKeyUsage = append(c.ExtKeyUsage, "Unknown")
+			c.ExtendedKeyUsage = append(c.ExtendedKeyUsage, "Unknown")
 		}
 	}
 	for _, oid := range cert.UnknownExtKeyUsage {
 		if oid.Equal(OIDBIMIKeyUsage) {
-			c.ExtKeyUsage = append(c.ExtKeyUsage, oamcert.ExtKeyUsageBIMI)
+			c.ExtendedKeyUsage = append(c.ExtendedKeyUsage, oamcert.ExtendedKeyUsageBIMI)
 		}
 	}
 	return c

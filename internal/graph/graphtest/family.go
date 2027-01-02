@@ -73,7 +73,7 @@ func FamilyGraph() FakeGraph {
 	g.Link("dr-uu", "cr-its", "technical_contact")
 	g.Link("cr-its", "its", "organization")
 	g.Graph.Assets["email:hostmaster@utica.edu"] = graph.Asset{ID: "email:hostmaster@utica.edu", Type: "Identifier",
-		Key: "email:hostmaster@utica.edu", Content: map[string]any{"id": "hostmaster@utica.edu", "id_type": "email"}}
+		Key: "email:hostmaster@utica.edu", Content: map[string]any{"id": "hostmaster@utica.edu", "type": "email"}}
 	g.Link("cr-its", "email:hostmaster@utica.edu", "id")
 
 	// An ISP whose only stored addresses are the few utica.edu names using it,

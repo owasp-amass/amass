@@ -73,7 +73,7 @@ func TestExportChangesCountsPeople(t *testing.T) {
 	person := func(id string) graph.Asset {
 		return graph.Asset{ID: id, Type: "Person", Content: map[string]any{"full_name": "Pat Example " + id}}
 	}
-	mail := graph.Asset{ID: "m", Type: "Identifier", Content: map[string]any{"id_type": "email",
+	mail := graph.Asset{ID: "m", Type: "Identifier", Content: map[string]any{"type": "email",
 		"unique_id": "email:pat@acme.example"}}
 	org := graph.Asset{ID: "o", Type: "Organization", Content: map[string]any{"name": "Acme Example"}}
 	host := graph.Asset{ID: "h", Type: "FQDN", Content: map[string]any{"name": "www.acme.example"}}

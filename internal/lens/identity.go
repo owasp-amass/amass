@@ -266,7 +266,7 @@ func (s *identitySearch) check(o graph.Asset, legal, juris string) (*IdentityCon
 			return nil, err
 		}
 
-		idtype := strings.ToLower(graph.ContentString(a, "id_type"))
+		idtype := strings.ToLower(graph.ContentString(a, "type"))
 		value := graph.ContentString(a, "id")
 		if (idtype == "org_name" || idtype == "legal_name") && !onlyEnrichment(srcs) && len(srcs) > 0 {
 			independent = append(independent, value)

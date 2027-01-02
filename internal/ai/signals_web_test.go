@@ -17,7 +17,7 @@ import (
 // webSignalsFixture adds web fingerprints to moreSignalsFixture: www.owasp.org's
 // service carries an analytics ID, a favicon hash, a distinctive title and a
 // generic one, and other names, a URL and many services share some of them.
-// Each fingerprint is a shared Identifier{id_type:value} linked by a
+// Each fingerprint is a shared Identifier{type:value} linked by a
 // "fingerprint" edge, the way the collectors store them.
 func webSignalsFixture() valueGraph {
 	g := moreSignalsFixture()
@@ -30,7 +30,7 @@ func webSignalsFixture() valueGraph {
 	}
 	fp := func(subject, idType, value string) {
 		id := idType + ":" + value
-		add(id, "Identifier", id, map[string]any{"id_type": idType, "id": value})
+		add(id, "Identifier", id, map[string]any{"type": idType, "id": value})
 		link(subject, "fingerprint", id, "SimpleRelation")
 	}
 	hosted := func(name, svc string) {
@@ -91,10 +91,10 @@ func TestSSHHostKeyReuse(t *testing.T) {
 	const keyval = "ssh-ed25519 SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU"
 	keyID := fingerprint.SSHHostKey + ":" + keyval
 	g.Assets[keyID] = graph.Asset{ID: keyID, Type: "Identifier", Key: keyID,
-		Content: map[string]any{"id_type": fingerprint.SSHHostKey, "id": keyval}}
+		Content: map[string]any{"type": fingerprint.SSHHostKey, "id": keyval}}
 	service := func(host, svc string) {
 		g.Assets[svc] = graph.Asset{ID: svc, Type: "Service", Key: svc, Content: map[string]any{"unique_id": svc,
-			"service_type": "ssh"}}
+			"type": "ssh"}}
 		g.Links = append(g.Links, graph.Relation{ID: host + "-port-" + svc, FromID: host, ToID: svc, Label: "port",
 			Type: "PortRelation"})
 		g.Links = append(g.Links, graph.Relation{ID: svc + "-fingerprint-" + keyID, FromID: svc, ToID: keyID,

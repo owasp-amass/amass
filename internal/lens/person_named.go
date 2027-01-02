@@ -221,7 +221,7 @@ func personFullName(p graph.Asset) string {
 		return n
 	}
 
-	first, last := graph.ContentString(p, "first_name"), graph.ContentString(p, "family_name")
+	first, last := graph.ContentString(p, "given_name"), graph.ContentString(p, "family_name")
 	return strings.TrimSpace(first + " " + last)
 }
 

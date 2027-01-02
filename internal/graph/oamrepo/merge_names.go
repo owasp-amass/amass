@@ -99,8 +99,8 @@ func (a Adapter) keepPersonNames(ctx context.Context, surv *dbt.Entity, merged *
 			return false, err
 		}
 		rec.SurvivorBefore = before
-		merged.FullName, merged.FirstName, merged.MiddleName, merged.FamilyName =
-			dup.FullName, dup.FirstName, dup.MiddleName, dup.FamilyName
+		merged.FullName, merged.GivenName, merged.MiddleName, merged.FamilyName =
+			dup.FullName, dup.GivenName, dup.MiddleName, dup.FamilyName
 		renamed = true
 	}
 
@@ -173,8 +173,8 @@ func restoreName(cur oam.Asset, rec review.MergeRecord) (oam.Asset, bool) {
 			return nil, true
 		}
 		next := *c
-		next.FullName, next.FirstName, next.MiddleName, next.FamilyName =
-			before.FullName, before.FirstName, before.MiddleName, before.FamilyName
+		next.FullName, next.GivenName, next.MiddleName, next.FamilyName =
+			before.FullName, before.GivenName, before.MiddleName, before.FamilyName
 		return &next, false
 	}
 	return nil, false

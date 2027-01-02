@@ -22,9 +22,9 @@ func TestFindExposure(t *testing.T) {
 
 	g := graphtest.ServicesFixture()
 	g.Assets["svc-rdp"] = graph.Asset{ID: "svc-rdp", Type: "Service", Key: "svc-rdp",
-		Content: map[string]any{"unique_id": "svc-rdp", "service_type": "unknown"}}
+		Content: map[string]any{"unique_id": "svc-rdp", "type": "unknown"}}
 	g.Links = append(g.Links, graph.Relation{ID: "portal-rdp", FromID: "portal.owasp.org", ToID: "svc-rdp",
-		Label: "port", Type: "PortRelation", Content: map[string]any{"port_number": 3389, "protocol": "TCP"}})
+		Label: "port", Type: "PortRelation", Content: map[string]any{"port": 3389, "protocol": "TCP"}})
 	url := "https://portal.owasp.org/wp-admin/"
 	g.Assets[url] = graph.Asset{ID: url, Type: "URL", Key: url, Content: map[string]any{"url": url}}
 	g.Links = append(g.Links, graph.Relation{ID: "url-domain", FromID: url, ToID: "portal.owasp.org",
@@ -46,10 +46,10 @@ func TestFindExposure(t *testing.T) {
 	g.Assets["svc-web"] = svcWeb
 	// A web service whose stored page is a monitoring console.
 	g.Assets["svc-grafana"] = graph.Asset{ID: "svc-grafana", Type: "Service", Key: "svc-grafana",
-		Content: map[string]any{"unique_id": "svc-grafana", "service_type": "web-service",
+		Content: map[string]any{"unique_id": "svc-grafana", "type": "web-service",
 			"output": "<html><head><title>Grafana</title></head><body></body></html>"}}
 	g.Links = append(g.Links, graph.Relation{ID: "portal-grafana", FromID: "portal.owasp.org", ToID: "svc-grafana",
-		Label: "port", Type: "PortRelation", Content: map[string]any{"port_number": 443, "protocol": "TCP"}})
+		Label: "port", Type: "PortRelation", Content: map[string]any{"port": 443, "protocol": "TCP"}})
 	g.EvidenceByID["portal.owasp.org"] = append(g.EvidenceByID["portal.owasp.org"],
 		graphtest.TXTRecord("heritage=external-dns,external-dns/owner=prod,external-dns/resource=ingress/hr/portal"))
 	secret := "https://ops:hunter2@files.owasp.org/share"

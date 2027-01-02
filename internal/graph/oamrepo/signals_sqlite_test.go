@@ -64,7 +64,7 @@ func checkServiceSignals(t *testing.T, db repository.Repository) {
 		}
 	}
 	port := func(n int) oam.Relation {
-		return &general.PortRelation{Name: "tcp_port_" + map[int]string{80: "80", 443: "443"}[n], PortNumber: n,
+		return &general.PortRelation{Name: "tcp_port_" + map[int]string{80: "80", 443: "443"}[n], Port: n,
 			Protocol: "TCP"}
 	}
 	// fingerprintID stores a fingerprint as a shared Identifier{idType:value}

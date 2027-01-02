@@ -25,7 +25,7 @@ func TestFindContacts(t *testing.T) {
 
 	// Attach contact attributes to OWASP's registrant contact record.
 	add("ph1", "Phone", map[string]any{"e164": "+13155551000", "raw": "+13155551000"})
-	add("em1", "Identifier", map[string]any{"id": "info@owasp.org", "id_type": "email"})
+	add("em1", "Identifier", map[string]any{"id": "info@owasp.org", "type": "email"})
 	add("loc1", "StreetAddress", map[string]any{"address": "100 Main Street", "city": "Utica", "province": "NY", "country": "US"})
 	link("cr-owasp", "phone", "ph1")
 	link("cr-owasp", "id", "em1")
@@ -113,15 +113,15 @@ func TestFindContactsMailboxesAndDocuments(t *testing.T) {
 	// The email plugin's record for the domain, with mailboxes pointing in.
 	add("cr-mail", "ContactRecord", map[string]any{"discovered_at": "owasp.org"})
 	link("cr-mail", "fqdn", "owasp.org")
-	add("em-safety", "Identifier", map[string]any{"id": "cusafety@owasp.org", "id_type": "email"})
-	add("em-dean", "Identifier", map[string]any{"id": "dean@owasp.org", "id_type": "email"})
+	add("em-safety", "Identifier", map[string]any{"id": "cusafety@owasp.org", "type": "email"})
+	add("em-dean", "Identifier", map[string]any{"id": "dean@owasp.org", "type": "email"})
 	link("em-safety", "registration_agency", "cr-mail")
 	link("em-dean", "registration_agency", "cr-mail")
 	// A record for another party that lists the domain is not the domain's
 	// mailbox record.
 	add("cr-other", "ContactRecord", map[string]any{"discovered_at": "https://vendor.example/contact"})
 	link("cr-other", "fqdn", "owasp.org")
-	add("em-vendor", "Identifier", map[string]any{"id": "sales@vendor.example", "id_type": "email"})
+	add("em-vendor", "Identifier", map[string]any{"id": "sales@vendor.example", "type": "email"})
 	link("em-vendor", "registration_agency", "cr-other")
 
 	// A document on the domain that contains a mailbox and a phone.
@@ -140,7 +140,7 @@ func TestFindContactsMailboxesAndDocuments(t *testing.T) {
 	link("f-report", "contains", "p-named")
 	link("p-listed", "id", "em-safety")
 	// An author whose own mailbox the document gives, and one with none.
-	add("em-author", "Identifier", map[string]any{"id": "rsmith@owasp.org", "id_type": "email"})
+	add("em-author", "Identifier", map[string]any{"id": "rsmith@owasp.org", "type": "email"})
 	add("p-author", "Person", map[string]any{"full_name": "Richard Smith"})
 	add("p-author-only", "Person", map[string]any{"full_name": "Mary Major"})
 	link("f-report", "contains", "em-author")

@@ -83,7 +83,7 @@ func (g *gapSearch) emailDomainSignals(rec graph.Asset) error {
 		var contacts []graph.Asset
 		seen := map[string]bool{ctl.ID: true}
 		for _, id := range ids {
-			if !strings.EqualFold(graph.ContentString(id, "id_type"), "email") {
+			if !strings.EqualFold(graph.ContentString(id, "type"), "email") {
 				continue
 			}
 			if _, dom2, ok := strings.Cut(strings.ToLower(graph.ContentString(id, "id")), "@"); !ok ||
@@ -250,7 +250,7 @@ func (g *gapSearch) securityTxtRefSignals(apex graph.Asset) error {
 
 	refs = nil
 	for _, id := range ids {
-		if !strings.EqualFold(graph.ContentString(id, "id_type"), "email") {
+		if !strings.EqualFold(graph.ContentString(id, "type"), "email") {
 			continue
 		}
 		if _, host, ok := strings.Cut(strings.ToLower(graph.ContentString(id, "id")), "@"); ok &&

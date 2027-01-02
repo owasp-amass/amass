@@ -25,7 +25,7 @@ func TestContributionWriteAndUndoKeepsCollectorData(t *testing.T) {
 	f := mergeFixture{t: t, ctx: ctx, repo: repo}
 
 	apex := f.asset(&oamdns.FQDN{Name: "example.com"})
-	if _, err := repo.CreateEntityProperty(ctx, apex, &oamgen.SourceProperty{Source: "DNS", Confidence: 100}); err != nil {
+	if _, err := repo.CreateEntityProperty(ctx, apex, &oamgen.SourceProperty{DataSource: "DNS", Confidence: 100}); err != nil {
 		t.Fatal(err)
 	}
 

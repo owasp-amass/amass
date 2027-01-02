@@ -30,8 +30,8 @@ func TestMergePersonsMovesEdgesAndFillsFieldsOnSQLite(t *testing.T) {
 
 	// The survivor lacks a middle name; the duplicate carries it. The duplicate
 	// also holds an email identifier the merge must move onto the survivor.
-	surv := f.asset(&oampeople.Person{ID: "John Smith", FullName: "John Smith", FirstName: "John", FamilyName: "Smith"})
-	dup := f.asset(&oampeople.Person{ID: "John A Smith", FullName: "John A Smith", FirstName: "John",
+	surv := f.asset(&oampeople.Person{ID: "John Smith", FullName: "John Smith", GivenName: "John", FamilyName: "Smith"})
+	dup := f.asset(&oampeople.Person{ID: "John A Smith", FullName: "John A Smith", GivenName: "John",
 		MiddleName: "A", FamilyName: "Smith"})
 	ident := f.asset(&oamgen.Identifier{UniqueID: "email:john@example.com", ID: "john@example.com", Type: "email"})
 	f.edge(dup, ident, "id", "amass-ai")

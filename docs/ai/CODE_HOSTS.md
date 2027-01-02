@@ -37,7 +37,7 @@ organization costs three requests: its profile, its public repositories and
 its public members.
 
 **Storage (`store`):**
-- `Account{unique_id: <host>:<handle>, account_type: code_host_organization}`,
+- `Account{unique_id: <host>:<handle>, type: code_host_organization}`,
   `Organization --account--> Account` when the domain's organization is known
   and the tie meets the bar, and `namespace_domain` → the footprint domain that tied it (the domain
   searched for when it was named).

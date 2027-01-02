@@ -58,7 +58,7 @@ func seedAgreement(t *testing.T, path string) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := repo.CreateEdgeProperty(ctx, edge, &oamgen.SourceProperty{Source: "DNS", Confidence: 100}); err != nil {
+		if _, err := repo.CreateEdgeProperty(ctx, edge, &oamgen.SourceProperty{DataSource: "DNS", Confidence: 100}); err != nil {
 			t.Fatal(err)
 		}
 	}

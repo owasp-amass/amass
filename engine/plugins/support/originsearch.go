@@ -31,7 +31,7 @@ type OriginSource struct {
 	// Name is the plugin, data source and provenance name.
 	Name string
 	// Query builds the source's query for a fingerprint, or ok=false when the
-	// source cannot key on the fingerprint's id_type.
+	// source cannot key on the fingerprint's type.
 	Query func(idType, value string) (string, bool)
 	// Request builds the search request for a query with one set of
 	// credentials, or nil when the credentials lack what the source needs.

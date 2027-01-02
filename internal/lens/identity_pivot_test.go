@@ -31,7 +31,7 @@ func identityGraph(holders int) graphtest.FakeGraph {
 	}
 
 	add("tenant", "Identifier", "azure_tenant_id:0a1b2c3d", map[string]any{"unique_id": "azure_tenant_id:0a1b2c3d",
-		"id": "0a1b2c3d", "id_type": "azure_tenant_id"})
+		"id": "0a1b2c3d", "type": "azure_tenant_id"})
 	fqdn("fq_acme_ops", "acme-ops.org")
 	fqdn("fq_acme_com", "acme.com")
 	link("fq_acme_net", "tenant", "account_id")

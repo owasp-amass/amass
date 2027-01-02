@@ -35,7 +35,7 @@ func TestAdsSellerPivot(t *testing.T) {
 	}
 	ident := func(id, value string) {
 		add(id, "Identifier", "ads_seller:"+value, map[string]any{"unique_id": "ads_seller:" + value, "id": value,
-			"id_type": "ads_seller"})
+			"type": "ads_seller"})
 	}
 
 	adsFile("own", "acme.com")
@@ -49,9 +49,9 @@ func TestAdsSellerPivot(t *testing.T) {
 	link("other", "fingerprint", "house")
 	// the seller Accounts sellers.json lists, with the publisher's domain
 	add("acct-pub", "Account", "google.com:pub-1", map[string]any{"unique_id": "google.com:pub-1",
-		"account_type": "ads_seller", "username": "pub-1"})
+		"type": "ads_seller", "username": "pub-1"})
 	add("acct-house", "Account", "rubiconproject.com:5678", map[string]any{"unique_id": "rubiconproject.com:5678",
-		"account_type": "ads_seller", "username": "5678"})
+		"type": "ads_seller", "username": "5678"})
 	link("acct-pub", "id", "pub")
 	link("acct-house", "id", "house")
 	g.EvidenceByID["acct-pub"] = []graph.Evidence{graphtest.SimpleProp(adsPropSellerType, "PUBLISHER")}

@@ -66,7 +66,7 @@ func (Catalog) Meaning(source, label, relationType, destination string) (graph.R
 // use an explicit entity_id for reliable lookup.
 func (Catalog) SearchFields() []graph.AssetSearchSchema {
 	filters := map[string][]string{
-		"Account":          {"unique_id", "account_type", "username", "account_number"},
+		"Account":          {"unique_id", "type", "username", "number"},
 		"AutnumRecord":     {"number", "handle", "name", "whois_server"},
 		"AutonomousSystem": {"number"},
 		"ContactRecord":    {},
@@ -74,7 +74,7 @@ func (Catalog) SearchFields() []graph.AssetSearchSchema {
 		"File":             {"url", "name", "type"},
 		"FQDN":             {"name"},
 		"FundsTransfer":    {"unique_id", "amount", "reference_number"},
-		"Identifier":       {"unique_id", "id", "id_type"},
+		"Identifier":       {"unique_id", "id", "type"},
 		"IPAddress":        {"address"},
 		"IPNetRecord":      {"cidr", "handle", "name", "start_address", "end_address", "whois_server", "parent_handle"},
 		"StreetAddress": {
@@ -92,11 +92,11 @@ func (Catalog) SearchFields() []graph.AssetSearchSchema {
 		"GeoLocation":    {"unique_id", "latitude", "longitude"},
 		"Netblock":       {"cidr"},
 		"Organization":   {"unique_id", "name", "legal_name", "registration_id", "jurisdiction"},
-		"Person":         {"unique_id", "full_name", "first_name", "family_name"},
+		"Person":         {"unique_id", "full_name", "given_name", "family_name"},
 		"Phone":          {"e164", "country_code"},
-		"Product":        {"unique_id", "product_name", "product_type"},
+		"Product":        {"unique_id", "name", "type"},
 		"ProductRelease": {"name"},
-		"Service":        {"unique_id", "service_type"},
+		"Service":        {"unique_id", "type"},
 		"CloudResource":  {"unique_id", "name", "provider", "service"},
 		"TLSCertificate": {"serial_number", "subject_common_name"},
 		"URL":            {"url", "scheme"},

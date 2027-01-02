@@ -18,7 +18,7 @@ import (
 // phoneDetails records, offline, what a phone number's numbering plan says
 // about it: its line type (line_type: fixed_line, mobile, toll_free, voip,
 // …) and the area it was issued in (phone_region). Its country is already
-// the Phone's country_abbrev. No carrier is recorded: numbers move between
+// the Phone's country. No carrier is recorded: numbers move between
 // carriers, so the plan's original carrier is often wrong.
 type phoneDetails struct {
 	name   string

@@ -24,7 +24,7 @@ func soaGraph(mailbox, mname string) graphtest.FakeGraph {
 			Type: "SimpleRelation", Content: content})
 	}
 	add("mb", "Identifier", "email:"+mailbox, map[string]any{"unique_id": "email:" + mailbox, "id": mailbox,
-		"id_type": "email"})
+		"type": "email"})
 	add("fq_acme_ops", "FQDN", "acme-ops.org", map[string]any{"name": "acme-ops.org"})
 	link("fq_acme_net", "mb", "soa_rname", nil)
 	link("fq_acme_ops", "mb", "soa_rname", nil)

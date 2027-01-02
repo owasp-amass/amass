@@ -27,7 +27,7 @@ func TestOutsideDomainNaming(t *testing.T) {
 	add("acme-cdn.com", "FQDN", map[string]any{"name": "acme-cdn.com"})
 	add("dr-cdn", "DomainRecord", map[string]any{"domain": "acme-cdn.com"})
 	add("cr-cdn", "ContactRecord", map[string]any{"discovered_at": "acme-cdn.com registrant_contact"})
-	add("mail", "Identifier", map[string]any{"id": "admin@acme-registrar.com", "id_type": "email"})
+	add("mail", "Identifier", map[string]any{"id": "admin@acme-registrar.com", "type": "email"})
 	link("acme-cdn.com", "registration", "dr-cdn")
 	link("dr-cdn", "registrant_contact", "cr-cdn")
 	link("cr-cdn", "id", "mail")

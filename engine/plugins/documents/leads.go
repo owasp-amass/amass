@@ -73,7 +73,7 @@ func (d *documents) metadataLeads(e *et.Event, fent *dbt.Entity, meta docmeta.Me
 		}
 
 		if pent, p := d.storeName(e, fent, raw, "author", []string{meta.Company}, n); pent != nil {
-			authors = append(authors, author{ent: pent, first: p.FirstName, last: p.FamilyName})
+			authors = append(authors, author{ent: pent, first: p.GivenName, last: p.FamilyName})
 		}
 	}
 

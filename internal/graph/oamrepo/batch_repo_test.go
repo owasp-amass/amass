@@ -67,7 +67,7 @@ func assertBatchReads(t *testing.T, repo repository.Repository, fallback bool) {
 		t.Fatal(err)
 	}
 	if _, err := repo.CreateEdge(ctx, &dbt.Edge{FromEntity: root, ToEntity: svc,
-		Relation: &oamgen.PortRelation{Name: "tcp_port_443", PortNumber: 443, Protocol: "TCP"}}); err != nil {
+		Relation: &oamgen.PortRelation{Name: "tcp_port_443", Port: 443, Protocol: "TCP"}}); err != nil {
 		t.Fatal(err)
 	}
 

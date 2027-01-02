@@ -89,7 +89,7 @@ func TestOwnSiteCountsAmongTagCarriers(t *testing.T) {
 				Label: label, Type: "SimpleRelation"})
 		}
 		g.Assets["tag"] = graph.Asset{ID: "tag", Type: "Identifier", Key: "favicon_mmh3:12345",
-			Content: map[string]any{"id_type": "favicon_mmh3", "id": "12345"}}
+			Content: map[string]any{"type": "favicon_mmh3", "id": "12345"}}
 		g.Assets["own"] = graph.Asset{ID: "own", Type: "Service", Key: "own"}
 		link("acme-athletics.example", "port", "own")
 		link("own", "fingerprint", "tag")

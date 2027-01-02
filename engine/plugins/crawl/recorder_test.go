@@ -243,7 +243,7 @@ func TestRecorderReadsRenderedHTML(t *testing.T) {
 	}
 
 	page := urlEntity(t, sess, "https://www.example.com/signin")
-	if r := responses(t, sess, page); len(r) != 1 || r[0].Status != http.StatusOK || r[0].Source != "Renderer" ||
+	if r := responses(t, sess, page); len(r) != 1 || r[0].StatusCode != http.StatusOK || r[0].DataSource != "Renderer" ||
 		!slices.Equal(r[0].Headers["Server"], []string{"nginx"}) || r[0].Headers["Date"] != nil {
 		t.Errorf("the page's answer = %+v", r)
 	}
@@ -305,7 +305,7 @@ func TestRecorderReadsRenderedHTML(t *testing.T) {
 	}
 
 	gone := urlEntity(t, sess, "https://www.example.com/gone")
-	if r := responses(t, sess, gone); len(r) != 1 || r[0].Status != http.StatusNotFound {
+	if r := responses(t, sess, gone); len(r) != 1 || r[0].StatusCode != http.StatusNotFound {
 		t.Errorf("the missing page's answer = %+v", r)
 	}
 	if f := related(t, sess, gone, "file"); len(f) != 0 {
@@ -396,7 +396,7 @@ func TestRecorderReadsTheScriptsAndCallsOfItsPages(t *testing.T) {
 		if found := related(t, sess, urlEntity(t, sess, raw), "discloses"); len(found) != 0 {
 			t.Errorf("%s discloses %d things", raw, len(found))
 		}
-		if r := responses(t, sess, urlEntity(t, sess, raw)); len(r) != 1 || r[0].Status != http.StatusOK {
+		if r := responses(t, sess, urlEntity(t, sess, raw)); len(r) != 1 || r[0].StatusCode != http.StatusOK {
 			t.Errorf("%s: answers = %+v", raw, r)
 		}
 	}

@@ -196,5 +196,5 @@ func (a Adapter) visible(tagID string, p oam.Property) oam.Property {
 		return p
 	}
 	return &oamgen.SimpleProperty{PropertyName: sp.PropertyName, PropertyValue: graph.WithheldDocumentText(tagID),
-		Source: sp.Source}
+		DataSource: sp.DataSource}
 }

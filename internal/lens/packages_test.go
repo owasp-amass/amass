@@ -26,8 +26,8 @@ func TestPackagePivot(t *testing.T) {
 	url := func(id, host string) { add(id, "URL", map[string]any{"url": "https://" + host + "/", "host": host}) }
 
 	add("acme.com", "FQDN", map[string]any{"name": "acme.com"})
-	add("maven", "Account", map[string]any{"unique_id": "maven:com.acme", "account_type": "package_namespace"})
-	add("npm", "Account", map[string]any{"unique_id": "npm:@acme", "account_type": "package_namespace"})
+	add("maven", "Account", map[string]any{"unique_id": "maven:com.acme", "type": "package_namespace"})
+	add("npm", "Account", map[string]any{"unique_id": "npm:@acme", "type": "package_namespace"})
 	add("core", "Product", map[string]any{"unique_id": "pkg:maven/com.acme/core"})
 	add("widgets", "Product", map[string]any{"unique_id": "pkg:npm/%40acme/widgets"})
 	url("u-corp", "www.acme-corp.com")

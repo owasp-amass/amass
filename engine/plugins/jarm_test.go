@@ -24,18 +24,18 @@ func TestJARMTargetsTheHostNotTheService(t *testing.T) {
 	name := &dbt.Entity{ID: "1", Asset: &oamdns.FQDN{Name: "www.example.com"}}
 	addr := &dbt.Entity{ID: "2", Asset: &oamnet.IPAddress{Address: netip.MustParseAddr("192.0.2.1"), Type: "IPv4"}}
 	svc := &dbt.Entity{ID: "3", Asset: &oamplat.Service{ID: "svc", Type: "HTTP"}}
-	tcp := &dbt.Edge{Relation: &oamgen.PortRelation{Name: "port", PortNumber: 443, Protocol: "TCP"}}
+	tcp := &dbt.Edge{Relation: &oamgen.PortRelation{Name: "port", Port: 443, Protocol: "TCP"}}
 
 	for _, host := range []*dbt.Entity{name, addr} {
 		if f := jarmTarget(host, tcp); f == nil || f.asset != host || f.port != tcp {
 			t.Errorf("target for %s = %+v", host.Asset.Key(), f)
 		}
 	}
-	if f := jarmTarget(name, &dbt.Edge{Relation: &oamgen.PortRelation{Name: "port", PortNumber: 443,
+	if f := jarmTarget(name, &dbt.Edge{Relation: &oamgen.PortRelation{Name: "port", Port: 443,
 		Protocol: "tcp"}}); f == nil {
 		t.Error("a lowercase tcp port was skipped")
 	}
-	if f := jarmTarget(name, &dbt.Edge{Relation: &oamgen.PortRelation{Name: "port", PortNumber: 53,
+	if f := jarmTarget(name, &dbt.Edge{Relation: &oamgen.PortRelation{Name: "port", Port: 53,
 		Protocol: "UDP"}}); f != nil {
 		t.Error("a UDP port was probed")
 	}

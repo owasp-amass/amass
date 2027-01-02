@@ -32,7 +32,7 @@ func TestProgramPageDoesNotGiveThePlatform(t *testing.T) {
 	g := graphtest.VendorFixture()
 	page := "https://hackerone.com/owasp"
 	g.Assets["program"] = graph.Asset{ID: "program", Type: "Account", Key: "hackerone:owasp",
-		Content: map[string]any{"unique_id": "hackerone:owasp", "account_type": "bug_bounty_program"}}
+		Content: map[string]any{"unique_id": "hackerone:owasp", "type": "bug_bounty_program"}}
 	g.Assets[page] = graph.Asset{ID: page, Type: "URL", Key: page, Content: map[string]any{"url": page}}
 	g.Assets["hackerone.com"] = graph.Asset{ID: "hackerone.com", Type: "FQDN", Key: "hackerone.com",
 		Content: map[string]any{"name": "hackerone.com"}}

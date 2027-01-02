@@ -66,7 +66,7 @@ func TestOneRegistrationContactIsOneObservation(t *testing.T) {
 			Label: label, Type: "SimpleRelation"})
 	}
 	g.Assets["email:admin@owasp.org"] = graph.Asset{ID: "email:admin@owasp.org", Type: "Identifier",
-		Key: "email:admin@owasp.org", Content: map[string]any{"id": "admin@owasp.org", "id_type": "email"}}
+		Key: "email:admin@owasp.org", Content: map[string]any{"id": "admin@owasp.org", "type": "email"}}
 	link("cr-owasp", "id", "email:admin@owasp.org")
 
 	const domain = "owasp-labs.org"
@@ -123,7 +123,7 @@ func TestOnePageIsOneObservation(t *testing.T) {
 	fp := func(subject, idType, value string) {
 		id := idType + ":" + value
 		g.Assets[id] = graph.Asset{ID: id, Type: "Identifier", Key: id,
-			Content: map[string]any{"id_type": idType, "id": value}}
+			Content: map[string]any{"type": idType, "id": value}}
 		g.Links = append(g.Links, graph.Relation{ID: subject + "-fingerprint-" + id, FromID: subject, ToID: id,
 			Label: "fingerprint", Type: "SimpleRelation"})
 	}

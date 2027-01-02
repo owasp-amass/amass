@@ -72,7 +72,7 @@ func siteFixture() docGraph {
 		Label: "node", Type: "SimpleRelation"})
 	page("lib-home", "library.owasp.org", "https://library.owasp.org/")
 	g.Assets["lib-title"] = graph.Asset{ID: "lib-title", Type: "Identifier", Key: "http_title:lib", Content: map[string]any{
-		"id_type": fingerprint.Title, "id": "Community Libraries - OWASP Foundation"}}
+		"type": fingerprint.Title, "id": "Community Libraries - OWASP Foundation"}}
 	g.Links = append(g.Links, graph.Relation{ID: "lib-fp", FromID: "lib-home", ToID: "lib-title", Label: "fingerprint",
 		Type: "SimpleRelation"})
 	page("lib-chart", "library.owasp.org", "https://library.owasp.org/files/2025/chart.pdf")

@@ -286,8 +286,8 @@ func (s *store) response(ctx context.Context, raw, host string, status int, head
 	s.answers++
 	urlent := support.StoreHostFile(ctx, s.e.Session, raw, host, s.p.source)
 	if urlent != nil {
-		_, err := s.e.Session.DB().CreateEntityProperty(ctx, urlent, &oamurl.HTTPResponseProperty{Status: status,
-			Headers: support.KeptHeaders(header, s.p.volatile, s.p.rules), Source: s.p.source.Name})
+		_, err := s.e.Session.DB().CreateEntityProperty(ctx, urlent, &oamurl.HTTPResponseProperty{StatusCode: status,
+			Headers: support.KeptHeaders(header, s.p.volatile, s.p.rules), DataSource: s.p.source.Name})
 		support.WriteFailed(s.e.Session, "response property", err)
 		// the URL was read now: within its TTL, a crawl walks it instead
 		support.MarkAssetMonitored(s.e.Session, urlent, s.p.source)

@@ -320,7 +320,7 @@ func fingerprintRelatedGraph() graphtest.FakeGraph {
 		g.Links = append(g.Links, graph.Relation{ID: label + from + to, FromID: from, ToID: to, Label: label, Type: rt})
 	}
 	svc := func(id string) {
-		add(id, "Service", id, map[string]any{"unique_id": id, "service_type": "web-service"})
+		add(id, "Service", id, map[string]any{"unique_id": id, "type": "web-service"})
 	}
 
 	add("acme", "Organization", "Acme Corporation:1", map[string]any{"name": "Acme Corporation"})
@@ -333,9 +333,9 @@ func fingerprintRelatedGraph() graphtest.FakeGraph {
 
 	svc("svc_acme")
 	link("fq_acme", "svc_acme", "port", "PortRelation")
-	add("id_ga", "Identifier", "analytics_id:UA-ACME-1", map[string]any{"id_type": "analytics_id", "id": "UA-ACME-1"})
+	add("id_ga", "Identifier", "analytics_id:UA-ACME-1", map[string]any{"type": "analytics_id", "id": "UA-ACME-1"})
 	link("svc_acme", "id_ga", "fingerprint", "SimpleRelation")
-	add("id_jarm", "Identifier", "JARM:2ad2ad", map[string]any{"id_type": "JARM", "id": "2ad2ad"})
+	add("id_jarm", "Identifier", "JARM:2ad2ad", map[string]any{"type": "JARM", "id": "2ad2ad"})
 	link("svc_acme", "id_jarm", "fingerprint", "SimpleRelation")
 
 	// twin.org shares the analytics identifier (a strong horizontal signal).

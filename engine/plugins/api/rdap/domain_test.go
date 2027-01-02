@@ -79,7 +79,7 @@ func TestDomainStore(t *testing.T) {
 	tags, err := sess.DB().FindEntityTags(ctx, rec, time.Time{})
 	found := false
 	for _, tag := range tags {
-		if p, ok := tag.Property.(*general.SourceProperty); ok && p.Source == rd.source.Name {
+		if p, ok := tag.Property.(*general.SourceProperty); ok && p.DataSource == rd.source.Name {
 			found = true
 		}
 	}

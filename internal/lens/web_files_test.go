@@ -39,7 +39,7 @@ func TestWebFilePivot(t *testing.T) {
 	}
 	ident := func(id, idType, value string) {
 		add(id, "Identifier", idType+":"+value, map[string]any{"unique_id": idType + ":" + value, "id": value,
-			"id_type": idType})
+			"type": idType})
 	}
 
 	host("acme.com")

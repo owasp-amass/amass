@@ -150,7 +150,7 @@ func TestPhoneCountry(t *testing.T) {
 	for _, c := range []struct{ in, want string }{
 		{"MX", "MX"}, {"mx", "MX"}, {" us ", "US"}, {"", ""}, {"USA", ""}, {"5", ""},
 	} {
-		if got := phoneCountry(&contact.Phone{CountryAbbrev: c.in}); got != c.want {
+		if got := phoneCountry(&contact.Phone{Country: c.in}); got != c.want {
 			t.Errorf("phoneCountry(%q) = %q, want %q", c.in, got, c.want)
 		}
 	}

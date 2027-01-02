@@ -115,7 +115,7 @@ func TestFindVulnerableByDistribution(t *testing.T) {
 
 	g := graphtest.ServicesFixture()
 	web := g.Assets["svc-web"]
-	web.Content = map[string]any{"service_type": "web-service",
+	web.Content = map[string]any{"type": "web-service",
 		"attributes": map[string]any{"Server": []any{"nginx/1.18.0 (Ubuntu)"}}}
 	g.Assets["svc-web"] = web
 
@@ -187,7 +187,7 @@ func TestFindVulnerableByDistribution(t *testing.T) {
 	}
 
 	// a distribution whose own errata are not read is named, by version alone
-	web.Content = map[string]any{"service_type": "web-service",
+	web.Content = map[string]any{"type": "web-service",
 		"attributes": map[string]any{"Server": []any{"nginx/1.18.0 (Rocky Linux)"}}}
 	g.Assets["svc-web"] = web
 	if r, err = FindVulnerable(context.Background(), g, postureCatalog(), g.Assets["owasp.org"],
@@ -235,7 +235,7 @@ func TestFindVulnerableReadsStoredVulnerabilities(t *testing.T) {
 	}
 	kev, other := r.Stored[0], r.Stored[1]
 	if kev.ID != "CVE-2099-0003" || !kev.KEV || kev.Score != 8.1 || kev.AssetID != "nginx" ||
-		kev.ServiceID != "svc-web" || kev.Endpoint == "" || kev.Source != "scanner" || kev.Reference == "" {
+		kev.ServiceID != "svc-web" || kev.Endpoint == "" || kev.DataSource != "scanner" || kev.Reference == "" {
 		t.Errorf("stored on the product = %+v", kev)
 	}
 	if other.ID != "EXAMPLE-2026-0001" || other.KEV || other.AssetID != "svc-ssh" || other.ServiceID != "svc-ssh" {

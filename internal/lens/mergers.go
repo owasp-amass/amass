@@ -193,7 +193,7 @@ func FindMergers(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog,
 			if s.spent() {
 				break
 			}
-			switch graph.ContentString(id, "id_type") {
+			switch graph.ContentString(id, "type") {
 			case graph.AircraftIdentifier:
 				// one sold by an owner of the domain to another hangs off both
 				if held[id.ID] {
@@ -233,7 +233,7 @@ func FindMergers(ctx context.Context, g graph.Graph, schema graph.SchemaCatalog,
 func subjectNames(org graph.Asset, ids []graph.Asset) []string {
 	out := []string{graph.ContentString(org, "name"), graph.ContentString(org, "legal_name")}
 	for _, id := range ids {
-		if slices.Contains(nameIdentifiers, strings.ToLower(graph.ContentString(id, "id_type"))) {
+		if slices.Contains(nameIdentifiers, strings.ToLower(graph.ContentString(id, "type"))) {
 			out = append(out, graph.ContentString(id, "id"))
 		}
 	}

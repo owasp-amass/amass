@@ -36,7 +36,7 @@ func RelationDetail(e graph.Relation) string {
 	}
 
 	var f struct {
-		Port     int    `json:"port_number"`
+		Port     int    `json:"port"`
 		Protocol string `json:"protocol"`
 	}
 	if json.Unmarshal(data, &f) != nil {

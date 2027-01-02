@@ -85,7 +85,7 @@ func (s *leadStore) FindEntityTags(_ context.Context, e *dbt.Entity, _ time.Time
 		out = append(out, &dbt.EntityTag{ID: id, Property: p})
 	}
 	if src, ok := s.sources[e.ID]; ok {
-		out = append(out, &dbt.EntityTag{ID: "src-" + e.ID, Property: &oamgen.SourceProperty{Source: src}})
+		out = append(out, &dbt.EntityTag{ID: "src-" + e.ID, Property: &oamgen.SourceProperty{DataSource: src}})
 	}
 	if len(out) == 0 {
 		return nil, errors.New("no tags found for entity")
@@ -131,7 +131,7 @@ func TestDocumentLeadsRecordAndRetract(t *testing.T) {
 	}
 	var sources int
 	for _, p := range s.tags {
-		if sp, ok := p.(*oamgen.SourceProperty); ok && sp.Source == InferenceSource {
+		if sp, ok := p.(*oamgen.SourceProperty); ok && sp.DataSource == InferenceSource {
 			sources++
 		}
 	}

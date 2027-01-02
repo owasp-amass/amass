@@ -155,7 +155,7 @@ func (p IdentifiedProduct) Label() string {
 // identifyProducts matches a service's stored response headers and banner
 // against the fingerprint catalog.
 func identifyProducts(svc graph.Asset) []IdentifiedProduct {
-	return identifyProductsIn(graph.ContentString(svc, "service_type"), graph.ContentString(svc, "output"),
+	return identifyProductsIn(graph.ContentString(svc, "type"), graph.ContentString(svc, "output"),
 		serviceAnswer(svc))
 }
 

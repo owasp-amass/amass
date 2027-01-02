@@ -143,7 +143,7 @@ func TestRelatedOrganizationsOf(t *testing.T) {
 	g := campusGraph()
 	name := func(id, value string) {
 		g.Assets[id] = graph.Asset{ID: id, Type: "Identifier", Key: "org_name:" + value,
-			Content: map[string]any{"id_type": "org_name", "id": value}}
+			Content: map[string]any{"type": "org_name", "id": value}}
 		g.Links = append(g.Links, graph.Relation{ID: "id-" + id, FromID: "uni", ToID: id, Label: "id"})
 	}
 	name("n1", "utica college")

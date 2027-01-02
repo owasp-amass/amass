@@ -35,7 +35,7 @@ func (w *lensWalker) partyEmailDomains(cr, rec graph.Asset) ([]string, error) {
 	var out []string
 	for _, s := range steps {
 		if !s.forward || s.edge.Label != "id" || s.other.Type != "Identifier" ||
-			!strings.EqualFold(graph.ContentString(s.other, "id_type"), "email") {
+			!strings.EqualFold(graph.ContentString(s.other, "type"), "email") {
 			continue
 		}
 		local, dom, ok := strings.Cut(strings.ToLower(graph.ContentString(s.other, "id")), "@")

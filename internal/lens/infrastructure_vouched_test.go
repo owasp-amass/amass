@@ -43,7 +43,7 @@ func vouchedInfraGraph() graphtest.FakeGraph {
 
 	add("asr-own", "AutnumRecord", map[string]any{"number": "64500"})
 	link("asr-own", "cr-as", "registrant_contact")
-	add("noc", "Identifier", map[string]any{"id": "noc@corp.acme.example", "id_type": "email"})
+	add("noc", "Identifier", map[string]any{"id": "noc@corp.acme.example", "type": "email"})
 	link("cr-as", "noc", "id")
 	add("as-own", "AutonomousSystem", map[string]any{"number": "64500"})
 	link("as-own", "asr-own", "registration")
